@@ -21,12 +21,13 @@ export interface VerbalePerLettera extends SalPerNetto {
 export function salLetteraDaVerbale(sal: VerbalePerLettera, tutti: ReadonlyArray<VerbalePerLettera>): SalLettera {
   const precedente = maturatoPrecedente(sal, tutti);
   const cert = certificatoDelSal(sal.sal_certificati);
-  const base: Pick<SalLettera, "numero" | "data" | "dal" | "al" | "precedente"> = {
+  const base: Pick<SalLettera, "numero" | "data" | "dal" | "al" | "precedente" | "bozza"> = {
     numero: sal.numero_sal,
     data: sal.data_emissione,
     dal: null,
     al: sal.data_emissione,
     precedente,
+    bozza: sal.stato === "bozza",
   };
   if (!cert) {
     const lordo = arrotonda(num(sal.importo_totale) - precedente);

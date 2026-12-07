@@ -153,3 +153,18 @@ describe("SAL di una commessa qualsiasi", () => {
     expect(numeriLettera(s, null, 0).arrotondamento).toBe(0);
   });
 });
+
+describe("committente privato e SAL in bozza", () => {
+  it("privato: niente Direttore dei lavori né certificato chiesto all'ente, si chiede il pagamento", () => {
+    const tx = testiPredefiniti({ sal: sal(), contratto: null, commessa, precedentiEsterni: 0, data: "2026-12-07", pubblico: false });
+    expect(tx.chiusura).not.toContain("Direttore dei lavori");
+    expect(tx.chiusura).toContain("Si chiede il pagamento");
+    expect(testiPredefiniti({ sal: sal(), contratto: null, commessa, precedentiEsterni: 0, data: "2026-12-07" }).chiusura).toContain("certificato di pagamento");
+  });
+
+  it("in bozza l'allegato non porta la data del verbale, che fissa l'emissione", () => {
+    const tx = testiPredefiniti({ sal: { ...sal(), bozza: true }, contratto: null, commessa, precedentiEsterni: 0, data: "2026-12-07" });
+    expect(tx.allegati).toContain("n. 1.");
+    expect(tx.allegati).not.toContain("07/12/2026");
+  });
+});

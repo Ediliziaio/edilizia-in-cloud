@@ -47,11 +47,12 @@ export function LetteraSalContratto({ generaleId, sal, dati, commessa, puoModifi
   generaleId: string; sal: SalContratto | null; dati: DatiContratto; commessa: CommessaLettera; puoModificare: boolean; onChiusa: () => void;
 }) {
   const valore = useMemo(() => valoreContratto(dati.contratto, dati.atti)?.aggiornato ?? null, [dati.contratto, dati.atti]);
-  if (!sal) return null;
+  const perLettera = useMemo(() => (sal ? { ...sal, bozza: sal.stato === "bozza" } : null), [sal]);
+  if (!sal || !perLettera) return null;
   return (
     <DialogLettera
       aperta onChiusa={onChiusa}
-      orderId={generaleId} salId={sal.id} sal={sal} contratto={dati.contratto} valoreContratto={valore}
+      orderId={generaleId} salId={sal.id} sal={perLettera} contratto={dati.contratto} valoreContratto={valore}
       splitPayment={!!dati.contratto?.splitPayment} pubblico commessa={commessa} puoModificare={puoModificare}
     />
   );
@@ -116,10 +117,10 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
     const salvata = lettere.data?.perSal.get(salId) ?? null;
     const partenza = letteraPredefinita({
       sal, contratto, commessa, azienda: azienda.data ?? null,
-      precedente: lettere.data?.ultima ?? null, oggi: oggiIso(),
+      precedente: lettere.data?.ultima ?? null, oggi: oggiIso(), pubblico,
     });
     setLettera(completaLettera(salvata, partenza));
-  }, [lettera, lettere.isLoading, lettere.data, azienda.isLoading, azienda.data, sal, salId, contratto, commessa]);
+  }, [lettera, lettere.isLoading, lettere.data, azienda.isLoading, azienda.data, sal, salId, contratto, commessa, pubblico]);
 
   const numeri = useMemo(() => lettera ? numeriLettera(sal, valore, lettera.precedentiEsterni) : null, [sal, valore, lettera]);
   const html = useMemo(
@@ -155,7 +156,7 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
       description: t("Oggetto, testo e allegati tornano quelli standard, con i dati di adesso. Destinatario, firmatario e contabilità precedenti restano come sono."),
       confirmLabel: t("Rifai il testo"),
     }))) return;
-    setLettera((l) => l ? { ...l, ...testiPredefiniti({ sal, contratto, commessa, precedentiEsterni: l.precedentiEsterni, data: l.data }) } : l);
+    setLettera((l) => l ? { ...l, ...testiPredefiniti({ sal, contratto, commessa, precedentiEsterni: l.precedentiEsterni, data: l.data, pubblico }) } : l);
     setModificata(true);
   };
 
@@ -181,6 +182,11 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
           {t("Gli importi vengono dal SAL e dal contratto: sono sempre quelli del verbale. Il testo lo scrivi tu; destinatario e firmatario passano da soli alla lettera del SAL successivo.")}
         </DialogDescription>
       </DialogHeader>
+      {sal.bozza && (
+        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {t("Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.")}
+        </p>
+      )}
 
       <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <fieldset disabled={!puoModificare} className="min-w-0 space-y-3 lg:max-h-[70vh] lg:overflow-y-auto lg:pr-1">

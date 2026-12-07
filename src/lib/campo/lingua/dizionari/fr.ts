@@ -71974,5 +71974,7 @@ const dizionario: Dizionario = {
   "Anteprima della lettera": "Aperçu de la lettre",
   "Stampa o PDF": "Imprimer ou PDF",
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "La lettre qui accompagne le procès-verbal au maître d'ouvrage : texte, objet et signature",
+  "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "Impossible de préparer la lettre : les données du chantier ne se lisent pas. Réessaie.",
+  "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "La situation de travaux est encore en brouillon : si tu modifies le procès-verbal, les montants de la lettre changent aussi. Envoie-la après l'avoir émis.",
 };
 export default dizionario;

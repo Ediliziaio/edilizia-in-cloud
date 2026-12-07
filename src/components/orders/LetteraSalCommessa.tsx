@@ -3,7 +3,9 @@
 // commessa generale. Gli importi vengono dal verbale e dal suo certificato; CIG, CUP e numero del
 // contratto dai riferimenti PA della commessa; il committente pubblico decide le citazioni di legge
 // e la nota sulla scissione dei pagamenti.
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { toast } from "sonner";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { leggiRiferimentiPa, type DatiRiferimentiPaCommessa } from "@/hooks/useRiferimentiPaCommessa";
@@ -46,6 +48,7 @@ export function LetteraSalCommessa({ orderId, salId, verbali, valoreContratto, p
   puoModificare: boolean;
   onChiusa: () => void;
 }) {
+  const t = useT();
   const verbale = salId ? verbali.find((v) => v.id === salId) ?? null : null;
   const commessa = useQuery({
     queryKey: ["lettera-sal-commessa", orderId],
@@ -58,6 +61,12 @@ export function LetteraSalCommessa({ orderId, salId, verbali, valoreContratto, p
     () => commessa.data ? { codice: commessa.data.codice ?? "", nome: commessa.data.nome, cliente: commessa.data.cliente } : null,
     [commessa.data],
   );
+  // Se i dati della commessa non si leggono, la finestra non si aprirebbe mai: lo si dice.
+  useEffect(() => {
+    if (!salId || !commessa.isError) return;
+    toast.error(t("Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova."));
+    onChiusa();
+  }, [salId, commessa.isError, onChiusa, t]);
   if (!verbale || !sal || !identita || !commessa.data) return null;
   return (
     <DialogLettera

@@ -71974,5 +71974,7 @@ const dizionario: Dizionario = {
   "Anteprima della lettera": "Vista previa de la carta",
   "Stampa o PDF": "Imprimir o PDF",
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "La carta que acompaña el acta al cliente: texto, asunto y firma",
+  "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "No puedo preparar la carta: no se leen los datos del encargo. Inténtalo de nuevo.",
+  "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "La certificación de obra sigue en borrador: si cambias el acta, los importes de la carta cambian con ella. Envíala después de emitirla.",
 };
 export default dizionario;

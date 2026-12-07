@@ -28,6 +28,8 @@ export interface SalLettera {
   altreDetrazioni?: number;
   altreDetrazioniNota?: string | null;
   netto: number;
+  /** SAL ancora in bozza: gli importi possono cambiare e la data del verbale è quella dell'emissione. */
+  bozza?: boolean;
 }
 
 /** I riferimenti del contratto che finiscono nell'oggetto e nell'apertura. */
@@ -171,8 +173,10 @@ export function letteraPredefinita(args: {
   azienda: Pick<AziendaLettera, "citta"> | null;
   precedente?: Partial<LetteraTrasmissione> | null;
   oggi: string;
+  /** Committente pubblico (default): testo da appalto pubblico. Privato: richiesta di pagamento. */
+  pubblico?: boolean;
 }): LetteraTrasmissione {
-  const { sal, contratto, commessa, azienda, precedente, oggi } = args;
+  const { sal, contratto, commessa, azienda, precedente, oggi, pubblico } = args;
   const fissi = precedente ?? {};
   const precedentiEsterni = typeof fissi.precedentiEsterni === "number" ? fissi.precedentiEsterni : 0;
   const base: Omit<LetteraTrasmissione, "oggetto" | "apertura" | "chiusura" | "allegati"> = {
@@ -185,7 +189,7 @@ export function letteraPredefinita(args: {
     precedentiEsterni,
     mostraQuadro: fissi.mostraQuadro ?? true,
   };
-  return { ...base, ...testiPredefiniti({ sal, contratto, commessa, precedentiEsterni, data: base.data }) };
+  return { ...base, ...testiPredefiniti({ sal, contratto, commessa, precedentiEsterni, data: base.data, pubblico }) };
 }
 
 /** Solo i testi (oggetto, apertura, chiusura, allegati): «Rigenera il testo» li rifà senza toccare i dati fissi. */
@@ -195,8 +199,10 @@ export function testiPredefiniti(args: {
   commessa: CommessaLettera;
   precedentiEsterni: number;
   data: string;
+  pubblico?: boolean;
 }): Pick<LetteraTrasmissione, "oggetto" | "apertura" | "chiusura" | "allegati"> {
   const { sal, contratto, commessa, precedentiEsterni } = args;
+  const pubblico = args.pubblico !== false;
   const nomeLavori = commessa.nome.trim() || commessa.codice || "Contratto";
   const codici = [contratto?.cig ? `CIG ${contratto.cig}` : null, contratto?.cup ? `CUP ${contratto.cup}` : null].filter(Boolean).join(" – ");
   const oggetto = [nomeLavori, codici, `Trasmissione dello stato di avanzamento n. ${sal.numero}`].filter(Boolean).join(" – ");
@@ -211,10 +217,13 @@ export function testiPredefiniti(args: {
     paragrafi.push(`<p>Il verbale allegato riporta le sole contabilità registrate nel gestionale: le contabilità precedenti, pari a ${esc(euroLettera(precedentiEsterni))}, sono già state trasmesse e sono riepilogate nel quadro economico che segue.</p>`);
   }
   const chiusura = [
-    "<p>Le prestazioni sono documentate dai giornali dei lavori e dai rapportini di cantiere, a disposizione del Direttore dei lavori per le verifiche in contraddittorio. Si chiede pertanto l'emissione del relativo certificato di pagamento.</p>",
+    pubblico
+      ? "<p>Le prestazioni sono documentate dai giornali dei lavori e dai rapportini di cantiere, a disposizione del Direttore dei lavori per le verifiche in contraddittorio. Si chiede pertanto l'emissione del relativo certificato di pagamento.</p>"
+      : "<p>I lavori indicati sono documentati nel verbale allegato. Si chiede il pagamento dell'importo netto indicato, secondo le condizioni del contratto, e si resta a disposizione per ogni chiarimento.</p>",
     "<p>Distinti saluti.</p>",
   ].join("");
-  const allegati = `<ol><li>Verbale dello stato di avanzamento n. ${sal.numero}${sal.data ? ` del ${dataLettera(sal.data)}` : ""}.</li></ol>`;
+  // In bozza la data del verbale non è ancora quella giusta: la fissa l'emissione.
+  const allegati = `<ol><li>Verbale dello stato di avanzamento n. ${sal.numero}${sal.data && !sal.bozza ? ` del ${dataLettera(sal.data)}` : ""}.</li></ol>`;
   return { oggetto, apertura: paragrafi.join(""), chiusura, allegati };
 }
 

@@ -71973,5 +71973,7 @@ const dizionario: Dizionario = {
   "Anteprima della lettera": "معاينة الخطاب",
   "Stampa o PDF": "طباعة أو PDF",
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "الجواب اللي بيروح مع المحضر للعميل: النص، الموضوع والإمضاء",
+  "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "مش قادر أجهز الجواب: بيانات الشغلانة مش بتتقري. جرب تاني.",
+  "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "الـSAL لسه مسودة: لو غيرت المحضر، المبالغ اللي في الجواب هتتغير معاه. ابعته بعد ما تصدره.",
 };
 export default dizionario;

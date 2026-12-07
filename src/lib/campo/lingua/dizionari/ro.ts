@@ -72303,5 +72303,7 @@ const dizionario: Dizionario = {
   "Anteprima della lettera": "Previzualizarea scrisorii",
   "Stampa o PDF": "Tipărește sau PDF",
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "Scrisoarea care însoțește procesul-verbal către beneficiar: text, obiect și semnătură",
+  "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "Nu pot pregăti scrisoarea: datele lucrării nu se pot citi. Încearcă din nou.",
+  "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "SAL-ul este încă ciornă: dacă schimbi procesul-verbal, sumele din scrisoare se schimbă odată cu el. Trimite-o după ce l-ai emis.",
 };
 export default dizionario;
