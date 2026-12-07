@@ -14,7 +14,7 @@ import { oggiRoma } from "@/hooks/useOperai";
 import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
 import { Avatar, Trascinabile, Zona, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
-import { spostaGiorno, type Avviso, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
+import { spostaGiorno, type Avviso, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
 
 const GIORNI_VISIBILI = 14;
 
@@ -85,7 +85,11 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
           const scoperti = dati ? dati.interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length)).length : 0;
           const scelto = g === giorno;
           // Mai preparato (né nel database né aperto adesso): si apre con la proposta delle squadre.
-          const daPreparare = !dati && !preparate[n]?.caricamento && !preparate[n]?.errore ? proposte.data?.[g] ?? 0 : 0;
+          // Preparato in parte (un cantiere spostato lì): si apre con la proposta più quello che è stato aggiunto.
+          const proposta = proposte.data?.[g];
+          const parziale = !!dati?.parziale && !(g === giorno && attuale?.giorno === g);
+          const aggiunti = parziale ? dati!.interventi.filter((i) => !i.orderId || !proposta?.commesse.includes(i.orderId)).length : 0;
+          const daPreparare = !preparate[n]?.caricamento && !preparate[n]?.errore && (!dati || parziale) ? (proposta?.n ?? 0) + aggiunti : 0;
           return (
             <li key={g} className={cn("shrink-0", n === 7 && "lg:mt-2 lg:border-t lg:border-slate-100 lg:pt-2")}>
               <ZonaGiorno giorno={g} attiva={trascinaCarta && !scelto}>
@@ -96,7 +100,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
                 <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "text-white/80" : g === oggi ? "text-orange-600" : "text-slate-400")}>{p.sett}</span>
                 <span className={cn("text-lg font-semibold leading-none tabular-nums lg:w-6 lg:text-base", scelto ? "text-white" : "text-slate-900")}>{p.num}</span>
                 <span className="hidden min-w-0 flex-1 lg:block">
-                  {cantieri > 0 ? (
+                  {cantieri > 0 && !daPreparare ? (
                     <span className={cn("block truncate text-[11px] leading-tight", scelto ? "text-white" : "text-slate-600")}>
                       {cantieri} {cantieri === 1 ? "cantiere" : "cantieri"}
                       <span className={cn("block", scelto ? "text-white/80" : scoperti ? "text-amber-600" : "text-slate-400")}>{scoperti ? `${scoperti} senza nessuno` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
@@ -129,6 +133,8 @@ interface PropsCarta {
   esternoDi: Map<string, EsternoGiorno>;
   fasi: FaseGiorno[];
   avvisi: Avviso[];
+  /** Ordini ai fornitori della commessa che arrivano quel giorno. */
+  merce: MerceGiorno[];
   assenti: Set<string>;
   senzaDocumenti: Set<string>;
   scelto: Trascinato | null;
@@ -171,7 +177,7 @@ function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode
   );
 }
 
-function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, assenti, senzaDocumenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
+function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
   const colore = coloreIntervento(i);
   const [nota, setNota] = useState(i.note ?? "");
   const [scriviNota, setScriviNota] = useState(false);
@@ -227,8 +233,23 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
         <span aria-hidden="true">–</span>
         <input type="time" aria-label={`Fine ${i.titolo}`} value={i.fine ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ fine: e.target.value || null })}
           className="w-[4.6rem] rounded border-0 bg-transparent p-0 text-xs tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden" />
+        {i.momento && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{i.momento === "prima" ? "Prima del cantiere" : "Dopo il cantiere"}</span>}
         {i.servono ? <span className={cn("ml-auto inline-flex items-center gap-1 font-medium", i.persone.length < i.servono ? "text-amber-700" : "text-emerald-700")}><Users className="h-3.5 w-3.5" aria-hidden="true" />{i.persone.length}/{i.servono}</span> : null}
       </div>
+
+      {merce.length > 0 && (
+        <ul aria-label="Merce in arrivo" className="mx-4 mt-2 space-y-1">
+          {merce.map((m) => (
+            <li key={m.id} className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900 ring-1 ring-amber-100">
+              <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0">
+                <span className="font-semibold">Merce in arrivo</span> · {m.numero}{m.fornitore ? ` · ${m.fornitore}` : ""}
+                <span className="block text-amber-800/80">{m.magazzino ? `Da ritirare: ${m.magazzino}${m.magazzinoIndirizzo ? `, ${m.magazzinoIndirizzo}` : ""}` : "Consegna direttamente in cantiere"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Zona id={i.id} attiva={attiva} className="mx-3 mt-3 rounded-xl">
         <div role={attiva ? "button" : undefined} tabIndex={attiva ? 0 : undefined} onClick={attiva ? onTocca : undefined}
@@ -355,7 +376,7 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
   );
 }
 
-export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "fasi" | "avvisi" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
+export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
   giorno: string;
   interventi: Intervento[];
   caricamento: boolean;
@@ -364,6 +385,7 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
   onAggiungi: () => void;
   avvisiDi: (id: string) => Avviso[];
   fasiDi: (i: Intervento) => FaseGiorno[];
+  merceDi: (i: Intervento) => MerceGiorno[];
   appenaAggiunto: string | null;
   riepilogo: ReactNode;
   /** Scorciatoie per un giorno vuoto (copia il giorno prima, riparti dalle squadre). */
@@ -394,7 +416,7 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
       ) : (
         <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
           {interventi.map((i) => (
-            <CartaCantiere key={i.id} i={i} modificabile={modificabile} fasi={fasiDi(i)} avvisi={avvisiDi(i.id)} appenaAggiunto={appenaAggiunto === i.id} {...carta}
+            <CartaCantiere key={i.id} i={i} modificabile={modificabile} fasi={fasiDi(i)} avvisi={avvisiDi(i.id)} merce={merceDi(i)} appenaAggiunto={appenaAggiunto === i.id} {...carta}
               onTocca={() => azioni.onTocca(i.id)} onCambia={(patch) => azioni.onCambia(i.id, patch)} onTogli={() => azioni.onTogli(i.id)}
               onDuplica={() => azioni.onDuplica(i)} onDettagli={() => azioni.onDettagli(i.id)} onTogliRisorsa={(r) => azioni.onTogliRisorsa(i.id, r)} />
           ))}

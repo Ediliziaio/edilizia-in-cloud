@@ -97,6 +97,8 @@ DELETE FROM notifications WHERE entity_id IN (SELECT proposal_id FROM os22) AND 
 UPDATE private.operations_approval_receipts SET state='invalid' WHERE proposal_id IN (SELECT proposal_id FROM os22);
 UPDATE ai_action_proposals SET status='expired' WHERE id IN (SELECT proposal_id FROM os22) AND status='pending';
 UPDATE automation_queue SET status='cancelled' WHERE flow_id in ('${F_SITE}','${F_TASK}') AND status='pending';
-UPDATE automation_flows SET status='archived',deleted_at=now() WHERE id in ('${F_SITE}','${F_TASK}');COMMIT;`);
+UPDATE automation_flows SET status='archived',deleted_at=now() WHERE id in ('${F_SITE}','${F_TASK}');
+-- La commessa di prova al cestino: non deve comparire fra i cantieri della demo.
+UPDATE orders SET deleted_at=now() WHERE id='${ORDER}';COMMIT;`);
  edges.close();
 }

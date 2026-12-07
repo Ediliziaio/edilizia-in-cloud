@@ -69,6 +69,7 @@ INSERT INTO company_costs(id,company_id,name,amount,due_date,is_paid)VALUES('${C
  nativeSql(v,`BEGIN;SET LOCAL session_replication_role=replica;
 DELETE FROM tasks WHERE company_id='${C}' AND created_at>now()-interval '15 minutes' AND title LIKE ANY(ARRAY['%OS23-${stamp}%','%Mario Collaudo%','%fornitore ponteggi%','Giro settimanale:%']);
 DELETE FROM company_costs WHERE id='${COST}';
+UPDATE orders SET deleted_at=now() WHERE id='${ORDER}';
 UPDATE automation_flows SET status='archived',deleted_at=now() WHERE id IN (${Object.values(flows).map(quote).join(',')});COMMIT;`);
  edges.close();
 }

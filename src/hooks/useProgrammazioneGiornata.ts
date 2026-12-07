@@ -1079,7 +1079,7 @@ export function useProposteGiorni(companyId: string | null, dal: string, al: str
     queryKey: ["programmazione", "proposte-giorni", companyId, dal, al],
     enabled: !!companyId,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<Record<string, number>> => {
+    queryFn: async (): Promise<Record<string, { n: number; commesse: string[] }>> => {
       const da = `${spostaGiorno(dal, -1)}T00:00:00Z`;
       const a = `${spostaGiorno(al, 2)}T00:00:00Z`;
       const [ord, sop, ass, inc, squ] = await Promise.all([
@@ -1096,7 +1096,7 @@ export function useProposteGiorni(companyId: string | null, dal: string, al: str
           .or(`dal.is.null,dal.lte.${al}`).or(`al.is.null,al.gte.${dal}`).limit(1000),
       ]);
       if (ord.error) throw ord.error;
-      const out: Record<string, number> = {};
+      const out: Record<string, { n: number; commesse: string[] }> = {};
       const periodi = [
         ...(inc.error ? [] : inc.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.data_inizio as string | null, al: x.data_fine_prevista as string | null })),
         ...(squ.error ? [] : squ.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.dal as string | null, al: x.al as string | null })),
@@ -1104,11 +1104,11 @@ export function useProposteGiorni(companyId: string | null, dal: string, al: str
       for (let g = dal; g <= al; g = spostaGiorno(g, 1)) {
         const commesse = new Set((ord.data ?? []).filter((o) => !!o.work_start_date && o.work_start_date <= g && (o.work_end_date ? o.work_end_date >= g : o.work_start_date === g)).map((o) => o.id));
         for (const x of periodi) if (x.id && (!x.dal || x.dal <= g) && (!x.al || x.al >= g)) commesse.add(x.id);
-        out[g] = commesse.size;
+        out[g] = { n: commesse.size, commesse: [...commesse] };
       }
       // Sopralluoghi e assistenze: una fonte che non si legge (permessi, modulo spento) non ferma il conteggio.
-      for (const s of sop.error ? [] : sop.data ?? []) { const g = s.scheduled_at ? giornoRoma(s.scheduled_at) : null; if (g && g in out) out[g] += 1; }
-      for (const t of ass.error ? [] : ass.data ?? []) { const g = t.data_intervento_prevista ? giornoRoma(t.data_intervento_prevista) : null; if (g && g in out) out[g] += 1; }
+      for (const s of sop.error ? [] : sop.data ?? []) { const g = s.scheduled_at ? giornoRoma(s.scheduled_at) : null; if (g && g in out) out[g].n += 1; }
+      for (const t of ass.error ? [] : ass.data ?? []) { const g = t.data_intervento_prevista ? giornoRoma(t.data_intervento_prevista) : null; if (g && g in out) out[g].n += 1; }
       return out;
     },
   });

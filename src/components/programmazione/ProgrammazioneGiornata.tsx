@@ -861,7 +861,7 @@ export default function ProgrammazioneGiornata() {
         )}
 
         {vista === "lavagna" && (
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem]">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem] 2xl:grid-cols-[10.5rem_minmax(0,1fr)_20rem]">
             <div className="order-1 min-w-0 md:order-none md:col-span-2 lg:col-span-1">
               <BinarioGiorni giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} attuale={giornata} trascinaCarta={trascinato?.kind === "carta"} />
             </div>
@@ -883,6 +883,7 @@ export default function ProgrammazioneGiornata() {
               </> : "Caricamento…"}
               avvisiDi={(id) => elencoAvvisi.filter((a) => "interventoId" in a ? a.interventoId === id : a.interventi.includes(id))}
               fasiDi={(i) => fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
+              merceDi={(i) => (i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : [])}
               appenaAggiunto={appenaAggiunto}
               personaDi={personaDi}
               mezzoDi={mezzoDi}
