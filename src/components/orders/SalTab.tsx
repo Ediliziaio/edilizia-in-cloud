@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, FileBarChart2, ChevronRight, Loader2, Download, Trash2, Wand2, Banknote, Check, Clock, ListChecks, Receipt, Search, X } from "lucide-react";
+import { Plus, FileBarChart2, ChevronRight, Loader2, Download, Trash2, Wand2, Banknote, Check, Clock, ListChecks, Receipt, Search, X, Mail } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -38,6 +38,7 @@ import {saveSalDraft,SalSaveError} from "@/lib/orders/saveSalDraft";
 import {SalPlanInfo} from "./SalPlanInfo";
 import { FORMATI_VERBALE_SAL, type FormatoVerbaleSal } from "@/lib/orders/formatiVerbaleSal";
 import { VerbaleSalDialog } from "./VerbaleSalDialog";
+import { LetteraSalCommessa } from "./LetteraSalCommessa";
 import {CertificatoSal} from "./CertificatoSal";
 import {anticipazioneDalPiano,certificatoDelSal,certificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto} from "@/lib/orders/salCertificato";
 import {giornoLocale} from "@/lib/orders/cronoprogramma";
@@ -162,6 +163,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const [isExporting, setIsExporting] = useState(false);
   const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [verbaleDi, setVerbaleDi] = useState<SalRecord | null>(null);
+  // La lettera di trasmissione: si apre dal SAL e, da sola, appena il SAL è creato.
+  const [letteraDi, setLetteraDi] = useState<string | null>(null);
   const [dettaglioSalId, setDettaglioSalId] = useState<string | null>(null);
   const pulsanteDettaglioSal = useRef<HTMLButtonElement | null>(null);
   const [printTitle, setPrintTitle] = useState("");
@@ -330,10 +333,12 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       }else if(emetti)avvisi.push(tr("Il SAL resta in bozza finché il certificato non è salvato."));
       return {id,emesso,avvisi};
     },
-    onSuccess: ({emesso,avvisi}) => {
+    onSuccess: ({id,emesso,avvisi}) => {
       if(avvisi.length)avvisi.forEach(a=>toast.warning(a,{duration:9000}));
       else toast.success(emesso ? tr("SAL emesso. Nessuna fattura o email generata.") : tr("Bozza SAL salvata. Nessuna fattura o email generata."));
       refreshSal();setDialogOpen(false);setNote("");setRataCollegata("");setVoci([emptyVoce()]);setReview(false);setRettifica(false);
+      // Subito la lettera che accompagna il verbale al committente: testo, oggetto e firma da sistemare.
+      if(vedeImporti)setLetteraDi(id);
     },
     onError: (error:Error) => {
       setReview(false);
@@ -823,6 +828,16 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       {tr("Verbale PDF")}
                     </Button>
+                    {vedeImporti && <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1 text-xs"
+                      onClick={() => setLetteraDi(sal.id)}
+                      title={tr("La lettera che accompagna il verbale al committente: testo, oggetto e firma")}
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      {tr("Lettera di trasmissione")}
+                    </Button>}
                     {puoFareSal && sal.stato === "bozza" && <Button
                       variant="ghost"
                       size="sm"
@@ -966,6 +981,9 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
           </DialogContent>
         </Dialog>
       )}
+
+      <LetteraSalCommessa orderId={orderId} salId={letteraDi} verbali={salList} valoreContratto={orderTotalAmount ?? null}
+        puoModificare={puoFareSal} onChiusa={() => setLetteraDi(null)} />
 
       {/* Create SAL Dialog */}
       <Dialog open={dialogOpen} onOpenChange={open=>{if(saving.current||createSalMutation.isPending)return;setDialogOpen(open);if(!open)draftRevision.current++;}}>

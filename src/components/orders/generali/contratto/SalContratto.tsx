@@ -21,15 +21,21 @@ import type { FigliaGenerale } from "@/lib/orders/commesseGenerali";
 import { STATI_SAL, messaggioContratto, salEmesso, totaliSal, type DatiContratto, type SalContratto as Sal } from "@/lib/orders/generali/contratto";
 import { cn } from "@/lib/utils";
 import { NuovoSalDialog } from "./NuovoSalDialog";
+import { BottoneLettera, LetteraSalContratto } from "./LetteraTrasmissione";
+import type { CommessaLettera } from "@/lib/orders/generali/letteraTrasmissione";
 import { ProssimoPasso } from "./campi";
 import { dataIt, euro, numeroIt, percentoIt } from "./formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function SalContratto({ generaleId, dati, figlie, puoModificare, apriContratto }: {
+export function SalContratto({ generaleId, dati, figlie, puoModificare, apriContratto, commessa }: {
   generaleId: string; dati: DatiContratto; figlie: FigliaGenerale[]; puoModificare: boolean; apriContratto: () => void;
+  /** Per la lettera di trasmissione: codice, nome e committente della generale. */
+  commessa: CommessaLettera;
 }) {
   const tr = useT();
   const [nuovo, setNuovo] = useState(false);
+  // Appena creato il SAL si apre la sua lettera di trasmissione.
+  const [letteraDi, setLetteraDi] = useState<string | null>(null);
   const [parametri, setParametri] = useSearchParams();
   const soloEmessi = parametri.get("stato-sal") === "emessi";
   const rimuoviFiltro = () => { const p = new URLSearchParams(parametri); p.delete("stato-sal"); setParametri(p, { replace: true }); };
@@ -67,13 +73,15 @@ export function SalContratto({ generaleId, dati, figlie, puoModificare, apriCont
       ) : (
         <ul className="space-y-3">
           {ordinati.map((s, i) => (
-            <SchedaSal key={s.id} generaleId={generaleId} sal={s} perFiglia={perFiglia} puoModificare={puoModificare} apertoDiPartenza={i === 0} />
+            <SchedaSal key={s.id} generaleId={generaleId} sal={s} perFiglia={perFiglia} puoModificare={puoModificare} apertoDiPartenza={i === 0} dati={dati} commessa={commessa} />
           ))}
         </ul>
       )}
       {puoModificare && (
-        <NuovoSalDialog open={nuovo} onOpenChange={setNuovo} generaleId={generaleId} contratto={dati.contratto} figlie={figlie} ultimoAl={t.ultimoAl} />
+        <NuovoSalDialog open={nuovo} onOpenChange={setNuovo} generaleId={generaleId} contratto={dati.contratto} figlie={figlie} ultimoAl={t.ultimoAl} onCreato={setLetteraDi} />
       )}
+      <LetteraSalContratto generaleId={generaleId} sal={dati.sal.find((x) => x.id === letteraDi) ?? null} dati={dati}
+        commessa={commessa} puoModificare={puoModificare} onChiusa={() => setLetteraDi(null)} />
     </section>
   );
 }
@@ -84,8 +92,9 @@ function StatoSal({ s }: { s: Sal }) {
   return <Badge variant={tono} className="font-normal">{STATI_SAL[s.stato] ? t(STATI_SAL[s.stato]) : s.stato}</Badge>;
 }
 
-function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiPartenza }: {
+function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiPartenza, dati, commessa }: {
   generaleId: string; sal: Sal; perFiglia: Map<string, FigliaGenerale>; puoModificare: boolean; apertoDiPartenza: boolean;
+  dati: DatiContratto; commessa: CommessaLettera;
 }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
@@ -183,6 +192,7 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
         <Button size="sm" variant="outline" onClick={() => void chiediDocumento(false)} disabled={inCorso !== null}>
           {inCorso === "documento" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />} {t("Documento")}
         </Button>
+        {s.diContratto && <BottoneLettera generaleId={generaleId} sal={s} dati={dati} commessa={commessa} puoModificare={puoModificare} />}
         {puoModificare && ["emesso", "approvato"].includes(s.stato) && (
           <Button size="sm" variant="outline" onClick={() => void chiediDocumento(true)} disabled={inCorso !== null}>
             {inCorso === "link" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1.5 h-3.5 w-3.5" />} {t("Link per il committente")}
