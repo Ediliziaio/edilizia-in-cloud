@@ -8,12 +8,7 @@ BEGIN
  FOR s IN SELECT *FROM(VALUES
  ('private.pagamento_costo_annulla_dedicato(uuid,timestamptz)',ARRAY['cf88d9aef6f08a6cde9dbccbf3a8baa2'],true,'4','p.company_id','authorization_payments_remove_cost_native'),
  ('private.registra_pagamenti_costi_autorizzato(uuid[],date,boolean)',ARRAY['777c449d0e9eee8873b4b75144482751'],true,'batch','azienda','authorization_payments_batch_native'),
- ('public.collega_pagamento_sal_fattura(uuid,uuid)',ARRAY['74541f3a01f2167ebcf69884d51b441d'],false,'5','c.company_id','authorization_payments_link_sal_native'),
- -- Production (905c, invoker) was replaced outside the repository; a from-scratch
- -- replay ends at 6ce6 (20290316140000 patched in place by 20290317090000 ..
- -- 20290510094000; measured by run 31). Only a leading check is added and no
- -- copy is made, so either native mode is retained as it is (NULL).
- ('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)',ARRAY['905c2cdc193a69b95691f3d0f9e81495','6ce637deb5c8013a9d25b5d67ee0800f'],NULL::boolean,'5','p_company',NULL)
+ ('public.collega_pagamento_sal_fattura(uuid,uuid)',ARRAY['74541f3a01f2167ebcf69884d51b441d'],false,'5','c.company_id','authorization_payments_link_sal_native')
  )v(sig,hashes,definer,activity,company_expr,new_name)LOOP
   f:=s.sig::regprocedure;SELECT *INTO STRICT p FROM pg_proc WHERE oid=f;
   IF md5(p.prosrc)<>ALL(s.hashes) OR(s.definer IS NOT NULL AND p.prosecdef IS DISTINCT FROM s.definer)THEN RAISE EXCEPTION 'Payment source command drift:% (%)',f,md5(p.prosrc)USING ERRCODE='55000';END IF;
@@ -41,6 +36,26 @@ BEGIN
   END IF;
  END LOOP;
 END $source_commands$;
+-- Bank split confirmation is a commercial-factory dispatcher whose body names
+-- its own oid (prod 905c, a different hash on every replay). The dispatcher is
+-- left untouched; the check goes at the top of both exact implementations
+-- (raw definer and rls invoker), which carry the native body 85a1 unchanged
+-- since 20290316140000 in production and in the replay.
+DO $bank_split$
+DECLARE target regprocedure;row_before pg_proc%rowtype;d text;n int:=0;
+BEGIN
+ FOR target IN SELECT funzione FROM private.fattura_rpc_implementazioni('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)'::regprocedure)LOOP
+  SELECT *INTO STRICT row_before FROM pg_proc WHERE oid=target;
+  IF md5(row_before.prosrc)<>'85a18eee45cf26eaf149f62295a6f27e'THEN
+   RAISE EXCEPTION 'Payment source command drift:public.bank_conferma_ripartizione(uuid,uuid,jsonb,text) (%)',md5(row_before.prosrc)USING ERRCODE='55000';END IF;
+  d:=regexp_replace(pg_get_functiondef(target),'\m(begin)\M','\1'||E'\n PERFORM public.authorization_payments_write_check(p_company,''can_manage_payments.5'');\n','i');
+  IF d=pg_get_functiondef(target)THEN RAISE EXCEPTION 'Payment source gate missing' USING ERRCODE='55000';END IF;
+  EXECUTE d;
+  IF(to_jsonb((SELECT p FROM pg_proc p WHERE oid=target))-'prosrc')IS DISTINCT FROM(to_jsonb(row_before)-'prosrc')THEN RAISE EXCEPTION 'Payment source native metadata changed' USING ERRCODE='55000';END IF;
+  n:=n+1;
+ END LOOP;
+ IF n<>2 THEN RAISE EXCEPTION 'Payment source command drift:public.bank_conferma_ripartizione(uuid,uuid,jsonb,text) (% implementations)',n USING ERRCODE='55000';END IF;
+END $bank_split$;
 -- Exact owner callback for received-payment reversal: native certificate,
 -- rates, dates, closed periods and financial row triggers remain unchanged.
 DO $supplier_reverse$

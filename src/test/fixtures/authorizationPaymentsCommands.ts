@@ -14,6 +14,13 @@ export function authorizationPaymentsCommandsFixture(){
  const ledgerTables=ledger.slice(ledger.indexOf('create table private.fattura_ledger_eventi'),ledger.indexOf('create or replace function private.fattura_ledger_registra'));
  const sourceTables=['fattura_incasso_chiavi_annullate','fattura_incasso_scadenze','fattura_incasso_scadenze_storni','fattura_incasso_copertura','fattura_incasso_movimenti'].map(n=>ledger.match(new RegExp('create table private[.]'+n+'[(][\\s\\S]*?;'))?.[0]??(()=>{throw Error('Missing source table '+n);})()).join('\n');
  const stateSource=migration('20280924235959_fatture_sdi_esiti_e_scarti');const stateStart=stateSource.indexOf('CREATE OR REPLACE FUNCTION public.stato_documento_da_sdi(');const stateFunction=stateSource.slice(stateStart,stateSource.indexOf('$function$;',stateSource.indexOf('AS $function$',stateStart)+14)+12);
+ // Bank split confirmation: production keeps the native body (md5 85a1, from
+ // 20290316140000) in both factory implementations behind the dispatcher.
+ const split=migration('20290316140000_bank_movimenti_workspace_ripartizioni');
+ const splitStart=split.indexOf('CREATE OR REPLACE FUNCTION public.bank_conferma_ripartizione(');
+ const splitBody=split.slice(splitStart,split.indexOf('$$;',splitStart)+3);
+ const bankSplit=['raw','rls'].map(k=>splitBody.replace('public.bank_conferma_ripartizione(','private.commercial_'+k+'_rpc_1186203(')
+  .replace('SECURITY DEFINER',k==='raw'?'SECURITY DEFINER':'SECURITY INVOKER')).join('\n')+'\n';
  const table=migration('20290811100000_incassi_importati_idempotenti');
  const receiptTable=table.slice(table.indexOf('create table private.incassi_importati_richieste'),table.indexOf('-- Solo archivio operativo'));
  const insert=migration('20290812000000_incassi_importati_prima_nota_provata');
@@ -68,8 +75,9 @@ CREATE FUNCTION private.fattura_rpc_implementazioni(rpc regprocedure)RETURNS TAB
  ('public.annulla_pagamento_importata(uuid)','private.commercial_raw_rpc_1044690(uuid)',false),('public.annulla_pagamento_importata(uuid)','private.commercial_rls_rpc_1044690(uuid)',true),
  ('public.registra_bonifico_parlante(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)','private.commercial_raw_rpc_1025702(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)',false),
  ('public.registra_bonifico_parlante(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)','private.commercial_rls_rpc_1025702(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)',true)
+ ,('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)','private.commercial_raw_rpc_1186203(uuid,uuid,jsonb,text)',false),('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)','private.commercial_rls_rpc_1186203(uuid,uuid,jsonb,text)',true)
  )f(original,sig,restricted)WHERE rpc=f.original::regprocedure$$;
--- Exact production guard (md5 cac902138bf2d1e16545358fb64f848b) for the supplier reversal dispatcher.
+${bankSplit}-- Exact production guard (md5 cac902138bf2d1e16545358fb64f848b) for the supplier reversal dispatcher.
 CREATE FUNCTION public.commercial_guard_rpc_1377845(p_id uuid, p_richiesta uuid DEFAULT NULL::uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $function$ BEGIN  PERFORM private.commercial_rpc_assert_legacy(NULL::uuid,ARRAY[]::uuid[]||ARRAY[$1]::uuid[]||ARRAY[$2]::uuid[]);RETURN private.commercial_raw_rpc_1377845($1,$2); END $function$;
 -- Supplier reversal: the two native helpers come verbatim from their last migrations
 -- (blocca md5 1538296eeb43921fa77ba8bd8da0af03, tracciato md5 966ba384b71d6ee6b63475a71dfc984d);

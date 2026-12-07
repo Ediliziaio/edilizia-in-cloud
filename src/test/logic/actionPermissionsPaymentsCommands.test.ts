@@ -21,6 +21,11 @@ beforeAll(async()=>{db=await ledgerTestDatabase(authorizationPaymentsCommandsFix
 afterAll(async()=>{await db?.close();});
 describe('five finite native payment commands',()=>{
  it('loads the full fingerprinted receipt/cost command closure',async()=>{expect((await q("SELECT count(*)::int n FROM pg_proc WHERE proname IN('authorization_payments_receive','authorization_payments_reverse_receipt','authorization_payments_spend','authorization_payments_reverse_spend')")).rows).toEqual([{n:4}]);});
+ it('checks bank split confirmation inside both factory implementations, never in the dispatcher',async()=>{
+  const r=(await q("SELECT p.oid::regprocedure::text f,p.prosecdef d,strpos(p.prosrc,'authorization_payments_write_check(p_company,''can_manage_payments.5'')')>0 c FROM pg_proc p WHERE p.oid IN('private.commercial_raw_rpc_1186203(uuid,uuid,jsonb,text)'::regprocedure,'private.commercial_rls_rpc_1186203(uuid,uuid,jsonb,text)'::regprocedure,'public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)'::regprocedure)ORDER BY 1")).rows;
+  expect(r).toEqual([{f:'bank_conferma_ripartizione(uuid,uuid,jsonb,text)',d:false,c:false},{f:'private.commercial_raw_rpc_1186203(uuid,uuid,jsonb,text)',d:true,c:true},{f:'private.commercial_rls_rpc_1186203(uuid,uuid,jsonb,text)',d:false,c:true}]);
+  expect((await q("SELECT md5(prosrc)h FROM pg_proc WHERE oid='public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)'::regprocedure")).rows).toEqual([{h:'905c2cdc193a69b95691f3d0f9e81495'}]);
+ });
  it('registers a real imported receipt with its PN callback while manual PN is denied',async()=>{
   await db.exec('BEGIN');try{
    await q("INSERT INTO public.invoices(id,company_id,invoice_number,external_provider,document_type,status,total,paid_amount)VALUES($1,$2,'PAYMENT-NATIVE','xml_import','invoice','issued',100,0)",[I,A]);
