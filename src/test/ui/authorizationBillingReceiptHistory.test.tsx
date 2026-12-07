@@ -24,8 +24,12 @@ it('keeps deny1 on the original reader, whose server overlay checks native indep
  m.rpc.mockResolvedValue({data:null,error:{message:'Invoice receipt source unavailable'}});
  const fiscal=renderHook(()=>useIncassiFattura('fiscal-a'),{wrapper});await waitFor(()=>expect(fiscal.result.current.isError).toBe(true));expect(m.rpc).toHaveBeenCalledWith('incassi_fattura',{p_documento_id:'fiscal-a'});
 });
-it('propagates an invalid policy rejection and leaves money mutations on their native command',async()=>{
+it('propagates an invalid policy rejection; money reversals close until the policy is readable, then stay native',async()=>{
  m.invalid=true;m.rpc.mockResolvedValueOnce({data:null,error:{message:'Invoice receipt source unavailable'}});
  const fiscal=renderHook(()=>useIncassiFattura('fiscal-a'),{wrapper});await waitFor(()=>expect(fiscal.result.current.isError).toBe(true));expect(m.rpc).toHaveBeenCalledWith('authorization_billing_receipt_history',{c:'company-a',kind:'fiscal',source:'fiscal-a'});
- const reversal=renderHook(()=>useAnnullaIncasso(),{wrapper});await reversal.result.current.mutateAsync('receipt-a');expect(m.rpc).toHaveBeenCalledWith('storna_incasso_atomico',{p_company_id:'company-a',p_movimento_id:'receipt-a'});
+ // Le mutazioni di denaro sono del modulo Pagamenti: con una politica che non si
+ // sa leggere il client non tenta lo storno (chiude, non allarga), e il server resta
+ // comunque l'autorità. Con nessuna politica, invece, lo storno resta nativo.
+ const reversal=renderHook(()=>useAnnullaIncasso(),{wrapper});await expect(reversal.result.current.mutateAsync('receipt-a')).rejects.toThrow();expect(m.rpc).not.toHaveBeenCalledWith('storna_incasso_atomico',expect.anything());
+ m.invalid=false;const inherited=renderHook(()=>useAnnullaIncasso(),{wrapper});await inherited.result.current.mutateAsync('receipt-a');expect(m.rpc).toHaveBeenCalledWith('storna_incasso_atomico',{p_company_id:'company-a',p_movimento_id:'receipt-a'});
 });

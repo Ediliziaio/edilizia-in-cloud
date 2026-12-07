@@ -22,6 +22,9 @@ const ROTTE_PER_TUTTI = new Set([
   "abbonamento", "impostazioni", "silvio-ai", "chat", "attivita",
   // Si protegge da sola, scheda per scheda (src/lib/manodopera/schede.ts).
   "manodopera",
+  // Permessi delegati: l'elenco lo decide il server (authorization_organization →
+  // manageableUserIds); senza delega non c'è nessuno da gestire e niente da salvare.
+  "permessi-team/:userId?",
   // Solo rimandi: la pagina di arrivo ha il suo permesso.
   "commesse/:id", "commesse/:id/diario", "commesse/:id/modifica", "interventi/:id", "interventi/:id/chiudi",
   "fatturazione", "fatturazione/:id", "acquisti-da-fare",
