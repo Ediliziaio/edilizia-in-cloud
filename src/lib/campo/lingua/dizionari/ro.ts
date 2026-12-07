@@ -72097,5 +72097,12 @@ const dizionario: Dizionario = {
   "niente da confermare": "nimic de confirmat",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} identice cu alt rând nou: după ce acela e confirmat, apasă din nou «Selectează tot și propune».",
   "Incassi stimati": "Încasări estimate",
+  "Per lavorare ti mancano {cose}": "Ca să lucrezi îți lipsesc {cose}",
+  "Per partire: {fatti} di {totale} fatti": "Pentru început: {fatti} din {totale} făcute",
+  "dalla più alta": "de la cea mai mare",
+  "Costi principali degli ultimi 3 mesi": "Costurile principale din ultimele 3 luni",
+  "Costi principali": "Costuri principale",
+  "Nascondi «{titolo}»": "Ascunde «{titolo}»",
+  "cantiere non ancora avviato: la spesa finora non sono lavori": "șantier încă nepornit: cheltuiala de până acum nu sunt lucrări",
 };
 export default dizionario;

@@ -57,9 +57,14 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
   const righe = (Array.isArray(n.reale?.righe) ? n.reale!.righe : []).filter((r) => r.tipo === "costo");
   const delMese = righe.filter((r) => r.data?.startsWith(meseCorrente)).reduce((t, r) => t + r.importo, 0);
   const previstoMese = (Array.isArray(n.piano?.cassa?.previsto) ? n.piano!.cassa.previsto : []).find((m) => m.mese === meseCorrente)?.uscite ?? null;
-  const ultimi = [...righe]
-    .filter((r) => r.data && r.data < "9999")
-    .sort((a, b) => (b.data ?? "").localeCompare(a.data ?? ""))
+  // I costi che pesano degli ultimi tre mesi (07/12/2026): «gli ultimi quattro» erano quasi
+  // sempre bollette da 20 €, e la spesa vera non si vedeva. Senza costi recenti, i più alti di sempre.
+  const treMesiFa = (() => { const d = new Date(`${oggi}T00:00:00`); d.setMonth(d.getMonth() - 3); return d.toISOString().slice(0, 10); })();
+  const datati = righe.filter((r) => r.data && r.data < "9999");
+  const recenti = datati.filter((r) => r.data! >= treMesiFa);
+  const costiRecenti = recenti.length > 0;
+  const ultimi = [...(costiRecenti ? recenti : datati)]
+    .sort((a, b) => b.importo - a.importo || (b.data ?? "").localeCompare(a.data ?? ""))
     .slice(0, 4);
 
   return (
@@ -151,7 +156,7 @@ export function RiquadroCantiereOperazione({ riepilogo, puoModificare = false }:
 
         {/* Gli ultimi costi */}
         <div className="min-w-0 px-3 py-2.5 sm:px-4">
-          <h3 className="text-xs font-medium text-muted-foreground">{tr("Ultimi costi registrati")}</h3>
+          <h3 className="text-xs font-medium text-muted-foreground">{costiRecenti ? tr("Costi principali degli ultimi 3 mesi") : tr("Costi principali")}</h3>
           {!vedeCosti ? (
             <p className="mt-0.5 text-sm text-muted-foreground">{tr("Riservato")}</p>
           ) : ultimi.length === 0 ? (

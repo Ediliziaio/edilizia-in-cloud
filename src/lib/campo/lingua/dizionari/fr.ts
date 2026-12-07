@@ -71768,5 +71768,12 @@ const dizionario: Dizionario = {
   "niente da confermare": "rien à confirmer",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} identiques à une autre ligne nouvelle : une fois celle-ci confirmée, appuyez à nouveau sur «Tout sélectionner et proposer».",
   "Incassi stimati": "Encaissements estimés",
+  "Per lavorare ti mancano {cose}": "Pour travailler il te manque {cose}",
+  "Per partire: {fatti} di {totale} fatti": "Pour démarrer : {fatti} sur {totale} faits",
+  "dalla più alta": "de la plus élevée",
+  "Costi principali degli ultimi 3 mesi": "Principaux coûts des 3 derniers mois",
+  "Costi principali": "Principaux coûts",
+  "Nascondi «{titolo}»": "Masquer « {titolo} »",
+  "cantiere non ancora avviato: la spesa finora non sono lavori": "chantier pas encore démarré : la dépense jusqu'ici n'est pas des travaux",
 };
 export default dizionario;

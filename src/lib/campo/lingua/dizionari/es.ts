@@ -71768,5 +71768,12 @@ const dizionario: Dizionario = {
   "niente da confermare": "nada que confirmar",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} iguales a otra fila nueva: confirmada esa, vuelve a pulsar «Seleccionar todas y proponer».",
   "Incassi stimati": "Cobros estimados",
+  "Per lavorare ti mancano {cose}": "Para trabajar te faltan {cose}",
+  "Per partire: {fatti} di {totale} fatti": "Para empezar: {fatti} de {totale} hechos",
+  "dalla più alta": "de la más alta",
+  "Costi principali degli ultimi 3 mesi": "Costes principales de los últimos 3 meses",
+  "Costi principali": "Costes principales",
+  "Nascondi «{titolo}»": "Ocultar «{titolo}»",
+  "cantiere non ancora avviato: la spesa finora non sono lavori": "obra aún no iniciada: el gasto hasta ahora no son trabajos",
 };
 export default dizionario;

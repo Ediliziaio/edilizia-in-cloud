@@ -1,6 +1,7 @@
 import { ArrowRight, Check, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaDaFare } from "./RigaDaFare";
 
 export interface PassoOperazione {
   id: "unita" | "calendario" | "stime" | "approva" | "fonti";
@@ -11,11 +12,23 @@ export interface PassoOperazione {
   azione?: { etichetta: string; apri: () => void };
 }
 
-export function CompletaOperazione({ passi, telefono }: { passi: PassoOperazione[]; telefono: boolean }) {
+export function CompletaOperazione({ passi, telefono, inLista = false }: {
+  passi: PassoOperazione[]; telefono: boolean;
+  /** Dentro la lista «Da fare» della Panoramica: solo le righe, senza un titolo proprio. */
+  inLista?: boolean;
+}) {
   const t = useT();
   const daFare = passi.filter(p => !p.fatto);
   if (!daFare.length) return null;
   const completati = passi.filter(p => p.fatto);
+  if (inLista) {
+    return <div className="divide-y">
+      {daFare.map((passo, indice) => (
+        <RigaDaFare key={passo.id} titolo={passo.titolo} testo={passo.testo} prima={indice === 0}
+          azioni={passo.azione && !telefono ? [{ etichetta: passo.azione.etichetta, apri: passo.azione.apri }] : []} />
+      ))}
+    </div>;
+  }
 
   return (
     <section aria-labelledby="completa-operazione" className="generale-panel overflow-hidden">

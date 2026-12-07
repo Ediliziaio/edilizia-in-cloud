@@ -3,8 +3,6 @@
 // resta qualcosa da fare; si può nascondere (vale per chi guarda, su questo dispositivo).
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowRight, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useDatiContratto } from "@/hooks/useGeneraleContratto";
 import { useFontiGenerale } from "@/hooks/useGeneraleInvestitori";
 import { useVersioniPiano, useVociPiano } from "@/hooks/useGeneralePiano";
@@ -12,6 +10,7 @@ import { DEFINIZIONI_MODELLI, type RiepilogoGenerale } from "@/lib/orders/commes
 import { valoreContratto } from "@/lib/orders/generali/contratto";
 import { passiPerPartire, perPartireServe, type IdPasso } from "@/lib/orders/generali/perPartire";
 import { datiMancanti } from "@/lib/orders/generali/datiOperazione";
+import { RigaDaFare } from "@/components/orders/generali/design/RigaDaFare";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const chiaveNascosta = (id: string) => `generale-per-partire-nascosta:${id}`;
@@ -71,25 +70,15 @@ export function PerPartire({ riepilogo, nuovaFiglia }: { riepilogo: RiepilogoGen
     setNascosta(true);
   };
 
-  const prossimo = passi.find((p) => !p.fatto)?.id;
+  // Righe come il resto di «Da fare» (07/12/2026): prima erano pulsanti su un fondo tratteggiato.
   return (
-    <section aria-labelledby="per-partire-titolo" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed bg-muted/30 px-3 py-2">
-      <h2 id="per-partire-titolo" className="text-sm font-semibold">
-        {t("Per partire")} <span className="font-normal text-muted-foreground">{t("{fatti} di {totale}", { fatti: passi.filter((p) => p.fatto).length, totale: passi.length })}</span>
-      </h2>
-      <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-        {passi.filter(p => !p.fatto).map(p => (
-          <li key={p.id}>
-            <Button type="button" size="sm" variant={p.id === prossimo ? "default" : "ghost"} className="h-7 px-2 text-xs" onClick={testi[p.id].azione}>
-              {testi[p.id].titolo}
-              {p.id === prossimo && <ArrowRight className="ml-1 size-3" aria-hidden="true" />}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={nascondi} aria-label={t("Nascondi «Per partire»")}>
-        <X className="h-3.5 w-3.5" />
-      </Button>
-    </section>
+    <div className="divide-y">
+      {passi.filter(p => !p.fatto).map((p, indice) => (
+        <RigaDaFare key={p.id} titolo={testi[p.id].titolo}
+          testo={indice === 0 ? t("Per partire: {fatti} di {totale} fatti", { fatti: passi.filter((x) => x.fatto).length, totale: passi.length }) : undefined}
+          azioni={[{ etichetta: t("Apri"), apri: testi[p.id].azione }]}
+          onNascondi={indice === 0 ? nascondi : undefined} />
+      ))}
+    </div>
   );
 }

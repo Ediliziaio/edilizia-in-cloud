@@ -71767,5 +71767,12 @@ const dizionario: Dizionario = {
   "niente da confermare": "مفيش حاجة تتأكد",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} زي سطر جديد تاني: بعد ما يتأكد، دوس تاني «اختار الكل واقترح».",
   "Incassi stimati": "التحصيلات المتوقعة",
+  "Per lavorare ti mancano {cose}": "عشان تشتغل ناقصك {cose}",
+  "Per partire: {fatti} di {totale} fatti": "عشان تبدأ: {fatti} من {totale} خلصوا",
+  "dalla più alta": "من الأعلى",
+  "Costi principali degli ultimi 3 mesi": "أهم التكاليف في آخر 3 شهور",
+  "Costi principali": "أهم التكاليف",
+  "Nascondi «{titolo}»": "اخفي «{titolo}»",
+  "cantiere non ancora avviato: la spesa finora non sono lavori": "الموقع لسه ما بدأش: المصروف لحد دلوقتي مش شغل",
 };
 export default dizionario;

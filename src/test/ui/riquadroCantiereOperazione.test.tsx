@@ -115,13 +115,16 @@ describe("il cantiere in Panoramica", () => {
     expect(screen.getByTestId("indirizzo")).toHaveTextContent("vista-cantiere=cronoprogramma");
   });
 
-  it("le uscite del mese contro il previsto, in rosso se sopra; gli ultimi costi per data", async () => {
+  it("le uscite del mese contro il previsto, in rosso se sopra; i costi più alti degli ultimi 3 mesi", async () => {
     m.fasi = [];
     disegna();
     expect(await screen.findByText("2.000 €")).toBeInTheDocument();
     expect(screen.getByText("registrate su 1.500 € previste dal piano")).toHaveClass("text-destructive");
+    // Per importo, non per data (07/12/2026): «gli ultimi» erano bollette da 20 €.
+    expect(screen.getByText("Costi principali degli ultimi 3 mesi")).toBeInTheDocument();
     const voci = screen.getAllByRole("listitem").map((li) => li.textContent);
-    expect(voci[0]).toContain("Wuerth");
-    expect(voci[2]).toContain("ANIMA HOME");
+    expect(voci[0]).toContain("ANIMA HOME");
+    expect(voci[1]).toContain("Wuerth");
+    expect(voci[2]).toContain("EDILCENTRO");
   });
 });

@@ -71769,5 +71769,12 @@ const dizionario: Dizionario = {
   "niente da confermare": "nothing to confirm",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} same as another new row: once that is confirmed, press «Select all and suggest» again.",
   "Incassi stimati": "Estimated receipts",
+  "Per lavorare ti mancano {cose}": "To work you still need {cose}",
+  "Per partire: {fatti} di {totale} fatti": "To start: {fatti} of {totale} done",
+  "dalla più alta": "highest first",
+  "Costi principali degli ultimi 3 mesi": "Main costs of the last 3 months",
+  "Costi principali": "Main costs",
+  "Nascondi «{titolo}»": "Hide \"{titolo}\"",
+  "cantiere non ancora avviato: la spesa finora non sono lavori": "site not started yet: spending so far is not construction work",
 };
 export default dizionario;

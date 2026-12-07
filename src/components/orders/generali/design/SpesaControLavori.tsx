@@ -21,14 +21,21 @@ interface Props {
   fasi?: number;
   budgetParziale?: boolean;
   budgetInBozza?: boolean;
+  /**
+   * Fasi di cantiere avviate. Con fasi ma nessuna avviata, la spesa di adesso è acquisto,
+   * progettisti e utenze: confrontarla coi lavori darebbe «la spesa corre 39% più dei lavori»,
+   * un allarme falso (07/12/2026, Via Callimaco 28).
+   */
+  avviate?: number;
 }
 
-export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParziale, budgetInBozza }: Props) {
+export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParziale, budgetInBozza, avviate }: Props) {
   const t = useT();
   const spesoPct = budget > 0 ? (speso / budget) * 100 : 0;
   const resta = budget - speso;
   // Lo scarto fra i due: spendere più di quanto si costruisce è il segnale da dare.
-  const scarto = avanzamento !== null ? spesoPct - avanzamento : null;
+  const nonPartito = avviate === 0 && (fasi ?? 0) > 0;
+  const scarto = avanzamento !== null && !nonPartito ? spesoPct - avanzamento : null;
   const inAnticipoSullaSpesa = scarto !== null && scarto > 5;
 
   return (
@@ -49,7 +56,9 @@ export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParz
             valore={pct(avanzamento)}
             percento={avanzamento}
             tono="bg-sky-400"
-            nota={scarto === null
+            nota={nonPartito
+              ? t("cantiere non ancora avviato: la spesa finora non sono lavori")
+              : scarto === null
               ? undefined
               : inAnticipoSullaSpesa
                 ? t("la spesa corre {perc} più dei lavori", { perc: pct(scarto) })

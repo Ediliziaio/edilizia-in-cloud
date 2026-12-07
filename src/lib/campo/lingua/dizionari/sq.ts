@@ -72077,5 +72077,12 @@ const dizionario: Dizionario = {
   "niente da confermare": "asgjë për të konfirmuar",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} njësoj si një rresht tjetër i ri: pasi të konfirmohet ai, shtyp përsëri «Zgjidh të gjitha dhe propozo».",
   "Incassi stimati": "Arkëtime të vlerësuara",
+  "Per lavorare ti mancano {cose}": "Për të punuar të mungojnë {cose}",
+  "Per partire: {fatti} di {totale} fatti": "Për të nisur: {fatti} nga {totale} të bëra",
+  "dalla più alta": "nga më e larta",
+  "Costi principali degli ultimi 3 mesi": "Kostot kryesore të 3 muajve të fundit",
+  "Costi principali": "Kostot kryesore",
+  "Nascondi «{titolo}»": "Fshih «{titolo}»",
+  "cantiere non ancora avviato: la spesa finora non sono lavori": "kantieri ende pa nisur: shpenzimi deri tani nuk janë punime",
 };
 export default dizionario;

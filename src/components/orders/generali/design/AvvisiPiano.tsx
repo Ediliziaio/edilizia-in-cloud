@@ -16,11 +16,14 @@ export function AvvisiPiano({
   riepilogo,
   dalPiano = null,
   puoModificare = false,
+  inLista = false,
 }: {
   riepilogo: RiepilogoGenerale;
   /** Le unità che il piano elenca e non sono ancora state create (useUnitaDalPiano). */
   dalPiano?: UnitaDalPiano | null;
   puoModificare?: boolean;
+  /** Dentro la lista «Da fare»: i passi come righe, senza il titolo «Completa l'operazione». */
+  inLista?: boolean;
 }) {
   const n = useGeneralePianoNumeri(riepilogo);
   // Il quinto passo: da dove arrivano i soldi (era in «Per partire», che col piano non compare più).
@@ -114,7 +117,7 @@ export function AvvisiPiano({
   if (!passi.length && !avvisi.length) return null;
   return (
     <>
-      {passi.length > 0 && <CompletaOperazione passi={passi} telefono={telefono} />}
+      {passi.length > 0 && <CompletaOperazione passi={passi} telefono={telefono} inLista={inLista} />}
       {avvisi.length > 0 && (
         <div className="generale-plan-attention">
           <AlertTriangle aria-hidden="true" />
