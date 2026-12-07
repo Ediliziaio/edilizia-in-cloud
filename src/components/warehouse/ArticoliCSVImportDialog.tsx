@@ -24,12 +24,12 @@ import { useToast } from "@/hooks/use-toast";
 import { numeroImportazioneMagazzino } from "@/lib/magazzino/numeriImportazione";
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
 import { useWarehouseOperation, useWarehouseProtocol } from "@/hooks/warehouse/useWarehouseOperations";
-import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
 import {
   Upload, FileSpreadsheet, CheckCircle2, AlertCircle, XCircle, Loader2,
 } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 
 interface Props {
   trigger?: React.ReactNode;
@@ -84,7 +84,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
   const { effectiveCompany } = useAuth();
   const protocol = useWarehouseProtocol(effectiveCompany?.id);
   const atomic = useWarehouseOperation("import");
-  const permissions = usePermissions();
+  const magazzino = useMagazzinoAuthorization();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = (value: boolean) => { setInternalOpen(value); onOpenChange?.(value); };
@@ -227,7 +227,7 @@ export function ArticoliCSVImportDialog({ trigger, warehouseId = null, onComplet
 
   const importMutation = useMutation({
     mutationFn: async () => {
-      if (permissions.isLoading || !permissions.canEditWarehouse) throw new Error("Non hai il permesso di modificare il magazzino.");
+      if (!magazzino.catalogo) throw new Error("Non hai il permesso di modificare il magazzino.");
       const validRows = rows.filter((r) => r.valid);
       // L'azienda è quella della schermata, come il magazzino scelto: chiederla al
       // server (get_my_company_id) metteva gli articoli sull'azienda aperta da

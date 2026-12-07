@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useWarehouses } from '@/hooks/useWarehouses';
 import { useAuth } from '@/contexts/AuthContext';
-import { usePermissions } from '@/hooks/usePermissions';
 import { supabase } from '@/integrations/supabase/client';
 import { warehouseRpc, movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
 import { useWarehouseOperation, useWarehouseProtocol } from '@/hooks/warehouse/useWarehouseOperations';
@@ -17,6 +16,7 @@ import { leggiQuantitaMovimento, formattaQuantitaMovimento as fmt } from '@/lib/
 import { unitaConsumoConfrontabile } from '@/lib/distinta/consumiMateriali';
 import { toast } from 'sonner';
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 
 interface Row {key:string;stockId:string;quantity:string;serials:string[]}
 interface Stock {id:string;name:string;quantity:number;quantity_available:number;unita_misura:string|null;tracking_mode:string}
@@ -27,8 +27,8 @@ export function WarehouseTransferPanel(props:{open:boolean;onOpenChange:(value:b
 }
 function TransferSession({onOpenChange}:{onOpenChange:(value:boolean)=>void}) {
   const tr = useT();
- const {effectiveCompany}=useAuth();const companyId=effectiveCompany?.id;const permissions=usePermissions();
- const canWrite=!permissions.isLoading&&permissions.canEditWarehouse;const {warehouses}=useWarehouses();
+ const {effectiveCompany}=useAuth();const companyId=effectiveCompany?.id;
+ const magazzino=useMagazzinoAuthorization();const canWrite=magazzino.trasferimento;const {warehouses}=useWarehouses();
  const protocol=useWarehouseProtocol(companyId);const v3=!!protocol.data?.atomic_transfers;
  const [from,setFrom]=useState('');const [to,setTo]=useState('');const [date,setDate]=useState(new Date().toLocaleDateString('en-CA'));
  const [notes,setNotes]=useState('');const [rows,setRows]=useState<Row[]>([]);const [review,setReview]=useState(false);const [historyOpen,setHistoryOpen]=useState(false);

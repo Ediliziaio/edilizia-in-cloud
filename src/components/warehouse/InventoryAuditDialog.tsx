@@ -4,7 +4,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/contexts/AuthContext';
 import { useInventoryPreview, useInventoryHistory, useWarehouseOperation, type InventorySnapshot, type InventoryCount } from '@/hooks/warehouse/useWarehouseOperations';
 import { formattaQuantitaMovimento as fmt, leggiQuantitaNonNegativa } from '@/lib/magazzino/quantitaMovimento';
@@ -13,13 +12,14 @@ import { movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 interface Props {open:boolean;onOpenChange:(open:boolean)=>void;stockItem:{id:string;name:string;quantity:number}|null;companyId:string;warehouseName?:string}
 export default function InventoryAuditDialog(props:Props) {
  return props.open&&props.stockItem?<InventorySession key={`${props.companyId}:${props.stockItem.id}`} {...props} stockItem={props.stockItem}/>:null;
 }
 function InventorySession({onOpenChange,stockItem,companyId,warehouseName}:Props & {stockItem:NonNullable<Props['stockItem']>}) {
   const t = useT();
- const permissions=usePermissions();const {user}=useAuth();const canWrite=!permissions.isLoading&&permissions.canEditWarehouse;
+ const {user}=useAuth();const magazzino=useMagazzinoAuthorization();const canWrite=magazzino.rettifica;
  const {protocol,snapshot}=useInventoryPreview(companyId,stockItem.id,true);const history=useInventoryHistory(companyId,stockItem.id,true);
  const [actual,setActual]=useState('');const [notes,setNotes]=useState('');const [checked,setChecked]=useState<string[]|null>(null);
  const [review,setReview]=useState<InventorySnapshot|null>(null);const [apply,setApply]=useState<InventoryCount|null>(null);const [error,setError]=useState<string|null>(null);

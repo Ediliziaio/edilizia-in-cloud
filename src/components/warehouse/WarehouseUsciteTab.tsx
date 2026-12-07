@@ -8,7 +8,6 @@
  * il secondo passo non lo ricordava nessuno.
  */
 import { useMemo, useState } from "react";
-import { usePermissions } from "@/hooks/usePermissions";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpFromLine, FileText, User, HardHat, PencilLine, ExternalLink, Truck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -20,6 +19,7 @@ import { CreaDdtDaUscitaDialog } from "@/components/warehouse/CreaDdtDaUscitaDia
 import { destinatarioLabel, uscitaPerDdt, type UscitaPerDdt } from "@/lib/magazzino/usciteDdt";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 
 type Filtro = "tutte" | "senza_ddt" | "con_ddt";
 
@@ -34,8 +34,8 @@ const TIPO_ICON = { cliente: User, cantiere: HardHat, libero: PencilLine } as co
 export function WarehouseUsciteTab({ warehouseFilter, readOnly = false }: { warehouseFilter: string | null; readOnly?: boolean }) {
   const t = useT();
   const navigate = useNavigate();
-  const permissions = usePermissions();
-  const canWrite = !readOnly && !permissions.isLoading && permissions.canEditWarehouse;
+  const magazzino = useMagazzinoAuthorization();
+  const canWrite = !readOnly && magazzino.scarico;
   const { data: uscite = [], isLoading, isError, refetch } = useWarehouseUscite(warehouseFilter);
   const [search, setSearch] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("tutte");

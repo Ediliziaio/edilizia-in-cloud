@@ -61,6 +61,7 @@ import {
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMovementBalances } from "@/hooks/warehouse/useMovementBalances";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import type { StockItem } from "@/types/warehouse";
 import { rigaMovimentoIniziale } from "@/lib/magazzino/righeMovimento";
 import { useBatchCarico } from "@/hooks/warehouse/useBatchCarico";
@@ -117,7 +118,8 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
-  const canWrite = !permissions.isLoading && permissions.canEditWarehouse;
+  const magazzino = useMagazzinoAuthorization();
+  const canWrite = magazzino.carico;
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   const queryClient = useQueryClient();
   // BUG FIX (mobile UX): useWarehouses(true) faceva INNER JOIN con

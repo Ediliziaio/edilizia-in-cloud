@@ -51,9 +51,9 @@ import {
   PencilLine,
   PackageCheck,
 } from "lucide-react";
-import { usePermissions } from "@/hooks/usePermissions";
 import { warehouseCapabilities } from "@/lib/magazzino/protocolloMovimenti";
 import { movementAvailabilityError, useMovementAvailability } from "@/hooks/warehouse/useMovementAvailability";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import { MovementReviewDialog } from "./MovementReviewDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -141,8 +141,8 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const register = useRegisterUscita();
-  const permissions = usePermissions();
-  const canWrite = !permissions.isLoading && permissions.canEditWarehouse;
+  const magazzino = useMagazzinoAuthorization();
+  const canWrite = magazzino.scarico;
   const commitInFlight = useRef(false);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [submitting, setSubmitting] = useState(false);
