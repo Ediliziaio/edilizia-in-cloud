@@ -15,8 +15,8 @@ declare
  b_nuovo text := 'v_oi:=precedente.order_item_id;v_stock:=precedente.stock_item_id;if v_dest=''magazzino'' then v_order:=precedente.order_id; end if;';
 begin
  foreach f in array array[
-   to_regprocedure('private.commercial_raw_rpc_1162442(uuid,uuid,jsonb)'),
-   to_regprocedure('private.commercial_rls_rpc_1162442(uuid,uuid,jsonb)')] loop
+   to_regprocedure(format('private.commercial_raw_rpc_%s(uuid,uuid,jsonb)', 'public.ddt_conferma_consegna(uuid,uuid,jsonb)'::regprocedure::oid)),
+   to_regprocedure(format('private.commercial_rls_rpc_%s(uuid,uuid,jsonb)', 'public.ddt_conferma_consegna(uuid,uuid,jsonb)'::regprocedure::oid))] loop
   if f is null then raise exception 'Conferma della consegna mancante' using errcode = '55000'; end if;
   select * into strict prima from pg_proc where oid = f;
   definizione := pg_get_functiondef(f);
