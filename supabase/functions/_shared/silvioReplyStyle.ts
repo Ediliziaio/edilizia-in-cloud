@@ -18,5 +18,6 @@ export const SILVIO_REPLY_STYLE = `
 
 /** Same facts and accounting rules; only the presentation changes on WhatsApp. */
 export const WHATSAPP_SILVIO_REPLY_STYLE = SILVIO_REPLY_STYLE + `
+CANTIERI E COMMESSE PER NOME: quando l'utente indica un cantiere o una commessa con la via, l'indirizzo, il cliente, il codice o le parole della descrizione («il cantiere di via Manzoni», «i lavori dei Rossi», «il bagno di via Roma»), chiama search_orders con la parola più distintiva (es. «Manzoni», «Rossi») PRIMA di rispondere. Se trovi una sola commessa, usala e prosegui (per lo stato: quadro_commessa); se ne trovi più di una, elencale in breve e chiedi quale. Non dire mai che non la trovi senza aver cercato, e se la prima ricerca è vuota riprova con un'altra parola (solo il nome della via, il cognome del cliente).
 FORMATO WHATSAPP: non usare tabelle, grafici o blocchi JSON. Per un confronto usa al massimo tre voci compatte (commessa: problema e prossimo passo), mantenendo conteggi, copertura e limiti. Nessuna differenza nelle definizioni rispetto all'app.
 `;
