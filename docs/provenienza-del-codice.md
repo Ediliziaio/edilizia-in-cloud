@@ -86,7 +86,7 @@ un perito lancia mostrano l'identità canonica.
 
 ```
 $ git shortlog -sne 161d058c1
-  9950  Florin Andrejchuk <f.andriciuc@overthemol.com>
+  9950  Florin Andrejchuk <flo.andriciuc@gmail.com>
   6345  gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
    252  Claude <noreply@anthropic.com>
     98  Codex <codex@openai.com>
@@ -151,6 +151,48 @@ la discrepanza invece di risolverla. La discrepanza si risolve dichiarandola.
 
 La clausola di equivalenza sta nella bozza A di
 [`perizia/dichiarazione-titolarita.md`](perizia/dichiarazione-titolarita.md).
+
+## L'indirizzo dell'autore: perché il canonico è quello personale
+
+Dal 07/12/2026 l'identità canonica del `.mailmap` è
+**`flo.andriciuc@gmail.com`**, l'indirizzo personale dell'autore, e non
+`f.andriciuc@overthemol.com`, che è su un dominio aziendale. Il cambio è di una
+riga, ma la ragione va in perizia.
+
+**Il motivo.** L'articolo 12-bis della legge 633/1941 assegna al datore di
+lavoro i diritti economici sul software creato dal dipendente nell'esecuzione
+delle proprie mansioni. Un perito che vede 3.493 revisioni firmate da un
+indirizzo `@` di un'azienda si fa, legittimamente, la domanda: *questo software
+è nato dentro quell'azienda?* Se la risposta resta implicita, il dubbio resta
+nella relazione. Qui la risposta è no, e si dichiara: l'indirizzo era soltanto
+l'indirizzo di posta con cui era configurato il programma Git e con cui è
+registrato l'account GitHub `venditaedile`, non il contesto in cui l'opera è
+stata creata. La clausola è il punto 6 della bozza A.
+
+**Perché proprio quello personale.** Non è una scelta di comodo: è l'indirizzo
+che **nel prodotto stesso identifica il titolare della piattaforma**. Le
+migrazioni che definiscono il super amministratore lo nominano per esteso
+(`20260418000003_revoke_bogus_super_admin_roles`,
+`20260916000041_restore_flo_super_admin`), ed è il destinatario degli avvisi di
+errore di sistema. Il titolare del software e il titolare dell'installazione di
+produzione risultano così la stessa identità, verificabile in due posti
+indipendenti.
+
+**Che cosa il `.mailmap` non cambia, e va saputo.** I 3.493 commit conservano
+nei dati grezzi l'indirizzo aziendale: il `.mailmap` agisce in lettura, non
+riscrive. Quello che chiude la questione è la dichiarazione, non il file. Restano
+inoltre legati a quell'indirizzo:
+
+- l'**account GitHub `venditaedile`**, con cui sono stati fatti quei commit: va
+  deciso cosa farne quando il repository passerà all'organizzazione della
+  società (Blocco E del piano);
+- la riga `Founder: Florin Andriciuc (overthemol.com)` nelle istruzioni di
+  `supabase/functions/silvio-admin-chat/index.ts`, che è testo di prompt e si
+  aggiorna quando si vuole.
+
+(Negli altri due punti in cui `overthemol.com` compare nel codice —
+`dominiGratuiti.test.ts` e `outreachBounce.test.ts` — è solo un dominio di
+esempio dentro un test.)
 
 ## Strumenti usati, e quando
 

@@ -55,6 +55,7 @@ il deposito.
 | Dichiarazione: libero da pegni, licenze esclusive, contenziosi | **bozza pronta** | tu firmi, il legale controlla |
 | Titolarità dell'output degli strumenti AI | ✅ **fatto**: clausole verificate e piani commerciali accertati, `docs/perizia/titolarita-output-strumenti-ai.md` | restano i tre PDF delle condizioni e le fatture dei due abbonamenti |
 | Il nome: «Andrejchuk» sui documenti, «Andriciuc» negli strumenti | ✅ **dichiarato**: equivalenza nella bozza A, tabella in `docs/provenienza-del-codice.md` | sul Mod. 349 va la grafia del documento |
+| L'opera è della persona, non di un'azienda (art. 12-bis) | **dichiarazione pronta** (bozza A, punto 6): identità canonica portata sull'email personale | serve la liberatoria di Over the Mol, se è una società |
 | Un solo autore nella cronologia Git | ✅ **fatto** il 07/12/2026: file `.mailmap`, 18 identità → 5, 9.950 revisioni sotto il tuo nome | fatto |
 | Marchi e domini collegati | **da completare** | solo tu |
 
@@ -98,7 +99,20 @@ la forma giuridica la mette il legale.
    società? Il conferimento del software **non li porta con sé** se non sono
    nominati nell'atto.
 3. Gli **account sviluppatore** Apple e Google, e i ventidue servizi esterni:
-   intestati a chi, pagati da chi?
+   intestati a chi, pagati da chi? Si aggiunge l'account GitHub `venditaedile`,
+   registrato su `f.andriciuc@overthemol.com`, con cui sono stati fatti 3.493
+   commit.
+3-bis. **Che cos'è «Over the Mol» rispetto a te?** Una tua società, una ditta
+   individuale, o un soggetto di cui non sei l'unico titolare? La domanda non è
+   oziosa: l'art. 12-bis della legge sul diritto d'autore assegna al datore di
+   lavoro i diritti economici sul software scritto dal dipendente nelle proprie
+   mansioni, e 3.493 revisioni portano un indirizzo di quel dominio. La
+   dichiarazione che l'opera non è nata lì è pronta (bozza A, punto 6), e
+   l'identità canonica della cronologia è stata portata sull'indirizzo
+   personale. **Ma se Over the Mol è una società, chiedile una dichiarazione
+   liberatoria**: due righe in cui dichiara di non avere alcun diritto sul
+   programma. Costa nulla adesso, e toglie dal tavolo l'unica obiezione
+   strutturale che un perito potrebbe muovere alla titolarità.
 4. Ci sono **finanziamenti pubblici, contributi o crediti d'imposta** sul
    software? Cambiano il quadro e vanno dichiarati.
 5. I tre clienti con **piano negoziato** hanno un contratto firmato? Se sì sono

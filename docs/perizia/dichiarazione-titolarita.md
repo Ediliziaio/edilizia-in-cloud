@@ -48,15 +48,27 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    un'unica identità**, senza che la cronologia sia stata modificata;
 > 5. che il proprio cognome compare, negli strumenti tecnici utilizzati per lo
 >    sviluppo, anche nella traslitterazione **«Andriciuc»** — in particolare
->    negli indirizzi di posta elettronica `f.andriciuc@overthemol.com` e
->    `florinandriciuc@…`, nel profilo della piattaforma GitHub e nelle firme
->    degli articoli pubblicati sul sito del programma — e che **tale
->    traslitterazione identifica il sottoscritto medesimo** e non un soggetto
->    diverso;
-> 6. che non esistono e non sono mai esistiti rapporti di lavoro, di appalto, di
+>    negli indirizzi di posta elettronica `flo.andriciuc@gmail.com`,
+>    `f.andriciuc@overthemol.com` e `florinandriciuc@…`, nel profilo della
+>    piattaforma GitHub e nelle firme degli articoli pubblicati sul sito del
+>    programma — e che **tale traslitterazione identifica il sottoscritto
+>    medesimo** e non un soggetto diverso;
+> 6. che il programma **non è stato creato nell'esecuzione di mansioni derivanti
+>    da un rapporto di lavoro subordinato, né in esecuzione di un contratto
+>    d'opera o di appalto** conferito da terzi, e che pertanto non si applica
+>    l'articolo 12-bis della legge 22 aprile 1941 n. 633; in particolare
+>    l'indirizzo di posta elettronica `f.andriciuc@overthemol.com`, che compare
+>    in 3.493 revisioni della cronologia Git, era unicamente l'indirizzo con cui
+>    risultavano configurati il programma Git e l'account della piattaforma
+>    GitHub utilizzati dal sottoscritto, e **non indica che l'opera sia stata
+>    realizzata nell'ambito dell'attività di ⟨Over the Mol / denominazione
+>    esatta⟩ né per conto di essa**; ⟨se tale soggetto è una società del
+>    sottoscritto o di cui il sottoscritto è socio, allegare la dichiarazione
+>    liberatoria della società: costa nulla e chiude la questione⟩;
+> 7. che non esistono e non sono mai esistiti rapporti di lavoro, di appalto, di
 >    collaborazione o di consulenza aventi per oggetto la scrittura di parti del
 >    programma, e che pertanto **non vi sono diritti di terzi da acquisire**;
-> 7. di essere titolare esclusivo di tutti i diritti di utilizzazione economica
+> 8. di essere titolare esclusivo di tutti i diritti di utilizzazione economica
 >    sul programma, ai sensi degli articoli 12-bis e 64-bis e seguenti della legge
 >    22 aprile 1941 n. 633.
 
