@@ -95,7 +95,9 @@ describe("HTML", () => {
   it("importi, eccedenza nel quinto e scissione dei pagamenti", () => {
     const h = htmlLettera(l, n, azienda, { splitPayment: true });
     expect(h).toContain("85.000,00 €");
-    expect(h).toContain("Disponibilità residua del contratto");
+    expect(h).toContain("Disponibilità residua prima della presente contabilità");
+    // Con l'eccedenza il residuo dopo sarebbe negativo: non si scrive.
+    expect(h).not.toContain("Disponibilità residua dopo");
     expect(h).toContain("2.500,00 €");
     expect(h).toContain("rientra nel quinto d'obbligo");
     expect(h).toContain("− 100,00 €");
@@ -170,13 +172,23 @@ describe("committente privato e SAL in bozza", () => {
   });
 });
 
+describe("residuo dopo il SAL", () => {
+  it("se il SAL ci sta, la lettera dice anche quanto resta dopo", () => {
+    const s1 = sal({ lordo: 919.09, netto: 914.49, ritenuta: 4.6 });
+    const l1 = letteraPredefinita({ sal: s1, contratto, commessa, azienda, oggi: "2026-12-07" });
+    const h = htmlLettera(l1, numeriLettera(s1, 57000, 0), azienda, {});
+    expect(h).toContain("Disponibilità residua dopo la presente contabilità");
+    expect(h).toContain("56.080,91 €");
+  });
+});
+
 describe("destinatario", () => {
   const scheda = { nome: "Edil Costruzioni Rossi S.r.l.", indirizzo: "Via Manzoni 45", cittaRiga: "20121 Milano (MI)" };
   it("commessa senza nome del cliente: nome e indirizzo dalla scheda", () => {
     expect(destinatarioPredefinito({ cliente: null }, scheda)).toBe("Spett.le\nEdil Costruzioni Rossi S.r.l.\nVia Manzoni 45\n20121 Milano (MI)");
   });
   it("il nome scritto sulla commessa vince", () => {
-    expect(destinatarioPredefinito({ cliente: "Comune di Brescia" }, null)).toBe("Spett.le\nComune di Brescia");
+    expect(destinatarioPredefinito({ cliente: "Comune di Esempio" }, null)).toBe("Spett.le\nComune di Esempio");
   });
   it("senza nome da nessuna parte resta «Spett.le», senza un indirizzo orfano", () => {
     expect(destinatarioPredefinito({ cliente: " " }, { nome: null, indirizzo: "Via X 1", cittaRiga: null })).toBe("Spett.le");

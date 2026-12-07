@@ -71977,5 +71977,10 @@ const dizionario: Dizionario = {
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "The letter that goes with the report to the client: text, subject and signature",
   "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "I can't prepare the letter: the job details can't be read. Try again.",
   "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "The progress report is still a draft: if you change it, the amounts in the letter change too. Send it after issuing the report.",
+  "Bozza SAL aggiornata.": "Progress report draft updated.",
+  "Modifica la bozza del SAL n. {n}": "Edit the draft of progress report no. {n}",
+  "Bozza non aggiornata: {errore}": "Draft not updated: {errore}",
+  "Il certificato di prima è rimasto: toglilo dalla scheda del SAL.": "The previous certificate is still there: remove it from the progress report card.",
+  "Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato": "Reopens the draft in the form: items, percentages, notes, instalment and certificate",
 };
 export default dizionario;

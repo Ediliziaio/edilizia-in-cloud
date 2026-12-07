@@ -171961,6 +171961,15 @@ export type Database = {
         Args: { p_area: string }
         Returns: string
       }
+      sal_bozza_aggiorna: {
+        Args: {
+          p_installment_id: string
+          p_note: string
+          p_sal_id: string
+          p_voci: Json
+        }
+        Returns: number
+      }
       sal_matura: {
         Args: { p_regola: string; p_stato: string }
         Returns: boolean

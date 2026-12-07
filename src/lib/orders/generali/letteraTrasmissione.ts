@@ -301,8 +301,10 @@ export function htmlLettera(l: LetteraTrasmissione, n: NumeriLettera, azienda: A
     quadro = `<h2>Quadro economico del contratto</h2><table class="importi">${[
       riga("Importo contrattuale", esc(euroLettera(n.contratto))),
       riga("Contabilità precedenti", esc(euroLettera(n.precedenti))),
-      riga("Disponibilità residua del contratto", esc(euroLettera(n.residuo ?? 0))),
+      riga("Disponibilità residua prima della presente contabilità", esc(euroLettera(n.residuo ?? 0))),
       riga("Importo della presente contabilità", esc(euroLettera(n.presente)), true),
+      // Quanto resta dopo questo SAL: senza, chi legge confonde il residuo di prima con quello di adesso.
+      ...(n.eccedenza > 0 ? [] : [riga("Disponibilità residua dopo la presente contabilità", esc(euroLettera(arrotonda((n.residuo ?? 0) - n.presente))))]),
       ...(n.eccedenza > 0 ? [
         riga("Eccedenza rispetto alla disponibilità residua", esc(euroLettera(n.eccedenza)), true),
         riga(pubblico

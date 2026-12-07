@@ -71976,5 +71976,10 @@ const dizionario: Dizionario = {
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "La carta que acompaña el acta al cliente: texto, asunto y firma",
   "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "No puedo preparar la carta: no se leen los datos del encargo. Inténtalo de nuevo.",
   "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "La certificación de obra sigue en borrador: si cambias el acta, los importes de la carta cambian con ella. Envíala después de emitirla.",
+  "Bozza SAL aggiornata.": "Borrador del SAL actualizado.",
+  "Modifica la bozza del SAL n. {n}": "Editar el borrador del SAL n.º {n}",
+  "Bozza non aggiornata: {errore}": "Borrador no actualizado: {errore}",
+  "Il certificato di prima è rimasto: toglilo dalla scheda del SAL.": "El certificado anterior sigue ahí: quítalo desde la ficha del SAL.",
+  "Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato": "Vuelve a abrir el borrador en el formulario: partidas, porcentajes, notas, cuota y certificado",
 };
 export default dizionario;

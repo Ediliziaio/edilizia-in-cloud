@@ -57,3 +57,37 @@ describe("il documento del SAL di contratto", () => {
     expect(html(contratto({ recupero_anticipazione: 0, recupero_pct: 0, netto: 17_545.83 }))).not.toContain("anticipazione");
   });
 });
+
+describe("il committente nel documento del SAL", () => {
+  const conCliente = (order: Record<string, unknown>) =>
+    buildSalHtml({ ...sal, importo_totale: totale }, { description: "Appalto scuole", order_code: "C-014", total_amount: 0, ...order }, azienda, null, "DEMO", 44_896, contratto());
+  const cu = { first_name: "Marco", last_name: "Rossi", business_name: "Edil Costruzioni Rossi S.r.l.", address: "Via Manzoni 45", postal_code: "20121", city: "Milano", province: "MI", vat_number: "03998710960" };
+
+  it("una società si intesta con la ragione sociale, indirizzo completo e partita IVA", () => {
+    const h = conCliente({ customer: cu });
+    expect(h).toContain("Edil Costruzioni Rossi S.r.l.");
+    expect(h).not.toContain("Marco Rossi");
+    expect(h).toContain("Via Manzoni 45, 20121 Milano (MI) · P.IVA 03998710960");
+  });
+
+  it("il nome scritto sulla commessa vince; una persona resta nome e cognome", () => {
+    expect(conCliente({ client_name: "Comune di Esempio", customer: cu })).toContain("Comune di Esempio");
+    expect(conCliente({ customer: { first_name: "Anna", last_name: "Bianchi", address: null } })).toContain("Anna Bianchi");
+  });
+});
+
+describe("quanto resta del contratto", () => {
+  it("si misura sul valore aggiornato del contratto, non sulle voci del SAL", () => {
+    const h = html(contratto({ valore_contratto: 100_000 }));
+    expect(h).toContain("37.470,00");
+    expect(h).toContain("di valore aggiornato del contratto");
+  });
+  it("oltre il valore del contratto lo dice, invece di scrivere 0", () => {
+    const h = html(contratto({ valore_contratto: 60_000 }));
+    expect(h).toContain("Oltre il valore del contratto");
+    expect(h).toContain("2.530,00");
+  });
+  it("senza valore resta sulle voci, come prima", () => {
+    expect(html(contratto())).toContain("di voci del contratto");
+  });
+});

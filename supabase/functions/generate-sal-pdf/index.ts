@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
     // Fetch order
     const { data: order } = await supabase
       .from("orders")
-      .select("description, order_code, total_amount, vat_rate, company_id, indirizzo_lavori, work_address, customer:profiles!orders_customer_id_fkey(first_name,last_name,address)")
+      .select("description, order_code, total_amount, vat_rate, company_id, indirizzo_lavori, work_address, client_name, customer:profiles!orders_customer_id_fkey(first_name,last_name,business_name,address,postal_code,city,province,vat_number)")
       .eq("id", sal.order_id)
       .eq("company_id",company_id)
       .single();
@@ -203,6 +203,12 @@ Deno.serve(async (req) => {
     // Tabella non ancora creata (funzione pubblicata prima della migrazione): come un SAL di commessa.
     if(contrattoError && !["42P01","PGRST205"].includes(contrattoError.code ?? ""))throw new Error("Dati del contratto del SAL non verificabili");
     const contratto=(contrattoSal ?? null) as ContrattoSal|null;
+    // Il valore aggiornato del contratto (stessa formula della scheda): senza, il residuo si misurerebbe
+    // sulle sole voci del SAL e direbbe 0. Se non si legge, il riquadro torna sulle voci.
+    if(contratto){
+      const {data:valore,error:valoreError}=await supabase.rpc("generale_contratto_valore",{p_generale_id:sal.order_id});
+      contratto.valore_contratto=!valoreError && valore!=null && Number.isFinite(Number(valore)) ? Number(valore) : null;
+    }
 
     // Fetch azienda (e il colore del marchio, per l'accento se l'anagrafica non ne ha uno)
     const [anagrafica, coloreMarchio] = await Promise.all([leggiAziendaDocumento(supabase, company_id), leggiColoreMarchio(supabase, company_id)]);

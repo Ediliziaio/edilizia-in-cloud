@@ -71977,5 +71977,10 @@ const dizionario: Dizionario = {
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "Das Begleitschreiben zum Protokoll an den Auftraggeber: Text, Betreff und Unterschrift",
   "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "Ich kann das Schreiben nicht vorbereiten: Die Auftragsdaten lassen sich nicht lesen. Versuche es erneut.",
   "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "Der Baufortschritt ist noch ein Entwurf: Änderst du das Protokoll, ändern sich die Beträge im Schreiben mit. Versende es erst nach der Ausstellung.",
+  "Bozza SAL aggiornata.": "Entwurf des Baufortschrittsberichts aktualisiert.",
+  "Modifica la bozza del SAL n. {n}": "Entwurf des Baufortschrittsberichts Nr. {n} bearbeiten",
+  "Bozza non aggiornata: {errore}": "Entwurf nicht aktualisiert: {errore}",
+  "Il certificato di prima è rimasto: toglilo dalla scheda del SAL.": "Die bisherige Bescheinigung ist noch vorhanden: Entferne sie in der Karte des Berichts.",
+  "Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato": "Öffnet den Entwurf im Formular: Positionen, Prozentsätze, Notizen, Rate und Bescheinigung",
 };
 export default dizionario;

@@ -72285,5 +72285,10 @@ const dizionario: Dizionario = {
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "Letra që shoqëron procesverbalin te porositësi: tekst, objekt dhe nënshkrim",
   "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "Nuk mund ta përgatis letrën: të dhënat e porosisë nuk lexohen. Provo përsëri.",
   "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "SAL-i është ende në draft: nëse ndryshon procesverbalin, shumat e letrës ndryshojnë bashkë me të. Dërgoje pasi ta kesh lëshuar.",
+  "Bozza SAL aggiornata.": "Drafti i SAL u përditësua.",
+  "Modifica la bozza del SAL n. {n}": "Ndrysho draftin e SAL nr. {n}",
+  "Bozza non aggiornata: {errore}": "Drafti nuk u përditësua: {errore}",
+  "Il certificato di prima è rimasto: toglilo dalla scheda del SAL.": "Certifikata e mëparshme ka mbetur: hiqe nga skeda e SAL.",
+  "Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato": "Rihap draftin në formular: zërat, përqindjet, shënimet, kësti dhe certifikata",
 };
 export default dizionario;

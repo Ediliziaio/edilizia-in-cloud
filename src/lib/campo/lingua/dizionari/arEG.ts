@@ -71975,5 +71975,10 @@ const dizionario: Dizionario = {
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "الجواب اللي بيروح مع المحضر للعميل: النص، الموضوع والإمضاء",
   "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "مش قادر أجهز الجواب: بيانات الشغلانة مش بتتقري. جرب تاني.",
   "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "الـSAL لسه مسودة: لو غيرت المحضر، المبالغ اللي في الجواب هتتغير معاه. ابعته بعد ما تصدره.",
+  "Bozza SAL aggiornata.": "تم تحديث مسودة تقرير تقدم الأعمال.",
+  "Modifica la bozza del SAL n. {n}": "تعديل مسودة تقرير تقدم الأعمال رقم {n}",
+  "Bozza non aggiornata: {errore}": "لم يتم تحديث المسودة: {errore}",
+  "Il certificato di prima è rimasto: toglilo dalla scheda del SAL.": "الشهادة السابقة ما زالت موجودة: احذفها من بطاقة التقرير.",
+  "Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato": "يعيد فتح المسودة في النموذج: البنود والنسب والملاحظات والقسط والشهادة",
 };
 export default dizionario;

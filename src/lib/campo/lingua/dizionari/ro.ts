@@ -72305,5 +72305,10 @@ const dizionario: Dizionario = {
   "La lettera che accompagna il verbale al committente: testo, oggetto e firma": "Scrisoarea care însoțește procesul-verbal către beneficiar: text, obiect și semnătură",
   "Non riesco a preparare la lettera: i dati della commessa non si leggono. Riprova.": "Nu pot pregăti scrisoarea: datele lucrării nu se pot citi. Încearcă din nou.",
   "Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.": "SAL-ul este încă ciornă: dacă schimbi procesul-verbal, sumele din scrisoare se schimbă odată cu el. Trimite-o după ce l-ai emis.",
+  "Bozza SAL aggiornata.": "Ciorna SAL a fost actualizată.",
+  "Modifica la bozza del SAL n. {n}": "Modifică ciorna SAL nr. {n}",
+  "Bozza non aggiornata: {errore}": "Ciorna nu a fost actualizată: {errore}",
+  "Il certificato di prima è rimasto: toglilo dalla scheda del SAL.": "Certificatul anterior a rămas: șterge-l din fișa SAL.",
+  "Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato": "Redeschide ciorna în formular: poziții, procente, note, rată și certificat",
 };
 export default dizionario;
