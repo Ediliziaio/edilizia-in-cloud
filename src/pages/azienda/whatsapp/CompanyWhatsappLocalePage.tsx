@@ -1,11 +1,13 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { Loader2, MessageCircle, Smartphone, Workflow } from "lucide-react";
+import { Activity, Bot, CalendarClock, Loader2, MessageCircle, Smartphone } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import CompanyWhatsappLocalePanel from "@/components/whatsapp-locale/CompanyWhatsappLocalePanel";
 import CompanyWhatsappLocaleInbox from "@/components/whatsapp-locale/CompanyWhatsappLocaleInbox";
 import { CompanyWhatsappLocaleQueue } from "@/components/whatsapp-locale/CompanyWhatsappLocaleQueue";
+import OperationalControlPage from "./OperationalControlPage";
+import AutomazioniBotPage from "./AutomazioniBotPage";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -37,20 +39,36 @@ function CompanyWhatsappLocaleWorkspace(
     p.canManageCompanyWhatsappQueue;
   const numbersAllowed = p.canViewSettingsIntegrations ||
     p.canEditSettingsIntegrations;
+  // Schede come nella pagina WhatsApp Meta (07/12/2026): prima i numeri, poi
+  // le conversazioni, la regia e le automazioni del bot sul numero operativo,
+  // infine gli invii programmati dei flussi CRM.
+  const haOperativo = !!state.data?.sessions.some((s) => s.purpose === "operativo");
   const tabs = [
+    ...(numbersAllowed
+      ? [{ id: "numeri", label: "Numeri", icon: Smartphone }]
+      : []),
     ...(inboxAllowed
       ? [{ id: "conversazioni", label: "Conversazioni", icon: MessageCircle }]
       : []),
-    ...(queueAllowed
-      ? [{ id: "invii", label: "Invii e automazioni", icon: Workflow }]
+    ...(inboxAllowed
+      ? [{ id: "regia", label: "Regia", icon: Activity }]
       : []),
     ...(numbersAllowed
-      ? [{ id: "numeri", label: "Numero e collegamento", icon: Smartphone }]
+      ? [{ id: "automazioni", label: "Automazioni", icon: Bot }]
+      : []),
+    ...(queueAllowed
+      ? [{ id: "invii", label: "Invii programmati", icon: CalendarClock }]
       : []),
   ];
-  const tab = tabs.some((t) => t.id === params.get("tab"))
-    ? params.get("tab")!
+  // Indirizzi di prima (?tab=numero) continuano a funzionare.
+  const richiesta = params.get("tab") === "numero" ? "numeri" : params.get("tab");
+  const collegati = state.data?.sessions.filter((s) => s.state === "connected").length ?? 0;
+  // Senza indirizzo: con un numero collegato si parte dalle conversazioni (l'uso
+  // di tutti i giorni), altrimenti dai numeri per collegarne uno.
+  const predefinita = collegati > 0 && tabs.some((t) => t.id === "conversazioni")
+    ? "conversazioni"
     : tabs[0]?.id;
+  const tab = tabs.some((t) => t.id === richiesta) ? richiesta! : predefinita;
   const available = !!state.data?.enabled;
   const history = !!state.data?.history_allowed;
   const usable = available || history;
@@ -78,8 +96,14 @@ function CompanyWhatsappLocaleWorkspace(
             )}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {companyName ? `${companyName} · ` : ""}Conversazioni, invii
-            programmati e collegamento del numero aziendale tramite QR.
+            {companyName ? `${companyName} · ` : ""}I numeri dell'azienda
+            collegati col QR, senza Meta: conversazioni, bot dei cantieri e
+            invii programmati.
+            {available && (
+              <span className="ml-1 font-medium text-foreground">
+                {collegati} {collegati === 1 ? "numero collegato" : "numeri collegati"}.
+              </span>
+            )}
           </p>
         </div>
         <Button asChild variant="outline" size="sm">
@@ -171,6 +195,28 @@ function CompanyWhatsappLocaleWorkspace(
             canSend={canSend}
           />
         )
+        : tab === "regia" || tab === "automazioni"
+        ? (
+          haOperativo
+            ? (tab === "regia"
+              ? <OperationalControlPage canale="openwa" />
+              : <AutomazioniBotPage canale="openwa" />)
+            : (
+              <div className="space-y-3 rounded-xl border border-dashed p-6">
+                <h2 className="font-semibold">Prima collega il numero dei cantieri</h2>
+                <p className="max-w-2xl text-sm text-muted-foreground">
+                  {tab === "regia"
+                    ? "Qui vedi cosa fa Silvio sul numero Operativo / Cantieri: bolle lette, rapportini, segnalazioni e domande degli operai."
+                    : "Qui imposti cosa fa Silvio da solo sul numero Operativo / Cantieri: il riepilogo del mattino, le cose del giorno agli operai, avvisi e promemoria."}
+                </p>
+                {numbersAllowed && (
+                  <Button variant="outline" onClick={() => setParams({ tab: "numeri" }, { replace: true })}>
+                    Collega un numero
+                  </Button>
+                )}
+              </div>
+            )
+        )
         : tab === "invii"
         ? (
           <div className="space-y-4">
@@ -199,6 +245,7 @@ function CompanyWhatsappLocaleWorkspace(
             key={companyId}
             companyId={companyId}
             canManage={!p.solaLettura && p.canEditSettingsIntegrations}
+            onApriRegia={inboxAllowed ? () => setParams({ tab: "regia" }, { replace: true }) : undefined}
           />
         )
         : (

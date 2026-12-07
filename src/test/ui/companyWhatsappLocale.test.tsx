@@ -76,13 +76,13 @@ describe("Company WhatsApp UI", () => {
     render(<CompanyWhatsappLocalePanel companyId="a" canManage={false} />);
     expect(screen.getByText("Nessun numero collegato."))
       .toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Collega nuovo numero" }))
+    expect(screen.queryByRole("button", { name: /Collega nuovo numero/ }))
       .toBeNull();
   });
   it("starts pairing without claiming a successful connection", async () => {
     api.invoke.mockResolvedValue({ session_id: "nuova" });
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
-    fireEvent.click(screen.getByRole("button", { name: "Collega nuovo numero" }));
+    fireEvent.click(screen.getByRole("button", { name: "Collega nuovo numero Operativo / Cantieri" }));
     await waitFor(() =>
       expect(api.invoke).toHaveBeenCalledWith(
         "connect",
@@ -109,15 +109,18 @@ describe("Company WhatsApp UI", () => {
       { id: "o", state: "connected", phone: "393330000002", purpose: "operativo" },
     ];
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
-    expect(screen.getAllByText("Commerciale / Marketing").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Operativo / Cantieri").length).toBeGreaterThan(0);
-    expect(screen.getByRole("option", { name: "Operativo / Cantieri (già collegato)" }))
-      .toBeDisabled();
+    expect(screen.getByRole("heading", { name: "Commerciale / Marketing" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Operativo / Cantieri" })).toBeInTheDocument();
+    // Il numero operativo è uno solo; un secondo commerciale si può aggiungere.
+    expect(screen.queryByRole("button", { name: "Collega nuovo numero Operativo / Cantieri" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Collega nuovo numero Commerciale / Marketing" })).toBeInTheDocument();
+    expect(screen.getByText(/Silvio risponde da questo numero/)).toBeInTheDocument();
   });
   it("hides «Collega nuovo numero» when the company has no free slot", () => {
     api.status.sessions = [{ id: "m", state: "connected", phone: "393330000001" }];
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
-    expect(screen.queryByRole("button", { name: "Collega nuovo numero" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Collega nuovo numero/ })).toBeNull();
+    expect(screen.getAllByText(/Hai già collegato 1 numero su 1/).length).toBeGreaterThan(0);
   });
   it("displays the number only after the backend confirms connected", () => {
     api.status.sessions = [{
@@ -129,6 +132,7 @@ describe("Company WhatsApp UI", () => {
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
     expect(screen.getByText("Connesso")).toBeInTheDocument();
     expect(screen.getByText("+393331234567")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Messaggio di prova" }));
     expect(screen.getByRole("button", { name: "Invia prova" }))
       .toBeInTheDocument();
   });
