@@ -41,7 +41,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { abbinaArticoliArrivo, proponiQuantitaEstratte } from "@/lib/orders/proposteArrivoOda";
 import { preparaRichiestaRicezione, completaRichiestaRicezione, leggiRichiestaRicezione } from "@/lib/orders/richiestaRicezioneOda";
-import { usePermissions } from "@/hooks/usePermissions";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import { useAuth } from "@/contexts/AuthContext";
 import { NewDDTDialog } from "@/components/ddt/NewDDTDialog";
 import { CollegaRicezioneDdt } from "@/components/warehouse/CollegaRicezioneDdt";
@@ -93,7 +93,7 @@ export function OdaArrivoMerceSheet({
   mostraDocumento?: boolean;
 }) {
   const t = useT();
-  const permissions = usePermissions();
+  const magazzino = useMagazzinoAuthorization();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [modalitaDdt, setModalitaDdt] = useState(false);
@@ -297,7 +297,7 @@ export function OdaArrivoMerceSheet({
   const registra = useMutation({
     mutationFn: async () => {
       if (richiestaPendente || sessionStorage.getItem(chiaveRichiesta)) throw new Error("Verifica prima la ricezione precedente.");
-      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
+      if (!user?.id || !magazzino.carico) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
       if (!magazzinoId) throw new Error(t("Seleziona il magazzino di destinazione"));
       if (daRicevere.some((r) => {
         const n = Number(quantita[r.id] ?? residuo[r.id] ?? 0);
@@ -379,7 +379,7 @@ export function OdaArrivoMerceSheet({
 
   const riprendi = useMutation({
     mutationFn: async () => {
-      if (!user?.id || !permissions.canEditWarehouse || permissions.solaLettura) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
+      if (!user?.id || !magazzino.carico) throw new Error("Non hai il permesso di registrare carichi in magazzino.");
       const richiesta = leggiRichiestaRicezione(sessionStorage, chiaveRichiesta);
       if (!richiesta) throw new Error("Nessuna richiesta precedente da verificare.");
       const precedente = JSON.parse(richiesta.contenuto) as { companyId: string; odaId: string; warehouseId: string; scans: unknown[]; data: string; note: string | null };
@@ -405,10 +405,10 @@ export function OdaArrivoMerceSheet({
   const avviso = daRicevere.length > 0
     ? t("Le quantità sono già quelle che mancavano. Se è arrivato tutto conferma, altrimenti correggi solo la riga che non torna.")
     : null;
-  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mancaQualcosa ? "Conferma ricezione parziale senza DDT" : "Conferma ricezione senza DDT"}</Button>;
+  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !magazzino.carico} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{mancaQualcosa ? "Conferma ricezione parziale senza DDT" : "Conferma ricezione senza DDT"}</Button>;
   const corpo = (
     <>
-        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><p>Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.</p><Button type="button" variant="outline" disabled={riprendi.isPending || !permissions.canEditWarehouse || permissions.solaLettura} onClick={() => riprendi.mutate()}>Verifica la ricezione precedente</Button></div>}
+        {richiestaPendente && <div role="alert" className="mt-3 space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm"><p>Una ricezione precedente non ha un esito confermato. Riprendi la stessa richiesta per verificare senza registrarla due volte.</p><Button type="button" variant="outline" disabled={riprendi.isPending || !magazzino.carico} onClick={() => riprendi.mutate()}>Verifica la ricezione precedente</Button></div>}
         {inline && suMisura.size > 0 && <div className="mt-3"><ArrivoPosizioniPanel odaId={odaId} compatto /></div>}
         {!inline && suMisura.size > 0 && (
           <div className="mt-3 space-y-2 rounded-lg border p-3 text-sm">
@@ -599,7 +599,7 @@ export function OdaArrivoMerceSheet({
 
           </div>
         )}
-        {mostraDocumento && <CollegaRicezioneDdt key={`${companyId}:${odaId}:${user?.id ?? ""}`} odaId={odaId} companyId={companyId} userId={user?.id} abilitato={permissions.canEditWarehouse && !permissions.solaLettura} />}
+        {mostraDocumento && <CollegaRicezioneDdt key={`${companyId}:${odaId}:${user?.id ?? ""}`} odaId={odaId} companyId={companyId} userId={user?.id} abilitato={magazzino.carico} />}
     </>
   );
 

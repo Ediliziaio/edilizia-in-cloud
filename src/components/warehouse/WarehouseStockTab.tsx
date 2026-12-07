@@ -10,6 +10,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { toast } from "sonner";
@@ -125,6 +126,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
+  const magazzino = useMagazzinoAuthorization();
   const readOnly = readOnlyProp || permissions.isLoading || !permissions.canEditWarehouse;
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   const assertWritable = () => { if (readOnly) throw new Error(t("Il magazzino è in sola lettura.")); };
@@ -876,11 +878,11 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
                 <DropdownMenuContent align="end" className="max-h-[75vh] w-64 overflow-y-auto">
                   {!readOnly && permissions.canEditOrders && <DropdownMenuItem className="2xl:hidden" onClick={() => setReservation({})}><CalendarClock className="mr-2 h-4 w-4" />{t("Prenota per una commessa")}</DropdownMenuItem>}
                   <DropdownMenuLabel>{t("Articoli e inventario")}</DropdownMenuLabel>
-                  {!readOnly && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
+                  {!readOnly && magazzino.catalogo && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
                   <DropdownMenuItem onClick={() => setQuickScanOpen(true)}><ScanLine className="mr-2 h-4 w-4" />{t("Cerca con QR / barcode")}</DropdownMenuItem>
                   {hasSerialized && <DropdownMenuItem onClick={() => setSerialsView({ mode: "all" })}><Barcode className="mr-2 h-4 w-4" />{t("Seriali azienda")}{serialCount > 0 ? ` (${serialCount})` : ""}</DropdownMenuItem>}
                   {!readOnly && <DropdownMenuItem onClick={() => setZonesDialogOpen(true)}><MapPin className="mr-2 h-4 w-4" />{t("Zone e planimetria")}</DropdownMenuItem>}
-                  {!readOnly && <DropdownMenuItem onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
+                  {!readOnly && magazzino.catalogo && <DropdownMenuItem onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
                   <DropdownMenuItem onClick={() => exportRows(false)} disabled={isLoading || isError || filtered.length === 0}><Download className="mr-2 h-4 w-4" />{t("Esporta elenco filtrato")}</DropdownMenuItem>
                   {!readOnly && showMovementActions && <DropdownMenuItem onClick={() => setOdaReceiveOpen(true)}><Package className="mr-2 h-4 w-4" />{t("Ricevi da ordine fornitore")}</DropdownMenuItem>}
                   {additionalMenuItems && <><DropdownMenuSeparator />{additionalMenuItems}</>}

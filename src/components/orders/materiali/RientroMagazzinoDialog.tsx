@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
 import { useRientroMateriale } from "@/hooks/useConsumiMateriali";
 import type { ReturnCandidate } from "@/lib/magazzino/resiCantiere";
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
@@ -24,7 +25,8 @@ export default function RientroMagazzinoDialog({ orderId, orderLabel, riga, onCl
   const v2 = riga.protocolVersion === 2;
   const serialized = v2 && riga.trackingMode === "serialized";
   const wholeOnly = !v2 || serialized || unitaConsumoConfrontabile(riga.unita) === "pz";
-  const canWrite = !permissions.isLoading && permissions.canEditOrders && (!v2 || permissions.canEditWarehouse);
+  const azioniMagazzino = useMagazzinoAuthorization();
+  const canWrite = !permissions.isLoading && permissions.canEditOrders && (!v2 || azioniMagazzino.carico);
   const magazzini = warehouses.filter((w) => !w.linked_order_id && w.type !== "site");
   const [quantita, setQuantita] = useState(!wholeOnly || Number.isInteger(riga.avanzano) ? String(riga.avanzano) : "");
   const [selectedSerials, setSelectedSerials] = useState<string[]>([]);
