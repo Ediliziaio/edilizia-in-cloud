@@ -72093,5 +72093,12 @@ const dizionario: Dizionario = {
   "Salva ordine": "Ruaj rendin",
   "Ordine delle unità salvato": "Rendi i njësive u ruajt",
   "Sposta {sigla}": "Lëviz {sigla}",
+  "Scegli fra i fornitori o scrivi": "Zgjidh nga furnitorët ose shkruaj",
+  "Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².": "Përdoret shuma e njësive: {mq} m². Kjo fushë vlen vetëm nëse njësitë nuk kanë m².",
+  "Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.": "Njësitë nuk kanë m²: shkruaji atje dhe sipërfaqja llogaritet vetë.",
+  "Scrivi i m² delle unità": "Shkruaj m² e njësive",
+  "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "Shoqëria që blen dhe shet: zgjidhet nga rubrika, ku duhen NIPT dhe të dhënat e faturimit.",
+  "1 riquadro modificato": "1 seksion i ndryshuar",
+  "{n} riquadri modificati": "{n} seksione të ndryshuara",
 };
 export default dizionario;

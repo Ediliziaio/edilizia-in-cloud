@@ -71784,5 +71784,12 @@ const dizionario: Dizionario = {
   "Salva ordine": "Guardar orden",
   "Ordine delle unità salvato": "Orden de las unidades guardado",
   "Sposta {sigla}": "Mover {sigla}",
+  "Scegli fra i fornitori o scrivi": "Elige entre los proveedores o escribe",
+  "Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².": "Se usa la suma de las unidades: {mq} m². Este campo solo cuenta si las unidades no tienen m².",
+  "Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.": "Las unidades no tienen m²: escríbelos allí y la superficie se calcula sola.",
+  "Scrivi i m² delle unità": "Escribe los m² de las unidades",
+  "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "La sociedad que compra y vende: se elige de la agenda, donde hacen falta NIF y datos de facturación.",
+  "1 riquadro modificato": "1 recuadro modificado",
+  "{n} riquadri modificati": "{n} recuadros modificados",
 };
 export default dizionario;

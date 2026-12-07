@@ -71785,5 +71785,12 @@ const dizionario: Dizionario = {
   "Salva ordine": "Save order",
   "Ordine delle unità salvato": "Unit order saved",
   "Sposta {sigla}": "Move {sigla}",
+  "Scegli fra i fornitori o scrivi": "Pick a supplier or type",
+  "Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².": "The units' total is used: {mq} m². This field only counts if the units have no m².",
+  "Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.": "The units have no m²: enter them there and the area is calculated automatically.",
+  "Scrivi i m² delle unità": "Enter the units' m²",
+  "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "The company that buys and sells: pick it from the address book, where VAT number and billing data are needed.",
+  "1 riquadro modificato": "1 section modified",
+  "{n} riquadri modificati": "{n} sections modified",
 };
 export default dizionario;

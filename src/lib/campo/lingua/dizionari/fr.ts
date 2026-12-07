@@ -71784,5 +71784,12 @@ const dizionario: Dizionario = {
   "Salva ordine": "Enregistrer l'ordre",
   "Ordine delle unità salvato": "Ordre des lots enregistré",
   "Sposta {sigla}": "Déplacer {sigla}",
+  "Scegli fra i fornitori o scrivi": "Choisis un fournisseur ou écris",
+  "Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².": "On utilise la somme des lots : {mq} m². Ce champ ne compte que si les lots n'ont pas de m².",
+  "Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.": "Les lots n'ont pas de m² : saisis-les là et la surface se calcule toute seule.",
+  "Scrivi i m² delle unità": "Saisis les m² des lots",
+  "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "La société qui achète et vend : à choisir dans le répertoire, où il faut le numéro de TVA et les données de facturation.",
+  "1 riquadro modificato": "1 cadre modifié",
+  "{n} riquadri modificati": "{n} cadres modifiés",
 };
 export default dizionario;

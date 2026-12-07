@@ -71783,5 +71783,12 @@ const dizionario: Dizionario = {
   "Salva ordine": "سجّل الترتيب",
   "Ordine delle unità salvato": "ترتيب الوحدات تسجّل",
   "Sposta {sigla}": "حرّك {sigla}",
+  "Scegli fra i fornitori o scrivi": "ختار من الموردين ولا كتب",
+  "Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².": "كتستعمل مجموع الوحدات: {mq} م². هاد الخانة كتحسب غير إلا الوحدات ما عندهاش م².",
+  "Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.": "الوحدات ما عندهاش م²: كتبهم تما والمساحة كتحسب بوحدها.",
+  "Scrivi i m² delle unità": "كتب م² ديال الوحدات",
+  "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "الشركة اللي كتشري وتبيع: كتختار من الدليل، فين خاص الرقم الضريبي ومعلومات الفوترة.",
+  "1 riquadro modificato": "1 خانة تبدّلات",
+  "{n} riquadri modificati": "{n} خانات تبدّلو",
 };
 export default dizionario;

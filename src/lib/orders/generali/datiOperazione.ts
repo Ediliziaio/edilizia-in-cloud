@@ -17,6 +17,8 @@ export interface CampoDati {
   esempio?: string;
   /** Unità accanto al numero (m², m³). */
   unita?: string;
+  /** Si sceglie fra i fornitori in anagrafica (si può anche scrivere un nome nuovo), con i contatti. */
+  daFornitori?: boolean;
 }
 
 export type SezioneId = "appalto" | "area" | "titolo" | "tecnici" | "immobile" | "ristrutturazione" | "rivendita";
@@ -62,7 +64,7 @@ const AREA: SezioneDati = {
       etichetta: "Superficie vendibile",
       tipo: "numero",
       unita: "m²",
-      esempio: "per i €/m²; senza unità inserite",
+      esempio: "solo se le unità non hanno i m²",
     },
   ],
 };
@@ -85,10 +87,10 @@ const TECNICI: SezioneDati = {
   titolo: "Tecnici e impresa",
   descrizione: "Chi progetta, chi dirige i lavori e chi costruisce.",
   campi: [
-    { chiave: "progettista", etichetta: "Progettista", tipo: "testo" },
-    { chiave: "direttore_lavori", etichetta: "Direttore lavori", tipo: "testo" },
-    { chiave: "cse", etichetta: "Coordinatore sicurezza (CSE)", tipo: "testo" },
-    { chiave: "impresa_esecutrice", etichetta: "Impresa esecutrice", tipo: "testo", esempio: "vuoto se costruite in proprio" },
+    { chiave: "progettista", etichetta: "Progettista", tipo: "testo", daFornitori: true },
+    { chiave: "direttore_lavori", etichetta: "Direttore lavori", tipo: "testo", daFornitori: true },
+    { chiave: "cse", etichetta: "Coordinatore sicurezza (CSE)", tipo: "testo", daFornitori: true },
+    { chiave: "impresa_esecutrice", etichetta: "Impresa esecutrice", tipo: "testo", esempio: "vuoto se costruite in proprio", daFornitori: true },
   ],
 };
 
@@ -109,6 +111,26 @@ const IMMOBILE: SezioneDati = {
   ],
 };
 
+/**
+ * L'acquisto dell'area o dell'edificio di uno sviluppo (07/12/2026): stessa sezione «immobile»
+ * della compravendita (il database la accetta per ogni tipologia), senza indirizzo, catasto e m²
+ * che lo sviluppo scrive già in «Area». Su Via Callimaco 28 l'acquisto (665.000 €) era la spesa
+ * più grande e la scheda Dati non aveva dove scrivere prezzo, venditore, notaio e rogito.
+ */
+const ACQUISTO_SVILUPPO: SezioneDati = {
+  id: "immobile",
+  titolo: "Acquisto dell'immobile",
+  descrizione: "Da chi, a quanto e quando si è comprata l'area o l'edificio.",
+  campi: [
+    { chiave: "prezzo", etichetta: "Prezzo d'acquisto", tipo: "importo" },
+    { chiave: "venditore", etichetta: "Venditore", tipo: "testo" },
+    { chiave: "notaio", etichetta: "Notaio", tipo: "testo" },
+    { chiave: "agenzia", etichetta: "Agenzia d'acquisto", tipo: "testo" },
+    { chiave: "data_compromesso", etichetta: "Compromesso", tipo: "data" },
+    { chiave: "data_rogito", etichetta: "Rogito d'acquisto", tipo: "data" },
+  ],
+};
+
 const RISTRUTTURAZIONE: SezioneDati = {
   id: "ristrutturazione",
   titolo: "Ristrutturazione",
@@ -117,7 +139,7 @@ const RISTRUTTURAZIONE: SezioneDati = {
     { chiave: "titolo", etichetta: "Titolo", tipo: "scelta", opzioni: ["CILA", "SCIA", "Permesso di costruire", "Nessuno (edilizia libera)"] },
     { chiave: "numero", etichetta: "Numero pratica", tipo: "testo" },
     { chiave: "data", etichetta: "Presentata il", tipo: "data" },
-    { chiave: "impresa", etichetta: "Impresa", tipo: "testo", esempio: "vuoto se lavorate in proprio" },
+    { chiave: "impresa", etichetta: "Impresa", tipo: "testo", esempio: "vuoto se lavorate in proprio", daFornitori: true },
   ],
 };
 
@@ -134,8 +156,19 @@ const RIVENDITA: SezioneDati = {
 
 export const SEZIONI_PER_MODELLO: Record<ModelloGenerale, readonly SezioneDati[]> = {
   appalto: [APPALTO],
-  sviluppo: [AREA, TITOLO, TECNICI],
+  sviluppo: [AREA, ACQUISTO_SVILUPPO, TITOLO, TECNICI],
   compravendita: [IMMOBILE, RISTRUTTURAZIONE, RIVENDITA],
+};
+
+/**
+ * Le sezioni che stanno accanto a «La commessa» (07/12/2026); le altre vanno sotto, in due
+ * colonne alla stessa altezza. Prima la griglia le metteva a coppie e accanto alla commessa,
+ * alta, restava un riquadro corto con il vuoto sotto.
+ */
+export const SEZIONI_ACCANTO: Record<ModelloGenerale, readonly SezioneId[]> = {
+  appalto: ["appalto"],
+  sviluppo: ["area", "immobile"],
+  compravendita: ["immobile"],
 };
 
 export type DatiSezioni = Partial<Record<SezioneId, Record<string, string | number | boolean | null>>> & {

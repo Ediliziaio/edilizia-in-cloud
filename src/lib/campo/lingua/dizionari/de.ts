@@ -71785,5 +71785,12 @@ const dizionario: Dizionario = {
   "Salva ordine": "Reihenfolge speichern",
   "Ordine delle unità salvato": "Reihenfolge der Einheiten gespeichert",
   "Sposta {sigla}": "{sigla} verschieben",
+  "Scegli fra i fornitori o scrivi": "Lieferant wählen oder eingeben",
+  "Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².": "Es zählt die Summe der Einheiten: {mq} m². Dieses Feld zählt nur, wenn die Einheiten keine m² haben.",
+  "Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.": "Die Einheiten haben keine m²: dort eintragen, die Fläche rechnet sich selbst.",
+  "Scrivi i m² delle unità": "m² der Einheiten eingeben",
+  "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "Die Gesellschaft, die kauft und verkauft: aus dem Adressbuch wählen, dort braucht es USt-IdNr. und Rechnungsdaten.",
+  "1 riquadro modificato": "1 Bereich geändert",
+  "{n} riquadri modificati": "{n} Bereiche geändert",
 };
 export default dizionario;

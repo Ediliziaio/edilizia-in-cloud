@@ -72113,5 +72113,12 @@ const dizionario: Dizionario = {
   "Salva ordine": "Salvează ordinea",
   "Ordine delle unità salvato": "Ordinea unităților salvată",
   "Sposta {sigla}": "Mută {sigla}",
+  "Scegli fra i fornitori o scrivi": "Alege dintre furnizori sau scrie",
+  "Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².": "Se folosește suma unităților: {mq} m². Acest câmp contează doar dacă unitățile nu au m².",
+  "Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.": "Unitățile nu au m²: scrie-i acolo și suprafața se calculează singură.",
+  "Scrivi i m² delle unità": "Scrie m² ai unităților",
+  "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "Societatea care cumpără și vinde: se alege din agendă, unde sunt necesare CUI și datele de facturare.",
+  "1 riquadro modificato": "1 secțiune modificată",
+  "{n} riquadri modificati": "{n} secțiuni modificate",
 };
 export default dizionario;
