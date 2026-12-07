@@ -264,7 +264,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
         .single();
       if (error) throw error;
       return data;
-      }) as Awaited<ReturnType<typeof supabase.from<"marketing_contacts">>> extends never ? never : any;
+      });
     },
     enabled: !!id && !!companyId,
     staleTime: 2 * 60 * 1000,
