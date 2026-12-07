@@ -21,7 +21,7 @@ export interface VerbalePerLettera extends SalPerNetto {
 export function salLetteraDaVerbale(sal: VerbalePerLettera, tutti: ReadonlyArray<VerbalePerLettera>): SalLettera {
   const precedente = maturatoPrecedente(sal, tutti);
   const cert = certificatoDelSal(sal.sal_certificati);
-  const base = {
+  const base: Pick<SalLettera, "numero" | "data" | "dal" | "al" | "precedente"> = {
     numero: sal.numero_sal,
     data: sal.data_emissione,
     dal: null,

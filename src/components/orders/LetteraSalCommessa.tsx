@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { leggiRiferimentiPa } from "@/hooks/useRiferimentiPaCommessa";
+import { leggiRiferimentiPa, type DatiRiferimentiPaCommessa } from "@/hooks/useRiferimentiPaCommessa";
 import { DialogLettera } from "@/components/orders/generali/contratto/LetteraTrasmissione";
 import { salLetteraDaVerbale, type VerbalePerLettera } from "@/lib/orders/salLettera";
 import type { ContrattoLettera } from "@/lib/orders/generali/letteraTrasmissione";
@@ -23,7 +23,7 @@ async function leggiCommessa(orderId: string): Promise<DatiCommessaLettera> {
   const { data, error } = await supabase.from("orders").select("order_code, description, client_name").eq("id", orderId).maybeSingle();
   if (error) throw error;
   // I riferimenti PA sono un aiuto: se non si leggono la lettera esce lo stesso, senza CIG.
-  const pa = await leggiRiferimentiPa(orderId).catch(() => null);
+  const pa: DatiRiferimentiPaCommessa | null = await leggiRiferimentiPa(orderId).catch((): null => null);
   const rif = pa?.righe.find((r) => r.cig || r.cup || r.numero) ?? null;
   const riferimento = rif?.numero
     ? `${rif.tipo === "convenzione" ? "convenzione" : rif.tipo === "ordine_acquisto" ? "ordine" : "contratto"} n. ${rif.numero}${rif.data ? ` del ${rif.data.split("-").reverse().join("/")}` : ""}`

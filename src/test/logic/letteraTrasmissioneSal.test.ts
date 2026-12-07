@@ -147,7 +147,7 @@ describe("SAL di una commessa qualsiasi", () => {
   });
 
   it("senza certificato il netto è la quota nuova, senza trattenute", () => {
-    const senza = { ...v2, sal_certificati: null };
+    const senza = { ...v2, sal_certificati: null as unknown };
     const s = salLetteraDaVerbale(senza, [v1, senza]);
     expect(s).toMatchObject({ lordo: 15000, ritenuta: 0, recupero: 0, netto: 15000 });
     expect(numeriLettera(s, null, 0).arrotondamento).toBe(0);
