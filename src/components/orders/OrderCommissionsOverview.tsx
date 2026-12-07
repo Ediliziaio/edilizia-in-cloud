@@ -1,5 +1,7 @@
 import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { CommissionContractDetails } from "./CommissionContractDetails";
 import { leggiModalitaCommesse } from "@/lib/finanziamenti/leggiModalitaCommesse";
@@ -882,9 +884,26 @@ export function OrderCommissionsOverview() {
     });
   }, [beneficiaryFilter, periodFilter, dateBasis, search, statusFilter, viewRows]);
 
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026, «continua con le altre
+  // tabelle»): si ordina tutto l'elenco filtrato, poi si sfoglia a pagine di 25.
+  const TESTA = "h-12 px-4 align-middle font-medium text-muted-foreground";
+  const compensi = useTabellaAScelta<CompensationViewRow>("provvigioni_compensi", [
+    { chiave: "beneficiario", titolo: t("Venditore / beneficiario"), prima: true, valore: (r) => r.beneficiaryName, classe: TESTA },
+    { chiave: "commessa", titolo: t("Commessa / contratto"), valore: (r) => (r.order ? orderName(r.order) : null), classe: TESTA },
+    { chiave: "modalita", titolo: t("Modalità compenso"), valore: (r) => formatRule(r.ruleType, r.ruleValue, t), classe: TESTA },
+    { chiave: "inserito", titolo: t("Inserito il"), valore: (r) => r.createdAt, classe: TESTA },
+    { chiave: "previsto", titolo: t("Pagamento previsto"), valore: (r) => r.expectedDate, classe: TESTA },
+    { chiave: "pagato", titolo: t("Pagato il"), valore: (r) => r.paidDate, classe: TESTA },
+    { chiave: "lordo", titolo: t("Base + premi"), destra: true, valore: (r) => r.gross + r.bonus, classe: TESTA },
+    { chiave: "decurtazioni", titolo: t("Decurtazioni"), destra: true, valore: (r) => r.deductions, classe: TESTA },
+    { chiave: "stato", titolo: t("Stato"), valore: (r) => t(r.statusInfo.label), classe: TESTA },
+    { chiave: "netto", titolo: t("Netto"), destra: true, valore: (r) => r.net, classe: TESTA },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: `${TESTA} w-[92px]` },
+  ]);
+  const compensiOrdinati = compensi.ordina(filteredRows);
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / 25));
   const currentPage = Math.min(page, pageCount);
-  const visibleRows = filteredRows.slice((currentPage - 1) * 25, currentPage * 25);
+  const visibleRows = compensiOrdinati.slice((currentPage - 1) * 25, currentPage * 25);
 
   const totals = useMemo(() => {
     return filteredRows.reduce(
@@ -1375,50 +1394,45 @@ export function OrderCommissionsOverview() {
               <Euro className="h-4 w-4" />
               {t("Elenco compensi")}
             </CardTitle>
-            <CardDescription>{t("Una riga per compenso. Apri il dettaglio per vedere calcolo, date e situazione del pagamento.")}</CardDescription>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardDescription>{t("Una riga per compenso. Apri il dettaglio per vedere calcolo, date e situazione del pagamento.")}</CardDescription>
+              <SceltaColonne colonne={compensi.scelta} compatto />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto -mx-3 sm:mx-0 px-3 sm:px-0">
               <Table className="min-w-[1100px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_td]:py-2.5">
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("Venditore / beneficiario")}</TableHead>
-                    <TableHead>{t("Commessa / contratto")}</TableHead>
-                    <TableHead>{t("Modalità compenso")}</TableHead>
-                    <TableHead>{t("Inserito il")}</TableHead>
-                    <TableHead>{t("Pagamento previsto")}</TableHead>
-                    <TableHead>{t("Pagato il")}</TableHead>
-                    <TableHead className="text-right">{t("Base + premi")}</TableHead>
-                    <TableHead className="text-right">{t("Decurtazioni")}</TableHead>
-                    <TableHead>{t("Stato")}</TableHead>
-                    <TableHead className="text-right">{t("Netto")}</TableHead>
-                    <TableHead className="w-[92px]">{t("Azioni")}</TableHead>
-                  </TableRow>
+                  <TableRow>{compensi.teste()}</TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading ? (
                     [0, 1, 2, 3, 4].map((i) => (
                       <TableRow key={i}>
-                        <TableCell colSpan={11}>
+                        <TableCell colSpan={compensi.quante}>
                           <div className="h-8 animate-pulse rounded bg-muted" />
                         </TableCell>
                       </TableRow>
                     ))
                   ) : filteredRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={11} className="py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={compensi.quante} className="py-10 text-center text-sm text-muted-foreground">
                         {t("Nessun compenso nel periodo selezionato.")}
                       </TableCell>
                     </TableRow>
                   ) : (
                     visibleRows.map((row) => (
                       <TableRow key={row.id}>
+                        {compensi.celle({
+                        beneficiario: (
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <button className="text-left font-medium text-primary hover:underline" onClick={() => setSelectedRowId(row.id)}>{row.beneficiaryName}</button>
                             <p className="text-xs text-muted-foreground">{t(row.role)}</p>
                           </div>
                         </TableCell>
+                        ),
+                        commessa: (
                         <TableCell>
                           {row.order ? (
                             <div className="flex items-center gap-2">
@@ -1429,6 +1443,8 @@ export function OrderCommissionsOverview() {
                             </div>
                           ) : "—"}
                         </TableCell>
+                        ),
+                        modalita: (
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <span className="text-sm">{formatRule(row.ruleType, row.ruleValue, t)}</span>
@@ -1436,11 +1452,23 @@ export function OrderCommissionsOverview() {
 
                           </div>
                         </TableCell>
+                        ),
+                        inserito: (
                         <TableCell className="whitespace-nowrap">{formatDate(row.createdAt)}</TableCell>
+                        ),
+                        previsto: (
                         <TableCell className="whitespace-nowrap">{formatDate(row.expectedDate) || t("Da definire")}</TableCell>
+                        ),
+                        pagato: (
                         <TableCell className="whitespace-nowrap">{formatDate(row.paidDate) || "—"}</TableCell>
+                        ),
+                        lordo: (
                         <TableCell className="text-right tabular-nums">{formatCurrency(row.gross + row.bonus)}</TableCell>
+                        ),
+                        decurtazioni: (
                         <TableCell className="text-right tabular-nums">{formatCurrency(row.deductions)}</TableCell>
+                        ),
+                        stato: (
                         <TableCell>
                           <div className="space-y-1">
                             <Badge variant="outline" className={STATUS_BADGE_CLASS[row.statusInfo.status]}>
@@ -1449,11 +1477,15 @@ export function OrderCommissionsOverview() {
 
                           </div>
                         </TableCell>
+                        ),
+                        netto: (
                         <TableCell className="text-right">
                           <div className="space-y-1">
                             <p className="font-semibold tabular-nums">{formatCurrency(row.net)}</p>
                           </div>
                         </TableCell>
+                        ),
+                        azioni: (
                         <TableCell>
                           <div className="flex items-center gap-1">
                           <Button variant="outline" size="sm" className="h-8" onClick={() => setSelectedRowId(row.id)}>{t("Apri dettaglio")}</Button>
@@ -1494,6 +1526,8 @@ export function OrderCommissionsOverview() {
                           </DropdownMenu>
                           </div>
                         </TableCell>
+                        ),
+                        })}
                       </TableRow>
                     ))
                   )}
