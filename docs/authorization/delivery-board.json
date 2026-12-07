@@ -3,8 +3,8 @@
   "activeBlock": "operations",
   "totalActions": 410,
   "totalResources": 92,
-  "verifiedActions": 65,
-  "pendingActions": 345,
+  "verifiedActions": 99,
+  "pendingActions": 311,
   "blocks": [
     {
       "id": "checkpoint",
@@ -29,7 +29,7 @@
       ],
       "deliverable": "Commesse e lavorazioni, operai e capisquadra, rapportini e offline, foto/storage, acquisti, magazzino, assistenza e subappalti.",
       "total": 97,
-      "verified": 21
+      "verified": 35
     },
     {
       "id": "finance",
@@ -42,7 +42,7 @@
       ],
       "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati.",
       "total": 54,
-      "verified": 5
+      "verified": 14
     },
     {
       "id": "communications",
@@ -56,7 +56,7 @@
       ],
       "deliverable": "Posta operativa/marketing, caselle e mittenti, chat/Silvio, SMS/WhatsApp, documenti e firme con privacy propria.",
       "total": 57,
-      "verified": 20
+      "verified": 31
     },
     {
       "id": "organization",
@@ -111,14 +111,14 @@
       "label": "Fasi e rapportini",
       "block": "operations",
       "total": 22,
-      "verified": 8
+      "verified": 17
     },
     {
       "id": "acquisti",
       "label": "Materiali e acquisti",
       "block": "operations",
       "total": 19,
-      "verified": 0
+      "verified": 5
     },
     {
       "id": "magazzino",
@@ -160,14 +160,14 @@
       "label": "SMS, WhatsApp e reputazione",
       "block": "communications",
       "total": 11,
-      "verified": 0
+      "verified": 7
     },
     {
       "id": "email",
       "label": "Email, caselle e mittenti",
       "block": "communications",
       "total": 21,
-      "verified": 17
+      "verified": 21
     },
     {
       "id": "chat",
@@ -181,7 +181,7 @@
       "label": "Fatturazione",
       "block": "finance",
       "total": 9,
-      "verified": 0
+      "verified": 9
     },
     {
       "id": "contabilita",
@@ -902,37 +902,37 @@
       "group": "acquisti",
       "block": "operations",
       "total": 5,
-      "verified": 0,
+      "verified": 5,
       "actions": [
         {
           "id": "can_validate_bom.1",
           "label": "Consultare materiali",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "technical_materials"
         },
         {
           "id": "can_validate_bom.2",
           "label": "Correggere quantità e specifiche",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "technical_materials"
         },
         {
           "id": "can_validate_bom.3",
           "label": "Validare materiali",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "technical_materials"
         },
         {
           "id": "can_validate_bom.4",
           "label": "Rifiutare con nota",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "technical_materials"
         },
         {
           "id": "can_validate_bom.5",
           "label": "Approvare scomposizione proposta",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "technical_materials"
         }
       ]
     },
@@ -1037,61 +1037,61 @@
       "group": "fatture",
       "block": "finance",
       "total": 9,
-      "verified": 0,
+      "verified": 9,
       "actions": [
         {
           "id": "can_view_billing.1",
           "label": "Consultare fatture",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.2",
           "label": "Creare bozza fattura",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.3",
           "label": "Modificare fattura nei limiti dello stato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.4",
           "label": "Emettere fattura",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.5",
           "label": "Inviare a SDI",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.6",
           "label": "Recuperare invio consentito",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.7",
           "label": "Creare nota di credito",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.8",
           "label": "Eliminare solo bozza consentita",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         },
         {
           "id": "can_view_billing.9",
           "label": "Esportare documento fiscale",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "billing"
         }
       ]
     },
@@ -1526,61 +1526,61 @@
       "group": "lavori",
       "block": "operations",
       "total": 9,
-      "verified": 0,
+      "verified": 9,
       "actions": [
         {
           "id": "can_view_giornale_lavori.1",
           "label": "Consultare giornale",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.2",
           "label": "Compilare rapportino proprio",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.3",
           "label": "Modificare bozza propria",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.4",
           "label": "Inviare rapportino",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.5",
           "label": "Consultare rapportini altrui autorizzati",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.6",
           "label": "Approvare rapportino se autorizzato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.7",
           "label": "Rifiutare con motivazione",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.8",
           "label": "Annullare rapportino nei limiti dello stato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         },
         {
           "id": "can_view_giornale_lavori.9",
           "label": "Correggere rapportino d’ufficio autorizzato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "work_reports"
         }
       ]
     },
@@ -2012,31 +2012,31 @@
       "group": "email",
       "block": "communications",
       "total": 4,
-      "verified": 0,
+      "verified": 4,
       "actions": [
         {
           "id": "can_view_marketing_email.1",
           "label": "Consultare campagne ed esiti autorizzati",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "marketing_email"
         },
         {
           "id": "can_view_marketing_email.2",
           "label": "Creare e modificare una campagna email",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "marketing_email"
         },
         {
           "id": "can_view_marketing_email.3",
           "label": "Inviare una campagna autorizzata",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "marketing_email"
         },
         {
           "id": "can_view_marketing_email.4",
           "label": "Consultare esiti e disiscrizioni",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "marketing_email"
         }
       ]
     },
@@ -2045,25 +2045,25 @@
       "group": "comunicazioni",
       "block": "communications",
       "total": 3,
-      "verified": 0,
+      "verified": 3,
       "actions": [
         {
           "id": "can_view_sms_marketing.1",
           "label": "Preparare campagna SMS",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "sms_marketing"
         },
         {
           "id": "can_view_sms_marketing.2",
           "label": "Inviare SMS autorizzati",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "sms_marketing"
         },
         {
           "id": "can_view_sms_marketing.3",
           "label": "Consultare esiti SMS",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "sms_marketing"
         }
       ]
     },
@@ -2072,31 +2072,31 @@
       "group": "comunicazioni",
       "block": "communications",
       "total": 4,
-      "verified": 0,
+      "verified": 4,
       "actions": [
         {
           "id": "can_view_marketing_whatsapp.1",
           "label": "Consultare conversazioni autorizzate",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "whatsapp"
         },
         {
           "id": "can_view_marketing_whatsapp.2",
           "label": "Inviare messaggio autorizzato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "whatsapp"
         },
         {
           "id": "can_view_marketing_whatsapp.3",
           "label": "Gestire coda autorizzata",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "whatsapp"
         },
         {
           "id": "can_view_marketing_whatsapp.4",
           "label": "Configurare canale se autorizzato",
-          "state": "pending",
-          "contract": null
+          "state": "verified",
+          "contract": "whatsapp"
         }
       ]
     },

@@ -1,14 +1,14 @@
 # Stato verificabile del piano permessi
 
-Catalogo: **410 azioni, 92 risorse**. Contratti certificati: **65/410**.
+Catalogo: **410 azioni, 92 risorse**. Contratti certificati: **99/410**.
 
 Generato da catalogo e registro dei contratti. «In bozza» comprende anche codice già scritto e testato ma con superfici ancora aperte.
 
 | Blocco | Azioni | Certificate |
 | --- | ---: | ---: |
-| 1. Operatività cantieri | 97 | 21 |
-| 2. Finanza e amministrazione | 54 | 5 |
-| 3. Comunicazioni e documenti | 57 | 20 |
+| 1. Operatività cantieri | 97 | 35 |
+| 2. Finanza e amministrazione | 54 | 14 |
+| 3. Comunicazioni e documenti | 57 | 31 |
 | 4. Organizzazione, configurazioni e accessi | 107 | 19 |
 | 5. Clienti, vendite e listini | 77 | 0 |
 | 6. Automazioni e AI | 18 | 0 |
@@ -16,17 +16,17 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Area | Azioni | Certificate |
 | --- | ---: | ---: |
 | Commesse | 13 | 13 |
-| Fasi e rapportini | 22 | 8 |
-| Materiali e acquisti | 19 | 0 |
+| Fasi e rapportini | 22 | 17 |
+| Materiali e acquisti | 19 | 5 |
 | Magazzino e mezzi | 15 | 0 |
 | Assistenza e manutenzione | 15 | 0 |
 | Sicurezza e subappalti | 13 | 0 |
 | Clienti e contatti | 14 | 0 |
 | Opportunità e preventivi | 42 | 0 |
-| SMS, WhatsApp e reputazione | 11 | 0 |
-| Email, caselle e mittenti | 21 | 17 |
+| SMS, WhatsApp e reputazione | 11 | 7 |
+| Email, caselle e mittenti | 21 | 21 |
 | Chat del team e Silvio | 10 | 0 |
-| Fatturazione | 9 | 0 |
+| Fatturazione | 9 | 9 |
 | Pagamenti e contabilità | 23 | 5 |
 | Costi, margini e report | 22 | 0 |
 | Personale | 13 | 0 |
@@ -62,10 +62,10 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Sicurezza Cantiere | 4 | In bozza (0/4) |
 | Subappaltatori | 4 | In bozza (0/4) |
 | Firma Elettronica (FEA) | 5 | In bozza (0/5) |
-| Validare i materiali | 5 | In bozza (0/5) |
+| Validare i materiali | 5 | Certificata |
 | Ufficio acquisti | 8 | In bozza (0/8) |
 | Documenti mensili subappaltatori | 5 | In bozza (0/5) |
-| Fatturazione | 9 | In bozza (0/9) |
+| Fatturazione | 9 | Certificata |
 | Scadenzario | 4 | In bozza (0/4) |
 | Tesoreria: conti e movimenti | 4 | In bozza (0/4) |
 | Saldi bancari e liquidità | 2 | In bozza (0/2) |
@@ -80,7 +80,7 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Personale & HR | 7 | In bozza (0/7) |
 | Schede dei dipendenti | 3 | In bozza (0/3) |
 | Elenco utenti | 2 | In bozza (0/2) |
-| Giornale Lavori | 9 | In bozza (0/9) |
+| Giornale Lavori | 9 | Certificata |
 | Formazione (fruizione corsi) | 3 | In bozza (0/3) |
 | Portale corsi (gestione) | 5 | In bozza (0/5) |
 | Dashboard Call Center | 3 | In bozza (0/3) |
@@ -92,9 +92,9 @@ Generato da catalogo e registro dei contratti. «In bozza» comprende anche codi
 | Sopralluoghi | 6 | In bozza (0/6) |
 | Attività | 5 | In bozza (0/5) |
 | Appuntamenti | 5 | In bozza (0/5) |
-| Email Marketing | 4 | In bozza (0/4) |
-| SMS Marketing | 3 | In bozza (0/3) |
-| WhatsApp | 4 | In bozza (0/4) |
+| Email Marketing | 4 | Certificata |
+| SMS Marketing | 3 | Certificata |
+| WhatsApp | 4 | Certificata |
 | Sales OS | 2 | In bozza (0/2) |
 | Reportistica Marketing | 3 | In bozza (0/3) |
 | Reputazione | 4 | In bozza (0/4) |
