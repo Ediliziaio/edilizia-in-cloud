@@ -99,8 +99,8 @@ Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere t
 
 | Campo | Valore |
 |---|---|
-| Richiedente | Florin Andriciuc, persona fisica — ⟨dati anagrafici, CF, residenza⟩ |
-| Autori effettivi del software | Florin Andriciuc (unico autore) |
+| Richiedente | **Andrejchuk Florin**, persona fisica — ⟨dati anagrafici, CF, residenza⟩ |
+| Autori effettivi del software | **Andrejchuk Florin** (unico autore) |
 | Titolo del programma | **Edilizia in Cloud** ⟨decidi se aggiungere la versione: «Edilizia in Cloud 2026.1»⟩ |
 | Luogo e data di pubblicazione | ⟨luogo⟩, **26/03/2026** (prima installazione sul sistema di produzione) |
 | Linguaggio di programmazione | **TypeScript** (frontend React e backend Deno), **SQL / PL-pgSQL** (database PostgreSQL); in misura minore JavaScript, Python, Swift, Java |
@@ -108,13 +108,18 @@ Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere t
 
 Due avvertenze su questi due campi, perché un errore qui costa il deposito.
 
-- **Il nome va scritto esattamente come sta sul documento d'identità**, incluse
-  le lettere che si sentono diverse da come si scrivono. La SIAE confronta il
-  modulo col documento allegato: una grafia diversa è un'integrazione da
-  chiedere, e l'integrazione ha i 60 giorni di decadenza del § 7.
+- **Il nome va scritto esattamente come sta sul documento d'identità:
+  «Andrejchuk Florin».** La SIAE confronta il modulo col documento allegato, e
+  una grafia diversa è un'integrazione da chiedere — con i 60 giorni di
+  decadenza del § 7. Attenzione perché il cognome ha **due grafie in giro**: il
+  repository, la posta, il profilo GitHub e gli account sviluppatore usano
+  «Andriciuc». Sul modulo va la grafia del documento, non quella dell'email.
+  L'equivalenza fra le due è dichiarata nella bozza A di
+  `dichiarazione-titolarita.md` e spiegata in `../provenienza-del-codice.md`.
+  **Prima di scrivere: carta d'identità alla mano, lettera per lettera.**
 - **«Unico autore» è una affermazione verificabile, e adesso regge anche alla
   prova tecnica.** La cronologia del repository attribuisce 9.950 revisioni a
-  una sola identità (il file `.mailmap`, vedi
+  una sola identità, col nome del documento (il file `.mailmap`, vedi
   `../provenienza-del-codice.md`); le identità generate dalle macchine e gli
   strumenti di generazione del codice sono dichiarati nelle bozze A e B di
   `dichiarazione-titolarita.md`. Un perito o un funzionario che guardasse la
@@ -195,7 +200,7 @@ giga di archivio:
 ```
 Oggetto: Deposito con data certa — Edilizia in Cloud <versione>
 
-Il sottoscritto Florin Andriciuc dichiara di essere autore del programma
+Il sottoscritto Andrejchuk Florin dichiara di essere autore del programma
 "Edilizia in Cloud", versione <versione>, identificato dal commit Git
 <sha completo> e dai seguenti impronte informatiche:
 

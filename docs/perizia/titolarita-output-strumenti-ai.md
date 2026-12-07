@@ -14,7 +14,9 @@ allegato.
 ## La risposta breve
 
 **Tutti e tre i fornitori assegnano espressamente all'utente la titolarità
-dell'output**, e nessuno rivendica diritti sul risultato. Non è un'inferenza:
+dell'output**, e nessuno rivendica diritti sul risultato. Claude e Codex sono
+stati usati con abbonamenti **commerciali**, quindi si applicano i contratti
+d'impresa, che sono i più favorevoli (§ 2 qui sotto). Non è un'inferenza:
 è scritto nei contratti, in clausole che si chiamano «assignment».
 
 | Strumento | Dove sta la clausola | Che cosa dice | Data della versione letta |
@@ -58,7 +60,7 @@ poi si scopre una licenza perpetua è un problema; una che dice «una licenza no
 esclusiva a Lovable sui dati trasmessi fino al 15/03/2026, che non limita la
 cedibilità» è una posizione solida.
 
-### 2. Claude: conta con quale piano è stato usato
+### 2. Claude e Codex: verificato, i piani sono commerciali
 
 Le **Consumer Terms** di Anthropic (il piano personale di claude.ai) contengono
 una clausola di **uso non commerciale** (§ 11) e subordinano la cessione
@@ -67,16 +69,22 @@ piani per imprese e dell'API, sotto cui ricade l'uso professionale — non hanno
 quel limite, assegnano l'output al cliente e aggiungono che Anthropic non
 addestra i modelli sui contenuti del cliente.
 
-**Da verificare, ed è una delle poche cose che solo tu sai:** i 252 commit
-dello strumento Claude e le sessioni di lavoro sono stati fatti con un piano
-commerciale o con un account personale? Se il piano è commerciale, la posizione
-è piena e si cita § B delle Commercial Terms. Se fosse un account personale,
-la titolarità dell'output non cade — ma la clausola d'uso non sarebbe stata
-rispettata, e in perizia è meglio sistemarlo prima (passando a un piano
-commerciale e dichiarando da quando) che spiegarlo dopo.
+**Accertato il 07/12/2026: entrambi gli strumenti sono stati usati con
+abbonamenti commerciali per imprese** — Claude sul piano massimo di Claude Code,
+Codex sul piano business. Quindi:
 
-Lo stesso discorso vale per OpenAI Codex: il contratto che assegna l'output è
-quello business/API, non i termini per i consumatori.
+- si applicano le **Commercial Terms** di Anthropic (§ B *Customer Content*) e
+  non le Consumer Terms: nessun limite di uso non commerciale, titolarità
+  dell'output al cliente, e in più l'impegno di Anthropic a **non addestrare i
+  modelli sui contenuti del cliente**;
+- si applica l'**OpenAI Services Agreement** (§ 4.1 *Customer Content*) e non i
+  termini per i consumatori: il cliente possiede l'output e OpenAI gli cede i
+  propri eventuali diritti.
+
+La posizione è piena e si cita direttamente. **Da conservare come allegato
+probatorio:** le fatture o le ricevute dei due abbonamenti, che datano i piani e
+dimostrano quali condizioni erano in vigore nel periodo d'uso. Senza quelle, la
+dichiarazione resta una dichiarazione; con quelle, è un fatto documentato.
 
 ## Che cosa va in perizia
 
@@ -84,7 +92,8 @@ quello business/API, non i termini per i consumatori.
 2. La bozza B di [`dichiarazione-titolarita.md`](dichiarazione-titolarita.md),
    che dichiara gli strumenti con periodi e numeri.
 3. Nella bozza C, la licenza non esclusiva di Lovable nominata per quello che è.
-4. La risposta sulla domanda del piano Claude e del piano OpenAI.
+4. Le fatture dei due abbonamenti commerciali (Claude e Codex), che datano i
+   piani: sono la prova di quali condizioni si applicano.
 
 Il punto di fondo, che conviene scrivere in perizia a lettere chiare: **in
 Italia l'opera è dell'autore che l'ha concepita, diretta e verificata.** Gli

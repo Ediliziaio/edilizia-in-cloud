@@ -53,7 +53,8 @@ il deposito.
 | Contratti con sviluppatori esterni | **non serve**: verificato, nessun autore terzo | — |
 | Elenco componenti di terzi e licenze | ✅ **fatto** | fatto |
 | Dichiarazione: libero da pegni, licenze esclusive, contenziosi | **bozza pronta** | tu firmi, il legale controlla |
-| Titolarità dell'output degli strumenti AI | ✅ **fatto**: clausole verificate, `docs/perizia/titolarita-output-strumenti-ai.md` | restano da archiviare i tre PDF |
+| Titolarità dell'output degli strumenti AI | ✅ **fatto**: clausole verificate e piani commerciali accertati, `docs/perizia/titolarita-output-strumenti-ai.md` | restano i tre PDF delle condizioni e le fatture dei due abbonamenti |
+| Il nome: «Andrejchuk» sui documenti, «Andriciuc» negli strumenti | ✅ **dichiarato**: equivalenza nella bozza A, tabella in `docs/provenienza-del-codice.md` | sul Mod. 349 va la grafia del documento |
 | Un solo autore nella cronologia Git | ✅ **fatto** il 07/12/2026: file `.mailmap`, 18 identità → 5, 9.950 revisioni sotto il tuo nome | fatto |
 | Marchi e domini collegati | **da completare** | solo tu |
 
@@ -102,12 +103,11 @@ la forma giuridica la mette il legale.
    software? Cambiano il quadro e vanno dichiarati.
 5. I tre clienti con **piano negoziato** hanno un contratto firmato? Se sì sono
    allegati che valgono, perché provano il prezzo di mercato.
-6. Con **quale piano** sono stati usati Claude e Codex: commerciale o personale?
-   Le condizioni per i consumatori di Anthropic vietano l'uso commerciale e
-   subordinano la cessione dell'output al rispetto delle condizioni; quelle
-   commerciali no. La titolarità non cade in nessuno dei due casi, ma se il
-   piano era personale conviene sistemarlo **prima** della perizia. Il perché
-   sta in `docs/perizia/titolarita-output-strumenti-ai.md`.
+6. ✅ **Risposto il 07/12/2026**: Claude e Codex sono stati usati con
+   abbonamenti **commerciali per imprese** (piano massimo di Claude Code, piano
+   business di Codex). Si applicano i contratti d'impresa, i più favorevoli.
+   Resta da recuperare una cosa sola: le **fatture dei due abbonamenti**, che
+   datano i piani e provano quali condizioni erano in vigore.
 
 ---
 

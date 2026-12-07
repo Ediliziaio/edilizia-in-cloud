@@ -14,7 +14,7 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 
 ## A. Dichiarazione di paternità e titolarità
 
-> Il sottoscritto **Florin Andriciuc**, nato a ⟨luogo⟩ il ⟨data⟩, codice fiscale
+> Il sottoscritto **Andrejchuk Florin**, nato a ⟨luogo⟩ il ⟨data⟩, codice fiscale
 > ⟨CF⟩, residente in ⟨indirizzo⟩, consapevole delle responsabilità penali per le
 > dichiarazioni mendaci,
 >
@@ -46,10 +46,17 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    identità e la propria: per effetto di tale file i comandi di consultazione
 >    della cronologia attribuiscono al sottoscritto **9.950 revisioni sotto
 >    un'unica identità**, senza che la cronologia sia stata modificata;
-> 5. che non esistono e non sono mai esistiti rapporti di lavoro, di appalto, di
+> 5. che il proprio cognome compare, negli strumenti tecnici utilizzati per lo
+>    sviluppo, anche nella traslitterazione **«Andriciuc»** — in particolare
+>    negli indirizzi di posta elettronica `f.andriciuc@overthemol.com` e
+>    `florinandriciuc@…`, nel profilo della piattaforma GitHub e nelle firme
+>    degli articoli pubblicati sul sito del programma — e che **tale
+>    traslitterazione identifica il sottoscritto medesimo** e non un soggetto
+>    diverso;
+> 6. che non esistono e non sono mai esistiti rapporti di lavoro, di appalto, di
 >    collaborazione o di consulenza aventi per oggetto la scrittura di parti del
 >    programma, e che pertanto **non vi sono diritti di terzi da acquisire**;
-> 6. di essere titolare esclusivo di tutti i diritti di utilizzazione economica
+> 7. di essere titolare esclusivo di tutti i diritti di utilizzazione economica
 >    sul programma, ai sensi degli articoli 12-bis e 64-bis e seguenti della legge
 >    22 aprile 1941 n. 633.
 
@@ -86,6 +93,12 @@ questo l'elenco va allegato per intero e non riassunto.
 >    fisica che l'ha concepita e diretta. Le clausole, nelle versioni in vigore
 >    alle date d'uso, sono allegate in copia: vedi
 >    `docs/perizia/titolarita-output-strumenti-ai.md`;
+> 2-bis. che gli strumenti Anthropic Claude e OpenAI Codex sono stati utilizzati
+>    con **abbonamenti commerciali per imprese**, e che pertanto si applicano le
+>    condizioni commerciali dei rispettivi fornitori — le quali assegnano al
+>    cliente la titolarità dell'output e, nel caso di Anthropic, escludono
+>    l'addestramento dei modelli sui contenuti del cliente — e non le condizioni
+>    per i consumatori;
 > 3. lo strumento Lovable **non è più utilizzato dal 15 marzo 2026** e alla data
 >    del 7 dicembre 2026 ogni collegamento tecnico è stato rimosso: nessuna
 >    dipendenza, nessun servizio, applicazione GitHub disinstallata e
