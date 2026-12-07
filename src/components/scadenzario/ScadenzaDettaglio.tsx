@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import {
-  CLASSE_TONO, giorniDaOggi, linkCommessa, linkFattura, linkFornitore, linkTesoreriaMovimento, statoScadenza,
+  CLASSE_TONO, giorniDaOggi, linkCommessa, linkDistinta, linkFattura, linkFornitore, linkTesoreriaMovimento, statoScadenza,
 } from "@/lib/finance/collegamentiFinanza";
 import { NotaRiga } from "@/components/shared/NotaRiga";
 import { notaLeggibile, tempoScadenza } from "@/lib/finance/dettaglioScadenza";
@@ -119,6 +119,24 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
         .eq("company_id", s.company_id).is("unmatched_at", null).or(ors.join(",")).limit(20);
       if (error) throw error;
       return (data ?? []) as unknown as Abbinamento[];
+    },
+  });
+
+  /* Il movimento abbinato c'è già, ma non dice di essere una distinta: senza
+     questo, da una fattura pagata in Ri.Ba. si finisce nell'estratto conto, su
+     una riga da 148.321,05 € in cui la propria da 10.580 € non si trova.
+     Una chiamata sola per tutti i movimenti della scheda, mai una per riga. */
+  const movimentiAbbinati = (bonifici.data ?? []).map((b) => b.bank_transactions?.id).filter((id): id is string => !!id);
+  const distinte = useQuery({
+    queryKey: ["scadenza-dettaglio", "distinte", s.company_id, movimentiAbbinati.join(",")],
+    enabled: movimentiAbbinati.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase as unknown as {
+        rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+      }).rpc("distinte_dei_movimenti", { p_company: s.company_id, p_movimenti: movimentiAbbinati });
+      if (error) throw new Error(error.message);
+      return (data ?? {}) as Record<string, { data: string | null; strumento: string; riba_nostre: number }>;
     },
   });
 
@@ -294,6 +312,12 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
                         <span className="min-w-0 flex-1 truncate text-muted-foreground">{t?.description ?? tr("Movimento")}</span>
                         <span className="font-medium tabular-nums">{formatCurrency(b.matched_amount)}</span>
                         {t && <Link to={linkTesoreriaMovimento(t.id)} className="inline-flex items-center gap-1 text-primary hover:underline">{tr("Apri")}<ExternalLink className="h-3 w-3" /></Link>}
+                        {t && distinte.data?.[t.id] && (
+                          <Link to={linkDistinta(t.id)} className="inline-flex items-center gap-1 text-primary hover:underline">
+                            {distinte.data[t.id].strumento === "rid" ? tr("Distinta RID") : tr("Distinta Ri.Ba.")}
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        )}
                       </li>
                     );
                   })}

@@ -239,14 +239,17 @@ export function DistintePagamenti({ companyId }: { companyId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return <>
-    <Button variant="outline" size="sm" className="gap-1.5 lg:h-8 lg:px-2.5 lg:text-xs" onClick={() => setOpen(true)} aria-label={t("Distinte pagamenti")}>
+    {/* «Distinte pagamenti» qui e «Distinte Ri.Ba.» in Tesoreria erano due
+        cose opposte con lo stesso nome, a una pagina di distanza: lì la banca
+        ritira, qui prepariamo noi il blocco di bonifici. Il nome lo dice. */}
+    <Button variant="outline" size="sm" className="gap-1.5 lg:h-8 lg:px-2.5 lg:text-xs" onClick={() => setOpen(true)} aria-label={t("Bonifici da inviare")}>
       <ClipboardList className="h-4 w-4 lg:h-3.5 lg:w-3.5" aria-hidden="true" />
-      <span>{t("Distinte")}<span className="max-sm:hidden"> {t("pagamenti")}</span></span>
+      <span>{t("Bonifici")}<span className="max-sm:hidden"> {t("da inviare")}</span></span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Distinte pagamenti")}</DialogTitle>
+          <DialogTitle>{t("Bonifici da inviare")}</DialogTitle>
           <DialogDescription>{t("Prepara le quote dei fornitori e approva la distinta prima di esportarla.")}</DialogDescription>
         </DialogHeader>
         {open && <ContenutoDistinte companyId={companyId} />}
