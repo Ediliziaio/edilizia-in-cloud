@@ -264,6 +264,9 @@ export function controllaGiorniRapportino(data: string, giorniIndietro: number, 
     : `Nella tua azienda il rapportino si manda per oggi o per ${giorniIndietro === 1 ? "ieri" : `gli ultimi ${giorniIndietro} giorni`}. Per il ${dataIt(data)} chiedi all’ufficio.`);
 }
 
+/** Messaggi che annunciano un ritardo o un'assenza (futuri o di oggi), mai una timbratura. */
+export const AVVISO_NON_TIMBRATURA = /\b(?:domani|dopodomani|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica prossima)(?![a-z])[^.]{0,60}\b(?:arriv|entr|ritardo|tardi|vengo|ci sono|ci sar)|\b(?:arriv(?:o|er[oò])|sar[oò]|far[oò])\s+(?:in\s+)?(?:ritardo|tardi)\b|\bnon\s+(?:vengo|verr[oò]|ci\s+sono|ci\s+sar[oò]|riesco\s+a\s+venire)\b|\b(?:visita\s+medica|sono\s+malato|malattia)\b/i;
+
 export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Record<string, unknown>, sourceMessageId: string, now = new Date()) {
   const args = JSON.parse(canonicalJson(input)) as Record<string, unknown>;
   if (action === "crea_attivita_ufficio") {
@@ -386,6 +389,12 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
       delete args.cantiere;
     }
     if (cantieri.length === 0) cantieri = undefined;
+  }
+  // «Domani arrivo in ritardo», «oggi non vengo»: un avviso, non una timbratura (07/12/2026: il modello
+  // aveva preparato «Entrata alle 08:30 di oggi» per un ritardo di domani). Si timbra solo ciò che accade ora.
+  if (action === "registra_presenza" && ctx.testoUtente && AVVISO_NON_TIMBRATURA.test(ctx.testoUtente)) {
+    throw new ConfirmationReviewError("avviso_non_timbratura",
+      "Questo è un avviso, non una timbratura: non registro entrate o uscite. Avviso l’ufficio con una segnalazione (tipo tempistica) con giorno, orario e motivo.");
   }
   // «Sono arrivato»: l'entrata va sul cantiere se è chiaro quale (18/10/2026).
   // Non è obbligatorio: senza un cantiere probabile si timbra lo stesso.

@@ -139,3 +139,16 @@ describe("ore in più nel riepilogo dell'aggiunta", () => {
     expect(testo).toContain("Ore in più: 2 h (le registra l’ufficio");
   });
 });
+
+describe("un ritardo o un'assenza non diventano una timbratura (07/12/2026)", async () => {
+  const { AVVISO_NON_TIMBRATURA } = await import("../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation");
+  it("riconosce gli avvisi", () => {
+    for (const t of ["Domani arrivo in ritardo di mezz'ora al cantiere Rossi, ho la visita medica", "arrivo tardi stamattina",
+      "oggi non vengo, sono malato", "Lunedì entro alle 10", "farò tardi"]) expect(AVVISO_NON_TIMBRATURA.test(t)).toBe(true);
+  });
+  it("non blocca le timbrature vere", () => {
+    for (const t of ["Sono arrivato al cantiere", "entrata", "Ho finito, esco adesso", "sono in cantiere Rossi"]) {
+      expect(AVVISO_NON_TIMBRATURA.test(t)).toBe(false);
+    }
+  });
+});
