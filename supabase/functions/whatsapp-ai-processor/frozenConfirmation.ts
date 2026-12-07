@@ -7,7 +7,7 @@ import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
 import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
-import { cantiereFuoriSquadraUnico, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
+import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { elencoPersoneRapportino } from "./sceltaPersonaRapportino.ts";
 import { isEdileDraftModel, validEdileReview } from "../_shared/edileQuoteDraft.ts";
@@ -37,7 +37,7 @@ const names: Record<string, string> = {
   registra_presenza: "Registrare la presenza", carica_ddt: "Registrare la bolla", carica_scontrino: "Registrare la spesa",
   crea_attivita_ufficio: "Inviare l’attività all’ufficio",
   crea_segnalazione: "Aprire un ticket in Assistenza",
-  segna_fase: "Segnare la fase come completata", assegna_fattura: "Assegnare la fattura alla commessa",
+  segna_fase: "Segnare la fase come completata", aggiungimi_al_cantiere: "Aggiungerti alla squadra del cantiere", assegna_fattura: "Assegnare la fattura alla commessa",
   approva_richiesta: "Gestire la richiesta", invia_pdf_preventivo: "Inviare il preventivo", crea_preventivo_ai: "Creare il preventivo",
   salva_preventivo_bozza: "Salvare le voci approvate del preventivo",
   invia_preventivo_bagno: "Creare il progetto bagno dal modello verificato",
@@ -245,6 +245,16 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     quoteReview = data;
   }
   if (action === "carica_ddt") delete args.media_url;
+  // Il cantiere si risolve qui, così il riepilogo mostra la commessa vera e non le parole dette.
+  if (action === "aggiungimi_al_cantiere" && typeof args.cantiere_id !== "string") {
+    const trovati = await cercaCantiereNominato(ctx, typeof args.cantiere === "string" ? args.cantiere : "");
+    if (trovati.length !== 1) {
+      throw new ConfirmationReviewError("cantiere_da_indicare", trovati.length
+        ? "Quale cantiere?\n" + trovati.map((c) => "• " + etichettaCommessa(c)).join("\n")
+        : "Non trovo quel cantiere. Chiedi l'indirizzo, il cliente o il codice della commessa.");
+    }
+    args.cantiere_id = trovati[0].id;
+  }
   if (action === "aggiungimi_al_cantiere" && typeof args.cantiere_id === "string") {
     const { data } = await ctx.supabase.from("orders").select("order_code, client_name, description, indirizzo_lavori")
       .eq("company_id", ctx.company_id).eq("id", args.cantiere_id).is("deleted_at", null).maybeSingle();

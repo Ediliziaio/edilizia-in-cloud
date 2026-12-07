@@ -45,3 +45,14 @@ describe("cantiere fuori squadra", () => {
     expect(await cantiereFuoriSquadraUnico(ctx("si", [ROSSI, { ...ROSSI, id: "x2", order_code: "ORD-2" }]), "Rossi", [])).toBeNull();
   });
 });
+
+describe("cantiere detto con una frase intera", () => {
+  it("«Marchetti viale Europa 22 Bergamo» trova la commessa che contiene più parole", async () => {
+    const { cercaCantiereNominato } = await import("../../../supabase/functions/whatsapp-ai-processor/tools/shared/cantiereFuoriSquadra");
+    const marchetti = { ...ROSSI, id: "m1", order_code: "ORD-2026-037", client_name: "Nicola Marchetti", indirizzo_lavori: "Viale Europa 22, Bergamo" };
+    const altro = { ...ROSSI, id: "b2", order_code: "ORD-2026-040", client_name: "Bianchi", indirizzo_lavori: "Via Roma 1, Bergamo" };
+    // Il finto database restituisce entrambe a ogni ricerca: decide il punteggio, non il filtro.
+    const trovati = await cercaCantiereNominato(ctx("si", [marchetti, altro]), "Marchetti viale Europa 22 Bergamo");
+    expect(trovati.map((c) => c.id)).toEqual(["m1"]);
+  });
+});
