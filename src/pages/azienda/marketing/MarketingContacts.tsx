@@ -1,3 +1,5 @@
+import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
+import { crmCommand } from "@/lib/authorization/crmAdapter";
 import { COLUMNS, DEFAULT_VISIBLE } from "@/components/marketing/colonneContatti";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
@@ -47,7 +49,7 @@ import { useContactCustomFields } from "@/hooks/useOpportunityDetailData";
 import { ContactFiltersSheet, type ContactFilters, EMPTY_CONTACT_FILTERS, countActiveContactFilters } from "@/components/marketing/ContactFiltersSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { queryKeys } from "@/lib/queryKeys";
-import { perOgniLotto, raccogliALotti, sommaALotti } from "@/lib/lottiDiId";
+import { raccogliALotti, sommaALotti } from "@/lib/lottiDiId";
 import {
   regoleGruppiPerIlDatabase,
   normalizeContactsUrlState,
@@ -520,8 +522,9 @@ export default function MarketingContacts() {
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
   const contactsAccessScope = permissions.onlyAssigned ? idAgente : "tutti";
-  const contactsContext = JSON.stringify([companyId, contactsAccessScope]);
-  const canEditContacts = permissions.canEditMarketingContacts;
+  const contactsContext = JSON.stringify([companyId, contactsAccessScope, permissions.actionPermissionsRevision, user?.id]);
+  const contactsAccess = useCrmContactsAccess();
+  const canEditContacts = contactsAccess.modify;
   // «Esporta Clienti»: senza, niente bottoni di esportazione (gli
   // amministratori ce l'hanno sempre). Il database lo ricontrolla.
   const canExportClients = permissions.canExportClients;
@@ -611,7 +614,7 @@ export default function MarketingContacts() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const apriImportazione = useCallback(() => setImportOpen(true), []);
-  useImportaDaUrl(!permissions.isLoading && !!companyId, canEditContacts, apriImportazione);
+  useImportaDaUrl(!permissions.isLoading && !!companyId, contactsAccess.import, apriImportazione);
   const [editingContact, setEditingContact] = useState<MarketingContact | null>(null);
   const sortField = normalizedUrl.sortField as SortField;
   const setSortField = useCallback((v: SortField) => setURLParam("sortField", v), [setURLParam]);
@@ -762,6 +765,9 @@ export default function MarketingContacts() {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sorgenteContatti = useCallback((colonne: string, conConteggio = false, gruppi = regoleDeiGruppiAttivi()): any => {
+    if (contactsAccess.sourceIntent) {
+      return (supabase as any).rpc(gruppi ? "authorization_crm_contacts_groups" : "authorization_crm_contacts", gruppi ? { p_company: companyId, p_gruppi: gruppi, p_intent: contactsAccess.sourceIntent } : { _company: companyId, _intent: contactsAccess.sourceIntent }, conConteggio ? { count: "exact" } : undefined).select(colonne);
+    }
     if (gruppi) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (supabase as any)
@@ -779,7 +785,7 @@ export default function MarketingContacts() {
       .select(colonne, conConteggio ? { count: "exact" } : undefined)
       .eq("company_id", companyId!)
       .is("deleted_at", null);
-  }, [companyId, regoleDeiGruppiAttivi]);
+  }, [companyId, regoleDeiGruppiAttivi, contactsAccess.sourceIntent]);
 
   /**
    * Quanti contatti darebbero i filtri che si stanno scrivendo nel pannello,
@@ -1051,7 +1057,7 @@ export default function MarketingContacts() {
   const { data, isLoading, isPlaceholderData } = useQuery({
     // Lo scope «solo i propri» sta nella chiave: senza, passando a «Vista come»
     // la cache serviva l'elenco pieno del super admin.
-    queryKey: ["marketing-contacts", companyId, search, page, pageSize, sortField, sortDirection, filters, activeTab, stalePreset, qualityFilter, meseFilter, sourceFilter, contactsAccessScope],
+    queryKey: ["marketing-contacts", companyId, search, page, pageSize, sortField, sortDirection, filters, activeTab, stalePreset, qualityFilter, meseFilter, sourceFilter, contactsAccessScope, contactsAccess.key],
     queryFn: async () => {
       if (!companyId) return { contacts: [] as MarketingContact[], count: 0 };
 
@@ -1290,7 +1296,7 @@ export default function MarketingContacts() {
   const saveMutation = useMutation({
     mutationFn: async (formData: ContactFormData) => {
       if (!companyId) throw new Error("No company");
-      if (!canEditContacts) throw new Error("Non hai i permessi per modificare i contatti");
+      if (editingContact ? !contactsAccess.modify : !contactsAccess.create) throw new Error("Non hai i permessi per modificare i contatti");
       // Codice fiscale e partita IVA puliti; vuoti = null, non stringhe vuote.
       const cleanFormData = { ...formData, tags: normalizeTagList(formData.tags),
         fiscal_code: formData.fiscal_code?.replace(/\s+/g, "").toUpperCase() || null,
@@ -1298,22 +1304,28 @@ export default function MarketingContacts() {
       if (editingContact) {
         // Un contatto letto senza codice fiscale e partita IVA (vecchia cache) non li azzera salvando.
         if (!("fiscal_code" in editingContact)) { delete (cleanFormData as Partial<typeof cleanFormData>).fiscal_code; delete (cleanFormData as Partial<typeof cleanFormData>).vat_number; }
+        await crmCommand(supabase as never, "authorization_crm_modify", { _company: companyId, _resource: "contacts", _id: editingContact.id, _patch: cleanFormData }, async () => {
         const { error } = await supabase
           .from("marketing_contacts")
           .update({ ...cleanFormData, updated_at: new Date().toISOString() })
           .eq("id", editingContact.id)
           .eq("company_id", companyId);
         if (error) throw error;
+          return {};
+        });
       } else {
+        await crmCommand(supabase as never, "authorization_crm_contact_create", { _company: companyId, _patch: cleanFormData }, async () => {
         const { error } = await supabase
           .from("marketing_contacts")
           .insert({ ...cleanFormData, company_id: companyId });
         if (error) throw error;
+          return {};
+        });
       }
     },
     onSuccess: async (_, formData) => {
       toast.success(editingContact ? t("Contatto aggiornato") : t("Contatto aggiunto"));
-      if (editingContact) {
+      if (editingContact && permissions.canEditMarketingOpportunities) {
         const savedTags = normalizeTagList(formData.tags);
         const originalTags = normalizeTagList(editingContact.tags || []);
         const addedTags = getAddedTags(savedTags, originalTags);
@@ -1337,43 +1349,9 @@ export default function MarketingContacts() {
   const deleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
       if (!companyId) throw new Error("No company");
-      if (!canEditContacts) throw new Error("Non hai i permessi per eliminare i contatti");
-
-      // Ordine deliberato: prima le operazioni reversibili, per ultima quella
-      // che non lo e'. Non c'e' una transazione lato client, quindi se un
-      // passaggio fallisce si interrompe qui e il contatto resta — meglio un
-      // contatto ancora presente con qualche documento scollegato che un
-      // contatto sparito lasciando dietro record inconsistenti.
-
-      // 1. Scollega cio' che puo' sopravvivere senza contatto. Un preventivo
-      //    e' un documento commerciale: si scollega, non si cancella.
-      for (const tabella of ["appointments", "quotes", "tasks"] as const) {
-        await perOgniLotto(ids, async (lotto) => {
-          const { error } = await supabase
-            .from(tabella)
-            .update({ contact_id: null })
-            .eq("company_id", companyId)
-            .in("contact_id", lotto);
-          if (error) throw new Error(`Non sono riuscito a scollegare ${tabella}: ${error.message}`);
-        });
-      }
-
-      // 2. Elimina le opportunita': contact_id e' NOT NULL, quindi non
-      //    esiste un modo di conservarle senza il contatto.
-      await perOgniLotto(ids, async (lotto) => {
-        const { error: errOpp } = await supabase
-          .from("marketing_opportunities")
-          .delete()
-          .eq("company_id", companyId)
-          .in("contact_id", lotto);
-        if (errOpp) throw new Error(`Non sono riuscito a eliminare le opportunità collegate: ${errOpp.message}`);
-      });
-
-      // 3. Solo adesso il contatto.
-      await perOgniLotto(ids, async (lotto) => {
-        const { error } = await supabase.from("marketing_contacts").delete().eq("company_id", companyId).in("id", lotto);
-        if (error) throw error;
-      });
+      if (!contactsAccess.delete) throw new Error("Non hai i permessi per eliminare i contatti");
+      const { error } = await (supabase as any).rpc("authorization_crm_contacts_delete", { _company: companyId, _ids: ids });
+      if (error) throw error;
     },
     onSuccess: (_, ids) => {
       const l = deleteLinks;
@@ -1448,7 +1426,7 @@ export default function MarketingContacts() {
 
   const handleImport = async (rows: Record<string, string>[], options: OpzioniImport): Promise<EsitoImportazione> => {
     if (!companyId) return { success: 0, errors: ["Nessuna azienda selezionata"] };
-    if (!canEditContacts) return { success: 0, errors: ["Non hai i permessi per importare o modificare contatti"] };
+    if (!contactsAccess.import) return { success: 0, errors: ["Non hai i permessi per importare o modificare contatti"] };
     try {
       return await importaContatti(contestoImport(), rows, options);
     } finally {
@@ -1584,13 +1562,13 @@ export default function MarketingContacts() {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "hidden border-slate-200 bg-white hover:bg-slate-50 sm:flex")} onClick={() => setImportOpen(true)} disabled={!canEditContacts} aria-label={t("Importa")}>
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "hidden border-slate-200 bg-white hover:bg-slate-50 sm:flex")} onClick={() => setImportOpen(true)} disabled={!contactsAccess.import} aria-label={t("Importa")}>
             <Upload /> <span className="max-xl:hidden">{t("Importa")}</span>
           </Button>
           {/* Mobile no: il menu «…» aveva solo Importa e Gestisci campi (colonne
               della tabella, che su telefono non c'è): lavoro da scrivania. */}
           {/* Mobile: CTA compatta (richiesta utente: bottone più piccolo). */}
-          <Button size="sm" className={cn(BOTTONE_NUOVO, "tap-compact shrink-0 max-sm:px-2.5")} onClick={() => { setEditingContact(null); setDialogOpen(true); }} disabled={!canEditContacts}>
+          <Button size="sm" className={cn(BOTTONE_NUOVO, "tap-compact shrink-0 max-sm:px-2.5")} onClick={() => { setEditingContact(null); setDialogOpen(true); }} disabled={!contactsAccess.create}>
             <Plus className="h-3.5 w-3.5" />
             <span className="hidden lg:inline">{t("Aggiungi contatto")}</span>
             <span className="lg:hidden">{t("Aggiungi")}</span>

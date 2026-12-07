@@ -1,3 +1,5 @@
+import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
+import { crmCommand, contactAssignmentField, contactMutationName } from "@/lib/authorization/crmAdapter";
 import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
@@ -149,7 +151,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const permissions = usePermissions();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
-  const canEditContacts = permissions.canEditMarketingContacts;
+  const contactAccess = useCrmContactsAccess();
+  const canEditContacts = contactAccess.modify;
 
   const compatta = useSchedaCompatta();
   // Telefono e tablet: il pannello Note si apriva da solo a ogni scheda e
@@ -248,9 +251,11 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
   // ── Fetch contact ──
   const { data: contact, isLoading, isError, refetch } = useQuery({
-    queryKey: ["marketing_contact", id],
+    queryKey: ["marketing_contact", id, companyId, contactAccess.key],
     queryFn: async () => {
       if (!companyId) throw new Error("Azienda non selezionata");
+      const intent = contactAccess.sourceIntent === "modify" ? "modify" : "read";
+      return await crmCommand(supabase as never, "authorization_crm_record", { _company: companyId, _resource: "contacts", _id: id, _intent: intent }, async () => {
       const { data, error } = await supabase
         .from("marketing_contacts")
         .select("*")
@@ -259,6 +264,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
         .single();
       if (error) throw error;
       return data;
+      }) as Awaited<ReturnType<typeof supabase.from<"marketing_contacts">>> extends never ? never : any;
     },
     enabled: !!id && !!companyId,
     staleTime: 2 * 60 * 1000,
@@ -672,15 +678,20 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
   const updateField = useMutation({
     mutationFn: async ({ field, value, extra }: { field: string; value: any; extra?: Record<string, any> }) => {
-      if (!canEditContacts) throw new Error("Non hai i permessi per modificare i contatti");
+      if (contactAssignmentField(field) ? !contactAccess.assign : !contactAccess.modify) throw new Error("Non hai i permessi per modificare i contatti");
+      const patch = { [field]: value, ...(extra ?? {}) };
+      const command = contactMutationName(patch);
+      await crmCommand(supabase as never, command, { _company: companyId, ...(command === "authorization_crm_modify" ? { _resource: "contacts" } : {}), _id: id, _patch: patch }, async () => {
       const { error } = await supabase
         .from("marketing_contacts")
         .update({ [field]: value, ...(extra ?? {}), updated_at: new Date().toISOString() })
         .eq("id", id!)
         .eq("company_id", companyId!);
       if (error) throw error;
+        return {};
+      });
       // Activity logging for field updates (except assigned_to which has a DB trigger)
-      if (companyId && field !== "assigned_to") {
+      if (companyId && field !== "assigned_to" && contactAccess.nativeModify) {
         await supabase.from("marketing_contact_activities").insert({
           contact_id: id!,
           company_id: companyId,
@@ -701,7 +712,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   // ── Update custom field value ──
   const updateCustomField = useMutation({
     mutationFn: async ({ fieldId, value }: { fieldId: string; value: string }) => {
-      if (!canEditContacts) throw new Error("Non hai i permessi per modificare i campi del contatto");
+      if (!contactAccess.nativeModify) throw new Error("Non hai i permessi per modificare i campi del contatto");
       const { error } = await supabase
         .from("marketing_contact_field_values")
         .upsert({ contact_id: id!, field_id: fieldId, value }, { onConflict: "contact_id,field_id" });
@@ -739,8 +750,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const deleteContact = useMutation({
     mutationFn: async () => {
       if (!companyId) throw new Error("Azienda non selezionata");
-      if (!canEditContacts) throw new Error("Non hai i permessi per eliminare i contatti");
-      const { error } = await supabase.from("marketing_contacts").delete().eq("id", id!).eq("company_id", companyId);
+      if (!contactAccess.delete) throw new Error("Non hai i permessi per eliminare i contatti");
+      const { error } = await (supabase as any).rpc("authorization_crm_contacts_delete", { _company: companyId, _ids: [id] });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -1079,7 +1090,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9"><ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {canEditContacts && (<DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>)}
-                  {canEditContacts && (<DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>)}
+                  {contactAccess.delete && (<DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>)}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -1188,7 +1199,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Select
                   value={contact.assigned_to || ""}
                   onValueChange={(v) => updateField.mutate({ field: "assigned_to", value: v || null })}
-                  disabled={!canEditContacts}
+                  disabled={!contactAccess.assign}
                 >
                   <SelectTrigger className="tap-compact h-7 text-xs border-dashed"><SelectValue placeholder={tr("Non assegnato")} /></SelectTrigger>
                   <SelectContent>
@@ -1206,7 +1217,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Select
                   value={contact.follower_id || ""}
                   onValueChange={(v) => updateField.mutate({ field: "follower_id", value: v || null })}
-                  disabled={!canEditContacts}
+                  disabled={!contactAccess.assign}
                 >
                   <SelectTrigger className="tap-compact h-7 text-xs border-dashed"><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
                   <SelectContent>
@@ -1224,7 +1235,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Select
                   value={(contact as any).call_center_id || ""}
                   onValueChange={(v) => updateField.mutate({ field: "call_center_id", value: v || null })}
-                  disabled={!canEditContacts}
+                  disabled={!contactAccess.assign}
                 >
                   <SelectTrigger className="tap-compact h-7 text-xs border-dashed"><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
                   <SelectContent>
