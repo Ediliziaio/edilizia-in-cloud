@@ -91,7 +91,7 @@ import {
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
 import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
-import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, type ScontrinoLetto } from "./scontriniInConversazione.ts";
+import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, dettoScontrino, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
 import { callOpenAI, type ChatMessage } from "./openai.ts";
@@ -1711,6 +1711,10 @@ Deno.serve(async (req) => {
             if (azioneVoluta === "carica_scontrino" && !parlaDiSpesa(testoDellaRisposta, ["image", "document"].includes(msg.message_type))) {
               throw new ConfirmationReviewError("non_e_uno_scontrino",
                 "Questo messaggio non parla di una spesa: non è uno scontrino. Se descrive lavoro e ore usa crea_rapportino; se chiede materiale, una segnalazione o un'attività all'ufficio.");
+            }
+            if (azioneVoluta === "carica_ddt" && dettoScontrino(testoDellaRisposta)) {
+              throw new ConfirmationReviewError("e_uno_scontrino",
+                "La persona ha detto che è uno scontrino (o che l'ha pagato lei): è una spesa, non una bolla. Usa carica_scontrino con chi l'ha pagato, non carica_ddt.");
             }
             if (tool.name === "chiedi_conferma" && typeof args.azione === "string" && args.azione.trim()) {
               const action = args.azione.trim();

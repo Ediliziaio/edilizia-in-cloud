@@ -17,6 +17,18 @@ export function paganteScontrino(testo: string): Pagante | undefined {
   if (/\b(?:pagat[oa] io|pagat[oa] da me|ho anticipato|soldi miei|carta personale|pagato con la mia carta)\b/.test(t)) return "operaio";
 }
 
+/**
+ * La persona dice che l'allegato è uno scontrino, o che l'ha pagato lei: allora non è una bolla
+ * (07/12/2026: «scontrino del ferramenta, pagato da me» finiva due volte su tre in carica_ddt, e il
+ * rimborso diventava una nota). Se nomina anche bolla o DDT decide il modello.
+ */
+export function dettoScontrino(testo: string): boolean {
+  const t = testo.toLowerCase().replace(/\s+/g, " ");
+  if (/\b(?:bolla|bolle|ddt|documento di trasporto)\b/.test(t)) return false;
+  return /\b(?:scontrin[oi]|ricevut[ae] fiscal[ei]|ricevut[ae] del (?:negozio|ferramenta|bar|benzinaio))\b/.test(t)
+    || paganteScontrino(t) === "operaio";
+}
+
 export function importoScontrinoDetto(testo: string): number | undefined {
   const valore = testo.match(/\b(?:totale|importo)\s*(?:e|è|di|:)?\s*(?:€\s*)?(\d+(?:\.\d{3})*(?:,\d{1,2})?|\d+\.\d{1,2})(?![\d.,])/i)?.[1];
   if (!valore) return;

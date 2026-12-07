@@ -8,6 +8,7 @@
 // vocale come messaggio vuoto. Ora scaricaMediaDelMessaggio lo fa al primo
 // passaggio del messaggio nel processor.
 
+import { dettoScontrino } from "./scontriniInConversazione.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callOpenAI, transcribeAudioWhisper } from "./openai.ts";
 import { downloadMetaMedia } from "./metaMedia.ts";
@@ -242,7 +243,8 @@ export async function leggiFotoOperativa(
   const { data: file, error } = opts.file ? { data: opts.file, error: null } : await supabase.storage.from("whatsapp-media").download(opts.storagePath);
   if (error || !file) throw new Error(error?.message ?? "foto non scaricabile");
   const didascalia = opts.didascalia?.trim() || null;
-  const scontrinoDichiarato = SCONTRINO_DICHIARATO.test(didascalia ?? "");
+  // «Pagato da me» dice scontrino quanto la parola stessa (07/12/2026).
+  const scontrinoDichiarato = SCONTRINO_DICHIARATO.test(didascalia ?? "") || dettoScontrino(didascalia ?? "");
   const ddtDichiarato = !scontrinoDichiarato && DDT_DICHIARATO.test(didascalia ?? "");
   const bozzaDdT = `[Foto di un DDT — da leggere]\n\nTesto dell'utente: ${didascalia ?? "(nessuno)"}`;
   if (ddtDichiarato && await salvaBollaOperativa(supabase, opts, { file, accodaLettura: true })) return bozzaDdT;
@@ -313,10 +315,12 @@ export async function leggiFotoOperativa(
       });
       const raw = JSON.parse(letto.content);
       const documentoLetto = normalizzaDdtLetto(raw);
-      if (documentoLetto.tipo === "ddt") {
+      // Chi l'ha mandata ha detto «scontrino»: decide la sua parola, non il lettore (07/12/2026: un
+      // documento commerciale con «DOC.N.» veniva letto come bolla e il rimborso diventava una nota).
+      if (documentoLetto.tipo === "ddt" && !scontrinoDichiarato) {
         await salvaBollaOperativa(supabase, opts, { file, result: raw });
       }
-      if (documentoLetto.tipo === "scontrino" || (tipoFoto === "scontrino" && !documentoLetto.tipo)) {
+      if (documentoLetto.tipo === "scontrino" || (tipoFoto === "scontrino" && (!documentoLetto.tipo || scontrinoDichiarato))) {
         opts.ricordaScontrino?.(documentoLetto);
         return testoDdtPerAssistente({ ...documentoLetto, tipo: "scontrino" }, didascalia) ?? "[Scontrino ricevuto — totale da verificare]";
       }
@@ -353,7 +357,7 @@ export async function leggiDocumentoOperativo(
   if (!isPdf) {
     return leggiFotoOperativa(supabase, opts);
   }
-  const ddtDichiarato = !SCONTRINO_DICHIARATO.test(opts.didascalia ?? "") && DDT_DICHIARATO.test(opts.didascalia ?? "");
+  const ddtDichiarato = !SCONTRINO_DICHIARATO.test(opts.didascalia ?? "") && !dettoScontrino(opts.didascalia ?? "") && DDT_DICHIARATO.test(opts.didascalia ?? "");
   const download = () => opts.file ? Promise.resolve({ data: opts.file, error: null }) : supabase.storage.from("whatsapp-media").download(opts.storagePath);
   const anticipato = ddtDichiarato ? await download() : null;
   const fileIniziale = anticipato?.error ? null : anticipato?.data;

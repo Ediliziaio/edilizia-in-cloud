@@ -15,3 +15,16 @@ describe("lo scontrino solo se si parla di soldi", () => {
     expect(parlaDiSpesa(null, true)).toBe(true);
   });
 });
+
+describe("dettoScontrino: la parola di chi manda la foto", () => {
+  it("scontrino o pagato da me → scontrino, non bolla", async () => {
+    const { dettoScontrino } = await import("../../../supabase/functions/whatsapp-ai-processor/scontriniInConversazione");
+    expect(dettoScontrino("scontrino del ferramenta, pagato da me")).toBe(true);
+    expect(dettoScontrino("l'ho pagato io")).toBe(true);
+    expect(dettoScontrino("Ricevuta fiscale del benzinaio")).toBe(true);
+    expect(dettoScontrino("bolla della ferramenta")).toBe(false);
+    expect(dettoScontrino("scontrino e bolla insieme")).toBe(false);
+    expect(dettoScontrino("ha pagato l'azienda")).toBe(false);
+    expect(dettoScontrino("materiale arrivato in cantiere")).toBe(false);
+  });
+});
