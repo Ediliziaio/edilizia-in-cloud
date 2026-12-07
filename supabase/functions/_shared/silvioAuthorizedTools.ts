@@ -45,6 +45,16 @@ export async function executeAuthorizedRead(name:string,args:Record<string,unkno
   }
   throw new Error('Categoria non supportata.');
  }
+ if(name==='commesse_generali'||name==='commessa_generale'||name==='scadenze_generali'){
+  // L'utente lo prende il database dalla sessione (auth.uid()), mai dagli argomenti.
+  const giorni=Number(args.giorni);
+  return checked(await ctx.supabase.rpc('silvio_commesse_generali_utente',{
+   p_company_id:ctx.companyId,p_strumento:name,
+   p_cerca:String(args.cerca??'').trim().slice(0,200)||null,
+   p_anche_chiuse:args.anche_chiuse===true,
+   p_giorni:Number.isFinite(giorni)?Math.min(730,Math.max(1,Math.round(giorni))):60,
+  }));
+ }
  if(['prendi_in_carico_attivita','rilascia_attivita_area'].includes(name)){
   if(Object.keys(args).some(k=>k!=='id')||!uuid.test(String(args.id??'')))throw new Error('Indica soltanto l’attività, l’utente è quello della tua sessione.');
   const id=checked(await ctx.supabase.rpc('attivita_prendi_in_carico',{p_task:args.id,p_rilascia:name==='rilascia_attivita_area'}));

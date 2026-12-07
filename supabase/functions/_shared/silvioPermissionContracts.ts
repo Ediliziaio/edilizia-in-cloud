@@ -20,6 +20,11 @@ export const SILVIO_PERMISSION_CONTRACTS:Record<string,Contract> = {
  create_quote_draft:{all:['can_view_preventivi','can_edit_preventivi'],write:true},
  crea_preventivo_bozza:{all:['can_view_preventivi','can_edit_preventivi'],write:true},
  fissa_appuntamento:{all:['can_view_calendar'],write:true},
+ // Commesse generali (07/12/2026): senza contratto lo staff col permesso delle commesse non le
+ // vedeva più. Leggono con la sessione dell'utente (silvio_commesse_generali_utente, 20290821100000).
+ commesse_generali:{all:['can_view_orders'],adapter:true},
+ commessa_generale:{all:['can_view_orders'],adapter:true},
+ scadenze_generali:{all:['can_view_orders'],adapter:true},
 };
 export const AUTHORIZED_AREAS:Record<string,Contract>={
  commesse:{all:['can_view_orders'],fieldOrders:true},economia:{all:['can_view_orders'],fieldOrders:true},incassi:{all:['can_view_orders'],any:['can_view_order_amounts','can_view_order_payment_status']},
