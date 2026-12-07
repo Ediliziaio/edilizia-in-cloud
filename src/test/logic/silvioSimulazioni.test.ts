@@ -1,0 +1,60 @@
+/**
+ * Simulazioni di Silvio sulla Demo 2 (07/12/2026): ogni difetto trovato provando le domande vere
+ * ha qui il suo controllo, perché non torni.
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { AREE_CARICABILI, SILVIO_TOOLS, dominiPerAree } from "../../../supabase/functions/_shared/silvioTools";
+import { clienteDellaVoce } from "../../../supabase/functions/_shared/scadutoPrevisionale";
+
+const leggi = (p: string) => readFileSync(resolve(p), "utf8");
+
+describe("simulazioni di Silvio: le correzioni restano", () => {
+  it("lo scaduto dice il nome del cliente, non «Cliente»", () => {
+    expect(clienteDellaVoce("Rossi Srl", "ORD-1 · Bianchi")).toBe("Rossi Srl");
+    // Le fatture dello scadenzario arrivano senza controparte: il nome sta nell'etichetta della commessa.
+    expect(clienteDellaVoce("", "DEMO-2024-H023 · Studio DEMO 2024 23")).toBe("Studio DEMO 2024 23");
+    expect(clienteDellaVoce(null, "ORD-1")).toBe("cliente non indicato");
+    expect(clienteDellaVoce(undefined, undefined)).toBe("cliente non indicato");
+  });
+
+  it("caricando il magazzino arriva anche il suo riepilogo", () => {
+    const dominio = SILVIO_TOOLS.get_warehouse_status.domain;
+    expect(dominio).toBeDefined();
+    expect(dominiPerAree(["magazzino"])).toContain(dominio);
+  });
+
+  it("l'area cantieri dice che lì ci sono le commesse generali", () => {
+    expect(AREE_CARICABILI.cantieri.etichetta).toMatch(/commesse generali/);
+    expect(dominiPerAree(["cantieri"])).toContain(SILVIO_TOOLS.commesse_generali.domain);
+  });
+
+  it("i movimenti bancari si leggono dalle colonne vere di bank_transactions", () => {
+    const sql = leggi("supabase/migrations/20290821130000_silvio_lista_transazioni_colonne_vere.sql");
+    const corpo = sql.slice(sql.indexOf("as $$"));
+    expect(corpo).toMatch(/booking_date/);
+    expect(corpo).not.toMatch(/\bt\.transaction_date\b|matched_invoice_id\s+is\s+null|from public\.bank_transactions[\s\S]*transaction_date >=/);
+    expect(sql).toContain("revoke all on function public.silvio_tool_lista_transazioni(uuid, uuid, int, boolean, int) from public, anon, authenticated;");
+  });
+
+  it("la conversazione con Silvio nasce nell'azienda effettiva (anche per chi entra dall'area super admin)", () => {
+    const sql = leggi("supabase/migrations/20290821140000_silvio_conversazione_azienda_effettiva.sql");
+    expect(sql).toMatch(/get_effective_company_id\(\)/);
+    expect(sql).toMatch(/commercial_raw_rpc_163827/);
+    expect(sql).toMatch(/commercial_rls_rpc_163827/);
+    // Il corpo non nomina orders: una funzione invoker che lo fa finirebbe fra i lettori scoperti.
+    const corpo = sql.slice(sql.indexOf("$corpo$"), sql.lastIndexOf("$corpo$"));
+    expect(corpo).not.toMatch(/\borders\b/i);
+  });
+
+  it("l'analisi multi-area senza risposte dalle aree non inventa: si torna al percorso normale", () => {
+    const chat = leggi("supabase/functions/silvio-chat/index.ts");
+    expect(chat).toMatch(/const conRisposta =/);
+    expect(chat).toMatch(/councilSynthesis = conRisposta \?/);
+    const consiglio = leggi("supabase/functions/ai-council-orchestrator/index.ts");
+    expect(consiglio).toMatch(/if \(!subRes\.ok/);
+    expect(consiglio).toMatch(/NON inventare/);
+  });
+});

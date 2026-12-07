@@ -1356,8 +1356,14 @@ serve(async (req: Request) => {
           } else if (councilRes && (councilRes as { multi_area?: boolean }).multi_area) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const r = councilRes as any;
-            councilSynthesis = (r.synthesis as string | null) ?? null;
-            councilData = {
+            // Solo se almeno un'area ha risposto davvero (07/12/2026): con tutte le aree vuote o in
+            // errore la sintesi inventava («non sono disponibili informazioni», consigli generici)
+            // su dati che c'erano. Senza risposte si torna al percorso normale con gli strumenti.
+            const conRisposta = Array.isArray(r.sub_outputs)
+              && r.sub_outputs.some((s: { response?: unknown }) => typeof s?.response === "string" && s.response.trim().length > 0);
+            if (!conRisposta) console.warn("[silvio-chat] council senza risposte dalle aree: percorso normale");
+            councilSynthesis = conRisposta ? (r.synthesis as string | null) ?? null : null;
+            if (conRisposta) councilData = {
               is_multi_area: true,
               involved_personas: r.classification?.involved_personas ?? [],
               involved_areas: r.classification?.involved_areas ?? [],

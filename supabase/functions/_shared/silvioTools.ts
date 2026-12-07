@@ -1165,7 +1165,9 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     allowedPersonas: ["silvio", "pm_cantiere", "capocantiere", "acquisti", "tecnico"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram"],
     riskLevel: "safe",
-    domain: "cantiere",
+    // Area «magazzino» (07/12/2026): caricando il magazzino Silvio trovava solo gli strumenti
+    // di scrittura e diceva «non esiste un riepilogo del magazzino».
+    domain: "warehouse",
   },
 
   get_suppliers_summary: {
@@ -9038,7 +9040,9 @@ export const AREE_CARICABILI: Record<string, { etichetta: string; domini: ToolDo
   preventivi: { etichetta: "preventivi, offerte, listini", domini: ["preventivi", "sales"] },
   fatture: { etichetta: "fatture, scadenze, incassi", domini: ["fattura"] },
   banca: { etichetta: "banca, cassa, anomalie di spesa", domini: ["banking", "finance", "anomalie"] },
-  cantieri: { etichetta: "cantieri, commesse, squadre, pose", domini: ["cantiere", "operations"] },
+  // «commesse generali» nell'etichetta (07/12/2026): chiesto delle generali, Silvio rispondeva
+  // con le commesse normali perché non sapeva che i loro strumenti stanno in quest'area.
+  cantieri: { etichetta: "cantieri, commesse, commesse generali (appalti e operazioni immobiliari), squadre, pose", domini: ["cantiere", "operations"] },
   mezzi: { etichetta: "mezzi, attrezzi e ponteggi: dove sono e chi li ha", domini: ["mezzi"] },
   posta: { etichetta: "posta aziendale", domini: ["email"] },
   campagne: { etichetta: "campagne e marketing", domini: ["marketing"] },
