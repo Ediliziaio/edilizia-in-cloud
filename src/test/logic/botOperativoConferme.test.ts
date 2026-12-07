@@ -64,3 +64,13 @@ describe("salvataggio nella sessione", () => {
     expect(aree.bot_aree).toEqual({ domini: ["crm"], il: ADESSO.toISOString() });
   });
 });
+
+describe("cantiere non suo: il Sì ricorda di aggiungere la persona", () => {
+  it("rilegge autoassegna dalla sessione, e solo se è un id", () => {
+    const id = "42d3bedd-ef20-4722-86f0-24f590f9ed10";
+    const base = { azione: "crea_rapportino", proposta_id: null, chiesta_il: minutiFa(2) };
+    const salvato = statoDaSalvare({}, { conferma: { ...base, autoassegna: id } }, ADESSO);
+    expect(leggiStatoSessione(salvato, ADESSO).conferma?.autoassegna).toBe(id);
+    expect(leggiStatoSessione({ bot_conferma: { ...base, autoassegna: "x; drop" } }, ADESSO).conferma?.autoassegna).toBeUndefined();
+  });
+});
