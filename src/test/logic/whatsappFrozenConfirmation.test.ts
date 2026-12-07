@@ -98,3 +98,20 @@ describe("il cantiere lo nomina la persona, non il modello", async () => {
     expect(NON_RICORDA_CANTIERE.test("Rapportino Marchetti 3 ore")).toBe(false);
   });
 });
+
+describe("righe di materiale scritte come le dice una persona", async () => {
+  const { rigaMateriale } = await import("../../../supabase/functions/whatsapp-ai-processor/tools/shared/quantitaMateriale");
+  it("non ripete l'unità e non aggiunge pz a un contenitore", () => {
+    expect(rigaMateriale({ descrizione: "scatole di viti", quantita: 2, unita_misura: "scatole" })).toBe("2 scatole di viti");
+    expect(rigaMateriale({ descrizione: "scatole di tasselli", quantita: 3, unita_misura: "pz" })).toBe("3 scatole di tasselli");
+    expect(rigaMateriale({ descrizione: "battiscopa", quantita: 10, unita_misura: "metri" })).toBe("10 metri battiscopa");
+    expect(rigaMateriale({ descrizione: "tasselli", quantita: 12, unita_misura: "pz" })).toBe("12 pz tasselli");
+    expect(rigaMateriale({ descrizione: "silicone", quantita: 1.5 })).toBe("1,5 silicone");
+  });
+  it("il rapportino nuovo mostra i materiali allo stesso modo", () => {
+    const testo = confirmationPreview("crea_rapportino", { data_lavoro: "2026-12-06", ore_lavorate: 6, attivita: ["rasatura"],
+      materiali_usati: [{ descrizione: "sacchi di rasante", quantita: 3, unita_misura: "pz" }] }, "ORD-2026-001");
+    expect(testo).toContain("• 3 sacchi di rasante");
+    expect(testo).not.toContain("pz");
+  });
+});

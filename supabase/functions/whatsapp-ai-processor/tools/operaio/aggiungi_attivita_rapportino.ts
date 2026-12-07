@@ -3,6 +3,7 @@
 
 import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
+import { rigaMateriale } from "../shared/quantitaMateriale.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
@@ -121,7 +122,7 @@ export async function aggiungiAttivitaRapportino(
   const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const cosaAggiunta = [
     args.attivita?.length ? `lavori: ${args.attivita.join(", ")}` : "",
-    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map((m) => [m.quantita, m.unita_misura && !m.descrizione.toLowerCase().startsWith(m.unita_misura.toLowerCase()) ? m.unita_misura : null, m.descrizione].filter((x) => x != null && x !== "").join(" ")).join(", ")}` : "",
+    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map(rigaMateriale).join(", ")}` : "",
   ].filter(Boolean).join("; ");
   const notaInvio = dopoInvio ? `Aggiunto dopo l’invio (WhatsApp, ${ora}): ${cosaAggiunta || "nota"}` : null;
   const mergedNote = [existing.note, args.note, notaInvio].filter(Boolean).join("\n") || null;
@@ -142,7 +143,7 @@ export async function aggiungiAttivitaRapportino(
 
   const parts = [];
   if (args.attivita?.length) parts.push(`${args.attivita.length} attività`);
-  if (args.materiali_usati?.length) parts.push(`${args.materiali_usati.length} materiali`);
+  if (args.materiali_usati?.length) parts.push(args.materiali_usati.length === 1 ? "1 materiale" : `${args.materiali_usati.length} materiali`);
   if (args.note) parts.push("nota");
 
   if (dopoInvio) {

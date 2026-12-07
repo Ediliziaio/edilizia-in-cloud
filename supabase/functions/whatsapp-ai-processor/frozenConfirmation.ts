@@ -7,6 +7,7 @@ import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
 import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { rigaMateriale } from "./tools/shared/quantitaMateriale.ts";
 import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { elencoPersoneRapportino } from "./sceltaPersonaRapportino.ts";
@@ -74,6 +75,8 @@ function riepilogoOperativo(action: string, args: Record<string, unknown>, voci:
   const elenco = (v: unknown): Record<string, unknown>[] => Array.isArray(v) ? v.filter((x) => x && typeof x === "object") as Record<string, unknown>[] : [];
   const righeElenco = (items: Record<string, unknown>[], unita: string) => {
     const out = items.slice(0, voci).map((r) => {
+      // Materiale del rapportino: «3 sacchi di rasante», non «sacchi di rasante — 3 pz» (07/12/2026).
+      if (unita === "materiali") return `• ${testo(rigaMateriale(r), 90)}`;
       const q = typeof r.quantita === "number" ? ` — ${numeroIt(r.quantita)}${r.unita_misura ? ` ${testo(r.unita_misura, 12)}` : ""}` : "";
       return `• ${testo(r.descrizione, 70)}${q}`;
     });
@@ -190,14 +193,7 @@ export function confirmationPreview(action: string, args: Record<string, unknown
     const materiali = Array.isArray(args.materiali_usati) ? args.materiali_usati as Record<string, unknown>[] : [];
     if (materiali.length) {
       righe.push("Materiale:");
-      for (const m of materiali) {
-        const descrizione = testo(m.descrizione, 80);
-        const unita = testo(m.unita_misura ?? "", 20);
-        // «2 scatole» + «scatole di viti» → «2 scatole di viti», non «2 scatole scatole di viti».
-        const unitaGiaDetta = unita && descrizione.toLowerCase().startsWith(unita.toLowerCase());
-        const q = typeof m.quantita === "number" ? `${String(m.quantita).replace(".", ",")} ${unitaGiaDetta ? "" : unita}` : "";
-        righe.push(`• ${q} ${descrizione}`.replace(/\s+/g, " "));
-      }
+      for (const m of materiali) righe.push(`• ${testo(rigaMateriale(m), 100)}`);
     }
     if (args.note) righe.push(`Note: ${testo(args.note)}`);
     return [...righe, "", "Confermi?"].join("\n");
