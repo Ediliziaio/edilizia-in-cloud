@@ -41,6 +41,27 @@ Cancellati **139 tag `verify-*`**, prodotti dai collaudi automatici.
 perizia: `v1.1.0` … `v1.9.0` (5–6 aprile 2026), `pre-p2-sprint` (23/04/2026),
 `pre-admin-restructure` (09/05/2026), `gare-demo-2-collaudo-macos-20261124`.
 
+## App Lovable revoccata
+
+Il 07/12/2026 la connessione con Lovable è stata chiusa in due punti, perché
+erano due:
+
+1. **L'installazione** (`lovable.dev`, id 110830365, installata il 18/02/2026):
+   aveva accesso **in scrittura a codice, amministrazione e workflow di tutti i
+   41 repository dell'account**, non solo di questo. Disinstallata.
+2. **L'autorizzazione OAuth** della stessa app («Verify your GitHub identity»,
+   «Act on your behalf»), che sopravvive alla disinstallazione e che infatti
+   risultava usata «entro le ultime 2 settimane». Revocata.
+
+Verificato dopo: `lovable.dev` non compare né fra le app installate né fra
+quelle autorizzate. Webhook e deploy key del repository erano già a zero.
+Intatte le app che servono: Cloudflare Workers and Pages, Supabase, Codex,
+Claude, Vercel, Xcode Cloud.
+
+Conseguenza da sapere: la revoca valeva per l'account, quindi anche per gli
+altri 40 repository. Se un sito editoriale si modifica ancora da Lovable, da
+lì va riconnesso — si reinstalla in un clic e non si perde nulla.
+
 ## Scheda del repository
 
 Compilati descrizione, sito (`https://www.ediliziaincloud.com`) e dieci
