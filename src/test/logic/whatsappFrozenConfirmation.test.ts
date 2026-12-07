@@ -77,3 +77,24 @@ describe("riepilogo del materiale aggiunto al rapportino", () => {
     expect(testo).not.toMatch(/cantiere hint|\{|scatole scatole/);
   });
 });
+
+describe("il cantiere lo nomina la persona, non il modello", async () => {
+  const { hintNelMessaggio, NON_RICORDA_CANTIERE } = await import("../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation");
+  it("scarta un nome che nel messaggio non c'è", () => {
+    expect(hintNelMessaggio("Nicola Marchetti", "Oggi 4 ore di intonaco, una casa in zona stazione")).toBe(false);
+  });
+  it("accetta il nome detto, anche con iniziale o plurale diversi", () => {
+    expect(hintNelMessaggio("Marchetti", "ho lavorato dai marchetti in viale Europa")).toBe(true);
+    expect(hintNelMessaggio("viale Europa 22", "cantiere di viale europa")).toBe(true);
+  });
+  it("senza testo (bottone, foto) non decide lui", () => {
+    expect(hintNelMessaggio("Marchetti", undefined)).toBe(true);
+    expect(hintNelMessaggio(null, "qualsiasi")).toBe(true);
+  });
+  it("riconosce chi non ricorda il cantiere", () => {
+    expect(NON_RICORDA_CANTIERE.test("Oggi 4 ore di intonaco ma non mi ricordo il cantiere")).toBe(true);
+    expect(NON_RICORDA_CANTIERE.test("non so in quale cantiere ero")).toBe(true);
+    expect(NON_RICORDA_CANTIERE.test("non mi ricordo la via, era in zona stazione")).toBe(true);
+    expect(NON_RICORDA_CANTIERE.test("Rapportino Marchetti 3 ore")).toBe(false);
+  });
+});

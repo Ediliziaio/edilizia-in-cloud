@@ -16,6 +16,8 @@ export interface ToolCtx {
   /** Verified inbound message ID, used for business-operation idempotency. */
   requestId?: string;
   sourceMessageId?: string;
+  /** Testo di QUESTO messaggio (o trascrizione del vocale): per non fidarsi di un cantiere che la persona non ha nominato. */
+  testoUtente?: string;
   sentAt?: string;
   transcript?: string;
   /** Identità verificate e vincolate al riepilogo del rapportino. */

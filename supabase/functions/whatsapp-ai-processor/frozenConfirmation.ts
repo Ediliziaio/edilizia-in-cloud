@@ -228,6 +228,26 @@ function descrizioneAllegato(media?: ToolCtx["mediaCorrente"]): string[] {
 
 const NOMI_BAGNO: Record<string, string> = { completo: "Completo", "vasca-doccia": "Vasca → doccia", doccia: "Doccia", sanitari: "Sanitari", accessibilita: "Accessibilità", rinnovo: "Rinnovo" };
 
+export const NON_RICORDA_CANTIERE = /\bnon\s+(?:mi\s+)?ricord\w*\b[^.]{0,40}\b(?:cantier\w*|via|indirizz\w*|dove)|\bnon\s+so\s+(?:in\s+)?(?:quale|che|dove)\b[^.]{0,30}\bcantier\w*/i;
+
+/** Il nome del cantiere passato dal modello compare davvero nel messaggio? Senza testo (bottoni, foto) si accetta. */
+export function hintNelMessaggio(hint: string | null, testoUtente: string | undefined): boolean {
+  if (!hint) return true;
+  if (testoUtente === undefined) return true;
+  const norm = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const testo = " " + norm(testoUtente) + " ";
+  const parole = norm(hint).split(" ").filter((p) => p.length >= 3 || /\d/.test(p));
+  return parole.length === 0 || parole.some((p) => testo.includes(" " + p) || (p.length >= 5 && testo.includes(p.slice(0, -1))));
+}
+
+/** Il modello ha messo il codice (ORD-…) del cantiere che la persona ha descritto a parole: vale. */
+async function hintDelCantiereDescritto(ctx: ToolCtx, hint: string): Promise<boolean> {
+  if (!ctx.testoUtente || ctx.testoUtente.trim().length < 3) return false;
+  const trovati = await cercaCantiereNominato(ctx, ctx.testoUtente).catch((): never[] => []);
+  const h = hint.toLowerCase();
+  return trovati.some((c) => [c.order_code, c.client_name, c.description].some((v) => !!v && (v.toLowerCase().includes(h) || h.includes(v.toLowerCase()))));
+}
+
 export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Record<string, unknown>, sourceMessageId: string, now = new Date()) {
   const args = JSON.parse(canonicalJson(input)) as Record<string, unknown>;
   if (action === "crea_attivita_ufficio") {
@@ -310,8 +330,14 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     (action !== "crea_attivita_ufficio" || !!args.cantiere_hint)) {
     // L'operaio non deve conoscere il codice: si propone il cantiere più
     // probabile, oppure si offre l'elenco dei suoi cantieri aperti (18/10/2026).
-    const hint = args.cantiere_hint ?? args.cantiere;
     const str = (v: unknown) => typeof v === "string" && v.trim() ? v : null;
+    // Il cantiere lo dice la persona, non il modello (07/12/2026: «non mi ricordo il cantiere» → il modello
+    // ha messo da sé «Nicola Marchetti» e la conferma lo dava per detto). Un nome che non compare nel
+    // messaggio di questo turno non vale; e chi dice di non ricordarlo riceve l'elenco, senza proposta.
+    const nonRicorda = ctx.kind === "operaio" && !!ctx.testoUtente && NON_RICORDA_CANTIERE.test(ctx.testoUtente);
+    const hintModello = str(args.cantiere_hint ?? args.cantiere);
+    const hint = nonRicorda ? null
+      : hintNelMessaggio(hintModello, ctx.testoUtente) || await hintDelCantiereDescritto(ctx, hintModello!) ? hintModello : null;
     const scelta = await sceltaCantiere(ctx, {
       hint: str(hint),
       signals: action === "carica_ddt"
@@ -328,7 +354,7 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
       autoassegna = fuori.id;
       motivoCantiere = "non sei in squadra: col Sì ti aggiungo e avviso l'ufficio";
       cantieri = [{ id: fuori.id, titolo: fuori.titolo, dettaglio: fuori.dettaglio }];
-    } else if (scelta.proposto) {
+    } else if (scelta.proposto && !nonRicorda) {
       args.order_id = scelta.proposto.id;
       motivoCantiere = scelta.proposto.motivo;
       if (!cantieri.some((c) => c.id === scelta.proposto!.id)) {

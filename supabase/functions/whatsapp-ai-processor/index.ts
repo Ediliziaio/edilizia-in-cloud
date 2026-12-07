@@ -782,6 +782,7 @@ Deno.serve(async (req) => {
       sourceMessageId: msg.id,
       sentAt: isPlainRecord(msg.metadata) && typeof msg.metadata.sent_at === "string" ? msg.metadata.sent_at : msg.created_at ?? undefined,
       transcript: msg.message_type === "audio" ? testoDellaRisposta : undefined,
+      testoUtente: msg.message_type === "audio" ? testoDellaRisposta : msg.message_type === "text" ? msg.content_text ?? "" : undefined,
       mediaCorrente,
     };
 
