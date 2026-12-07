@@ -526,7 +526,7 @@ transazione annullata impersonando il titolare):
 - *Articolo doppio creato dalla conferma*: con «crea articolo», il server inseriva sempre una
   riga nuova in `warehouse_stock`. Due bolle dello stesso materiale → due articoli; stesso codice
   con unità diversa → `23505 duplicate key` crudo. Correzione scritta e provata in transazione
-  annullata (migrazione `20290820200000`, **non ancora applicata**): prima di creare cerca
+  annullata (migrazione `20290820200000`, **applicata in produzione il 07/12/2026**, riprovata dopo con gli stessi esiti): prima di creare cerca
   l'articolo per codice (o barcode) nello stesso magazzino con la stessa unità, poi per nome;
   se il codice è già di un articolo con altra unità o in altro magazzino, lo dice in italiano
   invece di esplodere. Esiti: 33 + 15 = 48 su un articolo solo; cartongesso stesso codice e
