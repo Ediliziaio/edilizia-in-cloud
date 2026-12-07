@@ -16,7 +16,8 @@ import { collegaMessaggioTicket, linkTicket, salvaMessaggioTicket } from "./segu
 export const creaSegnalazioneDef: Omit<ToolDef, "handler"> = {
   name: "crea_segnalazione",
   description:
-    "Apre un ticket in Assistenza per un problema, intervento o manutenzione in cantiere. Usa segnala_mezzo per i veicoli e le attrezzature.",
+    "Apre un ticket in Assistenza per un problema, intervento o manutenzione in cantiere, oppure per materiale che manca o serve " +
+    "in cantiere (manca_materiale=true, con cosa e quanto nella descrizione e serve_entro se c'è una data). Usa segnala_mezzo per i veicoli e le attrezzature.",
   parameters: {
     type: "object",
     properties: {
@@ -26,6 +27,8 @@ export const creaSegnalazioneDef: Omit<ToolDef, "handler"> = {
       order_id: { type: "string" },
       cantiere_hint: { type: "string" },
       photo_urls: { type: "array", items: { type: "string" } },
+      manca_materiale: { type: "boolean", description: "Richiesta di materiale da ordinare o portare in cantiere" },
+      serve_entro: { type: "string", description: "Data entro cui serve il materiale, YYYY-MM-DD" },
     },
     required: ["descrizione"],
     additionalProperties: false,
@@ -40,6 +43,8 @@ interface Args {
   order_id?: string;
   cantiere_hint?: string;
   photo_urls?: string[];
+  manca_materiale?: boolean;
+  serve_entro?: string;
 }
 
 // Urgenza dell'operaio → priorità del ticket (stessi valori dell'app Campo).
@@ -67,13 +72,18 @@ export async function creaSegnalazione(
   let motivo: string | null = null;
   if (!orderId) {
     const scelta = await sceltaCantiere(ctx, { hint: args.cantiere_hint ?? null }).catch((): null => null);
-    if (scelta?.proposto && (!args.cantiere_hint || scelta.proposto.motivo === "come mi hai scritto")) {
+    // Il cantiere «più probabile» (dove è oggi) solo per chi sta in cantiere. Ufficio e titolare aprono
+    // ticket di clienti: senza commessa indicata il ticket resta senza (07/12/2026: «aprilo senza
+    // commessa» per Mario Bianchi finiva su ORD-2026-001 di Costruzioni Rossi).
+    const automatico = ctx.kind === "operaio" && !args.cantiere_hint;
+    if (scelta?.proposto && (automatico || scelta.proposto.motivo === "come mi hai scritto")) {
       orderId = scelta.proposto.id;
       motivo = scelta.proposto.motivo;
     }
   }
   if (orderId) await requireSiteAccess(ctx, orderId);
 
+  const serveEntro = /^\d{4}-\d{2}-\d{2}$/.test(args.serve_entro ?? "") ? args.serve_entro! : null;
   const urgenza = args.urgenza ?? "media";
   const priorita = PRIORITA[urgenza] ?? PRIORITA.media;
   const [{ data: ordine }, { data: dip }] = await Promise.all([
@@ -106,7 +116,10 @@ export async function creaSegnalazione(
       priority: priorita.priority,
       status: "aperto",
       fonte: "campo",
-      ...(args.tipo_problema ? { category: args.tipo_problema.slice(0, 60) } : {}),
+      // Come «Manca materiale» dell'app operai (CampoTicketNuovo): merce da ordinare e data.
+      ...(args.manca_materiale ? { category: "materiale_mancante", merce_stato: "da_ordinare" }
+        : args.tipo_problema ? { category: args.tipo_problema.slice(0, 60) } : {}),
+      ...(args.manca_materiale && serveEntro ? { serve_entro: serveEntro } : {}),
       internal_notes: `Arrivato su WhatsApp da ${chi} (${ctx.phone}).`,
     })
     .select("id")
@@ -135,7 +148,7 @@ export async function creaSegnalazione(
   try { await collegaMessaggioTicket(ctx, origine, ticketId); }
   catch { rispostaDiretta = ""; }
 
-  const avviso = ticket?.id ? avvisaUfficio(ctx, ticketId, `${urgenza === "alta" ? "Urgente: " : ""}problema dal cantiere`,
+  const avviso = ticket?.id ? avvisaUfficio(ctx, ticketId, `${urgenza === "alta" ? "Urgente: " : ""}${args.manca_materiale ? "materiale per il cantiere" : "problema dal cantiere"}`,
     `${chi}${cantiere ? ` su ${cantiere}` : ""}: ${breve}`).catch((): undefined => undefined) : Promise.resolve();
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } }).EdgeRuntime;
   if (runtime) runtime.waitUntil(avviso);
@@ -144,7 +157,8 @@ export async function creaSegnalazione(
   const emoji = urgenza === "alta" ? "🔴" : urgenza === "media" ? "🟠" : "🟡";
   const dove = cantiere ? ` su ${cantiere}${motivo ? ` (${motivo})` : ""}` : " con cantiere da abbinare";
   return okResult({ id: ticketId, urgenza },
-    `${emoji} Ticket aperto in Assistenza${dove}.${allegato}${rispostaDiretta}\n${linkTicket(ticketId)}`);
+    `${emoji} ${args.manca_materiale ? "Richiesta di materiale inviata all'ufficio" : "Ticket aperto in Assistenza"}${dove}` +
+    `${args.manca_materiale && serveEntro ? `, serve entro il ${serveEntro.split("-").reverse().join("/")}` : ""}.${allegato}${rispostaDiretta}\n${linkTicket(ticketId)}`);
 }
 
 /**

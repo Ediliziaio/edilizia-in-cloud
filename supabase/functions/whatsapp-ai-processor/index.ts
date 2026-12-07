@@ -74,7 +74,7 @@ import { SITE_HEALTH_TOOL, siteHealthPreflight, siteHealthDirectAnswer } from ".
 import { MediaWhatsAppNonDisponibile } from "./metaMedia.ts";
 import { resolveIdentity } from "./identity.ts";
 import { aggiungiPaginaBolla, paginaDiBolla } from "./pagineBolla.ts";
-import { leggiDestinazioneBolla, riprendiOriginaleBolla, trattaBollaInConversazione, type DomandaDestinazioneBolla } from "./bolleInConversazione.ts";
+import { leggiDestinazioneBolla, riprendiOriginaleBolla, trattaBollaInConversazione, ultimoAllegatoDaSmistare, type DomandaDestinazioneBolla } from "./bolleInConversazione.ts";
 import { propostaDestinazioneBolla, rispostaDestinazioneBolla } from "./sceltaDestinazioneBolla.ts";
 import { correggiOreNelRiepilogo, elencoPersoneRapportino, leggiCorrezioneOre, rispostaPersonaRapportino } from "./sceltaPersonaRapportino.ts";
 import { linguaItaliana, traduciVocaleInItaliano } from "./traduzioneVocale.ts";
@@ -892,8 +892,10 @@ Deno.serve(async (req) => {
     }
     const pagante = paganteScontrino(testoOperativo);
     const totaleDetto = importoScontrinoDetto(testoOperativo);
-    const tipoDetto = relazione && ["text", "audio"].includes(msg.message_type) ? tipoAllegatoDetto(testoOperativo) : null;
-    const originaleCitato = tipoDetto ? await riprendiOriginaleBolla(toolCtx, null, relazione) : null;
+    const tipoDetto = ["text", "audio"].includes(msg.message_type) ? tipoAllegatoDetto(testoOperativo) : null;
+    // Senza citazione vale l'ultimo allegato ancora da smistare (risposta scritta e basta).
+    const originaleCitato = !tipoDetto ? null : relazione
+      ? await riprendiOriginaleBolla(toolCtx, null, relazione) : await ultimoAllegatoDaSmistare(toolCtx);
     const daInstradare = originaleCitato && isPlainRecord(originaleCitato.estrazione) &&
       !originaleCitato.estrazione.ddt_job_id && !originaleCitato.estrazione.scontrino_wa &&
       typeof originaleCitato.estrazione.testo_per_assistente === "string" &&

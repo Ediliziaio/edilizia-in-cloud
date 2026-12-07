@@ -35,6 +35,7 @@ const names: Record<string, string> = {
   crea_rapportino: "Inviare il rapportino all’ufficio", aggiungi_attivita_rapportino: "Aggiungere attività al rapportino",
   registra_presenza: "Registrare la presenza", carica_ddt: "Registrare la bolla", carica_scontrino: "Registrare la spesa",
   crea_attivita_ufficio: "Inviare l’attività all’ufficio",
+  crea_segnalazione: "Aprire un ticket in Assistenza",
   segna_fase: "Segnare la fase come completata", assegna_fattura: "Assegnare la fattura alla commessa",
   approva_richiesta: "Gestire la richiesta", invia_pdf_preventivo: "Inviare il preventivo", crea_preventivo_ai: "Creare il preventivo",
   salva_preventivo_bozza: "Salvare le voci approvate del preventivo",
@@ -112,6 +113,13 @@ function riepilogoOperativo(action: string, args: Record<string, unknown>, voci:
       `Data: ${dataIt(args.data)}`,
       ...(args.pagato_da === "operaio" ? ["Pagato da te: te lo rimborsano dopo la verifica"] : args.pagato_da === "azienda" ? ["Pagato dall'azienda"] : []),
       ...(args.categoria ? [`Categoria: ${testo(args.categoria, 60)}`] : [])];
+  }
+  // 07/12/2026: prima si vedevano «descrizione:», «tipo problema:», «urgenza: alta».
+  if (action === "crea_segnalazione") {
+    const urgenze: Record<string, string> = { alta: "🔴 Urgente", media: "🟠 Urgenza media", bassa: "🟡 Non urgente" };
+    return [testo(args.descrizione, 400),
+      ...(args.manca_materiale === true ? ["Materiale da ordinare" + (args.serve_entro ? `, serve entro il ${dataIt(args.serve_entro)}` : "")] : []),
+      ...(args.urgenza ? [urgenze[String(args.urgenza)] ?? testo(args.urgenza, 20)] : [])];
   }
   if (action === "segna_fase") return [`Fase: ${testo(args.fase, 80)} → completata`];
   if (action === "assegna_fattura") return [testo(args.fattura, 300)];
@@ -301,6 +309,15 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
   let rapportino: PersoneRapportinoAttesa | undefined;
   let anteprimaPersone: OrePersona[] | undefined;
   if (action === "crea_rapportino") {
+    // Lo stesso controllo di crea_rapportino, PRIMA della conferma (07/12/2026: «Ho preso 10 sacchi
+    // di collante dal magazzino» diventava un riepilogo «Invia all'ufficio» che al Sì falliva).
+    const haPersone = Array.isArray(args.persone) && args.persone.length > 0;
+    const haAttivita = Array.isArray(args.attivita) && args.attivita.length > 0;
+    if (!args.ore_lavorate && !haPersone && !haAttivita) {
+      throw new ConfirmationReviewError("dati_rapportino_mancanti",
+        "Il rapportino ha bisogno delle ore lavorate o di almeno un lavoro fatto: chiedili. Materiale preso dal magazzino da solo " +
+        "non è un rapportino e non scarica il magazzino: lo scarico lo registra l'ufficio in Magazzino.");
+    }
     const ricevuto = ctx.sentAt ? new Date(ctx.sentAt) : now;
     const persone = Array.isArray(args.persone) ? args.persone as OrePersona[] : undefined;
     try {
@@ -388,7 +405,9 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
   }
   const preview = confirmationPreview(action, anteprimaPersone ? { ...args, persone: anteprimaPersone } : args, siteName, media, quoteReview, oggettoRichiesta);
   if (action === "crea_rapportino") {
-    const alternative = (cantieri ?? []).flatMap((c, i) => c.id === args.order_id ? [] : [
+    // Cantiere scritto da chi manda il rapportino (codice, cliente o indirizzo univoco): niente elenco di
+    // altri cantieri sotto «Invia all'ufficio» (07/12/2026: otto cantieri sotto un ORD-2026-001 esplicito).
+    const alternative = motivoCantiere === "come mi hai scritto" ? [] : (cantieri ?? []).flatMap((c, i) => c.id === args.order_id ? [] : [
       { id: `site:${pending.id}:${i}`, title: c.titolo, description: c.dettaglio },
     ]);
     return { pending, interactive: buildInteractivePayload(preview, [

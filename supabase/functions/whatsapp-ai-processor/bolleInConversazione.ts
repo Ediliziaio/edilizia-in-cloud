@@ -107,6 +107,22 @@ export async function riprendiOriginaleBolla(ctx: ToolCtx, fotoId?: string | nul
     estrazione: data.ai_extracted_data };
 }
 
+/**
+ * L'ultimo allegato rimasto «da smistare» (07/12/2026): al «È una bolla, uno scontrino o una foto
+ * di cantiere?» quasi tutti rispondono scrivendo e basta, senza citare la foto. Vale solo l'ultimo
+ * allegato arrivato negli ultimi 30 minuti, e solo se è ancora da smistare.
+ */
+export async function ultimoAllegatoDaSmistare(ctx: ToolCtx) {
+  const { data, error } = await messaggiConDocumento(ctx)
+    .gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error("allegato_da_smistare_non_reperibile");
+  const estrazione = data?.ai_extracted_data as Record<string, unknown> | null | undefined;
+  const testo = estrazione && typeof estrazione === "object" && !Array.isArray(estrazione) ? estrazione.testo_per_assistente : null;
+  if (!data?.id || typeof testo !== "string" || !/^\[(?:Allegato WhatsApp da smistare|Foto ricevuta — non sono riuscito|Documento (?:PDF )?ricevuto — non sono riuscito)/.test(testo)) return null;
+  return riprendiOriginaleBolla(ctx, data.id as string);
+}
+
 export async function magazziniPerBolla(ctx: ToolCtx): Promise<{ id: string; name: string }[]> {
   let query = ctx.supabase.from("warehouses").select("id, name")
     .eq("company_id", ctx.company_id).eq("is_active", true).order("name").limit(51);
