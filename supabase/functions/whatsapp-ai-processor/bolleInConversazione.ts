@@ -188,7 +188,9 @@ export async function magazziniPerBolla(ctx: ToolCtx): Promise<{ id: string; nam
 }
 
 export type SceltaDestinazioneBolla = { tipo: "cantiere" | "magazzino"; id: string };
-export type DomandaDestinazioneBolla = { domandaDestinazione: string; fotoId: string; etichetta: string; posticipata?: boolean; invio?: boolean };
+export type DomandaDestinazioneBolla = { domandaDestinazione: string; fotoId: string; etichetta: string; posticipata?: boolean; invio?: boolean;
+  /** La domanda è già il testo da mostrare sopra l'elenco numerato (luogo detto ma non riconosciuto). */
+  elenco?: true };
 
 /** La stessa acquisizione resta nella coda DDT. Mai un movimento implicito. */
 export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
@@ -303,15 +305,10 @@ export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
     }
     const scelti = depositi.filter(d => scelta ? d.id === scelta.id : !destinazione!.nome || conParole(destinazione!.nome, d.name));
     if (destinazione.tipo === "luogo" && candidati.length + scelti.length !== 1) {
-      // Luogo non riconosciuto (07/12/2026, vocale «via manzone»): l'elenco tra cui scegliere, non solo la regola.
-      const elenco = [
-        ...(candidati.length ? candidati : opzioni?.disponibili ?? []).slice(0, 5)
-          .flatMap(c => c.order_code ? [`• Cantiere ${c.order_code} — ${descriviCommessa(c)}`] : []),
-        ...(scelti.length ? scelti : depositi).slice(0, 3).map(d => `• Magazzino ${d.name}`),
-      ];
-      return elenco.length
-        ? `${etichetta} conservata. Non sono sicuro di «${destinazione.nome}». Rispondi con una di queste:\n${elenco.join("\n")}`
-        : `${etichetta} conservata. Scrivi «Cantiere» o «Magazzino» seguito dal codice o dal nome.`;
+      // Luogo non riconosciuto (07/12/2026, vocale «via manzone»): l'elenco numerato tra cui scegliere
+      // (1, 2, 3…), con gli id della bolla, così la risposta col numero o col nome si aggancia.
+      return { ...scegli, elenco: true,
+        domandaDestinazione: `${etichetta} conservata. Non sono sicuro di «${destinazione.nome}». Dove è arrivata la merce? Rispondi con il numero.` };
     }
     if (destinazione.tipo === "cantiere" || candidati.length === 1) {
       if (candidati.length > 1) return `Quale cantiere?${candidati.slice(0, 5).map(c => `\n• ${descriviCommessa(c)}`).join("")}\nScrivi «Cantiere» seguito dal codice o dall’indirizzo.`;
