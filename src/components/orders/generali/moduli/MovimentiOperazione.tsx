@@ -40,6 +40,12 @@ const ora = (t: string | null) => (t ? new Date(t).toLocaleString(intlCampo(), {
 
 /** 31/12/9999 è la convenzione per «pagamento non noto»: non è una data da mostrare. */
 const ignoto = (d: string | null) => !!d && d.startsWith("9999");
+/** «Fattura 202-FE - NUOVA CHIMICA SRL» con il fornitore già in colonna → «Fattura 202-FE». */
+const senzaFornitore = (nome: string | null, fornitore: string) => {
+  if (!nome || !fornitore || fornitore === "—") return nome;
+  const coda = ` - ${fornitore}`;
+  return nome.toLowerCase().endsWith(coda.toLowerCase()) ? nome.slice(0, -coda.length) : nome;
+};
 const dataVera = (d: string | null) => (d && !ignoto(d) ? d : null);
 
 const parola = (s: string | null) => (s ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(/_/g, " ") : "—");
@@ -230,10 +236,19 @@ export function MovimentiOperazione({
     consegne={fasiConsegne} onApriMateriali={onApriMateriali} avvisoMateriali={avvisoMateriali} />;
 
   const fornitore = (id: string | null) => (id ? data.fornitori[id] || "—" : "—");
+  // «Esecuzione» vuota su tutte le fasi: la colonna non serve (07/12/2026).
+  const conEsecuzione = data.fasi.some((f) => f.esecuzione && ESECUZIONE_FASE[f.esecuzione]);
+  const conDataDocumento = (data.costi ?? []).some((x) => dataVera(x.documento_data));
   const quante = (n: number, una: string, tante: string) => t(n === 1 ? una : tante, { n: n.toLocaleString(intlCampo()) });
   const colonnaEdificio = edificioPerCommessa.size > 0 && <Th className="w-28">{t("Edificio")}</Th>;
   const cellaEdificio = (id: string) => edificioPerCommessa.size > 0 && <Td>{edificioPerCommessa.get(id) ?? "—"}</Td>;
   const v = vista;
+  // La colonna «Commessa» solo se le righe arrivano da più commesse (07/12/2026): con tutto
+  // sulla generale ripeteva «O-0002 · Generale» su ogni riga.
+  const piuCommesse = new Set([
+    ...data.rapportini, ...data.giornale, ...data.timbrature, ...data.mezzi, ...(data.subappalti ?? []),
+    ...data.fasi, ...data.ordini, ...data.ddt, ...(data.costi ?? []),
+  ].map((x) => x.order_id)).size > 1;
 
   return pagina(
     <>
@@ -243,13 +258,13 @@ export function MovimentiOperazione({
           titolo={t("Rapportini")}
           strumenti={strumenti}
           sintesi={`${quante(data.rapportini.length, "{n} rapportino", "{n} rapportini")} · ${t("{n} ore", { n: data.rapportini.reduce((s, x) => s + (x.ore_lavorate ?? 0), 0).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}`}
-          vuoto={t("Nessun rapportino sull'operazione.")}
+          vuoto={t("Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».")}
           righe={data.rapportini.length}
           paginazione={impagina("rapportini")} onCambiaPagina={cambiaPagina}
         >
           <thead>
             <tr>
-              <Th className="w-24">{t("Data")}</Th><Th className="w-36">{t("Commessa")}</Th>{colonnaEdificio}
+              <Th className="w-24">{t("Data")}</Th>{piuCommesse && <Th className="w-36">{t("Commessa")}</Th>}{colonnaEdificio}
               <Th>{t("Chi")}</Th><Th>{t("Lavori")}</Th><Th className="text-right">{t("Ore")}</Th><Th className="text-right">{t("Straordinari")}</Th>
               <Th className="text-right">{t("Foto")}</Th><Th>{t("Stato")}</Th><Th>{t("Approvato il")}</Th>
             </tr>
@@ -258,7 +273,7 @@ export function MovimentiOperazione({
             {data.rapportini.map((x) => (
               <tr key={x.id} className="border-t">
                 <Td className="whitespace-nowrap">{dataBreve(x.data_lavoro)}</Td>
-                <Td><Commessa id={x.order_id} /></Td>
+                {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                 {cellaEdificio(x.order_id)}
                 <Td>{nomePersona(x.autore)}</Td>
                 <Td className="min-w-40 max-w-[22rem]">
@@ -288,13 +303,13 @@ export function MovimentiOperazione({
           paginazione={impagina("giornale")} onCambiaPagina={cambiaPagina}
         >
           <thead>
-            <tr><Th>{t("Data")}</Th><Th>{t("Commessa")}</Th><Th>{t("Lavorazioni")}</Th><Th className="text-right">{t("Persone")}</Th><Th>{t("Stato")}</Th></tr>
+            <tr><Th>{t("Data")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Lavorazioni")}</Th><Th className="text-right">{t("Persone")}</Th><Th>{t("Stato")}</Th></tr>
           </thead>
           <tbody>
             {data.giornale.map((x) => (
               <tr key={x.id} className="border-t">
                 <Td className="whitespace-nowrap">{dataBreve(x.data_lavori)}</Td>
-                <Td><Commessa id={x.order_id} /></Td>
+                {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                 <Td className="max-w-[26rem] truncate" title={x.lavorazioni_eseguite ?? undefined}>{x.lavorazioni_eseguite || "—"}</Td>
                 <Td className="text-right tabular-nums">{x.personale_presente ?? "—"}</Td>
                 <Td>{parola(x.stato)}</Td>
@@ -316,13 +331,13 @@ export function MovimentiOperazione({
             paginazione={impagina("timbrature")} onCambiaPagina={cambiaPagina}
           >
             <thead>
-              <tr><Th>{t("Quando")}</Th><Th>{t("Commessa")}</Th><Th>{t("Chi")}</Th><Th>{t("Tipo")}</Th></tr>
+              <tr><Th>{t("Quando")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Chi")}</Th><Th>{t("Tipo")}</Th></tr>
             </thead>
             <tbody>
               {data.timbrature.map((x) => (
                 <tr key={x.id} className="border-t">
                   <Td className="whitespace-nowrap">{ora(x.timestamp_evento)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
+                  {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                   <Td>{nomePersona(x.persona)}</Td>
                   <Td>{parola(x.tipo)}</Td>
                 </tr>
@@ -338,13 +353,13 @@ export function MovimentiOperazione({
             paginazione={impagina("mezzi")} onCambiaPagina={cambiaPagina}
           >
             <thead>
-              <tr><Th>{t("Giorno")}</Th><Th>{t("Commessa")}</Th><Th>{t("Mezzo")}</Th><Th>{t("Usato")}</Th><Th className="text-right">{t("Contatore")}</Th></tr>
+              <tr><Th>{t("Giorno")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Mezzo")}</Th><Th>{t("Usato")}</Th><Th className="text-right">{t("Contatore")}</Th></tr>
             </thead>
             <tbody>
               {data.mezzi.map((x) => (
                 <tr key={x.id} className="border-t">
                   <Td className="whitespace-nowrap">{dataBreve(x.giorno)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
+                  {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                   <Td>{[x.mezzo?.nome, x.mezzo?.targa].filter(Boolean).join(" · ") || "—"}</Td>
                   <Td>{x.usato === false ? t("Fermo") : t("Sì")}</Td>
                   <Td className="text-right tabular-nums">{x.contatore ?? "—"}</Td>
@@ -356,10 +371,10 @@ export function MovimentiOperazione({
             icona={Building2} titolo={t("Ditte e subappalti")}
             sintesi={quante(data.subappalti.length, "{n} contratto", "{n} contratti")}
             vuoto={t("Nessun subappalto registrato.")} righe={data.subappalti.length} paginazione={impagina("subappalti")} onCambiaPagina={cambiaPagina}>
-            <thead><tr><Th>{t("Commessa")}</Th><Th>{t("Ditta")}</Th><Th>{t("Contratto")}</Th><Th>{t("Lavori")}</Th><Th>{t("Stato")}</Th></tr></thead>
+            <thead><tr>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Ditta")}</Th><Th>{t("Contratto")}</Th><Th>{t("Lavori")}</Th><Th>{t("Stato")}</Th></tr></thead>
             <tbody>
               {data.subappalti.map(x => <tr key={x.id} className="border-t">
-                <Td><Commessa id={x.order_id} /></Td>
+                {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                 <Td>{x.subappaltatori_sicurezza?.ragione_sociale ?? "—"}</Td>
                 <Td>{x.numero_contratto ?? "—"}</Td>
                 <Td className="max-w-xs truncate" title={x.descrizione_lavori ?? undefined}>{x.descrizione_lavori ?? "—"}</Td>
@@ -377,7 +392,7 @@ export function MovimentiOperazione({
         vuoto={t("Nessuna fase nel periodo selezionato. Apri il computo generale o un’unità per aggiungere lavorazioni.")}
         righe={data.fasi.length} paginazione={impagina("fasi")} onCambiaPagina={cambiaPagina}>
         <thead><tr>
-          <Th>{t("Fase")}</Th><Th>{t("Commessa")}</Th>{colonnaEdificio}<Th>{t("Esecuzione")}</Th>
+          <Th>{t("Fase")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}{colonnaEdificio}{conEsecuzione && <Th>{t("Esecuzione")}</Th>}
           <Th>{t("Stato")}</Th><Th>{t("Avanzamento")}</Th><Th>{t("Dal")}</Th><Th>{t("Al")}</Th><Th>{t("Completata il")}</Th><Th><span className="sr-only">{t("Apri fase")}</span></Th>
         </tr></thead>
         <tbody>
@@ -394,10 +409,15 @@ export function MovimentiOperazione({
                   <ChevronRight className={cn("size-3.5 shrink-0 text-primary", aperta && "rotate-90")} aria-hidden="true" />
                   <span className="min-w-0 truncate">{fase.name}</span>
                 </button></Td>
-                <Td><Commessa id={fase.order_id} /></Td>
+                {piuCommesse && <Td><Commessa id={fase.order_id} /></Td>}
                 {cellaEdificio(fase.order_id)}
-                <Td>{fase.esecuzione && ESECUZIONE_FASE[fase.esecuzione] ? t(ESECUZIONE_FASE[fase.esecuzione]) : "—"}</Td>
-                <Td><StatoRegistro tono={completata ? "verde" : fase.status === "in_corso" ? "blu" : undefined}>{completata ? t("Completata") : parola(fase.status)}</StatoRegistro></Td>
+                {conEsecuzione && <Td>{fase.esecuzione && ESECUZIONE_FASE[fase.esecuzione] ? t(ESECUZIONE_FASE[fase.esecuzione]) : "—"}</Td>}
+                <Td><StatoRegistro tono={completata ? "verde" : fase.status === "in_corso" ? "blu" : undefined}>{completata ? t("Completata") : parola(fase.status)}</StatoRegistro>
+                  {/* Lo stesso ritardo che segnano «Da seguire» e il cronoprogramma (07/12/2026): qui la fase diceva solo «Da iniziare». */}
+                  {!completata && fase.end_date && fase.end_date < oggi
+                    ? <StatoRegistro tono="rosso">{t("Fine superata")}</StatoRegistro>
+                    : !completata && fase.status !== "in_corso" && fase.start_date && fase.start_date < oggi
+                      ? <StatoRegistro tono="arancio">{t("Avvio in ritardo")}</StatoRegistro> : null}</Td>
                 <Td><div className="flex items-center gap-2">
                   <Progress className="h-1.5 w-16 bg-muted" aria-label={t("Avanzamento {name}", { name: String(fase.name ?? "") })} value={progresso}
                     indicatorClassName={cn("motion-reduce:transition-none", completata && "bg-emerald-600")} />
@@ -413,7 +433,7 @@ export function MovimentiOperazione({
                 </button></Td>
               </tr>
               {aperta && <tr id={dettaglio} className="bg-muted/25">
-                <td colSpan={edificioPerCommessa.size > 0 ? 10 : 9}>
+                <td colSpan={(edificioPerCommessa.size > 0 ? 10 : 9) - (piuCommesse ? 0 : 1) - (conEsecuzione ? 0 : 1)}>
                   <Suspense fallback={<Skeleton className="h-20 w-full" />}>
                     <DettaglioFaseOperazione fase={fase} vedeCosti={riepilogo.permessi.costi} vedeImporti={riepilogo.permessi.importi}
                       apri={() => onApri(fase.order_id, fase.id)} />
@@ -437,7 +457,7 @@ export function MovimentiOperazione({
           >
             <thead>
               <tr>
-                <Th className="w-24">{t("Data")}</Th><Th className="w-36">{t("Commessa")}</Th>{colonnaEdificio}
+                <Th className="w-24">{t("Data")}</Th>{piuCommesse && <Th className="w-36">{t("Commessa")}</Th>}{colonnaEdificio}
                 <Th>{t("Numero")}</Th><Th>{t("Fornitore")}</Th><Th>{t("Rif. fornitore")}</Th><Th>{t("Consegna prevista")}</Th><Th>{t("Arrivo effettivo")}</Th>
                 {riepilogo.permessi.importi && <Th className="text-right">{t("Totale")}</Th>}<Th>{t("Stato")}</Th>
               </tr>
@@ -446,7 +466,7 @@ export function MovimentiOperazione({
               {data.ordini.map((x) => (
                 <tr key={x.id} className="border-t">
                   <Td className="whitespace-nowrap">{dataBreve(x.issue_date)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
+                  {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                   {cellaEdificio(x.order_id)}
                   <Td className="font-mono text-xs"><Link className="text-primary hover:underline"
                     to={`/azienda/ordini-acquisto/${x.id}`}>{x.oda_number ?? t("Apri ordine")}</Link></Td>
@@ -465,7 +485,7 @@ export function MovimentiOperazione({
           <Riquadro icona={PackageCheck} titolo={t("DDT ricevuti")} strumenti={strumenti} sintesi={quante(data.ddt.length, "{n} DDT", "{n} DDT")} vuoto={t("Nessun DDT sull'operazione.")} righe={data.ddt.length} paginazione={impagina("ddt")} onCambiaPagina={cambiaPagina}>
             <thead>
               <tr>
-                <Th className="w-24">{t("Arrivato il")}</Th><Th className="w-36">{t("Commessa")}</Th>{colonnaEdificio}
+                <Th className="w-24">{t("Arrivato il")}</Th>{piuCommesse && <Th className="w-36">{t("Commessa")}</Th>}{colonnaEdificio}
                 <Th>{t("Numero")}</Th><Th>{t("Fornitore")}</Th><Th>{t("Ordine")}</Th>
                 <Th>{t("Destinazione")}</Th><Th>{t("Corriere")}</Th><Th>{t("Ricevuto da")}</Th><Th>{t("Stato")}</Th>
               </tr>
@@ -474,7 +494,7 @@ export function MovimentiOperazione({
               {data.ddt.map((x) => (
                 <tr key={x.id} className="border-t">
                   <Td className="whitespace-nowrap">{dataBreve(x.data_ricezione)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
+                  {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                   {cellaEdificio(x.order_id)}
                   <Td className="font-mono text-xs"><Link className="text-primary hover:underline"
                     to={`/azienda/ddt/${x.id}`}>{x.numero_ddt ?? t("Apri DDT")}</Link></Td>
@@ -503,23 +523,25 @@ export function MovimentiOperazione({
           paginazione={impagina("costi")} onCambiaPagina={cambiaPagina}
         >
           <thead>
-            <tr><Th>{t("Data")}</Th><Th>{t("Commessa")}</Th><Th>{t("Fornitore")}</Th><Th>{t("Descrizione")}</Th><Th className="text-right">{t("Importo")}</Th><Th>{t("Pagamento")}</Th></tr>
+            <tr>{conDataDocumento && <Th>{t("Data")}</Th>}{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Fornitore")}</Th><Th>{t("Descrizione")}</Th><Th className="text-right">{t("Importo")}</Th><Th>{t("Pagamento")}</Th></tr>
           </thead>
           <tbody>
             {data.costi.map((x) => (
               <tr key={x.id} className="border-t">
-                <Td className="whitespace-nowrap">{dataVera(x.documento_data) ? dataBreve(x.documento_data) : "—"}</Td>
-                <Td><Commessa id={x.order_id} /></Td>
+                {conDataDocumento && <Td className="whitespace-nowrap">{dataVera(x.documento_data) ? dataBreve(x.documento_data) : "—"}</Td>}
+                {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                 <Td>{fornitore(x.supplier_id)}</Td>
-                <Td className="max-w-[20rem] truncate" title={x.name ?? undefined}>{x.name || "—"}</Td>
+                <Td className="max-w-[20rem] truncate" title={x.name ?? undefined}>{senzaFornitore(x.name, fornitore(x.supplier_id)) || "—"}</Td>
                 <Td className="whitespace-nowrap text-right tabular-nums">{x.amount != null ? formatCurrency(x.amount) : "—"}</Td>
-                <Td className={cn("whitespace-nowrap", !x.is_paid && "text-amber-700")}>
+                <Td className={cn("whitespace-nowrap", !x.is_paid && "text-amber-700",
+                  !x.is_paid && !ignoto(x.due_date) && x.due_date && x.due_date < oggi && "font-medium text-destructive")}>
                   {x.is_paid
                     ? (dataVera(x.paid_date) ? t("Pagato il {data}", { data: dataBreve(x.paid_date) }) : t("Pagato"))
                     : ignoto(x.due_date)
-                      ? t("Da confermare")
+                      ? t("Scadenza da indicare")
                       : x.due_date
-                        ? t("Scade il {data}", { data: dataBreve(x.due_date) })
+                        // Una scadenza passata non è «Scade il» (07/12/2026): DR ENGILAB, 4.300 €, scaduta il 09/11.
+                        ? x.due_date < oggi ? t("Scaduta il {data}", { data: dataBreve(x.due_date) }) : t("Scade il {data}", { data: dataBreve(x.due_date) })
                         : t("Da pagare")}
                 </Td>
               </tr>
@@ -639,7 +661,7 @@ function Riquadro({
   );
 }
 
-function StatoRegistro({ children, tono }: { children: React.ReactNode; tono?: "blu" | "verde" | "arancio" }) {
+function StatoRegistro({ children, tono }: { children: React.ReactNode; tono?: "blu" | "verde" | "arancio" | "rosso" }) {
   return <span className="generale-registro-stato" data-tono={tono}>{children}</span>;
 }
 

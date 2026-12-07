@@ -71837,5 +71837,10 @@ const dizionario: Dizionario = {
   "l'inizio dei lavori": "el inicio de las obras",
   "il titolo edilizio": "el título urbanístico",
   "prezzo e data del rogito d'acquisto": "precio y fecha de la escritura de compra",
+  "Fine superata": "Fin superada",
+  "Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».": "Ningún parte en la operación. Para escribir uno elige el encargo en «Ámbito».",
+  "soldi usciti": "dinero salido",
+  "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "dinero salido; 1 factura marcada pagada no tiene movimiento en el libro de caja",
+  "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "dinero salido; {n} facturas marcadas pagadas no tienen movimiento en el libro de caja",
 };
 export default dizionario;

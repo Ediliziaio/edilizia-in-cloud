@@ -71838,5 +71838,10 @@ const dizionario: Dizionario = {
   "l'inizio dei lavori": "den Baubeginn",
   "il titolo edilizio": "die Baugenehmigung",
   "prezzo e data del rogito d'acquisto": "Preis und Datum der Kaufurkunde",
+  "Fine superata": "Ende überschritten",
+  "Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».": "Keine Tagesberichte im Vorhaben. Um einen zu schreiben, den Auftrag unter «Bereich» wählen.",
+  "soldi usciti": "ausgegebenes Geld",
+  "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "ausgegebenes Geld; 1 als bezahlt markierte Rechnung hat keine Kassenbuchung",
+  "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "ausgegebenes Geld; {n} als bezahlt markierte Rechnungen haben keine Kassenbuchung",
 };
 export default dizionario;

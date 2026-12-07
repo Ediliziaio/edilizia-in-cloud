@@ -162,7 +162,7 @@ describe("tutta l'operazione nel cantiere", () => {
     disegna("fatture");
     expect(screen.getByText("2 costi registrati")).toBeInTheDocument();
     expect(screen.getByText("Pagato il 10/11/2026")).toBeInTheDocument();
-    expect(screen.getByText("Da confermare")).toBeInTheDocument();
+    expect(screen.getByText("Scadenza da indicare")).toBeInTheDocument();
     expect(screen.queryByText(/9999/)).toBeNull();
   });
 

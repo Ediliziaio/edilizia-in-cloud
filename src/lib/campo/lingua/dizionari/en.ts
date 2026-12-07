@@ -71838,5 +71838,10 @@ const dizionario: Dizionario = {
   "l'inizio dei lavori": "the start of works",
   "il titolo edilizio": "the building permit",
   "prezzo e data del rogito d'acquisto": "price and date of the purchase deed",
+  "Fine superata": "End date passed",
+  "Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».": "No daily reports on the project. To write one, choose the job in «Scope».",
+  "soldi usciti": "money out",
+  "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "money out; 1 invoice marked paid has no cash-book entry",
+  "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "money out; {n} invoices marked paid have no cash-book entry",
 };
 export default dizionario;

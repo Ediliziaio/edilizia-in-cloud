@@ -72146,5 +72146,10 @@ const dizionario: Dizionario = {
   "l'inizio dei lavori": "fillimi i punimeve",
   "il titolo edilizio": "leja e ndërtimit",
   "prezzo e data del rogito d'acquisto": "çmimi dhe data e aktit të blerjes",
+  "Fine superata": "Afati i kaluar",
+  "Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».": "Asnjë raport në operacion. Për të shkruar një, zgjidh porosinë te «Fusha».",
+  "soldi usciti": "para të dala",
+  "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "para të dala; 1 faturë e shënuar e paguar nuk ka lëvizje në librin e arkës",
+  "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "para të dala; {n} fatura të shënuara të paguara nuk kanë lëvizje në librin e arkës",
 };
 export default dizionario;

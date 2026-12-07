@@ -156,6 +156,18 @@ async function leggiRegistro<T>(
   if (tabella === "order_work_phases") {
     if (periodo.dal) q = q.gte("end_date", periodo.dal);
     if (periodo.al) q = q.lte("start_date", periodo.al);
+  } else if (tabella === "company_costs") {
+    // I costi spesso non hanno la data del documento (le fatture importate, 07/12/2026): il
+    // periodo vale sulla prima data che c'è — documento, pagamento, scadenza — come nel piano.
+    // Prima il filtro guardava solo il documento e un periodo nascondeva tutti i costi.
+    const tra = (col: string) => [periodo.dal && `${col}.gte.${periodo.dal}`, periodo.al && `${col}.lte.${periodo.al}`].filter(Boolean).join(",");
+    if (periodo.dal || periodo.al) {
+      q = q.or([
+        `and(${tra("documento_data")})`,
+        `and(documento_data.is.null,${tra("paid_date")})`,
+        `and(documento_data.is.null,paid_date.is.null,due_date.neq.9999-12-31,${tra("due_date")})`,
+      ].join(","));
+    }
   } else {
     const conOra = ordina === "timestamp_evento" || ordina === "created_at";
     const mezzanotte = (giorno: string) => new Date(`${giorno}T00:00:00`).toISOString();
@@ -166,8 +178,12 @@ async function leggiRegistro<T>(
   if (filtra) q = filtra(q);
   if (priorita && tabella === "ddt_ricezione") q = q.order("stato", { ascending: true });
   const da = (pagina - 1) * RIGHE_REGISTRO;
-  const { data, error } = await q.order(ordina, { ascending: priorita, nullsFirst: false })
-    .order("id", { ascending: priorita }).range(da, da + RIGHE_REGISTRO).abortSignal(signal);
+  // Le fasi in ordine di inizio, dalla prima (07/12/2026): prima per «ultima modifica».
+  const crescente = priorita || tabella === "order_work_phases";
+  q = q.order(ordina, { ascending: crescente, nullsFirst: false });
+  // Senza data del documento i costi vanno per pagamento e poi per scadenza.
+  if (tabella === "company_costs") q = q.order("paid_date", { ascending: false, nullsFirst: false }).order("due_date", { ascending: false, nullsFirst: false });
+  const { data, error } = await q.order("id", { ascending: crescente }).range(da, da + RIGHE_REGISTRO).abortSignal(signal);
   if (error) throw error;
   return (data ?? []) as T[];
 }
@@ -266,7 +282,7 @@ export function useMovimentiOperazione(
           "giorno",
         ) : [],
         vista === "lavorazioni" ? elenco<FaseOperazione>("fasi", "order_work_phases",
-          "id, order_id, name, status, percentuale, start_date, end_date, completata_il, esecuzione, position", "updated_at") : [],
+          "id, order_id, name, status, percentuale, start_date, end_date, completata_il, esecuzione, position", "start_date") : [],
         vista === "squadre" && r.permessi.costi ? elenco<SubappaltoOperazione>("subappalti", "contratti_subappalto",
           "id, order_id, numero_contratto, descrizione_lavori, stato, subappaltatori_sicurezza(ragione_sociale)", "created_at") : [],
         vista === "cronoprogramma" || priorita("fasi") || priorita("materiali")

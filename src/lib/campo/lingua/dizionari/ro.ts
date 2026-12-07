@@ -72166,5 +72166,10 @@ const dizionario: Dizionario = {
   "l'inizio dei lavori": "începerea lucrărilor",
   "il titolo edilizio": "autorizația de construire",
   "prezzo e data del rogito d'acquisto": "prețul și data actului de cumpărare",
+  "Fine superata": "Termen depășit",
+  "Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».": "Niciun raport pe operațiune. Pentru a scrie unul alege comanda în «Domeniu».",
+  "soldi usciti": "bani ieșiți",
+  "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "bani ieșiți; 1 factură marcată plătită nu are mișcare în registrul de casă",
+  "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "bani ieșiți; {n} facturi marcate plătite nu au mișcare în registrul de casă",
 };
 export default dizionario;

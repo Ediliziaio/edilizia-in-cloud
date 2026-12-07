@@ -132,9 +132,9 @@ export function CassaScadenze({
           titolo={t("Pagato")}
           valore={formatCurrency(somma("pagato"))}
           tono="ambra"
-          // Perché non è lo «Speso finora» del piano (07/12/2026): là contano anche le fatture
-          // e gli atti registrati e non ancora pagati, qui solo i soldi usciti.
-          nota={t("soldi usciti: i costi del piano contano anche quello che non è ancora pagato")}
+          nota={q.pagateSenzaMovimento > 0
+            ? t(q.pagateSenzaMovimento === 1 ? "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota" : "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota", { n: q.pagateSenzaMovimento })
+            : t("soldi usciti")}
         />
         <IndicatoreScheda
           titolo={t("Saldo")}

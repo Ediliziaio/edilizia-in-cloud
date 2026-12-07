@@ -71836,5 +71836,10 @@ const dizionario: Dizionario = {
   "l'inizio dei lavori": "بداية الخدمة",
   "il titolo edilizio": "رخصة البناء",
   "prezzo e data del rogito d'acquisto": "الثمن والتاريخ ديال عقد الشرا",
+  "Fine superata": "النهاية فاتت",
+  "Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».": "حتى تقرير ما كاين فالعملية. باش تكتب واحد ختار الطلبية ف«المجال».",
+  "soldi usciti": "الفلوس اللي خرجات",
+  "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "الفلوس اللي خرجات؛ فاتورة وحدة مسجلة مخلصة ما عندهاش حركة فالدفتر",
+  "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "الفلوس اللي خرجات؛ {n} فواتير مسجلين مخلصين ما عندهمش حركة فالدفتر",
 };
 export default dizionario;
