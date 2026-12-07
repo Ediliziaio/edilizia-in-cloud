@@ -692,6 +692,32 @@ della stessa azienda che andrebbero su commesse (circa 55.000 €), perché camb
 margine di commesse vive; e 1.303 fatture (12 aziende) che la coda dei prezzi non ha mai
 visto, perché porterebbero il prezzo sulle voci di commessa. Si accodano con una decisione.
 
+Decisione presa lo stesso giorno (`20290821230000_fatture_ripartizione_e_prezzi_arretrati`):
+le 18 fatture sono state ripartite sulle commesse e le fatture mai verificate accodate
+(1.355 in coda; il cron ne lavora 12 al minuto, circa due ore).
+
+### L7b — L'abbinamento impara, le differenze si chiudono
+
+**Fatto il 07/12/2026** (`20290821240000_abbinamento_imparato_e_decisioni_discordanze`).
+Il margine d'errore stava nell'abbinamento per descrizione esatta: la stessa voce scritta in
+un modo in bolla e in un altro in fattura non si abbinava, e le differenze sparivano in
+silenzio oppure il prezzo restava da scrivere a mano.
+- **Dizionario del fornitore imparato solo dalle persone.** Quando qualcuno sceglie a mano
+  la riga della fattura per una riga della bolla, `ddt_valorizza_applica` registra
+  l'equivalenza in `fattura_equivalenze_fornitore` (per fornitore, descrizioni
+  normalizzate, mai descrizioni sotto gli 8 caratteri o generiche come «materiale vario»).
+  La usano il piano dei prezzi (`ddt_piano_prezzi_riferimento`), le discordanze e la
+  proposta sullo schermo, **sempre** con le guardie di prima: candidato unico, unità
+  compatibile, quantità e prezzo validi. Un'equivalenza sbagliata si spegne con
+  `fattura_equivalenza_disattiva`. L'automatismo non insegna mai a sé stesso.
+- **Ogni differenza si chiude con una decisione** (`discordanza_decidi`,
+  `ddt_discordanze_decisioni`): «Accetta il rincaro» la toglie da elenchi e conteggi;
+  «Nota chiesta» la lascia in vista, segnata con la data, finché la nota di credito non
+  la compensa. Le accettate si vedono e si riaprono, con chi e quando.
+- Riquadro ridisegnato: il collegamento alla fattura una volta sola, una riga per voce
+  con confronto e differenza allineati, e l'elenco dei prezzi già presi dalla fattura
+  ridotto a una riga di riepilogo apribile.
+
 ### L8 — La pagina del magazzino e le rimanenze
 
 - F10: la pagina sulle quattro domande del titolare; **B12**; **B13**.

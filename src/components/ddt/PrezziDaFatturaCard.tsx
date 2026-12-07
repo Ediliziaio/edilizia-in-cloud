@@ -13,7 +13,7 @@ import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { queryKeys } from "@/lib/queryKeys";
 import { useDebounce } from "@/hooks/useDebounce";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
-import { abbinaRigheFattura, differenzaQuantita, proponiPrezziFattura, righeDocumentoFattura, righePrezzoDiQuestoDdt } from "@/lib/ddt/proponiPrezziFattura";
+import { abbinaRigheFattura, differenzaQuantita, type EquivalenzaFornitore, proponiPrezziFattura, righeDocumentoFattura, righePrezzoDiQuestoDdt } from "@/lib/ddt/proponiPrezziFattura";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Fattura {
@@ -96,6 +96,7 @@ function PrezziDaFatturaForm({
   const richiesta = parametri.get("fatturaPrezzi");
   const fatturaRichiesta = richiesta && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(richiesta) ? richiesta : null;
   const [aperto, setAperto] = useState(() => modificabile && !!fatturaRichiesta);
+  const [dettaglioPrezzi, setDettaglioPrezzi] = useState(false);
   const [sceltaFattura, setFattura] = useState<string | null>(() => modificabile ? fatturaRichiesta : null);
   const [ricerca, setRicerca] = useState("");
   const ricercaFattura = useDebounce(ricerca.trim(), 300);
@@ -172,13 +173,34 @@ function PrezziDaFatturaForm({
       };
     },
   });
+  // 07/12/2026: le voci di questo fornitore già abbinate a mano una volta (bolla ≠ fattura).
+  const equivalenze = useQuery<EquivalenzaFornitore[]>({
+    queryKey: ["fattura-equivalenze-fornitore", ddt.company_id, ddt.supplier_id],
+    enabled: visibile && !!ddt.supplier_id,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await db
+        .from("fattura_equivalenze_fornitore")
+        .select("fattura_descrizione,fattura_codice,documento_descrizione,documento_codice")
+        .eq("company_id", ddt.company_id)
+        .eq("supplier_id", ddt.supplier_id)
+        .eq("attiva", true)
+        .limit(1000);
+      if (error) return []; // senza dizionario si abbina come prima: non è un errore da mostrare
+      return (data ?? []) as EquivalenzaFornitore[];
+    },
+  });
   const proposte = useMemo(() => documento.data?.id === fattura
-    ? proponiPrezziFattura(righe.data ?? [], documento.data.righe) : {}, [documento.data, fattura, righe.data]);
+    ? proponiPrezziFattura(righe.data ?? [], documento.data.righe, equivalenze.data) : {}, [documento.data, fattura, righe.data, equivalenze.data]);
   const abbinate = useMemo(() => documento.data?.id === fattura
-    ? abbinaRigheFattura(righe.data ?? [], documento.data.righe) : {}, [documento.data, fattura, righe.data]);
+    ? abbinaRigheFattura(righe.data ?? [], documento.data.righe, equivalenze.data) : {}, [documento.data, fattura, righe.data, equivalenze.data]);
   const { bozze, selezionate, confermo, setBozze, setSelezionate, setConfermo } = useConfrontoFattura(fattura, proposte);
   const elencoFatture = documento.data?.id === fattura && !fatture.data?.some(f => f.id === fattura)
     ? [...(fatture.data ?? []), documento.data] : fatture.data ?? [];
+  const sceltaAMano = (fid?: string) => {
+    const f = fid ? documento.data?.tutte?.find((x) => x.id === fid) : undefined;
+    return f?.descrizione ? { fattura_descrizione: f.descrizione, fattura_codice: f.codice ?? null } : {};
+  };
   const salva = useMutation({
     mutationFn: async () => {
       if (!confermo || !fattura || !selezionate.size)
@@ -194,6 +216,9 @@ function PrezziDaFatturaForm({
         prezzo_unitario: bozze[id]?.prezzo?.trim()
           ? Number(bozze[id].prezzo.replace(",", "."))
           : null,
+        // 07/12/2026: la riga della fattura scelta a mano insegna al dizionario del fornitore
+        // (`fattura_equivalenze_fornitore`): la prossima fattura con la stessa voce si abbina da sola.
+        ...sceltaAMano(bozze[id]?.fid),
       }));
       if (
         v.some(
@@ -214,6 +239,7 @@ function PrezziDaFatturaForm({
         p_righe: v,
       });
       if (error) throw error;
+      void qc.invalidateQueries({ queryKey: ["fattura-equivalenze-fornitore", ddt.company_id, ddt.supplier_id] });
       return ((data as { prezzi_diversi?: PrezzoDiverso[] } | null)?.prezzi_diversi ?? []) as PrezzoDiverso[];
     },
     onSuccess: (diversi) => {
@@ -497,10 +523,28 @@ function PrezziDaFatturaForm({
       )}
     </>
   );
+  const totaleValori = (valori.data ?? []).reduce((t, v) => t + Number(v.quantita) * Number(v.prezzo_unitario), 0);
+  const automatiche = (valori.data ?? []).filter((v) => v.origine === "automatico").length;
   if (incorporato)
     return (
       <div className="space-y-2">
+        {/* 07/12/2026: le righe confrontate erano sempre tutte aperte, sopra le differenze che
+            le ripetevano: ora una riga di riepilogo, e il dettaglio a richiesta. */}
         {!!valori.data?.length && (
+          <button
+            type="button"
+            className="mt-1 text-xs text-muted-foreground hover:text-foreground"
+            aria-expanded={dettaglioPrezzi}
+            onClick={() => setDettaglioPrezzi((v) => !v)}
+          >
+            {valori.data.length === 1
+              ? t("1 riga con il prezzo della fattura · {e}", { e: euro(totaleValori) })
+              : t("{n} righe con il prezzo della fattura · {e}", { n: valori.data.length, e: euro(totaleValori) })}
+            {automatiche > 0 && ` · ${t("{n} abbinate da sole", { n: automatiche })}`}
+            <span className="ml-1 underline underline-offset-2">{dettaglioPrezzi ? t("nascondi") : t("dettaglio")}</span>
+          </button>
+        )}
+        {!!valori.data?.length && dettaglioPrezzi && (
           <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
             {valori.data.map((v) => (
               <li key={v.id} className="truncate">

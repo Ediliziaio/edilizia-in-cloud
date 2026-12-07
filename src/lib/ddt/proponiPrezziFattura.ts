@@ -48,11 +48,32 @@ export function righePrezzoDiQuestoDdt(
   });
 }
 
+/**
+ * 07/12/2026: una voce che il fornitore scrive in un modo in bolla e in un altro in fattura, e che
+ * qualcuno ha già abbinato a mano (`fattura_equivalenze_fornitore`, valori già normalizzati come
+ * `fattura_identita`). Vale solo per quel fornitore, e solo con le stesse guardie di sempre:
+ * candidato unico, unità di misura compatibile, quantità e prezzo validi.
+ */
+export interface EquivalenzaFornitore {
+  fattura_descrizione: string;
+  fattura_codice: string;
+  documento_descrizione: string;
+  documento_codice: string;
+}
+export const identitaVoce = (s: string | null | undefined) => (s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+export function equivalenzaImparata(equivalenze: EquivalenzaFornitore[], bolla: RigaConfronto, fattura: RigaConfronto): boolean {
+  const fd = identitaVoce(fattura.descrizione), fc = identitaVoce(fattura.codice);
+  const dd = identitaVoce(bolla.descrizione), dc = identitaVoce(bolla.codice);
+  return equivalenze.some(e =>
+    (e.fattura_descrizione === fd || (!!e.fattura_codice && e.fattura_codice === fc)) &&
+    (e.documento_descrizione === dd || (!!e.documento_codice && e.documento_codice === dc)));
+}
+
 /** La riga della fattura che corrisponde con certezza a ogni riga della bolla (univoca, UM compatibile, quantità e prezzo validi). */
-export function abbinaRigheFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfronto[]): Record<string, RigaConfronto> {
+export function abbinaRigheFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfronto[], equivalenze: EquivalenzaFornitore[] = []): Record<string, RigaConfronto> {
   const candidati = bolle.map(b => {
     const voce: RigaConfronto = { id: b.id, descrizione: b.descrizione, codice: b.codice_articolo ?? null, um: b.unita_misura, quantita: b.quantita, prezzo: null, importo: null };
-    const match = fattura.filter(f => stessaVoce(voce, f) && !!unitaConfronto(f.um) && unitaConfronto(f.um) === unitaConfronto(b.unita_misura));
+    const match = fattura.filter(f => (stessaVoce(voce, f) || equivalenzaImparata(equivalenze, voce, f)) && !!unitaConfronto(f.um) && unitaConfronto(f.um) === unitaConfronto(b.unita_misura));
     return { b, match };
   });
   const abbinate: Record<string, RigaConfronto> = {};
@@ -68,8 +89,8 @@ export function abbinaRigheFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfront
 }
 
 /** Solo corrispondenze univoche con UM compatibili. I casi ambigui restano manuali. */
-export function proponiPrezziFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfronto[]): Record<string, PropostaPrezzo> {
-  const abbinate = abbinaRigheFattura(bolle, fattura);
+export function proponiPrezziFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfronto[], equivalenze: EquivalenzaFornitore[] = []): Record<string, PropostaPrezzo> {
+  const abbinate = abbinaRigheFattura(bolle, fattura, equivalenze);
   const proposte: Record<string, PropostaPrezzo> = {};
   for (const b of bolle) {
     const f = abbinate[b.id];

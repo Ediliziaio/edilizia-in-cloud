@@ -6,7 +6,7 @@
  * Le funzioni rispondono solo a chi vede i costi o gestisce gli acquisti: qui si chiede
  * soltanto se il permesso c'è, il controllo vero è nel database.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { documentiDb } from "@/lib/ddt/documentiPersistenti";
@@ -62,6 +62,72 @@ export function useDiscordanzeBolle(ddtId?: string) {
       const { data, error } = await documentiDb.rpc("ddt_discordanze", { p_company: companyId, p_ddt: ddtId ?? null });
       if (error) throw error;
       return (Array.isArray(data) ? data : []) as DiscordanzaBolla[];
+    },
+  });
+}
+
+/** Chiave della discordanza: come `fattura_identita` nel database (minuscole, spazi compattati). */
+export const chiaveDiscordanza = (descrizione: string | null | undefined) =>
+  (descrizione ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+export interface DecisioneDiscordanza {
+  fattura_id: string;
+  numero_fattura: string | null;
+  tipo: "quantita" | "prezzo";
+  chiave: string;
+  descrizione: string;
+  esito: "accettata" | "nota_chiesta";
+  nota: string | null;
+  differenza_euro: number | null;
+  deciso_il: string;
+  deciso_da_nome: string | null;
+}
+
+/**
+ * 07/12/2026: cosa si è deciso sulle differenze di una bolla. «accettata» toglie la riga da
+ * `ddt_discordanze`; «nota_chiesta» la lascia visibile, segnata, finché la nota non arriva.
+ */
+export function useDecisioniDiscordanze(ddtId?: string) {
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const puo = usePuoVedereControlliBolle();
+  return useQuery<DecisioneDiscordanza[]>({
+    queryKey: [...queryKeys.ddtRicezione.all, "discordanze-decisioni", companyId, ddtId ?? null],
+    enabled: !!companyId && puo,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await documentiDb.rpc("discordanze_decisioni", { p_company: companyId, p_ddt: ddtId ?? null });
+      if (error) throw error;
+      return (Array.isArray(data) ? data : []) as DecisioneDiscordanza[];
+    },
+  });
+}
+
+export function useDecidiDiscordanza() {
+  const { effectiveCompany } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: {
+      fattura_id: string;
+      tipo: "quantita" | "prezzo";
+      descrizione: string;
+      esito: "accettata" | "nota_chiesta" | "riapri";
+      differenza_euro?: number | null;
+    }) => {
+      const { error } = await documentiDb.rpc("discordanza_decidi", {
+        p_company: effectiveCompany?.id,
+        p_fattura: v.fattura_id,
+        p_tipo: v.tipo,
+        p_descrizione: v.descrizione,
+        p_esito: v.esito,
+        p_nota: null,
+        p_differenza_euro: v.differenza_euro ?? null,
+      });
+      if (error) throw error;
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "discordanze"] });
+      void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "discordanze-decisioni"] });
     },
   });
 }
