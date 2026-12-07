@@ -22,22 +22,42 @@ const AVVIO_RICHIESTA = /^(?:(?:ok|ciao|buongiorno|per favore|allora)[\s,.!]+)*(
 // Rimandi a qualcosa detto prima: la chat serve.
 const RIMANDO = /^(?:e|ed|anche|invece|poi|allora e|ma)\b|\b(?:quell[aoie]|quest[aoie] qui|lo stesso|la stessa|stess[ao]|di prima|sopra|precedente|anche per|per lui|per lei|per loro|l['’]altr[ao]|ancora|di nuovo|rifallo|riprova)\b/i;
 
-export function richiestaAutonoma(testo: string | null | undefined): boolean {
+// Messaggi che aprono da sé un argomento (07/12/2026: «Rapportino di oggi in via
+// Manzoni: …» portava con sé la domanda sugli incassi di prima).
+const ARGOMENTO = /^(?:(?:ok|ciao|buongiorno|allora)[\s,.!]+)*(?:rapportino|preventivo|computo|spesa|scontrino|bolla|ddt|attivit[aà]|segnalazione|guasto|ordine|fattura|oggi (?:in|a|al|nel|sul|da)|ieri (?:in|a|al|nel|sul|da))\b/i;
+
+export function richiestaAutonoma(testo: string | null | undefined, botHaChiesto = false): boolean {
   const t = String(testo ?? "").trim();
   if (t.length < 15 || RIMANDO.test(t)) return false;
-  return AVVIO_RICHIESTA.test(t) || (CODICE.test(t) && t.length >= 20);
+  // Il bot ha appena fatto una domanda («Quale cantiere?»): la risposta può essere lunga
+  // o avere un codice, e la chat serve. Solo una richiesta esplicita apre un argomento.
+  if (botHaChiesto) return AVVIO_RICHIESTA.test(t) || ARGOMENTO.test(t);
+  // Un messaggio lungo, senza rimandi a quanto detto prima, sta in piedi da solo.
+  return AVVIO_RICHIESTA.test(t) || ARGOMENTO.test(t) || (CODICE.test(t) && t.length >= 20) || t.length >= 60;
+}
+
+function ultimaDomandaDelBot(cronologia: Messaggio[]): boolean {
+  const ultimo = cronologia[cronologia.length - 1];
+  return !!ultimo && ultimo.role === "assistant" && typeof ultimo.content === "string" &&
+    /(?:\?|Rispondi con il numero\.?|Rispondi \*S[ÌI]\*[^\n]*)\s*$/iu.test(ultimo.content.trim());
 }
 
 // Esiti con cui il bot chiude una richiesta (testi fissi del gestionale).
-const ESITO_CHIUSO = /^(?:✅|💶|❌|Ok, lascio stare\.?$|Conferma annullata\.?$|Rapportino annullato\.?$|Attività inviata\b|Questa richiesta (?:non è più in attesa|è già stata gestita))/u;
+const ESITO_CHIUSO = /^(?:✅|💶|❌|Ok, lascio stare\.?$|Conferma annullata\.?$|Rapportino annullato\.?$|Attività inviata\b|Questa richiesta (?:non è più in attesa|è già stata gestita)|Bozza [A-Z0-9-]+ salvata|Bolla n\. .+ collegata|Ticket aperto)/u;
+
+function eEsito(m: Messaggio | undefined): boolean {
+  return !!m && m.role === "assistant" && typeof m.content === "string" && ESITO_CHIUSO.test(m.content.trim());
+}
 
 export function cronologiaUtile<T extends Messaggio>(cronologia: T[], testo: string | null | undefined): T[] {
-  if (richiestaAutonoma(testo)) return [];
+  // Richiesta nuova: niente chat, tranne l'ultimo esito appena dato («Bozza OFF-2026-022
+  // salvata» → «Mandami il PDF del preventivo» sa di quale si parla).
+  if (richiestaAutonoma(testo, ultimaDomandaDelBot(cronologia))) {
+    const ultimo = cronologia[cronologia.length - 1];
+    return eEsito(ultimo) ? [ultimo] : [];
+  }
   for (let i = cronologia.length - 1; i >= 0; i--) {
-    const m = cronologia[i];
-    if (m.role === "assistant" && typeof m.content === "string" && ESITO_CHIUSO.test(m.content.trim())) {
-      return cronologia.slice(i);
-    }
+    if (eEsito(cronologia[i])) return cronologia.slice(i);
   }
   return cronologia;
 }

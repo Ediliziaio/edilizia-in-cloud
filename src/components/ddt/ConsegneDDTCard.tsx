@@ -62,7 +62,7 @@ const input = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 const SPIEGAZIONE =
   "Conferma ciò che è arrivato davvero. In cantiere aggiorna gli articoli della commessa; in magazzino aggiorna la giacenza. Ricevuto e consumato restano distinti. Per dividere una riga fra cantiere e magazzino, conferma la prima quota e poi assegna il resto. I prezzi mancanti restano da definire: la consegna non crea una nuova fattura o un secondo costo.";
 
-export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezione; proponiSubito?: boolean }) {
+export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezione & { orders?: { order_code: string; deleted_at?: string | null } | null }; proponiSubito?: boolean }) {
   const t = useT();
   const { user } = useAuthUser();
   const permessi = usePermissions();
@@ -133,9 +133,13 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       !r.movimento_id &&
       (residui.get(r.id) ?? 0) > 0,
   );
+  // La commessa della bolla nel cestino non si propone: il server la rifiuta («Scegli una commessa
+  // attiva»), e il selettore, che non la elenca, mostrava il campo vuoto tenendola come valore (07/12/2026).
+  const commessaNelCestino = !!(ddt.order_id && ddt.orders?.deleted_at);
+  const commessaBolla = commessaNelCestino ? null : ddt.order_id;
   const ordini = [
     ...new Set(
-      [ddt.order_id, ...Object.values(scelte).map((s) => s.orderId)].filter(
+      [commessaBolla, ...Object.values(scelte).map((s) => s.orderId)].filter(
         Boolean,
       ),
     ),
@@ -249,7 +253,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         ),
         residuo_atteso: residui.get(r.id) ?? 0,
         destinazione: dest,
-        order_id: s.orderId ?? ddt.order_id,
+        order_id: s.orderId ?? commessaBolla,
         warehouse_id:
           dest === "magazzino" ? (s.warehouseId ?? ddt.warehouse_id) : null,
         tipo: s.tipo ?? "ingresso",
@@ -365,7 +369,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       destinazione: (id) => destinazioneDi(scelte[id] ?? {}),
       luogo: (id) => {
         const s = scelte[id] ?? {};
-        return destinazioneDi(s) === "cantiere" ? s.orderId ?? ddt.order_id : s.warehouseId ?? ddt.warehouse_id;
+        return destinazioneDi(s) === "cantiere" ? s.orderId ?? commessaBolla : s.warehouseId ?? ddt.warehouse_id;
       },
       articoliCommessa: (catalogo.data?.commessa ?? []).map((a) => ({ ...a, codice: a.product_code })),
       articoliStock: (catalogo.data?.stock ?? []).map((a) => ({ ...a, codice: a.internal_code })),
@@ -438,6 +442,11 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         {puoConfermare && aperte.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {t("Spunta le righe arrivate davvero per confermarle.")}
+          </p>
+        )}
+        {commessaNelCestino && aperte.length > 0 && (
+          <p role="status" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+            {t("La commessa della bolla ({codice}) è nel cestino: ripristinala, oppure scegli un'altra commessa per ogni riga.", { codice: ddt.orders?.order_code ?? "" })}
           </p>
         )}
         {proposta && selezione.size > 0 && (
@@ -524,7 +533,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                   {aperte.map((r) => {
                     const s = scelte[r.id] ?? {};
                     const dest = destinazioneDi(s);
-                    const oid = s.orderId ?? ddt.order_id;
+                    const oid = s.orderId ?? commessaBolla;
                     const wid = s.warehouseId ?? ddt.warehouse_id;
                     const tipo = s.tipo ?? "ingresso";
                     const poiScelto = s.ordineAcquisto === "__fuori__" ? null : s.ordineAcquisto ?? r.purchase_order_item_id;
@@ -697,6 +706,8 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                               <OrderSelectCombobox
                                 companyId={ddt.company_id}
                                 value={oid ?? undefined}
+                                placeholder={t("Scegli una commessa")}
+                                ariaLabel={t("Commessa")}
                                 filtroIniziale="all"
                                 onChange={(id) =>
                                   cambia(r.id, { orderId: id, articolo: "" })

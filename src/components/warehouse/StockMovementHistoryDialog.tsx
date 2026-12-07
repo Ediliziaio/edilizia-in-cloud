@@ -14,6 +14,7 @@ import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { StockItemOverview } from "./StockItemOverview";
+import { ArticoliDoppiCard } from "./ArticoliDoppiCard";
 import type { InArrivoArticolo } from "@/hooks/useMagazzinoRiepilogo";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -236,6 +237,8 @@ export function StockMovementHistoryDialog({
         </DialogHeader>
 
         {item && <StockItemOverview item={item} supplierName={supplierName} sectionName={sectionName} warehouseName={warehouseName} inArrivo={inArrivo} arriviUnavailable={arriviUnavailable} canViewCosts={canViewCosts} />}
+
+        {item && <ArticoliDoppiCard item={item} />}
 
         {item && (
         <div className="grid gap-3 md:grid-cols-2">

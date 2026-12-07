@@ -60,6 +60,9 @@ export function ConfermaInBloccoDialog({ open, onOpenChange, bolle }: {
     "legata a un ordine d'acquisto: si conferma dalla bolla": t("legata a un ordine d'acquisto: si conferma dalla bolla"),
     "manca la commessa": t("manca la commessa"),
     "manca il magazzino": t("manca il magazzino"),
+    "manca il magazzino: sceglilo sulla bolla": t("manca il magazzino: sceglilo sulla bolla"),
+    "la commessa è nel cestino: ripristinala o scegline un'altra": t("la commessa è nel cestino: ripristinala o scegline un'altra"),
+    "l'azienda non ha un magazzino: crealo, o manda la bolla al cantiere": t("l'azienda non ha un magazzino: crealo, o manda la bolla al cantiere"),
     "nessuna riga confermabile senza scegliere": t("nessuna riga confermabile senza scegliere"),
     "niente da confermare": t("niente da confermare"),
   })[m ?? ""] ?? m ?? "";

@@ -72,14 +72,29 @@ export function pianoBolla(p: {
   gia: ReadonlyMap<string, number>;
   articoliCommessa: ReadonlyArray<ArticoloProponibile>;
   articoliStock: ReadonlyArray<ArticoloProponibile>;
+  /** I magazzini dell'azienda: se è uno solo, è quello della bolla che non ne ha scelto uno. */
+  magazzini?: ReadonlyArray<string>;
+  /** Commesse nel cestino: il server rifiuterebbe la bolla («Scegli una commessa attiva»). */
+  commesseNelCestino?: ReadonlySet<string>;
 }): PianoBolla {
-  const { bolla } = p;
+  const magazzinoUnico = p.magazzini?.length === 1 ? p.magazzini[0] : null;
+  const bolla = p.bolla.destinazione === "magazzino" && !p.bolla.warehouse_id && magazzinoUnico
+    ? { ...p.bolla, warehouse_id: magazzinoUnico }
+    : p.bolla;
   const vuoto = { esistenti: 0, nuovi: 0, servizi: 0 };
   const dest = bolla.destinazione === "cantiere" ? "cantiere" : bolla.destinazione === "magazzino" ? "magazzino" : null;
   if (!dest) return { bolla, invio: [], saltate: [], ferma: "manca la destinazione", conteggi: vuoto };
   if (bolla.purchase_order_id) return { bolla, invio: [], saltate: [], ferma: "legata a un ordine d'acquisto: si conferma dalla bolla", conteggi: vuoto };
   if (dest === "cantiere" && !bolla.order_id) return { bolla, invio: [], saltate: [], ferma: "manca la commessa", conteggi: vuoto };
-  if (dest === "magazzino" && !bolla.warehouse_id) return { bolla, invio: [], saltate: [], ferma: "manca il magazzino", conteggi: vuoto };
+  if (dest === "cantiere" && p.commesseNelCestino?.has(bolla.order_id!)) {
+    return { bolla, invio: [], saltate: [], ferma: "la commessa è nel cestino: ripristinala o scegline un'altra", conteggi: vuoto };
+  }
+  if (dest === "magazzino" && !bolla.warehouse_id) {
+    const ferma = p.magazzini && p.magazzini.length === 0
+      ? "l'azienda non ha un magazzino: crealo, o manda la bolla al cantiere"
+      : "manca il magazzino: sceglilo sulla bolla";
+    return { bolla, invio: [], saltate: [], ferma, conteggi: vuoto };
+  }
 
   const saltate: PianoBolla["saltate"] = [];
   const aperte: (RigaBolla & { residuo: number })[] = [];
@@ -87,8 +102,14 @@ export function pianoBolla(p: {
     if (r.movimento_id) continue;
     const gia = p.gia.get(r.id) ?? 0;
     if (r.arrivo_registrato_il && gia === 0) continue;
-    // Senza quantità la riga non è «già fatta»: lo dice, invece di sparire (il server la rifiuterebbe).
-    if (!(Number(r.quantita) > 0)) { if (gia === 0) saltate.push({ riga_id: r.id, descrizione: r.descrizione, motivo: "manca la quantità" }); continue; }
+    // Senza quantità: una riga che ha unità o codice è merce con la quantità mancante, e lo si dice
+    // (il server la rifiuterebbe). Senza nemmeno quelli è una nota («materiale caricato da…», «.»):
+    // sulle bolle vere sono 90 righe su 95, e mostrarle come saltate sarebbe solo rumore.
+    if (!(Number(r.quantita) > 0)) {
+      const merce = (r.unita_misura ?? "").trim() || (r.codice_articolo ?? "").trim();
+      if (gia === 0 && merce) saltate.push({ riga_id: r.id, descrizione: r.descrizione, motivo: "manca la quantità" });
+      continue;
+    }
     const residuo = Math.round((Number(r.quantita ?? 0) - gia) * 1e6) / 1e6;
     if (!(residuo > 0)) continue;
     if (!(r.unita_misura ?? "").trim()) { saltate.push({ riga_id: r.id, descrizione: r.descrizione, motivo: "manca l'unità di misura" }); continue; }
@@ -149,7 +170,15 @@ export async function preparaPiani(bolle: ReadonlyArray<BollaDaConfermare>, db: 
   const magazzini = [...new Set(bolle.map((b) => b.warehouse_id).filter(Boolean))] as string[];
   const aPezzi = <T,>(ids: string[], leggi: (pezzo: string[]) => Promise<T[]>) =>
     Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => leggi(ids.slice(i * 100, i * 100 + 100)))).then((x) => x.flat());
-  const [righe, consegne, quote, articoliCommessa, articoliStock] = await Promise.all([
+  // Bolla per il magazzino senza magazzino scelto: se l'azienda ne ha uno solo, è quello.
+  let magazziniAzienda: string[] | undefined;
+  if (bolle.some((b) => b.destinazione === "magazzino" && !b.warehouse_id)) {
+    const { data, error } = await db.from("warehouses").select("id").eq("company_id", companyId);
+    if (error) throw error;
+    magazziniAzienda = ((data ?? []) as { id: string }[]).map((w) => w.id);
+    if (magazziniAzienda.length === 1 && !magazzini.includes(magazziniAzienda[0])) magazzini.push(magazziniAzienda[0]);
+  }
+  const [righe, consegne, quote, articoliCommessa, articoliStock, cestino] = await Promise.all([
     aPezzi(ids, (pezzo) => loadCatalogPages<RigaBolla>((a, b) => db.from("ddt_righe")
       .select("id,ddt_ricezione_id,descrizione,codice_articolo,unita_misura,quantita,order_item_id,stock_item_id,purchase_order_item_id,movimento_id,arrivo_registrato_il")
       .in("ddt_ricezione_id", pezzo).order("id").range(a, b))),
@@ -168,7 +197,15 @@ export async function preparaPiani(bolle: ReadonlyArray<BollaDaConfermare>, db: 
       ? aPezzi(magazzini, (pezzo) => loadCatalogPages<{ id: string; name: string; unita_misura: string | null; internal_code: string | null; barcode: string | null; warehouse_id: string }>((a, b) =>
           db.from("warehouse_stock").select("id,name,unita_misura,internal_code,barcode,warehouse_id").eq("company_id", companyId).in("warehouse_id", pezzo).order("id").range(a, b)))
       : Promise.resolve([]),
+    commesse.length
+      ? aPezzi(commesse, async (pezzo) => {
+          const { data, error } = await db.from("orders").select("id").eq("company_id", companyId).in("id", pezzo).not("deleted_at", "is", null);
+          if (error) throw error;
+          return ((data ?? []) as { id: string }[]).map((o) => o.id);
+        })
+      : Promise.resolve([] as string[]),
   ]);
+  const commesseNelCestino = new Set(cestino);
   const gia = new Map<string, number>();
   for (const c of consegne) gia.set(c.riga_id, (gia.get(c.riga_id) ?? 0) + Number(c.quantita));
   for (const q of quote) gia.set(q.ddt_riga_id, (gia.get(q.ddt_riga_id) ?? 0) + Number(q.quantita));
@@ -177,7 +214,7 @@ export async function preparaPiani(bolle: ReadonlyArray<BollaDaConfermare>, db: 
   const commessa: ArticoloProponibile[] = articoliCommessa.map((a) => ({ ...a, codice: a.product_code }));
   const stock: ArticoloProponibile[] = articoliStock.map((a) => ({ ...a, codice: a.internal_code }));
   return bolle.map((bolla) => pianoBolla({
-    bolla, righe: perBolla.get(bolla.id) ?? [], gia, articoliCommessa: commessa, articoliStock: stock,
+    bolla, righe: perBolla.get(bolla.id) ?? [], gia, articoliCommessa: commessa, articoliStock: stock, magazzini: magazziniAzienda, commesseNelCestino,
   }));
 }
 

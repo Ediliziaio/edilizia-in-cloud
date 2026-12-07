@@ -1,0 +1,41 @@
+// DDT e subito dopo «mettila nel cantiere di via Manzoni» (07/12/2026): il bot faceva
+// comunque la domanda «La merce è arrivata qui?», perché la frase non era riconosciuta.
+import { describe, expect, it } from "vitest";
+import { leggiDestinazioneBolla } from "../../../supabase/functions/whatsapp-ai-processor/bolleInConversazione";
+import { posticipaDomandaBolla } from "../../../supabase/functions/whatsapp-ai-processor/codaConversazione";
+
+describe("destinazione detta a parole subito dopo la foto", () => {
+  it.each([
+    ["mettila nel cantiere di via Manzoni", { tipo: "cantiere", nome: "via Manzoni" }],
+    ["Mettila in magazzino", { tipo: "magazzino", nome: "" }],
+    ["portala al cantiere ORD-2026-001", { tipo: "cantiere", nome: "ORD-2026-001" }],
+    ["scaricala da Rossi", { tipo: "luogo", nome: "Rossi" }],
+    ["metti la merce nel cantiere di via Verdi.", { tipo: "cantiere", nome: "via Verdi" }],
+  ])("«%s»", (testo, atteso) => {
+    expect(leggiDestinazioneBolla(testo, false, true)).toMatchObject(atteso);
+  });
+  it("frasi che non sono destinazioni restano fuori", () => {
+    expect(leggiDestinazioneBolla("Cantiere Rossi, oggi abbiamo fatto 8 ore", false, true)).toBeNull();
+    expect(leggiDestinazioneBolla("mettila nel cantiere di via Manzoni, ho lavorato 8 ore", false, true)).toBeNull();
+  });
+});
+
+describe("la domanda sulla bolla non parte se la risposta è già in coda", () => {
+  const foto = { id: "foto", wa_message_id: "w1", created_at: "2026-12-07T12:26:00Z", company_id: "c", wa_number_id: "n", from_phone: "350" };
+  const db = (prossimo: Record<string, unknown> | null) => {
+    const q: any = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: prossimo ? [prossimo] : [], error: null }),
+      update: () => q, maybeSingle: async () => ({ data: { id: "t" }, error: null }) };
+    return { from: () => q } as never;
+  };
+  it("testo «mettila nel cantiere di via Manzoni» 3 secondi dopo: domanda rinviata", async () => {
+    expect(await posticipaDomandaBolla(db({ id: "t", message_type: "text", content_text: "mettila nel cantiere di via Manzoni",
+      created_at: "2026-12-07T12:26:03Z", metadata: null, ai_extracted_data: null }), foto, "Dove va?")).toBe(true);
+  });
+  it("un vocale subito dopo: domanda rinviata", async () => {
+    expect(await posticipaDomandaBolla(db({ id: "t", message_type: "audio", content_text: null,
+      created_at: "2026-12-07T12:26:05Z", metadata: null, ai_extracted_data: null }), foto, "Dove va?")).toBe(true);
+  });
+  it("niente in coda: la domanda parte", async () => {
+    expect(await posticipaDomandaBolla(db(null), foto, "Dove va?")).toBe(false);
+  });
+});
