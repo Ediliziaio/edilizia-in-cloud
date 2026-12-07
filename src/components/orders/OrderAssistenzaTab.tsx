@@ -14,6 +14,7 @@ import { TICKET_STATI, TICKET_STATI_CHIUSI, ticketStatoLabel } from "@/types/tic
 import { EmptyRow } from "./EmptyRow";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TONO: Record<string, string> = {
@@ -76,6 +77,7 @@ export function OrderAssistenzaAlert({ orderId, onOpen }: { orderId: string; onO
 export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; customerId?: string | null }) {
   const tr = useT();
   const permissions = usePermissions();
+  const azioniTicket = useTicketsAuthorization();
   const { data: tickets = [], isLoading, isError, refetch } = useAssistenzeCommessa(orderId);
 
   const aperti = tickets.filter(t => !TICKET_STATI_CHIUSI.includes(t.status as never));
@@ -99,7 +101,7 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
             <Badge className="bg-amber-100 text-amber-700">{tr("{n} aperte", { n: aperti.length })}</Badge>
           )}
         </div>
-        {permissions.canEditTickets && !permissions.solaLettura && <Button asChild size="sm" variant="outline">
+        {permissions.canEditTickets && !permissions.solaLettura && azioniTicket.apri && <Button asChild size="sm" variant="outline">
           <Link to={`/azienda/assistenza/nuovo?order=${encodeURIComponent(orderId)}&tipo=intervento${customerId ? `&customer_id=${encodeURIComponent(customerId)}` : ""}`}>
             <Plus className="mr-1 h-3.5 w-3.5" /> {tr("Nuova assistenza")}
           </Link>
