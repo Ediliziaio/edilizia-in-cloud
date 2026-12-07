@@ -71916,5 +71916,11 @@ const dizionario: Dizionario = {
   "Crea la bolla dalla fattura": "Lieferschein aus der Rechnung erstellen",
   "La fattura non dice numero e data del DDT: collegalo a mano.": "Die Rechnung nennt Nummer und Datum des Lieferscheins nicht: verknüpfe ihn manuell.",
   "La bolla non è ancora confermata: conferma la consegna sul DDT e il prezzo segue.": "Der Lieferschein ist noch nicht bestätigt: bestätige die Lieferung auf dem Lieferschein, der Preis folgt.",
+  "Arrivata, non fatturata": "Geliefert, nicht berechnet",
+  "{bolle} senza fattura oltre i termini": "{bolle} ohne Rechnung über die Frist",
+  "tutto fatturato": "alles berechnet",
+  "1 riga da decidere": "1 Zeile zu entscheiden",
+  "{n} righe da decidere": "{n} Zeilen zu entscheiden",
+  "tutto torna": "alles stimmt",
 };
 export default dizionario;

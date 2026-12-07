@@ -764,6 +764,35 @@ silenzio oppure il prezzo restava da scrivere a mano.
 - F10: la pagina sulle quattro domande del titolare; **B12**; **B13**.
 - F11: rimanenze nel controllo di gestione a fine periodo.
 
+**Fatto il 07/12/2026.**
+- **F10.** La fascia in testa al magazzino risponde alle quattro domande: *cosa ho*
+  (articoli a stock), *quanto vale* (valore inventario), *cosa è arrivato e non è fatturato*
+  (nuovo riquadro «Arrivata, non fatturata»: le bolle di `ddt_arrivate_non_fatturate`, col
+  valore), *cosa non torna* (nuovo riquadro «Bolla e fattura non tornano»: le righe di
+  `ddt_discordanze`, con la differenza in euro). I due riquadri nuovi aprono l'elenco dei DDT
+  già filtrato (`ddt_focus=non_fatturate` / `non_tornano`); si vedono solo con il permesso dei
+  controlli (costi, acquisti o amministratore). Entrano anche nelle scelte dei riquadri già
+  salvate, una volta sola. Su Demo 2: 2 bolle e 252,00 € (41+44+103+26+8+30), gli stessi
+  numeri dell'elenco DDT. Con sei riquadri la fascia va a capo invece di sovrapporre le
+  cifre; sul telefono i numeri stanno sotto il titolo, due per riga.
+- **B12** era già chiuso il 17/11/2026: «sotto scorta» è uno solo (`isSottoScorta`, il
+  disponibile sotto il minimo), nel riquadro e nella lista acquisti.
+- **F11.** `cg_rimanenze_magazzino` non era vuota per un difetto: si riempie quando si
+  registrano le rimanenze di fine anno in contabilità (`contabilita_rimanenze`), e nessuno
+  l'ha ancora fatto. Il difetto vero era la **proposta**: la giacenza di oggi, non quella al
+  31/12. Chi chiude il 2026 a febbraio si vedeva proporre il magazzino di febbraio. Ora la
+  proposta viene da `magazzino_valore_al(azienda, data)`: quantità alla data = giacenza di
+  oggi − movimenti successivi (i movimenti ricostruiscono la giacenza di 196 articoli su
+  196); costo medio = quello di oggi se l'articolo non si è più mosso, altrimenti il medio
+  ponderato rifatto sui carichi fino alla data. Misurato: alla data di oggi il valore è
+  identico a quello attuale in tutte e 6 le aziende con giacenza; Demo 2 al 31/12/2025 dà
+  43.217,20 € (9 articoli, 6 col medio ricostruito), al 31/12/2026 174.137,50 €.
+- **B13**, misurato: le quattro tabelle sono vuote, ma tre hanno dietro una funzione vera
+  dell'app mai usata dalle aziende (`warehouse_transfers` → pannello trasferimenti,
+  `warehouse_lot_batches` → lotti, `inventory_audits` → inventario fisico): non sono schema
+  morto e non si tolgono. Solo `material_consumption_daily` non è citata da nessun codice:
+  si può togliere in una pulizia a parte, dopo aver controllato catalogo del backup e purga.
+
 **Ordine e dipendenze**
 
 ```

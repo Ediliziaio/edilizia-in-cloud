@@ -71916,5 +71916,11 @@ const dizionario: Dizionario = {
   "Crea la bolla dalla fattura": "Create the DDT from the invoice",
   "La fattura non dice numero e data del DDT: collegalo a mano.": "The invoice doesn't give the DDT number and date: link it manually.",
   "La bolla non è ancora confermata: conferma la consegna sul DDT e il prezzo segue.": "The DDT isn't confirmed yet: confirm the delivery on the DDT and the price follows.",
+  "Arrivata, non fatturata": "Delivered, not invoiced",
+  "{bolle} senza fattura oltre i termini": "{bolle} without invoice past the terms",
+  "tutto fatturato": "all invoiced",
+  "1 riga da decidere": "1 line to decide",
+  "{n} righe da decidere": "{n} lines to decide",
+  "tutto torna": "everything matches",
 };
 export default dizionario;

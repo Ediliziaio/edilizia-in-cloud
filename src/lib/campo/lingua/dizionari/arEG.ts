@@ -71914,5 +71914,11 @@ const dizionario: Dizionario = {
   "Crea la bolla dalla fattura": "اعمل إذن التسليم من الفاتورة",
   "La fattura non dice numero e data del DDT: collegalo a mano.": "الفاتورة مش مكتوب فيها رقم وتاريخ إذن التسليم: اربطه بإيدك.",
   "La bolla non è ancora confermata: conferma la consegna sul DDT e il prezzo segue.": "إذن التسليم لسه ما اتأكدش: أكد الاستلام على الإذن والسعر هييجي بعده.",
+  "Arrivata, non fatturata": "وصلت ولم تُفوتر",
+  "{bolle} senza fattura oltre i termini": "{bolle} بدون فاتورة بعد المهلة",
+  "tutto fatturato": "كل شيء مُفوتر",
+  "1 riga da decidere": "سطر واحد للقرار",
+  "{n} righe da decidere": "{n} سطور للقرار",
+  "tutto torna": "كل شيء متطابق",
 };
 export default dizionario;

@@ -71915,5 +71915,11 @@ const dizionario: Dizionario = {
   "Crea la bolla dalla fattura": "Créer le bon depuis la facture",
   "La fattura non dice numero e data del DDT: collegalo a mano.": "La facture n'indique pas le numéro et la date du bon : relie-le à la main.",
   "La bolla non è ancora confermata: conferma la consegna sul DDT e il prezzo segue.": "Le bon n'est pas encore confirmé : confirme la livraison sur le bon et le prix suit.",
+  "Arrivata, non fatturata": "Arrivée, non facturée",
+  "{bolle} senza fattura oltre i termini": "{bolle} sans facture au-delà des délais",
+  "tutto fatturato": "tout est facturé",
+  "1 riga da decidere": "1 ligne à décider",
+  "{n} righe da decidere": "{n} lignes à décider",
+  "tutto torna": "tout concorde",
 };
 export default dizionario;

@@ -72224,5 +72224,11 @@ const dizionario: Dizionario = {
   "Crea la bolla dalla fattura": "Krijo fletëdërgesën nga fatura",
   "La fattura non dice numero e data del DDT: collegalo a mano.": "Fatura nuk jep numrin dhe datën e fletëdërgesës: lidhe me dorë.",
   "La bolla non è ancora confermata: conferma la consegna sul DDT e il prezzo segue.": "Fletëdërgesa nuk është konfirmuar ende: konfirmo dorëzimin në fletëdërgesë dhe çmimi vjen pas.",
+  "Arrivata, non fatturata": "Mbërritur, e pafaturuar",
+  "{bolle} senza fattura oltre i termini": "{bolle} pa faturë përtej afatit",
+  "tutto fatturato": "gjithçka e faturuar",
+  "1 riga da decidere": "1 rresht për të vendosur",
+  "{n} righe da decidere": "{n} rreshta për të vendosur",
+  "tutto torna": "gjithçka përputhet",
 };
 export default dizionario;

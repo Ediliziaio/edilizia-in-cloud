@@ -72244,5 +72244,11 @@ const dizionario: Dizionario = {
   "Crea la bolla dalla fattura": "Creează avizul din factură",
   "La fattura non dice numero e data del DDT: collegalo a mano.": "Factura nu indică numărul și data avizului: leagă-l manual.",
   "La bolla non è ancora confermata: conferma la consegna sul DDT e il prezzo segue.": "Avizul nu e încă confirmat: confirmă livrarea pe aviz și prețul urmează.",
+  "Arrivata, non fatturata": "Sosită, nefacturată",
+  "{bolle} senza fattura oltre i termini": "{bolle} fără factură peste termen",
+  "tutto fatturato": "totul facturat",
+  "1 riga da decidere": "1 rând de decis",
+  "{n} righe da decidere": "{n} rânduri de decis",
+  "tutto torna": "totul se potrivește",
 };
 export default dizionario;

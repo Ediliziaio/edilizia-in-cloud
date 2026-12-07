@@ -2,7 +2,8 @@ import { isSottoScorta, type StockItem } from "@/types/warehouse";
 import type { WarehouseInventoryMetricKey } from "@/components/warehouse/WarehouseInventoryStats";
 import type { InArrivoArticolo } from "@/hooks/useMagazzinoRiepilogo";
 
-export type InventoryFilter = "all" | WarehouseInventoryMetricKey;
+// I controlli bolla/fattura non filtrano gli articoli: aprono l'elenco dei DDT.
+export type InventoryFilter = "all" | Exclude<WarehouseInventoryMetricKey, "non_fatturate" | "non_tornano">;
 export const INVENTORY_FILTER_LABELS: Record<InventoryFilter, string> = {
   all: "Tutti gli articoli", inventory_value: "Articoli con giacenza", stock_items: "Articoli a stock",
   low_stock: "Sotto scorta", incoming_7d: "Articoli in arrivo", missing_cost: "Giacenze senza costo",
