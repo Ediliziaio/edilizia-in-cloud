@@ -199,7 +199,7 @@ describe("l'ampiezza della finestra", () => {
       { numero_linea: 2, descrizione: "Trasporto", quantita: 1, unita_misura: "servizio", prezzo_unitario: 100, imponibile: 100 },
       { numero_linea: 3, descrizione: "Vite inox", quantita: 100, unita_misura: "pz", prezzo_unitario: 4, imponibile: 400 },
     ];
-    const voce = (n: number, stato_: string, bolla: string | null = null) => ({ n, tipo: null, stato: stato_, bolla_id: bolla ? `b${bolla}` : null, bolla_numero: bolla, riga_bolla: !!bolla });
+    const voce = (n: number, stato_: string, bolla: string | null = null) => ({ n, tipo: null as string | null, stato: stato_, bolla_id: bolla ? `b${bolla}` : null, bolla_numero: bolla, riga_bolla: !!bolla });
     it("dice voce per voce cosa ha fatto la bolla, e se la ripartizione la contraddice", async () => {
       stato.righe = righe;
       stato.merce = { bolle: 1, voci: [voce(1, "in_magazzino", "901"), voce(2, "bolla_non_attribuita"), voce(3, "in_cantiere", "901")] };
