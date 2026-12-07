@@ -1,4 +1,6 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { Fragment, type ReactNode, useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor,
@@ -426,6 +428,17 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
   const toggleSort = (col: ColonnaOrdinabile) =>
     setSort((prev) => (!prev || prev.col !== col ? { col, dir: "asc" } : prev.dir === "asc" ? { col, dir: "desc" } : null));
 
+  // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste che c'era già.
+  const colonneAttivita = useColonneTabella("attivita", [
+    { chiave: "titolo", etichetta: tr("Titolo"), fissa: true, ancorata: "inizio" },
+    { chiave: "assegnatario", etichetta: tr("Assegnatario") },
+    { chiave: "collegamento", etichetta: tr("Collegamento") },
+    { chiave: "categoria", etichetta: tr("Categoria") },
+    { chiave: "priorita", etichetta: tr("Priorità") },
+    { chiave: "scadenza", etichetta: tr("Scadenza") },
+    { chiave: "stato", etichetta: tr("Stato") },
+  ]);
+  const chiaviAttivita = colonneAttivita.colonne.map((c) => c.chiave);
   const intestazione = (col: ColonnaOrdinabile, label: string) => {
     const attiva = sort?.col === col;
     const Icona = !attiva ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
@@ -985,6 +998,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                         maniglia di trascinamento e celle più strette: a 1024 la tabella
                         da 800px scorreva di lato dentro una pagina di 736 e lo Stato
                         restava fuori. */}
+                    <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneAttivita} compatto /></div>
                     <div className="overflow-x-auto">
                       <Table className="min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4">
                         <TableHeader>
@@ -993,13 +1007,15 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                             <TableHead className="w-10">
                               <Checkbox checked={tutteVisibiliSelezionate} onCheckedChange={toggleSelectAll} />
                             </TableHead>
-                            <TableHead>{intestazione("title", tr("Titolo"))}</TableHead>
-                            <TableHead>{intestazione("assignee", tr("Assegnatario"))}</TableHead>
-                            <TableHead className="hidden xl:table-cell">{tr("Collegamento")}</TableHead>
-                            <TableHead className="hidden xl:table-cell">{tr("Categoria")}</TableHead>
-                            <TableHead>{intestazione("priority", tr("Priorità"))}</TableHead>
-                            <TableHead>{intestazione("due_date", tr("Scadenza"))}</TableHead>
-                            <TableHead>{intestazione("status", tr("Stato"))}</TableHead>
+                            {chiaviAttivita.map((k) => <Fragment key={k}>{({
+                              titolo: <TableHead>{intestazione("title", tr("Titolo"))}</TableHead>,
+                              assegnatario: <TableHead>{intestazione("assignee", tr("Assegnatario"))}</TableHead>,
+                              collegamento: <TableHead className="hidden xl:table-cell">{tr("Collegamento")}</TableHead>,
+                              categoria: <TableHead className="hidden xl:table-cell">{tr("Categoria")}</TableHead>,
+                              priorita: <TableHead>{intestazione("priority", tr("Priorità"))}</TableHead>,
+                              scadenza: <TableHead>{intestazione("due_date", tr("Scadenza"))}</TableHead>,
+                              stato: <TableHead>{intestazione("status", tr("Stato"))}</TableHead>,
+                            } as Record<string, ReactNode>)[k]}</Fragment>)}
                             <TableHead className="w-10" />
                           </TableRow>
                         </TableHeader>
@@ -1016,6 +1032,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                                 dragDisabled={isDragDisabled}
                                 statusOptions={statusOptions}
                                 azioni={costruisciAzioni(task)}
+                                colonne={chiaviAttivita}
                               />
                             ))}
                           </SortableContext>

@@ -30,7 +30,9 @@ import { usePipelineTransition } from "@/hooks/usePipelineTransition";
 //   • Dialog Nuovo DDT → wizard procedurale 3 step
 // ============================================================================
 
-import { useState, useMemo } from "react";
+import { Fragment, type ReactNode, useState, useMemo } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
@@ -506,6 +508,22 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     }
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "it"));
   }, [ddtList]);
+
+  // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste di prima.
+  const colonneDdt = useColonneTabella("ddt_ricevuti", [
+    { chiave: "numero", etichetta: t("N° DDT"), fissa: true, ancorata: "inizio" },
+    { chiave: "stato", etichetta: t("Stato") },
+    { chiave: "data", etichetta: t("Data") },
+    { chiave: "fornitore", etichetta: t("Fornitore") },
+    { chiave: "oda", etichetta: t("OdA") },
+    { chiave: "commessa", etichetta: t("Commessa") },
+    { chiave: "corriere", etichetta: t("Corriere") },
+    { chiave: "magazzino", etichetta: t("Magazzino") },
+    { chiave: "allegati", etichetta: t("Allegati") },
+    { chiave: "quantita", etichetta: t("Q.tà") },
+    { chiave: "azioni", etichetta: t("Azioni"), fissa: true, ancorata: "fine" },
+  ]);
+  const chiaviDdt = colonneDdt.colonne.map((c) => c.chiave);
 
   const handleSort = (key: DDTSortKey) => {
     setSort((current) => ({
@@ -1233,63 +1251,25 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               })}
             </ul>
           ) : (
+          <>
+          <div className="flex justify-end"><SceltaColonne colonne={colonneDdt} compatto /></div>
           <OperationalTable label={t("Elenco DDT")}>
             <thead>
               <tr className="border-b bg-muted/50">
                 {selection.enabled && <th scope="col">{selection.header}</th>}
-                <SortableTh
-                  label={t("N° DDT")}
-                  active={sort.key === "numero"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("numero")}
-                />
-                <SortableTh
-                  label={t("Stato")}
-                  active={sort.key === "stato"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("stato")}
-                />
-                <SortableTh
-                  label={t("Data")}
-                  active={sort.key === "data"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("data")}
-                />
-                <SortableTh
-                  label={t("Fornitore")}
-                  active={sort.key === "fornitore"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("fornitore")}
-                />
-                <th scope="col">{t("OdA")}</th>
-                <th scope="col">{t("Commessa")}</th>
-                <SortableTh
-                  label={t("Corriere")}
-                  active={sort.key === "corriere"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("corriere")}
-                />
-                <SortableTh
-                  label={t("Magazzino")}
-                  active={sort.key === "magazzino"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("magazzino")}
-                />
-                <SortableTh
-                  label={t("Allegati")}
-                  active={sort.key === "allegati"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("allegati")}
-                  align="center"
-                />
-                <SortableTh
-                  label={t("Q.tà")}
-                  active={sort.key === "quantita"}
-                  direction={sort.direction}
-                  onClick={() => handleSort("quantita")}
-                  align="right"
-                />
-                <th scope="col">{t("Azioni")}</th>
+                {inOrdine(chiaviDdt, {
+                  numero: <SortableTh label={t("N° DDT")} active={sort.key === "numero"} direction={sort.direction} onClick={() => handleSort("numero")} />,
+                  stato: <SortableTh label={t("Stato")} active={sort.key === "stato"} direction={sort.direction} onClick={() => handleSort("stato")} />,
+                  data: <SortableTh label={t("Data")} active={sort.key === "data"} direction={sort.direction} onClick={() => handleSort("data")} />,
+                  fornitore: <SortableTh label={t("Fornitore")} active={sort.key === "fornitore"} direction={sort.direction} onClick={() => handleSort("fornitore")} />,
+                  oda: <th scope="col">{t("OdA")}</th>,
+                  commessa: <th scope="col">{t("Commessa")}</th>,
+                  corriere: <SortableTh label={t("Corriere")} active={sort.key === "corriere"} direction={sort.direction} onClick={() => handleSort("corriere")} />,
+                  magazzino: <SortableTh label={t("Magazzino")} active={sort.key === "magazzino"} direction={sort.direction} onClick={() => handleSort("magazzino")} />,
+                  allegati: <SortableTh label={t("Allegati")} active={sort.key === "allegati"} direction={sort.direction} onClick={() => handleSort("allegati")} align="center" />,
+                  quantita: <SortableTh label={t("Q.tà")} active={sort.key === "quantita"} direction={sort.direction} onClick={() => handleSort("quantita")} align="right" />,
+                  azioni: <th scope="col">{t("Azioni")}</th>,
+                })}
               </tr>
             </thead>
             <tbody>
@@ -1304,6 +1284,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                       riprova={ingresso.riprova}
                       riprovando={ingresso.riprovando}
                       colonnaSelezione={selection.enabled}
+                      colonne={chiaviDdt}
                     />
                   );
                 const ddt = row.ddt;
@@ -1317,6 +1298,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                     onClick={() => navigate(`/azienda/ddt/${ddt.id}`)}
                   >
                     {selection.enabled && <td onClick={e => e.stopPropagation()}>{selection.checkbox(ddt.id, ddt.numero_ddt)}</td>}
+                    {inOrdine(chiaviDdt, {
+                    numero: (
                     <td className="p-3">
                       <div className="flex items-center gap-1.5">
                         {ddt.ddt_file_url && (
@@ -1330,6 +1313,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         </Link>
                       </div>
                     </td>
+                    ),
+                    stato: (
                     <td className="p-3" onClick={(e) => e.stopPropagation()}>
                       {canCreate ? (
                         <DropdownMenu>
@@ -1371,6 +1356,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         <AlertTriangle className="ml-1 inline-block h-3 w-3 text-rose-500" />
                       )}
                     </td>
+                    ),
+                    data: (
                     <td className="p-3 text-muted-foreground text-xs">
                       {ddt.data_ricezione
                         ? format(new Date(ddt.data_ricezione), "dd/MM/yyyy", {
@@ -1378,6 +1365,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                           })
                         : "—"}
                     </td>
+                    ),
+                    fornitore: (
                     <td>
                       <span
                         className="block min-w-40 max-w-56 truncate font-medium"
@@ -1386,6 +1375,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         {fornitoreNomeDi(ddt) || "—"}
                       </span>
                     </td>
+                    ),
+                    oda: (
                     <td className="whitespace-nowrap font-mono text-xs">
                       {po?.oda_number ? (
                         <Link
@@ -1399,6 +1390,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         "—"
                       )}
                     </td>
+                    ),
+                    commessa: (
                     <td className="whitespace-nowrap text-xs">
                       {commessaIdDi(ddt) && commessaCodiceDi(ddt) ? (
                         <Link
@@ -1412,6 +1405,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         "—"
                       )}
                     </td>
+                    ),
+                    corriere: (
                     <td className="p-3 text-xs">
                       {ddt.corriere ? (
                         <div className="flex items-center gap-1.5">
@@ -1424,6 +1419,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
+                    ),
+                    magazzino: (
                     <td className="p-3 text-xs">
                       {ddt.warehouses?.name ? (
                         <span className="inline-flex items-center gap-1 text-muted-foreground">
@@ -1436,6 +1433,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         </span>
                       )}
                     </td>
+                    ),
+                    allegati: (
                     <td className="p-3 text-center">
                       {attachCount > 0 ? (
                         <span className="inline-flex items-center gap-1 text-xs text-primary font-medium">
@@ -1446,9 +1445,13 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         <span className="text-muted-foreground text-xs">—</span>
                       )}
                     </td>
+                    ),
+                    quantita: (
                     <td className="min-w-48 max-w-64 whitespace-normal p-3 text-right text-xs font-medium">
                       {riepilogoQuantitaDDT(ddt)}
                     </td>
+                    ),
+                    azioni: (
                     <td>
                       <Button
                         asChild
@@ -1462,11 +1465,14 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         </Link>
                       </Button>
                     </td>
+                    ),
+                    })}
                   </tr>
                 );
               })}
             </tbody>
           </OperationalTable>
+          </>
           )}
           <OperationalPagination
             page={page}
@@ -1507,6 +1513,10 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
 // ============================================================================
 // Empty state
 // ============================================================================
+function inOrdine(chiavi: readonly string[], celle: Record<string, ReactNode>) {
+  return chiavi.map((k) => <Fragment key={k}>{celle[k]}</Fragment>);
+}
+
 function EmptyState({
   hasFilter,
   canCreate,

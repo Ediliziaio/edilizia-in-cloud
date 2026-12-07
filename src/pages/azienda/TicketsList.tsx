@@ -1,7 +1,9 @@
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
-import React, { useState, useMemo } from "react";
+import React, { Fragment, useState, useMemo, type ReactNode } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { createPortal } from "react-dom";
 import { TICKET_STATI, TICKET_STATI_CHIUSI, TICKET_FASI } from "@/types/tickets";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
@@ -116,6 +118,11 @@ const TICKET_STATUS_OPTIONS = TICKET_STATI.map(({ value, label }) => ({ value, l
 
 /** Le voci di stato raggruppate per fase: con 15 stati una lista piatta
  *  diventa illeggibile. */
+/** Le celle di una riga nell'ordine delle colonne scelte. */
+function inOrdine(chiavi: string[], celle: Record<string, ReactNode>) {
+  return chiavi.map((k) => <Fragment key={k}>{celle[k]}</Fragment>);
+}
+
 function StatoOptionsRaggruppate() {
   const t = useT();
   return (
@@ -405,6 +412,20 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       return sort.direction === "asc" ? order : -order;
     });
   }, [filteredTickets, sort]);
+  // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste che c'era già.
+  const colonneTicket = useColonneTabella("ticket_assistenza", [
+    { chiave: "tipo", etichetta: tr("Tipo") },
+    { chiave: "cliente", etichetta: tr("Cliente") },
+    { chiave: "oggetto", etichetta: tr("Oggetto"), fissa: true },
+    { chiave: "priorita", etichetta: tr("Priorità") },
+    { chiave: "scadenza", etichetta: tr("Scadenza") },
+    { chiave: "stato", etichetta: tr("Stato") },
+    { chiave: "assegnato", etichetta: tr("Assegnato") },
+    { chiave: "ordine", etichetta: tr("Ordine") },
+    { chiave: "aggiornato", etichetta: tr("Aggiornato") },
+    { chiave: "apri", etichetta: tr("Apri"), fissa: true, ancorata: "fine" },
+  ]);
+  const chiaviTicket = colonneTicket.colonne.map((c) => c.chiave);
 
   const selectedTickets = useMemo(
     () => sortedTickets.filter((ticket) => selectedTicketIds.has(ticket.id)),
@@ -996,6 +1017,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
               assegnato a larghezza fissa la tabella usciva dalla pagina anche
               a 1440 e l'oggetto restava di 70px. */}
           <div className="hidden lg:block">
+            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneTicket} compatto /></div>
             <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
             <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
               <TableHeader>
@@ -1003,16 +1025,18 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
                   <TableHead className="w-10">
                     <Checkbox checked={selectedAllVisible} onCheckedChange={toggleAllVisible} aria-label={tr("Seleziona ticket visibili")} />
                   </TableHead>
-                  <SortableTableHead className="w-24" active={sort.key === "tipo"} direction={sort.direction} onClick={() => handleSort("tipo")}>{tr("Tipo")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "cliente"} direction={sort.direction} onClick={() => handleSort("cliente")}>{tr("Cliente")}</SortableTableHead>
-                  <TableHead>{tr("Oggetto")}</TableHead>
-                  <SortableTableHead active={sort.key === "priority"} direction={sort.direction} onClick={() => handleSort("priority")}>{tr("Priorità")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "scadenza"} direction={sort.direction} onClick={() => handleSort("scadenza")}>{tr("Scadenza")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "status"} direction={sort.direction} onClick={() => handleSort("status")}>{tr("Stato")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "assigned"} direction={sort.direction} onClick={() => handleSort("assigned")}>{tr("Assegnato")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "order"} direction={sort.direction} onClick={() => handleSort("order")}>{tr("Ordine")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "updated"} direction={sort.direction} onClick={() => handleSort("updated")}>{tr("Aggiornato")}</SortableTableHead>
-                  <TableHead className="w-10"></TableHead>
+                  {inOrdine(chiaviTicket, {
+                    tipo: <SortableTableHead className="w-24" active={sort.key === "tipo"} direction={sort.direction} onClick={() => handleSort("tipo")}>{tr("Tipo")}</SortableTableHead>,
+                    cliente: <SortableTableHead active={sort.key === "cliente"} direction={sort.direction} onClick={() => handleSort("cliente")}>{tr("Cliente")}</SortableTableHead>,
+                    oggetto: <TableHead>{tr("Oggetto")}</TableHead>,
+                    priorita: <SortableTableHead active={sort.key === "priority"} direction={sort.direction} onClick={() => handleSort("priority")}>{tr("Priorità")}</SortableTableHead>,
+                    scadenza: <SortableTableHead active={sort.key === "scadenza"} direction={sort.direction} onClick={() => handleSort("scadenza")}>{tr("Scadenza")}</SortableTableHead>,
+                    stato: <SortableTableHead active={sort.key === "status"} direction={sort.direction} onClick={() => handleSort("status")}>{tr("Stato")}</SortableTableHead>,
+                    assegnato: <SortableTableHead active={sort.key === "assigned"} direction={sort.direction} onClick={() => handleSort("assigned")}>{tr("Assegnato")}</SortableTableHead>,
+                    ordine: <SortableTableHead active={sort.key === "order"} direction={sort.direction} onClick={() => handleSort("order")}>{tr("Ordine")}</SortableTableHead>,
+                    aggiornato: <SortableTableHead active={sort.key === "updated"} direction={sort.direction} onClick={() => handleSort("updated")}>{tr("Aggiornato")}</SortableTableHead>,
+                    apri: <TableHead className="w-10"><span className="sr-only">{tr("Apri")}</span></TableHead>,
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1027,6 +1051,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
                     onAssigneeChange={updateTicketAssignee}
                     staffList={staffList}
                     isUpdating={updateTicketsMutation.isPending}
+                    colonne={chiaviTicket}
                   />
                 ))}
               </TableBody>
@@ -1356,6 +1381,7 @@ function DesktopTicketRow({
   onAssigneeChange,
   staffList,
   isUpdating,
+  colonne,
 }: {
   ticket: TicketListItem;
   unreadCount: number | undefined;
@@ -1365,6 +1391,8 @@ function DesktopTicketRow({
   onAssigneeChange: (ticketId: string, assigneeId: string) => void;
   staffList: StaffUser[];
   isUpdating: boolean;
+  /** Le colonne scelte, nell'ordine scelto. */
+  colonne: string[];
 }) {
   const t = useT();
   const priorityColor = getTicketPriorityColor(ticket.priority);
@@ -1378,8 +1406,14 @@ function DesktopTicketRow({
       <TableCell onClick={(event) => event.stopPropagation()}>
         <Checkbox checked={selected} onCheckedChange={onToggleSelected} aria-label={t("Seleziona {subject}", { subject: String(ticket.subject ?? "") })} />
       </TableCell>
+      {inOrdine(colonne, {
+        tipo: (
       <TableCell><TipoChip tipo={ticket.tipo} /></TableCell>
+        ),
+        cliente: (
       <TableCell>{[ticket.customer?.first_name, ticket.customer?.last_name].filter(Boolean).join(" ") || "—"}</TableCell>
+        ),
+        oggetto: (
       <TableCell>
         <div className="flex items-center gap-2">
           <span className="max-w-80 truncate font-medium" title={ticket.subject}>{ticket.subject}</span>
@@ -1391,6 +1425,8 @@ function DesktopTicketRow({
           )}
         </div>
       </TableCell>
+        ),
+        priorita: (
       <TableCell>
         <Badge
           variant="outline"
@@ -1399,10 +1435,16 @@ function DesktopTicketRow({
           {t(getTicketPriorityLabel(ticket.priority))}
         </Badge>
       </TableCell>
+        ),
+        scadenza: (
       <TableCell><ScadenzaCell iso={scadenza} chiuso={TICKET_STATI_CHIUSI.includes(ticket.status as never)} /></TableCell>
+        ),
+        stato: (
       <TableCell onClick={(event) => event.stopPropagation()}>
         <TicketStatusSelect value={ticket.status} disabled={isUpdating} onChange={(value) => onStatusChange(ticket.id, value)} />
       </TableCell>
+        ),
+        assegnato: (
       <TableCell onClick={(event) => event.stopPropagation()}>
         <TicketAssigneeSelect
           value={ticket.assigned_to || UNASSIGNED_VALUE}
@@ -1411,6 +1453,8 @@ function DesktopTicketRow({
           onChange={(value) => onAssigneeChange(ticket.id, value)}
         />
       </TableCell>
+        ),
+        ordine: (
       <TableCell>
         {ticket.order ? (
           <div className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -1421,6 +1465,8 @@ function DesktopTicketRow({
           <span className="text-muted-foreground">—</span>
         )}
       </TableCell>
+        ),
+        aggiornato: (
       <TableCell className="text-sm">
         {(() => {
           // Sulle lavorazioni aperte conta da quanto sono ferme, non la data in
@@ -1440,6 +1486,8 @@ function DesktopTicketRow({
           );
         })()}
       </TableCell>
+        ),
+        apri: (
       <TableCell onClick={(event) => event.stopPropagation()}>
         <Button variant="ghost" size="icon" asChild>
           <Link to={`/azienda/assistenza/${ticket.id}`} aria-label={t("Apri assistenza: {subject}", { subject: String(ticket.subject ?? "") })}>
@@ -1447,6 +1495,8 @@ function DesktopTicketRow({
           </Link>
         </Button>
       </TableCell>
+        ),
+      })}
     </TableRow>
   );
 }
