@@ -13,12 +13,15 @@ UPDATE public.orders SET current_status_id='d2000000-0000-4000-b000-000000008001
 WHERE id='d2000000-0000-4000-a000-000000000020' AND company_id='d2000000-0000-4000-a000-000000000002' AND current_status_id IS NULL;
 INSERT INTO public.orders(id,company_id,order_code,description,current_status_id,workflow_kind,created_by,work_start_date,work_end_date,expected_date)
 VALUES('d2000000-0000-4000-b000-000000008020','d2000000-0000-4000-a000-000000000002','DEMO-OS-COPERTURA','Demo · Rifacimento copertura','d2000000-0000-4000-b000-000000008001','commessa','d2000000-0000-4000-a000-000000000010',(now() AT TIME ZONE 'Europe/Rome')::date,(now() AT TIME ZONE 'Europe/Rome')::date+4,(now() AT TIME ZONE 'Europe/Rome')::date+1)
-ON CONFLICT(id) DO NOTHING;
+-- Dates relative to today: re-running the seed refreshes them (otherwise they stay frozen at the first day).
+ON CONFLICT(id) DO UPDATE SET work_start_date=EXCLUDED.work_start_date,work_end_date=EXCLUDED.work_end_date,expected_date=EXCLUDED.expected_date
+ WHERE orders.company_id=EXCLUDED.company_id AND orders.order_code='DEMO-OS-COPERTURA';
 INSERT INTO public.suppliers(id,company_id,name) VALUES('d2000000-0000-4000-b000-000000008010','d2000000-0000-4000-a000-000000000002','Fornitore dimostrativo · nessun invio') ON CONFLICT(id) DO NOTHING;
 INSERT INTO public.purchase_orders(id,company_id,supplier_id,oda_number,status,expected_delivery_date,order_id,created_by,notes) VALUES
  ('d2000000-0000-4000-b000-000000008030','d2000000-0000-4000-a000-000000000002','d2000000-0000-4000-b000-000000008010','DEMO-OS-001','confermato',(now() AT TIME ZONE 'Europe/Rome')::date-2,'d2000000-0000-4000-a000-000000000020','d2000000-0000-4000-a000-000000000010','Prova locale: verificare la data di arrivo; nessun ordine trasmesso'),
  ('d2000000-0000-4000-b000-000000008031','d2000000-0000-4000-a000-000000000002','d2000000-0000-4000-b000-000000008010','DEMO-OS-002','confermato',(now() AT TIME ZONE 'Europe/Rome')::date+1,'d2000000-0000-4000-b000-000000008020','d2000000-0000-4000-a000-000000000010','Prova locale: consegna prevista, non ricevuta')
-ON CONFLICT(id) DO NOTHING;
+ON CONFLICT(id) DO UPDATE SET expected_delivery_date=EXCLUDED.expected_delivery_date
+ WHERE purchase_orders.company_id=EXCLUDED.company_id AND purchase_orders.status='confermato';
 INSERT INTO public.purchase_order_items(id,company_id,purchase_order_id,description,quantity,quantity_received,unit_of_measure) VALUES
  ('d2000000-0000-4000-b000-000000008040','d2000000-0000-4000-a000-000000000002','d2000000-0000-4000-b000-000000008030','Materiale di prova da sollecitare',8,0,'pz'),
  ('d2000000-0000-4000-b000-000000008041','d2000000-0000-4000-a000-000000000002','d2000000-0000-4000-b000-000000008031','Pannelli dimostrativi',12,0,'pz')
