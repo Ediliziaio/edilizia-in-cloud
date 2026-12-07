@@ -11,10 +11,21 @@ declare
  vecchio text := $old$'DDT '||d.numero_ddt||' · consegna '||p_id::text$old$;
  nuovo text := $new$'DDT '||d.numero_ddt$new$;
 begin
- foreach f in array array[
-   to_regprocedure('private.commercial_raw_rpc_1162442(uuid,uuid,jsonb)'),
-   to_regprocedure('private.commercial_rls_rpc_1162442(uuid,uuid,jsonb)')] loop
-  if f is null then raise exception 'Conferma della consegna mancante' using errcode = '55000'; end if;
+ -- Le copie si cercano nel catalogo, non per nome (07/12/2026): il numero in
+ -- `commercial_raw_rpc_1162442` è l'OID di QUESTO database e in una ricostruzione
+ -- da zero non esiste — `to_regprocedure` tornava NULL e l'eccezione fermava la
+ -- replica (CI «Complete offline database reconstruction» e Supabase Preview).
+ -- Si prendono le copie che contengono ancora il testo da sostituire; se non ce
+ -- n'è nessuna — già corrette, o non ancora create qui — non si fa niente.
+ for f in
+   select p.oid::regprocedure
+     from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private'
+      and p.proname ~ '^commercial_(raw|rls)_rpc_[0-9]+$'
+      and position(vecchio in p.prosrc) > 0
+    order by p.proname
+ loop
   select * into strict prima from pg_proc where oid = f;
   definizione := pg_get_functiondef(f);
   if cardinality(string_to_array(definizione, vecchio)) = 1 then continue; end if;  -- già fatta
