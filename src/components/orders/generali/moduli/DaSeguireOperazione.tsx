@@ -16,6 +16,8 @@ import { formattaFabbisogno, MOTIVI_FABBISOGNO, type ConsegnaFase } from "@/lib/
 import { formatCurrency } from "@/lib/formatters";
 import { dataBreve } from "../piano/formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 type CommessaPriorita = { codice: string | null; nome: string | null };
 type Consegna = { id: string; titolo: string };
@@ -200,26 +202,34 @@ function ListaPriorita({ voci, commesse, edificioPerCommessa, apriConsegna }: {
 }) {
   const t = useT();
   const referenti = useReferentiPriorita(voci.flatMap(voce => voce.orderId && commesse.has(voce.orderId) ? [voce.orderId] : []));
-  if (!voci.length) return <p className="px-3 py-4 text-sm text-muted-foreground">{t("Nessuna priorità per questo filtro.")}</p>;
   const mostraDate = voci.some(voce => voce.dataOrigine);
   // Tutte della stessa commessa: la colonna ripeteva «O-0002 · Via Callimaco 28» su ogni riga (07/12/2026).
   const mostraCommessa = new Set(voci.map(voce => voce.orderId ?? "")).size > 1;
   const mostraAzioni = voci.some(voce => voce.oda || (apriConsegna && voce.consegna));
+  const nomeCommessa = (voce: VocePriorita) => {
+    const c = voce.orderId ? commesse.get(voce.orderId) : undefined;
+    return [c?.codice, c?.nome !== c?.codice ? c?.nome : undefined].filter(Boolean).join(" · ");
+  };
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026). Senza ordinamento resta
+  // l'ordine delle priorità.
+  const tab = useTabellaAScelta<VocePriorita>("cantiere_priorita", [
+    { chiave: "elemento", titolo: t("Elemento"), prima: true, valore: (v) => v.titolo },
+    { chiave: "priorita", titolo: t("Priorità"), valore: (v) => v.ordine },
+    ...(mostraCommessa ? [{ chiave: "commessa", titolo: t("Commessa"), valore: nomeCommessa }] : []),
+    ...(edificioPerCommessa.size > 0 ? [{ chiave: "edificio", titolo: t("Edificio"), valore: (v: VocePriorita) => (v.orderId ? edificioPerCommessa.get(v.orderId) : null) }] : []),
+    ...(mostraDate ? [{ chiave: "data_documento", titolo: t("Data documento"), valore: (v: VocePriorita) => v.dataOrigine ?? null }] : []),
+    { chiave: "scadenza", titolo: t("Scadenza"), valore: (v) => v.data },
+    { chiave: "referente", titolo: t("Referente"), valore: (v) => (v.orderId ? referenti.data?.[v.orderId] ?? null : null) },
+    ...(mostraAzioni ? [{ chiave: "azioni", titolo: t("Azioni"), ultima: true }] : []),
+  ]);
+  if (!voci.length) return <p className="px-3 py-4 text-sm text-muted-foreground">{t("Nessuna priorità per questo filtro.")}</p>;
   return (
     <div className="overflow-x-auto">
+      <div className="flex justify-end px-2 pt-1 max-sm:hidden"><SceltaColonne colonne={tab.scelta} compatto /></div>
       <table aria-label={t("Priorità operative")} className="generale-registro-tabella generale-priorita-tabella">
-        <thead><tr>
-          <th scope="col">{t("Elemento")}</th>
-          <th scope="col">{t("Priorità")}</th>
-          {mostraCommessa && <th scope="col">{t("Commessa")}</th>}
-          {edificioPerCommessa.size > 0 && <th scope="col">{t("Edificio")}</th>}
-          {mostraDate && <th scope="col">{t("Data documento")}</th>}
-          <th scope="col">{t("Scadenza")}</th>
-          <th scope="col">{t("Referente")}</th>
-          {mostraAzioni && <th scope="col">{t("Azioni")}</th>}
-        </tr></thead>
+        <thead><tr>{tab.teste()}</tr></thead>
         <tbody>
-          {voci.map(voce => {
+          {tab.ordina(voci).map(voce => {
             const commessa = voce.orderId ? commesse.get(voce.orderId) : undefined;
             const referente = voce.orderId ? referenti.data?.[voce.orderId] : undefined;
             const nome = [commessa?.codice, commessa?.nome !== commessa?.codice ? commessa?.nome : undefined].filter(Boolean).join(" · ");
@@ -236,22 +246,24 @@ function ListaPriorita({ voci, commesse, edificioPerCommessa, apriConsegna }: {
             );
             return (
               <tr key={`${voce.tipo}:${voce.id}`}>
-                <td className="generale-priorita-elemento">
-                  {voce.href ? <Link to={voce.href} aria-label={etichetta} title={titoloCompleto} className={classe}>{contenuto}</Link>
-                    : <button type="button" onClick={voce.azione} aria-label={etichetta} title={titoloCompleto} className={classe}>{contenuto}</button>}
-                </td>
-                <td className="generale-priorita-stato"><span className="generale-registro-stato" data-tono={voce.tipo === "DDT non conforme" ? "rosso" : voce.ordine <= 1 ? "arancio" : "blu"}>
-                  <Icona className="size-3.5" aria-hidden="true" /> {t(voce.tipo)}
-                </span></td>
-                {mostraCommessa && <td className="generale-priorita-meta" data-etichetta={t("Commessa")} title={nome}><span className="block max-w-40 truncate">{nome || "—"}</span></td>}
-                {edificioPerCommessa.size > 0 && <td className="generale-priorita-meta" data-etichetta={t("Edificio")}>{voce.orderId ? edificioPerCommessa.get(voce.orderId) ?? "—" : "—"}</td>}
-                {mostraDate && <td data-etichetta={t("Documento")} className="generale-priorita-meta tabular-nums text-muted-foreground">{dataBreve(voce.dataOrigine ?? null)}</td>}
-                <td data-etichetta={t("Scadenza")} className="generale-priorita-meta text-muted-foreground">{voce.quando}</td>
-                <td className="generale-priorita-meta" data-etichetta={t("Referente")}>{nome ? chi : "—"}</td>
-                {mostraAzioni && <td className="generale-priorita-azioni" data-vuoto={!voce.oda && !(voce.consegna && apriConsegna)}>{voce.oda ? <Link className="text-xs text-primary hover:underline"
-                  to={`/azienda/ordini-acquisto/${voce.oda.id}`}>{voce.oda.numero}</Link>
-                  : voce.consegna && apriConsegna ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
-                    onClick={() => apriConsegna(voce.consegna!)}><ListTree className="size-3.5" aria-hidden="true" /> {t("Fasi collegate")}</Button> : "—"}</td>}
+                {tab.celle({
+                  elemento: <td className="generale-priorita-elemento">
+                    {voce.href ? <Link to={voce.href} aria-label={etichetta} title={titoloCompleto} className={classe}>{contenuto}</Link>
+                      : <button type="button" onClick={voce.azione} aria-label={etichetta} title={titoloCompleto} className={classe}>{contenuto}</button>}
+                  </td>,
+                  priorita: <td className="generale-priorita-stato"><span className="generale-registro-stato" data-tono={voce.tipo === "DDT non conforme" ? "rosso" : voce.ordine <= 1 ? "arancio" : "blu"}>
+                    <Icona className="size-3.5" aria-hidden="true" /> {t(voce.tipo)}
+                  </span></td>,
+                  commessa: <td className="generale-priorita-meta" data-etichetta={t("Commessa")} title={nome}><span className="block max-w-40 truncate">{nome || "—"}</span></td>,
+                  edificio: <td className="generale-priorita-meta" data-etichetta={t("Edificio")}>{voce.orderId ? edificioPerCommessa.get(voce.orderId) ?? "—" : "—"}</td>,
+                  data_documento: <td data-etichetta={t("Documento")} className="generale-priorita-meta tabular-nums text-muted-foreground">{dataBreve(voce.dataOrigine ?? null)}</td>,
+                  scadenza: <td data-etichetta={t("Scadenza")} className="generale-priorita-meta text-muted-foreground">{voce.quando}</td>,
+                  referente: <td className="generale-priorita-meta" data-etichetta={t("Referente")}>{nome ? chi : "—"}</td>,
+                  azioni: <td className="generale-priorita-azioni" data-vuoto={!voce.oda && !(voce.consegna && apriConsegna)}>{voce.oda ? <Link className="text-xs text-primary hover:underline"
+                    to={`/azienda/ordini-acquisto/${voce.oda.id}`}>{voce.oda.numero}</Link>
+                    : voce.consegna && apriConsegna ? <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs"
+                      onClick={() => apriConsegna(voce.consegna!)}><ListTree className="size-3.5" aria-hidden="true" /> {t("Fasi collegate")}</Button> : "—"}</td>,
+                })}
               </tr>
             );
           })}
