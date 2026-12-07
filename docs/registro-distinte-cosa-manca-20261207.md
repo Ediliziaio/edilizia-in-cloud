@@ -37,6 +37,29 @@ lista di idee: ogni voce dice cosa c'è già nel codice e cosa esattamente non c
 > di Impresa Vulcano, che prima prendevano 42501 tutti e due, adesso leggono
 > `distinta_confronto` e `distinta_proposta` senza errori.
 
+> **Fatto il 07/12, terza parte:** guardata con i dati veri di Impresa Vulcano,
+> la finestra di una distinta chiedeva 83 decisioni — una per rata, tutte con la
+> stessa frase — perché **nessuna distinta ha il documento della banca caricato**
+> (`documenti: []` su tutte). Senza quel file non esiste un «loro» contro cui
+> confrontare e il classificatore marca per forza ogni nostra rata. Adesso la
+> pagina lo dice una volta sola e in tono neutro, e il gruppo nasce chiuso
+> (`mancaIlDocumento`). La differenza vera verso la banca, 481,67 €, resta la
+> prima riga.
+>
+> **E il punto 3 è fatto, il giro inverso:** `distinte_delle_rate` e
+> `distinte_dei_movimenti` (`20290819110000_distinta_di_una_rata.sql`). In
+> «RiBa ai fornitori» la riga «Passata: addebitata?» dice ora «Uscita nella
+> distinta Ri.Ba. del 30/11/2026» e porta lì; nel dettaglio di una scadenza il
+> movimento abbinato, se è una distinta, ha il suo collegamento al registro.
+> La logica è provata contro il database vero; **la migrazione non è ancora
+> applicata** — `apply_migration` è stata rifiutata in questa sessione — quindi
+> finché non lo è, i due collegamenti semplicemente non compaiono.
+>
+> Resta fuori la colonna «Distinta» nell'elenco dello scadenzario: le rate
+> fornitori non sono righe di `scadenze` (`scadenzario_fonti` è `SETOF
+> scadenze`), quindi quella colonna non è un `left join` nella fonte ma un
+> lavoro a sé.
+
 ## 1. Il vicolo cieco: si vede il problema e non si può toccare
 
 Il registro è in sola lettura. Chi legge «7 set 2026 · 14.623,73 € · Nessuna
