@@ -43,6 +43,7 @@ vi.mock("@/hooks/useGeneralePiano", () => ({
 
 import { PianoEconomico } from "@/components/orders/generali/piano/PianoEconomico";
 import { RiquadroPiano } from "@/components/orders/generali/piano/RiquadroPiano";
+import { CassaIndicatori } from "@/components/orders/generali/piano/CassaIndicatori";
 import { totaliGenerale } from "@/lib/orders/commesseGenerali";
 
 const riepilogo = (margini = true): RiepilogoGenerale => ({
@@ -138,6 +139,23 @@ describe("la scheda del piano economico", () => {
     fireEvent.click(previsto);
     expect(gruppi()).toEqual(prima);
     expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+  });
+  it("previsione completa: il mese per mese ha le colonne a scelta e si ordina col clic", () => {
+    const piano = calcolaPianoEconomico({ oggi: "2026-10-30", generaleId: "G", voci, righe, incassi: [], figlie: [] });
+    render(<CassaIndicatori piano={piano} scenario={{ prezzoPct: 0, ritardoMesi: 0, costiPct: 0 }} onScenario={vi.fn()} conUnita={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mese per mese" }));
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+    const tabella = screen.getAllByRole("table").find((x) => within(x).queryByText("Cassa cumulata"))!;
+    const mesi = () => within(tabella).getAllByRole("row").slice(1).map((r) => r.querySelector("td")?.textContent ?? "");
+    const prima = mesi();
+    expect(prima.length).toBeGreaterThan(1);
+    const uscite = within(tabella).getByRole("button", { name: "Uscite" });
+    fireEvent.click(uscite);
+    fireEvent.click(uscite);
+    expect(uscite.closest("th")).toHaveAttribute("aria-sort", "descending");
+    expect(mesi()).not.toEqual(prima);
+    fireEvent.click(uscite);
+    expect(mesi()).toEqual(prima);
   });
   it("senza il permesso dei margini non mostra numeri", () => {
     m.numeri = numeri("bozza");
