@@ -71935,5 +71935,19 @@ const dizionario: Dizionario = {
   "Bolla {numeri} dalla fattura": "Delivery note {numeri} from the invoice",
   "La merce entra in magazzino quando confermi la consegna sulla bolla.": "The goods enter the warehouse when you confirm the delivery on the note.",
   "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Also create the delivery note from the invoice: the goods enter the warehouse when you confirm delivery. Without a note, only the cost goes to the warehouse.",
+  // Cantieri non assegnati (07/12/2026), da far rivedere a un madrelingua.
+  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Anyone working on a site where they are not on the crew adds themselves for that day; the office gets an alert.",
+  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Crew leaders and site managers add themselves to sites where they are not on the crew; the office gets an alert. The others ask their leader.",
+  "Si lavora solo sui cantieri assegnati dall’ufficio.": "Work only on the sites assigned by the office.",
+  "Chi lavora su un cantiere dove non è in squadra?": "Who works on a site where they are not on the crew?",
+  "Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.": "It happens when nobody has assigned people to the job. It applies to the app and to WhatsApp.",
+  "Lo assegna l’ufficio": "The office assigns them",
+  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Reports, hours, delivery notes and photos can be sent only for the sites one is assigned to.",
+  "Si aggiunge da solo, l’ufficio viene avvisato": "Adds themselves, the office is alerted",
+  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "They say or write which site they worked on and, with a Yes, join the crew for that day. The office gets the alert and can remove the assignment.",
+  "Chi può aggiungersi da solo": "Who can add themselves",
+  "Solo capisquadra e capocantiere": "Only crew leaders and site managers",
+  "Gli altri operai chiedono al capo o all’ufficio.": "Other workers ask their leader or the office.",
+  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Anyone working for the company can add themselves to the site where they worked.",
 };
 export default dizionario;
