@@ -146,14 +146,21 @@ RESET ROLE;
 SELECT pg_temp.bom_chain_actor('af260000-0000-4000-a000-000000000011');
 UPDATE public.order_items SET measure_status='rilevato',misure_rilevate='{"quantita":3.75}',misura_forma='pz' WHERE id='af260000-0000-4000-a000-000000000050';
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_validate_bom.2":{"decision":"deny","scope":"company"}}}' WHERE user_id='af260000-0000-4000-a000-000000000010';
+-- Owner-side proof value: the actor's reader may legitimately mask prices.
+SELECT set_config('eic.bom_before_amount',(SELECT round(quantity*unit_price,2)::text FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050'),true);
 SELECT pg_temp.bom_chain_actor('af260000-0000-4000-a000-000000000010');
 SET LOCAL ROLE authenticated;
 DO $measurement_derivation$
-DECLARE before_amount numeric;result jsonb;ctx text;denied boolean:=false;affected bigint;
+DECLARE result jsonb;ctx text;denied boolean:=false;affected bigint;version timestamptz;substage text:='measurement_version';
 BEGIN
- SELECT round(quantity*unit_price,2) INTO before_amount FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050';
- result:=public.authorization_bom_confirm_measurements('af260000-0000-4000-a000-000000000030',jsonb_build_array(jsonb_build_object('id','af260000-0000-4000-a000-000000000050','version',(SELECT updated_at FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050'))));
- IF result->>'confermate'<>'1' OR NOT EXISTS(SELECT 1 FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050' AND quantity=3.75 AND round(quantity*unit_price,2)=before_amount) THEN RAISE EXCEPTION 'Native measurement derivation or fixed customer amount changed';END IF;
+ -- Same source as the official client: the BOM reader, not the raw table,
+ -- whose native RLS may hide the row from a material-only actor.
+ SELECT updated_at INTO version FROM public.authorization_bom_order_items WHERE id='af260000-0000-4000-a000-000000000050';
+ IF version IS NULL THEN RAISE EXCEPTION 'Material reader did not expose the confirmed row version';END IF;
+ substage:='measurement_confirm';
+ result:=public.authorization_bom_confirm_measurements('af260000-0000-4000-a000-000000000030',jsonb_build_array(jsonb_build_object('id','af260000-0000-4000-a000-000000000050','version',version)));
+ IF result->>'confermate'<>'1' THEN RAISE EXCEPTION 'Native measurement derivation did not confirm the row';END IF;
+ substage:='measurement_denied_write';
  BEGIN
   UPDATE public.order_items SET quantity=7 WHERE id='af260000-0000-4000-a000-000000000050';
   GET DIAGNOSTICS affected=ROW_COUNT;
@@ -161,13 +168,14 @@ BEGIN
   denied:=affected=0;
  EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Measurement proof escaped the native derivation';END IF;
-EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.bom_chain_diagnostic('measurement_derivation',SQLSTATE,ctx);
+EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.bom_chain_diagnostic(substage,SQLSTATE,ctx);
 END $measurement_derivation$;
 RESET ROLE;
 DO $measurement_persisted$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050' AND quantity=3.75) THEN
-  RAISE EXCEPTION 'A denied physical write changed the derived measurement quantity';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050' AND quantity=3.75
+  AND round(quantity*unit_price,2)=current_setting('eic.bom_before_amount')::numeric) THEN
+  RAISE EXCEPTION 'Native measurement derivation, fixed customer amount or a denied physical write changed the row';END IF;
 END $measurement_persisted$;
 UPDATE public.staff_permissions SET can_view_orders=false,can_edit_orders=false,can_validate_bom=false,can_manage_purchasing=true,
  action_permissions='{"version":1,"actions":{"can_validate_bom.1":{"decision":"deny","scope":"company"}}}' WHERE user_id='af260000-0000-4000-a000-000000000010';

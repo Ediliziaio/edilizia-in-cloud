@@ -238,7 +238,7 @@ it('rejects unusable positive technical combinations and preserves an unrelated 
  await actor();await noFrames();
 }));
 
-it.each([true,false])('executes the unchanged canonical denial RPC assertions with the direct target RLS-visible=%s',visible=>run(async()=>{
+it.each([true,false])('executes the unchanged canonical denial RPC assertions with the direct target RLS-visible=%s',async visible=>run(async()=>{
  await actor();await q("SELECT public.materiali_fase_cambia_stato($1,'invia_validazione')",[P]);
  await save({'can_validate_bom.2':'deny','can_validate_bom.3':'deny','can_validate_bom.4':'deny','can_validate_bom.5':'deny'});
  await db.exec('RESET ROLE');await q('UPDATE private.authorization_test_bom_source SET visible=$1 WHERE order_id=$2',[visible,O]);
@@ -250,7 +250,7 @@ it.each([true,false])('executes the unchanged canonical denial RPC assertions wi
  expect((await q('SELECT quantity,specifiche FROM public.order_items WHERE id=$1',[I])).rows).toEqual([{quantity:'1.0000',specifiche:'Original specifications'}]);
  expect(await val('SELECT stato FROM public.materiali_fasi_validazione WHERE phase_id=$1',[P])).toBe('da_validare');
  expect(await val('SELECT count(*)::int FROM private.authorization_bom_commands')).toBe(0);
-}));
+})());
 
 it('keeps native measurement derivation within the actual confirmed rows under a separate correction denial',run(async()=>{
  const other='af250000-0000-4000-8000-000000000011';
