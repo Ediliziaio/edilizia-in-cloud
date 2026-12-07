@@ -194,6 +194,8 @@ function descrizioneAllegato(media?: ToolCtx["mediaCorrente"]): string[] {
   return ["Documento allegato"];
 }
 
+const NOMI_BAGNO: Record<string, string> = { completo: "Completo", "vasca-doccia": "Vasca → doccia", doccia: "Doccia", sanitari: "Sanitari", accessibilita: "Accessibilità", rinnovo: "Rinnovo" };
+
 export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Record<string, unknown>, sourceMessageId: string, now = new Date()) {
   const args = JSON.parse(canonicalJson(input)) as Record<string, unknown>;
   if (action === "crea_attivita_ufficio") {
@@ -369,9 +371,11 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
   // copre le voci esatte: si approva proprio quell'elenco.
   if (action === "salva_preventivo_bozza") {
     const r = riepilogoPreventivo(args);
-    const cosa = args.come_computo === true ? "il computo metrico" : "la bozza";
+    const doc = args.documento && typeof args.documento === "object" ? args.documento as { tipo?: string; modello?: string } : null;
+    const cosa = doc?.tipo === "bagni" ? `il preventivo col modello Bagni · ${NOMI_BAGNO[doc.modello ?? ""] ?? doc.modello}`
+      : args.come_computo === true ? "il computo metrico" : "la bozza";
     const conferma = args.invia_pdf_qui === true ? `Salvo ${cosa} e ti mando il PDF in questa chat?`
-      : args.come_computo === true ? "Salvo il computo metrico? Nulla viene inviato al cliente." : "Salvo questa bozza? Nulla viene inviato al cliente.";
+      : doc?.tipo === "bagni" || args.come_computo === true ? `Salvo ${cosa}? Nulla viene inviato al cliente.` : "Salvo questa bozza? Nulla viene inviato al cliente.";
     const completo = [r.intestazione, ...r.righe, r.totali, "", conferma].join("\n");
     const bottoni = [{ id: `approve:${pending.id}`, title: args.invia_pdf_qui === true ? "Salva e mandami PDF" : "Sì, salva" }, { id: `reject:${pending.id}`, title: "No" }];
     if (completo.length <= 1024) return { pending, interactive: buildInteractivePayload(completo, bottoni) };

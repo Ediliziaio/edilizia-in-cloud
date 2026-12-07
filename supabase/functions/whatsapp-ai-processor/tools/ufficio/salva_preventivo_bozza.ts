@@ -3,6 +3,8 @@ import { errResult, okResult, type ToolCtx, type ToolDef, type ToolResult } from
 import { idAttivitaValido } from "../../../../../shared/aiAttivita.ts";
 import { computoDaVoci } from "../../../../../shared/computo/computoDaVoci.ts";
 import { creaComputo } from "./computo_whatsapp.ts";
+import { preventivoBagnoAutomatico } from "./bagnoAutomatico.ts";
+import { NOMI_MODELLO_BAGNO } from "../../sceltaDocumento.ts";
 export const salvaPreventivoBozzaDef: Omit<ToolDef, "handler"> = {
   name: "salva_preventivo_bozza",
   description: "Salva la bozza dopo la conferma di cliente, voci, quantità, unità, prezzi e IVA. Invia il PDF nella chat di chi l'ha chiesto se invia_pdf_qui è stato autorizzato. Usa i dati_da_confermare dell'anteprima.",
@@ -14,6 +16,7 @@ export const salvaPreventivoBozzaDef: Omit<ToolDef, "handler"> = {
       bozza_whatsapp_id: { type: "string", description: "Identificativo della bozza ripresa, inserito dal gestionale." },
       revisione_whatsapp: { type: "integer", minimum: 1, description: "Revisione congelata nel riepilogo dal gestionale." },
       come_computo: { type: "boolean", description: "Impostato dal gestionale: salva come computo metrico dell'azienda." },
+      documento: { type: "object", description: "Impostato dal gestionale: computo o modello del modulo scelto per il lavoro." },
     },
     additionalProperties: false,
   },
@@ -21,11 +24,12 @@ export const salvaPreventivoBozzaDef: Omit<ToolDef, "handler"> = {
 };
 export async function salvaPreventivoBozza(ctx: ToolCtx, args: Record<string, unknown>): Promise<ToolResult> {
   if (!ctx.user_id || !["ufficio", "admin"].includes(ctx.kind)) return errResult("no_user", "Questo salvataggio richiede un utente dell’ufficio autorizzato.");
-  const { bozza_whatsapp_id: bozza, revisione_whatsapp: revisione, invia_pdf_qui: _inviaQui, come_computo: comeComputo, ...anteprima } = args;
+  const { bozza_whatsapp_id: bozza, revisione_whatsapp: revisione, invia_pdf_qui: _inviaQui, come_computo: comeComputo, documento, ...anteprima } = args;
+  const doc = documento && typeof documento === "object" ? documento as Record<string, unknown> : null;
   // Il preventivo da WhatsApp è il computo metrico dell'azienda (07/12/2026), salvo un modulo
   // dedicato richiesto per nome: quello parte dalla bozza classica (verifica_modello_preventivo).
   if (comeComputo === true) {
-    if (bozza === undefined && revisione === undefined) return await salvaComeComputo(ctx, anteprima, ctx.sourceMessageId);
+    if (bozza === undefined && revisione === undefined) return await salvaComeComputo(ctx, anteprima, ctx.sourceMessageId, doc);
     return await salvaBozzaRipresaComeComputo(ctx, anteprima, bozza, revisione);
   }
   let result;
@@ -52,6 +56,21 @@ export async function salvaPreventivoBozza(ctx: ToolCtx, args: Record<string, un
     } catch {
       console.warn("[preventivi] Collegamento all’attività AI non disponibile");
     }
+  }
+  // Modello Bagni scelto per il lavoro (07/12/2026): progetto col modello e PDF in chat dopo lo stesso «Sì».
+  if (doc?.tipo === "bagni" && typeof doc.modello === "string" && idAttivitaValido(result.quote_id)) {
+    const bagno = await preventivoBagnoAutomatico(ctx, result.quote_id, doc.modello);
+    const nome = NOMI_MODELLO_BAGNO[doc.modello] ?? doc.modello;
+    if (bagno.ok) {
+      const d = bagno.data as Record<string, unknown>;
+      return okResult({ ...d, quote_number: result.quote_number },
+        `Preventivo salvato col modello Bagni · ${nome}: ${result.items_count} voci, totale ${eur(result.total_eur)}. Il PDF del modello te l’ho mandato qui.\n${String(d.link ?? "")}`);
+    }
+    console.warn(JSON.stringify({ fn: "salva_preventivo_bozza", bagno_non_riuscito: bagno.passo ?? "?" }));
+    const computo = await salvaComeComputo(ctx, anteprima, ctx.sourceMessageId, null);
+    return computo.ok
+      ? okResult(computo.data, `Il modello Bagni · ${nome} non è riuscito (${bagno.user_message}). Ho preparato il computo metrico.\n${computo.user_message}`)
+      : computo;
   }
   const etichetta = result.quote_number ? `Bozza ${result.quote_number} salvata` : "Bozza salvata";
   return okResult(result, `${etichetta}: ${result.items_count} voci. Imponibile ${eur(result.subtotal_eur)}, IVA ${eur(result.vat_eur)}, totale ${eur(result.total_eur)}.`);
@@ -90,7 +109,7 @@ async function salvaBozzaRipresaComeComputo(ctx: ToolCtx, anteprima: Record<stri
 const CAMPI_DEL_BOT = ["titolo", "committente", "oggetto", "indirizzo", "clienteEmail", "clienteTelefono", "ivaModalita", "ivaAliquota", "voci"];
 
 /** Salva le voci approvate come computo metrico nativo, a nome di chi scrive (edge computo-whatsapp). */
-export async function salvaComeComputo(ctx: ToolCtx, anteprima: Record<string, unknown>, id: unknown): Promise<ToolResult> {
+export async function salvaComeComputo(ctx: ToolCtx, anteprima: Record<string, unknown>, id: unknown, doc: Record<string, unknown> | null = null): Promise<ToolResult> {
   if (!idAttivitaValido(id)) return errResult("computo_senza_richiesta", "Riparti dalla richiesta del preventivo: non trovo il messaggio da collegare.");
   let computo;
   try {
@@ -117,5 +136,7 @@ export async function salvaComeComputo(ctx: ToolCtx, anteprima: Record<string, u
   return okResult({ computo_id: id, titolo: computo.titolo, voci: computo.voci, imponibile_eur: computo.imponibile, iva_eur: computo.iva,
     totale_eur: totale, aliquota: computo.aliquota, gia_salvato: gia, link },
     `${gia ? "Computo già salvato" : "Computo salvato in Preventivi"}: «${computo.titolo}», ${computo.voci} voci. ` +
-    `Imponibile ${eur(computo.imponibile)}, IVA ${computo.aliquota}% ${eur(computo.iva)}, totale ${eur(totale)}.\n${link}`);
+    `Imponibile ${eur(computo.imponibile)}, IVA ${computo.aliquota}% ${eur(computo.iva)}, totale ${eur(totale)}.\n${link}` +
+    (typeof doc?.modulo_suggerito === "string" && typeof doc.link_modulo === "string"
+      ? `\nPer questo lavoro hai anche il modulo ${doc.modulo_suggerito}: il suo preventivo dedicato lo prepari qui ${doc.link_modulo}` : ""));
 }

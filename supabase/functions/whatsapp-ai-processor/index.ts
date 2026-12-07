@@ -60,6 +60,7 @@ import { serveLeggereIDati } from "./datiObbligatori.ts";
 import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
+import { sceltaDocumento } from "./sceltaDocumento.ts";
 import { dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
@@ -805,7 +806,7 @@ Deno.serve(async (req) => {
         // «sarebbe figo che mi mandassi il PDF»), salvo «senza PDF» / «non mandarlo».
         ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto && !rifiutaPdf(testoOperativo),
           // Senza un modulo chiesto per nome si salva il computo metrico dell'azienda (07/12/2026).
-          come_computo: !modelloDedicatoRichiesto } : input;
+          come_computo: !modelloDedicatoRichiesto && (input.documento as { tipo?: string } | undefined)?.tipo !== "bagni" } : input;
       const frozen = await freezeConfirmation(contesto, azione, dati, originaleId);
       if (azione === "carica_ddt") confermaDdtPreparata = true;
       const parametri = frozen.pending.parametri;
@@ -1670,6 +1671,12 @@ Deno.serve(async (req) => {
               result = mutates ? await runWhatsAppTool(supabase, msg.company_id,
                 `tool:${msg.id}:${await confirmationHash(tool.name, args, mediaCorrente)}`, tool.name, args,
                 () => tool.handler(toolCtx, args)) : await tool.handler(toolCtx, args);
+              // Computo o modello del modulo attivo, deciso dal lavoro chiesto (07/12/2026).
+              if (tool.name === "crea_preventivo_ai" && result.ok && isPlainRecord(result.data) && isPlainRecord(result.data.dati_da_confermare)) {
+                const d = result.data.dati_da_confermare;
+                d.documento = await sceltaDocumento(supabase, msg.company_id,
+                  [testoDellaRisposta, d.description, d.tipo_lavoro].filter((x) => typeof x === "string").join("\n"));
+              }
               if (tool.name === "crea_preventivo_ai" && !modelloDedicatoRichiesto && nomiBot.has("salva_preventivo_bozza") && result.ok &&
                   isPlainRecord(result.data) && !result.data.needs_clarification && isPlainRecord(result.data.dati_da_confermare)) {
                 const frozen = await preparaConferma("salva_preventivo_bozza", result.data.dati_da_confermare);
