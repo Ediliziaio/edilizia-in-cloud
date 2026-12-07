@@ -6,6 +6,11 @@ const stato = vi.hoisted(() => ({
   handler: null as null | ((req: Request) => Promise<Response>),
   risposte: [] as unknown[], router: vi.fn(), rimborso: vi.fn(), pagine: vi.fn(), permesso: vi.fn(), accesso: vi.fn(),
   inserimenti: [] as Record<string, unknown>[], cacheCancellate: [] as unknown[][], db: null as unknown,
+  // Il gestore chiede al database se la fattura senza P.IVA è già registrata
+  // (`fattura_ricevuta_doppione_senza_piva`). Il db finto deve saper rispondere:
+  // senza `rpc` la chiamata non è una funzione, il gestore va in 500 e OGNI test
+  // di questo file fallisce — non solo quello sui doppioni.
+  rpc: vi.fn(async () => ({ data: [] as unknown[], error: null })),
 }));
 vi.mock("https://deno.land/x/xhr@0.1.0/mod.ts", () => ({}));
 vi.mock("https://deno.land/std@0.190.0/http/server.ts", () => ({ serve: (h: typeof stato.handler) => { stato.handler = h; } }));
@@ -30,6 +35,7 @@ beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
   vi.stubGlobal("Deno", { serve: (h: typeof stato.handler) => { stato.handler = h; }, env: { get: (): undefined => undefined } });
   stato.db = { storage: { from: () => ({ download: async () => ({ data: new NodeBlob(["file"], { type: "image/jpeg" }) }), createSignedUrl: async () => ({ data: { signedUrl: "https://file.invalid/preview" } }) }) },
+    rpc: (...a: unknown[]) => stato.rpc(...(a as [])),
     from: (table: string) => {
       if (table === "ai_response_cache") {
         const filtri: unknown[] = [];
