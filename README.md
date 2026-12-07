@@ -17,6 +17,7 @@ verticali SaaS per le PMI italiane.
 | `docs/sbom.json` | distinta dei componenti (CycloneDX 1.5), rigenerabile con `node scripts/genera-sbom.mjs` |
 | `docs/integrazioni-esterne.md` | i ventidue servizi esterni e quanto pesano |
 | `docs/provenienza-del-codice.md` | storia, autori, strumenti usati e dismessi |
+| `.mailmap` | le quattordici identità Git dell'autore ricondotte a una, senza riscrivere la storia |
 | `docs/runner-self-hosted.md` | il runner CI proprio: cosa pretende, cosa non ci gira, in che ordine si accende |
 | `docs/perizia-documenti-richiesti.md` | i documenti per la perizia di conferimento, punto per punto, con gli allegati misurati in `docs/perizia/` |
 | `CLAUDE.md` | note operative: le trappole già pagate una volta |

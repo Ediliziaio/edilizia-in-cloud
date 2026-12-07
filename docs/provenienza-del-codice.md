@@ -34,7 +34,7 @@ dall'hostname quando `user.email` non era impostato.
 | | Commit | Che cos'è |
 |---|---:|---|
 | `gpt-engineer-app[bot]` + `Lovable` | 6.346 | strumento (vedi sotto) |
-| le 14 identità di Florin Andriciuc | **9.951** | l'autore |
+| le 14 identità di Florin Andriciuc | **9.950** | l'autore |
 | `Claude` | 252 | strumento |
 | `Codex` | 98 | strumento |
 
@@ -71,6 +71,58 @@ git shortlog -sne origin/main
 `Florin Ai` non è un'altra persona né un'intelligenza a sé: è il nome che l'autore
 ha dato alla propria configurazione Git sulle macchine da cui lavora con gli
 assistenti. Va detto, perché il nome da solo suggerisce il contrario.
+
+## Una sola identità d'autore: il file `.mailmap`
+
+Dal 07/12/2026 il repository ha un file [`.mailmap`](../.mailmap) alla radice che
+**dichiara nel codice** quello che il paragrafo qui sopra spiega a parole: le
+quattordici identità sono una persona sola. Git lo legge da sé, e i comandi che
+un perito lancia mostrano l'identità canonica.
+
+| | Prima | Dopo |
+|---|---:|---:|
+| Righe di `git shortlog -sne` | 18 | **5** |
+| Commit attribuiti a Florin Andriciuc | sparsi su 14 righe | **9.950 su una riga** |
+
+```
+$ git shortlog -sne 161d058c1
+  9950  Florin Andriciuc <f.andriciuc@overthemol.com>
+  6345  gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
+   252  Claude <noreply@anthropic.com>
+    98  Codex <codex@openai.com>
+     1  Lovable <noreply@lovable.dev>
+```
+
+**Non è una riscrittura della storia, ed è importante che non lo sia.** I commit
+restano intatti: stessi hash, stesse date, stessi autori originali nei dati. Il
+`.mailmap` è il meccanismo che Git prevede per questo (`gitmailmap(5)`): una
+tabella di corrispondenza che `git log`, `git shortlog`, `git blame` e
+`git check-mailmap` applicano in lettura. Le identità originali si vedono ancora,
+e la controprova è un comando:
+
+```bash
+git log --format='%an <%ae>' origin/main | sort | uniq -c   # grezzo: 18 identità
+git shortlog -sne origin/main                               # mappato: 5 righe
+```
+
+(`%an` è il dato grezzo, `%aN` quello mappato: la differenza è la lettera
+maiuscola.)
+
+La scelta opposta — riscrivere la storia con `git filter-repo` per cambiare gli
+autori — è stata **scartata di proposito**, e il motivo va in perizia: cambierebbe
+l'hash di tutti i 16.000 commit, distruggendo l'unica cosa che prova la
+costruzione progressiva nel tempo. Una storia riscritta il giorno prima del
+deposito è una storia che un perito non può più usare come prova. Il `.mailmap`
+ottiene il risultato — una sola identità d'autore — senza toccare la prova.
+
+**Gli strumenti restano distinti di proposito.** Lovable, Codex e Claude non sono
+mappati su una persona: sono strumenti diretti dall'autore, dichiarati con
+periodi e numeri nella bozza B di
+[`perizia/dichiarazione-titolarita.md`](perizia/dichiarazione-titolarita.md).
+Nasconderli dentro il nome dell'autore sarebbe l'unica mossa capace di creare un
+problema vero: un perito che li trovasse dopo — e li troverebbe, perché la
+cronologia è pubblica e il nome del bot è il contributore più numeroso dopo
+l'autore — avrebbe ragione a diffidare di tutto il resto.
 
 ## Strumenti usati, e quando
 

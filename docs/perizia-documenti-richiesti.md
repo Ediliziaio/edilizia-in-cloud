@@ -53,6 +53,8 @@ il deposito.
 | Contratti con sviluppatori esterni | **non serve**: verificato, nessun autore terzo | — |
 | Elenco componenti di terzi e licenze | ✅ **fatto** | fatto |
 | Dichiarazione: libero da pegni, licenze esclusive, contenziosi | **bozza pronta** | tu firmi, il legale controlla |
+| Titolarità dell'output degli strumenti AI | ✅ **fatto**: clausole verificate, `docs/perizia/titolarita-output-strumenti-ai.md` | restano da archiviare i tre PDF |
+| Un solo autore nella cronologia Git | ✅ **fatto** il 07/12/2026: file `.mailmap`, 18 identità → 5, 9.950 revisioni sotto il tuo nome | fatto |
 | Marchi e domini collegati | **da completare** | solo tu |
 
 **Quello che è già pronto.** L'elenco dei componenti di terzi è completo e
@@ -66,13 +68,20 @@ in alternativa a una licenza permissiva. L'unico obbligo vero è una libreria
 LGPL per le foto degli iPhone, usata come modulo separato, che è la forma che la
 licenza prevede.
 
-**Quello che va sistemato, e non è una formalità.** La cronologia Git contiene
-**diciotto identità di autore, non due**: quattro sono strumenti, quattordici
+**Sistemato il 07/12/2026: la cronologia dice un autore solo.** La cronologia Git
+conteneva **diciotto identità di autore, non due**: quattro sono strumenti, quattordici
 sei tu (due email vere più dodici che Git si è inventato dal nome delle macchine
 quando `user.email` non era impostato, fra cui «Florin Ai», che sembra un'altra
-persona e non lo è). Un perito lancia `git shortlog -sne` e le vede tutte: la
-dichiarazione deve elencarle tutte e quattordici. L'elenco pronto, con i commit
-di ognuna, è in `docs/provenienza-del-codice.md`.
+persona e non lo è). Un perito lancia `git shortlog -sne` e le vede tutte.
+
+Adesso ne vede **cinque**, e 9.950 revisioni sotto un nome solo: il repository ha
+un file `.mailmap` alla radice che dichiara la corrispondenza. **Non riscrive la
+storia** — i commit restano intatti, hash e date compresi — e la controprova
+resta a un comando di distanza, perché una storia riscritta il giorno prima del
+deposito non proverebbe più niente. Gli strumenti restano distinti di proposito.
+La dichiarazione deve comunque elencare tutte e quattordici le identità:
+l'elenco, coi commit di ognuna e il prima/dopo, è in
+`docs/provenienza-del-codice.md`.
 
 **Bozze pronte** in `docs/perizia/dichiarazione-titolarita.md`: paternità e
 titolarità (A), uso degli strumenti AI (B), assenza di vincoli (C), componenti
@@ -93,6 +102,12 @@ la forma giuridica la mette il legale.
    software? Cambiano il quadro e vanno dichiarati.
 5. I tre clienti con **piano negoziato** hanno un contratto firmato? Se sì sono
    allegati che valgono, perché provano il prezzo di mercato.
+6. Con **quale piano** sono stati usati Claude e Codex: commerciale o personale?
+   Le condizioni per i consumatori di Anthropic vietano l'uso commerciale e
+   subordinano la cessione dell'output al rispetto delle condizioni; quelle
+   commerciali no. La titolarità non cade in nessuno dei due casi, ma se il
+   piano era personale conviene sistemarlo **prima** della perizia. Il perché
+   sta in `docs/perizia/titolarita-output-strumenti-ai.md`.
 
 ---
 
@@ -104,7 +119,7 @@ la forma giuridica la mette il legale.
 | Versione attuale e stato di sviluppo | ✅ **fatto** | `2026.1.0`; stato misurato in `docs/perizia/sforzo-di-sviluppo.md` |
 | Roadmap | **manca** | la scrivi tu: 12–24 mesi, poche righe per modulo |
 | Codice sorgente o attestazione che esiste ed è completo | ✅ **fatto e dimostrabile** | archivio + manifesto SHA-256 + `INSTALLATION.md` provato |
-| Manuali, test, ambienti di installazione | ✅ **in gran parte** | `INSTALLATION.md`, `DEPLOYMENT.md`, `SECURITY.md`, 548.231 righe di test in 4.927 file (misurate su `origin/main` il 07/12/2026) |
+| Manuali, test, ambienti di installazione | ✅ **in gran parte** | `INSTALLATION.md`, `DEPLOYMENT.md`, `SECURITY.md`, 548.139 righe di test in 4.926 file (misurate su `origin/main` al commit `161d058c1`) |
 
 Questo punto è **il più forte del fascicolo**, e vale la pena dirlo al
 commercialista: non c'è solo il codice, c'è la prova che si installa da zero.

@@ -40,7 +40,12 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    parametro `user.email` non era stato impostato. In particolare il nome
 >    «Florin Ai» che compare in alcune revisioni **non identifica un soggetto
 >    diverso dal sottoscritto né un sistema automatico**, ma una configurazione
->    locale del programma Git sulle postazioni del sottoscritto;
+>    locale del programma Git sulle postazioni del sottoscritto. Alla radice del
+>    repository è presente il file `.mailmap`, con il quale il sottoscritto
+>    dichiara nel repository stesso la corrispondenza fra le quattordici
+>    identità e la propria: per effetto di tale file i comandi di consultazione
+>    della cronologia attribuiscono al sottoscritto **9.950 revisioni sotto
+>    un'unica identità**, senza che la cronologia sia stata modificata;
 > 5. che non esistono e non sono mai esistiti rapporti di lavoro, di appalto, di
 >    collaborazione o di consulenza aventi per oggetto la scrittura di parti del
 >    programma, e che pertanto **non vi sono diritti di terzi da acquisire**;
@@ -73,8 +78,14 @@ questo l'elenco va allegato per intero e non riassunto.
 >    del sottoscritto, verificato, corretto e integrato** dal sottoscritto, che
 >    ne ha deciso architettura, funzioni e comportamento;
 > 2. i fornitori di tali strumenti **non acquisiscono alcun diritto** sul
->    risultato, in base alle rispettive condizioni d'uso, e la paternità
->    dell'opera resta in capo alla persona fisica che l'ha concepita e diretta;
+>    risultato: le rispettive condizioni d'uso **assegnano espressamente
+>    all'utente la titolarità dell'output** e cedono ogni eventuale diritto del
+>    fornitore (Lovable, sezione *Ownership → Your Rights*; OpenAI Services
+>    Agreement, § 4.1 *Customer Content*; Anthropic Commercial Terms, § B
+>    *Customer Content*), e la paternità dell'opera resta in capo alla persona
+>    fisica che l'ha concepita e diretta. Le clausole, nelle versioni in vigore
+>    alle date d'uso, sono allegate in copia: vedi
+>    `docs/perizia/titolarita-output-strumenti-ai.md`;
 > 3. lo strumento Lovable **non è più utilizzato dal 15 marzo 2026** e alla data
 >    del 7 dicembre 2026 ogni collegamento tecnico è stato rimosso: nessuna
 >    dipendenza, nessun servizio, applicazione GitHub disinstallata e
@@ -107,7 +118,15 @@ problema.
 >    contratti, e non trasferiscono alcun diritto sul programma;
 > 6. non esistono finanziamenti pubblici, contributi o crediti d'imposta
 >    ⟨se ci sono, vanno elencati qui: cambiano il quadro⟩ che gravino sul
->    programma o ne vincolino la destinazione.
+>    programma o ne vincolino la destinazione;
+> 7. che l'unica posizione di terzi sui dati trasmessi durante lo sviluppo è la
+>    licenza **non esclusiva** che le condizioni d'uso della piattaforma Lovable
+>    riservano al proprio fornitore sui contenuti caricati dall'utente, relativa
+>    ai dati trasmessi fino al **15 marzo 2026**, data dell'ultima revisione
+>    prodotta per mezzo di tale piattaforma. Tale licenza **non è esclusiva, non
+>    costituisce vincolo reale e non limita la facoltà di cessione o di
+>    conferimento del programma** (vedi
+>    `docs/perizia/titolarita-output-strumenti-ai.md`).
 
 ---
 

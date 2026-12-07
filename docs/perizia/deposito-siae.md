@@ -106,6 +106,20 @@ Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere t
 | Linguaggio di programmazione | **TypeScript** (frontend React e backend Deno), **SQL / PL-pgSQL** (database PostgreSQL); in misura minore JavaScript, Python, Swift, Java |
 | Descrizione identificativa | vedi il testo qui sotto |
 
+Due avvertenze su questi due campi, perché un errore qui costa il deposito.
+
+- **Il nome va scritto esattamente come sta sul documento d'identità**, incluse
+  le lettere che si sentono diverse da come si scrivono. La SIAE confronta il
+  modulo col documento allegato: una grafia diversa è un'integrazione da
+  chiedere, e l'integrazione ha i 60 giorni di decadenza del § 7.
+- **«Unico autore» è una affermazione verificabile, e adesso regge anche alla
+  prova tecnica.** La cronologia del repository attribuisce 9.950 revisioni a
+  una sola identità (il file `.mailmap`, vedi
+  `../provenienza-del-codice.md`); le identità generate dalle macchine e gli
+  strumenti di generazione del codice sono dichiarati nelle bozze A e B di
+  `dichiarazione-titolarita.md`. Un perito o un funzionario che guardasse la
+  cronologia troverebbe quello che il modulo dichiara.
+
 **Descrizione identificativa, pronta da incollare** (una versione breve, perché
 il modulo ha poco spazio):
 
@@ -113,7 +127,7 @@ il modulo ha poco spazio):
 > da browser e da app mobili iOS e Android. Copre il ciclo completo del lavoro
 > edile: acquisizione e gestione dei clienti, computi metrici e preventivi,
 > contratti, gestione della commessa di cantiere con fasi, SAL e varianti,
-> rapportini di campo in dieci lingue, magazzino e DDT, ordini ai fornitori,
+> rapportini di campo in undici lingue, magazzino e DDT, ordini ai fornitori,
 > fatturazione elettronica italiana verso lo SdI, contabilità, tesoreria e
 > controllo di gestione, personale e sicurezza, più assistenti basati su
 > intelligenza artificiale per preventivazione, lettura dei documenti e

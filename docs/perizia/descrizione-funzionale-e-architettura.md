@@ -50,8 +50,10 @@ Oltre a queste, e fuori dal menu dell'impresa, il software contiene:
   abbonamenti, crediti AI, salute delle integrazioni, email di piattaforma,
   backup);
 - **l'area di campo** (`/campo`), l'interfaccia per gli operai in cantiere,
-  tradotta in nove lingue (italiano, inglese, francese, spagnolo, tedesco,
-  rumeno, albanese, arabo egiziano, arabo marocchino);
+  tradotta in **undici lingue** (`src/lib/campo/lingua/lingue.ts`): italiano,
+  rumeno, albanese, arabo marocchino e arabo egiziano — questi due scritti da
+  destra a sinistra — tedesco, francese, inglese, spagnolo di Spagna, argentino
+  e peruviano;
 - **il portale del cliente finale**, dove il committente vede l'avanzamento del
   proprio cantiere e firma i documenti;
 - **il sito pubblico** con blog e pagine di atterraggio.
@@ -103,7 +105,10 @@ Questa parte è documentata in `docs/ai-addebiti-censimento.md`.
 
 ## 4. Dimensioni misurate
 
-Al 07/12/2026, sul ramo principale (`origin/main`):
+Misurate il 07/12/2026 su `origin/main` al commit `161d058c1`, lo stesso a cui
+sono pinzati gli altri allegati del fascicolo. I conteggi si muovono ogni
+giorno: valgono per quel commit, e per il deposito si rifanno sul commit che si
+deposita.
 
 | | |
 |---|---:|
@@ -118,7 +123,7 @@ Al 07/12/2026, sul ramo principale (`origin/main`):
 | Viste | 152 |
 | Funzioni SQL scritte dal progetto | 7.570 |
 | Migrazioni applicate | 6.767 |
-| File di test automatico | 4.927 (548.231 righe) |
+| File di test automatico | 4.926 (548.139 righe) |
 | Job di collaudo automatico in CI | 27 |
 
 Il dettaglio dei conteggi, coi comandi per rifarli, sta in

@@ -1,0 +1,53 @@
+# Una sola identità d'autore per una sola persona.
+#
+# Git non chiede mai chi sei: prende `user.name` e `user.email` dalla
+# configurazione, e quando `user.email` non è impostata se la inventa
+# dall'utente del sistema e dal nome della macchina. Così quattordici identità
+# diverse — nove varianti con il nome delle macchine, tre dell'agente locale,
+# l'account GitHub dell'organizzazione e un `user.name` lasciato a «x» — sono
+# tutte la stessa persona: Florin Andriciuc, che ha scritto e diretto questo
+# software.
+#
+# Questo file è il meccanismo che Git prevede per dirlo (`gitmailmap(5)`):
+# `git log`, `git shortlog`, `git blame` e `git check-mailmap` leggono da qui e
+# mostrano l'identità canonica. **Non riscrive la storia**: i commit restano
+# intatti, byte per byte, con i loro hash e le loro date. È una tabella di
+# corrispondenza, non una falsificazione — e per questo si può usare in una
+# perizia: chi vuole vedere le identità originali le vede ancora, con
+# `git log --format='%an <%ae>' origin/main | sort | uniq -c` (con le lettere
+# minuscole: `%an` è il dato grezzo, `%aN` è quello mappato).
+#
+# Gli strumenti di generazione del codice (Lovable/gpt-engineer, Codex, Claude)
+# **restano distinti di proposito**: sono strumenti diretti dall'autore, non
+# coautori, e la dichiarazione in `docs/perizia/dichiarazione-titolarita.md`
+# li dichiara con periodi e numeri. Mapparli su una persona li nasconderebbe,
+# e un perito che li trovasse dopo avrebbe ragione a diffidare.
+#
+# Verifica: `git shortlog -sne origin/main` → quattro righe, non diciotto.
+
+# ── Le due email vere ──────────────────────────────────────────────────────
+# Copre anche l'unico commit col nome «x» sulla stessa email.
+Florin Andriciuc <f.andriciuc@overthemol.com>
+
+# ── Le nove varianti generate da Git dal nome della macchina ───────────────
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@Mac-mini-di-Florin-2.local>
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@MacBook-Air-di-Florin.local>
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@mac-mini-di-florin-21.home>
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@Mac.home>
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@mac-mini-di-florin-2.home>
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@d1f8d86b-5517-4a66-89a6-879efa18edc1.home>
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@Mac.fritz.box>
+Florin Andriciuc <f.andriciuc@overthemol.com> <florinandriciuc@minidiflorin2.home>
+
+# ── L'agente locale «Florin Ai»: è la stessa persona alla stessa tastiera ──
+# Non è un'altra persona e non è un servizio di terzi: è lo script locale con
+# cui l'autore lavorava, su tre macchine diverse.
+Florin Andriciuc <f.andriciuc@overthemol.com> <agenteai@Mac-mini-di-Florin.local>
+Florin Andriciuc <f.andriciuc@overthemol.com> <agenteai@mac-mini-di-florin2.home>
+Florin Andriciuc <f.andriciuc@overthemol.com> <agenteai@mini-di-florin.home>
+
+# ── L'account GitHub dell'organizzazione, usato dalla stessa persona ───────
+# «Ediliziaio» non è una società: all'epoca di quei commit nessuna società
+# esisteva. È l'account dell'organizzazione GitHub, intestato e usato
+# dall'autore.
+Florin Andriciuc <f.andriciuc@overthemol.com> <info@edilizia.io>
