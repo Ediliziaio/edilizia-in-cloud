@@ -7,30 +7,70 @@ e ogni affermazione qui sotto è verificabile con un comando.
 
 ## La storia in numeri
 
+Misurato il 07/12/2026 su `origin/main` al commit `161d058c1` — non sulla copia
+locale, che era indietro e dava numeri più bassi.
+
 | | |
 |---|---|
-| Primo commit | 18 febbraio 2026 |
-| Commit al 07/12/2026 | 16.298 |
-| File versionati | 25.754 |
+| Primo commit vero | **6 febbraio 2026** |
+| Commit | **16.647** |
+| File versionati | **27.497** |
 | Tag di versione | `v1.1.0` … `v1.9.0` (5–6 aprile 2026) |
+
+Una sola riga della storia porta la data **1 gennaio 2025**: è il commit
+iniziale generato dal modello di partenza (autore `Lovable`), con una data
+convenzionale, non una data di sviluppo. Da `0107a318a` in poi le date sono
+quelle vere.
 
 ## Chi ha scritto il codice
 
-GitHub mostra cinque contributori. **I contributori umani sono una sola persona,
-Florin Andriciuc**, riconosciuta su due account perché i commit portano due
-indirizzi email diversi:
+GitHub mostra cinque contributori, ma la storia Git ne contiene **diciotto
+identità**: quattro sono strumenti, **quattordici sono la stessa persona, Florin
+Andriciuc**. Non sono due account con due email: sono due email «vere» più dodici
+generate dalle macchine su cui ha lavorato (`agenteai@Mac-mini-di-Florin.local`,
+`florinandriciuc@MacBook-Air-di-Florin.local` e simili), che Git si è inventato
+dall'hostname quando `user.email` non era impostato.
 
-| Contributore | Commit | Che cos'è |
+| | Commit | Che cos'è |
 |---|---:|---|
-| `lovable-dev[bot]` | 6.345 | strumento (vedi sotto) |
-| `venditaedile` | 3.492 | l'autore, account legato a `f.andriciuc@overthemol.com` |
-| `Ediliziaio` | 348 | l'autore, account legato a `info@edilizia.io` |
-| `claude` | 252 | strumento |
-| `codex` | 98 | strumento |
+| `gpt-engineer-app[bot]` + `Lovable` | 6.346 | strumento (vedi sotto) |
+| le 14 identità di Florin Andriciuc | **9.951** | l'autore |
+| `Claude` | 252 | strumento |
+| `Codex` | 98 | strumento |
 
-Non esistono contributori terzi, quindi non esistono diritti di terzi da
-acquisire. Serve soltanto la dichiarazione che i due account appartengono alla
-stessa persona.
+Le quattordici, per nome ed email, con i rispettivi commit:
+
+| Identità | Commit |
+|---|---:|
+| `Florin Andriciuc <f.andriciuc@overthemol.com>` | 3.492 |
+| `Florin Ai <agenteai@Mac-mini-di-Florin.local>` | 3.222 |
+| `Florin Andriciuc <florinandriciuc@Mac-mini-di-Florin-2.local>` | 1.394 |
+| `Florin Andriciuc <florinandriciuc@MacBook-Air-di-Florin.local>` | 922 |
+| `Ediliziaio <info@edilizia.io>` | 348 |
+| `Florin Andriciuc <florinandriciuc@mac-mini-di-florin-21.home>` | 186 |
+| `Florin Andriciuc <florinandriciuc@Mac.home>` | 165 |
+| `Florin Ai <agenteai@mac-mini-di-florin2.home>` | 98 |
+| `Florin Andriciuc <florinandriciuc@mac-mini-di-florin-2.home>` | 77 |
+| `Florin Andriciuc <florinandriciuc@d1f8d86b-…-879efa18edc1.home>` | 22 |
+| `Florin Andriciuc <florinandriciuc@Mac.fritz.box>` | 18 |
+| `Florin Ai <agenteai@mini-di-florin.home>` | 4 |
+| `Florin Andriciuc <florinandriciuc@minidiflorin2.home>` | 1 |
+| `x <f.andriciuc@overthemol.com>` | 1 |
+
+Non esistono contributori terzi: nessuna di queste identità è di un'altra
+persona, e quindi non ci sono diritti di terzi da acquisire. **Ma la
+dichiarazione da allegare al deposito deve elencarle tutte e quattordici**, non
+due: un perito che fa `git shortlog -sne` trova diciotto righe, e se la
+dichiarazione ne nomina due resta una domanda senza risposta. L'elenco qui sopra
+è esattamente quello che serve, e si rigenera con un comando:
+
+```bash
+git shortlog -sne origin/main
+```
+
+`Florin Ai` non è un'altra persona né un'intelligenza a sé: è il nome che l'autore
+ha dato alla propria configurazione Git sulle macchine da cui lavora con gli
+assistenti. Va detto, perché il nome da solo suggerisce il contrario.
 
 ## Strumenti usati, e quando
 
@@ -40,14 +80,14 @@ verificato il risultato; gli strumenti non acquisiscono diritti.
 
 | Strumento | Periodo | Stato oggi |
 |---|---|---|
-| **Lovable** (`lovable-dev[bot]`, già `gpt-engineer-app`) | 18/02/2026 → **15/03/2026** (ultimo commit del bot) | **dismesso.** Nessuna dipendenza, nessun plugin, nessun servizio. App GitHub disinstallata e autorizzazione OAuth revocata il 07/12/2026 |
+| **Lovable** (`gpt-engineer-app[bot]`, poi `lovable-dev[bot]`) | 06/02/2026 → **15/03/2026** (ultimo commit del bot) | **dismesso.** Nessuna dipendenza, nessun plugin, nessun servizio. App GitHub disinstallata e autorizzazione OAuth revocata il 07/12/2026 |
 | **OpenAI Codex** (`codex`) | da aprile 2026 | in uso |
 | **Claude Code** (`claude`) | da settembre 2026 | in uso |
 
 Il progetto è nato dal template Lovable `vite_react_shadcn_ts`: il nome era
 ancora quello nel `package.json` fino al 07/12/2026, quando è diventato
-`edilizia-in-cloud@2026.1.0`. Dei 16.298 commit, **meno del 40% è del bot
-Lovable, e nessuno dopo marzo 2026**: i nove mesi successivi — il controllo di
+`edilizia-in-cloud@2026.1.0`. Dei 16.647 commit, **6.346 sono del bot
+Lovable (il 38%), e nessuno dopo il 15 marzo 2026**: i nove mesi successivi — il controllo di
 gestione, la fatturazione elettronica, i computi, le planimetrie, il campo, gli
 agenti AI, le 523 edge function — sono stati scritti senza quello strumento.
 
@@ -73,7 +113,7 @@ Lovable e dichiarata a Google nei dati strutturati, il nome del template nel
 git log --reverse --format='%h %ad %an' --date=short | head -1   # primo commit
 git rev-list --count HEAD                                       # numero di commit
 git shortlog -sne --all                                         # autori ed email
-git log --all --author='lovable' -1 --format='%ad' --date=short  # ultimo commit del bot
+git log origin/main --author='gpt-engineer' --format='%ad' --date=short | sort | tail -1  # ultimo del bot
 git grep -ril lovable                                           # cosa resta, e dove
 ```
 

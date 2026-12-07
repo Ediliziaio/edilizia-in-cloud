@@ -26,22 +26,26 @@ numero solo gonfierebbe il conto rispetto a quello dichiarato in `package.json`.
 
 | Licenza | Componenti |
 |---|---:|
-| MIT (incluse `MIT-0`, `MIT/X11`, combinazioni) | 1.001 |
+| MIT (incluse `MIT-0`, `MIT/X11`, combinazioni) | 1.004 |
 | ISC | 81 |
 | Apache-2.0 | 66 |
 | BSD-3-Clause | 25 |
-| BSD-2-Clause | 24 |
+| BSD-2-Clause | 25 |
 | BlueOak-1.0.0 | 12 |
-| altre permissive (`0BSD`, `Unlicense`, `CC0`, `CC-BY-4.0`, `Zlib`) | ~12 |
+| altre permissive (`0BSD`, `Unlicense`, `CC0`, `CC-BY-4.0`, `Zlib`) | 12 |
 | Hippocratic-2.1 | 2 |
-| non dichiarata nel manifesto | 4 |
+| doppia o da leggere (vedi sotto) | 11 |
+| nessuna licenza dichiarata | 1 (vedi sotto) |
+
+I conti sono quelli di `docs/sbom.json`, non stime: si rifanno con
+`node -e` sul file, o rigenerando la distinta.
 
 Nessuna licenza virale (GPL o AGPL) obbligatoria: **non c'è nessun componente
 che imponga di aprire il codice di Edilizia in Cloud.** I quattro casi che
 citano la GPL la offrono in alternativa a una licenza permissiva, e si sceglie
 quella.
 
-## I nove componenti guardati uno per uno
+## I tredici componenti guardati uno per uno
 
 | Componente | Licenza dichiarata | Esito |
 |---|---|---|
@@ -53,7 +57,9 @@ quella.
 | `posthog-js@1.376.0` | «SEE LICENSE IN LICENSE» | Il file dice Apache-2.0 (Posthog/Hiberly, più Mixpanel 2015). Permissiva. |
 | `@img/sharp-libvips-darwin-arm64@1.3.4` | LGPL-3.0-or-later | **Transitiva e solo di sviluppo**: binario di `sharp`, usato da `scripts/generate-blog-cover-variants.mjs` per produrre le immagini in fase di build. Non viene distribuito nell'applicazione. |
 | `rgbcolor@1.0.1` | «MIT OR SEE LICENSE IN FEEL-FREE.md» | Transitiva. Il file è un permesso informale («feel free to use the code»); l'alternativa MIT copre l'uso. |
-| 4 senza licenza dichiarata | — | `buffers@0.1.1`, `leaflet.heat@0.2.0`, `png-js@1.1.0` e `@2.0.0`: tutte transitive e minuscole. Il manifesto non dichiara nulla: la licenza va letta nel repository di origine e riportata qui prima del deposito. |
+| `leaflet.heat@0.2.0` | non dichiarata nel manifesto | **BSD-2-Clause**, letta nel file `LICENSE` del pacchetto (Vladimir Agafonkin, 2014). Permissiva. |
+| `png-js@1.1.0` e `@2.0.0` | non dichiarata nel manifesto | **MIT**, letta nel file `LICENSE` del pacchetto (Devon Govett, 2017). |
+| `buffers@0.1.1` | **nessuna licenza, da nessuna parte** | Vedi sotto: non viene distribuita. |
 
 ### GSAP — proprietaria, ma gratuita anche in commercio
 
@@ -100,14 +106,52 @@ Per il deposito e per la perizia:
   sola: basta la distribuzione come worker separato? La risposta tecnica è
   documentata qui sopra, la conferma spetta al consulente.
 
-## Componenti non npm
+### buffers 0.1.1 — senza licenza, e per questo va detto dove sta
 
-Vanno aggiunte a questo elenco prima del deposito, perché l'SBOM npm non le
-vede:
+`buffers@0.1.1` non dichiara una licenza **da nessuna parte**: non nel manifesto
+npm, non in un file di licenza (non ce n'è), non nel README, e il repository di
+origine (`substack/node-buffers`) non risponde più. È una libreria del 2012.
 
-- le dipendenze Deno delle 523 edge function, bloccate nei `deno.json` e nei
-  `deno.lock` delle funzioni;
-- i progetti nativi `android/` e `ios/` (Capacitor, Gradle, CocoaPods);
-- i font self-hosted in `public/fonts/`;
-- lo sfondo cartografico OpenFreeMap (vettoriale, senza chiave, uso commerciale
-  consentito) e gli eventuali servizi mappa a pagamento configurati.
+Non è un rischio, ed è la sua posizione a dirlo. Arriva per tre livelli di
+transitività — `exceljs` → `unzipper` → `binary` → `buffers` — e `unzipper`
+funziona solo su Node, quindi **il bundler non la porta nell'applicazione**.
+Verificato il 07/12/2026 sul `dist/` compilato: `exceljs` compare in 37 pezzi
+del bundle, `unzipper` e `buffers` in **zero**. Sta nelle dipendenze di sviluppo
+di fatto, non in ciò che si distribuisce: nessun obbligo di licenza sorge,
+perché non c'è nessuna distribuzione di quel codice.
+
+Per la perizia: è l'unico componente senza licenza su 1.131, non viene
+distribuito, e se un giorno servisse toglierlo del tutto basta sostituire
+`exceljs` — che è l'unica cosa che lo tira dentro.
+
+## Componenti non npm — censiti
+
+Li raccoglie lo stesso comando (`node scripts/genera-sbom.mjs`, parte
+`scripts/sbom-non-npm.mjs`) e finiscono in `docs/sbom.json` accanto a quelli
+npm, con `origine` a dire da dove vengono. Censimento del 07/12/2026:
+**46 componenti**.
+
+| Origine | Componenti | Licenze |
+|---|---:|---|
+| moduli remoti delle edge function (Deno) | 17 | MIT 13, Apache-2.0 1 (`xlsx`), BSD-2-Clause 1 (`mammoth`), LGPL-3.0 1 (`heic-to`), più `deno.land/std` e `x/xhr` |
+| librerie native Android (Gradle) | 8 | Apache-2.0 7, EPL-1.0 1 (`junit`, **solo test**) |
+| librerie native iOS (Swift PM) | 5 | MIT — sono le controparti native dei plugin Capacitor già censiti via npm |
+| font self-hosted | 15 | **OFL-1.1**, tutte |
+| codice di terzi copiato nel repository | 1 | LGPL-3.0 (`public/vendor/heic-to-1.6.7`) |
+
+Due cose misurate mentre si faceva:
+
+- **i font sono tutti coperti, da oggi.** Il censimento pretende che accanto a
+  ogni font ci sia la sua licenza, e ha trovato che i due Inter non l'avevano:
+  aggiunto `public/fonts/Inter-OFL.txt` dal progetto ufficiale. Gli altri hanno
+  l'OFL accanto, e `public/fonts/preventivi/SOURCES.json` registra per ognuno
+  l'origine esatta (commit del repository `google/fonts`) con lo SHA-256.
+- **le licenze dei moduli remoti stanno in una tabella, non indovinate**
+  (`scripts/sbom-non-npm.mjs`): ognuna letta dal modulo o dal registro npm il
+  07/12/2026. Un import remoto nuovo che non è in tabella **fa fallire** la
+  generazione della distinta invece di passare senza licenza. Vale lo stesso per
+  un font senza licenza accanto.
+
+Fuori da questo elenco resta lo sfondo cartografico **OpenFreeMap** (vettoriale,
+senza chiave, uso commerciale consentito): è un servizio, non un componente
+installato, e sta in `docs/integrazioni-esterne.md` con gli altri ventuno.

@@ -14,6 +14,7 @@
 import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { raccogliNonNpm } from "./sbom-non-npm.mjs";
 
 const radice = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const iUscita = process.argv.indexOf("--uscita");
@@ -32,6 +33,22 @@ function licenzaDi(m) {
   if (Array.isArray(m.licenses)) return m.licenses.map((l) => l.type || l).join(" OR ");
   return "NON DICHIARATA";
 }
+
+/**
+ * I pacchetti che non dichiarano la licenza nel manifesto: letta a mano il
+ * 07/12/2026 nel file di licenza che pubblicano, o accertato che non c'è.
+ * Senza questa tabella l'SBOM del deposito uscirebbe con quattro «NON
+ * DICHIARATA», e un perito che le trova se le segna.
+ */
+const LICENZE_LETTE = {
+  "leaflet.heat@0.2.0": ["BSD-2-Clause", "file LICENSE del pacchetto"],
+  "png-js@1.1.0": ["MIT", "file LICENSE del pacchetto"],
+  "png-js@2.0.0": ["MIT", "file LICENSE del pacchetto"],
+  // Nessuna licenza, da nessuna parte: né manifesto, né file, né README, e il
+  // repository di origine non risponde più. Non viene distribuita — vedi
+  // THIRD_PARTY_NOTICES.md.
+  "buffers@0.1.1": ["NESSUNA LICENZA DICHIARATA", "verificato: manifesto, file, README, repository"],
+};
 
 const pacchetti = new Map();
 function scorri(cartella, prefisso = "") {
@@ -62,10 +79,12 @@ function scorri(cartella, prefisso = "") {
         const nome = prefisso + voce;
         const chiave = `${nome}@${m.version}`;
         if (!pacchetti.has(chiave)) {
+          const letta = LICENZE_LETTE[chiave];
           pacchetti.set(chiave, {
             nome,
             versione: m.version || "0.0.0",
-            licenza: licenzaDi(m),
+            licenza: letta ? letta[0] : licenzaDi(m),
+            fonte: letta ? letta[1] : "",
             sito: m.homepage || (typeof m.repository === "string" ? m.repository : m.repository?.url) || "",
             ambito: produzione.has(nome) ? "produzione" : sviluppo.has(nome) ? "sviluppo" : "transitiva",
           });
@@ -81,6 +100,11 @@ function scorri(cartella, prefisso = "") {
 scorri(join(radice, "node_modules"));
 
 const elenco = [...pacchetti.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+for (const p of elenco) p.origine = "npm";
+
+// Tutto ciò che npm non vede: moduli remoti Deno delle edge function, librerie
+// native di Android e iOS, font, codice di terzi copiato nel repository.
+const { componenti: nonNpm, problemi } = raccogliNonNpm(radice);
 const perLicenza = {};
 for (const p of elenco) perLicenza[p.licenza] = (perLicenza[p.licenza] || 0) + 1;
 const daGuardare = elenco.filter((p) => DA_GUARDARE.test(p.licenza));
@@ -99,14 +123,18 @@ const sbom = {
     },
     properties: [{ name: "generato-da", value: "scripts/genera-sbom.mjs" }],
   },
-  components: elenco.map((p) => ({
+  components: [...elenco, ...nonNpm].map((p) => ({
     type: "library",
     name: p.nome,
     version: p.versione,
     licenses: [{ license: { name: p.licenza } }],
     purl: `pkg:npm/${p.nome}@${p.versione}`,
     externalReferences: p.sito ? [{ type: "website", url: p.sito }] : undefined,
-    properties: [{ name: "ambito", value: p.ambito }],
+    properties: [
+      { name: "ambito", value: p.ambito || "runtime" },
+      { name: "origine", value: p.origine },
+      ...(p.fonte ? [{ name: "licenza-letta-da", value: p.fonte }] : []),
+    ],
   })),
 };
 
@@ -130,6 +158,19 @@ const righe = [
   "",
   `Da guardare una per una (${daGuardare.length}):`,
   ...daGuardare.map((p) => `  ${p.nome}@${p.versione} — ${p.licenza} [${p.ambito}]`),
+  "",
+  `Componenti non npm: ${nonNpm.length}`,
+  ...Object.entries(
+    nonNpm.reduce((a, c) => ({ ...a, [c.origine]: (a[c.origine] || 0) + 1 }), {}),
+  ).map(([o, n]) => `  ${String(n).padStart(5)}  ${o}`),
 ];
 console.log(righe.join("\n"));
 console.log(`\nScritto ${join(cartellaUscita, "sbom.json")}`);
+
+// Un import remoto nuovo, o un font senza licenza accanto, fermano la distinta
+// invece di finire nel deposito senza licenza.
+if (problemi.length) {
+  console.error(`\n${problemi.length} da sistemare prima del deposito:`);
+  for (const p of problemi) console.error(`  - ${p}`);
+  process.exit(1);
+}

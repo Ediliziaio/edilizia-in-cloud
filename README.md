@@ -13,10 +13,11 @@ verticali SaaS per le PMI italiane.
 | `INSTALLATION.md` | installazione e build da zero, con i tempi misurati |
 | `DEPLOYMENT.md` | come si pubblica frontend, edge function, migrazioni e app |
 | `SECURITY.md` | segreti, RLS, permessi per colonna, guardiani, backup |
-| `THIRD_PARTY_NOTICES.md` | licenze dei 1.239 componenti, e i nove casi non banali |
-| `docs/sbom.json` | distinta dei componenti (CycloneDX 1.5), rigenerabile |
+| `THIRD_PARTY_NOTICES.md` | licenze dei 1.239 componenti npm e dei 46 non npm, coi tredici casi non banali |
+| `docs/sbom.json` | distinta dei componenti (CycloneDX 1.5), rigenerabile con `node scripts/genera-sbom.mjs` |
 | `docs/integrazioni-esterne.md` | i ventidue servizi esterni e quanto pesano |
 | `docs/provenienza-del-codice.md` | storia, autori, strumenti usati e dismessi |
+| `docs/runner-self-hosted.md` | il runner CI proprio: cosa pretende, cosa non ci gira, in che ordine si accende |
 | `CLAUDE.md` | note operative: le trappole già pagate una volta |
 
 ## Sviluppo locale
