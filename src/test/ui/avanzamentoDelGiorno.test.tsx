@@ -19,6 +19,7 @@ const m = vi.hoisted(() => ({
   salvate: [] as unknown[],
 }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/rendiconti/avanzamentoDelGiorno", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rendiconti/avanzamentoDelGiorno")>()),

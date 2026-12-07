@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   righe: [] as unknown[],
   costi: true, margini: true,
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/use-toast", () => ({useToast: () => ({toast: vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {}}));
 // Il blocco dei rendiconti è montato qui dentro: porta con sé router,
