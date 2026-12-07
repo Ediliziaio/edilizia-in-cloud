@@ -14,8 +14,15 @@ bun install --frozen-lockfile && node scripts/genera-sbom.mjs
 
 ## Quadro d'insieme
 
-**1.239 componenti**: 128 dipendenze dirette di produzione, 37 di sviluppo,
-1.074 transitive.
+**1.239 copie installate, 1.131 pacchetti distinti** — 90 pacchetti sono
+presenti in più di una versione, e una copia non è un pacchetto: dirlo in un
+numero solo gonfierebbe il conto rispetto a quello dichiarato in `package.json`.
+
+| | Pacchetti | Copie |
+|---|---:|---:|
+| dipendenze dirette di produzione | 117 | 128 |
+| dipendenze dirette di sviluppo | 34 | 37 |
+| transitive | 980 | 1.074 |
 
 | Licenza | Componenti |
 |---|---:|

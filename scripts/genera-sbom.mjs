@@ -113,11 +113,15 @@ const sbom = {
 mkdirSync(cartellaUscita, { recursive: true });
 writeFileSync(join(cartellaUscita, "sbom.json"), `${JSON.stringify(sbom, null, 2)}\n`);
 
+const distinti = (ambito) => new Set(elenco.filter((p) => p.ambito === ambito).map((p) => p.nome)).size;
+const copie = (ambito) => elenco.filter((p) => p.ambito === ambito).length;
 const righe = [
-  `Componenti: ${elenco.length}`,
-  `  produzione dirette: ${elenco.filter((p) => p.ambito === "produzione").length}`,
-  `  sviluppo dirette:   ${elenco.filter((p) => p.ambito === "sviluppo").length}`,
-  `  transitive:         ${elenco.filter((p) => p.ambito === "transitiva").length}`,
+  // Un pacchetto installato in due versioni è due copie e un nome: vanno detti entrambi,
+  // o il conteggio sembra più grande di quello dichiarato in package.json.
+  `Copie installate: ${elenco.length} — pacchetti distinti: ${new Set(elenco.map((p) => p.nome)).size}`,
+  `  produzione dirette: ${distinti("produzione")} (${copie("produzione")} copie)`,
+  `  sviluppo dirette:   ${distinti("sviluppo")} (${copie("sviluppo")} copie)`,
+  `  transitive:         ${distinti("transitiva")} (${copie("transitiva")} copie)`,
   "",
   "Licenze:",
   ...Object.entries(perLicenza)

@@ -58,10 +58,11 @@ al netto di ciò che non è lavoro d'autore — altrimenti è gonfiato e si vede
 | `shared/` | 252 | 52.501 |
 | `scripts/` | 481 | 69.502 |
 
-**Totale lordo** ≈ 3.98 milioni di righe. **Al netto** di dizionari e tipi
-generati: **≈ 3.23 milioni**, di cui ~527.000 di collaudo automatico — che è
+**Totale lordo** ≈ 3,98 milioni di righe. **Al netto** di dizionari e tipi
+generati: **≈ 3,23 milioni**, di cui ~527.000 di collaudo automatico — che è
 lavoro d'autore e va contato, ma dichiarato a parte.
-Dipendenze dichiarate: 117 di produzione, 32 di sviluppo.
+Dipendenze dichiarate: 117 di produzione e 34 di sviluppo, che a valle diventano
+1.131 pacchetti distinti in 1.239 copie installate.
 
 ---
 
@@ -103,55 +104,77 @@ programmi per elaboratore va confermato con loro, non dedotto.
 
 Niente di questo blocco tocca una riga del software.
 
-1. **Disinstallare la GitHub App di Lovable** (Settings → Integrations →
-   Applications). Webhook e deploy key sono già a zero: questa è l'ultima
-   connessione residua. Da fare a mano, non è leggibile via API.
+1. ✅ **Fatto il 07/12/2026** — Lovable scollegata, e **la connessione era
+   doppia**: l'installazione (id 110830365, con scrittura su codice,
+   amministrazione e workflow di tutti i 41 repository) **e** l'autorizzazione
+   OAuth, che sopravvive alla disinstallazione e risultava usata nelle due
+   settimane precedenti. Revocate entrambe, verificate entrambe le liste.
+   Webhook e deploy key erano già a zero: di Lovable non resta nessun accesso.
 2. ✅ **Fatto il 07/12/2026** — **cancellati 214 rami su 328**: 147 già dentro `origin/main`, 67 con ogni
    commit già presente in main per patch-id (effetto dei rilasci a squash).
    Verifica obbligatoria ramo per ramo con `git cherry origin/main <ramo>`:
    zero righe `+` o non si cancella. I `backup-*` sono solo locali e non
    c'entrano.
-3. **Decidere i 112 rami con contenuto davvero fuori da main**, 24 fermi da più
-   di 30 giorni. I grossi: `codex/permessi-completi-20261203` (114 commit fuori),
+3. **Decidere i 99 rami con contenuto davvero fuori da main** (dei non
+   cancellati, altri 13 hanno una PR aperta), 24 fermi da più di 30 giorni. I grossi: `codex/permessi-completi-20261203` (114 commit fuori),
    `claude/iva-liquidazione-completa-20261130` (29),
    `integrazione-acquisti-30-11` (20),
    `codex/arcore-commercial-financial-compat-20261202` (17).
 4. **Cancellare i 139 tag `verify-*`**, scarti dei collaudi automatici,
    conservando i 12 veri (`v1.1.0`–`v1.9.0`, `pre-p2-sprint`,
    `pre-admin-restructure`, `gare-demo-2-collaudo-macos-20261124`).
-5. **Chiudere o rilasciare le 4 PR vecchie** (#37 del 10/09, #86 del 28/10,
-   #87 del 02/11, #149 del 19/11); le altre otto sono di questi giorni.
+5. **Le 4 PR vecchie** (#37 del 10/09, #86 del 28/10, #87 del 02/11, #149 del
+   19/11; le altre otto sono di questi giorni). Controllate il 07/12/2026 e
+   **non chiuse**: ognuna ha 1 o 2 commit che non sono in `main`, quindi il
+   contenuto non è dimostrabilmente già rilasciato e chiuderle butterebbe
+   lavoro. L'unica obsoleta per costruzione è la #37, che voleva portare tutte
+   le edge AI su OpenRouter mentre oggi `claudeProxy` chiama Claude diretto di
+   proposito. Le altre tre sono una decisione di contenuto, non di igiene.
 6. ✅ **Fatto il 07/12/2026** — scheda del repository compilata (descrizione,
    sito, dieci argomenti) e Projects disattivato.
 
 ---
 
-## Blocco C — Indipendenza tecnologica, dimostrata e non dichiarata
+## Blocco C — Indipendenza tecnologica ✅ fatto il 07/12/2026
 
-Due soli residui veri di Lovable nel software, più l'identità del pacchetto.
+Residui di Lovable nel software: erano quattro, non due, e **uno solo era di
+produzione**.
 
-1. `src/pages/Home.tsx:135` e `src/pages/Prezzi.tsx:260` caricano un'immagine da
-   un CDN di preview Lovable (`…lovable.app-…png` su bucket R2): va scaricata in
-   `public/` e il percorso sostituito. È l'unica dipendenza di runtime.
-2. `docs/SETUP.md` dichiara ancora «Progetto Lovable Cloud attivo»: falso, e lo
-   legge il perito. Da riscrivere con la configurazione reale (Supabase +
-   Cloudflare Pages).
-3. **`package.json` si chiama ancora `vite_react_shadcn_ts`, versione `0.0.0`**:
-   è il nome del template di partenza di Lovable. Va messo `edilizia-in-cloud`
-   con la versione che si deposita. È la traccia più visibile che resta, e non
-   ha alcun effetto tecnico.
+1. ✅ `src/pages/Prezzi.tsx:260` dichiarava a Google, nel JSON-LD del prodotto,
+   un'immagine servita da un bucket R2 di preview Lovable: non un'immagine
+   decorativa, l'immagine del prodotto nei risultati di ricerca. Ora punta a
+   `og/eic-prezzi.png`, nostra e già su Cloudflare. **Il piano diceva anche
+   `Home.tsx`: su `origin/main` quel riferimento era già stato tolto**, era la
+   cartella di lavoro a essere indietro su quel file.
+2. ✅ `docs/SETUP.md` dichiarava «Progetto Lovable Cloud attivo» **e** mandava il
+   webhook ElevenLabs al project ref Supabase dismesso `guqgszwelffntrgtsycm`
+   invece di `rsbrguhkodgnqfomrevo`: due informazioni false in un documento che
+   il perito legge. Corretti anche i segreti, che oggi passano dal Vault.
+3. ✅ `package.json` si chiamava `vite_react_shadcn_ts`, versione `0.0.0`, cioè
+   il nome del template di partenza. Ora `edilizia-in-cloud@2026.1.0`, coerente
+   col `softwareVersion` dei dati strutturati, con il nome allineato anche in
+   `bun.lock` — senza quello `bun install --frozen-lockfile` si fermerebbe su
+   nove job del CI.
+4. ✅ Un commento in `PublicChatbotSettings.tsx` diceva «Lovable deploy»: è
+   Cloudflare Pages.
 
-Da **non** toccare, perché sono provenienza o servono ancora: i 3 commenti nel
-codice, la regex di `20280915300000_traffico_sito_solo_sito.sql` che esclude i
-domini di preview dal conteggio del traffico, i ~40 prompt storici in `archive/`
-e `docs/`.
+Da **non** toccare, perché sono provenienza o servono ancora: i due commenti che
+documentano il preflight CORS dell'epoca delle anteprime, la regex di
+`20280915300000_traffico_sito_solo_sito.sql` che esclude i domini di anteprima
+dal conteggio del traffico, i ~40 prompt storici in `archive/` e `docs/`.
 
-**Prova di indipendenza** (è questa che vale, non l'assenza della parola
-«Lovable»): clonare il repository in una cartella vuota, installare le
-dipendenze, costruire e avviare, con i soli segreti presi da `.env.example`.
-Il risultato — comando per comando, con l'esito — diventa `INSTALLATION.md`.
-Qui va messo in conto che la build è impegnativa (`vite build` gira con 8 GB di
-heap e una fase di prerender): va registrato il requisito, non aggirato.
+**Prova di indipendenza** — ed è questa che vale, non l'assenza della parola
+«Lovable». Eseguita, non descritta: clone in una cartella vuota,
+`bun install --frozen-lockfile` (1.239 copie in 4,4 s), build completata
+(12.235 moduli, 1 m 06 s, `dist/` di 534 MB e 6.596 file). Tutto in
+`INSTALLATION.md`.
+
+Trovato provandola, e corretto nel documento: **il requisito di memoria reale
+non è 8 GB.** Il guardiano della build (`scripts/build-memory/bundle.mjs`) ferma
+tutto a 8.192 MiB — lo stesso tetto del builder di Cloudflare, messo lì perché
+un problema di memoria si veda in locale e non a rilascio fatto — e la build
+locale lo ha superato (8.372 MiB), fermandosi da sé. Con
+`BUILD_MAX_RSS_MB=14336` va a termine senza fatica.
 
 ---
 
@@ -275,18 +298,19 @@ Solo quando i blocchi precedenti sono chiusi:
 
 ## Ordine e tempi
 
-| Blocco | Dipende da | Rischio tecnico |
+| Blocco | Stato al 07/12/2026 | Che cosa manca |
 |---|---|---|
-| A — titolarità | nulla, parte subito in parallelo | nessuno |
-| B — pulizia GitHub | nulla | nessuno sul codice |
-| C — indipendenza | B (app disinstallata) | basso, diff di poche righe |
-| D — documentazione | C (la prova di build) | nessuno |
-| E — privato e trasferimento | A (chi è il proprietario) | medio: si rifanno i deploy |
-| F — release depositata | tutti | nessuno |
+| A — titolarità | **aperto** | è carta, non codice: dichiarazione dei due account, licenza proprietaria, elenco dei moduli da confermare col consulente |
+| B — pulizia GitHub | **quasi chiuso** | fatti rami, tag, scheda, revoca Lovable. Restano i 99 rami da decidere e le 4 PR vecchie |
+| C — indipendenza | ✅ **chiuso** | — |
+| D — documentazione | ✅ **chiuso** | all'SBOM vanno aggiunte le dipendenze non npm (Blocco F) |
+| E — privato e trasferimento | **fermo su una decisione** | quale delle tre strade per i minuti Actions; poi organizzazione e trasferimento |
+| F — release depositata | **da fare** | dipende da A ed E |
 
-A e B si possono fare in parallelo: il primo è carta, il secondo è GitHub. C e D
-sono un ramo solo, piccolo e verificabile. E è l'unico momento delicato, perché
-toccare l'URL del repository significa rifare Cloudflare e Supabase.
+A è l'unico blocco che non dipende da nessuno e non è ancora partito: è anche
+quello che decide i tempi, perché il deposito non si fa senza la titolarità
+scritta. E è l'unico momento tecnicamente delicato, perché toccare l'URL del
+repository significa rifare Cloudflare e Supabase.
 
 Fuori dal piano, da rimandare a dopo il conferimento: la rimozione di dipendenze
 npm, import e codice morto. Su 11.855 file in `src/` e 8.033 in `supabase/`, con
