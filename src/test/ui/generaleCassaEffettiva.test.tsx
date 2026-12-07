@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CassaScadenze } from "@/components/orders/generali/piano/CassaScadenze";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 const m = vi.hoisted(() => ({ incompleta: false }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useCassaOperazione", () => ({
   useCassaOperazione: () => ({
     registrati: [
@@ -106,4 +107,17 @@ it("apre gli attesi dal collegamento e torna alle priorità", () => {
   expect(screen.getByRole("button", { name: "Ancora attesi" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Priorità di cassa" }));
   expect(onPriorita).toHaveBeenCalledOnce();
+});
+
+it("le tabelle per mese hanno le colonne a scelta e si ordinano col clic sulla testa", () => {
+  render(<CassaScadenze riepilogo={{ generale: { id: "g" }, permessi: { margini: true } } as RiepilogoGenerale} />);
+  const tabella = screen.getByRole("table", { name: "Movimenti di cassa per mese" });
+  const teste = within(tabella).getAllByRole("columnheader").map((th) => th.textContent);
+  expect(teste).toEqual(["Mese", "Incassato", "Pagato", "Flusso del mese", "Flusso cumulato"]);
+  const flusso = within(tabella).getByRole("button", { name: "Flusso del mese" });
+  fireEvent.click(flusso);
+  expect(flusso.closest("th")).toHaveAttribute("aria-sort", "ascending");
+  // Una per la cassa e una per il calendario delle fonti.
+  expect(screen.getAllByRole("button", { name: "Colonne" })).toHaveLength(2);
+  expect(screen.getByRole("table", { name: "Movimenti delle fonti per mese" })).toHaveTextContent("500,00");
 });

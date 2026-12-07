@@ -1,5 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Landmark, Wallet } from "lucide-react";
 import {
   Bar,
@@ -32,6 +32,76 @@ import { euro, nomeMese } from "./formato";
 import { dayKey } from "@/lib/finance/forecastLedger";
 import "./cassa-andamento.css";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
+import { ordinaPer, prossimoOrdinamento, type Ordinamento } from "@/lib/tabelle/ordinamento";
+
+interface ColonnaMese<T> {
+  chiave: string;
+  titolo: string;
+  valore: (r: T) => number;
+  /** Di serie si scrive l'importo; qui si cambia (il cumulato in rosso sotto zero). */
+  cella?: (r: T) => ReactNode;
+  spenta?: boolean;
+}
+
+/**
+ * Una tabella mese per mese della cassa, con le colonne a scelta e l'ordinamento col clic sulla
+ * testa (07/12/2026, richiesta di Florin: «fai lo stesso anche nelle scadenze di cassa», come nel
+ * piano economico). «Mese» resta sempre; senza ordinamento i mesi vanno in fila come prima.
+ */
+function TabellaMesi<T>({ nome, etichetta, righe, mese, colonne }: {
+  nome: string;
+  etichetta: string;
+  righe: T[];
+  mese: (r: T) => string;
+  colonne: ColonnaMese<T>[];
+}) {
+  const t = useT();
+  const firma = colonne.map((c) => `${c.chiave}:${c.titolo}:${c.spenta ? 1 : 0}`).join("|");
+  const forma = useMemo<ColonnaTabella[]>(() => [
+    { chiave: "mese", etichetta: t("Mese"), fissa: true, ancorata: "inizio" },
+    ...colonne.map((c) => ({ chiave: c.chiave, etichetta: c.titolo, spentaDiSerie: c.spenta })),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [firma, t]);
+  const scelta = useColonneTabella(`cassa_${nome}`, forma);
+  const [ordinamento, setOrdinamento] = useState<Ordinamento | null>(null);
+  const perChiave = new Map(colonne.map((c) => [c.chiave, c]));
+  const visibili = scelta.colonne.filter((c) => c.chiave !== "mese").map((c) => perChiave.get(c.chiave)).filter((c): c is ColonnaMese<T> => !!c);
+  const ordinate = ordinaPer(righe, ordinamento, (r, k) => (k === "mese" ? mese(r) : perChiave.get(k)?.valore(r)));
+  const ordina = (k: string) => setOrdinamento((o) => prossimoOrdinamento(o, k));
+  return (
+    <>
+      <div className="flex justify-end px-3 pb-1.5 max-sm:hidden">
+        <SceltaColonne colonne={scelta} />
+      </div>
+      <div className="generale-cash-table">
+        <table aria-label={etichetta}>
+          <thead>
+            <tr>
+              <TestaOrdinabile chiave="mese" etichetta={t("Mese")} ordinamento={ordinamento} onOrdina={ordina} />
+              {visibili.map((c) => (
+                <TestaOrdinabile key={c.chiave} chiave={c.chiave} etichetta={c.titolo} destra ordinamento={ordinamento} onOrdina={ordina} />
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ordinate.map((r) => (
+              <tr key={mese(r)}>
+                <th scope="row">{nomeMese(mese(r))}</th>
+                {visibili.map((c) => (
+                  <td key={c.chiave}>{c.cella ? c.cella(r) : formatCurrency(c.valore(r))}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
 
 export function CassaScadenze({
   riepilogo,
@@ -303,38 +373,19 @@ export function CassaScadenze({
             {t("Nessun mese nel periodo selezionato.")}
           </p>
         )}
-        <div className="generale-cash-table">
-          <table aria-label={t("Movimenti di cassa per mese")}>
-            <thead>
-              <tr>
-                {[
-                  t("Mese"),
-                  base === "registrati" ? t("Incassato") : t("Incassi attesi"),
-                  base === "registrati" ? t("Pagato") : t("Uscite attese"),
-                  t("Flusso del mese"),
-                  t("Flusso cumulato"),
-                ].map((x) => (
-                  <th key={x}>{x}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {punti.map((p) => (
-                <tr key={p.mese}>
-                  <th scope="row">{nomeMese(p.mese)}</th>
-                  <td>{formatCurrency(p.entrate)}</td>
-                  <td>{formatCurrency(p.pagamenti)}</td>
-                  <td>{formatCurrency(p.netto)}</td>
-                  <td
-                    className={p.cumulato < 0 ? "text-destructive" : undefined}
-                  >
-                    {formatCurrency(p.cumulato)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TabellaMesi
+          nome="movimenti_mese"
+          etichetta={t("Movimenti di cassa per mese")}
+          righe={punti}
+          mese={(p) => p.mese}
+          colonne={[
+            { chiave: "entrate", titolo: base === "registrati" ? t("Incassato") : t("Incassi attesi"), valore: (p) => p.entrate },
+            { chiave: "uscite", titolo: base === "registrati" ? t("Pagato") : t("Uscite attese"), valore: (p) => p.pagamenti },
+            { chiave: "netto", titolo: t("Flusso del mese"), valore: (p) => p.netto },
+            { chiave: "cumulato", titolo: t("Flusso cumulato"), valore: (p) => p.cumulato,
+              cella: (p) => <span className={p.cumulato < 0 ? "text-destructive" : undefined}>{formatCurrency(p.cumulato)}</span> },
+          ]}
+        />
         <footer className="generale-panel-footer">
           <span>
             {t("Importi con IVA: non si confrontano coi costi del piano, che sono senza.")}
@@ -394,42 +445,20 @@ export function CassaScadenze({
         </div>
         <details className="generale-cash-funding-detail generale-freccia-apribile">
           <summary>{t("Calendario delle fonti")}</summary>
-          <div className="generale-cash-table">
-            <table aria-label={t("Movimenti delle fonti per mese")}>
-              <thead>
-                <tr>
-                  {[
-                    t("Mese"),
-                    t("Versato"),
-                    t("Rimborsato"),
-                    t("Oneri e utili"),
-                    t("Capitale atteso"),
-                    t("Rimborsi attesi"),
-                    t("Oneri e utili attesi"),
-                  ].map((x) => (
-                    <th key={x}>{x}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {c.righe.map((m) => (
-                  <tr key={m.mese}>
-                    <th scope="row">{nomeMese(m.mese)}</th>
-                    {[
-                      m.versato,
-                      m.rimborsato,
-                      m.oneriFinanziari,
-                      m.capitaleAtteso,
-                      m.rimborsiAttesi,
-                      m.finanziariAttesi,
-                    ].map((n, i) => (
-                      <td key={i}>{formatCurrency(n / 100)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <TabellaMesi
+            nome="fonti_mese"
+            etichetta={t("Movimenti delle fonti per mese")}
+            righe={c.righe}
+            mese={(m) => m.mese}
+            colonne={[
+              { chiave: "versato", titolo: t("Versato"), valore: (m) => m.versato / 100 },
+              { chiave: "rimborsato", titolo: t("Rimborsato"), valore: (m) => m.rimborsato / 100 },
+              { chiave: "oneri", titolo: t("Oneri e utili"), valore: (m) => m.oneriFinanziari / 100 },
+              { chiave: "capitale_atteso", titolo: t("Capitale atteso"), valore: (m) => m.capitaleAtteso / 100 },
+              { chiave: "rimborsi_attesi", titolo: t("Rimborsi attesi"), valore: (m) => m.rimborsiAttesi / 100 },
+              { chiave: "oneri_attesi", titolo: t("Oneri e utili attesi"), valore: (m) => m.finanziariAttesi / 100 },
+            ]}
+          />
         </details>
         <footer className="generale-panel-footer">
           <span>
