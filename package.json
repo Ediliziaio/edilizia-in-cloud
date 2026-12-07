@@ -1,7 +1,7 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "edilizia-in-cloud",
   "private": true,
-  "version": "0.0.0",
+  "version": "2026.1.0",
   "type": "module",
   "scripts": {
     "centralino:assistenza-local": "node --env-file-if-exists=.env.fish.local dev/fish-assistance/server.mjs",

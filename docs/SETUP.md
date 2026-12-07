@@ -2,14 +2,14 @@
 
 ## Prerequisiti
 
-1. Progetto Lovable Cloud attivo
+1. Progetto Supabase dell'app (`rsbrguhkodgnqfomrevo`), con accesso ai secret
 2. Account ElevenLabs con API key
 
 ## Configurazione
 
 ### 1. API Key ElevenLabs
 
-Vai su **Impostazioni Piattaforma** (`/azienda/marketing/agente-ai/impostazioni`) e inserisci la API key ElevenLabs. La chiave viene salvata in modo sicuro nella tabella `platform_settings` e utilizzata da tutte le Edge Function.
+Vai su **Impostazioni Piattaforma** (`/azienda/marketing/agente-ai/impostazioni`) e inserisci la API key ElevenLabs. La chiave finisce nel Vault (`platform_settings.elevenlabs_api_key`): un trigger la sposta a ogni scrittura e nella tabella resta la riga vuota. Le Edge Function la leggono con `getPlatformSetting` / `impostazione_piattaforma()`, mai con una select sulla tabella.
 
 In alternativa, puoi configurarla come secret Supabase:
 - Nome: `ELEVENLABS_API_KEY`
@@ -20,11 +20,11 @@ In alternativa, puoi configurarla come secret Supabase:
 1. Vai su [ElevenLabs Dashboard → Agents](https://elevenlabs.io/app/conversational-ai)
 2. Per ogni agente, configura il webhook URL:
    ```
-   https://guqgszwelffntrgtsycm.supabase.co/functions/v1/elevenlabs-webhook
+   https://rsbrguhkodgnqfomrevo.supabase.co/functions/v1/elevenlabs-webhook
    ```
 3. (Opzionale) Configura il secret HMAC per la verifica delle firme:
    - Su ElevenLabs: copia il webhook secret
-   - Su Lovable Cloud: aggiungi il secret `ELEVENLABS_WEBHOOK_SECRET`
+   - Su Supabase: aggiungi il secret `ELEVENLABS_WEBHOOK_SECRET` alla funzione
 
 ### 3. Crediti
 

@@ -135,7 +135,7 @@ export function PublicChatbotSettings() {
     toast.success(`${label} copiato`);
   };
 
-  // L'embed.js è servito dallo stesso dominio dell'app EiC (Lovable deploy).
+  // L'embed.js è servito dallo stesso dominio dell'app EiC (Cloudflare Pages).
   // Si auto-deriva l'host dalla src dello script in runtime.
   const appHost =
     typeof window !== "undefined"
