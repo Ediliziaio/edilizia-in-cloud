@@ -534,6 +534,30 @@ transazione annullata impersonando il titolare):
 - *Test della lettura OCR*: il controllo doppioni senza P.IVA (L0) chiama una rpc che il finto
   database del test non aveva: 500 invece di 200. Aggiunta al finto database.
 
+**Simulazione su tutte le bolle aperte vere (07/12/2026, pomeriggio).** Il codice dell'app
+(`pianoBolla`) sulle 319 bolle aperte senza OdA di 8 aziende (837 righe), poi quello che l'app
+manderebbe, inviato al server vero azienda per azienda, impersonando un utente autorizzato, in
+transazioni annullate. Trovato e corretto:
+- *Note dell'autista contate come righe da guardare*: 90 delle 95 righe «manca la quantità» erano
+  note («materiale caricato da…», «.», «commessa n. …»), senza quantità, unità né codice. Ora si
+  segnala solo la riga che ha unità o codice.
+- *Bolla per il magazzino senza magazzino*: se l'azienda ne ha uno solo è quello (19 bolle); se non
+  ne ha nessuno (2 aziende) il motivo lo dice: «l'azienda non ha un magazzino: crealo, o manda la
+  bolla al cantiere».
+- *Commessa nel cestino*: l'app proponeva la bolla, il server la rifiutava («Scegli una commessa
+  attiva»). Ora la bolla si ferma prima, col motivo.
+- *Materiali doppi in commessa fra bolle diverse*: la proposta evita i doppioni dentro una bolla, non
+  fra bolle: 11 gruppi doppi nella simulazione. Migrazione `20290820210000` (gemella di
+  `20290820200000`): «crea materiale» riusa il materiale nato da un'altra bolla, stessa commessa,
+  stessa unità, stesso codice o nome. Riprovata: 66 bolle su 66 confermate, 0 doppi, nessun
+  materiale ricevuto oltre la quantità. **Applicata in produzione il 07/12/2026**: tre bolle di calcestruzzo
+  sulla stessa commessa → un materiale, 10 + 10 + 8 = 28 mc. Corregge anche il messaggio del codice
+  già usato, che ora nomina gli articoli a numeri di serie.
+Esiti invariati e giusti: 0 doppi in magazzino, reso oltre la consegna rifiutato, barcode riconosciuto,
+utente senza permessi respinto, utente col solo «Magazzino» accettato.
+Da decidere: con più magazzini lo stesso codice non può stare in due magazzini (indice unico per
+azienda su `internal_code`): oggi nessuno lo usa (i secondi magazzini sono vuoti).
+
 **Resta per L1:**
 - decisione §10.1 sull'arretrato (confermarlo in blocco o chiuderlo senza giacenza);
 - *verifica dal vivo* dopo la pubblicazione: righe da confermare per azienda, prima e dopo.
