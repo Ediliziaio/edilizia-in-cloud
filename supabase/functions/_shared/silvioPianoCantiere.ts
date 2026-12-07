@@ -148,6 +148,16 @@ export async function silvioApplicaPiano(args: Record<string, unknown>, ctx: Ctx
   }
   const esito = (data ?? {}) as { fasi_aggiornate?: number; persone_assegnate?: number; sottofasi_spostate?: number; fine_precedente?: string | null; fine?: string | null };
   const fineCambiata = esito.fine && esito.fine !== esito.fine_precedente;
+  // Già applicato (es. «procedi» ripetuto): niente da cambiare, niente di nuovo nello storico.
+  if (!esito.fasi_aggiornate && !esito.sottofasi_spostate && !esito.persone_assegnate && !fineCambiata) {
+    return {
+      applicato: false,
+      gia_applicato: true,
+      commessa: trovata.order_code,
+      fine_lavori: esito.fine ?? null,
+      nota: `Il piano di ${trovata.order_code} era già applicato: date delle fasi e persone sono già quelle del piano, non ho cambiato niente.`,
+    };
+  }
   return {
     applicato: true,
     commessa: trovata.order_code,
