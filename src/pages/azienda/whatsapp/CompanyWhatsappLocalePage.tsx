@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { Activity, Bot, CalendarClock, Loader2, MessageCircle, Smartphone } from "lucide-react";
+import { Activity, Bot, CalendarClock, Loader2, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
@@ -8,6 +8,7 @@ import CompanyWhatsappLocaleInbox from "@/components/whatsapp-locale/CompanyWhat
 import { CompanyWhatsappLocaleQueue } from "@/components/whatsapp-locale/CompanyWhatsappLocaleQueue";
 import OperationalControlPage from "./OperationalControlPage";
 import AutomazioniBotPage from "./AutomazioniBotPage";
+import AttivitaAiWhatsApp from "@/components/whatsapp/AttivitaAiWhatsApp";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +56,9 @@ function CompanyWhatsappLocaleWorkspace(
       : []),
     ...(numbersAllowed
       ? [{ id: "automazioni", label: "Automazioni", icon: Bot }]
+      : []),
+    ...(inboxAllowed
+      ? [{ id: "attivita", label: "Attività AI", icon: Sparkles }]
       : []),
     ...(queueAllowed
       ? [{ id: "invii", label: "Invii programmati", icon: CalendarClock }]
@@ -195,6 +199,8 @@ function CompanyWhatsappLocaleWorkspace(
             canSend={canSend}
           />
         )
+        : tab === "attivita"
+        ? <AttivitaAiWhatsApp />
         : tab === "regia" || tab === "automazioni"
         ? (
           haOperativo
