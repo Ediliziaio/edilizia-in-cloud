@@ -1277,6 +1277,23 @@ Deno.serve(async (req) => {
       // Il cantiere scelto viene dall'elenco congelato nella conferma, mai dal testo libero.
       const parametri = cantiereScelto ? { ...pending.parametri!, order_id: cantiereScelto } : pending.parametri!;
       validateToolArguments(tool.parameters, parametri);
+      // Cantiere non suo, ammesso dalla regola dell'azienda: il Sì lo aggiunge alla squadra (07/12/2026).
+      if (pending.autoassegna && parametri.order_id === pending.autoassegna && toolCtx.user_id) {
+        const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+        const giorno = typeof parametri.data_lavoro === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parametri.data_lavoro) &&
+          parametri.data_lavoro <= oggi ? parametri.data_lavoro : oggi;
+        const { data: aggiunta, error: erroreAggiunta } = await supabase.rpc("campo_autoassegna_cantiere", {
+          p_company_id: msg.company_id, p_order_id: pending.autoassegna, p_user_id: toolCtx.user_id, p_giorno: giorno, p_fonte: "whatsapp",
+        });
+        const esitoAggiunta = (aggiunta as { esito?: string } | null)?.esito;
+        if (erroreAggiunta || (esitoAggiunta !== "aggiunto" && esitoAggiunta !== "gia_assegnato")) {
+          await sessionState.consume();
+          await sendReply(msg, esitoAggiunta === "solo_capi"
+            ? "Nella tua azienda solo i capisquadra possono aggiungersi da soli a un cantiere. Chiedi al capo o all’ufficio."
+            : "Non sono riuscito ad aggiungerti a quel cantiere. Chiedi all’ufficio di metterti in squadra, poi rimandami il messaggio.");
+          return termina("processed");
+        }
+      }
       if (parametri.order_id && tool.name !== "crea_rapportino") await requireSiteAccess(toolCtx, String(parametri.order_id));
       if (!await sessionState.consume()) throw new Error("confirmation_already_consumed");
       const contestoConfermato = {

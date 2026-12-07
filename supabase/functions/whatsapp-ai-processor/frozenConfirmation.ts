@@ -7,6 +7,7 @@ import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
 import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { cantiereFuoriSquadraUnico, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { elencoPersoneRapportino } from "./sceltaPersonaRapportino.ts";
 import { isEdileDraftModel, validEdileReview } from "../_shared/edileQuoteDraft.ts";
@@ -122,6 +123,7 @@ function riepilogoOperativo(action: string, args: Record<string, unknown>, voci:
       ...(args.urgenza ? [urgenze[String(args.urgenza)] ?? testo(args.urgenza, 20)] : [])];
   }
   if (action === "segna_fase") return [`Fase: ${testo(args.fase, 80)} → completata`];
+  if (action === "aggiungimi_al_cantiere") return [`Ti aggiungo alla squadra del cantiere ${testo(args.cantiere, 140) || "indicato"} ${args.giorno === "ieri" ? "per ieri" : "per oggi"}.`, "L’ufficio viene avvisato."];
   if (action === "assegna_fattura") return [testo(args.fattura, 300)];
   if (action === "registra_presenza") {
     const tipi: Record<string, string> = { entrata: "Entrata", uscita: "Uscita", inizio_pausa: "Inizio pausa", fine_pausa: "Fine pausa" };
@@ -243,12 +245,19 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     quoteReview = data;
   }
   if (action === "carica_ddt") delete args.media_url;
+  if (action === "aggiungimi_al_cantiere" && typeof args.cantiere_id === "string") {
+    const { data } = await ctx.supabase.from("orders").select("order_code, client_name, description, indirizzo_lavori")
+      .eq("company_id", ctx.company_id).eq("id", args.cantiere_id).is("deleted_at", null).maybeSingle();
+    if (!data) throw new ConfirmationReviewError("cantiere_non_trovato", "Non trovo quel cantiere: chiedi l'indirizzo, il cliente o il codice.");
+    args.cantiere = etichettaCommessa(data);
+  }
   if (action === "carica_scontrino" && ctx.kind === "operaio" && args.pagato_da !== "operaio" && args.pagato_da !== "azienda") {
     throw new ConfirmationReviewError("pagato_da_mancante", "Prima chiedi all'operaio chi l'ha pagato: lui (gli va rimborsato) o l'azienda (carta o conto).");
   }
   let siteName: string | undefined;
   let cantieri: CantiereDaScegliere[] | undefined;
   let motivoCantiere: string | null = null;
+  let autoassegna: string | null = null;
   // La fattura: descritta dal database, e la commessa cercata fra tutte quelle
   // dell'azienda, anche chiuse (una fattura arriva spesso a lavori finiti).
   if (action === "assegna_fattura") {
@@ -278,15 +287,25 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
         : undefined,
     }, now);
     cantieri = scelta.candidati.slice(0, MAX_CANTIERI_IN_ELENCO).map(({ id, titolo, dettaglio }) => ({ id, titolo, dettaglio }));
-    if (scelta.proposto) {
+    // Cantiere nominato ma non suo (07/12/2026): se l'azienda lo permette, quello e solo quello,
+    // con il Sì che aggiunge la persona alla squadra per quel giorno.
+    const fuori = ctx.kind === "operaio" && str(hint) && scelta.proposto?.motivo !== "come mi hai scritto"
+      ? await cantiereFuoriSquadraUnico(ctx, String(hint), cantieri.map((c) => c.id)) : null;
+    if (fuori) {
+      args.order_id = fuori.id;
+      autoassegna = fuori.id;
+      motivoCantiere = "non sei in squadra: col Sì ti aggiungo e avviso l'ufficio";
+      cantieri = [{ id: fuori.id, titolo: fuori.titolo, dettaglio: fuori.dettaglio }];
+    } else if (scelta.proposto) {
       args.order_id = scelta.proposto.id;
       motivoCantiere = scelta.proposto.motivo;
       if (!cantieri.some((c) => c.id === scelta.proposto!.id)) {
         cantieri = [{ id: scelta.proposto.id, titolo: scelta.proposto.titolo, dettaglio: scelta.proposto.dettaglio }, ...cantieri].slice(0, MAX_CANTIERI_IN_ELENCO);
       }
     } else if (cantieri.length === 0 && (action !== "carica_scontrino" || ctx.kind === "operaio")) {
-      throw new ConfirmationReviewError("site_missing",
-        "Non risulti su nessun cantiere aperto, quindi non so dove metterlo. Chiedi all'ufficio di aggiungerti alla squadra della commessa, poi rimandami il messaggio.");
+      throw new ConfirmationReviewError("site_missing", await permessoAutoassegnazione(ctx) === "si"
+        ? "Non risulti su nessun cantiere aperto. Dimmi in quale cantiere sei (indirizzo, cliente o codice) e ti aggiungo alla squadra."
+        : "Non risulti su nessun cantiere aperto, quindi non so dove metterlo. Chiedi all'ufficio di aggiungerti alla squadra della commessa, poi rimandami il messaggio.");
     }
     if (args.order_id || cantieri.length > 0) {
       delete args.cantiere_hint;
@@ -341,14 +360,14 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     }
   }
   if (args.order_id) {
-    if (action !== "crea_rapportino" || !ctx.user_id) await requireSiteAccess(ctx, String(args.order_id));
+    if (!autoassegna && (action !== "crea_rapportino" || !ctx.user_id)) await requireSiteAccess(ctx, String(args.order_id));
     const { data, error } = await ctx.supabase.from("orders").select("id, description, order_code, client_name, indirizzo_lavori")
       .eq("id", args.order_id).eq("company_id", ctx.company_id).maybeSingle();
     if (error || !data) throw new Error("Cantiere non disponibile per la conferma.");
     const nome = data.client_name || data.description || data.order_code || "Cantiere";
     const codice = data.order_code && data.order_code !== nome ? ` · ${data.order_code}` : "";
     siteName = action === "crea_rapportino"
-      ? testo(data.order_code, 80) || testo(nome, 80)
+      ? (testo(data.order_code, 80) || testo(nome, 80)) + (autoassegna ? ` (${motivoCantiere})` : "")
       : [nome, data.indirizzo_lavori].filter(Boolean).join(" — ") + codice + (motivoCantiere ? ` (${motivoCantiere})` : "");
   }
   // Approvazioni: il titolare deve vedere l'OGGETTO della segnalazione, non il
@@ -371,6 +390,7 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     payload_hash: await confirmationHash(action, args, media, cantieri, rapportino),
     ...(cantieri ? { cantieri } : {}),
     ...(rapportino ? { rapportino } : {}),
+    ...(autoassegna ? { autoassegna } : {}),
   };
   if (rapportino?.scelta) return { pending, interactive: elencoPersoneRapportino(pending) };
   // La conferma di un rapportino segue la scelta del cantiere.

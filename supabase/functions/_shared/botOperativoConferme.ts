@@ -24,6 +24,8 @@ export interface ConfermaAttesa {
   /** L'elenco dei cantieri è già stato mostrato: «2» vuol dire il secondo. */
   lista_mostrata?: boolean;
   rapportino?: PersoneRapportinoAttesa;
+  /** Cantiere su cui la persona non è in squadra: col Sì si aggiunge per quel giorno (07/12/2026). */
+  autoassegna?: string;
 }
 
 export interface OpzionePersonaRapportino {

@@ -14,6 +14,7 @@
 // Senza `signals` il comportamento è identico alla versione MP02 (zero regressioni
 // per rapportino/foto/segnalazione/imposta_cantiere_corrente).
 
+import { propostaFuoriSquadra } from "./cantiereFuoriSquadra.ts";
 import type { ToolCtx } from "./types.ts";
 import { assignedSiteIds } from "./siteAccess.ts";
 import { commessaAperta, commesseAperte } from "./cantieriAperti.ts";
@@ -295,7 +296,8 @@ export async function resolveCantiere(
       };
     }
     return { cantiere_id: null, cantiere_nome: null, source: "ask",
-      ask_user: "Non trovo un cantiere accessibile con quel nome. Indica il codice esatto o chiedi all’ufficio l’assegnazione." };
+      ask_user: (assigned ? await propostaFuoriSquadra(ctx, hint).catch((): null => null) : null) ??
+        "Non trovo un cantiere accessibile con quel nome. Indica il codice esatto o chiedi all’ufficio l’assegnazione." };
   }
 
   // Regola 2 — un solo cantiere attivo oggi
@@ -333,7 +335,7 @@ export async function resolveCantiere(
   return {
     cantiere_id: null,
     cantiere_nome: null,
-    ask_user:
+    ask_user: (assigned ? await propostaFuoriSquadra(ctx, undefined).catch((): null => null) : null) ??
       "Non hai cantieri attivi oggi. Contatta il titolare se è un errore.",
     source: "none",
   };
