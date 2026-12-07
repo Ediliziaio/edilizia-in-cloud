@@ -115,3 +115,15 @@ describe("righe di materiale scritte come le dice una persona", async () => {
     expect(testo).not.toContain("pz");
   });
 });
+
+describe("giorni ammessi per il rapportino, detti prima della conferma", async () => {
+  const { controllaGiorniRapportino } = await import("../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation");
+  const adesso = new Date("2026-12-07T20:00:00Z");
+  it("oggi e ieri passano, l'altro ieri no se l'azienda dice un giorno", () => {
+    expect(() => controllaGiorniRapportino("2026-12-07", 1, adesso)).not.toThrow();
+    expect(() => controllaGiorniRapportino("2026-12-06", 1, adesso)).not.toThrow();
+    expect(() => controllaGiorniRapportino("2026-12-05", 1, adesso)).toThrow("oggi o per ieri. Per il 05/12/2026");
+    expect(() => controllaGiorniRapportino("2026-12-08", 7, adesso)).toThrow();
+    expect(() => controllaGiorniRapportino("2026-12-06", 0, adesso)).toThrow("solo per oggi");
+  });
+});

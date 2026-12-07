@@ -244,6 +244,18 @@ async function hintDelCantiereDescritto(ctx: ToolCtx, hint: string): Promise<boo
   return trovati.some((c) => [c.order_code, c.client_name, c.description].some((v) => !!v && (v.toLowerCase().includes(h) || h.includes(v.toLowerCase()))));
 }
 
+/** Stesso limite che crea_rapportino applica al Sì (07/12/2026): meglio dirlo prima della conferma. */
+export function controllaGiorniRapportino(data: string, giorniIndietro: number, now: Date): void {
+  if (!Number.isFinite(giorniIndietro)) return;
+  const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
+  const primo = new Date(`${oggi}T12:00:00Z`);
+  primo.setUTCDate(primo.getUTCDate() - giorniIndietro);
+  if (data <= oggi && data >= primo.toISOString().slice(0, 10)) return;
+  throw new Error(giorniIndietro === 0
+    ? "Nella tua azienda il rapportino si manda solo per oggi. Per un altro giorno chiedi all’ufficio."
+    : `Nella tua azienda il rapportino si manda per oggi o per ${giorniIndietro === 1 ? "ieri" : `gli ultimi ${giorniIndietro} giorni`}. Per il ${dataIt(data)} chiedi all’ufficio.`);
+}
+
 export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Record<string, unknown>, sourceMessageId: string, now = new Date()) {
   const args = JSON.parse(canonicalJson(input)) as Record<string, unknown>;
   if (action === "crea_attivita_ufficio") {
@@ -401,18 +413,16 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
       if (autoassegna && persone?.length) {
         throw new Error("Non sei in squadra su questo cantiere: posso registrare solo le tue ore. Quelle degli altri le aggiunge l’ufficio o il capocantiere.");
       }
+      // Fuori squadra il contesto si verifica solo al Sì: il limite dei giorni si legge qui, così il Sì
+      // non aggiunge la persona a un cantiere per un giorno che poi il rapportino rifiuta.
+      if (autoassegna) {
+        const { data: regole } = await ctx.supabase.from("campo_regole_azienda")
+          .select("giorni_indietro_rapportino").eq("company_id", ctx.company_id).maybeSingle();
+        controllaGiorniRapportino(data, Number((regole as { giorni_indietro_rapportino?: number } | null)?.giorni_indietro_rapportino ?? 1), now);
+      }
       if (args.order_id && !autoassegna) {
         const verificate = await verificaContestoRapportino(ctx, String(args.order_id), data, persone);
-        // Stesso limite che crea_rapportino applica al Sì (07/12/2026): prima la conferma si mostrava
-        // e il Sì rispondeva «data non consentita». Meglio dirlo subito, con i giorni ammessi.
-        const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
-        const primo = new Date(`${oggi}T12:00:00Z`);
-        primo.setUTCDate(primo.getUTCDate() - (Number.isFinite(verificate.giorniIndietro) ? verificate.giorniIndietro : 0));
-        if (Number.isFinite(verificate.giorniIndietro) && (data > oggi || data < primo.toISOString().slice(0, 10))) {
-          throw new Error(verificate.giorniIndietro === 0
-            ? "Nella tua azienda il rapportino si manda solo per oggi. Per un altro giorno chiedi all’ufficio."
-            : `Nella tua azienda il rapportino si manda per oggi o per ${verificate.giorniIndietro === 1 ? "ieri" : `gli ultimi ${verificate.giorniIndietro} giorni`}. Per il ${dataIt(data)} chiedi all’ufficio.`);
-        }
+        controllaGiorniRapportino(data, verificate.giorniIndietro, now);
         if (verificate.presenze?.length) {
           anteprimaPersone = verificate.presenze.map((p, i) => ({ nome: verificate.nomiPerRiepilogo?.[i] ?? p.nome, ore: p.ore }));
           rapportino = { identificativi: verificate.presenze.map(p => p.employee_id), nomi: anteprimaPersone.map(p => p.nome) };
