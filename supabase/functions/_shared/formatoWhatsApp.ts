@@ -7,9 +7,37 @@
  * (primo messaggio vero del bot operativo al titolare di Demo Azienda 2).
  */
 
+const cella = (riga: string) => riga.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+const eSeparatore = (riga: string) => /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(riga.trim());
+
+/**
+ * Le tabelle Markdown su WhatsApp escono come righe piene di barre (piano del
+ * cantiere, 07/12/2026). Ogni riga diventa un punto: la prima colonna in testa,
+ * le altre «Titolo: valore» separate da « · ».
+ */
+function tabelleInElenchi(testo: string): string {
+  const righe = testo.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < righe.length; i++) {
+    if (righe[i].trim().startsWith("|") && i + 1 < righe.length && eSeparatore(righe[i + 1])) {
+      const titoli = cella(righe[i]);
+      i += 2;
+      for (; i < righe.length && righe[i].trim().startsWith("|"); i++) {
+        const valori = cella(righe[i]);
+        const altre = valori.slice(1).map((v, k) => (v && titoli[k + 1] ? `${titoli[k + 1]}: ${v}` : v)).filter(Boolean);
+        out.push(`• ${valori[0] ?? ""}${altre.length ? ` — ${altre.join(" · ")}` : ""}`);
+      }
+      i--;
+      continue;
+    }
+    out.push(righe[i]);
+  }
+  return out.join("\n");
+}
+
 /** Converte il Markdown del modello nella formattazione di WhatsApp. */
 export function formatoWhatsApp(testo: string): string {
-  return testo
+  return tabelleInElenchi(testo)
     // Titoli «# …»: una riga in grassetto WhatsApp (senza eventuali ** dentro).
     .replace(/^#{1,6}[ \t]+(.+?)[ \t]*$/gm, (_m, t: string) => `*${t.replace(/\*+/g, "").trim()}*`)
     // **grassetto** e __corsivo__ del Markdown → *grassetto* e _corsivo_.

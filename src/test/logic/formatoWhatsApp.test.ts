@@ -54,3 +54,14 @@ describe("calendario col cambio d'ora", () => {
     expect(cal).toMatch(/oggi dom 25\/10 = 2026-10-25; domani lun 26\/10 = 2026-10-26/);
   });
 });
+
+describe("tabelle Markdown (piano del cantiere, 07/12/2026)", () => {
+  it("ogni riga diventa un punto leggibile, niente barre", () => {
+    const t = formatoWhatsApp("*Piano ORD-2026-001*:\n\n| Fase | Dal | Al | Ore | Chi |\n|------|-----|----|----|-----|\n| Massetti | 7/12 | 7/12 | 2,3 | Marco Verdi ✓ |\n| Pavimenti | 9/12 | 11/12 | 5,7 | Marco Verdi ✓ |\n\nApplico il piano?");
+    expect(t).toBe("*Piano ORD-2026-001*:\n\n• Massetti — Dal: 7/12 · Al: 7/12 · Ore: 2,3 · Chi: Marco Verdi ✓\n• Pavimenti — Dal: 9/12 · Al: 11/12 · Ore: 5,7 · Chi: Marco Verdi ✓\n\nApplico il piano?");
+    expect(t).not.toMatch(/\|/);
+  });
+  it("una barra in una frase normale resta com'è", () => {
+    expect(formatoWhatsApp("Scegli A | B")).toBe("Scegli A | B");
+  });
+});

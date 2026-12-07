@@ -54,3 +54,71 @@ export async function pianoGiaMostrato(
   }
   return false;
 }
+
+/**
+ * «Ok procedi» (o un «sì» semplice) subito dopo il piano: si applica SENZA il
+ * modello (07/12/2026). Prova simulata: col piano di ORD-2026-001 appena
+ * mostrato, il modello ha ripreso la richiesta precedente («attività per
+ * Giulia»), ha chiesto la conferma con lo strumento sbagliato e il piano non è
+ * stato applicato. Qui la strada è fissa, e non costa AI.
+ */
+const SI_SEMPLICE = /^(?:s[iì]|ok|okay|va bene|certo|d'accordo|perfetto)[\s.!]*$/i;
+
+export function eViaLiberaBreve(testo: string | null | undefined): boolean {
+  const t = String(testo ?? "").trim();
+  if (!t || t.length > 60) return false;
+  return SI_SEMPLICE.test(t) || eViaLibera(t);
+}
+
+/** Gli argomenti del piano da applicare, se l'ultimo messaggio del bot era quel piano con la domanda «Applico…?». */
+export async function pianoDaApplicareSubito(
+  db: Db,
+  msg: { id: string; company_id: string; wa_number_id: string | null; from_phone: string },
+  adesso = Date.now(),
+): Promise<Record<string, unknown> | null> {
+  if (!msg.wa_number_id) return null;
+  const dal = new Date(adesso - MINUTI * 60_000).toISOString();
+  const { data: ultima, error: e0 } = await db.from("whatsapp_messages").select("content_text, created_at")
+    .eq("company_id", msg.company_id).eq("wa_number_id", msg.wa_number_id).eq("to_phone", msg.from_phone)
+    .eq("direction", "outbound").gte("created_at", dal).order("created_at", { ascending: false }).limit(1);
+  const domanda = !e0 && Array.isArray(ultima) ? ultima[0] : null;
+  if (!domanda || !/\bapplic(?:o|arlo|are|hiamo)\b[^?]*\?\s*$/i.test(String(domanda.content_text ?? "").trim())) return null;
+  const { data: messaggi, error: e1 } = await db.from("whatsapp_messages").select("id")
+    .eq("company_id", msg.company_id).eq("wa_number_id", msg.wa_number_id).eq("from_phone", msg.from_phone)
+    .eq("direction", "inbound").gte("created_at", dal).neq("id", msg.id).limit(50);
+  if (e1 || !messaggi?.length) return null;
+  const { data: calcoli, error: e2 } = await db.from("wa_tool_calls").select("args_json, ts")
+    .eq("company_id", msg.company_id).eq("tool_name", "calcola_piano_cantiere").eq("result_ok", true)
+    .gte("ts", dal).in("wa_message_id", messaggi.map((m: { id: string }) => m.id))
+    .order("ts", { ascending: false }).limit(1);
+  const calcolo = !e2 && Array.isArray(calcoli) ? calcoli[0] : null;
+  // La domanda deve venire DOPO il calcolo: è quel piano che l'utente ha visto.
+  if (!calcolo || !calcolo.args_json || typeof calcolo.args_json !== "object" || Date.parse(String(domanda.created_at)) < Date.parse(String(calcolo.ts))) return null;
+  const args = calcolo.args_json as Record<string, unknown>;
+  if (typeof args.order_id === "string" && args.order_id.trim()) return { order_id: args.order_id.trim() };
+  if (typeof args.commessa_codice === "string" && args.commessa_codice.trim()) return { commessa_codice: args.commessa_codice.trim() };
+  return null;
+}
+
+type ChiamataStrumento = { id: string; type?: string; function: { name: string; arguments: string } };
+
+/**
+ * Il modello a volte chiede conferma di uno strumento di Silvio con chiedi_conferma
+ * (azione: «applica_piano_cantiere»): chiedi_conferma conosce solo le azioni del bot e
+ * rispondeva «Azione non disponibile per questa persona». Lo strumento di Silvio
+ * prepara già la sua proposta col Sì/No: si chiama lui, coi parametri indicati.
+ * Lo stesso id della chiamata resta, perché il modello riceva la sua risposta.
+ */
+export function confermaVersoSilvio(
+  tc: ChiamataStrumento,
+  silvio: Set<string> | undefined,
+  bot: Set<string>,
+): ChiamataStrumento {
+  if (tc.function.name !== "chiedi_conferma" || !silvio) return tc;
+  let args: Record<string, unknown>;
+  try { args = JSON.parse(tc.function.arguments || "{}"); } catch { return tc; }
+  const azione = typeof args?.azione === "string" ? args.azione : "";
+  if (!azione || bot.has(azione) || !silvio.has(azione)) return tc;
+  const parametri = args.parametri && typeof args.parametri === "object" && !Array.isArray(args.parametri) ? args.parametri : {};
+  return { ...tc, function: { name: azione, arguments: JSON.stringify(parametri) } };
+}
