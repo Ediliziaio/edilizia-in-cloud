@@ -112,6 +112,16 @@ la forma giuridica la mette il legale.
    mansioni, ed è l'unica obiezione strutturale possibile alla titolarità. Il
    censimento tecnico di dove quell'indirizzo è attaccato, e il piano per
    staccarlo, sono in `docs/distacco-overthemol.md`.
+3-ter. **Chi emette le fatture ai clienti paganti?** I Termini di servizio
+   (art. 1.1), la pagina Prezzi e le email di sollecito dicono tutti che il
+   servizio è fornito e fatturato da **Domus Group S.r.l.**, che nelle pagine
+   legali è anche titolare del trattamento. Il titolare dice di non aver mai
+   fatturato con Domus: le due cose non possono essere entrambe vere, e la
+   risposta decide se quei riferimenti si correggono o si confermano. In ogni
+   caso serve una **dichiarazione di Domus Group** che non ha commissionato,
+   acquistato né finanziato lo sviluppo e non ne ha acquisito diritti: una
+   società che risulta fornire il software è, nella forma, la stessa obiezione
+   dell'art. 12-bis. Il censimento è in `docs/riferimenti-domus-group.md`.
 4. Ci sono **finanziamenti pubblici, contributi o crediti d'imposta** sul
    software? Cambiano il quadro e vanno dichiarati.
 5. I tre clienti con **piano negoziato** hanno un contratto firmato? Se sì sono
