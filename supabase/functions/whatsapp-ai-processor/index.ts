@@ -103,7 +103,8 @@ import { ticketPerUfficio } from "./ticketUfficio.ts";
 import { classificaErroreBot } from "./erroreBot.ts";
 import { freezeConfirmation, confirmationReplyMatches, frozenConfirmationValid, confirmationHash, canonicalJson, confirmationPreview, ConfirmationReviewError, rispostaCantiere, elencoCantieri, AZIONI_CON_CANTIERE } from "./frozenConfirmation.ts";
 import { validateToolArguments } from "./toolArguments.ts";
-import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { assignedSiteIds, requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { cantiereFuoriSquadraUnico } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { runWhatsAppTool } from "../_shared/whatsappOperations.ts";
 import { AiTurnControl, AiTurnLimitError } from "../_shared/aiTurnControl.ts";
 import { whatsappPromptContext, whatsappAiSessionKey } from "../_shared/whatsappPromptContext.ts";
@@ -1421,7 +1422,19 @@ Deno.serve(async (req) => {
     // Keep current time and triage out of the reusable instruction prefix.
     const stablePrompt = `${basePrompt}\n\n${buildOperationalSystemPrompt(operationalSettings)}` + WA_SECURITY_GUARD
       + (ponte ? WHATSAPP_SILVIO_REPLY_STYLE + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES : "");
-    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
+    // Cantiere nominato dove la persona non è in squadra, con la regola dell'azienda che lo permette
+    // (07/12/2026): il modello rispondeva «non lo trovo tra i tuoi» senza provare. Glielo diciamo noi.
+    const fuoriSquadra = identity.kind === "operaio" && !statoSessione.conferma && ["text", "audio"].includes(msg.message_type) &&
+      nomiBot.has("aggiungimi_al_cantiere") && (operationalTriage.intent === "rapportino" || /\baggiung/i.test(testoOperativo))
+      ? await cantiereFuoriSquadraUnico(toolCtx, testoOperativo, [...(await assignedSiteIds(toolCtx).catch((): null => null) ?? [])])
+        .catch((): null => null)
+      : null;
+    const notaFuoriSquadra = fuoriSquadra
+      ? `\n\n[CANTIERE NON SUO] La persona nomina il cantiere ${fuoriSquadra.titolo} (${fuoriSquadra.dettaglio}): non è in squadra lì, ma la sua azienda permette di aggiungersi. ` +
+        `Non dire che non lo trovi. Per un rapportino, una bolla o una foto usa chiedi_conferma con cantiere_hint «${fuoriSquadra.titolo}»: il Sì lo aggiunge alla squadra e avvisa l'ufficio. ` +
+        `Se chiede solo di essere aggiunto, chiedi_conferma con azione aggiungimi_al_cantiere e cantiere_id ${fuoriSquadra.id}.`
+      : "";
+    const currentContext = notaFuoriSquadra.trimStart() + (notaFuoriSquadra ? "\n\n" : "") + `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
       (istruzioni ? `\n\n${istruzioni}` : "") +
       (ponte ? `\n\n${ponte.promptExtra()}` : "") +
       (piano.approfondito
