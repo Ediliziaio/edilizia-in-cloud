@@ -71774,5 +71774,9 @@ const dizionario: Dizionario = {
   "Costi principali": "أهم التكاليف",
   "Nascondi «{titolo}»": "اخفي «{titolo}»",
   "cantiere non ancora avviato: la spesa finora non sono lavori": "الموقع لسه ما بدأش: المصروف لحد دلوقتي مش شغل",
+  "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "القيمة {valore} · المباع {venduto} ({quota}%) · المحصّل {incassato}",
+  "Box e posti auto": "الجراجات وأماكن العربيات",
+  "Posti moto": "أماكن الموتوسيكلات",
+  "Cantine e depositi": "البدرومات والمخازن",
 };
 export default dizionario;

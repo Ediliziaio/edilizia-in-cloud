@@ -25,7 +25,7 @@ import { BottoneListino } from "@/components/orders/generali/vendita/BottoneList
 import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
-import { NOMI_STATO, STATI_VENDITA, confrontaSigle, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
+import { NOMI_STATO, STATI_VENDITA, confrontaSigle, confrontaUnita, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
 import { cantiereInAmbito, cercaNellOperazione, paginaRegistro } from "@/lib/orders/generali/registroOperazione";
 import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { avvisoGaranzie, contiUnita, riepilogoVendite } from "@/lib/orders/generali/unitaConti";
@@ -41,6 +41,8 @@ function conValoriInEvidenza(frase: string, pezzi: Record<string, ReactNode>): R
 }
 
 const RIGHE_UNITA = [24, 48, 96];
+/** Fin qui il tabellone non va a pagine: tutte le caselle in una schermata. */
+const TABELLONE_SENZA_PAGINE = 120;
 
 export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const t = useT();
@@ -124,11 +126,15 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     (!filtroStato || u.stato === filtroStato) && (!edificio || u.edificio === edificio) && (!piano || u.piano === piano) &&
     (!cerca.trim() || cercaNellOperazione(cerca, [u.sigla, u.codice, u.nome, u.edificio, u.tipologia, u.acquirente, u.piano && etichettaPiano(u.piano)])),
   );
+  // Prima le unità abitative e commerciali, poi box, posti moto e cantine (07/12/2026).
   const ordinate = vista === "tabella"
-    ? [...filtrate].sort((a, b) => confrontaSigle(a.sigla, b.sigla))
+    ? [...filtrate].sort(confrontaUnita)
     : raggruppaTabellone(filtrate).flatMap(e => e.piani.flatMap(p => p.unita));
   const dimensione = Number(parametri.get("righe-unita"));
-  const righePerPagina = RIGHE_UNITA.includes(dimensione) ? dimensione : RIGHE_UNITA[0];
+  // Il tabellone sta su una pagina sola finché le caselle sono una schermata ragionevole: a pagine,
+  // su Via Callimaco 28 due unità da 300 mila euro finivano a pagina 2 dietro 19 posti auto.
+  const tabelloneIntero = vista !== "tabella" && ordinate.length <= TABELLONE_SENZA_PAGINE;
+  const righePerPagina = tabelloneIntero ? Math.max(1, ordinate.length) : RIGHE_UNITA.includes(dimensione) ? dimensione : RIGHE_UNITA[0];
   const pagine = Math.max(1, Math.ceil(ordinate.length / righePerPagina));
   const pagina = Math.min(pagine, paginaRegistro(parametri.get("pagina-unita")));
   const elencoInVista = { ...e, unita: ordinate.slice((pagina - 1) * righePerPagina, pagina * righePerPagina) };
@@ -191,11 +197,21 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
               </li>
             ))}
           </ul>
-          {!telefono && e.permessi.importi && (
-            <span className="text-xs text-muted-foreground">
-              {t("Venduto {venduto} · incassato {incassato}", { venduto: euro(vendite.venduto), incassato: euro(vendite.incassato) })}
-            </span>
-          )}
+          {!telefono && e.permessi.importi && (() => {
+            // Il valore, non solo i conteggi (07/12/2026): quanto vale tutto a listino e quanto è venduto.
+            const valore = (vendite.venduto ?? 0) + (vendite.prenotato ?? 0) + (vendite.inVendita ?? 0);
+            const quota = valore > 0 ? Math.round(((vendite.venduto ?? 0) / valore) * 100) : 0;
+            return (
+              <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{t("Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}", {
+                  valore: euro(valore), venduto: euro(vendite.venduto), quota: String(quota), incassato: euro(vendite.incassato),
+                })}</span>
+                <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, quota)}%` }} />
+                </span>
+              </span>
+            );
+          })()}
           {!telefono && (
             <div className="ml-auto flex items-center gap-2">
               <ToggleGroup type="single" size="sm" value={vista} onValueChange={v => v && setVista(v)} aria-label={t("Vista")}>
@@ -279,14 +295,14 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           <TabelloneUnita unita={elencoInVista.unita} vedeImporti={e.permessi.importi} onApri={setAperta} telefono={telefono} />
         </div>
       )}
-      <TablePagination currentPage={pagina} totalPages={pagine} pageSize={righePerPagina} totalItems={ordinate.length}
+      {!tabelloneIntero && <TablePagination currentPage={pagina} totalPages={pagine} pageSize={righePerPagina} totalItems={ordinate.length}
         pageSizeOptions={RIGHE_UNITA} onPageSizeChange={n => aggiornaFiltro({ "righe-unita": String(n) })}
         onPageChange={n => {
           const p = new URLSearchParams(parametri);
           if (n > 1) p.set("pagina-unita", String(n));
           else p.delete("pagina-unita");
           setParametri(p);
-        }} />
+        }} />}
 
       {!telefono && divise.length > 0 && (
         <p className="text-xs text-muted-foreground">

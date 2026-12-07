@@ -71775,5 +71775,9 @@ const dizionario: Dizionario = {
   "Costi principali": "Principaux coûts",
   "Nascondi «{titolo}»": "Masquer « {titolo} »",
   "cantiere non ancora avviato: la spesa finora non sono lavori": "chantier pas encore démarré : la dépense jusqu'ici n'est pas des travaux",
+  "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Valeur {valore} · vendu {venduto} ({quota} %) · encaissé {incassato}",
+  "Box e posti auto": "Box et places de parking",
+  "Posti moto": "Places moto",
+  "Cantine e depositi": "Caves et dépôts",
 };
 export default dizionario;

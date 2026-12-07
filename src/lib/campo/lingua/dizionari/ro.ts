@@ -72104,5 +72104,9 @@ const dizionario: Dizionario = {
   "Costi principali": "Costuri principale",
   "Nascondi «{titolo}»": "Ascunde «{titolo}»",
   "cantiere non ancora avviato: la spesa finora non sono lavori": "șantier încă nepornit: cheltuiala de până acum nu sunt lucrări",
+  "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Valoare {valore} · vândut {venduto} ({quota}%) · încasat {incassato}",
+  "Box e posti auto": "Garaje și locuri de parcare",
+  "Posti moto": "Locuri pentru motociclete",
+  "Cantine e depositi": "Pivnițe și depozite",
 };
 export default dizionario;

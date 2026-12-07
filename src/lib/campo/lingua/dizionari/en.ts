@@ -71776,5 +71776,9 @@ const dizionario: Dizionario = {
   "Costi principali": "Main costs",
   "Nascondi «{titolo}»": "Hide \"{titolo}\"",
   "cantiere non ancora avviato: la spesa finora non sono lavori": "site not started yet: spending so far is not construction work",
+  "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Value {valore} · sold {venduto} ({quota}%) · collected {incassato}",
+  "Box e posti auto": "Garages and parking spaces",
+  "Posti moto": "Motorcycle spaces",
+  "Cantine e depositi": "Cellars and storage",
 };
 export default dizionario;

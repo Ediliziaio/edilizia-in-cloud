@@ -71775,5 +71775,9 @@ const dizionario: Dizionario = {
   "Costi principali": "Costes principales",
   "Nascondi «{titolo}»": "Ocultar «{titolo}»",
   "cantiere non ancora avviato: la spesa finora non sono lavori": "obra aún no iniciada: el gasto hasta ahora no son trabajos",
+  "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Valor {valore} · vendido {venduto} ({quota}%) · cobrado {incassato}",
+  "Box e posti auto": "Garajes y plazas de aparcamiento",
+  "Posti moto": "Plazas de moto",
+  "Cantine e depositi": "Bodegas y trasteros",
 };
 export default dizionario;
