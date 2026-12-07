@@ -170,6 +170,7 @@ describe("margine della fase in tabella", () => {
     expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 700 }, false)).toEqual({ pct: 30, su: "consuntivo" });
     expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 500 }, true)).toEqual({ pct: 50, su: "consuntivo" });
     expect(margineFase({ venduto: 1000, costoPrevisto: 0, costoConsuntivo: 0 }, false)).toBeNull();
+    expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 0 }, true)).toBeNull();
     expect(margineFase({ venduto: 0, costoPrevisto: 100, costoConsuntivo: 0 }, false)).toBeNull();
     expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 0, costoIncompleto: true }, false)).toBeNull();
   });

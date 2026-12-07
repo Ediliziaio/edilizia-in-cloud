@@ -54,7 +54,7 @@ const COLONNE_MD_CON = "md:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_5.75r
 const COLONNE_MD_SENZA = "md:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_1.25rem]";
 const COLONNE_XL_CON = "xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4rem_4rem_var(--colonne-soldi)_1.25rem]";
 const COLONNE_XL_SENZA = "xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4rem_4rem_1.25rem]";
-const LARGHEZZA_SOLDI: Record<string, string> = { imponibile: "5.75rem", previsto: "5.75rem", consuntivo: "5.75rem", margine: "4.75rem" };
+const LARGHEZZA_SOLDI: Record<string, string> = { imponibile: "5.5rem", previsto: "5.5rem", consuntivo: "5.5rem", margine: "4.5rem" };
 
 const breve = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "");
 const quantita = (n: number | null, u: string | null) => (n === null ? "" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}`);
@@ -244,9 +244,11 @@ export function DistintaLavorazioni({
   onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onRiordina, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
 }: Props) {
   const tr = useT();
+  // Il consuntivo si legge già sotto il nome della fase: in colonna è spento di serie, perché
+  // con quattro colonne di importi il nome della fase restava largo tre parole (collaudo 07/12).
   const formaSoldi = useMemo<ColonnaTabella[]>(() => [
     ...(vedeVenduto ? [{ chiave: "imponibile", etichetta: tr("Imponibile") }] : []),
-    ...(vedeCosti ? [{ chiave: "previsto", etichetta: tr("Previsto") }, { chiave: "consuntivo", etichetta: tr("Consuntivo") }] : []),
+    ...(vedeCosti ? [{ chiave: "previsto", etichetta: tr("Previsto") }, { chiave: "consuntivo", etichetta: tr("Consuntivo"), spentaDiSerie: true }] : []),
     ...(vedeVenduto && vedeCosti && vedeMargini ? [{ chiave: "margine", etichetta: tr("Margine") }] : []),
   ], [vedeVenduto, vedeCosti, vedeMargini, tr]);
   const sceltaSoldi = useColonneTabella("lavorazioni_soldi", formaSoldi);

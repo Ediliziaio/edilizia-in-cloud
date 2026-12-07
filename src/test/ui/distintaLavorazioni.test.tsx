@@ -56,16 +56,21 @@ describe("Tabella delle lavorazioni", () => {
     expect(screen.getAllByText("400,00 €").length).toBeGreaterThan(0);
     expect(screen.getAllByText("77,00 €").length).toBeGreaterThan(0);
   });
-  it("consuntivo e margine di ogni fase in colonna, spegnibili da «Colonne»", () => {
+  it("margine di ogni fase in colonna; il consuntivo si accende da «Colonne»", () => {
     localStorage.clear();
     mostra();
+    const testata = () => within(screen.getByText("Voce").parentElement!);
+    expect(testata().queryByText("Consuntivo")).toBeNull();
     // Murature: aperta, 900 venduti su 400 previsti → margine sul previsto.
-    expect(screen.getByText("Margine")).toBeInTheDocument();
+    expect(testata().getByText("Margine")).toBeInTheDocument();
     expect(screen.getByText("55,6%")).toBeInTheDocument();
     // Impianti: venduto senza nessun costo, fase aperta → nessun margine apparente del 100%.
     expect(screen.queryByText("100%")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Colonne" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Consuntivo" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Margine" }));
+    expect(testata().getByText("Consuntivo")).toBeInTheDocument();
+    expect(testata().queryByText("Margine")).toBeNull();
     expect(screen.queryByText("55,6%")).toBeNull();
   });
   it("una fase senza nessuno invita ad assegnare, e si assegna dalla riga", () => {
