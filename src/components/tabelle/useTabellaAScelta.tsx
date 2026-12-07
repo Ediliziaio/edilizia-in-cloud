@@ -32,6 +32,8 @@ export interface ColonnaAScelta<T> {
   destra?: boolean;
   /** Il titolo si legge solo coi lettori di schermo (la colonna dei comandi). */
   nascosta?: boolean;
+  /** Una spiegazione che compare passandoci sopra (l'attributo `title` di prima). */
+  aiuto?: string;
   /** Classi della testa, come erano. */
   classe?: string;
 }
@@ -66,7 +68,7 @@ export function useTabellaAScelta<T>(
       <TestaOrdinabile
         key={c.chiave}
         chiave={c.chiave}
-        etichetta={c.nascosta ? <span className="sr-only">{c.titolo}</span> : c.titolo}
+        etichetta={c.nascosta ? <span className="sr-only">{c.titolo}</span> : c.aiuto ? <span title={c.aiuto}>{c.titolo}</span> : c.titolo}
         destra={c.destra}
         ordinamento={valido}
         onOrdina={c.valore ? (k) => setOrdinamento((o) => prossimoOrdinamento(o, k)) : undefined}

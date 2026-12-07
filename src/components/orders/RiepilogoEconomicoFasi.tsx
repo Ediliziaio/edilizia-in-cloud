@@ -2,6 +2,8 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import type { EconomiaFasi } from "@/lib/orders/economiaFasi";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { CampoVenduto, costoSforato, dettaglioVoci, fontePrevistoTesto, margineDaMostrare } from "./EconomiaFaseRiga";
 
 const eur = { format: formatCurrency };
@@ -36,11 +38,30 @@ export function RiepilogoEconomicoFasi({
   onSalvaVenduto?: (faseId: string, importo: number | null) => void;
 }) {
   const tr = useT();
+  const colMargine = vedeVenduto && vedeMargini;
+  type Riga = { f: (typeof fasi)[number]; e: NonNullable<ReturnType<EconomiaFasi["perFase"]["get"]>> };
+  const margine = (r: Riga) => (r.e.fonteVenduto !== null ? margineDaMostrare(r.e, r.f.status === "completata") : null);
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026, «fai lo stesso anche nella
+  // commessa normale»). Il venduto si scrive ancora nella sua cella.
+  const tab = useTabellaAScelta<Riga>("commessa_fasi_economia", [
+    { chiave: "fase", titolo: tr("Fase"), prima: true, valore: (r) => r.f.name, classe: "px-3 py-1.5 font-medium" },
+    ...(vedeVenduto ? [{ chiave: "venduto", titolo: tr("Venduto"), destra: true, classe: TH,
+      aiuto: tr("Quota del venduto attribuita alla fase: scritto qui, o dalle righe del contratto collegate alla fase"),
+      valore: (r: Riga) => (r.e.fonteVenduto !== null ? r.e.venduto : null) }] : []),
+    ...(vedeCosti ? [
+      { chiave: "previsto", titolo: tr("Costo previsto"), destra: true, classe: TH,
+        aiuto: tr("Persone, ditte e costo d'acquisto delle righe della fase"), valore: (r: Riga) => r.e.costoPrevisto },
+      { chiave: "consuntivo", titolo: tr("Costo consuntivo"), destra: true, classe: TH,
+        aiuto: tr("Il costo sostenuto: ore e ditte registrate, acquisti emessi, scarichi di magazzino"), valore: (r: Riga) => r.e.costoConsuntivo },
+    ] : []),
+    ...(colMargine ? [{ chiave: "margine", titolo: tr("Margine"), destra: true, classe: TH,
+      aiuto: tr("Sul consuntivo per le fasi chiuse o già oltre il previsto, altrimenti previsto"),
+      valore: (r: Riga) => margine(r)?.pct ?? null }] : []),
+  ]);
   if (!vedeVenduto && !vedeCosti) return null;
   const t = economia.totaleFasi;
   const fuori = economia.senzaFase;
   const sforato = vedeCosti && costoSforato(t);
-  const colMargine = vedeVenduto && vedeMargini;
   const contratto = vedeVenduto && importoContratto && importoContratto > 0 ? importoContratto : null;
   const daRipartire = contratto != null ? Math.round((contratto - t.venduto) * 100) / 100 : 0;
   const fuoriConta = fuori.fonteVenduto !== null || fuori.costoPrevisto > 0 || fuori.costoConsuntivo > 0;
@@ -49,6 +70,10 @@ export function RiepilogoEconomicoFasi({
   // Il margine del totale: solo se ogni fase ha il venduto (altrimenti i costi
   // di quelle senza lo abbasserebbero per finta), sul consuntivo solo a lavori finiti.
   const tutteChiuse = fasi.length > 0 && fasi.every((f) => f.status === "completata");
+  const righe: Riga[] = fasi.flatMap((f) => {
+    const e = economia.perFase.get(f.id);
+    return e ? [{ f, e }] : [];
+  });
   const margineTotale = economia.fasiSenzaVenduto === 0 && t.fonteVenduto !== null ? margineDaMostrare(t, tutteChiuse) : null;
 
   return (
@@ -70,68 +95,70 @@ export function RiepilogoEconomicoFasi({
         )}
       </summary>
 
+      <div className="flex justify-end border-t px-3 py-1.5">
+        <SceltaColonne colonne={tab.scelta} compatto />
+      </div>
       <div className="overflow-x-auto border-t">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-muted/40 text-[11px] text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-3 py-1.5 text-left font-medium">{tr("Fase")}</th>
-              {vedeVenduto && <th scope="col" className={TH} title={tr("Quota del venduto attribuita alla fase: scritto qui, o dalle righe del contratto collegate alla fase")}>{tr("Venduto")}</th>}
-              {vedeCosti && <th scope="col" className={TH} title={tr("Persone, ditte e costo d'acquisto delle righe della fase")}>{tr("Costo previsto")}</th>}
-              {vedeCosti && <th scope="col" className={TH} title={tr("Il costo sostenuto: ore e ditte registrate, acquisti emessi, scarichi di magazzino")}>{tr("Costo consuntivo")}</th>}
-              {colMargine && <th scope="col" className={TH} title={tr("Sul consuntivo per le fasi chiuse o già oltre il previsto, altrimenti previsto")}>{tr("Margine")}</th>}
-            </tr>
+            <tr>{tab.teste()}</tr>
           </thead>
           <tbody className="divide-y">
-            {fasi.map((f) => {
-              const e = economia.perFase.get(f.id);
-              if (!e) return null;
+            {tab.ordina(righe).map((r) => {
+              const { f, e } = r;
               const oltre = vedeCosti && costoSforato(e);
-              const m = e.fonteVenduto !== null ? margineDaMostrare(e, f.status === "completata") : null;
+              const m = margine(r);
               return (
                 <tr key={f.id}>
-                  <th scope="row" className="max-w-[18rem] truncate px-3 py-1.5 text-left font-normal">{f.name}</th>
-                  {vedeVenduto && (
-                    <td className={cn(TD, onSalvaVenduto && "py-1")}>
-                      {onSalvaVenduto
-                        ? <CampoVenduto economia={e} nomeFase={f.name} onSalva={(importo) => onSalvaVenduto(f.id, importo)} inTabella />
-                        : e.fonteVenduto !== null ? eur.format(e.venduto) : <span className="text-muted-foreground">—</span>}
-                    </td>
-                  )}
-                  {vedeCosti && <td className={TD} title={[dettaglioVoci(e.previsto), fontePrevistoTesto(e)].filter(Boolean).join(" — ")}>{eur.format(e.costoPrevisto)}</td>}
-                  {vedeCosti && (
-                    <td className={cn(TD, oltre && "text-rose-700")} title={dettaglioVoci(e.consuntivo)}>
-                      {eur.format(e.costoConsuntivo)}
-                      {oltre && <span className="ml-1.5 text-xs font-medium">+{eur.format(e.scostamento)}</span>}
-                    </td>
-                  )}
-                  {colMargine && (
-                    <td className={cn(TD, m?.pct != null && m.pct < 0 && "text-rose-700")}>
-                      {m?.pct != null ? <>{pct(m.pct)}{m.su === "previsto" && <span className="ml-1 text-[11px] text-muted-foreground">{tr("prev.")}</span>}</> : <span className="text-muted-foreground">—</span>}
-                    </td>
-                  )}
+                  {tab.celle({
+                    fase: <th scope="row" className="max-w-[18rem] truncate px-3 py-1.5 text-left font-normal">{f.name}</th>,
+                    venduto: (
+                      <td className={cn(TD, onSalvaVenduto && "py-1")}>
+                        {onSalvaVenduto
+                          ? <CampoVenduto economia={e} nomeFase={f.name} onSalva={(importo) => onSalvaVenduto(f.id, importo)} inTabella />
+                          : e.fonteVenduto !== null ? eur.format(e.venduto) : <span className="text-muted-foreground">—</span>}
+                      </td>
+                    ),
+                    previsto: <td className={TD} title={[dettaglioVoci(e.previsto), fontePrevistoTesto(e)].filter(Boolean).join(" — ")}>{eur.format(e.costoPrevisto)}</td>,
+                    consuntivo: (
+                      <td className={cn(TD, oltre && "text-rose-700")} title={dettaglioVoci(e.consuntivo)}>
+                        {eur.format(e.costoConsuntivo)}
+                        {oltre && <span className="ml-1.5 text-xs font-medium">+{eur.format(e.scostamento)}</span>}
+                      </td>
+                    ),
+                    margine: (
+                      <td className={cn(TD, m?.pct != null && m.pct < 0 && "text-rose-700")}>
+                        {m?.pct != null ? <>{pct(m.pct)}{m.su === "previsto" && <span className="ml-1 text-[11px] text-muted-foreground">{tr("prev.")}</span>}</> : <span className="text-muted-foreground">—</span>}
+                      </td>
+                    ),
+                  })}
                 </tr>
               );
             })}
           </tbody>
           <tfoot className="border-t bg-muted/20">
             <tr className="font-semibold">
-              <th scope="row" className="px-3 py-1.5 text-left">{tr("Totale fasi")}</th>
-              {vedeVenduto && <td className={TD}>{vendutoTotale}</td>}
-              {vedeCosti && <td className={TD}>{eur.format(t.costoPrevisto)}</td>}
-              {vedeCosti && <td className={cn(TD, sforato && "text-rose-700")}>{eur.format(t.costoConsuntivo)}</td>}
-              {colMargine && (
-                <td className={TD} title={economia.fasiSenzaVenduto > 0 ? tr("{n} fasi senza venduto", { n: economia.fasiSenzaVenduto }) : undefined}>
-                  {margineTotale?.pct != null ? <>{pct(margineTotale.pct)}{margineTotale.su === "previsto" && <span className="ml-1 text-[11px] font-normal text-muted-foreground">{tr("prev.")}</span>}</> : "—"}
-                </td>
-              )}
+              {tab.celle({
+                fase: <th scope="row" className="px-3 py-1.5 text-left">{tr("Totale fasi")}</th>,
+                venduto: <td className={TD}>{vendutoTotale}</td>,
+                previsto: <td className={TD}>{eur.format(t.costoPrevisto)}</td>,
+                consuntivo: <td className={cn(TD, sforato && "text-rose-700")}>{eur.format(t.costoConsuntivo)}</td>,
+                margine: (
+                  <td className={TD} title={economia.fasiSenzaVenduto > 0 ? tr("{n} fasi senza venduto", { n: economia.fasiSenzaVenduto }) : undefined}>
+                    {margineTotale?.pct != null ? <>{pct(margineTotale.pct)}{margineTotale.su === "previsto" && <span className="ml-1 text-[11px] font-normal text-muted-foreground">{tr("prev.")}</span>}</> : "—"}
+                  </td>
+                ),
+              })}
             </tr>
             {fuoriConta && (
               <tr className="text-muted-foreground">
-                <th scope="row" className="px-3 py-1.5 text-left font-normal">{tr("Fuori dalle fasi")}</th>
-                {vedeVenduto && <td className={TD}>{fuori.fonteVenduto !== null ? eur.format(fuori.venduto) : "—"}</td>}
-                {vedeCosti && <td className={TD}>{eur.format(fuori.costoPrevisto)}</td>}
-                {vedeCosti && <td className={TD}>{eur.format(fuori.costoConsuntivo)}</td>}
-                {colMargine && <td className={TD} />}
+                {tab.celle({
+                  fase: <th scope="row" className="px-3 py-1.5 text-left font-normal">{tr("Fuori dalle fasi")}</th>,
+                  venduto: <td className={TD}>{fuori.fonteVenduto !== null ? eur.format(fuori.venduto) : "—"}</td>,
+                  previsto: <td className={TD}>{eur.format(fuori.costoPrevisto)}</td>,
+                  consuntivo: <td className={TD}>{eur.format(fuori.costoConsuntivo)}</td>,
+                  margine: <td className={TD} />,
+                })}
               </tr>
             )}
           </tfoot>
