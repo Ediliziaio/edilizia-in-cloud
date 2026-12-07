@@ -64,6 +64,15 @@ BEGIN
       OR (SELECT prosecdef FROM pg_proc WHERE oid=impl.funzione) <> mode THEN
     RAISE EXCEPTION 'Magazzino: privilegi cambiati in %', impl.funzione USING ERRCODE='55000';
    END IF;
+   -- Un clone invoker già verificato come lettore degli importi della commessa
+   -- (commessa_importi_lettori_verificati, impronta esatta) resta verificato:
+   -- l'innesto aggiunge solo il controllo di scrittura sul magazzino e non
+   -- cambia cosa legge da orders. Senza questo, commessa_importi_guardia
+   -- rifiuterebbe (42501) ogni configurazione dell'accesso commerciale.
+   UPDATE private.commessa_importi_lettori_verificati v
+      SET body_md5=(SELECT md5(prosrc) FROM pg_proc WHERE oid=impl.funzione),verificato_il=current_date
+    WHERE v.funzione='private.'||(SELECT proname FROM pg_proc WHERE oid=impl.funzione)
+      AND v.body_md5=body_hash;
   END LOOP;
   IF NOT FOUND THEN RAISE EXCEPTION 'Magazzino: nessuna implementazione per %', spec.wrapper USING ERRCODE='55000'; END IF;
  END LOOP;
@@ -99,4 +108,11 @@ BEGIN
  END LOOP;
 END $letture$;
 
+DO $lettori$
+BEGIN
+ IF to_regclass('private.commessa_importi_lettori_scoperti') IS NOT NULL
+    AND EXISTS(SELECT 1 FROM private.commessa_importi_lettori_scoperti) THEN
+  RAISE EXCEPTION 'Magazzino: lettori degli importi scoperti dopo gli innesti' USING ERRCODE='55000';
+ END IF;
+END $lettori$;
 COMMIT;

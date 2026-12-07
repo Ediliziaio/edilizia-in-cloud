@@ -86,6 +86,15 @@ create function public.warehouse_location_access_v3(c uuid,w uuid) returns void 
 create function public.warehouse_claim_v2(uuid,uuid,text,jsonb) returns jsonb language sql as $$select null::jsonb$$;
 create function public.warehouse_inventory_state_v3(uuid) returns jsonb language sql as $$select '{}'::jsonb$$;
 create function public.oda_copertura_righe(uuid) returns table(order_item_id uuid,coperta numeric,valore_oda numeric) language sql as $$select null::uuid,null::numeric,null::numeric where false$$;
+-- Lettori verificati degli importi della commessa (20290807110000): in produzione il clone
+-- invoker del rientro è verificato con l'impronta esatta 9b27…; la vista dei «scoperti»
+-- qui ne riproduce solo il ramo delle impronte.
+create table private.commessa_importi_lettori_verificati(funzione text primary key,motivo text,verificato_il date default current_date,body_md5 text);
+insert into private.commessa_importi_lettori_verificati(funzione,motivo,body_md5) values
+ ('private.commercial_rls_rpc_1033118','rientro dal cantiere','9b27d7317461b29bc86259c3d69906a6'),
+ ('private.commercial_rls_rpc_altro','non toccato','0123456789abcdef0123456789abcdef');
+create view private.commessa_importi_lettori_scoperti as select v.funzione from private.commessa_importi_lettori_verificati v
+ join pg_proc p on 'private.'||p.proname=v.funzione and p.pronamespace='private'::regnamespace where v.body_md5 is not null and v.body_md5<>md5(p.prosrc);
 `;
 
 const WRAPPERS = [
@@ -195,11 +204,24 @@ describe.each(["produzione", "ricostruzione"] as const)("Magazzino: buchi nativi
    const after = await fingerprints(db);
    expect(after.map(({ name, definer, acl, owner }) => ({ name, definer, acl, owner }))).toEqual(before.map(({ name, definer, acl, owner }) => ({ name, definer, acl, owner })));
    for (const row of after) expect(row.hash, row.name).not.toBe(before.find((b) => b.name === row.name)!.hash);
+   // Il clone del rientro resta verificato con la sua impronta nuova; le altre righe non si toccano.
+   expect((await db.query("select funzione,body_md5 from private.commessa_importi_lettori_verificati order by 1")).rows).toEqual([
+    { funzione: "private.commercial_rls_rpc_1033118", body_md5: after.find((r) => r.name === "commercial_rls_rpc_1033118")!.hash },
+    { funzione: "private.commercial_rls_rpc_altro", body_md5: "0123456789abcdef0123456789abcdef" }]);
+   expect((await db.query("select * from private.commessa_importi_lettori_scoperti")).rows).toEqual([]);
    // Una seconda esecuzione non innesta due volte: l'impronta non è più quella attesa.
    expect(await codice(() => db.exec(migration))).toBe("55000");
    await db.exec("ROLLBACK");
    expect(await codice(() => db.exec(migrationScansioni))).toBe("55000");
    await db.exec("ROLLBACK");
+  } finally { await db.close(); }
+ }, 60_000);
+
+ it("un lettore verificato con un'impronta diversa non viene riverificato: la migrazione si ferma", async () => {
+  const db = await database(variant);
+  try {
+   await db.exec("update private.commessa_importi_lettori_verificati set body_md5='ffffffffffffffffffffffffffffffff' where funzione='private.commercial_rls_rpc_1033118'");
+   expect(await codice(() => db.exec(migration))).toBe("55000");
   } finally { await db.close(); }
  }, 60_000);
 
