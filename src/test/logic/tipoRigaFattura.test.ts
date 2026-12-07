@@ -15,6 +15,8 @@ describe("tipoRigaFattura", () => {
     expect(tipo({ ...base, descrizione: "Cemento", tipo_cessione: "SC" })).toBe("sconto");
     expect(tipo({ descrizione: "Reso merce", prezzo_unitario: -5, imponibile: -5 })).toBe("sconto");
     expect(tipo({ ...base, descrizione: "Abbuono di fine anno" })).toBe("sconto");
+    expect(tipo({ ...base, descrizione: "Sconto merce", quantita: 1, unita_misura: "NR" })).toBe("sconto");
+    expect(tipo({ ...base, descrizione: "Sale 20gr *SCONTO PARTICOLARE DEL 50%*", quantita: 1, unita_misura: "NR", codice_articolo: "S1" })).toBe("merce");
   });
 
   it("spese: AC, spese d'incasso, bolli, bollette", () => {
@@ -25,6 +27,10 @@ describe("tipoRigaFattura", () => {
     expect(tipo({ ...base, descrizione: "Corr. uplift F3", quantita: 3, unita_misura: "euro/kWh" })).toBe("spesa");
     expect(tipo({ ...base, descrizione: "SUPER Unlimited dal 01/09/2026 al 30/09/2026", quantita: 4 })).toBe("spesa");
     expect(tipo({ ...base, descrizione: "Gasolio; AB123CD", quantita: 50, unita_misura: "LT" })).toBe("spesa");
+    expect(tipo({ ...base, descrizione: "ADDEBITO SPESE DI INCASSO", quantita: 1, unita_misura: "NR" })).toBe("spesa");
+    expect(tipo({ ...base, descrizione: "DISTANZIATORE INCASSO DA 78", quantita: 28, unita_misura: "ML", codice_articolo: "30DIS" })).toBe("merce");
+    expect(tipo({ ...base, descrizione: "KIT di SERVIZIO LAVAZZA", quantita: 1, unita_misura: "NR", codice_articolo: "SC0700" })).toBe("merce");
+    expect(tipo({ ...base, descrizione: "Kit pulizia e manutenzione", quantita: 1, unita_misura: "PZ", codice_articolo: "K1" })).toBe("merce");
     expect(tipo({ ...base, descrizione: "FILTRO GASOLIO", quantita: 1, unita_misura: "NR", codice_articolo: "F1" })).toBe("merce");
   });
 

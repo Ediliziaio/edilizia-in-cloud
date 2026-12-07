@@ -47,6 +47,18 @@ describe("pianoBolla", () => {
     expect(p.ferma).toBe("niente da confermare");
   });
 
+  it("una riga senza quantità non sparisce: resta da guardare", () => {
+    const p = pianoBolla({
+      bolla: bolla(),
+      righe: [riga("a", "POROTON P800", { quantita: null }), riga("b", "POROTON P800", { quantita: 0 })],
+      gia: new Map(),
+      articoliCommessa: commessa, articoliStock: [],
+    });
+    expect(p.invio).toEqual([]);
+    expect(p.saltate.map((s) => [s.riga_id, s.motivo])).toEqual([["a", "manca la quantità"], ["b", "manca la quantità"]]);
+    expect(p.ferma).toBe("nessuna riga confermabile senza scegliere");
+  });
+
   it("magazzino: va sull'articolo di magazzino, non della commessa", () => {
     const p = pianoBolla({
       bolla: bolla({ destinazione: "magazzino", order_id: null, warehouse_id: "W1" }),

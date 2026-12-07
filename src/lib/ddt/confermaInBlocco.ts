@@ -87,6 +87,8 @@ export function pianoBolla(p: {
     if (r.movimento_id) continue;
     const gia = p.gia.get(r.id) ?? 0;
     if (r.arrivo_registrato_il && gia === 0) continue;
+    // Senza quantità la riga non è «già fatta»: lo dice, invece di sparire (il server la rifiuterebbe).
+    if (!(Number(r.quantita) > 0)) { if (gia === 0) saltate.push({ riga_id: r.id, descrizione: r.descrizione, motivo: "manca la quantità" }); continue; }
     const residuo = Math.round((Number(r.quantita ?? 0) - gia) * 1e6) / 1e6;
     if (!(residuo > 0)) continue;
     if (!(r.unita_misura ?? "").trim()) { saltate.push({ riga_id: r.id, descrizione: r.descrizione, motivo: "manca l'unità di misura" }); continue; }

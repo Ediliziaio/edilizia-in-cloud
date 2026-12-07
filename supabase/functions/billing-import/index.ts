@@ -1,4 +1,4 @@
-// 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts).
+// 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts; falsi positivi corretti in serata).
 // Adattatori dei provider in _shared/billingAdapter.ts (anche Zucchetti Digital Hub, 23/10/2026).
 import { pagamentoRicevutaFic } from "../_shared/pagamentoRicevutaFic.ts";
 import { importItala } from "../_shared/importItala.ts";
