@@ -71884,5 +71884,16 @@ const dizionario: Dizionario = {
   "Distinta RID": "Bordereau RID",
   "Uscita nella distinta Ri.Ba. del {data}": "Sortie dans le bordereau Ri.Ba. du {data}",
   "Uscita nella distinta RID del {data}": "Sortie dans le bordereau RID du {data}",
+  "Cerca un fornitore, una fattura o un importo": "Cherche un fournisseur, une facture ou un montant",
+  "{n} Ri.Ba. in {d} distinte · {importo}": "{n} Ri.Ba. dans {d} bordereaux · {importo}",
+  "Non riesco a leggere i pagamenti per fornitore.": "Impossible de lire les paiements par fournisseur.",
+  "Per vedere quanto esce ai fornitori serve il permesso sui costi.": "Pour voir ce qui sort vers les fournisseurs, il faut la permission sur les coûts.",
+  "{strumento} del {data}": "{strumento} du {data}",
+  "Nessuna Ri.Ba. con questo testo in questo periodo.": "Aucune Ri.Ba. avec ce texte sur cette période.",
+  "Nessuna Ri.Ba. uscita in questo periodo.": "Aucune Ri.Ba. sortie sur cette période.",
+  "{n} Ri.Ba. in {d} distinte": "{n} Ri.Ba. dans {d} bordereaux",
+  "ultima il {data}": "dernière le {data}",
+  "{fornitori} fornitori · {rate} Ri.Ba. · {distinte} distinte · {totale} in tutto": "{fornitori} fournisseurs · {rate} Ri.Ba. · {distinte} bordereaux · {totale} en tout",
+  "Per distinta": "Par bordereau",
 };
 export default dizionario;

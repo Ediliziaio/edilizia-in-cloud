@@ -71885,5 +71885,16 @@ const dizionario: Dizionario = {
   "Distinta RID": "RID slip",
   "Uscita nella distinta Ri.Ba. del {data}": "Paid out in the Ri.Ba. slip of {data}",
   "Uscita nella distinta RID del {data}": "Paid out in the RID slip of {data}",
+  "Cerca un fornitore, una fattura o un importo": "Search for a supplier, an invoice or an amount",
+  "{n} Ri.Ba. in {d} distinte · {importo}": "{n} Ri.Ba. in {d} slips · {importo}",
+  "Non riesco a leggere i pagamenti per fornitore.": "Can't read the payments by supplier.",
+  "Per vedere quanto esce ai fornitori serve il permesso sui costi.": "Seeing what goes out to suppliers needs the costs permission.",
+  "{strumento} del {data}": "{strumento} of {data}",
+  "Nessuna Ri.Ba. con questo testo in questo periodo.": "No Ri.Ba. with this text in this period.",
+  "Nessuna Ri.Ba. uscita in questo periodo.": "No Ri.Ba. went out in this period.",
+  "{n} Ri.Ba. in {d} distinte": "{n} Ri.Ba. in {d} slips",
+  "ultima il {data}": "last one on {data}",
+  "{fornitori} fornitori · {rate} Ri.Ba. · {distinte} distinte · {totale} in tutto": "{fornitori} suppliers · {rate} Ri.Ba. · {distinte} slips · {totale} in all",
+  "Per distinta": "By slip",
 };
 export default dizionario;

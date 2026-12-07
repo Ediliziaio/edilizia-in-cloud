@@ -9,9 +9,9 @@
 import { describe, expect, it } from "vitest";
 import {
   csvDistinta, etichettaStato, nomeFileDistinta, nomeStrumento, percentualeScarto, periodi,
-  differenzaRiga, differenzeConfronto, filtraConfronto, mancaIlDocumento, raggruppaConfronto, scartoGrave, senzaSpiegazione, sommaRighe,
+  differenzaRiga, differenzeConfronto, filtraConfronto, mancaIlDocumento, quotaFornitore, raggruppaConfronto, ricercaUtile, scartoGrave, senzaSpiegazione, sommaRighe,
   tonoRiga, tonoStato, vociRiepilogo,
-  type Confronto, type DettaglioDistinta, type RigaConfronto, type RigaDistinta, type TotaliRegistro,
+  type Confronto, type DettaglioDistinta, type FornitoreDistinte, type RigaConfronto, type RigaDistinta, type TotaliRegistro,
 } from "@/lib/finance/registroDistinte";
 
 const riga = (p: Partial<RigaDistinta> = {}): RigaDistinta => ({
@@ -314,5 +314,40 @@ describe("manca il documento della banca", () => {
   it("una distinta senza righe non è «senza documento»: non c'è niente da dire", () => {
     expect(mancaIlDocumento(senzaLoro(0))).toBe(false);
     expect(mancaIlDocumento(undefined)).toBe(false);
+  });
+});
+
+describe("le distinte viste per fornitore", () => {
+  // I numeri sono quelli veri di Impresa Vulcano sul trimestre: CANDIANI
+  // 70.495,00 € in 14 Ri.Ba. e 2 distinte, su 278.632,97 € in tutto.
+  const f = (totale: number, p: Partial<FornitoreDistinte> = {}): FornitoreDistinte => ({
+    supplier_id: "s1", fornitore: "CANDIANI SRL", rate: 14, distinte: 2, totale, ultima: "2026-11-02", ...p,
+  });
+
+  it("la barra dice quanto pesa un fornitore sul totale", () => {
+    expect(quotaFornitore(f(70495), 278632.97)).toBe(25);
+    expect(quotaFornitore(f(278632.97), 278632.97)).toBe(100);
+  });
+
+  it("su un totale a zero non divide per zero", () => {
+    expect(quotaFornitore(f(70495), 0)).toBe(0);
+  });
+
+  it("un fornitore più grande del totale non sfonda la barra", () => {
+    // Può capitare filtrando: il totale arriva da una query, la riga da un'altra.
+    expect(quotaFornitore(f(400000), 278632.97)).toBe(100);
+  });
+
+  it("una ricerca di una lettera non si manda: tornerebbe tutto", () => {
+    expect(ricercaUtile("a")).toBe(false);
+    expect(ricercaUtile(" ")).toBe(false);
+    expect(ricercaUtile("")).toBe(false);
+  });
+
+  it("due lettere bastano, e un numero vale sempre: «838» è una fattura", () => {
+    expect(ricercaUtile("ca")).toBe(true);
+    expect(ricercaUtile("838")).toBe(true);
+    expect(ricercaUtile("10580,00")).toBe(true);
+    expect(ricercaUtile("CANDIANI")).toBe(true);
   });
 });

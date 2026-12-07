@@ -72193,5 +72193,16 @@ const dizionario: Dizionario = {
   "Distinta RID": "Lista RID",
   "Uscita nella distinta Ri.Ba. del {data}": "Dalë në listën Ri.Ba. të {data}",
   "Uscita nella distinta RID del {data}": "Dalë në listën RID të {data}",
+  "Cerca un fornitore, una fattura o un importo": "Kërko një furnitor, një faturë ose një shumë",
+  "{n} Ri.Ba. in {d} distinte · {importo}": "{n} Ri.Ba. në {d} lista · {importo}",
+  "Non riesco a leggere i pagamenti per fornitore.": "Nuk arrij të lexoj pagesat sipas furnitorit.",
+  "Per vedere quanto esce ai fornitori serve il permesso sui costi.": "Për të shikuar sa del drejt furnitorëve duhet leja mbi kostot.",
+  "{strumento} del {data}": "{strumento} e {data}",
+  "Nessuna Ri.Ba. con questo testo in questo periodo.": "Asnjë Ri.Ba. me këtë tekst në këtë periudhë.",
+  "Nessuna Ri.Ba. uscita in questo periodo.": "Asnjë Ri.Ba. e dalë në këtë periudhë.",
+  "{n} Ri.Ba. in {d} distinte": "{n} Ri.Ba. në {d} lista",
+  "ultima il {data}": "e fundit më {data}",
+  "{fornitori} fornitori · {rate} Ri.Ba. · {distinte} distinte · {totale} in tutto": "{fornitori} furnitorë · {rate} Ri.Ba. · {distinte} lista · {totale} në total",
+  "Per distinta": "Sipas listës",
 };
 export default dizionario;

@@ -71885,5 +71885,16 @@ const dizionario: Dizionario = {
   "Distinta RID": "RID-Liste",
   "Uscita nella distinta Ri.Ba. del {data}": "In der Ri.Ba.-Liste vom {data} abgebucht",
   "Uscita nella distinta RID del {data}": "In der RID-Liste vom {data} abgebucht",
+  "Cerca un fornitore, una fattura o un importo": "Suche einen Lieferanten, eine Rechnung oder einen Betrag",
+  "{n} Ri.Ba. in {d} distinte · {importo}": "{n} Ri.Ba. in {d} Listen · {importo}",
+  "Non riesco a leggere i pagamenti per fornitore.": "Die Zahlungen nach Lieferant können nicht gelesen werden.",
+  "Per vedere quanto esce ai fornitori serve il permesso sui costi.": "Um zu sehen, was an die Lieferanten geht, braucht es die Berechtigung für Kosten.",
+  "{strumento} del {data}": "{strumento} vom {data}",
+  "Nessuna Ri.Ba. con questo testo in questo periodo.": "Keine Ri.Ba. mit diesem Text in diesem Zeitraum.",
+  "Nessuna Ri.Ba. uscita in questo periodo.": "In diesem Zeitraum ist keine Ri.Ba. abgegangen.",
+  "{n} Ri.Ba. in {d} distinte": "{n} Ri.Ba. in {d} Listen",
+  "ultima il {data}": "letzte am {data}",
+  "{fornitori} fornitori · {rate} Ri.Ba. · {distinte} distinte · {totale} in tutto": "{fornitori} Lieferanten · {rate} Ri.Ba. · {distinte} Listen · {totale} insgesamt",
+  "Per distinta": "Nach Liste",
 };
 export default dizionario;

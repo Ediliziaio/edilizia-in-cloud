@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { DistintaRibaDialog } from "./DistintaRibaDialog";
 import { DistintaConfronto } from "./DistintaConfronto";
+import { DistinteFornitori } from "./DistinteFornitori";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -94,6 +95,10 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
   const [searchParams, setSearchParams] = useSearchParams();
   const [apertaId, setApertaId] = useState<string | null>(() => searchParams.get("distinta"));
   const [lavora, setLavora] = useState<string | null>(null);
+  /* Due modi di leggere gli stessi soldi: per addebito (la banca) o per
+     fornitore (il telefono). Non due pagine: gli stessi filtri, lo stesso
+     periodo, un interruttore. */
+  const [vista, setVista] = useState<"distinte" | "fornitori">("distinte");
 
   /**
    * Quale distinta si sta guardando sta nell'indirizzo. Non è un vezzo: il
@@ -208,6 +213,22 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
             {t("Distinte Ri.Ba. e RID")}
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg border p-0.5">
+              {(["distinte", "fornitori"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={vista === v}
+                  onClick={() => setVista(v)}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs transition-colors",
+                    vista === v ? "bg-muted font-medium" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {v === "distinte" ? t("Per distinta") : t("Per fornitore")}
+                </button>
+              ))}
+            </div>
             <Select value={periodo} onValueChange={setPeriodo}>
               <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -245,7 +266,7 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                 )}
               </p>
             </div>
-            {voci.length > 0 && (
+            {vista === "distinte" && voci.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {voci.map((v) => {
                   const acceso = v.chiave === "senza_rate" ? soloSenzaRate : stato === v.chiave;
@@ -272,7 +293,17 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
       </CardHeader>
 
       <CardContent className="pt-0">
-        {registro.isLoading ? <Skeleton className="h-40 rounded-xl" />
+        {vista === "fornitori" ? (
+          <DistinteFornitori
+            companyId={companyId}
+            dal={scelto.dal}
+            al={scelto.al}
+            strumento={strumento}
+            /* Dal fornitore si torna nel registro, sulla sua distinta: è il
+               giro che chiude la domanda del telefono. */
+            onApriDistinta={(movimentoId) => { setVista("distinte"); apri(movimentoId); }}
+          />
+        ) : registro.isLoading ? <Skeleton className="h-40 rounded-xl" />
           : registro.isError ? (
             <p role="alert" className="py-6 text-sm text-destructive">
               {t("Non riesco a leggere le distinte.")}{" "}

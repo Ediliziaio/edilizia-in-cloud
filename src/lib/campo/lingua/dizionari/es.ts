@@ -71884,5 +71884,16 @@ const dizionario: Dizionario = {
   "Distinta RID": "Remesa RID",
   "Uscita nella distinta Ri.Ba. del {data}": "Salida en la remesa Ri.Ba. del {data}",
   "Uscita nella distinta RID del {data}": "Salida en la remesa RID del {data}",
+  "Cerca un fornitore, una fattura o un importo": "Busca un proveedor, una factura o un importe",
+  "{n} Ri.Ba. in {d} distinte · {importo}": "{n} Ri.Ba. en {d} remesas · {importo}",
+  "Non riesco a leggere i pagamenti per fornitore.": "No consigo leer los pagos por proveedor.",
+  "Per vedere quanto esce ai fornitori serve il permesso sui costi.": "Para ver lo que sale a los proveedores hace falta el permiso sobre los costes.",
+  "{strumento} del {data}": "{strumento} del {data}",
+  "Nessuna Ri.Ba. con questo testo in questo periodo.": "Ninguna Ri.Ba. con este texto en este periodo.",
+  "Nessuna Ri.Ba. uscita in questo periodo.": "Ninguna Ri.Ba. salida en este periodo.",
+  "{n} Ri.Ba. in {d} distinte": "{n} Ri.Ba. en {d} remesas",
+  "ultima il {data}": "la última el {data}",
+  "{fornitori} fornitori · {rate} Ri.Ba. · {distinte} distinte · {totale} in tutto": "{fornitori} proveedores · {rate} Ri.Ba. · {distinte} remesas · {totale} en total",
+  "Per distinta": "Por remesa",
 };
 export default dizionario;

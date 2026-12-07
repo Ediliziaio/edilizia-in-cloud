@@ -57,7 +57,26 @@ lista di idee: ogni voce dice cosa c'è già nel codice e cosa esattamente non c
 > movimento del 30/09 come distinta da 83 Ri.Ba.; un utente di un'altra azienda
 > riceve `{}`, e `anon` non ha l'EXECUTE. Le due guardie restano vuote.
 >
-> Resta fuori la colonna «Distinta» nell'elenco dello scadenzario: le rate
+> **E il punto 3 della tabella è fatto, «per fornitore + ricerca»:**
+> `distinte_fornitori(azienda, dal, al, strumento, cerca, fornitore)`
+> (`20290819120000_distinte_per_fornitore.sql`), con lo switch «Per distinta |
+> Per fornitore» in testa al registro e il componente `DistinteFornitori`.
+> Unisce `private.distinte_rate` e `private.distinte_addebiti` sulla `chiave`
+> — la stessa strada del giro inverso, così i numeri non possono contraddire il
+> registro — e passa da `v_riba_fornitori` per fattura, rata e commessa. Senza
+> fornitore né ricerca dà solo l'aggregato; con uno dei due anche le righe
+> (tetto 300). La ricerca accetta il nome, il numero di fattura o l'importo
+> esatto. Da un risultato si apre il banco di lavoro su quel movimento.
+> **Applicata il 07/12/2026** e riallineata nel registro (`20290819120000`).
+> Provata in produzione sul titolare di Impresa Vulcano: nel 2026, 48
+> fornitori, 254 Ri.Ba. in 5 distinte, 436.841,28 € in tutto, CANDIANI SRL
+> prima con 107.046,00 € in 24 rate e 3 distinte; cercando «838» escono le due
+> rate da 10.580,00 € della fattura 838 (commessa 25000063-TIEPOLO), una nella
+> distinta del 31/08 e una in quella del 30/09. Un utente di un'altra azienda
+> riceve `permesso: false` e le liste vuote, `anon` non ha l'EXECUTE, le due
+> guardie restano vuote.
+>
+> > Resta fuori la colonna «Distinta» nell'elenco dello scadenzario: le rate
 > fornitori non sono righe di `scadenze` (`scadenzario_fonti` è `SETOF
 > scadenze`), quindi quella colonna non è un `left join` nella fonte ma un
 > lavoro a sé.

@@ -71883,5 +71883,16 @@ const dizionario: Dizionario = {
   "Distinta RID": "كشف RID",
   "Uscita nella distinta Ri.Ba. del {data}": "خرجت في كشف Ri.Ba. بتاع {data}",
   "Uscita nella distinta RID del {data}": "خرجت في كشف RID بتاع {data}",
+  "Cerca un fornitore, una fattura o un importo": "ابحث عن مورّد أو فاتورة أو مبلغ",
+  "{n} Ri.Ba. in {d} distinte · {importo}": "{n} Ri.Ba. في {d} كشوف · {importo}",
+  "Non riesco a leggere i pagamenti per fornitore.": "مش قادر أقرأ المدفوعات حسب المورّد.",
+  "Per vedere quanto esce ai fornitori serve il permesso sui costi.": "علشان تشوف الخارج للمورّدين محتاج صلاحية التكاليف.",
+  "{strumento} del {data}": "{strumento} بتاريخ {data}",
+  "Nessuna Ri.Ba. con questo testo in questo periodo.": "مفيش Ri.Ba. بالنص ده في الفترة دي.",
+  "Nessuna Ri.Ba. uscita in questo periodo.": "مفيش Ri.Ba. خرجت في الفترة دي.",
+  "{n} Ri.Ba. in {d} distinte": "{n} Ri.Ba. في {d} كشوف",
+  "ultima il {data}": "آخر واحدة في {data}",
+  "{fornitori} fornitori · {rate} Ri.Ba. · {distinte} distinte · {totale} in tutto": "{fornitori} مورّدين · {rate} Ri.Ba. · {distinte} كشوف · {totale} في المجمل",
+  "Per distinta": "حسب الكشف",
 };
 export default dizionario;

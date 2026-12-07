@@ -331,3 +331,53 @@ export const mancaIlDocumento = (c: Confronto | undefined): boolean =>
   !!c && (c.documenti?.length ?? 0) === 0
   && (c.righe ?? []).length > 0
   && (c.righe ?? []).every((r) => !r.loro);
+
+/* ── Le distinte viste per fornitore (07/12/2026) ─────────────────────────────
+ * Il registro risponde per distinta; il fornitore e il commercialista chiedono
+ * per nome e per numero di fattura, attraverso le distinte. `distinte_fornitori`
+ * risponde a tutte e due: senza una scelta dà solo l'aggregato, con un
+ * fornitore o una ricerca anche le righe.
+ */
+export interface FornitoreDistinte {
+  supplier_id: string | null;
+  fornitore: string;
+  rate: number;
+  distinte: number;
+  totale: number;
+  ultima: string | null;
+}
+
+export interface RigaFornitoreDistinta {
+  rata_id: string;
+  fornitore: string | null;
+  numero_fattura: string | null;
+  data_fattura: string | null;
+  numero_rata: number | null;
+  scadenza: string | null;
+  importo: number;
+  commessa: string | null;
+  movimento_id: string;
+  data_distinta: string | null;
+  strumento: string;
+}
+
+export interface Fornitori {
+  permesso: boolean;
+  fornitori: FornitoreDistinte[];
+  righe: RigaFornitoreDistinta[];
+  totali: { fornitori: number; rate: number; distinte: number; totale: number };
+}
+
+/** Quanto pesa un fornitore sul totale del periodo, per la barra sotto il nome. */
+export const quotaFornitore = (f: FornitoreDistinte, totale: number) =>
+  totale > 0 ? Math.min(100, Math.round((Number(f.totale || 0) / totale) * 100)) : 0;
+
+/**
+ * Una ricerca di meno di due lettere non si manda: `%a%` su tutte le rate
+ * dell'anno torna tutto e non dice niente. I numeri fanno eccezione — «838» è
+ * una fattura, e «10580» un importo.
+ */
+export const ricercaUtile = (s: string) => {
+  const q = s.trim();
+  return q.length >= 2 || /^[0-9]+([.,][0-9]+)?$/.test(q);
+};

@@ -72213,5 +72213,16 @@ const dizionario: Dizionario = {
   "Distinta RID": "Borderou RID",
   "Uscita nella distinta Ri.Ba. del {data}": "Ieșită în borderoul Ri.Ba. din {data}",
   "Uscita nella distinta RID del {data}": "Ieșită în borderoul RID din {data}",
+  "Cerca un fornitore, una fattura o un importo": "Caută un furnizor, o factură sau o sumă",
+  "{n} Ri.Ba. in {d} distinte · {importo}": "{n} Ri.Ba. în {d} borderouri · {importo}",
+  "Non riesco a leggere i pagamenti per fornitore.": "Nu reușesc să citesc plățile pe furnizor.",
+  "Per vedere quanto esce ai fornitori serve il permesso sui costi.": "Pentru a vedea cât iese către furnizori e nevoie de permisiunea pe costuri.",
+  "{strumento} del {data}": "{strumento} din {data}",
+  "Nessuna Ri.Ba. con questo testo in questo periodo.": "Nicio Ri.Ba. cu acest text în această perioadă.",
+  "Nessuna Ri.Ba. uscita in questo periodo.": "Nicio Ri.Ba. ieșită în această perioadă.",
+  "{n} Ri.Ba. in {d} distinte": "{n} Ri.Ba. în {d} borderouri",
+  "ultima il {data}": "ultima pe {data}",
+  "{fornitori} fornitori · {rate} Ri.Ba. · {distinte} distinte · {totale} in tutto": "{fornitori} furnizori · {rate} Ri.Ba. · {distinte} borderouri · {totale} în total",
+  "Per distinta": "După borderou",
 };
 export default dizionario;
