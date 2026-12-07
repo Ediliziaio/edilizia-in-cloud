@@ -352,7 +352,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "get_manutenzione_overview",
-        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (totali, in lavorazione, urgenti + lista con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
+        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (ticket.aperti = TUTTI i non chiusi; in_lavorazione e urgenti sono PARTE di aperti, non si sommano; lista dei primi 15 con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
         parameters: { type: "object", properties: {}, required: [] },
       },
     },
