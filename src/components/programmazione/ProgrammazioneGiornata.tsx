@@ -72,8 +72,8 @@ import { preparaCantieri } from "@/lib/programmazione/preparaCantieri";
 import { dataCivileValida } from "@/lib/programmazione/assegnazioni";
 import { useProntezzaOperativa } from "@/hooks/useProntezzaOperativa";
 import { ProntezzaPanel } from "@/components/operations/ProntezzaOperativa";
-import { Avatar, Trascinabile, Zona, ZONA_ELENCO, type Trascinato } from "@/components/programmazione/trascina";
-import { BinarioGiorni, Lavagna } from "@/components/programmazione/VistaLavagna";
+import { Avatar, Trascinabile, Zona, ZONA_ELENCO, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
+import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazione/VistaLavagna";
 
 type Vista = "lavagna" | "cantieri" | "giorno" | "persone" | "settimana" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
@@ -103,7 +103,7 @@ export default function ProgrammazioneGiornata() {
   const { giornata, cambia: cambiaNativa, persone, squadre, mezzi, caricamento, errore, companyId } = dati;
   const pickerScope = JSON.stringify([auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, companyId, permessi]);
   const modificabile = !!permessi.canEditOrders && !permessi.solaLettura && !permessi.isLoading && !permessi.loadError;
-  const cambia = (f: (g: Giornata) => Giornata) => { if (modificabile) cambiaNativa(f); };
+  const cambia = (f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean }) => { if (modificabile) cambiaNativa(f, opzioni); };
   const usciteMancanti = giornata && dati.daBozza ? dati.uscite.filter((u) => !giornata.interventi.some((i) => i.tipo === u.tipo && i.fonteId === u.id)) : [];
 
   const [trascinato, setTrascinato] = useState<Trascinato | null>(null);
@@ -359,7 +359,7 @@ export default function ProgrammazioneGiornata() {
       if (sq && a) cambia((g) => aggiungiSquadra(g, sq, a, assenti));
       return;
     }
-    if (d.kind === "blocco") return;
+    if (d.kind === "blocco" || d.kind === "carta") return;
     if (d.da === null && a === null) return;
     const tipo = d.kind;
     cambia((g) => sposta(g, { tipo, id: d.id }, d.da, a, alt.current));
@@ -385,6 +385,13 @@ export default function ProgrammazioneGiornata() {
       return;
     }
     if (!d || !e.over) return;
+    if (d.kind === "carta") {
+      const verso = String(e.over.id);
+      if (verso.startsWith(ZONA_GIORNO)) void spostaInGiorno(d.id, verso.slice(ZONA_GIORNO.length));
+      return;
+    }
+    // Una persona o un mezzo lasciato su un giorno non fa niente: si sposta il cantiere, non la risorsa.
+    if (String(e.over.id).startsWith(ZONA_GIORNO)) return;
     // Lo spazio vuoto del calendario non è un intervento: lasciarci sopra una
     // persona toglieva la risorsa e registrava un annulla per un nulla di fatto.
     if (e.over.id === ID_GRIGLIA) return;
@@ -507,6 +514,24 @@ export default function ProgrammazioneGiornata() {
     toast.success(`${personaDi.get(hr)?.nome ?? "Lui"} ora è il capocantiere della commessa`);
     void qc.invalidateQueries({ queryKey: ["programmazione", "capi"] });
     void qc.invalidateQueries({ queryKey: ["order-campo-assignments"] });
+  };
+
+  /** La carta trascinata su un altro giorno: il cantiere passa lì (con persone, mezzi e nota) e lascia questo. */
+  const spostaInGiorno = async (id: string, verso: string) => {
+    const i = giornata?.interventi.find((x) => x.id === id);
+    if (!i || verso === giorno || !modificabile || !dataCivileValida(verso)) return;
+    try {
+      const prima = (await dati.leggiGiorno(verso)) ?? { giorno: verso, interventi: [], parziale: true };
+      const dopo = { ...unisciIntervento(prima, i, new Set()), parziale: prima.parziale, giorno: verso };
+      await dati.salvaAltriGiorni([dopo]);
+      cambia((g) => togliIntervento(g, id), { azzeraStoria: true });
+      toast.success(`${i.titolo} spostato a ${titoloGiorno(verso).toLowerCase()}`, {
+        description: "Controlla lì che le persone non siano già impegnate. Per riportarlo, aprilo in quel giorno e trascinalo su questo.",
+        action: { label: "Vai", onClick: () => setGiorno(verso) },
+      });
+    } catch (e) {
+      toast.error("Spostamento non riuscito", { description: (e as Error).message });
+    }
   };
 
   const portaAlGiornoDopo = async (lista: Intervento[]) => {
@@ -838,7 +863,7 @@ export default function ProgrammazioneGiornata() {
         {vista === "lavagna" && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem]">
             <div className="order-1 min-w-0 md:order-none md:col-span-2 lg:col-span-1">
-              <BinarioGiorni giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} attuale={giornata} />
+              <BinarioGiorni giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} attuale={giornata} trascinaCarta={trascinato?.kind === "carta"} />
             </div>
             <Lavagna
               giorno={giorno}
@@ -1007,7 +1032,12 @@ export default function ProgrammazioneGiornata() {
       )}
 
       <DragOverlay dropAnimation={null}>
-        {trascinato && trascinato.kind !== "blocco" ? (
+        {trascinato?.kind === "carta" ? (
+          <div className="max-w-xs rounded-xl bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-xl ring-2 ring-orange-400">
+            {giornata?.interventi.find((x) => x.id === trascinato.id)?.titolo ?? "Cantiere"}
+            <span className="block text-xs font-normal text-slate-500">Lascialo su un giorno a sinistra</span>
+          </div>
+        ) : trascinato && trascinato.kind !== "blocco" ? (
           <div className="rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 shadow-lg ring-1 ring-orange-300">
             {nomeDi(trascinato, personaDi, mezzoDi, squadraDi)}
             {trascinato.kind === "squadra" && <span className="ml-1 font-normal text-slate-500">· tutta la squadra</span>}
@@ -1025,7 +1055,7 @@ function nomeDi(d: Trascinato, personaDi: Map<string, PersonaGiorno>, mezzoDi: M
   }
   if (d.kind === "mezzo") return mezzoDi.get(d.id)?.nome ?? "Mezzo";
   if (d.kind === "esterno") return "Subappaltatore";
-  if (d.kind === "blocco") return "";
+  if (d.kind === "blocco" || d.kind === "carta") return "";
   if (d.kind === "gruppo") return `${squadraDi.get(d.id)?.nome ?? "Squadra"} · ${d.persone.length} ${d.persone.length === 1 ? "persona" : "persone"}`;
   return squadraDi.get(d.id)?.nome ?? "Squadra";
 }

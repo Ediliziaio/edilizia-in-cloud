@@ -414,10 +414,18 @@ describe("Pianifica: giorni a sinistra, lavagna dei cantieri, risorse a destra",
   const next=ultimaModifica({giorno:DAY,interventi:mocks.local});
   expect(next.interventi).toHaveLength(2);expect(next.interventi[1]).toMatchObject({orderId:O,persone:[],note:null});
  });
+ it("ogni carta ha la maniglia per spostarla su un altro giorno; la squadra si sposta intera da due persone in su",()=>{
+  mocks.people=[luca,{...luca,id:"q",nome:"Marco"} as PersonaGiorno];mocks.local=[{...intervention(),persone:["p","q"]},{...intervention("Secondo cantiere"),id:"j",persone:["p"]}];
+  render(<Shell view="lavagna"/>);
+  expect(screen.getByLabelText("Sposta Cantiere locale in un altro giorno")).toBeInTheDocument();
+  expect(within(screen.getByRole("article",{name:"Cantiere locale"})).getByText(/Squadra · 2/)).toBeVisible();
+  expect(within(screen.getByRole("article",{name:"Secondo cantiere"})).queryByText(/Squadra ·/)).toBeNull();
+ });
  it("in sola lettura non si trascina e non si aggiunge",()=>{
   mocks.readonly=true;render(<Shell view="lavagna"/>);
   expect(screen.queryByRole("button",{name:"Aggiungi una nota"})).toBeNull();
   expect(screen.queryByRole("button",{name:"Altro lavoro qui"})).toBeNull();
   expect(within(screen.getByRole("article",{name:"Cantiere locale"})).getByText("Nessuno assegnato")).toBeVisible();
+  expect(screen.queryByLabelText("Sposta Cantiere locale in un altro giorno")).toBeNull();
  });
 });

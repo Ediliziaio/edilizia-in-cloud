@@ -7,12 +7,13 @@
  * Stato, salvataggio, annulla e trascinamento sono quelli della Programmazione: qui c'è solo il disegno.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, HardHat, MapPin, Package, Plus, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
+import { useDroppable } from "@dnd-kit/core";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, MapPin, Package, Plus, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
 import { useGiornatePreparate, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
-import { Avatar, Trascinabile, Zona, type Trascinato } from "@/components/programmazione/trascina";
+import { Avatar, Trascinabile, Zona, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { spostaGiorno, type Avviso, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
 
 const GIORNI_VISIBILI = 14;
@@ -39,13 +40,20 @@ export function titoloGiorno(giorno: string): string {
 }
 
 /** I giorni a sinistra: due settimane a partire dal lunedì della settimana scelta. */
-export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale }: {
+function ZonaGiorno({ giorno, attiva, children }: { giorno: string; attiva: boolean; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `${ZONA_GIORNO}${giorno}`, disabled: !attiva });
+  return <div ref={setNodeRef} className={cn("rounded-xl", attiva && "ring-1 ring-dashed ring-orange-200", isOver && "ring-2 ring-orange-500 bg-orange-50")}>{children}</div>;
+}
+
+export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale, trascinaCarta = false }: {
   giorno: string;
   onGiorno: (g: string) => void;
   companyId: string | null;
   nelDatabase: boolean;
   /** La giornata aperta adesso, con le modifiche non ancora salvate: per il giorno scelto vale questa. */
   attuale: Giornata | null;
+  /** Si sta trascinando una carta: i giorni diventano zone dove lasciarla. */
+  trascinaCarta?: boolean;
 }) {
   const oggi = oggiRoma();
   const inizio = lunediDi(giorno);
@@ -66,6 +74,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
         <button type="button" onClick={() => onGiorno(oggi)} className={cn("rounded-md px-2 py-1 text-xs font-semibold", giorno === oggi ? "text-orange-700" : "text-slate-600 hover:bg-slate-100")}>Oggi</button>
         <button type="button" aria-label="Settimana dopo" onClick={() => onGiorno(spostaGiorno(giorno, 7))} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"><ChevronRight className="h-4 w-4" /></button>
       </div>
+      {trascinaCarta && <p className="mb-1 rounded-md bg-orange-50 px-2 py-1 text-center text-[11px] font-medium text-orange-700">Lascia su un giorno per spostare il cantiere</p>}
       <ol ref={lista} className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
         {giorni.map((g, n) => {
           const p = parti(g);
@@ -76,6 +85,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
           const scelto = g === giorno;
           return (
             <li key={g} className={cn("shrink-0", n === 7 && "lg:mt-2 lg:border-t lg:border-slate-100 lg:pt-2")}>
+              <ZonaGiorno giorno={g} attiva={trascinaCarta && !scelto}>
               <button type="button" onClick={() => onGiorno(g)} aria-current={scelto ? "date" : undefined}
                 aria-label={`${titoloGiorno(g)}: ${cantieri} ${cantieri === 1 ? "cantiere" : "cantieri"}, ${persone} ${persone === 1 ? "persona" : "persone"}`}
                 className={cn("group flex w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-left transition-colors lg:w-full lg:flex-row lg:items-center lg:gap-2.5",
@@ -94,6 +104,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
                 </span>
                 <span aria-hidden="true" className={cn("h-1 w-1 rounded-full lg:hidden", cantieri ? (scelto ? "bg-white" : scoperti ? "bg-amber-500" : "bg-emerald-500") : "bg-transparent")} />
               </button>
+              </ZonaGiorno>
             </li>
           );
         })}
@@ -178,6 +189,11 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
     <article ref={nodo} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
       <div className="h-1.5" style={{ backgroundColor: colore }} aria-hidden="true" />
       <header className="flex items-start gap-2 px-4 pt-3">
+        {modificabile && (
+          <Trascinabile dato={{ kind: "carta", id: i.id, da: null }} className="-ml-2 mt-0.5 rounded-md p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
+            <span title="Trascina su un giorno a sinistra per spostare il cantiere"><GripVertical className="h-4 w-4" aria-label={`Sposta ${i.titolo} in un altro giorno`} /></span>
+          </Trascinabile>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
             {i.codice && <span className="font-mono normal-case tracking-normal text-slate-500">{i.codice}</span>}
@@ -217,6 +233,11 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
             </p>
           ) : (
             <div className="space-y-2">
+              {i.persone.length > 1 && modificabile && (
+                <Trascinabile dato={{ kind: "gruppo", id: "carta", da: i.id, persone: i.persone }} className="inline-flex items-center gap-1 rounded-md px-1 text-[11px] font-medium text-slate-400 hover:bg-white hover:text-slate-700">
+                  <GripVertical className="h-3 w-3" aria-hidden="true" />Squadra · {i.persone.length}<span className="sr-only">: trascina per spostare tutte le persone in un altro cantiere</span>
+                </Trascinabile>
+              )}
               {i.persone.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {i.persone.map((id) => {

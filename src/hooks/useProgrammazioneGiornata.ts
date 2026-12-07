@@ -850,7 +850,9 @@ export function useBozzaGiornata(giorno: string) {
   // restare nel timer dei 700 ms: si manda subito.
   useEffect(() => () => { if (daSalvare.current) void salvaOra().catch((): void => undefined); }, [salvaOra]);
 
-  const cambia = useCallback((f: (g: Giornata) => Giornata) => {
+  /** `azzeraStoria`: la modifica tocca anche un altro giorno (cantiere spostato), quindi Ctrl+Z qui
+   *  rimetterebbe il cantiere anche in questo giorno, creando un doppione. Si riparte da qui. */
+  const cambia = useCallback((f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean }) => {
     setStato((s) => {
       const mio = s?.chiave === chiave ? s : null;
       const base = mio ? mio.g : iniziale;
@@ -858,7 +860,7 @@ export function useBozzaGiornata(giorno: string) {
       const g = f(base);
       if (g === base) return s;
       persisti(g);
-      return { chiave, g, daBozza: true, passato: [...(mio?.passato ?? []), base].slice(-60), futuro: [] };
+      return { chiave, g, daBozza: true, passato: opzioni?.azzeraStoria ? [] : [...(mio?.passato ?? []), base].slice(-60), futuro: [] };
     });
   }, [chiave, companyId, iniziale, persisti]);
 

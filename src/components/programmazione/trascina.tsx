@@ -12,10 +12,14 @@ export type Trascinato =
   | { kind: "esterno"; id: string; da: string | null }
   /** I componenti di una squadra presenti in un intervento: si spostano tutti insieme. */
   | { kind: "gruppo"; id: string; da: string; persone: string[] }
+  /** Una carta della lavagna: lasciata su un altro giorno, il cantiere passa a quel giorno. */
+  | { kind: "carta"; id: string; da: null }
   /** Un blocco del calendario del giorno: si sposta d'orario. */
   | { kind: "blocco"; id: string; da: null };
 
 export const ZONA_ELENCO = "elenco";
+/** Zona di un giorno nella colonna di sinistra: `giorno:AAAA-MM-GG`. */
+export const ZONA_GIORNO = "giorno:";
 
 
 export function iniziali(p: { nome: string; cognome: string }) {
