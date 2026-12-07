@@ -112,7 +112,14 @@ la forma giuridica la mette il legale.
    mansioni, ed è l'unica obiezione strutturale possibile alla titolarità. Il
    censimento tecnico di dove quell'indirizzo è attaccato, e il piano per
    staccarlo, sono in `docs/distacco-overthemol.md`.
-3-ter. **Chi emette le fatture ai clienti paganti?** I Termini di servizio
+3-ter. ✅ **Risposto il 07/12/2026: le fatture le emette il titolare in proprio**,
+   persona fisica con partita IVA forfettaria; Domus Group non ha mai fatturato il
+   servizio. Non c'è nessuna società in mezzo fra l'autore e il mercato. Resta da
+   firmare la dichiarazione di Domus Group, in bozza in
+   `docs/perizia/dichiarazione-domus-group.md`, e la clausola che attribuiva il
+   software alla società è stata corretta lo stesso giorno (art. 19.1-bis dei
+   Termini). La domanda era questa:
+   I Termini di servizio
    (art. 1.1), la pagina Prezzi e le email di sollecito dicono tutti che il
    servizio è fornito e fatturato da **Domus Group S.r.l.**, che nelle pagine
    legali è anche titolare del trattamento. Il titolare dice di non aver mai

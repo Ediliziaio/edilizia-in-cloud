@@ -5,7 +5,7 @@ export default function TerminiServizio() {
     <LegalLayout
       title="Termini e Condizioni del Servizio"
       metaDescription="Termini e condizioni del servizio Edilizia in Cloud (Domus Group S.r.l.): contratto SaaS B2B, durata, corrispettivi, disponibilità, recesso, garanzie, foro competente."
-      lastUpdate="30 ottobre 2026"
+      lastUpdate="7 dicembre 2026"
       downloadHref="/legal/Edilizia-in-Cloud_Termini-e-Condizioni.pdf"
       currentPath="/termini-e-condizioni"
     >
@@ -1038,9 +1038,15 @@ export default function TerminiServizio() {
       <p>
         <strong>19.1</strong> Il Servizio, la Piattaforma, il software, il codice sorgente, le
         interfacce, i marchi, i loghi, la documentazione, gli algoritmi, i flussi operativi, il
-        know-how e ogni elemento del Servizio sono di esclusiva titolarità della Società o dei suoi
-        licenzianti e sono protetti dalle norme sul diritto d'autore, sul codice della proprietà
-        industriale e dalla normativa applicabile.
+        know-how e ogni elemento del Servizio sono protetti dalle norme sul diritto d'autore, sul
+        codice della proprietà industriale e dalla normativa applicabile.
+      </p>
+      <p>
+        <strong>19.1-bis</strong> Il programma per elaboratore denominato &laquo;Edilizia in
+        Cloud&raquo; e il relativo codice sorgente sono di titolarità esclusiva del loro autore,{" "}
+        <strong>Andriciuc Florin Ovidiu</strong>, che ne ha concesso alla Società una licenza non
+        esclusiva per l'erogazione del Servizio. Ogni altro elemento del Servizio è di titolarità
+        della Società o dei suoi licenzianti.
       </p>
       <p>
         <strong>19.2</strong> Le presenti Condizioni concedono al Cliente esclusivamente il diritto

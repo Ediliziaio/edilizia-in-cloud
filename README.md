@@ -20,6 +20,7 @@ verticali SaaS per le PMI italiane.
 | `docs/provenienza-del-codice.md` | storia, autori, strumenti usati e dismessi |
 | `.mailmap` | le quattordici identità Git dell'autore ricondotte a una, senza riscrivere la storia |
 | `docs/distacco-overthemol.md` | l'indirizzo della vecchia società: dov'è attaccato, cosa si rompe, in che ordine staccarlo |
+| `docs/perizia/dichiarazione-domus-group.md` | la dichiarazione della società che non ha diritti sul software, in bozza |
 | `docs/riferimenti-domus-group.md` | Domus Group S.r.l. nei documenti pubblici: dove compare, cosa dichiara, cosa comporta per il deposito |
 | `docs/runner-self-hosted.md` | il runner CI proprio: cosa pretende, cosa non ci gira, in che ordine si accende |
 | `docs/perizia-documenti-richiesti.md` | i documenti per la perizia di conferimento, punto per punto, con gli allegati misurati in `docs/perizia/` |
