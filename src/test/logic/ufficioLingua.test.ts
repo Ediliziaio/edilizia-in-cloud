@@ -1971,6 +1971,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tesoreria/ManualTreasuryPanel.tsx",
     "src/components/tesoreria/MovimentoSenzaFattura.tsx",
     "src/components/tesoreria/MovimentoSuggerimenti.tsx",
+    "src/components/tesoreria/RegistroDistinte.tsx",
     "src/components/tesoreria/RibaFornitoriCard.tsx",
     "src/components/tesoreria/RiferimentiVerificati.tsx",
     "src/components/tesoreria/RipartizioneCassa.tsx",

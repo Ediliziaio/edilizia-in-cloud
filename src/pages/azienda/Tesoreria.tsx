@@ -6,7 +6,7 @@ import { CategorieCassaConfig } from "@/components/controllo-gestione/CategorieC
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Landmark, LayoutDashboard, CreditCard, ArrowLeftRight, Link2, RefreshCw, Loader2, TrendingUp, Settings, Receipt, ChevronDown } from "lucide-react";
+import { Landmark, LayoutDashboard, CreditCard, ArrowLeftRight, Link2, RefreshCw, Loader2, TrendingUp, Settings, Receipt, ChevronDown, ScrollText } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import TreasuryOverview from "@/components/tesoreria/TreasuryOverview";
 import BankAccountsList from "@/components/tesoreria/BankAccountsList";
 import TransactionsFeed from "@/components/tesoreria/TransactionsFeed";
+import { RegistroDistinte } from "@/components/tesoreria/RegistroDistinte";
 import BankConnectionsCard from "@/components/integrations/BankConnectionsCard";
 
 import { usePermissions } from "@/hooks/usePermissions";
@@ -44,6 +45,7 @@ const TREASURY_TABS = new Set([
   "overview",
   "conti",
   "transazioni",
+  "distinte",
   "connessioni",
   "riconciliazione",
   "previsioni",
@@ -324,6 +326,9 @@ export default function Tesoreria() {
           <TabsTrigger value="transazioni" className="tap-compact gap-2 max-sm:h-8 max-sm:text-xs">
             <ArrowLeftRight className="h-4 w-4" /> <span className="max-sm:hidden">{tr("Movimenti e riconciliazione")}</span><span className="sm:hidden">{tr("Movimenti")}</span>
           </TabsTrigger>
+          <TabsTrigger value="distinte" className={cn("gap-2", soloDesktop("distinte"))}>
+            <ScrollText className="h-4 w-4" /> <span className="max-sm:hidden">{tr("Distinte Ri.Ba.")}</span><span className="sm:hidden">{tr("Distinte")}</span>
+          </TabsTrigger>
           <TabsTrigger value="previsioni" className={cn("gap-2", soloDesktop("previsioni"))}>
             <TrendingUp className="h-4 w-4" /> {tr("Previsioni")}
           </TabsTrigger>
@@ -374,6 +379,9 @@ export default function Tesoreria() {
         </TabsContent>
         <TabsContent value="transazioni">
           <TransactionsFeed companyId={effectiveCompany?.id || ""} refreshKey={refreshKey} />
+        </TabsContent>
+        <TabsContent value="distinte">
+          <RegistroDistinte companyId={effectiveCompany?.id} />
         </TabsContent>
         <TabsContent value="previsioni">
           {permessi.canViewForecast && permessi.canViewBankBalances ? (

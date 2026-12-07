@@ -1,0 +1,140 @@
+/**
+ * Il registro delle distinte Ri.Ba. (07/12/2026): la logica che decide cosa si
+ * guarda per primo e cosa finisce nel CSV da dare a un terzo.
+ *
+ * I casi veri vengono da Impresa Vulcano: la distinta del 30/09 che quadra a
+ * 481,67 €, quella del 07/09 da 14.623,73 € a cui non corrisponde NIENTE, e il
+ * finanziamento da 1.593,87 € che torna ogni mese senza nessuna rata nostra.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  csvDistinta, etichettaStato, nomeFileDistinta, periodi, scartoGrave, senzaSpiegazione,
+  tonoStato, vociRiepilogo, type DettaglioDistinta, type RigaDistinta, type TotaliRegistro,
+} from "@/lib/finance/registroDistinte";
+
+const riga = (p: Partial<RigaDistinta> = {}): RigaDistinta => ({
+  movimento_id: "m1", data: "2026-09-30", strumento: "riba",
+  importo_banca: 148321.05, riba_nostre: 83, importo_nostro: 148802.72,
+  scarto: 481.67, scarto_pct: 0.3, stato: "da_abbinare", senza_rate: false, causale: null, ...p,
+});
+
+const totali = (p: Partial<TotaliRegistro> = {}): TotaliRegistro => ({
+  distinte: 21, addebitato: 294251.54, nostro: 278590.27, scarto: -15661.27,
+  da_abbinare: 6, con_scarto: 2, senza_rate: 6, ...p,
+});
+
+describe("quando uno scarto è un problema", () => {
+  it("sotto l'euro è arrotondamento", () => {
+    expect(scartoGrave(0.99)).toBe(false);
+    expect(scartoGrave(-1)).toBe(false);
+    expect(scartoGrave(null)).toBe(false);
+  });
+  it("sopra l'euro no", () => {
+    expect(scartoGrave(481.67)).toBe(true);
+    expect(scartoGrave(-14623.73)).toBe(true);
+  });
+});
+
+describe("la distinta che nessuno sa spiegare", () => {
+  it("un addebito senza nessuna rata nostra", () => {
+    expect(senzaSpiegazione(riga({ senza_rate: true, riba_nostre: 0, importo_banca: 14623.73 }))).toBe(true);
+  });
+  it("non è «senza rate» una distinta che ha le sue", () => {
+    expect(senzaSpiegazione(riga())).toBe(false);
+  });
+  it("e un addebito a zero non è un mistero: è niente", () => {
+    expect(senzaSpiegazione(riga({ senza_rate: true, riba_nostre: 0, importo_banca: 0 }))).toBe(false);
+  });
+});
+
+describe("il riepilogo in testa", () => {
+  it("mette per prima la cosa più grave", () => {
+    expect(vociRiepilogo(totali()).map((v) => v.chiave)).toEqual(["senza_rate", "con_scarto", "da_abbinare"]);
+  });
+  it("tace sulle voci a zero", () => {
+    expect(vociRiepilogo(totali({ senza_rate: 0, con_scarto: 0 })).map((v) => v.chiave)).toEqual(["da_abbinare"]);
+  });
+  it("con tutto a posto non dice niente", () => {
+    expect(vociRiepilogo(totali({ senza_rate: 0, con_scarto: 0, da_abbinare: 0 }))).toEqual([]);
+    expect(vociRiepilogo(undefined)).toEqual([]);
+  });
+  it("le distinte senza rate sono gravi, non in attesa", () => {
+    expect(vociRiepilogo(totali()).find((v) => v.chiave === "senza_rate")?.tono).toBe("grave");
+    expect(vociRiepilogo(totali()).find((v) => v.chiave === "da_abbinare")?.tono).toBe("attesa");
+  });
+});
+
+describe("gli stati", () => {
+  it("hanno un nome in italiano e un tono", () => {
+    expect(etichettaStato("con_scarto")).toBe("Non quadra");
+    expect(tonoStato("con_scarto")).toBe("grave");
+    expect(tonoStato("abbinata")).toBe("quieto");
+  });
+});
+
+describe("i periodi pronti", () => {
+  const p = periodi(new Date(2026, 11, 7)); // 07/12/2026
+  it("«questo mese» è il mese intero, non da oggi", () => {
+    expect(p[0]).toMatchObject({ dal: "2026-12-01", al: "2026-12-31" });
+  });
+  it("«mese scorso» è novembre per intero", () => {
+    expect(p[1]).toMatchObject({ dal: "2026-11-01", al: "2026-11-30" });
+  });
+  it("«ultimi 3 mesi» parte da ottobre", () => {
+    expect(p[2]).toMatchObject({ dal: "2026-10-01", al: "2026-12-31" });
+  });
+  it("e l'anno è quello corrente", () => {
+    expect(p[3]).toMatchObject({ etichetta: "Anno 2026", dal: "2026-01-01", al: "2026-12-31" });
+  });
+  it("a gennaio «mese scorso» è dicembre dell'anno prima", () => {
+    expect(periodi(new Date(2027, 0, 15))[1]).toMatchObject({ dal: "2026-12-01", al: "2026-12-31" });
+  });
+});
+
+describe("il CSV da dare al commercialista", () => {
+  const dettaglio = (effetti: DettaglioDistinta["effetti"]): DettaglioDistinta => ({
+    trovata: true, testa: riga(), effetti, documenti: [], correzioni: [],
+  });
+  const effetto = (p: Partial<DettaglioDistinta["effetti"][number]> = {}): DettaglioDistinta["effetti"][number] => ({
+    rata_id: "r1", scadenza: "2026-09-30", importo: 305, stato: "da_pagare", pagata_il: null,
+    numero_rata: 1, fornitore: "AMSA DI SALONNA", fattura: "123", data_fattura: "2026-07-31",
+    commessa: "26000025-VIA GALLINA", costo: null, ...p,
+  });
+
+  it("porta la testa con l'addebito, il nostro e lo scarto", () => {
+    const csv = csvDistinta(dettaglio([effetto()]));
+    expect(csv).toContain("Distinta del;2026-09-30;RIBA");
+    expect(csv).toContain("Addebitato dalla banca;148321,05");
+    expect(csv).toContain("Nelle nostre Ri.Ba.;148802,72;83 effetti");
+    expect(csv).toContain("Scarto;481,67");
+  });
+
+  it("una riga per effetto, con fornitore, fattura e commessa", () => {
+    const csv = csvDistinta(dettaglio([effetto()]));
+    expect(csv).toContain("AMSA DI SALONNA;123;2026-07-31;26000025-VIA GALLINA;2026-09-30;305,00;da_pagare");
+  });
+
+  it("chiude col totale degli effetti", () => {
+    const csv = csvDistinta(dettaglio([effetto({ importo: 305 }), effetto({ rata_id: "r2", importo: 1234.56 })]));
+    expect(csv.trimEnd().endsWith("Totale;;;;;1539,56")).toBe(true);
+  });
+
+  it("il punto e virgola nel nome del fornitore non spacca le colonne", () => {
+    const csv = csvDistinta(dettaglio([effetto({ fornitore: 'ROSSI; "FIGLI" & C.' })]));
+    expect(csv).toContain('"ROSSI; ""FIGLI"" & C."');
+  });
+
+  it("e una formula in un campo non si esegue aprendo il file", () => {
+    const csv = csvDistinta(dettaglio([effetto({ fornitore: "=SOMMA(A1:A9)" })]));
+    expect(csv).not.toMatch(/;=SOMMA/);
+  });
+
+  it("un campo mancante resta vuoto, non diventa «null»", () => {
+    const csv = csvDistinta(dettaglio([effetto({ commessa: null, fattura: null })]));
+    expect(csv).not.toContain("null");
+  });
+
+  it("il nome del file dice strumento e data", () => {
+    expect(nomeFileDistinta(dettaglio([]))).toBe("distinta-riba-2026-09-30.csv");
+  });
+});
