@@ -71878,5 +71878,6 @@ const dizionario: Dizionario = {
   "Questa correzione era già disfatta.": "هاد التصحيح راه تراجعنا عليه من قبل.",
   "Disfatta: le rate sono tornate come stavano.": "تراجعنا: الأقساط رجعات كيف كانت.",
   "Non si è potuto disfare": "ما قدرناش نرجعو",
+  "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "وثيقة الكشف ما تحمّلاتش: ما دامت ناقصة، {n} د السطور كاملين كيبانو عندنا حنا غير. حمّلها من «Lavora questa distinta» و الفرق غادي يتفسّر بوحدو.",
 };
 export default dizionario;

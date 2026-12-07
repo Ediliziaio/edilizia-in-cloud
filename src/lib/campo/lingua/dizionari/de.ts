@@ -71880,5 +71880,6 @@ const dizionario: Dizionario = {
   "Questa correzione era già disfatta.": "Diese Korrektur war bereits rückgängig gemacht.",
   "Disfatta: le rate sono tornate come stavano.": "Rückgängig gemacht: die Raten sind wieder wie zuvor.",
   "Non si è potuto disfare": "Konnte nicht rückgängig gemacht werden",
+  "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "Das Dokument der Lastschriftliste wurde nicht hochgeladen: solange es fehlt, erscheinen alle {n} Zeilen nur bei uns. Lade es über «Lavora questa distinta» hoch, dann erklärt sich die Differenz von selbst.",
 };
 export default dizionario;

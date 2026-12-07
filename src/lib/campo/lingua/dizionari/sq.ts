@@ -72188,5 +72188,6 @@ const dizionario: Dizionario = {
   "Questa correzione era già disfatta.": "Ky korrigjim ishte zhbërë tashmë.",
   "Disfatta: le rate sono tornate come stavano.": "U zhbë: këstet u kthyen si ishin.",
   "Non si è potuto disfare": "Nuk u zhbë dot",
+  "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "Dokumenti i listës nuk është ngarkuar: derisa mungon, të gjitha {n} rreshtat dalin vetëm te ne. Ngarkoje nga «Lavora questa distinta» dhe diferenca shpjegohet vetë.",
 };
 export default dizionario;

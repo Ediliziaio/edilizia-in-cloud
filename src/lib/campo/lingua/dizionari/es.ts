@@ -71879,5 +71879,6 @@ const dizionario: Dizionario = {
   "Questa correzione era già disfatta.": "Esta corrección ya estaba deshecha.",
   "Disfatta: le rate sono tornate come stavano.": "Deshecha: los plazos han vuelto como estaban.",
   "Non si è potuto disfare": "No se pudo deshacer",
+  "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "El documento de la remesa no se ha cargado: mientras falte, las {n} líneas figuran solo en nuestro lado. Cárgalo desde «Lavora questa distinta» y la diferencia se explica sola.",
 };
 export default dizionario;

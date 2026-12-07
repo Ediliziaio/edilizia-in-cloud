@@ -71878,5 +71878,6 @@ const dizionario: Dizionario = {
   "Questa correzione era già disfatta.": "التصحيح ده كان اتلغى قبل كده.",
   "Disfatta: le rate sono tornate come stavano.": "اتلغى: الأقساط رجعت زي ما كانت.",
   "Non si è potuto disfare": "ما قدرناش نلغي",
+  "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "مستند الكشف لسه ما اتحمّلش: طالما ناقص، الـ {n} سطر كلهم بيظهروا عندنا إحنا بس. حمّله من «Lavora questa distinta» والفرق هيتفسّر لوحده.",
 };
 export default dizionario;

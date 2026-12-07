@@ -71879,5 +71879,6 @@ const dizionario: Dizionario = {
   "Questa correzione era già disfatta.": "Cette correction était déjà annulée.",
   "Disfatta: le rate sono tornate come stavano.": "Annulée : les échéances sont revenues comme avant.",
   "Non si è potuto disfare": "Impossible d'annuler",
+  "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "Le document du bordereau n'a pas été chargé : tant qu'il manque, les {n} lignes figurent seulement chez nous. Chargez-le depuis «Lavora questa distinta» et l'écart s'explique de lui-même.",
 };
 export default dizionario;

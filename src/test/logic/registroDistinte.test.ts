@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import {
   csvDistinta, etichettaStato, nomeFileDistinta, nomeStrumento, percentualeScarto, periodi,
-  differenzaRiga, differenzeConfronto, filtraConfronto, raggruppaConfronto, scartoGrave, senzaSpiegazione, sommaRighe,
+  differenzaRiga, differenzeConfronto, filtraConfronto, mancaIlDocumento, raggruppaConfronto, scartoGrave, senzaSpiegazione, sommaRighe,
   tonoRiga, tonoStato, vociRiepilogo,
   type Confronto, type DettaglioDistinta, type RigaConfronto, type RigaDistinta, type TotaliRegistro,
 } from "@/lib/finance/registroDistinte";
@@ -273,5 +273,46 @@ describe("il confronto: dove sta la differenza", () => {
 
   it("senza confronto non inventa numeri", () => {
     expect(differenzeConfronto(undefined)).toEqual({ scartoBanca: 0, scartoDocumenti: 0, daDecidere: 0, importoDaDecidere: 0 });
+  });
+});
+
+describe("manca il documento della banca", () => {
+  // Trovato guardando la distinta vera del 30/09 di Impresa Vulcano: nessun
+  // documento caricato, 83 righe tutte «risulta solo a noi», e la pagina
+  // chiedeva 83 decisioni per un passo che manca una volta sola.
+  const rigaN = (i: number, con_loro = false): RigaConfronto => ({
+    chiave: `nos:${i}`, stato: "da_decidere", famiglia: "nostra_rata_in_piu",
+    azione: "accetta_senza_modifica", automatica: false, scarto: -100, prova: null,
+    nostro: { rata_id: `r${i}`, fornitore: "CANDIANI SRL", numero_fattura: "838", numero_rata: 1, scadenza: "2026-09-30", importo: 100 },
+    loro: con_loro ? { effetto_id: "e", numero: "V2-1177", fornitore: "CANDIANI SRL", importo: 100, riga: 1, documento: "RIBA 30-09.xlsx" } : null,
+  });
+  const senzaLoro = (n: number): Confronto => ({
+    strumento: "riba", data: "2026-09-30", importo_banca: 148321.05, residuo: 148321.05,
+    riconciliato: false, altri_addebiti_quel_giorno: 2, nostro: 148802.72, loro: 0,
+    scarto_banca: -481.67, scarto_documenti: 148321.05, da_decidere: n,
+    documenti: [], righe: Array.from({ length: n }, (_, i) => rigaN(i)),
+  });
+
+  it("riconosce la distinta senza documento: nessuna riga ha un «loro»", () => {
+    expect(mancaIlDocumento(senzaLoro(83))).toBe(true);
+  });
+
+  it("con un documento caricato non è più quel caso, anche se le righe restano da decidere", () => {
+    const c = senzaLoro(3);
+    expect(mancaIlDocumento({ ...c, documenti: [{
+      id: "d1", nome_file: "RIBA 30-09.xlsx", genere: "distinta", via_lettura: "excel",
+      importo_totale: 148321.05, effetti: 83, caricato_il: "2026-10-01", nota: null,
+    }] })).toBe(false);
+  });
+
+  it("una sola riga con il suo effetto basta a dire che il documento c'è", () => {
+    const c = senzaLoro(3);
+    c.righe[1] = rigaN(1, true);
+    expect(mancaIlDocumento(c)).toBe(false);
+  });
+
+  it("una distinta senza righe non è «senza documento»: non c'è niente da dire", () => {
+    expect(mancaIlDocumento(senzaLoro(0))).toBe(false);
+    expect(mancaIlDocumento(undefined)).toBe(false);
   });
 });

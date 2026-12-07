@@ -25,7 +25,7 @@ import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
-  differenzaRiga, differenzeConfronto, filtraConfronto, GRUPPI, raggruppaConfronto,
+  differenzaRiga, differenzeConfronto, filtraConfronto, GRUPPI, mancaIlDocumento, raggruppaConfronto,
   type Confronto, type RigaConfronto, type StatoRigaConfronto,
 } from "@/lib/finance/registroDistinte";
 
@@ -253,7 +253,7 @@ export function DistintaConfronto({ movimentoId, onCambiato }: {
   onCambiato?: () => void;
 }) {
   const t = useT();
-  const [aperti, setAperti] = useState<Record<string, boolean>>({ da_decidere: true, spiegata: true, abbinata: false });
+  const [aperti, setAperti] = useState<Record<string, boolean | undefined>>({});
   const [cerca, setCerca] = useState("");
   const [correggi, setCorreggi] = useState<RigaConfronto | null>(null);
 
@@ -295,6 +295,11 @@ export function DistintaConfronto({ movimentoId, onCambiato }: {
   const c = confronto.data;
   const gruppi = raggruppaConfronto(c?.righe);
   const { scartoBanca, scartoDocumenti, daDecidere, importoDaDecidere } = differenzeConfronto(c);
+  const senzaDocumento = mancaIlDocumento(c);
+  /* Le righe che tornano stanno sempre chiuse. Quelle da decidere si aprono da
+     sé, tranne quando sono tutte lo stesso vuoto: lì l'elenco non aggiunge nulla. */
+  const apertoDiSerie = (stato: StatoRigaConfronto) =>
+    stato === "abbinata" ? false : !(senzaDocumento && stato === "da_decidere");
 
   return (
     <div className="space-y-4">
@@ -303,7 +308,14 @@ export function DistintaConfronto({ movimentoId, onCambiato }: {
       {c && Math.abs(scartoBanca) > 1 && (
         <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
           <p>{t("Contro la banca la differenza è {importo}.", { importo: formatCurrency(scartoBanca) })}</p>
-          {daDecidere > 0 ? (
+          {senzaDocumento ? (
+            /* Chiamarle «decisioni» sarebbe falso: nessuno deve decidere 83
+               volte la stessa cosa, manca il foglio della banca. */
+            <p className="mt-0.5 text-muted-foreground">
+              {t("Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.",
+                 { n: daDecidere })}
+            </p>
+          ) : daDecidere > 0 ? (
             <p className={cn("mt-0.5 font-medium", TONO.grave)}>
               {t("{n} righe aspettano una decisione, e valgono {importo} in tutto.",
                  { n: daDecidere, importo: formatCurrency(importoDaDecidere) })}
@@ -356,7 +368,7 @@ export function DistintaConfronto({ movimentoId, onCambiato }: {
                 if (righe.length === 0) return null;
                 // Con una ricerca in corso i gruppi si aprono da sé: nascondere
                 // quello che si è appena cercato sarebbe una presa in giro.
-                const aperto = cerca ? true : (aperti[stato] ?? false);
+                const aperto = cerca ? true : (aperti[stato] ?? apertoDiSerie(stato));
                 return (
                   <tbody key={stato}>
                     <tr>
@@ -390,7 +402,7 @@ export function DistintaConfronto({ movimentoId, onCambiato }: {
             {GRUPPI.map(({ stato, tono }) => {
               const righe = filtraConfronto(gruppi[stato], cerca);
               if (righe.length === 0) return null;
-              const aperto = cerca ? true : (aperti[stato] ?? false);
+              const aperto = cerca ? true : (aperti[stato] ?? apertoDiSerie(stato));
               return (
                 <div key={stato}>
                   <button

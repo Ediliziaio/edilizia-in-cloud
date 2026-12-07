@@ -316,3 +316,18 @@ export function differenzeConfronto(c: Confronto | undefined): {
     importoDaDecidere: attesa.reduce((s, r) => s + Math.abs(differenzaRiga(r)), 0),
   };
 }
+
+/**
+ * Il documento della banca non è stato caricato (07/12/2026, guardando la
+ * distinta vera del 30/09 di Impresa Vulcano).
+ *
+ * Senza quel file non c'è un «loro» contro cui confrontare: il classificatore
+ * marca OGNI nostra rata come «risulta solo a noi» e propone di accettarla.
+ * Sulla distinta del 30 settembre diventavano 83 decisioni da prendere a mano,
+ * tutte con la stessa frase, mentre la differenza vera verso la banca era di
+ * 481,67 €. Non sono 83 problemi: è un passo che manca, e si dice una volta.
+ */
+export const mancaIlDocumento = (c: Confronto | undefined): boolean =>
+  !!c && (c.documenti?.length ?? 0) === 0
+  && (c.righe ?? []).length > 0
+  && (c.righe ?? []).every((r) => !r.loro);

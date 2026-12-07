@@ -72208,5 +72208,6 @@ const dizionario: Dizionario = {
   "Questa correzione era già disfatta.": "Această corecție era deja anulată.",
   "Disfatta: le rate sono tornate come stavano.": "Anulată: ratele au revenit cum erau.",
   "Non si è potuto disfare": "Nu s-a putut anula",
+  "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "Documentul borderoului nu a fost încărcat: cât timp lipsește, toate cele {n} rânduri apar doar la noi. Încarcă-l din «Lavora questa distinta» și diferența se explică singură.",
 };
 export default dizionario;
