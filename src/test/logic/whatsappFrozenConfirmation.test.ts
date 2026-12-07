@@ -87,6 +87,10 @@ describe("il cantiere lo nomina la persona, non il modello", async () => {
     expect(hintNelMessaggio("Marchetti", "ho lavorato dai marchetti in viale Europa")).toBe(true);
     expect(hintNelMessaggio("viale Europa 22", "cantiere di viale europa")).toBe(true);
   });
+  it("una risposta breve a un elenco del bot vale (07/12/2026: «2» → Marchetti)", () => {
+    expect(hintNelMessaggio("Marchetti", "2")).toBe(true);
+    expect(hintNelMessaggio("Marchetti", "il secondo")).toBe(true);
+  });
   it("senza testo (bottone, foto) non decide lui", () => {
     expect(hintNelMessaggio("Marchetti", undefined)).toBe(true);
     expect(hintNelMessaggio(null, "qualsiasi")).toBe(true);

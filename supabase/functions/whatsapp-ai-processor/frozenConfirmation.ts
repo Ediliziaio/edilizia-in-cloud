@@ -230,6 +230,10 @@ export const NON_RICORDA_CANTIERE = /\bnon\s+(?:mi\s+)?ricord\w*\b[^.]{0,40}\b(?
 export function hintNelMessaggio(hint: string | null, testoUtente: string | undefined): boolean {
   if (!hint) return true;
   if (testoUtente === undefined) return true;
+  // Una risposta breve («2», «il secondo», «sì quello») risponde a una domanda del bot che elencava i
+  // cantieri: il nome sta nella domanda, non nella risposta (07/12/2026). Il controllo vale per il
+  // messaggio che racconta il lavoro, dove un cantiere mai nominato è inventato.
+  if (testoUtente.trim().split(/\s+/).filter(Boolean).length <= 3) return true;
   const norm = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
   const testo = " " + norm(testoUtente) + " ";
   const parole = norm(hint).split(" ").filter((p) => p.length >= 3 || /\d/.test(p));
