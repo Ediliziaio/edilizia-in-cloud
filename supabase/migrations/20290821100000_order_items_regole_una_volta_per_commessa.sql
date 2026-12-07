@@ -169,13 +169,13 @@ create policy "Staff can manage order items if permitted" on public.order_items
   using (
     (select public.has_permission((select auth.uid()), 'can_edit_orders'::text))
     and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-    and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+    and (public.get_order_company_id(order_id) in (select unnest(public.aziende_amministrate()))
          or private.order_items_ordine_visibile(order_id, true))
   )
   with check (
     (select public.has_permission((select auth.uid()), 'can_edit_orders'::text))
     and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-    and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+    and (public.get_order_company_id(order_id) in (select unnest(public.aziende_amministrate()))
          or private.order_items_ordine_visibile(order_id, true))
   );
 
@@ -186,7 +186,7 @@ create policy order_items_lettura_authenticated on public.order_items
     (
       (select public.has_permission((select auth.uid()), 'can_view_orders'::text))
       and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-      and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+      and (public.get_order_company_id(order_id) in (select unnest(public.aziende_amministrate()))
            or private.order_items_ordine_visibile(order_id, false))
     )
     or public.user_can_read_accountant_company(public.get_order_company_id(order_id))
