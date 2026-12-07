@@ -162,6 +162,15 @@ grant execute on function private.order_items_ordine_visibile(uuid, boolean) to 
 -- ogni commessa. Ripetere la stessa condizione davanti al controllo su
 -- orders_visibili non cambia l'OR complessivo (né per SELECT né per le scritture,
 -- dove anche quella del titolare vale): lo rende solo inutile per il titolare.
+--
+-- 07/12/2026: la scorciatoia chiede `e_amministratore_di` dell'azienda dell'utente,
+-- non `has_role('company_admin')` nudo. Il ruolo nudo non dice di quale azienda si è
+-- amministratore, e il guardiano di `amministratoreDiQualeAzienda` lo ferma: il
+-- controllo «Critical tests / core» era rosso su main per queste due regole. Qui la
+-- riga era gia' legata all'azienda dell'utente dalla condizione sopra, quindi il
+-- significato non cambia: si aggiunge soltanto l'utente bloccato, che non deve
+-- passare. Resta una `select` senza colonne della riga, cioe' calcolata una volta per
+-- richiesta e non per riga: e' il motivo di questa migrazione.
 lock table public.order_items in access exclusive mode;
 
 drop policy if exists commercial_ancestor_select on public.order_items;
@@ -175,13 +184,13 @@ create policy "Staff can manage order items if permitted" on public.order_items
   using (
     (select public.has_permission((select auth.uid()), 'can_edit_orders'::text))
     and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-    and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+    and ((select public.e_amministratore_di((select public.get_user_company_id((select auth.uid())))))
          or private.order_items_ordine_visibile(order_id, true))
   )
   with check (
     (select public.has_permission((select auth.uid()), 'can_edit_orders'::text))
     and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-    and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+    and ((select public.e_amministratore_di((select public.get_user_company_id((select auth.uid())))))
          or private.order_items_ordine_visibile(order_id, true))
   );
 
@@ -192,7 +201,7 @@ create policy order_items_lettura_authenticated on public.order_items
     (
       (select public.has_permission((select auth.uid()), 'can_view_orders'::text))
       and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-      and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+      and ((select public.e_amministratore_di((select public.get_user_company_id((select auth.uid())))))
            or private.order_items_ordine_visibile(order_id, false))
     )
     or public.user_can_read_accountant_company(public.get_order_company_id(order_id))
