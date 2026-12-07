@@ -62,6 +62,7 @@ const SALTO: Record<string, string> = {
   unita_diversa: "unità diversa dall'articolo trovato",
   unita_articolo: "l'articolo trovato non ha unità",
   nuovo_ripetuto: "uguale a un'altra riga nuova: entra al giro dopo",
+  simile: "nome quasi uguale a un articolo esistente: scegli tu se è lui",
 };
 
 /** Che cosa si confermerebbe per una bolla. Non scrive niente. */
