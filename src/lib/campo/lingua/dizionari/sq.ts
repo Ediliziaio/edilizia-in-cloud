@@ -42415,6 +42415,7 @@ const dizionario: Dizionario = {
   "Usa GS1": "Përdor GS1",
   "Prova una scansione": "Provo një skanim",
   "Scrivi o scansiona un codice per vedere cosa riconosce il magazzino.": "Shkruaj ose skano një kod për të parë çfarë njeh magazina.",
+  "Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.": "Për të provuar një skanim duhet leja për të parë Magazinën: kërkimi tregon artikujt dhe gjendjet.",
   "Codice (incolla o digita)": "Kodi (ngjite ose shtype)",
   "Es. 8001234567890 oppure 0108001234567890...": "P.sh. 8001234567890 ose 0108001234567890...",
   "Camera": "Kamera",

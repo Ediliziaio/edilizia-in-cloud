@@ -1,0 +1,102 @@
+-- Magazzino: quattro strade che muovevano o mostravano merce senza il permesso
+-- del magazzino (censimento del 07/12/2026, corpi letti in produzione).
+--
+--  1. create_warehouse_transfer_atomic, la strada vecchia dei trasferimenti:
+--     controllava solo l'azienda. Ora vuole can_edit_warehouse su origine E
+--     destinazione (warehouse_can_write_v4: permesso + magazzino consentito).
+--  2. apply_inventory_audit_adjustment: rettificava la giacenza col solo
+--     controllo dell'azienda. Ora vuole lo stesso permesso sul magazzino
+--     dell'articolo.
+--  3. materiale_rientro_magazzino: il rientro dal cantiere carica merce in
+--     magazzino e chiedeva solo «modifica commesse». Ora vuole anche il
+--     permesso di scrittura sul magazzino di arrivo (come lo scarico,
+--     materiali_scarica_magazzino, che li chiede già entrambi).
+--  4. get_low_stock_alerts e warehouse_scan_lookup mostravano giacenze a
+--     chiunque dell'azienda: ora vogliono can_view_warehouse.
+--
+-- Impatto misurato in produzione prima di chiudere (ultimi 365 giorni):
+-- trasferimenti dalla strada vecchia 0, rientri 0, rettifiche 83 in 3 aziende,
+-- tutte fatte da chi aveva già can_edit_warehouse. Nessun utente perde un
+-- lavoro che stava facendo.
+--
+-- Le funzioni pubbliche sono dispatcher della fabbrica commerciale e non si
+-- toccano: si correggono le implementazioni (raw = proprietario, rls =
+-- invoker) ritrovate col risolutore, controllando l'impronta del corpo prima
+-- di cambiarlo e lasciando identici proprietario, modo e diritti. Ogni
+-- impronta ha due valori ammessi dove serve: il corpo di produzione e quello
+-- della ricostruzione da zero (20270616100000, coi commenti). «Dividi tra
+-- le fasi» non è toccato: sposta registrazioni tra due righe della stessa
+-- commessa, la giacenza non cambia.
+BEGIN;
+SET LOCAL lock_timeout='3s';
+
+DO $chiusura$
+DECLARE
+ spec record; impl record; body_hash text; def text; patched text; acl aclitem[]; owner oid; mode boolean;
+BEGIN
+ FOR spec IN SELECT * FROM (VALUES
+  ('public.create_warehouse_transfer_atomic(uuid,uuid,uuid,date,text,jsonb)'::regprocedure,
+   ARRAY['84ed9359754d66fb630dc2af3eb0104e','fda8bf1b1f74ffbb80ae24d3b6002973'],
+   E'\n  INSERT INTO public.warehouse_transfers (',
+   E'\n  IF NOT coalesce(public.warehouse_can_write_v4(p_company_id,p_from_warehouse_id),false)\n     OR NOT coalesce(public.warehouse_can_write_v4(p_company_id,p_to_warehouse_id),false) THEN\n    RAISE EXCEPTION ''Non puoi trasferire materiali tra questi magazzini.'' USING ERRCODE=''42501'';\n  END IF;'),
+  ('public.apply_inventory_audit_adjustment(uuid,uuid)'::regprocedure,
+   ARRAY['8cbf4ec7ef676d7f058fd8047f6535a2','1c54ef14b14894d740b640413ee904f8'],
+   E'\n  UPDATE public.warehouse_stock\n     SET quantity = GREATEST(0, quantity + v_difference),',
+   E'\n  IF NOT coalesce(public.warehouse_can_write_v4(p_company_id,v_warehouse_id),false) THEN\n    RAISE EXCEPTION ''Non puoi rettificare le giacenze di questo magazzino.'' USING ERRCODE=''42501'';\n  END IF;'),
+  ('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)'::regprocedure,
+   ARRAY['5b1c7daf6e524aa930d57e9911175808','9b27d7317461b29bc86259c3d69906a6'],
+   E'\n  update public.warehouse_stock set quantity = coalesce(quantity, 0) + p_quantita, updated_at = now() where id = ws.id;',
+   E'\n  if not coalesce(public.warehouse_can_write_v4(o.company_id, ws.warehouse_id), false) then\n    raise exception ''Non puoi far rientrare merce in questo magazzino.'' using errcode = ''42501'';\n  end if;')
+ ) AS x(wrapper, hashes, anchor, guard) LOOP
+  FOR impl IN SELECT funzione FROM private.fattura_rpc_implementazioni(spec.wrapper) LOOP
+   SELECT md5(prosrc), proacl, proowner, prosecdef INTO body_hash, acl, owner, mode FROM pg_proc WHERE oid=impl.funzione;
+   IF body_hash <> ALL(spec.hashes) THEN
+    RAISE EXCEPTION 'Magazzino: corpo inatteso per % (%)', impl.funzione, body_hash USING ERRCODE='55000';
+   END IF;
+   def := pg_get_functiondef(impl.funzione);
+   IF (length(def) - length(replace(def, spec.anchor, ''))) / length(spec.anchor) <> 1 THEN
+    RAISE EXCEPTION 'Magazzino: punto di innesto non univoco in %', impl.funzione USING ERRCODE='55000';
+   END IF;
+   patched := replace(def, spec.anchor, spec.guard || spec.anchor);
+   EXECUTE patched;
+   IF (SELECT proacl FROM pg_proc WHERE oid=impl.funzione) IS DISTINCT FROM acl
+      OR (SELECT proowner FROM pg_proc WHERE oid=impl.funzione) <> owner
+      OR (SELECT prosecdef FROM pg_proc WHERE oid=impl.funzione) <> mode THEN
+    RAISE EXCEPTION 'Magazzino: privilegi cambiati in %', impl.funzione USING ERRCODE='55000';
+   END IF;
+  END LOOP;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Magazzino: nessuna implementazione per %', spec.wrapper USING ERRCODE='55000'; END IF;
+ END LOOP;
+END $chiusura$;
+
+-- Letture: stesso innesto, sui corpi diretti (non sono dispatcher).
+DO $letture$
+DECLARE spec record; body_hash text; def text; acl aclitem[]; owner oid; mode boolean;
+BEGIN
+ FOR spec IN SELECT * FROM (VALUES
+  ('public.get_low_stock_alerts(uuid)'::regprocedure, 'c9d614a593e12b9422ab5e72e638879f',
+   E'\n  PERFORM public.assert_company_access(p_company_id);',
+   E'\n  PERFORM public.warehouse_access_v2(p_company_id, ''can_view_warehouse'');'),
+  ('public.warehouse_scan_lookup(text,uuid)'::regprocedure, '0c5f41d8e6a9212cb9fdb3086c05d21b',
+   E'\n    RAISE EXCEPTION ''No company context for user'';\n  END IF;',
+   E'\n  PERFORM public.warehouse_access_v2(v_company_id, ''can_view_warehouse'');')
+ ) AS x(target, hash, anchor, guard) LOOP
+  SELECT md5(prosrc), proacl, proowner, prosecdef INTO body_hash, acl, owner, mode FROM pg_proc WHERE oid=spec.target;
+  IF body_hash <> spec.hash THEN
+   RAISE EXCEPTION 'Magazzino: corpo inatteso per % (%)', spec.target, body_hash USING ERRCODE='55000';
+  END IF;
+  def := pg_get_functiondef(spec.target);
+  IF (length(def) - length(replace(def, spec.anchor, ''))) / length(spec.anchor) <> 1 THEN
+   RAISE EXCEPTION 'Magazzino: punto di innesto non univoco in %', spec.target USING ERRCODE='55000';
+  END IF;
+  -- La guardia va DOPO l'ancora: prima l'identità, poi il permesso.
+  EXECUTE replace(def, spec.anchor, spec.anchor || spec.guard);
+  IF (SELECT proacl FROM pg_proc WHERE oid=spec.target) IS DISTINCT FROM acl
+     OR (SELECT proowner FROM pg_proc WHERE oid=spec.target) <> owner
+     OR (SELECT prosecdef FROM pg_proc WHERE oid=spec.target) <> mode THEN
+   RAISE EXCEPTION 'Magazzino: privilegi cambiati in %', spec.target USING ERRCODE='55000';
+  END IF;
+ END LOOP;
+END $letture$;
+
+COMMIT;

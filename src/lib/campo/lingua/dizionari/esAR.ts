@@ -6623,6 +6623,7 @@ const dizionario: Dizionario = {
   "Non sono riuscito a caricare i fornitori. Riprova.": "No pude cargar los proveedores. Probá de nuevo.",
   "Nessun fornitore configurato. Aggiungi i fornitori da Impostazioni → Fornitori.": "Ningún proveedor configurado. Agregá los proveedores desde Ajustes → Proveedores.",
   "Scrivi o scansiona un codice per vedere cosa riconosce il magazzino.": "Escribí o escaneá un código para ver qué reconoce el depósito.",
+  "Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.": "Para probar un escaneo necesitás el permiso para ver el Depósito: la búsqueda muestra artículos y existencias.",
   "Codice (incolla o digita)": "Código (pegá o escribí)",
   "Non sono riuscito a cercare il codice. Riprova.": "No pude buscar el código. Probá de nuevo.",
   "Cosa fa il magazzino": "Qué hace el depósito",

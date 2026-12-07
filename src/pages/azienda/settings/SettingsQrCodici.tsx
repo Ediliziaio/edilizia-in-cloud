@@ -1527,9 +1527,11 @@ function CoverageBar({ pct }: { pct: number }) {
 // ────────────────────────────────────────────────────────────
 
 // È una ricerca (la funzione del database legge e basta): resta usabile anche da chi può solo consultare.
+// Mostra però articoli e giacenze: dal 07/12/2026 il database la concede solo a chi vede il Magazzino.
 function TestScanTab() {
   const t = useT();
   const lookup = useBarcodeLookup();
+  const puoCercare = usePermissions().canViewWarehouse;
   const [manualCode, setManualCode] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
 
@@ -1561,6 +1563,14 @@ function TestScanTab() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {!puoCercare && (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-xs">
+                {t("Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.")}
+              </AlertDescription>
+            </Alert>
+          )}
           <form onSubmit={handleManualSubmit} className="flex flex-col sm:flex-row gap-2">
             <div className="flex-1 space-y-1">
               <Label htmlFor="test-code" className="text-xs">{t("Codice (incolla o digita)")}</Label>
@@ -1574,7 +1584,7 @@ function TestScanTab() {
               />
             </div>
             <div className="flex gap-2 sm:items-end">
-              <Button type="submit" disabled={!manualCode.trim() || lookup.isPending}>
+              <Button type="submit" disabled={!puoCercare || !manualCode.trim() || lookup.isPending}>
                 {lookup.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ScanLine className="h-4 w-4 mr-2" />}
                 {t("Cerca")}
               </Button>
@@ -1582,7 +1592,7 @@ function TestScanTab() {
                 type="button"
                 variant="outline"
                 onClick={() => setScannerOpen(true)}
-                disabled={lookup.isPending}
+                disabled={!puoCercare || lookup.isPending}
               >
                 <Camera className="h-4 w-4 mr-2" />
                 {t("Camera")}

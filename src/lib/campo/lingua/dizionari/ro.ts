@@ -42415,6 +42415,7 @@ const dizionario: Dizionario = {
   "Usa GS1": "Folosește GS1",
   "Prova una scansione": "Încearcă o scanare",
   "Scrivi o scansiona un codice per vedere cosa riconosce il magazzino.": "Scrie sau scanează un cod ca să vezi ce recunoaște magazia.",
+  "Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.": "Ca să încerci o scanare ai nevoie de permisiunea de a vedea Magazia: căutarea arată articolele și stocurile.",
   "Codice (incolla o digita)": "Cod (lipește sau tastează)",
   "Es. 8001234567890 oppure 0108001234567890...": "Ex. 8001234567890 sau 0108001234567890...",
   "Camera": "Cameră",

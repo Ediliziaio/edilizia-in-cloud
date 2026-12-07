@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   currentAdmin: false,
   edit: false,
   view: true,
+  warehouse: true,
   readonly: false,
   pending: false,
   rules: {} as Record<string, "allow" | "deny">,
@@ -54,6 +55,7 @@ vi.mock("@/hooks/usePermissions", () => ({
     isLoading: false,
     canEditSettingsOrders: state.edit,
     canViewSettingsOrders: state.view,
+    canViewWarehouse: state.warehouse,
     solaLettura: state.readonly,
     actionPolicy: Object.keys(state.rules).length ? { version: 1, actions: Object.fromEntries(Object.entries(state.rules).map(([id, decision]) => [id, { decision, scope: "company" }])) } : undefined,
   }),
@@ -197,7 +199,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   Object.assign(state, {
-    role: "staff", currentAdmin: false, edit: false, view: true, readonly: false, pending: false, rules: {}, qrPage: null,
+    role: "staff", currentAdmin: false, edit: false, view: true, warehouse: true, readonly: false, pending: false, rules: {}, qrPage: null,
     qrs: [qr()], scansioni: [], fornitori: [], articoli: [], righeRicerca: [],
     erroreLettura: null as unknown, erroreScrittura: null as unknown, erroreRicerca: null as unknown,
   });
@@ -719,6 +721,17 @@ describe("QR & Codici: gli errori sono in italiano", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cerca" }));
     expect(await screen.findByText("Ricerca non riuscita")).toBeInTheDocument();
     expect(screen.getByText("Connessione persa. Controlla la rete e riprova.")).toBeInTheDocument();
+  });
+
+  it("chi non vede il Magazzino non può provare una scansione e lo legge prima di cercare", async () => {
+    state.warehouse = false;
+    apri();
+    await screen.findByText("QR cantiere Rossi");
+    vaiAScheda("Prova una scansione");
+    expect(screen.getByText("Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.")).toBeInTheDocument();
+    scrivi("Codice (incolla o digita)", "8001234567890");
+    expect(screen.getByRole("button", { name: "Cerca" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Camera" })).toBeDisabled();
   });
 });
 

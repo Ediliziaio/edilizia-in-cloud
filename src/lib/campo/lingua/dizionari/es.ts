@@ -42318,6 +42318,7 @@ const dizionario: Dizionario = {
   "Usa GS1": "Usa GS1",
   "Prova una scansione": "Prueba un escaneo",
   "Scrivi o scansiona un codice per vedere cosa riconosce il magazzino.": "Escribe o escanea un código para ver qué reconoce el almacén.",
+  "Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.": "Para probar un escaneo necesitas el permiso para ver el Almacén: la búsqueda muestra artículos y existencias.",
   "Codice (incolla o digita)": "Código (pega o escribe)",
   "Es. 8001234567890 oppure 0108001234567890...": "Ej.: 8001234567890 o 0108001234567890...",
   "Camera": "Cámara",

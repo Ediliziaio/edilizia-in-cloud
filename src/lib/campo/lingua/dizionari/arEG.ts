@@ -42317,6 +42317,7 @@ const dizionario: Dizionario = {
   "Usa GS1": "بيستخدم GS1",
   "Prova una scansione": "جرّب سكان",
   "Scrivi o scansiona un codice per vedere cosa riconosce il magazzino.": "اكتب أو اعمل سكان لكود عشان تشوف المخزن بيتعرّف على إيه.",
+  "Per provare una scansione serve il permesso di vedere il Magazzino: la ricerca mostra articoli e giacenze.": "عشان تجرّب سكان لازم يكون عندك صلاحية تشوف المخزن: البحث بيعرض الأصناف والكميات.",
   "Codice (incolla o digita)": "الكود (الصق أو اكتب)",
   "Es. 8001234567890 oppure 0108001234567890...": "مثلا 8001234567890 أو 0108001234567890...",
   "Camera": "الكاميرا",
