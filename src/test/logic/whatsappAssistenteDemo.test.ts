@@ -929,6 +929,7 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
         items_count: 1, subtotal_eur: 1000, vat_eur: 220, total_eur: 1220 };
     };
     const messaggio = await registra({ id: "wamid.computo-vocale", type: "audio", audio: { id: "345685" } }, new Blob(["vocale"]));
+    const computoChiamate: Record<string, unknown>[] = [];
     const fetchLocale = fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       if (String(url).endsWith("/ai-genera-preventivo-v2")) {
@@ -940,10 +941,14 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
           nome: "Posa pavimento", quantita: 40, unita_misura: "mq", unit_price: 25, item_category: "posa",
         }] }] });
       }
-      if (String(url).endsWith("/generate-quote-pdf")) {
-        expect(db.tabelle.quotes[0].id).toBe(quoteId);
-        db.tabelle.quotes[0].pdf_storage_path = path;
-        return rispostaJson({ pdf_path: path, signed_url: env.SUPABASE_URL + "/storage/v1/object/sign/quote-pdfs/" + path + "?token=locale" });
+      // Dal 07/12/2026 il preventivo da WhatsApp è il computo metrico dell'azienda (edge computo-whatsapp).
+      if (String(url).endsWith("/computo-whatsapp")) {
+        const corpo = JSON.parse(String(init?.body));
+        computoChiamate.push(corpo);
+        if (corpo.azione === "crea") return rispostaJson({ success: true, id: corpo.id, titolo: "Computo Rossi", voci: 1, totale: 1220, gia_salvato: false });
+        const percorso = `${azienda}/computi/${corpo.id}/documento.pdf`;
+        return rispostaJson({ success: true, id: corpo.id, pdf_path: percorso,
+          signed_url: env.SUPABASE_URL + "/storage/v1/object/sign/quote-pdfs/" + percorso + "?token=locale" });
       }
       return fetchLocale(url, init);
     }));
@@ -963,23 +968,15 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     await elabora(await registra({ id: "wamid.computo-si", type: "interactive", interactive: {
       button_reply: proposta.action.buttons[0].reply,
     } }));
-    expect(db.rpcChiamate.filter(r => r.nome === "whatsapp_salva_bozza_preventivo")).toEqual([expect.objectContaining({
-      args: expect.objectContaining({ p_id: messaggio.id, p_anteprima: expect.objectContaining({
-        items: [expect.objectContaining({ quantity: 40, unit_of_measure: "mq", unit_price: 25, item_type: "labor" })],
-      }) }),
-    })]);
+    expect(computoChiamate.map((c) => c.azione)).toEqual(["crea", "pdf"]);
+    expect(computoChiamate[0]).toMatchObject({ company_id: azienda, per_utente: "utente-a", id: messaggio.id, parziale: expect.objectContaining({
+      committente: "Rossi", ivaModalita: "applicata", ivaAliquota: "22",
+      voci: [expect.objectContaining({ unita: "mq", quantita: "40", prezzo: "25" })],
+    }) });
     expect(consegne.filter(r => r.type === "document")).toEqual([expect.objectContaining({ to: mittente, wa_number_id: linea.id })]);
-    expect(db.tabelle.quotes[0]).toMatchObject({ id: quoteId, ai_richiesta_id: messaggio.id, pdf_storage_path: path });
+    expect(db.tabelle.whatsapp_preventivi_bozze[0]).toMatchObject({ id: messaggio.id, stato: "salvata", ricevuta: expect.objectContaining({ computo_id: messaggio.id }) });
+    expect(db.tabelle.quotes ?? []).toHaveLength(0);
     expect(m.ai).not.toHaveBeenCalled();
-    expect(db.tabelle.ai_attivita_live).toContainEqual(expect.objectContaining({
-      flusso: "preventivo", assistente: "WhatsApp", stato: "completata", fase: "pdf_inviato",
-      richiesta: { tipo: "preventivo", id: messaggio.id, risorsa_id: quoteId },
-      passaggi: expect.arrayContaining([
-        expect.objectContaining({ fase: "compone_pdf", durata_ms: expect.any(Number) }),
-        expect.objectContaining({ fase: "pdf_pronto" }),
-        expect.objectContaining({ fase: "invio_risposta", durata_ms: expect.any(Number) }),
-      ]),
-    }));
   });
 
   it("conserva il PDF in una bozza e genera le voci dopo aver ricevuto cliente e IVA", async () => {

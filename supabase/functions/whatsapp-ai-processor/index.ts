@@ -59,6 +59,7 @@ import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts
 import { serveLeggereIDati } from "./datiObbligatori.ts";
 import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
+import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
@@ -1319,8 +1320,19 @@ Deno.serve(async (req) => {
       const pdfDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
         nomiBot.has("invia_pdf_preventivo") && !sbloccatiOra.includes("invia_pdf_preventivo") &&
         result.ok && isPlainRecord(result.data) && typeof result.data.quote_id === "string" ? result.data.quote_id : null;
+      // Il computo metrico (07/12/2026): il PDF col modello dell'azienda lo stampa l'edge computo-whatsapp.
+      const computoDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
+        result.ok && isPlainRecord(result.data) && typeof result.data.computo_id === "string" ? result.data : null;
       const esito = result.user_message || (result.ok ? "Operazione completata." : "Operazione non completata. Verifica dall’app prima di riprovare.");
-      await sendReply(msg, esito + (pdfDaInviare ? " Sto preparando il PDF per questa chat." : ""));
+      await sendReply(msg, esito + (pdfDaInviare || computoDaInviare ? "\nSto preparando il PDF per questa chat." : ""));
+      if (computoDaInviare) {
+        const lavoro = inviaPdfComputo(contestoConfermato, String(computoDaInviare.computo_id), String(computoDaInviare.titolo ?? "Computo")).then(async pdf => {
+          if (!pdf.ok) await sendReply({ ...msg, id: msg.id + ":pdf", attivita: undefined }, pdf.user_message);
+        }).catch(() => console.warn("computo_whatsapp_pdf_esito_non_disponibile", { message_id: msg.id }));
+        const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } }).EdgeRuntime;
+        if (runtime) runtime.waitUntil(lavoro);
+        else await lavoro;
+      }
       if (pdfDaInviare) {
         const attivitaPdf = avviaAttivitaAi(supabase, {
           companyId: msg.company_id, userId: identity.user_id, attore: identity.display_name,
