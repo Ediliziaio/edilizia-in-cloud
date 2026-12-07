@@ -9506,6 +9506,7 @@ const dizionario: Dizionario = {
   "Riga {n}": "Line {n}",
   "Riga ordine per fattura {numero} riga {n}": "Order line for invoice {numero} line {n}",
   "Da abbinare": "To match",
+  "Non è merce": "Not goods",
   "Pagamenti dell'intera operazione · IVA inclusa": "Payments for the whole project · VAT included",
   "Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}": "Paid {pagato} · to pay {daPagare} · ordered without invoice {impegnato}",
   "Pagamenti fattura {numero}": "Payments for invoice {numero}",

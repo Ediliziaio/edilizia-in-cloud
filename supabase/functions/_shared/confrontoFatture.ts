@@ -1,3 +1,4 @@
+import { eMerce, tipoRigaFattura, type TipoRigaFattura } from "./tipoRigaFattura.ts";
 export interface RigaConfronto {
   id: string;
   descrizione: string;
@@ -6,6 +7,8 @@ export interface RigaConfronto {
   quantita: number | null;
   prezzo: number | null;
   importo: number | null;
+  /** Solo righe di fattura: merce, servizio, spesa… (tipoRigaFattura.ts). Assente = non si sa. */
+  tipo?: TipoRigaFattura | null;
 }
 export interface RigaBollaConfronto extends RigaConfronto {
   documentoId: string;
@@ -13,7 +16,7 @@ export interface RigaBollaConfronto extends RigaConfronto {
   residuoIncerto: boolean;
 }
 export interface EsitoRigaConfronto {
-  stato: "coerente" | "scostamento" | "da_controllare" | "senza_riferimento";
+  stato: "coerente" | "scostamento" | "da_controllare" | "senza_riferimento" | "non_merce";
   motivo: string;
   quantitaDisponibile: number | null;
   prezzoConcordato: number | null;
@@ -85,7 +88,8 @@ export function righeFatturaConfronto(v: unknown): RigaConfronto[] {
   return v
     .map((r, i) => {
       const x = recordDocumento(r);
-      const q = numeroDocumento(x.quantita);
+      // «quantita_assente»: l'XML non la porta e il lettore ha messo 1 per i conti. Non è un dato.
+      const q = x.quantita_assente === true ? null : numeroDocumento(x.quantita);
       const lordo = numeroDocumento(x.prezzo_unitario);
       const netto = numeroDocumento(x.imponibile);
       const codice = Array.isArray(x.codici_articolo)
@@ -103,6 +107,12 @@ export function righeFatturaConfronto(v: unknown): RigaConfronto[] {
             ? netto / q
             : lordo,
         importo: netto,
+        tipo: TIPI.has(String(x.tipo_riga)) ? (x.tipo_riga as TipoRigaFattura) : tipoRigaFattura({
+          descrizione: testo(x.descrizione), quantita: q, unita_misura: testo(x.unita_misura ?? x.unita ?? x.um) || null,
+          prezzo_unitario: lordo, imponibile: netto,
+          codice_articolo: testo(x.codice_articolo ?? x.codice ?? x.sku ?? codice) || null,
+          tipo_cessione: testo(x.tipo_cessione) || null,
+        }).tipo,
       };
     })
     .filter((r) => r.descrizione || r.importo != null);
@@ -115,6 +125,14 @@ export function stessaVoce(a: RigaConfronto, b: RigaConfronto): boolean {
   );
 }
 
+const TIPI = new Set<string>(["merce", "merce_probabile", "servizio", "spesa", "sconto", "cauzione", "descrittiva", "da_decidere"]);
+const NON_MERCE: Partial<Record<TipoRigaFattura, string>> = {
+  servizio: "Servizio (trasporto, nolo, manodopera…): non passa dalle bolle.",
+  spesa: "Spesa (incasso, bollo, bolletta, canone…): non passa dalle bolle.",
+  sconto: "Sconto o storno: non passa dalle bolle.",
+  cauzione: "Bancale o vuoto a rendere: non è materiale.",
+  descrittiva: "Riga di sole parole: nessun importo.",
+};
 /** Quantità e prezzi si controllano senza trasformare kg in sacchi o dati assenti in zero. */
 export function confrontaRigheDocumenti(
   fattura: RigaConfronto[],
@@ -163,6 +181,14 @@ export function confrontaRigheDocumenti(
       deltaPrezzo: delta,
       ddtRighe: candidati.map((b) => b.id),
     };
+    // Un trasporto, uno sconto, le spese d'incasso non hanno bolla: non è una differenza da cercare.
+    if (!candidati.length && !concordati.length && r.tipo && r.tipo !== "da_decidere" && !eMerce(r.tipo))
+      return {
+        ...base,
+        stato: "non_merce",
+        quantitaDisponibile: null,
+        motivo: NON_MERCE[r.tipo] ?? "Non è merce: non passa dalle bolle.",
+      };
     if (!candidati.length)
       return {
         ...base,

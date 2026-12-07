@@ -554,6 +554,18 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
   consegna, nello stesso gesto (FR2, FR5).
 - La bolla vera che arriva dopo si fonde (FR3, A9); quantità confrontate.
 - Classificazione delle righe: merce, servizio, sconto, trasporto, cauzione (FR6).
+  **Fatta il 07/12/2026, prima parte** (`_shared/tipoRigaFattura.ts`, regole fisse, niente AI):
+  il lettore XML scrive su ogni riga `tipo_riga` e `tipo_riga_motivo`, più `tipo_cessione`
+  (SC/PR/AB/AC) e `quantita_assente` quando il file non porta la quantità: `quantita` resta 1
+  per chi ci fa i conti, ma il confronto con le bolle la legge come assente. Le righe salvate
+  prima ricavano il tipo al volo. Nel confronto fattura↔bolle una riga che non è merce e non ha
+  né bolla né ordine è «Non è merce» e non conta fra quelle da verificare; se qualcuno l'ha
+  abbinata, si confronta come prima.
+  Misura su 800 fatture vere (5.746 righe, 1.400 senza quantità): merce 35%, merce probabile 6%,
+  descrittive 24%, spese 18% (bollette, canoni, carburante, incasso), servizi 7%, sconti 3%,
+  cauzioni 0,4%, **da decidere 6%** (ristoranti, prodotti senza unità né bolla, testi liberi).
+  Resta: le righe «da decidere» al dizionario del fornitore (L3), e l'uso del tipo nella
+  ripartizione e nel carico a magazzino (sotto).
 - Interfaccia: la ripartizione mostra, voce per voce, «entra in magazzino» accanto
   all'importo.
 - *Verifica:* i dieci intrecci X1-X10 provati uno per uno, in transazione annullata, nei

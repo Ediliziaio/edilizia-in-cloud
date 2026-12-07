@@ -9506,6 +9506,7 @@ const dizionario: Dizionario = {
   "Riga {n}": "Ligne {n}",
   "Riga ordine per fattura {numero} riga {n}": "Ligne de commande pour la facture {numero} ligne {n}",
   "Da abbinare": "À rapprocher",
+  "Non è merce": "Pas une marchandise",
   "Pagamenti dell'intera operazione · IVA inclusa": "Paiements de toute l’opération · IVA incluse",
   "Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}": "Payé {pagato} · à payer {daPagare} · commandé sans facture {impegnato}",
   "Pagamenti fattura {numero}": "Paiements facture {numero}",

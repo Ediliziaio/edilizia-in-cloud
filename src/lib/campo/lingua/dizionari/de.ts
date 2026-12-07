@@ -9506,6 +9506,7 @@ const dizionario: Dizionario = {
   "Riga {n}": "Zeile {n}",
   "Riga ordine per fattura {numero} riga {n}": "Bestellzeile für Rechnung {numero} Zeile {n}",
   "Da abbinare": "Zuzuordnen",
+  "Non è merce": "Keine Ware",
   "Pagamenti dell'intera operazione · IVA inclusa": "Zahlungen des ganzen Vorhabens · inkl. IVA",
   "Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}": "Bezahlt {pagato} · offen {daPagare} · bestellt ohne Rechnung {impegnato}",
   "Pagamenti fattura {numero}": "Zahlungen Rechnung {numero}",

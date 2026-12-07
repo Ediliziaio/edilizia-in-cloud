@@ -9505,6 +9505,7 @@ const dizionario: Dizionario = {
   "Riga {n}": "البند {n}",
   "Riga ordine per fattura {numero} riga {n}": "بند الأمر لفاتورة {numero} البند {n}",
   "Da abbinare": "محتاج يتربط",
+  "Non è merce": "مش بضاعة",
   "Pagamenti dell'intera operazione · IVA inclusa": "مدفوعات العملية كلها · شاملة IVA",
   "Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}": "اتدفع {pagato} · لسه هيتدفع {daPagare} · متطلب من غير فاتورة {impegnato}",
   "Pagamenti fattura {numero}": "مدفوعات فاتورة {numero}",

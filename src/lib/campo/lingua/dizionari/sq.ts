@@ -10459,6 +10459,7 @@ const dizionario: Dizionario = {
   "Riga {n}": "Rreshti {n}",
   "Riga ordine per fattura {numero} riga {n}": "Rresht porosie për faturën {numero} rreshti {n}",
   "Da abbinare": "Për t'u çiftuar",
+  "Non è merce": "Nuk është mall",
   "Pagamenti dell'intera operazione · IVA inclusa": "Pagesat e gjithë operacionit · me IVA",
   "Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}": "Paguar {pagato} · për t'u paguar {daPagare} · porositur pa faturë {impegnato}",
   "Pagamenti fattura {numero}": "Pagesat e faturës {numero}",

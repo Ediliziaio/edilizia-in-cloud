@@ -9506,6 +9506,7 @@ const dizionario: Dizionario = {
   "Riga {n}": "Línea {n}",
   "Riga ordine per fattura {numero} riga {n}": "Línea de pedido para la factura {numero} línea {n}",
   "Da abbinare": "Por emparejar",
+  "Non è merce": "No es mercancía",
   "Pagamenti dell'intera operazione · IVA inclusa": "Pagos de toda la operación · IVA incluido",
   "Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}": "Pagado {pagato} · por pagar {daPagare} · pedido sin factura {impegnato}",
   "Pagamenti fattura {numero}": "Pagos de la factura {numero}",

@@ -10459,6 +10459,7 @@ const dizionario: Dizionario = {
   "Riga {n}": "Rândul {n}",
   "Riga ordine per fattura {numero} riga {n}": "Rând de comandă pentru factura {numero} rândul {n}",
   "Da abbinare": "De asociat",
+  "Non è merce": "Nu e marfă",
   "Pagamenti dell'intera operazione · IVA inclusa": "Plățile întregii operațiuni · TVA inclus",
   "Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}": "Plătit {pagato} · de plătit {daPagare} · comandat fără factură {impegnato}",
   "Pagamenti fattura {numero}": "Plățile facturii {numero}",
