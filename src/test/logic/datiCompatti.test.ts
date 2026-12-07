@@ -4,7 +4,7 @@ import { datiCompatti } from "../../../supabase/functions/whatsapp-ai-processor/
 
 const evento = {
   title: "Lavoro in corso", address: "Via Manzoni 8, 00187 Roma", cliente: "Costruzioni Rossi Srl",
-  details: { stato: "Lavori in corso", operai: [{ id: "a", nome: "Giovanni Colombo" }, { id: "g", nome: "Giacomo" }, { id: "g", nome: "Giacomo" }], subappaltatori: [], avanzamento_pct: 45, valore_eur: 28000 },
+  details: { stato: "Lavori in corso", operai: [{ id: "a", nome: "Giovanni Colombo" }, { id: "g", nome: "Giacomo" }, { id: "g", nome: "Giacomo" }], subappaltatori: [] as Array<{ id: string; nome: string }>, avanzamento_pct: 45, valore_eur: 28000 },
   end_date: "2027-01-21", order_id: "3dcf", priority: 10, event_date: "2026-12-08", event_type: "lavoro", order_code: "ORD-2026-001",
   start_date: "2026-01-15", customer_id: "daf4", description: "Ristrutturazione bagno e cucina",
 };

@@ -23,8 +23,8 @@ describe("destinazione detta a parole subito dopo la foto", () => {
 describe("la domanda sulla bolla non parte se la risposta è già in coda", () => {
   const foto = { id: "foto", wa_message_id: "w1", created_at: "2026-12-07T12:26:00Z", company_id: "c", wa_number_id: "n", from_phone: "350" };
   const db = (prossimo: Record<string, unknown> | null) => {
-    const q: any = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: prossimo ? [prossimo] : [], error: null }),
-      update: () => q, maybeSingle: async () => ({ data: { id: "t" }, error: null }) };
+    const q: any = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: prossimo ? [prossimo] : [], error: null as Error | null }),
+      update: () => q, maybeSingle: async () => ({ data: { id: "t" }, error: null as Error | null }) };
     return { from: () => q } as never;
   };
   it("testo «mettila nel cantiere di via Manzoni» 3 secondi dopo: domanda rinviata", async () => {
