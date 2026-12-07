@@ -106,7 +106,7 @@ Niente di questo blocco tocca una riga del software.
 1. **Disinstallare la GitHub App di Lovable** (Settings → Integrations →
    Applications). Webhook e deploy key sono già a zero: questa è l'ultima
    connessione residua. Da fare a mano, non è leggibile via API.
-2. **Cancellare 214 rami su 327**: 147 già dentro `origin/main`, 67 con ogni
+2. ✅ **Fatto il 07/12/2026** — **cancellati 214 rami su 328**: 147 già dentro `origin/main`, 67 con ogni
    commit già presente in main per patch-id (effetto dei rilasci a squash).
    Verifica obbligatoria ramo per ramo con `git cherry origin/main <ramo>`:
    zero righe `+` o non si cancella. I `backup-*` sono solo locali e non
@@ -116,12 +116,13 @@ Niente di questo blocco tocca una riga del software.
    `claude/iva-liquidazione-completa-20261130` (29),
    `integrazione-acquisti-30-11` (20),
    `codex/arcore-commercial-financial-compat-20261202` (17).
-4. **Cancellare i 152 tag `verify-*`**, scarti dei collaudi automatici. Non
-   esiste nessun tag di release: il primo sarà quello della versione depositata.
+4. **Cancellare i 139 tag `verify-*`**, scarti dei collaudi automatici,
+   conservando i 12 veri (`v1.1.0`–`v1.9.0`, `pre-p2-sprint`,
+   `pre-admin-restructure`, `gare-demo-2-collaudo-macos-20261124`).
 5. **Chiudere o rilasciare le 4 PR vecchie** (#37 del 10/09, #86 del 28/10,
    #87 del 02/11, #149 del 19/11); le altre otto sono di questi giorni.
-6. **Compilare la scheda del repository**: descrizione, sito, argomenti — oggi
-   sono tutti vuoti. E disattivare Projects, che è acceso e non si usa.
+6. ✅ **Fatto il 07/12/2026** — scheda del repository compilata (descrizione,
+   sito, dieci argomenti) e Projects disattivato.
 
 ---
 

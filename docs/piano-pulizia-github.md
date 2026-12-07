@@ -53,8 +53,9 @@ Webhook e deploy key sono già a zero, quindi dovrebbe essere l'ultimo legame.
 | non-merged ma ogni commit già in main (patch-id, squash) | 67 | cancellabili, nessuna riga persa |
 | con commit davvero fuori da main | 112 | da valutare uno per uno |
 
-**214 rami su 327 si cancellano senza perdere nulla.** Dei 112 restanti, 24 sono
-fermi da oltre 30 giorni. I più grossi da decidere:
+**214 rami su 327 si cancellano senza perdere nulla** — fatto il 07/12/2026,
+elenco con gli SHA in `registro-pulizia-github-20261207.md`. Restano 99 rami da
+decidere (gli altri 13 hanno una PR aperta e non si toccano). I più grossi da decidere:
 `codex/permessi-completi-20261203` (114 commit fuori),
 `claude/iva-liquidazione-completa-20261130` (29),
 `integrazione-acquisti-30-11` (20),
@@ -67,12 +68,16 @@ si rilascia a squash.
 I rami di backup (`backup-*`, `backup/*`, `backup-locale-*`) sono **solo locali**:
 non stanno su GitHub, e la pulizia del remoto non li tocca.
 
-## 3. Tag: 152, tutti scarti di collaudo
+## 3. Tag: 151, di cui 139 scarti di collaudo
 
-Tutti della famiglia `verify-*` (`verify-master-db-permessi-*` 27,
-`verify-master-db-*` 17, `verify-automation-completion-*` ~40, …). **Zero tag di
-release.** Si cancellano in blocco; al loro posto nascerà l'unico tag che conta,
-quello della versione depositata.
+139 sono della famiglia `verify-*`, prodotti dai collaudi automatici, e si
+cancellano in blocco. **Gli altri 12 sono veri e si conservano**: `v1.1.0` …
+`v1.9.0` (5–6 aprile 2026), `pre-p2-sprint`, `pre-admin-restructure`,
+`gare-demo-2-collaudo-macos-20261124`. Sono la storia delle versioni, e per la
+perizia valgono: dicono che il progetto ha avuto un versionamento prima che la
+cadenza diventasse continua.
+
+Fatto il 07/12/2026: vedi `registro-pulizia-github-20261207.md`.
 
 ## 4. Pull request e issue
 
