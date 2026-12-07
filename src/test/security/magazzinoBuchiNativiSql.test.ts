@@ -14,6 +14,13 @@ const md5 = (s: string) => createHash("md5").update(s).digest("hex");
 const migration = readFileSync("supabase/migrations/20290816030000_magazzino_buchi_nativi_chiusi.sql", "utf8");
 const migrationScansioni = readFileSync("supabase/migrations/20290816031000_magazzino_carico_scansioni_chiuso.sql", "utf8");
 const fixture = readFileSync("src/test/fixtures/magazzino-buchi-native.sql", "utf8");
+const fixtureComandi = readFileSync("src/test/fixtures/magazzino-comandi-native.sql", "utf8");
+const migrationComandi = readFileSync("supabase/migrations/20290816041000_action_permissions_magazzino_commands.sql", "utf8");
+const comandoDefinition = (name: string) => {
+ const match = new RegExp(`CREATE OR REPLACE FUNCTION (?:private|public)\\.${name}\\([\\s\\S]*?\\$function\\$;`).exec(fixtureComandi);
+ if (!match) throw Error(`${name} assente dalla fixture dei comandi`);
+ return match[0].slice(0, -1);
+};
 const migrationBody = (file: string, name: string) => {
  const text = readFileSync(`supabase/migrations/${file}`, "utf8");
  const start = text.search(new RegExp(`FUNCTION\\s+public\\.${name}\\s*\\(`, "i"));
@@ -65,6 +72,18 @@ create table public.orders(id uuid primary key,company_id uuid,assigned_to uuid,
 create view public.orders_visibili as select * from public.orders;
 create table public.order_items(id uuid primary key,order_id uuid,name text,unita_misura text,stock_item_id uuid,quantity numeric,purchase_price numeric,vat_rate numeric,supplier_id uuid);
 create table public.campo_rapportini(order_id uuid,stato text,materiali_usati jsonb);
+alter table public.warehouse_stock add column article_family_id uuid, add column prezzo_da_definire boolean default false, add column unita_misura text;
+alter table public.warehouse_movements add column costo_provvisorio boolean;
+alter table public.warehouse_transfer_items add column destination_stock_item_id uuid, add column quantity_received numeric, add column serial_numbers jsonb;
+create table public.warehouse_stock_identity_v3(stock_item_id uuid primary key,root_stock_id uuid,company_id uuid);
+create table public.warehouse_transfer_links_v3(company_id uuid,source_stock_id uuid,destination_warehouse_id uuid,destination_stock_id uuid,primary key(company_id,source_stock_id,destination_warehouse_id));
+create table public.warehouse_operation_requests(company_id uuid,request_id uuid,response jsonb);
+create table public.warehouse_inventory_counts_v3(id uuid primary key,company_id uuid,stock_item_id uuid,expected_quantity numeric,counted_quantity numeric,difference numeric generated always as (counted_quantity-expected_quantity) stored,snapshot jsonb,serial_numbers jsonb,adjustment_applied boolean default false,applied_at timestamptz);
+create table public.goods_receipts(id uuid primary key default gen_random_uuid(),company_id uuid,warehouse_id uuid);
+create function public.warehouse_location_access_v3(c uuid,w uuid) returns void language plpgsql as $$begin
+ if not public.warehouse_location_allowed_v3(c,w) then raise exception 'Deposito' using errcode='42501'; end if; end$$;
+create function public.warehouse_claim_v2(uuid,uuid,text,jsonb) returns jsonb language sql as $$select null::jsonb$$;
+create function public.warehouse_inventory_state_v3(uuid) returns jsonb language sql as $$select '{}'::jsonb$$;
 create function public.oda_copertura_righe(uuid) returns table(order_item_id uuid,coperta numeric,valore_oda numeric) language sql as $$select null::uuid,null::numeric,null::numeric where false$$;
 `;
 
@@ -73,6 +92,11 @@ const WRAPPERS = [
  ["apply_inventory_audit_adjustment", "161404", "p_audit_id uuid,p_company_id uuid", "uuid,uuid", "void", 2],
  ["materiale_rientro_magazzino", "1033118", "p_riga uuid,p_quantita numeric,p_magazzino uuid,p_gia_rientrati numeric", "uuid,numeric,uuid,numeric", "jsonb", 4],
  ["batch_carico_from_scans", "86448", "p_warehouse_id uuid,p_supplier_id uuid,p_scans jsonb,p_ddt_ricezione_id uuid,p_notes text", "uuid,uuid,jsonb,uuid,text", "TABLE(created_movements integer,created_units integer,updated_items integer,errors jsonb)", 5],
+] as const;
+// Strade nuove (20290420125000) e rettifica rapida: corpi di produzione catturati il 07/12/2026.
+const WRAPPERS_V3 = [
+ ["warehouse_transfer_v3", "1242295", "p_company_id uuid,p_from_warehouse_id uuid,p_to_warehouse_id uuid,p_transfer_date date,p_notes text,p_items jsonb,p_request_id uuid", "uuid,uuid,uuid,date,text,jsonb,uuid", "jsonb", 7],
+ ["warehouse_inventory_apply_v3", "1242302", "p_audit_id uuid,p_request_id uuid", "uuid,uuid", "jsonb", 2],
 ] as const;
 // Carico da scansioni: corpo di produzione = repository (20260619165843), intestazione di produzione.
 const caricoScansioni = `CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_86448(p_warehouse_id uuid, p_supplier_id uuid, p_scans jsonb, p_ddt_ricezione_id uuid DEFAULT NULL::uuid, p_notes text DEFAULT NULL::text)
@@ -95,8 +119,20 @@ async function database(variant: "produzione" | "ricostruzione") {
     GRANT EXECUTE ON FUNCTION private.commercial_${kind}_rpc_${n}(${types}) TO authenticated;`);
   }
  }
+ for (const [name, n, , types] of WRAPPERS_V3) {
+  let raw = comandoDefinition(`commercial_raw_rpc_${n}`);
+  if (variant === "ricostruzione") raw = withBody(raw, migrationBody("20290420125000_magazzino_flussi_transazionali.sql", name));
+  for (const [kind, definition] of [["raw", raw], ["rls", rlsCopy(raw)]] as const) {
+   await db.exec(`${definition};
+    REVOKE ALL ON FUNCTION private.commercial_${kind}_rpc_${n}(${types}) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION private.commercial_${kind}_rpc_${n}(${types}) TO authenticated;`);
+  }
+ }
+ await db.exec(`${comandoDefinition("warehouse_rettifica_giacenza")};
+  REVOKE ALL ON FUNCTION public.warehouse_rettifica_giacenza(uuid,integer,integer,text) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.warehouse_rettifica_giacenza(uuid,integer,integer,text) TO authenticated;`);
  // Dispatcher pubblici: la strada (raw o rls) la decide il test.
- for (const [name, n, params, types, returns, count] of WRAPPERS) {
+ for (const [name, n, params, types, returns, count] of [...WRAPPERS, ...WRAPPERS_V3]) {
   const args = Array.from({ length: count }, (_, i) => `$${i + 1}`).join(",");
   const call = (kind: string) => returns === "void" ? `perform private.commercial_${kind}_rpc_${n}(${args}); return;`
    : returns.startsWith("TABLE") ? `return query select * from private.commercial_${kind}_rpc_${n}(${args}); return;`
@@ -107,7 +143,7 @@ async function database(variant: "produzione" | "ricostruzione") {
  }
  await db.exec(`create function private.fattura_rpc_implementazioni(rpc regprocedure) returns table(funzione regprocedure,ristretta boolean) language sql as $$
   select f.sig::regprocedure,f.r from (values
-   ${WRAPPERS.map(([name, n, , types]) => `('public.${name}(${types})','private.commercial_raw_rpc_${n}(${types})',false),('public.${name}(${types})','private.commercial_rls_rpc_${n}(${types})',true)`).join(",\n   ")}
+   ${[...WRAPPERS, ...WRAPPERS_V3].map(([name, n, , types]) => `('public.${name}(${types})','private.commercial_raw_rpc_${n}(${types})',false),('public.${name}(${types})','private.commercial_rls_rpc_${n}(${types})',true)`).join(",\n   ")}
   ) f(o,sig,r) where f.o::regprocedure=rpc$$;`);
  const header = (name: string) => {
   const signature = name === "get_low_stock_alerts"
@@ -248,3 +284,142 @@ it("la fixture di produzione ha ancora le impronte catturate", () => {
  const body = (d: string) => /AS \$function\$([\s\S]*)\$function\$$/.exec(d)![1];
  expect(md5(body(rientroRls(raw)))).toBe("9b27d7317461b29bc86259c3d69906a6");
 });
+
+// ---------------------------------------------------------------------------
+// Agganci delle azioni (20290816041000). Il motore di decisione qui è ridotto a
+// «deny» esplicito (quello vero è provato in actionPermissionsMagazzino.test.ts):
+// la prova riguarda QUALE azione viene chiesta per ogni scrittura.
+const autorizzazioni = `
+create role service_role;
+create table public.staff_permissions(company_id uuid,user_id uuid,action_permissions jsonb,sola_lettura boolean default false);
+create function private.authorization_request_actor() returns uuid language sql stable as $$select auth.uid()$$;
+create function private.authorization_target_is_administrator(uuid,uuid) returns boolean language sql stable as $$select false$$;
+create function private.authorization_magazzino_context(_actor uuid,_company uuid) returns jsonb language sql stable as
+ $$select jsonb_build_object('policy',(select action_permissions->'actions' from public.staff_permissions where user_id=_actor and company_id=_company))$$;
+create function private.authorization_magazzino_allowed(_context jsonb,_company uuid,_action text) returns boolean language sql stable as
+ $$select not(_action<>'can_view_warehouse.1' and _context->'policy'->'can_view_warehouse.1'->>'decision'='deny')
+   and coalesce(_context->'policy'->_action->>'decision','inherit')<>'deny'$$;`;
+const regole = (db: PGlite, nega: number[]) => db.query(
+ "insert into public.staff_permissions values($1,$2,$3)",
+ [C, U, JSON.stringify({ actions: Object.fromEntries(nega.map((n) => [`can_view_warehouse.${n}`, { decision: "deny", scope: "company" }])) })]);
+const preparaComandi = async (variant: "produzione" | "ricostruzione") => {
+ const db = await database(variant);
+ await db.exec(migration); await db.exec(migrationScansioni); await db.exec(autorizzazioni);
+ return db;
+};
+const AUDIT3 = id(20);
+const operazioni = (db: PGlite) => ({
+ trasferisci: () => db.query("select public.warehouse_transfer_v3($1,$2,$3,current_date,null,$4::jsonb,null)", [C, W1, W2, JSON.stringify([{ stock_item_id: S1, quantity: 2 }])]),
+ trasferisciVecchio: () => db.query("select public.create_warehouse_transfer_atomic($1,$2,$3,current_date,null,$4::jsonb)", [C, W1, W2, JSON.stringify([{ stock_item_id: S1, quantity: 1 }])]),
+ inventario: () => db.query("select public.warehouse_inventory_apply_v3($1,null)", [AUDIT3]),
+ inventarioVecchio: () => db.query("select public.apply_inventory_audit_adjustment($1,$2)", [A1, C]),
+ rettifica: (q: number) => db.query("select public.warehouse_rettifica_giacenza($1,$2,null,'prova')", [S1, q]),
+ carico: () => db.query("insert into public.warehouse_movements(stock_item_id,movement_type,quantity,company_id,warehouse_id) values($1,'carico',1,$2,$3)", [S1, C, W1]),
+ scarico: () => db.query("insert into public.warehouse_movements(stock_item_id,movement_type,quantity,company_id,warehouse_id) values($1,'scarico',1,$2,$3)", [S1, C, W1]),
+ ricezione: () => db.query("insert into public.goods_receipts(company_id,warehouse_id) values($1,$2)", [C, W1]),
+ nuovoArticolo: () => db.query("insert into public.warehouse_stock(company_id,warehouse_id,name,quantity) values($1,$2,'Nuovo',0)", [C, W1]),
+ rinomina: () => db.query("update public.warehouse_stock set name='Tubo 20' where id=$1", [S1]),
+ soloQuantita: () => db.query("update public.warehouse_stock set quantity=quantity+1,updated_at=now() where id=$1", [S1]),
+});
+
+describe.each(["produzione", "ricostruzione"] as const)("Magazzino: agganci delle azioni (%s)", (variant) => {
+ it("innesta il segno sulle cinque strade, lascia identici proprietario, modo e diritti", async () => {
+  const db = await preparaComandi(variant);
+  try {
+   const stato = async () => (await db.query<{ name: string; hash: string; definer: boolean; acl: string; owner: string }>(
+    `select p.proname name,md5(p.prosrc) hash,p.prosecdef definer,p.proacl::text acl,p.proowner::regrole::text owner from pg_proc p
+     where p.proname ~ '^commercial_(raw|rls)_rpc_(161401|161404|1242295|1242302)$' or p.proname='warehouse_rettifica_giacenza' order by 1`)).rows;
+   const prima = await stato();
+   expect(prima).toHaveLength(9);
+   await db.exec(migrationComandi);
+   const dopo = await stato();
+   expect(dopo.map(({ name, definer, acl, owner }) => ({ name, definer, acl, owner }))).toEqual(prima.map(({ name, definer, acl, owner }) => ({ name, definer, acl, owner })));
+   for (const r of dopo) expect(r.hash, r.name).not.toBe(prima.find((b) => b.name === r.name)!.hash);
+   const corpi = (await db.query<{ name: string; segno: string }>(
+    `select p.proname name,substring(p.prosrc from 'authorization_magazzino_comando\\(''([a-z_.0-9]+)''\\)') segno from pg_proc p
+     where p.proname ~ '^commercial_(raw|rls)_rpc_(161401|161404|1242295|1242302)$' or p.proname='warehouse_rettifica_giacenza' order by 1`)).rows;
+   expect(Object.fromEntries(corpi.map((r) => [r.name, r.segno]))).toEqual({
+    commercial_raw_rpc_1242295: "can_view_warehouse.4", commercial_rls_rpc_1242295: "can_view_warehouse.4",
+    commercial_raw_rpc_161401: "can_view_warehouse.4", commercial_rls_rpc_161401: "can_view_warehouse.4",
+    commercial_raw_rpc_1242302: "can_view_warehouse.5", commercial_rls_rpc_1242302: "can_view_warehouse.5",
+    commercial_raw_rpc_161404: "can_view_warehouse.5", commercial_rls_rpc_161404: "can_view_warehouse.5",
+    warehouse_rettifica_giacenza: "can_view_warehouse.5",
+   });
+   for (const f of ["private.authorization_magazzino_assert(uuid,text)", "private.authorization_magazzino_comando_attivo()", "private.authorization_magazzino_movimento_guard()"])
+    expect((await db.query<{ ok: boolean }>("select has_function_privilege('authenticated',$1,'EXECUTE') ok", [f])).rows[0].ok, f).toBe(false);
+  } finally { await db.close(); }
+ }, 60_000);
+});
+
+describe.each(["raw", "rls"] as const)("Magazzino: ogni scrittura chiede la sua azione (%s)", (path) => {
+ const pronto = async (nega: number[]) => {
+  const db = await preparaComandi("produzione");
+  await db.exec(migrationComandi);
+  await db.query("select set_config('test.path',$1,false)", [path]);
+  await permesso(db, "can_edit_warehouse"); await deposito(db, W1); await deposito(db, W2);
+  await db.query("insert into public.warehouse_inventory_counts_v3(id,company_id,stock_item_id,expected_quantity,counted_quantity,snapshot) values($1,$2,$3,10,9,'{}')", [AUDIT3, C, S1]);
+  if (nega.length) await regole(db, nega);
+  return db;
+ };
+ const esiti = async (db: PGlite) => {
+  const o = operazioni(db); const r: Record<string, string> = {};
+  for (const [k, f] of Object.entries(o)) r[k] = await codice(() => (k === "rettifica" ? (f as (q: number) => Promise<unknown>)(50) : (f as () => Promise<unknown>)()));
+  return r;
+ };
+ const tutteOk = { trasferisci: "ok", trasferisciVecchio: "ok", inventario: "ok", inventarioVecchio: "ok", rettifica: "ok", carico: "ok", scarico: "ok", ricezione: "ok", nuovoArticolo: "ok", rinomina: "ok", soloQuantita: "ok" };
+
+ it("senza regole esplicite lavora come prima", async () => {
+  const db = await pronto([]);
+  try { expect(await esiti(db)).toEqual(tutteOk); } finally { await db.close(); }
+ }, 60_000);
+ it("scarico negato: niente scarichi a mano, ma trasferimenti e rettifiche (che scaricano) passano", async () => {
+  const db = await pronto([3]);
+  try { expect(await esiti(db)).toEqual({ ...tutteOk, scarico: "42501" }); } finally { await db.close(); }
+ }, 60_000);
+ it("carico negato: niente carichi né ricezioni merce; il trasferimento passa", async () => {
+  const db = await pronto([2]);
+  try { expect(await esiti(db)).toEqual({ ...tutteOk, carico: "42501", ricezione: "42501" }); } finally { await db.close(); }
+ }, 60_000);
+ it("trasferimento negato: entrambe le strade ferme e senza effetti", async () => {
+  const db = await pronto([4]);
+  try {
+   expect(await codice(operazioni(db).trasferisci)).toBe("42501");
+   expect(await codice(operazioni(db).trasferisciVecchio)).toBe("42501");
+   expect(await giacenza(db)).toBe("10");
+   expect((await db.query("select count(*)::int n from public.warehouse_movements")).rows).toEqual([{ n: 0 }]);
+   expect(await codice(operazioni(db).scarico)).toBe("ok");
+  } finally { await db.close(); }
+ }, 60_000);
+ it("rettifica negata: inventario (nuovo e vecchio) e rettifica rapida fermi", async () => {
+  const db = await pronto([5]);
+  try { expect(await esiti(db)).toEqual({ ...tutteOk, inventario: "42501", inventarioVecchio: "42501", rettifica: "42501" }); } finally { await db.close(); }
+ }, 60_000);
+ it("catalogo negato: niente articoli nuovi né modifiche della scheda; quantità e trasferimenti passano", async () => {
+  const db = await pronto([6]);
+  try { expect(await esiti(db)).toEqual({ ...tutteOk, nuovoArticolo: "42501", rinomina: "42501" }); } finally { await db.close(); }
+ }, 60_000);
+ it("consultazione negata: nessuna scrittura", async () => {
+  const db = await pronto([1]);
+  try {
+   const r = await esiti(db);
+   expect(Object.entries(r).filter(([, v]) => v !== "42501")).toEqual([["soloQuantita", "ok"]]);
+  } finally { await db.close(); }
+ }, 60_000);
+});
+
+it("il segno di un comando non vale oltre la sua transazione, e lo scarico nato in un trigger segue l'operazione che lo genera", async () => {
+ const db = await preparaComandi("produzione");
+ try {
+  await db.exec(migrationComandi);
+  await permesso(db, "can_edit_warehouse"); await deposito(db, W1); await deposito(db, W2);
+  await regole(db, [3]);
+  expect(await codice(() => db.query("select public.warehouse_transfer_v3($1,$2,$3,current_date,null,$4::jsonb,null)", [C, W1, W2, JSON.stringify([{ stock_item_id: S1, quantity: 2 }])]))).toBe("ok");
+  expect(await codice(() => db.query("insert into public.warehouse_movements(stock_item_id,movement_type,quantity,company_id,warehouse_id) values($1,'scarico',1,$2,$3)", [S1, C, W1]))).toBe("42501");
+  await db.exec(`create table public.prova_stato(id int);
+   create function public.prova_scarico_automatico() returns trigger language plpgsql as $$begin
+    insert into public.warehouse_movements(stock_item_id,movement_type,quantity,company_id,warehouse_id) values('${S1}','scarico',1,'${C}','${W1}'); return new; end$$;
+   create trigger prova after insert on public.prova_stato for each row execute function public.prova_scarico_automatico();`);
+  expect(await codice(() => db.query("insert into public.prova_stato values(1)"))).toBe("ok");
+  expect(await codice(() => db.query("select private.authorization_magazzino_comando('can_view_warehouse.2')"))).toBe("22023");
+ } finally { await db.close(); }
+}, 60_000);
