@@ -6,13 +6,16 @@ DO $source_commands$
 DECLARE s record;p pg_proc%rowtype;d text;gate text;prefix text;copy text;f regprocedure;
 BEGIN
  FOR s IN SELECT *FROM(VALUES
- ('private.pagamento_costo_annulla_dedicato(uuid,timestamptz)','cf88d9aef6f08a6cde9dbccbf3a8baa2',true,'4','p.company_id','authorization_payments_remove_cost_native'),
- ('private.registra_pagamenti_costi_autorizzato(uuid[],date,boolean)','777c449d0e9eee8873b4b75144482751',true,'batch','azienda','authorization_payments_batch_native'),
- ('public.collega_pagamento_sal_fattura(uuid,uuid)','74541f3a01f2167ebcf69884d51b441d',false,'5','c.company_id','authorization_payments_link_sal_native'),
- ('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)','905c2cdc193a69b95691f3d0f9e81495',false,'5','p_company',NULL)
- )v(sig,hash,definer,activity,company_expr,new_name)LOOP
+ ('private.pagamento_costo_annulla_dedicato(uuid,timestamptz)',ARRAY['cf88d9aef6f08a6cde9dbccbf3a8baa2'],true,'4','p.company_id','authorization_payments_remove_cost_native'),
+ ('private.registra_pagamenti_costi_autorizzato(uuid[],date,boolean)',ARRAY['777c449d0e9eee8873b4b75144482751'],true,'batch','azienda','authorization_payments_batch_native'),
+ ('public.collega_pagamento_sal_fattura(uuid,uuid)',ARRAY['74541f3a01f2167ebcf69884d51b441d'],false,'5','c.company_id','authorization_payments_link_sal_native'),
+ -- Production (905c, invoker) was replaced outside the repository; a from-scratch
+ -- replay keeps 20290316140000 (38ac). Only a leading check is added and no
+ -- copy is made, so either native mode is retained as it is (NULL).
+ ('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)',ARRAY['905c2cdc193a69b95691f3d0f9e81495','38ac2b558aa9a43556a897004813b99f'],NULL::boolean,'5','p_company',NULL)
+ )v(sig,hashes,definer,activity,company_expr,new_name)LOOP
   f:=s.sig::regprocedure;SELECT *INTO STRICT p FROM pg_proc WHERE oid=f;
-  IF md5(p.prosrc)<>s.hash OR p.prosecdef IS DISTINCT FROM s.definer THEN RAISE EXCEPTION 'Payment source command drift:% (%)',f,md5(p.prosrc)USING ERRCODE='55000';END IF;
+  IF md5(p.prosrc)<>ALL(s.hashes) OR(s.definer IS NOT NULL AND p.prosecdef IS DISTINCT FROM s.definer)THEN RAISE EXCEPTION 'Payment source command drift:% (%)',f,md5(p.prosrc)USING ERRCODE='55000';END IF;
   -- Cost/SAL commands derive the actual company only after reading their
   -- native source. Fresh checks run at that exact existing gate, before noop.
   gate:=CASE WHEN s.activity='batch'THEN 'CASE WHEN p_storno THEN ''can_manage_payments.4''ELSE ''can_manage_payments.2''END'ELSE quote_literal('can_manage_payments.'||s.activity)END;

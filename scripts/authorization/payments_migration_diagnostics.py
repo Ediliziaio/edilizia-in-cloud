@@ -7,6 +7,9 @@ import json
 import re
 
 FILE = '20290814211000_action_permissions_payments_native_commands.sql'
+SOURCE_FILE = '20290814212500_action_permissions_payments_source_commands.sql'
+SOURCE_ROUTINES = ('pagamento_costo_annulla_dedicato', 'registra_pagamenti_costi_autorizzato',
+                   'collega_pagamento_sal_fattura', 'bank_conferma_ripartizione', 'annulla_saldo_fattura_ricevuta')
 # The fingerprinted entrypoints of that migration, in its own order.
 ROOTS = (
     ('registra_incasso_singolo_idempotente', 'public.registra_incasso_singolo_idempotente(uuid,uuid,uuid,numeric,text,date,text,text)'),
@@ -25,7 +28,7 @@ ROOTS = (
     ('registra_bonifico_parlante', 'public.registra_bonifico_parlante(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)'),
 )
 NAMES = tuple(name for name, _ in ROOTS)
-_KNOWN = re.compile(r'(?:public|private)\.(' + '|'.join(NAMES) + r')\(')
+_KNOWN = re.compile(r'(?:(?:public|private)\.)?(' + '|'.join(NAMES + SOURCE_ROUTINES) + r')\(')
 
 
 def guard_diagnostics(stderr):
@@ -35,6 +38,11 @@ def guard_diagnostics(stderr):
         'Imported reversal row lock drift': 'reversal_row_lock',
         'Imported reversal invoice lock drift': 'reversal_invoice_lock',
         'Cost bank row lock drift': 'cost_bank_lock',
+        'Payment source gate missing': 'source_gate_missing',
+        'Payment source native metadata changed': 'source_metadata',
+        'Supplier payment reversal drift': 'supplier_reversal_source',
+        'Supplier reversal metadata changed': 'supplier_reversal_metadata',
+        'Supplier reversal owner callback missing': 'supplier_reversal_callback',
     }
     for line in stderr.splitlines():
         match = re.fullmatch(r'(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:[A-Z0-9]{5}:\s+)?(.{1,320})', line)
@@ -43,7 +51,7 @@ def guard_diagnostics(stderr):
         message = match[1]
         if message in fixed:
             return {'reason': 'payments_native_dependency_drift', 'guard_stage': fixed[message]}
-        drift = re.fullmatch(r'Payment native drift: ([a-zA-Z0-9_()., ]{1,200}) \(([a-f0-9]{32})\)', message)
+        drift = re.fullmatch(r'Payment (?:native|source command) drift: ?([a-zA-Z0-9_()., \[\]]{1,200}) \(([a-f0-9]{32})\)', message)
         if drift:
             known = _KNOWN.match(drift[1])
             # A cloned implementation (commercial_*_rpc_N) is reported only as such.

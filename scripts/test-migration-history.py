@@ -15,7 +15,7 @@ from rollback_fixture import run_rollback_fixtures
 from authorization.ledger_migration_diagnostics import FILES as LEDGER_COMMAND_FILES, catalog_query as ledger_command_catalog_query, catalog_diagnostics as ledger_command_catalog_diagnostics
 from authorization.email_migration_diagnostics import FILES as EMAIL_COMMAND_FILES, catalog_query as email_command_catalog_query, catalog_diagnostics as email_command_catalog_diagnostics
 from authorization.billing_migration_diagnostics import FILE as BILLING_NATIVE_FILE, catalog_query as billing_native_catalog_query, catalog_diagnostics as billing_native_catalog_diagnostics, guard_diagnostics as billing_native_guard_diagnostics
-from authorization.payments_migration_diagnostics import FILE as PAYMENTS_NATIVE_FILE, catalog_query as payments_native_catalog_query, catalog_diagnostics as payments_native_catalog_diagnostics, guard_diagnostics as payments_native_guard_diagnostics
+from authorization.payments_migration_diagnostics import FILE as PAYMENTS_NATIVE_FILE, SOURCE_FILE as PAYMENTS_SOURCE_FILE, catalog_query as payments_native_catalog_query, catalog_diagnostics as payments_native_catalog_diagnostics, guard_diagnostics as payments_native_guard_diagnostics
 ROOT = Path(__file__).resolve().parents[1]
 PG = 'public.ecr.aws/supabase/postgres:17.11.0.018'
 STORAGE = 'public.ecr.aws/supabase/storage-api:v1.84.19'
@@ -301,6 +301,8 @@ try:
                 metadata.update(billing_native_guard_diagnostics(result.stderr))
                 try:metadata.update(billing_native_catalog_diagnostics(sql(billing_native_catalog_query()).stdout))
                 except subprocess.CalledProcessError:pass
+            if metadata['file'] == PAYMENTS_SOURCE_FILE:
+                metadata.update(payments_native_guard_diagnostics(result.stderr))
             if metadata['file'] == PAYMENTS_NATIVE_FILE:
                 metadata.update(payments_native_guard_diagnostics(result.stderr))
                 try:metadata.update(payments_native_catalog_diagnostics(sql(payments_native_catalog_query()).stdout))
