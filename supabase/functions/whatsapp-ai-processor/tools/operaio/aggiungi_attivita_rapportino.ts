@@ -121,7 +121,7 @@ export async function aggiungiAttivitaRapportino(
   const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }).format(new Date());
   const cosaAggiunta = [
     args.attivita?.length ? `lavori: ${args.attivita.join(", ")}` : "",
-    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map((m) => [m.quantita, m.unita_misura, m.descrizione].filter((x) => x != null && x !== "").join(" ")).join(", ")}` : "",
+    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map((m) => [m.quantita, m.unita_misura && !m.descrizione.toLowerCase().startsWith(m.unita_misura.toLowerCase()) ? m.unita_misura : null, m.descrizione].filter((x) => x != null && x !== "").join(" ")).join(", ")}` : "",
   ].filter(Boolean).join("; ");
   const notaInvio = dopoInvio ? `Aggiunto dopo l’invio (WhatsApp, ${ora}): ${cosaAggiunta || "nota"}` : null;
   const mergedNote = [existing.note, args.note, notaInvio].filter(Boolean).join("\n") || null;
