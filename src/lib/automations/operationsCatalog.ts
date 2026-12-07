@@ -69,7 +69,7 @@ export const OPERATIONS_CATALOG: readonly OperationsCatalogEntry[] = [
   missing("purchase-overdue", "Acquisto in ritardo", "magazzino", "Un ordine al fornitore supera la consegna prevista.", "Un’attività di sollecito, senza invii al fornitore non approvati."),
   {
     id: "leave-requested", title: "Richiesta di assenza", category: "hr", when: "Una persona presenta una richiesta di ferie o permesso.", proposes: "Una verifica delle assegnazioni interessate.",
-    needs: "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.", availability: "needs_verification", verification: "repository",
+    needs: "Il segnale parte quando l’ufficio registra un’assenza nel calendario del personale, non quando la persona fa la richiesta. Il tipo di assenza (anche malattia) è un dato personale che non va copiato nelle approvazioni: serve un lettore che mostri solo le date. L’assenza non viene mai approvata dall’automazione.", availability: "needs_verification", verification: "repository",
     source: { event: "leave_requested", trigger: "ferie_richiesta", entityType: "leave_request", files: ["supabase/migrations/20270616110000_automation_operational_trigger_emitters.sql", "supabase/functions/process-automation/index.ts"] },
   },
   missing("team-uncovered", "Squadra senza copertura", "hr", "Un lavoro programmato resta senza le persone necessarie.", "Una proposta di verifica delle risorse, senza assegnazioni automatiche."),

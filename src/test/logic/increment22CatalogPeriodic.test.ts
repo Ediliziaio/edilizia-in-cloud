@@ -23,7 +23,7 @@ describe("periodic catalog (increment 22)", () => {
     expect(scorta.availability).not.toBe("configurable");
     expect(scorta.needs).toMatch(/lettore sicuro/);
     expect(ferie.availability).not.toBe("configurable");
-    expect(ferie.needs).toMatch(/dato personale/);
+    expect(ferie.needs).toMatch(/calendario del personale/);
     expect(() => createOperationsPreset("leave-requested", ADMIN)).toThrow();
   });
   it("the producer applies the lower bound to both periodic checks and reads the activation from the flow", () => {
