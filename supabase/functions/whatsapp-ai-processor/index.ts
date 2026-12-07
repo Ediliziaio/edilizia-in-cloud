@@ -57,6 +57,7 @@ import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
 import { adessoPerIlPrompt, formatoWhatsApp } from "../_shared/formatoWhatsApp.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { serveLeggereIDati } from "./datiObbligatori.ts";
+import { eViaLibera, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
 import { sanitizeAnswer } from "../_shared/structuredOutput.ts";
@@ -1467,7 +1468,10 @@ Deno.serve(async (req) => {
               };
             }
             const t0s = Date.now();
-            const { risultato, proposta } = await eseguiStrumentoSilvio(ponte, tc.function.name, argsSilvio);
+            // «Ok procedi» subito dopo aver visto il piano della stessa commessa: niente secondo Sì.
+            const giaConfermata = tc.function.name === "applica_piano_cantiere" && eViaLibera(testoDellaRisposta) &&
+              await pianoGiaMostrato(supabase, { company_id: msg.company_id, wa_number_id: msg.wa_number_id, from_phone: msg.from_phone }, argsSilvio);
+            const { risultato, proposta } = await eseguiStrumentoSilvio(ponte, tc.function.name, argsSilvio, { giaConfermata });
             if (proposta) proposteDelGiro.push(proposta);
             if (sbloccatiOra.includes(tc.function.name) && risultato.ok) confermaDopo = null;
             await logToolCall(supabase, {
