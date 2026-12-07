@@ -71859,5 +71859,8 @@ const dizionario: Dizionario = {
   "Competenza": "Période de rattachement",
   "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Triées par « {colonna} » · cliquez sur un en-tête pour changer",
   "Clic sulla testa di una colonna per ordinare": "Cliquez sur un en-tête de colonne pour trier",
+  "Data fattura": "Date de facture",
+  "N. fattura": "N° de facture",
+  "da pagare {importo}": "à payer {importo}",
 };
 export default dizionario;

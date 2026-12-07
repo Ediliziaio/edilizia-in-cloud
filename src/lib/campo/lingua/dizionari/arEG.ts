@@ -71858,5 +71858,8 @@ const dizionario: Dizionario = {
   "Competenza": "فترة الاستحقاق",
   "Ordinate per «{colonna}» · clic sulla testa per cambiare": "مرتبة حسب «{colonna}» · انقر على رأس العمود للتغيير",
   "Clic sulla testa di una colonna per ordinare": "انقر على رأس عمود للترتيب",
+  "Data fattura": "تاريخ الفاتورة",
+  "N. fattura": "رقم الفاتورة",
+  "da pagare {importo}": "للدفع {importo}",
 };
 export default dizionario;

@@ -71860,5 +71860,8 @@ const dizionario: Dizionario = {
   "Competenza": "Accrual period",
   "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Sorted by “{colonna}” · click a header to change",
   "Clic sulla testa di una colonna per ordinare": "Click a column header to sort",
+  "Data fattura": "Invoice date",
+  "N. fattura": "Invoice no.",
+  "da pagare {importo}": "to pay {importo}",
 };
 export default dizionario;

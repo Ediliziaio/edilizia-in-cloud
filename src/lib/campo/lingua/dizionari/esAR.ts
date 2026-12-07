@@ -13418,5 +13418,8 @@ const dizionario: Dizionario = {
   "Competenza": "Periodo de devengo",
   "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Ordenadas por «{colonna}» · haz clic en un encabezado para cambiar",
   "Clic sulla testa di una colonna per ordinare": "Haz clic en el encabezado de una columna para ordenar",
+  "Data fattura": "Fecha de factura",
+  "N. fattura": "N.º de factura",
+  "da pagare {importo}": "por pagar {importo}",
 };
 export default dizionario;

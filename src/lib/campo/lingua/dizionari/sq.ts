@@ -72168,5 +72168,8 @@ const dizionario: Dizionario = {
   "Competenza": "Periudha e kompetencës",
   "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Renditur sipas «{colonna}» · kliko titullin për ta ndryshuar",
   "Clic sulla testa di una colonna per ordinare": "Kliko titullin e një kolone për ta renditur",
+  "Data fattura": "Data e faturës",
+  "N. fattura": "Nr. i faturës",
+  "da pagare {importo}": "për t'u paguar {importo}",
 };
 export default dizionario;

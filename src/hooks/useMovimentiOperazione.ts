@@ -17,6 +17,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { aggiungiGiorni, giornoLocale, type RapportinoFasi, type StatoFase } from "@/lib/orders/cronoprogramma";
+import type { FatturaDelCosto, RataDelCosto } from "@/lib/orders/generali/pagamentoCosto";
 import { RIGHE_REGISTRO, type CategoriaPriorita, type PagineRegistro, type PeriodoRegistro, type RegistroOperazione } from "@/lib/orders/generali/registroOperazione";
 
 // Alcune colonne non sono nei tipi generati.
@@ -81,11 +82,26 @@ export interface CostoOperazioneRiga {
   mese_competenza?: string | null;
   notes?: string | null;
   allegato_nome?: string | null;
+  /** La fattura ricevuta collegata: data, totale con IVA (07/12/2026). */
+  fattura?: FatturaDelCosto | null;
+  /** Le rate della fattura: dicono quanto è pagato e quanto resta. */
+  rate?: RataDelCosto[];
 }
 
-/** Le colonne dei costi su cui si può ordinare: si ordina nel database, su tutte le pagine. */
-export const COSTI_ORDINABILI = ["documento_data", "name", "amount", "due_date", "paid_date", "category", "documento_riferimento"] as const;
-export type OrdineCosti = { colonna: (typeof COSTI_ORDINABILI)[number]; crescente: boolean };
+/**
+ * Le colonne su cui si può ordinare ogni elenco (07/12/2026): si ordina nel database, così
+ * l'ordine vale su tutte le pagine. Solo colonne della tabella stessa: chi arriva qui
+ * dall'indirizzo non può chiedere di ordinare per una colonna qualunque.
+ */
+export const REGISTRI_ORDINABILI: Partial<Record<RegistroOperazione, readonly string[]>> = {
+  rapportini: ["data_lavoro", "descrizione_lavori", "ore_lavorate", "ore_straordinario", "stato", "approvato_at"],
+  fasi: ["name", "esecuzione", "status", "percentuale", "start_date", "end_date", "completata_il"],
+  ordini: ["issue_date", "oda_number", "supplier_reference", "expected_delivery_date", "actual_delivery_date", "total", "status"],
+  ddt: ["data_ricezione", "numero_ddt", "destinazione", "corriere", "ricevuto_da_nome", "stato"],
+  costi: ["documento_data", "name", "amount", "due_date", "paid_date", "category", "documento_riferimento"],
+};
+export type OrdineRegistro = { colonna: string; crescente: boolean };
+export type OrdinamentiRegistri = Partial<Record<RegistroOperazione, OrdineRegistro>>;
 
 export interface GiornaleOperazione {
   id: string;
@@ -157,7 +173,7 @@ async function leggiRegistro<T>(
   tabella: string, colonne: string, companyId: string, generaleId: string, commessaId: string | undefined,
   ordina: string, periodo: PeriodoRegistro, pagina: number, signal: AbortSignal, priorita: boolean, edificio: string | undefined,
   filtra?: (q: typeof db) => typeof db,
-  ordineScelto?: OrdineCosti | null,
+  ordineScelto?: OrdineRegistro | null,
 ): Promise<T[]> {
   const unita = edificio ? ",unita:unita_immobiliari!unita_immobiliari_order_id_fkey!inner(id)" : "";
   let q = db.from(tabella).select(`${colonne},ambito:orders!${tabella}_order_id_fkey!inner(id${unita})`)
@@ -245,12 +261,12 @@ export function useMovimentiOperazione(
   r: RiepilogoGenerale, vista: VistaOperazione, commessaId?: string,
   periodo: PeriodoRegistro = { dal: "", al: "" }, pagine: PagineRegistro = {}, categoria: CategoriaPriorita = "tutte",
   edificio?: { nome: string; idCommesse: string[] },
-  ordineCosti?: OrdineCosti | null,
+  ordinamenti: OrdinamentiRegistri = {},
 ) {
   const companyId = useEffectiveCompanyId();
   const ids = edificio?.idCommesse ?? [r.generale.id, ...r.figlie.map((f) => f.id)].filter(id => !commessaId || id === commessaId);
   return useQuery({
-    queryKey: ["generale-movimenti-operazione", companyId, r.generale.id, ids.join(","), r.permessi.costi, r.permessi.importi, vista, periodo, pagine, categoria, edificio?.nome, ordineCosti?.colonna, ordineCosti?.crescente],
+    queryKey: ["generale-movimenti-operazione", companyId, r.generale.id, ids.join(","), r.permessi.costi, r.permessi.importi, vista, periodo, pagine, categoria, edificio?.nome, ordinamenti],
     enabled: !!companyId && ids.length > 0,
     staleTime: 30_000,
     refetchOnMount: "always",
@@ -260,12 +276,20 @@ export function useMovimentiOperazione(
       const priorita = (tipo: CategoriaPriorita) => daSeguire && (categoria === "tutte" || categoria === tipo);
       const oggi = giornoLocale(new Date().toISOString());
       const metadati: NonNullable<MovimentiOperazione["pagine"]> = {};
+      // In «Da seguire» l'ordine è quello delle urgenze, non quello scelto in tabella. Si ordina
+      // solo per le colonne ammesse, e per il totale degli ordini solo chi vede gli importi.
+      const ordineValido = (registro: RegistroOperazione): OrdineRegistro | null => {
+        const o = ordinamenti[registro];
+        if (daSeguire || !o || !REGISTRI_ORDINABILI[registro]?.includes(o.colonna)) return null;
+        if (o.colonna === "total" && !r.permessi.importi) return null;
+        return o;
+      };
       const elenco = async <T>(
         registro: RegistroOperazione, tabella: string, colonne: string, ordina: string, filtra?: (q: typeof db) => typeof db,
       ) => {
         const righe = await leggiRegistro<T>(tabella, colonne, companyId!, r.generale.id, commessaId,
           ordina, periodo, pagine[registro] ?? 1, signal, daSeguire, edificio?.nome, filtra,
-          registro === "costi" ? ordineCosti : null);
+          ordineValido(registro));
         metadati[registro] = { altre: righe.length > RIGHE_REGISTRO };
         return righe.slice(0, RIGHE_REGISTRO);
       };
@@ -305,6 +329,25 @@ export function useMovimentiOperazione(
         vista === "cronoprogramma" || priorita("fasi") || priorita("materiali")
           ? leggiCronoprogramma(companyId!, ids, signal, vista === "cronoprogramma" || priorita("fasi")) : null,
       ]);
+      // Data della fattura, totale e rate, per i costi della pagina (al più 50: due letture).
+      if (costi?.length) {
+        const idCosti = costi.map((x: CostoOperazioneRiga) => x.id);
+        const [fatture, rate] = await Promise.all([
+          db.from("fatture_ricevute").select("company_cost_id, data_fattura, numero_fattura, totale_documento, iva_totale, netto_a_pagare")
+            .eq("company_id", companyId).in("company_cost_id", idCosti).abortSignal(signal),
+          db.from("rate_fornitori").select("company_cost_id, importo, stato, pagata_il, scadenza")
+            .eq("company_id", companyId).in("company_cost_id", idCosti).abortSignal(signal),
+        ]);
+        // Senza queste letture la tabella resta com'era: si mostra il costo, senza il residuo.
+        if (!fatture.error) for (const f of (fatture.data ?? []) as Array<FatturaDelCosto & { company_cost_id: string }>) {
+          const costo = costi.find((x: CostoOperazioneRiga) => x.id === f.company_cost_id);
+          if (costo && !costo.fattura) costo.fattura = f;
+        }
+        if (!rate.error) for (const r of (rate.data ?? []) as Array<RataDelCosto & { company_cost_id: string }>) {
+          const costo = costi.find((x: CostoOperazioneRiga) => x.id === r.company_cost_id);
+          if (costo) (costo.rate ??= []).push(r);
+        }
+      }
       const idFornitori = [...new Set([...ordini, ...ddt, ...(costi ?? [])].map((x) => x.supplier_id).filter((x): x is string => !!x))];
       const fornitori: Record<string, string> = {};
       for (let i = 0; i < idFornitori.length; i += 100) {

@@ -42,7 +42,7 @@ export function TestaOrdinabile({
           attiva && "text-foreground",
         )}
       >
-        <span className="truncate">{etichetta}</span>
+        <span className="whitespace-nowrap">{etichetta}</span>
         <Icona
           aria-hidden="true"
           className={cn("size-3 shrink-0 transition-opacity", attiva ? "opacity-100" : "opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60")}

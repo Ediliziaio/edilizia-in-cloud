@@ -71860,5 +71860,8 @@ const dizionario: Dizionario = {
   "Competenza": "Zuordnungszeitraum",
   "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Sortiert nach „{colonna}“ · Spaltenkopf anklicken zum Ändern",
   "Clic sulla testa di una colonna per ordinare": "Spaltenkopf anklicken zum Sortieren",
+  "Data fattura": "Rechnungsdatum",
+  "N. fattura": "Rechnungsnr.",
+  "da pagare {importo}": "offen {importo}",
 };
 export default dizionario;

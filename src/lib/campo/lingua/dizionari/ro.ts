@@ -72188,5 +72188,8 @@ const dizionario: Dizionario = {
   "Competenza": "Perioada de competență",
   "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Sortate după „{colonna}” · clic pe antet pentru a schimba",
   "Clic sulla testa di una colonna per ordinare": "Clic pe antetul unei coloane pentru sortare",
+  "Data fattura": "Data facturii",
+  "N. fattura": "Nr. factură",
+  "da pagare {importo}": "de plătit {importo}",
 };
 export default dizionario;

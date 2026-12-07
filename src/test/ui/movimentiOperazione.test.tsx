@@ -22,7 +22,7 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
 }));
 vi.mock("@/hooks/useMovimentiOperazione", () => ({
-  COSTI_ORDINABILI: ["documento_data", "name", "amount", "due_date", "paid_date", "category", "documento_riferimento"],
+  REGISTRI_ORDINABILI: {},
   useMovimentiOperazione: (...argomenti: unknown[]) => {
     m.leggi(...argomenti);
     return { data: m.dati, isLoading: false, isError: false, refetch: vi.fn() };
@@ -102,7 +102,7 @@ describe("tutta l'operazione nel cantiere", () => {
       expect(screen.queryByRole("table", { name: "Dettaglio Fondazioni" })).not.toBeInTheDocument();
       changeFormControl(screen.getByLabelText("Edificio delle lavorazioni"), { target: { value: "Palazzina B" } });
       expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "lavorazioni", undefined, { dal: "", al: "" }, { fasi: 1 }, "tutte",
-        { nome: "Palazzina B", idCommesse: ["f1"] }, null);
+        { nome: "Palazzina B", idCommesse: ["f1"] }, {});
     } finally {
       m.dati = dati;
     }
@@ -134,12 +134,12 @@ describe("tutta l'operazione nel cantiere", () => {
       disegna("rapportini");
       const pagine = within(screen.getByRole("navigation", { name: "Pagine di Rapportini" }));
       fireEvent.click(pagine.getByRole("button", { name: "Avanti" }));
-      expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "rapportini", undefined, { dal: "", al: "" }, { rapportini: 2, giornale: 1 }, "tutte", undefined, null);
+      expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "rapportini", undefined, { dal: "", al: "" }, { rapportini: 2, giornale: 1 }, "tutte", undefined, {});
       fireEvent.change(screen.getByLabelText("Movimenti dal"), { target: { value: "2026-07-01" } });
       fireEvent.change(screen.getByLabelText("Movimenti al"), { target: { value: "2026-07-31" } });
       fireEvent.submit(screen.getByRole("form", { name: "Periodo dei movimenti" }));
       expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "rapportini", undefined,
-        { dal: "2026-07-01", al: "2026-07-31" }, { rapportini: 1, giornale: 1 }, "tutte", undefined, null);
+        { dal: "2026-07-01", al: "2026-07-31" }, { rapportini: 1, giornale: 1 }, "tutte", undefined, {});
       expect(pagine.getByRole("button", { name: "Indietro" })).toBeDisabled();
     } finally {
       m.dati = dati;
@@ -206,12 +206,12 @@ describe("tutta l'operazione nel cantiere", () => {
       fireEvent.click(coda.getByRole("button", { name: "DDT" }));
       expect(coda.queryByRole("link", { name: /Consegna in ritardo/ })).not.toBeInTheDocument();
       fireEvent.click(coda.getByRole("button", { name: "Avanti" }));
-      expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "da-seguire", undefined, { dal: "", al: "" }, { ddt: 2 }, "ddt", undefined, null);
+      expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "da-seguire", undefined, { dal: "", al: "" }, { ddt: 2 }, "ddt", undefined, {});
       changeFormControl(coda.getByLabelText("Edificio delle priorità"), { target: { value: "Palazzina B" } });
       fireEvent.change(screen.getByLabelText("Movimenti dal"), { target: { value: "2026-11-01" } });
       fireEvent.submit(screen.getByRole("form", { name: "Periodo dei movimenti" }));
       expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "da-seguire", undefined, { dal: "2026-11-01", al: "" }, { ddt: 1 }, "ddt",
-        { nome: "Palazzina B", idCommesse: ["f1"] }, null);
+        { nome: "Palazzina B", idCommesse: ["f1"] }, {});
       // Il collegamento al piano sta nella vista «Cassa» (07/12/2026), e porta con sé i filtri.
       fireEvent.click(coda.getByRole("button", { name: "Cassa" }));
       const piano = new URL(coda.getByRole("link", { name: "Cassa e indicatori" }).getAttribute("href")!, "http://localhost");
