@@ -128,6 +128,26 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
     expect(codice).toMatch(/then\s+continue;/);
   });
 
+  it("l'operaio rilegge (e quindi invia) il suo rapportino, il capocantiere quelli dei suoi cantieri", () => {
+    const sql = leggi("supabase/migrations/20290821210000_rapportini_propri_e_capocantiere_leggibili.sql");
+    expect(sql).toMatch(/alter policy office_financial_select on public\.campo_rapportini/);
+    expect(sql).toMatch(/user_id = \(select auth\.uid\(\)\)\s+or exists/);
+    expect(sql).toMatch(/oca\.is_capocantiere/);
+    // La clausola d'ufficio resta identica: chi non è operaio né capocantiere vede come prima.
+    expect(sql).toMatch(/private\.office_company_rights\(company_id\) ->> 'personal'/);
+    expect(sql).not.toMatch(/grant select/i);
+  });
+
+  it("chi ha «Modifica magazzino» e non è legato a magazzini precisi scrive in tutti quelli dell'azienda", () => {
+    const sql = leggi("supabase/migrations/20290821220000_magazzino_scrittura_senza_assegnazioni.sql");
+    // Stessa regola della lettura: nessuna assegnazione nell'azienda → tutti i magazzini.
+    expect(sql).toMatch(/OR NOT EXISTS\(SELECT 1 FROM public\.warehouse_assignments a JOIN public\.warehouses x ON x\.id=a\.warehouse_id/);
+    expect(sql).toMatch(/x\.company_id=p_company/);
+    // Chi è assegnato resta limitato; la funzione resta chiusa all'API.
+    expect(sql).toMatch(/a\.warehouse_id=p_warehouse AND a\.user_id=auth\.uid\(\) AND a\.active/);
+    expect(sql).toContain("REVOKE ALL ON FUNCTION public.warehouse_location_allowed_v3(uuid, uuid) FROM PUBLIC, anon, authenticated;");
+  });
+
   it("l'analisi multi-area senza risposte dalle aree non inventa: si torna al percorso normale", () => {
     const chat = leggi("supabase/functions/silvio-chat/index.ts");
     expect(chat).toMatch(/const conRisposta =/);
