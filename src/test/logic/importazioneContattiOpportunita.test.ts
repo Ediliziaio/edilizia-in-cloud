@@ -341,8 +341,8 @@ describe("annullare un'importazione", () => {
 describe("permesso «Importare contatti» deciso dal server", () => {
   it("col diniego non scrive niente, né contatti né opportunità né registro", async () => {
     const f = dbFinto([], { importazioneNegata: true });
-    const contatti = await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], {});
-    const opportunita = await importaOpportunita({ ...ctx(f.db), pipelineId: "p", stageId: "s" } as never, [{ name: "Affare", email: "a@x.it", value: "10" }], {});
+    const contatti = await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], { mode: "create" });
+    const opportunita = await importaOpportunita({ ...ctx(f.db), pipelineId: "p", stageId: "s" } as never, [{ name: "Affare", email: "a@x.it", value: "10" }], { mode: "create" });
     expect(contatti.errors).toEqual(["Non hai il permesso di importare contatti: chiedilo a chi gestisce i permessi dell'azienda."]);
     expect(opportunita.errors).toEqual(contatti.errors);
     expect(contatti.creati + opportunita.creati).toBe(0);
@@ -352,12 +352,12 @@ describe("permesso «Importare contatti» deciso dal server", () => {
   it("database più vecchio del codice (funzione assente): decide il resto, come prima", async () => {
     const f = dbFinto();
     f.rpc.mockImplementationOnce(async () => ({ data: null, error: { code: "PGRST202", message: "not found" } } as never));
-    expect((await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], {})).creati).toBe(1);
+    expect((await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], { mode: "create" })).creati).toBe(1);
   });
   it("un errore diverso non lascia passare", async () => {
     const f = dbFinto();
     f.rpc.mockImplementationOnce(async () => ({ data: null, error: { code: "42501", message: "denied" } } as never));
-    expect((await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], {})).creati).toBe(0);
+    expect((await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], { mode: "create" })).creati).toBe(0);
     expect(f.inseriti.marketing_contacts).toBeUndefined();
   });
 });
