@@ -11,7 +11,8 @@ const TABLES: Record<string, string> = {
   rapportino: "rapportini_intervento", subappaltatore: "subappaltatori_sicurezza", contratto_subappalto: "contratti_subappalto",
   sal_subappaltatore: "sal_subappaltatori", costo_aziendale: "company_costs", salesperson: "salespeople",
   external_team: "external_teams", piano_manutenzione: "piani_manutenzione",
-  warehouse:"warehouse_stock",stock_movement:"warehouse_stock_movements",
+  // 07/12/2026: the real table is warehouse_movements (with the wrong name every load was discarded).
+  warehouse:"warehouse_stock",stock_movement:"warehouse_movements",
   quote_sr:"sr_progetti",quote_fv:"fv_progetti",quote_bgn:"bgn_progetti",quote_rst:"rst_progetti",quote_tet:"tet_progetti",quote_clm:"clm_progetti",quote_idr:"idr_progetti",quote_ele:"ele_progetti",quote_pav:"pav_progetti",quote_pis:"pis_progetti",
 };
 
