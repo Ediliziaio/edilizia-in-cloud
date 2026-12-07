@@ -126,9 +126,13 @@ BEGIN
  IF NOT refused THEN RAISE EXCEPTION 'Denied native annulment persisted';END IF;
 END $deny_commands$;
 RESET ROLE;
-UPDATE public.staff_permissions SET can_manage_payments=true WHERE user_id='af300000-0000-4000-a000-000000000011' AND company_id='af300000-0000-4000-a000-000000000001';
--- Simulate the following HTTP request after changing this synthetic entitlement.
+-- The native invoice_payments_billing WITH CHECK (unchanged, as in production) admits
+-- only admins, accountants or native can_view_billing: the callback actor needs both
+-- native flags. Billing2-9 stay denied: mutation denials must not block a payment.
+UPDATE public.staff_permissions SET can_manage_payments=true,can_view_billing=true WHERE user_id='af300000-0000-4000-a000-000000000011' AND company_id='af300000-0000-4000-a000-000000000001';
+-- Simulate the following HTTP request after changing these synthetic entitlements.
 SELECT set_config('permessi.a'||replace('af300000-0000-4000-a000-000000000011','-','')||'_can_manage_payments','',true);
+SELECT set_config('permessi.a'||replace('af300000-0000-4000-a000-000000000011','-','')||'_can_view_billing','',true);
 -- Owner-side evidence for the actor, reported only if the callback fails.
 DO $source_payment_evidence$
 DECLARE c constant uuid:='af300000-0000-4000-a000-000000000001';i public.invoices;a uuid:=auth.uid();
