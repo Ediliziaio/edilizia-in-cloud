@@ -802,7 +802,9 @@ Deno.serve(async (req) => {
       const dati = azione === "salva_preventivo_bozza"
         // Il PDF arriva in chat in automatico a chi salva da WhatsApp (07/12/2026, Florin:
         // «sarebbe figo che mi mandassi il PDF»), salvo «senza PDF» / «non mandarlo».
-        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto && !rifiutaPdf(testoOperativo) } : input;
+        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto && !rifiutaPdf(testoOperativo),
+          // Senza un modulo chiesto per nome si salva il computo metrico dell'azienda (07/12/2026).
+          come_computo: !modelloDedicatoRichiesto } : input;
       const frozen = await freezeConfirmation(contesto, azione, dati, originaleId);
       if (azione === "carica_ddt") confermaDdtPreparata = true;
       const parametri = frozen.pending.parametri;
