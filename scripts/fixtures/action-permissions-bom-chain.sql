@@ -103,17 +103,32 @@ UPDATE public.staff_permissions SET can_edit_orders=true,can_validate_bom=true,c
  action_permissions='{"version":1,"actions":{"can_validate_bom.2":{"decision":"deny","scope":"company"},"can_validate_bom.3":{"decision":"deny","scope":"company"},"can_validate_bom.4":{"decision":"deny","scope":"company"},"can_validate_bom.5":{"decision":"deny","scope":"company"}}}' WHERE user_id='af260000-0000-4000-a000-000000000010';
 SET LOCAL ROLE authenticated;
 DO $denials$
-DECLARE denied boolean:=false;ctx text;
+DECLARE denied boolean:=false;ctx text;affected bigint;substage text:='denials_quantity';
 BEGIN
- BEGIN UPDATE public.order_items SET quantity=7 WHERE id='af260000-0000-4000-a000-000000000050';EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ BEGIN
+  UPDATE public.order_items SET quantity=7 WHERE id='af260000-0000-4000-a000-000000000050';
+  GET DIAGNOSTICS affected=ROW_COUNT;
+  -- RLS may hide the target before its physical trigger executes.
+  denied:=affected=0;
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Physical quantity write bypassed material denial';END IF;
+ substage:='denials_native_update';
  denied:=false;BEGIN PERFORM public.materiali_tecnico_aggiorna('af260000-0000-4000-a000-000000000050',7,'Denied');EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Native technical API bypassed material denial';END IF;
+ substage:='denials_native_validate';
  denied:=false;BEGIN PERFORM public.materiali_fase_cambia_stato('af260000-0000-4000-a000-000000000040','valida');EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Native validation API bypassed denial';END IF;
-EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.bom_chain_diagnostic('denials',SQLSTATE,ctx);
+EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.bom_chain_diagnostic(substage,SQLSTATE,ctx);
 END $denials$;
 RESET ROLE;
+DO $denials_persisted$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050'
+  AND quantity=1.375 AND specifiche='Only specifications') THEN
+  RAISE EXCEPTION 'A denied entrypoint changed persisted material quantity or specifications';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.materiali_fasi_validazione WHERE phase_id='af260000-0000-4000-a000-000000000040' AND stato='da_validare') THEN
+  RAISE EXCEPTION 'A denied validation changed the persisted native phase state';END IF;
+END $denials_persisted$;
 UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_validate_bom.1":{"decision":"deny","scope":"company"}}}' WHERE user_id='af260000-0000-4000-a000-000000000010';
 SET LOCAL ROLE authenticated;
 DO $workspace_denied$
@@ -134,16 +149,26 @@ UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{
 SELECT pg_temp.bom_chain_actor('af260000-0000-4000-a000-000000000010');
 SET LOCAL ROLE authenticated;
 DO $measurement_derivation$
-DECLARE before_amount numeric;result jsonb;ctx text;denied boolean:=false;
+DECLARE before_amount numeric;result jsonb;ctx text;denied boolean:=false;affected bigint;
 BEGIN
  SELECT round(quantity*unit_price,2) INTO before_amount FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050';
  result:=public.authorization_bom_confirm_measurements('af260000-0000-4000-a000-000000000030',jsonb_build_array(jsonb_build_object('id','af260000-0000-4000-a000-000000000050','version',(SELECT updated_at FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050'))));
  IF result->>'confermate'<>'1' OR NOT EXISTS(SELECT 1 FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050' AND quantity=3.75 AND round(quantity*unit_price,2)=before_amount) THEN RAISE EXCEPTION 'Native measurement derivation or fixed customer amount changed';END IF;
- BEGIN UPDATE public.order_items SET quantity=7 WHERE id='af260000-0000-4000-a000-000000000050';EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
+ BEGIN
+  UPDATE public.order_items SET quantity=7 WHERE id='af260000-0000-4000-a000-000000000050';
+  GET DIAGNOSTICS affected=ROW_COUNT;
+  -- RLS may hide the target before its physical trigger executes.
+  denied:=affected=0;
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
  IF NOT denied THEN RAISE EXCEPTION 'Measurement proof escaped the native derivation';END IF;
 EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.bom_chain_diagnostic('measurement_derivation',SQLSTATE,ctx);
 END $measurement_derivation$;
 RESET ROLE;
+DO $measurement_persisted$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.order_items WHERE id='af260000-0000-4000-a000-000000000050' AND quantity=3.75) THEN
+  RAISE EXCEPTION 'A denied physical write changed the derived measurement quantity';END IF;
+END $measurement_persisted$;
 UPDATE public.staff_permissions SET can_view_orders=false,can_edit_orders=false,can_validate_bom=false,can_manage_purchasing=true,
  action_permissions='{"version":1,"actions":{"can_validate_bom.1":{"decision":"deny","scope":"company"}}}' WHERE user_id='af260000-0000-4000-a000-000000000010';
 SET LOCAL ROLE authenticated;
