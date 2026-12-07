@@ -191,8 +191,12 @@ export function confirmationPreview(action: string, args: Record<string, unknown
     if (materiali.length) {
       righe.push("Materiale:");
       for (const m of materiali) {
-        const q = typeof m.quantita === "number" ? `${String(m.quantita).replace(".", ",")} ${testo(m.unita_misura ?? "", 20)} `.replace(/\s+$/, " ") : "";
-        righe.push(`• ${q}${testo(m.descrizione, 80)}`.replace(/\s+/g, " "));
+        const descrizione = testo(m.descrizione, 80);
+        const unita = testo(m.unita_misura ?? "", 20);
+        // «2 scatole» + «scatole di viti» → «2 scatole di viti», non «2 scatole scatole di viti».
+        const unitaGiaDetta = unita && descrizione.toLowerCase().startsWith(unita.toLowerCase());
+        const q = typeof m.quantita === "number" ? `${String(m.quantita).replace(".", ",")} ${unitaGiaDetta ? "" : unita}` : "";
+        righe.push(`• ${q} ${descrizione}`.replace(/\s+/g, " "));
       }
     }
     if (args.note) righe.push(`Note: ${testo(args.note)}`);
