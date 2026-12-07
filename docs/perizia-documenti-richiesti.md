@@ -102,17 +102,16 @@ la forma giuridica la mette il legale.
    intestati a chi, pagati da chi? Si aggiunge l'account GitHub `venditaedile`,
    registrato su `f.andriciuc@overthemol.com`, con cui sono stati fatti 3.493
    commit.
-3-bis. **Che cos'è «Over the Mol» rispetto a te?** Una tua società, una ditta
-   individuale, o un soggetto di cui non sei l'unico titolare? La domanda non è
-   oziosa: l'art. 12-bis della legge sul diritto d'autore assegna al datore di
-   lavoro i diritti economici sul software scritto dal dipendente nelle proprie
-   mansioni, e 3.493 revisioni portano un indirizzo di quel dominio. La
-   dichiarazione che l'opera non è nata lì è pronta (bozza A, punto 6), e
-   l'identità canonica della cronologia è stata portata sull'indirizzo
-   personale. **Ma se Over the Mol è una società, chiedile una dichiarazione
-   liberatoria**: due righe in cui dichiara di non avere alcun diritto sul
-   programma. Costa nulla adesso, e toglie dal tavolo l'unica obiezione
-   strutturale che un perito potrebbe muovere alla titolarità.
+3-bis. **La visura storica della società cessata** il cui indirizzo di posta
+   compare in 3.493 revisioni. Serve la data di cessazione e il tuo ruolo:
+   se la società era già cessata al 6 febbraio 2026 la visura da sola chiude la
+   questione; se è cessata dopo, serve anche una liberatoria (o, se non c'è più
+   nessuno che possa firmarla, la visura di cancellazione fa lo stesso lavoro).
+   Perché conta: l'art. 12-bis della legge sul diritto d'autore assegna al
+   datore di lavoro i diritti sul software scritto dal dipendente nelle proprie
+   mansioni, ed è l'unica obiezione strutturale possibile alla titolarità. Il
+   censimento tecnico di dove quell'indirizzo è attaccato, e il piano per
+   staccarlo, sono in `docs/distacco-overthemol.md`.
 4. Ci sono **finanziamenti pubblici, contributi o crediti d'imposta** sul
    software? Cambiano il quadro e vanno dichiarati.
 5. I tre clienti con **piano negoziato** hanno un contratto firmato? Se sì sono

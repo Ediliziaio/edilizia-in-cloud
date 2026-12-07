@@ -15,7 +15,7 @@ Quello che resta visibile su GitHub è **l'attribuzione nella storia**:
 | Contributore | Commit | Cosa si vede |
 |---|---:|---|
 | `lovable-dev[bot]` | 6.345 | primo nella barra «Contributors», con logo Lovable |
-| `venditaedile` | 3.492 | titolare, account legato a `f.andriciuc@overthemol.com` |
+| `venditaedile` | 3.492 | titolare, account legato a `f.andriciuc@overthemol.com` — **indirizzo di una società chiusa, da sostituire**: vedi `docs/distacco-overthemol.md` |
 | `Ediliziaio` | 348 | titolare, account legato a `info@edilizia.io` |
 | `claude` | 252 | strumento |
 | `codex` | 98 | strumento |

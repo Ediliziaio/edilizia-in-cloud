@@ -14,12 +14,23 @@ pubblicato, e la data si dimostra con i dati del sistema di produzione:
 
 | Evento | Data | Come si prova |
 |---|---|---|
-| Prima azienda creata sul sistema di produzione | **26/03/2026** | `select min(created_at) from companies` |
+| Sistema di produzione in funzione, con le aziende dell'autore (l'amministrazione della piattaforma e quella dimostrativa) | **26/03/2026** | `select min(created_at) from companies` |
+| **Prima azienda terza che usa il software** | **24/04/2026** | prima azienda cliente creata, con 498 utenti |
 | Prima cessione a titolo oneroso (prima fattura pagata) | **15/07/2026** | prima fattura di abbonamento incassata |
 | Sito pubblico in linea su `ediliziaincloud.com` | ⟨data: la sai tu, o si ricava dal registrar⟩ | — |
 
-**Nel Mod. 349 va dichiarata la prima**: 26 marzo 2026, «prima installazione».
-La data della prima fattura serve come conferma, non come data di pubblicazione.
+**Nel Mod. 349 va dichiarato il 24 aprile 2026**, e la prima stesura di questa
+guida sbagliava: diceva 26/03/2026, che è il giorno in cui il sistema di
+produzione è stato acceso — ma le due aziende create quel giorno sono **le tue**
+(«Platform Admin CRM» e l'azienda dimostrativa), verificato il 07/12/2026 sul
+database. Mettere quella data vuol dire dichiarare come «pubblicazione» il
+momento in cui il software era disponibile soltanto al suo autore, che è
+esattamente ciò che la SIAE non considera pubblicazione.
+
+Il 24 aprile 2026 è il giorno in cui il programma è stato messo a disposizione
+di un **soggetto terzo**: è la data difendibile, è successiva di un mese, e non
+cambia nulla di sostanziale nella pratica. La prima fattura (15/07/2026) resta
+la conferma a titolo oneroso, e la si può citare accanto.
 
 ## 1. La decisione da prendere prima di compilare: chi è il richiedente
 
@@ -102,7 +113,7 @@ Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere t
 | Richiedente | **Andrejchuk Florin**, persona fisica — ⟨dati anagrafici, CF, residenza⟩ |
 | Autori effettivi del software | **Andrejchuk Florin** (unico autore) |
 | Titolo del programma | **Edilizia in Cloud** ⟨decidi se aggiungere la versione: «Edilizia in Cloud 2026.1»⟩ |
-| Luogo e data di pubblicazione | ⟨luogo⟩, **26/03/2026** (prima installazione sul sistema di produzione) |
+| Luogo e data di pubblicazione | ⟨luogo⟩, **24/04/2026** (prima messa a disposizione a un soggetto terzo; vedi § 0) |
 | Linguaggio di programmazione | **TypeScript** (frontend React e backend Deno), **SQL / PL-pgSQL** (database PostgreSQL); in misura minore JavaScript, Python, Swift, Java |
 | Descrizione identificativa | vedi il testo qui sotto |
 

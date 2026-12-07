@@ -61,10 +61,13 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    in 3.493 revisioni della cronologia Git, era unicamente l'indirizzo con cui
 >    risultavano configurati il programma Git e l'account della piattaforma
 >    GitHub utilizzati dal sottoscritto, e **non indica che l'opera sia stata
->    realizzata nell'ambito dell'attività di ⟨Over the Mol / denominazione
->    esatta⟩ né per conto di essa**; ⟨se tale soggetto è una società del
->    sottoscritto o di cui il sottoscritto è socio, allegare la dichiarazione
->    liberatoria della società: costa nulla e chiude la questione⟩;
+>    realizzata nell'ambito dell'attività di ⟨denominazione esatta⟩ né per conto
+>    di essa**, trattandosi di **società cessata**, il cui indirizzo di posta era
+>    rimasto in uso al sottoscritto per mera continuità; ⟨allegare la visura
+>    storica con la data di cessazione; se la cessazione è successiva al
+>    6 febbraio 2026, aggiungere la dichiarazione liberatoria o, in mancanza di
+>    un soggetto che possa rilasciarla, la visura di cancellazione⟩. Il distacco
+>    tecnico di tale indirizzo è descritto in `docs/distacco-overthemol.md`;
 > 7. che non esistono e non sono mai esistiti rapporti di lavoro, di appalto, di
 >    collaborazione o di consulenza aventi per oggetto la scrittura di parti del
 >    programma, e che pertanto **non vi sono diritti di terzi da acquisire**;
