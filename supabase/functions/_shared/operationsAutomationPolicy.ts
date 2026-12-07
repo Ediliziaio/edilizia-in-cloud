@@ -18,6 +18,10 @@ export type OperationsPolicy = {
   approval_levels?: OperationsApprovalLevel[];
   /** Multilevel only: bell notification to the person whose turn it is. Absent = on. */
   notify_approvers?: boolean;
+  /** Multilevel only: reminder to the same person after N minutes on their turn (15–1440, below the expiry). */
+  approval_reminder_minutes?: number;
+  /** Multilevel only: alert to the flow author after N minutes on the same step (after the reminder). */
+  approval_escalation_minutes?: number;
 };
 export type PolicyDecision = { allowed: boolean; governed: boolean; reason: string; requiresApproval?: boolean; approvalLevelsTotal?: number };
 const allow = (governed: boolean): PolicyDecision => ({ allowed: true, governed, reason: "" });
@@ -48,6 +52,12 @@ export function readOperationsPolicy(config: unknown): OperationsPolicy | null {
         || typeof level.approver_id !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(level.approver_id))
       || new Set(levels.map(level => String(level.approver_id).toLowerCase())).size !== levels.length) return null;
   }
+  const ttl = Number(policy.approval_ttl_minutes ?? 60);
+  const minutes = (value: unknown) => value === undefined || (Number.isInteger(value) && Number(value) >= 15 && Number(value) < ttl);
+  if (!minutes(policy.approval_reminder_minutes) || !minutes(policy.approval_escalation_minutes)) return null;
+  if ((policy.approval_reminder_minutes !== undefined || policy.approval_escalation_minutes !== undefined) && !Array.isArray(policy.approval_levels)) return null;
+  if (policy.approval_reminder_minutes !== undefined && policy.approval_escalation_minutes !== undefined
+    && Number(policy.approval_escalation_minutes) <= Number(policy.approval_reminder_minutes)) return null;
   return policy as OperationsPolicy;
 }
 export function operationsPolicyDecision(config: unknown): PolicyDecision {

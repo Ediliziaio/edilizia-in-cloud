@@ -35,7 +35,7 @@ export function OperationsPolicyEditor({ config, onChange, disabled = false, app
     </> : <>
       {!policy && <p role="alert" className="text-sm text-destructive">{t("Policy non valida: esecuzione bloccata. Scegli una modalità per correggerla.")}</p>}
       <label className="block space-y-1.5 text-xs font-medium">{t("Modalità di esecuzione")}
-        <select className="mt-1.5 block h-9 w-full rounded-md border bg-background px-3 text-sm" value={policy?.mode ?? "off"} onChange={event => update({ mode: event.target.value as OperationsPolicy["mode"], ...(event.target.value !== "approval" ? { approval_levels: undefined } : {}) })} disabled={disabled}>
+        <select className="mt-1.5 block h-9 w-full rounded-md border bg-background px-3 text-sm" value={policy?.mode ?? "off"} onChange={event => update({ mode: event.target.value as OperationsPolicy["mode"], ...(event.target.value !== "approval" ? { approval_levels: undefined, approval_reminder_minutes: undefined, approval_escalation_minutes: undefined } : {}) })} disabled={disabled}>
           <option value="off">{t("Disattivato")}</option>
           <option value="simulation">{t("Simulazione — prova senza effetti")}</option>
           <option value="automatic">{t("Automatico — esegue le azioni consentite")}</option>
@@ -52,12 +52,27 @@ export function OperationsPolicyEditor({ config, onChange, disabled = false, app
         </label>)}
       </fieldset>
       {policy && ["manual", "proposal", "approval"].includes(policy.mode) && <div className="space-y-3 border-t pt-3">
-        <label className="block text-xs font-medium">{t("Scadenza della conferma")}<select className="mt-1 block h-9 w-full rounded-md border bg-background px-3 text-sm" value={policy.approval_ttl_minutes ?? 60} disabled={disabled} onChange={event => update({ approval_ttl_minutes: Number(event.target.value) })}>
+        <label className="block text-xs font-medium">{t("Scadenza della conferma")}<select className="mt-1 block h-9 w-full rounded-md border bg-background px-3 text-sm" value={policy.approval_ttl_minutes ?? 60} disabled={disabled} onChange={event => { const ttl = Number(event.target.value); update({ approval_ttl_minutes: ttl, ...((policy.approval_reminder_minutes ?? 0) >= ttl ? { approval_reminder_minutes: undefined } : {}), ...((policy.approval_escalation_minutes ?? 0) >= ttl ? { approval_escalation_minutes: undefined } : {}) }); }}>
           <option value={15}>{t("15 minuti")}</option><option value={60}>{t("Un’ora")}</option><option value={1440}>{t("24 ore")}</option>
         </select></label>
         {policy.mode === "approval" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={policy.separate_approver ?? false} disabled={disabled} onChange={event => update({ separate_approver: event.target.checked })} />{t("Richiedi un amministratore diverso dall’autore")}</label>}
-        {policy.mode === "approval" && (multilevelAvailable || policy.approval_levels) && <OperationsApprovalLevels levels={policy.approval_levels} approvers={approvers} ready={approversReady} available={multilevelAvailable} disabled={disabled} onChange={levels => update({ approval_levels: levels, ...(levels ? {} : { notify_approvers: undefined }), approver_ids: levels ? [] : policy.approval_levels?.[0] ? [policy.approval_levels[0].approver_id] : policy.approver_ids })} />}
-        {policy.mode === "approval" && policy.approval_levels && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={policy.notify_approvers !== false} disabled={disabled} onChange={event => update({ notify_approvers: event.target.checked ? undefined : false })} /><span>{t("Avvisa nella campanella chi deve approvare")}<span className="block text-xs text-muted-foreground">{t("Un solo avviso per persona, quando arriva il suo turno. Nessun messaggio WhatsApp. Cambiare questa scelta richiede di confermare di nuovo le richieste in corso.")}</span></span></label>}
+        {policy.mode === "approval" && (multilevelAvailable || policy.approval_levels) && <OperationsApprovalLevels levels={policy.approval_levels} approvers={approvers} ready={approversReady} available={multilevelAvailable} disabled={disabled} onChange={levels => update({ approval_levels: levels, ...(levels ? {} : { notify_approvers: undefined, approval_reminder_minutes: undefined, approval_escalation_minutes: undefined }), approver_ids: levels ? [] : policy.approval_levels?.[0] ? [policy.approval_levels[0].approver_id] : policy.approver_ids })} />}
+        {policy.mode === "approval" && policy.approval_levels && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={policy.notify_approvers !== false} disabled={disabled} onChange={event => update({ notify_approvers: event.target.checked ? undefined : false, ...(event.target.checked ? {} : { approval_reminder_minutes: undefined, approval_escalation_minutes: undefined }) })} /><span>{t("Avvisa nella campanella chi deve approvare")}<span className="block text-xs text-muted-foreground">{t("Un solo avviso per persona, quando arriva il suo turno. Nessun messaggio WhatsApp. Cambiare questa scelta richiede di confermare di nuovo le richieste in corso.")}</span></span></label>}
+        {policy.mode === "approval" && policy.approval_levels && policy.notify_approvers !== false && <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-xs font-medium">{t("Promemoria a chi deve approvare")}
+            <select className="mt-1 block h-9 w-full rounded-md border bg-background px-3 text-sm" disabled={disabled} value={policy.approval_reminder_minutes ?? ""}
+              onChange={event => { const value = event.target.value ? Number(event.target.value) : undefined; update({ approval_reminder_minutes: value, ...(value !== undefined && (policy.approval_escalation_minutes ?? Infinity) <= value ? { approval_escalation_minutes: undefined } : {}) }); }}>
+              <option value="">{t("Nessun promemoria")}</option>
+              {[[15, "Dopo 15 minuti"], [60, "Dopo un’ora"], [240, "Dopo 4 ore"], [720, "Dopo 12 ore"]].filter(([m]) => Number(m) < (policy.approval_ttl_minutes ?? 60)).map(([m, label]) => <option key={m} value={m}>{t(String(label))}</option>)}
+            </select></label>
+          <label className="block text-xs font-medium">{t("Avvisa chi ha creato il flusso se resta ferma")}
+            <select className="mt-1 block h-9 w-full rounded-md border bg-background px-3 text-sm" disabled={disabled} value={policy.approval_escalation_minutes ?? ""}
+              onChange={event => update({ approval_escalation_minutes: event.target.value ? Number(event.target.value) : undefined })}>
+              <option value="">{t("Non avvisare")}</option>
+              {[[30, "Dopo 30 minuti"], [120, "Dopo 2 ore"], [480, "Dopo 8 ore"], [1200, "Dopo 20 ore"]].filter(([m]) => Number(m) < (policy.approval_ttl_minutes ?? 60) && Number(m) > (policy.approval_reminder_minutes ?? 0)).map(([m, label]) => <option key={m} value={m}>{t(String(label))}</option>)}
+            </select></label>
+          <p className="text-xs text-muted-foreground sm:col-span-2">{t("Promemoria e avviso informano soltanto: non cambiano chi decide. Chi ha creato il flusso riceve anche l’esito della richiesta.")}</p>
+        </div>}
         {policy.mode === "approval" && !policy.approval_levels && <fieldset className="space-y-2" disabled={disabled || !approversReady}>
           <legend className="text-xs font-medium">{t("Chi può approvare")}</legend>
           <p className="text-xs text-muted-foreground">{t("Senza selezioni può approvare qualsiasi amministratore autorizzato. Seleziona uno o più nomi per restringere le approvazioni; basta la decisione di uno di loro.")}</p>
