@@ -41,6 +41,8 @@ import {
 } from "@/lib/orders/generali/investitoriConti";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const ICONE: Record<TipoFonte, typeof User> = { propri: Wallet, capitale: User, prestito: User, banca: Landmark, finanziamento: CreditCard };
 const COLORI_GRUPPO = { propri: "bg-slate-500", investitori: "bg-sky-600", debito: "bg-amber-500" } as const;
@@ -334,9 +336,21 @@ function TabellaFonti({ fonti, haPiano, aperta, apri, dettaglio, analitica = fal
   registro: (id: string, previsti?: boolean) => To;
 }) {
   const t = useT();
+  // Colonne a scelta e ordinamento solo nella vista semplice: quella analitica ha le teste a due piani.
+  const tab = useTabellaAScelta<ContoFonte>("investitori_fonti", [
+    { chiave: "fonte", titolo: t("Fonte"), prima: true, valore: (c) => c.fonte.nome },
+    { chiave: "impegno", titolo: t("Impegno"), destra: true, valore: (c) => c.fonte.impegno },
+    { chiave: "versato", titolo: t("Versato"), destra: true, valore: (c) => c.versato },
+    { chiave: "da_versare", titolo: t("Da versare"), destra: true, valore: (c) => c.daVersare },
+    { chiave: "capitale", titolo: t("Capitale in essere"), destra: true, valore: (c) => c.capitaleDentro },
+    { chiave: "rientro", titolo: t("Rientro stimato"), destra: true, valore: (c) => (haPiano ? c.spettaAFine : null) },
+    { chiave: "primo_movimento", titolo: t("Primo movimento previsto"), valore: (c) => c.programmati?.[0]?.data ?? null },
+  ]);
   if (!fonti.length) return <p role="status" className="generale-panel p-4 text-sm text-muted-foreground">{t("Nessuna fonte corrisponde ai filtri.")}</p>;
+  const righe = analitica ? fonti : tab.ordina(fonti);
   const totale = (voce: "versato" | "daVersare" | "capitaleDentro" | "spettaAFine") => euro(fonti.reduce((n, c) => n + c[voce], 0));
   return <section aria-label={analitica ? t("Dettaglio economico delle fonti") : t("Le fonti")} className="generale-panel min-w-0">
+    {!analitica && <div className="flex justify-end border-b px-3 py-1.5"><SceltaColonne colonne={tab.scelta} compatto /></div>}
     {analitica && <h3 className="border-b px-3 py-2 text-sm font-semibold">{t("Dettaglio economico delle fonti")}</h3>}
     <div className="overflow-x-auto">
       <table aria-label={analitica ? t("Previsione delle fonti") : t("Fonti di capitale")}
@@ -354,32 +368,26 @@ function TabellaFonti({ fonti, haPiano, aperta, apri, dettaglio, analitica = fal
               <Intestazione tono="reale">{t("Ad oggi")}</Intestazione>
               <Intestazione tono="aFinire">{t("A finire")}</Intestazione>
             </Fragment>)}</tr>
-          </> : <tr>
-            <th scope="col">{t("Fonte")}</th><th scope="col" className="text-right">{t("Impegno")}</th>
-            <th scope="col" className="text-right">{t("Versato")}</th><th scope="col" className="text-right">{t("Da versare")}</th>
-            <th scope="col" className="text-right">{t("Capitale in essere")}</th><th scope="col" className="text-right">{t("Rientro stimato")}</th>
-            <th scope="col">{t("Primo movimento previsto")}</th>
-          </tr>}
+          </> : <tr>{tab.teste()}</tr>}
         </thead>
-        <tbody>{fonti.map(c => <RigaFonte key={c.fonte.id} c={c} analitica={analitica} haPiano={haPiano}
+        <tbody>{righe.map(c => <RigaFonte key={c.fonte.id} c={c} analitica={analitica} haPiano={haPiano} tab={tab}
           aperta={aperta === c.fonte.id} onApri={() => apri(c.fonte.id)} oggi={oggi}
           movimentiPrevisti={registro(c.fonte.id, true)}>
           {aperta === c.fonte.id ? dettaglio(c) : null}
         </RigaFonte>)}</tbody>
-        <tfoot className="border-t font-medium"><tr>
+        <tfoot className="border-t font-medium">{analitica ? <tr>
           <td>{filtrata ? t("Totale filtrato") : t("Totale")}</td>
-          {analitica ? <>
-            <Cifre col={somma(fonti.map(c => c.capitale))} bordo />
-            <Cifre col={somma(fonti.map(c => c.rendimento))} bordo />
-          </> : <>
-            <td className="text-right tabular-nums">{euro(fonti.reduce((n, c) => n + c.fonte.impegno, 0))}</td>
-            <td className="text-right tabular-nums">{totale("versato")}</td>
-            <td className="text-right tabular-nums">{totale("daVersare")}</td>
-            <td className="text-right tabular-nums">{totale("capitaleDentro")}</td>
-          </>}
-          <td className={cn("text-right tabular-nums", analitica && "border-l")}>{haPiano ? totale("spettaAFine") : "—"}</td>
-          {!analitica && <td />}
-        </tr></tfoot>
+          <Cifre col={somma(fonti.map(c => c.capitale))} bordo />
+          <Cifre col={somma(fonti.map(c => c.rendimento))} bordo />
+          <td className="border-l text-right tabular-nums">{haPiano ? totale("spettaAFine") : "—"}</td>
+        </tr> : <tr>{tab.celle({
+          fonte: <td>{filtrata ? t("Totale filtrato") : t("Totale")}</td>,
+          impegno: <td className="text-right tabular-nums">{euro(fonti.reduce((n, c) => n + c.fonte.impegno, 0))}</td>,
+          versato: <td className="text-right tabular-nums">{totale("versato")}</td>,
+          da_versare: <td className="text-right tabular-nums">{totale("daVersare")}</td>,
+          capitale: <td className="text-right tabular-nums">{totale("capitaleDentro")}</td>,
+          rientro: <td className="text-right tabular-nums">{haPiano ? totale("spettaAFine") : "—"}</td>,
+        })}</tr>}</tfoot>
       </table>
     </div>
     {analitica && <p className="border-t px-3 py-2 text-xs text-muted-foreground">
@@ -424,8 +432,9 @@ function descrizioneFonte(f: Fonte, t: ReturnType<typeof useT>): string {
   return parti.join(" · ");
 }
 
-function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movimentiPrevisti }: {
+function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movimentiPrevisti, tab }: {
   c: ContoFonte;
+  tab: ReturnType<typeof useTabellaAScelta<ContoFonte>>;
   aperta: boolean;
   onApri: () => void;
   children: ReactNode;
@@ -440,6 +449,7 @@ function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movi
   return (
     <>
       <tr className={cn("border-b last:border-b-0 hover:bg-muted/40", aperta && "bg-muted/40")}>
+        {analitica ? <>
         <td className="px-3 py-2">
           <button type="button" onClick={onApri} aria-expanded={aperta} className="flex w-full items-start gap-2 text-left">
             {aperta ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0" />}
@@ -450,33 +460,43 @@ function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movi
             </span>
           </button>
         </td>
-        {analitica ? <>
           <Cifre col={c.capitale} bordo />
           <Cifre col={c.rendimento} bordo />
-        </> : <>
-          <td className="text-right tabular-nums">{euro(c.fonte.impegno)}</td>
-          <td className="text-right tabular-nums">{euro(c.versato)}</td>
-          <td className="text-right tabular-nums">{euro(c.daVersare)}</td>
-          <td className="text-right font-medium tabular-nums">{euro(c.capitaleDentro)}</td>
-        </>}
-        <td className={cn("text-right", analitica && "border-l")}>
-          <span className="block font-semibold tabular-nums">{haPiano ? euro(c.spettaAFine) : "—"}</span>
-          {analitica && c.rendimentoPct !== null && (
-            <span className={cn("block text-xs", c.rendimentoPct < 0 ? "text-destructive" : "text-muted-foreground")}>
-              {t("rendimento {perc}", { perc: percento(c.rendimentoPct) })}
+          <td className="border-l text-right">
+            <span className="block font-semibold tabular-nums">{haPiano ? euro(c.spettaAFine) : "—"}</span>
+            {c.rendimentoPct !== null && (
+              <span className={cn("block text-xs", c.rendimentoPct < 0 ? "text-destructive" : "text-muted-foreground")}>
+                {t("rendimento {perc}", { perc: percento(c.rendimentoPct) })}
+              </span>
+            )}
+            {c.tir !== null && <span className="block text-xs text-muted-foreground">{t("TIR {perc} l'anno", { perc: String(percento(c.tir) ?? "") })}</span>}
+          </td>
+        </> : tab.celle({
+          fonte: (<td className="px-3 py-2">
+          <button type="button" onClick={onApri} aria-expanded={aperta} className="flex w-full items-start gap-2 text-left">
+            {aperta ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0" />}
+            <Icona className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{c.fonte.nome}</span>
+              <span className="block truncate text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
             </span>
-          )}
-          {analitica && c.tir !== null && <span className="block text-xs text-muted-foreground">{t("TIR {perc} l'anno", { perc: String(percento(c.tir) ?? "") })}</span>}
-        </td>
-        {!analitica && <td>{primoPrevisto ? <Link to={movimentiPrevisti} className="block text-primary hover:underline"
-          aria-label={t("Movimenti previsti di {nome}", { nome: String(c.fonte.nome ?? "") })}>
-          <span className="block font-medium tabular-nums">{dataBreve(primoPrevisto.data)} · {euro(primoPrevisto.importo)}</span>
-          {primoPrevisto.data <= oggi && <span className="text-xs text-destructive">{primoPrevisto.data < oggi ? t("In ritardo") : t("Da confermare")}</span>}
-        </Link> : <span className="text-muted-foreground">—</span>}</td>}
+          </button>
+        </td>),
+          impegno: <td className="text-right tabular-nums">{euro(c.fonte.impegno)}</td>,
+          versato: <td className="text-right tabular-nums">{euro(c.versato)}</td>,
+          da_versare: <td className="text-right tabular-nums">{euro(c.daVersare)}</td>,
+          capitale: <td className="text-right font-medium tabular-nums">{euro(c.capitaleDentro)}</td>,
+          rientro: <td className="text-right"><span className="block font-semibold tabular-nums">{haPiano ? euro(c.spettaAFine) : "—"}</span></td>,
+          primo_movimento: <td>{primoPrevisto ? <Link to={movimentiPrevisti} className="block text-primary hover:underline"
+            aria-label={t("Movimenti previsti di {nome}", { nome: String(c.fonte.nome ?? "") })}>
+            <span className="block font-medium tabular-nums">{dataBreve(primoPrevisto.data)} · {euro(primoPrevisto.importo)}</span>
+            {primoPrevisto.data <= oggi && <span className="text-xs text-destructive">{primoPrevisto.data < oggi ? t("In ritardo") : t("Da confermare")}</span>}
+          </Link> : <span className="text-muted-foreground">—</span>}</td>,
+        })}
       </tr>
       {aperta && (
         <tr className="border-b bg-muted/20">
-          <td colSpan={analitica ? 8 : 7} className="!whitespace-normal !p-3">{children}</td>
+          <td colSpan={analitica ? 8 : tab.quante} className="!whitespace-normal !p-3">{children}</td>
         </tr>
       )}
     </>
