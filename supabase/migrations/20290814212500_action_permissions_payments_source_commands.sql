@@ -10,9 +10,10 @@ BEGIN
  ('private.registra_pagamenti_costi_autorizzato(uuid[],date,boolean)',ARRAY['777c449d0e9eee8873b4b75144482751'],true,'batch','azienda','authorization_payments_batch_native'),
  ('public.collega_pagamento_sal_fattura(uuid,uuid)',ARRAY['74541f3a01f2167ebcf69884d51b441d'],false,'5','c.company_id','authorization_payments_link_sal_native'),
  -- Production (905c, invoker) was replaced outside the repository; a from-scratch
- -- replay keeps 20290316140000 (38ac). Only a leading check is added and no
+ -- replay ends at 6ce6 (20290316140000 patched in place by 20290317090000 ..
+ -- 20290510094000; measured by run 31). Only a leading check is added and no
  -- copy is made, so either native mode is retained as it is (NULL).
- ('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)',ARRAY['905c2cdc193a69b95691f3d0f9e81495','38ac2b558aa9a43556a897004813b99f'],NULL::boolean,'5','p_company',NULL)
+ ('public.bank_conferma_ripartizione(uuid,uuid,jsonb,text)',ARRAY['905c2cdc193a69b95691f3d0f9e81495','6ce637deb5c8013a9d25b5d67ee0800f'],NULL::boolean,'5','p_company',NULL)
  )v(sig,hashes,definer,activity,company_expr,new_name)LOOP
   f:=s.sig::regprocedure;SELECT *INTO STRICT p FROM pg_proc WHERE oid=f;
   IF md5(p.prosrc)<>ALL(s.hashes) OR(s.definer IS NOT NULL AND p.prosecdef IS DISTINCT FROM s.definer)THEN RAISE EXCEPTION 'Payment source command drift:% (%)',f,md5(p.prosrc)USING ERRCODE='55000';END IF;
@@ -47,7 +48,7 @@ DECLARE target regprocedure;row_before pg_proc%rowtype;d text;copied boolean:=fa
 BEGIN
  FOR target IN SELECT funzione FROM private.fattura_rpc_implementazioni('public.annulla_saldo_fattura_ricevuta(uuid,uuid)'::regprocedure)LOOP
   SELECT *INTO STRICT row_before FROM pg_proc WHERE oid=target;
-  IF md5(row_before.prosrc)<>'ec90ed306b0bc7594be0eb7cb55f2467'THEN RAISE EXCEPTION 'Supplier payment reversal drift' USING ERRCODE='55000';END IF;
+  IF md5(row_before.prosrc)<>'ec90ed306b0bc7594be0eb7cb55f2467'THEN RAISE EXCEPTION 'Supplier payment reversal drift (%)',md5(row_before.prosrc) USING ERRCODE='55000';END IF;
   d:=regexp_replace(pg_get_functiondef(target),'\m(begin)\M','\1'||E'\n PERFORM public.authorization_payments_write_check(f.company_id,''can_manage_payments.4'');\n','i');EXECUTE d;
   IF(to_jsonb((SELECT p FROM pg_proc p WHERE oid=target))-'prosrc')IS DISTINCT FROM(to_jsonb(row_before)-'prosrc')THEN RAISE EXCEPTION 'Supplier reversal metadata changed' USING ERRCODE='55000';END IF;
   IF row_before.prosecdef THEN

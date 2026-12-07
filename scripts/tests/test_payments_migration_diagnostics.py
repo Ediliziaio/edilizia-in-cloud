@@ -38,6 +38,10 @@ class PaymentsDiagnostics(unittest.TestCase):
                          dict(reason='payments_native_dependency_drift', guard_stage='command_source', routine='bank_conferma_ripartizione', body_hash=h))
         self.assertEqual(guard_diagnostics('ERROR: Payment source command drift:public.bank_conferma_ripartizione(uuid,uuid,jsonb,text) ('+h+')')['routine'], 'bank_conferma_ripartizione')
         self.assertEqual(guard_diagnostics('ERROR: Supplier payment reversal drift')['guard_stage'], 'supplier_reversal_source')
+        self.assertEqual(guard_diagnostics('ERROR:  55000: Supplier payment reversal drift ('+h+')'),
+                         dict(reason='payments_native_dependency_drift', guard_stage='supplier_reversal_source',
+                              routine='annulla_saldo_fattura_ricevuta', body_hash=h))
+        self.assertEqual(guard_diagnostics('ERROR: Supplier payment reversal drift (SECRET)'), {})
         for line in ['CONTEXT: ERROR: Payment native entry missing', 'ERROR: Payment native entry missing SECRET',
                      'ERROR: private SQL SECRET', 'ERROR: Payment native drift: x; drop table y (notahash)']:
             self.assertEqual(guard_diagnostics(line), {})

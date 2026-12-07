@@ -51,6 +51,10 @@ def guard_diagnostics(stderr):
         message = match[1]
         if message in fixed:
             return {'reason': 'payments_native_dependency_drift', 'guard_stage': fixed[message]}
+        supplier = re.fullmatch(r'Supplier payment reversal drift \(([a-f0-9]{32})\)', message)
+        if supplier:
+            return {'reason': 'payments_native_dependency_drift', 'guard_stage': 'supplier_reversal_source',
+                    'routine': 'annulla_saldo_fattura_ricevuta', 'body_hash': supplier[1]}
         drift = re.fullmatch(r'Payment (?:native|source command) drift: ?([a-zA-Z0-9_()., \[\]]{1,200}) \(([a-f0-9]{32})\)', message)
         if drift:
             known = _KNOWN.match(drift[1])
