@@ -6,10 +6,12 @@
  * senza chiamare nessuno strumento: nel gestionale non c'era niente, e
  * l'operaio crede di aver mandato il rapportino. Se la risposta dichiara un
  * esito ma in questo turno nessuno strumento è riuscito, non si manda.
+ * Il 07/12 sera anche «Perfetto, segnalato il problema del flessibile» senza strumenti: aggiunti
+ * segnalato, annotato, avvisato, ordinato, prenotato.
  * Funzione pura.
  */
-const ESITO = /^\s*(?:✅|💶|✔️?)|\b(?:registrat|inviat|salvat|creat|caricat|segnat|assegnat|applicat|aggiunt|spostat)[oaie]\b/iu;
-const NEGATO = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,40}\b(?:registrat|inviat|salvat|creat|caricat|segnat|assegnat|applicat|aggiunt|spostat)/iu;
+const ESITO = /^\s*(?:✅|💶|✔️?)|\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)[oaie]\b/iu;
+const NEGATO = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,40}\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)/iu;
 
 export function dichiaraFatto(testo: string | null | undefined): boolean {
   const t = String(testo ?? "");
