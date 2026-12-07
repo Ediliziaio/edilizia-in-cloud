@@ -32,6 +32,7 @@ import { SupplierSelect } from "@/components/orders/SupplierSelect";
 import { OrderSelectCombobox } from "@/components/warehouse/OrderSelectCombobox";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { PrezziDaFatturaCard } from "@/components/ddt/PrezziDaFatturaCard";
+import { DiscordanzeBolla } from "@/components/ddt/DiscordanzeBolla";
 import { supabase } from "@/integrations/supabase/client";
 import { useConsegneDDT } from "@/hooks/useConsegneDDT";
 import { useQuoteRicezioniDDT } from "@/hooks/useQuoteRicezioniDDT";
@@ -393,6 +394,7 @@ export function CollegamentiDDTCard({
               {collegaFattura && ddt.supplier_id && (
                 <ScegliFattura ddt={ddt} onChiudi={() => setCollegaFattura(false)} />
               )}
+              <DiscordanzeBolla ddtId={ddt.id} />
             </Voce>
           </dl>
         )}

@@ -619,6 +619,29 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
 - F8: i tre elenchi, e la sezione nel rapporto del mattino (A6).
 - S7: il reso collegato alla nota di credito.
 - *Verifica:* su Azienda A le discordanze trovate si controllano a mano una per una.
+- **Fatto il 07/12/2026** (`20290820310000_discordanze_bolla_fattura`):
+  - `ddt_discordanze(azienda, bolla)` confronta, per fattura e per articolo, la quantità della
+    bolla (al netto dei resi) con quella fatturata (al netto delle note di credito sulle stesse
+    bolle), e il prezzo fatturato con quello netto dell'ordine o, senza ordine, della bolla (S9,
+    il rincaro). Esclude righe descrittive e non merce, fatture che citano bolle non caricate,
+    bolle divise fra più fatture (per la quantità), unità diverse.
+  - Soglie: `discordanze_scarto_pct` (2%), `discordanze_scarto_euro` (5 €) e
+    `attesa_fattura_giorni` (60) in `platform_settings`, sovrascrivibili per azienda in
+    `company_acquisti_impostazioni` con `discordanze_impostazioni_salva`.
+  - `ddt_arrivate_non_fatturate(azienda)`: bolle confermate senza fattura oltre l'attesa, con
+    la fattura dello stesso fornitore che le cita senza esserci collegata («da collegare»).
+  - Leggono solo «Costi» o «Acquisti» (o l'amministratore); `anon` e le altre aziende 42501.
+  - Interfaccia: nell'elenco bolle i filtri «N bolle non tornano con la fattura» e «N bolle
+    arrivate e mai fatturate», con la differenza in euro sotto il numero; nella bolla il
+    riquadro riga per riga accanto alla fattura.
+  - A6: lo strumento di Silvio `controlli_bolle_fatture` entra nel brief del mattino.
+  - S7: il reso e la nota di credito si compensano nel conto delle quantità (la bolla scende col
+    reso, la fattura con la nota): non resta una discordanza. Vale per come è scritto il
+    calcolo; un caso vero con reso e nota insieme, nei dati, ancora non c'è.
+  - Misure del 07/12: su cinque aziende vere 1 discordanza vera (6 €, quantità) e 8 bolle mai
+    fatturate; i 39 falsi positivi della prima versione (righe descrittive, bolle non caricate,
+    trasporto) tolti uno per uno.
+  - Resta: la pagina delle soglie nelle impostazioni acquisti (oggi si cambiano dalla funzione).
 
 ### L6 — Una strada sola per la giacenza e per il costo
 
