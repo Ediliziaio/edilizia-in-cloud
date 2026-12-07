@@ -18,7 +18,7 @@ BEGIN
  ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',ARRAY['9845a637f1057986d97b4b6d9b274a9d'],'2','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
  ('private.registra_pagamento_costo_con_conto_autorizzato(uuid,uuid,numeric,date,text,text,uuid,uuid)',ARRAY['c521cccfbe8c9c8d4e8d2d0de518f858'],'2','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
  ('private.storna_pagamenti_costo_autorizzato(uuid,date)',ARRAY['149eebd3a00fb8a9d192781e05812957'],'4','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
- ('public.annulla_pagamento_importata(uuid)',ARRAY['9e34041fe25c4a8b04fe18bed74f83af','03950dbbfe2323e6c7ab9578d92570f9'],'3','(SELECT company_id FROM public.invoice_payments WHERE id=p_payment_id)','imported_receipt','p_payment_id',true),
+ ('public.annulla_pagamento_importata(uuid)',ARRAY['9e34041fe25c4a8b04fe18bed74f83af','03950dbbfe2323e6c7ab9578d92570f9','a7e74f3c31fafd0338c1854e764af106','76522fe28cdb081aff6eb42e43879879'],'3','(SELECT company_id FROM public.invoice_payments WHERE id=p_payment_id)','imported_receipt','p_payment_id',true),
  ('public.registra_bonifico_parlante(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)',ARRAY['2b51bc32ca9bad5c621356bb210a282e'],'1','p_company','fiscal','p_documento',true)
  )x(signature,hashes,activity,company_expr,source_kind,source_expr,wrapped) LOOP
   found_entry:=false;
@@ -70,6 +70,8 @@ BEGIN
     clone_sql:=regexp_replace(clone_sql,'private[.]fattura_incasso_ambito_legacy[(]([^;]*)[)];','private.authorization_payments_legacy_source(\1,''can_manage_payments.'||spec.activity||''');','g');
     IF clone_name='authorization_payments_reverse_imported_native' THEN
      IF cardinality(string_to_array(clone_sql,'FOR UPDATE OF ip;'))<>2 THEN RAISE EXCEPTION 'Imported reversal row lock drift' USING ERRCODE='55000';END IF;
+     -- a7e7/7652: the from-scratch variants already accepted by 20290811200000/210000.
+     IF cardinality(string_to_array(clone_sql,'PERFORM private.authorization_payments_imported_lock_3(v_company,v_invoice);'))<>2 THEN RAISE EXCEPTION 'Imported reversal invoice lock drift' USING ERRCODE='55000';END IF;
      clone_sql:=replace(clone_sql,'PERFORM private.authorization_payments_imported_lock_3(v_company,v_invoice);','PERFORM private.authorization_payments_imported_lock_3(v_company,v_invoice);PERFORM private.authorization_payments_imported_payment_lock(v_company,v_invoice,p_payment_id);');
      clone_sql:=replace(clone_sql,'FOR UPDATE OF ip;',';');
     END IF;

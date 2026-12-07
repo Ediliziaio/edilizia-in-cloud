@@ -32,6 +32,9 @@ def guard_diagnostics(stderr):
     fixed = {
         'Payment native entry missing': 'entry_missing',
         'Payment original privileges changed': 'privileges',
+        'Imported reversal row lock drift': 'reversal_row_lock',
+        'Imported reversal invoice lock drift': 'reversal_invoice_lock',
+        'Cost bank row lock drift': 'cost_bank_lock',
     }
     for line in stderr.splitlines():
         match = re.fullmatch(r'(?:psql:[^\r\n]*:\s*)?ERROR:\s+(?:[A-Z0-9]{5}:\s+)?(.{1,320})', line)
