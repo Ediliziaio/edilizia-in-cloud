@@ -41,6 +41,13 @@ describe("WhatsApp report persistence is scoped and truthful", () => {
     expect(await creaRapportino(ctx, input)).toMatchObject({ ok: false, error: "rapportino_locked" });
     expect(db.scritture).toHaveLength(0);
   });
+  it("le ore in più su un rapportino in attesa non si perdono: vanno nella nota per l'ufficio", async () => {
+    db.tabelle.campo_rapportini = [{ ...row(), stato: "inviato" }];
+    const esito = await aggiungiAttivitaRapportino(ctx, { ...input, attivita: ["pulizia corridoio"], ore_in_piu: 2 });
+    expect(esito.ok).toBe(true);
+    expect(db.tabelle.campo_rapportini[0].note).toContain("ore in più dichiarate: 2 h, da registrare dall’ufficio");
+    expect(esito.ok && esito.user_message).toContain("Le 2 ore in più le registra l’ufficio");
+  });
   it("un rapportino approvato non riceve aggiunte", async () => {
     db.tabelle.campo_rapportini = [{ ...row(), stato: "approvato" }];
     expect(await aggiungiAttivitaRapportino(ctx, input)).toMatchObject({ ok: false, error: "rapportino_locked" });

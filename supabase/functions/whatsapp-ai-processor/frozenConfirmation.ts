@@ -196,6 +196,9 @@ export function confirmationPreview(action: string, args: Record<string, unknown
       righe.push("Materiale:");
       for (const m of materiali) righe.push(`• ${testo(rigaMateriale(m), 100)}`);
     }
+    if (typeof args.ore_in_piu === "number" && args.ore_in_piu > 0) {
+      righe.push(`Ore in più: ${numeroIt(args.ore_in_piu)} h (le registra l’ufficio: il rapportino resta con le ore di prima)`);
+    }
     if (args.note) righe.push(`Note: ${testo(args.note)}`);
     return [...righe, "", "Confermi?"].join("\n");
   }
@@ -438,7 +441,7 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
             const ore = Number(giornaliero.ore_lavorate);
             throw new Error(`Il tuo rapportino del ${dataIt(data)} su questo cantiere è già all’ufficio${Number.isFinite(ore) && ore > 0 ? ` (${numeroIt(ore)} h)` : ""}` +
               (giornaliero.stato === "approvato" ? " ed è già approvato: per cambiarlo scrivi all’ufficio."
-                : ". Le ore le corregge l’ufficio; lavori e materiale in più posso aggiungerli a quel rapportino: dimmi cosa aggiungere."));
+                : ". Posso aggiungere a quel rapportino i lavori, il materiale e le ore in più (le ore le registra poi l’ufficio): confermi che li aggiungo?"));
           }
         }
         if (verificate.presenze?.length) {

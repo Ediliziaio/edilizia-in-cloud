@@ -131,3 +131,11 @@ describe("giorni ammessi per il rapportino, detti prima della conferma", async (
     expect(() => controllaGiorniRapportino("2026-12-06", 0, adesso)).toThrow("solo per oggi");
   });
 });
+
+describe("ore in più nel riepilogo dell'aggiunta", () => {
+  it("si vedono, con chi le registra", () => {
+    const testo = confirmationPreview("aggiungi_attivita_rapportino", { data_lavoro: "2026-12-07", attivita: ["pulizia corridoio"], ore_in_piu: 2 }, "ORD-2026-037");
+    expect(testo).toContain("• pulizia corridoio");
+    expect(testo).toContain("Ore in più: 2 h (le registra l’ufficio");
+  });
+});
