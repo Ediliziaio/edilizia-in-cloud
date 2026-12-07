@@ -1,0 +1,367 @@
+import { act, cleanup, render, screen, fireEvent, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Giornata, Intervento, CommessaGiorno, PersonaGiorno, MezzoGiorno, MerceGiorno } from "@/lib/programmazione/giornata";
+import type { ProntezzaCommessa } from "@/lib/operations/readiness";
+const DAY="2026-12-04",C="d2000000-0000-4000-a000-000000000002",O="d2000000-0000-4000-a000-000000000020";
+const mocks=vi.hoisted(()=>({ prepare:vi.fn(),created:vi.fn(),creationProps:vi.fn(),merce:[] as MerceGiorno[],company:"d2000000-0000-4000-a000-000000000002",hook:vi.fn(),rpc:vi.fn(),local:[] as Intervento[],registered:[] as Intervento[],loading:false,dayError:null as Error|null,serverError:null as Error|null,save:"salvato",version:1,readonly:false,publish:vi.fn(),map:vi.fn(),change:vi.fn(),undo:vi.fn(),search:vi.fn(),searchRows:[] as CommessaGiorno[],searchPages:null as Record<number,CommessaGiorno[]>|null,searchHasNext:false,searchFetching:false,searchPending:false,searchError:null as Error|null,people:[] as PersonaGiorno[],vehicles:[] as MezzoGiorno[],viewAs:null as string|null,authCompany:"d2000000-0000-4000-a000-000000000002",canViewOrders:true,permissionsLoading:false,nativeRows:null as Intervento[]|null,nativeVersion:1,nativeLoading:false,nativeError:null as Error|null,phaseLoading:false,phaseError:null as Error|null,printState:vi.fn(),clipboard:vi.fn() }));
+vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"admin"},effectiveCompany:{id:mocks.authCompany},viewAsUserId:mocks.viewAs,profile:{company_id:mocks.company}})}));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewOrders:mocks.canViewOrders,canViewTickets:true,canEditOrders:!mocks.readonly,solaLettura:mocks.readonly,isLoading:mocks.permissionsLoading})}));
+vi.mock("@/hooks/useProntezzaOperativa",()=>({useProntezzaOperativa:(input:unknown)=>mocks.hook(input)}));
+vi.mock("@/hooks/useOperai",()=>({oggiRoma:()=>"2026-12-04"}));
+vi.mock("@/hooks/useProgrammazioneGiornata",()=>({
+ useBozzaGiornata:(giorno:string)=>({companyId:mocks.company,giornata:{giorno,interventi:mocks.local},persone:mocks.people,squadre:[],mezzi:mocks.vehicles,commesse:[],esterni:[],merce:mocks.merce,uscite:[],utenteDi:new Map(),capi:new Map(),caricamento:mocks.loading,errore:mocks.dayError,daBozza:true,conAbilitazioni:false,conCosti:false,nelDatabase:true,pubblicando:false,salvataggio:mocks.save,server:{esiste:true,stato:"bozza",versione:mocks.version,pubblicata_at:null,modificata_dopo:false,interventi:mocks.registered,utenti:{}},erroreServer:mocks.serverError,cambia:mocks.change,annulla:mocks.undo,rifai:vi.fn(),puoAnnullare:false,puoRifare:false,ricarica:vi.fn(),ricominciaDallaProposta:vi.fn(),pubblica:mocks.publish,leggiGiorno:vi.fn(),verificaAltriGiorni:vi.fn(),salvaAltriGiorni:vi.fn()}),
+ useGiornatePreparate:(_c:string,date:string[])=>date.map(giorno=>({giorno,giornata:{giorno,interventi:mocks.nativeRows??mocks.registered},caricamento:mocks.nativeLoading,errore:mocks.nativeError,versione:mocks.nativeVersion})),useCercaCommesse:(text:string,options:{pagina?:number})=>{mocks.search(text,options);const page=options.pagina??0;return{data:mocks.searchPages ? mocks.searchPages[page]??[] : mocks.searchRows,hasNext:mocks.searchPages ? !!mocks.searchPages[page+1] : mocks.searchHasNext,isFetching:mocks.searchFetching,isPending:mocks.searchPending,error:mocks.searchError};},useFasiCommesse:()=>({data:[],error:mocks.phaseError,isFetching:mocks.phaseLoading}),useFasiAssistenze:()=>({data:[],isError:false,error:null,isFetching:false,refetch:vi.fn()}),useMeteoPunti:()=>new Map(),usePuntiCommesse:()=>({data:new Map()}),leggiBozza:()=>null,chiaveMeteo:()=>"",conflittoDiVersione:()=>false,
+}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:mocks.rpc,from:()=>{const q:Record<string,unknown>={};for(const k of ["select","eq","neq","is","in","gte","lte","order","limit","or","range"])q[k]=()=>q;q.then=(ok:(x:unknown)=>unknown)=>Promise.resolve({data:[],error:null}).then(ok);return q;}}}));
+vi.mock("@/components/programmazione/ImpostazioniProgrammazione",()=>({ImpostazioniProgrammazione:()=>null}));
+vi.mock("@/components/programmazione/VistaMappa",()=>({default:(p:{giornata:Giornata})=>{mocks.map(p);return <section aria-label="Mappa verificata">{p.giornata.interventi.map(i=><p key={i.id}>{i.titolo}</p>)}</section>;}}));
+vi.mock("@/components/programmazione/VistaPersone",()=>({default:()=>null}));
+vi.mock("@/components/programmazione/VistaGiorno",()=>({default:()=>null}));
+vi.mock("@/components/programmazione/VistaSettimana",()=>({default:()=>null}));
+vi.mock("@/components/programmazione/ProgrammazionePeriodo",()=>({default:()=>null}));
+vi.mock("@/components/programmazione/CruscottoProgrammazione",()=>({default:()=>null}));
+vi.mock("@/components/programmazione/VistaCantieriAperti",()=>({default:()=>null}));
+vi.mock("@/components/programmazione/NuovaCommessaVeloce",()=>({NuovaCommessaVeloce:(p:{onFatto:(c:CommessaGiorno,e:unknown)=>void})=>{mocks.creationProps(p);return <button onClick={()=>{mocks.created();p.onFatto({id:"nuova",codice:"NEW",cliente:"Nuovo cantiere creato",descrizione:null,indirizzo:null,dal:DAY,al:null,avanzamento:null},{orderId:"nuova",giaCreata:false});}}>Salva nuovo cantiere nativo</button>;}}));
+vi.mock("@/components/programmazione/NuovoInterventoLibero",()=>({NuovoInterventoLibero:(p:{testo:string;onAggiungi:(t:string,title:string,x:unknown)=>void})=><><input readOnly aria-label="Titolo attività nel modulo" value={p.testo}/><button onClick={()=>p.onAggiungi("commissione","Consegna materiale",{inizio:"09:00"})}>Aggiungi attività dimostrativa</button></>}));
+vi.mock("@/components/programmazione/DettaglioIntervento",()=>({DettaglioIntervento:()=><section role="dialog" aria-label="Scheda intervento completa"/>}));
+vi.mock("@/components/programmazione/SalvaComeSquadra",()=>({default:()=>null}));
+vi.mock("@/components/programmazione/RiepiloghiProgrammazione",()=>({RiepilogoCommessa:()=>null,RiepilogoFase:()=>null}));
+vi.mock("@/components/programmazione/DialoghiProgrammazione",async()=>{const real=await vi.importActual<typeof import("@/components/programmazione/DialoghiProgrammazione")>("@/components/programmazione/DialoghiProgrammazione");return{FoglioStampa:(props:unknown)=>{mocks.printState(props);return <div data-testid="foglio-stampa-verificato" hidden/>;},RiepilogoGiornata:real.RiepilogoGiornata,MessaggiSenzaApp:real.MessaggiSenzaApp,PortaADomani:()=>null,RiempiBuchi:()=>null};});
+vi.mock("@/components/programmazione/PreparaIntervento",async()=>{const real=await vi.importActual<typeof import("@/components/programmazione/PreparaIntervento")>("@/components/programmazione/PreparaIntervento");return{...real,default:(p:React.ComponentProps<typeof real.default>)=>{mocks.prepare(p);return <real.default {...p}/>;}};});
+import ProgrammazioneGiornata from "@/components/programmazione/ProgrammazioneGiornata";
+let client:QueryClient;
+function intervention(title="Cantiere locale"):Intervento{return{id:"i",tipo:"commessa",orderId:O,codice:"DEMO",titolo:title,indirizzo:null,faseId:null,inizio:null,fine:null,persone:[],capoId:null,mezzi:[],note:null};}
+function snapshot(){return{companyId:mocks.company,giorno:DAY,versione:mocks.version,stato:"bozza",modificataDopo:false,interventi:[intervention("Solo snapshot autorizzato")]};}
+function readiness():ProntezzaCommessa{return{companyId:mocks.company,orderId:O,giorno:DAY,stato:"dati_insufficienti",ruleVersion:"operations-readiness-v1",evaluatedAt:null,completa:false,fonti:{programma:{stato:"ready",updatedAt:null},risorse:{stato:"unknown",updatedAt:null},materiali:{stato:"unknown",updatedAt:null},sicurezza:{stato:"unknown",updatedAt:null},prerequisiti:{stato:"unknown",updatedAt:null}},motivi:[]};}
+function Shell({view="cantieri"}:{view?:string}){return <QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${DAY}&vista_programmazione=${view}`]}><ProgrammazioneGiornata/></MemoryRouter></QueryClientProvider>;}
+beforeEach(()=>{mocks.prepare.mockReset();mocks.created.mockReset();mocks.creationProps.mockReset();mocks.merce=[];mocks.viewAs=null;mocks.authCompany=C;mocks.canViewOrders=true;mocks.permissionsLoading=false;mocks.nativeRows=null;mocks.nativeVersion=1;mocks.nativeLoading=false;mocks.nativeError=null;mocks.phaseLoading=false;mocks.phaseError=null;mocks.printState.mockReset();mocks.clipboard.mockReset();mocks.clipboard.mockResolvedValue(undefined);Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:mocks.clipboard}});HTMLElement.prototype.scrollIntoView=vi.fn();localStorage.clear();sessionStorage.clear();mocks.company=C;mocks.local=[intervention()];mocks.registered=mocks.local;mocks.loading=false;mocks.dayError=null;mocks.serverError=null;mocks.save="salvato";mocks.version=1;mocks.readonly=false;mocks.change.mockReset();mocks.undo.mockReset();mocks.search.mockReset();mocks.searchRows=[];mocks.searchPages=null;mocks.searchHasNext=false;mocks.searchFetching=false;mocks.searchPending=false;mocks.searchError=null;mocks.people=[];mocks.vehicles=[];mocks.map.mockReset();mocks.publish.mockReset();mocks.hook.mockReset();mocks.hook.mockImplementation(()=>({byOrder:{[O]:readiness()},programmaConfermato:snapshot(),orderIdsConfermati:[O],ordiniConfermati:{[O]:{codice:"DEMO",descrizione:"Titolo attuale autorizzato"}},isPending:false,error:null,refetch:vi.fn().mockResolvedValue(null)}));client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0},mutations:{retry:false}}});});
+afterEach(async()=>{cleanup();client.clear();vi.restoreAllMocks();await act(async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));});});
+
+const cantiere:CommessaGiorno={id:O,codice:"DEMO",cliente:"Cantiere di prova con un titolo leggibile per intero",descrizione:null,indirizzo:"Via dimostrativa",dal:DAY,al:null,avanzamento:0};
+function ultimaModifica(base:Giornata):Giornata { const fn=mocks.change.mock.calls.at(-1)?.[0] as (g:Giornata)=>Giornata; expect(fn).toBeTypeOf("function");return fn(base); }
+function confermaAggiunta(){fireEvent.click(within(screen.getByRole("form",{name:"Prepara intervento"})).getByRole("button",{name:"Aggiungi alla giornata",exact:true}));}
+describe("Workspace giornata: cantieri e risorse senza duplicare il planner",()=>{
+ it("mantiene risorse a sinistra e un solo punto di aggiunta anche con giornata vuota",()=>{
+  mocks.local=[];mocks.registered=mocks.local;render(<Shell/>);
+  expect(screen.getByRole("heading",{name:"Persone e mezzi"})).toBeVisible();
+  expect(screen.getByRole("heading",{name:"Interventi della giornata"})).toBeVisible();
+  expect(screen.getAllByRole("button",{name:"Aggiungi alla giornata",exact:true})).toHaveLength(1);
+  expect(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true})).toBeEnabled();
+  expect(screen.queryByRole("button",{name:"Nuovo intervento",exact:true})).toBeNull();
+  expect(mocks.search.mock.calls.every(([,o])=>o.enabled===false)).toBe(true);
+ });
+ it("sceglie una commessa esistente dal catalogo e la inserisce nella giornata corrente",async()=>{
+  mocks.searchRows=[cantiere];render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+  const choice=await screen.findByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i});fireEvent.click(choice);
+  expect(mocks.change).not.toHaveBeenCalled();confermaAggiunta();
+  const next=ultimaModifica({giorno:DAY,interventi:mocks.local});
+  expect(next.giorno).toBe(DAY);expect(next.interventi).toHaveLength(2);expect(next.interventi[1]).toMatchObject({orderId:O,titolo:cantiere.cliente});
+  expect(next.interventi[1].id).not.toBe(next.interventi[0].id);expect(mocks.rpc).not.toHaveBeenCalled();
+  expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();
+ });
+ it("la creazione di un nuovo cantiere riusa il modulo nativo e poi aggiunge l'intervento",async()=>{
+  render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+  fireEvent.click(await screen.findByRole("button",{name:/Crea un nuovo cantiere/}));fireEvent.click(screen.getByRole("button",{name:"Salva nuovo cantiere nativo"}));
+  expect(mocks.change).not.toHaveBeenCalled();confermaAggiunta();
+  expect(ultimaModifica({giorno:DAY,interventi:[]}).interventi[0]).toMatchObject({orderId:"nuova",titolo:"Nuovo cantiere creato"});
+  expect(mocks.rpc).not.toHaveBeenCalled();
+ });
+ it("un intervento libero generico resta raggiungibile dallo stesso catalogo",()=>{
+  render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:"Attività libera",exact:true}));
+  fireEvent.click(screen.getByRole("button",{name:"Aggiungi attività dimostrativa"}));
+  expect(mocks.change).not.toHaveBeenCalled();confermaAggiunta();
+  expect(ultimaModifica({giorno:DAY,interventi:[]}).interventi[0]).toMatchObject({tipo:"commissione",orderId:null,titolo:"Consegna materiale",inizio:"09:00"});
+  expect(mocks.search.mock.calls.at(-1)?.[1]).toMatchObject({enabled:false});
+ });
+ it("sola lettura blocca aggiunte, pubblicazione e scorciatoie di modifica",()=>{
+  mocks.readonly=true;render(<Shell/>);
+  expect(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true})).toBeDisabled();expect(screen.getByRole("button",{name:"Pubblica"})).toBeDisabled();
+  fireEvent.keyDown(window,{key:"n"});fireEvent.keyDown(window,{key:"z",ctrlKey:true});
+  expect(screen.queryByRole("button",{name:"Aggiungi attività dimostrativa"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();expect(mocks.undo).not.toHaveBeenCalled();
+ });
+ it("revocare il permesso chiude un catalogo aperto e non lascia aggiungere il risultato",async()=>{
+  mocks.searchRows=[cantiere];const app=render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));await screen.findByRole("textbox",{name:"Cerca cantiere da programmare"});
+  mocks.readonly=true;app.rerender(<Shell/>);
+  expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
+ });
+ it("Settimana mostra il periodo intero e non offre pubblicazione o creazione di un singolo giorno",()=>{
+  render(<Shell view="settimana"/>);expect(screen.getByText(/30 nov.*6 dic 2026/)).toBeVisible();expect(screen.queryByRole("button",{name:"Pubblica"})).toBeNull();expect(screen.queryByRole("button",{name:"Aggiungi alla giornata",exact:true})).toBeNull();expect(screen.queryByRole("button",{name:"Riempi i buchi"})).toBeNull();
+ });
+ it("il titolo dell'intervento è completo e apre un controllo accessibile da tastiera",()=>{
+  mocks.local=[intervention(cantiere.cliente!)];mocks.registered=mocks.local;render(<Shell/>);
+  const title=screen.getByRole("button",{name:`Apri intervento ${cantiere.cliente}`});expect(title).toBeVisible();expect(title).not.toHaveClass("truncate");
+ });
+});
+
+it.each(["persona","mezzo"])("assegna %s da tastiera senza obbligare al trascinamento",kind=>{
+ mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];
+ mocks.vehicles=[{id:"m",nome:"Furgone prova",targa:null,orderId:null}];render(<Shell/>);
+ if(kind==="mezzo")fireEvent.click(screen.getByRole("button",{name:"Mezzi",exact:true}));
+ const resource=screen.getByRole("button",{name:kind==="persona"?/Luca Test/:/Furgone prova/});
+ fireEvent.keyDown(resource,{key:"Enter"});fireEvent.click(screen.getByRole("button",{name:"Assegna qui la risorsa selezionata"}));
+ const next=ultimaModifica({giorno:DAY,interventi:mocks.local});
+ expect(kind==="persona"?next.interventi[0].persone:next.interventi[0].mezzi).toEqual([kind==="persona"?"p":"m"]);
+ expect(mocks.publish).not.toHaveBeenCalled();expect(mocks.rpc).not.toHaveBeenCalled();
+});
+it("cambiare giornata chiude il catalogo e scarta la ricerca precedente",async()=>{
+ mocks.searchRows=[cantiere];render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+ fireEvent.change(await screen.findByRole("textbox",{name:"Cerca cantiere da programmare"}),{target:{value:"Cantiere precedente"}});
+ fireEvent.click(screen.getByRole("button",{name:"Giorno dopo"}));
+ expect(screen.getByLabelText("Scegli il giorno")).toHaveValue("2026-12-05");expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();
+ expect(mocks.change).not.toHaveBeenCalled();
+});
+
+
+it("N apre lo stesso catalogo senza duplicare i comandi di aggiunta",()=>{
+ render(<Shell/>);fireEvent.keyDown(window,{key:"n"});
+ expect(screen.getByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeVisible();
+ expect(screen.getAllByRole("button",{name:"Aggiungi alla giornata",exact:true})).toHaveLength(1);
+ expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
+});
+it("il riepilogo e gli strumenti sono progressivi ma gli avvisi restano visibili",()=>{
+ mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:"Ferie"}];
+ mocks.local=[{...intervention(),persone:["p"]}];mocks.registered=mocks.local;render(<Shell/>);
+ const summary=screen.getByText("Riepilogo giornata");const tools=screen.getByText("Strumenti");
+ expect(summary.closest("details")).not.toHaveAttribute("open");expect(tools.closest("details")).not.toHaveAttribute("open");
+ expect(screen.getAllByText(/da controllare/).some(e=>e.closest("details")===null)).toBe(true);
+ expect(screen.getByText("Luca è ferie")).toBeVisible();
+ fireEvent.click(summary);expect(summary.closest("details")).toHaveAttribute("open");
+ expect(within(summary.closest("details")!).getByText(/persone impegnate/)).toBeVisible();
+ fireEvent.click(tools);expect(screen.getByRole("button",{name:"Riempi i buchi"})).toBeVisible();
+ expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
+});
+it("aprire i dettagli secondari non apre la scheda intera né assegna una risorsa selezionata",()=>{
+ mocks.local=[{...intervention(),note:"Nota operativa secondaria"}];mocks.registered=mocks.local;
+ mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];render(<Shell/>);
+ expect(screen.getAllByText("Nota operativa secondaria").some(node=>node.closest("details")===null)).toBe(true);
+ fireEvent.keyDown(screen.getByRole("button",{name:/Luca Test/}),{key:"Enter"});
+ fireEvent.click(screen.getByText("Dettagli intervento"));
+ expect(screen.getAllByText("Nota operativa secondaria").some(node=>node.closest("details")===null)).toBe(true);
+ expect(screen.queryByRole("dialog",{name:"Scheda intervento completa"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"Apri intervento Cantiere locale"}));
+ expect(screen.getByRole("dialog",{name:"Scheda intervento completa"})).toBeVisible();
+});
+it("i dettagli restano consultabili in sola lettura e i controlli avanzati non modificano il piano",()=>{
+ mocks.readonly=true;mocks.local=[{...intervention(),note:"Nota consultabile"}];mocks.registered=mocks.local;render(<Shell/>);
+ fireEvent.click(screen.getByText("Dettagli intervento"));expect(screen.getAllByText("Nota consultabile").some(node=>node.closest("details")===null)).toBe(true);
+ expect(screen.getByRole("button",{name:"Abilitazioni che servono"})).toBeDisabled();
+ fireEvent.click(screen.getByText("Strumenti"));expect(screen.getByRole("button",{name:"Riempi i buchi"})).toBeDisabled();
+ expect(screen.getByRole("button",{name:"Annulla (Ctrl+Z)"})).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"Abilitazioni che servono"}));
+ expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
+});
+
+describe("Riepilogo autorizzato della giornata",()=>{
+ function apri(){fireEvent.click(screen.getByRole("button",{name:"Riepilogo e messaggio",exact:true}));}
+ it("copia il programma nativo confermato ed esclude risorse non assegnate e dati economici",async()=>{
+  mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null,costoOrario:9876},{id:"privato",nome:"Persona",cognome:"Non assegnata",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];
+  mocks.nativeRows=[{...intervention("Cantiere nativo confermato"),persone:["p"],note:"Nota nativa verificata",inizio:"08:00",fine:"10:00"}];
+  render(<Shell/>);apri();
+  const dialog=screen.getByRole("dialog",{name:"Riepilogo da condividere"});
+  expect(within(dialog).getByText("Cantiere nativo confermato")).toBeVisible();
+  expect(within(dialog).queryByText("Cantiere locale")).toBeNull();expect(screen.getByTestId("foglio-stampa-verificato")).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button",{name:"Copia tutto"}));
+  await act(async()=>{});
+  const text=mocks.clipboard.mock.calls[0]?.[0] as string;
+  expect(text).toContain(DAY);expect(text).toContain("08:00–10:00");expect(text).toContain("Nota nativa verificata");expect(text).toContain("Luca Test");
+  expect(text).not.toContain("Non assegnata");expect(text).not.toContain("9876");expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
+ });
+ it.each(["lettura","errore","versione","fonti"])("non esporta uno snapshot durante %s non confermato",kind=>{
+  if(kind==="lettura")mocks.nativeLoading=true;
+  if(kind==="errore")mocks.nativeError=new Error("Fonte negata");
+  if(kind==="versione")mocks.nativeVersion=2;
+  if(kind==="fonti")mocks.phaseLoading=true;
+  render(<Shell/>);apri();
+  expect(screen.getByRole("dialog",{name:"Riepilogo della giornata"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Copia tutto"})).toBeNull();expect(screen.queryByRole("button",{name:"Scarica TXT"})).toBeNull();expect(mocks.clipboard).not.toHaveBeenCalled();expect(screen.queryByTestId("foglio-stampa-verificato")).toBeNull();
+ });
+ it.each(["giorno","view-as","azienda","revoca"])("chiude il riepilogo al cambio di %s senza mantenere un testo copiabile",kind=>{
+  const app=render(<Shell/>);apri();expect(screen.getByRole("button",{name:"Copia tutto"})).toBeVisible();
+  if(kind==="giorno")fireEvent.change(screen.getByLabelText("Scegli il giorno"),{target:{value:"2026-12-05"}});
+  else{
+   if(kind==="view-as")mocks.viewAs="attore-diverso";
+   if(kind==="azienda"){mocks.company="azienda-diversa";mocks.authCompany="azienda-diversa";}
+   if(kind==="revoca")mocks.canViewOrders=false;
+   app.rerender(<Shell/>);
+  }
+  expect(screen.queryByRole("button",{name:"Copia tutto"})).toBeNull();expect(screen.queryByRole("dialog",{name:"Riepilogo da condividere"})).toBeNull();expect(mocks.clipboard).not.toHaveBeenCalled();expect(screen.queryByTestId("foglio-stampa-verificato")).toBeNull();
+ });
+ it("consente riepilogo e stampa in sola lettura senza rendere modificabile la giornata",()=>{
+  mocks.readonly=true;const print=vi.spyOn(window,"print").mockImplementation(()=>{});render(<Shell/>);apri();
+  expect(screen.getByRole("button",{name:"Copia tutto"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button",{name:"Stampa / PDF"}));expect(print).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button",{name:"Pubblica",hidden:true})).toBeDisabled();expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
+ });
+ it("indica fonti incomplete invece di dichiarare che non ci sono cose da fare",()=>{
+  mocks.phaseError=new Error("Lavorazioni non disponibili");render(<Shell/>);apri();
+  expect(screen.getByRole("dialog",{name:"Riepilogo da condividere"})).toHaveTextContent("Cose da fare da verificare");
+ });
+ it("prepara i messaggi individuali senza link WhatsApp o invii",()=>{
+  mocks.people=[{id:"p",nome:"Luca",cognome:"Test",telefono:"390000000000",haApp:true,colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];mocks.nativeRows=[{...intervention(),persone:["p"],note:"Nota del programma"}];
+  render(<Shell/>);apri();fireEvent.click(screen.getByRole("button",{name:"Prepara messaggi"}));
+  const dialog=screen.getByRole("dialog",{name:"Il programma da mandare"});expect(dialog).toHaveTextContent("Nota del programma");expect(within(dialog).queryByRole("link",{name:"WhatsApp"})).toBeNull();
+  expect(mocks.rpc).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
+ });
+});
+
+it("il catalogo separa la ricerca cantieri dal titolo delle altre attività",()=>{
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+ fireEvent.change(screen.getByRole("textbox",{name:"Cerca cantiere da programmare"}),{target:{value:"Cantiere da cercare"}});
+ fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));
+ expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();
+ const title=screen.getByRole("textbox",{name:"Descrivi l’attività"});expect(title).toHaveValue("");
+ fireEvent.change(title,{target:{value:"Ritiro protezioni"}});
+ fireEvent.click(screen.getByRole("button",{name:"Ritiro in magazzino",exact:true}));
+ expect(screen.getByRole("textbox",{name:"Titolo attività nel modulo"})).toHaveValue("Ritiro protezioni");
+ expect(mocks.search.mock.calls.at(-1)?.[1]).toMatchObject({enabled:false});expect(mocks.change).not.toHaveBeenCalled();expect(mocks.rpc).not.toHaveBeenCalled();
+});
+it("chiudere il catalogo azzera descrizione e scelta senza inserire attività",()=>{
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));
+ fireEvent.change(screen.getByRole("textbox",{name:"Descrivi l’attività"}),{target:{value:"Da non conservare"}});
+ fireEvent.click(screen.getByRole("button",{name:"Chiudi aggiunta alla giornata",exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+ expect(screen.getByRole("button",{name:"Cantieri",exact:true})).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByRole("textbox",{name:"Cerca cantiere da programmare"})).toHaveValue("");
+ fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));
+ expect(screen.getByRole("textbox",{name:"Descrivi l’attività"})).toHaveValue("");expect(mocks.change).not.toHaveBeenCalled();
+});
+
+
+it("sceglie orari persone e mezzi prima di aggiungere una commessa una sola volta",()=>{
+ mocks.searchRows=[cantiere];mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];mocks.vehicles=[{id:"m",nome:"Furgone prova",targa:null,orderId:null}];
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i}));
+ const form=screen.getByRole("form",{name:"Prepara intervento"});
+ fireEvent.change(within(form).getByLabelText("Inizio"),{target:{value:"08:30"}});fireEvent.change(within(form).getByLabelText("Fine"),{target:{value:"10:45"}});
+ fireEvent.click(within(form).getByRole("checkbox",{name:/Luca Test/}));fireEvent.click(within(form).getByRole("checkbox",{name:"Furgone prova"}));
+ expect(mocks.change).not.toHaveBeenCalled();const callback=mocks.prepare.mock.calls.at(-1)![0].onConferma;
+ confermaAggiunta();expect(mocks.change).toHaveBeenCalledTimes(1);
+ expect(ultimaModifica({giorno:DAY,interventi:[]}).interventi[0]).toMatchObject({orderId:O,inizio:"08:30",fine:"10:45",persone:["p"],mezzi:["m"]});
+ act(()=>callback({inizio:null,fine:null,persone:[],mezzi:[],capoId:null,momento:null}));expect(mocks.change).toHaveBeenCalledTimes(1);expect(mocks.publish).not.toHaveBeenCalled();
+});
+it("il ritiro diretto prepara risorse senza perdere commessa indirizzo e note",()=>{
+ mocks.merce=[{id:"merce",numero:"M1",orderId:O,fornitore:"Fornitore prova",giorno:DAY,magazzino:"Deposito",magazzinoIndirizzo:"Via deposito",indirizzo:null}];
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:/Fornitore prova · M1/}));expect(mocks.change).not.toHaveBeenCalled();confermaAggiunta();
+ expect(ultimaModifica({giorno:DAY,interventi:[]}).interventi[0]).toMatchObject({tipo:"commissione",orderId:O,codice:"M1",indirizzo:"Via deposito",note:"In magazzino Deposito"});
+});
+it("annullare la programmazione dopo creazione non ricrea o aggiunge la commessa",()=>{
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Crea un nuovo cantiere",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Salva nuovo cantiere nativo"}));
+ expect(screen.getByText(/Cantiere creato\. Ora prepara/)).toBeVisible();expect(mocks.created).toHaveBeenCalledTimes(1);expect(mocks.change).not.toHaveBeenCalled();
+ fireEvent.click(within(screen.getByRole("form",{name:"Prepara intervento"})).getByRole("button",{name:"Torna alla scelta",exact:true}));
+ expect(screen.getByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeVisible();expect(screen.queryByRole("button",{name:"Salva nuovo cantiere nativo"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"Chiudi aggiunta alla giornata",exact:true}));expect(mocks.created).toHaveBeenCalledTimes(1);expect(mocks.change).not.toHaveBeenCalled();
+});
+it.each(["giorno","view-as","azienda","revoca"])("una preparazione precedente non conferma dopo cambio %s",kind=>{
+ mocks.searchRows=[cantiere];const app=render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i}));
+ const callback=mocks.prepare.mock.calls.at(-1)![0].onConferma;
+ if(kind==="giorno")fireEvent.change(screen.getByLabelText("Scegli il giorno"),{target:{value:"2026-12-05"}});
+ else{if(kind==="view-as")mocks.viewAs="nuovo-attore";if(kind==="azienda"){mocks.company="altra";mocks.authCompany="altra";}if(kind==="revoca")mocks.readonly=true;app.rerender(<Shell/>);}
+ expect(screen.queryByRole("form",{name:"Prepara intervento"})).toBeNull();act(()=>callback({inizio:null,fine:null,persone:[],mezzi:[],capoId:null,momento:null}));expect(mocks.change).not.toHaveBeenCalled();
+});
+it("una risorsa rimossa non passa alla conferma tramite una callback vecchia",()=>{
+ mocks.searchRows=[cantiere];mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];const app=render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i}));
+ const callback=mocks.prepare.mock.calls.at(-1)![0].onConferma;mocks.people=[];app.rerender(<Shell/>);act(()=>callback({inizio:null,fine:null,persone:["p"],mezzi:[],capoId:null,momento:null}));expect(mocks.change).not.toHaveBeenCalled();
+});
+
+it.each(["caricamento","errore"])("la preparazione si chiude se la base entra in %s",kind=>{
+ mocks.searchRows=[cantiere];const app=render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i}));
+ const callback=mocks.prepare.mock.calls.at(-1)![0].onConferma;
+ if(kind==="caricamento")mocks.loading=true;else mocks.dayError=new Error("Fonte non verificata");app.rerender(<Shell/>);
+ expect(screen.queryByRole("form",{name:"Prepara intervento"})).toBeNull();act(()=>callback({inizio:null,fine:null,persone:[],mezzi:[],capoId:null,momento:null}));expect(mocks.change).not.toHaveBeenCalled();
+});
+it("una creazione tardiva di una vecchia apertura non riapre la preparazione",()=>{
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Crea un nuovo cantiere",exact:true}));const callback=mocks.creationProps.mock.calls.at(-1)![0].onFatto;
+ fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));
+ act(()=>callback({...cantiere,id:"creata-tardiva"},{orderId:"creata-tardiva",giaCreata:false}));
+ expect(screen.queryByRole("form",{name:"Prepara intervento"})).toBeNull();expect(screen.getByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeVisible();expect(mocks.change).not.toHaveBeenCalled();
+});
+it("ripristinare la base non riapre un catalogo chiuso durante il caricamento",()=>{
+ mocks.searchRows=[cantiere];const app=render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i}));
+ mocks.loading=true;app.rerender(<Shell/>);mocks.loading=false;app.rerender(<Shell/>);
+ expect(screen.queryByRole("form",{name:"Prepara intervento"})).toBeNull();expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
+});
+it("una creazione tardiva non risorge tornando al giorno originario",()=>{
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Crea un nuovo cantiere",exact:true}));const callback=mocks.creationProps.mock.calls.at(-1)![0].onFatto;
+ fireEvent.change(screen.getByLabelText("Scegli il giorno"),{target:{value:"2026-12-05"}});fireEvent.change(screen.getByLabelText("Scegli il giorno"),{target:{value:DAY}});
+ fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));act(()=>callback({...cantiere,id:"tardiva"},{orderId:"tardiva",giaCreata:false}));
+ expect(screen.queryByRole("form",{name:"Prepara intervento"})).toBeNull();expect(screen.getByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeVisible();expect(mocks.change).not.toHaveBeenCalled();
+});
+it("un errore sincrono di inserimento lascia riprovare la stessa preparazione",()=>{
+ mocks.searchRows=[cantiere];mocks.change.mockImplementationOnce(()=>{throw new Error("Aggiornamento locale rifiutato");});
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i}));confermaAggiunta();
+ expect(screen.getByRole("form",{name:"Prepara intervento"})).toHaveTextContent("L’intervento non è stato aggiunto");confermaAggiunta();expect(mocks.change).toHaveBeenCalledTimes(2);
+ expect(ultimaModifica({giorno:DAY,interventi:[]}).interventi[0]).toMatchObject({orderId:O});expect(screen.queryByRole("form",{name:"Prepara intervento"})).toBeNull();
+});
+it("il nuovo passaggio parte dall’inizio anche dopo un modulo già scorso",()=>{
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Attività libera",exact:true}));
+ const popover=screen.getByRole("dialog");popover.scrollTop=250;fireEvent.click(screen.getByRole("button",{name:"Aggiungi attività dimostrativa",exact:true}));
+ expect(popover.scrollTop).toBe(0);expect(screen.getByRole("heading",{name:"Consegna materiale",exact:true})).toHaveFocus();expect(mocks.change).not.toHaveBeenCalled();
+});
+it("Indietro dalla preparazione del cantiere riporta il focus al titolo del catalogo",()=>{
+ mocks.searchRows=[cantiere];render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i}));
+ fireEvent.click(within(screen.getByRole("form",{name:"Prepara intervento"})).getByRole("button",{name:"Torna alla scelta",exact:true}));
+ expect(screen.getByRole("heading",{name:"Aggiungi alla giornata",exact:true})).toHaveFocus();expect(mocks.change).not.toHaveBeenCalled();
+});
+it("Indietro dalla preparazione libera focalizza un comando del modulo preservato",()=>{
+ render(<Shell/>);fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));fireEvent.click(screen.getByRole("button",{name:"Attività libera",exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:"Aggiungi attività dimostrativa",exact:true}));fireEvent.click(within(screen.getByRole("form",{name:"Prepara intervento"})).getByRole("button",{name:"Torna alla scelta",exact:true}));
+ expect(screen.getByRole("button",{name:"Aggiungi attività dimostrativa",exact:true})).toHaveFocus();expect(screen.queryByRole("form",{name:"Prepara intervento"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
+});
+
+
+describe("Catalogo cantieri: filtri e pagine server",()=>{
+ const seconda:CommessaGiorno={...cantiere,id:"seconda",codice:"P2",cliente:"Cantiere della seconda pagina"};
+ function apri(){fireEvent.click(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true}));}
+ function avanti(){fireEvent.click(screen.getByRole("button",{name:"Pagina successiva dei cantieri",exact:true}));}
+ function ultimo(){return mocks.search.mock.calls.at(-1)?.[1];}
+ beforeEach(()=>{mocks.searchPages={0:[cantiere],1:[seconda]};});
+ it("parte dai cantieri aperti senza limitare il periodo e naviga solo pagine disponibili",()=>{
+  render(<Shell/>);apri();expect(ultimo()).toMatchObject({enabled:true,pagina:0,stato:"aperti",recenti:false});
+  expect(screen.getByRole("button",{name:"Pagina precedente dei cantieri"})).toBeDisabled();avanti();
+  expect(screen.getByText("Pagina 2")).toBeVisible();expect(ultimo()).toMatchObject({pagina:1});
+  expect(screen.getByRole("button",{name:"Pagina successiva dei cantieri"})).toBeDisabled();
+  expect(screen.getByRole("button",{name:/Cantiere della seconda pagina.*Aggiungi alla giornata/})).toBeVisible();
+  expect(screen.queryByRole("button",{name:/Cantiere di prova.*aggiungi un altro intervento/i})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Pagina precedente dei cantieri"}));expect(ultimo()).toMatchObject({pagina:0});expect(mocks.change).not.toHaveBeenCalled();
+ });
+ it("testo e filtri tornano subito alla prima pagina, senza una richiesta con pagina precedente",()=>{
+  render(<Shell/>);apri();avanti();fireEvent.change(screen.getByRole("textbox",{name:"Cerca cantiere da programmare"}),{target:{value:"Monza"}});
+  expect(mocks.search.mock.calls.filter(([text])=>text==="Monza").every(([,o])=>o.pagina===0)).toBe(true);expect(ultimo()).toMatchObject({pagina:0});
+  avanti();fireEvent.change(screen.getByLabelText("Stato dei cantieri"),{target:{value:"tutti"}});expect(ultimo()).toMatchObject({pagina:0,stato:"tutti"});
+  avanti();fireEvent.change(screen.getByLabelText("Periodo di creazione dei cantieri"),{target:{value:"recenti"}});expect(ultimo()).toMatchObject({pagina:0,stato:"tutti",recenti:true});
+  expect(screen.getByText("Pagina 1")).toBeVisible();expect(mocks.change).not.toHaveBeenCalled();
+ });
+ it("un roundtrip di testo o filtro non recupera una pagina precedente",()=>{
+  render(<Shell/>);apri();const input=screen.getByRole("textbox",{name:"Cerca cantiere da programmare"});
+  fireEvent.change(input,{target:{value:"A"}});avanti();expect(ultimo()).toMatchObject({pagina:1});
+  fireEvent.change(input,{target:{value:"B"}});fireEvent.change(input,{target:{value:"A"}});expect(ultimo()).toMatchObject({pagina:0});
+  avanti();fireEvent.change(screen.getByLabelText("Stato dei cantieri"),{target:{value:"tutti"}});fireEvent.change(screen.getByLabelText("Stato dei cantieri"),{target:{value:"aperti"}});expect(ultimo()).toMatchObject({pagina:0});
+  avanti();fireEvent.change(screen.getByLabelText("Periodo di creazione dei cantieri"),{target:{value:"recenti"}});fireEvent.change(screen.getByLabelText("Periodo di creazione dei cantieri"),{target:{value:"tutti"}});expect(ultimo()).toMatchObject({pagina:0});
+  expect(mocks.change).not.toHaveBeenCalled();
+ });
+ it("chiudere ripristina filtri e pagina; Altre attività disabilita la ricerca",()=>{
+  render(<Shell/>);apri();fireEvent.change(screen.getByLabelText("Stato dei cantieri"),{target:{value:"tutti"}});fireEvent.change(screen.getByLabelText("Periodo di creazione dei cantieri"),{target:{value:"recenti"}});avanti();
+  fireEvent.click(screen.getByRole("button",{name:"Altre attività",exact:true}));expect(ultimo()).toMatchObject({enabled:false});
+  fireEvent.click(screen.getByRole("button",{name:"Chiudi aggiunta alla giornata",exact:true}));apri();
+  expect(ultimo()).toMatchObject({enabled:true,pagina:0,stato:"aperti",recenti:false});expect(screen.getByLabelText("Stato dei cantieri")).toHaveValue("aperti");expect(screen.getByLabelText("Periodo di creazione dei cantieri")).toHaveValue("tutti");
+ });
+ it.each(["caricamento","pending","errore"])("maschera vecchi risultati e blocca entrambe le frecce durante %s",stato=>{
+  const app=render(<Shell/>);apri();avanti();if(stato==="caricamento")mocks.searchFetching=true;else if(stato==="pending")mocks.searchPending=true;else mocks.searchError=new Error("errore interno non esposto");app.rerender(<Shell/>);
+  expect(screen.queryByRole("button",{name:/Cantiere della seconda pagina.*Aggiungi alla giornata/})).toBeNull();expect(screen.getByRole("button",{name:"Pagina precedente dei cantieri"})).toBeDisabled();expect(screen.getByRole("button",{name:"Pagina successiva dei cantieri"})).toBeDisabled();
+  expect(screen.queryByText("errore interno non esposto")).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
+ });
+ it("la selezione paginata prepara senza scrivere e conserva pagina e filtri tornando indietro",()=>{
+  render(<Shell/>);apri();fireEvent.change(screen.getByLabelText("Stato dei cantieri"),{target:{value:"tutti"}});avanti();
+  const lista=screen.getByRole("list",{name:"Risultati cantieri"});lista.scrollTop=70;
+  fireEvent.click(screen.getByRole("button",{name:/Cantiere della seconda pagina.*Aggiungi alla giornata/}));
+  expect(screen.getByRole("form",{name:"Prepara intervento"})).toHaveTextContent("Cantiere della seconda pagina");expect(ultimo()).toMatchObject({enabled:false,pagina:1,stato:"tutti"});expect(mocks.change).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole("form",{name:"Prepara intervento"})).getByRole("button",{name:"Torna alla scelta",exact:true}));
+  expect(ultimo()).toMatchObject({enabled:true,pagina:1,stato:"tutti"});expect(screen.getByText("Pagina 2")).toBeVisible();expect(screen.getByRole("list",{name:"Risultati cantieri"}).scrollTop).toBe(70);
+  fireEvent.click(screen.getByRole("button",{name:/Cantiere della seconda pagina.*Aggiungi alla giornata/}));confermaAggiunta();expect(ultimaModifica({giorno:DAY,interventi:[]}).interventi[0]).toMatchObject({orderId:"seconda",titolo:seconda.cliente});expect(mocks.change).toHaveBeenCalledOnce();expect(mocks.rpc).not.toHaveBeenCalled();
+ });
+});

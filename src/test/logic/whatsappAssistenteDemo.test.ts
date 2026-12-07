@@ -151,11 +151,12 @@ beforeEach(() => {
     const key = String(a.p_key);
     const old = operazioni.get(key);
     if (old) return { id: old.id, state: old.status, result: old.result };
-    operazioni.set(key, { id: key, owner: a.p_owner, status: "running" });
-    return { id: key, state: "claimed" };
+    const id = randomUUID(); // SQL persists a UUID distinct from operation_key.
+    operazioni.set(key, { id, owner: a.p_owner, status: "running" });
+    return { id, state: "claimed" };
   };
   db.rpcs.whatsapp_operation_finish = a => {
-    const old = operazioni.get(String(a.p_id));
+    const old = [...operazioni.values()].find(operation => operation.id === a.p_id);
     if (!old || old.owner !== a.p_owner) return false;
     Object.assign(old, { status: a.p_status, result: a.p_result });
     return true;
@@ -768,9 +769,10 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     const conferma = await registra({ id: "wamid.ufficio-si", type: "text", text: { body: "Sì" } });
     await elabora(conferma);
     expect(db.tabelle.tasks).toEqual([expect.objectContaining({
-      id: messaggio.id, ufficio_id: acquisti, company_id: azienda, created_by: "utente-a", order_id: cantiere,
+      ufficio_id: acquisti, company_id: azienda, created_by: "utente-a", order_id: cantiere,
       title: "Procurare tre controtelai", status: "da_fare", due_date: "2026-11-21", activity_scope: "ufficio",
     })]);
+    expect(db.tabelle.tasks[0].id).not.toBe(messaggio.id);
     expect(consegne[1].text).toContain("Attività inviata a Acquisti");
     expect(m.ai).toHaveBeenCalledTimes(1);
   });
@@ -871,9 +873,10 @@ describe("Assistente WhatsApp locale sullo scenario di Demo Azienda 2", () => {
     const conferma = proposta.action.buttons[0].reply;
     await elabora(await registra({ id: "wamid.laura-si", type: "interactive", interactive: { button_reply: conferma } }));
     expect(db.tabelle.tasks).toEqual([expect.objectContaining({
-      id: vocale.id, assigned_to: laura, ufficio_id: acquisti, due_date: "2026-11-21", order_id: cantiere,
+      assigned_to: laura, ufficio_id: acquisti, due_date: "2026-11-21", order_id: cantiere,
     })]);
-    expect(db.tabelle.task_attachments).toEqual([expect.objectContaining({ task_id: vocale.id, mime_type: "audio/ogg" })]);
+    expect(db.tabelle.tasks[0].id).not.toBe(vocale.id);
+    expect(db.tabelle.task_attachments).toEqual([expect.objectContaining({ task_id: db.tabelle.tasks[0].id, mime_type: "audio/ogg" })]);
     expect(consegne.at(-1)?.text).toContain("Laura Verdi");
     await elabora(await registra({ id: "wamid.laura-si-due", type: "interactive", interactive: { button_reply: conferma } }));
     expect(db.tabelle.tasks).toHaveLength(1);

@@ -1,0 +1,122 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import UnifiedTasks from "@/pages/azienda/UnifiedTasks";
+const data = vi.hoisted(() => ({ reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: data.companyId }, user: { id: "user-a" }, role: "company_admin" }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, canViewTeamTasks: true, solaLettura: false, permissionsLoading: false }) }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: [{ value: "da_fare", label: "Da fare", stage: "todo", order: 0 }], saveStatuses: vi.fn(), resetStatuses: vi.fn() }) }));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, args?: Record<string, unknown>) => s.replace(/\{([^}]+)\}/g, (_, key) => String(args?.[key] ?? key)), dateFnsCampo: () => undefined }));
+vi.mock("@/lib/orders/archivedOrderScope", () => ({ loadArchivedOrderIds: async () => [], excludeArchivedOrders: (q: unknown) => q }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+ rpc: async (_name: string, args: any) => {
+  data.reads.push("rpc-page");
+  const all = Array.from({length: data.count}, (_, i) => `task-${i}`);
+  const filtered = args.p_filters.search ? all.filter(id => `Lavoro ${id.slice(5)}`.toLowerCase().includes(args.p_filters.search.toLowerCase())) : all;
+  return { data: { ids: filtered.slice(args.p_offset,args.p_offset+args.p_limit),total:data.count,filtered_total:filtered.length,
+   stats:{active:data.count,inReview:0,expiring:0,overdue:0,completedThisWeek:0},statuses:["da_fare"],assignees:[] },error:null };
+ },
+ from: (table: string) => {
+  data.reads.push(table); const q: Record<string, unknown> = {}; let ids: string[]=[];
+  for(const name of ["select","eq","order"])q[name]=()=>q;
+  q.in=(_key: string, values: string[])=>{ids=values;return q};
+  q.then=(resolve: (v:unknown)=>void)=> { if(table === "tasks" && ids.length === 1 && data.denyLink) return resolve({ data: null, error: new Error("revoked") }); if(table === "tasks" && ids.length === 1 && data.holdLink) return data.holdLink.then(resolve); return resolve({data:table==="tasks"?ids.map(id=>({id,company_id:data.companyId,title:`Lavoro ${id.slice(5)}`,status:"da_fare",priority:"normale",assigned_to:"user-a",created_by:null,due_date:null})):[],error:null}); };
+  return q;
+ }
+} }));
+vi.mock("@/components/attivita/SortableTaskRow", () => ({ SortableTaskRow: ({ task, onSelect, onToggleSelect, isSelected, dragDisabled }: any) => <tr><td><button onClick={onSelect}>{task.title}</button><input aria-label={`Seleziona ${task.title}`} type="checkbox" checked={isSelected} onChange={onToggleSelect} /><span data-testid="drag-state">{dragDisabled ? "disabled" : "enabled"}</span></td></tr> }));
+vi.mock("@/components/attivita/TaskDetailPanel", () => ({ TaskDetailPanel: ({ task }: any) => task ? <div data-testid="task-detail">{task.title}</div> : null }));
+vi.mock("@/components/attivita/MyDayView", () => ({ MyDayView: () => <div>Giornata personale</div> }));
+vi.mock("@/components/attivita/TaskQuickAdd", () => ({ TaskQuickAdd: () => null }));
+vi.mock("@/components/attivita/VistiSalvate", () => ({ VistiSalvate: () => null }));
+vi.mock("@/components/campo/DaApprovareCantieri", () => ({ DaApprovareCantieri: () => null }));
+vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: () => null }));
+vi.mock("@/components/tasks/TaskStatusSettingsDialog", () => ({ TaskStatusSettingsDialog: () => null }));
+vi.mock("@/components/tasks/BulkActionsBar", () => ({ BulkActionsBar: ({ selectedIds }: any) => <p data-testid="selection-count">{selectedIds.size}</p> }));
+afterEach(cleanup); beforeEach(() => { data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
+function mount(initialTab: "all" | "myday" = "all", url = "/azienda/attivita") {
+ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+ const result = render(<MemoryRouter initialEntries={[url]}><QueryClientProvider client={client}><UnifiedTasks initialTab={initialTab} embedded /></QueryClientProvider></MemoryRouter>);
+ return {...result, client};
+}
+describe("Regia Attività: navigazione veloce senza perdere dati", () => {
+ it("non scarica il dataset team quando si apre solo la giornata personale", async () => {
+  mount("myday"); expect(screen.getByText("Giornata personale")).toBeInTheDocument();
+  await new Promise(resolve => setTimeout(resolve, 20)); expect(data.reads).not.toContain("tasks");
+ });
+ it("non propone un’esportazione vuota prima di caricare l’elenco", async () => {
+  const originalPointer = window.PointerEvent;
+  window.PointerEvent = MouseEvent as typeof PointerEvent;
+  try {
+   mount("myday");
+   fireEvent.pointerDown(screen.getByRole("button", { name: "Altre azioni" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+   const exportItem = await screen.findByRole("menuitem", { name: "Esporta questa pagina in CSV (Excel)" });
+   expect(exportItem).toHaveAttribute("data-disabled");
+   expect(data.reads).not.toContain("tasks");
+  } finally { window.PointerEvent = originalPointer; }
+ });
+ it("offline prima della prima lettura non dichiara elenco vuoto né abilita il CSV", async () => {
+  const originalPointer = window.PointerEvent; window.PointerEvent = MouseEvent as typeof PointerEvent;
+  onlineManager.setOnline(false);
+  try {
+   mount("all");
+   expect(screen.queryByText("Nessuna attività")).not.toBeInTheDocument();
+   fireEvent.pointerDown(screen.getByRole("button", { name: "Altre azioni" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+   expect(await screen.findByRole("menuitem", { name: "Esporta questa pagina in CSV (Excel)" })).toHaveAttribute("data-disabled");
+   expect(data.reads).not.toContain("tasks");
+  } finally { cleanup(); onlineManager.setOnline(true); window.PointerEvent = originalPointer; }
+ });
+ it("apre un collegamento autorizzato anche dalla giornata personale", async () => {
+  mount("myday", "/azienda/attivita?attivita=task-124");
+  expect(await screen.findByTestId("task-detail")).toHaveTextContent("Lavoro 124");
+ });
+ it("limita le righe montate, naviga e azzera la pagina dopo una ricerca", async () => {
+  mount(); await screen.findByRole("button", { name: "Lavoro 0" });
+  expect(screen.queryByRole("button", { name: "Lavoro 50" })).not.toBeInTheDocument();
+  expect(screen.getAllByTestId("drag-state")).toHaveLength(50);
+  expect(screen.getAllByTestId("drag-state").every(el => el.textContent === "disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Successive" }));
+  expect(await screen.findByRole("button", { name: "Lavoro 50" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Lavoro 0" })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByPlaceholderText(/Cerca/), { target: { value: "Lavoro 124" } });
+  await screen.findByRole("button", { name: "Lavoro 124" });
+  await waitFor(() => expect(screen.getAllByTestId("drag-state")).toHaveLength(1));
+  expect(screen.getByRole("button", { name: "Precedenti" })).toBeDisabled();
+ });
+ it("con 50.000 attività richiede una sola pagina server e monta solo 50 righe", async () => {
+  data.count = 50_000; mount();
+  await screen.findByRole("button", { name: "Lavoro 0" }, { timeout: 5000 });
+  expect(screen.getAllByTestId("drag-state")).toHaveLength(50);
+  expect(data.reads.filter(table => table === "tasks")).toHaveLength(1);
+  expect(data.reads.filter(table => table === "rpc-page")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Lavoro 49999" })).not.toBeInTheDocument();
+ });
+ it("seleziona soltanto la pagina corrente, conserva la selezione tornando indietro", async () => {
+  mount(); await screen.findByRole("button", { name: "Lavoro 0" });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona attività della pagina" }));
+  expect(screen.getByTestId("selection-count")).toHaveTextContent("50");
+  fireEvent.click(screen.getByRole("button", { name: "Successive" }));
+  await screen.findByRole("button", { name: "Lavoro 50" });
+  expect(screen.getByRole("checkbox", { name: "Seleziona attività della pagina" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Precedenti" }));
+  await screen.findByRole("button", { name: "Lavoro 0" });
+  expect(screen.getByRole("checkbox", { name: "Seleziona attività della pagina" })).toBeChecked();
+ });
+ it("nasconde il dettaglio in cache durante nuova verifica e dopo revoca del collegamento", async () => {
+  const {client} = mount("all", "/azienda/attivita?attivita=task-0");
+  expect(await screen.findByTestId("task-detail")).toHaveTextContent("Lavoro 0");
+  let finish!: (value:unknown)=>void;
+  data.holdLink = new Promise(resolve=>{finish=resolve});
+  let refetch!: Promise<unknown>;
+  act(()=>{ refetch = client.refetchQueries({queryKey:["tasks","unified-link"]}); });
+  await waitFor(()=>expect(screen.queryByTestId("task-detail")).not.toBeInTheDocument());
+  await act(async()=>{ finish({data:null,error:new Error("revoked")}); await refetch; });
+  expect(screen.queryByTestId("task-detail")).not.toBeInTheDocument();
+  data.holdLink = null; data.denyLink = true;
+  await act(async()=>{await client.refetchQueries({queryKey:["tasks","unified-link"]})});
+  expect(screen.queryByTestId("task-detail")).not.toBeInTheDocument();
+ });
+
+});

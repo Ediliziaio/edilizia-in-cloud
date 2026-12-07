@@ -16,6 +16,9 @@ export interface ToolCtx {
   /** Verified inbound message ID, used for business-operation idempotency. */
   requestId?: string;
   sourceMessageId?: string;
+  /** Durable whatsapp_operations.id, set by the server runner after claim.
+   * Never supplied by model arguments; distinct actions can share one source. */
+  actionId?: string;
   sentAt?: string;
   transcript?: string;
   /** Identità verificate e vincolate al riepilogo del rapportino. */

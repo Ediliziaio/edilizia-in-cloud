@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,8 @@ import {
   type FlowTemplate,
 } from "@/lib/flow-templates";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { OperationsCatalogSection } from "./OperationsCatalogSection";
+import { OPERATIONS_CATALOG, createOperationsPreset } from "@/lib/automations/operationsCatalog";
 
 interface Props {
   categoriaFiltro?: string | null;
@@ -31,7 +34,15 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
   const navigate = useNavigate();
   const routePrefix = useMarketingRoutePrefix();
   const companyId = useEffectiveCompanyId();
-  const { user } = useAuth();
+  const auth = useAuth();
+  const { user } = auth;
+  const permissions = usePermissions();
+  const canCreate = !!companyId && auth.effectiveCompany?.id === companyId && !!user?.id && !auth.isLoading
+    && !permissions.isLoading && !permissions.loadError && !!permissions.canViewMarketingAutomations
+    && !permissions.solaLettura && !auth.viewAsRole && !auth.viewAsUserId;
+  const authority = JSON.stringify([companyId, user?.id, auth.role, auth.viewAsRole, auth.viewAsUserId, permissions]);
+  const currentAuthority = useRef("");
+  useLayoutEffect(() => { currentAuthority.current = canCreate ? authority : ""; return () => { currentAuthority.current = ""; }; }, [canCreate, authority]);
   const queryClient = useQueryClient();
 
   const [activatingId, setActivatingId] = useState<string | null>(null);
@@ -49,6 +60,12 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
     return t.nome.toLowerCase().includes(q) || t.descrizione.toLowerCase().includes(q);
   });
 
+  const operationalEntries = companyId === PLATFORM_ADMIN_COMPANY_ID || (difficoltaFiltro && difficoltaFiltro !== "base") ? [] : OPERATIONS_CATALOG.filter(entry => {
+    if (categoriaFiltro && categoriaFiltro !== "tutte" && entry.category !== categoriaFiltro) return false;
+    const query = cerca.trim().toLocaleLowerCase("it-IT");
+    return !query || `${entry.title} ${entry.when} ${entry.proposes}`.toLocaleLowerCase("it-IT").includes(query);
+  });
+
   // Group by category for display
   const showCategories = !categoriaFiltro || categoriaFiltro === "tutte";
   const groups: { label: string; emoji: string; templates: FlowTemplate[] }[] = showCategories
@@ -63,9 +80,9 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
 
   // publish=true → "Attiva subito": il flusso nasce già PUBLISHED e operativo
   // (solo per template prontoAllUso, completi senza campi da scegliere).
-  const handleUseTemplate = async (template: FlowTemplate, publish = false) => {
-    if (!companyId || !user?.id) {
-      toast.error(tr("Devi essere autenticato per usare un template"));
+  const handleUseTemplate = async (template: FlowTemplate, publish = false, initialConfig: Record<string, unknown> = {}) => {
+    if (!canCreate || !companyId || !user?.id) {
+      toast.error(tr("Creazione non disponibile con le autorizzazioni attuali."));
       return;
     }
     if (!automationTemplateInScope(template, companyId === PLATFORM_ADMIN_COMPANY_ID)) {
@@ -73,12 +90,19 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
       return;
     }
 
+    if (Object.hasOwn(initialConfig, "operations_policy") && publish) {
+      toast.error(tr("Le automazioni operative si preparano prima come bozze disattivate."));
+      return;
+    }
     setActivatingId(template.id);
     // Tracciato fuori dal try: se gli insert di nodi/connessioni falliscono
     // DOPO la creazione del flow, il catch lo ripulisce — prima restava una
     // bozza fantasma vuota ("0 trigger · 0 step") nella lista.
     let createdFlowId: string | null = null;
+    const expectedAuthority = authority;
+    const assertCurrent = () => { if (currentAuthority.current !== expectedAuthority) throw new Error("Azienda o autorizzazioni cambiate: creazione interrotta."); };
     try {
+      assertCurrent();
       // 1. Create flow
       const { data: flow, error: flowErr } = await supabase
         .from("automation_flows")
@@ -91,7 +115,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
           // Prima la categoria del template non veniva salvata → tutti i
           // flussi finivano in "Generale" e il filtro categoria non li trovava.
           category: template.categoria || "generale",
-          config_json: { template_id: template.id, template_icona: template.icona },
+          config_json: { ...initialConfig, template_id: template.id, template_icona: template.icona },
         } as never)
         .select("id")
         .single();
@@ -100,6 +124,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
 
       const flowId = (flow as any).id as string;
       createdFlowId = flowId;
+      assertCurrent();
 
       // 2. Insert nodes
       const nodeInserts = template.nodes.map(n => ({
@@ -124,6 +149,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
         .insert(nodeInserts as never[]);
       if (nodesErr) throw nodesErr;
 
+      assertCurrent();
       // 3. Insert connections
       if (template.connections.length > 0) {
         const connInserts = template.connections.map(c => ({
@@ -141,12 +167,14 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
         if (connErr) throw connErr;
       }
 
+      assertCurrent();
       if (publish) {
         if (!template.prontoAllUso) throw new Error("Questo template richiede configurazione prima della pubblicazione");
         const { data: published, error: publishError } = await supabase.from("automation_flows")
           .update({ status: "published" }).eq("id", flowId).eq("company_id", companyId).eq("status", "draft").select("id").single();
         if (publishError || !published) throw publishError ?? new Error("Pubblicazione template non completata");
       }
+      assertCurrent();
       // Senza invalidation, tornando alla lista il nuovo flusso non appariva
       // per tutto lo staleTime (5 min) e i KPI restavano al conteggio vecchio.
       void queryClient.invalidateQueries({ queryKey: ["automation-flows"] });
@@ -165,7 +193,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
     } catch (err: any) {
       console.error("Errore attivazione template:", err);
       // Rollback best-effort della bozza orfana (nodi/connessioni inclusi).
-      if (createdFlowId) {
+      if (createdFlowId && currentAuthority.current === expectedAuthority) {
         try {
           // Creazione a metà: si toglie davvero (nodi e collegamenti vanno
           // via a cascata). Una DELETE semplice ora finirebbe nel cestino.
@@ -180,8 +208,19 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
     }
   };
 
+  const handleUseOperational = (id: string) => {
+    if (!canCreate || !user?.id || activatingId) return;
+    try {
+      const preset = createOperationsPreset(id, user.id);
+      void handleUseTemplate(preset.template, false, preset.initialConfig);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr("Bozza non disponibile."));
+    }
+  };
+
   return (
     <div className="space-y-6">
+      <OperationsCatalogSection entries={operationalEntries} busy={activatingId !== null || !canCreate} onChoose={handleUseOperational} />
       {/* Grouped grid */}
       {groups.map(group => (
         <div key={group.label || 'flat'} className="space-y-3">
@@ -234,7 +273,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                           size="sm"
                           className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
                           onClick={() => handleUseTemplate(template, true)}
-                          disabled={isActivating}
+                          disabled={isActivating || !canCreate}
                           title={tr("Completo così com'è: lo pubblica subito, operativo dal prossimo evento")}
                         >
                           {isActivating ? (
@@ -249,7 +288,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                         variant={template.prontoAllUso ? "outline" : "default"}
                         className="h-7 text-xs"
                         onClick={() => handleUseTemplate(template)}
-                        disabled={isActivating}
+                        disabled={isActivating || !canCreate}
                       >
                         {isActivating ? (
                           <><Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />{tr("Creazione...")}</>
@@ -266,7 +305,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
         </div>
       ))}
 
-      {filtered.length === 0 && (
+      {filtered.length === 0 && operationalEntries.length === 0 && (
         <div className="text-center py-12 text-muted-foreground text-sm">
           {tr("Nessun template trovato")}{cerca ? tr(" per \"{cerca}\"", { cerca: String(cerca ?? "") }) : ""}.
         </div>

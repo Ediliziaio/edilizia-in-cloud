@@ -1,0 +1,10 @@
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {existsSync} from 'node:fs';
+const {default:EmbeddedPostgres}=await import(pathToFileURL(resolve('work/commercial-access/postgres-tool/node_modules/embedded-postgres/dist/index.js')).href);
+const dir=resolve('work/operations-os360/security-pg/data');
+const pg=new EmbeddedPostgres({databaseDir:dir,user:'postgres',password:'isolated-os360-only',port:6547,persistent:true,createPostgresUser:false,postgresFlags:['-h','127.0.0.1','-c','unix_socket_directories=','-c','max_connections=15','-c','shared_buffers=16MB','-c','fsync=off'],onLog:()=>{},onError:console.error});
+if(!existsSync(resolve(dir,'PG_VERSION')))await pg.initialise();await pg.start();
+const c=pg.getPgClient('postgres','127.0.0.1');await c.connect();console.log((await c.query('select version()')).rows[0]);await c.end();
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,async()=>{await pg.stop();process.exit(0)});
+await new Promise(()=>{});

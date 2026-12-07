@@ -29,6 +29,13 @@ export async function processCampoOffline(item: SyncItem) {
     throw new SyncDeferredError(
       "Questa operazione appartiene a un altro utente o richiede verifica dell’autore",
     );
+  if (item.type === "fine_giornata_materiali") {
+    const { data: azienda, error } = await supabase.rpc("get_effective_company_id").setHeader("x-azienda-scheda",String(companyId));
+    if (error || azienda !== companyId) throw new SyncDeferredError("La risposta riprende nell’azienda della registrazione.");
+    const { inviaMaterialiFineGiornata } = await import("./fineGiornataServer");
+    await inviaMaterialiFineGiornata({rpc:(name,args)=>supabase.rpc(name as never,args as never).setHeader("x-azienda-scheda",String(companyId))}, payload, await syncOperationId(item));
+    return;
+  }
   if (isInvioTecnico(item.type)) {
     const { data: azienda, error } = await supabase.rpc("get_effective_company_id");
     if (error || !azienda || azienda !== companyId) {

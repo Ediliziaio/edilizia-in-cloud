@@ -11,6 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import { oggiRoma, useGiornataOperai, useOperai, useSquadre, chiaviOperai } from "@/hooks/useOperai";
 import type { WeatherDay } from "@/hooks/useWeatherForecast";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
@@ -140,19 +142,35 @@ function useCommesseDelGiorno(companyId: string | null, giorno: string, previste
 }
 
 export function useFasiCommesse(companyId: string | null, giorno: string, orderIds: string[]) {
+  const auth = useAuth();
+  const permissions = usePermissions();
   const chiave = [...orderIds].sort().join(",");
-  return useQuery({
-    queryKey: ["programmazione", "fasi", companyId, giorno, chiave],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("order_work_phases")
-        .select("id, order_id, name, status, start_date, end_date, position, percentuale, notes")
-        .eq("company_id", companyId!)
-        .in("order_id", orderIds)
-        .neq("status", "completata")
-        .order("position");
-      if (error) throw error;
-      return (data ?? []).map((f): FaseGiorno => ({
+  const enabled = !!companyId && !!auth.user?.id && auth.effectiveCompany?.id === companyId && !!permissions.canViewOrders && !permissions.isLoading && !permissions.loadError && orderIds.length > 0;
+  const query = useQuery({
+    queryKey: ["programmazione", "fasi", companyId, giorno, chiave, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions)],
+    queryFn: async ({ signal }) => {
+      signal.throwIfAborted();
+      type RigaFase = { id: string; order_id: string; name: string; status: string; start_date: string | null; end_date: string | null; position: number | null; percentuale: number | null; notes: string | null };
+      const righe: RigaFase[] = [];
+      const ids = [...new Set(orderIds)].sort();
+      // Pagine piccole e richieste sequenziali: il limite del server non deve
+      // trasformare un riepilogo parziale in un elenco apparentemente completo.
+      for (let i = 0; i < ids.length; i += 100) for (let offset = 0; ; offset += 200) {
+        signal.throwIfAborted();
+        const { data, error } = await supabase
+          .from("order_work_phases")
+          .select("id, order_id, name, status, start_date, end_date, position, percentuale, notes")
+          .eq("company_id", companyId!)
+          .in("order_id", ids.slice(i, i + 100))
+          .neq("status", "completata")
+          .order("position").order("id").range(offset, offset + 199)
+          .setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+        signal.throwIfAborted();
+        if (error) throw error;
+        righe.push(...(data ?? []));
+        if (!data || data.length < 200) break;
+      }
+      return righe.sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.id.localeCompare(b.id)).map((f): FaseGiorno => ({
         id: f.id,
         orderId: f.order_id,
         nome: f.name,
@@ -164,26 +182,37 @@ export function useFasiCommesse(companyId: string | null, giorno: string, orderI
         note: f.notes,
       }));
     },
-    enabled: !!companyId && orderIds.length > 0,
-    staleTime: 60_000,
+    enabled,
+    staleTime: 0, gcTime: 0, retry: false, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
+  return { ...query,
+    data: enabled && !query.isFetching && !query.isError ? query.data : undefined,
+    refetch: async () => { if (enabled && !query.isFetching) return query.refetch(); },
+  };
 }
 
 export function useFasiAssistenze(companyId: string | null, giorno: string, ticketIds: string[], abilitato: boolean) {
+  const auth = useAuth();
+  const permissions = usePermissions();
   const chiave = [...ticketIds].sort().join(",");
-  return useQuery({
-    queryKey: ["programmazione", "fasi-assistenza", companyId, giorno, chiave],
-    enabled: !!companyId && abilitato && ticketIds.length > 0,
-    queryFn: async () => {
+  const enabled = !!companyId && !!auth.user?.id && auth.effectiveCompany?.id === companyId && !!permissions.canViewOrders && !!permissions.canViewTickets && !permissions.isLoading && !permissions.loadError && abilitato && ticketIds.length > 0;
+  const query = useQuery({
+    queryKey: ["programmazione", "fasi-assistenza", companyId, giorno, chiave, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions)],
+    enabled,
+    queryFn: async ({ signal }) => {
+      signal.throwIfAborted();
       // I tipi del database saranno rigenerati dopo la migrazione.
       const db = supabase as any;
-      const disponibilita = await db.rpc("programmazione_fasi_servizio_disponibili");
+      const disponibilita = await db.rpc("programmazione_fasi_servizio_disponibili").setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+      signal.throwIfAborted();
       if (disponibilita.error || disponibilita.data !== true) throw disponibilita.error ?? new Error("Il servizio lavorazioni non è aggiornato.");
       type Riga = { id: string; nome: string; stato: string; dal: string | null; al: string | null; posizione: number; ticket_id?: string; impianto_id?: string };
       const tutteLePagine = async <T,>(tabella: string, campi: string, campo: string, ids: string[]) => {
         const righe: T[] = [];
         for (let i = 0; i < ids.length; i += 100) for (let offset = 0; ; offset += 200) {
-          const { data, error } = await db.from(tabella).select(campi).eq("company_id", companyId).in(campo, ids.slice(i, i + 100)).order("id").range(offset, offset + 199);
+          signal.throwIfAborted();
+          const { data, error } = await db.from(tabella).select(campi).eq("company_id", companyId).in(campo, ids.slice(i, i + 100)).order("id").range(offset, offset + 199).setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+          signal.throwIfAborted();
           if (error) throw error;
           righe.push(...(data ?? []));
           if (!data || data.length < 200) break;
@@ -198,10 +227,15 @@ export function useFasiAssistenze(companyId: string | null, giorno: string, tick
       const manutenzioni = impianti.length ? await tutteLePagine<Riga>("manutenzione_lavorazioni", "id,impianto_id,nome,stato,dal,al,posizione", "impianto_id", impianti) : [];
       const ordine = (a: Riga, b: Riga) => a.posizione - b.posizione || a.id.localeCompare(b.id);
       const mappa = (f: Riga, ticketId: string): FaseGiorno & { ticketId: string } => ({ id: f.id, orderId: ticketId, ticketId, nome: f.nome, stato: f.stato, attivaOggi: !!f.dal && f.dal <= giorno && (f.al ?? f.dal) >= giorno, percentuale: f.stato === "completata" ? 100 : 0, dal: f.dal, al: f.al, note: null });
+      signal.throwIfAborted();
       return [...assistenze.sort(ordine).map((f: Riga) => mappa(f, f.ticket_id!)), ...tickets.flatMap((t: { id: string; impianto_id: string | null }) => manutenzioni.filter((f: Riga) => !!t.impianto_id && f.impianto_id === t.impianto_id).sort(ordine).map((f: Riga) => mappa(f, t.id)))];
     },
-    staleTime: 30_000,
+    staleTime: 0, gcTime: 0, retry: false, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
+  return { ...query,
+    data: enabled && !query.isFetching && !query.isError ? query.data : undefined,
+    refetch: async () => { if (enabled && !query.isFetching) return query.refetch(); },
+  };
 }
 
 export interface UscitaGrezza extends Omit<UscitaGiorno, "persone"> {
@@ -434,33 +468,51 @@ export function usePuntiCommesse(companyId: string | null, ids: string[]) {
   });
 }
 
-/** Ricerca commesse da aggiungere alla giornata. */
-export function useCercaCommesse(testo: string) {
+/** Piccola pagina con una riga sentinella, senza conteggio totale costoso. */
+export const CERCA_COMMESSE_PER_PAGINA = 12;
+
+/** Ricerca commesse autorizzate da aggiungere alla giornata. */
+export function useCercaCommesse(testo: string, { enabled: requested = true, pagina = 0, stato = "aperti", recenti = false }: {
+  enabled?: boolean;
+  pagina?: number;
+  stato?: "aperti" | "tutti";
+  recenti?: boolean;
+} = {}) {
   const companyId = useEffectiveCompanyId();
-  const q = testo.trim().replace(/[%,()]/g, " ");
-  return useQuery({
-    queryKey: ["programmazione", "cerca", companyId, q],
-    queryFn: async () => {
-      // Il nome del cliente sta sul profilo collegato, non più su `client_name`:
-      // prima si cercano i clienti che somigliano, poi le commesse loro.
-      let clienti: string[] = [];
-      if (q) {
-        const { data: p } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("company_id", companyId!)
-          .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,business_name.ilike.%${q}%`)
-          .limit(30);
-        clienti = (p ?? []).map((x) => (x as { id: string }).id);
-      }
-      let query = supabase
-        .from("orders")
-        .select(SELECT_COMMESSA)
+  const auth = useAuth();
+  const permissions = usePermissions();
+  const enabled = requested && !!companyId && !!auth.user?.id && auth.effectiveCompany?.id === companyId && !!permissions.canViewOrders && !permissions.isLoading && !permissions.loadError;
+  const q = testo.trim().replace(/[%,()"\\]/g, " ").trim();
+  const paginaSicura = Number.isSafeInteger(pagina) && pagina >= 0 && Number.isSafeInteger(pagina * CERCA_COMMESSE_PER_PAGINA + CERCA_COMMESSE_PER_PAGINA) ? pagina : 0;
+  const statoSicuro = stato === "tutti" ? "tutti" : "aperti";
+  // Trenta date civili italiane, incluso oggi. Il limite viene convertito in UTC
+  // usando l'offset di Roma di quella data, quindi anche al cambio ora legale.
+  const primoGiorno = recenti ? spostaGiorno(oggiRoma(), -29) : null;
+  const zeroUtc = primoGiorno ? `${primoGiorno}T00:00:00.000Z` : null;
+  const oraRoma = zeroUtc ? giornoOraRoma(zeroUtc).ora.split(":").map(Number) : null;
+  const sogliaRecenti = zeroUtc && oraRoma ? new Date(new Date(zeroUtc).getTime() - (oraRoma[0] * 60 + oraRoma[1]) * 60_000).toISOString() : null;
+  const cercaCliente = !!q && !!permissions.canViewCustomers;
+  const queryResult = useQuery({
+    queryKey: ["programmazione", "cerca", companyId, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions), q, paginaSicura, statoSicuro, sogliaRecenti],
+    queryFn: async ({ signal }) => {
+      signal.throwIfAborted();
+      // Stessa tecnica di embed vuoto dell'elenco Commesse: il filtro cliente
+      // resta sul server, senza lookup troncati o lunghe liste UUID nell'URL.
+      // L'embed cliente esposto nella riga non viene limitato da questo filtro.
+      const campi = cercaCliente ? `${SELECT_COMMESSA},cliente_cerca:profiles!orders_customer_id_fkey()` : SELECT_COMMESSA;
+      let query = supabase.from("orders")
+        .select(campi)
         .eq("company_id", companyId!)
         .is("deleted_at", null)
-        .neq("status", "completato")
-        .order("created_at", { ascending: false })
-        .limit(12);
+        .order("created_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false })
+        .range(paginaSicura * CERCA_COMMESSE_PER_PAGINA, paginaSicura * CERCA_COMMESSE_PER_PAGINA + CERCA_COMMESSE_PER_PAGINA)
+        .setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+      if (sogliaRecenti) query = query.gte("created_at", sogliaRecenti);
+      if (cercaCliente) query = query
+        .eq("cliente_cerca.company_id", companyId!)
+        .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,business_name.ilike.%${q}%`, { referencedTable: "cliente_cerca" });
+      const aperti = "or(status.is.null,status.neq.completato)";
       if (q) {
         const pezzi = [
           `order_code.ilike.%${q}%`,
@@ -469,17 +521,31 @@ export function useCercaCommesse(testo: string) {
           `work_address.ilike.%${q}%`,
           `indirizzo_lavori.ilike.%${q}%`,
           `description.ilike.%${q}%`,
-          ...(clienti.length ? [`customer_id.in.(${clienti.join(",")})`] : []),
+          ...(cercaCliente ? ["cliente_cerca.not.is.null"] : []),
         ];
-        query = query.or(pezzi.join(","));
-      }
+        // Un solo OR della risorsa principale: ricerca e stato devono essere AND.
+        query = query.or(statoSicuro === "aperti" ? `and(${aperti},or(${pezzi.join(",")}))` : pezzi.join(","));
+      } else if (statoSicuro === "aperti") query = query.or("status.is.null,status.neq.completato");
       const { data, error } = await query;
+      signal.throwIfAborted();
       if (error) throw error;
-      return ((data ?? []) as RigaCommessa[]).map(commessaDaRiga);
+      const righe = (data ?? []) as unknown as RigaCommessa[];
+      return { righe: righe.slice(0, CERCA_COMMESSE_PER_PAGINA).map(commessaDaRiga), hasNext: righe.length > CERCA_COMMESSE_PER_PAGINA };
     },
-    enabled: !!companyId,
-    staleTime: 30_000,
+    enabled,
+    staleTime: 0, gcTime: 0, retry: false, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
+  const confermato = enabled && queryResult.isSuccess && !queryResult.isFetching && !queryResult.isError && !queryResult.isPlaceholderData;
+  return { ...queryResult,
+    data: confermato ? queryResult.data?.righe : undefined,
+    hasNext: confermato && queryResult.data?.hasNext === true,
+    refetch: async () => {
+      if (enabled && !queryResult.isFetching) {
+        const esito = await queryResult.refetch();
+        return { ...esito, data: !esito.isError && !esito.isFetching ? esito.data?.righe : undefined };
+      }
+    },
+  };
 }
 
 export interface GiornataServer {
@@ -942,25 +1008,51 @@ export function chiaveMeteo(p: Punto): string {
 
 
 /**
- * Più giorni insieme (vista settimana): dal database se c'è, altrimenti dal
- * browser. Un giorno mai preparato è null.
+ * The week only presents current, authorized native snapshots. Browser drafts
+ * predate actor attribution and cannot certify a programme for another view.
  */
 export function useGiornatePreparate(companyId: string | null, giorni: string[], nelDatabase: boolean) {
+  const auth = useAuth();
+  const permissions = usePermissions();
+  const identityPending = !auth.user?.id || !companyId || permissions.isLoading;
+  const allowed = !!companyId && auth.effectiveCompany?.id === companyId && !!permissions.canViewOrders;
+  const nativeAvailable = nelDatabase && !programmazioneAssente();
+  const enabled = !identityPending && !permissions.loadError && allowed && nativeAvailable;
+  const authority = [auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions)];
   const r = useQueries({
     queries: giorni.map((g) => ({
-      queryKey: ["programmazione", "preparata", companyId, g, nelDatabase],
-      enabled: !!companyId,
-      staleTime: 15_000,
-      queryFn: async (): Promise<(Giornata & { versione?: number }) | null> => {
-        if (nelDatabase && !programmazioneAssente()) {
-          const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: g });
-          if (error) throw error;
-          if ((data as GiornataServer)?.esiste) return { giorno: g, interventi: (data as GiornataServer).interventi, parziale: (data as GiornataServer).completa === false, versione: (data as GiornataServer).versione };
-          return null;
-        }
-        return leggiBozza(companyId, g);
+      queryKey: ["programmazione", "preparata", companyId, g, nelDatabase, ...authority],
+      enabled,
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      refetchOnMount: "always" as const,
+      refetchOnWindowFocus: "always" as const,
+      refetchInterval: 60_000,
+      refetchIntervalInBackground: false,
+      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<(Giornata & { versione?: number }) | null> => {
+        signal.throwIfAborted();
+        const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: g })
+          .setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+        signal.throwIfAborted();
+        if (error) throw error;
+        const snapshot = data as GiornataServer | null;
+        if (!snapshot || typeof snapshot.esiste !== "boolean") throw new Error("Il programma della giornata non è verificabile. Riprova.");
+        if (!snapshot.esiste) return null;
+        if (!Array.isArray(snapshot.interventi) || !Number.isSafeInteger(snapshot.versione) || snapshot.versione < 0)
+          throw new Error("Il programma della giornata non è verificabile. Riprova.");
+        return { giorno: g, interventi: snapshot.interventi, parziale: snapshot.completa === false, versione: snapshot.versione };
       },
     })),
   });
-  return giorni.map((g, k) => ({ giorno: g, giornata: r[k]?.data ?? null, caricamento: !!r[k]?.isLoading, errore: r[k]?.error ?? null, versione: r[k]?.data?.versione ?? 0 }));
+  const scopeError = identityPending ? null : !allowed || permissions.loadError
+    ? new Error("Non puoi consultare il programma di questa azienda.")
+    : !nativeAvailable ? new Error("Per verificare la settimana è necessario il database della programmazione. Le bozze del browser non vengono usate.") : null;
+  return giorni.map((g, k) => {
+    const query = r[k];
+    const confirmed = enabled && !query?.isFetching && !query?.isError && query?.isSuccess;
+    const data = confirmed ? query.data : null;
+    return { giorno: g, giornata: data ?? null, caricamento: !!identityPending || enabled && !!query?.isFetching,
+      errore: scopeError ?? query?.error ?? null, versione: data?.versione ?? 0 };
+  });
 }

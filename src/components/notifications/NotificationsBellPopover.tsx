@@ -26,6 +26,7 @@ const typeConfig: Record<string, { icon: typeof Bell; bg: string; fg: string }> 
   task_assigned: { icon: CheckSquare, bg: "bg-purple-50 ring-purple-200", fg: "text-purple-600" },
   task_due: { icon: CheckSquare, bg: "bg-purple-50 ring-purple-200", fg: "text-purple-600" },
   installment_due: { icon: Banknote, bg: "bg-emerald-50 ring-emerald-200", fg: "text-emerald-600" },
+  operations_approval_turn: { icon: CheckSquare, bg: "bg-orange-50 ring-orange-200", fg: "text-orange-600" },
   quote_approval_requested: { icon: Percent, bg: "bg-orange-50 ring-orange-200", fg: "text-orange-600" },
   quote_approval_approved: { icon: Percent, bg: "bg-emerald-50 ring-emerald-200", fg: "text-emerald-600" },
   quote_approval_rejected: { icon: Percent, bg: "bg-rose-50 ring-rose-200", fg: "text-rose-600" },

@@ -7,7 +7,7 @@ const rpc = vi.hoisted(() => vi.fn());
 const inviaDocumento = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/ddt/documentiPersistenti", () => ({ inviaDocumentoPersistente: inviaDocumento }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  rpc,
+  rpc:(...args:unknown[])=>{const q=rpc(...args);if(q&&typeof q==="object")q.setHeader=()=>q;return q;},
   auth: { getSession: async () => ({ data: { session: { user: { id: state.owner } } }, error: null as null }) },
   from: () => { const q = { insert: (p: unknown) => { state.insert(p); return Promise.resolve({ error: state.error }); }, upsert: async (p: unknown) => { state.upsert(p); return { error: state.error }; }, update: (p: unknown) => { state.update(p); return q; }, select: (p: string) => { state.select(p); return q; }, eq: (...p: unknown[]) => { state.filters(...p); return q; }, maybeSingle: async () => ({ data: state.existing, error: null as null }) }; return q; },
   storage: { from: () => ({ upload: state.upload, download: state.download }) },
@@ -16,6 +16,15 @@ const id = "11111111-1111-4111-a111-111111111111";
 const item = (patch: Partial<SyncItem> = {}): SyncItem => ({ id, operationId: id, type: "timbratura", payload: { user_id: "u", company_id: "c", order_id: "o", tipo: "entrata" }, createdAt: 0, updatedAt: 0, retryCount: 0, status: "pending", ...patch });
 beforeEach(() => { vi.clearAllMocks(); state.owner = "u"; state.error = null; state.existing = null; state.upload.mockResolvedValue({ error: null }); state.download.mockResolvedValue({ data: new BlobNode(["foto"]), error: null }); });
 describe("Sincronizzazione con API simulate", () => {
+  it("fine giornata riusa la coda e il request ID; conferma solo ricevuta esatta",async()=>{
+    const payload={company_id:"c",user_id:"u",order_id:"o",giorno:"2026-12-04",squadra_id:null,stato:"nessuna_necessita_dichiarata",expected_revision:0};
+    rpc.mockImplementation(async(name:string)=>name==="get_effective_company_id"?{data:"c",error:null}:{data:{...payload,request_id:id,revision:1},error:null});
+    await expect(processCampoOffline(item({type:"fine_giornata_materiali",payload}))).resolves.toBeUndefined();
+    expect(rpc).toHaveBeenCalledWith("campo_fine_giornata_materiali_salva",expect.objectContaining({p_request_id:id,p_expected_revision:0,p_company:"c"}));expect(state.insert).not.toHaveBeenCalled();
+  });
+  it("fine giornata non trasferisce una risposta a un’altra azienda corrente",async()=>{
+    rpc.mockResolvedValue({data:"other",error:null});await expect(processCampoOffline(item({type:"fine_giornata_materiali",payload:{company_id:"c",user_id:"u"}}))).rejects.toBeInstanceOf(SyncDeferredError);expect(rpc).toHaveBeenCalledTimes(1);
+  });
   // Piano campo completo 1.7 (26/11/2026): la spesa fatta senza rete.
   const spesa = { company_id: "c", user_id: "u", riga: { id, company_id: "c", user_id: "u", order_id: null as string | null, tipo: "carburante", importo: 55.5, descrizione: null as string | null, pagata_con: "soldi_miei", giorno: "2026-11-26" },
     foto: { path: `c/u/${id}-s.jpg`, blob: new BlobNode(["s"]) as unknown as Blob, contentType: "image/jpeg" } };
