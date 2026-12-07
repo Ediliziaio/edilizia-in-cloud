@@ -115,3 +115,15 @@ Today: 27 cases described, 3 configurable presets, and only "fase completata" pr
 | On request | 6 | Ordered migrations, replay, release PR |
 
 At every checkpoint: increment document (`INCREMENTO_2x.md`), updated backlog, local commit.
+
+## Phase 0 status (7/12/2026, evening)
+
+| Point | Status |
+| --- | --- |
+| 1. Full build | ✅ exit 0, 0 errors (`work/operations-os360/allineamento-build.log`) |
+| 2. Regia dates | ✅ the seed refreshes the demo dates (`4656e87fa`); `test-regia-native` green |
+| 3. Document bin | ✅ isolated Postgres on 6547 started only for the test: 19/19 |
+| 4a. `amministratoreDiQualeAzienda` | ✅ PR #320 (`fix/order-items-amministratore-di-quale-azienda`). Reading and insert/RETURNING identical for 8 profiles; Auto-fix on, **merge to be done by hand** (the automatic merge was refused by the safety check: it changes production rules) |
+| 4b. `whatsappAssistenteDemo` | ⏸ cause: the test's simulated AI doesn't answer the new bill-reading call (`media.ts`, `letto` undefined). Another terminal is working on the WhatsApp bot right now: left to them |
+| 5. PR #319 | ⏳ CI queued on GitHub; requires #320 green first (shared `Critical tests`) |
+| 6. Bill migration drift | ⏳ to do |
