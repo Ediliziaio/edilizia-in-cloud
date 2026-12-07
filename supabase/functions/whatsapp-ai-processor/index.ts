@@ -54,7 +54,7 @@ import {
   vietatiPer,
 } from "../_shared/agenteOperativoConfig.ts";
 import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
-import { adessoPerIlPrompt, formatoWhatsApp } from "../_shared/formatoWhatsApp.ts";
+import { adessoPerIlPrompt, formatoWhatsApp, prossimiGiorniPerIlPrompt } from "../_shared/formatoWhatsApp.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { serveLeggereIDati } from "./datiObbligatori.ts";
 import { eViaLibera, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
@@ -1363,7 +1363,7 @@ Deno.serve(async (req) => {
     // Keep current time and triage out of the reusable instruction prefix.
     const stablePrompt = `${basePrompt}\n\n${buildOperationalSystemPrompt(operationalSettings)}` + WA_SECURITY_GUARD
       + (ponte ? WHATSAPP_SILVIO_REPLY_STYLE + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES : "");
-    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
+    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
       (istruzioni ? `\n\n${istruzioni}` : "") +
       (ponte ? `\n\n${ponte.promptExtra()}` : "") +
       (piano.approfondito

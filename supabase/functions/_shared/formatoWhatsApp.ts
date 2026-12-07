@@ -44,3 +44,21 @@ export function adessoPerIlPrompt(adesso: Date): string {
   }).format(adesso);
   return `OGGI: ${giorno}, ore ${ora} (ora italiana).`;
 }
+
+/**
+ * I prossimi giorni già calcolati (07/12/2026): «entro venerdì» detto lunedì 7/12
+ * è diventato «venerdì 12 dicembre», che era sabato. Il modello sbaglia i conti
+ * del calendario: glieli diamo fatti, con la data da usare negli strumenti.
+ */
+export function prossimiGiorniPerIlPrompt(adesso: Date, giorni = 14): string {
+  // Si parte dal mezzogiorno di oggi in Italia: niente giorni saltati col cambio d'ora.
+  const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(adesso);
+  const settimana = new Intl.DateTimeFormat("it-IT", { timeZone: "UTC", weekday: "short" });
+  const righe: string[] = [];
+  for (let i = 0; i <= giorni; i++) {
+    const d = new Date(Date.parse(`${oggi}T12:00:00Z`) + i * 86_400_000);
+    const data = d.toISOString().slice(0, 10);
+    righe.push(`${i === 0 ? "oggi " : i === 1 ? "domani " : ""}${settimana.format(d)} ${d.getUTCDate()}/${d.getUTCMonth() + 1} = ${data}`);
+  }
+  return `CALENDARIO (usa queste date, non calcolarle tu; «venerdì» = il primo venerdì dell'elenco): ${righe.join("; ")}.`;
+}
