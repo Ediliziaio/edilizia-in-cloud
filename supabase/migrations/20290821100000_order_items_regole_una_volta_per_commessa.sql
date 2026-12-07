@@ -41,6 +41,12 @@
 -- Restano come prima le restrittive di scrittura (commercial_ancestor_insert,
 -- _update, _delete): toccano poche righe alla volta.
 
+-- 07/12/2026: `begin;`/`commit;` espliciti. `apply_migration` avvolge da sé il
+-- file in una transazione, ma il deploy delle migrazioni dei rami di anteprima
+-- no: lì `lock table` qui sotto rispondeva «LOCK TABLE can only be used in
+-- transaction blocks» (25P01) e il controllo Supabase Preview si è fermato.
+-- Senza transazione anche i `set local` non varrebbero niente.
+begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
@@ -192,3 +198,5 @@ create policy order_items_lettura_authenticated on public.order_items
     or public.user_can_read_accountant_company(public.get_order_company_id(order_id))
     or (public.is_warehouse_user() and destination_warehouse_id = any (public.get_my_warehouse_ids()))
   );
+
+commit;
