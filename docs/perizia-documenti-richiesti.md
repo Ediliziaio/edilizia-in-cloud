@@ -100,11 +100,11 @@ la forma giuridica la mette il legale.
 
 | Richiesta | Stato | Dove |
 |---|---|---|
-| Descrizione funzionale e architettura | ✅ **fatto** | `ARCHITECTURE.md` (514 righe), `README.md` |
+| Descrizione funzionale e architettura | ✅ **fatto** | `docs/perizia/descrizione-funzionale-e-architettura.md` (per il perito), `ARCHITECTURE.md` (516 righe) e `README.md` (per chi ci lavora) |
 | Versione attuale e stato di sviluppo | ✅ **fatto** | `2026.1.0`; stato misurato in `docs/perizia/sforzo-di-sviluppo.md` |
 | Roadmap | **manca** | la scrivi tu: 12–24 mesi, poche righe per modulo |
 | Codice sorgente o attestazione che esiste ed è completo | ✅ **fatto e dimostrabile** | archivio + manifesto SHA-256 + `INSTALLATION.md` provato |
-| Manuali, test, ambienti di installazione | ✅ **in gran parte** | `INSTALLATION.md`, `DEPLOYMENT.md`, `SECURITY.md`, 609.396 righe di test |
+| Manuali, test, ambienti di installazione | ✅ **in gran parte** | `INSTALLATION.md`, `DEPLOYMENT.md`, `SECURITY.md`, 548.231 righe di test in 4.927 file (misurate su `origin/main` il 07/12/2026) |
 
 Questo punto è **il più forte del fascicolo**, e vale la pena dirlo al
 commercialista: non c'è solo il codice, c'è la prova che si installa da zero.
