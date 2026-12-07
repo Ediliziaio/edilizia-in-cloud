@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FattureCommessaCard } from '@/components/orders/FattureCommessaCard';
 import { setupRadixMenus, scegliNelMenu } from '@/test/helpers/radixMenus';
 import type { FatturaCommessa } from '@/lib/orders/fattureCommessa';
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 setupRadixMenus();
 const retry=vi.fn(), download=vi.fn();
 const doc=(changes:Partial<FatturaCommessa>={}):FatturaCommessa=>({id:'f1',numero:'FT-1',data_emissione:'2026-11-17',stato:'pagata',tipo:'fattura',totale_documento:122,totale_da_pagare:122,importo_pagato:122,importo_associato:null,...changes});

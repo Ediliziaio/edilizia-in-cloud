@@ -71861,5 +71861,8 @@ const dizionario: Dizionario = {
   "Data fattura": "تاريخ الفاتورة",
   "N. fattura": "رقم الفاتورة",
   "da pagare {importo}": "للدفع {importo}",
+  "Come mostrare rate e fatture": "طريقة عرض الأقساط والفواتير",
+  "Rata senza fattura": "قسط بلا فاتورة",
+  "Incassi, date e fattura di questa voce.": "التحصيلات والتواريخ وفاتورة هذا البند.",
 };
 export default dizionario;

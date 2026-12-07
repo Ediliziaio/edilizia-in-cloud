@@ -71863,5 +71863,8 @@ const dizionario: Dizionario = {
   "Data fattura": "Rechnungsdatum",
   "N. fattura": "Rechnungsnr.",
   "da pagare {importo}": "offen {importo}",
+  "Come mostrare rate e fatture": "Ansicht für Raten und Rechnungen",
+  "Rata senza fattura": "Rate ohne Rechnung",
+  "Incassi, date e fattura di questa voce.": "Zahlungseingänge, Daten und Rechnung dieses Postens.",
 };
 export default dizionario;

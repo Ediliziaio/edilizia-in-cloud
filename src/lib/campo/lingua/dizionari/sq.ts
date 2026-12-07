@@ -72171,5 +72171,8 @@ const dizionario: Dizionario = {
   "Data fattura": "Data e faturës",
   "N. fattura": "Nr. i faturës",
   "da pagare {importo}": "për t'u paguar {importo}",
+  "Come mostrare rate e fatture": "Si të shfaqen këstet dhe faturat",
+  "Rata senza fattura": "Këst pa faturë",
+  "Incassi, date e fattura di questa voce.": "Arkëtimet, datat dhe fatura e këtij zëri.",
 };
 export default dizionario;

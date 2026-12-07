@@ -72191,5 +72191,8 @@ const dizionario: Dizionario = {
   "Data fattura": "Data facturii",
   "N. fattura": "Nr. factură",
   "da pagare {importo}": "de plătit {importo}",
+  "Come mostrare rate e fatture": "Cum se afișează ratele și facturile",
+  "Rata senza fattura": "Rată fără factură",
+  "Incassi, date e fattura di questa voce.": "Încasări, date și factura acestei poziții.",
 };
 export default dizionario;

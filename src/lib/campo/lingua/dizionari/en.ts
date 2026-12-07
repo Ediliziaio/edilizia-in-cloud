@@ -71863,5 +71863,8 @@ const dizionario: Dizionario = {
   "Data fattura": "Invoice date",
   "N. fattura": "Invoice no.",
   "da pagare {importo}": "to pay {importo}",
+  "Come mostrare rate e fatture": "How to show instalments and invoices",
+  "Rata senza fattura": "Instalment without invoice",
+  "Incassi, date e fattura di questa voce.": "Payments received, dates and invoice for this item.",
 };
 export default dizionario;

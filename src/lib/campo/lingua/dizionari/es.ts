@@ -71862,5 +71862,8 @@ const dizionario: Dizionario = {
   "Data fattura": "Fecha de factura",
   "N. fattura": "N.º de factura",
   "da pagare {importo}": "por pagar {importo}",
+  "Come mostrare rate e fatture": "Cómo mostrar cuotas y facturas",
+  "Rata senza fattura": "Cuota sin factura",
+  "Incassi, date e fattura di questa voce.": "Cobros, fechas y factura de esta partida.",
 };
 export default dizionario;
