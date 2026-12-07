@@ -1411,6 +1411,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                       ) : (
                         "—"
                       )}
+                      {commessaIdDi(ddt) && ddt.orders?.deleted_at && (
+                        <span className="ml-1 text-[10px] text-amber-700">{t("nel cestino")}</span>
+                      )}
                     </td>
                     <td className="p-3 text-xs">
                       {ddt.corriere ? (

@@ -183,6 +183,9 @@ export function DDTRigheCard({
   const daScegliere = righe.filter((r) => !r.purchase_order_item_id && r.abbinamento !== "manuale").length;
 
   const [inModifica, setInModifica] = useState<string | null>(null);
+  const avvisiAI = aiAvvisi ?? [];
+  const mancantiAI = avvisiAI.filter((a) => /\smancant[ei]$/i.test(a.trim()));
+  const altriAvvisiAI = mancantiAI.length > 1 ? avvisiAI.filter((a) => !mancantiAI.includes(a)) : avvisiAI;
   // Sul telefono la tabella si stringe solo quando nessuna riga è in modifica.
   const stretta = inModifica === null;
   const [bozza, setBozza] = useState<Bozza>(BOZZA_VUOTA);
@@ -584,9 +587,21 @@ export function DDTRigheCard({
           </p>
         )}
 
-        {aiAvvisi && aiAvvisi.length > 0 && (
+        {/* Le voci «… mancante/i» della lettura (13 sulla stessa bolla, 07/12/2026) erano una colonna
+            arancione lunga mezza pagina: stanno in un paragrafo solo, tutte in vista. Gli altri avvisi
+            restano uno per riga. */}
+        {mancantiAI.length > 1 && (
+          <p className="flex items-start gap-1 text-[11px] text-amber-700">
+            <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+            <span>
+              {t("Non letti sulla bolla ({n}):", { n: mancantiAI.length })}{" "}
+              {mancantiAI.map((a) => a.replace(/\s+mancant[ei]$/i, "")).join(" · ")}
+            </span>
+          </p>
+        )}
+        {altriAvvisiAI.length > 0 && (
           <ul className="space-y-0.5 text-[11px] text-amber-700">
-            {aiAvvisi.map((a) => (
+            {altriAvvisiAI.map((a) => (
               <li key={a} className="flex items-start gap-1">
                 <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
                 {a}

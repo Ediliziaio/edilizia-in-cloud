@@ -290,6 +290,11 @@ export function CollegamentiDDTCard({
                       <Link to={`/azienda/ordini/${c.id}`} className="font-medium text-primary hover:underline">
                         {c.codice || t("Commessa")}
                       </Link>
+                      {c.principale && ddt.orders?.deleted_at && (
+                        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-800">
+                          {t("nel cestino")}
+                        </Badge>
+                      )}
                       {commesse.length > 1 && (
                         <span className="text-xs text-muted-foreground">
                           {c.principale ? t("della bolla") : ""}
