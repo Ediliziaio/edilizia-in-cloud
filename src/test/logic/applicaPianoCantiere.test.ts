@@ -60,3 +60,12 @@ describe("le sottofasi seguono la loro fase (giorni lavorativi)", () => {
     ], cal)).toEqual([]);
   });
 });
+
+describe("la funzione del bot usa solo nomi stabili del database", () => {
+  it("l'ultima versione non richiama funzioni dal nome generato (commercial_*_rpc_<numero>)", () => {
+    const sql = readFileSync("supabase/migrations/20290818120000_bot_applica_piano_senza_funzione_interna.sql", "utf8");
+    const corpo = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION"));
+    expect(corpo).not.toMatch(/commercial_[a-z_]*rpc_\d+/);
+    expect(corpo).toMatch(/costo_orario_calcolato/);
+  });
+});
