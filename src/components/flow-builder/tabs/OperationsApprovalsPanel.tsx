@@ -12,7 +12,8 @@ type Props = { companyId: string; actorId: string; flowId: string };
 type RpcResult = { data: unknown; error: unknown };
 type RpcBuilder = PromiseLike<RpcResult> & { setHeader: (name: string, value: string) => RpcBuilder; abortSignal: (signal: AbortSignal) => RpcBuilder };
 // These RPCs are local candidates until their native SQL contract is installed.
-const rpc = supabase.rpc.bind(supabase) as unknown as (name: string, args: Record<string, unknown>) => RpcBuilder;
+// Resolved at call time: binding at import breaks any module that only mocks part of the client.
+const rpc = ((name: string, args: Record<string, unknown>) => (supabase.rpc as unknown as (n: string, a: Record<string, unknown>) => RpcBuilder).call(supabase, name, args)) as (name: string, args: Record<string, unknown>) => RpcBuilder;
 const STATES: Record<string, string> = { pending: "Da confermare", approved: "Confermata · in attesa di esecuzione", rejected: "Rifiutata", invalid: "Non più valida", claimed: "Esito da verificare · non ripetere", applied: "Eseguita", failed: "Non completata · verifica necessaria", expired: "Scaduta" };
 
 function verifiedApprovals(data: unknown): Approval[] {
