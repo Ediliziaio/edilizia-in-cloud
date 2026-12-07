@@ -494,7 +494,8 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         {vista === "voci" && <>
           <section className="generale-indicators" aria-label={tr("Indicatori del piano economico")}>
             <Numero
-              etichetta={tr("Ricavi stimati")}
+              // Come nella testata della pagina (07/12/2026): «Incassi stimati» per chi vende le unità.
+              etichetta={g.modello === "appalto" ? tr("Ricavi stimati") : tr("Incassi stimati")}
               valore={riepilogo.permessi.importi ? euro(piano.confronto.totali.ricavi.stima) : tr("Riservato")}
               nota={riepilogo.permessi.importi ? tr("Previsto {importo}", { importo: euro(piano.confronto.totali.ricavi.previsto) }) : undefined}
             />

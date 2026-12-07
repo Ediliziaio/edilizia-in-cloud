@@ -151,6 +151,10 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
       && cercaNellOperazione(cerca, [a.file_name, descrivi(a.order_id), KIND_LABEL[fileKind(a)], nomeCartella(a)]);
   })
     .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+  // La colonna «Commessa / unità» solo se le righe sono di commesse diverse (07/12/2026): con
+  // tutti i documenti sulla generale ripeteva «O-0002 · Commessa generale» su ogni riga.
+  const doveRequisiti = new Set(elenco.map(c => c.orderId)).size > 1;
+  const doveArchivio = new Set(file.map(a => a.order_id)).size > 1;
 
   return <section aria-labelledby="titolo-documenti-generale" className="generale-sheet generale-documenti min-w-0 space-y-2">
     <div className="generale-panel">
@@ -220,7 +224,7 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
       singolare={t("voce")} plurale={t("voci")} vuoto={t("Nessun requisito corrisponde ai filtri.")}
       nome={t("Checklist documenti")} intestazione={<>
         <th scope="col" className="w-[53%] md:w-auto">{t("Documento")}</th>
-        <th scope="col" className="hidden md:table-cell">{unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")}</th>
+        {doveRequisiti && <th scope="col" className="hidden md:table-cell">{unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")}</th>}
         <th scope="col">{t("Stato")}</th><th scope="col" className="hidden lg:table-cell">{t("Scadenza")}</th>
         <th scope="col" className="hidden md:table-cell">{t("Originale")}</th>
         <th scope="col" className="w-9 text-right"><span className="sr-only">{t("Azioni")}</span></th>
@@ -233,11 +237,13 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
             <button type="button" className={cn(classeTesto, "font-medium hover:text-primary hover:underline")} title={c.voce.nome} onClick={() => apriVoce(c)}>
               {c.voce.nome}
             </button>
-            <div className="truncate text-[11px] text-muted-foreground md:hidden">{descrivi(c.orderId)}</div>
+            {doveRequisiti && <div className="truncate text-[11px] text-muted-foreground md:hidden">{descrivi(c.orderId)}</div>}
             {primo && <button type="button" className="block max-w-full truncate text-left text-[11px] text-primary hover:underline md:hidden"
               onClick={() => apriOriginale(primo)}>{primo.file_name}</button>}
           </td>
-          <td className="hidden md:table-cell"><span className="block max-w-64 truncate text-xs" title={descrivi(c.orderId)}>{descrivi(c.orderId)}</span></td>
+          {doveRequisiti && <td className="hidden md:table-cell">{c.orderId === generaleId
+            ? <span className="text-xs text-muted-foreground" title={descrivi(c.orderId)}>{t("Tutta l'operazione")}</span>
+            : <span className="block max-w-64 truncate text-xs" title={descrivi(c.orderId)}>{descrivi(c.orderId)}</span>}</td>}
           <td><StatoDocumento casella={c} /></td>
           <td className="hidden whitespace-nowrap text-xs tabular-nums lg:table-cell">{data(c.scadenza)}</td>
           <td className="hidden max-w-60 md:table-cell">{primo ? <button type="button" className={cn(classeTesto, "text-xs text-primary hover:underline")}
@@ -277,7 +283,7 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
         : cartella === TUTTI_DOCUMENTI ? t("Nessun file in questo ambito.") : t("Nessun file in questa cartella.")}
       nome={t("Originali dell’operazione")} intestazione={<>
         <th scope="col" className="w-[70%] md:w-auto">{t("File originale")}</th>
-        <th scope="col" className="hidden md:table-cell">{unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")}</th>
+        {doveArchivio && <th scope="col" className="hidden md:table-cell">{unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")}</th>}
         <th scope="col" className="hidden lg:table-cell">{t("Cartella")}</th>
         <th scope="col">{t("Tipo")}</th><th scope="col" className="hidden sm:table-cell">{t("Caricato il")}</th>
       </>}>
@@ -291,10 +297,12 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
               <span className="min-w-0 truncate">{a.file_name}</span>
             </button>
             <span className="block truncate pl-6 text-[11px] text-muted-foreground md:hidden">
-              {[descrivi(a.order_id), nomeCartella(a)].filter(Boolean).join(" · ")}
+              {[doveArchivio ? descrivi(a.order_id) : null, nomeCartella(a)].filter(Boolean).join(" · ")}
             </span>
           </td>
-          <td className="hidden md:table-cell">{descrivi(a.order_id)}</td>
+          {doveArchivio && <td className="hidden md:table-cell">{a.order_id === generaleId
+            ? <span className="text-xs text-muted-foreground" title={descrivi(a.order_id)}>{t("Tutta l'operazione")}</span>
+            : descrivi(a.order_id)}</td>}
           <td className="hidden lg:table-cell"><span className="block max-w-44 truncate text-xs" title={nomeCartella(a)}>{nomeCartella(a) || "—"}</span></td>
           <td className="text-xs">{t(KIND_LABEL[tipo])}</td>
           <td className="hidden whitespace-nowrap text-xs tabular-nums sm:table-cell">{data(a.created_at.slice(0, 10))}</td>

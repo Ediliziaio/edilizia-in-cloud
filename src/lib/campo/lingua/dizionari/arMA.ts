@@ -71773,7 +71773,7 @@ const dizionario: Dizionario = {
   "Costi principali degli ultimi 3 mesi": "أهم التكاليف ديال آخر 3 شهور",
   "Costi principali": "أهم التكاليف",
   "Nascondi «{titolo}»": "خبي «{titolo}»",
-  "cantiere non ancora avviato: la spesa finora non sono lavori": "الورش مازال ما بداش: المصروف حتى لدابا ماشي خدمة",
+  "cantiere non ancora avviato: la spesa finora non riguarda i lavori": "الورش مازال ما بداش: المصروف حتى لدابا ماشي خدمة",
   "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "القيمة {valore} · المبيوع {venduto} ({quota}%) · المحصّل {incassato}",
   "Box e posti auto": "الكراجات وبلايص الطوموبيلات",
   "Posti moto": "بلايص الموطورات",
@@ -71847,5 +71847,7 @@ const dizionario: Dizionario = {
   "Aggiungi operai o ditte": "زيد خدامة ولا شركات",
   "Aggiungi i clienti": "زيد الكليان",
   "Completa i dati per fatturare": "كمّل المعلومات ديال الفاكتورة",
+  "scorri →": "سحب ←",
+  "Tutta l'operazione": "العملية كاملة",
 };
 export default dizionario;

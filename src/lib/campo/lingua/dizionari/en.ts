@@ -71775,7 +71775,7 @@ const dizionario: Dizionario = {
   "Costi principali degli ultimi 3 mesi": "Main costs of the last 3 months",
   "Costi principali": "Main costs",
   "Nascondi «{titolo}»": "Hide \"{titolo}\"",
-  "cantiere non ancora avviato: la spesa finora non sono lavori": "site not started yet: spending so far is not construction work",
+  "cantiere non ancora avviato: la spesa finora non riguarda i lavori": "site not started yet: spending so far is not construction work",
   "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Value {valore} · sold {venduto} ({quota}%) · collected {incassato}",
   "Box e posti auto": "Garages and parking spaces",
   "Posti moto": "Motorcycle spaces",
@@ -71849,5 +71849,7 @@ const dizionario: Dizionario = {
   "Aggiungi operai o ditte": "Add workers or firms",
   "Aggiungi i clienti": "Add customers",
   "Completa i dati per fatturare": "Complete the billing details",
+  "scorri →": "scroll →",
+  "Tutta l'operazione": "Whole project",
 };
 export default dizionario;

@@ -58,7 +58,7 @@ export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParz
             percento={avanzamento}
             tono="bg-sky-400"
             nota={nonPartito
-              ? t("cantiere non ancora avviato: la spesa finora non sono lavori")
+              ? t("cantiere non ancora avviato: la spesa finora non riguarda i lavori")
               : scarto === null
               ? undefined
               : inAnticipoSullaSpesa

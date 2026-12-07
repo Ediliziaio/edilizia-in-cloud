@@ -279,7 +279,7 @@ describe("indicatori economici nella prima schermata", () => {
   it("presenta ricavi, costi e margine finali coerenti con i costi già registrati", () => {
     m.numeri = numeri("approvata"); disegna();
     const indicatori=screen.getByRole("region",{name:"Indicatori del piano economico"});
-    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("2.400.000");
+    expect(within(indicatori).getByText("Incassi stimati").parentElement).toHaveTextContent("2.400.000");
     expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("1.556.000");
     expect(within(indicatori).getByText("Margine stimato a fine lavori").parentElement).toHaveTextContent("844.000");
   });
@@ -288,8 +288,8 @@ describe("indicatori economici nella prima schermata", () => {
     const indicatori=screen.getByRole("region",{name:"Indicatori del piano economico"});
     // 15/11/2026: i numeri ci sono, segnati come provvisori (prima erano lineette).
     expect(within(indicatori).getByText("Margine stimato a fine lavori").parentElement).toHaveTextContent("provvisorio");
-    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("2.400.000");
-    expect(within(indicatori).getByText("Ricavi stimati").parentElement).not.toHaveTextContent("provvisorio");
+    expect(within(indicatori).getByText("Incassi stimati").parentElement).toHaveTextContent("2.400.000");
+    expect(within(indicatori).getByText("Incassi stimati").parentElement).not.toHaveTextContent("provvisorio");
     expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("provvisorio");
     expect(within(indicatori).getByText("Costi finali stimati").closest(".generale-indicator")).toHaveTextContent(/€/);
   });

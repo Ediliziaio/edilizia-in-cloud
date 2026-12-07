@@ -3,7 +3,7 @@
 // Colonne: Voce · Categoria · Mese · Mesi · (Commessa) · (Approvato) · Previsto · Reale a oggi ·
 // A finire · Stima finale · Scostamento. Il reale si apre e mostra le righe da cui viene.
 // Su una versione approvata cambia solo l'«a finire» (è una stima, non il budget).
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Link2, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -236,6 +236,23 @@ export function TabellaVoci(p: PropsTabellaVoci) {
   const [aperti, setAperti] = useState<Record<string, boolean>>({});
   // Gruppi in cui si vedono anche le voci senza importo.
   const [conVuote, setConVuote] = useState<Record<string, boolean>>({});
+  // Altre colonne a destra (07/12/2026): su schermi stretti «Stima finale» restava tagliata e non
+  // si capiva che la tabella scorre. Una sfumatura con «scorri» lo dice, e sparisce in fondo.
+  const scorrevole = useRef<HTMLDivElement>(null);
+  const [altroADestra, setAltroADestra] = useState(false);
+  const misura = useCallback(() => {
+    const el = scorrevole.current;
+    if (el) setAltroADestra(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    const el = scorrevole.current;
+    if (!el) return;
+    misura();
+    if (typeof ResizeObserver === "undefined") return;
+    const osserva = new ResizeObserver(misura);
+    osserva.observe(el);
+    return () => osserva.disconnect();
+  }, [misura]);
 
   const nuovaVoce = (
     tipo: TipoVoce,
@@ -384,7 +401,8 @@ export function TabellaVoci(p: PropsTabellaVoci) {
     : piano.confronto.costi;
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="generale-plan-table overflow-x-auto rounded-lg border bg-card" role="region" aria-label={tr("Voci del piano")} tabIndex={0}>
+      <div className="relative">
+      <div ref={scorrevole} onScroll={misura} className="generale-plan-table overflow-x-auto rounded-lg border bg-card" role="region" aria-label={tr("Voci del piano")} tabIndex={0}>
         <table className="w-full min-w-[68rem] text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
@@ -495,6 +513,12 @@ export function TabellaVoci(p: PropsTabellaVoci) {
             }
           />
         )}
+      </div>
+      {altroADestra && (
+        <div aria-hidden="true" className="generale-plan-scorri pointer-events-none absolute inset-y-px right-px z-10 flex w-20 items-center justify-end rounded-r-lg pr-2">
+          <span className="whitespace-nowrap rounded-full border bg-card px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground shadow-sm">{tr("scorri →")}</span>
+        </div>
+      )}
       </div>
     </TooltipProvider>
   );

@@ -72103,7 +72103,7 @@ const dizionario: Dizionario = {
   "Costi principali degli ultimi 3 mesi": "Costurile principale din ultimele 3 luni",
   "Costi principali": "Costuri principale",
   "Nascondi «{titolo}»": "Ascunde «{titolo}»",
-  "cantiere non ancora avviato: la spesa finora non sono lavori": "șantier încă nepornit: cheltuiala de până acum nu sunt lucrări",
+  "cantiere non ancora avviato: la spesa finora non riguarda i lavori": "șantier încă nepornit: cheltuiala de până acum nu sunt lucrări",
   "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Valoare {valore} · vândut {venduto} ({quota}%) · încasat {incassato}",
   "Box e posti auto": "Garaje și locuri de parcare",
   "Posti moto": "Locuri pentru motociclete",
@@ -72177,5 +72177,7 @@ const dizionario: Dizionario = {
   "Aggiungi operai o ditte": "Adaugă muncitori sau firme",
   "Aggiungi i clienti": "Adaugă clienții",
   "Completa i dati per fatturare": "Completează datele de facturare",
+  "scorri →": "derulează →",
+  "Tutta l'operazione": "Toată operațiunea",
 };
 export default dizionario;

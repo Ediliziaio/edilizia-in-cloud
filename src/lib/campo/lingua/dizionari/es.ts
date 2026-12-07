@@ -71774,7 +71774,7 @@ const dizionario: Dizionario = {
   "Costi principali degli ultimi 3 mesi": "Costes principales de los últimos 3 meses",
   "Costi principali": "Costes principales",
   "Nascondi «{titolo}»": "Ocultar «{titolo}»",
-  "cantiere non ancora avviato: la spesa finora non sono lavori": "obra aún no iniciada: el gasto hasta ahora no son trabajos",
+  "cantiere non ancora avviato: la spesa finora non riguarda i lavori": "obra aún no iniciada: el gasto hasta ahora no son trabajos",
   "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Valor {valore} · vendido {venduto} ({quota}%) · cobrado {incassato}",
   "Box e posti auto": "Garajes y plazas de aparcamiento",
   "Posti moto": "Plazas de moto",
@@ -71848,5 +71848,7 @@ const dizionario: Dizionario = {
   "Aggiungi operai o ditte": "Añadir operarios o empresas",
   "Aggiungi i clienti": "Añadir los clientes",
   "Completa i dati per fatturare": "Completa los datos de facturación",
+  "scorri →": "desliza →",
+  "Tutta l'operazione": "Toda la operación",
 };
 export default dizionario;

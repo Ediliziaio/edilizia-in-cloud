@@ -13407,5 +13407,7 @@ const dizionario: Dizionario = {
   "Aggiungi operai o ditte": "Agregar operarios o empresas",
   "Aggiungi i clienti": "Agregar los clientes",
   "Completa i dati per fatturare": "Completá los datos de facturación",
+  "scorri →": "deslizá →",
+  "Tutta l'operazione": "Toda la operación",
 };
 export default dizionario;

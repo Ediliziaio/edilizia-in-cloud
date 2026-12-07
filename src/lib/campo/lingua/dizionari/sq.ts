@@ -72083,7 +72083,7 @@ const dizionario: Dizionario = {
   "Costi principali degli ultimi 3 mesi": "Kostot kryesore të 3 muajve të fundit",
   "Costi principali": "Kostot kryesore",
   "Nascondi «{titolo}»": "Fshih «{titolo}»",
-  "cantiere non ancora avviato: la spesa finora non sono lavori": "kantieri ende pa nisur: shpenzimi deri tani nuk janë punime",
+  "cantiere non ancora avviato: la spesa finora non riguarda i lavori": "kantieri ende pa nisur: shpenzimi deri tani nuk janë punime",
   "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Vlera {valore} · shitur {venduto} ({quota}%) · arkëtuar {incassato}",
   "Box e posti auto": "Garazhe dhe vende parkimi",
   "Posti moto": "Vende për motorë",
@@ -72157,5 +72157,7 @@ const dizionario: Dizionario = {
   "Aggiungi operai o ditte": "Shto punëtorë ose firma",
   "Aggiungi i clienti": "Shto klientët",
   "Completa i dati per fatturare": "Plotëso të dhënat e faturimit",
+  "scorri →": "lëviz →",
+  "Tutta l'operazione": "I gjithë operacioni",
 };
 export default dizionario;

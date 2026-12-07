@@ -24,6 +24,15 @@ const euroMq = (v: number | null) =>
 const pct = (v: number | null) => (v === null ? null : `${v.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`);
 
 function Cella({ valore, nota, tono }: { valore: string; nota?: string | null; tono?: "verde" | "rosso" }) {
+  // Senza numero (07/12/2026): niente trattino grande in una casella piena, che sembrava un dato
+  // mancante. La casella si alleggerisce e dice solo perché è vuota.
+  if (valore === "—" && nota) {
+    return (
+      <div className="quadro-prev-cella quadro-prev-cella-vuota">
+        <p className="quadro-prev-nota">{nota}</p>
+      </div>
+    );
+  }
   return (
     <div className="quadro-prev-cella">
       <p className={cn("quadro-prev-valore tabular-nums", tono === "verde" && "generale-positive", tono === "rosso" && "generale-negative")}>

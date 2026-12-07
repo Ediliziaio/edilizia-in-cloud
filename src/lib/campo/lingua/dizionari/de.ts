@@ -71775,7 +71775,7 @@ const dizionario: Dizionario = {
   "Costi principali degli ultimi 3 mesi": "Hauptkosten der letzten 3 Monate",
   "Costi principali": "Hauptkosten",
   "Nascondi «{titolo}»": "„{titolo}“ ausblenden",
-  "cantiere non ancora avviato: la spesa finora non sono lavori": "Baustelle noch nicht begonnen: die bisherigen Ausgaben sind keine Bauarbeiten",
+  "cantiere non ancora avviato: la spesa finora non riguarda i lavori": "Baustelle noch nicht begonnen: die bisherigen Ausgaben sind keine Bauarbeiten",
   "Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}": "Wert {valore} · verkauft {venduto} ({quota} %) · eingegangen {incassato}",
   "Box e posti auto": "Garagen und Stellplätze",
   "Posti moto": "Motorradstellplätze",
@@ -71849,5 +71849,7 @@ const dizionario: Dizionario = {
   "Aggiungi operai o ditte": "Arbeiter oder Firmen hinzufügen",
   "Aggiungi i clienti": "Kunden hinzufügen",
   "Completa i dati per fatturare": "Rechnungsdaten vervollständigen",
+  "scorri →": "scrollen →",
+  "Tutta l'operazione": "Gesamtes Vorhaben",
 };
 export default dizionario;
