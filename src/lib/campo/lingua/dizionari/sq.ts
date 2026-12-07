@@ -72088,5 +72088,10 @@ const dizionario: Dizionario = {
   "Box e posti auto": "Garazhe dhe vende parkimi",
   "Posti moto": "Vende për motorë",
   "Cantine e depositi": "Bodrume dhe depo",
+  "Riordina": "Rirendit",
+  "Trascina le caselle per metterle nell'ordine che vuoi. Ogni tipo resta nel suo gruppo.": "Tërhiq kutitë në rendin që do. Çdo lloj mbetet në grupin e vet.",
+  "Salva ordine": "Ruaj rendin",
+  "Ordine delle unità salvato": "Rendi i njësive u ruajt",
+  "Sposta {sigla}": "Lëviz {sigla}",
 };
 export default dizionario;

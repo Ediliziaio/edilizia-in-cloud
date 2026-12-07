@@ -85,6 +85,8 @@ export interface UnitaGenerale {
   costoDiretto: number | null;
   /** Ricavo delle varianti accettate dall'acquirente (varianti.ts); assente = nessuna. */
   variantiAccettate?: number;
+  /** Posizione scelta a mano dentro il suo tipo (unita_immobiliari.posizione); assente = per sigla. */
+  posizione?: number | null;
 }
 
 export interface PermessiUnita { importi: boolean; costi: boolean; margini: boolean; modifica: boolean }
@@ -345,9 +347,23 @@ export function categoriaUnita(u: Pick<UnitaGenerale, "tipologia" | "sigla">): C
   return "abitativa";
 }
 
-/** Prima le unità abitative e commerciali, poi box, posti moto, cantine; dentro, per sigla. */
-export const confrontaUnita = (a: Pick<UnitaGenerale, "tipologia" | "sigla">, b: Pick<UnitaGenerale, "tipologia" | "sigla">) =>
-  CATEGORIE_UNITA[categoriaUnita(a)].ordine - CATEGORIE_UNITA[categoriaUnita(b)].ordine || confrontaSigle(a.sigla, b.sigla);
+/**
+ * Prima le unità abitative e commerciali, poi box, posti moto, cantine. Dentro ogni tipo l'ordine
+ * scelto a mano (posizione), poi le unità senza posizione per sigla.
+ */
+export const confrontaUnita = (
+  a: Pick<UnitaGenerale, "tipologia" | "sigla" | "posizione">,
+  b: Pick<UnitaGenerale, "tipologia" | "sigla" | "posizione">,
+) => {
+  const tipo = CATEGORIE_UNITA[categoriaUnita(a)].ordine - CATEGORIE_UNITA[categoriaUnita(b)].ordine;
+  if (tipo) return tipo;
+  const pa = a.posizione ?? null;
+  const pb = b.posizione ?? null;
+  if (pa !== null && pb !== null && pa !== pb) return pa - pb;
+  if (pa !== null && pb === null) return -1;
+  if (pa === null && pb !== null) return 1;
+  return confrontaSigle(a.sigla, b.sigla);
+};
 
 export interface GruppoTipo { categoria: CategoriaUnita; nome: string; unita: UnitaGenerale[] }
 

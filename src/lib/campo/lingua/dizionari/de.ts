@@ -71780,5 +71780,10 @@ const dizionario: Dizionario = {
   "Box e posti auto": "Garagen und Stellplätze",
   "Posti moto": "Motorradstellplätze",
   "Cantine e depositi": "Keller und Lager",
+  "Riordina": "Neu ordnen",
+  "Trascina le caselle per metterle nell'ordine che vuoi. Ogni tipo resta nel suo gruppo.": "Ziehe die Kacheln in die gewünschte Reihenfolge. Jeder Typ bleibt in seiner Gruppe.",
+  "Salva ordine": "Reihenfolge speichern",
+  "Ordine delle unità salvato": "Reihenfolge der Einheiten gespeichert",
+  "Sposta {sigla}": "{sigla} verschieben",
 };
 export default dizionario;

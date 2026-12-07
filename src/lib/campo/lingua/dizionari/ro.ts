@@ -72108,5 +72108,10 @@ const dizionario: Dizionario = {
   "Box e posti auto": "Garaje și locuri de parcare",
   "Posti moto": "Locuri pentru motociclete",
   "Cantine e depositi": "Pivnițe și depozite",
+  "Riordina": "Reordonează",
+  "Trascina le caselle per metterle nell'ordine che vuoi. Ogni tipo resta nel suo gruppo.": "Trage căsuțele în ordinea dorită. Fiecare tip rămâne în grupul său.",
+  "Salva ordine": "Salvează ordinea",
+  "Ordine delle unità salvato": "Ordinea unităților salvată",
+  "Sposta {sigla}": "Mută {sigla}",
 };
 export default dizionario;

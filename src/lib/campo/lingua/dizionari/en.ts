@@ -71780,5 +71780,10 @@ const dizionario: Dizionario = {
   "Box e posti auto": "Garages and parking spaces",
   "Posti moto": "Motorcycle spaces",
   "Cantine e depositi": "Cellars and storage",
+  "Riordina": "Reorder",
+  "Trascina le caselle per metterle nell'ordine che vuoi. Ogni tipo resta nel suo gruppo.": "Drag the tiles into the order you want. Each type stays in its group.",
+  "Salva ordine": "Save order",
+  "Ordine delle unità salvato": "Unit order saved",
+  "Sposta {sigla}": "Move {sigla}",
 };
 export default dizionario;

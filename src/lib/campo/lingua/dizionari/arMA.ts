@@ -71778,5 +71778,10 @@ const dizionario: Dizionario = {
   "Box e posti auto": "الكراجات وبلايص الطوموبيلات",
   "Posti moto": "بلايص الموطورات",
   "Cantine e depositi": "الكاڤات والمخازن",
+  "Riordina": "رتّب",
+  "Trascina le caselle per metterle nell'ordine che vuoi. Ogni tipo resta nel suo gruppo.": "جرّ الخانات للترتيب اللي بغيتي. كل نوع كيبقى فالمجموعة ديالو.",
+  "Salva ordine": "سجّل الترتيب",
+  "Ordine delle unità salvato": "ترتيب الوحدات تسجّل",
+  "Sposta {sigla}": "حرّك {sigla}",
 };
 export default dizionario;

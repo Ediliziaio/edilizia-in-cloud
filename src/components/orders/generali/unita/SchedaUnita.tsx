@@ -7,7 +7,7 @@ import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUn
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IntestazioneScheda } from "../design/ElementiScheda";
-import { LayoutGrid, Plus, Ruler, Search, ShieldAlert, Table2, FolderUp, ListChecks } from "lucide-react";
+import { ArrowUpDown, LayoutGrid, Plus, Ruler, Search, ShieldAlert, Table2, FolderUp, ListChecks } from "lucide-react";
 import { useUnitaDalPiano } from "@/hooks/useUnitaDalPiano";
 import type { RigaSerie } from "@/lib/orders/generali/unitaSerie";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { DividiUnitaDialog } from "@/components/orders/generali/unita/DividiUnit
 import { SerieUnitaDialog } from "@/components/orders/generali/unita/SerieUnitaDialog";
 import { TabellaUnita } from "@/components/orders/generali/unita/TabellaUnita";
 import { TabelloneUnita } from "@/components/orders/generali/unita/TabelloneUnita";
+import { RiordinaUnita } from "@/components/orders/generali/unita/RiordinaUnita";
 import { UnitaDialog } from "@/components/orders/generali/unita/UnitaDialog";
 import { BottoneListino } from "@/components/orders/generali/vendita/BottoneListino";
 import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
@@ -76,6 +77,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const [daDividere, setDaDividere] = useState<string | null>(null);
   const [serie, setSerie] = useState(false);
   const [caricaFile, setCaricaFile] = useState(false);
+  const [riordina, setRiordina] = useState(false);
 
   const criterio = useCriterioRipartizione(riepilogo.generale.id);
   const conti = useMemo(() => (e ? contiUnita(e, criterio.data?.criterio ?? "auto") : null), [e, criterio.data]);
@@ -219,6 +221,11 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
                 <ToggleGroupItem value="tabella" aria-label={t("Tabella")}><Table2 className="mr-1.5 h-3.5 w-3.5" /> {t("Tabella")}</ToggleGroupItem>
               </ToggleGroup>
               <BottoneListino generaleId={generaleId} operazione={riepilogo.generale.nome} unita={e.unita} vedeImporti={e.permessi.importi} />
+              {gestisci && vive.length > 1 && (
+                <Button size="sm" variant={riordina ? "secondary" : "outline"} onClick={() => setRiordina((r) => !r)} aria-pressed={riordina}>
+                  <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" /> {t("Riordina")}
+                </Button>
+              )}
               {gestisci && (
                 <Button size="sm" variant="outline" onClick={() => setCaricaFile(true)}><FolderUp className="mr-1.5 h-3.5 w-3.5" /> {t("Carica piante e documenti")}</Button>
               )}
@@ -287,6 +294,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
             </>
           )}
         </div>
+      ) : riordina && gestisci ? (
+        <RiordinaUnita generaleId={generaleId} unita={vive} onChiudi={() => setRiordina(false)} />
       ) : elencoInVista.unita.length === 0 ? <div className="generale-panel p-6 text-sm text-muted-foreground">{t("Nessuna unità corrisponde ai filtri.")}</div> : vista === "tabella" && !telefono ? (
         <TabellaUnita elenco={elencoInVista} conti={conti} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />
@@ -295,7 +304,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           <TabelloneUnita unita={elencoInVista.unita} vedeImporti={e.permessi.importi} onApri={setAperta} telefono={telefono} />
         </div>
       )}
-      {!tabelloneIntero && <TablePagination currentPage={pagina} totalPages={pagine} pageSize={righePerPagina} totalItems={ordinate.length}
+      {!tabelloneIntero && !(riordina && gestisci) && <TablePagination currentPage={pagina} totalPages={pagine} pageSize={righePerPagina} totalItems={ordinate.length}
         pageSizeOptions={RIGHE_UNITA} onPageSizeChange={n => aggiornaFiltro({ "righe-unita": String(n) })}
         onPageChange={n => {
           const p = new URLSearchParams(parametri);
