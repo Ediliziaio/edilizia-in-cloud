@@ -80,6 +80,7 @@ create table public.warehouse_transfer_links_v3(company_id uuid,source_stock_id 
 create table public.warehouse_operation_requests(company_id uuid,request_id uuid,response jsonb);
 create table public.warehouse_inventory_counts_v3(id uuid primary key,company_id uuid,stock_item_id uuid,expected_quantity numeric,counted_quantity numeric,difference numeric generated always as (counted_quantity-expected_quantity) stored,snapshot jsonb,serial_numbers jsonb,adjustment_applied boolean default false,applied_at timestamptz);
 create table public.goods_receipts(id uuid primary key default gen_random_uuid(),company_id uuid,warehouse_id uuid);
+create table public.warehouse_uscite(id uuid primary key default gen_random_uuid(),company_id uuid);
 create function public.warehouse_location_access_v3(c uuid,w uuid) returns void language plpgsql as $$begin
  if not public.warehouse_location_allowed_v3(c,w) then raise exception 'Deposito' using errcode='42501'; end if; end$$;
 create function public.warehouse_claim_v2(uuid,uuid,text,jsonb) returns jsonb language sql as $$select null::jsonb$$;
@@ -295,10 +296,13 @@ create table public.staff_permissions(company_id uuid,user_id uuid,action_permis
 create function private.authorization_request_actor() returns uuid language sql stable as $$select auth.uid()$$;
 create function private.authorization_target_is_administrator(uuid,uuid) returns boolean language sql stable as $$select false$$;
 create function private.authorization_magazzino_context(_actor uuid,_company uuid) returns jsonb language sql stable as
- $$select jsonb_build_object('policy',(select action_permissions->'actions' from public.staff_permissions where user_id=_actor and company_id=_company))$$;
+ $$select jsonb_build_object('companies',jsonb_object_agg(s.company_id::text,jsonb_build_object('policy',s.action_permissions->'actions')))
+   from public.staff_permissions s where s.user_id=_actor and (_company is null or s.company_id=_company) having count(*)>0$$;
+create function public.authorization_magazzino_read_context() returns jsonb language sql stable security definer as
+ $$select private.authorization_magazzino_context(auth.uid(),null)$$;
 create function private.authorization_magazzino_allowed(_context jsonb,_company uuid,_action text) returns boolean language sql stable as
- $$select not(_action<>'can_view_warehouse.1' and _context->'policy'->'can_view_warehouse.1'->>'decision'='deny')
-   and coalesce(_context->'policy'->_action->>'decision','inherit')<>'deny'$$;`;
+ $$select not(_action<>'can_view_warehouse.1' and _context->'companies'->_company::text->'policy'->'can_view_warehouse.1'->>'decision'='deny')
+   and coalesce(_context->'companies'->_company::text->'policy'->_action->>'decision','inherit')<>'deny'$$;`;
 const regole = (db: PGlite, nega: number[]) => db.query(
  "insert into public.staff_permissions values($1,$2,$3)",
  [C, U, JSON.stringify({ actions: Object.fromEntries(nega.map((n) => [`can_view_warehouse.${n}`, { decision: "deny", scope: "company" }])) })]);
@@ -423,3 +427,76 @@ it("il segno di un comando non vale oltre la sua transazione, e lo scarico nato 
   expect(await codice(() => db.query("select private.authorization_magazzino_comando('can_view_warehouse.2')"))).toBe("22023");
  } finally { await db.close(); }
 }, 60_000);
+
+// ---------------------------------------------------------------------------
+// Letture (20290816042000): regole restrittive e innesto in warehouse_access_v2.
+const migrationLetture = readFileSync("supabase/migrations/20290816042000_action_permissions_magazzino_reads.sql", "utf8");
+const accessoProduzione = `CREATE OR REPLACE FUNCTION public.warehouse_access_v2(p_company uuid, p_permission text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR p_company IS NULL OR NOT (
+    coalesce(public.has_permission_for_company(auth.uid(), p_permission, p_company), false)
+    OR coalesce(public.e_super_admin_dentro(p_company), false)
+  ) THEN RAISE EXCEPTION 'Operazione non autorizzata per questa azienda.' USING ERRCODE='42501'; END IF;
+END $function$`;
+const preparaLetture = async (nega: number[]) => {
+ const db = await database("produzione");
+ await db.exec(migration);
+ await db.exec(`create function public.e_super_admin_dentro(uuid) returns boolean language sql stable as $$select false$$;
+  drop function public.warehouse_access_v2(uuid,text); ${accessoProduzione};
+  revoke all on function public.warehouse_access_v2(uuid,text) from public;`);
+ await db.exec(migrationScansioni); await db.exec(autorizzazioni); await db.exec(migrationComandi);
+ for (const t of ["warehouse_stock", "warehouse_movements", "stock_units", "warehouse_transfers"])
+  await db.exec(`alter table public.${t} enable row level security; grant select on public.${t} to authenticated;
+   create policy nativa on public.${t} for select to authenticated using(true);`);
+ const prima = (await db.query<{ h: string; acl: string; def: boolean }>("select md5(prosrc) h,proacl::text acl,prosecdef def from pg_proc where oid='public.warehouse_access_v2(uuid,text)'::regprocedure")).rows[0];
+ expect(prima.h).toBe("b5cc25ff1a752053477aa65abaa2de5e");
+ await db.exec(migrationLetture);
+ const dopo = (await db.query<{ h: string; acl: string; def: boolean }>("select md5(prosrc) h,proacl::text acl,prosecdef def from pg_proc where oid='public.warehouse_access_v2(uuid,text)'::regprocedure")).rows[0];
+ expect({ acl: dopo.acl, def: dopo.def }).toEqual({ acl: prima.acl, def: prima.def });
+ expect(dopo.h).not.toBe(prima.h);
+ await permesso(db, "can_view_warehouse");
+ if (nega.length) await regole(db, nega);
+ return db;
+};
+const righeVisibili = async (db: PGlite) => {
+ await db.exec("set role authenticated");
+ try { return (await db.query<{ n: number }>("select count(*)::int n from public.warehouse_stock")).rows[0].n; }
+ finally { await db.exec("reset role"); }
+};
+
+describe("Magazzino: consultazione (.1) sulle letture", () => {
+ it("senza regole esplicite si legge come prima, scorte comprese", async () => {
+  const db = await preparaLetture([]);
+  try {
+   expect(await righeVisibili(db)).toBe(1);
+   expect(await codice(() => db.query("select * from public.get_low_stock_alerts($1)", [C]))).toBe("ok");
+  } finally { await db.close(); }
+ }, 60_000);
+ it("consultazione negata: articoli invisibili e letture definer ferme", async () => {
+  const db = await preparaLetture([1]);
+  try {
+   expect(await righeVisibili(db)).toBe(0);
+   expect(await codice(() => db.query("select * from public.get_low_stock_alerts($1)", [C]))).toBe("42501");
+   expect(await codice(() => db.query("select * from public.warehouse_scan_lookup('TUBO-1')"))).toBe("42501");
+  } finally { await db.close(); }
+ }, 60_000);
+ it("negare solo una scrittura non tocca la consultazione", async () => {
+  const db = await preparaLetture([2, 6]);
+  try {
+   expect(await righeVisibili(db)).toBe(1);
+   expect(await codice(() => db.query("select * from public.get_low_stock_alerts($1)", [C]))).toBe("ok");
+  } finally { await db.close(); }
+ }, 60_000);
+ it("le regole stanno sulle otto tabelle dei dati, non su magazzini, sezioni e assegnazioni", async () => {
+  const db = await preparaLetture([]);
+  try {
+   const t = (await db.query<{ t: string }>("select tablename t from pg_policies where policyname='authorization_magazzino_read' and permissive='RESTRICTIVE' order by 1")).rows.map((r) => r.t);
+   expect(t).toEqual(["goods_receipts", "inventory_audits", "stock_units", "warehouse_movements", "warehouse_scan_events", "warehouse_stock", "warehouse_transfers", "warehouse_uscite"]);
+  } finally { await db.close(); }
+ }, 60_000);
+});
