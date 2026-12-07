@@ -1423,6 +1423,7 @@ Deno.serve(async (req) => {
 
     // Con Silvio serve un giro in più: carica_strumenti, poi lo strumento vero.
     const giriMassimi = ponte ? 5 : MAX_ITERATIONS;
+    let rispostaVuotaRiprovata = false;
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1454,7 +1455,13 @@ Deno.serve(async (req) => {
       const assistantMsg = choice.message;
 
       if (!assistantMsg.tool_calls || assistantMsg.tool_calls.length === 0) {
-        finalText = assistantMsg.content ?? STR.shared.generic_error;
+        // Risposta vuota, né testo né strumenti (07/12/2026, operaio su DeepSeek:
+        // «manca il silicone» → «Ho avuto un problema»): si riprova una volta.
+        if (!String(assistantMsg.content ?? "").trim() && !rispostaVuotaRiprovata && iter + 1 < giriMassimi) {
+          rispostaVuotaRiprovata = true;
+          continue;
+        }
+        finalText = String(assistantMsg.content ?? "").trim() ? assistantMsg.content! : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
         break;
       }
