@@ -55,6 +55,17 @@ describe("Quote generation → preview → confirmed atomic save", () => {
     if (result.ok) expect((result.data as { items: unknown[] }).items).toEqual([expect.objectContaining({ quantity: undefined, unit_price: undefined })]);
     expect(db.scritture).toHaveLength(0);
   });
+  it("a lump-sum line («a corpo», «fisso») counts once; other units still ask for the quantity", async () => {
+    fetchMock.mockResolvedValue(json({ sezioni: [{ righe: [
+      { nome: "Rimozione sanitari", unita_misura: "fisso", unit_price: 130 },
+      { nome: "Pavimento", unita_misura: "mq", unit_price: 29 },
+    ] }] }));
+    const result = await creaPreventivoAi(ctx, request);
+    if (!result.ok) throw new Error("atteso ok");
+    expect((result.data as { items: unknown[] }).items).toEqual([
+      expect.objectContaining({ quantity: 1, unit_price: 130 }), expect.objectContaining({ quantity: undefined, unit_price: 29 })]);
+    expect(result.data).toMatchObject({ needs_clarification: true });
+  });
   it.each(["A", "x".repeat(201), 123])("rejects invalid client names before generation: %j", async cliente_nome => {
     expect((await creaPreventivoAi(ctx, { ...request, cliente_nome: cliente_nome as string })).ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();

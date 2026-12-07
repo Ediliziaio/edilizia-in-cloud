@@ -89,8 +89,11 @@ export async function creaPreventivoAi(ctx: ToolCtx, args: Args) {
   if (righe.length === 0) return errResult("nessuna_riga", "Dalla descrizione non ho tirato fuori righe utili: dammi qualche dettaglio in più (misure, materiali).");
 
   if (righe.length > 100 || righe.some(r => !r || typeof r !== "object")) return errResult("righe_non_valide", "Anteprima non valida o troppo lunga. Nessuna bozza salvata: verifica le voci nell’app.");
+  // Una voce «a corpo» vale una volta (07/12/2026): il generatore la lasciava senza quantità
+  // («mai 1 di riempitivo») e l'anteprima restava incompleta, senza tasto per salvare.
+  const aCorpo = (u: unknown) => typeof u === "string" && /^(?:a\s*)?corpo$|^fisso$|^forfait$|^forfettario$/i.test(u.trim());
   const items = righe.map(r => ({ name: r.nome ?? r.descrizione, description: r.descrizione ?? r.nome,
-    quantity: r.quantita, unit_price: r.unit_price, unit_of_measure: r.unita_misura,
+    quantity: r.quantita ?? (aCorpo(r.unita_misura) ? 1 : r.quantita), unit_price: r.unit_price, unit_of_measure: r.unita_misura,
     vat_rate: args.iva, item_type: r.is_posa_di || r.item_category === "manodopera" || r.item_category === "posa" ? "labor"
       : ["trasporto", "smaltimento", "nolo"].includes(r.item_category ?? "") ? "service" : "material" }));
   const proposed = { client_name: clienteNome, title: `Preventivo ${clienteNome}`, description: descrizione, items,
