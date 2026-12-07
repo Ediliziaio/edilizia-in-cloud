@@ -1403,7 +1403,7 @@ export function OrderCommissionsOverview() {
             <div className="overflow-x-auto -mx-3 sm:mx-0 px-3 sm:px-0">
               <Table className="min-w-[1100px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_td]:py-2.5">
                 <TableHeader>
-                  <TableRow>{compensi.teste()}</TableRow>
+                  <TableRow>{compensi.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}</TableRow>
                 </TableHeader>
                 <TableBody>
                   {isLoading ? (

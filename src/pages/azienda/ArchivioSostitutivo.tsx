@@ -333,7 +333,7 @@ function ArchiveContent() {
           <div className="overflow-x-auto rounded-xl border bg-white">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50">
-                <tr>{colonneArchivio.teste()}</tr>
+                <tr>{colonneArchivio.teste("p-3 font-medium")}</tr>
               </thead>
               <tbody>
                 {colonneArchivio.ordina(rows).slice(current * 50, (current + 1) * 50).map((r) => (

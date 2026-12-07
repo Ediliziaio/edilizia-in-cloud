@@ -779,7 +779,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                         aria-label={tr("Seleziona tutti")}
                       />
                     </TableHead>
-                    {colonneSub.teste()}
+                    {colonneSub.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>

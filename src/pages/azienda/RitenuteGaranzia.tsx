@@ -410,7 +410,7 @@ function RitenuteContent() {
         <CardContent className="p-0">
           <Table>
             <TableHeader>
-              <TableRow>{colonneRit.teste()}</TableRow>
+              <TableRow>{colonneRit.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}</TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (

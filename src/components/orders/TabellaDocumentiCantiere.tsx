@@ -128,7 +128,7 @@ export function TabellaDocumentiCantiere({
                   />
                 </th>
               )}
-              {tab.teste()}
+              {tab.teste("truncate px-3 py-2 font-medium")}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">

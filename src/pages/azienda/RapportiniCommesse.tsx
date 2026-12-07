@@ -11,6 +11,8 @@ import { OperationalSummary, OperationalSummaryMetric } from "@/components/share
  * Rendiconti, e questo elenco torna a essere una cosa sola: i rapportini.
  */
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -609,37 +611,47 @@ function RigaRapportino({ r, onApri }: { r: RapportinoRiga; onApri: () => void }
   );
 }
 
-const TH = "px-3 py-2 text-left text-xs font-medium text-slate-500";
+const TESTA = "px-3 py-2 text-xs font-medium text-slate-500";
 const TD = "px-3 py-2 tabular-nums text-sm text-slate-700";
 
 function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<typeof perCantiere>; conCosti: boolean; onScegli: (orderId: string) => void }) {
   const t = useT();
-  const massimo = righe[0]?.ore ?? 0;
+  const massimo = righe.reduce((m, c) => Math.max(m, c.ore), 0);
+  type Riga = ReturnType<typeof perCantiere>[number];
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const tab = useTabellaAScelta<Riga>("rapportini_per_cantiere", [
+    { chiave: "cantiere", titolo: t("Cantiere"), valore: (c) => c.nome, prima: true },
+    { chiave: "ore", titolo: t("Ore"), valore: (c) => c.ore, classe: "w-56" },
+    { chiave: "rapportini", titolo: t("Rapportini"), valore: (c) => c.rapportini, destra: true },
+    { chiave: "giorni", titolo: t("Giorni"), valore: (c) => c.giorni, destra: true },
+    { chiave: "persone", titolo: t("Persone"), valore: (c) => c.persone, destra: true },
+    ...(conCosti ? [{ chiave: "costo", titolo: t("Costo"), valore: (c: Riga) => c.costo ?? 0, destra: true }] : []),
+    { chiave: "daApprovare", titolo: t("Da approvare"), valore: (c) => c.daApprovare, destra: true },
+    { chiave: "ultimo", titolo: t("Ultimo"), valore: (c) => c.ultimo, destra: true },
+    { chiave: "apri", titolo: t("Apri commessa"), ultima: true, nascosta: true, classe: "w-9" },
+  ]);
   return (
     <div className="overflow-x-auto">
+      <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
       <table className="w-full min-w-[46rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>
-            <th scope="col" className={TH}>{t("Cantiere")}</th>
-            <th scope="col" className={cn(TH, "w-56")}>{t("Ore")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Rapportini")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Giorni")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Persone")}</th>
-            {conCosti && <th scope="col" className={cn(TH, "text-right")}>{t("Costo")}</th>}
-            <th scope="col" className={cn(TH, "text-right")}>{t("Da approvare")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Ultimo")}</th>
-            <th scope="col" className="w-9"><span className="sr-only">{t("Apri commessa")}</span></th>
+            {tab.teste(TESTA)}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {righe.map((c) => (
+          {tab.ordina(righe).map((c) => (
             <tr key={c.orderId} className="transition-colors hover:bg-slate-50">
+              {tab.celle({
+                cantiere: (
               <td className="max-w-[18rem] px-3 py-2">
                 <button type="button" className="block w-full text-left" onClick={() => onScegli(c.orderId)}>
                   <span className="block truncate text-sm font-semibold text-slate-900 hover:underline">{c.nome}</span>
                   {c.codice && <span className="block truncate text-xs text-slate-400">{c.codice}</span>}
                 </button>
               </td>
+                ),
+                ore: (
               <td className={TD}>
                 <span className="flex items-center gap-2">
                   <span className="w-14 shrink-0 font-semibold text-slate-900">{ore(c.ore)}</span>
@@ -648,17 +660,33 @@ function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<type
                   </span>
                 </span>
               </td>
+                ),
+                rapportini: (
               <td className={cn(TD, "text-right")}>{c.rapportini}</td>
+                ),
+                giorni: (
               <td className={cn(TD, "text-right")}>{c.giorni}</td>
+                ),
+                persone: (
               <td className={cn(TD, "text-right")}>{c.persone}</td>
-              {conCosti && <td className={cn(TD, "whitespace-nowrap text-right")}>{c.costo ? formatCurrency(c.costo) : "—"}</td>}
+                ),
+                costo: (
+              <td className={cn(TD, "whitespace-nowrap text-right")}>{c.costo ? formatCurrency(c.costo) : "—"}</td>
+                ),
+                daApprovare: (
               <td className={cn(TD, "text-right", c.daApprovare > 0 && "font-semibold text-amber-600")}>{c.daApprovare || "—"}</td>
+                ),
+                ultimo: (
               <td className={cn(TD, "whitespace-nowrap text-right")}>{c.ultimo ? giornoBreve(c.ultimo) : "—"}</td>
+                ),
+                apri: (
               <td className="pr-2 text-right">
                 <Link to={`/azienda/ordini/${c.orderId}`} aria-label={t("Apri la commessa {nome}", { nome: String(c.nome ?? "") })} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
               </td>
+                ),
+              })}
             </tr>
           ))}
         </tbody>
@@ -669,29 +697,39 @@ function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<type
 
 function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPersona>; onScegli: (chiave: string) => void }) {
   const t = useT();
-  const massimo = righe[0]?.ore ?? 0;
+  const massimo = righe.reduce((m, p) => Math.max(m, p.ore), 0);
+  type Riga = ReturnType<typeof perPersona>[number];
+  const mediaDi = (p: Riga) => (!p.giorni || p.ore === 0 ? 0 : p.ore / p.giorni);
+  const tab = useTabellaAScelta<Riga>("rapportini_per_persona", [
+    { chiave: "persona", titolo: t("Persona"), valore: (p) => p.nome, prima: true },
+    { chiave: "ore", titolo: t("Ore"), valore: (p) => p.ore, classe: "w-56" },
+    { chiave: "giorni", titolo: t("Giorni"), valore: (p) => p.giorni, destra: true },
+    { chiave: "cantieri", titolo: t("Cantieri"), valore: (p) => p.cantieri, destra: true },
+    { chiave: "media", titolo: t("Ore per giorno"), valore: mediaDi, destra: true },
+    { chiave: "ultimo", titolo: t("Ultimo"), valore: (p) => p.ultimo, destra: true },
+  ]);
   return (
     <div className="overflow-x-auto">
+      <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
       <table className="w-full min-w-[36rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>
-            <th scope="col" className={TH}>{t("Persona")}</th>
-            <th scope="col" className={cn(TH, "w-56")}>{t("Ore")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Giorni")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Cantieri")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Ore per giorno")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Ultimo")}</th>
+            {tab.teste(TESTA)}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {righe.map((p) => (
+          {tab.ordina(righe).map((p) => (
             <tr key={p.chiave} className="transition-colors hover:bg-slate-50">
+              {tab.celle({
+                persona: (
               <td className="max-w-[18rem] px-3 py-2">
                 <button type="button" className="flex w-full items-center gap-2 text-left" onClick={() => onScegli(p.chiave)}>
                   <span className="truncate text-sm font-semibold text-slate-900 hover:underline">{p.nome}</span>
                   {p.ditta && <Badge variant="outline" className="py-0 text-[10px] text-slate-500">{t("Ditta")}</Badge>}
                 </button>
               </td>
+                ),
+                ore: (
               <td className={TD}>
                 {/* Anche le ditte hanno le loro ore (29/11/2026): prima qui c'era «Solo presenza». */}
                 {p.ore === 0 && p.ditta ? <span className="text-xs text-slate-400">{t("Solo presenza")}</span> : (
@@ -703,10 +741,20 @@ function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPerso
                   </span>
                 )}
               </td>
+                ),
+                giorni: (
               <td className={cn(TD, "text-right")}>{p.giorni}</td>
+                ),
+                cantieri: (
               <td className={cn(TD, "text-right")}>{p.cantieri}</td>
+                ),
+                media: (
               <td className={cn(TD, "text-right")}>{!p.giorni || p.ore === 0 ? "—" : (p.ore / p.giorni).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}</td>
+                ),
+                ultimo: (
               <td className={cn(TD, "whitespace-nowrap text-right")}>{p.ultimo ? giornoBreve(p.ultimo) : "—"}</td>
+                ),
+              })}
             </tr>
           ))}
         </tbody>

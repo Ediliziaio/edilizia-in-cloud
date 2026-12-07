@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ImpiantiTable } from "@/components/manutenzione/ImpiantiTable";
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 
 it("apre la scheda dalla riga e permette di selezionare un impianto separatamente", () => {
   const apri = vi.fn();
