@@ -30,3 +30,23 @@ The tasks created have their own due date and no template starts from overdue ta
 
 ## Main (PR)
 - [Ediliziaio/edilizia-in-cloud#321](https://github.com/Ediliziaio/edilizia-in-cloud/pull/321): the 13 "cantieri non assegnati" phrases translated into 8 languages, with Auto-fix and automatic merge on.
+
+## Increment 24 — "Merce ricevuta" works
+
+The signal `carico_magazzino` → `stock_received` had been broken in two places, so no load ever started an automation (in the demo there was 1 event since 4 December, retried 76 times):
+1. The CHECK on `automation_enrollments` didn't accept `entity_type='stock_movement'`. Fixed in `sql-candidates/automation-carico-magazzino.sql`: the CHECK is added NOT VALID and then validated.
+2. The worker read the source record from a table that doesn't exist (`warehouse_stock_movements` instead of `warehouse_movements`), in `_shared/automationContext.ts` and in the node catalog. Fixed.
+
+The event now also carries `prodotto`, `unita`, `commessa` and `destinazione`, and doesn't fire on returns from site (`rientro_commessa`).
+
+New template **T51 · Merce arrivata → Controllo e sistemazione** (warehouse).
+
+**Proof** `node scripts/operations-os360/test-carico-magazzino.mjs`:
+- a real load creates "Merce arrivata: 12 pz di Demo · Piastrelle di prova per commessa DEMO-OS-COPERTURA · controllare e sistemare";
+- return from site and unload → no event;
+- no duplicates;
+- demo restored.
+
+**Lab** restarted with today's code (OS360 + main): all of today's simulations green again (next approver, follow-up, multilevel, periodic catalog, construction templates).
+
+`campiSistemaRisoluzione.test.ts` (1 case) fails the same way on clean main: the test's fake database doesn't simulate `rpc`. It doesn't come from this increment.

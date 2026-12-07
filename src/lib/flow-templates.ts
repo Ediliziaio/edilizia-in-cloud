@@ -1124,6 +1124,23 @@ const T50: FlowTemplate = {
   connections: [{ fromId: 'trigger-1', toId: 'action-1' }],
 };
 
+
+// 07/12/2026 · Goods received (carico_magazzino): fixed producer (automation-carico-magazzino.sql)
+const T51: FlowTemplate = {
+  id: 't51-merce-arrivata',
+  nome: 'Merce arrivata → Controllo e sistemazione',
+  categoria: 'magazzino',
+  descrizione: 'Ogni carico in magazzino (non i rientri dal cantiere): un’attività per controllare la merce e portarla dove serve.',
+  icona: '📦',
+  difficolta: 'base',
+  triggerTipo: 'carico_magazzino',
+  nodes: [
+    { id: 'trigger-1', nodeType: 'trigger', posX: 250, posY: 50, configJson: { trigger_type: 'carico_magazzino', item_id: 'carico_magazzino' }, label: 'Merce caricata' },
+    { id: 'action-1', nodeType: 'action', posX: 250, posY: 220, configJson: { action_type: 'crea_task', item_id: 'crea_task', titolo: 'Merce arrivata: {{quantity}} {{unita}} di {{prodotto}} per {{destinazione}} · controllare e sistemare', priorita: 'media', scadenza_giorni: 1 }, label: 'Controllo merce' },
+  ],
+  connections: [{ fromId: 'trigger-1', toId: 'action-1' }],
+};
+
 export const FLOW_TEMPLATES: FlowTemplate[] = [
   T46,
   T01, T02, T03, T04, T05, T06, T07,
@@ -1141,7 +1158,7 @@ export const FLOW_TEMPLATES: FlowTemplate[] = [
   T36, T37, T38, T39, T40,
   T41, T42, T43, T44, T45,
   // 07/12/2026 — Construction: standard on real events
-  T47, T48, T49, T50,
+  T47, T48, T49, T50, T51,
 ];
 
 // ── Helper maps ──
