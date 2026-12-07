@@ -10743,6 +10743,8 @@ const dizionario: Dizionario = {
   "Movimenti delle fonti per mese": "Mișcările surselor pe lună",
   "Versato": "Vărsat",
   "Rimborsato": "Rambursat",
+  "Sul costo previsto": "Pe costul prevăzut",
+  "Sul costo consuntivo": "Pe costul efectiv",
   "Accollo": "Preluare de datorie",
   "Interessi, spese e utile pagati": "Dobânzi, cheltuieli și profit plătite",
   "Oneri e utili": "Cheltuieli și profituri",

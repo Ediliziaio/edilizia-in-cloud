@@ -1,7 +1,7 @@
 // src/components/orders/DistintaLavorazioni.tsx
 // Le lavorazioni in una tabella sola: ogni fase si apre sulle sue voci, tutto sulla stessa riga,
 // e si cambia cliccando sul dato. Per i cantieri con centinaia di voci.
-import { useEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, ChevronsUpDown, Circle, ExternalLink, Layers3, ListChecks, MoreHorizontal, Package, Pencil, Plus, Search, Trash2, Truck, Users, X } from "lucide-react";
 import { toast } from "sonner";
@@ -23,13 +23,16 @@ import { andamentoLavori, type Andamento } from "@/lib/orders/andamentoLavori";
 import type { ScelteAssegnazione } from "@/hooks/useAssegnaAlleFasi";
 import { formatCurrency } from "@/lib/formatters";
 import {
-  contaFiltri, dateInFila, dateSpostate, dateValide, FILTRI_DISTINTA, filtraDistinta, ordineSpostando, pianoInBlocco, righeDistinta, statoVoce,
+  contaFiltri, dateInFila, margineFase, dateSpostate, dateValide, FILTRI_DISTINTA, filtraDistinta, ordineSpostando, pianoInBlocco, righeDistinta, statoVoce,
   type EconomiaDistinta, type FaseDistinta, type FiltroDistinta, type RigaDistinta, type VoceDistinta,
 } from "@/lib/orders/distintaLavorazioni";
 import { conAliquota, saldoIva, type IvaCommessa } from "@/lib/orders/ivaCommessa";
 import { percentualeDaQuantita, quantitaEseguita, type GiornoLavorativo, type Sottofase } from "@/lib/orders/sottofasi";
 import { cn } from "@/lib/utils";
 import { OfficeSelect } from "./OfficeSelect";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface ChiLavora {
@@ -44,7 +47,14 @@ export type FaseTabella = FaseDistinta & { start_date?: string | null; end_date?
 
 // Scritte intere: Tailwind trova solo le classi che compaiono per esteso nel codice.
 // Sotto 1280 px date e previsto si leggono nel popup: la descrizione resta leggibile e non si scorre di lato.
-const COLONNE = "md:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_5.75rem_1.25rem] xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4rem_4rem_5.75rem_5.75rem_1.25rem]";
+// Le colonne dei soldi (imponibile, previsto, consuntivo, margine) si scelgono da «Colonne»
+// (07/12/2026): dal computer il loro ordine e la loro larghezza arrivano da `--colonne-soldi`.
+// Sotto i 1280 px resta solo l'imponibile, se acceso.
+const COLONNE_MD_CON = "md:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_5.75rem_1.25rem]";
+const COLONNE_MD_SENZA = "md:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_1.25rem]";
+const COLONNE_XL_CON = "xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4rem_4rem_var(--colonne-soldi)_1.25rem]";
+const COLONNE_XL_SENZA = "xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4rem_4rem_1.25rem]";
+const LARGHEZZA_SOLDI: Record<string, string> = { imponibile: "5.75rem", previsto: "5.75rem", consuntivo: "5.75rem", margine: "4.75rem" };
 
 const breve = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "");
 const quantita = (n: number | null, u: string | null) => (n === null ? "" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}`);
@@ -234,6 +244,16 @@ export function DistintaLavorazioni({
   onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onRiordina, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
 }: Props) {
   const tr = useT();
+  const formaSoldi = useMemo<ColonnaTabella[]>(() => [
+    ...(vedeVenduto ? [{ chiave: "imponibile", etichetta: tr("Imponibile") }] : []),
+    ...(vedeCosti ? [{ chiave: "previsto", etichetta: tr("Previsto") }, { chiave: "consuntivo", etichetta: tr("Consuntivo") }] : []),
+    ...(vedeVenduto && vedeCosti && vedeMargini ? [{ chiave: "margine", etichetta: tr("Margine") }] : []),
+  ], [vedeVenduto, vedeCosti, vedeMargini, tr]);
+  const sceltaSoldi = useColonneTabella("lavorazioni_soldi", formaSoldi);
+  const soldi = sceltaSoldi.colonne.map((c) => c.chiave);
+  const COLONNE = cn(soldi.includes("imponibile") ? COLONNE_MD_CON : COLONNE_MD_SENZA, soldi.length ? COLONNE_XL_CON : COLONNE_XL_SENZA);
+  const stileColonne = { "--colonne-soldi": soldi.map((k) => LARGHEZZA_SOLDI[k]).join(" ") } as CSSProperties;
+  const classeSoldi = (k: string) => (k === "imponibile" ? "max-md:hidden" : "max-xl:hidden");
   // Si parte dalla prima fase ancora da finire: con decine di voci, una fase alla volta.
   const [faseId, setFaseId] = useState<string | null>(() => {
     const voci = fasi.reduce((n, f) => n + (sottofasiDi.get(f.id)?.length ?? 0), 0);
@@ -487,7 +507,7 @@ export function DistintaLavorazioni({
             {ritardo && <span title={tr("Doveva finire il {data}", { data: dataBreve(f.end_date!) })} className="shrink-0 whitespace-nowrap text-[11px] font-medium text-rose-700 xl:hidden">{tr("In ritardo {data}", { data: dataBreve(f.end_date!) })}</span>}
             {!!chi?.mezzi.length && <span title={chi.mezzi.join(", ")} className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground"><Truck className="h-3 w-3" aria-hidden="true" />{chi.mezzi.length}</span>}
             {!!chi?.articoli && <span title={tr("{n} articoli", { n: chi.articoli })} className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground"><Package className="h-3 w-3" aria-hidden="true" />{chi.articoli}</span>}
-            {vedeCosti && !!e?.costoConsuntivo && <span className={cn("shrink-0 text-[11px] tabular-nums text-muted-foreground", e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto && "font-medium text-rose-700")}>{tr("Consuntivo {importo}", { importo: formatCurrency(e.costoConsuntivo) })}</span>}
+            {vedeCosti && !!e?.costoConsuntivo && <span className={cn("shrink-0 text-[11px] tabular-nums text-muted-foreground", soldi.includes("consuntivo") && "xl:hidden", e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto && "font-medium text-rose-700")}>{tr("Consuntivo {importo}", { importo: formatCurrency(e.costoConsuntivo) })}</span>}
           </div>
         </div>
         <div className="whitespace-nowrap text-right text-[11px] tabular-nums text-muted-foreground max-md:hidden">{tr("{n} voci", { n: dellaFase.length })}</div>
@@ -497,8 +517,21 @@ export function DistintaLavorazioni({
         </div>
         <div className="max-xl:hidden"><CellaData valore={f.start_date} etichetta={tr("Inizio di {nome}", { nome: f.name })} modificabile={puoModificare} onSalva={(v) => salvaDataFase(f, "inizio", v)} /></div>
         <div className="max-xl:hidden"><CellaData valore={f.end_date} etichetta={tr("Fine di {nome}", { nome: f.name })} modificabile={puoModificare} rossa={ritardo} onSalva={(v) => salvaDataFase(f, "fine", v)} /></div>
-        <div className="text-right text-xs font-semibold tabular-nums max-md:hidden">{vedeVenduto ? importo(e?.venduto) : ""}</div>
-        <div className="text-right text-xs font-semibold tabular-nums max-xl:hidden">{vedeCosti ? (e?.costoPrevisto ? formatCurrency(e.costoPrevisto) : "—") : ""}</div>
+        {soldi.map((k) => {
+          const classe = cn("text-right text-xs font-semibold tabular-nums", classeSoldi(k));
+          if (k === "imponibile") return <div key={k} className={classe}>{importo(e?.venduto)}</div>;
+          if (k === "previsto") return <div key={k} className={classe}>{e?.costoPrevisto ? formatCurrency(e.costoPrevisto) : "—"}</div>;
+          if (k === "consuntivo") {
+            const oltre = !!e && e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto;
+            return <div key={k} className={cn(classe, oltre && "text-rose-700")}>{e?.costoConsuntivo ? formatCurrency(e.costoConsuntivo) : "—"}</div>;
+          }
+          const m = margineFase(e, f.status === "completata");
+          return (
+            <div key={k} className={cn(classe, m && m.pct < 0 && "text-rose-700")} title={m ? (m.su === "previsto" ? tr("Sul costo previsto") : tr("Sul costo consuntivo")) : undefined}>
+              {m ? <>{m.pct.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%{m.su === "previsto" && <span className="ml-0.5 text-[10px] font-normal text-muted-foreground">{tr("prev.")}</span>}</> : "—"}
+            </div>
+          );
+        })}
         <div className="flex items-center justify-end max-md:col-start-4 max-md:row-start-1">
           {puoModificare && (
             <DropdownMenu>
@@ -561,8 +594,11 @@ export function DistintaLavorazioni({
           : <div className={cn("whitespace-nowrap text-[11px] tabular-nums max-md:hidden", stato.tono === "fatta" ? "font-medium text-emerald-700" : stato.tono === "corso" ? "font-medium text-primary" : "text-muted-foreground")}>{r.sottofaseId ? (stato.testo === "Fatta" || stato.testo === "Da fare" ? tr(stato.testo) : stato.testo) : ""}</div>}
         <div className="max-xl:hidden">{r.sottofaseId ? <CellaData valore={r.inizio} etichetta={tr("Inizio di {nome}", { nome: r.descrizione })} modificabile={puoModificare} onSalva={(v) => salvaDataRiga(r, "inizio", v)} /> : null}</div>
         <div className="max-xl:hidden">{r.sottofaseId ? <CellaData valore={r.fine} etichetta={tr("Fine di {nome}", { nome: r.descrizione })} modificabile={puoModificare} rossa={ritardo} onSalva={(v) => salvaDataRiga(r, "fine", v)} /> : null}</div>
-        <div className="text-right text-xs tabular-nums text-muted-foreground max-md:hidden">{vedeVenduto && r.venduto ? importo(r.venduto) : ""}</div>
-        <div className="text-right text-xs tabular-nums text-muted-foreground max-xl:hidden">{vedeCosti && r.previsto !== null ? formatCurrency(r.previsto) : ""}</div>
+        {soldi.map((k) => (
+          <div key={k} className={cn("text-right text-xs tabular-nums text-muted-foreground", classeSoldi(k))}>
+            {k === "imponibile" ? (r.venduto ? importo(r.venduto) : "") : k === "previsto" ? (r.previsto !== null ? formatCurrency(r.previsto) : "") : ""}
+          </div>
+        ))}
         <div className="flex items-center justify-end max-md:col-start-4 max-md:row-start-1">
           {puoModificare && r.sottofaseId && !inModifica && (
             <DropdownMenu>
@@ -584,8 +620,8 @@ export function DistintaLavorazioni({
 
   const griglia = cn("group grid grid-cols-[1.25rem_minmax(0,1fr)_auto_1.75rem] items-center gap-x-2 border-b px-2.5", COLONNE);
   const mostra = (e: Elemento) => {
-    if (e.tipo === "fase") return <div className={cn(griglia, "min-h-11 bg-muted/55 py-1.5")}>{rigaFase(e.fase, e.righe)}</div>;
-    if (e.tipo === "riga") return <div className={cn(griglia, "min-h-9 py-1 hover:bg-muted/35")}>{rigaVoce(e.riga)}</div>;
+    if (e.tipo === "fase") return <div style={stileColonne} className={cn(griglia, "min-h-11 bg-muted/55 py-1.5")}>{rigaFase(e.fase, e.righe)}</div>;
+    if (e.tipo === "riga") return <div style={stileColonne} className={cn(griglia, "min-h-9 py-1 hover:bg-muted/35")}>{rigaVoce(e.riga)}</div>;
     if (e.tipo === "aggiungi") {
       return (
         <div className="border-b px-2 py-0.5 pl-9">
@@ -725,6 +761,7 @@ export function DistintaLavorazioni({
             {rapido ? tr("Fine aggiornamento") : tr("Aggiorna avanzamento")}
           </Button>
         )}
+        {formaSoldi.length > 0 && <div className="max-md:hidden"><SceltaColonne colonne={sceltaSoldi} compatto /></div>}
         {!faseId && <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground max-md:hidden" onClick={() => setAperte(tutteAperte ? new Set() : new Set(fasi.map((f) => f.id)))}>
           <ChevronsUpDown className="size-3.5" aria-hidden="true" />{tutteAperte ? tr("Chiudi tutte") : tr("Apri tutte")}
         </Button>}
@@ -733,14 +770,17 @@ export function DistintaLavorazioni({
       {rapido && <p role="status" className="border-b bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{tr("Inserisci il totale fatto nella colonna Stato. Premi Invio per salvare e passare alla riga successiva.")}</p>}
       <div ref={scrollRef} className={cn("max-h-[78vh] overflow-y-auto", !virtuale && "max-md:max-h-none")}>
         <div>
-        <div className={cn("sticky top-0 z-10 hidden items-center gap-x-2 border-b bg-card px-2.5 py-2 text-[11px] font-semibold text-muted-foreground md:grid", COLONNE)}>
+        <div style={stileColonne} className={cn("sticky top-0 z-10 hidden items-center gap-x-2 border-b bg-card px-2.5 py-2 text-[11px] font-semibold text-muted-foreground md:grid", COLONNE)}>
           <div /><div>{tr("Voce")}</div><div className="text-right">{tr("Quantità")}</div><div>{tr("Stato")}</div><div className="max-xl:hidden">{tr("Dal")}</div><div className="max-xl:hidden">{tr("Al")}</div>
-          <div className="text-right">
-            {vedeVenduto && (iva && aliquota > 0
+          {soldi.map((k) => (
+            <div key={k} className={cn("text-right", classeSoldi(k))}>
+              {k === "imponibile" ? (
+            (iva && aliquota > 0
               ? <button type="button" onClick={() => setConIva((v) => !v)} title={tr("Cambia tra imponibile e con IVA")} className="rounded underline decoration-dotted underline-offset-2 hover:text-foreground">{conIva ? tr("Con IVA") : tr("Imponibile")}</button>
-              : tr("Imponibile"))}
-          </div>
-          <div className="text-right max-xl:hidden">{vedeCosti && tr("Previsto")}</div>
+              : tr("Imponibile"))
+              ) : k === "previsto" ? tr("Previsto") : k === "consuntivo" ? tr("Consuntivo") : tr("Margine")}
+            </div>
+          ))}
           <div />
         </div>
         {elementi.length === 0 ? (

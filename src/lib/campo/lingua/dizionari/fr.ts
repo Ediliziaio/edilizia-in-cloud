@@ -9790,6 +9790,8 @@ const dizionario: Dizionario = {
   "Movimenti delle fonti per mese": "Mouvements des sources par mois",
   "Versato": "Versé",
   "Rimborsato": "Remboursé",
+  "Sul costo previsto": "Sur le coût prévu",
+  "Sul costo consuntivo": "Sur le coût réel",
   "Accollo": "Reprise de dette",
   "Interessi, spese e utile pagati": "Intérêts, frais et bénéfices versés",
   "Oneri e utili": "Charges et bénéfices",

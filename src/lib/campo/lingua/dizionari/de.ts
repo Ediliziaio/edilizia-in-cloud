@@ -9790,6 +9790,8 @@ const dizionario: Dizionario = {
   "Movimenti delle fonti per mese": "Bewegungen der Quellen pro Monat",
   "Versato": "Eingezahlt",
   "Rimborsato": "Zurückgezahlt",
+  "Sul costo previsto": "Auf die geplanten Kosten",
+  "Sul costo consuntivo": "Auf die tatsächlichen Kosten",
   "Accollo": "Schuldübernahme",
   "Interessi, spese e utile pagati": "Gezahlte Zinsen, Kosten und Gewinne",
   "Oneri e utili": "Kosten und Gewinne",

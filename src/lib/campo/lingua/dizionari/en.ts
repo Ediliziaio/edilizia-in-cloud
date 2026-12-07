@@ -9790,6 +9790,8 @@ const dizionario: Dizionario = {
   "Movimenti delle fonti per mese": "Source transactions by month",
   "Versato": "Paid in",
   "Rimborsato": "Repaid",
+  "Sul costo previsto": "On the planned cost",
+  "Sul costo consuntivo": "On the actual cost",
   "Accollo": "Debt assumption",
   "Interessi, spese e utile pagati": "Interest, fees and profit paid",
   "Oneri e utili": "Charges and profits",

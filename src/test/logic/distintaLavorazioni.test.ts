@@ -162,3 +162,15 @@ describe("Lavori lunghi: spostare e filtrare la settimana", () => {
     expect(rispettaFiltro(riga({ inizio: "2026-11-01", fatta: true }), "settimana", oggi)).toBe(false);
   });
 });
+
+describe("margine della fase in tabella", () => {
+  it("sul previsto a fase aperta, sul consuntivo a fase chiusa o sforata; mai apparente", async () => {
+    const { margineFase } = await import("@/lib/orders/distintaLavorazioni");
+    expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 200 }, false)).toEqual({ pct: 40, su: "previsto" });
+    expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 700 }, false)).toEqual({ pct: 30, su: "consuntivo" });
+    expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 500 }, true)).toEqual({ pct: 50, su: "consuntivo" });
+    expect(margineFase({ venduto: 1000, costoPrevisto: 0, costoConsuntivo: 0 }, false)).toBeNull();
+    expect(margineFase({ venduto: 0, costoPrevisto: 100, costoConsuntivo: 0 }, false)).toBeNull();
+    expect(margineFase({ venduto: 1000, costoPrevisto: 600, costoConsuntivo: 0, costoIncompleto: true }, false)).toBeNull();
+  });
+});
