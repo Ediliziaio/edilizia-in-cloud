@@ -71983,5 +71983,11 @@ const dizionario: Dizionario = {
   "Dopo 2 ore": "Nach 2 Stunden",
   "Dopo 8 ore": "Nach 8 Stunden",
   "Dopo 20 ore": "Nach 20 Stunden",
+  // OS360 (07/12/2026): stato del catalogo operativo.
+  "Provato dall’inizio alla fine": "Von Anfang bis Ende geprüft",
+  "Il segnale di magazzino c’è e scatta una sola volta quando la giacenza scende sotto il minimo. Le approvazioni però non sanno ancora leggere un articolo di magazzino: va esteso il lettore sicuro prima di renderlo selezionabile. Non crea né invia un ordine.": "Das Lagersignal ist vorhanden und wird nur einmal ausgelöst, wenn der Bestand unter das Minimum fällt. Genehmigungen können einen Lagerartikel noch nicht lesen: Der sichere Leser muss erweitert werden, bevor er auswählbar ist. Es wird keine Bestellung erstellt oder gesendet.",
+  "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "Das Signal hängt an einer Tabelle, die die App nicht mehr nutzt: Die echten Anträge kommen woanders an. Außerdem ist der Grund einer Abwesenheit ein personenbezogenes Datum, das nicht in Genehmigungen kopiert werden darf. Es muss mit einem Leser neu verbunden werden, der nur Daten und Art zeigt. Die Abwesenheit wird nie von der Automatisierung genehmigt.",
+  "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "Regelmäßige Serverprüfung: nur Baustellen, die in den letzten 7 Tagen ihr Enddatum überschritten haben und nach der Aktivierung, nicht die bereits zuvor verspäteten. Termine und Zuständigkeiten werden nicht geändert.",
+  "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "Regelmäßige Serverprüfung: nur Aufgaben, die in den letzten 7 Tagen fällig geworden sind und nach der Aktivierung, nicht der Rückstand. Die ursprüngliche Aufgabe wird weder geschlossen noch verschoben.",
 };
 export default dizionario;

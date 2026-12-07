@@ -1,10 +1,10 @@
 import {Worker} from 'node:worker_threads';
 import {resolve} from 'node:path';
 import {nativeToken} from './native-runtime.mjs';
-export async function nativeEdges(runtime,origin){
+export async function nativeEdges(runtime,origin,names=['process-automation','whatsapp-send']){
  const pending=new Map();let sequence=0;let worker;
  const ready=new Promise((resolveReady,reject)=>{
-  worker=new Worker(new URL('./native-edge-worker.mjs',import.meta.url),{execArgv:process.execArgv.filter(arg=>!arg.startsWith('--input-type')),workerData:{origin,entries:['process-automation','whatsapp-send'].map(name=>({name,path:resolve(`work/operations-os360/native/edges/${name}.mjs`)})),env:{SUPABASE_URL:origin+'/__os360',SUPABASE_ANON_KEY:nativeToken(runtime,'anon'),SUPABASE_SERVICE_ROLE_KEY:nativeToken(runtime,'service_role'),INTERNAL_CRON_SECRET:runtime.jwtSecret,ENVIRONMENT:'local',DENO_ENV:'development'}}});
+  worker=new Worker(new URL('./native-edge-worker.mjs',import.meta.url),{execArgv:process.execArgv.filter(arg=>!arg.startsWith('--input-type')),workerData:{origin,entries:names.map(name=>({name,path:resolve(`work/operations-os360/native/edges/${name}.mjs`)})),env:{SUPABASE_URL:origin+'/__os360',SUPABASE_ANON_KEY:nativeToken(runtime,'anon'),SUPABASE_SERVICE_ROLE_KEY:nativeToken(runtime,'service_role'),INTERNAL_CRON_SECRET:runtime.jwtSecret,ENVIRONMENT:'local',DENO_ENV:'development'}}});
   worker.on('message',m=>{if(m.ready)resolveReady();else if(pending.has(m.id)){const slot=pending.get(m.id);pending.delete(m.id);clearTimeout(slot.timer);slot.resolve(new Response(m.body,{status:m.status,headers:m.headers}));}});
   worker.once('error',reject);worker.on('exit',()=>{for(const slot of pending.values()){clearTimeout(slot.timer);slot.reject(new Error('Worker locale arrestato'));}pending.clear();});
  });await ready;

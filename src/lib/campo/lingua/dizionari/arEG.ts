@@ -71981,5 +71981,11 @@ const dizionario: Dizionario = {
   "Dopo 2 ore": "بعد ساعتين",
   "Dopo 8 ore": "بعد 8 ساعات",
   "Dopo 20 ore": "بعد 20 ساعة",
+  // OS360 (07/12/2026): stato del catalogo operativo.
+  "Provato dall’inizio alla fine": "تم التحقق من البداية إلى النهاية",
+  "Il segnale di magazzino c’è e scatta una sola volta quando la giacenza scende sotto il minimo. Le approvazioni però non sanno ancora leggere un articolo di magazzino: va esteso il lettore sicuro prima di renderlo selezionabile. Non crea né invia un ordine.": "إشارة المخزن موجودة وتعمل مرة واحدة فقط عندما ينخفض المخزون تحت الحد الأدنى. لكن الموافقات لا تستطيع بعد قراءة صنف من المخزن: يجب توسيع القارئ الآمن قبل جعله قابلاً للاختيار. لا يُنشئ أي طلب شراء ولا يرسله.",
+  "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "الإشارة مرتبطة بجدول لم يعد التطبيق يستخدمه: الطلبات الحقيقية تصل من مكان آخر. كما أن سبب الغياب معلومة شخصية لا يجب نسخها في الموافقات. يجب إعادة ربطها بقارئ يعرض التواريخ والنوع فقط. الأتمتة لا توافق أبداً على الغياب.",
+  "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "فحص دوري من الخادم: فقط المواقع التي تجاوزت تاريخ انتهائها خلال آخر 7 أيام وبعد التفعيل، وليس المتأخرة من قبل. لا يغيّر التواريخ أو المهام.",
+  "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "فحص دوري من الخادم: فقط المهام التي تجاوزت موعدها خلال آخر 7 أيام وبعد التفعيل، وليس المتأخرات السابقة. لا يغلق المهمة الأصلية ولا ينقلها.",
 };
 export default dizionario;

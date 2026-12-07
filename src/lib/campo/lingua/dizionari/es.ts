@@ -71982,5 +71982,11 @@ const dizionario: Dizionario = {
   "Dopo 2 ore": "Tras 2 horas",
   "Dopo 8 ore": "Tras 8 horas",
   "Dopo 20 ore": "Tras 20 horas",
+  // OS360 (07/12/2026): stato del catalogo operativo.
+  "Provato dall’inizio alla fine": "Comprobado de principio a fin",
+  "Il segnale di magazzino c’è e scatta una sola volta quando la giacenza scende sotto il minimo. Le approvazioni però non sanno ancora leggere un articolo di magazzino: va esteso il lettore sicuro prima di renderlo selezionabile. Non crea né invia un ordine.": "La señal de almacén existe y se activa una sola vez cuando el stock baja del mínimo. Las aprobaciones todavía no saben leer un artículo de almacén: hay que ampliar el lector seguro antes de poder seleccionarlo. No crea ni envía ningún pedido.",
+  "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "La señal está conectada a una tabla que la aplicación ya no usa: las solicitudes reales llegan por otro lado. Además, el motivo de una ausencia es un dato personal que no debe copiarse en las aprobaciones. Hay que reconectarla con un lector que muestre solo fechas y tipo. La automatización nunca aprueba la ausencia.",
+  "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "Control periódico del servidor: solo las obras que superaron su fecha de fin en los últimos 7 días y después de la activación, no las que ya iban con retraso. No cambia fechas ni encargos.",
+  "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "Control periódico del servidor: solo las tareas vencidas en los últimos 7 días y después de la activación, no las atrasadas de antes. No cierra ni mueve la tarea original.",
 };
 export default dizionario;

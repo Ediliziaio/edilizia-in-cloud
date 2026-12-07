@@ -13,7 +13,7 @@ export function OperationsCatalogSection({ entries, busy, onChoose }: Props) {
       <p className="mt-1 text-sm text-muted-foreground">{t("Scegli un caso: crei una bozza disattivata. Prima di usarla scegli responsabili, condizioni e approvazioni.")}</p></div>
     {configurable.length > 0 && <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
       {configurable.map(entry => <article key={entry.id} className="space-y-3 rounded-lg border p-4">
-        <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-semibold">{t(entry.title)}</h3><span className="shrink-0 text-xs text-muted-foreground">{t("Da configurare")}</span></div>
+        <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-semibold">{t(entry.title)}</h3><span className="shrink-0 text-xs text-muted-foreground">{t(entry.verification === "end_to_end" ? "Provato dall’inizio alla fine" : "Da configurare")}</span></div>
         <dl className="space-y-2 text-sm">
           <div><dt className="text-xs font-medium text-muted-foreground">{t("Quando succede")}</dt><dd>{t(entry.when)}</dd></div>
           <div><dt className="text-xs font-medium text-muted-foreground">{t("Cosa propone")}</dt><dd>{t(entry.proposes)}</dd></div>

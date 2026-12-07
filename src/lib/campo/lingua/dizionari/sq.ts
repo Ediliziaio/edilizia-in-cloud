@@ -72279,5 +72279,11 @@ const dizionario: Dizionario = {
   "Dopo 2 ore": "Pas 2 orësh",
   "Dopo 8 ore": "Pas 8 orësh",
   "Dopo 20 ore": "Pas 20 orësh",
+  // OS360 (07/12/2026): stato del catalogo operativo.
+  "Provato dall’inizio alla fine": "E provuar nga fillimi në fund",
+  "Il segnale di magazzino c’è e scatta una sola volta quando la giacenza scende sotto il minimo. Le approvazioni però non sanno ancora leggere un articolo di magazzino: va esteso il lettore sicuro prima di renderlo selezionabile. Non crea né invia un ordine.": "Sinjali i magazinës ekziston dhe aktivizohet vetëm një herë kur gjendja bie nën minimumin. Miratimet ende nuk dinë të lexojnë një artikull magazine: lexuesi i sigurt duhet zgjeruar para se të bëhet i zgjedhshëm. Nuk krijon dhe nuk dërgon asnjë porosi.",
+  "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "Sinjali është i lidhur me një tabelë që aplikacioni nuk e përdor më: kërkesat e vërteta vijnë diku tjetër. Për më tepër, arsyeja e një mungese është e dhënë personale që nuk duhet kopjuar në miratime. Duhet rilidhur me një lexues që tregon vetëm datat dhe llojin. Mungesa nuk miratohet kurrë nga automatizimi.",
+  "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "Kontroll periodik i serverit: vetëm kantieret që kaluan datën e përfundimit në 7 ditët e fundit dhe pas aktivizimit, jo ato që ishin vonë më parë. Nuk ndryshon data apo detyra.",
+  "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "Kontroll periodik i serverit: vetëm aktivitetet që skaduan në 7 ditët e fundit dhe pas aktivizimit, jo prapambetjet. Nuk e mbyll dhe nuk e zhvendos aktivitetin fillestar.",
 };
 export default dizionario;
