@@ -104,6 +104,15 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
     expect(codice).toMatch(/private\.commercial_raw_rpc_%s\(/);
   });
 
+  it("la mappa dello storico cantieri legge solo colonne di orders permesse al browser", () => {
+    const sql = leggi("supabase/migrations/20290821190000_mappa_storico_cantieri_colonne_leggibili.sql");
+    const corpo = sql.slice(sql.indexOf("as $$"));
+    // `o.*` su orders falliva per tutti (GRANT per colonna): il CTE candidati elenca le colonne.
+    expect(corpo).not.toMatch(/select o\.\*, c\.dal/);
+    expect(corpo).toMatch(/select o\.id, o\.description, o\.order_code, o\.indirizzo_lavori, o\.work_address,/);
+    expect(sql).toMatch(/stable security invoker/);
+  });
+
   it("l'analisi multi-area senza risposte dalle aree non inventa: si torna al percorso normale", () => {
     const chat = leggi("supabase/functions/silvio-chat/index.ts");
     expect(chat).toMatch(/const conRisposta =/);
