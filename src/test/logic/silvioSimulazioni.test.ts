@@ -113,6 +113,21 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
     expect(sql).toMatch(/stable security invoker/);
   });
 
+  it("i ristretti usano le funzioni d'ufficio senza aprire la parte vendite né gli aiuti all'API", () => {
+    const sql = leggi("supabase/migrations/20290821200000_ristretti_ufficio_passaggi_interni.sql");
+    const codice = sql.slice(sql.indexOf("do $m$"));
+    // Passaggi interni in private, mai un grant su funzioni pubbliche.
+    expect(codice).toMatch(/create or replace function private\.%I\(%s\)/);
+    expect(codice).not.toMatch(/grant execute on function public\./);
+    // Gli schemi esposti dall'API non si aprono; i corpi ufficiali solo dall'ingresso.
+    expect(codice).toMatch(/not in \('public', 'graphql_public', 'ads_agency'/);
+    expect(codice).toMatch(/f\.proname !~ '\^commercial_\(raw\|guard\)_rpc_'/);
+    // Al corpo ufficiale va solo chi non tocca la parte vendite, seguendo le chiamate.
+    expect(codice).toMatch(/for i in 1\.\.6 loop/);
+    expect(codice).toMatch(/marketing_\|appointment\|whatsapp\|commercial_\|opportunit\|pipeline\|calendar/);
+    expect(codice).toMatch(/then\s+continue;/);
+  });
+
   it("l'analisi multi-area senza risposte dalle aree non inventa: si torna al percorso normale", () => {
     const chat = leggi("supabase/functions/silvio-chat/index.ts");
     expect(chat).toMatch(/const conRisposta =/);
