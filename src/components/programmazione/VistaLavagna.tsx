@@ -1,0 +1,394 @@
+/**
+ * «Pianifica»: la lavagna della giornata.
+ *  - a sinistra i giorni (due settimane), con quanti cantieri e persone ha già ciascuno: un tocco e si cambia giorno;
+ *  - al centro un foglio bianco coi cantieri del giorno, uno per carta: ci si trascinano persone, mezzi e attrezzature,
+ *    si sceglie la lavorazione, si scrive la nota per la squadra;
+ *  - a destra (lo passa la pagina) chi c'è: persone, squadre, mezzi, attrezzature, subappaltatori.
+ * Stato, salvataggio, annulla e trascinamento sono quelli della Programmazione: qui c'è solo il disegno.
+ */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, HardHat, MapPin, Package, Plus, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { oggiRoma } from "@/hooks/useOperai";
+import { useGiornatePreparate, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
+import { coloreIntervento } from "@/components/programmazione/aspetto";
+import { Avatar, Trascinabile, Zona, type Trascinato } from "@/components/programmazione/trascina";
+import { spostaGiorno, type Avviso, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
+
+const GIORNI_VISIBILI = 14;
+
+function lunediDi(giorno: string): string {
+  const d = new Date(`${giorno}T12:00:00Z`);
+  return spostaGiorno(giorno, -((d.getUTCDay() + 6) % 7));
+}
+
+function parti(giorno: string) {
+  const d = new Date(`${giorno}T12:00:00Z`);
+  return {
+    sett: d.toLocaleDateString("it-IT", { weekday: "short", timeZone: "UTC" }).replace(".", ""),
+    num: d.getUTCDate(),
+    mese: d.toLocaleDateString("it-IT", { month: "short", timeZone: "UTC" }).replace(".", ""),
+    festivo: d.getUTCDay() === 0 || d.getUTCDay() === 6,
+  };
+}
+
+export function titoloGiorno(giorno: string): string {
+  const d = new Date(`${giorno}T12:00:00Z`);
+  const t = d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** I giorni a sinistra: due settimane a partire dal lunedì della settimana scelta. */
+export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale }: {
+  giorno: string;
+  onGiorno: (g: string) => void;
+  companyId: string | null;
+  nelDatabase: boolean;
+  /** La giornata aperta adesso, con le modifiche non ancora salvate: per il giorno scelto vale questa. */
+  attuale: Giornata | null;
+}) {
+  const oggi = oggiRoma();
+  const inizio = lunediDi(giorno);
+  const giorni = useMemo(() => Array.from({ length: GIORNI_VISIBILI }, (_, n) => spostaGiorno(inizio, n)), [inizio]);
+  const preparate = useGiornatePreparate(companyId, giorni, nelDatabase);
+  const lista = useRef<HTMLOListElement | null>(null);
+  useEffect(() => {
+    // Solo la striscia dei giorni scorre (su telefono e tablet): scrollIntoView spostava anche la pagina di lato.
+    const ol = lista.current;
+    const scelto = ol?.querySelector<HTMLElement>("[aria-current='date']");
+    if (ol && scelto && ol.scrollWidth > ol.clientWidth) ol.scrollLeft = scelto.offsetLeft - ol.offsetLeft - (ol.clientWidth - scelto.offsetWidth) / 2;
+  }, [giorno]);
+
+  return (
+    <nav aria-label="Giorni" className="rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-2">
+      <div className="mb-1 flex items-center justify-between gap-1 px-1">
+        <button type="button" aria-label="Settimana prima" onClick={() => onGiorno(spostaGiorno(giorno, -7))} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"><ChevronLeft className="h-4 w-4" /></button>
+        <button type="button" onClick={() => onGiorno(oggi)} className={cn("rounded-md px-2 py-1 text-xs font-semibold", giorno === oggi ? "text-orange-700" : "text-slate-600 hover:bg-slate-100")}>Oggi</button>
+        <button type="button" aria-label="Settimana dopo" onClick={() => onGiorno(spostaGiorno(giorno, 7))} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"><ChevronRight className="h-4 w-4" /></button>
+      </div>
+      <ol ref={lista} className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+        {giorni.map((g, n) => {
+          const p = parti(g);
+          const dati = g === giorno && attuale?.giorno === g ? attuale : (preparate[n]?.giornata ?? null);
+          const cantieri = dati?.interventi.length ?? 0;
+          const persone = dati ? new Set(dati.interventi.flatMap((i) => i.persone)).size : 0;
+          const scoperti = dati ? dati.interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length)).length : 0;
+          const scelto = g === giorno;
+          return (
+            <li key={g} className={cn("shrink-0", n === 7 && "lg:mt-2 lg:border-t lg:border-slate-100 lg:pt-2")}>
+              <button type="button" onClick={() => onGiorno(g)} aria-current={scelto ? "date" : undefined}
+                aria-label={`${titoloGiorno(g)}: ${cantieri} ${cantieri === 1 ? "cantiere" : "cantieri"}, ${persone} ${persone === 1 ? "persona" : "persone"}`}
+                className={cn("group flex w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-left transition-colors lg:w-full lg:flex-row lg:items-center lg:gap-2.5",
+                  scelto ? "bg-orange-500 text-white shadow-sm" : "hover:bg-slate-50", !scelto && p.festivo && "opacity-60")}>
+                <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "text-white/80" : g === oggi ? "text-orange-600" : "text-slate-400")}>{p.sett}</span>
+                <span className={cn("text-lg font-semibold leading-none tabular-nums lg:w-6 lg:text-base", scelto ? "text-white" : "text-slate-900")}>{p.num}</span>
+                <span className="hidden min-w-0 flex-1 lg:block">
+                  {cantieri > 0 ? (
+                    <span className={cn("block truncate text-[11px] leading-tight", scelto ? "text-white" : "text-slate-600")}>
+                      {cantieri} {cantieri === 1 ? "cantiere" : "cantieri"}
+                      <span className={cn("block", scelto ? "text-white/80" : scoperti ? "text-amber-600" : "text-slate-400")}>{scoperti ? `${scoperti} senza nessuno` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
+                    </span>
+                  ) : (
+                    <span className={cn("block text-[11px]", scelto ? "text-white/80" : "text-slate-300")}>{g === oggi ? "oggi" : p.num === 1 ? p.mese : "—"}</span>
+                  )}
+                </span>
+                <span aria-hidden="true" className={cn("h-1 w-1 rounded-full lg:hidden", cantieri ? (scelto ? "bg-white" : scoperti ? "bg-amber-500" : "bg-emerald-500") : "bg-transparent")} />
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+interface PropsCarta {
+  i: Intervento;
+  modificabile: boolean;
+  personaDi: Map<string, PersonaGiorno>;
+  mezzoDi: Map<string, MezzoGiorno>;
+  esternoDi: Map<string, EsternoGiorno>;
+  fasi: FaseGiorno[];
+  avvisi: Avviso[];
+  assenti: Set<string>;
+  senzaDocumenti: Set<string>;
+  scelto: Trascinato | null;
+  onScegli: (d: Trascinato) => void;
+  attiva: boolean;
+  onTocca: () => void;
+  onCambia: (patch: Partial<Intervento>) => void;
+  onTogli: () => void;
+  onDuplica: () => void;
+  onDettagli: () => void;
+  onTogliRisorsa: (r: Risorsa) => void;
+  appenaAggiunto: boolean;
+}
+
+function testoAvviso(a: Avviso, personaDi: Map<string, PersonaGiorno>): string {
+  const nome = (id: string) => personaDi.get(id)?.nome ?? "Una persona";
+  switch (a.tipo) {
+    case "assente": return `${nome(a.personaId)} è assente`;
+    case "documenti": return `${nome(a.personaId)} ha documenti scaduti`;
+    case "mancano": return `Mancano ${a.mancano} ${a.mancano === 1 ? "persona" : "persone"}`;
+    case "abilitazione": return `Serve un'abilitazione: ${a.manca}`;
+    case "senza_capo": return "Manca chi comanda la squadra";
+    case "doppio_persona": return `${nome(a.personaId)} è in due posti`;
+    case "doppio_mezzo": return "Un mezzo è in due posti";
+    case "vuoto": return "Nessuno assegnato";
+  }
+}
+
+function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode; onTogli: () => void; modificabile: boolean; titolo: string }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-1 text-[13px] text-slate-800 shadow-sm ring-1 ring-slate-200">
+      {children}
+      {modificabile && (
+        <button type="button" aria-label={`Togli ${titolo}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onTogli(); }}
+          className="rounded-full p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
+          <X className="h-3 w-3" />
+        </button>
+      )}
+    </span>
+  );
+}
+
+function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, assenti, senzaDocumenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
+  const colore = coloreIntervento(i);
+  const [nota, setNota] = useState(i.note ?? "");
+  const [scriviNota, setScriviNota] = useState(false);
+  useEffect(() => { setNota(i.note ?? ""); }, [i.note]);
+  const nodo = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (appenaAggiunto) nodo.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [appenaAggiunto]);
+
+  const mezzi = i.mezzi.map((id) => mezzoDi.get(id)).filter((m): m is MezzoGiorno => !!m);
+  const veicoli = mezzi.filter((m) => !m.attrezzatura);
+  const attrezzi = mezzi.filter((m) => m.attrezzatura);
+  const esterni = (i.esterni ?? []).map((id) => esternoDi.get(id)).filter((e): e is EsternoGiorno => !!e);
+  const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
+  const vuota = i.persone.length === 0 && mezzi.length === 0 && esterni.length === 0;
+  const seri = avvisi.filter((a) => a.tipo !== "vuoto");
+  const tipo = i.tipo === "sopralluogo" ? "Sopralluogo" : i.tipo === "manutenzione" ? "Assistenza" : i.tipo === "commissione" ? "Commissione" : i.tipo === "altro" ? "Lavoro" : null;
+  const salvaNota = () => {
+    const pulita = nota.trim();
+    if (pulita !== (i.note ?? "").trim()) onCambia({ note: pulita || null });
+    if (!pulita) setScriviNota(false);
+  };
+
+  return (
+    <article ref={nodo} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
+      <div className="h-1.5" style={{ backgroundColor: colore }} aria-hidden="true" />
+      <header className="flex items-start gap-2 px-4 pt-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            {i.codice && <span className="font-mono normal-case tracking-normal text-slate-500">{i.codice}</span>}
+            {tipo && <span className="rounded px-1.5 py-px text-white" style={{ backgroundColor: colore }}>{tipo}</span>}
+          </div>
+          <h3 className="mt-0.5 break-words text-[15px] font-semibold leading-snug text-slate-900">{i.titolo}</h3>
+          {i.indirizzo && <p className="mt-0.5 flex items-start gap-1 text-xs text-slate-500"><MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{i.indirizzo}</span></p>}
+        </div>
+        {seri.length > 0 && (
+          <span title={seri.map((a) => testoAvviso(a, personaDi)).join("\n")} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
+            <AlertTriangle className="h-3 w-3" aria-hidden="true" />{seri.length}
+            <span className="sr-only">da controllare: {seri.map((a) => testoAvviso(a, personaDi)).join("; ")}</span>
+          </span>
+        )}
+      </header>
+
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 text-xs text-slate-500">
+        <label className="inline-flex items-center gap-1">
+          <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <input type="time" aria-label={`Inizio ${i.titolo}`} value={i.inizio ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ inizio: e.target.value || null })}
+            className="w-[4.6rem] rounded border-0 bg-transparent p-0 text-xs tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden" />
+        </label>
+        <span aria-hidden="true">–</span>
+        <input type="time" aria-label={`Fine ${i.titolo}`} value={i.fine ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ fine: e.target.value || null })}
+          className="w-[4.6rem] rounded border-0 bg-transparent p-0 text-xs tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden" />
+        {i.servono ? <span className={cn("ml-auto inline-flex items-center gap-1 font-medium", i.persone.length < i.servono ? "text-amber-700" : "text-emerald-700")}><Users className="h-3.5 w-3.5" aria-hidden="true" />{i.persone.length}/{i.servono}</span> : null}
+      </div>
+
+      <Zona id={i.id} attiva={attiva} className="mx-3 mt-3 rounded-xl">
+        <div role={attiva ? "button" : undefined} tabIndex={attiva ? 0 : undefined} onClick={attiva ? onTocca : undefined}
+          onKeyDown={attiva ? (e) => { if (e.key === "Enter") onTocca(); } : undefined}
+          className={cn("min-h-[5.5rem] rounded-xl border border-dashed p-2.5 transition-colors", vuota ? "border-slate-300 bg-slate-50/70" : "border-slate-200 bg-slate-50/40", attiva && "cursor-pointer")}>
+          {vuota ? (
+            <p className="flex h-full min-h-[4.5rem] flex-col items-center justify-center gap-1 text-center text-xs text-slate-400">
+              <Users className="h-5 w-5 text-slate-300" aria-hidden="true" />
+              {modificabile ? "Trascina qui persone, mezzi e attrezzature" : "Nessuno assegnato"}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {i.persone.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {i.persone.map((id) => {
+                    const p = personaDi.get(id);
+                    if (!p) return null;
+                    const nome = `${p.nome} ${p.cognome}`.trim();
+                    const dato: Trascinato = { kind: "persona", id, da: i.id };
+                    return (
+                      <Trascinabile key={id} disabled={!modificabile} dato={dato} scelto={scelto?.kind === "persona" && scelto.id === id && scelto.da === i.id} onScegli={() => onScegli(dato)} className="max-w-full rounded-full">
+                        <Chip modificabile={modificabile} titolo={nome} onTogli={() => onTogliRisorsa({ tipo: "persona", id })}>
+                          <Avatar p={p} piccolo />
+                          <span className={cn("truncate", assenti.has(id) && "text-rose-700 line-through", senzaDocumenti.has(id) && "text-rose-700")}>{p.nome} {p.cognome}</span>
+                          {i.capoId === id && <Crown className="h-3 w-3 shrink-0 text-amber-500" aria-label="Capo squadra" />}
+                        </Chip>
+                      </Trascinabile>
+                    );
+                  })}
+                </div>
+              )}
+              {esterni.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {esterni.map((e) => {
+                    const dato: Trascinato = { kind: "esterno", id: e.id, da: i.id };
+                    return (
+                      <Trascinabile key={e.id} disabled={!modificabile} dato={dato} onScegli={() => onScegli(dato)} className="max-w-full rounded-full">
+                        <Chip modificabile={modificabile} titolo={e.nome} onTogli={() => onCambia({ esterni: (i.esterni ?? []).filter((x) => x !== e.id) })}>
+                          <span className="ml-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: e.colore || "#8B5CF6" }} aria-hidden="true" />
+                          <span className="truncate">{e.nome}</span>
+                        </Chip>
+                      </Trascinabile>
+                    );
+                  })}
+                </div>
+              )}
+              {(veicoli.length > 0 || attrezzi.length > 0) && (
+                <div className="flex flex-wrap gap-1.5 border-t border-dashed border-slate-200 pt-2">
+                  {[...veicoli, ...attrezzi].map((m) => {
+                    const dato: Trascinato = { kind: "mezzo", id: m.id, da: i.id };
+                    const Icona = m.attrezzatura ? Package : Truck;
+                    return (
+                      <Trascinabile key={m.id} disabled={!modificabile} dato={dato} scelto={scelto?.kind === "mezzo" && scelto.id === m.id && scelto.da === i.id} onScegli={() => onScegli(dato)} className="max-w-full rounded-full">
+                        <Chip modificabile={modificabile} titolo={m.nome} onTogli={() => onTogliRisorsa({ tipo: "mezzo", id: m.id })}>
+                          <span className={cn("ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", m.attrezzatura ? "bg-violet-50 text-violet-600" : "bg-sky-50 text-sky-700")}><Icona className="h-3 w-3" aria-hidden="true" /></span>
+                          <span className="truncate">{m.nome}</span>
+                          {m.targa && <span className="hidden font-mono text-[10px] text-slate-400 sm:inline">{m.targa}</span>}
+                        </Chip>
+                      </Trascinabile>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </Zona>
+
+      {aperte.length > 0 && (
+        <div className="mt-3 px-4">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Lavorazione di oggi</p>
+          <div className="flex flex-wrap gap-1">
+            {aperte.slice(0, 6).map((f) => {
+              const sua = i.faseId === f.id;
+              return (
+                <button key={f.id} type="button" disabled={!modificabile} aria-pressed={sua} onClick={() => onCambia({ faseId: sua ? null : f.id })}
+                  className={cn("inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1 text-xs", sua ? "bg-slate-900 font-medium text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300")}>
+                  <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", sua ? "bg-orange-400" : f.attivaOggi ? "bg-orange-500" : "bg-slate-300")} aria-hidden="true" />
+                  <span className="min-w-0 truncate">{f.nome}</span>
+                  <span className={cn("shrink-0 tabular-nums", sua ? "text-white/70" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
+                </button>
+              );
+            })}
+            {aperte.length > 6 && <button type="button" onClick={onDettagli} className="rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-100">+{aperte.length - 6}</button>}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3 px-4">
+        {scriviNota || nota ? (
+          <label className="block">
+            <span className="sr-only">Nota per la squadra</span>
+            <textarea value={nota} disabled={!modificabile} autoFocus={scriviNota && !i.note} rows={Math.min(5, Math.max(2, nota.split("\n").length))}
+              onChange={(e) => setNota(e.target.value)} onBlur={salvaNota}
+              placeholder="Nota per la squadra: cosa portare, chi chiamare, dove parcheggiare…"
+              className="w-full resize-none rounded-lg border-0 bg-amber-50/70 px-2.5 py-2 text-sm leading-snug text-slate-800 ring-1 ring-amber-100 placeholder:text-amber-900/40 focus:outline-none focus:ring-2 focus:ring-amber-300" />
+          </label>
+        ) : modificabile ? (
+          <button type="button" onClick={() => setScriviNota(true)} className="inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs font-medium text-slate-500 hover:text-slate-800">
+            <StickyNote className="h-3.5 w-3.5" aria-hidden="true" /> Aggiungi una nota
+          </button>
+        ) : null}
+      </div>
+
+      <footer className="mt-auto flex items-center gap-1 border-t border-slate-100 px-2 py-1.5 pt-1.5">
+        <button type="button" onClick={onDettagli} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Dettagli
+        </button>
+        {modificabile && <>
+          <button type="button" onClick={onDuplica} title="Un altro lavoro sullo stesso cantiere" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
+            <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Altro lavoro qui
+          </button>
+          <button type="button" onClick={onTogli} aria-label={`Togli ${i.titolo} dal giorno`} title="Togli dal giorno" className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600">
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </>}
+      </footer>
+    </article>
+  );
+}
+
+export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "fasi" | "avvisi" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
+  giorno: string;
+  interventi: Intervento[];
+  caricamento: boolean;
+  /** Il pulsante «Aggiungi cantiere o lavoro» (lo stesso della Giornata). */
+  aggiungi: ReactNode;
+  onAggiungi: () => void;
+  avvisiDi: (id: string) => Avviso[];
+  fasiDi: (i: Intervento) => FaseGiorno[];
+  appenaAggiunto: string | null;
+  riepilogo: ReactNode;
+  /** Scorciatoie per un giorno vuoto (copia il giorno prima, riparti dalle squadre). */
+  partenze?: ReactNode;
+  azioni: {
+    onTocca: (id: string) => void;
+    onCambia: (id: string, patch: Partial<Intervento>) => void;
+    onTogli: (id: string) => void;
+    onDuplica: (i: Intervento) => void;
+    onDettagli: (id: string) => void;
+    onTogliRisorsa: (id: string, r: Risorsa) => void;
+  };
+}) {
+  const { azioni, ...carta } = resto;
+  return (
+    <section aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold tracking-tight text-slate-950">{titoloGiorno(giorno)}</h2>
+          <div className="mt-0.5 text-sm text-slate-500">{riepilogo}</div>
+        </div>
+        {aggiungi}
+      </div>
+      {caricamento ? (
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+          {[0, 1, 2].map((n) => <div key={n} className="h-64 animate-pulse rounded-2xl bg-slate-50" />)}
+        </div>
+      ) : (
+        <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+          {interventi.map((i) => (
+            <CartaCantiere key={i.id} i={i} modificabile={modificabile} fasi={fasiDi(i)} avvisi={avvisiDi(i.id)} appenaAggiunto={appenaAggiunto === i.id} {...carta}
+              onTocca={() => azioni.onTocca(i.id)} onCambia={(patch) => azioni.onCambia(i.id, patch)} onTogli={() => azioni.onTogli(i.id)}
+              onDuplica={() => azioni.onDuplica(i)} onDettagli={() => azioni.onDettagli(i.id)} onTogliRisorsa={(r) => azioni.onTogliRisorsa(i.id, r)} />
+          ))}
+          {modificabile && interventi.length === 0 && partenze && (
+            <div className="flex min-h-[12rem] flex-col justify-center gap-2 rounded-2xl bg-slate-50 p-5 text-sm text-slate-600">
+              <p className="font-semibold text-slate-800">Giorno ancora vuoto</p>
+              <p className="text-xs text-slate-500">Parti da qualcosa di pronto, poi ritocca trascinando.</p>
+              <div className="mt-1 flex flex-wrap gap-2">{partenze}</div>
+            </div>
+          )}
+          {modificabile && (
+            <button type="button" onClick={onAggiungi}
+              className="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 text-sm font-medium text-slate-500 transition-colors hover:border-orange-300 hover:bg-orange-50/40 hover:text-orange-700">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100"><Plus className="h-5 w-5" aria-hidden="true" /></span>
+              Aggiungi cantiere o lavoro
+              <span className="max-w-[14rem] text-center text-xs font-normal text-slate-400">Commessa, sopralluogo, assistenza, commissione o lavoro libero</span>
+            </button>
+          )}
+          {!modificabile && interventi.length === 0 && (
+            <p className="col-span-full flex flex-col items-center gap-2 py-12 text-sm text-slate-500"><HardHat className="h-8 w-8 text-slate-300" aria-hidden="true" />Nessun cantiere in programma per questo giorno.</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

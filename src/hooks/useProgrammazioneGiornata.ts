@@ -838,6 +838,9 @@ export function useBozzaGiornata(giorno: string) {
     } catch { /* spazio pieno: resta in memoria */ }
     if (nelDatabase) {
       daSalvare.current = g;
+      // Nei 700 ms prima dell'invio la copia «in attesa» c'è già: senza questo la pagina
+      // diceva «Non salvato: controlla la connessione» dopo ogni modifica.
+      setSalvataggio("in_corso");
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => { void salvaOra().catch((): void => undefined); }, 700);
     }

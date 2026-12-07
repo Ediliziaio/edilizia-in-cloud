@@ -96,7 +96,7 @@ describe('Navigazione reale del contenitore Programmazione',()=>{
   state.company='azienda-b';el.rerender(<Shell url="/azienda/commesse"/>);await screen.findByText('Azienda periodo: azienda-b');expect(screen.getByRole('textbox',{name:'Bozza nel periodo'})).toHaveValue('');await waitFor(()=>expect(screen.getByTestId('comando-periodo')).toHaveTextContent('null'));expect(state.salva).not.toHaveBeenCalled();
  });
  it('l’apertura di giorno e cantiere dal riepilogo usa le navigazioni del gestionale',async()=>{
-  app('2026-12-02','riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri giorno dal riepilogo'}));await waitFor(()=>expect(screen.getByRole('tab',{name:'Giornata'})).toHaveAttribute('aria-selected','true'));expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-14');await tab('Riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri cantiere dal riepilogo'}));expect(screen.getByTestId('indirizzo')).toHaveTextContent('/azienda/commesse/cantiere-demo');
+  app('2026-12-02','riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri giorno dal riepilogo'}));await waitFor(()=>expect(screen.getByRole('tab',{name:'Pianifica'})).toHaveAttribute('aria-selected','true'));expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-14');await tab('Riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri cantiere dal riepilogo'}));expect(screen.getByTestId('indirizzo')).toHaveTextContent('/azienda/commesse/cantiere-demo');
  });
 });
 
@@ -104,24 +104,24 @@ describe('Navigazione reale del contenitore Programmazione',()=>{
 it('mantiene tre viste principali e la stessa testata negli incarichi continuativi', async()=>{
  app(); await screen.findByRole('region',{name:'Tutti i cantieri montato'});
  expect(screen.getByRole('heading',{level:1,name:'Programmazione'})).toBeVisible();
- expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['Giornata','Settimana','Mappa']);
+ expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['Pianifica','Elenco','Settimana','Mappa']);
  expect(screen.getByRole('button',{name:'Cantieri e incarichi'})).toHaveAttribute('aria-pressed','true');
  expect(screen.getByText('Giorno da preparare:')).toBeVisible();
  expect(screen.queryByText('È sera e domani non è ancora preparato.')).toBeNull();
  expect(screen.queryByRole('button',{name:'Prepara domani'})).toBeNull();
  expect(screen.queryByRole('button',{name:'Pubblica'})).toBeNull();
- await tab('Giornata');
+ await tab('Pianifica');
  expect(screen.getByRole('heading',{level:1,name:'Programmazione'})).toBeVisible();
- expect(screen.getByTestId('indirizzo')).toHaveTextContent('vista_programmazione=cantieri');
+ expect(screen.getByTestId('indirizzo')).toHaveTextContent('vista_programmazione=lavagna');
  expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-02');
 });
 it('la tastiera passa tra le viste principali senza modificare il giorno', async()=>{
  app('2026-12-02','cantieri');
- const first=screen.getByRole('tab',{name:'Giornata'});first.focus();
+ const first=screen.getByRole('tab',{name:'Elenco'});first.focus();
  fireEvent.keyDown(first,{key:'End'});
  await waitFor(()=>expect(screen.getByRole('tab',{name:'Mappa'})).toHaveAttribute('aria-selected','true'));
  expect(screen.getByRole('tab',{name:'Mappa'})).toHaveFocus();
  fireEvent.keyDown(screen.getByRole('tab',{name:'Mappa'}),{key:'ArrowRight'});
- expect(screen.getByRole('tab',{name:'Giornata'})).toHaveAttribute('aria-selected','true');
+ expect(screen.getByRole('tab',{name:'Pianifica'})).toHaveAttribute('aria-selected','true');
  expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-02');
 });
