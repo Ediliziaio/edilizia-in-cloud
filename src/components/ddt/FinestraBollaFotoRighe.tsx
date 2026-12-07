@@ -553,6 +553,12 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
               <label className="space-y-1 text-xs font-medium text-muted-foreground">
                 {t("Numero")}
                 <Input aria-label={t("Numero bolla")} onFocus={() => fonteCampo("intestazione.numero_ddt")} value={testata.numero} className="h-9 text-sm text-foreground" onChange={(e) => onTestataChange({ numero: e.target.value })} />
+                {/* S12: certe bolle non hanno numero. Si identificano per fornitore e data: «S/N 11/09/2026». */}
+                {!testata.numero.trim() && !!testata.data && (
+                  <button type="button" className="text-[11px] font-normal text-primary underline" onClick={() => onTestataChange({ numero: `S/N ${testata.data.split("-").reverse().join("/")}` })}>
+                    {t("La bolla non ha numero")}
+                  </button>
+                )}
               </label>
               <label className="space-y-1 text-xs font-medium text-muted-foreground">
                 {t("Data")}

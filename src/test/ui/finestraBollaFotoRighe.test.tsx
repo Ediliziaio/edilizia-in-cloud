@@ -115,3 +115,10 @@ it("sul telefono la foto sta sopra, ridotta: un tocco la apre a tutto schermo", 
   expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Numero bolla")).toBeInTheDocument();
 });
+
+it("S12: la bolla senza numero si registra come «S/N» e la data", () => {
+  render(<Prova files={[new File(["x"], "bolla.jpg", { type: "image/jpeg" })]} />);
+  fireEvent.click(screen.getByRole("button", { name: "La bolla non ha numero" }));
+  expect(screen.getByLabelText("Numero bolla")).toHaveValue("S/N 12/11/2026");
+  expect(screen.queryByRole("button", { name: "La bolla non ha numero" })).not.toBeInTheDocument();
+});
