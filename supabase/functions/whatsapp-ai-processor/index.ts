@@ -88,7 +88,7 @@ import {
   messaggioPerTutteLeBolle, posticipaInvioBolle, preletturaInvio, raccogliInvioBolle, recuperaAllegatoInRitardo, statoInvioBolle,
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
-import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
+import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
 import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
@@ -800,8 +800,9 @@ Deno.serve(async (req) => {
         originaleId = originale.id;
       }
       const dati = azione === "salva_preventivo_bozza"
-        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto &&
-          (vuolePreventivoInChat(testoOperativo) || input.invia_pdf_qui === true) } : input;
+        // Il PDF arriva in chat in automatico a chi salva da WhatsApp (07/12/2026, Florin:
+        // «sarebbe figo che mi mandassi il PDF»), salvo «senza PDF» / «non mandarlo».
+        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto && !rifiutaPdf(testoOperativo) } : input;
       const frozen = await freezeConfirmation(contesto, azione, dati, originaleId);
       if (azione === "carica_ddt") confermaDdtPreparata = true;
       const parametri = frozen.pending.parametri;

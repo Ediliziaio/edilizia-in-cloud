@@ -101,7 +101,8 @@ describe("PDF send uses a verified quote and provider receipt", () => {
   it("only says accepted after a real receipt and uses a stable operation key", async () => {
     setupQuote(); fetchMock.mockResolvedValueOnce(json(pdfReceipt()))
       .mockResolvedValueOnce(json({ success: true, meta_message_id: "wamid.fixture" }));
-    expect(inviaPdfPreventivoDef.requires_confirmation).toBe(true);
+    // Senza conferma dal 07/12/2026: il PDF va solo al telefono di chi lo chiede (to = ctx.phone, sotto).
+    expect(inviaPdfPreventivoDef.requires_confirmation).toBe(false);
     const result = await inviaPdfPreventivo(ctx, { quote_id: quoteId });
     expect(result).toMatchObject({ ok: true, data: { inviato: true, meta_message_id: "wamid.fixture" } });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ idempotency_key: `pdf:inbound-fixture:${quoteId}`, to: "0000", wa_number_id: "number" });
