@@ -1346,7 +1346,11 @@ Deno.serve(async (req) => {
       // Il computo metrico (07/12/2026): il PDF col modello dell'azienda lo stampa l'edge computo-whatsapp.
       const computoDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
         result.ok && isPlainRecord(result.data) && typeof result.data.computo_id === "string" ? result.data : null;
-      const esito = result.user_message || (result.ok ? "Operazione completata." : "Operazione non completata. Verifica dall’app prima di riprovare.");
+      // Le istruzioni per il modello («NON_IN_SQUADRA: … chiedi_conferma …») non arrivano mai alla persona (07/12/2026).
+      const istruzioneInterna = /^NON_IN_SQUADRA:/.test(result.user_message ?? "");
+      const esito = istruzioneInterna
+        ? "Non sei in squadra su quel cantiere. Scrivimi «aggiungimi al cantiere» con indirizzo o cliente, poi rimandami la richiesta."
+        : result.user_message || (result.ok ? "Operazione completata." : "Operazione non completata. Verifica dall’app prima di riprovare.");
       await sendReply(msg, esito + (pdfDaInviare || computoDaInviare ? "\nSto preparando il PDF per questa chat." : ""));
       if (computoDaInviare) {
         const lavoro = inviaPdfComputo(contestoConfermato, String(computoDaInviare.computo_id), String(computoDaInviare.titolo ?? "Computo")).then(async pdf => {

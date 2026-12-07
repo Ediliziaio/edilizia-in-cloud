@@ -180,6 +180,24 @@ export function confirmationPreview(action: string, args: Record<string, unknown
       ...(args.data_fine ? [`Fine lavori richiesta: ${/^\d{4}-\d{2}-\d{2}$/.test(String(args.data_fine)) ? String(args.data_fine).split("-").reverse().join("/") : String(args.data_fine)}`] : []),
       "", "Confermi?"].join("\n");
   }
+  if (action === "aggiungi_attivita_rapportino") {
+    // 07/12/2026: prima usciva «cantiere hint: …» e i materiali in JSON.
+    const giorno = typeof args.data_lavoro === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.data_lavoro)
+      ? args.data_lavoro.split("-").reverse().join("/") : "oggi";
+    const cantiere = siteName || (typeof args.cantiere_hint === "string" ? testo(args.cantiere_hint, 80) : "");
+    const righe = [`Aggiungo al rapportino del ${giorno}${cantiere ? ` — ${cantiere}` : ""}:`];
+    for (const a of Array.isArray(args.attivita) ? args.attivita : []) righe.push(`• ${testo(a)}`);
+    const materiali = Array.isArray(args.materiali_usati) ? args.materiali_usati as Record<string, unknown>[] : [];
+    if (materiali.length) {
+      righe.push("Materiale:");
+      for (const m of materiali) {
+        const q = typeof m.quantita === "number" ? `${String(m.quantita).replace(".", ",")} ${testo(m.unita_misura ?? "", 20)} `.replace(/\s+$/, " ") : "";
+        righe.push(`• ${q}${testo(m.descrizione, 80)}`.replace(/\s+/g, " "));
+      }
+    }
+    if (args.note) righe.push(`Note: ${testo(args.note)}`);
+    return [...righe, "", "Confermi?"].join("\n");
+  }
   const coda = [...(siteName ? [`${action === "assegna_fattura" ? "Commessa" : "Cantiere"}: ${siteName}`] : []), ...descrizioneAllegato(media)];
   const domanda = action === "crea_rapportino"
     ? `Per correggere, scrivi «${Array.isArray(args.persone) && args.persone.length ? "Nome" : "Io"} 7 ore». Confermi l’invio?`
