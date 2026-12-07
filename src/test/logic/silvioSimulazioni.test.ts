@@ -91,6 +91,19 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
     expect(sql).toMatch(/revoke all on function %s from public, anon/);
   });
 
+  it("le operazioni di campo funzionano anche per i ristretti, senza aprire gli aiuti all'API", () => {
+    const sql = leggi("supabase/migrations/20290821180000_campo_ristretti_passaggi_interni.sql");
+    const codice = sql.slice(sql.indexOf("do $m$"));
+    // Gli aiuti chiusi passano da private (non esposto dall'API), mai da un grant sul pubblico.
+    expect(codice).toMatch(/create or replace function private\.%I\(%s\)/);
+    expect(codice).not.toMatch(/grant execute on function public\./);
+    expect(codice).toMatch(/revoke all on function private\.%I\(%s\) from public, anon/);
+    // Solo le funzioni di campo, e per chi scrive si va al corpo ufficiale.
+    expect(codice).toMatch(/\^\(campo_\|note_cantiere_\|ordine_servizio_\|mezzo_da_codice\$\|mezzi_inventario_\|verbali_\)/);
+    expect(codice).toMatch(/pp\.provolatile = 'v'/);
+    expect(codice).toMatch(/private\.commercial_raw_rpc_%s\(/);
+  });
+
   it("l'analisi multi-area senza risposte dalle aree non inventa: si torna al percorso normale", () => {
     const chat = leggi("supabase/functions/silvio-chat/index.ts");
     expect(chat).toMatch(/const conRisposta =/);
