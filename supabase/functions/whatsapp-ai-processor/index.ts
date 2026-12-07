@@ -1832,6 +1832,12 @@ Deno.serve(async (req) => {
     // Il Markdown del modello scritto per WhatsApp (**x** → *x*, # titoli, link).
     finalText = formatoWhatsApp(silvioCompletionNotice(finalText, answerFinishReason, partialToolContext));
 
+    // Conferma in sospeso e un messaggio che non è né Sì né No (07/12/2026: «am pus faianța, nu făină»):
+    // il bot ha risposto con un riepilogo scritto a parole, la conferma vecchia restava valida e il Sì
+    // successivo inviava il rapportino con «farina». Se il turno non ha preparato una conferma nuova,
+    // quella vecchia decade: al Sì il bot prepara un riepilogo vero con i dati corretti.
+    if (statoSessione.conferma && !userJustConfirmed && !confirmIsNegative && confermaDopo === undefined) confermaDopo = null;
+
     // Si ricordano la domanda in attesa e le aree di Silvio caricate.
     if (!replyHandled && sessionId && (confermaDopo !== undefined || ponte)) {
       await sessionState.save({ conferma: confermaDopo, domini: ponte ? [...ponte.domini] : undefined });
