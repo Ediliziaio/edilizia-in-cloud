@@ -641,7 +641,8 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
   - Misure del 07/12: su cinque aziende vere 1 discordanza vera (6 €, quantità) e 8 bolle mai
     fatturate; i 39 falsi positivi della prima versione (righe descrittive, bolle non caricate,
     trasporto) tolti uno per uno.
-  - Resta: la pagina delle soglie nelle impostazioni acquisti (oggi si cambiano dalla funzione).
+  - Soglie: Impostazioni → Acquisti e materiali → «Bolla e fattura che non tornano» (vuoto = vale
+    quella di piattaforma). Se un controllo non trova niente, l'elenco vuoto offre «Mostra tutte le bolle».
 
 ### L6 — Una strada sola per la giacenza e per il costo
 

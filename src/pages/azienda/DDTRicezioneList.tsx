@@ -445,7 +445,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const nonFatturate = useBolleNonFatturate();
   const euroNonTornano = useMemo(() => {
     const m = new Map<string, number>();
-    for (const d of discordanze.data ?? []) for (const id of d.ddt_ids) m.set(id, (m.get(id) ?? 0) + Number(d.differenza_euro ?? 0));
+    const righe = Array.isArray(discordanze.data) ? discordanze.data : [];
+    for (const d of righe) for (const id of d.ddt_ids ?? []) m.set(id, (m.get(id) ?? 0) + Number(d.differenza_euro ?? 0));
     return m;
   }, [discordanze.data]);
   const bolleNonTornano = useMemo(() => new Set(euroNonTornano.keys()), [euroNonTornano]);
@@ -1216,6 +1217,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           onCreate={() => {
             if (canCreate) setNewOpen(true);
           }}
+          // Un controllo che non trova niente (per es. dopo aver alzato le soglie) lascia la lista
+          // vuota, e sul telefono il pulsante del filtro sta nel pannello chiuso: si esce da qui.
+          onTogliFiltro={focus ? () => update({ focus: null, stato: null, invio: null }) : undefined}
         />
       ) : view === "pipeline" && tab !== "da_registrare" ? (
         <>
@@ -1587,10 +1591,12 @@ function EmptyState({
   hasFilter,
   canCreate,
   onCreate,
+  onTogliFiltro,
 }: {
   hasFilter: boolean;
   canCreate: boolean;
   onCreate: () => void;
+  onTogliFiltro?: () => void;
 }) {
   const t = useT();
   return (
@@ -1608,6 +1614,11 @@ function EmptyState({
           ? t("Prova a cambiare i filtri o la ricerca per trovare il DDT.")
           : t("Registra il primo DDT per tracciare le ricezioni merce con allegati, dati corriere e verifica qualità.")}
       </p>
+      {onTogliFiltro && (
+        <Button type="button" variant="outline" size="sm" onClick={onTogliFiltro}>
+          {t("Mostra tutte le bolle")}
+        </Button>
+      )}
       {canCreate && !hasFilter && (
         <Button
           onClick={onCreate}

@@ -61,7 +61,7 @@ export function useDiscordanzeBolle(ddtId?: string) {
     queryFn: async () => {
       const { data, error } = await documentiDb.rpc("ddt_discordanze", { p_company: companyId, p_ddt: ddtId ?? null });
       if (error) throw error;
-      return (data ?? []) as DiscordanzaBolla[];
+      return (Array.isArray(data) ? data : []) as DiscordanzaBolla[];
     },
   });
 }
@@ -77,7 +77,7 @@ export function useBolleNonFatturate() {
     queryFn: async () => {
       const { data, error } = await documentiDb.rpc("ddt_arrivate_non_fatturate", { p_company: companyId });
       if (error) throw error;
-      return new Map(((data ?? []) as BollaNonFatturata[]).map((b) => [b.ddt_id, b]));
+      return new Map(((Array.isArray(data) ? data : []) as BollaNonFatturata[]).map((b) => [b.ddt_id, b]));
     },
   });
 }
