@@ -72285,5 +72285,10 @@ const dizionario: Dizionario = {
   "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "Sinjali është i lidhur me një tabelë që aplikacioni nuk e përdor më: kërkesat e vërteta vijnë diku tjetër. Për më tepër, arsyeja e një mungese është e dhënë personale që nuk duhet kopjuar në miratime. Duhet rilidhur me një lexues që tregon vetëm datat dhe llojin. Mungesa nuk miratohet kurrë nga automatizimi.",
   "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "Kontroll periodik i serverit: vetëm kantieret që kaluan datën e përfundimit në 7 ditët e fundit dhe pas aktivizimit, jo ato që ishin vonë më parë. Nuk ndryshon data apo detyra.",
   "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "Kontroll periodik i serverit: vetëm aktivitetet që skaduan në 7 ditët e fundit dhe pas aktivizimit, jo prapambetjet. Nuk e mbyll dhe nuk e zhvendos aktivitetin fillestar.",
+  // OS360 (07/12/2026): pagina automazioni riordinata.
+  "Le mie automazioni": "Automatizimet e mia",
+  "Nasce disattivata: scegli tu responsabile e approvazioni.": "Krijohet e çaktivizuar: zgjidhni ju përgjegjësin dhe miratimet.",
+  "Con approvazioni": "Me miratime",
+  "Crea bozza disattivata": "Krijo draft të çaktivizuar",
 };
 export default dizionario;

@@ -72305,5 +72305,10 @@ const dizionario: Dizionario = {
   "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "Semnalul este legat de un tabel pe care aplicația nu îl mai folosește: cererile reale sosesc în altă parte. În plus, motivul unei absențe este o dată personală care nu trebuie copiată în aprobări. Trebuie reconectat cu un cititor care arată doar datele și tipul. Absența nu este niciodată aprobată de automatizare.",
   "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "Verificare periodică a serverului: doar șantierele care au depășit data de sfârșit în ultimele 7 zile și după activare, nu cele deja întârziate dinainte. Nu schimbă date sau sarcini.",
   "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "Verificare periodică a serverului: doar activitățile scadente în ultimele 7 zile și după activare, nu restanțele. Nu închide și nu mută activitatea inițială.",
+  // OS360 (07/12/2026): pagina automazioni riordinata.
+  "Le mie automazioni": "Automatizările mele",
+  "Nasce disattivata: scegli tu responsabile e approvazioni.": "Se creează dezactivată: alegi tu responsabilul și aprobările.",
+  "Con approvazioni": "Cu aprobări",
+  "Crea bozza disattivata": "Creează ciornă dezactivată",
 };
 export default dizionario;

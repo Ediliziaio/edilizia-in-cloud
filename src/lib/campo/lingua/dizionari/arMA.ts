@@ -71987,5 +71987,10 @@ const dizionario: Dizionario = {
   "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "الإشارة مرتبطة بجدول لم يعد التطبيق يستخدمه: الطلبات الحقيقية تصل من مكان آخر. كما أن سبب الغياب معلومة شخصية لا يجب نسخها في الموافقات. يجب إعادة ربطها بقارئ يعرض التواريخ والنوع فقط. الأتمتة لا توافق أبداً على الغياب.",
   "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "فحص دوري من الخادم: فقط المواقع التي تجاوزت تاريخ انتهائها خلال آخر 7 أيام وبعد التفعيل، وليس المتأخرة من قبل. لا يغيّر التواريخ أو المهام.",
   "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "فحص دوري من الخادم: فقط المهام التي تجاوزت موعدها خلال آخر 7 أيام وبعد التفعيل، وليس المتأخرات السابقة. لا يغلق المهمة الأصلية ولا ينقلها.",
+  // OS360 (07/12/2026): pagina automazioni riordinata.
+  "Le mie automazioni": "أتمتاتي",
+  "Nasce disattivata: scegli tu responsabile e approvazioni.": "تُنشأ معطّلة: أنت تختار المسؤول والموافقات.",
+  "Con approvazioni": "مع الموافقات",
+  "Crea bozza disattivata": "إنشاء مسودة معطّلة",
 };
 export default dizionario;

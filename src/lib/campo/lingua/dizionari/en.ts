@@ -71989,5 +71989,10 @@ const dizionario: Dizionario = {
   "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "The signal is attached to a table the app no longer uses: real requests arrive elsewhere. The reason for an absence is also personal data that must not be copied into approvals. It must be reconnected with a reader that shows only dates and type. The absence is never approved by the automation.",
   "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "Periodic server check: only sites that went past their end date in the last 7 days and after activation, not those already late before. It does not change dates or assignments.",
   "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "Periodic server check: only tasks that became overdue in the last 7 days and after activation, not the backlog. It does not close or move the original task.",
+  // OS360 (07/12/2026): pagina automazioni riordinata.
+  "Le mie automazioni": "My automations",
+  "Nasce disattivata: scegli tu responsabile e approvazioni.": "Created switched off: you choose the owner and approvals.",
+  "Con approvazioni": "With approvals",
+  "Crea bozza disattivata": "Create switched-off draft",
 };
 export default dizionario;

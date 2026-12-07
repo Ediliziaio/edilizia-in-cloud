@@ -71988,5 +71988,10 @@ const dizionario: Dizionario = {
   "Il segnale è collegato a una tabella che l’app non usa più: le richieste vere arrivano da un’altra parte. Inoltre il motivo di un’assenza è un dato personale che non va copiato nelle approvazioni. Va ricollegato con un lettore che mostri solo date e tipo. L’assenza non viene mai approvata dall’automazione.": "La señal está conectada a una tabla que la aplicación ya no usa: las solicitudes reales llegan por otro lado. Además, el motivo de una ausencia es un dato personal que no debe copiarse en las aprobaciones. Hay que reconectarla con un lector que muestre solo fechas y tipo. La automatización nunca aprueba la ausencia.",
   "Controllo periodico del server: considera solo i cantieri finiti oltre la data negli ultimi 7 giorni e dopo l’attivazione, non quelli già in ritardo da prima.": "Control periódico del servidor: solo las obras que superaron su fecha de fin en los últimos 7 días y después de la activación, no las que ya iban con retraso. No cambia fechas ni encargos.",
   "Controllo periodico del server: considera solo le attività scadute negli ultimi 7 giorni e dopo l’attivazione, non l’arretrato.": "Control periódico del servidor: solo las tareas vencidas en los últimos 7 días y después de la activación, no las atrasadas de antes. No cierra ni mueve la tarea original.",
+  // OS360 (07/12/2026): pagina automazioni riordinata.
+  "Le mie automazioni": "Mis automatizaciones",
+  "Nasce disattivata: scegli tu responsabile e approvazioni.": "Se crea desactivada: tú eliges responsable y aprobaciones.",
+  "Con approvazioni": "Con aprobaciones",
+  "Crea bozza disattivata": "Crear borrador desactivado",
 };
 export default dizionario;
