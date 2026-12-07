@@ -71768,5 +71768,6 @@ const dizionario: Dizionario = {
   "nessuna riga confermabile senza scegliere": "no row can be confirmed without a choice",
   "niente da confermare": "nothing to confirm",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} same as another new row: once that is confirmed, press «Select all and suggest» again.",
+  "Incassi stimati": "Estimated receipts",
 };
 export default dizionario;

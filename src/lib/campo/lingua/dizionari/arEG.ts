@@ -71766,5 +71766,6 @@ const dizionario: Dizionario = {
   "nessuna riga confermabile senza scegliere": "مفيش سطر ينفع يتأكد من غير اختيار",
   "niente da confermare": "مفيش حاجة تتأكد",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} زي سطر جديد تاني: بعد ما يتأكد، دوس تاني «اختار الكل واقترح».",
+  "Incassi stimati": "التحصيلات المتوقعة",
 };
 export default dizionario;

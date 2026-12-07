@@ -72076,5 +72076,6 @@ const dizionario: Dizionario = {
   "nessuna riga confermabile senza scegliere": "asnjë rresht i konfirmueshëm pa zgjedhur",
   "niente da confermare": "asgjë për të konfirmuar",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} njësoj si një rresht tjetër i ri: pasi të konfirmohet ai, shtyp përsëri «Zgjidh të gjitha dhe propozo».",
+  "Incassi stimati": "Arkëtime të vlerësuara",
 };
 export default dizionario;

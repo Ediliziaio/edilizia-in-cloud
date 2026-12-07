@@ -71767,5 +71767,6 @@ const dizionario: Dizionario = {
   "nessuna riga confermabile senza scegliere": "ninguna fila confirmable sin elegir",
   "niente da confermare": "nada que confirmar",
   "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} iguales a otra fila nueva: confirmada esa, vuelve a pulsar «Seleccionar todas y proponer».",
+  "Incassi stimati": "Cobros estimados",
 };
 export default dizionario;
