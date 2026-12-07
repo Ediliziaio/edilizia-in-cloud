@@ -42,7 +42,16 @@ export function chunkRecoveryState(): ChunkRecoveryAttempt {
   return candidates[0] ?? { count: 0, firstAt: now };
 }
 
+// Crawler (vedi __EIC_IS_CRAWLER__ in index.html): mai ricaricare. Il renderer
+// di Google rimanda o blocca alcune risorse, i chunk falliscono, e ogni reload
+// con ?__recovery= / ?_cb= diventava un URL duplicato in Search Console. Un bot
+// non ha cache stale da ripulire: vede il fallback, non una pagina in ricarica.
+function isCrawler(): boolean {
+  return (window as unknown as { __EIC_IS_CRAWLER__?: boolean }).__EIC_IS_CRAWLER__ === true;
+}
+
 export function reserveChunkRecovery(): ChunkRecoveryAttempt | null {
+  if (isCrawler()) return null;
   // Il secondo handler nello stesso documento non consuma un tentativo e
   // non sostituisce una navigazione già avviata dal primo.
   if (pending) return null;
