@@ -9,6 +9,7 @@ interface Args {
   descrizione?: string;
   cliente_nome?: string;
   tipo_lavoro?: string;
+  indirizzo_lavori?: string;
   iva?: number;
   invia_pdf_qui?: boolean;
 }
@@ -37,6 +38,7 @@ export const creaPreventivoAiDef = {
       descrizione: { type: "string", description: "Cosa va preventivato, il più preciso possibile (misure, materiali, lavorazioni)." },
       cliente_nome: { type: "string", description: "Nome o ragione sociale del cliente." },
       tipo_lavoro: { type: "string", description: "Es. cappotto, infissi, bagno, fotovoltaico (aiuta il motore)." },
+      indirizzo_lavori: { type: "string", description: "Indirizzo dove si fanno i lavori, se detto (es. «via Verdi 10, Roma»). Non inventarlo." },
       iva: { type: "number", minimum: 0, maximum: 100, description: "Aliquota IVA % verificata dall'utente, anche zero; nessun default dedotto." },
       invia_pdf_qui: { type: "boolean", description: "Vero se la persona ha chiesto di ricevere il PDF nella chat, anche in un messaggio precedente." },
     },
@@ -85,7 +87,11 @@ export async function creaPreventivoAi(ctx: ToolCtx, args: Args) {
     return errResult("motore_errore", "Analisi interrotta o con esito incerto. Nessuna bozza salvata: controlla nell’app e riprova tu.");
   }
 
-  const righe: RigaAI[] = sezioni.flatMap((s) => Array.isArray(s.righe) ? s.righe : []);
+  // Le righe «nota» (lavori da valutare, senza prezzo) non sono voci (07/12/2026): restavano senza
+  // quantità e l'anteprima risultava sempre incompleta, senza il tasto per salvare.
+  const tutte: RigaAI[] = sezioni.flatMap((s) => Array.isArray(s.righe) ? s.righe : []);
+  const note = tutte.filter((r) => r && typeof r === "object" && r.item_category === "nota");
+  const righe = tutte.filter((r) => !(r && typeof r === "object" && r.item_category === "nota"));
   if (righe.length === 0) return errResult("nessuna_riga", "Dalla descrizione non ho tirato fuori righe utili: dammi qualche dettaglio in più (misure, materiali).");
 
   if (righe.length > 100 || righe.some(r => !r || typeof r !== "object")) return errResult("righe_non_valide", "Anteprima non valida o troppo lunga. Nessuna bozza salvata: verifica le voci nell’app.");
@@ -98,12 +104,14 @@ export async function creaPreventivoAi(ctx: ToolCtx, args: Args) {
       : ["trasporto", "smaltimento", "nolo"].includes(r.item_category ?? "") ? "service" : "material" }));
   const proposed = { client_name: clienteNome, title: `Preventivo ${clienteNome}`, description: descrizione, items,
     ...(args.tipo_lavoro?.trim() ? { tipo_lavoro: args.tipo_lavoro.trim().slice(0, 120) } : {}),
+    ...(typeof args.indirizzo_lavori === "string" && args.indirizzo_lavori.trim() ? { indirizzo_lavori: args.indirizzo_lavori.trim().slice(0, 300) } : {}),
     ...(args.invia_pdf_qui === true ? { invia_pdf_qui: true } : {}) };
   const senzaUnita = items.findIndex(item => !item.unit_of_measure?.trim());
   const issue = quoteDraftIssue(proposed) ?? (senzaUnita >= 0 ? "Indica l’unità di misura della voce " + (senzaUnita + 1) + "." : null);
   const freeNeedsReview = items.some(item => item.unit_price === 0);
   return okResult({ status: "anteprima_non_salvata", created: false, items, client_name: clienteNome,
     needs_clarification: !!issue || freeNeedsReview, clarification: issue ?? (freeNeedsReview ? "Conferma se le voci a zero sono gratuite oppure indica il prezzo mancante." : null),
-    dati_da_confermare: proposed },
+    dati_da_confermare: proposed,
+    ...(note.length ? { da_valutare: note.map((r) => String(r.nome ?? r.descrizione ?? "").trim()).filter(Boolean).slice(0, 10) } : {}) },
     `Anteprima di ${items.length} voci per ${clienteNome}: nessun preventivo salvato e nulla inviato al cliente. ${issue ?? (freeNeedsReview ? "Verifica le voci a zero prima di confermare." : "Controlla le voci e il totale, poi conferma per salvare la bozza.")}`);
 }

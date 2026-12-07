@@ -66,6 +66,19 @@ describe("Quote generation → preview → confirmed atomic save", () => {
       expect.objectContaining({ quantity: 1, unit_price: 130 }), expect.objectContaining({ quantity: undefined, unit_price: 29 })]);
     expect(result.data).toMatchObject({ needs_clarification: true });
   });
+  it("«da valutare» lines (nota) leave the items; the work address reaches the draft", async () => {
+    fetchMock.mockResolvedValue(json({ sezioni: [{ righe: [
+      ...lines,
+      { nome: "Lavori non inclusi (impianti, doccia)", item_category: "nota" },
+    ] }] }));
+    const result = await creaPreventivoAi(ctx, { ...request, indirizzo_lavori: "via Verdi 10, Roma" });
+    if (!result.ok) throw new Error("atteso ok");
+    const d = result.data as { items: unknown[]; da_valutare?: string[]; needs_clarification: boolean; dati_da_confermare: Record<string, unknown> };
+    expect(d.items).toHaveLength(lines.length);
+    expect(d.da_valutare).toEqual(["Lavori non inclusi (impianti, doccia)"]);
+    expect(d.needs_clarification).toBe(false);
+    expect(d.dati_da_confermare.indirizzo_lavori).toBe("via Verdi 10, Roma");
+  });
   it.each(["A", "x".repeat(201), 123])("rejects invalid client names before generation: %j", async cliente_nome => {
     expect((await creaPreventivoAi(ctx, { ...request, cliente_nome: cliente_nome as string })).ok).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
