@@ -91,7 +91,7 @@ These tests fail the same way with and without the switch: verified by temporari
   `OperationsApprovalsPanel` non lega più `supabase.rpc` all'import (rompeva `automationTriggerRecovery`);
   94 frasi OS360 tradotte in 8 lingue, cricchetto ufficio R24 8→0 e R8 4→0.
 - DB del laboratorio: copia `lab-prima-allineamento.dump` (35 MB, 43.156 oggetti) e poi 60 migrazioni
-  su 61 applicate. **Difetto di main**: 9 migrazioni chiamano funzioni interne col numero di produzione
+  su 61 applicate. **Difetto di main** (dettagli in `docs/nota-migrazioni-nome-funzioni-produzione.md`): 8 migrazioni chiamano funzioni interne col numero di produzione
   (`commercial_raw/rls_rpc_1162442`, `_1129569`, `_164049`), che su un database ricostruito dalle
   migrazioni ha un altro numero (qui 75270, 73821, 40207): falliscono su ogni replay. Nel laboratorio
   applicate sostituendo il numero solo nella copia inviata. `20290821200000_bolla_strada_unica_giacenza`
