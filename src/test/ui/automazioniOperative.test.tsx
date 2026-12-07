@@ -53,7 +53,7 @@ describe("Operazioni prima del pagamento", () => {
       }];
     });
     monta(<DistintePagamenti companyId="azienda" />);
-    fireEvent.click(screen.getByRole("button", { name: "Distinte pagamenti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bonifici da inviare" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: /Fattura 882\/A/ }));
     fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
     expect(await screen.findByRole("button", { name: "Approva distinta" })).toBeDisabled();

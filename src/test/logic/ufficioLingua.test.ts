@@ -1974,6 +1974,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tesoreria/DistintaCorreggiDialog.tsx",
     "src/components/tesoreria/DistinteFornitori.tsx",
     "src/components/tesoreria/DistintaConfronto.tsx",
+    "src/components/tesoreria/DistintaGiroResiduo.tsx",
     "src/components/tesoreria/RegistroDistinte.tsx",
     "src/components/tesoreria/RibaFornitoriCard.tsx",
     "src/components/tesoreria/RiferimentiVerificati.tsx",

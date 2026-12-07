@@ -20,13 +20,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DistintaCorreggiDialog } from "./DistintaCorreggiDialog";
+import { DistintaGiroResiduo } from "./DistintaGiroResiduo";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
-  differenzaRiga, differenzeConfronto, filtraConfronto, GRUPPI, mancaIlDocumento, raggruppaConfronto,
-  type Confronto, type RigaConfronto, type StatoRigaConfronto,
+  differenzaRiga, differenzeConfronto, filtraConfronto, giroDifferenza, GRUPPI, mancaIlDocumento, raggruppaConfronto,
+  type Confronto, type DettaglioDistinta, type RigaConfronto, type RigaInsoluto, type StatoRigaConfronto,
 } from "@/lib/finance/registroDistinte";
 
 // `distinta_confronto` è del 01/12/2026 e nei tipi generati non c'è.
@@ -247,10 +248,16 @@ function Scheda({ r, onCorreggi }: { r: RigaConfronto; onCorreggi: (r: RigaConfr
   );
 }
 
-export function DistintaConfronto({ movimentoId, onCambiato }: {
+export function DistintaConfronto({ movimentoId, onCambiato, insoluti = [], correzioni = [] }: {
   movimentoId: string;
   /** Una correzione cambia le rate: il pannello che sta sopra va rifatto. */
   onCambiato?: () => void;
+  /* Gli insoluti di questa distinta e le correzioni già scritte: li ha già il
+     registro, che li chiede una volta per tutta la finestra. Il giro guidato li
+     usa per proporre l'insoluto per primo e per non richiedere a chi ha già
+     risposto. */
+  insoluti?: RigaInsoluto[];
+  correzioni?: DettaglioDistinta["correzioni"];
 }) {
   const t = useT();
   const [aperti, setAperti] = useState<Record<string, boolean | undefined>>({});
@@ -296,6 +303,8 @@ export function DistintaConfronto({ movimentoId, onCambiato }: {
   const gruppi = raggruppaConfronto(c?.righe);
   const { scartoBanca, scartoDocumenti, daDecidere, importoDaDecidere } = differenzeConfronto(c);
   const senzaDocumento = mancaIlDocumento(c);
+  const giro = giroDifferenza(c, insoluti);
+  const decisioniSulResiduo = correzioni.filter((k) => k.sul_residuo && !k.disfatta_il);
   /* Le righe che tornano stanno sempre chiuse. Quelle da decidere si aprono da
      sé, tranne quando sono tutte lo stesso vuoto: lì l'elenco non aggiunge nulla. */
   const apertoDiSerie = (stato: StatoRigaConfronto) =>
@@ -324,6 +333,19 @@ export function DistintaConfronto({ movimentoId, onCambiato }: {
             <p className="mt-0.5 text-muted-foreground">{t("Ogni riga ha già un nome.")}</p>
           ) : null}
         </div>
+      )}
+
+      {/* Il giro guidato: cosa è già spiegato, cosa resta, e le tre risposte.
+          Vale anche senza il foglio della banca: lì niente è spiegato e il
+          residuo è la differenza intera, che su una distinta vera è quasi
+          sempre un insoluto. Non si mostra su una distinta che torna. */}
+      {giro && Math.abs(giro.residuo) > 0 && (
+        <DistintaGiroResiduo
+          movimentoId={movimentoId}
+          giro={giro}
+          decisioni={decisioniSulResiduo}
+          onFatto={() => { void confronto.refetch(); onCambiato?.(); }}
+        />
       )}
 
       {/* Senza nessun documento caricato non c'è niente contro cui confrontare:

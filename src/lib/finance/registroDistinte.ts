@@ -75,7 +75,18 @@ export interface DettaglioDistinta {
   testa?: RigaDistinta;
   effetti: EffettoDistinta[];
   documenti: DocumentoDistinta[];
-  correzioni: Array<{ id: string; famiglia: string; azione: string; importo: number | null; nota: string | null; fatta_il: string; disfatta_il: string | null }>;
+  correzioni: Array<{
+    id: string; famiglia: string; azione: string; importo: number | null; nota: string | null;
+    fatta_il: string; disfatta_il: string | null;
+    /* `sul_residuo`: la decisione presa sulla differenza della distinta, senza
+       una rata (07/12/2026). Serve al giro guidato per non richiedere a chi ha
+       già risposto. */
+    rata_id?: string | null; sul_residuo?: boolean;
+    /* Chi, non solo quando (07/12/2026): `distinta_correzioni.fatta_da` c'era da
+       sempre e non arrivava alla pagina. */
+    fatta_da_nome?: string | null; fatta_da_email?: string | null;
+    disfatta_da_nome?: string | null; disfatta_da_email?: string | null;
+  }>;
 }
 
 /** Uno scarto sotto l'euro è arrotondamento, non un problema: la stessa soglia della quadratura. */
@@ -381,3 +392,317 @@ export const ricercaUtile = (s: string) => {
   const q = s.trim();
   return q.length >= 2 || /^[0-9]+([.,][0-9]+)?$/.test(q);
 };
+
+/* ── Gli insoluti: i soldi che tornano indietro (07/12/2026) ─────────────────
+ * «Una Ri.Ba. che torna indietro costa soldi due volte: la spesa bancaria e il
+ * credito che resta aperto — e oggi nessuna riga la grida.» Il classificatore
+ * li riconosce solo dentro un avviso caricato, e i documenti delle distinte in
+ * produzione non ci sono: `distinte_insoluti` li legge dall'estratto conto,
+ * dove la banca li scrive. Su Impresa Vulcano l'insoluto del 01/12 da 8.326,50 €
+ * cita «30/11/26», cioè la distinta che non quadra: non è una curiosità, è la
+ * spiegazione.
+ */
+export interface RigaInsoluto {
+  movimento_id: string;
+  data: string;
+  importo: number;
+  commissione: boolean;
+  causale: string | null;
+  distinta_movimento: string | null;
+  distinta_data: string | null;
+  distinta_strumento: string | null;
+  distinte_quel_giorno: number;
+}
+
+export interface Insoluti {
+  permesso: boolean;
+  totali: { quanti: number; importo: number; commissioni: number };
+  righe: RigaInsoluto[];
+}
+
+/** Gli insoluti di una distinta: quelli che citano il suo giorno e puntano a lei. */
+export const insolutiDellaDistinta = (i: Insoluti | undefined, movimentoId: string | null | undefined) =>
+  !movimentoId ? [] : (i?.righe ?? []).filter((r) => r.distinta_movimento === movimentoId);
+
+/** Il capitale tornato indietro, senza le commissioni: le due cose non si sommano. */
+export const capitaleInsoluto = (righe: RigaInsoluto[]) =>
+  righe.filter((r) => !r.commissione).reduce((s, r) => s + Number(r.importo || 0), 0);
+
+/* ── L'export dell'intero periodo (07/12/2026) ───────────────────────────────
+ * Il CSV era di UNA distinta: per dare al commercialista il trimestre si
+ * scaricavano dodici file.
+ */
+export interface RigaExport {
+  data_distinta: string | null;
+  strumento: string;
+  movimento_id: string;
+  importo_distinta: number;
+  fornitore: string | null;
+  numero_fattura: string | null;
+  data_fattura: string | null;
+  numero_rata: number | null;
+  scadenza: string | null;
+  importo: number;
+  commessa: string | null;
+  iban: string | null;
+}
+
+export interface ExportPeriodo {
+  permesso: boolean;
+  righe: RigaExport[];
+  distinte: Array<{ movimento_id: string; data: string; strumento: string; importo_banca: number; causale: string | null }>;
+}
+
+/**
+ * Il foglio del periodo: una riga per effetto, con la distinta che l'ha portato
+ * via in testa alla riga — così il file si ordina e si somma per distinta, per
+ * fornitore o per mese senza rifare niente a mano.
+ */
+export function csvPeriodo(e: ExportPeriodo, dal: string, al: string): string {
+  const righe: string[] = [];
+  righe.push(`Distinte Ri.Ba. e RID;dal ${dal};al ${al}`);
+  righe.push(`Distinte;${e.distinte.length};Righe;${e.righe.length}`);
+  righe.push(`Addebitato dalla banca;${virgola(e.distinte.reduce((s, d) => s + Number(d.importo_banca || 0), 0))}`);
+  righe.push("");
+  righe.push("Distinta;Strumento;Fornitore;Fattura;Data fattura;Rata;Scadenza;Importo;Commessa;IBAN");
+  for (const r of e.righe) {
+    righe.push([
+      campo(r.data_distinta), nomeStrumento(r.strumento), campo(r.fornitore), campo(r.numero_fattura),
+      campo(r.data_fattura), r.numero_rata == null ? "" : String(r.numero_rata), campo(r.scadenza),
+      virgola(r.importo), campo(r.commessa), campo(r.iban),
+    ].join(";"));
+  }
+  righe.push(`Totale;;;;;;;${virgola(e.righe.reduce((s, r) => s + Number(r.importo || 0), 0))}`);
+  return righe.join("\n");
+}
+
+/** «distinte-2026-10-01-2026-12-31.csv»: il nome dice il periodo, non «export (3)». */
+export const nomeFilePeriodo = (dal: string, al: string, estensione = "csv") => `distinte-${dal}-${al}.${estensione}`;
+
+/* ── Quanto esce al mese (07/12/2026) ────────────────────────────────────────
+ * «Quanto esce in Ri.Ba. al mese» si otteneva cambiando il periodo quattro
+ * volte. Le righe del periodo sono già scaricate: il mese è un raggruppamento,
+ * non una chiamata in più.
+ */
+export interface Mese { mese: string; etichetta: string; importo: number; distinte: number }
+
+const MESI_BREVI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+
+export function perMese(righe: RigaDistinta[]): Mese[] {
+  const m = new Map<string, Mese>();
+  for (const r of righe) {
+    const d = (r.data ?? "").slice(0, 7);
+    if (d.length !== 7) continue;
+    const mese = m.get(d) ?? {
+      mese: d,
+      etichetta: `${MESI_BREVI[Number(d.slice(5, 7)) - 1] ?? d.slice(5, 7)} ${d.slice(2, 4)}`,
+      importo: 0,
+      distinte: 0,
+    };
+    mese.importo += Number(r.importo_banca || 0);
+    mese.distinte += 1;
+    m.set(d, mese);
+  }
+  return [...m.values()].sort((a, b) => a.mese.localeCompare(b.mese));
+}
+
+/** L'altezza di una barra in percentuale del mese più alto: sotto il 2 % resta visibile. */
+export function altezzaBarra(mese: Mese, mesi: Mese[]): number {
+  const max = Math.max(...mesi.map((x) => Math.abs(x.importo)), 0);
+  if (max <= 0) return 2;
+  return Math.max(2, Math.round((Math.abs(mese.importo) / max) * 100));
+}
+
+/* ── L'ordine delle colonne (07/12/2026) ────────────────────────────────────
+ * «Le colonne non si ordinano (per importo, per scarto).» Di serie l'ordine è
+ * quello del database — le righe che nessuno sa spiegare in cima — e si torna
+ * sempre lì con un terzo clic.
+ */
+export type ColonnaOrdine = "data" | "importo_banca" | "importo_nostro" | "scarto";
+export interface Ordine { colonna: ColonnaOrdine; verso: "su" | "giu" }
+
+/** Il giro di un'intestazione: crescente, decrescente, e poi l'ordine di serie. */
+export function prossimoOrdine(attuale: Ordine | null, colonna: ColonnaOrdine): Ordine | null {
+  if (attuale?.colonna !== colonna) return { colonna, verso: colonna === "data" ? "giu" : "giu" };
+  if (attuale.verso === "giu") return { colonna, verso: "su" };
+  return null;
+}
+
+export function ordinaRighe(righe: RigaDistinta[], ordine: Ordine | null): RigaDistinta[] {
+  if (!ordine) return righe;
+  const valore = (r: RigaDistinta): number | string =>
+    ordine.colonna === "data" ? (r.data ?? "")
+    : ordine.colonna === "scarto" ? Math.abs(Number(r.scarto ?? 0))
+    : Number(r[ordine.colonna] ?? 0);
+  const segno = ordine.verso === "su" ? 1 : -1;
+  return [...righe].sort((a, b) => {
+    const x = valore(a), y = valore(b);
+    if (typeof x === "string" || typeof y === "string") return segno * String(x).localeCompare(String(y));
+    return segno * (x - y);
+  });
+}
+
+/* ── La memoria dei filtri (07/12/2026) ─────────────────────────────────────
+ * «Niente memoria del periodo e del filtro fra una visita e l'altra.» Chi
+ * guarda le Ri.Ba. guarda sempre lo stesso periodo, e lo rimetteva a mano ogni
+ * volta. Sta nel browser, non nel database: è una comodità di chi legge, non un
+ * dato dell'azienda, e l'altra sessione dello stesso utente può volere altro.
+ */
+export const CHIAVE_FILTRI = "eic.registro-distinte.filtri";
+
+export interface FiltriSalvati { periodo?: string; stato?: string; strumento?: string; vista?: string }
+
+export function leggiFiltri(deposito?: Pick<Storage, "getItem">): FiltriSalvati {
+  try {
+    const grezzo = (deposito ?? globalThis.localStorage)?.getItem(CHIAVE_FILTRI);
+    if (!grezzo) return {};
+    const v = JSON.parse(grezzo) as FiltriSalvati;
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+export function salvaFiltri(f: FiltriSalvati, deposito?: Pick<Storage, "setItem">): void {
+  try {
+    (deposito ?? globalThis.localStorage)?.setItem(CHIAVE_FILTRI, JSON.stringify(f));
+  } catch {
+    /* Un browser in navigazione privata rifiuta di scrivere: la pagina funziona
+       comunque, solo non si ricorda. */
+  }
+}
+
+/** Chi ha fatto una correzione: il nome, se non c'è l'email, e se non c'è niente si tace. */
+export const chiHaFatto = (c: { fatta_da_nome?: string | null; fatta_da_email?: string | null }): string | null =>
+  c.fatta_da_nome?.trim() || c.fatta_da_email?.trim() || null;
+
+/**
+ * Una distinta sola, nella forma dell'export: così il documento di UNA distinta
+ * e quello del periodo escono dallo stesso componente, e non possono impaginarsi
+ * in due modi diversi. Serve per la stampa del pannello di dettaglio.
+ */
+export function periodoDaDettaglio(d: DettaglioDistinta): ExportPeriodo {
+  const t = d.testa;
+  if (!t) return { permesso: true, righe: [], distinte: [] };
+  return {
+    permesso: true,
+    distinte: [{
+      movimento_id: t.movimento_id, data: t.data, strumento: t.strumento,
+      importo_banca: Number(t.importo_banca || 0), causale: t.causale,
+    }],
+    righe: d.effetti.map((e): RigaExport => ({
+      data_distinta: t.data,
+      strumento: t.strumento,
+      movimento_id: t.movimento_id,
+      importo_distinta: Number(t.importo_banca || 0),
+      fornitore: e.fornitore,
+      numero_fattura: e.fattura,
+      data_fattura: e.data_fattura,
+      numero_rata: e.numero_rata,
+      scadenza: e.scadenza,
+      importo: Number(e.importo || 0),
+      commessa: e.commessa,
+      iban: null,
+    })),
+  };
+}
+
+/**
+ * L'importo sopra una barra alta dodici pixel: «163k», «6k», «980». Scrivere
+ * 162.944,78 € là sopra non lo legge nessuno, e toglie spazio alla barra.
+ */
+export function importoBreve(n: number): string {
+  const v = Math.abs(Number(n || 0));
+  if (v >= 1000) return `${Math.round(v / 1000).toLocaleString("it-IT")}k`;
+  return Math.round(v).toLocaleString("it-IT");
+}
+
+/* ── Il giro guidato sulla differenza (07/12/2026) ────────────────────────────
+ * Il confronto sa dire riga per riga cos'è; non sa dire, in una frase, **dove
+ * sta la differenza della distinta**. Chi apre il banco di lavoro vede «−242,35
+ * €» in testa e tre gruppi di righe, e deve ricostruirsi da sé quanta parte di
+ * quei 242 € è già spiegata e quanta no.
+ *
+ * `giroDifferenza` lo dice: tante righe hanno già un nome e spiegano X, tante
+ * aspettano una decisione e valgono Y, e resta Z che non sta in nessuna riga.
+ * Non c'è aritmetica nuova — X, Y e Z vengono dalle stesse colonne che la
+ * pagina mostra accanto, e Z è la differenza verso la banca meno le due.
+ *
+ * Sul residuo si offrono le tre strade che il database sa già scrivere, con le
+ * famiglie del `CHECK` di `distinta_correzioni`: «uno sconto o un
+ * arrotondamento» (`sconto_o_arrotondamento`), «una fattura che non abbiamo»
+ * (`fattura_mancante`), «un insoluto tornato indietro» (`insoluto`). Tutte e
+ * tre passano da `distinta_correggi(..., 'accetta_senza_modifica')`, la sola
+ * azione che non pretende una rata, chiedono il perché scritto — «Una
+ * differenza si accetta solo con il perché scritto» — e si disfano
+ * (`distinta_correzione_disfa` accetta una correzione senza rata: provato il
+ * 07/12/2026 in una transazione annullata).
+ * Chi non sa, lascia aperto: non si scrive niente.
+ */
+export type StradaResiduo = "sconto_o_arrotondamento" | "fattura_mancante" | "insoluto";
+
+export interface Strada {
+  famiglia: StradaResiduo;
+  /** Il capitale dell'insoluto, quando la distinta ne ha davvero uno. */
+  importo: number | null;
+}
+
+export interface GiroDifferenza {
+  /** La differenza della distinta verso la banca, nel verso del registro. */
+  differenza: number;
+  spiegate: { quante: number; importo: number };
+  daDecidere: { quante: number; importo: number };
+  /** Quello che non sta in nessuna riga: il residuo su cui si decide. */
+  residuo: number;
+  /** Vero quando il residuo è ineliminabile a mano (sotto l'euro). */
+  briciola: boolean;
+  /** Senza il foglio della banca non c'è un «loro»: niente è ancora spiegato. */
+  senzaDocumento: boolean;
+  strade: Strada[];
+}
+
+/**
+ * Senza il foglio della banca le righe «da decidere» NON sono differenze: sono
+ * le nostre rate, che nessuno ha ancora confrontato con niente. Sommarle come
+ * differenze è il modo di scrivere assurdità — sulla distinta vera del 30/11
+ * di Impresa Vulcano (36 righe, nessun documento, 54.640,55 € nostri contro
+ * 45.774,09 € addebitati) il residuo veniva **−45.774,09 €**, cioè l'intera
+ * distinta, e il giro proponeva di accettarla come arrotondamento. Lì la sola
+ * cosa vera è la differenza verso la banca: 8.866,46 €, di cui 8.326,50 € sono
+ * l'insoluto del 01/12. Quindi: documento mancante → niente è spiegato e il
+ * residuo è la differenza intera.
+ *
+ * Su una distinta senza nessuna nostra rata non c'è niente da percorrere: il
+ * registro lo dice già con «a questo addebito non corrisponde nessuna rata».
+ */
+export function giroDifferenza(c: Confronto | undefined, insoluti: RigaInsoluto[] = []): GiroDifferenza | null {
+  if (!c) return null;
+  const righe = c.righe ?? [];
+  if (righe.length === 0) return null;
+  const d = differenzeConfronto(c);
+  const senzaDocumento = mancaIlDocumento(c);
+  const spiegate = righe.filter((r) => r.stato === "spiegata");
+  const attesa = righe.filter((r) => r.stato === "da_decidere");
+  const importoSpiegate = senzaDocumento ? 0 : spiegate.reduce((s, r) => s + differenzaRiga(r), 0);
+  const importoAttesa = senzaDocumento ? 0 : attesa.reduce((s, r) => s + differenzaRiga(r), 0);
+  const residuo = Number((d.scartoBanca - importoSpiegate - importoAttesa).toFixed(2));
+  const capitale = capitaleInsoluto(insoluti);
+
+  /* L'insoluto va per primo quando la distinta ne ha davvero uno: è la causa
+     più frequente di una distinta che non torna, e l'importo è già noto.
+     Altrimenti resta per ultimo, senza un importo da mostrare. */
+  const insoluto: Strada = { famiglia: "insoluto", importo: capitale > 0 ? capitale : null };
+  const altre: Strada[] = [
+    { famiglia: "sconto_o_arrotondamento", importo: null },
+    { famiglia: "fattura_mancante", importo: null },
+  ];
+  return {
+    differenza: d.scartoBanca,
+    spiegate: { quante: senzaDocumento ? 0 : spiegate.length, importo: importoSpiegate },
+    daDecidere: { quante: senzaDocumento ? 0 : attesa.length, importo: importoAttesa },
+    residuo,
+    briciola: Math.abs(residuo) > 0 && Math.abs(residuo) < 1,
+    senzaDocumento,
+    strade: capitale > 0 ? [insoluto, ...altre] : [...altre, insoluto],
+  };
+}

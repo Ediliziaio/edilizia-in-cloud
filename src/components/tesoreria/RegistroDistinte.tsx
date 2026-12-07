@@ -14,27 +14,35 @@
  * Le distinte a cui non corrisponde NIENTE stanno in cima e sono marcate: sono
  * quelle che nessuno sa spiegare, cioè le uniche che chiedono una decisione.
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronRight, Download, FileText, Landmark, Loader2, ScrollText, Undo2, Wrench } from "lucide-react";
+import {
+  ArrowDown, ArrowUp, ChevronRight, Download, FileSpreadsheet, FileText, Landmark, Loader2, Printer,
+  RotateCcw, ScrollText, SearchX, Undo2, Wrench,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DistintaRibaDialog } from "./DistintaRibaDialog";
 import { DistintaConfronto } from "./DistintaConfronto";
 import { DistinteFornitori } from "./DistinteFornitori";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
-  csvDistinta, etichettaStato, nomeFileDistinta, nomeStrumento, percentualeScarto, periodi,
-  scartoGrave, senzaSpiegazione, sommaRighe, tonoRiga, vociRiepilogo,
-  type DettaglioDistinta, type Registro, type StatoDistinta,
+  altezzaBarra, capitaleInsoluto, chiHaFatto, importoBreve, csvDistinta, csvPeriodo, etichettaStato, insolutiDellaDistinta,
+  periodoDaDettaglio,
+  leggiFiltri, nomeFileDistinta, nomeFilePeriodo, nomeStrumento, ordinaRighe, percentualeScarto, periodi,
+  perMese, prossimoOrdine, salvaFiltri, scartoGrave, senzaSpiegazione, sommaRighe, tonoRiga, vociRiepilogo,
+  type ColonnaOrdine, type DettaglioDistinta, type ExportPeriodo, type Insoluti, type Ordine,
+  type Registro, type StatoDistinta,
 } from "@/lib/finance/registroDistinte";
 
 // Le due funzioni sono del 07/12/2026 e nei tipi generati non ci sono: su questo
@@ -85,20 +93,64 @@ const PASTIGLIA = {
   quieto: "bg-muted text-muted-foreground",
 } as const;
 
+/**
+ * Un'intestazione che ordina. La freccia compare solo sulla colonna attiva: una
+ * fila di frecce spente è rumore, e chi legge non sa più quale conta.
+ */
+function Th({ colonna, ordine, onOrdina, destra, children }: {
+  colonna: ColonnaOrdine;
+  ordine: Ordine | null;
+  onOrdina: (c: ColonnaOrdine) => void;
+  destra?: boolean;
+  children: ReactNode;
+}) {
+  const attiva = ordine?.colonna === colonna;
+  return (
+    <th aria-sort={attiva ? (ordine!.verso === "su" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={() => onOrdina(colonna)}
+        className={cn(
+          "inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          destra && "justify-end",
+          attiva && "font-medium text-foreground",
+        )}
+      >
+        {children}
+        {attiva && (ordine!.verso === "su"
+          ? <ArrowUp aria-hidden="true" className="h-3 w-3" />
+          : <ArrowDown aria-hidden="true" className="h-3 w-3" />)}
+      </button>
+    </th>
+  );
+}
+
 export function RegistroDistinte({ companyId }: { companyId: string | null | undefined }) {
   const t = useT();
+  const { effectiveCompany } = useAuth();
   const periodiPronti = useMemo(() => periodi(), []);
-  const [periodo, setPeriodo] = useState("trimestre");
-  const [stato, setStato] = useState<StatoDistinta | "tutti">("tutti");
-  const [strumento, setStrumento] = useState<"tutti" | "riba" | "rid">("tutti");
+  /* Chi guarda le Ri.Ba. guarda sempre lo stesso periodo, e lo rimetteva a mano
+     a ogni visita: i filtri scelti si ricordano (nel browser, non nel database:
+     è una comodità di chi legge). */
+  const salvati = useMemo(() => leggiFiltri(), []);
+  const [periodo, setPeriodo] = useState(() => salvati.periodo ?? "trimestre");
+  const [stato, setStato] = useState<StatoDistinta | "tutti">(() => (salvati.stato as StatoDistinta) ?? "tutti");
+  const [strumento, setStrumento] = useState<"tutti" | "riba" | "rid">(() => (salvati.strumento as "riba") ?? "tutti");
   const [soloSenzaRate, setSoloSenzaRate] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [apertaId, setApertaId] = useState<string | null>(() => searchParams.get("distinta"));
   const [lavora, setLavora] = useState<string | null>(null);
+  const [ordine, setOrdine] = useState<Ordine | null>(null);
+  const [mostraInsoluti, setMostraInsoluti] = useState(false);
+  const [generando, setGenerando] = useState(false);
   /* Due modi di leggere gli stessi soldi: per addebito (la banca) o per
      fornitore (il telefono). Non due pagine: gli stessi filtri, lo stesso
      periodo, un interruttore. */
-  const [vista, setVista] = useState<"distinte" | "fornitori">("distinte");
+  const [vista, setVista] = useState<"distinte" | "fornitori">(() => (salvati.vista as "fornitori") ?? "distinte");
+
+  /* Un effetto solo, e non un salvataggio dentro ogni handler: così nessuna
+     strada nuova per cambiare un filtro si dimentica di ricordarlo. */
+  useEffect(() => { salvaFiltri({ periodo, stato, strumento, vista }); }, [periodo, stato, strumento, vista]);
 
   /**
    * Quale distinta si sta guardando sta nell'indirizzo. Non è un vezzo: il
@@ -136,6 +188,22 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
     },
   });
 
+  /* Gli insoluti non dipendono dai filtri di stato: sono i soldi tornati
+     indietro nel periodo, e vanno detti anche a chi sta guardando «solo le
+     abbinate». */
+  const insoluti = useQuery<Insoluti>({
+    queryKey: ["distinte-insoluti", companyId, scelto.dal, scelto.al],
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("distinte_insoluti", {
+        p_company_id: companyId, p_dal: scelto.dal, p_al: scelto.al,
+      });
+      if (error) throw new Error(error.message);
+      return data as Insoluti;
+    },
+  });
+
   const dettaglio = useQuery<DettaglioDistinta>({
     queryKey: ["distinta-dettaglio", apertaId],
     enabled: !!apertaId,
@@ -166,13 +234,20 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
   });
 
   const tutte = registro.data?.righe ?? [];
-  const righe = soloSenzaRate ? tutte.filter(senzaSpiegazione) : tutte;
+  const filtrate = soloSenzaRate ? tutte.filter(senzaSpiegazione) : tutte;
+  /* Di serie l'ordine è quello del database — le righe che nessuno sa spiegare
+     in cima — e con un terzo clic sull'intestazione si torna lì. */
+  const righe = useMemo(() => ordinaRighe(filtrate, ordine), [filtrate, ordine]);
+  const mesi = useMemo(() => perMese(tutte), [tutte]);
   const totali = registro.data?.totali;
   const voci = vociRiepilogo(totali);
   /* Con un indirizzo si può arrivare a una distinta che sta fuori dal periodo
      scelto: allora la riga non è in elenco, e la testa la dà il dettaglio, che
      la prende dallo stesso registro. */
   const testa = dettaglio.data?.testa ?? tutte.find((r) => r.movimento_id === apertaId) ?? null;
+  /* Gli insoluti della distinta aperta: li chiede il pannello, e li usa anche
+     il giro guidato per proporre l'insoluto come prima risposta. */
+  const insolutiAperta = insolutiDellaDistinta(insoluti.data, apertaId);
   const somma = useMemo(() => (soloSenzaRate ? sommaRighe(righe) : null), [soloSenzaRate, righe]);
 
   /**
@@ -189,15 +264,129 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
     setStato((v) => (v === chiave ? "tutti" : (chiave as StatoDistinta)));
   }
 
+  /** Un file che parte: lo stesso giro per il foglio e per il documento. */
+  function scarica(blob: Blob, nome: string) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nome;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  /** Crescente, decrescente, e al terzo clic l'ordine di serie. */
+  const cambiaOrdine = useCallback((colonna: ColonnaOrdine) => {
+    setOrdine((o) => prossimoOrdine(o, colonna));
+  }, []);
+
   function esporta() {
     const d = dettaglio.data;
     if (!d?.trovata) return;
-    const blob = new Blob(["﻿" + csvDistinta(d)], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = nomeFileDistinta(d);
-    a.click();
-    URL.revokeObjectURL(a.href);
+    scarica(new Blob(["﻿" + csvDistinta(d)], { type: "text/csv;charset=utf-8" }), nomeFileDistinta(d));
+  }
+
+  /** Le righe del periodo, una chiamata sola: `distinte_export` ha il tetto a 5000. */
+  async function leggiPeriodo(): Promise<ExportPeriodo | null> {
+    const { data, error } = await db.rpc("distinte_export", {
+      p_company_id: companyId, p_dal: scelto.dal, p_al: scelto.al,
+      p_strumento: strumento === "tutti" ? null : strumento,
+    });
+    if (error) {
+      toast.error(error.message || t("Non riesco a leggere le distinte del periodo."));
+      return null;
+    }
+    const e = data as ExportPeriodo;
+    if (!e?.righe?.length && !e?.distinte?.length) {
+      toast.info(t("In questo periodo non c'è niente da esportare."));
+      return null;
+    }
+    return e;
+  }
+
+  /* Il foglio dell'intero periodo: prima si scaricava una distinta per volta, e
+     un trimestre erano dodici file da incollare a mano. */
+  async function esportaPeriodo() {
+    setGenerando(true);
+    try {
+      const e = await leggiPeriodo();
+      if (!e) return;
+      scarica(
+        new Blob(["﻿" + csvPeriodo(e, scelto.dal, scelto.al)], { type: "text/csv;charset=utf-8" }),
+        nomeFilePeriodo(scelto.dal, scelto.al),
+      );
+    } finally {
+      setGenerando(false);
+    }
+  }
+
+  /* Il PDF con la testata societaria, nello stile unico dei documenti: è il
+     foglio da dare a un terzo, non un CSV che il commercialista impagina. Il
+     generatore si carica solo quando serve, perché react-pdf pesa. */
+  async function pdfPeriodo() {
+    setGenerando(true);
+    try {
+      const e = await leggiPeriodo();
+      if (!e) return;
+      const [{ pdf }, { RegistroDistintePDF }] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("./RegistroDistintePDF"),
+      ]);
+      const blob = await pdf(
+        <RegistroDistintePDF
+          dati={{
+            azienda: effectiveCompany?.business_name || effectiveCompany?.name || t("La tua azienda"),
+            companyId: companyId ?? null,
+            dal: scelto.dal,
+            al: scelto.al,
+            periodo: ETICHETTA_PERIODO(t, scelto.chiave, scelto.etichetta),
+            esportato: e,
+            insoluti: insoluti.data?.righe ?? [],
+          }}
+        />,
+      ).toBlob();
+      scarica(blob, nomeFilePeriodo(scelto.dal, scelto.al, "pdf"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("Non riesco a comporre il documento."));
+    } finally {
+      setGenerando(false);
+    }
+  }
+
+  /* Il documento di UNA distinta, aperto per la stampa: stesso componente del
+     periodo, così i due fogli non si impaginano in due modi diversi. */
+  async function stampaDistinta() {
+    const d = dettaglio.data;
+    if (!d?.trovata || !d.testa) return;
+    setGenerando(true);
+    try {
+      const [{ pdf }, { RegistroDistintePDF }] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("./RegistroDistintePDF"),
+      ]);
+      const blob = await pdf(
+        <RegistroDistintePDF
+          dati={{
+            azienda: effectiveCompany?.business_name || effectiveCompany?.name || t("La tua azienda"),
+            companyId: companyId ?? null,
+            dal: d.testa.data,
+            al: d.testa.data,
+            periodo: t("Distinta del {data}", { data: formatDateIt(d.testa.data) }),
+            esportato: periodoDaDettaglio(d),
+            insoluti: insolutiDellaDistinta(insoluti.data, d.testa.movimento_id),
+          }}
+        />,
+      ).toBlob();
+      const url = URL.createObjectURL(blob);
+      /* Una scheda, non un download: da lì si stampa con un tasto, e il file
+         resta disponibile se invece lo si vuole salvare. Se il browser blocca
+         le finestre, il documento si scarica — meglio un file che niente. */
+      const scheda = window.open(url, "_blank");
+      if (!scheda) scarica(blob, nomeFilePeriodo(d.testa.data, d.testa.data, "pdf"));
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("Non riesco a comporre il documento."));
+    } finally {
+      setGenerando(false);
+    }
   }
 
   if (registro.data && registro.data.permesso === false) {
@@ -252,6 +441,29 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                 <SelectItem value="abbinata">{t("Abbinate")}</SelectItem>
               </SelectContent>
             </Select>
+            {/* Il periodo intero in un file solo: il foglio per il
+                commercialista e il documento con la testata societaria da dare
+                a un terzo. Prima c'era solo il CSV di UNA distinta. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" disabled={generando}>
+                  {generando
+                    ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                    : <Download aria-hidden="true" className="h-3.5 w-3.5" />}
+                  {t("Esporta")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => void pdfPeriodo()}>
+                  <FileText aria-hidden="true" className="mr-2 h-3.5 w-3.5" />
+                  {t("Documento PDF del periodo")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void esportaPeriodo()}>
+                  <FileSpreadsheet aria-hidden="true" className="mr-2 h-3.5 w-3.5" />
+                  {t("Foglio di calcolo del periodo")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
@@ -266,8 +478,29 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                 )}
               </p>
             </div>
-            {vista === "distinte" && voci.length > 0 && (
+            {vista === "distinte" && (voci.length > 0 || (insoluti.data?.totali?.quanti ?? 0) > 0) && (
               <div className="flex flex-wrap gap-1.5">
+                {/* I soldi tornati indietro: una Ri.Ba. insoluta costa due volte
+                    (la spesa bancaria e il credito che resta aperto) e fino a
+                    oggi nessuna riga la gridava. Sta accanto alle altre
+                    pastiglie perché è dello stesso genere: una cosa da
+                    guardare, non una categoria di filtro. */}
+                {(insoluti.data?.totali?.quanti ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={mostraInsoluti}
+                    onClick={() => setMostraInsoluti((v) => !v)}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-xs transition-colors", PASTIGLIA.grave,
+                      mostraInsoluti ? "ring-1 ring-current" : "opacity-80 hover:opacity-100",
+                    )}
+                  >
+                    {t("{n} tornate indietro · {importo}", {
+                      n: insoluti.data!.totali.quanti,
+                      importo: formatCurrency(insoluti.data!.totali.importo),
+                    })}
+                  </button>
+                )}
                 {voci.map((v) => {
                   const acceso = v.chiave === "senza_rate" ? soloSenzaRate : stato === v.chiave;
                   return (
@@ -293,6 +526,84 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
       </CardHeader>
 
       <CardContent className="pt-0">
+        {/* Gli insoluti aperti: ogni riga dice da quale distinta è tornata, e
+            ci porta. Quello del 01/12 da 8.326,50 € cita «30/11/26», cioè la
+            distinta che non quadra: è la spiegazione, non una curiosità. */}
+        {vista === "distinte" && mostraInsoluti && (insoluti.data?.righe?.length ?? 0) > 0 && (
+          <div className="mb-3 space-y-1.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+            <p className="text-xs font-semibold text-destructive dark:text-red-400">
+              {t("Tornate indietro: {importo} di capitale", {
+                importo: formatCurrency(capitaleInsoluto(insoluti.data!.righe)),
+              })}
+              {insoluti.data!.totali.commissioni > 0 && (
+                <span className="font-normal">
+                  {" · "}
+                  {t("{importo} di spese bancarie", { importo: formatCurrency(insoluti.data!.totali.commissioni) })}
+                </span>
+              )}
+            </p>
+            {insoluti.data!.righe.map((r) => (
+              <div key={r.movimento_id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
+                <span className="font-medium tabular-nums">{formatDateIt(r.data)}</span>
+                <span className="font-semibold tabular-nums">{formatCurrency(r.importo)}</span>
+                {r.commissione && <span className="text-muted-foreground">{t("spese bancarie")}</span>}
+                {r.distinta_movimento ? (
+                  <button
+                    type="button"
+                    onClick={() => apri(r.distinta_movimento!)}
+                    className="text-primary hover:underline"
+                  >
+                    {r.distinte_quel_giorno > 1
+                      ? t("dalla distinta {strumento} del {data} (quel giorno ce n'erano {n})", {
+                          strumento: nomeStrumento(r.distinta_strumento ?? "riba"),
+                          data: formatDateIt(r.distinta_data),
+                          n: r.distinte_quel_giorno,
+                        })
+                      : t("dalla distinta {strumento} del {data}", {
+                          strumento: nomeStrumento(r.distinta_strumento ?? "riba"),
+                          data: formatDateIt(r.distinta_data),
+                        })}
+                  </button>
+                ) : (
+                  <span className="text-muted-foreground">{t("la banca non dice da quale distinta")}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Quanto esce al mese: si otteneva cambiando il periodo quattro volte.
+            Le righe sono già qui, il mese è un raggruppamento — nessuna
+            chiamata in più, e la tabella non perde spazio. */}
+        {vista === "distinte" && mesi.length > 1 && (
+          /* Le barre crescono dal basso dentro un'altezza fissa, e sono strette:
+             allargate a tutta riga leggevano come una barra di avanzamento, e
+             41k sembrava alta quanto 163k. Il numero resta scritto sopra: a
+             queste altezze l'occhio confronta, non misura. */
+          <div className="mb-3 flex items-end gap-3 border-b pb-3">
+            {mesi.map((m) => (
+              <div key={m.mese} className="flex w-14 shrink-0 flex-col items-center gap-1">
+                <span className="text-[10px] tabular-nums text-muted-foreground">
+                  {importoBreve(m.importo)}
+                </span>
+                <div className="flex h-12 w-full items-end rounded-sm bg-muted/60">
+                  <div
+                    className="w-full rounded-sm bg-primary/70"
+                    style={{ height: `${altezzaBarra(m, mesi)}%` }}
+                    role="img"
+                    aria-label={m.distinte === 1
+                      ? t("{mese}: {importo} in una distinta", { mese: m.etichetta, importo: formatCurrency(m.importo) })
+                      : t("{mese}: {importo} in {n} distinte", {
+                          mese: m.etichetta, importo: formatCurrency(m.importo), n: m.distinte,
+                        })}
+                  />
+                </div>
+                <span className="truncate text-[10px] text-muted-foreground">{m.etichetta}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {vista === "fornitori" ? (
           <DistinteFornitori
             companyId={companyId}
@@ -310,11 +621,34 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
               <Button variant="link" size="sm" onClick={() => void registro.refetch()}>{t("Riprova")}</Button>
             </p>
           ) : righe.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {soloSenzaRate || stato !== "tutti"
-                ? t("Nessuna distinta con questo filtro.")
-                : t("Nessuna distinta in questo periodo.")}
-            </p>
+            /* «Nessuna distinta in questo periodo» era una frase in mezzo al
+               bianco, senza una via d'uscita. Ora la via d'uscita è un
+               bottone: togli il filtro, o allarga il periodo. */
+            <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <SearchX aria-hidden="true" className="h-8 w-8 text-muted-foreground/50" />
+              <p className="text-sm font-medium">
+                {soloSenzaRate || stato !== "tutti"
+                  ? t("Nessuna distinta con questo filtro.")
+                  : t("Nessuna distinta ritirata in questo periodo.")}
+              </p>
+              <p className="max-w-sm text-xs text-muted-foreground">
+                {soloSenzaRate || stato !== "tutti"
+                  ? t("Le distinte ci sono, ma nessuna ha questo stato.")
+                  : t("La banca non ha ritirato Ri.Ba. né RID fra {dal} e {al}.", {
+                      dal: formatDateIt(scelto.dal), al: formatDateIt(scelto.al),
+                    })}
+              </p>
+              {soloSenzaRate || stato !== "tutti" ? (
+                <Button variant="outline" size="sm" className="mt-1 h-8 gap-1.5 text-xs"
+                  onClick={() => { setSoloSenzaRate(false); setStato("tutti"); }}>
+                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" /> {t("Togli il filtro")}
+                </Button>
+              ) : periodo !== "anno" ? (
+                <Button variant="outline" size="sm" className="mt-1 h-8 text-xs" onClick={() => setPeriodo("anno")}>
+                  {t("Guarda tutto l'anno")}
+                </Button>
+              ) : null}
+            </div>
           ) : (
             <>
               {/* Sul telefono la tabella porterebbe fuori schermo proprio le due
@@ -369,10 +703,13 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
               <table className="w-full whitespace-nowrap text-left text-sm [&_td]:px-3 [&_th]:px-3 [&_td]:py-2.5 [&_th]:py-2">
                 <thead className="border-b text-xs font-normal text-muted-foreground">
                   <tr>
-                    <th>{t("Ritirata il")}</th>
-                    <th className="text-right">{t("Addebitato")}</th>
-                    <th className="text-right">{t("Nostre Ri.Ba.")}</th>
-                    <th className="text-right">{t("Scarto")}</th>
+                    {/* Ordinare per importo o per scarto è il modo di trovare
+                        «la più grossa» e «quella che sbaglia di più»: due
+                        domande vere, che prima si risolvevano a occhio. */}
+                    <Th colonna="data" ordine={ordine} onOrdina={cambiaOrdine}>{t("Ritirata il")}</Th>
+                    <Th colonna="importo_banca" ordine={ordine} onOrdina={cambiaOrdine} destra>{t("Addebitato")}</Th>
+                    <Th colonna="importo_nostro" ordine={ordine} onOrdina={cambiaOrdine} destra>{t("Nostre Ri.Ba.")}</Th>
+                    <Th colonna="scarto" ordine={ordine} onOrdina={cambiaOrdine} destra>{t("Scarto")}</Th>
                     <th>{t("Stato")}</th>
                     <th />
                   </tr>
@@ -482,12 +819,37 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                 </p>
               ) : (
                 <div className="space-y-5">
+                  {/* Prima di ogni cosa: da questa distinta è tornato indietro
+                      qualcosa? È la causa più concreta di uno scarto, e stava
+                      scritta solo nell'estratto conto. */}
+                  {insolutiDellaDistinta(insoluti.data, apertaId).length > 0 && (
+                    <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+                      <p className="text-xs font-semibold text-destructive dark:text-red-400">
+                        {t("Da questa distinta sono tornate indietro Ri.Ba. per {importo}", {
+                          importo: formatCurrency(capitaleInsoluto(insolutiDellaDistinta(insoluti.data, apertaId))),
+                        })}
+                      </p>
+                      {insolutiDellaDistinta(insoluti.data, apertaId).map((r) => (
+                        <p key={r.movimento_id} className="mt-1 text-xs text-muted-foreground">
+                          {formatDateIt(r.data)} · {formatCurrency(r.importo)}
+                          {r.commissione ? ` · ${t("spese bancarie")}` : ""}
+                          {r.causale ? ` — ${r.causale}` : ""}
+                        </p>
+                      ))}
+                      <p className="mt-1.5 text-[11px] text-muted-foreground">
+                        {t("Un insoluto riapre il debito verso il fornitore: la rata non è pagata, e la spesa bancaria è un costo in più.")}
+                      </p>
+                    </div>
+                  )}
+
                   {/* Il confronto, cioè le associazioni: cosa torna, cosa ha un
                       nome e cosa aspetta una persona. Il classificatore lo sa
                       dal 01/12; fino a oggi non lo chiedeva nessuno. */}
                   {apertaId && (
                     <DistintaConfronto
                       movimentoId={apertaId}
+                      insoluti={insolutiAperta}
+                      correzioni={dettaglio.data.correzioni}
                       onCambiato={() => { void registro.refetch(); void dettaglio.refetch(); }}
                     />
                   )}
@@ -514,9 +876,21 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                       {dettaglio.data.correzioni.map((k) => (
                         <div key={k.id} className="flex items-start justify-between gap-3">
                           <p className={cn("text-xs text-muted-foreground", k.disfatta_il && "line-through")}>
-                            {formatDateIt(k.fatta_il)} · {NOME_CORREZIONE(t, k.famiglia)} → {NOME_CORREZIONE(t, k.azione)}
+                            {formatDateIt(k.fatta_il)}
+                            {/* Chi, non solo quando: in un'amministrazione di tre
+                                persone «quando» non basta a chiedere conto di
+                                una decisione. */}
+                            {chiHaFatto(k) ? ` · ${chiHaFatto(k)}` : ""}
+                            {" · "}{NOME_CORREZIONE(t, k.famiglia)} → {NOME_CORREZIONE(t, k.azione)}
                             {k.importo != null && ` · ${formatCurrency(k.importo)}`}
                             {k.nota ? ` — ${k.nota}` : ""}
+                            {k.disfatta_il && (
+                              <> · {t("disfatta il {data}", { data: formatDateIt(k.disfatta_il) })}
+                                {chiHaFatto({ fatta_da_nome: k.disfatta_da_nome, fatta_da_email: k.disfatta_da_email })
+                                  ? ` ${t("da")} ${chiHaFatto({ fatta_da_nome: k.disfatta_da_nome, fatta_da_email: k.disfatta_da_email })}`
+                                  : ""}
+                              </>
+                            )}
                           </p>
                           {/* Una correzione sbagliata si disfa: le rate tornano
                               come stavano, e il database rifiuta se intanto
@@ -552,6 +926,17 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={esporta}>
                 <Download aria-hidden="true" className="h-3.5 w-3.5" /> {t("Esporta CSV")}
+              </Button>
+              {/* La stampa del pannello: lo stesso documento del periodo, con
+                  questa sola distinta, aperto in una scheda — da lì il browser
+                  stampa o salva. Stampare la finestra del browser darebbe il
+                  pannello tagliato, con i filtri attorno. */}
+              <Button variant="outline" size="sm" className="h-8 gap-1 text-xs"
+                disabled={generando || !dettaglio.data?.trovata} onClick={() => void stampaDistinta()}>
+                {generando
+                  ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+                  : <Printer aria-hidden="true" className="h-3.5 w-3.5" />}
+                {t("Stampa")}
               </Button>
               {/* Senza questo la pagina è un vicolo cieco: si legge che a un
                   addebito non corrisponde niente e non si può fare niente. */}

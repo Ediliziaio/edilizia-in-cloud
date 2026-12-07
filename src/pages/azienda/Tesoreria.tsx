@@ -327,7 +327,11 @@ export default function Tesoreria() {
             <ArrowLeftRight className="h-4 w-4" /> <span className="max-sm:hidden">{tr("Movimenti e riconciliazione")}</span><span className="sm:hidden">{tr("Movimenti")}</span>
           </TabsTrigger>
           <TabsTrigger value="distinte" className={cn("gap-2", soloDesktop("distinte"))}>
-            <ScrollText className="h-4 w-4" /> <span className="max-sm:hidden">{tr("Distinte Ri.Ba.")}</span><span className="sm:hidden">{tr("Distinte")}</span>
+            {/* «Distinte» da sola stava in due pagine vicine per due cose
+                opposte: qui il blocco che la BANCA addebita, in Scadenzario i
+                bonifici che prepariamo NOI — e sul telefono si accorciavano
+                entrambe a «Distinte». Qui il nome dice chi ritira. */}
+            <ScrollText className="h-4 w-4" /> <span className="max-sm:hidden">{tr("Ri.Ba. ritirate dalla banca")}</span><span className="sm:hidden">{tr("Ri.Ba. ritirate")}</span>
           </TabsTrigger>
           <TabsTrigger value="previsioni" className={cn("gap-2", soloDesktop("previsioni"))}>
             <TrendingUp className="h-4 w-4" /> {tr("Previsioni")}

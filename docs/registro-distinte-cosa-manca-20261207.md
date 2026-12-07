@@ -200,3 +200,61 @@ qualcuno chieda «ma le distinte dove stanno?».
 | 4 | PDF, export del periodo, stampa, chi ha corretto | il documento da dare a un terzo |
 | 5 | il giro guidato sulla differenza | il pezzo grande, e regge solo sopra i primi tre |
 | — | insoluti, barre del mese, ordinamento, stato vuoto, memoria, il nome | a pacchetti, quando capita |
+
+---
+
+## Fatto il 07/12/2026
+
+Tutti e cinque i punti dell'ordine, più il pacchetto in coda.
+
+**1–3** (giro di andata e ritorno, per fornitore, ricerca) erano già a posto a
+metà giornata. Qui si segna il resto.
+
+**4 — il documento da dare a un terzo.** `distinte_export(azienda, dal, al,
+strumento)` dà in un colpo solo le righe del periodo (tetto 5.000) e le testate
+delle distinte; da lì nascono il **CSV del periodo** e il **PDF** nello stile
+unico dei documenti (`RegistroDistintePDF.tsx`: testata societaria, piè, i tre
+riquadri, gli insoluti in cima e sotto ogni distinta i suoi effetti col totale).
+Il PDF si stampa anche per una distinta sola, dal suo pannello.
+`distinta_dettaglio_registro` ora dice anche **chi** ha corretto e chi ha
+disfatto, non solo quando: `fatta_da` c'era da sempre e non arrivava alla pagina.
+
+**5 — il giro guidato sulla differenza.** `giroDifferenza` dice, in una frase,
+quante righe hanno già un nome e quanto spiegano, quante aspettano una decisione
+e quanto valgono, e **quanto resta che non sta in nessuna riga**. Sul residuo
+tre risposte scritte in italiano — un insoluto tornato indietro, uno sconto o un
+arrotondamento, una fattura che non abbiamo — e «lascialo aperto», che non
+scrive niente. Ogni risposta è una riga di `distinta_correzioni` col perché
+scritto, e si disfa dal registro.
+
+Due cose imparate scrivendolo:
+
+- Le famiglie ammesse sono **nove**, quelle del `CHECK` di
+  `distinta_correzioni`: un nome inventato (`fuori_distinta`) viene rifiutato
+  con `23514`. `accetta_senza_modifica` è la sola azione che non pretende una
+  rata, e `distinta_correzione_disfa` accetta una correzione senza rata
+  (provato in una transazione annullata).
+- **Senza il foglio della banca le righe «da decidere» non sono differenze**:
+  sono le nostre rate, che nessuno ha confrontato con niente. Sommarle dava, sul
+  30/11 vero di Impresa Vulcano (36 righe, nessun documento, 54.640,55 € nostri
+  contro 45.774,09 € addebitati), un residuo di **−45.774,09 €** — l'intera
+  distinta — e il giro proponeva di accettarla come arrotondamento. Lì la sola
+  cosa vera è la differenza verso la banca: 8.866,46 €, di cui 8.326,50 € sono
+  l'insoluto del 01/12. Quindi documento mancante → niente è spiegato, il
+  residuo è la differenza intera, e la prima risposta proposta è l'insoluto, col
+  suo importo già noto.
+
+**Il pacchetto in coda.** Gli **insoluti** si leggono dall'estratto conto
+(`distinte_insoluti`), non dal classificatore, che pretende un avviso caricato e
+in produzione non ne ha nessuno; ogni insoluto si lega a **una** distinta del
+giorno citato — il 30/11 ne ha cinque, e un join piano moltiplicava i totali per
+cinque. Poi: **barre per mese**, **colonne che si ordinano**, **memoria** di
+periodo, stato, strumento e vista, **stato vuoto disegnato** con la via d'uscita.
+
+**9 — il nome.** In Tesoreria la linguetta è «Ri.Ba. ritirate dalla banca»; in
+Scadenzario il blocco è «Bonifici da inviare». Due nomi diversi per due cose
+opposte.
+
+Resta fuori: il **nome unico** non tocca `distinta_pagamenti_elenco` né le altre
+frasi interne, e il giro guidato non sa ancora cercare il residuo **in un altro
+giorno** (serve il foglio della banca di quel giorno, che oggi nessuno carica).
