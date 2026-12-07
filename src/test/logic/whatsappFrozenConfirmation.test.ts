@@ -63,3 +63,17 @@ describe("Frozen approval payload", () => {
     expect(preview).toContain("Ricevuta PDF: receipt"); expect(preview).toContain("PDF controllato da te: Sì");
   });
 });
+
+describe("riepilogo del materiale aggiunto al rapportino", () => {
+  it("parla in italiano, senza JSON né unità ripetute", () => {
+    const testo = confirmationPreview("aggiungi_attivita_rapportino", {
+      data_lavoro: "2026-12-07", cantiere_hint: "Marchetti",
+      materiali_usati: [{ descrizione: "scatole di viti", quantita: 2, unita_misura: "scatole" },
+        { descrizione: "battiscopa", quantita: 10, unita_misura: "metri" }],
+    }, "ORD-2026-037");
+    expect(testo).toContain("Aggiungo al rapportino del 07/12/2026 — ORD-2026-037:");
+    expect(testo).toContain("• 2 scatole di viti");
+    expect(testo).toContain("• 10 metri battiscopa");
+    expect(testo).not.toMatch(/cantiere hint|\{|scatole scatole/);
+  });
+});
