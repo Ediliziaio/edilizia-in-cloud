@@ -75,3 +75,30 @@ These tests fail the same way with and without the switch: verified by temporari
   - in production, create the index with `CREATE UNIQUE INDEX CONCURRENTLY` outside the transaction, so notification writes aren't blocked during the build;
   - ordered canonical migration after `operations-approvals-multilevel`, with explicit authorization.
 - **Checkout:** the git metadata pointed to a folder that no longer exists. A safety copy and the git repository rebuilt from GitHub are in `Documents/Codex/backup-os360-20261207/`. The 55 modified files match the 07/12 inventory, and the checkout's `.git` has not been changed.
+
+## Allineamento a main (07/12/2026, sera)
+
+- Git ricollegato: la checkout è il worktree del ramo `codex/os360-incremento20` sul repository ricostruito
+  `Documents/Codex/backup-os360-20261207/git-ricostruito.git` (vecchio file `.git` salvato accanto).
+  Commit: `092766fad` lavoro OS360 01-20 → `b0ec5a6ee` merge di main `30193b882` (182 commit) →
+  `0a2725f6b` correzioni dopo il merge → `cc5670945` traduzioni. Niente push.
+- Conflitti: 2. `scripts/test-migration-history.py` (import di entrambi); `whatsapp-ai-processor/index.ts`
+  (parametri corretti e scelta documento di main + protezione OS360 sull'azione bloccata ambigua +
+  `runWhatsAppTool` con actionId/origine). `deno check` verde su whatsapp-ai-processor, whatsapp-send,
+  process-automation, parse-rapportino-ai. Le 61 migrazioni nuove di main non toccano nessuno dei 45
+  oggetti dei candidati SQL OS360.
+- Correzioni: ancora del test `automazioniContinuaSeFallisce` (comportamento invariato, 5/5);
+  `OperationsApprovalsPanel` non lega più `supabase.rpc` all'import (rompeva `automationTriggerRecovery`);
+  94 frasi OS360 tradotte in 8 lingue, cricchetto ufficio R24 8→0 e R8 4→0.
+- DB del laboratorio: copia `lab-prima-allineamento.dump` (35 MB, 43.156 oggetti) e poi 60 migrazioni
+  su 61 applicate. **Difetto di main**: 9 migrazioni chiamano funzioni interne col numero di produzione
+  (`commercial_raw/rls_rpc_1162442`, `_1129569`, `_164049`), che su un database ricostruito dalle
+  migrazioni ha un altro numero (qui 75270, 73821, 40207): falliscono su ogni replay. Nel laboratorio
+  applicate sostituendo il numero solo nella copia inviata. `20290821200000_bolla_strada_unica_giacenza`
+  NON applicata: confronta l'md5 della funzione con quella di produzione e qui è diversa (giusto non forzarla).
+- Prove dopo l'allineamento: 4.344 test su 225 file, falliscono solo 26 in 2 file che falliscono
+  identici su main pulito (`amministratoreDiQualeAzienda`, `whatsappAssistenteDemo`); lingue 63/63;
+  prove native OS360 (avviso, multilivello, campo, materiali, prontezza, incarichi) verdi; `test-regia-native`
+  rosso solo per data (consegna demo del 05/12 fuori dalla finestra che parte da oggi);
+  `test-documento-trash-native` non eseguibile (servizio 6547 spento). Browser: richiesta nuova
+  Approvatore 2 → Approvatore 3 con la campanella nuova di main, 2/2, `applied`, attività creata.
