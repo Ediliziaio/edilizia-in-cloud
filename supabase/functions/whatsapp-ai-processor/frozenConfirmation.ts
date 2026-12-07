@@ -403,6 +403,16 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
       }
       if (args.order_id && !autoassegna) {
         const verificate = await verificaContestoRapportino(ctx, String(args.order_id), data, persone);
+        // Stesso limite che crea_rapportino applica al Sì (07/12/2026): prima la conferma si mostrava
+        // e il Sì rispondeva «data non consentita». Meglio dirlo subito, con i giorni ammessi.
+        const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
+        const primo = new Date(`${oggi}T12:00:00Z`);
+        primo.setUTCDate(primo.getUTCDate() - (Number.isFinite(verificate.giorniIndietro) ? verificate.giorniIndietro : 0));
+        if (Number.isFinite(verificate.giorniIndietro) && (data > oggi || data < primo.toISOString().slice(0, 10))) {
+          throw new Error(verificate.giorniIndietro === 0
+            ? "Nella tua azienda il rapportino si manda solo per oggi. Per un altro giorno chiedi all’ufficio."
+            : `Nella tua azienda il rapportino si manda per oggi o per ${verificate.giorniIndietro === 1 ? "ieri" : `gli ultimi ${verificate.giorniIndietro} giorni`}. Per il ${dataIt(data)} chiedi all’ufficio.`);
+        }
         if (verificate.presenze?.length) {
           anteprimaPersone = verificate.presenze.map((p, i) => ({ nome: verificate.nomiPerRiepilogo?.[i] ?? p.nome, ore: p.ore }));
           rapportino = { identificativi: verificate.presenze.map(p => p.employee_id), nomi: anteprimaPersone.map(p => p.nome) };
