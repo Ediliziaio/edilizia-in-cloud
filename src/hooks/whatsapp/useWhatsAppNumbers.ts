@@ -279,6 +279,9 @@ export function useWhatsAppNumbers() {
         .select(WA_NUMBER_COLUMNS)
         .eq("company_id", companyId!)
         .is("deleted_at", null)
+        // Il gemello del numero WhatsApp Locale operativo (07/12/2026) sta
+        // nella pagina WhatsApp Locale: qui solo i numeri Meta.
+        .or("provider.is.null,provider.neq.openwa")
         .order("creato_il", { ascending: true }),
         "Caricamento numeri WhatsApp",
       );
