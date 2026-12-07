@@ -71843,5 +71843,6 @@ const dizionario: Dizionario = {
   "soldi usciti": "money out",
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "money out; 1 invoice marked paid has no cash-book entry",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "money out; {n} invoices marked paid have no cash-book entry",
+  "1 passaggio completato": "1 step completed",
 };
 export default dizionario;

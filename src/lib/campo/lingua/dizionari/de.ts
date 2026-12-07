@@ -71843,5 +71843,6 @@ const dizionario: Dizionario = {
   "soldi usciti": "ausgegebenes Geld",
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "ausgegebenes Geld; 1 als bezahlt markierte Rechnung hat keine Kassenbuchung",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "ausgegebenes Geld; {n} als bezahlt markierte Rechnungen haben keine Kassenbuchung",
+  "1 passaggio completato": "1 Schritt erledigt",
 };
 export default dizionario;

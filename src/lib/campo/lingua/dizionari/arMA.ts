@@ -71841,5 +71841,6 @@ const dizionario: Dizionario = {
   "soldi usciti": "الفلوس اللي خرجات",
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "الفلوس اللي خرجات؛ فاتورة وحدة مسجلة مخلصة ما عندهاش حركة فالدفتر",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "الفلوس اللي خرجات؛ {n} فواتير مسجلين مخلصين ما عندهمش حركة فالدفتر",
+  "1 passaggio completato": "خطوة وحدة تكمّلات",
 };
 export default dizionario;

@@ -71842,5 +71842,6 @@ const dizionario: Dizionario = {
   "soldi usciti": "argent sorti",
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "argent sorti ; 1 facture marquée payée n'a pas de mouvement en journal",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "argent sorti ; {n} factures marquées payées n'ont pas de mouvement en journal",
+  "1 passaggio completato": "1 étape terminée",
 };
 export default dizionario;

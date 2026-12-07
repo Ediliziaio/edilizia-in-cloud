@@ -72151,5 +72151,6 @@ const dizionario: Dizionario = {
   "soldi usciti": "para të dala",
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "para të dala; 1 faturë e shënuar e paguar nuk ka lëvizje në librin e arkës",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "para të dala; {n} fatura të shënuara të paguara nuk kanë lëvizje në librin e arkës",
+  "1 passaggio completato": "1 hap i përfunduar",
 };
 export default dizionario;
