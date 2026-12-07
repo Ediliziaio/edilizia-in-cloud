@@ -9,6 +9,14 @@ import { mancanzeOperazione } from "@/lib/orders/generali/prerequisiti";
 import { RigaDaFare } from "@/components/orders/generali/design/RigaDaFare";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+// L'azione dice cosa fare, come nelle altre righe di «Da fare» (07/12/2026): prima il
+// collegamento era «i clienti →», in minuscolo e senza verbo.
+const AZIONE: Record<string, string> = {
+  squadra: "Aggiungi operai o ditte",
+  clienti: "Aggiungi i clienti",
+  fatturazione: "Completa i dati per fatturare",
+};
+
 const chiave = (id: string, cosa: string) => `generale-per-lavorare-nascosta:${id}:${cosa}`;
 const leggiNascosta = (k: string) => {
   try { return localStorage.getItem(k) === "1"; } catch { return false; }
@@ -32,7 +40,7 @@ export function PerLavorare({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
     <RigaDaFare
       titolo={t("Per lavorare ti mancano {cose}", { cose: mancanze.map((m) => m.cosa).join(" e ") })}
       testo={mancanze.map((m) => m.perche).join(" ")}
-      azioni={mancanze.map((m) => ({ etichetta: m.cosa, a: m.percorso, titolo: m.perche }))}
+      azioni={mancanze.map((m) => ({ etichetta: AZIONE[m.id] ? t(AZIONE[m.id]) : m.cosa, a: m.percorso, titolo: m.perche }))}
       onNascondi={nascondi}
     />
   );

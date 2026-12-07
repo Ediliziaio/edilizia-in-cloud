@@ -94,7 +94,9 @@ function Campo({ id, campo, valore, onCambia, disabilitato, nota, fornitori }: {
       <Label htmlFor={id} className="text-xs">
         {campo.etichetta}
         {campo.unita && <span className="font-normal text-muted-foreground"> ({campo.unita})</span>}
-        {campo.tipo === "importo" && <span className="font-normal text-muted-foreground"> {t("(€, al netto dell'IVA)")}</span>}
+        {/* «(€, al netto dell'IVA)» andava su due righe e disallineava la colonna (07/12/2026):
+            l'IVA ora è scritta dentro il campo vuoto. */}
+        {campo.tipo === "importo" && <span className="font-normal text-muted-foreground"> (€)</span>}
       </Label>
       {campo.tipo === "scelta" ? (
         <UniformSelect
@@ -113,7 +115,8 @@ function Campo({ id, campo, valore, onCambia, disabilitato, nota, fornitori }: {
           type={campo.tipo === "data" ? "date" : "text"}
           inputMode={campo.tipo === "importo" || campo.tipo === "numero" ? "decimal" : undefined}
           value={valore}
-          placeholder={campo.daFornitori && !campo.esempio ? t("Scegli fra i fornitori o scrivi") : campo.esempio}
+          placeholder={campo.daFornitori && !campo.esempio ? t("Scegli fra i fornitori o scrivi")
+            : campo.tipo === "importo" && !campo.esempio ? t("al netto dell'IVA") : campo.esempio && t(campo.esempio)}
           disabled={disabilitato}
           list={campo.daFornitori && fornitori?.length ? "dati-fornitori" : undefined}
           autoComplete={campo.daFornitori ? "off" : undefined}

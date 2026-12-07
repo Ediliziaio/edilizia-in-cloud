@@ -403,11 +403,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                   <Lock className="h-3 w-3" /> {tr("bloccata")}
                 </Badge>
               )}
-              {v.stato === "bozza" && (
-                <Badge variant="outline" className="font-normal">
-                  {tr("bozza")}
-                </Badge>
-              )}
+              {/* Niente etichetta «bozza» (07/12/2026): il nome della versione lo dice già. */}
             </div>
             <details className="generale-version-details">
               <summary>{tr("Dettagli e note della versione")}</summary>

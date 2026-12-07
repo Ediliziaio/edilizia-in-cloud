@@ -72152,5 +72152,10 @@ const dizionario: Dizionario = {
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "para të dala; 1 faturë e shënuar e paguar nuk ka lëvizje në librin e arkës",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "para të dala; {n} fatura të shënuara të paguara nuk kanë lëvizje në librin e arkës",
   "1 passaggio completato": "1 hap i përfunduar",
+  "al netto dell'IVA": "pa TVSH",
+  "se mancano nelle unità": "nëse mungojnë te njësitë",
+  "Aggiungi operai o ditte": "Shto punëtorë ose firma",
+  "Aggiungi i clienti": "Shto klientët",
+  "Completa i dati per fatturare": "Plotëso të dhënat e faturimit",
 };
 export default dizionario;

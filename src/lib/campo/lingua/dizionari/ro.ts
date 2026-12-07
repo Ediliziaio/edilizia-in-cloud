@@ -72172,5 +72172,10 @@ const dizionario: Dizionario = {
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "bani ieșiți; 1 factură marcată plătită nu are mișcare în registrul de casă",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "bani ieșiți; {n} facturi marcate plătite nu au mișcare în registrul de casă",
   "1 passaggio completato": "1 pas finalizat",
+  "al netto dell'IVA": "fără TVA",
+  "se mancano nelle unità": "dacă lipsesc la unități",
+  "Aggiungi operai o ditte": "Adaugă muncitori sau firme",
+  "Aggiungi i clienti": "Adaugă clienții",
+  "Completa i dati per fatturare": "Completează datele de facturare",
 };
 export default dizionario;

@@ -116,17 +116,13 @@ describe("il cantiere in Panoramica", () => {
     expect(screen.getByTestId("indirizzo")).toHaveTextContent("vista-cantiere=cronoprogramma");
   });
 
-  it("niente uscite del mese; i costi più alti degli ultimi 3 mesi", async () => {
+  it("niente costi nel riquadro: stanno in «Fatture dei fornitori», subito sotto", async () => {
     m.fasi = [];
     disegna();
-    // «Uscite del mese» tolto (07/12/2026): a inizio mese diceva poche decine di euro.
-    expect(await screen.findByText("Costi principali degli ultimi 3 mesi")).toBeInTheDocument();
+    expect(await screen.findByText("Nessuna fase")).toBeInTheDocument();
+    // «Costi principali» tolto (07/12/2026): ripeteva le prime righe delle fatture.
+    expect(screen.queryByText(/Costi principali/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ANIMA HOME/)).not.toBeInTheDocument();
     expect(screen.queryByText(/previste dal piano/)).not.toBeInTheDocument();
-    // Per importo, non per data (07/12/2026): «gli ultimi» erano bollette da 20 €.
-    expect(screen.getByText("Costi principali degli ultimi 3 mesi")).toBeInTheDocument();
-    const voci = screen.getAllByRole("listitem").map((li) => li.textContent);
-    expect(voci[0]).toContain("ANIMA HOME");
-    expect(voci[1]).toContain("Wuerth");
-    expect(voci[2]).toContain("EDILCENTRO");
   });
 });

@@ -71843,5 +71843,10 @@ const dizionario: Dizionario = {
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "dinero salido; 1 factura marcada pagada no tiene movimiento en el libro de caja",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "dinero salido; {n} facturas marcadas pagadas no tienen movimiento en el libro de caja",
   "1 passaggio completato": "1 paso completado",
+  "al netto dell'IVA": "sin IVA",
+  "se mancano nelle unità": "si faltan en las unidades",
+  "Aggiungi operai o ditte": "Añadir operarios o empresas",
+  "Aggiungi i clienti": "Añadir los clientes",
+  "Completa i dati per fatturare": "Completa los datos de facturación",
 };
 export default dizionario;

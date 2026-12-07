@@ -4001,5 +4001,10 @@ const dizionario: Dizionario = {
   "Solo questa fattura": "Solo esta factura",
   "Usa questo conto come abituale. Lo storico resta invariato.": "Usar esta cuenta como habitual. El histórico no cambia.",
   "categoria storica": "categoría histórica",
+  "al netto dell'IVA": "sin IGV",
+  "se mancano nelle unità": "si faltan en las unidades",
+  "Aggiungi operai o ditte": "Agregar operarios o empresas",
+  "Aggiungi i clienti": "Agregar los clientes",
+  "Completa i dati per fatturare": "Completa los datos de facturación",
 };
 export default dizionario;

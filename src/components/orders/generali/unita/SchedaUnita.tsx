@@ -208,9 +208,10 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
                 <span>{t("Valore {valore} · venduto {venduto} ({quota}%) · incassato {incassato}", {
                   valore: euro(valore), venduto: euro(vendite.venduto), quota: String(quota), incassato: euro(vendite.incassato),
                 })}</span>
-                <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                {/* A 0% la barra era un rettangolo grigio vuoto in fondo alla riga (07/12/2026). */}
+                {quota > 0 && <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                   <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, quota)}%` }} />
-                </span>
+                </span>}
               </span>
             );
           })()}

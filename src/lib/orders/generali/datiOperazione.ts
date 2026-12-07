@@ -64,7 +64,7 @@ const AREA: SezioneDati = {
       etichetta: "Superficie vendibile",
       tipo: "numero",
       unita: "m²",
-      esempio: "solo se le unità non hanno i m²",
+      esempio: "se mancano nelle unità",
     },
   ],
 };

@@ -71844,5 +71844,10 @@ const dizionario: Dizionario = {
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "ausgegebenes Geld; 1 als bezahlt markierte Rechnung hat keine Kassenbuchung",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "ausgegebenes Geld; {n} als bezahlt markierte Rechnungen haben keine Kassenbuchung",
   "1 passaggio completato": "1 Schritt erledigt",
+  "al netto dell'IVA": "ohne MwSt.",
+  "se mancano nelle unità": "falls bei den Einheiten fehlend",
+  "Aggiungi operai o ditte": "Arbeiter oder Firmen hinzufügen",
+  "Aggiungi i clienti": "Kunden hinzufügen",
+  "Completa i dati per fatturare": "Rechnungsdaten vervollständigen",
 };
 export default dizionario;

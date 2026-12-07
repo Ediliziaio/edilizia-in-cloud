@@ -208,6 +208,8 @@ describe("tutta l'operazione nel cantiere", () => {
       fireEvent.submit(screen.getByRole("form", { name: "Periodo dei movimenti" }));
       expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "da-seguire", undefined, { dal: "2026-11-01", al: "" }, { ddt: 1 }, "ddt",
         { nome: "Palazzina B", idCommesse: ["f1"] });
+      // Il collegamento al piano sta nella vista «Cassa» (07/12/2026), e porta con sé i filtri.
+      fireEvent.click(coda.getByRole("button", { name: "Cassa" }));
       const piano = new URL(coda.getByRole("link", { name: "Cassa e indicatori" }).getAttribute("href")!, "http://localhost");
       expect(piano.searchParams.get("priorita-edificio")).toBe("Palazzina B");
       expect(piano.searchParams.get("mov-dal")).toBe("2026-11-01");

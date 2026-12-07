@@ -159,14 +159,11 @@ export function DaSeguireOperazione({
           </UniformSelect>}
           {periodoControlli}
         </div>
-        {vedeCassa && <Button asChild size="icon" variant="ghost" className="size-8 max-md:hidden">
-          <Link to={{ search: piano.toString() }} aria-label={t("Cassa e indicatori")} title={t("Cassa e indicatori")}>
-            <Wallet aria-hidden="true" />
-          </Link>
-        </Button>}
+        {/* Il pulsantino col portafoglio (07/12/2026) andava a capo da solo sotto i filtri, accanto
+            a «Cassa» con la stessa icona: ora è un collegamento dentro la vista «Cassa». */}
       </header>
       {categoria === "cassa" && vedeCassa ? (
-        <ScadenzePriorita riepilogo={riepilogo} periodo={periodo} pagina={pagina} scegliPagina={scegliPagina} commesse={commesse} edificioPerCommessa={edificioPerCommessa} oggi={oggi} />
+        <ScadenzePriorita riepilogo={riepilogo} periodo={periodo} pagina={pagina} scegliPagina={scegliPagina} commesse={commesse} edificioPerCommessa={edificioPerCommessa} oggi={oggi} indicatori={piano.toString()} />
       ) : inCaricamento ? (
         <div className="p-3"><Skeleton className="h-28 w-full" /></div>
       ) : errore || !dati ? (
@@ -313,7 +310,7 @@ function LavorazioniConsegna({ consegna, commesse, apriFase }: {
   );
 }
 
-function ScadenzePriorita({ riepilogo, periodo, pagina, scegliPagina, commesse, edificioPerCommessa, oggi }: {
+function ScadenzePriorita({ riepilogo, periodo, pagina, scegliPagina, commesse, edificioPerCommessa, oggi, indicatori }: {
   riepilogo: RiepilogoGenerale;
   periodo: PeriodoRegistro;
   pagina: number;
@@ -321,6 +318,8 @@ function ScadenzePriorita({ riepilogo, periodo, pagina, scegliPagina, commesse, 
   commesse: ReadonlyMap<string, CommessaPriorita>;
   edificioPerCommessa: ReadonlyMap<string, string>;
   oggi: string;
+  /** Indirizzo (search) di «Cassa e indicatori» nel piano economico. */
+  indicatori?: string;
 }) {
   const t = useT();
   const q = useCassaOperazione(riepilogo);
@@ -347,8 +346,11 @@ function ScadenzePriorita({ riepilogo, periodo, pagina, scegliPagina, commesse, 
   const daRiconciliare = q.previsti.length - scadenze.length;
   return (
     <>
-      <p className="border-b px-3 py-2 text-xs text-muted-foreground">
-        {t(predefinito ? "Cassa dell’intera operazione · Scadute e prossimi 30 giorni · IVA inclusa" : "Cassa dell’intera operazione · Periodo selezionato · IVA inclusa")}
+      <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b px-3 py-2 text-xs text-muted-foreground">
+        <span>{t(predefinito ? "Cassa dell’intera operazione · Scadute e prossimi 30 giorni · IVA inclusa" : "Cassa dell’intera operazione · Periodo selezionato · IVA inclusa")}</span>
+        {indicatori !== undefined && <Link to={{ search: indicatori }} className="generale-text-link inline-flex items-center gap-1">
+          {t("Cassa e indicatori")} <ArrowUpRight className="size-3" aria-hidden="true" />
+        </Link>}
       </p>
       <ListaPriorita voci={mostrate} commesse={commesse} edificioPerCommessa={edificioPerCommessa} />
       {(senzaData > 0 || daRiconciliare > 0 || q.avvisi.length > 0) && <p role="status" className="border-t px-3 py-2 text-xs text-amber-800 dark:text-amber-300">

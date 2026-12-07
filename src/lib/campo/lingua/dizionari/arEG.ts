@@ -71842,5 +71842,10 @@ const dizionario: Dizionario = {
   "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota": "فلوس خارجة؛ فاتورة واحدة متعلّم عليها مدفوعة مالهاش حركة في الدفتر",
   "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota": "فلوس خارجة؛ {n} فواتير متعلّم عليها مدفوعة مالهاش حركة في الدفتر",
   "1 passaggio completato": "خطوة واحدة اتعملت",
+  "al netto dell'IVA": "بدون ضريبة القيمة المضافة",
+  "se mancano nelle unità": "لو ناقصة في الوحدات",
+  "Aggiungi operai o ditte": "ضيف عمال أو شركات",
+  "Aggiungi i clienti": "ضيف العملاء",
+  "Completa i dati per fatturare": "كمّل بيانات الفواتير",
 };
 export default dizionario;
