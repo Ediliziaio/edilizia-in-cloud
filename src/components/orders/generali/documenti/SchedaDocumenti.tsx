@@ -26,6 +26,8 @@ import { IconaStato } from "./IconaStato";
 import { PannelloVoce } from "./PannelloVoce";
 import { COLORE_TONO, nomeBreve, testoBreve, tonoCasella } from "./statoVisivo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const OrderAttachments = lazy(() => import("@/components/orders/OrderAttachments").then(m => ({ default: m.OrderAttachments })));
 const OriginaleDocumentoDialog = lazy(() => import("./OriginaleDocumentoDialog").then(m => ({ default: m.OriginaleDocumentoDialog })));
@@ -220,46 +222,9 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
     {nascosteLibere > 0 && <p className="px-1 text-xs text-muted-foreground">
       {t("I documenti delle unità ancora libere compaiono quando si prenotano. Per vederli, scegli l'unità in «Ambito».")}
     </p>}
-    {vista === "requisiti" && <RegistroDocumenti key={scopeKey} righe={elenco} dimensione={20}
-      singolare={t("voce")} plurale={t("voci")} vuoto={t("Nessun requisito corrisponde ai filtri.")}
-      nome={t("Checklist documenti")} intestazione={<>
-        <th scope="col" className="w-[53%] md:w-auto">{t("Documento")}</th>
-        {doveRequisiti && <th scope="col" className="hidden md:table-cell">{unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")}</th>}
-        <th scope="col">{t("Stato")}</th><th scope="col" className="hidden lg:table-cell">{t("Scadenza")}</th>
-        <th scope="col" className="hidden md:table-cell">{t("Originale")}</th>
-        <th scope="col" className="w-9 text-right"><span className="sr-only">{t("Azioni")}</span></th>
-      </>}>
-      {c => {
-        const primo = c.documenti[0]?.allegato;
-        const deveCaricare = modificabile && c.stato === "mancante";
-        return <tr key={`${c.orderId}:${c.voce.id}`}>
-          <td className="min-w-0">
-            <button type="button" className={cn(classeTesto, "font-medium hover:text-primary hover:underline")} title={c.voce.nome} onClick={() => apriVoce(c)}>
-              {c.voce.nome}
-            </button>
-            {doveRequisiti && <div className="truncate text-[11px] text-muted-foreground md:hidden">{descrivi(c.orderId)}</div>}
-            {primo && <button type="button" className="block max-w-full truncate text-left text-[11px] text-primary hover:underline md:hidden"
-              onClick={() => apriOriginale(primo)}>{primo.file_name}</button>}
-          </td>
-          {doveRequisiti && <td className="hidden md:table-cell">{c.orderId === generaleId
-            ? <span className="text-xs text-muted-foreground" title={descrivi(c.orderId)}>{t("Tutta l'operazione")}</span>
-            : <span className="block max-w-64 truncate text-xs" title={descrivi(c.orderId)}>{descrivi(c.orderId)}</span>}</td>}
-          <td><StatoDocumento casella={c} /></td>
-          <td className="hidden whitespace-nowrap text-xs tabular-nums lg:table-cell">{data(c.scadenza)}</td>
-          <td className="hidden max-w-60 md:table-cell">{primo ? <button type="button" className={cn(classeTesto, "text-xs text-primary hover:underline")}
-            title={primo.file_name} onClick={() => apriOriginale(primo)}>
-            {primo.file_name}{c.documenti.length > 1 && <span className="ml-1 text-muted-foreground">+{c.documenti.length - 1}</span>}
-          </button> : <span className="text-xs text-muted-foreground">—</span>}</td>
-          <td className="text-right">
-            <Button type="button" variant="ghost" size="icon" className="size-8"
-              aria-label={t(deveCaricare ? "Carica {voce} · {dove}" : "Dettagli {voce} · {dove}", { voce: c.voce.nome, dove: descrivi(c.orderId) })}
-              onClick={() => apriVoce(c)} title={deveCaricare ? t("Carica o collega file") : t("Dettagli requisito")}>
-              {deveCaricare ? <Upload className="size-4 text-primary" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
-            </Button>
-          </td>
-        </tr>;
-      }}
-    </RegistroDocumenti>}
+    {vista === "requisiti" && <TabellaRequisiti key={scopeKey} righe={elenco} dove={doveRequisiti}
+      titoloDove={unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")} generaleId={generaleId}
+      descrivi={descrivi} apriVoce={apriVoce} apriOriginale={apriOriginale} modificabile={modificabile} />}
 
     {vista === "unita" && <MatriceDocumenti key={scopeKey} checklist={dati.checklist}
       figlie={r.figlie.filter(f => (!ambito || ambito === f.id) && cercaNellOperazione(cerca, [f.codice, f.nome, f.indirizzo]))}
@@ -278,37 +243,11 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
           <Button type="button" variant="outline" size="sm" onClick={() => void categorie.refetch()}>{t("Riprova")}</Button>
         </div>}
       </aside>
-      <RegistroDocumenti key={scopeKey} righe={file} dimensione={20}
-      singolare={t("file")} plurale={t("file")} vuoto={cerca ? t("Nessun file corrisponde alla ricerca.")
-        : cartella === TUTTI_DOCUMENTI ? t("Nessun file in questo ambito.") : t("Nessun file in questa cartella.")}
-      nome={t("Originali dell’operazione")} intestazione={<>
-        <th scope="col" className="w-[70%] md:w-auto">{t("File originale")}</th>
-        {doveArchivio && <th scope="col" className="hidden md:table-cell">{unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")}</th>}
-        <th scope="col" className="hidden lg:table-cell">{t("Cartella")}</th>
-        <th scope="col">{t("Tipo")}</th><th scope="col" className="hidden sm:table-cell">{t("Caricato il")}</th>
-      </>}>
-      {a => {
-        const tipo = fileKind(a);
-        return <tr key={a.id}>
-          <td>
-            <button type="button" className="flex w-full min-w-0 items-center gap-2 text-left font-medium text-primary hover:underline"
-              title={a.file_name} onClick={() => apriOriginale(a)}>
-              <KindIcon kind={tipo} className="size-4 shrink-0" />
-              <span className="min-w-0 truncate">{a.file_name}</span>
-            </button>
-            <span className="block truncate pl-6 text-[11px] text-muted-foreground md:hidden">
-              {[doveArchivio ? descrivi(a.order_id) : null, nomeCartella(a)].filter(Boolean).join(" · ")}
-            </span>
-          </td>
-          {doveArchivio && <td className="hidden md:table-cell">{a.order_id === generaleId
-            ? <span className="text-xs text-muted-foreground" title={descrivi(a.order_id)}>{t("Tutta l'operazione")}</span>
-            : descrivi(a.order_id)}</td>}
-          <td className="hidden lg:table-cell"><span className="block max-w-44 truncate text-xs" title={nomeCartella(a)}>{nomeCartella(a) || "—"}</span></td>
-          <td className="text-xs">{t(KIND_LABEL[tipo])}</td>
-          <td className="hidden whitespace-nowrap text-xs tabular-nums sm:table-cell">{data(a.created_at.slice(0, 10))}</td>
-        </tr>;
-      }}
-      </RegistroDocumenti>
+      <TabellaOriginali key={scopeKey} righe={file} dove={doveArchivio}
+        titoloDove={unita.tante === "Unità" ? t("Commessa / unità") : t("Commessa / ordine")} generaleId={generaleId}
+        vuoto={cerca ? t("Nessun file corrisponde alla ricerca.")
+          : cartella === TUTTI_DOCUMENTI ? t("Nessun file in questo ambito.") : t("Nessun file in questa cartella.")}
+        descrivi={descrivi} nomeCartella={nomeCartella} apriOriginale={apriOriginale} />
     </div>}
 
     {selezionata && <Dialog open onOpenChange={open => { if (!open) setVoce(undefined); }}>
@@ -354,7 +293,7 @@ function StatoDocumento({ casella }: { casella: CasellaDocumento }) {
   </span>;
 }
 
-function RegistroDocumenti<T>({ righe, dimensione, singolare, plurale, vuoto, nome, intestazione, children, minimo }: {
+function RegistroDocumenti<T>({ righe, dimensione, singolare, plurale, vuoto, nome, intestazione, children, minimo, strumenti }: {
   righe: readonly T[];
   dimensione: number;
   singolare: string;
@@ -364,6 +303,8 @@ function RegistroDocumenti<T>({ righe, dimensione, singolare, plurale, vuoto, no
   intestazione: ReactNode;
   children: (riga: T) => ReactNode;
   minimo?: string;
+  /** Sopra la tabella, a destra (il pulsante delle colonne). */
+  strumenti?: ReactNode;
 }) {
   const t = useT();
   const [pagina, setPagina] = useState(1);
@@ -374,6 +315,7 @@ function RegistroDocumenti<T>({ righe, dimensione, singolare, plurale, vuoto, no
   const fine = Math.min(totale, inizio + dimensione);
   if (!totale) return <div role="status" className="generale-panel p-4 text-sm text-muted-foreground">{vuoto}</div>;
   return <div className="generale-panel min-w-0 overflow-hidden">
+    {strumenti && <div className="flex justify-end border-b px-2.5 py-1">{strumenti}</div>}
     <div className="overflow-x-auto" tabIndex={minimo ? 0 : undefined} role={minimo ? "region" : undefined} aria-label={minimo ? nome : undefined}>
       <table aria-label={nome} className={cn("generale-registro-tabella table-fixed md:table-auto", minimo)}>
         <thead className="bg-muted/55 text-[11px] text-muted-foreground"><tr>{intestazione}</tr></thead>
@@ -392,6 +334,108 @@ function RegistroDocumenti<T>({ righe, dimensione, singolare, plurale, vuoto, no
       </nav>}
     </div>
   </div>;
+}
+
+/** La checklist: colonne a scelta e ordinamento col clic sulla testa (07/12/2026). */
+function TabellaRequisiti({ righe, dove, titoloDove, generaleId, descrivi, apriVoce, apriOriginale, modificabile }: {
+  righe: CasellaDocumento[];
+  dove: boolean;
+  titoloDove: string;
+  generaleId: string;
+  descrivi: (orderId: string) => string;
+  apriVoce: (c: CasellaDocumento) => void;
+  apriOriginale: (a: AllegatoCommessa) => void;
+  modificabile: boolean;
+}) {
+  const t = useT();
+  const tab = useTabellaAScelta<CasellaDocumento>("documenti_checklist", [
+    { chiave: "documento", titolo: t("Documento"), prima: true, classe: "w-[53%] md:w-auto", valore: (c) => c.voce.nome },
+    ...(dove ? [{ chiave: "dove", titolo: titoloDove, classe: "hidden md:table-cell", valore: (c: CasellaDocumento) => descrivi(c.orderId) }] : []),
+    { chiave: "stato", titolo: t("Stato"), valore: gravita },
+    { chiave: "scadenza", titolo: t("Scadenza"), classe: "hidden lg:table-cell", valore: (c) => c.scadenza ?? null },
+    { chiave: "originale", titolo: t("Originale"), classe: "hidden md:table-cell", valore: (c) => c.documenti[0]?.allegato.file_name ?? null },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, nascosta: true, destra: true, classe: "w-9" },
+  ]);
+  return <RegistroDocumenti righe={tab.ordina(righe)} dimensione={20}
+    singolare={t("voce")} plurale={t("voci")} vuoto={t("Nessun requisito corrisponde ai filtri.")}
+    nome={t("Checklist documenti")} intestazione={tab.teste()} strumenti={<SceltaColonne colonne={tab.scelta} compatto />}>
+    {c => {
+      const primo = c.documenti[0]?.allegato;
+      const deveCaricare = modificabile && c.stato === "mancante";
+      return <tr key={`${c.orderId}:${c.voce.id}`}>{tab.celle({
+        documento: <td className="min-w-0">
+          <button type="button" className={cn(classeTesto, "font-medium hover:text-primary hover:underline")} title={c.voce.nome} onClick={() => apriVoce(c)}>
+            {c.voce.nome}
+          </button>
+          {dove && <div className="truncate text-[11px] text-muted-foreground md:hidden">{descrivi(c.orderId)}</div>}
+          {primo && <button type="button" className="block max-w-full truncate text-left text-[11px] text-primary hover:underline md:hidden"
+            onClick={() => apriOriginale(primo)}>{primo.file_name}</button>}
+        </td>,
+        dove: <td className="hidden md:table-cell">{c.orderId === generaleId
+          ? <span className="text-xs text-muted-foreground" title={descrivi(c.orderId)}>{t("Tutta l'operazione")}</span>
+          : <span className="block max-w-64 truncate text-xs" title={descrivi(c.orderId)}>{descrivi(c.orderId)}</span>}</td>,
+        stato: <td><StatoDocumento casella={c} /></td>,
+        scadenza: <td className="hidden whitespace-nowrap text-xs tabular-nums lg:table-cell">{data(c.scadenza)}</td>,
+        originale: <td className="hidden max-w-60 md:table-cell">{primo ? <button type="button" className={cn(classeTesto, "text-xs text-primary hover:underline")}
+          title={primo.file_name} onClick={() => apriOriginale(primo)}>
+          {primo.file_name}{c.documenti.length > 1 && <span className="ml-1 text-muted-foreground">+{c.documenti.length - 1}</span>}
+        </button> : <span className="text-xs text-muted-foreground">—</span>}</td>,
+        azioni: <td className="text-right">
+          <Button type="button" variant="ghost" size="icon" className="size-8"
+            aria-label={t(deveCaricare ? "Carica {voce} · {dove}" : "Dettagli {voce} · {dove}", { voce: c.voce.nome, dove: descrivi(c.orderId) })}
+            onClick={() => apriVoce(c)} title={deveCaricare ? t("Carica o collega file") : t("Dettagli requisito")}>
+            {deveCaricare ? <Upload className="size-4 text-primary" aria-hidden="true" /> : <ChevronRight className="size-4" aria-hidden="true" />}
+          </Button>
+        </td>,
+      })}</tr>;
+    }}
+  </RegistroDocumenti>;
+}
+
+/** I file originali: colonne a scelta e ordinamento col clic sulla testa (07/12/2026). */
+function TabellaOriginali({ righe, dove, titoloDove, generaleId, vuoto, descrivi, nomeCartella, apriOriginale }: {
+  righe: AllegatoCommessa[];
+  dove: boolean;
+  titoloDove: string;
+  generaleId: string;
+  vuoto: string;
+  descrivi: (orderId: string) => string;
+  nomeCartella: (a: AllegatoCommessa) => string;
+  apriOriginale: (a: AllegatoCommessa) => void;
+}) {
+  const t = useT();
+  const tab = useTabellaAScelta<AllegatoCommessa>("documenti_originali", [
+    { chiave: "file", titolo: t("File originale"), prima: true, classe: "w-[70%] md:w-auto", valore: (a) => a.file_name },
+    ...(dove ? [{ chiave: "dove", titolo: titoloDove, classe: "hidden md:table-cell", valore: (a: AllegatoCommessa) => descrivi(a.order_id) }] : []),
+    { chiave: "cartella", titolo: t("Cartella"), classe: "hidden lg:table-cell", valore: (a) => nomeCartella(a) || null },
+    { chiave: "tipo", titolo: t("Tipo"), valore: (a) => t(KIND_LABEL[fileKind(a)]) },
+    { chiave: "caricato", titolo: t("Caricato il"), classe: "hidden sm:table-cell", valore: (a) => a.created_at },
+  ]);
+  return <RegistroDocumenti righe={tab.ordina(righe)} dimensione={20}
+    singolare={t("file")} plurale={t("file")} vuoto={vuoto}
+    nome={t("Originali dell’operazione")} intestazione={tab.teste()} strumenti={<SceltaColonne colonne={tab.scelta} compatto />}>
+    {a => {
+      const tipo = fileKind(a);
+      return <tr key={a.id}>{tab.celle({
+        file: <td>
+          <button type="button" className="flex w-full min-w-0 items-center gap-2 text-left font-medium text-primary hover:underline"
+            title={a.file_name} onClick={() => apriOriginale(a)}>
+            <KindIcon kind={tipo} className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">{a.file_name}</span>
+          </button>
+          <span className="block truncate pl-6 text-[11px] text-muted-foreground md:hidden">
+            {[dove ? descrivi(a.order_id) : null, nomeCartella(a)].filter(Boolean).join(" · ")}
+          </span>
+        </td>,
+        dove: <td className="hidden md:table-cell">{a.order_id === generaleId
+          ? <span className="text-xs text-muted-foreground" title={descrivi(a.order_id)}>{t("Tutta l'operazione")}</span>
+          : descrivi(a.order_id)}</td>,
+        cartella: <td className="hidden lg:table-cell"><span className="block max-w-44 truncate text-xs" title={nomeCartella(a)}>{nomeCartella(a) || "—"}</span></td>,
+        tipo: <td className="text-xs">{t(KIND_LABEL[tipo])}</td>,
+        caricato: <td className="hidden whitespace-nowrap text-xs tabular-nums sm:table-cell">{data(a.created_at.slice(0, 10))}</td>,
+      })}</tr>;
+    }}
+  </RegistroDocumenti>;
 }
 
 function MatriceDocumenti({ checklist, figlie, filtro, titolo, apri }: {

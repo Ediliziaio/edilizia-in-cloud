@@ -11,6 +11,7 @@ import type { FigliaGenerale, RiepilogoGenerale, TotaliGenerale } from "@/lib/or
 
 const stato = vi.hoisted(() => ({ mobile: false, mutate: vi.fn(), mutateAsync: vi.fn() }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.mobile }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, isLoading: false, canViewSettingsOrders: true }) }));
 vi.mock("@/hooks/useCartelleDocumenti", () => ({
@@ -111,6 +112,13 @@ describe("da computer", () => {
     expect(within(riga).getByText("In scadenza")).toHaveAttribute("title", "Scade tra 10 giorni");
     // Riconosciuto dal nome: l'atto di acquisto è presente senza averlo segnato.
     expect(within(screen.getByText("Atto di acquisto").closest("tr")!).getByText("Presente")).toBeInTheDocument();
+    // Colonne a scelta e ordinamento col clic sulla testa.
+    const tabella = screen.getByRole("table", { name: "Checklist documenti" });
+    expect(screen.getAllByRole("button", { name: "Colonne" }).length).toBeGreaterThan(0);
+    const nomi = () => within(tabella).getAllByRole("row").slice(1).map((r) => r.querySelector("td button")?.textContent ?? "");
+    fireEvent.click(within(tabella).getByRole("button", { name: "Documento" }));
+    const crescenti = nomi();
+    expect(crescenti).toEqual([...crescenti].sort((a, b) => a.localeCompare(b, "it")));
   });
 
   it("le voci delle unità stanno in una tabella: una riga per unità, una colonna per documento", () => {
