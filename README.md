@@ -5,16 +5,29 @@ verticali SaaS per le PMI italiane.
 
 **Stack:** React 18 · TypeScript · Vite · Supabase · Tailwind · shadcn/ui · Capacitor (iOS/Android)
 
-**Documentazione tecnica:** vedi `ARCHITECTURE.md` per stack completo, routing, DB,
-edge functions e moduli principali.
+## Documentazione
+
+| Documento | Cosa contiene |
+|---|---|
+| `ARCHITECTURE.md` | stack, routing, database, edge function, moduli |
+| `INSTALLATION.md` | installazione e build da zero, con i tempi misurati |
+| `DEPLOYMENT.md` | come si pubblica frontend, edge function, migrazioni e app |
+| `SECURITY.md` | segreti, RLS, permessi per colonna, guardiani, backup |
+| `THIRD_PARTY_NOTICES.md` | licenze dei 1.239 componenti, e i nove casi non banali |
+| `docs/sbom.json` | distinta dei componenti (CycloneDX 1.5), rigenerabile |
+| `docs/integrazioni-esterne.md` | i ventidue servizi esterni e quanto pesano |
+| `docs/provenienza-del-codice.md` | storia, autori, strumenti usati e dismessi |
+| `CLAUDE.md` | note operative: le trappole già pagate una volta |
 
 ## Sviluppo locale
 
 ```bash
-npm install
-cp .env.example .env.local  # popolare con chiavi Supabase
-npm run dev                  # http://localhost:5173
+bun install --frozen-lockfile   # il lockfile è bun.lock, non package-lock.json
+cp .env.example .env            # popolare le tre chiavi VITE_SUPABASE_*
+npm run dev                     # http://localhost:5173
 ```
+
+Procedura completa, build compresa, in `INSTALLATION.md`.
 
 ## Test
 
