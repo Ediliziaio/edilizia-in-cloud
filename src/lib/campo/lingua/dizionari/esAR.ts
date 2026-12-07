@@ -13424,5 +13424,13 @@ const dizionario: Dizionario = {
   "Come mostrare rate e fatture": "Cómo mostrar cuotas y facturas",
   "Rata senza fattura": "Cuota sin factura",
   "Incassi, date e fattura di questa voce.": "Cobros, fechas y factura de esta partida.",
+  "Nessun pagamento registrato sulle unità.": "No hay pagos registrados en las unidades.",
+  "Incassi delle unità": "Cobros de las unidades",
+  "{n} pagamenti": "{n} pagos",
+  "Permute": "Permutas",
+  "{n} da collegare alla prima nota": "{n} por vincular al libro de caja",
+  "Pagamenti delle unità": "Pagos de las unidades",
+  "In cassa": "En caja",
+  "Apri unità": "Abrir unidad",
 };
 export default dizionario;

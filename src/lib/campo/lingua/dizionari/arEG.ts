@@ -71864,5 +71864,13 @@ const dizionario: Dizionario = {
   "Come mostrare rate e fatture": "طريقة عرض الأقساط والفواتير",
   "Rata senza fattura": "قسط بدون فاتورة",
   "Incassi, date e fattura di questa voce.": "التحصيلات والتواريخ وفاتورة هذا البند.",
+  "Nessun pagamento registrato sulle unità.": "لا توجد مدفوعات مسجلة على الوحدات.",
+  "Incassi delle unità": "تحصيلات الوحدات",
+  "{n} pagamenti": "{n} مدفوعات",
+  "Permute": "مقايضات",
+  "{n} da collegare alla prima nota": "{n} للربط بدفتر الصندوق",
+  "Pagamenti delle unità": "مدفوعات الوحدات",
+  "In cassa": "في الصندوق",
+  "Apri unità": "افتح الوحدة",
 };
 export default dizionario;

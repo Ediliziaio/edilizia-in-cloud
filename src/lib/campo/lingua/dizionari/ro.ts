@@ -72194,5 +72194,13 @@ const dizionario: Dizionario = {
   "Come mostrare rate e fatture": "Cum se afișează ratele și facturile",
   "Rata senza fattura": "Rată fără factură",
   "Incassi, date e fattura di questa voce.": "Încasări, date și factura acestei poziții.",
+  "Nessun pagamento registrato sulle unità.": "Nicio plată înregistrată pe unități.",
+  "Incassi delle unità": "Încasările unităților",
+  "{n} pagamenti": "{n} plăți",
+  "Permute": "Schimburi",
+  "{n} da collegare alla prima nota": "{n} de legat la registrul de casă",
+  "Pagamenti delle unità": "Plățile unităților",
+  "In cassa": "În casă",
+  "Apri unità": "Deschide unitatea",
 };
 export default dizionario;

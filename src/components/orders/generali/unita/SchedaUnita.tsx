@@ -7,7 +7,7 @@ import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUn
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IntestazioneScheda } from "../design/ElementiScheda";
-import { ArrowUpDown, LayoutGrid, Plus, Ruler, Search, ShieldAlert, Table2, FolderUp, ListChecks } from "lucide-react";
+import { ArrowUpDown, LayoutGrid, Plus, Ruler, Search, ShieldAlert, Table2, FolderUp, ListChecks, WalletCards } from "lucide-react";
 import { useUnitaDalPiano } from "@/hooks/useUnitaDalPiano";
 import type { RigaSerie } from "@/lib/orders/generali/unitaSerie";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { leggiOrdinamento, ordinaPer, prossimoOrdinamento, scriviOrdinamento } f
 import { TabelloneUnita } from "@/components/orders/generali/unita/TabelloneUnita";
 import { RiordinaUnita } from "@/components/orders/generali/unita/RiordinaUnita";
 import { UnitaDialog } from "@/components/orders/generali/unita/UnitaDialog";
+import { IncassiUnita } from "@/components/orders/generali/unita/IncassiUnita";
 import { BottoneListino } from "@/components/orders/generali/vendita/BottoneListino";
 import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -66,8 +67,10 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const generaleId = riepilogo.generale.id;
   const telefono = useIsMobile();
   const { data: e, isLoading, isError, refetch } = useUnitaGenerale(generaleId);
-  const vista = !telefono && parametri.get("vista-unita") === "tabella" ? "tabella" : "tabellone";
-  const setVista = (scelta: string) => aggiornaFiltro({ "vista-unita": scelta === "tabella" ? scelta : "" });
+  // «incassi» (07/12/2026): tutti i pagamenti delle unità in una tabella, anche dal telefono.
+  const vistaChiesta = parametri.get("vista-unita");
+  const vista = vistaChiesta === "incassi" ? "incassi" : !telefono && vistaChiesta === "tabella" ? "tabella" : "tabellone";
+  const setVista = (scelta: string) => aggiornaFiltro({ "vista-unita": scelta === "tabella" || scelta === "incassi" ? scelta : "" });
   const aperta = parametri.get("unita");
   const setAperta = (id: string | null) => {
     const p = new URLSearchParams(parametri);
@@ -76,6 +79,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     setParametri(p, { replace: !id });
   };
   const [daDividere, setDaDividere] = useState<string | null>(null);
+  // Dagli incassi l'unità si apre sui suoi pagamenti; dal resto, sulla vendita.
+  const [schedaUnita, setSchedaUnita] = useState("vendita");
   const [serie, setSerie] = useState(false);
   const [caricaFile, setCaricaFile] = useState(false);
   const [riordina, setRiordina] = useState(false);
@@ -138,7 +143,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const dimensione = Number(parametri.get("righe-unita"));
   // Il tabellone sta su una pagina sola finché le caselle sono una schermata ragionevole: a pagine,
   // su Via Callimaco 28 due unità da 300 mila euro finivano a pagina 2 dietro 19 posti auto.
-  const tabelloneIntero = vista !== "tabella" && ordinate.length <= TABELLONE_SENZA_PAGINE;
+  // Gli incassi stanno su una pagina sola: è la tabella che li ordina, non le pagine delle unità.
+  const tabelloneIntero = vista === "incassi" || (vista !== "tabella" && ordinate.length <= TABELLONE_SENZA_PAGINE);
   const righePerPagina = tabelloneIntero ? Math.max(1, ordinate.length) : RIGHE_UNITA.includes(dimensione) ? dimensione : RIGHE_UNITA[0];
   const pagine = Math.max(1, Math.ceil(ordinate.length / righePerPagina));
   const pagina = Math.min(pagine, paginaRegistro(parametri.get("pagina-unita")));
@@ -223,6 +229,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
               <ToggleGroup type="single" size="sm" value={vista} onValueChange={v => v && setVista(v)} aria-label={t("Vista")}>
                 <ToggleGroupItem value="tabellone" aria-label={t("Tabellone")}><LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> {t("Tabellone")}</ToggleGroupItem>
                 <ToggleGroupItem value="tabella" aria-label={t("Tabella")}><Table2 className="mr-1.5 h-3.5 w-3.5" /> {t("Tabella")}</ToggleGroupItem>
+                {e.permessi.importi && <ToggleGroupItem value="incassi" aria-label={t("Incassi")}><WalletCards className="mr-1.5 h-3.5 w-3.5" /> {t("Incassi")}</ToggleGroupItem>}
               </ToggleGroup>
               <BottoneListino generaleId={generaleId} operazione={riepilogo.generale.nome} unita={e.unita} vedeImporti={e.permessi.importi} />
               {gestisci && vive.length > 1 && (
@@ -300,7 +307,10 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         </div>
       ) : riordina && gestisci ? (
         <RiordinaUnita generaleId={generaleId} unita={vive} onChiudi={() => setRiordina(false)} />
-      ) : elencoInVista.unita.length === 0 ? <div className="generale-panel p-6 text-sm text-muted-foreground">{t("Nessuna unità corrisponde ai filtri.")}</div> : vista === "tabella" && !telefono ? (
+      ) : elencoInVista.unita.length === 0 ? <div className="generale-panel p-6 text-sm text-muted-foreground">{t("Nessuna unità corrisponde ai filtri.")}</div> : vista === "incassi" && e.permessi.importi ? (
+        <IncassiUnita generaleId={generaleId} unita={ordinate} vedeImporti={e.permessi.importi} gestisci={gestisci}
+          onApri={(id) => { setSchedaUnita("pagamenti"); setAperta(id); }} />
+      ) : vista === "tabella" && !telefono ? (
         <TabellaUnita elenco={elencoInVista} tutte={vive} conti={conti} ordinamento={ordinamento}
           onOrdina={(chiave) => aggiornaFiltro({ "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />
@@ -338,7 +348,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         gestisci={gestisci}
         telefono={telefono}
         linkCantiere={linkCantiere}
-        onChiudi={() => setAperta(null)}
+        schedaIniziale={schedaUnita}
+        onChiudi={() => { setAperta(null); setSchedaUnita("vendita"); }}
         onDividi={(id) => { setAperta(null); setDaDividere(id); }}
       />
       {gestisci && (

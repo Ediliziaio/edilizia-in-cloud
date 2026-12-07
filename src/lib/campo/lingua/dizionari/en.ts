@@ -71866,5 +71866,13 @@ const dizionario: Dizionario = {
   "Come mostrare rate e fatture": "How to show instalments and invoices",
   "Rata senza fattura": "Instalment without invoice",
   "Incassi, date e fattura di questa voce.": "Payments received, dates and invoice for this item.",
+  "Nessun pagamento registrato sulle unità.": "No payments recorded on the units.",
+  "Incassi delle unità": "Unit payments received",
+  "{n} pagamenti": "{n} payments",
+  "Permute": "Trade-ins",
+  "{n} da collegare alla prima nota": "{n} to link to the cash book",
+  "Pagamenti delle unità": "Unit payments",
+  "In cassa": "In cash",
+  "Apri unità": "Open unit",
 };
 export default dizionario;

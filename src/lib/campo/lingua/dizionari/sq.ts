@@ -72174,5 +72174,13 @@ const dizionario: Dizionario = {
   "Come mostrare rate e fatture": "Si të shfaqen këstet dhe faturat",
   "Rata senza fattura": "Këst pa faturë",
   "Incassi, date e fattura di questa voce.": "Arkëtimet, datat dhe fatura e këtij zëri.",
+  "Nessun pagamento registrato sulle unità.": "Asnjë pagesë e regjistruar për njësitë.",
+  "Incassi delle unità": "Arkëtimet e njësive",
+  "{n} pagamenti": "{n} pagesa",
+  "Permute": "Këmbime",
+  "{n} da collegare alla prima nota": "{n} për t'u lidhur me librin e arkës",
+  "Pagamenti delle unità": "Pagesat e njësive",
+  "In cassa": "Në arkë",
+  "Apri unità": "Hap njësinë",
 };
 export default dizionario;

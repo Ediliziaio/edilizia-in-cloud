@@ -71865,5 +71865,13 @@ const dizionario: Dizionario = {
   "Come mostrare rate e fatture": "Affichage des échéances et factures",
   "Rata senza fattura": "Échéance sans facture",
   "Incassi, date e fattura di questa voce.": "Encaissements, dates et facture de cette ligne.",
+  "Nessun pagamento registrato sulle unità.": "Aucun paiement enregistré sur les lots.",
+  "Incassi delle unità": "Encaissements des lots",
+  "{n} pagamenti": "{n} paiements",
+  "Permute": "Échanges",
+  "{n} da collegare alla prima nota": "{n} à relier au journal",
+  "Pagamenti delle unità": "Paiements des lots",
+  "In cassa": "En caisse",
+  "Apri unità": "Ouvrir le lot",
 };
 export default dizionario;

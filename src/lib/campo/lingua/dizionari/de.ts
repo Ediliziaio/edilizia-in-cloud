@@ -71866,5 +71866,13 @@ const dizionario: Dizionario = {
   "Come mostrare rate e fatture": "Ansicht für Raten und Rechnungen",
   "Rata senza fattura": "Rate ohne Rechnung",
   "Incassi, date e fattura di questa voce.": "Zahlungseingänge, Daten und Rechnung dieses Postens.",
+  "Nessun pagamento registrato sulle unità.": "Keine Zahlungen für die Einheiten erfasst.",
+  "Incassi delle unità": "Zahlungseingänge der Einheiten",
+  "{n} pagamenti": "{n} Zahlungen",
+  "Permute": "Inzahlungnahmen",
+  "{n} da collegare alla prima nota": "{n} mit dem Kassenbuch zu verknüpfen",
+  "Pagamenti delle unità": "Zahlungen der Einheiten",
+  "In cassa": "In der Kasse",
+  "Apri unità": "Einheit öffnen",
 };
 export default dizionario;
