@@ -53,7 +53,23 @@ function eEsito(m: Messaggio | undefined): boolean {
   return !!m && m.role === "assistant" && typeof m.content === "string" && ESITO_CHIUSO.test(m.content.trim());
 }
 
+/** Il testo è una delle opzioni dell'ultima domanda del bot (pulsante premuto o riscritto). */
+function sceltaTraLeOpzioni(cronologia: Messaggio[], testo: string | null | undefined): boolean {
+  const ultimo = cronologia[cronologia.length - 1];
+  const t = String(testo ?? "").trim().toLowerCase();
+  if (!ultimo || ultimo.role !== "assistant" || typeof ultimo.content !== "string" || t.length < 2) return false;
+  return ultimo.content.split("\n").some((riga) => riga.replace(/^\s*(?:\*?\d+\.\*?|[-•])\s*/, "").trim().toLowerCase() === t);
+}
+
 export function cronologiaUtile<T extends Messaggio>(cronologia: T[], testo: string | null | undefined): T[] {
+  // «Registra solo Davide» premuto fra le opzioni del bot (07/12/2026) sembrava una richiesta nuova
+  // e la chat del rapportino spariva: una scelta tra le opzioni appena date tiene la chat.
+  if (sceltaTraLeOpzioni(cronologia, testo)) {
+    for (let i = cronologia.length - 1; i >= 0; i--) {
+      if (eEsito(cronologia[i])) return cronologia.slice(i);
+    }
+    return cronologia;
+  }
   // Richiesta nuova: niente chat, tranne l'ultimo esito appena dato («Bozza OFF-2026-022
   // salvata» → «Mandami il PDF del preventivo» sa di quale si parla).
   if (richiestaAutonoma(testo, ultimaDomandaDelBot(cronologia))) {

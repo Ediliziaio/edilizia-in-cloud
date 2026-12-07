@@ -77,4 +77,13 @@ describe("domanda del bot senza punto interrogativo finale (computo, 07/12/2026)
   it("la risposta lunga resta legata all'anteprima", () => {
     expect(cronologiaUtile(chat, "Ok procedi: rimozione e installazione sanitari quantità 1, niente lavabo e niente cassetta")).toEqual(chat);
   });
+  it("la scelta tra le opzioni del bot tiene la chat anche se comincia con un verbo", () => {
+    const chat = [
+      { role: "user", content: "Rapportino ORD-2026-001 di oggi: io 8 ore e Davide 7 ore" },
+      { role: "assistant", content: "Non sei nella squadra di ORD-2026-001.\n\nCosa faccio?\n\n*1.* Registra solo Davide\n*2.* Annulla\n\nRispondi con il numero." },
+    ];
+    expect(cronologiaUtile(chat, "Registra solo Davide")).toHaveLength(2);
+    expect(cronologiaUtile(chat, "Registra le ore di ieri per Giovanni in via Verdi")).toHaveLength(0);
+  });
 });
+
