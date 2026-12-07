@@ -86,6 +86,8 @@ const TYPES: Record<string, string> = {
   appuntamento: "appointment", ordine: "order", orders: "order", tickets: "ticket", tasks: "task",
   fattura: "invoice", invoices: "invoice", pagamento: "payment", preventivo: "quote",
   stock:"warehouse",dipendente:"employee",employees:"employee",
+  // check-scheduled-triggers emits the maintenance plan as «manutenzione» (07/12/2026).
+  manutenzione:"piano_manutenzione",
 };
 export function automationEntityType(value: string): string { return TYPES[value] ?? value; }
 
