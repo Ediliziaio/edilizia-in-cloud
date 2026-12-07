@@ -58,6 +58,7 @@ import { adessoPerIlPrompt, formatoWhatsApp, prossimiGiorniPerIlPrompt } from ".
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { serveLeggereIDati } from "./datiObbligatori.ts";
 import { cronologiaUtile } from "./cronologiaUtile.ts";
+import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
@@ -1579,6 +1580,7 @@ Deno.serve(async (req) => {
           try {
             args = JSON.parse(tc.function.arguments);
             if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("invalid_args");
+            args = commessaPerLoStrumento(tool.parameters, args);
           } catch {
             return {
               tool_call_id: tc.id,
@@ -1629,7 +1631,13 @@ Deno.serve(async (req) => {
               const action = args.azione.trim();
               const target = nomiBot.has(action) ? findTool(action) : undefined;
               if (!target || action === "chiedi_conferma") throw new Error("Azione non disponibile per questa persona.");
-              const input = blockedCandidates.get(action) ?? args.parametri;
+              // Prima i parametri di QUESTA richiesta di conferma, poi quelli dell'azione
+              // bloccata: prima vinceva la versione bloccata, anche se sbagliata, e ogni
+              // correzione del modello veniva ignorata (07/12/2026).
+              const candidati = [args.parametri, blockedCandidates.get(action)]
+                .filter(isPlainRecord).map((c) => commessaPerLoStrumento(target.parameters, c));
+              const input = candidati.find((c) => { try { validateToolArguments(target.parameters, c); return true; } catch { return false; } })
+                ?? candidati[0];
               validateToolArguments(target.parameters, input);
               const frozen = await preparaConferma(action, input as Record<string, unknown>);
               result = { ok: true, data: { __interactive: frozen.interactive, __pending: frozen.pending, __preambolo: frozen.preambolo ?? [] }, user_message: "" };

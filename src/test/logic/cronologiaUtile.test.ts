@@ -13,10 +13,13 @@ describe("richiesta nuova e completa: niente chat precedente", () => {
       "Crea un'attività per Giulia: chiamare il fornitore delle piastrelle per ORD-2026-015, entro venerdì",
       "Come vanno i lavori questo mese?",
       "A che punto è ORD-2026-001?",
+      "Rapportino di oggi in via Manzoni: Marco Verdi 8 ore sul massetto del bagno, Marco Operaio 7 ore a posare le piastrelle in cucina",
+      "Oggi in via Manzoni ho lavorato 8 ore, finito il massetto del bagno",
+      "Preventivo per Mario Bianchi, rifacimento bagno",
     ]) expect(richiestaAutonoma(t)).toBe(true);
   });
   it("risposte brevi e seguiti tengono la chat", () => {
-    for (const t of ["Acquisti", "il 2", "Sì", "ok procedi", "Io, con i miei soldi", "e quella di via Verdi?", "anche per lui", "crea la stessa per Marco", "rifallo per ORD-2026-015"]) {
+    for (const t of ["Acquisti", "il 2", "Sì", "ok procedi", "Io, con i miei soldi", "e quella di via Verdi?", "anche per lui", "crea la stessa per Marco", "rifallo per ORD-2026-015", "quello di via Manzoni 8 di Costruzioni Rossi, non l'altro che avevi detto prima"]) {
       expect(richiestaAutonoma(t)).toBe(false);
     }
   });
@@ -44,5 +47,15 @@ describe("la chat parte dall'ultimo esito chiuso", () => {
   it("senza esiti chiusi la chat resta intera", () => {
     const c = [u("Ho speso 45 euro"), a("Chi ha pagato?")];
     expect(cronologiaUtile(c, "Io, con i miei soldi")).toEqual(c);
+  });
+});
+
+describe("dopo una domanda del bot la risposta tiene la chat", () => {
+  const chat = [{ role: "user", content: "Rapportino di oggi: Marco 8 ore, Luca 7" }, { role: "assistant", content: "Quale cantiere di via Manzoni?\n1. ORD-2026-001\n2. ORD-2026-015\n\nRispondi con il numero." }];
+  it("«È ORD-2026-001, quello di Costruzioni Rossi» resta legato al rapportino", () => {
+    expect(cronologiaUtile(chat, "È ORD-2026-001, Costruzioni Rossi, il bagno e la cucina")).toEqual(chat);
+  });
+  it("ma una richiesta esplicita nuova parte da zero", () => {
+    expect(cronologiaUtile(chat, "Preparami un piano per finire ORD-2026-015")).toEqual([]);
   });
 });
