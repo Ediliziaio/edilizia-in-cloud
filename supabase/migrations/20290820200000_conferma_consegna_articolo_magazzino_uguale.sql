@@ -56,12 +56,27 @@ declare
     values(d.company_id,v_wh,r.descrizione,0,coalesce(r.prezzo_unitario,0),r.prezzo_unitario is null,d.supplier_id,r.codice_articolo,r.unita_misura) returning * into ws;
     end if;$new$;
 begin
- foreach f in array array[
-   to_regprocedure('private.commercial_raw_rpc_1162442(uuid,uuid,jsonb)'),
-   to_regprocedure('private.commercial_rls_rpc_1162442(uuid,uuid,jsonb)')] loop
-  if f is null then raise exception 'Conferma della consegna mancante' using errcode='55000'; end if;
+ -- Le copie si cercano nel catalogo, non per nome (07/12/2026). Il numero in
+ -- `commercial_raw_rpc_1162442` è l'OID di QUESTO database: in una ricostruzione
+ -- da zero non esiste, `to_regprocedure` torna NULL e l'eccezione qui sotto
+ -- fermava la replica — il CI «Complete offline database reconstruction» si è
+ -- fermato su questo file, e con esso ogni PR aperto. Stesso difetto di
+ -- 20290818100000/110000, corretto da 20290818120000.
+ -- Si prendono le copie che hanno ancora l'INSERT vecchio e non portano il
+ -- marcatore. Se non ce n'è nessuna — già corrette, oppure non ancora create in
+ -- questo punto della replica — non si fa niente e non si alza un'eccezione:
+ -- fermare la ricostruzione è peggio del difetto che si sta correggendo.
+ for f in
+   select p.oid::regprocedure
+     from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private'
+      and p.proname ~ '^commercial_(raw|rls)_rpc_[0-9]+$'
+      and position(vecchio in p.prosrc) > 0
+      and position('20290820200000' in p.prosrc) = 0
+    order by p.proname
+ loop
   select * into strict prima from pg_proc where oid=f;
-  if position('20290820200000' in prima.prosrc)>0 then continue; end if;
   definizione := pg_get_functiondef(f);
   if cardinality(string_to_array(definizione, vecchio))<>2 then
    raise exception 'Creazione articolo non riconosciuta in %', f using errcode='55000';
