@@ -1,3 +1,4 @@
+// 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts).
 // supabase/functions/ricevi-sdi/index.ts
 // Edge Function per ricevere fatture passive dal SDI (via webhook Aruba o upload manuale)
 // Parsea XML FatturaPA, estrae i dati e salva in fatture_ricevute.

@@ -160,6 +160,16 @@ export function confirmationPreview(action: string, args: Record<string, unknown
     if (preview.length > 1024) throw new ConfirmationReviewError("confirmation_requires_app", "Computo troppo lungo per una conferma WhatsApp completa: verifica e salva nell’app.");
     return preview;
   }
+  if (action === "applica_piano_cantiere") {
+    // 07/12/2026: prima usciva «applica piano cantiere / commessa codice: …».
+    const commessa = String(args.commessa_codice ?? siteName ?? "la commessa");
+    return [`Applico il piano a ${commessa}:`,
+      "• date nuove sulle fasi non ancora finite (e sulle loro sottofasi)",
+      "• assegno le persone proposte alle fasi",
+      "• sposto la fine lavori se il cantiere finisce dopo",
+      ...(args.data_fine ? [`Fine richiesta: ${String(args.data_fine)}`] : []),
+      "", "Confermi?"].join("\n");
+  }
   const coda = [...(siteName ? [`${action === "assegna_fattura" ? "Commessa" : "Cantiere"}: ${siteName}`] : []), ...descrizioneAllegato(media)];
   const domanda = action === "crea_rapportino"
     ? `Per correggere, scrivi «${Array.isArray(args.persone) && args.persone.length ? "Nome" : "Io"} 7 ore». Confermi l’invio?`

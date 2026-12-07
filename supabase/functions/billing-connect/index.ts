@@ -1,3 +1,4 @@
+// 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts).
 import { preferredBillingProvider } from "../_shared/billingProviderPreference.ts";
 import { ITALA_PLATFORM_REFERENCE, italaPlatformReady, platformItalaClient } from "../_shared/italaSecrets.ts";
 import { sealItalaCredentials } from "../_shared/italaSecrets.ts";

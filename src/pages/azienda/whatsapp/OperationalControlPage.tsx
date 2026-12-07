@@ -33,7 +33,7 @@ import {
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import {
   normalizeWAOperationalSettings,
-  useWhatsAppNumbersByPurpose,
+  useWhatsAppNumbersByPurpose, type CanaleWhatsApp,
   type WANumber,
 } from "@/hooks/whatsapp/useWhatsAppNumbers";
 import CarichiDaRegistrareCard from "./CarichiDaRegistrareCard";
@@ -158,7 +158,8 @@ function intentLabel(intent: WhatsAppOperationalIntent, t: Traduci) {
   return t(labels[intent]);
 }
 
-export default function OperationalControlPage() {
+/** canale «openwa»: la stessa schermata sul numero WhatsApp Locale operativo (07/12/2026). */
+export default function OperationalControlPage({ canale = "meta" }: { canale?: CanaleWhatsApp } = {}) {
   const t = useT();
   const navigate = useNavigate();
   const companyId = useEffectiveCompanyId();
@@ -167,7 +168,7 @@ export default function OperationalControlPage() {
   // Approvare un rapportino: come in commessa (useDecisioneRapportino) e nel database.
   const puoApprovare = !!canEditOrders && (role === "company_admin" || role === "company_staff" || role === "super_admin");
   const queryClient = useQueryClient();
-  const numbersQuery = useWhatsAppNumbersByPurpose();
+  const numbersQuery = useWhatsAppNumbersByPurpose(canale);
   const operativoNumbers = numbersQuery.byPurpose.bot_operativo ?? [];
   const primaryOperativo = operativoNumbers[0] as WANumber | undefined;
   const operationalSettings = normalizeWAOperationalSettings(primaryOperativo?.operational_settings);

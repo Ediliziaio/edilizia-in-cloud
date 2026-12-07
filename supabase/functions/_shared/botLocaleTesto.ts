@@ -109,6 +109,12 @@ export function opzioniValide(metadata: unknown, inviatoIl: string | null | unde
   );
 }
 
+/** Il tipo del file senza parametri: «audio/ogg; codecs=opus» → «audio/ogg». */
+export function tipoMimeBase(mime: string | null | undefined): string {
+  const base = String(mime ?? "").split(";")[0].trim().toLowerCase();
+  return /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(base) ? base : "application/octet-stream";
+}
+
 /** Tipo del messaggio per il bot, dal tipo del file arrivato dal Locale. */
 export function tipoMessaggioLocale(mime: string | null | undefined): "text" | "image" | "document" | "audio" | "video" {
   const m = String(mime ?? "").toLowerCase();

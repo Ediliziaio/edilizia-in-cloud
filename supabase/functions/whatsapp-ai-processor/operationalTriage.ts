@@ -208,6 +208,8 @@ export function isOperationalQuestion(text: string, messageType: string): boolea
   text = normalizeText(text);
   if (/\b(incidente|infortunio|pericolo|ferito|emergenza|caduta|dpi|ponteggio)\b/.test(text)) return false;
   return /\b(quanti|quante|quali|quando|dove|come|quanto|situazione)\b/.test(text)
+    // «A che punto è il cantiere di via Manzoni?» era classificata «foto cantiere» (07/12/2026).
+    || /\b(?:a che punto|come siamo messi|cosa manca|che succede|novita|aggiornami)\b/.test(text)
     || /\b(dimmi|mostra|elenca|riassumi)\b/.test(text)
     || /\b(?:stato economico|fatture? (?:di|del|della)|(?:mandami|pdf) (?:le |la )?fatture?)\b/.test(text)
     || /\b(?:genera|crea|prepara|fammi|bozza|leggi|analizza|invia|mandami)\b.{0,35}\b(?:computo|preventiv[oi])\b/.test(text);
@@ -224,6 +226,10 @@ function richiestaAllUfficio(text: string, messageType: string): boolean {
 function scoreRule(rule: Rule, text: string, messageType: string) {
   const keywordHits = rule.keywords.filter((keyword) => contieneParola(text, keyword));
   const mediaHit = rule.mediaTypes?.includes(messageType) ?? false;
+  // Una regola per gli allegati (foto cantiere) non vale per un testo che ne
+  // nomina solo le parole: «il cantiere di via Manzoni» non è una foto.
+  if (rule.intent === "foto_cantiere" && !mediaHit && messageType === "text" &&
+    !keywordHits.includes("foto")) return { score: 0, signals: [] };
   return {
     score: keywordHits.length * 2 + (mediaHit ? 1.5 : 0),
     signals: [...keywordHits, ...(mediaHit ? [`media:${messageType}`] : [])],

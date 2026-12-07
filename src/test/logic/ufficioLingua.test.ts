@@ -1746,6 +1746,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ddt/CollegamentiBolla.tsx",
     "src/components/ddt/CollegamentiDDTCard.tsx",
     "src/components/ddt/ConsegneDDTCard.tsx",
+    "src/components/ddt/ConfermaInBloccoDialog.tsx",
     "src/components/ddt/ControlloOrdiniDDTCard.tsx",
     "src/components/ddt/DDTAttachmentUploader.tsx",
     "src/components/ddt/DDTFilePreview.tsx",

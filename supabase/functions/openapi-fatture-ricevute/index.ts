@@ -1,3 +1,4 @@
+// 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts).
 // openapi-fatture-ricevute — le fatture dei fornitori arrivate su openapi.it,
 // registrate in Fatture ricevute.
 //

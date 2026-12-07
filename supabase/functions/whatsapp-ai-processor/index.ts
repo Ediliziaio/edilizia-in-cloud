@@ -56,6 +56,8 @@ import {
 import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
 import { adessoPerIlPrompt, formatoWhatsApp } from "../_shared/formatoWhatsApp.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
+import { serveLeggereIDati } from "./datiObbligatori.ts";
+import { eViaLibera, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
 import { sanitizeAnswer } from "../_shared/structuredOutput.ts";
@@ -1412,7 +1414,11 @@ Deno.serve(async (req) => {
         wa_message_id: msg.id,
         messages: conv,
         tools: spec.length > 0 ? (spec as ReturnType<typeof toOpenAISpec>) : undefined,
-        tool_choice: spec.length > 0 ? "auto" as const : undefined,
+        // Domande sullo stato di una commessa e «procedi»: al primo giro almeno
+        // uno strumento, così la risposta viene dai dati e non dalla chat (07/12/2026).
+        tool_choice: spec.length === 0 ? undefined
+          : iter === 0 && ponte && serveLeggereIDati(testoDellaRisposta) ? "required" as const
+          : "auto" as const,
         temperature: configAgente?.temperatura ?? 0.5,
         max_tokens: piano.maxTokens,
         session_id: aiSessionKey,
@@ -1462,7 +1468,10 @@ Deno.serve(async (req) => {
               };
             }
             const t0s = Date.now();
-            const { risultato, proposta } = await eseguiStrumentoSilvio(ponte, tc.function.name, argsSilvio);
+            // «Ok procedi» subito dopo aver visto il piano della stessa commessa: niente secondo Sì.
+            const giaConfermata = tc.function.name === "applica_piano_cantiere" && eViaLibera(testoDellaRisposta) &&
+              await pianoGiaMostrato(supabase, { company_id: msg.company_id, wa_number_id: msg.wa_number_id, from_phone: msg.from_phone }, argsSilvio);
+            const { risultato, proposta } = await eseguiStrumentoSilvio(ponte, tc.function.name, argsSilvio, { giaConfermata });
             if (proposta) proposteDelGiro.push(proposta);
             if (sbloccatiOra.includes(tc.function.name) && risultato.ok) confermaDopo = null;
             await logToolCall(supabase, {

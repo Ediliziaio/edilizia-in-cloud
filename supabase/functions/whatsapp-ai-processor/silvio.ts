@@ -124,8 +124,11 @@ export async function eseguiStrumentoSilvio(
   ponte: PonteSilvio,
   nome: string,
   args: Record<string, unknown>,
+  opzioni: { giaConfermata?: boolean } = {},
 ): Promise<{ risultato: ToolResult; proposta: PropostaDelGiro | null }> {
-  const r = await executeToolWithRouting(nome, args, ponte.ctx);
+  // giaConfermata: l'utente ha appena visto l'anteprima di QUESTA azione e ha detto
+  // di procedere (vedi pianoGiaMostrato): niente seconda conferma. Non vale per le rosse.
+  const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
   if (nome === "carica_strumenti" && r.success) {
     for (const d of dominiPerAree(args.aree)) ponte.domini.add(d);
     ponte.ricostruisci();

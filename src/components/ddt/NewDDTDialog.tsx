@@ -438,10 +438,11 @@ export function NewDDTDialog({
     onOpenChange(false);
     if (restaQui) {
       toast.success(tr("Bolla {etichetta} caricata", { etichetta: String(etichetta ?? "") }), {
-        action: { label: tr("Apri"), onClick: () => navigate(`/azienda/ddt/${id}`) },
+        action: { label: tr("Apri"), onClick: () => navigate(`/azienda/ddt/${id}?conferma=1`) },
       });
     } else {
-      navigate(`/azienda/ddt/${id}`);
+      // L1, 07/12/2026: si arriva sulla conferma della consegna, già proposta riga per riga.
+      navigate(`/azienda/ddt/${id}?conferma=1`);
     }
   };
 
