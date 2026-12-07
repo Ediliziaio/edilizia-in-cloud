@@ -81,7 +81,8 @@ export function TabellaIncassi({ voci, importoRata, scheda, urlDocumento, tipoDo
       ]} />
     <Dialog open={!!voceAperta} onOpenChange={(o) => { if (!o) setAperta(null); }}>
       <DialogContent className="max-w-2xl">
-        <DialogHeader>
+        {/* Il nome si legge già in testa alla scheda: il titolo resta per i lettori di schermo. */}
+        <DialogHeader className="sr-only">
           <DialogTitle>{voceAperta ? nome(righe.find((r) => r.voce.key === voceAperta.key) ?? rigaIncasso(voceAperta, importoRata, oggi)) : ''}</DialogTitle>
           <DialogDescription>{t('Incassi, date e fattura di questa voce.')}</DialogDescription>
         </DialogHeader>
