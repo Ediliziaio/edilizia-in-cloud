@@ -15,10 +15,11 @@
  */
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Search, Wrench } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DistintaCorreggiDialog } from "./DistintaCorreggiDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -151,7 +152,19 @@ function Spiegazione({ prova, proposta }: { prova: string | null; proposta: stri
   );
 }
 
-function Riga({ r }: { r: RigaConfronto }) {
+/** Il bottone che apre la correzione. Solo dove c'è davvero una decisione. */
+function Sistema({ r, onCorreggi }: { r: RigaConfronto; onCorreggi: (r: RigaConfronto) => void }) {
+  const t = useT();
+  if (r.stato !== "da_decidere") return null;
+  return (
+    <Button variant="outline" size="sm" className="h-6 shrink-0 gap-1 px-2 text-[11px]"
+            onClick={() => onCorreggi(r)}>
+      <Wrench aria-hidden="true" className="h-3 w-3" /> {t("Sistema")}
+    </Button>
+  );
+}
+
+function Riga({ r, onCorreggi }: { r: RigaConfronto; onCorreggi: (r: RigaConfronto) => void }) {
   const t = useT();
   const { tono, differenza, spiegazione, provaInColonna, sotto, fornitore, fattura } = datiRiga(t, r);
 
@@ -180,11 +193,14 @@ function Riga({ r }: { r: RigaConfronto }) {
       {/* La prova e la proposta prendono tutta la larghezza, sotto la riga: una
           frase lunga dentro una colonna stretta alzerebbe la riga di tre volte
           e manderebbe fuori squadro le colonne accanto. */}
-      {(sotto || spiegazione) && (
+      {(sotto || spiegazione || r.stato === "da_decidere") && (
         <tr className="border-b">
           <td />
           <td colSpan={5} className="px-2 pb-1.5 text-xs text-muted-foreground">
-            <Spiegazione prova={sotto} proposta={spiegazione} />
+            <div className="flex items-start justify-between gap-3">
+              <span><Spiegazione prova={sotto} proposta={spiegazione} /></span>
+              <Sistema r={r} onCorreggi={onCorreggi} />
+            </div>
           </td>
         </tr>
       )}
@@ -193,7 +209,7 @@ function Riga({ r }: { r: RigaConfronto }) {
 }
 
 /** La stessa riga sul telefono: le colonne diventano etichette. */
-function Scheda({ r }: { r: RigaConfronto }) {
+function Scheda({ r, onCorreggi }: { r: RigaConfronto; onCorreggi: (r: RigaConfronto) => void }) {
   const t = useT();
   const { tono, differenza, spiegazione, sotto, fornitore, fattura } = datiRiga(t, r);
   const voce = (etichetta: string, valore: ReactNode) => (
@@ -224,14 +240,22 @@ function Scheda({ r }: { r: RigaConfronto }) {
           <Spiegazione prova={sotto} proposta={spiegazione} />
         </p>
       )}
+      {r.stato === "da_decidere" && (
+        <div className="pt-0.5"><Sistema r={r} onCorreggi={onCorreggi} /></div>
+      )}
     </div>
   );
 }
 
-export function DistintaConfronto({ movimentoId }: { movimentoId: string }) {
+export function DistintaConfronto({ movimentoId, onCambiato }: {
+  movimentoId: string;
+  /** Una correzione cambia le rate: il pannello che sta sopra va rifatto. */
+  onCambiato?: () => void;
+}) {
   const t = useT();
   const [aperti, setAperti] = useState<Record<string, boolean>>({ da_decidere: true, spiegata: true, abbinata: false });
   const [cerca, setCerca] = useState("");
+  const [correggi, setCorreggi] = useState<RigaConfronto | null>(null);
 
   const confronto = useQuery<Confronto>({
     queryKey: ["distinta-confronto", movimentoId],
@@ -245,11 +269,26 @@ export function DistintaConfronto({ movimentoId }: { movimentoId: string }) {
 
   if (confronto.isLoading) return <Skeleton className="h-48 rounded-xl" />;
   if (confronto.isError) {
+    // Il messaggio vero, non «qualcosa è andato storto»: su questa funzione il
+    // «permission denied for table bank_transactions» non è un guasto passeggero
+    // e riprovare non serve — è il confine `commercial` che manda chi non è
+    // amministratore sulla copia invoker, che quel GRANT non ce l'ha.
+    const motivo = (confronto.error as Error)?.message ?? "";
+    const permesso = /permission denied|42501/i.test(motivo);
     return (
-      <p role="alert" className="py-4 text-sm text-destructive">
-        {t("Non riesco a confrontare questa distinta.")}{" "}
-        <Button variant="link" size="sm" onClick={() => void confronto.refetch()}>{t("Riprova")}</Button>
-      </p>
+      <div role="alert" className="space-y-1 py-4 text-sm">
+        <p className="text-destructive">
+          {permesso
+            ? t("Il confronto di questa distinta non è aperto al tuo utente: lo vede chi amministra l'azienda.")
+            : t("Non riesco a confrontare questa distinta.")}
+        </p>
+        <p className="text-xs text-muted-foreground">{motivo}</p>
+        {!permesso && (
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => void confronto.refetch()}>
+            {t("Riprova")}
+          </Button>
+        )}
+      </div>
     );
   }
 
@@ -337,7 +376,7 @@ export function DistintaConfronto({ movimentoId }: { movimentoId: string }) {
                         </button>
                       </td>
                     </tr>
-                    {aperto && righe.map((r) => <Riga key={r.chiave} r={r} />)}
+                    {aperto && righe.map((r) => <Riga key={r.chiave} r={r} onCorreggi={setCorreggi} />)}
                   </tbody>
                 );
               })}
@@ -367,7 +406,7 @@ export function DistintaConfronto({ movimentoId }: { movimentoId: string }) {
                     <span className={cn("font-medium", TONO[tono])}>{NOME_GRUPPO(t, stato)}</span>
                     <span className="rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">{righe.length}</span>
                   </button>
-                  {aperto && righe.map((r) => <Scheda key={r.chiave} r={r} />)}
+                  {aperto && righe.map((r) => <Scheda key={r.chiave} r={r} onCorreggi={setCorreggi} />)}
                 </div>
               );
             })}
@@ -378,6 +417,17 @@ export function DistintaConfronto({ movimentoId }: { movimentoId: string }) {
             </p>
           )}
         </div>
+      )}
+
+      {correggi && c && (
+        <DistintaCorreggiDialog
+          movimentoId={movimentoId}
+          riga={correggi}
+          strumento={c.strumento}
+          dataDistinta={c.data}
+          onFatto={() => { void confronto.refetch(); onCambiato?.(); }}
+          onChiudi={() => setCorreggi(null)}
+        />
       )}
 
       {c && c.righe.length === 0 && (

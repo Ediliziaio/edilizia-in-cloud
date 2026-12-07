@@ -11,6 +11,32 @@ lista di idee: ogni voce dice cosa c'è già nel codice e cosa esattamente non c
 > (`distinta_correggi`, `distinta_correzione_disfa`): toccano il debito verso
 > un fornitore e vanno provate contro il database, non contro un client finto.
 
+> **Fatto il 07/12, seconda parte:** le correzioni. Ogni riga «aspetta una
+> decisione» ha il bottone «Sistema», che apre il modulo giusto per la sua
+> famiglia (spezza, metodo, scadenza, netto, insoluto, accetta col perché) e
+> chiama `distinta_correggi`; ogni correzione ha «Disfa» nel pannello. Provati
+> contro il database vero in transazioni annullate: spezzare 4.500 € in tre e
+> disfare rimette la rata com'era e cancella le due nate; un «netto» a 100 € su
+> una rata da 4.500 € viene rifiutato; una spezzatura che cambia il totale pure.
+>
+> **E un guasto trovato strada facendo, che riguarda tutta la produzione:**
+> `private.commercial_rpc_restricted` risolve gli id passati a una RPC protetta
+> per capire di quale azienda si parla — ma non conosceva `bank_transactions`.
+> Le distinte passano solo l'id del movimento: nessun id si risolveva, e si
+> cadeva nell'ultima rete («esiste almeno un'azienda con policy commerciali e
+> chi chiama non ne è amministratore → ristretta»). Su 59 aziende una sola ha
+> quelle policy, e bastava: **ogni** chiamata di `distinta_confronto`,
+> `distinta_proposta`, `distinta_correggi`, `distinta_disfa` e
+> `distinta_documento_registra`, da parte di chiunque e su qualunque azienda,
+> finiva sulla copia invoker e rispondeva `42501 permission denied for table
+> bank_transactions`. Il banco di lavoro delle Ri.Ba. era inutilizzabile e non
+> lo diceva nessun controllo. La correzione è
+> `20290819100000_commercial_rpc_conosce_i_movimenti.sql`: il risolutore impara
+> i movimenti bancari, come aveva già imparato fatture ricevute e costi.
+> **Applicata il 07/12/2026** e riallineata nel registro: titolare e segreteria
+> di Impresa Vulcano, che prima prendevano 42501 tutti e due, adesso leggono
+> `distinta_confronto` e `distinta_proposta` senza errori.
+
 ## 1. Il vicolo cieco: si vede il problema e non si può toccare
 
 Il registro è in sola lettura. Chi legge «7 set 2026 · 14.623,73 € · Nessuna

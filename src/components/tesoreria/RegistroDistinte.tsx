@@ -16,8 +16,9 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Download, FileText, Landmark, Loader2, ScrollText, Wrench } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ChevronRight, Download, FileText, Landmark, Loader2, ScrollText, Undo2, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -139,6 +140,24 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
       if (error) throw new Error(error.message);
       return data as DettaglioDistinta;
     },
+  });
+
+  /* Disfare è la metà che rende sicuro il correggere: senza, nessuno clicca.
+     Il database rifiuta se intanto la rata è stata pagata, e lo dice. */
+  const disfa = useMutation({
+    mutationFn: async (correzioneId: string) => {
+      const { data, error } = await db.rpc("distinta_correzione_disfa", { p_correzione: correzioneId });
+      if (error) throw new Error(error.message);
+      return data as { disfatta?: boolean };
+    },
+    onSuccess: (r) => {
+      toast.success(r?.disfatta === false
+        ? t("Questa correzione era già disfatta.")
+        : t("Disfatta: le rate sono tornate come stavano."));
+      void dettaglio.refetch();
+      void registro.refetch();
+    },
+    onError: (e: Error) => toast.error(e.message || t("Non si è potuto disfare")),
   });
 
   const tutte = registro.data?.righe ?? [];
@@ -435,7 +454,12 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                   {/* Il confronto, cioè le associazioni: cosa torna, cosa ha un
                       nome e cosa aspetta una persona. Il classificatore lo sa
                       dal 01/12; fino a oggi non lo chiedeva nessuno. */}
-                  {apertaId && <DistintaConfronto movimentoId={apertaId} />}
+                  {apertaId && (
+                    <DistintaConfronto
+                      movimentoId={apertaId}
+                      onCambiato={() => { void registro.refetch(); void dettaglio.refetch(); }}
+                    />
+                  )}
 
                   {dettaglio.data.documenti.length > 0 && (
                     <div className="space-y-1.5">
@@ -457,11 +481,26 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                     <div className="space-y-1.5">
                       <p className="text-xs font-semibold">{t("Correzioni fatte")}</p>
                       {dettaglio.data.correzioni.map((k) => (
-                        <p key={k.id} className={cn("text-xs text-muted-foreground", k.disfatta_il && "line-through")}>
-                          {formatDateIt(k.fatta_il)} · {NOME_CORREZIONE(t, k.famiglia)} → {NOME_CORREZIONE(t, k.azione)}
-                          {k.importo != null && ` · ${formatCurrency(k.importo)}`}
-                          {k.nota ? ` — ${k.nota}` : ""}
-                        </p>
+                        <div key={k.id} className="flex items-start justify-between gap-3">
+                          <p className={cn("text-xs text-muted-foreground", k.disfatta_il && "line-through")}>
+                            {formatDateIt(k.fatta_il)} · {NOME_CORREZIONE(t, k.famiglia)} → {NOME_CORREZIONE(t, k.azione)}
+                            {k.importo != null && ` · ${formatCurrency(k.importo)}`}
+                            {k.nota ? ` — ${k.nota}` : ""}
+                          </p>
+                          {/* Una correzione sbagliata si disfa: le rate tornano
+                              come stavano, e il database rifiuta se intanto
+                              qualcuno ha pagato. */}
+                          {!k.disfatta_il && (
+                            <Button
+                              variant="ghost" size="sm"
+                              className="h-6 shrink-0 gap-1 px-2 text-[11px]"
+                              disabled={disfa.isPending}
+                              onClick={() => disfa.mutate(k.id)}
+                            >
+                              <Undo2 aria-hidden="true" className="h-3 w-3" /> {t("Disfa")}
+                            </Button>
+                          )}
+                        </div>
                       ))}
                     </div>
                   )}
