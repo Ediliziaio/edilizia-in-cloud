@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { Info } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import {
   Area,
@@ -159,15 +160,26 @@ export function OrdersMonthlyChart({
     animationDuration: 240,
     animationEasing: "ease-out" as const,
   };
+  const spiegazione = [
+    view === "count" ? t("Commesse create per mese.") : t("Per mese di creazione. Incassato su quelle commesse, indipendentemente dalla data dell’incasso."),
+    hasFuture ? t("I mesi futuri senza dati restano vuoti; il mese in corso è parziale.") : t("Gli importi si riferiscono alle commesse create in ciascun mese."),
+  ].join(" ");
   return (
     <section aria-label={t("Andamento commesse")} className="flex min-w-0 flex-1 flex-col">
-      <h3 className="text-base font-semibold tracking-tight text-slate-950">
-        {t("Andamento commesse")}{" "}
-        <span className="font-normal text-slate-500">· {period}</span>
+      {/* 07/12/2026: la spiegazione sta nella «i» del titolo. Due righe di testo rendevano il grafico
+          più alto del riepilogo accanto, e sotto il riepilogo restava una striscia blu vuota. */}
+      <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-slate-950">
+        <span>{t("Andamento commesse")} <span className="font-normal text-slate-500">· {period}</span></span>
+        <span
+          role="img"
+          tabIndex={0}
+          aria-label={spiegazione}
+          title={spiegazione}
+          className="inline-flex cursor-help rounded text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300"
+        >
+          <Info className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
       </h3>
-      <p className="mt-1 text-xs leading-relaxed text-slate-500">
-        {view === "count" ? t("Commesse create per mese.") : t("Per mese di creazione. Incassato su quelle commesse, indipendentemente dalla data dell’incasso.")}
-      </p>
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
         <div
           role="group"
@@ -285,7 +297,7 @@ export function OrdersMonthlyChart({
         )}
       </div>
       <div
-        className={`mt-1 h-[140px] shrink-0 ${onSelectMonth ? "cursor-pointer" : ""}`}
+        className={`mt-1 h-[126px] shrink-0 ${onSelectMonth ? "cursor-pointer" : ""}`}
         role="img"
         aria-label={
           view === "money"
@@ -293,7 +305,7 @@ export function OrdersMonthlyChart({
             : t("Numero di commesse create per mese")
         }
       >
-        <ResponsiveContainer width="100%" height={140}>
+        <ResponsiveContainer width="100%" height={126}>
           <ComposedChart
             data={data}
             margin={{ top: 18, right: 12, left: 0, bottom: 0 }}
@@ -474,9 +486,7 @@ export function OrdersMonthlyChart({
                   ))}
               </span>
             </div>
-          ) : (
-            <p className="mb-1 text-[11px] text-slate-500">{t("Seleziona un mese per aggiornare l’elenco e il riepilogo.")}</p>
-          )}
+          ) : null}
           <div
             role="group"
             aria-label={t("Filtra commesse per mese")}
@@ -506,9 +516,7 @@ export function OrdersMonthlyChart({
       )}
       <div className="mt-1 flex flex-wrap items-start justify-between gap-2 text-[11px] text-slate-500">
         <p>
-          {hasFuture
-            ? t("I mesi futuri senza dati restano vuoti; il mese in corso è parziale.")
-            : t("Gli importi si riferiscono alle commesse create in ciascun mese.")}
+          {t("Seleziona un mese per aggiornare l’elenco e il riepilogo.")}
         </p>
         <details className="min-w-0 max-w-full">
           <summary className="orders-chart-control cursor-pointer rounded text-slate-600 underline underline-offset-2">
