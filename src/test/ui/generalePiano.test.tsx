@@ -122,6 +122,23 @@ describe("la scheda del piano economico", () => {
     expect(within(tabella).getByText("Vendita delle unità")).toBeVisible();
     expect(within(tabella).getAllByText("Costruzione").length).toBeGreaterThan(0);
   });
+  it("le colonne si ordinano col clic sulla testa: i gruppi per totale, le voci dentro il gruppo", () => {
+    m.numeri = numeri("approvata");
+    disegna(false);
+    const tabella = screen.getByRole("table");
+    const gruppi = () => [...tabella.querySelectorAll(".generale-plan-cat-name")].map((x) => x.textContent);
+    const prima = gruppi();
+    const previsto = within(tabella).getByRole("button", { name: /^Previsto/ });
+    fireEvent.click(previsto);
+    expect(previsto.closest("th")).toHaveAttribute("aria-sort", "ascending");
+    fireEvent.click(previsto);
+    expect(previsto.closest("th")).toHaveAttribute("aria-sort", "descending");
+    const dopo = gruppi();
+    expect(dopo).toEqual(["Costruzione", "Terreno e acquisto", "Spese generali"]);
+    fireEvent.click(previsto);
+    expect(gruppi()).toEqual(prima);
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+  });
   it("senza il permesso dei margini non mostra numeri", () => {
     m.numeri = numeri("bozza");
     disegna(true, riepilogo(false));
