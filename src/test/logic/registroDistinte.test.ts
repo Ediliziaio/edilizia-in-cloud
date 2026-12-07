@@ -8,8 +8,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  csvDistinta, etichettaStato, nomeFileDistinta, periodi, scartoGrave, senzaSpiegazione,
-  tonoStato, vociRiepilogo, type DettaglioDistinta, type RigaDistinta, type TotaliRegistro,
+  csvDistinta, etichettaStato, nomeFileDistinta, nomeStrumento, percentualeScarto, periodi,
+  scartoGrave, senzaSpiegazione, sommaRighe, tonoRiga, tonoStato, vociRiepilogo,
+  type DettaglioDistinta, type RigaDistinta, type TotaliRegistro,
 } from "@/lib/finance/registroDistinte";
 
 const riga = (p: Partial<RigaDistinta> = {}): RigaDistinta => ({
@@ -136,5 +137,62 @@ describe("il CSV da dare al commercialista", () => {
 
   it("il nome del file dice strumento e data", () => {
     expect(nomeFileDistinta(dettaglio([]))).toBe("distinta-riba-2026-09-30.csv");
+  });
+});
+
+describe("il colore di una riga", () => {
+  it("una abbinata resta quieta anche con uno scarto sopra l'euro", () => {
+    // 30/09: +481,67 € su 148.321,05 € addebitati. Non è un allarme.
+    expect(tonoRiga(riga({ stato: "abbinata" }))).toBe("quieto");
+  });
+  it("una da abbinare con uno scarto vero è in attesa, non grave", () => {
+    expect(tonoRiga(riga({ stato: "da_abbinare", scarto: 8866.46 }))).toBe("attesa");
+  });
+  it("una senza nessuna Ri.Ba. nostra è grave, qualunque sia lo stato", () => {
+    expect(tonoRiga(riga({ stato: "da_abbinare", senza_rate: true, riba_nostre: 0, importo_nostro: 0 }))).toBe("grave");
+  });
+  it("e uno scarto da arrotondamento non colora niente", () => {
+    expect(tonoRiga(riga({ stato: "con_scarto", scarto: 0.4 }))).toBe("quieto");
+  });
+});
+
+describe("come si scrive lo strumento", () => {
+  it("«riba» è «Ri.Ba.», «rid» è «RID»", () => {
+    expect(nomeStrumento("riba")).toBe("Ri.Ba.");
+    expect(nomeStrumento("rid")).toBe("RID");
+  });
+});
+
+describe("la percentuale accanto allo scarto", () => {
+  it("all'italiana, con la virgola", () => {
+    expect(percentualeScarto(riga({ scarto: 481.67, scarto_pct: 0.3 }))).toBe("+0,3%");
+  });
+  it("senza decimali quando è grande", () => {
+    expect(percentualeScarto(riga({ scarto: 8866.46, scarto_pct: 19.4 }))).toBe("+19%");
+  });
+  it("tace sul -100%, che ripete solo «non c'è niente di nostro»", () => {
+    expect(percentualeScarto(riga({ scarto: -14623.73, scarto_pct: -100 }))).toBeNull();
+  });
+  it("e tace sugli arrotondamenti", () => {
+    expect(percentualeScarto(riga({ scarto: 0.4, scarto_pct: 0.01 }))).toBeNull();
+    expect(percentualeScarto(riga({ scarto_pct: null }))).toBeNull();
+  });
+});
+
+describe("il totale delle righe che si vedono", () => {
+  it("somma addebito, nostro e scarto", () => {
+    const s = sommaRighe([
+      riga({ importo_banca: 6483.08, importo_nostro: 0, scarto: -6483.08 }),
+      riga({ movimento_id: "m2", importo_banca: 1141.16, importo_nostro: 0, scarto: -1141.16 }),
+    ]);
+    expect(s.addebitato).toBeCloseTo(7624.24, 2);
+    expect(s.nostro).toBe(0);
+    expect(s.scarto).toBeCloseTo(-7624.24, 2);
+  });
+  it("uno scarto nullo vale zero, non NaN", () => {
+    expect(sommaRighe([riga({ scarto: null })]).scarto).toBe(0);
+  });
+  it("e su un elenco vuoto è tutto zero", () => {
+    expect(sommaRighe([])).toEqual({ addebitato: 0, nostro: 0, scarto: 0 });
   });
 });

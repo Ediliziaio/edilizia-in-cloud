@@ -102,6 +102,33 @@ export const tonoStato = (s: StatoDistinta) => STATI.find((x) => x.valore === s)
  */
 export const senzaSpiegazione = (r: RigaDistinta) => r.senza_rate && r.importo_banca > 0;
 
+/**
+ * Il tono di una riga: lo decide lo STATO, non il segno dello scarto. Un +481,67 €
+ * su una distinta abbinata non è un allarme, e un -14.623,73 € a cui non
+ * corrisponde niente lo è: se si colora di rosso ogni differenza, il rosso smette
+ * di voler dire qualcosa e le due righe si somigliano.
+ */
+export function tonoRiga(r: RigaDistinta): "grave" | "attesa" | "quieto" {
+  if (senzaSpiegazione(r)) return "grave";
+  if (!scartoGrave(r.scarto)) return "quieto";
+  return tonoStato(r.stato);
+}
+
+/** «riba» è il valore nel database; qui si scrive come lo scrive la banca. */
+export const nomeStrumento = (s: string) => (s?.toLowerCase() === "rid" ? "RID" : "Ri.Ba.");
+
+/**
+ * La percentuale accanto allo scarto, all'italiana e solo quando aggiunge qualcosa:
+ * su una distinta senza nessuna Ri.Ba. nostra è sempre -100 %, e ripeterlo toglie
+ * spazio al numero che conta.
+ */
+export function percentualeScarto(r: RigaDistinta): string | null {
+  if (r.scarto_pct == null || !scartoGrave(r.scarto)) return null;
+  if (Math.abs(r.scarto_pct) >= 100) return null;
+  const n = Math.abs(r.scarto_pct) >= 10 ? Math.round(r.scarto_pct) : Math.round(r.scarto_pct * 10) / 10;
+  return `${n > 0 ? "+" : ""}${String(n).replace(".", ",")}%`;
+}
+
 /** Le voci del riepilogo in testa: solo quelle che non sono a zero. */
 export function vociRiepilogo(t: TotaliRegistro | undefined): Array<{ chiave: string; testo: string; tono: "grave" | "attesa" }> {
   if (!t) return [];
@@ -110,6 +137,22 @@ export function vociRiepilogo(t: TotaliRegistro | undefined): Array<{ chiave: st
   if (t.con_scarto > 0) voci.push({ chiave: "con_scarto", testo: `${t.con_scarto} che non quadrano`, tono: "grave" });
   if (t.da_abbinare > 0) voci.push({ chiave: "da_abbinare", testo: `${t.da_abbinare} da abbinare`, tono: "attesa" });
   return voci;
+}
+
+/**
+ * La somma delle righe che si vedono. Serve quando una pastiglia filtra l'elenco
+ * dal browser: lasciare in fondo il totale del periodo accanto a quattro righe
+ * filtrate lo fa leggere come la loro somma, e non lo è.
+ */
+export function sommaRighe(righe: RigaDistinta[]): { addebitato: number; nostro: number; scarto: number } {
+  return righe.reduce(
+    (a, r) => ({
+      addebitato: a.addebitato + Number(r.importo_banca || 0),
+      nostro: a.nostro + Number(r.importo_nostro || 0),
+      scarto: a.scarto + Number(r.scarto ?? 0),
+    }),
+    { addebitato: 0, nostro: 0, scarto: 0 },
+  );
 }
 
 /** I periodi pronti: il mese scorso è quello che si guarda di solito. */
