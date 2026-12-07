@@ -79,6 +79,18 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
     expect(corpo).toMatch(/commercial_member\(actor,c\.id\) AND NOT private\.commercial_admin\(actor,c\.id\)/);
   });
 
+  it("nelle aziende con regole commerciali i non titolari usano campo, call center e clienti", () => {
+    const sql = leggi("supabase/migrations/20290821170000_commercial_ristretti_aiuti_su_di_se.sql");
+    for (const f of ["campo_mie_squadre()", "_solo_ufficio()", "puo_vedere_clienti(uuid)", "callcenter_operatori_ammessi(uuid, uuid)"]) {
+      expect(sql).toContain(`'public.${f}'`);
+    }
+    // I contatti si aprono solo col controllo sull'azienda; chi scrive per altri resta chiuso.
+    expect(sql).toMatch(/account_della_azienda\(auth\.uid\(\), p_company_id\)/);
+    expect(sql).toMatch(/account_della_azienda\(auth\.uid\(\), h\.company_id\)/);
+    expect(sql).not.toMatch(/'public\.campo_notifica/);
+    expect(sql).toMatch(/revoke all on function %s from public, anon/);
+  });
+
   it("l'analisi multi-area senza risposte dalle aree non inventa: si torna al percorso normale", () => {
     const chat = leggi("supabase/functions/silvio-chat/index.ts");
     expect(chat).toMatch(/const conRisposta =/);
