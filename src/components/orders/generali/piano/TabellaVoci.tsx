@@ -11,7 +11,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -25,7 +30,6 @@ import {
   CellaDurata,
   CellaImporto,
   CellaMese,
-  CellaScelta,
   CellaTesto,
 } from "@/components/orders/generali/piano/Celle";
 import {
@@ -206,14 +210,23 @@ export function gruppiRicavi(righe: readonly RigaConfronto[]): GruppoVoci[] {
 }
 
 /** Un gruppo si apre da solo se ha qualcosa da guardare: voci da stimare o uno scostamento. */
-const gruppoDaGuardare = (g: GruppoVoci) =>
-  g.daStimare > 0 || Math.abs(totaliRigheFiltrate(g.righe).scostamento) >= 0.5;
+// Si apre da solo un gruppo con voci da stimare o con uno scostamento che pesa: almeno 5.000 €
+// o il 10% del suo previsto (07/12/2026). Con «qualsiasi scostamento» Costruzione si apriva
+// con 29 righe per 1.300 € su 745.000; gli scostamenti piccoli restano nelle schede sopra.
+const gruppoDaGuardare = (g: GruppoVoci) => {
+  if (g.daStimare > 0) return true;
+  const t = totaliRigheFiltrate(g.righe);
+  const scarto = Math.abs(t.scostamento);
+  return scarto >= 5000 || (scarto >= 0.5 && scarto >= Math.abs(t.previsto) * 0.1);
+};
 
 export function TabellaVoci(p: PropsTabellaVoci) {
   const tr = useT();
   const { piano, modificabile, conApprovato, figlie } = p;
   const conFiglie = figlie.length > 0;
-  const colonne = 9 + (conFiglie ? 1 : 0) + (conApprovato ? 1 : 0) + 1;
+  // Niente più colonne «Categoria» e «Commessa» (07/12/2026): ripetevano il nome del gruppo e
+  // «Tutte» su ogni riga. Si cambiano dal menu della voce.
+  const colonne = 8 + (conApprovato ? 1 : 0) + 1;
   const aggiungi = useAggiungiVoci(p.generaleId, p.versioneId);
   const [aggancia, setAggancia] = useState<VocePiano | null>(null);
   const modifica = useModificaVoce(p.generaleId, p.versioneId);
@@ -377,11 +390,6 @@ export function TabellaVoci(p: PropsTabellaVoci) {
             <tr className="border-b text-left text-xs text-muted-foreground">
               <Intestazione testo={tr("Voce")} className="min-w-[15rem] px-3" />
               <Intestazione
-                testo={tr("Categoria")}
-                className="min-w-[9.5rem]"
-                aiuto={tr("La categoria decide quali costi e ricavi registrati finiscono in questa voce.")}
-              />
-              <Intestazione
                 testo={tr("Mese")}
                 className="min-w-[6.5rem]"
                 aiuto={tr("Il mese in cui il denaro entra o esce. Serve al flusso di cassa e al rendimento.")}
@@ -391,13 +399,6 @@ export function TabellaVoci(p: PropsTabellaVoci) {
                 className="w-14 text-right"
                 aiuto={tr("Su quanti mesi si divide l'importo, in parti uguali.")}
               />
-              {conFiglie && (
-                <Intestazione
-                  testo={tr("Commessa")}
-                  className="min-w-[7rem]"
-                  aiuto={tr("Facoltativa: la voce raccoglie solo il reale di quella commessa.")}
-                />
-              )}
               {conApprovato && (
                 <Intestazione
                   testo={tr("Approvato")}
@@ -521,7 +522,7 @@ function RigaTotale({
     <tr
       className={cn("bg-muted/30 font-medium", forte && "border-t-2 text-base")}
     >
-      <td className="px-3 py-2" colSpan={conFiglie ? 5 : 4}>
+      <td className="px-3 py-2" colSpan={3}>
         {etichetta}
       </td>
       {conApprovato && (
@@ -575,7 +576,7 @@ function RigaGruppo({
   const n = gruppo.righe.length;
   return (
     <tr className="generale-plan-cat" data-aperto={aperto || undefined}>
-      <th scope="rowgroup" colSpan={conFiglie ? 5 : 4} className="text-left">
+      <th scope="rowgroup" colSpan={3} className="text-left">
         <button type="button" aria-expanded={aperto} onClick={onApri}>
           <ChevronRight aria-hidden="true" />
           <span className="generale-plan-cat-name">{tr(gruppo.nome ?? nomeCategoria(gruppo.categoria))}</span>
@@ -679,7 +680,7 @@ function RigaVoce({
       <tr className="bg-sky-50/40 dark:bg-sky-500/5">
         <td
           className="px-3 py-1.5 text-muted-foreground" dir="auto"
-          colSpan={conFiglie ? 5 : 4}
+          colSpan={3}
         >
           {r.etichetta}
         </td>
@@ -706,7 +707,7 @@ function RigaVoce({
       <tr className="bg-amber-50/40 dark:bg-amber-500/5">
         <td
           className="px-3 py-1.5 italic text-muted-foreground" dir="auto"
-          colSpan={conFiglie ? 5 : 4}
+          colSpan={3}
         >
           {r.etichetta}
         </td>
@@ -772,26 +773,11 @@ function RigaVoce({
         ) : (
           <span className="px-1.5" dir="auto">{nome}</span>
         )}
-        {agganciate > 0 && (
+        {/* Solo se la voce raccoglie il reale di una commessa sola: «Tutte» non si scrive. */}
+        {conFiglie && v.figliaId && (
           <p className="px-1.5 text-[11px] text-muted-foreground">
-            <Link2 className="mr-0.5 inline h-3 w-3" aria-hidden="true" />
-            {tr(agganciate === 1
-              ? "{n} categoria agganciata"
-              : "{n} categorie agganciate", { n: agganciate })}
+            {tr("solo {commessa}", { commessa: p.figlie.find((f) => f.id === v.figliaId)?.codice ?? "—" })}
           </p>
-        )}
-      </td>
-      <td className="px-1 py-1">
-        {p.modificabile ? (
-          <CellaScelta
-            valore={v.categoria}
-            scelte={scelteCategoria}
-            etichetta={tr("Categoria di {voce}", { voce: nome })}
-            className="max-w-[9.5rem]"
-            onSalva={(categoria) => salva({ categoria })}
-          />
-        ) : (
-          <span className="px-1.5">{tr(CATEGORIE_PIANO[v.categoria].nome)}</span>
         )}
       </td>
       <td className="px-1 py-1">
@@ -832,24 +818,6 @@ function RigaVoce({
           </span>
         )}
       </td>
-      {conFiglie && (
-        <td className="px-1 py-1">
-          {p.modificabile ? (
-            <CellaScelta
-              valore={v.figliaId ?? "__tutte"}
-              scelte={scelteFiglia}
-              etichetta={tr("Commessa di {voce}", { voce: nome })}
-              className="max-w-[12rem]"
-              onSalva={(x) => salva({ figliaId: x === "__tutte" ? null : x })}
-            />
-          ) : (
-            <span className="px-1.5 text-muted-foreground">
-              {p.figlie.find((f) => f.id === v.figliaId)?.codice ??
-                (v.figliaId ? "—" : tr("Tutte"))}
-            </span>
-          )}
-        </td>
-      )}
       {p.conApprovato && (
         <td className="px-2 py-1 text-right tabular-nums text-muted-foreground">
           {r.approvato === null ? (
@@ -934,9 +902,35 @@ function RigaVoce({
             >
               {tr("Vedi le righe del reale")}
             </DropdownMenuItem>
+            {p.modificabile && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{tr("Sposta in un altro gruppo")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup value={v.categoria} onValueChange={(categoria) => salva({ categoria: categoria as CategoriaPiano })}>
+                    {scelteCategoria.map((c) => (
+                      <DropdownMenuRadioItem key={c.valore} value={c.valore}>{c.nome}</DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
+            {p.modificabile && conFiglie && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{tr("Reale da quale commessa")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup value={v.figliaId ?? "__tutte"} onValueChange={(x) => salva({ figliaId: x === "__tutte" ? null : x })}>
+                    {scelteFiglia.map((f) => (
+                      <DropdownMenuRadioItem key={f.valore} value={f.valore}>{f.nome}</DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
             {p.modificabile && v.tipo === "costo" && (
               <DropdownMenuItem onClick={() => onAggancia(v)}>
-                <Link2 className="mr-2 h-4 w-4" /> {tr("Aggancia categorie di costo…")}
+                <Link2 className="mr-2 h-4 w-4" /> {agganciate > 0
+                  ? tr(agganciate === 1 ? "{n} categoria di costo collegata…" : "{n} categorie di costo collegate…", { n: agganciate })
+                  : tr("Aggancia categorie di costo…")}
               </DropdownMenuItem>
             )}
             {p.aFinireModificabile && v.aFinire !== null && (

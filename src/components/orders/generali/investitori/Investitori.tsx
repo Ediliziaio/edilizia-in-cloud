@@ -189,6 +189,7 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
     onModifica={() => setModifica({ fonte: c.fonte })}
     onElimina={() => setDaEliminare(c.fonte)} />;
 
+  const senzaFonti = conti.fonti.length === 0;
   return <div className="generale-sheet generale-investitori min-w-0 space-y-2.5">
     <section aria-label={t("Quadro degli investitori")} className="generale-panel">
       <header className="generale-registro-header flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -205,7 +206,8 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
           </Button>}
         </div>
       </header>
-      <div className="generale-indicators generale-investitori-indicators border-t bg-muted/20 p-2">
+      {/* Senza fonti: niente quattro riquadri a zero né viste vuote, solo «Da dove arrivano i soldi?» (07/12/2026). */}
+      {!senzaFonti && <div className="generale-indicators generale-investitori-indicators border-t bg-muted/20 p-2">
         <IndicatoreScheda titolo={t("Impegni")} valore={euro(impegniRegistrati)} nota={t("Dagli accordi con le fonti")} />
         <IndicatoreScheda titolo={t("Capitale in operazione")} valore={euro(conti.totali.dentro)} nota={t("Versato al netto dei rientri")} tono="verde" />
         <IndicatoreScheda titolo={t("Da versare")} valore={euro(conti.totali.daVersare)} nota={t("Impegni ancora da incassare")} tono="ambra" />
@@ -216,9 +218,10 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
             {notaScoperto} <ArrowUpRight className="size-3" aria-hidden="true" />
           </Link> : notaScoperto}
           tono={conti.scoperto > 0 ? "rosso" : "blu"} />
-      </div>
+      </div>}
     </section>
 
+    {senzaFonti ? <PrimoPasso puoModificare={puoModificare} onNuova={nuova} /> : <>
     <div className="generale-panel flex flex-wrap gap-1 p-1.5" role="group" aria-label={t("Viste investitori")}>
       {VISTE.map(({ id, nome, Icona }) => <Button type="button" key={id} size="sm" variant={vista === id ? "secondary" : "ghost"}
         className="h-8 gap-1.5" aria-pressed={vista === id} onClick={() => cambiaVista(id)}>
@@ -288,6 +291,7 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
 
     {vista === "rendiconti" && <RendicontiInvestitori riepilogo={riepilogo} fonti={conti.fonti.map(c => c.fonte)}
       prepara={setRendicontoPer} apriFonte={id => apriFonte(id, true)} />}
+    </>}
 
     <FonteDialog open={!!modifica} onOpenChange={o => !o && setModifica(null)} generaleId={g.id}
       fonte={modifica?.fonte ?? null} tipoIniziale={modifica?.tipo} />

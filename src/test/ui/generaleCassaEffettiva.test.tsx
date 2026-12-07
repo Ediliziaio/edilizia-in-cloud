@@ -91,7 +91,7 @@ it("non mostra un fabbisogno residuo certo se una scadenza manca", () => {
   );
   expect(screen.getByText("Da completare")).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(
-    "movimenti senza data 1",
+    "1 movimento non ha la data",
   );
 });
 

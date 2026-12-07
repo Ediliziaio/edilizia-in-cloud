@@ -12,7 +12,7 @@ import { AlertTriangle, ArrowLeft, ArrowRightLeft, ArrowUpRight, Banknote, Build
 import { ComposizioneCosti } from "@/components/orders/generali/design/ComposizioneCosti";
 import { ProgettoOperazioneImmobiliare } from "@/components/orders/generali/ProgettoOperazioneImmobiliare";
 import { GraficoSpesa } from "@/components/orders/generali/design/GraficoSpesa";
-import { CostiDaAttribuire, FattureOperazione } from "@/components/orders/generali/design/FattureOperazione";
+import { FattureOperazione } from "@/components/orders/generali/design/FattureOperazione";
 import { QuadroPrevisionale } from "@/components/orders/generali/design/QuadroPrevisionale";
 import { SpesaControLavori } from "@/components/orders/generali/design/SpesaControLavori";
 import { numeriOperazione, superficieOperazione } from "@/lib/orders/generali/numeriOperazione";
@@ -20,7 +20,6 @@ import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
 import { useAvanzamentoCantiere } from "@/hooks/useAvanzamentoCantiere";
 import { AvvisiPiano } from "@/components/orders/generali/design/AvvisiPiano";
 import { RiquadroCantiereOperazione } from "@/components/orders/generali/design/RiquadroCantiereOperazione";
-import { ArchivioDocumentiPanoramica } from "@/components/orders/generali/documenti/RiquadroDocumenti";
 import { STILE_STATO } from "@/components/orders/generali/unita/aspetto";
 import { STATI_VENDITA, statoVenditaConfermato, type StatoVendita } from "@/lib/orders/generali/unita";
 import "./design/commessa-generale.css";
@@ -276,7 +275,8 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
             <li><PerPartire riepilogo={r} nuovaFiglia={nuovaFiglia} /></li>
             <li><PerLavorare riepilogo={r} /></li>
           </>}
-          <li><CostiDaAttribuire riepilogo={r} /></li>
+          {/* «Costi aziendali da attribuire» non sta più qui (07/12/2026): sono di tutta l'azienda,
+              non di questa commessa. */}
           {avvisi.filter(a => a.tono === "info").map(a => (
             <li key={a.id} className="generale-priorita-avviso">
               <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -288,14 +288,14 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
       </section>
 
       {immobiliare && schede.some(s => s.id === "cantiere") && <RiquadroCantiereOperazione riepilogo={r} puoModificare={puoModificare} />}
-      {schede.some(s => s.id === "documenti") && <ArchivioDocumentiPanoramica {...propsScheda} />}
+      {/* «Documenti dell'operazione» tolto dalla Panoramica (07/12/2026): ripeteva la riga di «Da fare». */}
       {immobiliare && r.figlie.length > 0 ? (
         <>
           {riquadro("unita")}
           {puoModificare && (
             <details className="generale-panel generale-panoramica-dettagli" open={collegamentiVisibili}
               onToggle={event => setCollegamentiVisibili(event.currentTarget.open)}>
-              <summary>{t("Gestisci i collegamenti delle unità")}</summary>
+              <summary>{t("Commesse delle singole unità")}</summary>
               {collegamentiVisibili && elencoCommesse}
             </details>
           )}
@@ -373,8 +373,9 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
         </div>
       </header>
 
-      <QuadroGenerale key={generaleId} inPanoramica={schedaAttiva === "panoramica"} telefono={isMobile}
-        r={r} t={totali} costiComuni={costiComuni} puoModificare={puoModificare} />
+      {/* Nel Piano economico le stesse cifre stanno in grande nelle caselle del piano (07/12/2026). */}
+      {schedaAttiva !== "piano" && <QuadroGenerale key={generaleId} inPanoramica={schedaAttiva === "panoramica"} telefono={isMobile}
+        r={r} t={totali} costiComuni={costiComuni} puoModificare={puoModificare} />}
 
       {schede.length === 0 ? panoramica : (
         <Tabs value={schedaAttiva} onValueChange={apriScheda}>
@@ -637,6 +638,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
               budgetParziale={!budgetCompleto} budgetInBozza={budgetInBozza}
               notaCostiPrevisti={r.permessi.costi ? tr("il piano non ha ancora un budget") : tr("costi non visibili")}
               appalto={appalto}
+              spesoInBarra={conBudget && !catena}
               superficieAMano={puoModificare ? { generaleId: r.generale.id, area: r.generale.dati?.area } : undefined}
             />
           )}

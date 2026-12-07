@@ -76,16 +76,21 @@ export function AvvisiPiano({
           : t("Ogni voce con un importo ha il suo mese."),
         azione: { etichetta: bozzaModificabile ? t("Metti i mesi") : t("Apri il piano"), apri: () => vai("piano", bozzaModificabile ? { calendario: "1" } : {}) },
       });
+      // Stime e approvazione sono un passo solo finché mancano stime: l'approvazione si sblocca
+      // quando non manca niente (07/12/2026). Prima erano due righe una sotto l'altra.
+      const stimeEApprova = daStimare > 0 && !approvato;
       passi.push({
         id: "stime",
-        titolo: t("Le stime che mancano"),
+        titolo: stimeEApprova ? t("Completa e approva il budget") : t("Le stime che mancano"),
         fatto: daStimare === 0,
         testo: daStimare
-          ? t(daStimare === 1 ? "1 voce è ancora da stimare, o da confermare a zero." : "{n} voci sono ancora da stimare, o da confermare a zero.", { n: daStimare })
+          ? stimeEApprova
+            ? t(daStimare === 1 ? "1 voce è ancora da stimare: poi il budget si approva." : "{n} voci sono ancora da stimare: poi il budget si approva.", { n: daStimare })
+            : t(daStimare === 1 ? "1 voce è ancora da stimare, o da confermare a zero." : "{n} voci sono ancora da stimare, o da confermare a zero.", { n: daStimare })
           : t("Tutte le voci hanno una stima."),
         azione: { etichetta: t("Completa le stime"), apri: () => vai("piano", bozzaModificabile ? { stime: "1" } : {}) },
       });
-      passi.push({
+      if (!stimeEApprova) passi.push({
         id: "approva",
         titolo: t("Approva il budget"),
         fatto: approvato,

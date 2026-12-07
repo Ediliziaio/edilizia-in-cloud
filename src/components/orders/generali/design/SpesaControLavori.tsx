@@ -54,6 +54,7 @@ export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParz
           <Barra
             etichetta={t("Lavori fatti")}
             valore={pct(avanzamento)}
+            soloValore
             percento={avanzamento}
             tono="bg-sky-400"
             nota={nonPartito
@@ -80,8 +81,10 @@ export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParz
   );
 }
 
-function Barra({ etichetta, valore, percento, tono, nota }: {
+function Barra({ etichetta, valore, percento, tono, nota, soloValore = false }: {
   etichetta: string; valore: string; percento: number; tono: string; nota?: string;
+  /** Il valore è già una percentuale: «0% 0%» non si scrive (07/12/2026). */
+  soloValore?: boolean;
 }) {
   const larghezza = Math.min(100, Math.max(0, percento));
   return (
@@ -90,7 +93,7 @@ function Barra({ etichetta, valore, percento, tono, nota }: {
         <span className="generale-progress-label">{etichetta}</span>
         <span className="tabular-nums">
           <span className="font-medium">{valore}</span>
-          <span className="generale-progress-percent"> {pct(percento)}</span>
+          {!soloValore && <span className="generale-progress-percent"> {pct(percento)}</span>}
         </span>
       </div>
       <div className="generale-progress-track h-2 overflow-hidden rounded-full" aria-hidden="true">

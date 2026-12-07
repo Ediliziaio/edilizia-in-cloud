@@ -146,7 +146,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
 
   return (
     <div className="generale-sheet space-y-3">
-      <IntestazioneScheda icona={LayoutGrid} titolo={t("Unità e vendite")} descrizione={telefono ? undefined : t("Disponibilità, acquirenti e incassi. L’analisi economica resta sull’intera operazione.")} />
+      <IntestazioneScheda icona={LayoutGrid} titolo={t("Unità e vendite")} />
       {/* I m² mancanti: senza, l'operazione non ha i €/m² (16/11/2026). Si scrivono in tabella. */}
       {gestisci && senzaMq > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed bg-muted/30 px-3 py-2 text-sm">

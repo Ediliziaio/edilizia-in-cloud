@@ -178,7 +178,8 @@ function ModuloDati({ riepilogo, puoModificare }: PropsScheda) {
   const notaSuperficie = !conArea || vive.length === 0 ? undefined
     : mqUnita > 0
       ? t("Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².", { mq: mqUnita.toLocaleString("it-IT", { maximumFractionDigits: 2 }) })
-      : <>{t("Le unità non hanno i m²: scrivili lì e la superficie si calcola da sola.")} <Link className="text-primary underline" to="?scheda=unita&vista-unita=tabella">{t("Scrivi i m² delle unità")}</Link></>;
+      // Il cartello «le unità non hanno i m²» sta in Unità e vendite (07/12/2026): qui un rimando solo.
+      : <Link className="text-primary underline" to="?scheda=unita&vista-unita=tabella">{t("Scrivi i m² delle unità")}</Link>;
 
   const conFornitori = puoModificare && sezioni.some((s) => s.campi.some((c) => c.daFornitori));
   const fornitori = useFornitoriAnagrafica(conFornitori);

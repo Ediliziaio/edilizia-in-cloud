@@ -113,7 +113,9 @@ export function MovimentiOperazione({
   const avvisoMateriali = serveFabbisogno && forniture.isError
     ? <p role="status" className="border-t px-3 py-2 text-xs text-muted-foreground">{t("Disponibilità dei materiali non verificabile.")}{" "}
       <Button size="sm" variant="link" className="h-auto px-1" onClick={() => void forniture.refetch()}>{t("Riprova")}</Button></p>
-    : serveFabbisogno && forniture.isPending
+    // isLoading, non isPending (07/12/2026): una lettura ferma restava «pending» e la scritta
+    // «Controllo consegne e materiali…» non spariva più.
+    : serveFabbisogno && forniture.isLoading
       ? <p role="status" className="border-t px-3 py-2 text-xs text-muted-foreground">{t("Controllo consegne e materiali…")}</p> : null;
   useEffect(() => {
     const id = registroDaRaggiungere.current;

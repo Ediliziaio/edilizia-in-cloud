@@ -48,9 +48,11 @@ interface Props {
   /** Con questo la superficie si scrive da qui, senza passare dalla scheda Dati. */
   superficieAMano?: { generaleId: string; area: Record<string, string | number | boolean | null> | undefined };
   appalto?: boolean;
+  /** La percentuale spesa sta già nella barra sotto: qui non si ripete (07/12/2026). */
+  spesoInBarra?: boolean;
 }
 
-export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false }: Props) {
+export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const mq = n.superficie;
@@ -112,7 +114,7 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
           />
           <Cella
             valore={euro(r.costi)}
-            nota={[euroMq(r.costiMq), n.spesoPct !== null ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
+            nota={[euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}

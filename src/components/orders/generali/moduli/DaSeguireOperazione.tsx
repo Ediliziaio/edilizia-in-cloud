@@ -205,6 +205,8 @@ function ListaPriorita({ voci, commesse, edificioPerCommessa, apriConsegna }: {
   const referenti = useReferentiPriorita(voci.flatMap(voce => voce.orderId && commesse.has(voce.orderId) ? [voce.orderId] : []));
   if (!voci.length) return <p className="px-3 py-4 text-sm text-muted-foreground">{t("Nessuna priorità per questo filtro.")}</p>;
   const mostraDate = voci.some(voce => voce.dataOrigine);
+  // Tutte della stessa commessa: la colonna ripeteva «O-0002 · Via Callimaco 28» su ogni riga (07/12/2026).
+  const mostraCommessa = new Set(voci.map(voce => voce.orderId ?? "")).size > 1;
   const mostraAzioni = voci.some(voce => voce.oda || (apriConsegna && voce.consegna));
   return (
     <div className="overflow-x-auto">
@@ -212,7 +214,7 @@ function ListaPriorita({ voci, commesse, edificioPerCommessa, apriConsegna }: {
         <thead><tr>
           <th scope="col">{t("Elemento")}</th>
           <th scope="col">{t("Priorità")}</th>
-          <th scope="col">{t("Commessa")}</th>
+          {mostraCommessa && <th scope="col">{t("Commessa")}</th>}
           {edificioPerCommessa.size > 0 && <th scope="col">{t("Edificio")}</th>}
           {mostraDate && <th scope="col">{t("Data documento")}</th>}
           <th scope="col">{t("Scadenza")}</th>
@@ -244,7 +246,7 @@ function ListaPriorita({ voci, commesse, edificioPerCommessa, apriConsegna }: {
                 <td className="generale-priorita-stato"><span className="generale-registro-stato" data-tono={voce.tipo === "DDT non conforme" ? "rosso" : voce.ordine <= 1 ? "arancio" : "blu"}>
                   <Icona className="size-3.5" aria-hidden="true" /> {t(voce.tipo)}
                 </span></td>
-                <td className="generale-priorita-meta" data-etichetta={t("Commessa")} title={nome}><span className="block max-w-40 truncate">{nome || "—"}</span></td>
+                {mostraCommessa && <td className="generale-priorita-meta" data-etichetta={t("Commessa")} title={nome}><span className="block max-w-40 truncate">{nome || "—"}</span></td>}
                 {edificioPerCommessa.size > 0 && <td className="generale-priorita-meta" data-etichetta={t("Edificio")}>{voce.orderId ? edificioPerCommessa.get(voce.orderId) ?? "—" : "—"}</td>}
                 {mostraDate && <td data-etichetta={t("Documento")} className="generale-priorita-meta tabular-nums text-muted-foreground">{dataBreve(voce.dataOrigine ?? null)}</td>}
                 <td data-etichetta={t("Scadenza")} className="generale-priorita-meta text-muted-foreground">{voce.quando}</td>

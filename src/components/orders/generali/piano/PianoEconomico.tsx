@@ -378,8 +378,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         </TabsList>
         {riepilogo.permessi.costi && <Button variant="ghost" size="sm" onClick={() => apriCantiere("controllo")}><ShieldCheck className="h-4 w-4" /> {tr("Verifica documenti e costi")}</Button>}
         </div>
-        {/* Versione e azioni */}
-        <div className="generale-version-toolbar flex flex-wrap items-center justify-between gap-3">
+        {/* Versione e azioni: solo nella vista Voci, dove si lavora sul budget (07/12/2026).
+            Cassa, Costi di commessa e Andamento leggono la versione scelta qui. */}
+        {vista === "voci" && <div className="generale-version-toolbar flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Select value={v.id} onValueChange={(id) => setVersioneId(id)}>
@@ -491,7 +492,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Riepilogo economico; Cassa e Costi hanno i propri indicatori. */}
         {vista === "voci" && <>
@@ -539,7 +540,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           </p>
         </>}
 
-        {(avvisiSenzaBudget.length > 0 ||
+        {vista === "voci" && (avvisiSenzaBudget.length > 0 ||
           (n.reale &&
             (!n.reale.permessi.costi || !n.reale.permessi.importi))) && (
           <section aria-label={tr("Cosa manca")} className="space-y-1.5">
@@ -555,7 +556,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           </section>
         )}
 
-        <CompletezzaBudget
+        {vista === "voci" && <CompletezzaBudget
           generaleId={g.id}
           versioneId={v.id}
           voci={n.voci}
@@ -564,7 +565,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           stimeAperte={parametri.get("stime") === "1"}
           spesoSenzaPrevisto={riepilogo.permessi.costi ? piano.confronto.costi.flatMap((r) =>
             r.voce && r.previsto < 0.005 && r.reale > 0.005 ? [{ voce: r.voce, reale: r.reale }] : []) : []}
-        />
+        />}
         {/* Si apre anche dalla Panoramica («Completa l'operazione» → ?calendario=1). */}
         {modificabile && (calendario || parametri.get("calendario") === "1") && (
           <CalendarioPianoDialog
@@ -695,7 +696,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
           <IntestazioneScheda
             icona={Wallet}
             titolo={tr("Previsione completa e indicatori del piano")}
-            descrizione={tr("Budget e stima finale al netto dell’IVA, inclusi i lavori ancora da ordinare. Il fabbisogno del piano è distinto dal residuo delle sole scadenze aperte.")}
+            descrizione={tr("Quanto capitale serve e quando, secondo il piano. Senza IVA.")}
           >
             <Button
               variant="outline"

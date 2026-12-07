@@ -85,6 +85,8 @@ export function CassaScadenze({
   const somma = (chiave: Parameters<typeof sommaMesi>[1]) =>
     sommaMesi(c.righe, chiave) / 100;
   const incompleta = !!(c.senzaData || c.daRiconciliare || q.avvisi.length);
+  const fontiMosse = (["versato", "rimborsato", "capitaleAtteso", "oneriFinanziari"] as const).some((k) => Math.abs(somma(k)) > 0.005)
+    || c.righe.some((m) => m.rimborsiAttesi || m.finanziariAttesi);
   const punti = serieCassaEffettiva(c.righe, base).filter((r) =>
     nelPeriodoCassa(r.mese, periodo, oggi),
   );
@@ -101,13 +103,13 @@ export function CassaScadenze({
           <div>
             <h2 id="cassa-scadenze">{t("Incassi, pagamenti e scadenze effettive")}</h2>
             <p>
-              {t("Generale e commesse collegate · importi dei movimenti con IVA inclusa")}
+              {t("I soldi entrati e usciti davvero, IVA compresa")}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
         {onPriorita && <Button variant="ghost" size="sm" onClick={onPriorita}>
-          Priorità di cassa <ArrowUpRight className="size-4" aria-hidden="true" />
+          {t("Priorità di cassa")} <ArrowUpRight className="size-4" aria-hidden="true" />
         </Button>}
         {onPagamenti && (
           <Button variant="outline" size="sm" onClick={onPagamenti}>
@@ -121,34 +123,37 @@ export function CassaScadenze({
         aria-label={t("Cassa registrata dell’intera operazione")}
       >
         <IndicatoreScheda
-          titolo={t("Incassato in prima nota")}
+          titolo={t("Incassato")}
           valore={formatCurrency(somma("incassato"))}
           tono="verde"
-          nota={t("entrate registrate alla data del movimento")}
+          nota={t("soldi entrati")}
         />
         <IndicatoreScheda
-          titolo={t("Pagato in prima nota")}
+          titolo={t("Pagato")}
           valore={formatCurrency(somma("pagato"))}
           tono="ambra"
-          nota={t("uscite registrate, IVA già compresa")}
+          // Perché non è lo «Speso finora» del piano (07/12/2026): là contano anche le fatture
+          // e gli atti registrati e non ancora pagati, qui solo i soldi usciti.
+          nota={t("soldi usciti: i costi del piano contano anche quello che non è ancora pagato")}
         />
         <IndicatoreScheda
-          titolo={t("Flusso netto registrato")}
+          titolo={t("Saldo")}
           valore={formatCurrency(somma("incassato") - somma("pagato"))}
           tono={somma("incassato") < somma("pagato") ? "rosso" : "blu"}
-          nota={t("prima nota, con fonti nel prospetto dedicato; non è un saldo bancario")}
+          nota={t("incassato meno pagato")}
         />
         <IndicatoreScheda
-          titolo={t("Fabbisogno residuo da scadenze")}
+          titolo={t("Da pagare alle scadenze")}
           valore={
             incompleta ? t("Da completare") : formatCurrency(c.fabbisogno / 100)
           }
-          nota={t("solo scadenze aperte, partendo da zero; i costi non ancora ordinati sono nel piano")}
+          nota={incompleta ? t("mancano date dei movimenti") : t("pagamenti già fissati e non ancora fatti")}
         />
       </div>
       {incompleta && (
         <p role="status" className="generale-cash-notice">
-          {t("Lettura parziale: movimenti senza data {senzaData}, possibili duplicati esclusi {daRiconciliare}.", { senzaData: c.senzaData, daRiconciliare: c.daRiconciliare })}{" "}
+          {c.senzaData > 0 && <>{t(c.senzaData === 1 ? "1 movimento non ha la data: non è nel grafico." : "{n} movimenti non hanno la data: non sono nel grafico.", { n: c.senzaData })}{" "}</>}
+          {c.daRiconciliare > 0 && <>{t(c.daRiconciliare === 1 ? "1 possibile doppione non è contato." : "{n} possibili doppioni non sono contati.", { n: c.daRiconciliare })}{" "}</>}
           {q.avvisi.join("; ")}
         </p>
       )}
@@ -160,9 +165,6 @@ export function CassaScadenze({
             </span>
             <div>
               <h3>{t("Movimenti nel tempo")}</h3>
-              <p>
-                {t("Il grafico e la tabella seguono il periodo; i quattro riepiloghi sopra restano sull’intera operazione.")}
-              </p>
             </div>
           </div>
           <div
@@ -233,7 +235,7 @@ export function CassaScadenze({
           <span className="generale-cash-out">
             {t("Uscite {importo}", { importo: formatCurrency(punti.reduce((s, p) => s + p.pagamenti, 0)) })}
           </span>
-          <span>{t("Linea blu: flusso cumulato della base selezionata")}</span>
+          <span>{t("Linea blu: saldo progressivo")}</span>
         </div>
         {punti.length ? (
           <div className="generale-cash-chart">
@@ -335,14 +337,25 @@ export function CassaScadenze({
         </div>
         <footer className="generale-panel-footer">
           <span>
-            {base === "registrati"
-              ? t("Prima nota alla data del pagamento. Il cumulato conserva i mesi precedenti al filtro.")
-              : t("Solo incassi e uscite ancora attesi alle scadenze conosciute, distinti dal budget completo.")}{" "}
-            {t("Gli importi con IVA non si sommano ai costi netti del piano.")}
+            {t("Importi con IVA: non si confrontano coi costi del piano, che sono senza.")}
           </span>
         </footer>
       </div>
-      <section className="generale-panel" aria-labelledby="cassa-fonti">
+      {/* Senza movimenti delle fonti: una riga sola, non quattro riquadri a zero (07/12/2026). */}
+      {!fontiMosse ? (
+        <section className="generale-panel flex flex-wrap items-center justify-between gap-2 px-4 py-3" aria-labelledby="cassa-fonti">
+          <h3 id="cassa-fonti" className="flex items-center gap-2 text-sm font-semibold">
+            <Landmark className="size-4 text-muted-foreground" aria-hidden="true" />
+            {t("Capitale e investitori")}
+            <span className="font-normal text-muted-foreground">· {t("nessun versamento registrato")}</span>
+          </h3>
+          {onInvestitori && (
+            <Button variant="outline" size="sm" onClick={onInvestitori}>
+              {t("Apri fonti e investitori")} <ArrowUpRight className="ml-2 h-4 w-4" />
+            </Button>
+          )}
+        </section>
+      ) : <section className="generale-panel" aria-labelledby="cassa-fonti">
         <header className="generale-panel-heading">
           <div className="generale-panel-title">
             <span className="generale-section-icon">
@@ -420,10 +433,10 @@ export function CassaScadenze({
         </details>
         <footer className="generale-panel-footer">
           <span>
-            {t("I versamenti possono essere già presenti in prima nota: questo prospetto li descrive senza aggiungerli di nuovo al flusso. Gli accolli non generano cassa.")}
+            {t("I versamenti delle fonti non si sommano una seconda volta al saldo.")}
           </span>
         </footer>
-      </section>
+      </section>}
     </section>
   );
 }

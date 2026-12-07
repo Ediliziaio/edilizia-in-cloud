@@ -39,21 +39,18 @@ export function CostiComuni({ piano, riepilogo, onApriRighe }: {
           <h3 id="comuni-titolo" className="text-sm font-semibold">{t("Costi dell'intera commessa")}</h3>
           <span className="text-2xl font-semibold tabular-nums">{euro(costoOperazione)}</span>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">{t("Totale consolidato delle registrazioni sulla generale e sulle commesse collegate. Le quote di ripartizione non vengono sommate una seconda volta.")}</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">{t("Registrati sulla generale")}</p>{righe.length > 0 ? (
-            <button type="button" className="text-lg font-semibold tabular-nums text-sky-800 underline-offset-2 hover:underline dark:text-sky-300" onClick={() => onApriRighe(t("Costi comuni · registrati sulla generale"), righe)}>
-              {euro(totale)}
-            </button>
-          ) : (
-            <span className="text-lg font-semibold tabular-nums">{euro(0)}</span>
-          )}</div>
-          <div className="rounded-lg border bg-muted/20 p-3"><p className="text-xs text-muted-foreground">{t("Registrati sulle {tipo}", { tipo: t(def.figlia.tante).toLowerCase() })}</p><p className="text-lg font-semibold tabular-nums">{euro(costoUnita)}</p></div>
-        </div>
+        {/* Una riga sola (07/12/2026): prima lo stesso totale compariva tre volte, con due paragrafi. */}
         <p className="mt-1 text-xs text-muted-foreground">
-          {righe.length === 0
-            ? t("Le spese, gli ordini d'acquisto e le fatture ricevute collegati alla generale compariranno qui, anche senza unità.")
-            : t("Queste spese sono registrate sull'operazione. Non serve assegnarle a un appartamento per controllare il costo complessivo.")}
+          {righe.length === 0 && costoUnita < 0.005
+            ? t("Le spese, gli ordini d'acquisto e le fatture ricevute dell'operazione compariranno qui.")
+            : <>
+                {righe.length > 0 ? (
+                  <button type="button" className="text-sky-800 underline underline-offset-2 dark:text-sky-300" onClick={() => onApriRighe(t("Costi comuni · registrati sulla generale"), righe)}>
+                    {t("{importo} sull'operazione", { importo: euro(totale) })}
+                  </button>
+                ) : t("{importo} sull'operazione", { importo: euro(0) })}
+                {costoUnita > 0.005 && <> · {t("{importo} sulle {tipo}", { importo: euro(costoUnita), tipo: t(def.figlia.tante).toLowerCase() })}</>}
+              </>}
         </p>
       </div>
       {registrazioni.length > 0 && <div className="overflow-x-auto rounded-lg border bg-card">

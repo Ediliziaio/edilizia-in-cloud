@@ -75,9 +75,9 @@ it("filtra le fotografie senza sostituire lo storico con numeri correnti e apre 
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "Fotografia di ott 2026",
   );
-  expect(screen.getByRole("dialog")).toHaveTextContent("120,00");
+  expect(screen.getByRole("dialog")).toHaveTextContent("120 €");
   expect(
-    screen.queryByRole("button", { name: "Fotografa adesso" }),
+    screen.queryByRole("button", { name: "Aggiorna questo mese" }),
   ).not.toBeInTheDocument();
 });
 it("senza fotografie non inventa una serie e il filtro senza risultati resta esplicito", () => {
@@ -88,7 +88,13 @@ it("senza fotografie non inventa una serie e il filtro senza risultati resta esp
   ).toBeVisible();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   cleanup();
+  // Un mese solo (07/12/2026): niente filtri né grafico a un punto, una frase.
   m.foto = [foto("2026-10", "bozza", 120)];
+  render(<Andamento generaleId="g" puoModificare={false} />);
+  expect(screen.queryByLabelText("Stato delle fotografie")).not.toBeInTheDocument();
+  expect(screen.getByText(/Il grafico compare dal secondo mese/)).toBeVisible();
+  cleanup();
+  m.foto = [foto("2026-11", "bozza", 220), foto("2026-10", "bozza", 120)];
   render(<Andamento generaleId="g" puoModificare={false} />);
   changeFormControl(screen.getByLabelText("Stato delle fotografie"), {
     target: { value: "approvata" },

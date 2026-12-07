@@ -109,17 +109,19 @@ describe("il cantiere in Panoramica", () => {
     expect(screen.queryByText("Strutture 94")).not.toBeInTheDocument();
     const avvii = within(screen.getByRole("list", { name: "Prossimi avvii" })).getAllByRole("listitem");
     expect(avvii).toHaveLength(2);
-    expect(avvii[0]).toHaveTextContent(/Finiture.*48 fasi.*15\/03\/2027/);
-    expect(avvii[1]).toHaveTextContent(/Collaudi e consegna.*01\/04\/2027/);
+    // La fase che doveva già partire viene prima, «in ritardo» (07/12/2026).
+    expect(avvii[0]).toHaveTextContent(/Bonifica.*in ritardo dal 01\/11\/2026/);
+    expect(avvii[1]).toHaveTextContent(/Finiture.*48 fasi.*15\/03\/2027/);
     fireEvent.click(screen.getByRole("button", { name: "Cronoprogramma" }));
     expect(screen.getByTestId("indirizzo")).toHaveTextContent("vista-cantiere=cronoprogramma");
   });
 
-  it("le uscite del mese contro il previsto, in rosso se sopra; i costi più alti degli ultimi 3 mesi", async () => {
+  it("niente uscite del mese; i costi più alti degli ultimi 3 mesi", async () => {
     m.fasi = [];
     disegna();
-    expect(await screen.findByText("2.000 €")).toBeInTheDocument();
-    expect(screen.getByText("registrate su 1.500 € previste dal piano")).toHaveClass("text-destructive");
+    // «Uscite del mese» tolto (07/12/2026): a inizio mese diceva poche decine di euro.
+    expect(await screen.findByText("Costi principali degli ultimi 3 mesi")).toBeInTheDocument();
+    expect(screen.queryByText(/previste dal piano/)).not.toBeInTheDocument();
     // Per importo, non per data (07/12/2026): «gli ultimi» erano bollette da 20 €.
     expect(screen.getByText("Costi principali degli ultimi 3 mesi")).toBeInTheDocument();
     const voci = screen.getAllByRole("listitem").map((li) => li.textContent);

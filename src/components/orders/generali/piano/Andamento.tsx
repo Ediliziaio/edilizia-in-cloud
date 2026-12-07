@@ -29,8 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { DialogContentOperativo } from "../design/ContestoOperativo";
 import { IndicatoreScheda, IntestazioneScheda } from "../design/ElementiScheda";
-import { formatCurrency } from "@/lib/formatters";
-import { euroSegno, nomeMese, tonoScostamento } from "./formato";
+import { euro, euroSegno, nomeMese, tonoScostamento } from "./formato";
 import {
   messaggioPiano,
   useFotografaOra,
@@ -103,7 +102,7 @@ export function Andamento({
       ) : (
         <Camera className="mr-2 h-4 w-4" />
       )}
-      {t("Fotografa adesso")}
+      {t("Aggiorna questo mese")}
     </Button>
   );
   if (isLoading) return <Skeleton className="h-64 w-full rounded-lg" />;
@@ -124,7 +123,7 @@ export function Andamento({
       <IntestazioneScheda
         icona={History}
         titolo={t("Andamento dell’operazione")}
-        descrizione={t("Fotografie mensili dei valori economici, al netto dell’IVA. Le rilevazioni storiche restano distinte dal piano corrente.")}
+        descrizione={t("Come cambiano margine, costi e capitale mese per mese. Senza IVA.")}
       >
         {azione}
       </IntestazioneScheda>
@@ -143,7 +142,8 @@ export function Andamento({
         </div>
       ) : (
         <>
-          <div className="generale-toolbar generale-history-filters">
+          {/* I filtri servono quando c'è uno storico da filtrare (07/12/2026). */}
+          {foto.length > 1 && <div className="generale-toolbar generale-history-filters">
             <label>
               {t("Rilevazioni")}
               <UniformSelect
@@ -176,11 +176,11 @@ export function Andamento({
                 { n: visibili.length, totale: foto.length },
               )}
             </span>
-          </div>
+          </div>}
           {ultima ? (
             <>
               <p className="generale-history-date">
-                {t("Ultima fotografia in vista:")}{" "}
+                {t("Situazione di")}{" "}
                 <strong>{nomeMese(ultima.mese)}</strong> ·{" "}
                 {t("versione {numero}", { numero: ultima.versioneNumero ?? t("non indicata") })}{" "}
                 {ultima.versioneStato ? t(ultima.versioneStato) : ""}
@@ -190,8 +190,8 @@ export function Andamento({
                 aria-label={t("Valori dell’ultima fotografia in vista")}
               >
                 <IndicatoreScheda
-                  titolo={t("Margine stimato nella fotografia")}
-                  valore={formatCurrency(
+                  titolo={t("Margine stimato")}
+                  valore={euro(
                     ultima.ricaviStima - ultima.costiStima,
                   )}
                   tono={
@@ -199,7 +199,7 @@ export function Andamento({
                   }
                 />
                 <IndicatoreScheda
-                  titolo={t("Scostamento dal budget del mese")}
+                  titolo={t("Scostamento dal budget")}
                   tono={
                     ultima.ricaviStima - ultima.costiStima <
                     ultima.ricaviPrevisti - ultima.costiPrevisti
@@ -215,16 +215,19 @@ export function Andamento({
                   nota={t("stima finale meno margine previsto")}
                 />
                 <IndicatoreScheda
-                  titolo={t("Costi registrati alla rilevazione")}
-                  valore={formatCurrency(ultima.costiReali)}
+                  titolo={t("Costi registrati")}
+                  valore={euro(ultima.costiReali)}
                 />
                 <IndicatoreScheda
-                  titolo={t("Capitale investito alla rilevazione")}
-                  valore={formatCurrency(ultima.capitaleInvestito)}
-                  nota={t("base economica: costi registrati meno incassi")}
+                  titolo={t("Capitale investito")}
+                  valore={euro(ultima.capitaleInvestito)}
+                  nota={t("costi registrati meno incassi")}
                 />
               </div>
-              <div className="generale-panel">
+              {/* Con un mese solo il grafico era un punto: compare dal secondo (07/12/2026). */}
+              {visibili.length < 2 ? (
+                <p className="text-xs text-muted-foreground">{t("Il grafico compare dal secondo mese: l'ultimo giorno di ogni mese il piano si salva da solo.")}</p>
+              ) : <div className="generale-panel">
                 <header className="generale-panel-heading">
                   <div className="generale-panel-title">
                     <span className="generale-section-icon">
@@ -296,7 +299,7 @@ export function Andamento({
                       />
                       <Tooltip
                         formatter={(v, n) => [
-                          formatCurrency(Number(v)),
+                          euro(Number(v)),
                           n === "previsto" ? nomi[0] : nomi[1],
                         ]}
                       />
@@ -318,15 +321,7 @@ export function Andamento({
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-                <footer className="generale-panel-footer">
-                  <span>
-                    {visibili.length === 1
-                      ? t("Una sola fotografia: il grafico mostra un punto, non una tendenza.") + " "
-                      : ""}
-                    {t("Il capitale investito è distinto dal capitale versato dalle fonti e dal saldo bancario.")}
-                  </span>
-                </footer>
-              </div>
+              </div>}
               <div className="generale-panel generale-cash-table">
                 <table aria-label={t("Fotografie mensili del piano")}>
                   <thead>
@@ -363,9 +358,9 @@ export function Andamento({
                           </small>
                         </th>
                         <td>
-                          {formatCurrency(f.ricaviPrevisti - f.costiPrevisti)}
+                          {euro(f.ricaviPrevisti - f.costiPrevisti)}
                         </td>
-                        <td>{formatCurrency(f.ricaviStima - f.costiStima)}</td>
+                        <td>{euro(f.ricaviStima - f.costiStima)}</td>
                         <td
                           className={tonoScostamento(
                             f.ricaviStima -
@@ -382,8 +377,8 @@ export function Andamento({
                               f.costiPrevisti,
                           )}
                         </td>
-                        <td>{formatCurrency(f.costiReali)}</td>
-                        <td>{formatCurrency(f.capitaleInvestito)}</td>
+                        <td>{euro(f.costiReali)}</td>
+                        <td>{euro(f.capitaleInvestito)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -445,23 +440,23 @@ export function Andamento({
                   <tbody>
                     <tr>
                       <th>{t("Ricavi")}</th>
-                      <td>{formatCurrency(aperta.ricaviPrevisti)}</td>
-                      <td>{formatCurrency(aperta.ricaviStima)}</td>
+                      <td>{euro(aperta.ricaviPrevisti)}</td>
+                      <td>{euro(aperta.ricaviStima)}</td>
                     </tr>
                     <tr>
                       <th>{t("Costi")}</th>
-                      <td>{formatCurrency(aperta.costiPrevisti)}</td>
-                      <td>{formatCurrency(aperta.costiStima)}</td>
+                      <td>{euro(aperta.costiPrevisti)}</td>
+                      <td>{euro(aperta.costiStima)}</td>
                     </tr>
                     <tr>
                       <th>{t("Margine")}</th>
                       <td>
-                        {formatCurrency(
+                        {euro(
                           aperta.ricaviPrevisti - aperta.costiPrevisti,
                         )}
                       </td>
                       <td>
-                        {formatCurrency(aperta.ricaviStima - aperta.costiStima)}
+                        {euro(aperta.ricaviStima - aperta.costiStima)}
                       </td>
                     </tr>
                   </tbody>

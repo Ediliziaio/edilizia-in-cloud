@@ -108,7 +108,14 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
     const commessa = commesse.get(orderId);
     return commessa ? nomeCommessa(commessa) : t("Commessa collegata");
   };
-  const righeAmbito = ambito ? tutte.filter(c => c.orderId === ambito) : tutte;
+  // Nella checklist dell'intera operazione i documenti mancanti delle unità ancora libere non si
+  // elencano (07/12/2026): erano 26 «Preliminare di vendita» e simili, 216 righe con niente venduto.
+  // Scegliendo l'unità come ambito, o nella vista per unità, ci sono tutti.
+  // Solo le unità in vendita segnate «libera»: le commesse senza stato di vendita (appalti) restano.
+  const libere = new Set(r.figlie.filter(f => f.statoVendita === "libera").map(f => f.id));
+  const nascosteLibere = vista === "requisiti" && !ambito ? tutte.filter(c => libere.has(c.orderId) && c.stato === "mancante").length : 0;
+  const righeAmbito = ambito ? tutte.filter(c => c.orderId === ambito)
+    : nascosteLibere > 0 ? tutte.filter(c => !(libere.has(c.orderId) && c.stato === "mancante")) : tutte;
   const casellePerVista = vista === "unita" ? righeAmbito.filter(c => c.orderId !== generaleId) : righeAmbito;
   const cercaVoce = (c: CasellaDocumento) => cercaNellOperazione(cerca, [
     c.voce.nome, descrivi(c.orderId), ...c.documenti.map(d => d.allegato.file_name),
@@ -193,6 +200,8 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
         {FILTRI.map(s => {
           const valore = s.id === "tutti" ? casellePerVista.length : casellePerVista.filter(c => documentoNelFiltro(c, s.id)).length;
           const selezionato = s.id === attivo;
+          // I filtri a zero non si mostrano (07/12/2026): «Scaduti 0», «In scadenza 0»… non aiutano.
+          if (valore === 0 && !selezionato && s.id !== "tutti") return null;
           return <Button key={s.id} type="button" variant={selezionato ? "default" : "outline"} size="sm"
             aria-pressed={selezionato} className="h-7 gap-1.5 px-2 text-xs"
             onClick={() => cambia(CAMPO_STATO, s.id === "tutti" ? "" : s.id)}>
@@ -204,6 +213,9 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
 
     {vista === "archivio" && (!ambito || ambito === generaleId) && <DocumentoContrattoAppalto
       riepilogo={r} puoModificare={modificabile} apriOriginale={apriOriginale} />}
+    {nascosteLibere > 0 && <p className="px-1 text-xs text-muted-foreground">
+      {t("I documenti delle unità ancora libere compaiono quando si prenotano. Per vederli, scegli l'unità in «Ambito».")}
+    </p>}
     {vista === "requisiti" && <RegistroDocumenti key={scopeKey} righe={elenco} dimensione={20}
       singolare={t("voce")} plurale={t("voci")} vuoto={t("Nessun requisito corrisponde ai filtri.")}
       nome={t("Checklist documenti")} intestazione={<>

@@ -34,7 +34,8 @@ export function PerPartire({ riepilogo, nuovaFiglia }: { riepilogo: RiepilogoGen
   // Finché una lettura è in corso non si mostra niente: la lista non deve lampeggiare passi già fatti.
   if (nascosta || contratto.isLoading || versioni.isLoading || voci.isLoading || fonti.isLoading) return null;
 
-  const mancanti = datiMancanti({ modello: g.modello, clienteId: g.clienteId, indirizzo: g.indirizzo ?? null, inizio: g.inizio ?? null, fine: g.fine ?? null, dati: g.dati ?? {} }).length;
+  const elencoMancanti = datiMancanti({ modello: g.modello, clienteId: g.clienteId, indirizzo: g.indirizzo ?? null, inizio: g.inizio ?? null, fine: g.fine ?? null, dati: g.dati ?? {} });
+  const mancanti = elencoMancanti.length;
   // Con un piano, sviluppo e compravendita hanno il percorso «Completa l'operazione»
   // (AvvisiPiano), che comprende anche le fonti: qui resta solo il passo dei dati, se manca.
   const conPercorso = !appalto && margini && (versioni.data?.length ?? 0) > 0;
@@ -75,7 +76,10 @@ export function PerPartire({ riepilogo, nuovaFiglia }: { riepilogo: RiepilogoGen
     <div className="divide-y">
       {passi.filter(p => !p.fatto).map((p, indice) => (
         <RigaDaFare key={p.id} titolo={testi[p.id].titolo}
-          testo={indice === 0 ? t("Per partire: {fatti} di {totale} fatti", { fatti: passi.filter((x) => x.fatto).length, totale: passi.length }) : undefined}
+          // Il passo dei dati dice cosa manca: «0 di 1 fatti» non diceva niente (07/12/2026).
+          testo={p.id === "dati" && mancanti > 0
+            ? t("Mancano: {elenco}", { elenco: elencoMancanti.map((m) => t(m.testo)).join(", ") })
+            : indice === 0 && passi.length > 1 ? t("Per partire: {fatti} di {totale} fatti", { fatti: passi.filter((x) => x.fatto).length, totale: passi.length }) : undefined}
           azioni={[{ etichetta: t("Apri"), apri: testi[p.id].azione }]}
           onNascondi={indice === 0 ? nascondi : undefined} />
       ))}
