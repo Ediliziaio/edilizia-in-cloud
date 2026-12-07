@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMezziAuthorization } from "@/hooks/useMezziAuthorization";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import {
   useCopertineMezzi, useCostiParco, useDocumentiRegistrati, useMezzi, useMezziCategorie, useMezziDisponibilita, useMezziScadenze,
@@ -95,6 +96,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
   const navigate = useNavigate();
   const perms = usePermissions();
   const puoModificare = (perms.canEditMezzi || perms.isAdmin) && !perms.solaLettura;
+  const azioniMezzi = useMezziAuthorization();
   const companyId = useEffectiveCompanyId();
   const { effectiveCompany, company } = useAuth();
   const nomeAzienda = (effectiveCompany ?? company)?.name ?? "";
@@ -316,7 +318,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
           <QrCode className="h-4 w-4 text-orange-600" />{tr("Etichette QR")}
         </Button>
       )}
-      {puoModificare && (
+      {puoModificare && azioniMezzi.crea && (
         <Button
           size="sm"
           onClick={apriNuovo}
@@ -338,7 +340,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
           <ClipboardCheck className="h-4 w-4 text-orange-600" />
         </Button>
       )}
-      {puoModificare && (
+      {puoModificare && azioniMezzi.crea && (
         <Button size="icon" onClick={apriNuovo} aria-label={nomeNuovo}
           className="h-9 w-9 rounded-full bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm">
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -616,7 +618,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
                 </SelectContent>
               </Select>
             )}
-            {vista === "attrezzatura" && puoModificare && (
+            {vista === "attrezzatura" && puoModificare && azioniMezzi.modifica && (
               <Button variant="outline" size="icon" className="shrink-0 max-sm:hidden" onClick={() => setGestisciCategorie(true)} aria-label={tr("Gestisci le categorie")} title={tr("Gestisci le categorie")}>
                 <Settings2 className="h-4 w-4" />
               </Button>

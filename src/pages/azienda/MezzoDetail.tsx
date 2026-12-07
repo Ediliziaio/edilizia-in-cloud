@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMezziAuthorization } from "@/hooks/useMezziAuthorization";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import {
   useAzioneAttrezzo, useCopertineMezzi, useEliminaMezzo, useMezzi, useMezziCategorie, useMezziDisponibilita,
@@ -62,6 +63,7 @@ export default function MezzoDetail() {
   const { effectiveCompany, company } = useAuth();
   const perms = usePermissions();
   const puoModificare = (perms.canEditMezzi || perms.isAdmin) && !perms.solaLettura;
+  const azioniMezzi = useMezziAuthorization();
 
   const { data: mezzo, isLoading, error, refetch } = useMezzo(id);
   const { data: tutti = [] } = useMezzi();
@@ -232,12 +234,12 @@ export default function MezzoDetail() {
                   <QrCode className="mr-1 h-4 w-4" />{t("Etichetta")}
                 </Button>
               )}
-              <Button size="sm" variant="outline" className="max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Modifica")} onClick={() => setModificaAperta(true)}>
+              {azioniMezzi.modifica && <Button size="sm" variant="outline" className="max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Modifica")} onClick={() => setModificaAperta(true)}>
                 <Pencil className="mr-1 h-4 w-4 max-sm:mr-0" /><span className="max-sm:hidden">{t("Modifica")}</span>
-              </Button>
-              <Button size="sm" variant="ghost" className="text-destructive max-sm:h-8 max-sm:w-8 max-sm:p-0" onClick={() => setConfermaElimina(true)} aria-label={t("Elimina")}>
+              </Button>}
+              {azioniMezzi.archivia && <Button size="sm" variant="ghost" className="text-destructive max-sm:h-8 max-sm:w-8 max-sm:p-0" onClick={() => setConfermaElimina(true)} aria-label={t("Elimina")}>
                 <Trash2 className="h-4 w-4" />
-              </Button>
+              </Button>}
             </div>
           )}
         </div>
@@ -399,7 +401,7 @@ export default function MezzoDetail() {
           </TabsContent>
         )}
         <TabsContent value="scadenze" className="mt-3">
-          <MezzoDocumentiSection mezzoId={mezzo.id} companyId={companyId} puoModificare={puoModificare} targa={mezzo.targa} classe={classe} />
+          <MezzoDocumentiSection mezzoId={mezzo.id} companyId={companyId} puoModificare={puoModificare && azioniMezzi.modifica} targa={mezzo.targa} classe={classe} />
         </TabsContent>
         <TabsContent value="manutenzioni" className="mt-3">
           <MezzoManutenzioniSection
@@ -408,7 +410,7 @@ export default function MezzoDetail() {
             companyId={companyId}
             contatoreAttuale={mezzo.contatore}
             unita={mezzo.contatore_unita}
-            puoModificare={puoModificare}
+            puoModificare={puoModificare && azioniMezzi.manutenzione}
             classe={classe}
           />
         </TabsContent>
