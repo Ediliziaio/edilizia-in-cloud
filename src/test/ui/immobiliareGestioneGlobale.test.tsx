@@ -103,6 +103,11 @@ describe("Gestione dell'intera operazione", () => {
     expect(apri.mock.calls[0][1][0].orderId).toBe("operazione-globale");
     expect(screen.getByRole("table", { name: "Costi registrati per voce del piano" })).toBeVisible();
     expect(screen.queryByRole("columnheader", { name: "Margine pieno" })).not.toBeInTheDocument();
+    // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+    const importo = screen.getByRole("button", { name: /^Importo/ });
+    fireEvent.click(importo);
+    expect(importo.closest("th")).toHaveAttribute("aria-sort", "ascending");
   });
   it("registra rapportini e bolle sulla generale e nasconde la scrittura in sola lettura", async () => {
     render(

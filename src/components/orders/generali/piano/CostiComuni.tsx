@@ -2,6 +2,8 @@
 // I costi registrati sulla generale (terreno, notaio, progettazione, allacci…) divisi in
 // lettura sulle commesse dentro: per millesimi, altrimenti m², altrimenti importo. Niente
 // viene scritto: ogni euro resta dov'è, la quota serve a vedere il margine pieno di ognuna.
+// Le due tabelle hanno colonne a scelta e si ordinano col clic sulla testa (07/12/2026, richiesta
+// di Florin: «fai lo stesso anche nei costi di commessa», come nel resto della generale).
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +11,15 @@ import { euro, percento } from "@/components/orders/generali/piano/formato";
 import { DEFINIZIONI_MODELLI, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import type { PianoCalcolato, RigaReale } from "@/lib/orders/generali/pianoConti";
 import { cn } from "@/lib/utils";
+import { TabellaCommessa } from "@/components/orders/TabellaCommessa";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+type QuotaFiglia = {
+  q: PianoCalcolato["costiComuni"]["ripartizione"]["quote"][number];
+  proprio: number | null;
+  pieno: number | null;
+  marginePieno: number | null;
+};
 
 export function CostiComuni({ piano, riepilogo, onApriRighe }: {
   piano: PianoCalcolato;
@@ -25,6 +35,15 @@ export function CostiComuni({ piano, riepilogo, onApriRighe }: {
   const costoOperazione = piano.confronto.totali.costi.reale;
   const costoUnita = Math.round((costoOperazione - totale) * 100) / 100;
   const registrazioni = piano.confronto.costi.filter(r => r.righe.length > 0);
+  const quote: QuotaFiglia[] = ripartizione.quote.map((q) => {
+    const f = figlie.get(q.figliaId);
+    return {
+      q,
+      proprio: f?.costo ?? null,
+      pieno: f?.costo === null || f?.costo === undefined ? null : f.costo + q.importo,
+      marginePieno: f?.margine === null || f?.margine === undefined ? null : f.margine - q.importo,
+    };
+  });
   const base = (n: number) =>
     ripartizione.criterio === "millesimi" ? `${n.toLocaleString(intlCampo())} ‰`
       : ripartizione.criterio === "mq" ? `${n.toLocaleString(intlCampo())} m²`
@@ -54,54 +73,46 @@ export function CostiComuni({ piano, riepilogo, onApriRighe }: {
               </>}
         </p>
       </div>
-      {registrazioni.length > 0 && <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full text-sm"><caption className="border-b px-4 py-3 text-left text-sm font-semibold text-foreground">{t("Costi registrati per voce del piano")}</caption>
-          <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-4 py-2 font-medium">{t("Voce")}</th><th className="px-4 py-2 text-right font-medium">{t("Registrazioni")}</th><th className="px-4 py-2 text-right font-medium">{t("Importo")}</th></tr></thead>
-          <tbody className="divide-y">{registrazioni.map(r => <tr key={r.chiave}><td className="px-4 py-3">{r.etichetta}</td><td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{r.righe.length}</td><td className="px-4 py-3 text-right tabular-nums"><button className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => onApriRighe(r.etichetta, r.righe)} aria-label={t("Apri registrazioni: {voce}", { voce: r.etichetta })}>{euro(r.reale)}</button></td></tr>)}</tbody>
-        </table>
+      {registrazioni.length > 0 && <div className="rounded-lg border bg-card p-3">
+        <h4 className="mb-1 text-sm font-semibold">{t("Costi registrati per voce del piano")}</h4>
+        <TabellaCommessa nome="costi_per_voce" etichetta={t("Costi registrati per voce del piano")}
+          righe={registrazioni} chiave={(r) => r.chiave}
+          onRiga={(r) => onApriRighe(r.etichetta, r.righe)}
+          colonne={[
+            { titolo: t("Voce"), chiave: "voce", principale: true, valore: (r) => r.etichetta, cella: (r) => r.etichetta },
+            { titolo: t("Registrazioni"), chiave: "registrazioni", destra: true, valore: (r) => r.righe.length,
+              cella: (r) => <span className="tabular-nums text-muted-foreground">{r.righe.length}</span> },
+            { titolo: t("Importo"), chiave: "importo", destra: true, valore: (r) => r.reale,
+              cella: (r) => <button type="button" className="font-medium tabular-nums text-primary underline-offset-2 hover:underline" onClick={() => onApriRighe(r.etichetta, r.righe)} aria-label={t("Apri registrazioni: {voce}", { voce: r.etichetta })}>{euro(r.reale)}</button> },
+          ]} />
       </div>}
       {riepilogo.figlie.length > 0 ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-4 py-3">
         <div><p className="text-sm font-medium">{t("Analisi per {tipo}", { tipo: t(def.figlia.tante).toLowerCase() })}</p><p className="text-xs text-muted-foreground">{t("Facoltativa.")} {ripartizione.motivo} {t("Le quote sono una simulazione e non spostano i costi.")}</p></div>
         <Button size="sm" variant="outline" aria-expanded={mostraRipartizione} onClick={() => setMostraRipartizione(v => !v)}>{mostraRipartizione ? t("Nascondi ripartizione") : t("Mostra ripartizione")}</Button>
       </div> : <p className="text-sm text-muted-foreground">{t("Puoi gestire l'operazione e registrare costi prima di aggiungere le unità da vendere.")}</p>}
       {mostraRipartizione && riepilogo.figlie.length > 0 && <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full min-w-[48rem] text-sm">
-          <thead>
-            <tr className="border-b text-left text-xs text-muted-foreground">
-              <th className="px-4 py-2 font-medium">{t(def.figlia.tante)}</th>
-              <th className="px-2 py-2 text-right font-medium">{t("Base")}</th>
-              <th className="px-2 py-2 text-right font-medium">{t("Quota")}</th>
-              <th className="px-2 py-2 text-right font-medium">{t("Costi comuni")}</th>
-              {p.costi && <th className="px-2 py-2 text-right font-medium">{t("Costo proprio")}</th>}
-              {p.costi && <th className="px-2 py-2 text-right font-medium">{t("Costo pieno")}</th>}
-              {p.margini && <th className="px-4 py-2 text-right font-medium">{t("Margine pieno")}</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {ripartizione.quote.map((q) => {
-              const f = figlie.get(q.figliaId);
-              const pieno = f?.costo === null || f?.costo === undefined ? null : f.costo + q.importo;
-              const marginePieno = f?.margine === null || f?.margine === undefined ? null : f.margine - q.importo;
-              return (
-                <tr key={q.figliaId}>
-                  <td className="px-4 py-1.5">
-                    <Link to={`/azienda/ordini/${q.figliaId}`} className="hover:underline">{q.nome}</Link>
-                  </td>
-                  <td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{base(q.base)}</td>
-                  <td className="px-2 py-1.5 text-right tabular-nums">{percento(q.quota)}</td>
-                  <td className="px-2 py-1.5 text-right tabular-nums">{euro(q.importo)}</td>
-                  {p.costi && <td className="px-2 py-1.5 text-right tabular-nums">{euro(f?.costo ?? null)}</td>}
-                  {p.costi && <td className="px-2 py-1.5 text-right font-medium tabular-nums">{euro(pieno)}</td>}
-                  {p.margini && (
-                    <td className={cn("px-4 py-1.5 text-right font-medium tabular-nums", marginePieno !== null && marginePieno < 0 && "text-destructive")}>
-                      {euro(marginePieno)}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="p-3">
+          <TabellaCommessa nome="ripartizione_costi_comuni" etichetta={t("Ripartizione dei costi comuni")}
+            righe={quote} chiave={(q) => q.q.figliaId}
+            colonne={[
+              { titolo: t(def.figlia.tante), chiave: "nome", principale: true, valore: (q) => q.q.nome,
+                cella: (q) => <Link to={`/azienda/ordini/${q.q.figliaId}`} className="hover:underline">{q.q.nome}</Link> },
+              { titolo: t("Base"), chiave: "base", destra: true, valore: (q) => q.q.base,
+                cella: (q) => <span className="tabular-nums text-muted-foreground">{base(q.q.base)}</span> },
+              { titolo: t("Quota"), chiave: "quota", destra: true, valore: (q) => q.q.quota, cella: (q) => <span className="tabular-nums">{percento(q.q.quota)}</span> },
+              { titolo: t("Costi comuni"), chiave: "comuni", destra: true, valore: (q) => q.q.importo, cella: (q) => <span className="tabular-nums">{euro(q.q.importo)}</span> },
+              ...(p.costi ? [
+                { titolo: t("Costo proprio"), chiave: "proprio", destra: true, valore: (q: QuotaFiglia) => q.proprio,
+                  cella: (q: QuotaFiglia) => <span className="tabular-nums">{euro(q.proprio)}</span> },
+                { titolo: t("Costo pieno"), chiave: "pieno", destra: true, valore: (q: QuotaFiglia) => q.pieno,
+                  cella: (q: QuotaFiglia) => <span className="font-medium tabular-nums">{euro(q.pieno)}</span> },
+              ] : []),
+              ...(p.margini ? [
+                { titolo: t("Margine pieno"), chiave: "margine", destra: true, valore: (q: QuotaFiglia) => q.marginePieno,
+                  cella: (q: QuotaFiglia) => <span className={cn("font-medium tabular-nums", q.marginePieno !== null && q.marginePieno < 0 && "text-destructive")}>{euro(q.marginePieno)}</span> },
+              ] : []),
+            ]} />
+        </div>
         <p className="border-t px-4 py-2 text-xs text-muted-foreground">
           {t("Costo proprio e margine vengono dalla marginalità di ogni commessa; il margine pieno toglie la sua quota dei costi comuni.")}
         </p>
