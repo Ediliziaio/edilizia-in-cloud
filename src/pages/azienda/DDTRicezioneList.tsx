@@ -73,6 +73,7 @@ import {
   type DDTStato,
   type DDTRicezioneWithJoins,
 } from "@/hooks/useDDTRicezione";
+import { useStatoConfermaBolle } from "@/hooks/useStatoConfermaBolle";
 import {
   DDTStatusBadge,
   DDT_STATO_META,
@@ -87,6 +88,7 @@ import { originaliBolla } from "@/lib/fatturazione/originaliConfronto";
 import { STATO_DOCUMENTO } from "@/hooks/useDocumentiDDT";
 import type { DocumentoPersistente } from "@/lib/ddt/documentiPersistenti";
 import { BolleInBloccoDialog } from "@/components/ddt/BolleInBloccoDialog";
+import { ConfermaInBloccoDialog } from "@/components/ddt/ConfermaInBloccoDialog";
 import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { useToast } from "@/hooks/use-toast";
 import { OperationalViewSwitch } from "@/components/orders/OperationalViewSwitch";
@@ -397,7 +399,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     "ddt_ambito",
     params.has("ddt_stato") || view === "elenco" ? "all" : "active",
   );
-  const focus = ["pendenti", "verifica"].includes(params.get("ddt_focus") ?? "")
+  const focus = ["pendenti", "verifica", "da_confermare"].includes(params.get("ddt_focus") ?? "")
     ? params.get("ddt_focus")
     : "";
   const filterOrder = params.get("ddt_commessa") ?? "all";
@@ -410,6 +412,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const setFilterPeriodo = (v: string) => update({ periodo: v });
   const [newOpen, setNewOpen] = useState(false);
   const [bloccoOpen, setBloccoOpen] = useState(false);
+  const [confermaBloccoOpen, setConfermaBloccoOpen] = useState(false);
   const movement = usePipelineTransition({ kind: "ddt", enabled: canCreate });
   const ingresso = useDocumentiInIngresso(canCreate, undefined, invioSelezionato);
 
@@ -432,6 +435,10 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const errorePermessi = !!search.trim() && (searchAccessState === "error" || searchAccessState === "denied");
   const isLoading = caricaDdt || verificaPermessi;
   const isError = erroreDdt || errorePermessi;
+  // L1, 07/12/2026: le bolle con merce arrivata e non ancora confermata (né giacenza né
+  // materiale della commessa). Lo stato lo calcola il database (ddt_stato_conferma).
+  const statoConferma = useStatoConfermaBolle();
+  const conMerceDaConfermare = (id: string) => (statoConferma.data?.get(id)?.righe_aperte ?? 0) > 0;
   const ddtList = useMemo(() => isError || verificaPermessi ? [] : datiDdt ?? [], [datiDdt, isError, verificaPermessi]);
   // 11/11/2026: «Nuovo DDT» non dipende più dagli ordini. La bolla senza ordine
   // si registra già (NewDDTDialog, origine «senza ordine»): chi non usa gli
@@ -543,10 +550,12 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       (!focus ||
         (focus === "pendenti"
           ? ["atteso", "parziale"].includes(stage(d))
-          : stage(d) === "ricevuto")),
+          : focus === "da_confermare"
+            ? conMerceDaConfermare(d.id)
+            : stage(d) === "ricevuto")),
   );
   const pendingBase = ingresso.documenti.filter((j) => {
-    if (archive.scope === "history" || filterSupplier !== "all" || focus === "pendenti")
+    if (archive.scope === "history" || filterSupplier !== "all" || focus === "pendenti" || focus === "da_confermare")
       return false;
     if (filterOrder === "none" && j.order_id) return false;
     if (
@@ -560,6 +569,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       ...j.files.map((f) => f.name), STATO_DOCUMENTO[j.status], j.source,
     ]);
   });
+  const daConfermare = baseFiltered.filter((d) => conMerceDaConfermare(d.id)).length;
   const pendingDaVerificare = pendingBase.filter(j => ["review", "da_leggere", "error"].includes(j.status));
   const pending = tab === "ricevuto" || focus === "verifica"
     ? pendingDaVerificare
@@ -1034,8 +1044,29 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               ? ` ${t("· Attesi e parziali")}`
               : focus === "verifica"
                 ? ` ${t("· Ricevuti da verificare")}`
-                : ""}
+                : focus === "da_confermare"
+                  ? ` ${t("· Con merce da confermare")}`
+                  : ""}
           </span>
+          {daConfermare > 0 && (
+            <Button
+              type="button"
+              variant={focus === "da_confermare" ? "secondary" : "outline"}
+              size="sm"
+              className="h-7 text-xs"
+              aria-pressed={focus === "da_confermare"}
+              onClick={() => update({ focus: focus === "da_confermare" ? null : "da_confermare", stato: null, invio: null })}
+            >
+              {daConfermare === 1
+                ? t("1 bolla con merce da confermare")
+                : t("{n} bolle con merce da confermare", { n: daConfermare })}
+            </Button>
+          )}
+          {canCreate && focus === "da_confermare" && filtered.length > 0 && (
+            <Button type="button" size="sm" className="h-7 text-xs" onClick={() => setConfermaBloccoOpen(true)}>
+              {t("Conferma in blocco")}
+            </Button>
+          )}
           <span>{t("Le esportazioni includono i DDT registrati filtrati.")}</span>
         </div>
       </div></OperationalExtraFilters></div>
@@ -1465,6 +1496,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       {canCreate && <NewDDTDialog open={newOpen} onOpenChange={setNewOpen} />}
       {canCreate && bloccoOpen && (
         <BolleInBloccoDialog open onOpenChange={setBloccoOpen} />
+      )}
+      {canCreate && confermaBloccoOpen && (
+        <ConfermaInBloccoDialog open onOpenChange={setConfermaBloccoOpen} bolle={filtered} />
       )}
     </div>
   );

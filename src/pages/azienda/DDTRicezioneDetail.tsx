@@ -118,6 +118,9 @@ function ContenutoDDTRicezioneDetail() {
   const navigate = useNavigaDocumento();
   const inPopup = useDentroPopupDocumento();
   const parametri = useParametriDocumento();
+  // L1, 07/12/2026: dal caricamento della bolla (?conferma=1) si arriva sulla conferma già proposta.
+  const daCaricamento = parametri.get("conferma") === "1";
+  const portatoAlleConsegne = useRef(false);
   const [confrontoAperto, setConfrontoAperto] = useState(() => parametri.get("confronto") === "ordini");
   const [originaleAperto, setOriginaleAperto] = useState(false);
   const confermaVerifica = useConfirm();
@@ -910,7 +913,15 @@ function ContenutoDDTRicezioneDetail() {
             </div>
           )}
           <div id="consegne-ddt" className="scroll-mt-5" tabIndex={-1} aria-label="Consegne del DDT">
-            <ConsegneDDTCard key={ddt.id} ddt={ddt} />
+            <div ref={(el) => {
+              // Dal caricamento (?conferma=1) si arriva qui, una volta sola.
+              if (el && daCaricamento && !portatoAlleConsegne.current) {
+                portatoAlleConsegne.current = true;
+                requestAnimationFrame(apriConsegne);
+              }
+            }}>
+              <ConsegneDDTCard key={ddt.id} ddt={ddt} proponiSubito={daCaricamento} />
+            </div>
             {ordineOrigine && <div className="mt-2 flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={() => navigate(percorsoDocumentoGenerale(
                 `/azienda/ordini-acquisto/${encodeURIComponent(ordineOrigine)}?vista=fornitura`, aspettoGenerale?.generaleId,

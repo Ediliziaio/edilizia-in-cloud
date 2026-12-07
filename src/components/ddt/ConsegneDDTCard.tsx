@@ -30,6 +30,7 @@ import { useControlloOrdiniDDT, useResiduiDestinazioni } from "@/hooks/useContro
 import { quantitaResiduaDDT } from "@/lib/ddt/riepilogoConsegne";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useAuthUser } from "@/contexts/AuthContext";
+import { propostaConferma, riepilogoProposta } from "@/lib/ddt/propostaConferma";
 import { chiaveOperazioneConsegna, leggiOperazioneConsegna, rimuoviOperazioneConsegna, salvaOperazioneConsegna, type OperazioneConsegnaPendente } from "@/lib/ddt/operazioneConsegnaPersistente";
 
 interface Scelta {
@@ -61,7 +62,7 @@ const input = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 const SPIEGAZIONE =
   "Conferma ciò che è arrivato davvero. In cantiere aggiorna gli articoli della commessa; in magazzino aggiorna la giacenza. Ricevuto e consumato restano distinti. Per dividere una riga fra cantiere e magazzino, conferma la prima quota e poi assegna il resto. I prezzi mancanti restano da definire: la consegna non crea una nuova fattura o un secondo costo.";
 
-export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
+export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezione; proponiSubito?: boolean }) {
   const t = useT();
   const { user } = useAuthUser();
   const permessi = usePermissions();
@@ -91,6 +92,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
   const [selezione, setSelezione] = useState<Set<string>>(new Set());
   const [scelte, setScelte] = useState<Record<string, Scelta>>({});
   const [confermo, setConfermo] = useState(false);
+  const [proposta, setProposta] = useState<ReturnType<typeof riepilogoProposta> | null>(null);
   const chiaveOperazione = user?.id ? chiaveOperazioneConsegna(ddt.company_id, ddt.id, user.id) : null;
   const chiaveArchivio = ["ddt-consegna-pendente", chiaveOperazione] as const;
   const archivio = useQuery({
@@ -328,6 +330,7 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
       toast.success(giaRegistrata ? "La conferma precedente era già stata registrata." : t("Consegna confermata: aggiornate solo le quantità scelte"));
       refreshMaterialQueries(qc);
       void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+      void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "stato-conferma"] });
     },
     onError: (e: Error) => {
       toast.error("Esito della consegna da verificare", {
@@ -348,11 +351,47 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
       if (chiaveOperazione) rimuoviOperazioneConsegna(localStorage, chiaveOperazione, op.id);
       setPendente(null); setSelezione(new Set()); setScelte({}); setConfermo(false);
       toast.success(giaRegistrata ? "La conferma precedente era già stata registrata." : "Consegna precedente confermata.");
-      refreshMaterialQueries(qc); void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+      refreshMaterialQueries(qc); void qc.invalidateQueries({ queryKey: queryKeys.warehouse.all }); void qc.invalidateQueries({ queryKey: [...queryKeys.ddtRicezione.all, "stato-conferma"] });
     },
     onError: (e: Error) => { toast.error("Esito della consegna da verificare", { description: e.message }); void consegne.refetch(); },
   });
 
+  const proponiTutte = () => {
+    // L1, 07/12/2026: selezionare tutte propone anche articolo, servizio o articolo
+    // nuovo per ogni riga (src/lib/ddt/propostaConferma.ts). Le scelte già fatte a
+    // mano restano: la proposta riempie solo quello che manca.
+    const proposte = propostaConferma({
+      righe: aperte,
+      destinazione: (id) => destinazioneDi(scelte[id] ?? {}),
+      luogo: (id) => {
+        const s = scelte[id] ?? {};
+        return destinazioneDi(s) === "cantiere" ? s.orderId ?? ddt.order_id : s.warehouseId ?? ddt.warehouse_id;
+      },
+      articoliCommessa: (catalogo.data?.commessa ?? []).map((a) => ({ ...a, codice: a.product_code })),
+      articoliStock: (catalogo.data?.stock ?? []).map((a) => ({ ...a, codice: a.internal_code })),
+    });
+    setScelte((p) => ({
+      ...p,
+      ...Object.fromEntries(Object.entries(proposte).map(([id, x]) => [id, {
+        ...(x.tipo && !p[id]?.tipo ? { tipo: x.tipo } : {}),
+        ...(x.articolo && !p[id]?.articolo ? { articolo: x.articolo } : {}),
+        ...p[id],
+      }])),
+    }));
+    setProposta(riepilogoProposta(proposte));
+    setSelezione(new Set(aperte.map((r) => r.id)));
+  };
+  // Arrivando dal caricamento della bolla (?conferma=1) la proposta è già pronta: resta da
+  // controllare e premere Conferma. Una volta sola, e solo se nessuno ha già scelto qualcosa.
+  const [proposteAutomatiche, setProposteAutomatiche] = useState(false);
+  const prontoPerProporre = proponiSubito && !proposteAutomatiche && puoConfermare && aperte.length > 0
+    && !righe.isLoading && !consegne.isLoading && catalogo.isSuccess && selezione.size === 0;
+  // Stato derivato durante il render (schema di React per «adeguare lo stato a un cambio»), non in
+  // un effetto: la proposta compare insieme alle righe, senza un render vuoto in mezzo.
+  if (prontoPerProporre) {
+    setProposteAutomatiche(true);
+    proponiTutte();
+  }
   return (
     <Card>
       {(pendente || erroreArchivio) && <div role="alert" className="m-4 space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
@@ -379,25 +418,38 @@ export function ConsegneDDTCard({ ddt }: { ddt: DDTRicezione }) {
               variant="ghost"
               size="sm"
               className="h-8"
-              disabled={salva.isPending}
+              disabled={salva.isPending || (selezione.size !== aperte.length && (catalogo.isLoading || catalogo.isError))}
               onClick={() => {
-                setSelezione((p) =>
-                  p.size === aperte.length
-                    ? new Set()
-                    : new Set(aperte.map((r) => r.id)),
-                );
                 setConfermo(false);
+                if (selezione.size === aperte.length) {
+                  setSelezione(new Set());
+                  setProposta(null);
+                  return;
+                }
+                proponiTutte();
               }}
             >
               {selezione.size === aperte.length
                 ? t("Deseleziona")
-                : t("Seleziona tutte")}
+                : t("Seleziona tutte e proponi")}
             </Button>
           )}
         </div>
         {puoConfermare && aperte.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {t("Spunta le righe arrivate davvero per confermarle.")}
+          </p>
+        )}
+        {proposta && selezione.size > 0 && (
+          <p className="text-xs">
+            {t("Proposta: {abbinate} su articoli esistenti, {nuove} articoli nuovi, {servizi} servizi o bancali (senza giacenza).", {
+              abbinate: proposta.abbinate, nuove: proposta.nuove, servizi: proposta.servizi,
+            })}
+            {proposta.daGuardare > 0 && (
+              <span className="text-amber-700">
+                {" "}{t("{n} da guardare: l’unità non coincide con l’articolo trovato.", { n: proposta.daGuardare })}
+              </span>
+            )}
           </p>
         )}
       </CardHeader>
