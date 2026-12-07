@@ -44,8 +44,12 @@ export async function silvioCalcolaPiano(args: Record<string, unknown>, ctx: Ctx
   const perFase = (fase: string) => e.risorse.persone.filter((p) => p.fase === fase).map((p) => `${p.nome} (${p.motivo})`);
   return {
     disponibile: true,
-    come_leggere: "Questi numeri sono calcolati: riportali così, con la loro fonte, senza cambiarli. Le ore con «stima dal prezzario» sono una stima: dillo e dai l'intervallo. Se margine è null, di' «al massimo» e cosa manca. Può differire dal margine previsto in commessa, che non conta la manodopera dei dipendenti non ancora assegnati: dillo. «fattibile» vuol dire solo che i giorni bastano con quegli operai, non che il cantiere andrà così: non dirlo come una certezza. Le persone sono scelte fra chi è libero, il mestiere va controllato. Non assegna nessuno: se l'utente vuole procedere, applicalo con applica_piano_cantiere (stessi argomenti), non con un'attività per fase.",
+    come_leggere: "Questi numeri sono calcolati: riportali così, con la loro fonte, senza cambiarli. Non fare tu conti sulle date: per il ritardo usa giorni_oltre_la_scadenza. Le ore con «stima dal prezzario» sono una stima: dillo e dai l'intervallo. Se margine è null, di' «al massimo» e cosa manca. Può differire dal margine previsto in commessa, che non conta la manodopera dei dipendenti non ancora assegnati: dillo. «fattibile» vuol dire solo che i giorni bastano con quegli operai, non che il cantiere andrà così: non dirlo come una certezza. Le persone sono scelte fra chi è libero, il mestiere va controllato. Non assegna nessuno: se l'utente vuole procedere, applicalo con applica_piano_cantiere (stessi argomenti), non con un'attività per fase.",
     commessa: e.commessa.codice,
+    // Calcolati qui: il modello sbagliava la sottrazione (576 giorni invece di 206, 07/12/2026).
+    scadenza_contrattuale: e.commessa.fine,
+    giorni_oltre_la_scadenza: e.commessa.fine && e.commessa.fine < oggiInItalia()
+      ? Math.round((Date.parse(oggiInItalia()) - Date.parse(e.commessa.fine)) / 86_400_000) : 0,
     periodo: { dal: e.piano.dal, al: e.piano.al, giorni_lavorativi: e.piano.giorniDisponibili, fattibile: e.piano.fattibile },
     ipotesi: { costo_orario: e.ipotesi.costoOrario, costo_orario_da: e.costoOrarioDa, ore_giorno: e.ipotesi.oreGiorno, resa_pct: e.ipotesi.resaPct, regione_prezzario: e.regione ?? "Lombardia (manca la provincia dell'azienda)" },
     ore: { totali: e.piano.oreTotali, da: e.piano.oreMin, a: e.piano.oreMax, voci: e.piano.voci, voci_senza_dati: e.piano.vociSenzaDato, importo_coperto_pct: e.piano.coperturaPct, voci_da: e.origineVoci },
@@ -170,7 +174,7 @@ export async function silvioApplicaPiano(args: Record<string, unknown>, ctx: Ctx
     nota: `Piano applicato a ${trovata.order_code}: ${esito.fasi_aggiornate ?? 0} fasi con le date nuove` +
       (esito.sottofasi_spostate ? `, ${esito.sottofasi_spostate} sottofasi spostate` : "") +
       `, ${esito.persone_assegnate ?? 0} assegnazioni nuove` +
-      (fineCambiata ? `. Fine lavori spostata al ${esito.fine}.` : "."),
+      (fineCambiata ? `. Fine lavori spostata al ${String(esito.fine).split("-").reverse().join("/")}.` : "."),
   };
 }
 

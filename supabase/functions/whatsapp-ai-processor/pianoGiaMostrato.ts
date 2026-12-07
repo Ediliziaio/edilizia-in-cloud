@@ -19,10 +19,14 @@ export function eViaLibera(testo: string | null | undefined): boolean {
   return VIA_LIBERA.test(String(testo ?? ""));
 }
 
-function stessaCommessa(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  const codice = (x: Record<string, unknown>) => typeof x.commessa_codice === "string" ? x.commessa_codice.trim().toUpperCase() : "";
-  const id = (x: Record<string, unknown>) => typeof x.order_id === "string" ? x.order_id.trim() : "";
-  return (!!codice(a) && codice(a) === codice(b)) || (!!id(a) && id(a) === id(b));
+/** La commessa indicata negli argomenti, come id: il modello a volte passa il codice, a volte l'id. */
+async function idCommessa(db: Db, companyId: string, args: Record<string, unknown>): Promise<string | null> {
+  if (typeof args.order_id === "string" && args.order_id.trim()) return args.order_id.trim();
+  const codice = typeof args.commessa_codice === "string" ? args.commessa_codice.trim() : "";
+  if (!codice) return null;
+  const { data } = await db.from("orders").select("id").eq("company_id", companyId)
+    .ilike("order_code", codice.replace(/[\\%_]/g, "\\$&")).is("deleted_at", null).limit(2);
+  return Array.isArray(data) && data.length === 1 ? data[0].id : null;
 }
 
 export async function pianoGiaMostrato(
@@ -41,6 +45,12 @@ export async function pianoGiaMostrato(
     .eq("company_id", msg.company_id).eq("tool_name", "calcola_piano_cantiere").eq("result_ok", true)
     .gte("ts", dal).in("wa_message_id", messaggi.map((m: { id: string }) => m.id));
   if (e2 || !calcoli?.length) return false;
-  return calcoli.some((c: { args_json: unknown }) =>
-    c.args_json && typeof c.args_json === "object" && stessaCommessa(c.args_json as Record<string, unknown>, argsApplica));
+  // Stessa commessa anche se una volta è indicata per codice e l'altra per id (07/12/2026).
+  const voluta = await idCommessa(db, msg.company_id, argsApplica);
+  if (!voluta) return false;
+  for (const c of calcoli as { args_json: unknown }[]) {
+    if (!c.args_json || typeof c.args_json !== "object") continue;
+    if (await idCommessa(db, msg.company_id, c.args_json as Record<string, unknown>) === voluta) return true;
+  }
+  return false;
 }
