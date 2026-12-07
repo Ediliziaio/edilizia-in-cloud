@@ -9,8 +9,9 @@
 import { describe, expect, it } from "vitest";
 import {
   csvDistinta, etichettaStato, nomeFileDistinta, nomeStrumento, percentualeScarto, periodi,
-  scartoGrave, senzaSpiegazione, sommaRighe, tonoRiga, tonoStato, vociRiepilogo,
-  type DettaglioDistinta, type RigaDistinta, type TotaliRegistro,
+  differenzaRiga, differenzeConfronto, filtraConfronto, raggruppaConfronto, scartoGrave, senzaSpiegazione, sommaRighe,
+  tonoRiga, tonoStato, vociRiepilogo,
+  type Confronto, type DettaglioDistinta, type RigaConfronto, type RigaDistinta, type TotaliRegistro,
 } from "@/lib/finance/registroDistinte";
 
 const riga = (p: Partial<RigaDistinta> = {}): RigaDistinta => ({
@@ -194,5 +195,83 @@ describe("il totale delle righe che si vedono", () => {
   });
   it("e su un elenco vuoto è tutto zero", () => {
     expect(sommaRighe([])).toEqual({ addebitato: 0, nostro: 0, scarto: 0 });
+  });
+});
+
+describe("il confronto: dove sta la differenza", () => {
+  // I numeri sono quelli della distinta del 30/09 di Impresa Vulcano.
+  const rigaC = (p: Partial<RigaConfronto> = {}): RigaConfronto => ({
+    chiave: "k", stato: "abbinata", famiglia: null, azione: null, automatica: false,
+    nostro: null, loro: null, scarto: 0, prova: null, ...p,
+  });
+  const nostro = (importo: number, fornitore = "CANDIANI SRL", numero_fattura = "838") =>
+    ({ rata_id: "r", fornitore, numero_fattura, numero_rata: 1, scadenza: "2026-09-30", importo });
+  const loro = (importo: number, fornitore = "IMBERTI SPA", numero = "V2-1177") =>
+    ({ effetto_id: "e", numero, fornitore, importo, riga: 1, documento: "RIBA 30-09.xlsx" });
+  const confronto = (p: Partial<Confronto> = {}): Confronto => ({
+    strumento: "riba", data: "2026-09-30", importo_banca: 148321.05, residuo: 148321.05,
+    riconciliato: false, altri_addebiti_quel_giorno: 1, nostro: 148802.72, loro: 148934.86,
+    scarto_banca: -481.67, scarto_documenti: -613.81, da_decidere: 2, documenti: [], righe: [], ...p,
+  });
+
+  it("mette ogni riga nel suo gruppo", () => {
+    const g = raggruppaConfronto([
+      rigaC({ chiave: "a", stato: "abbinata" }),
+      rigaC({ chiave: "b", stato: "da_decidere" }),
+      rigaC({ chiave: "c", stato: "spiegata" }),
+      rigaC({ chiave: "d", stato: "da_decidere" }),
+    ]);
+    expect(g.da_decidere.map((r) => r.chiave)).toEqual(["b", "d"]);
+    expect(g.spiegata).toHaveLength(1);
+    expect(g.abbinata).toHaveLength(1);
+  });
+
+  it("su niente dà tre gruppi vuoti, non undefined", () => {
+    expect(raggruppaConfronto(undefined)).toEqual({ da_decidere: [], spiegata: [], abbinata: [] });
+  });
+
+  it("lo scarto va nello stesso verso del registro: nostro meno banca", () => {
+    // `distinta_confronto` lo dà come banca − nostro: due segni per lo stesso
+    // scarto nella stessa finestra non se li merita nessuno.
+    expect(differenzeConfronto(confronto()).scartoBanca).toBeCloseTo(481.67, 2);
+    expect(differenzeConfronto(confronto()).scartoDocumenti).toBeCloseTo(613.81, 2);
+  });
+
+  it("le righe da decidere si contano e si sommano in valore assoluto", () => {
+    // Una rata nostra da 10.580 € che nel documento non c'è e un effetto loro
+    // da 1.842,40 € che non è nostro sono due problemi, non uno da 8.737,60 €.
+    const d = differenzeConfronto(confronto({ righe: [
+      rigaC({ chiave: "x", stato: "da_decidere", nostro: nostro(10580) }),
+      rigaC({ chiave: "y", stato: "da_decidere", loro: loro(1842.4) }),
+      rigaC({ chiave: "z", stato: "spiegata", nostro: nostro(2440), loro: loro(2000) }),
+    ] }));
+    expect(d.daDecidere).toBe(2);
+    expect(d.importoDaDecidere).toBeCloseTo(12422.4, 2);
+  });
+
+  it("la differenza di una riga nasce dalle due colonne accanto, non dallo scarto", () => {
+    // Se la colonna dicesse `scarto` potrebbe contraddire i due numeri che le
+    // stanno di fianco: il lettore li somma a occhio e trova un terzo numero.
+    expect(differenzaRiga(rigaC({ nostro: nostro(10580), scarto: 7 }))).toBeCloseTo(10580, 2);
+    expect(differenzaRiga(rigaC({ loro: loro(1842.4) }))).toBeCloseTo(-1842.4, 2);
+    expect(differenzaRiga(rigaC({ nostro: nostro(2440), loro: loro(2000) }))).toBeCloseTo(440, 2);
+    expect(differenzaRiga(rigaC())).toBe(0);
+  });
+
+  it("la ricerca guarda i due lati: fornitore e numero, nostro o loro", () => {
+    const righe = [
+      rigaC({ chiave: "a", nostro: nostro(100, "CANDIANI SRL", "838") }),
+      rigaC({ chiave: "b", loro: loro(200, "IMBERTI SPA", "V2-1177") }),
+      rigaC({ chiave: "c", nostro: nostro(300, "BLEMAR SRL", "13126") }),
+    ];
+    expect(filtraConfronto(righe, "candiani").map((r) => r.chiave)).toEqual(["a"]);
+    expect(filtraConfronto(righe, "v2-11").map((r) => r.chiave)).toEqual(["b"]);
+    expect(filtraConfronto(righe, "13126").map((r) => r.chiave)).toEqual(["c"]);
+    expect(filtraConfronto(righe, "  ").map((r) => r.chiave)).toEqual(["a", "b", "c"]);
+    expect(filtraConfronto(righe, "zzz")).toEqual([]);
+  });
+
+  it("senza confronto non inventa numeri", () => {
+    expect(differenzeConfronto(undefined)).toEqual({ scartoBanca: 0, scartoDocumenti: 0, daDecidere: 0, importoDaDecidere: 0 });
   });
 });

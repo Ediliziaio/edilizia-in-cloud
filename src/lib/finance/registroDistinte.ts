@@ -205,3 +205,114 @@ export function csvDistinta(d: DettaglioDistinta): string {
 /** Il nome del file: «distinta-riba-2026-09-30.csv». */
 export const nomeFileDistinta = (d: DettaglioDistinta) =>
   `distinta-${(d.testa?.strumento ?? "riba").toLowerCase()}-${d.testa?.data ?? "senza-data"}.csv`;
+
+/* ===========================================================================
+ * Il confronto: dove sta la differenza (07/12/2026)
+ *
+ * `distinta_confronto` esiste dal 01/12 e fino a oggi lo chiamava SOLO un test.
+ * Dice, effetto per effetto, se una riga è abbinata, se la differenza ha un
+ * nome (otto famiglie, con la prova aritmetica scritta) o se aspetta una
+ * persona. Qui c'è solo il modo di leggerlo: l'aritmetica resta nel database,
+ * o la pagina e il classificatore direbbero due cose diverse.
+ * =========================================================================== */
+
+export type StatoRigaConfronto = "abbinata" | "spiegata" | "da_decidere";
+
+export interface RigaConfronto {
+  chiave: string;
+  stato: StatoRigaConfronto;
+  famiglia: string | null;
+  azione: string | null;
+  automatica: boolean;
+  nostro: {
+    rata_id?: string; fornitore?: string; numero_fattura?: string;
+    numero_rata?: number; scadenza?: string; importo?: number;
+  } | null;
+  loro: {
+    effetto_id?: string; numero?: string; fornitore?: string;
+    importo?: number; riga?: number; documento?: string;
+  } | null;
+  scarto: number;
+  prova: string | null;
+  proposta?: { pezzi?: number; importo_pezzo?: number; importo?: number; causale?: string } | null;
+}
+
+export interface Confronto {
+  strumento: string | null;
+  data: string | null;
+  importo_banca: number;
+  residuo: number;
+  riconciliato: boolean;
+  altri_addebiti_quel_giorno: number;
+  nostro: number;
+  loro: number;
+  scarto_banca: number;
+  scarto_documenti: number;
+  da_decidere: number;
+  documenti: DocumentoDistinta[];
+  righe: RigaConfronto[];
+}
+
+/**
+ * I tre gruppi, nell'ordine in cui chiedono attenzione: prima quello che
+ * aspetta una persona, poi le differenze che hanno già un nome, e per ultime
+ * le righe che tornano — che sono la maggioranza e non si guardano.
+ */
+export const GRUPPI: Array<{ stato: StatoRigaConfronto; tono: "grave" | "attesa" | "quieto" }> = [
+  { stato: "da_decidere", tono: "grave" },
+  { stato: "spiegata", tono: "attesa" },
+  { stato: "abbinata", tono: "quieto" },
+];
+
+export function raggruppaConfronto(righe: RigaConfronto[] | undefined): Record<StatoRigaConfronto, RigaConfronto[]> {
+  const g: Record<StatoRigaConfronto, RigaConfronto[]> = { da_decidere: [], spiegata: [], abbinata: [] };
+  for (const r of righe ?? []) (g[r.stato] ?? g.da_decidere).push(r);
+  return g;
+}
+
+/**
+ * La differenza di una riga: il nostro importo meno il loro. Si ricava dalle
+ * due colonne che le stanno accanto, e non da `scarto`, che il classificatore
+ * dà nel verso opposto: una colonna calcolata da quelle che ha di fianco non
+ * può contraddirle sotto gli occhi di chi legge.
+ */
+export const differenzaRiga = (r: RigaConfronto) =>
+  Number(r.nostro?.importo ?? 0) - Number(r.loro?.importo ?? 0);
+
+/**
+ * Cerca dentro una distinta: fornitore o numero di fattura, da una parte o
+ * dall'altra. Su una distinta da ottantatré effetti scorrere non è un modo di
+ * trovare una fattura.
+ */
+export function filtraConfronto(righe: RigaConfronto[], cerca: string): RigaConfronto[] {
+  const q = cerca.trim().toLowerCase();
+  if (!q) return righe;
+  return righe.filter((r) =>
+    [r.nostro?.fornitore, r.loro?.fornitore, r.nostro?.numero_fattura, r.loro?.numero]
+      .some((v) => (v ?? "").toLowerCase().includes(q)));
+}
+
+/**
+ * I numeri del confronto, tutti nello stesso verso del registro: «quanto
+ * risulta a noi meno quanto ha addebitato la banca». `distinta_confronto` li dà
+ * nel verso opposto (`scarto_banca` = banca − nostro) e si ricavano da `nostro`
+ * e `residuo`: due segni diversi per lo stesso scarto, nella stessa finestra,
+ * sono il modo di non farsi credere da nessuno.
+ *
+ * Il peso delle righe da decidere è la somma dei VALORI ASSOLUTI: è quanto
+ * denaro sta sotto quelle righe, non un netto. Una rata nostra da 10.580 € che
+ * nel documento non c'è e un effetto loro da 1.842,40 € che non è nostro non si
+ * compensano — sono due problemi, non uno da 8.737,60 €.
+ */
+export function differenzeConfronto(c: Confronto | undefined): {
+  scartoBanca: number; scartoDocumenti: number; daDecidere: number; importoDaDecidere: number;
+} {
+  if (!c) return { scartoBanca: 0, scartoDocumenti: 0, daDecidere: 0, importoDaDecidere: 0 };
+  const attesa = (c.righe ?? []).filter((r) => r.stato === "da_decidere");
+  return {
+    scartoBanca: Number(c.nostro || 0) - Number(c.residuo || 0),
+    scartoDocumenti: Number(c.loro || 0) - Number(c.residuo || 0),
+    daDecidere: attesa.length,
+    importoDaDecidere: attesa.reduce((s, r) => s + Math.abs(differenzaRiga(r)), 0),
+  };
+}

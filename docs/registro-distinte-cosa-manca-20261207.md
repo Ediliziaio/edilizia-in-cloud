@@ -1,0 +1,132 @@
+# Il registro delle distinte: cosa manca
+
+07/12/2026, scritto dopo averlo montato e guardato dal vivo in locale. Non è una
+lista di idee: ogni voce dice cosa c'è già nel codice e cosa esattamente non c'è.
+
+> **Fatto il 07/12:** i punti 1 e 2 (il bottone «Lavora questa distinta» e
+> `?distinta=<id>`) e la metà in lettura del punto 7: il pannello della distinta
+> ora chiama `distinta_confronto` e mostra riga per riga dove sta la
+> differenza, con la prova scritta e la proposta del sistema
+> (`DistintaConfronto.tsx`). Restano fuori le azioni che **scrivono**
+> (`distinta_correggi`, `distinta_correzione_disfa`): toccano il debito verso
+> un fornitore e vanno provate contro il database, non contro un client finto.
+
+## 1. Il vicolo cieco: si vede il problema e non si può toccare
+
+Il registro è in sola lettura. Chi legge «7 set 2026 · 14.623,73 € · Nessuna
+Ri.Ba. nostra» non può fare niente da lì.
+
+Eppure **il banco di lavoro esiste già**: `DistintaRibaDialog` chiama
+`distinta_proposta`, `distinta_abbina` e `distinta_disfa`, e dentro ha
+`DistintaDocumentiArea`, che accetta `.xlsx .xls .csv .txt .pdf` e le immagini.
+Lo aprono `DistinteDaAbbinareCard` e `UsciteSenzaDocumentoCard` — non il
+registro. Quindi oggi: si legge il problema nel registro, si esce, e si ritrova
+la stessa riga in un'altra scheda.
+
+- **Un bottone «Lavora questa distinta»** nel pannello di dettaglio. È il
+  componente che c'è già, con il `movimentoId` che il pannello ha in mano.
+- Di conseguenza anche **il caricamento dei documenti** arriva nel registro,
+  senza scrivere niente di nuovo.
+
+## 2. Nessun indirizzo per una distinta
+
+`?tab=distinte` funziona (`getSafeTab`). `?distinta=<movimento>` no.
+
+Serve per due motivi concreti: l'avviso del canarino dice già «la distinta del
+30/11 non quadra» (`ops-canarino/quadratura.ts` avvisa SUBITO quando una
+distinta nuova non quadra) e **non può portare da nessuna parte**; e oggi a un
+collega non si può dire «guarda questa».
+
+## 3. Il giro resta aperto: dalla rata non si risale alla distinta
+
+È il punto 3 del piano del 07/12, l'unico rimasto fuori dal lotto.
+
+Il legame c'è — `bank_reconciliations.scadenza_id`, 1.068 righe — ma non è né
+una colonna dello scadenzario né un campo del dettaglio di una scadenza. Quindi
+si va dalla distinta alla fattura e mai al contrario.
+
+**Ed è il verso che arriva al telefono:** un fornitore non chiama dicendo «la
+distinta del 30 settembre», chiama dicendo «la fattura 838». Serve, nel
+dettaglio di una scadenza pagata, la riga «uscita nella distinta del 30/09/2026»
+che porta lì, e la colonna «Distinta» nello scadenzario, spenta di serie come
+«Tipo». Attenzione al costo: lo scadenzario è già una funzione pesante, quindi
+un `left join` nella fonte, non una chiamata per riga.
+
+## 4. Tre domande a cui il registro non sa rispondere
+
+- **Per fornitore.** «Quanto ho pagato a CANDIANI quest'anno in Ri.Ba.?» Oggi si
+  aprono le distinte una per una. È la domanda del fornitore e del
+  commercialista, non una curiosità.
+- **Ricerca.** Per nome del fornitore, numero di fattura o importo, *attraverso*
+  le distinte. Oggi si cerca dentro una distinta per volta, a occhio.
+- **Gli insoluti.** Il classificatore ha la famiglia `insoluto`; il registro non
+  la mostra come categoria a sé. Una Ri.Ba. che torna indietro costa soldi due
+  volte (la spesa bancaria e il credito che resta aperto) e oggi nessuna riga la
+  grida.
+
+## 5. Il numero che il titolare guarda per primo
+
+«Quanto esce in Ri.Ba. al mese» oggi si ottiene cambiando il periodo quattro
+volte. Una fascia bassa di barre, un mese per barra, sotto il riepilogo: il
+numero resta in vista e non ruba spazio alla tabella.
+
+## 6. Il documento da dare a un terzo
+
+Oggi: il CSV di **una** distinta. Mancano tre cose che servono davvero:
+
+- il **PDF con la testata societaria**, nello stile unico dei documenti, non un
+  CSV che il commercialista deve impaginare;
+- **l'export dell'intero periodo** in un file solo (oggi: una distinta per volta);
+- **la stampa** del pannello di dettaglio.
+
+E una mancanza piccola ma fastidiosa: delle correzioni mostro **quando**, non
+**chi** — `distinta_correzioni.fatta_da` c'è già.
+
+## 7. Il pezzo grande: trovare dove sono i 20 €
+
+L'idea del 01/12: apri il movimento, ci butti dentro i PDF o l'estratto conto, e
+il sistema ti dice **dove** è la differenza, anche se è di venti euro.
+
+Metà c'è già: `DistintaDocumentiArea` legge i file (prima il testo, poi la
+vista), il classificatore ha nove famiglie di differenza, `distinta_correzioni`
+registra le decisioni col motivo, e `rate_fornitori_ridata_da_causale` ha già
+portato il 30/09 da 37.138 € di scarto a 481,67 €.
+
+Quello che manca è **il giro guidato**: oggi la proposta si accetta in blocco e
+il residuo resta un numero senza un posto dove andare. Dovrebbe diventare una
+conversazione corta: «queste tre righe spiegano 7.300 €; questi 242 € no — li
+accetti come sconto, li cerchi in un altro giorno, o li lasci aperti?», con ogni
+scelta scritta in `distinta_correzioni` e **sempre disfabile**.
+
+Questo è un lotto suo e va dopo i punti 1–3: un giro guidato dentro una pagina
+che è un vicolo cieco non serve a niente.
+
+## 8. Estetica e comodità, ancora
+
+- Le **tre tendine** in alto pesano quanto il titolo, e il filtro «stato» fa
+  doppione con le pastiglie del riepilogo da quando queste filtrano.
+- **Lo stato vuoto non è disegnato**: «Nessuna distinta in questo periodo» è una
+  frase in mezzo al bianco, senza una via d'uscita («allarga il periodo»).
+- **Le colonne non si ordinano** (per importo, per scarto).
+- **Niente memoria** del periodo e del filtro fra una visita e l'altra, mentre
+  il progetto ha già l'impianto delle preferenze delle colonne.
+
+## 9. Un nome per due cose diverse
+
+In Tesoreria «Distinte Ri.Ba.» è il blocco che **la banca** addebita. In
+Scadenzario «Distinte pagamenti» (`DistintePagamenti.tsx`,
+`distinta_pagamenti_elenco`) è il blocco di bonifici che **prepariamo noi**. Due
+cose opposte con lo stesso nome, in due pagine vicine — e sul telefono la
+linguetta nuova si accorcia proprio a «Distinte». Va deciso un nome, prima che
+qualcuno chieda «ma le distinte dove stanno?».
+
+## In che ordine
+
+| | Cosa | Perché prima |
+|---|---|---|
+| 1 | «Lavora questa distinta» + `?distinta=<id>` | tolgono il vicolo cieco e danno una destinazione all'avviso che già parte |
+| 2 | il giro inverso (rata → distinta) | è la domanda che arriva al telefono |
+| 3 | per fornitore + ricerca | la domanda del fornitore e del commercialista |
+| 4 | PDF, export del periodo, stampa, chi ha corretto | il documento da dare a un terzo |
+| 5 | il giro guidato sulla differenza | il pezzo grande, e regge solo sopra i primi tre |
+| — | insoluti, barre del mese, ordinamento, stato vuoto, memoria, il nome | a pacchetti, quando capita |

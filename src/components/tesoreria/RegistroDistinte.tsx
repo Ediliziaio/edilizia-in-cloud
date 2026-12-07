@@ -14,14 +14,17 @@
  * Le distinte a cui non corrisponde NIENTE stanno in cima e sono marcate: sono
  * quelle che nessuno sa spiegare, cioè le uniche che chiedono una decisione.
  */
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Download, FileText, Landmark, Loader2, ScrollText } from "lucide-react";
+import { ChevronRight, Download, FileText, Landmark, Loader2, ScrollText, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DistintaRibaDialog } from "./DistintaRibaDialog";
+import { DistintaConfronto } from "./DistintaConfronto";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -29,7 +32,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   csvDistinta, etichettaStato, nomeFileDistinta, nomeStrumento, percentualeScarto, periodi,
   scartoGrave, senzaSpiegazione, sommaRighe, tonoRiga, vociRiepilogo,
-  type DettaglioDistinta, type Registro, type RigaDistinta, type StatoDistinta,
+  type DettaglioDistinta, type Registro, type StatoDistinta,
 } from "@/lib/finance/registroDistinte";
 
 // Le due funzioni sono del 07/12/2026 e nei tipi generati non ci sono: su questo
@@ -87,7 +90,26 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
   const [stato, setStato] = useState<StatoDistinta | "tutti">("tutti");
   const [strumento, setStrumento] = useState<"tutti" | "riba" | "rid">("tutti");
   const [soloSenzaRate, setSoloSenzaRate] = useState(false);
-  const [aperta, setAperta] = useState<RigaDistinta | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [apertaId, setApertaId] = useState<string | null>(() => searchParams.get("distinta"));
+  const [lavora, setLavora] = useState<string | null>(null);
+
+  /**
+   * Quale distinta si sta guardando sta nell'indirizzo. Non è un vezzo: il
+   * canarino avvisa già «la distinta del 30/11 non quadra», e quell'avviso deve
+   * poter portare qui con un clic; e «guarda questa» a un collega dev'essere un
+   * link, non una spiegazione. `replace` perché il pannello non è un passo
+   * della cronologia.
+   */
+  const apri = useCallback((id: string | null) => {
+    setApertaId(id);
+    setSearchParams((p) => {
+      const n = new URLSearchParams(p);
+      if (id) n.set("distinta", id);
+      else n.delete("distinta");
+      return n;
+    }, { replace: true });
+  }, [setSearchParams]);
 
   const scelto = periodiPronti.find((p) => p.chiave === periodo) ?? periodiPronti[2];
 
@@ -109,11 +131,11 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
   });
 
   const dettaglio = useQuery<DettaglioDistinta>({
-    queryKey: ["distinta-dettaglio", aperta?.movimento_id],
-    enabled: !!aperta?.movimento_id,
+    queryKey: ["distinta-dettaglio", apertaId],
+    enabled: !!apertaId,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await db.rpc("distinta_dettaglio_registro", { p_movimento: aperta?.movimento_id });
+      const { data, error } = await db.rpc("distinta_dettaglio_registro", { p_movimento: apertaId });
       if (error) throw new Error(error.message);
       return data as DettaglioDistinta;
     },
@@ -123,6 +145,10 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
   const righe = soloSenzaRate ? tutte.filter(senzaSpiegazione) : tutte;
   const totali = registro.data?.totali;
   const voci = vociRiepilogo(totali);
+  /* Con un indirizzo si può arrivare a una distinta che sta fuori dal periodo
+     scelto: allora la riga non è in elenco, e la testa la dà il dettaglio, che
+     la prende dallo stesso registro. */
+  const testa = dettaglio.data?.testa ?? tutte.find((r) => r.movimento_id === apertaId) ?? null;
   const somma = useMemo(() => (soloSenzaRate ? sommaRighe(righe) : null), [soloSenzaRate, righe]);
 
   /**
@@ -253,7 +279,7 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                     <li key={r.movimento_id}>
                       <button
                         type="button"
-                        onClick={() => setAperta(r)}
+                        onClick={() => apri(r.movimento_id)}
                         className="flex w-full items-start justify-between gap-3 border-b py-3 text-left last:border-0"
                       >
                         <span className="min-w-0">
@@ -308,7 +334,7 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                     return (
                       <tr
                         key={r.movimento_id}
-                        onClick={() => setAperta(r)}
+                        onClick={() => apri(r.movimento_id)}
                         className="cursor-pointer border-b last:border-0 hover:bg-muted/50"
                       >
                         <td>
@@ -330,9 +356,17 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
                             {senzaSpiegazione(r) ? t("Nessuna Ri.Ba. nostra") : t(etichettaStato(r.stato))}
                           </span>
                         </td>
+                        {/* Il clic sulla riga è la comodità; questo è il modo di aprirla
+                            da tastiera, che una riga con onClick da sola non dà. */}
                         <td className="w-8 text-right">
-                          <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
-                          <span className="sr-only">{t("Apri la distinta")}</span>
+                          <button
+                            type="button"
+                            aria-label={t("Apri la distinta del {data}", { data: formatDateIt(r.data) })}
+                            onClick={(e) => { e.stopPropagation(); apri(r.movimento_id); }}
+                            className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                          </button>
                         </td>
                       </tr>
                     );
@@ -357,123 +391,120 @@ export function RegistroDistinte({ companyId }: { companyId: string | null | und
           )}
       </CardContent>
 
-      <Sheet open={!!aperta} onOpenChange={(v) => !v && setAperta(null)}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
-          <SheetHeader className="space-y-1">
-            <SheetTitle className="flex items-center gap-2 text-base">
+      {/* Una finestra al centro, non un pannello che entra da destra: è la
+          stessa forma del banco di lavoro, così la distinta si apre sempre
+          allo stesso modo, e ci sta dentro il confronto per intero. */}
+      <Dialog open={!!apertaId && !lavora} onOpenChange={(v) => !v && !lavora && apri(null)}>
+        <DialogContent className="flex max-h-[92dvh] w-[96vw] max-w-4xl flex-col gap-0 overflow-hidden p-0">
+          <DialogHeader className="shrink-0 space-y-2 border-b px-4 py-3 pr-10">
+            <DialogTitle className="flex items-center gap-2 text-base">
               <Landmark aria-hidden="true" className="h-4 w-4" />
-              {t("Distinta del {data}", { data: aperta ? formatDateIt(aperta.data) : "" })}
-            </SheetTitle>
-            {aperta && (
-              <div className="grid grid-cols-3 gap-3 pt-1 text-left">
+              {t("Distinta del {data}", { data: testa ? formatDateIt(testa.data) : "" })}
+              {testa && <span className="text-xs font-normal text-muted-foreground">{nomeStrumento(testa.strumento)}</span>}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {t("Gli effetti di questa distinta, i documenti e le correzioni.")}
+            </DialogDescription>
+            {/* Tre colonne non reggono tre importi a sei cifre su un telefono, e un
+                importo troncato non è un importo: sotto i 640 px si impilano. */}
+            {testa && (
+              <div className="grid gap-2 text-left sm:grid-cols-3 sm:gap-3">
                 {[
-                  { k: "banca", e: t("Addebitato dalla banca"), v: formatCurrency(aperta.importo_banca), c: "" },
-                  { k: "nostro", e: t("Nelle nostre Ri.Ba."), v: formatCurrency(aperta.importo_nostro), c: "" },
-                  { k: "scarto", e: t("Scarto"), v: formatCurrency(Number(aperta.scarto ?? 0)),
-                    c: scartoGrave(aperta.scarto) ? TONO[tonoRiga(aperta)] : "text-muted-foreground" },
+                  { k: "banca", e: t("Addebitato dalla banca"), v: formatCurrency(testa.importo_banca), c: "" },
+                  { k: "nostro", e: t("Nelle nostre Ri.Ba."), v: formatCurrency(testa.importo_nostro), c: "" },
+                  { k: "scarto", e: t("Scarto"), v: formatCurrency(Number(testa.scarto ?? 0)),
+                    c: scartoGrave(testa.scarto) ? TONO[tonoRiga(testa)] : "text-muted-foreground" },
                 ].map((x) => (
-                  <div key={x.k} className="rounded-lg border bg-muted/30 px-3 py-2">
+                  <div key={x.k} className="flex items-baseline justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-1.5 sm:block sm:py-2">
                     <p className="text-[11px] text-muted-foreground">{x.e}</p>
-                    <p className={cn("mt-0.5 font-semibold tabular-nums", x.c)}>{x.v}</p>
+                    <p className={cn("font-semibold tabular-nums sm:mt-0.5", x.c)}>{x.v}</p>
                   </div>
                 ))}
               </div>
             )}
-          </SheetHeader>
+          </DialogHeader>
 
-          {dettaglio.isLoading ? <Skeleton className="mt-4 h-60 rounded-xl" />
-            : !dettaglio.data?.trovata ? (
-              <p className="mt-6 text-sm text-muted-foreground">
-                {t(dettaglio.data?.motivo ?? "Distinta non disponibile.")}
-              </p>
-            ) : (
-              <div className="mt-4 space-y-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground">
-                    {t("{n} effetti", { n: dettaglio.data.effetti.length })}
-                  </p>
-                  <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={esporta}>
-                    <Download aria-hidden="true" className="h-3.5 w-3.5" /> {t("Esporta CSV")}
-                  </Button>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            {dettaglio.isLoading ? <Skeleton className="h-60 rounded-xl" />
+              : !dettaglio.data?.trovata ? (
+                <p className="text-sm text-muted-foreground">
+                  {t(dettaglio.data?.motivo ?? "Distinta non disponibile.")}
+                </p>
+              ) : (
+                <div className="space-y-5">
+                  {/* Il confronto, cioè le associazioni: cosa torna, cosa ha un
+                      nome e cosa aspetta una persona. Il classificatore lo sa
+                      dal 01/12; fino a oggi non lo chiedeva nessuno. */}
+                  {apertaId && <DistintaConfronto movimentoId={apertaId} />}
+
+                  {dettaglio.data.documenti.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold">{t("Documenti caricati")}</p>
+                      {dettaglio.data.documenti.map((d) => (
+                        <p key={d.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{d.nome_file}</span>
+                          <span className="shrink-0">· {t("{n} effetti", { n: d.effetti })}</span>
+                          {d.importo_totale != null && <span className="shrink-0">· {formatCurrency(d.importo_totale)}</span>}
+                          {d.via_lettura === "testo" && <span className="shrink-0">· {t("letto dal testo")}</span>}
+                          {d.via_lettura === "vista" && <span className="shrink-0">· {t("letto dall'immagine")}</span>}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {dettaglio.data.correzioni.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-semibold">{t("Correzioni fatte")}</p>
+                      {dettaglio.data.correzioni.map((k) => (
+                        <p key={k.id} className={cn("text-xs text-muted-foreground", k.disfatta_il && "line-through")}>
+                          {formatDateIt(k.fatta_il)} · {NOME_CORREZIONE(t, k.famiglia)} → {NOME_CORREZIONE(t, k.azione)}
+                          {k.importo != null && ` · ${formatCurrency(k.importo)}`}
+                          {k.nota ? ` — ${k.nota}` : ""}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {dettaglio.isFetching && (
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" /> {t("Aggiorno…")}
+                    </p>
+                  )}
                 </div>
+              )}
+          </div>
 
-                {dettaglio.data.effetti.length === 0 ? (
-                  <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
-                    {t("A questo addebito non corrisponde nessuna Ri.Ba. in piattaforma: va capito di cosa si tratta prima di chiuderlo.")}
-                  </p>
-                ) : (
-                  <div className="rounded-lg border">
-                    <table className="w-full table-fixed text-left text-xs [&_td]:px-2.5 [&_th]:px-2.5 [&_td]:py-2 [&_th]:py-1.5">
-                      <thead className="bg-muted/50 text-[11px] font-normal text-muted-foreground">
-                        <tr>
-                          <th className="w-[32%]">{t("Fornitore")}</th>
-                          <th className="w-[19%]">{t("Fattura")}</th>
-                          <th className="w-[20%]">{t("Commessa")}</th>
-                          <th className="w-[16%] text-right">{t("Importo")}</th>
-                          <th className="w-[13%]" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {dettaglio.data.effetti.map((e) => (
-                          <tr key={e.rata_id} className="border-t align-top">
-                            <td className="truncate font-medium" title={e.fornitore ?? undefined}>{e.fornitore ?? "—"}</td>
-                            <td className="truncate">
-                              {e.fattura ?? "—"}
-                              {e.data_fattura && <span className="block text-[11px] text-muted-foreground">{formatDateIt(e.data_fattura)}</span>}
-                            </td>
-                            <td className="truncate text-muted-foreground" title={e.commessa ?? undefined}>{e.commessa ?? "—"}</td>
-                            <td className="text-right tabular-nums">{formatCurrency(e.importo)}</td>
-                            <td className="whitespace-nowrap text-right">
-                              <span className={cn("rounded-full px-1.5 py-0.5 text-[10px]",
-                                e.stato === "pagata" ? "bg-muted text-muted-foreground" : PASTIGLIA.attesa)}>
-                                {e.stato === "pagata" ? t("pagata") : t("da pagare")}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+            <p className="text-xs text-muted-foreground">
+              {testa ? t("Ritirata il {data}", { data: formatDateIt(testa.data) }) : ""}
+            </p>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" className="h-8 gap-1 text-xs" onClick={esporta}>
+                <Download aria-hidden="true" className="h-3.5 w-3.5" /> {t("Esporta CSV")}
+              </Button>
+              {/* Senza questo la pagina è un vicolo cieco: si legge che a un
+                  addebito non corrisponde niente e non si può fare niente. */}
+              {companyId && apertaId && (
+                <Button size="sm" className="h-8 gap-1 text-xs" onClick={() => setLavora(apertaId)}>
+                  <Wrench aria-hidden="true" className="h-3.5 w-3.5" /> {t("Lavora questa distinta")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
-                {dettaglio.data.documenti.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-semibold">{t("Documenti caricati")}</p>
-                    {dettaglio.data.documenti.map((d) => (
-                      <p key={d.id} className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{d.nome_file}</span>
-                        <span className="shrink-0">· {t("{n} effetti", { n: d.effetti })}</span>
-                        {d.importo_totale != null && <span className="shrink-0">· {formatCurrency(d.importo_totale)}</span>}
-                        {d.via_lettura === "testo" && <span className="shrink-0">· {t("letto dal testo")}</span>}
-                        {d.via_lettura === "vista" && <span className="shrink-0">· {t("letto dall'immagine")}</span>}
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                {dettaglio.data.correzioni.length > 0 && (
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-semibold">{t("Correzioni fatte")}</p>
-                    {dettaglio.data.correzioni.map((k) => (
-                      <p key={k.id} className={cn("text-xs text-muted-foreground", k.disfatta_il && "line-through")}>
-                        {formatDateIt(k.fatta_il)} · {NOME_CORREZIONE(t, k.famiglia)} → {NOME_CORREZIONE(t, k.azione)}
-                        {k.importo != null && ` · ${formatCurrency(k.importo)}`}
-                        {k.nota ? ` — ${k.nota}` : ""}
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                {dettaglio.isFetching && (
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" /> {t("Aggiorno…")}
-                  </p>
-                )}
-              </div>
-            )}
-        </SheetContent>
-      </Sheet>
+      {companyId && lavora && (
+        <DistintaRibaDialog
+          companyId={companyId}
+          movimentoId={lavora}
+          /* Chiuso il banco di lavoro si torna alla distinta da cui si è partiti,
+             coi numeri rifatti: `apertaId` non è mai stato spento, e nemmeno
+             l'indirizzo. */
+          onClose={() => { setLavora(null); void registro.refetch(); void dettaglio.refetch(); }}
+        />
+      )}
     </Card>
   );
 }
