@@ -9,6 +9,8 @@ import { NuovaRitenutaDialog } from "@/components/ritenute/NuovaRitenutaDialog";
 // scaduto da svincolare, fideiussione come alternativa.
 // ============================================================================
 import { useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -199,6 +201,19 @@ function RitenuteContent() {
     ),
   );
 
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const TESTA = "h-12 px-4 align-middle font-medium text-muted-foreground";
+  const colonneRit = useTabellaAScelta<Ritenuta>(`ritenute_${direzione}`, [
+    { chiave: "controparte", titolo: direzione === "attiva" ? t("Commessa · committente") : t("Subappaltatore"), prima: true, classe: TESTA,
+      valore: (r) => r.orders?.order_code ?? r.contratti_subappalto?.subappaltatori_sicurezza?.ragione_sociale ?? r.controparte ?? null },
+    { chiave: "importo", titolo: t("Importo"), destra: true, valore: (r) => Number(r.importo), classe: TESTA },
+    { chiave: "percentuale", titolo: "%", destra: true, valore: (r) => r.percentuale_applicata, classe: TESTA },
+    { chiave: "stato", titolo: t("Stato"), valore: (r) => r.stato, classe: TESTA },
+    { chiave: "svincolo", titolo: t("Svincolo previsto"), valore: (r) => r.data_svincolo_prevista, classe: TESTA },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, destra: true, classe: TESTA },
+  ]);
+  const ordinate = colonneRit.ordina(filtered);
+
   if (isLoading || isError)
     return (
       <FiscalQueryState
@@ -388,28 +403,20 @@ function RitenuteContent() {
         {t("I riepiloghi mantengono il loro periodo di riferimento; i filtri cambiano solo l’elenco.")}
       </p>
 
+      <div className="flex justify-end">
+        <SceltaColonne colonne={colonneRit.scelta} compatto />
+      </div>
       <Card className="overflow-hidden rounded-xl bg-white shadow-none">
         <CardContent className="p-0">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>
-                  {direzione === "attiva"
-                    ? t("Commessa · committente")
-                    : t("Subappaltatore")}
-                </TableHead>
-                <TableHead className="text-right">{t("Importo")}</TableHead>
-                <TableHead className="text-right">%</TableHead>
-                <TableHead>{t("Stato")}</TableHead>
-                <TableHead>{t("Svincolo previsto")}</TableHead>
-                <TableHead className="text-right">{t("Azioni")}</TableHead>
-              </TableRow>
+              <TableRow>{colonneRit.teste()}</TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <TableRow key={i}>
-                    {Array.from({ length: 6 }).map((_, j) => (
+                    {Array.from({ length: colonneRit.quante }).map((_, j) => (
                       <TableCell key={j}>
                         <Skeleton className="h-4 w-full" />
                       </TableCell>
@@ -419,7 +426,7 @@ function RitenuteContent() {
               ) : filtered.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={6}
+                    colSpan={colonneRit.quante}
                     className="py-12 text-center text-muted-foreground"
                   >
                     <ShieldCheck className="mx-auto mb-2 h-8 w-8 opacity-40" />
@@ -440,7 +447,7 @@ function RitenuteContent() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.slice(current * 50, (current + 1) * 50).map((r) => {
+                ordinate.slice(current * 50, (current + 1) * 50).map((r) => {
                   const scaduta =
                     r.stato === "trattenuta" &&
                     r.data_svincolo_prevista &&
@@ -450,6 +457,8 @@ function RitenuteContent() {
                       key={r.id}
                       className={scaduta ? "bg-orange-50/60" : undefined}
                     >
+                      {colonneRit.celle({
+                        controparte: (
                       <TableCell>
                         <p className="font-medium">
                           {r.orders?.order_code ??
@@ -472,17 +481,25 @@ function RitenuteContent() {
                             : (r.note ?? "")}
                         </p>
                       </TableCell>
+                        ),
+                        importo: (
                       <TableCell className="text-right font-medium tabular-nums">
                         {money(fiscalAmountTotal([r.importo]))}
                       </TableCell>
+                        ),
+                        percentuale: (
                       <TableCell className="text-right tabular-nums">
                         {r.percentuale_applicata != null
                           ? `${Number(r.percentuale_applicata).toLocaleString(intlCampo())}%`
                           : "—"}
                       </TableCell>
+                        ),
+                        stato: (
                       <TableCell>
                         <RitenutaBadge stato={r.stato} />
                       </TableCell>
+                        ),
+                        svincolo: (
                       <TableCell
                         className={
                           scaduta ? "font-medium text-orange-700" : undefined
@@ -497,6 +514,8 @@ function RitenuteContent() {
                           </span>
                         )}
                       </TableCell>
+                        ),
+                        azioni: (
                       <TableCell className="text-right">
                         {canEdit && (
                           <Button
@@ -512,6 +531,8 @@ function RitenuteContent() {
                           </Button>
                         )}
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
                   );
                 })
