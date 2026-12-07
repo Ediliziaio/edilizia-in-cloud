@@ -72230,5 +72230,18 @@ const dizionario: Dizionario = {
   "1 riga da decidere": "1 rresht për të vendosur",
   "{n} righe da decidere": "{n} rreshta për të vendosur",
   "tutto torna": "gjithçka përputhet",
+  "Non è merce: a magazzino va solo il costo": "Nuk është mall: në magazinë shkon vetëm kostoja",
+  "Entrata in magazzino · DDT {ddt}": "Hyrë në magazinë · fletëdërgesa {ddt}",
+  "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce": "Fletëdërgesa {ddt} e futi në magazinë: kostoja shkon te punimi kur del",
+  "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino": "Fletëdërgesa {ddt} e dorëzoi në kantier: nuk hyn në magazinë",
+  "Consegnata in cantiere · DDT {ddt}": "Dorëzuar në kantier · fletëdërgesa {ddt}",
+  "Parte in magazzino, parte in cantiere · DDT {ddt}": "Pjesërisht në magazinë, pjesërisht në kantier · fletëdërgesa {ddt}",
+  "Entra in magazzino quando confermi la bolla {ddt}": "Hyn në magazinë kur konfirmon fletëdërgesën {ddt}",
+  "Bolla {ddt} da confermare": "Fletëdërgesa {ddt} për t'u konfirmuar",
+  "Solo il costo: senza bolla la merce non entra": "Vetëm kostoja: pa fletëdërgesë malli nuk hyn",
+  "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla": "Nuk dihet nga cila fletëdërgesë është: malli hyn me konfirmimin e saj",
+  "Bolla {numeri} dalla fattura": "Fletëdërgesa {numeri} nga fatura",
+  "La merce entra in magazzino quando confermi la consegna sulla bolla.": "Malli hyn në magazinë kur konfirmon dorëzimin në fletëdërgesë.",
+  "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Krijo edhe fletëdërgesën nga fatura: malli hyn në magazinë kur konfirmon dorëzimin. Pa fletëdërgesë, në magazinë shkon vetëm kostoja.",
 };
 export default dizionario;

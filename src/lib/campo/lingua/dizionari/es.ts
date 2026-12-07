@@ -71921,5 +71921,18 @@ const dizionario: Dizionario = {
   "1 riga da decidere": "1 línea por decidir",
   "{n} righe da decidere": "{n} líneas por decidir",
   "tutto torna": "todo cuadra",
+  "Non è merce: a magazzino va solo il costo": "No es mercancía: al almacén va solo el coste",
+  "Entrata in magazzino · DDT {ddt}": "Entrada en almacén · albarán {ddt}",
+  "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce": "El albarán {ddt} la puso en almacén: el coste va a la obra cuando sale",
+  "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino": "El albarán {ddt} la entregó en obra: no entra en almacén",
+  "Consegnata in cantiere · DDT {ddt}": "Entregada en obra · albarán {ddt}",
+  "Parte in magazzino, parte in cantiere · DDT {ddt}": "Parte en almacén, parte en obra · albarán {ddt}",
+  "Entra in magazzino quando confermi la bolla {ddt}": "Entra en almacén cuando confirmes el albarán {ddt}",
+  "Bolla {ddt} da confermare": "Albarán {ddt} por confirmar",
+  "Solo il costo: senza bolla la merce non entra": "Solo el coste: sin albarán la mercancía no entra",
+  "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla": "No se sabe de qué albarán es: la mercancía entra al confirmar su albarán",
+  "Bolla {numeri} dalla fattura": "Albarán {numeri} desde la factura",
+  "La merce entra in magazzino quando confermi la consegna sulla bolla.": "La mercancía entra en almacén cuando confirmas la entrega en el albarán.",
+  "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Crear también el albarán desde la factura: la mercancía entra en almacén cuando confirmas la entrega. Sin albarán, al almacén va solo el coste.",
 };
 export default dizionario;

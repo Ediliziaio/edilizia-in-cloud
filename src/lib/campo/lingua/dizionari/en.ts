@@ -71922,5 +71922,18 @@ const dizionario: Dizionario = {
   "1 riga da decidere": "1 line to decide",
   "{n} righe da decidere": "{n} lines to decide",
   "tutto torna": "everything matches",
+  "Non è merce: a magazzino va solo il costo": "Not goods: only the cost goes to the warehouse",
+  "Entrata in magazzino · DDT {ddt}": "Entered the warehouse · DDT {ddt}",
+  "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce": "Delivery note {ddt} put it in the warehouse: the cost goes to the job when it leaves",
+  "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino": "Delivery note {ddt} delivered it to the site: it does not enter the warehouse",
+  "Consegnata in cantiere · DDT {ddt}": "Delivered to the site · DDT {ddt}",
+  "Parte in magazzino, parte in cantiere · DDT {ddt}": "Partly in the warehouse, partly on site · DDT {ddt}",
+  "Entra in magazzino quando confermi la bolla {ddt}": "Enters the warehouse when you confirm delivery note {ddt}",
+  "Bolla {ddt} da confermare": "Delivery note {ddt} to confirm",
+  "Solo il costo: senza bolla la merce non entra": "Cost only: without a delivery note the goods do not enter",
+  "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla": "Which delivery note it belongs to is unknown: the goods enter when their note is confirmed",
+  "Bolla {numeri} dalla fattura": "Delivery note {numeri} from the invoice",
+  "La merce entra in magazzino quando confermi la consegna sulla bolla.": "The goods enter the warehouse when you confirm the delivery on the note.",
+  "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Also create the delivery note from the invoice: the goods enter the warehouse when you confirm delivery. Without a note, only the cost goes to the warehouse.",
 };
 export default dizionario;

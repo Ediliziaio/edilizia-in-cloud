@@ -71921,5 +71921,18 @@ const dizionario: Dizionario = {
   "1 riga da decidere": "1 ligne à décider",
   "{n} righe da decidere": "{n} lignes à décider",
   "tutto torna": "tout concorde",
+  "Non è merce: a magazzino va solo il costo": "Ce n'est pas de la marchandise : seul le coût va au stock",
+  "Entrata in magazzino · DDT {ddt}": "Entrée en stock · BL {ddt}",
+  "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce": "Le BL {ddt} l'a mise en stock : le coût va au chantier à la sortie",
+  "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino": "Le BL {ddt} l'a livrée sur le chantier : elle n'entre pas en stock",
+  "Consegnata in cantiere · DDT {ddt}": "Livrée sur le chantier · BL {ddt}",
+  "Parte in magazzino, parte in cantiere · DDT {ddt}": "En partie en stock, en partie sur le chantier · BL {ddt}",
+  "Entra in magazzino quando confermi la bolla {ddt}": "Entre en stock quand tu confirmes le BL {ddt}",
+  "Bolla {ddt} da confermare": "BL {ddt} à confirmer",
+  "Solo il costo: senza bolla la merce non entra": "Coût seulement : sans BL la marchandise n'entre pas",
+  "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla": "On ne sait pas de quel BL elle vient : la marchandise entre à la confirmation de son BL",
+  "Bolla {numeri} dalla fattura": "BL {numeri} depuis la facture",
+  "La merce entra in magazzino quando confermi la consegna sulla bolla.": "La marchandise entre en stock quand tu confirmes la livraison sur le BL.",
+  "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Créer aussi le BL depuis la facture : la marchandise entre en stock quand tu confirmes la livraison. Sans BL, seul le coût va au stock.",
 };
 export default dizionario;

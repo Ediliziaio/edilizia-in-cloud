@@ -71920,5 +71920,18 @@ const dizionario: Dizionario = {
   "1 riga da decidere": "سطر واحد للقرار",
   "{n} righe da decidere": "{n} سطور للقرار",
   "tutto torna": "كل شيء متطابق",
+  "Non è merce: a magazzino va solo il costo": "ليست بضاعة: يذهب إلى المخزن التكلفة فقط",
+  "Entrata in magazzino · DDT {ddt}": "دخلت المخزن · إشعار التسليم {ddt}",
+  "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce": "إشعار التسليم {ddt} أدخلها المخزن: تذهب التكلفة إلى المشروع عند خروجها",
+  "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino": "إشعار التسليم {ddt} سلّمها في الموقع: لا تدخل المخزن",
+  "Consegnata in cantiere · DDT {ddt}": "سُلّمت في الموقع · إشعار التسليم {ddt}",
+  "Parte in magazzino, parte in cantiere · DDT {ddt}": "جزء في المخزن وجزء في الموقع · إشعار التسليم {ddt}",
+  "Entra in magazzino quando confermi la bolla {ddt}": "تدخل المخزن عندما تؤكد إشعار التسليم {ddt}",
+  "Bolla {ddt} da confermare": "إشعار التسليم {ddt} بانتظار التأكيد",
+  "Solo il costo: senza bolla la merce non entra": "التكلفة فقط: بدون إشعار تسليم لا تدخل البضاعة",
+  "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla": "لا يُعرف إلى أي إشعار تسليم تنتمي: تدخل البضاعة عند تأكيد إشعارها",
+  "Bolla {numeri} dalla fattura": "إشعار التسليم {numeri} من الفاتورة",
+  "La merce entra in magazzino quando confermi la consegna sulla bolla.": "تدخل البضاعة المخزن عندما تؤكد التسليم في الإشعار.",
+  "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "أنشئ أيضًا إشعار التسليم من الفاتورة: تدخل البضاعة المخزن عند تأكيد التسليم. بدون إشعار يذهب إلى المخزن التكلفة فقط.",
 };
 export default dizionario;

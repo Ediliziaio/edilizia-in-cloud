@@ -414,7 +414,7 @@ manifesta col prossimo uso; **bassa** = pulizia.
 | B12 | «Sotto scorta» calcolato in due modi | bassa | `WarehousePurchaseListTab.tsx:362` contro la statistica del database |
 | B14 | L'indice delle bolle usa l'anno della data di **ricezione**: la stessa bolla a cavallo d'anno può entrare due volte | **non è un difetto** | `data_ricezione` è la data del documento: 282 agganci fattura→bolla su 282 hanno la stessa data. Il controllo vero è il trigger `trg_ddt_zz_duplicato_normalizzato` (numero normalizzato + anno, sotto lucchetto), non l'indice |
 | B15 | L'indice confronta il numero solo con `upper(btrim)`: `0010736` e `10736` sono due bolle diverse | **chiuso 07/12** | il trigger normalizzava già punteggiatura e prefissi; `20290816120000` toglie anche gli zeri in testa (24 bolle, 0 nuovi conflitti) |
-| B16 | Chi ha solo fatture non ha magazzino: la voce «A magazzino» sposta soldi, non merce | media | nessuna funzione carica la giacenza da una fattura. **07/12/2026: «Crea la bolla dalla fattura» (L4b); resta la voce «a magazzino» della ripartizione** |
+| B16 | Chi ha solo fatture non ha magazzino: la voce «A magazzino» sposta soldi, non merce | media | nessuna funzione carica la giacenza da una fattura. **07/12/2026: «Crea la bolla dalla fattura» (L4b) e, dalla ripartizione, la voce «a magazzino» propone di crearla (`20290822160000`)** |
 | B13 | Tabelle mai usate che confondono lo schema | bassa | `warehouse_transfers`, `warehouse_lot_batches`, `inventory_audits`, `material_consumption_daily`, `cg_rimanenze_magazzino` (quest'ultima da riempire, L8) |
 
 ---
@@ -650,7 +650,23 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
     non dice a quale DDT va ogni riga (`20290822120000`). Su 1.000 fatture in coda non cambia
     nessun esito di oggi.
 - Interfaccia: la ripartizione mostra, voce per voce, «entra in magazzino» accanto
-  all'importo. *(Da fare.)*
+  all'importo. **Fatta il 07/12/2026** (`20290822160000_ripartizione_voci_entra_in_magazzino`):
+  - `fattura_voci_merce(fattura)` dice per ogni voce di quale bolla è e che fine ha fatto la
+    merce: entrata in magazzino, consegnata in cantiere, divisa, bolla da confermare, senza
+    bolla, bolla non attribuita (più bolle senza legame riga per riga), non è merce. Conta solo
+    la consegna confermata (FR4). Le righe salvate prima della classificazione si classificano
+    nel browser con `tipoRigaFattura`.
+  - Il dialogo «A quale commessa va?» lo scrive sotto ogni voce e ogni bolla, e avvisa quando la
+    ripartizione contraddice la bolla («La bolla 901 l'ha consegnata in cantiere: non entra in
+    magazzino»; «Non è merce: a magazzino va solo il costo»).
+  - `fattura_crea_bolle(uuid)` scrive il numero di linea della fattura nelle valorizzazioni:
+    le voci si ritrovano riga per riga anche quando la fattura cita più DDT.
+  - Difetto trovato provando: una bolla creata dalla fattura e confermata nel Magazzino
+    Principale risultava a «più destinazioni» (magazzino senza id + magazzino con id) e fermava
+    la ripartizione automatica. Ora per il costo il magazzino è uno solo.
+  - B16: se una voce di merce va a magazzino e la fattura non ha bolle, il dialogo propone
+    (spunta già messa) «Crea anche la bolla dalla fattura»: dopo il salvataggio la crea, e la
+    merce entra quando si conferma la consegna.
 - *Verifica:* i dieci intrecci X1-X10 provati uno per uno, in transazione annullata, nei
   due ordini di arrivo: la giacenza finale è la stessa qualunque documento arrivi prima.
 

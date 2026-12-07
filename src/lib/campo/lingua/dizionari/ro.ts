@@ -72250,5 +72250,18 @@ const dizionario: Dizionario = {
   "1 riga da decidere": "1 rând de decis",
   "{n} righe da decidere": "{n} rânduri de decis",
   "tutto torna": "totul se potrivește",
+  "Non è merce: a magazzino va solo il costo": "Nu este marfă: în depozit merge doar costul",
+  "Entrata in magazzino · DDT {ddt}": "Intrată în depozit · aviz {ddt}",
+  "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce": "Avizul {ddt} a pus-o în depozit: costul merge la lucrare când iese",
+  "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino": "Avizul {ddt} a livrat-o pe șantier: nu intră în depozit",
+  "Consegnata in cantiere · DDT {ddt}": "Livrată pe șantier · aviz {ddt}",
+  "Parte in magazzino, parte in cantiere · DDT {ddt}": "Parțial în depozit, parțial pe șantier · aviz {ddt}",
+  "Entra in magazzino quando confermi la bolla {ddt}": "Intră în depozit când confirmi avizul {ddt}",
+  "Bolla {ddt} da confermare": "Aviz {ddt} de confirmat",
+  "Solo il costo: senza bolla la merce non entra": "Doar costul: fără aviz marfa nu intră",
+  "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla": "Nu se știe de la ce aviz este: marfa intră la confirmarea avizului ei",
+  "Bolla {numeri} dalla fattura": "Aviz {numeri} din factură",
+  "La merce entra in magazzino quando confermi la consegna sulla bolla.": "Marfa intră în depozit când confirmi livrarea pe aviz.",
+  "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Creează și avizul din factură: marfa intră în depozit când confirmi livrarea. Fără aviz, în depozit merge doar costul.",
 };
 export default dizionario;

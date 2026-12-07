@@ -71922,5 +71922,18 @@ const dizionario: Dizionario = {
   "1 riga da decidere": "1 Zeile zu entscheiden",
   "{n} righe da decidere": "{n} Zeilen zu entscheiden",
   "tutto torna": "alles stimmt",
+  "Non è merce: a magazzino va solo il costo": "Keine Ware: ins Lager geht nur der Kostenbetrag",
+  "Entrata in magazzino · DDT {ddt}": "Im Lager eingegangen · LS {ddt}",
+  "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce": "Lieferschein {ddt} hat sie ins Lager gebucht: die Kosten gehen beim Ausgang auf den Auftrag",
+  "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino": "Lieferschein {ddt} hat sie auf die Baustelle geliefert: sie geht nicht ins Lager",
+  "Consegnata in cantiere · DDT {ddt}": "Auf die Baustelle geliefert · LS {ddt}",
+  "Parte in magazzino, parte in cantiere · DDT {ddt}": "Teils im Lager, teils auf der Baustelle · LS {ddt}",
+  "Entra in magazzino quando confermi la bolla {ddt}": "Geht ins Lager, wenn du Lieferschein {ddt} bestätigst",
+  "Bolla {ddt} da confermare": "Lieferschein {ddt} zu bestätigen",
+  "Solo il costo: senza bolla la merce non entra": "Nur Kosten: ohne Lieferschein geht keine Ware ein",
+  "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla": "Zu welchem Lieferschein sie gehört, ist unbekannt: die Ware geht mit dessen Bestätigung ein",
+  "Bolla {numeri} dalla fattura": "Lieferschein {numeri} aus der Rechnung",
+  "La merce entra in magazzino quando confermi la consegna sulla bolla.": "Die Ware geht ins Lager, wenn du die Lieferung auf dem Lieferschein bestätigst.",
+  "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Auch den Lieferschein aus der Rechnung erstellen: die Ware geht bei Bestätigung der Lieferung ins Lager. Ohne Lieferschein geht nur der Kostenbetrag ins Lager.",
 };
 export default dizionario;
