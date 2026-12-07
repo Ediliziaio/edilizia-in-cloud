@@ -14,10 +14,26 @@ declare
  b_vecchio text := 'v_oi:=precedente.order_item_id;v_stock:=precedente.stock_item_id;';
  b_nuovo text := 'v_oi:=precedente.order_item_id;v_stock:=precedente.stock_item_id;if v_dest=''magazzino'' then v_order:=precedente.order_id; end if;';
 begin
- foreach f in array array[
-   to_regprocedure('private.commercial_raw_rpc_1162442(uuid,uuid,jsonb)'),
-   to_regprocedure('private.commercial_rls_rpc_1162442(uuid,uuid,jsonb)')] loop
-  if f is null then raise exception 'Conferma della consegna mancante' using errcode = '55000'; end if;
+ -- Le copie si cercano nel catalogo, non per nome (07/12/2026). Il numero in
+ -- `commercial_raw_rpc_1162442` è l'OID di QUESTO database: in una ricostruzione
+ -- da zero non esiste, `to_regprocedure` torna NULL e l'eccezione fermava la
+ -- replica — il CI «Complete offline database reconstruction» si è fermato qui, e
+ -- con esso ogni PR aperto. Stesso difetto di 20290818100000/110000 (corretto da
+ -- 20290818120000) e di 20290820200000/210000/230000.
+ -- Si prendono le copie che hanno ancora il testo vecchio e non portano già la
+ -- correzione. Se non ce n'è nessuna — già corrette, o non ancora create in questo
+ -- punto della replica — non si fa niente e non si alza un'eccezione: fermare la
+ -- ricostruzione è peggio del difetto che si sta correggendo.
+ for f in
+   select p.oid::regprocedure
+     from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private'
+      and p.proname ~ '^commercial_(raw|rls)_rpc_[0-9]+$'
+      and position(a_vecchio in p.prosrc) > 0
+      and position(a_nuovo in p.prosrc) = 0
+    order by p.proname
+ loop
   select * into strict prima from pg_proc where oid = f;
   definizione := pg_get_functiondef(f);
   if position(a_nuovo in definizione) > 0 then continue; end if;  -- già fatta
