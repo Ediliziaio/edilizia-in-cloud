@@ -6,6 +6,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
+import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { TicketPagamentoCard } from "@/components/tickets/TicketPagamentoCard";
@@ -135,6 +136,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const sezioneDiario = diarioRichiesto === "rendiconti" && canViewCosts ? "rendiconti" : "rapportini";
   const puoModificare = !!canEditTickets && !solaLettura;
   const azioniTicket = useTicketsAuthorization();
+  const azioniIntervento = useInterventiAuthorization();
   const [confermaChiusura, setConfermaChiusura] = useState(false);
   const [usciteCommessaAperte, setUsciteCommessaAperte] = useState(false);
   const [articoliCommessaAperti, setArticoliCommessaAperti] = useState(false);
@@ -486,6 +488,13 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const isIntervento = (ticket.tipo ?? "supporto") === "intervento" || (ticket.tipo ?? "") === "emergenza";
   const isEmergenza = ticket.tipo === "emergenza";
   const isClosed = ticket.status === "risolto" || ticket.status === "chiuso";
+  // Sugli interventi le azioni proprie si sommano a quelle del ticket (20290816071000).
+  const puoInIntervento = (azione: boolean) => !isIntervento || azione;
+  const statoConsentito = (stato: string) => {
+    const chiusura = isClosed || stato === "risolto" || stato === "chiuso";
+    if (chiusura) return azioniTicket.chiudi && puoInIntervento(azioniIntervento.chiudi);
+    return azioniTicket.modifica && (stato !== "in_lavorazione" || puoInIntervento(azioniIntervento.esegui));
+  };
   const TipoIcon = isEmergenza ? AlertTriangle : isIntervento ? Wrench : LifeBuoy;
   const tipoLabel = isEmergenza ? "Emergenza" : isIntervento ? "Intervento" : "Supporto";
 
@@ -558,7 +567,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               variant="outline"
               aria-label={tr("Converti in Intervento")}
               className="tap-compact gap-2 text-orange-700 border-orange-300 hover:bg-orange-50"
-              disabled={!puoModificare}
+              disabled={!puoModificare || !azioniTicket.modifica || !azioniIntervento.programma}
               onClick={() => setEscalationOpen(true)}
             >
               <Wrench className="h-4 w-4" />
@@ -586,7 +595,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               aria-label={tr("Chiudi")}
               className="tap-compact gap-2 text-green-700 border-green-300 hover:bg-green-50"
               onClick={() => setConfermaChiusura(true)}
-              disabled={!puoModificare || !azioniTicket.chiudi || chiudiMutation.isPending}
+              disabled={!puoModificare || !azioniTicket.chiudi || !puoInIntervento(azioniIntervento.chiudi) || chiudiMutation.isPending}
             >
               {chiudiMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               <span className="hidden sm:inline">{tr("Chiudi")}</span>
@@ -639,7 +648,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                 <Select
                   value={ticket.status}
                   onValueChange={(v) => updateTicketMutation.mutate({ status: v })}
-                  disabled={!puoModificare || !azioniTicket.modifica || updateTicketMutation.isPending}
+                  disabled={!puoModificare || !TICKET_STATI.some((st) => st.value !== ticket.status && statoConsentito(st.value)) || updateTicketMutation.isPending}
                 >
                   <SelectTrigger className="tap-compact w-[160px] h-8 text-xs">
                     <SelectValue />
@@ -654,7 +663,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                             {tr(fase.label)}
                           </SelectLabel>
                           {stati.map((st) => (
-                            <SelectItem key={st.value} value={st.value} className="text-xs">
+                            <SelectItem key={st.value} value={st.value} className="text-xs" disabled={st.value !== ticket.status && !statoConsentito(st.value)}>
                               {tr(st.label)}
                             </SelectItem>
                           ))}
@@ -722,7 +731,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                 <Select
                   value={ticket.assigned_to || "unassigned"}
                   onValueChange={(v) => updateTicketMutation.mutate({ assigned_to: v === "unassigned" ? null : v })}
-                  disabled={!puoModificare || !azioniTicket.assegna || updateTicketMutation.isPending}
+                  disabled={!puoModificare || !azioniTicket.assegna || !puoInIntervento(azioniIntervento.assegna) || updateTicketMutation.isPending}
                 >
                   <SelectTrigger className="tap-compact w-[160px] h-8 text-xs">
                     <SelectValue placeholder={tr("Non assegnato")} />
@@ -745,7 +754,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                   <Select
                     value={ticket.squadra_id || "nessuna"}
                     onValueChange={(v) => updateTicketMutation.mutate({ squadra_id: v === "nessuna" ? null : v })}
-                    disabled={!puoModificare || !azioniTicket.assegna || updateTicketMutation.isPending}
+                    disabled={!puoModificare || !azioniTicket.assegna || !puoInIntervento(azioniIntervento.assegna) || updateTicketMutation.isPending}
                   >
                     <SelectTrigger className="tap-compact w-[160px] h-8 text-xs">
                       <SelectValue placeholder={tr("Nessuna squadra")} />
@@ -832,7 +841,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                       chiaviIntervento.filter((chiave) => campiIntervento[chiave] !== valoriSalvati[chiave])
                         .map((chiave) => [chiave, campiIntervento[chiave]]),
                     ))}
-                    disabled={!puoModificare || saveInterventoMutation.isPending}
+                    disabled={!puoModificare || !azioniTicket.modifica || (campiIntervento.data !== valoriSalvati.data && !azioniIntervento.programma) || saveInterventoMutation.isPending}
                   >
                     {saveInterventoMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Save className="h-3 w-3 mr-1" />}
                     {tr("Salva")}
@@ -863,7 +872,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                     value={campiIntervento.data}
                     onChange={(e) => cambiaCampo("data", e.target.value)}
                     className="h-8 text-xs"
-                    disabled={isClosed || !puoModificare}
+                    disabled={isClosed || !puoModificare || !azioniIntervento.programma}
                   />
                 </div>
                 <div className="space-y-1.5">
