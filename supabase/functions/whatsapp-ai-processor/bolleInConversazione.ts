@@ -53,7 +53,10 @@ export function leggiDestinazioneBolla(testo: string, allegato = false, seguitoB
   const verboLuogo = senzaConferma.match(/^(?:mett[ie]l[aoie]|mett[ie]|portal[aoie]|porta|scarical[aoie]|lascial[aoie]|lascia|consegnal[aoie]|mandal[aoie])\s+(?:(?:la|questa|il|questo)\s+(?:bolla|ddt|merce)\s+)?(?:in|nel|nella|su|sul|sulla|a|al|alla|per|da|dal|dalla)\s+(.+)$/i);
   const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? verboLuogo?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
     .replace(/^(?:(?:[èe]|va|mandala|scaricat[oa]|consegnat[oa])\s+)?(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?/i, "")
-    .replace(/^(?:il|la)\s+/i, "").replace(/[.!]+$/, "").trim();
+    .replace(/^(?:il|la)\s+/i, "").replace(/[.!]+$/, "")
+    // «mandalo in via Manzoni questo DDT» detto a voce: «questo di di te» non fa parte del luogo.
+    .replace(/[,\s]+(?:quest[oa]|il|la|l[ao]|grazie)?\s*(?:ddt|d\s*d\s*t|di\s*di\s*t[ieè]|bolla|documento|materiale|merce|grazie)\b.*$/i, "")
+    .trim();
   const scarico = t.match(/^(?:confermo\s+)?scaricat[oa]\s+a\s+(.+)$/i);
   if (scarico) return { tipo: "luogo" as const, nome: scarico[1].trim(), conferma };
   const deposito = pulito.match(/^(?:magazzino|deposito)(?:\s+(?:di|a)\s+)?(.*)$/i);
@@ -278,7 +281,15 @@ export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
     }
     const scelti = depositi.filter(d => scelta ? d.id === scelta.id : !destinazione!.nome || conParole(destinazione!.nome, d.name));
     if (destinazione.tipo === "luogo" && candidati.length + scelti.length !== 1) {
-      return `${etichetta} conservata. Scrivi «Cantiere» o «Magazzino» seguito dal codice o dal nome.`;
+      // Luogo non riconosciuto (07/12/2026, vocale «via manzone»): l'elenco tra cui scegliere, non solo la regola.
+      const elenco = [
+        ...(candidati.length ? candidati : opzioni?.disponibili ?? []).slice(0, 5)
+          .flatMap(c => c.order_code ? [`• Cantiere ${c.order_code} — ${descriviCommessa(c)}`] : []),
+        ...(scelti.length ? scelti : depositi).slice(0, 3).map(d => `• Magazzino ${d.name}`),
+      ];
+      return elenco.length
+        ? `${etichetta} conservata. Non sono sicuro di «${destinazione.nome}». Rispondi con una di queste:\n${elenco.join("\n")}`
+        : `${etichetta} conservata. Scrivi «Cantiere» o «Magazzino» seguito dal codice o dal nome.`;
     }
     if (destinazione.tipo === "cantiere" || candidati.length === 1) {
       if (candidati.length > 1) return `Quale cantiere?${candidati.slice(0, 5).map(c => `\n• ${descriviCommessa(c)}`).join("")}\nScrivi «Cantiere» seguito dal codice o dall’indirizzo.`;

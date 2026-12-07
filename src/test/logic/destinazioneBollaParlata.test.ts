@@ -39,3 +39,12 @@ describe("la domanda sulla bolla non parte se la risposta è già in coda", () =
     expect(await posticipaDomandaBolla(db(null), foto, "Dove va?")).toBe(false);
   });
 });
+
+describe("destinazione della bolla detta a voce (07/12/2026, sera)", () => {
+  it("«mandalo in via manzone questo di di te» → il luogo è solo «via manzone»", async () => {
+    const { leggiDestinazioneBolla } = await import("../../../supabase/functions/whatsapp-ai-processor/bolleInConversazione");
+    expect(leggiDestinazioneBolla("mandalo in via manzone questo di di te", false, true)).toMatchObject({ tipo: "luogo", nome: "via manzone" });
+    expect(leggiDestinazioneBolla("portala in via Manzoni, questa bolla grazie", false, true)).toMatchObject({ tipo: "luogo", nome: "via Manzoni" });
+    expect(leggiDestinazioneBolla("questa bolla è per via Manzoni", false, true)).toMatchObject({ tipo: "luogo", nome: "via Manzoni" });
+  });
+});
