@@ -70,3 +70,11 @@ describe("una richiesta nuova tiene l'ultimo esito appena dato", () => {
     expect(cronologiaUtile(chat, "Preparami un piano per finire ORD-2026-015")).toEqual([]);
   });
 });
+
+describe("domanda del bot senza punto interrogativo finale (computo, 07/12/2026)", () => {
+  const chat = [{ role: "user", content: "Fammi il computo per Luca Ferri…" }, { role: "assistant",
+    content: "Anteprima per Luca Ferri…\n\n*Mancanza:* lavabo non indicato — lo salto o aggiungo uno standard?\n\nConfermami e salvo il computo come bozza." }];
+  it("la risposta lunga resta legata all'anteprima", () => {
+    expect(cronologiaUtile(chat, "Ok procedi: rimozione e installazione sanitari quantità 1, niente lavabo e niente cassetta")).toEqual(chat);
+  });
+});

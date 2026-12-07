@@ -38,8 +38,12 @@ export function richiestaAutonoma(testo: string | null | undefined, botHaChiesto
 
 function ultimaDomandaDelBot(cronologia: Messaggio[]): boolean {
   const ultimo = cronologia[cronologia.length - 1];
-  return !!ultimo && ultimo.role === "assistant" && typeof ultimo.content === "string" &&
-    /(?:\?|Rispondi con il numero\.?|Rispondi \*S[ÌI]\*[^\n]*)\s*$/iu.test(ultimo.content.trim());
+  if (!ultimo || ultimo.role !== "assistant" || typeof ultimo.content !== "string") return false;
+  const coda = ultimo.content.trim().slice(-400);
+  // Una domanda non sempre finisce col «?» (07/12/2026: «…lo salto o aggiungo uno standard? Confermami
+  // e salvo il computo come bozza.»): conta anche un «?» nella parte finale o una richiesta esplicita.
+  return /\?|Rispondi con il numero|Rispondi \*S[ÌI]\*/iu.test(coda) ||
+    /\b(?:confermami|conferma|dimmi|scrivimi|scrivi|indicami|indica|fammi sapere|mandami)\b[^.!\n]*[.!]?\s*$/i.test(coda);
 }
 
 // Esiti con cui il bot chiude una richiesta (testi fissi del gestionale).
