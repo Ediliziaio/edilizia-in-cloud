@@ -102,6 +102,8 @@ export interface ToolContext {
   companyId: string;
   userId: string;
   primaryRole: string;
+  /** Il client è quello della sessione dell'utente (scopedToolContext): le regole del database filtrano già. */
+  sessioneUtente?: boolean;
   /**
    * Track 1 Cervello Supremo: array di area_id KB universale a cui la persona corrente
    * ha accesso (es. ["02-finanza-cashflow","05-fiscale-compliance"]).

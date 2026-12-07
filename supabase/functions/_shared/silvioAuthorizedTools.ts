@@ -12,7 +12,7 @@ export async function scopedToolContext(ctx:ToolContext):Promise<ToolContext>{
  const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:`Bearer ${token}`},fetch:(input:RequestInfo|URL,init?:RequestInit)=>fetch(protectedOrderUrl(String(input)),init)}});
  const {data,error}=await client.auth.getUser(token);
  if(error||data.user?.id!==ctx.userId)throw new Error('Sessione non valida per questo utente. Nessuna operazione eseguita.');
- return {...ctx,supabase:client};
+ return {...ctx,supabase:client,sessioneUtente:true};
 }
 function checked<T>(result:{data:T;error:unknown}):T{if(result.error)throw new Error('Non riesco a leggere o modificare i dati consentiti. Nessuna conferma di esecuzione.');return result.data;}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,6 +54,9 @@ export async function executeAuthorizedRead(name:string,args:Record<string,unkno
    p_anche_chiuse:args.anche_chiuse===true,
    p_giorni:Number.isFinite(giorni)?Math.min(730,Math.max(1,Math.round(giorni))):60,
   }));
+ }
+ if(name==='get_warehouse_status'){
+  return checked(await ctx.supabase.rpc('silvio_magazzino_utente',{p_company_id:ctx.companyId,p_search:String(args.search??'').trim().slice(0,200)||null}));
  }
  if(name==='dove_sono_mezzi_attrezzi'||name==='mezzi_del_cantiere'){
   const testo=(v:unknown)=>String(v??'').trim().slice(0,200)||null;

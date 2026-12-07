@@ -754,7 +754,9 @@ serve(async (req: Request) => {
       accountant: "Commercialista — dati fiscali e contabili dell'azienda mandante. NO HR operativo di dettaglio, NO dati commerciali/strategici.",
       company_staff: "Impiegato di staff — operations e amministrazione di base + gestione crediti (get_overdue_payments, get_revenue_forecast). NO finanza globale (saldo banca, EBITDA, margine complessivo).",
       salesperson: "Venditore — clienti/preventivi del proprio portafoglio. NO finanza globale, NO HR di altri.",
-      call_center: "Operatore call-center — info cliente in linea + FAQ. NO finanza, NO HR.",
+      // Contatti, opportunità e appuntamenti quando i permessi lo consentono (07/12/2026): con la
+      // frase di prima il modello rifiutava i lead anche a chi aveva i permessi del CRM.
+      call_center: "Operatore call-center — cliente in linea, contatti, opportunità, appuntamenti e preventivi se i suoi permessi lo consentono, FAQ. NO finanza, NO HR.",
       employee: "Dipendente — info proprie (presenze, ferie, propri cantieri). NO altri dipendenti, NO finanza globale.",
       worker: "Operaio — SOLO il SUO cantiere assegnato (attività, materiali, foto, rapportini propri). NO finanza, NO HR di altri, NO commerciale.",
       subcontractor: "Subappaltatore esterno — solo dati propri lavori. NO altre commesse, NO finanza, NO HR.",
@@ -762,7 +764,12 @@ serve(async (req: Request) => {
       referrer: "Referrer — SOLO propri referral e provvigioni. NO dati dei clienti finali.",
       produttore_admin: "Produttore — SOLO propri prodotti e provvigioni. NO dati dei clienti finali.",
     };
-    const userScope = roleScopeMap[primaryRole] ?? "Accesso limitato — nel dubbio tratta il dato come riservato e rinvia al responsabile competente.";
+    const userScope = (roleScopeMap[primaryRole] ?? "Accesso limitato — nel dubbio tratta il dato come riservato e rinvia al responsabile competente.")
+      // Il ruolo non è un divieto in più (07/12/2026): per chi lavora coi permessi della riga gli
+      // strumenti sono già filtrati, e il modello rifiutava per il nome del ruolo dati consentiti.
+      + (usaPermessiStaff(primaryRole)
+        ? " Gli strumenti che hai sono già filtrati sui permessi di questo utente: se uno strumento è disponibile, usalo e rispondi; non rifiutare per il nome del ruolo ciò che uno strumento ti permette di leggere. Se in una domanda una parte è consentita e una no, rispondi alla parte consentita e di' in una riga che l'altra non è nei suoi permessi."
+        : "");
 
     // ── 5) System prompt arricchito con contesto utente + tool guidance ─
     // Data corrente esplicita: senza questo l'AI usa la data del training
@@ -1398,6 +1405,10 @@ serve(async (req: Request) => {
     let iteration = 0;
     let totalCostEur = 0;
     const authorizationDenials: string[] = [];
+    // Letture consentite riuscite e scritture andate a segno: decidono se, con un rifiuto nella
+    // stessa domanda, la parte consentita può restare nella risposta (07/12/2026).
+    let lettureRiuscite = 0;
+    let scrittureRiuscite = 0;
     const executionFailures = new Map<string, string>();
     const toolCallsLog: Array<{
       name: string;
@@ -1707,6 +1718,8 @@ serve(async (req: Request) => {
           const firma = toolCallSignature([tc]);
           if (toolResult.success) {
             executionFailures.delete(firma);
+            if ((toolResult.riskLevel ?? "safe") === "safe") lettureRiuscite++;
+            else scrittureRiuscite++;
           } else {
             const motivo = toolResult.error?.message?.replace(/\s*\[Riferisci all'utente[^\n]*\]\s*$/, "") || "Operazione non eseguita.";
             executionFailures.set(firma, motivo);
@@ -1853,7 +1866,11 @@ serve(async (req: Request) => {
     // leak (tool names, opener narrativi tipo "Ho i dati dai tool. Analizzo:").
     // Anche con BAD/GOOD example nel prompt, Claude Haiku/Mistral Medium
     // dumpano internals dentro answer. Questo è l'ultimo guardiano.
-    if(authorizationDenials.length)finalContent='Non ho eseguito le richieste non autorizzate. '+[...new Set(authorizationDenials)].slice(0,3).join(' ');
+    // Domanda mista (una parte consentita, una no): se almeno una lettura consentita è riuscita e
+    // nessuna scrittura è andata a segno, la risposta resta e il rifiuto si aggiunge in fondo,
+    // scritto dal codice. Prima il rifiuto cancellava anche la parte che l'utente poteva leggere.
+    if(authorizationDenials.length&&lettureRiuscite>0&&scrittureRiuscite===0&&finalContent.trim())finalContent=finalContent.trim()+'\n\n_Non ho eseguito le richieste non autorizzate: '+[...new Set(authorizationDenials)].slice(0,3).join(' ')+'_';
+    else if(authorizationDenials.length)finalContent='Non ho eseguito le richieste non autorizzate. '+[...new Set(authorizationDenials)].slice(0,3).join(' ');
     else if(executionFailures.size)finalContent='Non ho completato le operazioni richieste. '+[...new Set(executionFailures.values())].slice(0,3).join(' ');
     if(executionFailures.size)structured=null;
     if (finalContent) {

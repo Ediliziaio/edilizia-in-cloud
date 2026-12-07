@@ -28,6 +28,12 @@ export const SILVIO_PERMISSION_CONTRACTS:Record<string,Contract> = {
  // Mezzi: il permesso è quello dei mezzi, non delle commesse (silvio_mezzi_utente, 20290821110000).
  dove_sono_mezzi_attrezzi:{all:['can_view_mezzi'],adapter:true},
  mezzi_del_cantiere:{all:['can_view_mezzi'],adapter:true},
+ // Staff d'ufficio (simulazioni per ruolo, 07/12/2026): con i permessi giusti non avevano questi.
+ // Il promemoria è personale: con la sessione dell'utente il database lo crea solo per lui (20290821150000).
+ crea_promemoria:{},
+ // Legge le commesse con la sessione dell'utente: le regole del database filtrano righe e budget.
+ analizza_stato_commesse:{all:['can_view_orders']},
+ get_warehouse_status:{all:['can_view_warehouse'],adapter:true},
 };
 export const AUTHORIZED_AREAS:Record<string,Contract>={
  commesse:{all:['can_view_orders'],fieldOrders:true},economia:{all:['can_view_orders'],fieldOrders:true},incassi:{all:['can_view_orders'],any:['can_view_order_amounts','can_view_order_payment_status']},

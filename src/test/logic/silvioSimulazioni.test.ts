@@ -49,6 +49,36 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
     expect(corpo).not.toMatch(/\borders\b/i);
   });
 
+  it("lo staff ha promemoria, stato commesse e magazzino; il promemoria è solo per sé", () => {
+    const contratti = leggi("supabase/functions/_shared/silvioPermissionContracts.ts");
+    expect(contratti).toMatch(/crea_promemoria:\{\}/);
+    expect(contratti).toMatch(/analizza_stato_commesse:\{all:\['can_view_orders'\]\}/);
+    expect(contratti).toMatch(/get_warehouse_status:\{all:\['can_view_warehouse'\],adapter:true\}/);
+    const adattatori = leggi("supabase/functions/_shared/silvioAuthorizedTools.ts");
+    expect(adattatori).toMatch(/silvio_magazzino_utente/);
+    expect(adattatori).toMatch(/sessioneUtente:true/);
+    const sql = leggi("supabase/migrations/20290821150000_silvio_staff_promemoria_magazzino.sql");
+    expect(sql).toMatch(/p_user_id is distinct from auth\.uid\(\)/);
+    expect(sql).toMatch(/has_permission_for_company\(v_utente, 'can_view_warehouse'/);
+    expect(sql).toContain("revoke all on function public.silvio_magazzino_utente(uuid, text) from public, anon;");
+  });
+
+  it("chi chiede una cosa permessa e una no riceve la parte permessa", () => {
+    const chat = leggi("supabase/functions/silvio-chat/index.ts");
+    expect(chat).toMatch(/lettureRiuscite>0&&scrittureRiuscite===0/);
+    expect(chat).toMatch(/non rifiutare per il nome del ruolo/);
+  });
+
+  it("un utente non è «ristretto» dalle aziende di cui non fa parte (app di campo)", () => {
+    const sql = leggi("supabase/migrations/20290821160000_commercial_ristretto_solo_aziende_proprie.sql");
+    const corpo = sql.slice(sql.indexOf("as $function$"));
+    // L'ultimo giro su tutte le aziende vale solo senza utente verificato.
+    expect(corpo).toMatch(/IF actor IS NULL AND EXISTS\(SELECT 1 FROM public\.companies c WHERE EXISTS/);
+    expect(corpo).not.toMatch(/IF actor IS NULL OR NOT private\.commercial_admin\(actor,company\) THEN RETURN true;END IF;\s*END LOOP;\s*END IF;/);
+    // Il controllo sulle aziende di cui si è membri resta.
+    expect(corpo).toMatch(/commercial_member\(actor,c\.id\) AND NOT private\.commercial_admin\(actor,c\.id\)/);
+  });
+
   it("l'analisi multi-area senza risposte dalle aree non inventa: si torna al percorso normale", () => {
     const chat = leggi("supabase/functions/silvio-chat/index.ts");
     expect(chat).toMatch(/const conRisposta =/);
