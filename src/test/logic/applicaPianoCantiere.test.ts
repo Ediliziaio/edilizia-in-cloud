@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { pianoDaApplicare } from "../../../supabase/functions/_shared/silvioPianoCantiere";
+import { sottofasiSpostate } from "../../../shared/piano-cantiere/sottofasiSpostate";
+import { calendarioAzienda } from "../../../shared/silvio-commessa/calendario";
 
 const piano = {
   piano: {
@@ -35,5 +37,26 @@ describe("applica piano del cantiere", () => {
     expect(sql).toMatch(/NOT IN \('completata', 'completed'\)/);
     expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.bot_applica_piano_cantiere\(uuid, uuid, jsonb, jsonb\) FROM PUBLIC, anon, authenticated/);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.bot_applica_piano_cantiere\(uuid, uuid, jsonb, jsonb\) TO service_role/);
+  });
+});
+
+describe("le sottofasi seguono la loro fase (giorni lavorativi)", () => {
+  const cal = calendarioAzienda(null);
+  const fase = { id: "f", prima: "2026-02-16", dal: "2026-12-14", al: "2026-12-23" };
+  it("si spostano degli stessi giorni lavorativi della fase", () => {
+    // 16/02 lunedì → 14/12 lunedì: la sottofase lun-mar resta lun-mar.
+    expect(sottofasiSpostate([fase], [{ id: "s", fase: "f", inizio: "2026-02-16", fine: "2026-02-17", iniziata: false }], cal))
+      .toEqual([{ id: "s", inizio: "2026-12-14", fine: "2026-12-15" }]);
+  });
+  it("restano dentro la fase", () => {
+    const [s] = sottofasiSpostate([fase], [{ id: "s", fase: "f", inizio: "2026-03-02", fine: "2026-03-20", iniziata: false }], cal);
+    expect(s.fine <= fase.al && s.inizio >= fase.dal).toBe(true);
+  });
+  it("non toccano quelle iniziate, senza date o di altre fasi", () => {
+    expect(sottofasiSpostate([fase], [
+      { id: "a", fase: "f", inizio: "2026-02-16", fine: "2026-02-17", iniziata: true },
+      { id: "b", fase: "f", inizio: null, fine: null, iniziata: false },
+      { id: "c", fase: "altra", inizio: "2026-02-16", fine: "2026-02-17", iniziata: false },
+    ], cal)).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import { fasiDellaCommessa, type RigaFase } from "../../../shared/piano-cantiere
 import { prevediFine } from "../../../shared/piano-cantiere/previsione.ts";
 import { calendarioAzienda } from "../../../shared/silvio-commessa/calendario.ts";
 import { dataVera, oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
+import { sottofasiSpostate } from "../../../shared/piano-cantiere/sottofasiSpostate.ts";
 // deno-lint-ignore no-explicit-any
 type Ctx = { supabase: any; companyId: string };
 
@@ -118,20 +119,48 @@ export async function silvioApplicaPiano(args: Record<string, unknown>, ctx: Ctx
   if (!fasi.fasi.length && !fasi.persone.length) {
     return { errore: "Il piano non ha fasi da spostare né persone da assegnare: è già tutto a posto." };
   }
+  // Le sottofasi non iniziate seguono la loro fase (giorni lavorativi, calendario dell'azienda).
+  const idFasi = fasi.fasi.map((f) => f.fase_id as string);
+  const [{ data: prima }, { data: sotto }, { data: calendarioRiga }, { data: festivita }] = await Promise.all([
+    idFasi.length ? ctx.supabase.from("order_work_phases").select("id, start_date").in("id", idFasi) : Promise.resolve({ data: [] }),
+    idFasi.length
+      ? ctx.supabase.from("order_work_subphases").select("id, phase_id, data_inizio, data_fine, fatta, iniziata_il, giorni_lavorati, percentuale").in("phase_id", idFasi)
+      : Promise.resolve({ data: [] }),
+    ctx.supabase.from("silvio_calendario").select("*").eq("company_id", ctx.companyId).maybeSingle(),
+    ctx.supabase.from("hr_festivita").select("data, descrizione, ricorrente").eq("company_id", ctx.companyId),
+  ]);
+  const inizioPrima = new Map(((prima ?? []) as { id: string; start_date: string | null }[]).map((f) => [f.id, f.start_date]));
+  const cal = calendarioAzienda({ calendario: calendarioRiga ?? null, festivita: festivita ?? [] }, e.commessa.indirizzo ?? null);
+  const sottofasi = sottofasiSpostate(
+    fasi.fasi.map((f) => ({ id: f.fase_id as string, prima: inizioPrima.get(f.fase_id as string) ?? null, dal: f.dal as string, al: f.al as string })),
+    ((sotto ?? []) as { id: string; phase_id: string; data_inizio: string | null; data_fine: string | null; fatta: boolean | null; iniziata_il: string | null; giorni_lavorati: number | null; percentuale: number | null }[])
+      .map((x) => ({
+        id: x.id, fase: x.phase_id, inizio: x.data_inizio, fine: x.data_fine,
+        iniziata: !!x.fatta || !!x.iniziata_il || Number(x.giorni_lavorati) > 0 || Number(x.percentuale) > 0,
+      })),
+    cal,
+  );
   const { data, error: errApplica } = await ctx.supabase.rpc("bot_applica_piano_cantiere", {
-    p_user: ctx.userId, p_order: trovata.id, p_fasi: fasi.fasi, p_persone: fasi.persone,
+    p_user: ctx.userId, p_order: trovata.id, p_fasi: fasi.fasi, p_persone: fasi.persone, p_sottofasi: sottofasi,
   });
   if (errApplica) {
     return { errore: errApplica.code === "42501" ? errApplica.message : "Non sono riuscito ad applicare il piano: niente è stato cambiato." };
   }
-  const esito = (data ?? {}) as { fasi_aggiornate?: number; persone_assegnate?: number };
+  const esito = (data ?? {}) as { fasi_aggiornate?: number; persone_assegnate?: number; sottofasi_spostate?: number; fine_precedente?: string | null; fine?: string | null };
+  const fineCambiata = esito.fine && esito.fine !== esito.fine_precedente;
   return {
     applicato: true,
     commessa: trovata.order_code,
     fasi_aggiornate: esito.fasi_aggiornate ?? 0,
+    sottofasi_spostate: esito.sottofasi_spostate ?? 0,
     persone_assegnate: esito.persone_assegnate ?? 0,
+    fine_lavori: esito.fine ?? null,
+    fine_lavori_precedente: esito.fine_precedente ?? null,
     fasi: fasi.riepilogo,
-    nota: `Piano applicato a ${trovata.order_code}: ${esito.fasi_aggiornate ?? 0} fasi con le date nuove, ${esito.persone_assegnate ?? 0} assegnazioni nuove.`,
+    nota: `Piano applicato a ${trovata.order_code}: ${esito.fasi_aggiornate ?? 0} fasi con le date nuove` +
+      (esito.sottofasi_spostate ? `, ${esito.sottofasi_spostate} sottofasi spostate` : "") +
+      `, ${esito.persone_assegnate ?? 0} assegnazioni nuove` +
+      (fineCambiata ? `. Fine lavori spostata al ${esito.fine}.` : "."),
   };
 }
 
