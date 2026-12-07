@@ -1426,6 +1426,7 @@ Deno.serve(async (req) => {
     // Con Silvio serve un giro in più: carica_strumenti, poi lo strumento vero.
     const giriMassimi = ponte ? 5 : MAX_ITERATIONS;
     let rispostaVuotaRiprovata = false;
+    const strumentiDelTurno = new Set<string>();
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1497,11 +1498,26 @@ Deno.serve(async (req) => {
                 },
               };
             }
+            // Piano calcolato in QUESTO turno: l'utente non l'ha ancora visto (07/12/2026,
+            // «Preparami un piano» → subito «Applico il piano?» senza fasi né date).
+            if (tc.function.name === "applica_piano_cantiere" && !eViaLibera(testoDellaRisposta) &&
+                (strumentiDelTurno.has("calcola_piano_cantiere") ||
+                  assistantMsg.tool_calls!.some((t) => t.function.name === "calcola_piano_cantiere"))) {
+              return {
+                tool_call_id: tc.id,
+                result: {
+                  ok: false as const,
+                  error: "piano_da_mostrare",
+                  user_message: "Non applicare ancora: mostra all’utente il piano (fasi con date, persone, fine lavori, avvisi) e chiudi con la domanda «Applico il piano?». Lo applichi solo dopo la sua risposta.",
+                },
+              };
+            }
             const t0s = Date.now();
             // «Ok procedi» subito dopo aver visto il piano della stessa commessa: niente secondo Sì.
             const giaConfermata = tc.function.name === "applica_piano_cantiere" && eViaLibera(testoDellaRisposta) &&
               await pianoGiaMostrato(supabase, { company_id: msg.company_id, wa_number_id: msg.wa_number_id, from_phone: msg.from_phone }, argsSilvio);
             const { risultato, proposta } = await eseguiStrumentoSilvio(ponte, tc.function.name, argsSilvio, { giaConfermata });
+            if (risultato.ok) strumentiDelTurno.add(tc.function.name);
             if (proposta) proposteDelGiro.push(proposta);
             if (sbloccatiOra.includes(tc.function.name) && risultato.ok) confermaDopo = null;
             await logToolCall(supabase, {

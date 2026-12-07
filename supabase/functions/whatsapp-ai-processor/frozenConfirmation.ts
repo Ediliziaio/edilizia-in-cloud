@@ -162,12 +162,12 @@ export function confirmationPreview(action: string, args: Record<string, unknown
   }
   if (action === "applica_piano_cantiere") {
     // 07/12/2026: prima usciva «applica piano cantiere / commessa codice: …».
-    const commessa = String(args.commessa_codice ?? siteName ?? "la commessa");
-    return [`Applico il piano a ${commessa}:`,
+    const codice = typeof args.commessa_codice === "string" && args.commessa_codice.trim() ? args.commessa_codice.trim() : siteName;
+    return [codice ? `Applico il piano alla commessa ${codice}:` : "Applico il piano alla commessa:",
       "• date nuove sulle fasi non ancora finite (e sulle loro sottofasi)",
       "• assegno le persone proposte alle fasi",
       "• sposto la fine lavori se il cantiere finisce dopo",
-      ...(args.data_fine ? [`Fine richiesta: ${String(args.data_fine)}`] : []),
+      ...(args.data_fine ? [`Fine lavori richiesta: ${/^\d{4}-\d{2}-\d{2}$/.test(String(args.data_fine)) ? String(args.data_fine).split("-").reverse().join("/") : String(args.data_fine)}`] : []),
       "", "Confermi?"].join("\n");
   }
   const coda = [...(siteName ? [`${action === "assegna_fattura" ? "Commessa" : "Cantiere"}: ${siteName}`] : []), ...descrizioneAllegato(media)];

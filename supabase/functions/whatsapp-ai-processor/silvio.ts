@@ -21,6 +21,7 @@ import {
   type ToolDomain,
 } from "../_shared/silvioTools.ts";
 import { executeToolWithRouting } from "../_shared/silvioToolExecution.ts";
+import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
 import { frozenConfirmationValid, canonicalJson } from "./frozenConfirmation.ts";
 import type { ConfermaAttesa } from "../_shared/botOperativoConferme.ts";
 import { usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
@@ -119,6 +120,35 @@ export async function apriPonteSilvio(
   return ponte;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * La commessa nel campo giusto (07/12/2026): il modello passava «ORD-2026-001» come
+ * order_id → execution_failed e un giro sprecato. Un codice nel campo dell'id va in
+ * commessa_codice se lo strumento lo prevede. Per applicare il piano si aggiunge
+ * anche il codice letto dal gestionale, perché la conferma lo mostri.
+ */
+export async function commessaNelCampoGiusto(
+  ponte: Pick<PonteSilvio, "ctx">,
+  nome: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const proprieta = (SILVIO_TOOLS[nome]?.schema as { function?: { parameters?: { properties?: Record<string, unknown> } } } | undefined)
+    ?.function?.parameters?.properties ?? {};
+  if (!("commessa_codice" in proprieta)) return args;
+  const id = typeof args.order_id === "string" ? args.order_id.trim() : "";
+  if (id && !UUID.test(id)) {
+    const { order_id: _scartato, ...resto } = args;
+    return { ...resto, commessa_codice: typeof args.commessa_codice === "string" && args.commessa_codice.trim() ? args.commessa_codice : id };
+  }
+  if (nome === "applica_piano_cantiere" && id && !args.commessa_codice) {
+    const { data } = await ponte.ctx.supabase.from("orders").select("order_code")
+      .eq("id", id).eq("company_id", ponte.ctx.companyId).maybeSingle();
+    if (data?.order_code) return { ...args, commessa_codice: data.order_code };
+  }
+  return args;
+}
+
 /** Esegue uno strumento di Silvio e lo traduce nel formato dei risultati del bot. */
 export async function eseguiStrumentoSilvio(
   ponte: PonteSilvio,
@@ -128,6 +158,7 @@ export async function eseguiStrumentoSilvio(
 ): Promise<{ risultato: ToolResult; proposta: PropostaDelGiro | null }> {
   // giaConfermata: l'utente ha appena visto l'anteprima di QUESTA azione e ha detto
   // di procedere (vedi pianoGiaMostrato): niente seconda conferma. Non vale per le rosse.
+  args = await commessaNelCampoGiusto(ponte, nome, args);
   const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
   if (nome === "carica_strumenti" && r.success) {
     for (const d of dominiPerAree(args.aree)) ponte.domini.add(d);
