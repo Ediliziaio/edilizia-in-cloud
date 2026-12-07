@@ -129,12 +129,31 @@ RESET ROLE;
 UPDATE public.staff_permissions SET can_manage_payments=true WHERE user_id='af300000-0000-4000-a000-000000000011' AND company_id='af300000-0000-4000-a000-000000000001';
 -- Simulate the following HTTP request after changing this synthetic entitlement.
 SELECT set_config('permessi.a'||replace('af300000-0000-4000-a000-000000000011','-','')||'_can_manage_payments','',true);
+-- Owner-side evidence for the actor, reported only if the callback fails.
+DO $source_payment_evidence$
+DECLARE c constant uuid:='af300000-0000-4000-a000-000000000001';i public.invoices;a uuid:=auth.uid();
+BEGIN
+ SELECT * INTO i FROM public.invoices WHERE id='af300000-0000-4000-a000-000000000030';
+ PERFORM set_config('eic.billing_callback_evidence',jsonb_build_object(
+  'billing1',public.authorization_billing_context()->c::text->'can_view_billing.1',
+  'history_source',public.authorization_billing_history_source(c,'invoice',i.id),
+  'invoice_history_source',private.authorization_billing_invoice_history_source(c,i),
+  'ancestor_view',private.commercial_ancestor_allowed(a,c,to_jsonb(i),'view'),
+  'ancestor_values',private.commercial_ancestor_allowed(a,c,to_jsonb(i),'view_values'),
+  'member',private.commercial_member(a,c),
+  'invoice_lines',(SELECT count(*) FROM public.invoice_lines WHERE invoice_id=i.id),
+  'puo_incassare',public.puo_incassare_fatture(c),
+  'manage_payments',public.has_permission_for_company(a,'can_manage_payments',c))::text,true);
+EXCEPTION WHEN OTHERS THEN PERFORM set_config('eic.billing_callback_evidence','evidence failed: '||SQLERRM,true);
+END $source_payment_evidence$;
 SET LOCAL ROLE authenticated;
 DO $source_payment_callback$
 DECLARE r jsonb;
 BEGIN
  r:=public.registra_incasso_importato_idempotente('af300000-0000-4000-a000-000000000001','af300000-0000-4000-a000-000000000030','af300000-0000-4000-a000-000000000032',10,'2026-01-04','cash');
  IF r->>'esito'<>'registrato' THEN RAISE EXCEPTION 'Source-authorized imported payment callback denied by billing mutations';END IF;
+EXCEPTION WHEN insufficient_privilege THEN
+ RAISE EXCEPTION '% evidence=%',SQLERRM,current_setting('eic.billing_callback_evidence',true) USING ERRCODE='42501';
 END $source_payment_callback$;
 RESET ROLE;
 ROLLBACK TO deny_operations;
