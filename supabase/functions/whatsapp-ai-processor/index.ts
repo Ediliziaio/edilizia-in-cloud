@@ -57,6 +57,7 @@ import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
 import { adessoPerIlPrompt, formatoWhatsApp, prossimiGiorniPerIlPrompt } from "../_shared/formatoWhatsApp.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { serveLeggereIDati } from "./datiObbligatori.ts";
+import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -1390,7 +1391,8 @@ Deno.serve(async (req) => {
 
     const messages: ChatMessage[] = [
       ...whatsappPromptContext(stablePrompt, currentContext),
-      ...historyFormatted,
+      // Solo la parte di chat ancora aperta (07/12/2026, vedi cronologiaUtile).
+      ...(statoSessione.conferma ? historyFormatted : cronologiaUtile(historyFormatted, testoDellaRisposta)),
       { role: "user", content: userContent },
     ];
 
