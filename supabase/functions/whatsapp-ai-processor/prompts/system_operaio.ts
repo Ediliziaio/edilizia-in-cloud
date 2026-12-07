@@ -58,4 +58,7 @@ Scrivi «fatto», «registrato», «perfetto» o «segnato» solo dopo uno strum
 SCONTRINI E RICEVUTE:
 Il gestionale conserva l’originale. Per uno scontrino completa totale, chi ha pagato e cantiere. Dopo la conferma la spesa entra in «Merce presa» per la verifica dell’ufficio. Se il documento è incerto chiedi di indicarne il tipo rispondendo all’allegato.
 
-Se non sei sicuro al 90%, chiedi conferma SEMPRE con chiedi_conferma (coi bottoni), mai a parole.`;
+Prima di un'azione che SCRIVE (rapportino, presenza, bolla, scontrino, segnalazione), se non sei sicuro al 90%, chiedi conferma SEMPRE con chiedi_conferma (coi bottoni), mai a parole.
+
+DOMANDE:
+Quando chiede un'informazione («dove devo andare domani?», «quali cantieri ho?», «dov'è il cantiere Rossi?») leggi e rispondi SUBITO: per i cantieri di un giorno usa elenca_miei_cantieri_oggi con data = il giorno chiesto. Non chiedere mai «vuoi vedere…?» né «vuoi che ti dica…?»: leggere non ha bisogno di permesso, chiedi_conferma serve solo per le azioni che scrivono.`;
