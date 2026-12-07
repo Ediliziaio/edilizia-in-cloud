@@ -72094,5 +72094,6 @@ const dizionario: Dizionario = {
   "manca il magazzino": "lipsește depozitul",
   "nessuna riga confermabile senza scegliere": "niciun rând confirmabil fără alegere",
   "niente da confermare": "nimic de confirmat",
+  "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} identice cu alt rând nou: după ce acela e confirmat, apasă din nou «Selectează tot și propune».",
 };
 export default dizionario;

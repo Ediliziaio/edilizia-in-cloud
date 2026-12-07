@@ -71764,5 +71764,6 @@ const dizionario: Dizionario = {
   "manca il magazzino": "المخزن ناقص",
   "nessuna riga confermabile senza scegliere": "حتى سطر ما يتأكد بلا اختيار",
   "niente da confermare": "والو باش يتأكد",
+  "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} بحال سطر جديد آخر: ملي يتأكد، ضغط عاوتاني «ختار كلشي واقترح».",
 };
 export default dizionario;

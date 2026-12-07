@@ -17,7 +17,10 @@
  *   quello. Se la riga ha un codice e l'articolo trovato per nome ne ha un altro, non è lui;
  * - nessun articolo: «nuovo articolo dalla bolla», come oggi col tasto «Crea nuovi articoli»;
  * - articolo trovato ma unità diversa, o articolo senza unità: niente proposta, decide la persona
- *   (la funzione del database rifiuterebbe, e un articolo nuovo sarebbe un doppione).
+ *   (la funzione del database rifiuterebbe, e un articolo nuovo sarebbe un doppione);
+ * - due righe nuove uguali (stesso luogo, nome, codice e unità): «nuovo» solo la prima. La seconda
+ *   aspetta: confermata la prima, l'articolo esiste e la proposta la manda lì. Altrimenti in magazzino
+ *   nascerebbero due articoli uguali (misurato il 07/12: 15 righe, 8 doppioni su un'azienda sola).
  */
 import { articoloCerto } from "@/lib/ddt/importBolle";
 
@@ -68,7 +71,7 @@ export interface ArticoloProponibile {
   warehouse_id?: string | null;
 }
 
-export type MotivoProposta = "servizio" | "bancale" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo";
+export type MotivoProposta = "servizio" | "bancale" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo" | "nuovo_ripetuto";
 
 export interface Proposta {
   articolo?: string;
@@ -88,6 +91,7 @@ export function propostaConferma(p: {
   articoliStock: ReadonlyArray<ArticoloProponibile>;
 }): Record<string, Proposta> {
   const out: Record<string, Proposta> = {};
+  const nuovi = new Set<string>();
   for (const r of p.righe) {
     if (r.purchase_order_item_id || r.order_item_id || r.stock_item_id) continue;
     const nonMerce = rigaNonMerce(r.descrizione);
@@ -103,7 +107,12 @@ export function propostaConferma(p: {
     const articolo = trovato ? candidati.find((a) => a.id === trovato.id) ?? null : null;
     const codice = pulito(r.codice_articolo);
     const stessoCodice = !codice || codice === pulito(articolo?.codice) || codice === pulito(articolo?.barcode);
-    if (!articolo || !stessoCodice) { out[r.id] = { articolo: "__nuovo__", motivo: "nuovo" }; continue; }
+    if (!articolo || !stessoCodice) {
+      const chiave = [dest, luogo ?? "", pulito(r.descrizione), codice, unitaConfronto(r.unita_misura)].join("|");
+      out[r.id] = nuovi.has(chiave) ? { motivo: "nuovo_ripetuto" } : { articolo: "__nuovo__", motivo: "nuovo" };
+      nuovi.add(chiave);
+      continue;
+    }
     if (!articolo.unita_misura) { out[r.id] = { motivo: "unita_articolo" }; continue; }
     if (unitaConfronto(articolo.unita_misura) !== unitaConfronto(r.unita_misura)) {
       out[r.id] = { motivo: "unita_diversa" };
@@ -116,7 +125,7 @@ export function propostaConferma(p: {
 
 /** Il riepilogo da mostrare sopra il tasto: quante abbinate, nuove, servizi, da guardare. */
 export function riepilogoProposta(proposte: Record<string, Proposta>): {
-  abbinate: number; nuove: number; servizi: number; daGuardare: number;
+  abbinate: number; nuove: number; servizi: number; daGuardare: number; ripetute: number;
 } {
   const v = Object.values(proposte);
   return {
@@ -124,5 +133,6 @@ export function riepilogoProposta(proposte: Record<string, Proposta>): {
     nuove: v.filter((x) => x.motivo === "nuovo").length,
     servizi: v.filter((x) => x.motivo === "servizio" || x.motivo === "bancale").length,
     daGuardare: v.filter((x) => x.motivo === "unita_diversa" || x.motivo === "unita_articolo").length,
+    ripetute: v.filter((x) => x.motivo === "nuovo_ripetuto").length,
   };
 }

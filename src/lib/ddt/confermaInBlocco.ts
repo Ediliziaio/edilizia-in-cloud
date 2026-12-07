@@ -52,7 +52,7 @@ export interface RigaInvio {
 export interface PianoBolla {
   bolla: BollaDaConfermare;
   invio: RigaInvio[];
-  saltate: { riga_id: string; descrizione: string; motivo: string }[];
+  saltate: { riga_id: string; descrizione: string; motivo: string; ripeti?: boolean }[];
   /** La bolla intera non entra: perché. */
   ferma?: string;
   conteggi: { esistenti: number; nuovi: number; servizi: number };
@@ -61,6 +61,7 @@ export interface PianoBolla {
 const SALTO: Record<string, string> = {
   unita_diversa: "unità diversa dall'articolo trovato",
   unita_articolo: "l'articolo trovato non ha unità",
+  nuovo_ripetuto: "uguale a un'altra riga nuova: entra al giro dopo",
 };
 
 /** Che cosa si confermerebbe per una bolla. Non scrive niente. */
@@ -113,7 +114,10 @@ export function pianoBolla(p: {
     else if (x?.articolo === "__nuovo__") { nuovo = true; conteggi.nuovi++; }
     else if (x?.articolo) { articolo = x.articolo; conteggi.esistenti++; }
     else {
-      saltate.push({ riga_id: r.id, descrizione: r.descrizione, motivo: SALTO[x?.motivo ?? ""] ?? "da scegliere a mano" });
+      saltate.push({
+        riga_id: r.id, descrizione: r.descrizione, motivo: SALTO[x?.motivo ?? ""] ?? "da scegliere a mano",
+        ...(x?.motivo === "nuovo_ripetuto" ? { ripeti: true } : {}),
+      });
       continue;
     }
     invio.push({
@@ -177,7 +181,13 @@ export async function preparaPiani(bolle: ReadonlyArray<BollaDaConfermare>, db: 
 
 export interface EsitoBolla { ddt_id: string; numero: string | null; righe: number; errore?: string }
 
-/** Conferma i piani uno alla volta. Non lancia: ogni bolla ha il suo esito. */
+/**
+ * Conferma i piani uno alla volta. Non lancia: ogni bolla ha il suo esito.
+ *
+ * Prima di ogni bolla la proposta si ricalcola sui dati di quel momento: l'articolo che la bolla
+ * precedente ha appena creato c'è, e la riga uguale ci va sopra invece di crearne un secondo. Le righe
+ * nuove ripetute nella stessa bolla entrano al giro successivo, sulla stessa bolla (al massimo 4 giri).
+ */
 export async function confermaPiani(
   piani: ReadonlyArray<PianoBolla>,
   db: Db = documentiDb,
@@ -186,13 +196,23 @@ export async function confermaPiani(
   const daFare = piani.filter((p) => p.invio.length);
   const esiti: EsitoBolla[] = [];
   for (const [i, p] of daFare.entries()) {
-    const { error } = await db.rpc("ddt_conferma_consegna", { p_id: crypto.randomUUID(), p_ddt: p.bolla.id, p_righe: p.invio });
-    esiti.push({
-      ddt_id: p.bolla.id,
-      numero: p.bolla.numero_ddt,
-      righe: error ? 0 : p.invio.length,
-      ...(error ? { errore: (error as { message?: string }).message ?? "errore sconosciuto" } : {}),
-    });
+    let righe = 0;
+    let errore: string | undefined;
+    for (let giro = 0; giro < 4; giro++) {
+      let piano: PianoBolla | undefined;
+      try {
+        [piano] = await preparaPiani([p.bolla], db);
+      } catch (e) {
+        errore = e instanceof Error ? e.message : "lettura non riuscita";
+        break;
+      }
+      if (!piano?.invio.length) break;
+      const { error } = await db.rpc("ddt_conferma_consegna", { p_id: crypto.randomUUID(), p_ddt: p.bolla.id, p_righe: piano.invio });
+      if (error) { errore = (error as { message?: string }).message ?? "errore sconosciuto"; break; }
+      righe += piano.invio.length;
+      if (!piano.saltate.some((s) => s.ripeti)) break;
+    }
+    esiti.push({ ddt_id: p.bolla.id, numero: p.bolla.numero_ddt, righe, ...(errore ? { errore } : {}) });
     avanzamento?.(i + 1, daFare.length);
   }
   return esiti;

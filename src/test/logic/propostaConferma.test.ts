@@ -69,6 +69,14 @@ describe("propostaConferma", () => {
     expect(proponi([riga("r", "CEMENTO", { codice_articolo: "CEM" })], "magazzino").r).toEqual({ articolo: "ws-cemento", motivo: "articolo" });
   });
 
+  it("due righe nuove uguali: nuovo solo la prima, niente articolo doppio", () => {
+    const p = proponi([riga("a", "Mattone pieno"), riga("b", "MATTONE  PIENO", { unita_misura: "nr" }), riga("c", "Mattone pieno", { unita_misura: "kg" })], "magazzino");
+    expect(p.a).toEqual({ articolo: "__nuovo__", motivo: "nuovo" });
+    expect(p.b).toEqual({ motivo: "nuovo_ripetuto" });
+    expect(p.c).toEqual({ articolo: "__nuovo__", motivo: "nuovo" });
+    expect(riepilogoProposta(p).ripetute).toBe(1);
+  });
+
   it("servizi e bancali senza articolo; righe già legate non si toccano", () => {
     const p = proponi([
       riga("s", "Spese di Trasporto"),
@@ -80,7 +88,7 @@ describe("propostaConferma", () => {
     expect(p.b).toEqual({ tipo: "servizio", motivo: "bancale" });
     expect(p.o).toBeUndefined();
     expect(p.g).toBeUndefined();
-    expect(riepilogoProposta(p)).toEqual({ abbinate: 0, nuove: 0, servizi: 2, daGuardare: 0 });
+    expect(riepilogoProposta(p)).toEqual({ abbinate: 0, nuove: 0, servizi: 2, daGuardare: 0, ripetute: 0 });
   });
 });
 

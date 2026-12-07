@@ -478,6 +478,47 @@ scelta a mano. Quindi L1 non rende il salvataggio più aggressivo: rende la conf
   diversa o mancante. Una `ddt_conferma_consegna` per bolla: se una fallisce, le altre restano.
   Non decide da sola niente (§10.5 resta aperta): è la persona che preme.
 
+**Prove in locale del 07/12/2026** (logica del ramo sui dati veri di Azienda A, scritture provate in
+transazione annullata impersonando il titolare):
+- **La conferma era rotta per tutti dal 30/11.** `ddt_conferma_consegna` chiede a
+  `commercial_rpc_restricted` se l'utente è «ristretto» senza passargli l'azienda; l'id della bolla
+  non era un'entità che il risolutore sapesse ricondurre a un'azienda, e il ramo «senza azienda»
+  risponde «ristretto» a chiunque non sia amministratore di tutte le aziende con regole commerciali
+  (ce n'è una). La chiamata passava così alla versione coi permessi dell'utente, che si ferma
+  sull'INSERT in `ddt_operazioni_consegna`: 42501. Ultima conferma riuscita il 30/11.
+  Correzione: `20290818200000_risoluzione_azienda_bolle` (bolla e riga di bolla risolvono la loro
+  azienda, come le fatture in `20290808110000`). Provata: cantiere, servizio, magazzino (articolo
+  esistente 10 → 30, 4 nuovi, 5 movimenti) e utente di un'altra azienda respinto.
+  **Applicata in produzione il 07/12/2026** e registro riallineato; verificata subito dopo come
+  titolare, in transazione annullata: risolutore «non ristretto», conferma riuscita.
+  Lo stesso controllo senza azienda c'è in **569 funzioni**: da censire a parte.
+- **Articoli doppi.** In magazzino «crea articolo» inserisce sempre: due bolle (o due righe) con lo
+  stesso materiale nuovo creavano due articoli (15 righe, 8 doppioni su Azienda A). Ora la proposta
+  segna «nuovo» solo la prima riga uguale, e la conferma in blocco ricalcola la proposta prima di
+  ogni bolla: sui dati veri 292 articoli creati invece di 394, nessun doppione in magazzino.
+- Le 186 bolle per il cantiere di Azienda A vanno su commesse senza alcun materiale: quasi tutte le
+  righe diventano materiali nuovi della commessa, ed è giusto così.
+- **Batteria di 20 casi** (stessa transazione annullata, risolutore corretto): tutti come atteso.
+  | Caso | Esito |
+  |---|---|
+  | utente di un'altra azienda | respinto 42501 |
+  | titolare, cantiere, 3 materiali nuovi | 3 materiali in commessa |
+  | stesso invio ripetuto (stesso id operazione) | «già registrata», niente doppio |
+  | stesso id, contenuto diverso | respinto 42501 |
+  | nuovo id su righe già confermate | 409 «la consegna è cambiata» |
+  | materiale + servizio sul cantiere | 1 materiale in commessa, servizio registrato senza articolo |
+  | riga mandata a un'altra commessa della stessa azienda | accettata (si può dividere una bolla) |
+  | magazzino 5 di 20, poi 15 di 15 | giacenza 10 → 30 |
+  | residuo atteso vecchio (20 invece di 15) | 409 |
+  | 1 oltre la bolla | respinto |
+  | mq su articolo a pezzi | chiede di confermare l'unità |
+  | materiale nuovo su due bolle, la seconda sull'articolo creato dalla prima | 1 articolo, 33 + 15 = 48 |
+  | riga senza abbinamento su bolla con ordine | chiede di abbinarla all'OdA |
+  | riga di un'altra bolla | respinto 42501 |
+  | utente col solo permesso magazzino, su magazzino e su cantiere | accettato in entrambi |
+  Da decidere: chi ha solo «Magazzino» oggi può confermare anche verso il cantiere (crea materiali
+  in commessa). Coerente con «chi riceve la merce la smista», ma è una scelta.
+
 **Resta per L1:**
 - decisione §10.1 sull'arretrato (confermarlo in blocco o chiuderlo senza giacenza);
 - *verifica dal vivo* dopo la pubblicazione: righe da confermare per azienda, prima e dopo.

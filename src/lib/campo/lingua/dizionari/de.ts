@@ -71766,5 +71766,6 @@ const dizionario: Dizionario = {
   "manca il magazzino": "Lager fehlt",
   "nessuna riga confermabile senza scegliere": "keine Zeile ohne Auswahl bestätigbar",
   "niente da confermare": "nichts zu bestätigen",
+  "{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».": "{n} gleich wie eine andere neue Zeile: ist diese bestätigt, erneut «Alle auswählen und vorschlagen» drücken.",
 };
 export default dizionario;

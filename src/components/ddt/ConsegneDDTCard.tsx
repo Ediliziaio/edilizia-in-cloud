@@ -450,6 +450,11 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                 {" "}{t("{n} da guardare: l’unità non coincide con l’articolo trovato.", { n: proposta.daGuardare })}
               </span>
             )}
+            {proposta.ripetute > 0 && (
+              <span className="text-amber-700">
+                {" "}{t("{n} uguali a un’altra riga nuova: confermata quella, ripremi «Seleziona tutte e proponi».", { n: proposta.ripetute })}
+              </span>
+            )}
           </p>
         )}
       </CardHeader>
