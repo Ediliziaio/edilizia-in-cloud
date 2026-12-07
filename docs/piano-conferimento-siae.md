@@ -179,13 +179,74 @@ licenze non dichiarate nei manifesti.
 
 ---
 
-## Blocco E — Visibilità e trasferimento (quando il resto è pronto)
+## Blocco E — Visibilità e trasferimento
 
-Nell'ordine: repository privato → organizzazione della S.r.l. → trasferimento
-del repository → rifare i collegamenti di Cloudflare Pages e Supabase, che
-seguono l'URL e vanno riautorizzati. Il trasferimento rompe i riferimenti
-esistenti: va fatto in una finestra in cui un deploy mancato non fa danno, e
-subito dopo si verifica che un push su `main` pubblichi ancora.
+### Misurato il 07/12/2026: rendere privato il repository costa circa 1.400 $ al mese
+
+Su un repository **pubblico** GitHub Actions è gratis e illimitato. Su uno
+**privato** si paga a minuto, con 2.000 minuti al mese inclusi nel piano Free.
+Il CI di questo progetto consuma molto più di così:
+
+| Misura | Valore |
+|---|---:|
+| Minuti di job per esecuzione completa del CI (media su 15 esecuzioni) | **87** |
+| Esecuzioni di `ci.yml` negli ultimi 30 giorni | **2.130** |
+| Minuti al mese | **~185.000** |
+| Inclusi nel piano Free | 2.000 |
+| Eccedenza a 0,008 $/minuto (Linux) | **~1.460 $/mese** |
+
+Una singola esecuzione completa sono 21 job e 103 minuti: nove installazioni a
+lockfile bloccato, i gruppi di test critici, la ricostruzione offline del
+database. È un CI che vale quel che costa — è il motivo per cui i guasti si
+vedono prima della produzione — ma a repository privato quel costo diventa
+visibile in fattura.
+
+**Quindi «rendere privato» non è un interruttore: è una scelta fra tre.**
+
+1. **Pagare.** ~1.400–1.500 $/mese di eccedenza Actions, da mettere a bilancio.
+   Nessun lavoro tecnico.
+2. **Runner proprio.** Un self-hosted runner (il Mac mini di sviluppo, o una
+   macchina dedicata) non consuma minuti GitHub nemmeno su repository privati:
+   si paga la macchina e la corrente. Richiede di registrare il runner, mettere
+   `runs-on: self-hosted` nei workflow e accettare che il CI dipenda da una
+   macchina accesa. **È la strada che rende il privato praticamente gratuito**, e
+   ha senso anche per la velocità, dato che la cache resta locale.
+3. **Ridurre il CI.** 2.130 esecuzioni in un mese sono circa 70 al giorno: molte
+   sono push ravvicinati sullo stesso ramo. Con la cancellazione automatica
+   delle esecuzioni superate e i gruppi pesanti solo sulla PR (non a ogni push),
+   il conto scende molto — ma si perde la rete di sicurezza su ogni push.
+
+La scelta è di chi paga. Finché non è fatta, **il repository resta pubblico** e
+questa è l'unica voce aperta del Blocco E.
+
+Verificato intanto che nulla dipende dall'accesso pubblico: zero fork, zero
+osservatori, nessun riferimento a `raw.githubusercontent` di questo repository
+nel codice (i soli presenti puntano ai font di Google), GitHub Pages non in uso.
+Il passaggio a privato non rompe nessuna funzione dell'applicazione.
+
+### Trasferimento alla S.r.l., quando si fa
+
+Nell'ordine, in una finestra in cui un rilascio mancato non fa danno:
+
+1. Creare l'**organizzazione GitHub intestata alla società** — serve il nome
+   esatto dell'ente e un indirizzo di fatturazione; è anche l'occasione per
+   scegliere il piano, che determina i minuti Actions inclusi.
+2. Trasferire `edilizia-in-cloud` all'organizzazione. GitHub mantiene i
+   reindirizzamenti dai vecchi URL, ma **non** le autorizzazioni delle app.
+3. Riautorizzare **Cloudflare Pages** sul nuovo proprietario e verificare che un
+   push su `main` pubblichi ancora: è il punto che si rompe più facilmente.
+4. Rifare il collegamento **Supabase** (controllo delle migrazioni sulle PR).
+5. Ricreare il **ruleset** di protezione di `main`: le protezioni non seguono il
+   trasferimento in modo affidabile. Senza un controllo obbligatorio, l'unione
+   automatica non si accende e le PR passano senza rete.
+6. Aggiornare l'URL del repository nei documenti (`README.md`,
+   `INSTALLATION.md`, questo piano) e nei remote locali delle macchine di
+   sviluppo.
+
+Da sapere: il trasferimento di un repository fra account **non si annulla** con
+un clic, e i commit restano attribuiti agli stessi autori. Nessun dato si perde,
+ma si rifà la configurazione: per questo sta dopo i blocchi che non toccano
+niente.
 
 Nota: nessun segreto in `HEAD` (zero JWT, zero chiavi `sk-`), e l'unico `.env`
 mai committato — 06/02/2026, dal bot — conteneva solo chiavi pubbliche Supabase.
