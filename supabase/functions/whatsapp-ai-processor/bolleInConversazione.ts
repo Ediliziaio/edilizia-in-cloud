@@ -85,12 +85,34 @@ export function descriviCommessa(riga: CommessaAperta) {
   return [riga.client_name || riga.description, riga.indirizzo_lavori, riga.order_code].filter(Boolean).join(" · ");
 }
 
+// Una lettera diversa, in più o in meno, su parole di almeno 5 lettere (via Manzone → Manzoni).
+export function quasiUguali(a: string, b: string) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + (a.length >= b.length ? 1 : 0)) === b.slice(i + (b.length >= a.length ? 1 : 0));
+}
+
+export function conParoleSimili(nome: string, testo: string) {
+  const parole = normalizza(nome).split(" ").filter(p => p && !["di", "del", "della"].includes(p));
+  const paroleRecord = normalizza(testo).split(" ");
+  return parole.length > 0 && parole.every(p => paroleRecord.some(r => quasiUguali(p, r)));
+}
+
 export async function cercaDestinazione(ctx: ToolCtx, hint: string) {
   const commesse = await commesseAperte(ctx);
-  const trova = (c: CommessaAperta) => conParole(hint, [c.client_name, c.description, c.indirizzo_lavori, c.order_code].join(" "));
+  const testoCommessa = (c: CommessaAperta) => [c.client_name, c.description, c.indirizzo_lavori, c.order_code].join(" ");
+  const trova = (c: CommessaAperta) => conParole(hint, testoCommessa(c));
   const trovate = commesse.filter(trova);
   const candidati = trovate.length || ctx.kind === "operaio" ? trovate : (await cercaCommesseUfficio(ctx, hint)).filter(trova);
-  return { candidati, disponibili: commesse };
+  // Nome storpiato da una lettera (07/12/2026, Florin: «ho detto via Manzone, il sistema deve correggere»):
+  // se un solo cantiere aperto corrisponde, si prende quello e la risposta dice la correzione.
+  if (!candidati.length) {
+    const simili = commesse.filter(c => conParoleSimili(hint, testoCommessa(c)));
+    if (simili.length === 1) return { candidati: simili, disponibili: commesse, corretto: hint };
+  }
+  return { candidati, disponibili: commesse, corretto: null as string | null };
 }
 
 function messaggiConDocumento(ctx: ToolCtx) {
@@ -303,6 +325,7 @@ export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
       await requireSiteAccess(ctx, cantiere.id);
       orderId = cantiere.id;
       descrizione = `cantiere ${descriviCommessa(cantiere)}`;
+      if (opzioni && "corretto" in opzioni && opzioni.corretto) descrizione += ` (hai detto «${opzioni.corretto}»: se non è questo, scrivilo all’ufficio)`;
     } else {
       if (scelti.length !== 1 || (!scelta && depositi.length === 51)) return `${etichetta} conservata. Quale magazzino? Scrivi «Magazzino» seguito dal nome del deposito.`;
       warehouseId = scelti[0].id;

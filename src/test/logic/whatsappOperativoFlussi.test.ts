@@ -152,9 +152,17 @@ describe("DDT operativo", () => {
     expect(writes).toHaveBeenCalledWith("ddt_document_jobs", expect.any(Object));
   });
 
-  it("offre il codice di un cantiere accessibile dopo un refuso senza collegare la bolla", async () => {
+  // Decisione di Florin del 07/12/2026: un nome sbagliato di una lettera con un solo cantiere che
+  // corrisponde si corregge da solo, e la risposta dice cosa era stato scritto.
+  it("corregge un refuso di una lettera se un solo cantiere corrisponde, e lo dice", async () => {
+    const { ctx } = ambiente({ whatsapp_messages: [foto], ddt_document_jobs: [{ ...job }] });
+    const risposta = await trattaBollaInConversazione(ctx, { id: "destinazione", tipo: "text", testo: "Cantiere Rosssi", riferimento: "wamid.foto", ddtLetto: false });
+    expect(risposta).toContain("ORD-042");
+    expect(risposta).toContain("hai detto «Rosssi»");
+  });
+  it("un nome che non somiglia a nessun cantiere non collega la bolla e propone i codici", async () => {
     const { ctx, writes } = ambiente({ whatsapp_messages: [foto], ddt_document_jobs: [{ ...job }] });
-    expect(await trattaBollaInConversazione(ctx, { id: "destinazione", tipo: "text", testo: "Cantiere Rosssi", riferimento: "wamid.foto", ddtLetto: false }))
+    expect(await trattaBollaInConversazione(ctx, { id: "destinazione", tipo: "text", testo: "Cantiere Bianchini", riferimento: "wamid.foto", ddtLetto: false }))
       .toContain("Cantiere ORD-042");
     expect(writes).not.toHaveBeenCalled();
   });

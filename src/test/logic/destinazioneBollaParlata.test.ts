@@ -45,6 +45,10 @@ describe("destinazione della bolla detta a voce (07/12/2026, sera)", () => {
     const { leggiDestinazioneBolla } = await import("../../../supabase/functions/whatsapp-ai-processor/bolleInConversazione");
     expect(leggiDestinazioneBolla("mandalo in via manzone questo di di te", false, true)).toMatchObject({ tipo: "luogo", nome: "via manzone" });
     expect(leggiDestinazioneBolla("portala in via Manzoni, questa bolla grazie", false, true)).toMatchObject({ tipo: "luogo", nome: "via Manzoni" });
+    const { conParoleSimili } = await import("../../../supabase/functions/whatsapp-ai-processor/bolleInConversazione");
+    expect(conParoleSimili("via manzone", "Costruzioni Rossi Via Manzoni 8 Roma ORD-2026-001")).toBe(true);
+    expect(conParoleSimili("via verdi", "Costruzioni Rossi Via Manzoni 8")).toBe(false);
+    expect(conParoleSimili("via rosa", "Via Rossi 3")).toBe(false);
     expect(leggiDestinazioneBolla("questa bolla è per via Manzoni", false, true)).toMatchObject({ tipo: "luogo", nome: "via Manzoni" });
   });
 });
