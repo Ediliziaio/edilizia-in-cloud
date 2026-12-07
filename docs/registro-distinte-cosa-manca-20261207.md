@@ -51,9 +51,11 @@ lista di idee: ogni voce dice cosa c'è già nel codice e cosa esattamente non c
 > «RiBa ai fornitori» la riga «Passata: addebitata?» dice ora «Uscita nella
 > distinta Ri.Ba. del 30/11/2026» e porta lì; nel dettaglio di una scadenza il
 > movimento abbinato, se è una distinta, ha il suo collegamento al registro.
-> La logica è provata contro il database vero; **la migrazione non è ancora
-> applicata** — `apply_migration` è stata rifiutata in questa sessione — quindi
-> finché non lo è, i due collegamenti semplicemente non compaiono.
+> **Applicata il 07/12/2026** e riallineata nel registro (`20290819110000`).
+> Provata in produzione: il titolare e la segreteria di Impresa Vulcano
+> risalgono dalle rate alla distinta del 30/11 (45.774,09 €) e riconoscono il
+> movimento del 30/09 come distinta da 83 Ri.Ba.; un utente di un'altra azienda
+> riceve `{}`, e `anon` non ha l'EXECUTE. Le due guardie restano vuote.
 >
 > Resta fuori la colonna «Distinta» nell'elenco dello scadenzario: le rate
 > fornitori non sono righe di `scadenze` (`scadenzario_fonti` è `SETOF
