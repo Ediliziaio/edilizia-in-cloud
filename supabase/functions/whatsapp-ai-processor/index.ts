@@ -1438,7 +1438,28 @@ Deno.serve(async (req) => {
         `Non dire che non lo trovi. Per un rapportino, una bolla o una foto usa chiedi_conferma con cantiere_hint «${fuoriSquadra.titolo}»: il Sì lo aggiunge alla squadra e avvisa l'ufficio. ` +
         `Se chiede solo di essere aggiunto, chiedi_conferma con azione aggiungimi_al_cantiere e cantiere_id ${fuoriSquadra.id}.`
       : "";
-    const currentContext = notaFuoriSquadra.trimStart() + (notaFuoriSquadra ? "\n\n" : "") + `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
+    // Materiale preso a rapportino già inviato (07/12/2026): il modello non lo sapeva, chiedeva di nuovo
+    // le ore e scriveva «annoto» senza annotare niente. Gli diciamo noi quale rapportino c'è già.
+    const parlaDiMaterialePreso = /\b(?:pres[oai]|prelevat[oai]|ritirat[oai]|prendo|abbiamo preso)\b/i.test(testoOperativo) &&
+      /\b(?:magazzin\w*|scatol\w*|sacch\w*|metri|pezzi|rotol\w*|secchi\w*|tubi|viti|\d+)\b/i.test(testoOperativo);
+    let notaMateriale = "";
+    if (identity.kind === "operaio" && toolCtx.user_id && !statoSessione.conferma && ["text", "audio"].includes(msg.message_type) &&
+      parlaDiMaterialePreso && nomiBot.has("aggiungi_attivita_rapportino")) {
+      const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+      const { data: giaInviati } = await supabase.from("campo_rapportini")
+        .select("order_id, stato, orders(order_code, client_name)")
+        .eq("company_id", msg.company_id).eq("user_id", toolCtx.user_id).eq("data_lavoro", oggi)
+        .in("stato", ["inviato", "approvato"]).limit(5);
+      const righe = ((giaInviati ?? []) as unknown as Array<{ order_id: string; orders: { order_code?: string; client_name?: string } | null }>)
+        .map((r) => `${r.orders?.order_code ?? "cantiere"}${r.orders?.client_name ? ` · ${r.orders.client_name}` : ""} (order_id ${r.order_id})`);
+      if (righe.length) {
+        notaMateriale = `\n\n[RAPPORTINO DI OGGI GIÀ INVIATO] ${righe.join("; ")}. Per il materiale preso usa subito chiedi_conferma con ` +
+          "azione aggiungi_attivita_rapportino, order_id del cantiere giusto e il materiale in materiali_usati (descrizione, quantita, unita_misura). " +
+          "Non chiedere le ore e non scrivere «annoto» prima del Sì. Se il cantiere non è chiaro tra quelli elencati, chiedi quale.";
+      }
+    }
+    const note = (notaFuoriSquadra + notaMateriale).trimStart();
+    const currentContext = note + (note ? "\n\n" : "") + `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
       (istruzioni ? `\n\n${istruzioni}` : "") +
       (ponte ? `\n\n${ponte.promptExtra()}` : "") +
       (piano.approfondito
