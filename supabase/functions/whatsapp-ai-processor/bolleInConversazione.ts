@@ -108,6 +108,29 @@ export async function riprendiOriginaleBolla(ctx: ToolCtx, fotoId?: string | nul
 }
 
 /**
+ * La bolla dell'ultima domanda del bot (07/12/2026): a «La merce è arrivata qui? 1. Assegna qui
+ * 2. Magazzino» l'operaio ha risposto col vocale «questa bolla è per via Manzoni», senza citare la
+ * foto, e il bot non lo collegava alla bolla («Non ce l'ho fatta»). Se l'ultimo messaggio del bot,
+ * negli ultimi 30 minuti, è la scelta della destinazione di una bolla, la risposta riguarda quella.
+ * Restituisce il wa_message_id della foto, come una citazione.
+ */
+export async function bollaDellUltimaDomanda(ctx: ToolCtx): Promise<string | null> {
+  const { data: ultima } = await ctx.supabase.from("whatsapp_messages").select("metadata")
+    .eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId).eq("to_phone", ctx.phone)
+    .eq("direction", "outbound").gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const opzioni = (ultima?.metadata as { opzioni_locale?: Array<{ id?: unknown }> } | null)?.opzioni_locale;
+  const fotoId = Array.isArray(opzioni) ? opzioni.map(o => String(o?.id ?? "").split(":"))
+    .find(p => (p[0] === "ddt" || p[0] === "ddt-invio") && /^[0-9a-f-]{36}$/i.test(p[2] ?? ""))?.[2] : undefined;
+  if (!fotoId) return null;
+  const { data } = await ctx.supabase.from("whatsapp_messages").select("wa_message_id")
+    .eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId).eq("from_phone", ctx.phone)
+    .eq("direction", "inbound").in("message_type", TIPI_DOCUMENTO).eq("id", fotoId).maybeSingle();
+  const id = (data as { wa_message_id?: unknown } | null)?.wa_message_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
  * L'ultimo allegato rimasto «da smistare» (07/12/2026): al «È una bolla, uno scontrino o una foto
  * di cantiere?» quasi tutti rispondono scrivendo e basta, senza citare la foto. Vale solo l'ultimo
  * allegato arrivato negli ultimi 30 minuti, e solo se è ancora da smistare.

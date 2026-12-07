@@ -74,7 +74,7 @@ import { SITE_HEALTH_TOOL, siteHealthPreflight, siteHealthDirectAnswer } from ".
 import { MediaWhatsAppNonDisponibile } from "./metaMedia.ts";
 import { resolveIdentity } from "./identity.ts";
 import { aggiungiPaginaBolla, paginaDiBolla } from "./pagineBolla.ts";
-import { leggiDestinazioneBolla, riprendiOriginaleBolla, trattaBollaInConversazione, ultimoAllegatoDaSmistare, type DomandaDestinazioneBolla } from "./bolleInConversazione.ts";
+import { bollaDellUltimaDomanda, leggiDestinazioneBolla, riprendiOriginaleBolla, trattaBollaInConversazione, ultimoAllegatoDaSmistare, type DomandaDestinazioneBolla } from "./bolleInConversazione.ts";
 import { propostaDestinazioneBolla, rispostaDestinazioneBolla } from "./sceltaDestinazioneBolla.ts";
 import { correggiOreNelRiepilogo, elencoPersoneRapportino, leggiCorrezioneOre, rispostaPersonaRapportino } from "./sceltaPersonaRapportino.ts";
 import { linguaItaliana, traduciVocaleInItaliano } from "./traduzioneVocale.ts";
@@ -784,7 +784,9 @@ Deno.serve(async (req) => {
       mediaCorrente,
     };
 
-    const relazione = citazioneRicevuta;
+    // Risposta (scritta o a voce) alla scelta della destinazione di una bolla, senza citare la foto.
+    const relazione = citazioneRicevuta ?? (["text", "audio"].includes(msg.message_type) && !statoSessione.conferma
+      ? await bollaDellUltimaDomanda(toolCtx).catch((): null => null) : null);
     const testoOperativo = msg.message_type === "audio" ? testoDellaRisposta : msg.content_text ?? "";
     const correzioneOre = ["text", "audio"].includes(msg.message_type) ? leggiCorrezioneOre(testoOperativo) : null;
     const pdfQuiDisponibile = nomiBot.has("invia_pdf_preventivo") && !sbloccatiOra.includes("invia_pdf_preventivo");
