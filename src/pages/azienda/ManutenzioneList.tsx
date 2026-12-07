@@ -7,6 +7,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useManutenzioneAuthorization } from "@/hooks/useManutenzioneAuthorization";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
+import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -70,6 +73,13 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
+  const azioniManutenzione = useManutenzioneAuthorization();
+  const azioniTicket = useTicketsAuthorization();
+  const azioniIntervento = useInterventiAuthorization();
+  // «Pianifica» apre un intervento e sposta la scadenza; «Completa» registra
+  // l'esecuzione e sposta la scadenza (20290816081000, 20290816071000).
+  const puoCompletare = azioniManutenzione.programma;
+  const puoPianificare = puoCompletare && azioniTicket.apri && azioniIntervento.programma;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -321,12 +331,12 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
 
   const openImpianto = (id: string) => navigate(`/azienda/manutenzione/impianto/${id}`);
   const pianificaImpianto = (impiantoId: string) => {
-    if (permissions.solaLettura) return;
+    if (permissions.solaLettura || !puoPianificare) return;
     const piano = pianoPerImpianto.get(impiantoId);
     if (piano) pianificaMutation.mutate(piano);
   };
   const completaImpianto = (impiantoId: string) => {
-    if (permissions.solaLettura) return;
+    if (permissions.solaLettura || !puoCompletare) return;
     const piano = pianoPerImpianto.get(impiantoId);
     if (piano) completaMutation.mutate(piano);
   };
@@ -529,6 +539,8 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
                 onCompleta={completaImpianto}
                 busy={busy}
                 solaLettura={permissions.solaLettura}
+                puoPianificare={puoPianificare}
+                puoCompletare={puoCompletare}
               />
             </div>
           )}

@@ -33,6 +33,9 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useManutenzioneAuthorization } from "@/hooks/useManutenzioneAuthorization";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
+import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -48,6 +51,7 @@ interface TicketData {
   assigned_to: string | null;
   impianto_id: string | null;
   indirizzo_intervento: string | null;
+  tipo?: string | null;
   customer?: { first_name: string | null; last_name: string | null } | null;
 }
 
@@ -144,6 +148,12 @@ export default function ChiusuraIntervento() {
   const [statoChiusura, setStatoChiusura] = useState<StatoChiusura>("completato");
   const [firmaDataUrl, setFirmaDataUrl] = useState<string | null>(null);
   const [pianoCompletato, setPianoCompletato] = useState("");
+  // Completato = chiudere (ticket e intervento); «in corso» = modificare il
+  // ticket ed eseguire l'intervento; la visita periodica = programmare la
+  // manutenzione (20290816061000, 071000, 081000).
+  const azioniTicket = useTicketsAuthorization();
+  const azioniIntervento = useInterventiAuthorization();
+  const azioniManutenzione = useManutenzioneAuthorization();
   const rapportinoCreato = useRef<string | null>(null);
   // Se la firma è stata salvata ma l'aggiornamento del ticket fallisce, il
   // nuovo tentativo deve riprendere dalla chiusura senza riscrivere il PDF firmato.
@@ -158,7 +168,7 @@ export default function ChiusuraIntervento() {
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, subject, company_id, customer_id, assigned_to, impianto_id, indirizzo_intervento, customer:profiles!tickets_customer_id_fkey(first_name, last_name)"
+          "id, subject, company_id, customer_id, assigned_to, impianto_id, indirizzo_intervento, tipo, customer:profiles!tickets_customer_id_fkey(first_name, last_name)"
         )
         .eq("id", id)
         .single();
@@ -303,7 +313,7 @@ export default function ChiusuraIntervento() {
         updated_at: new Date().toISOString(),
       }).eq("id", id).eq("company_id", companyId).select("id").single();
       if (ticketError) throw new Error("Rapportino salvato, ma stato dell'intervento non aggiornato. Riprova.");
-      if (statoChiusura === "completato" && pianoCompletato && ticket?.impianto_id) {
+      if (statoChiusura === "completato" && pianoCompletato && azioniManutenzione.programma && ticket?.impianto_id) {
         dataEsecuzione.current ??= new Date().toLocaleDateString("en-CA");
         const { error } = await supabase.rpc("manutenzione_registra_esecuzione", {
           p_piano_id: pianoCompletato, p_impianto_id: ticket.impianto_id,
@@ -332,6 +342,11 @@ export default function ChiusuraIntervento() {
   });
 
   // ── Loading / error states ────────────────────────────────────────────────
+
+  const eIntervento = ["intervento", "emergenza"].includes(ticket?.tipo ?? "");
+  const puoSalvareChiusura = statoChiusura === "completato"
+    ? azioniTicket.chiudi && (!eIntervento || azioniIntervento.chiudi)
+    : azioniTicket.modifica && (!eIntervento || azioniIntervento.esegui);
 
   if (isLoading) {
     return (
@@ -550,7 +565,7 @@ export default function ChiusuraIntervento() {
 
             {ticket?.impianto_id && statoChiusura === "completato" && <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50/50 p-3">
               <Label htmlFor="piano-manutenzione-chiusura">{t("Collega alla visita periodica (facoltativo)")}</Label>
-              {piani.isLoading ? <p className="text-sm text-muted-foreground">{t("Caricamento piani…")}</p> : piani.isError ? <p role="alert" className="text-sm text-amber-700">{t("Piani non disponibili. Puoi registrare la visita dalla manutenzione.")} <button type="button" className="underline" onClick={() => void piani.refetch()}>{t("Riprova")}</button></p> : <select id="piano-manutenzione-chiusura" value={pianoCompletato} onChange={(e) => setPianoCompletato(e.target.value)} className="h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="">{t("Non registrare una visita periodica")}</option>{(piani.data ?? []).map((piano) => <option key={piano.id} value={piano.id}>{piano.titolo}{piano.prossima_scadenza ? ` · ${piano.prossima_scadenza}` : ""}</option>)}</select>}
+              {piani.isLoading ? <p className="text-sm text-muted-foreground">{t("Caricamento piani…")}</p> : piani.isError ? <p role="alert" className="text-sm text-amber-700">{t("Piani non disponibili. Puoi registrare la visita dalla manutenzione.")} <button type="button" className="underline" onClick={() => void piani.refetch()}>{t("Riprova")}</button></p> : <select id="piano-manutenzione-chiusura" value={azioniManutenzione.programma ? pianoCompletato : ""} disabled={!azioniManutenzione.programma} onChange={(e) => setPianoCompletato(e.target.value)} className="h-10 w-full rounded-md border bg-white px-3 text-sm"><option value="">{t("Non registrare una visita periodica")}</option>{(piani.data ?? []).map((piano) => <option key={piano.id} value={piano.id}>{piano.titolo}{piano.prossima_scadenza ? ` · ${piano.prossima_scadenza}` : ""}</option>)}</select>}
               <p className="text-xs text-muted-foreground">{t("Selezionando un piano confermi che la visita è stata eseguita con esito regolare: saranno aggiornati lo storico e la prossima scadenza.")}</p>
             </div>}
 
@@ -602,7 +617,7 @@ export default function ChiusuraIntervento() {
                   </Button>
                   <Button
                     onClick={() => submitMutation.mutate()}
-                    disabled={submitMutation.isPending}
+                    disabled={submitMutation.isPending || !puoSalvareChiusura}
                     className="gap-2 bg-green-600 hover:bg-green-700"
                   >
                     {submitMutation.isPending ? (

@@ -17,6 +17,9 @@ import { Badge } from "@/components/ui/badge";
 import { useTipiImpianto, useTipiIntervento } from "@/lib/manutenzione/tipiManutenzione";
 import { usePrezzoIntervento } from "@/lib/manutenzione/prezzoIntervento";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useManutenzioneAuthorization } from "@/hooks/useManutenzioneAuthorization";
+import { useTicketsAuthorization } from "@/hooks/useTicketsAuthorization";
+import { useInterventiAuthorization } from "@/hooks/useInterventiAuthorization";
 
 const TIPI_IMPIANTO = [
   { value: "caldaia", label: "🔥 Caldaia" },
@@ -71,6 +74,11 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
 
   // Step 2 fields — piano ricorrente
   const [hasPiano, setHasPiano] = useState(false);
+  // Il piano è «creare piano»; il primo intervento è un ticket di tipo intervento.
+  const azioniManutenzione = useManutenzioneAuthorization();
+  const azioniTicket = useTicketsAuthorization();
+  const azioniIntervento = useInterventiAuthorization();
+  const puoCreareIntervento = azioniTicket.apri && azioniIntervento.programma;
   const [titoloManutenzione, setTitoloManutenzione] = useState("Manutenzione ordinaria");
   const [frequenza, setFrequenza] = useState("annuale");
   const [primaManutenzione, setPrimaManutenzione] = useState("");
@@ -78,6 +86,8 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
 
   // Step 2 fields — primo intervento in calendario (una tantum)
   const [programmaPrimo, setProgrammaPrimo] = useState(false);
+  const pianoAttivo = hasPiano && azioniManutenzione.crea;
+  const primoAttivo = programmaPrimo && puoCreareIntervento;
   const [primoData, setPrimoData] = useState("");
   const [primoTecnico, setPrimoTecnico] = useState("__none__");
   const [primoSquadra, setPrimoSquadra] = useState("__none__");
@@ -133,10 +143,10 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
         if (!importoCanone.trim() || Number.isNaN(parseFloat(importoCanone)))
           throw new Error('Inserisci un importo canone valido, oppure deseleziona "Crea contratto di manutenzione".');
       }
-      if (hasPiano && !titoloManutenzione.trim())
+      if (pianoAttivo && !titoloManutenzione.trim())
         throw new Error("Inserisci un titolo per il piano di manutenzione, oppure deseleziona l'opzione.");
 
-      if (programmaPrimo && (!primoData || Number.isNaN(new Date(primoData).getTime())))
+      if (primoAttivo && (!primoData || Number.isNaN(new Date(primoData).getTime())))
         throw new Error("Indica data e ora per programmare il primo intervento.");
 
       // Riprende le fasi già confermate senza ricreare gli oggetti precedenti.
@@ -187,7 +197,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
       }
 
       // 3. Crea piano se richiesto (contratto opzionale)
-      if (hasPiano && !progressRef.current.pianoCreato) {
+      if (pianoAttivo && !progressRef.current.pianoCreato) {
         const { error: pianoErr } = await supabase
           .from("piani_manutenzione")
           .insert({
@@ -206,7 +216,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
       // 4. Programma il primo intervento (una tantum) come vero intervento
       // sull'impianto: assegnato a operaio o squadra, con data e note. Compare
       // in assistenza, nel calendario e nell'app di chi ci va.
-      if (programmaPrimo && !progressRef.current.primoCreato) {
+      if (primoAttivo && !progressRef.current.primoCreato) {
         const etichettaTipo = TIPI_IMPIANTO.find((t) => t.value === tipoImpianto)?.label?.replace(/^[^\p{L}]+/u, "").trim() || tipoImpianto;
         const { error: tErr } = await supabase
           .from("tickets")
@@ -254,7 +264,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
   };
 
   const canNext1 = !!customerId && !!tipoImpianto;
-  const canNext2 = !programmaPrimo || Boolean(primoData) && Number.isFinite(new Date(primoData).getTime());
+  const canNext2 = !primoAttivo || Boolean(primoData) && Number.isFinite(new Date(primoData).getTime());
 
   return (
     <>
@@ -336,10 +346,10 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
           {step === 2 && (
             <>
               <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" checked={hasPiano} onChange={(e) => setHasPiano(e.target.checked)} className="h-4 w-4 rounded" />
+                <input type="checkbox" checked={pianoAttivo} disabled={!azioniManutenzione.crea} onChange={(e) => setHasPiano(e.target.checked)} className="h-4 w-4 rounded" />
                 <span className="font-medium">{tr("Aggiungi piano di manutenzione")}</span>
               </label>
-              {hasPiano && (
+              {pianoAttivo && (
                 <div className="space-y-3 pl-7 max-sm:pl-0">
                   <div className="space-y-1.5">
                     <Label htmlFor={`${fieldId}-titoloManutenzione`}>{tr("Titolo piano")}</Label>
@@ -379,10 +389,10 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
               {/* Primo intervento una tantum: lo fissa in calendario e lo assegna
                   a un operaio o a una squadra, come un'assistenza. */}
               <label className="flex items-center gap-3 cursor-pointer pt-1">
-                <input type="checkbox" checked={programmaPrimo} onChange={(e) => setProgrammaPrimo(e.target.checked)} className="h-4 w-4 rounded" />
+                <input type="checkbox" checked={primoAttivo} disabled={!puoCreareIntervento} onChange={(e) => setProgrammaPrimo(e.target.checked)} className="h-4 w-4 rounded" />
                 <span className="flex items-center gap-1.5 font-medium"><CalendarClock className="h-4 w-4 text-muted-foreground" />{tr("Programma il primo intervento")}</span>
               </label>
-              {programmaPrimo && (
+              {primoAttivo && (
                 <div className="space-y-3 pl-7 max-sm:pl-0">
                   <div className="space-y-1.5">
                     <Label htmlFor={`${fieldId}-primoData`}>{tr("Data e ora *")}</Label>

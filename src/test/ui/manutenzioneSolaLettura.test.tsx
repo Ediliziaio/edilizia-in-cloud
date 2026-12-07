@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 const state = vi.hoisted(() => ({ readOnly: true, canViewCosts: false, canViewOrders: false, canViewBilling: true, data: {} as Record<string, unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-test" }, effectiveCompany: { id: "company-test" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: state.readOnly, canViewCosts: state.canViewCosts, canViewOrders: state.canViewOrders, canViewBilling: state.canViewBilling, onlyAssigned: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: state.readOnly, canViewManutenzione: true, canEditTickets: true, canViewCosts: state.canViewCosts, canViewOrders: state.canViewOrders, canViewBilling: state.canViewBilling, onlyAssigned: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: state.data[String(queryKey[0])] ?? [] as unknown[], isLoading: false, isError: false }), useQueryClient: () => ({ invalidateQueries: vi.fn() }), useMutation: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/components/manutenzione/NuovoImpiantoWizard", () => ({ NuovoImpiantoWizard: (): null => null }));
