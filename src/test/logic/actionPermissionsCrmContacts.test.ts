@@ -279,3 +279,23 @@ it('raw native mutation triggers honor deny even when an existing writer has coa
 
 it('delete7 is finite, checks the real private descendant graph and is atomic for the whole requested set',run(async()=>{await rule(7);await db.exec('SAVEPOINT deletion');await expect(q("SELECT authorization_crm_contacts_delete($1,$2::uuid[])",[C,[PUBLIC,PRIVATE]])).rejects.toMatchObject({code:'42501'});await db.exec('ROLLBACK TO SAVEPOINT deletion;RESET ROLE');expect(await v('SELECT count(*)::int FROM marketing_contacts WHERE id=ANY($1::uuid[])',[[PUBLIC,PRIVATE]])).toBe(2);await as();expect(await v('SELECT authorization_crm_contacts_delete($1,$2::uuid[])',[C,[PUBLIC]])).toBe(1);}));
 it('delete7 cannot detach an existing child that the native user cannot update',run(async()=>{await rule(7);await db.exec('RESET ROLE');await q('INSERT INTO quotes(id,company_id,contact_id)VALUES($1,$2,$3)',[id(30),C,PUBLIC]);await as();await db.exec('SAVEPOINT deletion');await expect(q('SELECT authorization_crm_contacts_delete($1,$2::uuid[])',[C,[PUBLIC]])).rejects.toMatchObject({code:'42501'});await db.exec('ROLLBACK TO SAVEPOINT deletion;RESET ROLE');expect(await v('SELECT contact_id FROM quotes WHERE id=$1',[id(30)])).toBe(PUBLIC);expect(await v('SELECT count(*)::int FROM marketing_contacts WHERE id=$1',[PUBLIC])).toBe(1);}));
+it('import5: native writer imports by default; an explicit deny closes every import gate, other companies untouched',run(async()=>{
+ await db.exec('RESET ROLE');await q('UPDATE staff_permissions SET can_edit_marketing_contacts=true,can_view_marketing_contacts=true WHERE user_id=$1',[USER]);await as();
+ expect(await v("SELECT puo_gestire_importazione($1,'contatti')",[C])).toBe(true);
+ expect(await v('SELECT authorization_crm_import_check($1)',[C])).toBe(true);
+ await rule(5,'deny');
+ expect(await v("SELECT puo_gestire_importazione($1,'contatti')",[C])).toBe(false);
+ expect(await v("SELECT puo_gestire_importazione($1,'opportunita')",[C])).toBe(false);
+ expect(await v('SELECT authorization_crm_import_check($1)',[C])).toBe(false);
+ await as(ADMIN);expect(await v("SELECT puo_gestire_importazione($1,'contatti')",[C])).toBe(true);
+}));
+it('import5: the overlay never widens — allow without the native writer still cannot manage imports',run(async()=>{
+ await db.exec('RESET ROLE');await q("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id='can_view_marketing_contacts.5'");await rule(5);
+ expect(await v("SELECT puo_gestire_importazione($1,'contatti')",[C])).toBe(false);
+ expect(await v('SELECT authorization_crm_import_check($1)',[C])).toBe(true);
+}));
+it('import5: the check is not callable anonymously and needs an identity',run(async()=>{
+ await db.exec('RESET ROLE');await q("SELECT set_config('request.jwt.claim.sub','',true)");await db.exec('SET LOCAL ROLE authenticated');
+ expect(await v('SELECT authorization_crm_import_check($1)',[C])).toBe(false);
+ await db.exec('RESET ROLE;SET LOCAL ROLE anon');await db.exec('SAVEPOINT anon');await expect(q('SELECT authorization_crm_import_check($1)',[C])).rejects.toMatchObject({code:'42501'});await db.exec('ROLLBACK TO SAVEPOINT anon');
+}));

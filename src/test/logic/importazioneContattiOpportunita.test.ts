@@ -5,13 +5,14 @@ import { dentroFascia, fineStimata, prossimoMomentoUtile, type Programmazione } 
 import { csvRigheDaRivedere } from "@/components/shared/import-wizard/scaricaRighe";
 
 /** Un database finto: tiene le tabelle in memoria e registra le chiamate. */
-function dbFinto(esistenti: { id: string; email?: string | null; phone?: string | null; tags?: string[] }[] = [], opzioni: { falliscoInsertDopo?: number } = {}) {
+function dbFinto(esistenti: { id: string; email?: string | null; phone?: string | null; tags?: string[] }[] = [], opzioni: { falliscoInsertDopo?: number; importazioneNegata?: boolean } = {}) {
   const inseriti: Record<string, unknown[][]> = {};
   const aggiornati: Record<string, unknown>[] = [];
   let id = 0;
   let insertContatti = 0;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rpc = vi.fn(async (nome: string, arg: any): Promise<{ data: any; error: null }> => {
+    if (nome === "authorization_crm_import_check") return { data: !opzioni.importazioneNegata, error: null };
     if (nome === "registra_creati_importazione") {
       (inseriti.importazioni_registro_creati ??= []).push((arg.p_ids as string[]).map((id) => ({ registro_id: arg.p_registro, tipo: arg.p_tipo, elemento_id: id })));
       return { data: (arg.p_ids as string[]).length, error: null };
@@ -334,6 +335,30 @@ describe("annullare un'importazione", () => {
       .toBe("Importazione annullata: spostati nel cestino 118 contatti. 2 contatti sono rimasti perché nel frattempo hanno altre opportunità.");
     expect(testoAnnullamento({ contatti: 1, opportunita: 3, tenuti: 0 }))
       .toBe("Importazione annullata: spostati nel cestino 3 opportunità e 1 contatto.");
+  });
+});
+
+describe("permesso «Importare contatti» deciso dal server", () => {
+  it("col diniego non scrive niente, né contatti né opportunità né registro", async () => {
+    const f = dbFinto([], { importazioneNegata: true });
+    const contatti = await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], {});
+    const opportunita = await importaOpportunita({ ...ctx(f.db), pipelineId: "p", stageId: "s" } as never, [{ name: "Affare", email: "a@x.it", value: "10" }], {});
+    expect(contatti.errors).toEqual(["Non hai il permesso di importare contatti: chiedilo a chi gestisce i permessi dell'azienda."]);
+    expect(opportunita.errors).toEqual(contatti.errors);
+    expect(contatti.creati + opportunita.creati).toBe(0);
+    expect(f.inseriti).toEqual({});
+    expect(f.rpc).toHaveBeenCalledWith("authorization_crm_import_check", { _company: "azienda-a" });
+  });
+  it("database più vecchio del codice (funzione assente): decide il resto, come prima", async () => {
+    const f = dbFinto();
+    f.rpc.mockImplementationOnce(async () => ({ data: null, error: { code: "PGRST202", message: "not found" } } as never));
+    expect((await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], {})).creati).toBe(1);
+  });
+  it("un errore diverso non lascia passare", async () => {
+    const f = dbFinto();
+    f.rpc.mockImplementationOnce(async () => ({ data: null, error: { code: "42501", message: "denied" } } as never));
+    expect((await importaContatti(ctx(f.db), [{ email: "nuovo@x.it", first_name: "Nuovo" }], {})).creati).toBe(0);
+    expect(f.inseriti.marketing_contacts).toBeUndefined();
   });
 });
 

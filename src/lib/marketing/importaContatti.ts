@@ -11,7 +11,7 @@ import { normalizeTagList } from "@/lib/marketingTags";
 import { formeTelefono, telefonoInternazionale } from "@/lib/contactUtils";
 import { aLotti, perOgniLotto } from "@/lib/lottiDiId";
 import { creaImportazioneProgrammata, descriviProgrammazione, fineStimata, formatoData } from "@/lib/importazione/programmata";
-import { apriRegistro, segnaCreati } from "@/lib/importazione/registro";
+import { apriRegistro, importazioneConsentita, IMPORTAZIONE_NEGATA, segnaCreati } from "@/lib/importazione/registro";
 import { assegnaATurno, numeroRiga, type AnteprimaImport, type EsitoImportazione, type OpzioniImport, type RigaDaRivedere } from "@/lib/importazione/tipi";
 
 interface Db {
@@ -198,6 +198,8 @@ export async function importaContatti(ctx: ContestoContatti, rows: Record<string
     righeDaRivedere: [...avvisi, ...errori].sort((a, b) => a.riga - b.riga),
     ...extra,
   });
+
+  if (!(await importazioneConsentita(ctx.db, ctx.companyId))) return { ...fine(), errors: [IMPORTAZIONE_NEGATA] };
 
   if (pronti.length === 0) {
     const esito = fine();

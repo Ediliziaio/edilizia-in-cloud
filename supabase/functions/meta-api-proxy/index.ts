@@ -363,6 +363,16 @@ Deno.serve(async (req) => {
 
       case "backfill-leads": {
         const { form_id: bfFormId, mode, since_date } = body;
+        // «Importare contatti» (can_view_marketing_contacts.5): i lead storici
+        // diventano contatti CRM in blocco. Decide il database col token
+        // dell'utente; senza la funzione (DB più vecchio) resta tutto come prima.
+        const { data: importOk, error: importErr } = await supabase.rpc("authorization_crm_import_check", { _company: company_id });
+        if ((importErr && importErr.code !== "PGRST202") || (!importErr && importOk !== true)) {
+          return new Response(JSON.stringify({ error: "Non hai il permesso di importare contatti." }), {
+            status: 403,
+            headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+          });
+        }
         if (!bfFormId) {
           return new Response(JSON.stringify({ error: "form_id required" }), {
             status: 400,

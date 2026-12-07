@@ -17,6 +17,19 @@ interface Db {
 
 export type OggettoImport = "contatti" | "opportunita";
 
+export const IMPORTAZIONE_NEGATA = "Non hai il permesso di importare contatti: chiedilo a chi gestisce i permessi dell'azienda.";
+
+/**
+ * «Importare contatti» (can_view_marketing_contacts.5) deciso dal server prima di
+ * scrivere: false solo con un diniego esplicito. Se la funzione non c'è ancora
+ * (database più vecchio del codice) decide il resto dei controlli, come prima.
+ */
+export async function importazioneConsentita(db: Db, companyId: string): Promise<boolean> {
+  const { data, error } = await db.rpc("authorization_crm_import_check", { _company: companyId });
+  if (error) return error.code === "PGRST202";
+  return data === true;
+}
+
 /** Apre il registro di un'importazione: l'id, o null se non si è potuto. */
 export async function apriRegistro(db: Db, dati: { id?: string; companyId: string; oggetto: OggettoImport; nomeFile?: string; programmata?: boolean }): Promise<string | null> {
   try {

@@ -130,5 +130,7 @@ export async function authorizationCrmContactsDatabase(database?: PGlite) {
   await db.exec(migration("20290816021000_action_permissions_crm_contacts_commands"));
   await db.exec(migration("20290816022000_action_permissions_crm_contacts_atomic_delete"));
   await db.exec(migration("20290816023000_action_permissions_crm_contacts_readers"));
+  await db.exec(migration("20290816024000_action_permissions_crm_contacts_import"));
+  await db.exec(migration("20290816025000_action_permissions_crm_contacts_registration"));
   return db;
 }
