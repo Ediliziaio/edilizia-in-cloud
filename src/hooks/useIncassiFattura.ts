@@ -1,3 +1,4 @@
+import { usePaymentCommandRpc } from "@/hooks/usePaymentCommandRpc";
 import { useInvoiceReceiptHistoryRpc } from "@/hooks/useInvoiceReceiptHistoryRpc";
 import { preparaChiaveIncasso, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -70,6 +71,7 @@ export function useMovimentiBancaPerFattura(documentoId: string | undefined, ena
 /** Annulla un incasso: storna_incasso_atomico. Se veniva da un bonifico, il bonifico torna da abbinare. */
 export function useAnnullaIncasso() {
   const companyId = useEffectiveCompanyId();
+  const rpc: Rpc = usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (movimentoId: string) => {
@@ -95,6 +97,7 @@ export function useAnnullaIncasso() {
  */
 export function useAbbinaBonifico() {
   const companyId = useEffectiveCompanyId();
+  const rpc: Rpc = usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { transactionId: string; documentoId: string; movimentoId?: string | null; punteggio?: number | null; parlante?: boolean; quote?: { ordine_id: string; centesimi: number }[]; importo?: number; richiesta?: string; ritenuta?: number; commissioni?: number; confermato?: boolean }) => {
@@ -173,6 +176,7 @@ export type EsitoAnnulloImportata = { gestionale: "ok" | "problema" | "nessuno";
 
 export function useAnnullaPagamentoImportata() {
   const companyId = useEffectiveCompanyId();
+  const rpc: Rpc = usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (pagamentoId: string): Promise<EsitoAnnulloImportata> => {

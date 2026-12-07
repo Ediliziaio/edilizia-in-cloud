@@ -1,3 +1,4 @@
+import { usePaymentsAuthorization } from "@/hooks/usePaymentsAuthorization";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CreditCard, Landmark, Loader2, Undo2 } from "lucide-react";
@@ -54,6 +55,7 @@ interface Props {
 
 /** La fattura nativa: storico da incassi_fattura, annullo con storna_incasso_atomico. */
 export function IncassiFattura({ doc, pagabile }: Props) {
+  const payments=usePaymentsAuthorization();
   const incassi = useIncassiFattura(doc.id);
   const annulla = useAnnullaIncasso();
   const [pagaAperto, setPagaAperto] = useState(false);
@@ -72,10 +74,11 @@ export function IncassiFattura({ doc, pagabile }: Props) {
         caricamento={incassi.isLoading}
         errore={incassi.isError ? (incassi.error as Error).message : null}
         stato={doc.stato === "pagata" ? "pagata" : doc.stato === "parzialmente_pagata" ? "parziale" : "altro"}
-        puoSegnarePagata={pagabile}
-        puoAbbinare={abbinabile}
+        puoSegnarePagata={pagabile&&(!payments.scoped||payments.receive)}
+        puoAbbinare={abbinabile&&(!payments.scoped||payments.link)}
         onSegnaPagata={() => setPagaAperto(true)}
         onAbbina={() => setAbbinaAperto(true)}
+        puoAnnullare={()=>!payments.scoped||payments.reverseReceipt}
         onAnnulla={(i) => annulla.mutate(i.id)}
         annullaInCorso={annulla.isPending}
       />
@@ -98,6 +101,7 @@ export function IncassiFatturaImportata({
   /** Dal pagato della fattura: 'pagata', 'parziale' o 'altro'. */
   stato: PannelloIncassiProps["stato"];
 }) {
+  const payments=usePaymentsAuthorization();
   const pagamenti = usePagamentiFatturaImportata(invoiceId);
   const annulla = useAnnullaPagamentoImportata();
   return (
@@ -110,7 +114,8 @@ export function IncassiFatturaImportata({
       puoAbbinare={false}
       onSegnaPagata={() => undefined}
       onAbbina={() => undefined}
-      onAnnulla={(i) => annulla.mutate(i.id)}
+      puoAnnullare={()=>!payments.scoped||payments.reverseReceipt}
+        onAnnulla={(i) => annulla.mutate(i.id)}
       annullaInCorso={annulla.isPending}
     />
   );

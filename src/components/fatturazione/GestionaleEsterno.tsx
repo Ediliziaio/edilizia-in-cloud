@@ -1,3 +1,5 @@
+import { usePaymentsAuthorization } from "@/hooks/usePaymentsAuthorization";
+import { paymentCommandRpc,type PaymentCommandScope } from "@/lib/authorization/paymentCommands";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -280,10 +282,11 @@ async function registraIncassoImportata(
   fattura: DocumentoFiscale,
   companyId: string,
   { importo, residuo, data, metodo }: { importo: number; residuo: number; data: string; metodo: string },
+  authorization: PaymentCommandScope,
 ) {
   const { data: sessione, error: erroreSessione } = await supabase.auth.getUser();
   if (erroreSessione || !sessione.user) throw new Error("Sessione non disponibile. Accedi di nuovo.");
-  const richiesta = await preparaIncassoImportato((nome, args) => supabase.rpc(nome as never, args as never) as never,
+  const richiesta = await preparaIncassoImportato((nome, args) => paymentCommandRpc((n,a)=>supabase.rpc(n as never,a as never) as never,{...authorization,companyId},nome,args),
     companyId, fattura.id, sessione.user.id, { importo, data, metodo });
   let writeback: "ok" | "problema" | "error" | "skipped" | "solo_qui" = "skipped";
   let messaggio = "";
@@ -312,6 +315,7 @@ export function SegnaIncassateImportateDialog({ fatture, escluse, companyId, ope
   fatture: DocumentoFiscale[]; escluse: number; companyId: string; open: boolean; onOpenChange: (v: boolean) => void; onFatto: () => void;
 }) {
   const t = useT();
+  const payments = usePaymentsAuthorization();
   const queryClient = useQueryClient();
   const [data, setData] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [metodo, setMetodo] = useState("bank_transfer");
@@ -323,11 +327,12 @@ export function SegnaIncassateImportateDialog({ fatture, escluse, companyId, ope
   const valido = /^\d{4}-\d{2}-\d{2}$/.test(data) && data <= oggi && fatture.length > 0;
 
   const parti = async () => {
+    if (payments.scoped && !payments.receive) return;
     setFatte(0); setFallite([]);
     let nonAllineate = 0;
     const esito = await eseguiInBlocco(fatture, async (f) => {
       const residuo = residuoImportata(f);
-      const r = await registraIncassoImportata(f, companyId, { importo: residuo, residuo, data, metodo });
+      const r = await registraIncassoImportata(f, companyId, { importo: residuo, residuo, data, metodo },payments);
       if (r.writeback === "error" || r.writeback === "problema") nonAllineate += 1;
       r.completa();
     }, setFatte, 3);
@@ -388,6 +393,7 @@ export function SegnaIncassateImportateDialog({ fatture, escluse, companyId, ope
 }
 
 export function SegnaPagataImportataDialog({ fattura, companyId, onClose }: { fattura: DocumentoFiscale | null; companyId: string; onClose: () => void }) {
+  const payments = usePaymentsAuthorization();
   const t = useT();
   const queryClient = useQueryClient();
   const residuo = fattura ? residuoImportata(fattura) : 0;
@@ -408,8 +414,9 @@ export function SegnaPagataImportataDialog({ fattura, companyId, onClose }: { fa
 
   const registra = useMutation({
     mutationFn: async () => {
+      if (payments.scoped && !payments.receive) throw new Error(t("Non hai il permesso di consultare questa sezione."));
       if (!fattura) throw new Error("Nessuna fattura");
-      return registraIncassoImportata(fattura, companyId, { importo: valore, residuo, data, metodo });
+      return registraIncassoImportata(fattura, companyId, { importo: valore, residuo, data, metodo },payments);
     },
     onSuccess: (res) => {
       const cosa = res.saldo ? t("Fattura segnata come pagata") : t("Acconto registrato");
@@ -458,7 +465,7 @@ export function SegnaPagataImportataDialog({ fattura, companyId, onClose }: { fa
         </div>
         <DialogFooter>
           <Button variant="outline" disabled={registra.isPending} onClick={onClose}>{t("Annulla")}</Button>
-          <Button disabled={!valido || registra.isPending} onClick={() => registra.mutate()}>
+          <Button disabled={!valido || registra.isPending || (payments.scoped && !payments.receive)} onClick={() => registra.mutate()}>
             {registra.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             {valore >= residuo - 0.005 ? t("Segna pagata") : t("Registra acconto")}
           </Button>

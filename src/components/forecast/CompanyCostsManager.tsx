@@ -1,3 +1,4 @@
+import { usePaymentCommandRpc } from "@/hooks/usePaymentCommandRpc";
 import { METODI_PAGAMENTO_COSTO } from "@/lib/costi/metodiPagamento";
 import { registerExpensePayment } from "@/lib/orders/expensePayments";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -222,6 +223,7 @@ export default function CompanyCostsManager({
   const [proiezionePrima, proiezioneDopo = ""] = t("La proiezione di cassa (30/60/90 giorni e 13 settimane) vive nel {link}.").split("{link}");
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const paymentRpc=usePaymentCommandRpc(companyId);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   // La modifica segue la visibilità, come le altre aree operative (migration
@@ -594,7 +596,7 @@ export default function CompanyCostsManager({
         // ma se succede meglio fermarsi che corrompere un uuid.
         throw new Error("Gli stipendi non si riconciliano con la banca");
       default:
-        await registerExpensePayment({costId:cost.id,requestId:crypto.randomUUID(),date,method:'bonifico',bankId:txId});
+        await registerExpensePayment({costId:cost.id,requestId:crypto.randomUUID(),date,method:'bonifico',bankId:txId},paymentRpc);
         refreshFinancialQueries(queryClient);
         return;
     }

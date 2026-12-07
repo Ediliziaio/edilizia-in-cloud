@@ -1,0 +1,95 @@
+-- Fresh denials apply to the real native entrypoints before idempotent reads
+-- or writes. All original native modes, owners and ACLs are retained.
+BEGIN;
+SET LOCAL lock_timeout='3s';
+DO $entrypoints$
+DECLARE spec record;target regprocedure;body text;definition text;acl aclitem[];owner oid;mode boolean;prefix text;found_entry boolean;targets regprocedure[];clone_name text;clone_sql text;call record;activity_expr text;
+BEGIN
+ FOR spec IN SELECT * FROM(VALUES
+ ('public.registra_incasso_singolo_idempotente(uuid,uuid,uuid,numeric,text,date,text,text)',ARRAY['bbfe23a53c02919d1fdcb976ce6cc285'],'1','p_company','fiscal','p_doc',false),
+ ('public.registra_incasso_quote_commesse(uuid,uuid,uuid,numeric,text,date,text,text,jsonb)',ARRAY['3b49fd08ca4c5e5a9c59ddd405150f0c'],'1','p_company','fiscal','p_doc',false),
+ ('private.fattura_incasso_idempotente_interno(uuid,uuid,uuid,numeric,text,date,text,text,jsonb)',ARRAY['0df64279669c335e9217341680842e09'],'1','p_company','fiscal','p_doc',false),
+ ('private.registra_incasso_base_interna(uuid,uuid,numeric,text,date,text,text)',ARRAY['83c7df65b33086fe05a8963cf36615d0'],'1','p_company_id','fiscal','p_documento_id',false),
+ ('public.registra_incasso_importato_idempotente(uuid,uuid,uuid,numeric,date,text)',ARRAY['245ffb777727402b82407a1518841ad7'],'1','p_company','invoice','p_invoice',false),
+ ('private.incasso_importato_ricevuta(uuid,uuid,uuid,jsonb,uuid,boolean)',ARRAY['b1271923722472eed703a73604e6f70f'],'1','p_company','invoice','p_invoice',false),
+ ('private.storna_incasso_base_interna(uuid,uuid)',ARRAY['1726803903bcdecded458dd4a1e6776c'],'3','p_company_id','native_receipt','p_movimento_id',false),
+ ('private.incasso_prima_nota_attesta(uuid,uuid,uuid)',ARRAY['bf0d74c3a33be5f106ba5dbd27d52992'],'1','(SELECT company_id FROM public.invoice_payments WHERE id=p_payment)','imported_receipt','p_payment',false),
+ ('private.storna_incasso_ledger(uuid,uuid)',ARRAY['3c3d225f3128d5c89b90de452bd97bbe'],'3','p_company_id','native_receipt','p_movimento_id',false),
+ ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',ARRAY['9845a637f1057986d97b4b6d9b274a9d'],'2','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
+ ('private.registra_pagamento_costo_con_conto_autorizzato(uuid,uuid,numeric,date,text,text,uuid,uuid)',ARRAY['c521cccfbe8c9c8d4e8d2d0de518f858'],'2','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
+ ('private.storna_pagamenti_costo_autorizzato(uuid,date)',ARRAY['149eebd3a00fb8a9d192781e05812957'],'4','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
+ ('public.annulla_pagamento_importata(uuid)',ARRAY['9e34041fe25c4a8b04fe18bed74f83af','03950dbbfe2323e6c7ab9578d92570f9'],'3','(SELECT company_id FROM public.invoice_payments WHERE id=p_payment_id)','imported_receipt','p_payment_id',true),
+ ('public.registra_bonifico_parlante(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)',ARRAY['2b51bc32ca9bad5c621356bb210a282e'],'1','p_company','fiscal','p_documento',true)
+ )x(signature,hashes,activity,company_expr,source_kind,source_expr,wrapped) LOOP
+  found_entry:=false;
+  IF spec.wrapped THEN SELECT array_agg(funzione) INTO targets FROM private.fattura_rpc_implementazioni(spec.signature::regprocedure);
+  ELSE targets:=ARRAY[spec.signature::regprocedure];END IF;
+  FOREACH target IN ARRAY targets LOOP
+   SELECT prosrc,proacl,proowner,prosecdef INTO body,acl,owner,mode FROM pg_proc WHERE oid=target;
+   IF md5(body)<>ALL(spec.hashes) THEN RAISE EXCEPTION 'Payment native drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
+   activity_expr:=CASE WHEN spec.signature='public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)' THEN 'CASE WHEN p_banca IS NOT NULL THEN ''can_manage_payments.5'' ELSE ''can_manage_payments.2'' END' ELSE quote_literal('can_manage_payments.'||spec.activity) END;
+   prefix:=format(E'\n PERFORM public.authorization_payments_write_check(%s,%s);\n IF auth.uid() IS NOT NULL AND coalesce((public.authorization_payments_context()->(%s)::text->(%s)->>''granted'')::boolean,false) AND public.authorization_payments_source(%s,%L,%s) IS NOT TRUE THEN RAISE EXCEPTION ''Payment source unavailable'' USING ERRCODE=''42501'';END IF;\n',spec.company_expr,activity_expr,spec.company_expr,activity_expr,spec.company_expr,spec.source_kind,spec.source_expr);
+   definition:=regexp_replace(pg_get_functiondef(target),'\m(begin)\M','\1'||prefix,'i');
+   IF definition=pg_get_functiondef(target) THEN RAISE EXCEPTION 'Payment native entry missing' USING ERRCODE='55000';END IF;
+   EXECUTE definition;
+   IF(SELECT proacl FROM pg_proc WHERE oid=target) IS DISTINCT FROM acl OR(SELECT proowner FROM pg_proc WHERE oid=target)<>owner OR(SELECT prosecdef FROM pg_proc WHERE oid=target)<>mode THEN RAISE EXCEPTION 'Payment original privileges changed' USING ERRCODE='55000';END IF;
+   -- Copy only these fingerprinted finite business implementations.
+   clone_name:=CASE split_part(spec.signature,'(',1)
+    WHEN 'public.registra_incasso_singolo_idempotente' THEN 'authorization_payments_receive_native'
+    WHEN 'public.registra_incasso_quote_commesse' THEN 'authorization_payments_receive_allocations_native'
+    WHEN 'private.fattura_incasso_idempotente_interno' THEN 'authorization_payments_receive_inner_native'
+    WHEN 'private.registra_incasso_base_interna' THEN 'authorization_payments_receive_base_native'
+    WHEN 'private.storna_incasso_base_interna' THEN 'authorization_payments_reverse_base_native'
+    WHEN 'private.incasso_prima_nota_attesta' THEN 'authorization_payments_imported_attest_native'
+    WHEN 'public.registra_incasso_importato_idempotente' THEN 'authorization_payments_receive_imported_native'
+    WHEN 'private.incasso_importato_ricevuta' THEN 'authorization_payments_imported_receipt_native'
+    WHEN 'private.storna_incasso_ledger' THEN 'authorization_payments_reverse_native'
+    WHEN 'public.registra_pagamento_costo' THEN 'authorization_payments_spend_native'
+    WHEN 'private.registra_pagamento_costo_con_conto_autorizzato' THEN 'authorization_payments_spend_account_native'
+    WHEN 'private.storna_pagamenti_costo_autorizzato' THEN 'authorization_payments_reverse_spend_native'
+    WHEN 'public.annulla_pagamento_importata' THEN CASE WHEN NOT mode THEN 'authorization_payments_reverse_imported_native' END
+    WHEN 'public.registra_bonifico_parlante' THEN CASE WHEN NOT mode THEN 'authorization_payments_receive_withholding_native' END END;
+   IF clone_name IS NOT NULL THEN
+    clone_sql:=regexp_replace(pg_get_functiondef(target),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.'||clone_name);
+    clone_sql:=regexp_replace(clone_sql,'public[.]puo_incassare_fatture[(]([^)]*)[)]','public.authorization_payments_effective(\1,''can_manage_payments.'||spec.activity||''')','g');
+    IF spec.activity IN('2','4') THEN
+     clone_sql:=replace(clone_sql,'private.puo_gestire_pagamenti_costi(c.company_id,true)','public.authorization_payments_effective(c.company_id,''can_manage_payments.'||spec.activity||''')');
+    END IF;
+    FOR call IN SELECT * FROM(VALUES
+     ('private.fattura_incasso_idempotente_interno(','private.authorization_payments_receive_inner_native('),
+     ('private.registra_incasso_base_interna(','private.authorization_payments_receive_base_native('),
+     ('private.storna_incasso_base_interna(','private.authorization_payments_reverse_base_native('),
+     ('private.incasso_importato_ricevuta(','private.authorization_payments_imported_receipt_native('),
+     ('private.incasso_prima_nota_attesta(','private.authorization_payments_imported_attest_native('),
+     ('public.registra_incasso_singolo_idempotente(','private.authorization_payments_receive_native('),
+     ('private.fattura_ledger_registra(','private.authorization_payments_ledger_record_native('),
+     ('public.scadenze_documento_storna(','private.authorization_payments_due_reverse_native('),
+     ('public.documento_stornato_totale(','private.authorization_ledger_credit_native(')
+    )v(old_call,new_call) LOOP clone_sql:=replace(clone_sql,call.old_call,call.new_call);END LOOP;
+    clone_sql:=replace(clone_sql,'private.incasso_importato_blocca_fattura(','private.authorization_payments_imported_lock_'||spec.activity||'(');
+    clone_sql:=regexp_replace(clone_sql,'private[.]fattura_incasso_ambito_legacy[(]([^;]*)[)];','private.authorization_payments_legacy_source(\1,''can_manage_payments.'||spec.activity||''');','g');
+    IF clone_name='authorization_payments_reverse_imported_native' THEN
+     IF cardinality(string_to_array(clone_sql,'FOR UPDATE OF ip;'))<>2 THEN RAISE EXCEPTION 'Imported reversal row lock drift' USING ERRCODE='55000';END IF;
+     clone_sql:=replace(clone_sql,'PERFORM private.authorization_payments_imported_lock_3(v_company,v_invoice);','PERFORM private.authorization_payments_imported_lock_3(v_company,v_invoice);PERFORM private.authorization_payments_imported_payment_lock(v_company,v_invoice,p_payment_id);');
+     clone_sql:=replace(clone_sql,'FOR UPDATE OF ip;',';');
+    END IF;
+    IF clone_name='authorization_payments_spend_native' THEN
+     -- Native account payments already use an owner-only finite writer. The
+     -- bank variant needs the same callback authority: source/bank visibility
+     -- is checked by the non-bypass facade before this private body runs.
+     -- Money effects distinguish a new expense2 from existing evidence5.
+     clone_sql:=replace(clone_sql,E' LANGUAGE plpgsql\n',E' LANGUAGE plpgsql\n SECURITY DEFINER\n');
+     IF cardinality(string_to_array(clone_sql,'select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;'))<>2 THEN RAISE EXCEPTION 'Cost bank row lock drift' USING ERRCODE='55000';END IF;
+     clone_sql:=replace(clone_sql,'select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;',E'select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;\n  IF public.authorization_payments_source(c.company_id,''cost'',c.id)IS NOT TRUE OR public.authorization_payments_source(c.company_id,''bank'',p_banca)IS NOT TRUE THEN RAISE EXCEPTION ''Bank source unavailable'' USING ERRCODE=''42501'';END IF;');
+    END IF;
+    EXECUTE clone_sql;
+    EXECUTE format('ALTER FUNCTION private.%I(%s)OWNER TO %I',clone_name,pg_get_function_identity_arguments(target),pg_get_userbyid(owner));
+    EXECUTE format('REVOKE ALL ON FUNCTION private.%I(%s)FROM PUBLIC,anon,authenticated,service_role',clone_name,pg_get_function_identity_arguments(target));
+    EXECUTE format('GRANT EXECUTE ON FUNCTION private.%I(%s)TO eic_payments_executor',clone_name,pg_get_function_identity_arguments(target));
+   END IF;
+   found_entry:=true;
+  END LOOP;
+  IF NOT found_entry THEN RAISE EXCEPTION 'Payment native unavailable:%',spec.signature USING ERRCODE='55000';END IF;
+ END LOOP;
+END $entrypoints$;
+COMMIT;

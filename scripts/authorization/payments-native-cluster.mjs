@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+/** Payment commands in an isolated synthetic PostgreSQL17 cluster. */
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const mode = process.argv[2] || "context";
+const testFile={context:"actionPermissionsPayments.test.ts",effects:"actionPermissionsPaymentsEffects.test.ts",commands:"actionPermissionsPaymentsCommands.test.ts"}[mode];
+if(!testFile)throw Error("Choose context for the isolated payment tests.");
+const directory = mkdtempSync(join(tmpdir(), "eic-payments-"));
+const binaries = process.env.EIC_QA_PG_BIN || "/opt/homebrew/opt/postgresql@17/bin";
+const port = "6557";
+const run = (bin, args, extra = {}) => {
+  const result = spawnSync(bin, args, { encoding: "utf8", timeout: 90_000, env: process.env, ...extra });
+  if (result.status !== 0) throw Error(`${bin}: ${result.error?.message || result.stderr || result.stdout}`);
+  return result;
+};
+let started = false;
+try {
+  run(join(binaries, "initdb"), ["-D", join(directory, "data"), "-U", "postgres", "--no-locale", "-E", "UTF8", "--auth-local=trust", "--auth-host=trust","--set=dynamic_shared_memory_type=mmap","--set=shared_memory_type=mmap"]);
+  run(join(binaries, "pg_ctl"), ["-D", join(directory, "data"), "-l", join(directory, "server.log"), "-o", `-h 127.0.0.1 -p ${port} -k ${directory}`, "-w", "start"]);
+  started = true;
+  const result = run(process.execPath, [join(root, "node_modules/vitest/vitest.mjs"), "run",
+    `src/test/logic/${testFile}`,
+    "--maxWorkers=1", "--config", join(root, "scripts/authorization/payments.vitest.config.mjs"),
+    "--configLoader=native", "--cache=false"], {
+    cwd: root, env: { ...process.env, EIC_AUTH_LOCAL_TEST: "1", ["EIC_AUTH_LEDGER_GROUPS_PG"]: "1", EIC_AUTH_LEDGER_PG_PORT: port },
+  });
+  process.stdout.write(result.stdout);
+  process.stderr.write(result.stderr);
+} catch (error) {
+  try { process.stderr.write(readFileSync(join(directory, "server.log"), "utf8")); } catch {}
+  throw error;
+} finally {
+  if (started) run(join(binaries, "pg_ctl"), ["-D", join(directory, "data"), "-m", "fast", "-w", "stop"]);
+}

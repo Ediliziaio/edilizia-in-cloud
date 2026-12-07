@@ -1,3 +1,5 @@
+import { usePaymentsAuthorization } from "@/hooks/usePaymentsAuthorization";
+import { usePaymentCommandRpc } from "@/hooks/usePaymentCommandRpc";
 /**
  * «Come faccio a togliere il pagamento? Ricordo che c'era un tasto ma non lo trovo più»
  * (26/11/2026, Impresa Vulcano).
@@ -16,7 +18,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Undo2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -27,7 +28,8 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function TogliPagamentoCosto({ pagamentoId, versione, importo, data }: {
+export function TogliPagamentoCosto({ pagamentoId, versione, importo, data, companyId }: {
+  companyId?:string;
   pagamentoId: string;
   /** `prima_nota_entries.updated_at`, come l'ha letto il pannello. */
   versione: string;
@@ -35,14 +37,13 @@ export function TogliPagamentoCosto({ pagamentoId, versione, importo, data }: {
   data: string;
 }) {
   const t = useT();
+  const payments=usePaymentsAuthorization();const paymentRpc=usePaymentCommandRpc(companyId);
   const qc = useQueryClient();
   const [conferma, setConferma] = useState(false);
 
   const togli = useMutation({
     mutationFn: async () => {
-      const { data: esito, error } = await (supabase.rpc.bind(supabase) as unknown as (
-        f: string, a: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { message: string } | null }>)("pagamento_costo_annulla", {
+      const { data: esito, error } = await paymentRpc("pagamento_costo_annulla", {
         p_movimento: pagamentoId, p_versione: versione,
       });
       if (error) throw new Error(error.message);
@@ -62,7 +63,7 @@ export function TogliPagamentoCosto({ pagamentoId, versione, importo, data }: {
 
   return <>
     <Button size="sm" variant="ghost" className="h-auto px-1.5 py-1 text-xs text-muted-foreground hover:text-destructive"
-      onClick={() => setConferma(true)}>
+      disabled={payments.scoped&&!payments.reverseSpend} onClick={() => setConferma(true)}>
       <Undo2 className="h-3.5 w-3.5 sm:mr-1" aria-hidden="true" />
       <span className="sr-only sm:not-sr-only">{t("Togli")}</span>
     </Button>

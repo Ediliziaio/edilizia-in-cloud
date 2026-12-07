@@ -1,3 +1,4 @@
+import { usePaymentsAuthorization } from "@/hooks/usePaymentsAuthorization";
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
@@ -273,6 +274,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   // appartengono: finché non lo sanno, la commessa non sa quanto ha incassato.
   const { effectiveCompany, user } = useAuth();
   const permissions=usePermissions();
+  const payments=usePaymentsAuthorization();
   const billing=useBillingAuthorization(true);
   const allowedFiscal=(cap:"create"|"edit"|"credit"|"remove"|"export",doc:DocumentoFiscale)=>!billing.scoped||doc.tipo==="ddt"||billing[cap];
   const [collegaTarget,setCollegaTarget]=useState<DocumentoFiscale|null>(null);
@@ -778,7 +780,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                   <Link to="/azienda/documenti/report"><BarChart3 className="mr-2 h-4 w-4" />{tr("Report fiscali")}</Link>
                 </DropdownMenuItem>
                 {/* Abbinare scrive su fatture e rate: lo fa chi ha «Pagamenti» (regola del database). */}
-                {!isCommercialistaMode && effectiveCompany?.id && permissions.canManagePayments && !permissions.solaLettura && (
+                {!isCommercialistaMode && effectiveCompany?.id && (payments.scoped?payments.receive:permissions.canManagePayments) && !permissions.solaLettura && (
                   <DropdownMenuItem onSelect={() => setAbbinaAperto(true)}><Link2 className="mr-2 h-4 w-4" />{tr("Abbina alle commesse")}</DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild>
@@ -1194,7 +1196,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                       </TableCell>
 
                       {elencoEmesse ? <CelleEmesse doc={doc} colonne={sceltaColonne.colonne} apri={() => apriDocumento(doc)} conto={<ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === doc.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} />}
-                      incassa={permissions.canManagePayments && (isDocumentoPagabile(doc)||importataPagabile(doc)) ? ()=>{if(doc.origine==="importata")setIncassoImportata(doc);else setPayTarget(doc);} : undefined}
+                      incassa={(payments.scoped?payments.receive:permissions.canManagePayments) && (isDocumentoPagabile(doc)||importataPagabile(doc)) ? ()=>{if(doc.origine==="importata")setIncassoImportata(doc);else setPayTarget(doc);} : undefined}
                       collega={permissions.canViewBilling && !["bozza","annullata","stornata"].includes(doc.stato) && doc.totale_da_pagare>0 ? ()=>setCollegaTarget(doc):undefined} /> : <>
                       {/* Tipo (solo cestino) */}
                       {showColTipo && (
