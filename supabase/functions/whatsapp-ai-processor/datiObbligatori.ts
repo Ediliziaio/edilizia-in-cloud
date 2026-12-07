@@ -14,11 +14,15 @@ const CODICE = /\b(?=[a-z0-9-]*\d)[a-z]{2,6}(?:-[a-z0-9]{1,6}){1,3}\b/i;
 const COMMESSA = new RegExp(`\\b(?:cantier[ei]|commess[ae]|lavori|fas[ei]|sottofas[ei]|cronoprogramma|piano)\\b|${CODICE.source}`, "i");
 const DOMANDA_SUI_DATI = /\b(?:piano|pianific\w*|finir\w*|stato|a che punto|come (?:va|vanno|siamo)|ritard\w*|fas[ei]|chi (?:c['’]?[eè]|lavora|ci lavora)|quando|scadenz\w*|margin\w*|avanzament\w*|date?|assegnat\w*)\b/i;
 const AZIONE = /\b(?:procedi|procediamo|applica(?:lo|la|li)?|esegui|confermo il piano|vai pure)\b/i;
+// Richiesta di fare qualcosa (07/12/2026): «Crea un'attività per Giulia» ripetuto
+// dopo un primo tentativo è stato risposto a memoria dalla chat, senza strumenti,
+// con uffici inventati. Chi chiede un'azione deve passare da uno strumento.
+const RICHIESTA_AZIONE = /^(?:(?:ok|ciao|per favore|allora)[\s,.!]+)*(?:crea|creami|fammi|assegna|registra|segna|apri|aggiungi|manda|mandami|invia|inviami|prepara|preparami|sposta|metti|programma|ricordami)\b/i;
 
 export function serveLeggereIDati(testo: string | null | undefined): boolean {
   const t = String(testo ?? "").trim();
   if (!t) return false;
   // «ok procedi», «applicalo»: c'è da fare qualcosa, quindi serve uno strumento.
-  if (AZIONE.test(t)) return true;
+  if (AZIONE.test(t) || RICHIESTA_AZIONE.test(t)) return true;
   return COMMESSA.test(t) && DOMANDA_SUI_DATI.test(t);
 }

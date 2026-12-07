@@ -54,10 +54,11 @@ import {
   vietatiPer,
 } from "../_shared/agenteOperativoConfig.ts";
 import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
-import { adessoPerIlPrompt, formatoWhatsApp } from "../_shared/formatoWhatsApp.ts";
+import { adessoPerIlPrompt, formatoWhatsApp, prossimiGiorniPerIlPrompt } from "../_shared/formatoWhatsApp.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { serveLeggereIDati } from "./datiObbligatori.ts";
-import { eViaLibera, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
+import { cronologiaUtile } from "./cronologiaUtile.ts";
+import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
 import { sanitizeAnswer } from "../_shared/structuredOutput.ts";
@@ -708,8 +709,8 @@ Deno.serve(async (req) => {
     // una proposta di Silvio in attesa di Sì (va eseguita).
     const apriSilvio = piano.usaSilvio || !!statoSessione.conferma?.proposta_id;
 
-    const preparaPonte = (): Promise<PonteSilvio | null> => {
-      if (!apriSilvio || identity.solaLettura || identity.kind === "unknown" || !usaStrumentiSilvio(identity.kind) ||
+    const preparaPonte = (forza = false): Promise<PonteSilvio | null> => {
+      if ((!apriSilvio && !forza) || identity.solaLettura || identity.kind === "unknown" || !usaStrumentiSilvio(identity.kind) ||
           !identity.user_id || !identity.ruolo_silvio) return Promise.resolve(null);
       return apriPonteSilvio(supabase, {
         companyId: msg.company_id,
@@ -733,6 +734,24 @@ Deno.serve(async (req) => {
       const testo = await chiudiPropostaDaChat(supabase, ponte, statoSessione.conferma.proposta_id, userJustConfirmed, statoSessione.conferma);
       await sendReply(msg, formatoWhatsApp(testo));
       return termina("processed");
+    }
+    // «Ok procedi» o «sì» subito dopo un piano del cantiere: si applica senza
+    // modello (07/12/2026, vedi pianoDaApplicareSubito).
+    if (!statoSessione.conferma && msg.message_type === "text" && eViaLiberaBreve(testoDellaRisposta)) {
+      const argsPiano = await pianoDaApplicareSubito(supabase, msg);
+      const ponteDiretto = argsPiano ? (ponte ?? await preparaPonte(true)) : null;
+      if (argsPiano && ponteDiretto) {
+        const inizioPiano = Date.now();
+        const { risultato } = await eseguiStrumentoSilvio(ponteDiretto, "applica_piano_cantiere", argsPiano, { giaConfermata: true });
+        await logToolCall(supabase, { company_id: msg.company_id, wa_message_id: msg.id, tool_name: "applica_piano_cantiere",
+          role_kind: identity.kind, args: argsPiano, result: risultato, duration_ms: Date.now() - inizioPiano, model_used: "via_libera_diretto" });
+        const dati = risultato.ok && isPlainRecord(risultato.data) ? risultato.data : null;
+        const testo = typeof dati?.nota === "string" && dati.nota.trim()
+          ? `✅ ${dati.nota}`
+          : risultato.user_message ?? "Non sono riuscito ad applicare il piano: controlla la commessa nell’app.";
+        await sendReply(msg, formatoWhatsApp(testo));
+        return termina("processed");
+      }
     }
     if (confirmIsNegative && statoSessione.conferma) {
       const annullaSceltaPersona = !!statoSessione.conferma.rapportino?.scelta;
@@ -1363,7 +1382,7 @@ Deno.serve(async (req) => {
     // Keep current time and triage out of the reusable instruction prefix.
     const stablePrompt = `${basePrompt}\n\n${buildOperationalSystemPrompt(operationalSettings)}` + WA_SECURITY_GUARD
       + (ponte ? WHATSAPP_SILVIO_REPLY_STYLE + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES : "");
-    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
+    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
       (istruzioni ? `\n\n${istruzioni}` : "") +
       (ponte ? `\n\n${ponte.promptExtra()}` : "") +
       (piano.approfondito
@@ -1372,7 +1391,8 @@ Deno.serve(async (req) => {
 
     const messages: ChatMessage[] = [
       ...whatsappPromptContext(stablePrompt, currentContext),
-      ...historyFormatted,
+      // Solo la parte di chat ancora aperta (07/12/2026, vedi cronologiaUtile).
+      ...(statoSessione.conferma ? historyFormatted : cronologiaUtile(historyFormatted, testoDellaRisposta)),
       { role: "user", content: userContent },
     ];
 
@@ -1405,6 +1425,7 @@ Deno.serve(async (req) => {
 
     // Con Silvio serve un giro in più: carica_strumenti, poi lo strumento vero.
     const giriMassimi = ponte ? 5 : MAX_ITERATIONS;
+    let rispostaVuotaRiprovata = false;
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1436,14 +1457,23 @@ Deno.serve(async (req) => {
       const assistantMsg = choice.message;
 
       if (!assistantMsg.tool_calls || assistantMsg.tool_calls.length === 0) {
-        finalText = assistantMsg.content ?? STR.shared.generic_error;
+        // Risposta vuota, né testo né strumenti (07/12/2026, operaio su DeepSeek:
+        // «manca il silicone» → «Ho avuto un problema»): si riprova una volta.
+        if (!String(assistantMsg.content ?? "").trim() && !rispostaVuotaRiprovata && iter + 1 < giriMassimi) {
+          rispostaVuotaRiprovata = true;
+          continue;
+        }
+        finalText = String(assistantMsg.content ?? "").trim() ? assistantMsg.content! : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
         break;
       }
 
       // Esegui tool in parallelo
       const results = await Promise.all(
-        assistantMsg.tool_calls.map(async (tc) => {
+        assistantMsg.tool_calls.map(async (tcOriginale) => {
+          // chiedi_conferma con «azione» = uno strumento di Silvio (07/12/2026): quello
+          // chiede già da sé il Sì/No con la proposta, quindi si chiama lui.
+          const tc = confermaVersoSilvio(tcOriginale, ponte?.nomi, nomiBot);
           // Strumento di Silvio (solo ufficio/admin): stesso registro dell'app.
           if (ponte && !nomiBot.has(tc.function.name) && ponte.nomi.has(tc.function.name)) {
             let argsSilvio: Record<string, unknown> = {};

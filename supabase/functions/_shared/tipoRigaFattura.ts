@@ -57,8 +57,9 @@ function normale(s: string | null | undefined): string {
 }
 
 const SCONTO = /\b(sconto|sconti|abbuono|storno|stornato|a dedurre|da dedurre|trattenuta|anticipazione|acconto ricevuto|nota (di )?credito|premio)\b/;
+// «incasso» da solo no: «distanziatore a incasso» è un pezzo; le spese d'incasso hanno «spese».
 const SPESA =
-  /\b(spese|spesa|bollo|bolli|incasso|contributo|contributi|imposta|imposte|oneri|onere|canone|canoni|abbonamento|commissione|commissioni|interessi|diritti|rivalsa|cassa previdenza|enasarco|accisa|accise|fognatura|depurazione|quota fissa|quota energia|quota potenza|assicurativa|assicurazione|polizza)\b/;
+  /\b(spese|spesa|bollo|bolli|contributo|contributi|imposta|imposte|oneri|onere|canone|canoni|abbonamento|commissione|commissioni|interessi|diritti|rivalsa|cassa previdenza|enasarco|accisa|accise|fognatura|depurazione|quota fissa|quota energia|quota potenza|assicurativa|assicurazione|polizza)\b/;
 /** Carburante: solo in testa («Gasolio», «Erogazione»); «Filtro gasolio» è un ricambio. */
 const CARBURANTE = /^(gasolio|benzina|carburante|gpl|adblue|ad blue|erogazione)\b/;
 const CAUZIONE = /^(bancal[ei]|pallet|pedan[ae]|vuot[oi] a rendere|cauzione|cauzioni|cassa a rendere|casse a rendere)\b/;
@@ -96,7 +97,10 @@ export function tipoRigaFattura(r: RigaDaClassificare, citaDdt = false): Classif
   if (prezzo === 0 && totale === 0) return { tipo: "descrittiva", motivo: "importo zero" };
   if (tcp === "SC" || tcp === "PR" || tcp === "AB") return { tipo: "sconto", motivo: `tipo ${tcp} nell'XML` };
   if (totale < 0 || prezzo < 0) return { tipo: "sconto", motivo: "importo negativo" };
-  if (SCONTO.test(d)) return { tipo: "sconto", motivo: "descrizione di sconto o storno" };
+  // «Sale … *sconto particolare del 50%*» è un prodotto in sconto: la parola conta se apre la riga,
+  // o se la riga non ha quantità e unità di una merce.
+  if (SCONTO.test(d) && (!(haQuantita && um) || SCONTO.test(d.split(" ").slice(0, 2).join(" "))))
+    return { tipo: "sconto", motivo: "descrizione di sconto o storno" };
   if (tcp === "AC") return { tipo: "spesa", motivo: "spesa accessoria nell'XML (AC)" };
   if (SPESA.test(d)) return { tipo: "spesa", motivo: "descrizione di spesa" };
   if (CARBURANTE.test(d)) return { tipo: "spesa", motivo: "carburante" };
@@ -104,7 +108,8 @@ export function tipoRigaFattura(r: RigaDaClassificare, citaDdt = false): Classif
   if (PERIODO.test(d)) return { tipo: "spesa", motivo: "canone di un periodo" };
   if (CAUZIONE.test(d) && !CAUZIONE_IN_REALTA_MERCE.test(d)) return { tipo: "cauzione", motivo: "bancale o vuoto a rendere" };
   if (UM_SERVIZIO.has(um)) return { tipo: "servizio", motivo: `unità «${r.unita_misura}»` };
-  if (SERVIZIO.test(d.replace(RIFERIMENTO, " "))) return { tipo: "servizio", motivo: "descrizione di un servizio" };
+  // «Kit di servizio», «kit manutenzione» sono prodotti.
+  if (!/\bkit\b/.test(d) && SERVIZIO.test(d.replace(RIFERIMENTO, " "))) return { tipo: "servizio", motivo: "descrizione di un servizio" };
   if (haQuantita && um) {
     if (citaDdt) return { tipo: "merce", motivo: "quantità e unità, la fattura cita una bolla" };
     if (r.codice_articolo?.trim()) return { tipo: "merce", motivo: "quantità, unità e codice articolo" };

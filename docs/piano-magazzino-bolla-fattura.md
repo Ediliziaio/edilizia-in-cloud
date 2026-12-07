@@ -519,6 +519,21 @@ transazione annullata impersonando il titolare):
   Da decidere: chi ha solo «Magazzino» oggi può confermare anche verso il cantiere (crea materiali
   in commessa). Coerente con «chi riceve la merce la smista», ma è una scelta.
 
+**Seconda giornata di prove (07/12/2026, sera):**
+- *Riga senza quantità*: la proposta di conferma in blocco la saltava in silenzio come «già
+  fatta», e il server l'avrebbe rifiutata. Ora resta fra le saltate con «manca la quantità»
+  (`confermaInBlocco.ts`, test).
+- *Articolo doppio creato dalla conferma*: con «crea articolo», il server inseriva sempre una
+  riga nuova in `warehouse_stock`. Due bolle dello stesso materiale → due articoli; stesso codice
+  con unità diversa → `23505 duplicate key` crudo. Correzione scritta e provata in transazione
+  annullata (migrazione `20290820200000`, **applicata in produzione il 07/12/2026**, riprovata dopo con gli stessi esiti): prima di creare cerca
+  l'articolo per codice (o barcode) nello stesso magazzino con la stessa unità, poi per nome;
+  se il codice è già di un articolo con altra unità o in altro magazzino, lo dice in italiano
+  invece di esplodere. Esiti: 33 + 15 = 48 su un articolo solo; cartongesso stesso codice e
+  nome diverso 427,2 → 580,8; unità diversa → messaggio chiaro.
+- *Test della lettura OCR*: il controllo doppioni senza P.IVA (L0) chiama una rpc che il finto
+  database del test non aveva: 500 invece di 200. Aggiunta al finto database.
+
 **Resta per L1:**
 - decisione §10.1 sull'arretrato (confermarlo in blocco o chiuderlo senza giacenza);
 - *verifica dal vivo* dopo la pubblicazione: righe da confermare per azienda, prima e dopo.
@@ -564,6 +579,9 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
   Misura su 800 fatture vere (5.746 righe, 1.400 senza quantità): merce 35%, merce probabile 6%,
   descrittive 24%, spese 18% (bollette, canoni, carburante, incasso), servizi 7%, sconti 3%,
   cauzioni 0,4%, **da decidere 6%** (ristoranti, prodotti senza unità né bolla, testi liberi).
+  Falsi positivi trovati rileggendo le righe non-merce con unità da materiale, e corretti:
+  «distanziatore a incasso» e «filtro gasolio» (pezzi, non spese), «kit di servizio» (prodotto),
+  «sale … *sconto particolare*» (prodotto in sconto, non uno sconto).
   Resta: le righe «da decidere» al dizionario del fornitore (L3), e l'uso del tipo nella
   ripartizione e nel carico a magazzino (sotto).
 - Interfaccia: la ripartizione mostra, voce per voce, «entra in magazzino» accanto

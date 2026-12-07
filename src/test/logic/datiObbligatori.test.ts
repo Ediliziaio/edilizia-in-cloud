@@ -22,6 +22,12 @@ describe("quando il bot deve usare uno strumento prima di rispondere", () => {
     expect(serveLeggereIDati("ok procedi")).toBe(true);
     expect(serveLeggereIDati("applicalo")).toBe(true);
   });
+  it("richieste di azione passano da uno strumento (Giulia risposta a memoria, 07/12)", () => {
+    expect(serveLeggereIDati("Crea un'attività per Giulia: chiamare il fornitore delle piastrelle per ORD-2026-015, entro venerdì")).toBe(true);
+    expect(serveLeggereIDati("ok, assegna la fattura a Rossi")).toBe(true);
+    expect(serveLeggereIDati("Mandami il PDF del preventivo")).toBe(true);
+    expect(serveLeggereIDati("ho creato io la fattura ieri")).toBe(false);
+  });
   it("saluti e chiacchiere restano liberi", () => {
     expect(serveLeggereIDati("Ciao")).toBe(false);
     expect(serveLeggereIDati("grazie mille")).toBe(false);
