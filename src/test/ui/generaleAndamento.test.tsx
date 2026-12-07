@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   foto: [] as FotografiaPiano[],
   scatta: vi.fn(),
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: (): null => null }));
 vi.mock("@/hooks/useGeneralePiano", () => ({
   useFotografieGenerale: () => ({
@@ -100,4 +101,20 @@ it("senza fotografie non inventa una serie e il filtro senza risultati resta esp
     target: { value: "approvata" },
   });
   expect(screen.getByRole("status")).toHaveTextContent("Nessuna fotografia");
+});
+
+it("le fotografie mensili hanno le colonne a scelta e si ordinano col clic sulla testa", () => {
+  m.foto = [foto("2026-09", "approvata", 300), foto("2026-11", "bozza", 120), foto("2026-10", "approvata", 220)];
+  render(<Andamento generaleId="g" puoModificare={false} />);
+  const tabella = screen.getByRole("table", { name: "Fotografie mensili del piano" });
+  const mesi = () => within(tabella).getAllByRole("rowheader").map((th) => th.querySelector("button")?.textContent?.trim());
+  // Di serie la più recente in cima, come prima.
+  expect(mesi()).toEqual(["nov 2026", "ott 2026", "set 2026"]);
+  const costi = within(tabella).getByRole("button", { name: "Costi registrati" });
+  fireEvent.click(costi);
+  expect(costi.closest("th")).toHaveAttribute("aria-sort", "ascending");
+  expect(mesi()).toEqual(["nov 2026", "ott 2026", "set 2026"]);
+  fireEvent.click(costi);
+  expect(mesi()).toEqual(["set 2026", "ott 2026", "nov 2026"]);
+  expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
 });

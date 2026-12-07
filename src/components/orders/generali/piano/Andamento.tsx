@@ -1,5 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   Camera,
@@ -38,9 +38,27 @@ import {
 import type { FotografiaPiano } from "@/lib/orders/generali/pianoLettura";
 import { asseEuro } from "@/lib/orders/generali/cassaLettura";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
+import { ordinaPer, prossimoOrdinamento, type Ordinamento } from "@/lib/tabelle/ordinamento";
 import "./cassa-andamento.css";
 
 type Metrica = "margine" | "costi" | "capitale";
+/** Il valore con cui si ordina una fotografia. */
+function valoreFoto(f: FotografiaPiano, k: string): number | string | null {
+  switch (k) {
+    case "mese": return f.mese;
+    case "margine_previsto": return f.ricaviPrevisti - f.costiPrevisti;
+    case "margine_stimato": return f.ricaviStima - f.costiStima;
+    case "scostamento": return f.ricaviStima - f.costiStima - f.ricaviPrevisti + f.costiPrevisti;
+    case "costi_registrati": return f.costiReali;
+    case "capitale": return f.capitaleInvestito;
+    default: return null;
+  }
+}
+
 export function Andamento({
   generaleId,
   puoModificare,
@@ -58,6 +76,19 @@ export function Andamento({
   const [periodo, setPeriodo] = useState(0);
   const [stato, setStato] = useState("tutte");
   const [aperta, setAperta] = useState<FotografiaPiano | null>(null);
+  // Le fotografie mensili con colonne a scelta e ordinamento col clic sulla testa (07/12/2026,
+  // richiesta di Florin: «fai lo stesso anche nell'andamento»). Senza ordinamento, la più recente
+  // in cima come prima. Il dettaglio di una fotografia resta un confronto fisso a tre righe.
+  const formaFoto = useMemo<ColonnaTabella[]>(() => [
+    { chiave: "mese", etichetta: t("Mese e versione"), fissa: true, ancorata: "inizio" },
+    { chiave: "margine_previsto", etichetta: t("Margine previsto") },
+    { chiave: "margine_stimato", etichetta: t("Margine stimato") },
+    { chiave: "scostamento", etichetta: t("Scostamento") },
+    { chiave: "costi_registrati", etichetta: t("Costi registrati") },
+    { chiave: "capitale", etichetta: t("Capitale investito") },
+  ], [t]);
+  const colonneFoto = useColonneTabella("andamento_fotografie", formaFoto);
+  const [ordineFoto, setOrdineFoto] = useState<Ordinamento | null>(null);
   const foto = [...(data ?? [])].sort((a, b) => a.mese.localeCompare(b.mese));
   const filtrate = foto.filter(
     (f) => stato === "tutte" || f.versioneStato === stato,
@@ -322,67 +353,63 @@ export function Andamento({
                   </ResponsiveContainer>
                 </div>
               </div>}
-              <div className="generale-panel generale-cash-table">
+              <div className="generale-panel">
+                <div className="flex justify-end px-3 pt-2 max-sm:hidden">
+                  <SceltaColonne colonne={colonneFoto} />
+                </div>
+                <div className="generale-cash-table">
                 <table aria-label={t("Fotografie mensili del piano")}>
                   <thead>
                     <tr>
-                      {[
-                        "Mese e versione",
-                        "Margine previsto",
-                        "Margine stimato",
-                        "Scostamento",
-                        "Costi registrati",
-                        "Capitale investito",
-                      ].map((x) => (
-                        <th key={x}>{t(x)}</th>
+                      {colonneFoto.colonne.map((c) => (
+                        <TestaOrdinabile
+                          key={c.chiave}
+                          chiave={c.chiave}
+                          etichetta={c.etichetta}
+                          destra={c.chiave !== "mese"}
+                          ordinamento={ordineFoto}
+                          onOrdina={(k) => setOrdineFoto((o) => prossimoOrdinamento(o, k))}
+                        />
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {[...visibili].reverse().map((f) => (
-                      <tr key={f.mese}>
-                        <th scope="row">
-                          <button
-                            type="button"
-                            className="generale-legend-link"
-                            aria-label={t("Apri fotografia di {mese}", { mese: nomeMese(f.mese) })}
-                            onClick={() => setAperta(f)}
-                          >
-                            {nomeMese(f.mese)}{" "}
-                            <ArrowUpRight aria-hidden="true" />
-                          </button>
-                          <small className="generale-history-meta">
-                            v{f.versioneNumero ?? "—"} ·{" "}
-                            {f.versioneStato ? t(f.versioneStato) : t("stato non indicato")} ·{" "}
-                            {f.origine === "manuale" ? t("manuale") : t("automatica")}
-                          </small>
-                        </th>
-                        <td>
-                          {euro(f.ricaviPrevisti - f.costiPrevisti)}
-                        </td>
-                        <td>{euro(f.ricaviStima - f.costiStima)}</td>
-                        <td
-                          className={tonoScostamento(
-                            f.ricaviStima -
-                              f.costiStima -
-                              f.ricaviPrevisti +
-                              f.costiPrevisti,
-                            "margine",
-                          )}
-                        >
-                          {euroSegno(
-                            f.ricaviStima -
-                              f.costiStima -
-                              f.ricaviPrevisti +
-                              f.costiPrevisti,
-                          )}
-                        </td>
-                        <td>{euro(f.costiReali)}</td>
-                        <td>{euro(f.capitaleInvestito)}</td>
-                      </tr>
-                    ))}
+                    {ordinaPer([...visibili].reverse(), ordineFoto, (f, k) => valoreFoto(f, k)).map((f) => {
+                      const scarto = valoreFoto(f, "scostamento") as number;
+                      const celle: Record<string, ReactNode> = {
+                        mese: (
+                          <th scope="row">
+                            <button
+                              type="button"
+                              className="generale-legend-link"
+                              aria-label={t("Apri fotografia di {mese}", { mese: nomeMese(f.mese) })}
+                              onClick={() => setAperta(f)}
+                            >
+                              {nomeMese(f.mese)}{" "}
+                              <ArrowUpRight aria-hidden="true" />
+                            </button>
+                            <small className="generale-history-meta">
+                              v{f.versioneNumero ?? "—"} ·{" "}
+                              {f.versioneStato ? t(f.versioneStato) : t("stato non indicato")} ·{" "}
+                              {f.origine === "manuale" ? t("manuale") : t("automatica")}
+                            </small>
+                          </th>
+                        ),
+                        margine_previsto: <td>{euro(f.ricaviPrevisti - f.costiPrevisti)}</td>,
+                        margine_stimato: <td>{euro(f.ricaviStima - f.costiStima)}</td>,
+                        scostamento: <td className={tonoScostamento(scarto, "margine")}>{euroSegno(scarto)}</td>,
+                        costi_registrati: <td>{euro(f.costiReali)}</td>,
+                        capitale: <td>{euro(f.capitaleInvestito)}</td>,
+                      };
+                      return (
+                        <tr key={f.mese}>
+                          {colonneFoto.colonne.map((c) => <Fragment key={c.chiave}>{celle[c.chiave]}</Fragment>)}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
+                </div>
               </div>
               {onInvestitori && (
                 <div className="generale-toolbar generale-history-link">
