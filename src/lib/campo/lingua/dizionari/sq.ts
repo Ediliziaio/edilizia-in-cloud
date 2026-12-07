@@ -26505,6 +26505,8 @@ const dizionario: Dizionario = {
   "riprovare": "të provosh sërish",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "Asnjë lidhje e vetme me njësi të përputhshme: zgjidh rreshtat dhe kontrollo sasinë dhe çmimin në faturë.",
   "Riprendi righe dalla fattura": "Merr sërish rreshtat nga fatura",
+  "Apri la bolla": "Hap fletëdërgesën",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "Kjo fletëdërgesë ka rreshtat e saj: malli konfirmohet aty, rresht për rresht, dhe porosia përditësohet vetë.",
   "Mostra tutte le bolle": "Shfaq të gjitha fletëdërgesat",
   "Bolla e fattura che non tornano": "Fletëdërgesa dhe fatura që nuk përputhen",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "Çdo faturë e lidhur me një fletëdërgesë krahasohet rresht për rresht: sasia e dorëzuar me atë të faturuar, çmimi i faturës me atë të porosisë ose të fletëdërgesës. Dallimet shfaqen në listën e fletëdërgesave dhe në raportin e mëngjesit.",

@@ -26411,6 +26411,8 @@ const dizionario: Dizionario = {
   "riprovare": "es erneut versuchen",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "Keine eindeutige Zuordnung mit kompatiblen Einheiten: Wähle die Zeilen und prüfe Menge und Preis auf der Rechnung.",
   "Riprendi righe dalla fattura": "Zeilen aus der Rechnung übernehmen",
+  "Apri la bolla": "Lieferschein öffnen",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "Dieser Lieferschein hat eigene Zeilen: Die Ware wird dort Zeile für Zeile bestätigt, und die Bestellung aktualisiert sich von selbst.",
   "Mostra tutte le bolle": "Alle Lieferscheine anzeigen",
   "Bolla e fattura che non tornano": "Lieferschein und Rechnung stimmen nicht überein",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "Jede mit einem Lieferschein verknüpfte Rechnung wird Zeile für Zeile verglichen: gelieferte gegen berechnete Menge, Rechnungspreis gegen den Preis der Bestellung oder des Lieferscheins. Abweichungen erscheinen in der Lieferscheinliste und im Morgenbericht.",

@@ -26410,6 +26410,8 @@ const dizionario: Dizionario = {
   "riprovare": "تعاود تجرب",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "حتى ربط واحد واضح بوحدات متوافقة: ختار السطور وراجع الكمية والثمن فالفاتورة.",
   "Riprendi righe dalla fattura": "عاود جيب السطور من الفاتورة",
+  "Apri la bolla": "حلّ البون",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "هاد البون عندو السطور ديالو: السلعة كتأكد من تما سطر بسطر، والطلبية كتحدّث بوحدها.",
   "Mostra tutte le bolle": "بيّن كاع البونات",
   "Bolla e fattura che non tornano": "البون ديال التسليم والفاتورة ما متطابقينش",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "كل فاتورة مربوطة ببون ديال التسليم كتتقارن سطر بسطر: الكمية اللي توصلات مع اللي تفوترات، والثمن ديال الفاتورة مع ديال الطلبية ولا البون. الفروقات كيبانو فاللائحة ديال البونات وفالتقرير ديال الصباح.",

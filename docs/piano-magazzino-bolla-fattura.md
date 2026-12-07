@@ -404,8 +404,8 @@ manifesta col prossimo uso; **bassa** = pulizia.
 | B2 | Fattura senza P.IVA e senza XML: nessun antidoppione | **chiuso 07/12** | `20290816110000`: trigger su fornitore o ragione sociale normalizzata + numero normalizzato + data; il lettore OCR lo sa prima di salvare |
 | B3 | Aggancio automatico spento senza che il cliente lo sappia | media | Azienda D (15 bolle, 0 agganciate), Azienda E, Azienda F, Azienda G |
 | B4 | Due lettori AI della bolla con schemi diversi; uno senza cache | media | `ai-ddt-analyzer` contro `ddt-ai-extract` |
-| B5 | La giacenza si può ancora caricare fuori dalla conferma (bozze WhatsApp/email, procedura vecchia) | media | `conferma_carico_ddt`, `ddt_righe.movimento_id` |
-| B6 | Il costo dalla bolla è ancora possibile | media (0 usi oggi) | `ddt_ricezione.company_cost_id` |
+| B5 | ~~La giacenza si può ancora caricare fuori dalla conferma (bozze WhatsApp/email, procedura vecchia)~~ chiuso con L6 | media | `conferma_carico_ddt`, `ddt_righe.movimento_id` |
+| B6 | ~~Il costo dalla bolla è ancora possibile~~ chiuso (L6: già bloccato) | media (0 usi oggi) | `ddt_ricezione.company_cost_id` |
 | B7 | La quota a magazzino non si assegna mai | media | 0 € su 4.074 costi |
 | B8 | Unità di misura delle fatture vecchie non salvata (il parser l'ha imparata dopo) | media | Azienda A: nell'XML in 918 fatture su 1.383, salvata in 154 righe su 6.872 |
 | B9 | Fornitori doppi per P.IVA | bassa | 2 gruppi |
@@ -651,6 +651,21 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
 - La procedura vecchia resta leggibile, nessun codice nuovo la scrive.
 - *Verifica:* nessuna funzione scrive `warehouse_movements` da una bolla fuori da
   `ddt_conferma_consegna`; doppio clic e doppio invio non raddoppiano.
+
+**Fatto il 07/12/2026** (migrazione `20290821200000_bolla_strada_unica_giacenza`):
+- «Registra la bolla» sulle bozze WhatsApp/email non carica più il magazzino: trova la
+  bolla con lo stesso numero (normalizzato, stesso fornitore e anno) o la crea, ne copia
+  le righe lette e segna la bozza col legame `email_ddt_carico.ddt_ricezione_id`. La
+  merce si conferma poi dalla bolla, riga per riga. Se la merce di quella bolla era già
+  arrivata con un'altra strada, le righe non si copiano e il messaggio lo dice.
+  Seconda pressione: «già confermata», nessun effetto.
+- Bolla con righe sue: la procedura vecchia («Ricevi» in fondo alla bolla,
+  `ricezione_ddt_legacy_guard`, ricevimento merce agganciato) rifiuta con PT409 e
+  rimanda a «Conferma consegna»; il pulsante non compare più.
+- B6 era già chiuso: `warehouse_register_carico_v2` rifiuta costo e bolla insieme e il
+  vincolo `ddt_ricezione_costo_una_volta_sola` tiene un costo per bolla.
+- Le due righe demo arrivate con la procedura vecchia sono state segnate come ricevute,
+  così la conferma non le carica una seconda volta.
 
 ### L7 — Prezzo vero e quota a magazzino
 

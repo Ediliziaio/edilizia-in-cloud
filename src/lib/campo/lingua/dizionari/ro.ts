@@ -26505,6 +26505,8 @@ const dizionario: Dizionario = {
   "riprovare": "reîncerca",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "Nicio asociere unică cu unități compatibile: alege rândurile și verifică cantitatea și prețul pe factură.",
   "Riprendi righe dalla fattura": "Reia rândurile din factură",
+  "Apri la bolla": "Deschide avizul",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "Acest aviz are rândurile lui: marfa se confirmă de acolo, rând cu rând, iar comanda se actualizează singură.",
   "Mostra tutte le bolle": "Arată toate avizele",
   "Bolla e fattura che non tornano": "Aviz și factură care nu se potrivesc",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "Fiecare factură legată de un aviz se compară rând cu rând: cantitatea livrată cu cea facturată, prețul din factură cu cel din comandă sau din aviz. Diferențele apar în lista avizelor și în raportul de dimineață.",

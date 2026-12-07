@@ -26410,6 +26410,8 @@ const dizionario: Dizionario = {
   "riprovare": "تحاول تاني",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "مفيش ربط واحد واضح بوحدات متوافقة: اختار السطور وراجع الكمية والسعر في الفاتورة.",
   "Riprendi righe dalla fattura": "هات السطور من الفاتورة تاني",
+  "Apri la bolla": "افتح إذن التسليم",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "إذن التسليم ده ليه سطوره: البضاعة بتتأكد من هناك سطر بسطر، والطلب بيتحدّث لوحده.",
   "Mostra tutte le bolle": "اعرض كل أذون التسليم",
   "Bolla e fattura che non tornano": "إذن التسليم والفاتورة مش متطابقين",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "كل فاتورة مربوطة بإذن تسليم بتتقارن سطر بسطر: الكمية المسلّمة قصاد المفوترة، وسعر الفاتورة قصاد سعر الطلب أو إذن التسليم. الفروقات بتظهر في قايمة أذون التسليم وفي تقرير الصبح.",

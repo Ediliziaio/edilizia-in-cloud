@@ -147,6 +147,10 @@ function ContenutoDDTRicezioneDetail() {
   // Le righe servono già alla card della merce: stessa chiave di query, quindi
   // qui non parte nessuna chiamata in più.
   const { data: righeMerce = [] } = useDDTRighe(ddtId);
+  // L6, 07/12/2026: una bolla con le sue righe si carica solo dalla conferma della consegna.
+  // Il «Ricevi» per articolo dell'ordine resta per le bolle storiche senza righe; il database
+  // lo rifiuterebbe comunque (a_goods_receipt_bolla_con_righe, ricezione_ddt_legacy_guard).
+  const bollaConRighe = righeMerce.length > 0;
   // Il fornitore sta sulla bolla dal 29/10/2026: una bolla senza ordine
   // d'acquisto lo ha solo lì. Prima la colonna propria, poi l'ODA.
   const fornitoreNome = ddt?.suppliers?.name ?? po?.suppliers?.name ?? null;
@@ -1076,6 +1080,11 @@ function ContenutoDDTRicezioneDetail() {
                   <FilePlus2 className="h-3.5 w-3.5" />
                   {t("Articoli OdA · quantità ricevute complessive")}
                 </p>
+                {bollaConRighe && (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    {t("Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.")}
+                  </p>
+                )}
                 {isItemsLoading ? (
                   <div className="flex justify-center py-4">
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -1130,7 +1139,7 @@ function ContenutoDDTRicezioneDetail() {
                                 )}
                               </div>
                             </div>
-                            {ddt?.destinazione !== "cantiere" && !isReceiving && pending > 0 && (
+                            {ddt?.destinazione !== "cantiere" && !bollaConRighe && !isReceiving && pending > 0 && (
                               <Button
                                 size="sm"
                                 variant="outline"

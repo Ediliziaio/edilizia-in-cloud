@@ -26411,6 +26411,8 @@ const dizionario: Dizionario = {
   "riprovare": "volver a intentarlo",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "Ninguna asociación única con unidades compatibles: elige las líneas y revisa cantidad y precio en la factura.",
   "Riprendi righe dalla fattura": "Recuperar líneas de la factura",
+  "Apri la bolla": "Abrir el albarán",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "Este albarán tiene sus propias líneas: la mercancía se confirma ahí, línea por línea, y el pedido se actualiza solo.",
   "Mostra tutte le bolle": "Mostrar todos los albaranes",
   "Bolla e fattura che non tornano": "Albarán y factura que no cuadran",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "Cada factura vinculada a un albarán se compara línea por línea: cantidad entregada frente a facturada, precio de la factura frente al del pedido o del albarán. Las diferencias aparecen en la lista de albaranes y en el informe de la mañana.",

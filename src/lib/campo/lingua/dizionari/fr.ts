@@ -26411,6 +26411,8 @@ const dizionario: Dizionario = {
   "riprovare": "réessayer",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "Aucune association univoque avec des unités compatibles : choisis les lignes et vérifie quantité et prix sur la facture.",
   "Riprendi righe dalla fattura": "Reprendre les lignes de la facture",
+  "Apri la bolla": "Ouvrir le bon",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "Ce bon a ses propres lignes : la marchandise se confirme là, ligne par ligne, et la commande se met à jour toute seule.",
   "Mostra tutte le bolle": "Afficher tous les bons",
   "Bolla e fattura che non tornano": "Bon de livraison et facture qui ne correspondent pas",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "Chaque facture liée à un bon de livraison est comparée ligne par ligne : quantité livrée contre facturée, prix de la facture contre celui de la commande ou du bon. Les écarts apparaissent dans la liste des bons et dans le rapport du matin.",

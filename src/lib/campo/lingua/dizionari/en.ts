@@ -26411,6 +26411,8 @@ const dizionario: Dizionario = {
   "riprovare": "try again",
   "Nessun abbinamento univoco con unità compatibili: scegli le righe e verifica quantità e prezzo sulla fattura.": "No unique match with compatible units: choose the lines and check quantity and price on the invoice.",
   "Riprendi righe dalla fattura": "Take lines from the invoice again",
+  "Apri la bolla": "Open the delivery note",
+  "Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.": "This delivery note has its own lines: goods are confirmed there, line by line, and the order updates by itself.",
   "Mostra tutte le bolle": "Show all delivery notes",
   "Bolla e fattura che non tornano": "Delivery note and invoice that don't match",
   "Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.": "Every invoice linked to a delivery note is compared line by line: quantity delivered against invoiced, invoice price against the order's or the delivery note's. Differences show up in the delivery note list and in the morning report.",
