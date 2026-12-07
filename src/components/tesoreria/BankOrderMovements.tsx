@@ -6,6 +6,8 @@ import { formatDateIt } from "@/lib/formatters";
 import { formatTreasuryCurrency as money } from "@/lib/treasury";
 import { prettyTxDesc } from "./txLabel";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 export function BankOrderMovements({
   company,
   order,
@@ -27,6 +29,15 @@ export function BankOrderMovements({
       }),
     staleTime: 30_000,
   });
+  type Movimento = BankPage["rows"][number];
+  const quota = (m: Movimento) => m.links.contexts.find((c) => c.kind === "commessa" && c.id === order);
+  const tab = useTabellaAScelta<Movimento>("commessa_movimenti_bancari", [
+    { chiave: "data", titolo: t("Data"), classe: "py-2", valore: (m) => m.booking_date },
+    { chiave: "movimento", titolo: t("Movimento"), classe: "px-3", valore: (m) => prettyTxDesc(m) },
+    { chiave: "bonifico", titolo: t("Bonifico complessivo"), destra: true, classe: "px-3", valore: (m) => m.amount },
+    { chiave: "quota", titolo: t("Quota commessa"), destra: true, classe: "px-3", valore: (m) => quota(m)?.amount ?? null },
+    { chiave: "apri", titolo: t("Apri"), ultima: true, nascosta: true },
+  ]);
   if (q.isPending)
     return (
       <p role="status" className="text-sm text-muted-foreground">
@@ -56,45 +67,22 @@ export function BankOrderMovements({
       <p className="mt-3 text-xs text-muted-foreground">
         {t("Il bonifico può comprendere più commesse. La quota attribuita è indicata soltanto quando è stata specificata.")}
       </p>
-      <div className="mt-3 overflow-auto">
-        <table className="w-full text-sm">
+      <div className="mt-2 flex justify-end"><SceltaColonne colonne={tab.scelta} compatto /></div>
+      <div className="mt-1 overflow-auto">
+        <table className="w-full text-sm" aria-label={t("Movimenti bancari collegati")}>
           <thead className="text-xs text-muted-foreground">
-            <tr>
-              <th className="py-2 text-left">{t("Data")}</th>
-              <th className="px-3 text-left">{t("Movimento")}</th>
-              <th className="px-3 text-right">{t("Bonifico complessivo")}</th>
-              <th className="px-3 text-right">{t("Quota commessa")}</th>
-              <th>
-                <span className="sr-only">{t("Apri")}</span>
-              </th>
-            </tr>
+            <tr>{tab.teste()}</tr>
           </thead>
           <tbody>
-            {q.data.rows.map((m) => (
-              <tr className="border-t" key={m.id}>
-                <td className="py-3 whitespace-nowrap">
-                  {formatDateIt(m.booking_date)}
-                </td>
-                <td className="max-w-60 truncate px-3" title={prettyTxDesc(m)}>
-                  {prettyTxDesc(m)}
-                </td>
-                <td className="px-3 text-right tabular-nums whitespace-nowrap">
-                  {money(m.amount, "—", m.currency)}
-                </td>
-                <td className="px-3 text-right tabular-nums whitespace-nowrap">
-                  {m.links.contexts.find(
-                    (c) => c.kind === "commessa" && c.id === order,
-                  )
-                    ? money(
-                        m.links.contexts.find(
-                          (c) => c.kind === "commessa" && c.id === order,
-                        )!.amount,
-                        "—",
-                        m.currency,
-                      )
-                    : t("Non specificata")}
-                </td>
-                <td>
+            {tab.ordina(q.data.rows).map((m) => (
+              <tr className="border-t" key={m.id}>{tab.celle({
+                data: <td className="py-3 whitespace-nowrap">{formatDateIt(m.booking_date)}</td>,
+                movimento: <td className="max-w-60 truncate px-3" title={prettyTxDesc(m)}>{prettyTxDesc(m)}</td>,
+                bonifico: <td className="px-3 text-right tabular-nums whitespace-nowrap">{money(m.amount, "—", m.currency)}</td>,
+                quota: <td className="px-3 text-right tabular-nums whitespace-nowrap">
+                  {quota(m) ? money(quota(m)!.amount, "—", m.currency) : t("Non specificata")}
+                </td>,
+                apri: <td>
                   <Link
                     to={`/azienda/tesoreria?tab=transazioni&movimento=${m.id}`}
                     aria-label={t("Apri bonifico {descrizione}", { descrizione: String(prettyTxDesc(m) ?? "") })}
@@ -102,8 +90,8 @@ export function BankOrderMovements({
                   >
                     <ExternalLink className="h-4 w-4" />
                   </Link>
-                </td>
-              </tr>
+                </td>,
+              })}</tr>
             ))}
           </tbody>
         </table>
