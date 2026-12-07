@@ -667,6 +667,28 @@ describe("official authorization workspace", () => {
       ).toBeDisabled(),
     );
   });
+  it("lists all 410 catalog activities across the groups, each with a distinct selector name", async () => {
+    fixture();
+    await ready();
+    const group = screen.getByLabelText("Gruppo di attività") as HTMLSelectElement;
+    const names: string[] = [];
+    for (const option of Array.from(group.options)) {
+      fireEvent.change(group, { target: { value: option.value } });
+      await waitFor(() => expect(group.value).toBe(option.value));
+      names.push(
+        ...screen
+          .getAllByRole("combobox")
+          .map((element) => element.getAttribute("aria-label") ?? "")
+          .filter((name) => name.endsWith(" · Autorizzazione")),
+      );
+    }
+    expect(names).toHaveLength(410);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toContain(
+      "Consultare dettagli autorizzati (Cruscotto Economico) · Autorizzazione",
+    );
+    expect(names).toContain("Consultare sedi · Autorizzazione");
+  });
   it("includes operative email, mailbox connections and campaigns in search", async () => {
     fixture();
     await ready();

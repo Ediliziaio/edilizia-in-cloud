@@ -55,6 +55,15 @@ import {
   marketingEmailConsultationIssues,
   reportDecisionDependencyIssues,
 } from "../../../shared/authorization/editor";
+
+// Four catalog labels repeat across resources (e.g. «Consultare dettagli
+// autorizzati»): only those carry the resource in their accessible name, so
+// every selector is distinguishable while all unique labels stay unchanged.
+const REPEATED_ACTION_LABELS = new Set(
+  AUTHORIZATION_ACTIONS.map((action) => action.label).filter(
+    (label, index, labels) => labels.indexOf(label) !== index,
+  ),
+);
 import { parseActionPolicy } from "../../../shared/authorization/policy";
 import type {
   ActionDefinition,
@@ -1098,7 +1107,7 @@ export function AuthorizationWorkspace({
                             </span>
                           </label>
                           <select
-                            aria-label={`${t(action.label)} · ${t("Autorizzazione")}`}
+                            aria-label={`${t(action.label)}${REPEATED_ACTION_LABELS.has(action.label) ? ` (${t(action.resource)})` : ""} · ${t("Autorizzazione")}`}
                             value={rule?.decision ?? "inherit"}
                             disabled={
                               !canEditAction(action.id) || !binding?.ready
@@ -1131,7 +1140,7 @@ export function AuthorizationWorkspace({
                           </select>
                           {rule?.decision === "allow" ? (
                             <select
-                              aria-label={`${t(action.label)} · ${t("Ambito")}`}
+                              aria-label={`${t(action.label)}${REPEATED_ACTION_LABELS.has(action.label) ? ` (${t(action.resource)})` : ""} · ${t("Ambito")}`}
                               value={rule.scope}
                               disabled={
                                 !canEditAction(action.id) || !binding?.ready
