@@ -1414,6 +1414,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/generali/contratto/IncollaElencoDialog.tsx",
     "src/components/orders/generali/contratto/MisureOrdini.tsx",
     "src/components/orders/generali/contratto/NuovoSalDialog.tsx",
+    "src/components/orders/generali/contratto/PortaRendiconti.tsx",
     "src/components/orders/generali/contratto/RiquadroContratto.tsx",
     "src/components/orders/generali/contratto/SalContratto.tsx",
     "src/components/orders/generali/contratto/SchedaContratto.tsx",

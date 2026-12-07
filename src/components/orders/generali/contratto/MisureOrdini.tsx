@@ -24,6 +24,7 @@ import {
 import { leggiNumero } from "@/lib/orders/generali/contrattoElenco";
 import { cn } from "@/lib/utils";
 import { Campo, CampoNumero, ProssimoPasso } from "./campi";
+import { PortaRendiconti } from "./PortaRendiconti";
 import { dataIt, euro, numeroIt } from "./formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -86,6 +87,8 @@ export function MisureOrdini({ generaleId, figlie, ribassoPct, sal, puoModificar
           <h3 id="misure-titolo" className="text-sm font-semibold">{t("Ordini prezzati dall'elenco e misure")}</h3>
           <p className="text-xs text-muted-foreground">{t("Un ordine con voci dell'elenco va a misure nel SAL; gli altri vanno ad avanzamento.")}</p>
         </div>
+        <div className="flex flex-wrap items-end gap-2">
+        {puoModificare && <PortaRendiconti generaleId={generaleId} />}
         <div className="w-72">
           <Campo etichetta={t("Ordine di lavoro")}>
             {(id) => (
@@ -97,6 +100,7 @@ export function MisureOrdini({ generaleId, figlie, ribassoPct, sal, puoModificar
               </Select>
             )}
           </Campo>
+        </div>
         </div>
       </div>
       {figlia && (
@@ -118,7 +122,7 @@ export function MisureOrdini({ generaleId, figlie, ribassoPct, sal, puoModificar
 
 function Ordine({ generaleId, figlia, elenco, computo, misure, ribassoPct, numeroSal, puoModificare }: {
   generaleId: string; figlia: FigliaGenerale; elenco: VoceElenco[];
-  computo: { voceId: string; quantita: number }[]; misure: { id: string; voceId: string; data: string; quantita: number; descrizione: string | null; salId: string | null }[];
+  computo: { voceId: string; quantita: number }[]; misure: { id: string; voceId: string; data: string; quantita: number; descrizione: string | null; salId: string | null; origine?: "manuale" | "rendiconto" }[];
   ribassoPct: number; numeroSal: Map<string, number>; puoModificare: boolean;
 }) {
   const t = useT();
@@ -135,6 +139,8 @@ function Ordine({ generaleId, figlia, elenco, computo, misure, ribassoPct, numer
   const [misura, setMisura] = useState<{ voceId: string | null; data: string; quantita: number | null; descrizione: string }>({ voceId: null, data: oggiIso(), quantita: null, descrizione: "" });
   const [chiaveMisura, setChiaveMisura] = useState(0);
   const voceIds = [...avanzamento.keys()];
+  // Un ordine senza computo (lavori a chiamata, misure dai rendiconti) non ha un previsto da superare.
+  const senzaPrevisto = computo.length === 0;
   const disallineato = computo.length > 0 && figlia.importo !== null && Math.abs(figlia.importo - importo) >= 0.01;
 
   const salvaRiga = (voceId: string, quantita: number | null) => salvaComputo.mutate({ figliaId: figlia.id, voceId, quantita }, {
@@ -200,8 +206,9 @@ function Ordine({ generaleId, figlia, elenco, computo, misure, ribassoPct, numer
                         ) : <span className="tabular-nums">{numeroIt(a.prevista, 3)}</span>}
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{numeroIt(a.eseguita, 3) || "0"}</td>
-                      <td className={cn("px-2 py-1.5 text-right tabular-nums", a.aFinire < 0 && "text-destructive")}>
-                        {a.aFinire < 0 ? t("oltre di {n}", { n: numeroIt(-a.aFinire, 3) }) : numeroIt(a.aFinire, 3) || "0"}
+                      {/* Senza quantità previste (accordo quadro a chiamata) non c'è niente da superare: niente «oltre di». */}
+                      <td className={cn("px-2 py-1.5 text-right tabular-nums", senzaPrevisto ? "text-muted-foreground" : a.aFinire < 0 && "text-destructive")}>
+                        {senzaPrevisto ? "—" : a.aFinire < 0 ? t("oltre di {n}", { n: numeroIt(-a.aFinire, 3) }) : numeroIt(a.aFinire, 3) || "0"}
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{v && nelComputo ? euro(importoVoce(a.prevista, v, ribassoPct)) : "—"}</td>
                       {puoModificare && (
@@ -265,6 +272,7 @@ function Ordine({ generaleId, figlia, elenco, computo, misure, ribassoPct, numer
                 <li key={m.id} className="flex items-center gap-3 px-4 py-2">
                   <span className="w-20 shrink-0 text-xs text-muted-foreground">{dataIt(m.data)}</span>
                   <span className="min-w-0 flex-1 truncate">{v ? etichettaVoce(v) : t("Voce")}{m.descrizione && <span className="text-xs text-muted-foreground"> · {m.descrizione}</span>}</span>
+                  {m.origine === "rendiconto" && <Badge variant="outline" className="shrink-0 font-normal" title={t("Portata dal rendiconto della località: si corregge lì.")}>{t("dal rendiconto")}</Badge>}
                   <span className={cn("shrink-0 tabular-nums", m.quantita < 0 && "text-destructive")}>{numeroIt(m.quantita, 3)} {v?.unitaMisura}</span>
                   {m.salId ? (
                     <Badge variant="secondary" className="shrink-0 font-normal">{nelSal ? t("nel SAL n. {n}", { n: nelSal }) : t("in un SAL")}</Badge>
