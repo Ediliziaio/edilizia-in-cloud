@@ -1,4 +1,6 @@
-# Note for main: 8 migrations call internal functions by their production number
+# Note for main: 9 migrations call internal functions by their production number
+
+**Status (7/12/2026, evening): fixed** on the local branch `fix/migrazioni-nome-funzioni-oid`, commit `fea7ab777`, on top of main `1d9865e1b`, not pushed. In the meantime a ninth one had landed on main: `20290822100100_generale_sal_variante_a_regole`, also silent; it is listed at the end of the note.
 
 Found on 7/12/2026 while aligning OS360 to main `30193b882`. The migrations were applied to a database rebuilt from the repository's migrations (local lab, 6,726 + 60 migrations). Production is not affected today: these versions are already in its registry. The **replay from scratch** breaks: preview branches, `scripts/test-migration-history.py`, a new environment.
 
@@ -51,3 +53,17 @@ To prevent it from happening again: a test on the new migration files that fails
 ## Related note: `20290821200000_bolla_strada_unica_giacenza`
 
 It compares `md5(prosrc)` of the `conferma_carico_ddt` wrapper with `0e58d56a8b09bec30601dd75944a0e5c`. On the database rebuilt from the migrations the md5 is `02cb3d37ee8640bedfa8d40e81e0c62e`, so it stops ("diverso dalla versione verificata"). The guard is correct and should not be loosened. But it shows that in production that function **is different from what the migration files produce**: there's a change applied without a file, or a later edit. It's worth finding it and putting it into a migration, otherwise the replay will never reach the end.
+
+## The fix (branch `fix/migrazioni-nome-funzioni-oid`)
+
+- **The 7 that stopped**: the name is computed with `format('…_rpc_%s(…)', 'public.f(…)'::regprocedure::oid)`.
+- **`20290821130000` (tickets) and `20290822100100` (contract SAL)**: the `CREATE OR REPLACE` statements go through `EXECUTE` with the computed name. Before that, the migration checks that the bodies exist, so it can never create orphan functions again. In the SAL one the three "bridge" functions also called the number written by hand: on a rebuilt database "Emetti" would have failed at the click.
+- **Guard test** `src/test/logic/migrazioniNomiFunzioniInterne.test.ts`. From version 20290820 onwards, a migration can't write `commercial_*_rpc_<number>` unless it computes the OID. On main's original files it flags all 9; on the fixed ones it passes. To add to `test:critical` if you want it in CI.
+- **Verification** on the local database rebuilt from the migrations (where the OIDs differ from production):
+  - all 9 files, each in a rolled-back transaction: names found and zero orphan functions;
+  - SAL: bridges and rule bodies point to the right functions.
+- **Production**: nothing changes. The versions are already registered, and the computed name there gives exactly the number that was written.
+
+## Watch out: logical backup and restore
+
+`pg_dump` + `pg_restore` recreate the functions with **new OIDs**, but the internal functions keep the name with the old number. On a database restored this way the name ↔ OID link breaks for every migration, including the 11/08 ones. Seen while trying to verify on a restored copy. Physical restores (Supabase backups/PITR) keep the OIDs, so this doesn't happen today. Still, the naming scheme depends on the OID: if in the future we need to rebuild from a logical dump, we'll need to realign the names first.
