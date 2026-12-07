@@ -1508,6 +1508,7 @@ Deno.serve(async (req) => {
     let strumentoRiuscito = false;
     let esitoFalsoRiprovato = false;
     let confermaFintaVista = false;
+    let primoMotivoStrumento: string | null = null;
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1774,6 +1775,15 @@ Deno.serve(async (req) => {
       );
 
       if (results.some((r) => (r.result as { ok?: boolean } | null)?.ok === true)) strumentoRiuscito = true;
+      // Il primo motivo scritto per la persona da uno strumento che non è riuscito (07/12/2026): se il
+      // modello poi si perde, la persona riceve quello e non «Non ce l'ho fatta».
+      for (const r of results) {
+        const esito = r.result as { ok?: boolean; error?: string; user_message?: string } | null;
+        if (!primoMotivoStrumento && esito?.ok === false && typeof esito.user_message === "string" &&
+          esito.user_message.trim() && !/^NON_IN_SQUADRA:/.test(esito.user_message) && esito.user_message !== STR.shared.generic_error) {
+          primoMotivoStrumento = esito.user_message.trim();
+        }
+      }
       conv.push(assistantMsg);
       for (const r of results) {
         const promptResult = silvioToolResultForPrompt(r.result);
@@ -1866,7 +1876,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (!finalText) finalText = STR.operaio.max_iterations;
+    if (!finalText) finalText = primoMotivoStrumento ?? STR.operaio.max_iterations;
 
     // 🛡️ Sanitize: strip tool names ("send_attendance ritorna..."), opener
     // narrativi ("Ho i dati dai tool. Analizzo:") prima dell'invio WhatsApp.
