@@ -59,3 +59,14 @@ describe("dopo una domanda del bot la risposta tiene la chat", () => {
     expect(cronologiaUtile(chat, "Preparami un piano per finire ORD-2026-015")).toEqual([]);
   });
 });
+
+describe("una richiesta nuova tiene l'ultimo esito appena dato", () => {
+  it("«Mandami il PDF del preventivo» dopo «Bozza OFF-2026-022 salvata»", () => {
+    const chat = [{ role: "user", content: "Sì" }, { role: "assistant", content: "Bozza OFF-2026-022 salvata: 18 voci. Totale 6.529,97 €." }];
+    expect(cronologiaUtile(chat, "Mandami il PDF del preventivo qui")).toEqual([chat[1]]);
+  });
+  it("ma non una domanda rimasta aperta (Giulia)", () => {
+    const chat = [{ role: "user", content: "Crea un'attività per Giulia" }, { role: "assistant", content: "Giulia non è negli uffici. Quale ufficio?" }];
+    expect(cronologiaUtile(chat, "Preparami un piano per finire ORD-2026-015")).toEqual([]);
+  });
+});
