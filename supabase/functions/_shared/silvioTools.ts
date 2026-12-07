@@ -26,7 +26,7 @@ import { chargeDirectAiCall, estimateEmbeddingUsage } from "./directAiLedger.ts"
 import { normalizzaStatoPreventivo } from "./statoPreventivo.ts";
 import { buildDdtCarico } from "./ddtCarico.ts";
 import { silvioOrderReport } from "./silvioOrderReport.ts";
-import { silvioCalcolaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
+import { silvioCalcolaPiano, silvioApplicaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
 import { compattaCarico } from "./allocazioneOperai.ts";
 import { silvioQuadroCommessa } from "./silvioQuadroCommessa.ts";
 import { silvioSiteHealth } from "./silvioSiteHealth.ts";
@@ -4582,7 +4582,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "calcola_piano_cantiere",
-        description: "Calcola per UNA commessa quante ore e quanti operai servono per fase per finire entro una data, chi è libero, quali mezzi, quanto margine resta e quando finirà al ritmo attuale, con la fonte di ogni numero. Usalo SEMPRE per 'quanti operai servono', 'chi metto', 'ce la faccio entro', 'quanto margine faccio'. Non assegna nessuno.",
+        description: "Calcola per UNA commessa quante ore e quanti operai servono per fase per finire entro una data, chi è libero, quali mezzi, quanto margine resta e quando finirà al ritmo attuale, con la fonte di ogni numero. Usalo SEMPRE per 'quanti operai servono', 'chi metto', 'ce la faccio entro', 'quanto margine faccio'. Non assegna nessuno: per mettere date e persone sulla commessa, dopo il sì dell'utente, usa applica_piano_cantiere.",
         parameters: {
           type: "object",
           properties: {
@@ -4600,6 +4600,36 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     allowedPersonas: ["silvio", "cfo", "controller", "pm_cantiere", "assistente_imprenditore", "titolare"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "voice"],
     riskLevel: "safe",
+    domain: "cantiere",
+  },
+
+  applica_piano_cantiere: {
+    schema: {
+      type: "function",
+      function: {
+        name: "applica_piano_cantiere",
+        description:
+          "Applica a UNA commessa il piano calcolato con calcola_piano_cantiere: mette le date nuove sulle fasi non finite e assegna le persone proposte (come «Assegna le persone proposte» nell'app). " +
+          "Usalo quando l'utente, dopo aver visto il piano, dice di procedere ('ok procedi', 'applicalo', 'metti le date', 'assegnali'). " +
+          "Passa gli STESSI argomenti usati per calcola_piano_cantiere (commessa e, se dati, data_fine, ore_giorno, costo_orario): il piano si ricalcola uguale. " +
+          "Non creare un'attività per fase al posto di questo: le date e le assegnazioni vanno sulla commessa.",
+        parameters: {
+          type: "object",
+          properties: {
+            commessa_codice: { type: "string", description: "Codice della commessa (es. O-0002)" },
+            order_id: { type: "string", description: "Id della commessa, se lo conosci" },
+            data_fine: { type: "string", format: "date", description: "La stessa data di fine usata nel calcolo, se c'era" },
+            costo_orario: { type: "number", description: "Solo se usato nel calcolo" },
+            ore_giorno: { type: "number", description: "Solo se usato nel calcolo" },
+          },
+        },
+      },
+    },
+    executor: (args, ctx) => silvioApplicaPiano(args, ctx),
+    allowedRoles: ["super_admin", "company_admin"],
+    allowedPersonas: ["silvio", "pm_cantiere", "assistente_imprenditore", "titolare"],
+    allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "voice"],
+    riskLevel: "yellow",
     domain: "cantiere",
   },
 

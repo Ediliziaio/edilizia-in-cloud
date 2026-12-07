@@ -43,7 +43,7 @@ export async function silvioCalcolaPiano(args: Record<string, unknown>, ctx: Ctx
   const perFase = (fase: string) => e.risorse.persone.filter((p) => p.fase === fase).map((p) => `${p.nome} (${p.motivo})`);
   return {
     disponibile: true,
-    come_leggere: "Questi numeri sono calcolati: riportali così, con la loro fonte, senza cambiarli. Le ore con «stima dal prezzario» sono una stima: dillo e dai l'intervallo. Se margine è null, di' «al massimo» e cosa manca. Può differire dal margine previsto in commessa, che non conta la manodopera dei dipendenti non ancora assegnati: dillo. «fattibile» vuol dire solo che i giorni bastano con quegli operai, non che il cantiere andrà così: non dirlo come una certezza. Le persone sono scelte fra chi è libero, il mestiere va controllato. Non assegna nessuno: chiedi conferma, o manda a Silvio AI > Calcola come finire nella commessa.",
+    come_leggere: "Questi numeri sono calcolati: riportali così, con la loro fonte, senza cambiarli. Le ore con «stima dal prezzario» sono una stima: dillo e dai l'intervallo. Se margine è null, di' «al massimo» e cosa manca. Può differire dal margine previsto in commessa, che non conta la manodopera dei dipendenti non ancora assegnati: dillo. «fattibile» vuol dire solo che i giorni bastano con quegli operai, non che il cantiere andrà così: non dirlo come una certezza. Le persone sono scelte fra chi è libero, il mestiere va controllato. Non assegna nessuno: se l'utente vuole procedere, applicalo con applica_piano_cantiere (stessi argomenti), non con un'attività per fase.",
     commessa: e.commessa.codice,
     periodo: { dal: e.piano.dal, al: e.piano.al, giorni_lavorativi: e.piano.giorniDisponibili, fattibile: e.piano.fattibile },
     ipotesi: { costo_orario: e.ipotesi.costoOrario, costo_orario_da: e.costoOrarioDa, ore_giorno: e.ipotesi.oreGiorno, resa_pct: e.ipotesi.resaPct, regione_prezzario: e.regione ?? "Lombardia (manca la provincia dell'azienda)" },
@@ -86,5 +86,68 @@ export async function silvioPrevediRitardi(_args: Record<string, unknown>, ctx: 
     in_orario: righe.filter((r) => r.p.affidabile && r.p.ritardoGiorni === 0).length,
     senza_previsione: nonPrevedibili.length,
     senza_previsione_scaduti: nonPrevedibili.filter((r) => (r.p.ritardoGiorni ?? 0) > 0).slice(0, 15).map((r) => ({ commessa: r.c.codice, scadenza: r.c.fine, ritardo_gia_maturato_giorni: r.p.ritardoGiorni, perche: r.p.perche })),
+  };
+}
+
+/**
+ * Applica il piano alla commessa (07/12/2026): date nuove sulle fasi non finite e
+ * assegnazione delle persone proposte, a nome di chi lo chiede e con i suoi
+ * permessi (bot_applica_piano_cantiere). Il piano si ricalcola qui con gli
+ * stessi argomenti del calcolo mostrato: niente numeri presi dal modello.
+ */
+export async function silvioApplicaPiano(args: Record<string, unknown>, ctx: Ctx & { userId?: string | null }) {
+  if (!await attivo(ctx)) return NON_ATTIVO;
+  if (!ctx.userId) return { errore: "Per applicare il piano serve sapere chi lo chiede." };
+  const codice = typeof args?.commessa_codice === "string" ? args.commessa_codice.trim() : "";
+  const orderId = typeof args?.order_id === "string" ? args.order_id : "";
+  if (!codice && !orderId) return { errore: "Dimmi su quale commessa applicare il piano." };
+  if (args?.data_fine != null && !dataVera(args.data_fine)) return { errore: "Dimmi la data di fine come giorno preciso (AAAA-MM-GG)." };
+  let q = ctx.supabase.from("orders").select("id, order_code").eq("company_id", ctx.companyId).is("deleted_at", null);
+  q = orderId ? q.eq("id", orderId) : q.eq("order_code", codice);
+  const { data: trovata, error } = await q.maybeSingle();
+  if (error) return { errore: "Non riesco a leggere la commessa." };
+  if (!trovata) return { errore: `Non trovo la commessa ${codice || orderId}.` };
+
+  const e = await costruisciPiano(ctx.supabase as ClientPiano, trovata.id, {
+    al: typeof args?.data_fine === "string" ? args.data_fine : null,
+    costoOrario: Number(args?.costo_orario) || null,
+    oreGiorno: Number(args?.ore_giorno) || null,
+  });
+  if (!e) return { errore: "Commessa non trovata." };
+  const fasi = pianoDaApplicare(e);
+  if (!fasi.fasi.length && !fasi.persone.length) {
+    return { errore: "Il piano non ha fasi da spostare né persone da assegnare: è già tutto a posto." };
+  }
+  const { data, error: errApplica } = await ctx.supabase.rpc("bot_applica_piano_cantiere", {
+    p_user: ctx.userId, p_order: trovata.id, p_fasi: fasi.fasi, p_persone: fasi.persone,
+  });
+  if (errApplica) {
+    return { errore: errApplica.code === "42501" ? errApplica.message : "Non sono riuscito ad applicare il piano: niente è stato cambiato." };
+  }
+  const esito = (data ?? {}) as { fasi_aggiornate?: number; persone_assegnate?: number };
+  return {
+    applicato: true,
+    commessa: trovata.order_code,
+    fasi_aggiornate: esito.fasi_aggiornate ?? 0,
+    persone_assegnate: esito.persone_assegnate ?? 0,
+    fasi: fasi.riepilogo,
+    nota: `Piano applicato a ${trovata.order_code}: ${esito.fasi_aggiornate ?? 0} fasi con le date nuove, ${esito.persone_assegnate ?? 0} assegnazioni nuove.`,
+  };
+}
+
+/** Le fasi da spostare (non finite, con date) e le persone proposte non ancora assegnate: come «Assegna le persone proposte» dell'app. */
+export function pianoDaApplicare(e: NonNullable<Awaited<ReturnType<typeof costruisciPiano>>>) {
+  const daSpostare = e.piano.fasi.filter((f) => f.id && f.giorni && f.dal && f.al);
+  return {
+    fasi: daSpostare.map((f) => ({ fase_id: f.id, dal: f.dal, al: f.al })),
+    persone: e.risorse.persone.filter((p) => !p.gia && p.employee_id).map((p) => {
+      const fase = e.piano.fasi.find((f) => f.nome === p.fase);
+      return {
+        employee_id: p.employee_id,
+        fase_id: p.faseId ?? null,
+        ore: fase && fase.operaiNecessari ? Math.round(fase.ore / fase.operaiNecessari * 10) / 10 : null,
+      };
+    }),
+    riepilogo: daSpostare.map((f) => ({ fase: f.nome, dal: f.dal, al: f.al, persone: e.risorse.persone.filter((p) => p.fase === f.nome).map((p) => p.nome) })),
   };
 }
