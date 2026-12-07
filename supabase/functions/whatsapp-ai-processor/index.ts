@@ -89,7 +89,7 @@ import {
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
 import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
-import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, type ScontrinoLetto } from "./scontriniInConversazione.ts";
+import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
 import { callOpenAI, type ChatMessage } from "./openai.ts";
@@ -1628,6 +1628,11 @@ Deno.serve(async (req) => {
           try {
             validateToolArguments(tool.parameters, args);
             if (args.order_id && tool.name !== "crea_rapportino") await requireSiteAccess(toolCtx, String(args.order_id));
+            const azioneVoluta = tool.name === "chiedi_conferma" && typeof args.azione === "string" ? args.azione.trim() : tool.name;
+            if (azioneVoluta === "carica_scontrino" && !parlaDiSpesa(testoDellaRisposta, ["image", "document"].includes(msg.message_type))) {
+              throw new ConfirmationReviewError("non_e_uno_scontrino",
+                "Questo messaggio non parla di una spesa: non è uno scontrino. Se descrive lavoro e ore usa crea_rapportino; se chiede materiale, una segnalazione o un'attività all'ufficio.");
+            }
             if (tool.name === "chiedi_conferma" && typeof args.azione === "string" && args.azione.trim()) {
               const action = args.azione.trim();
               const target = nomiBot.has(action) ? findTool(action) : undefined;

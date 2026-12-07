@@ -63,3 +63,15 @@ export async function cercaScontriniInAttesa(ctx: ToolCtx, riferimento: string |
       media: { storagePath: path as string, url: r.media_url ?? "", tipo: r.message_type as string } }];
   });
 }
+
+/**
+ * Lo scontrino si registra solo se il messaggio parla di soldi o arriva con una foto
+ * (07/12/2026): un vocale di rapportino («7 ore in via Manzoni, finito il massetto,
+ * domani servono due sacchi di adesivo») è finito sullo scontrino in sospeso da
+ * 25 € e il rapportino si è perso.
+ */
+export function parlaDiSpesa(testo: string | null | undefined, conFoto: boolean): boolean {
+  if (conFoto) return true;
+  return /\b(?:scontrin\w*|ricevut\w*|fattur\w*|spes[aoi]\w*|spendo|pagat\w*|pagare|pagamento|anticipat\w*|rimbors\w*|benzina|gasolio|carburante|euro)\b|€|\b\d+[,.]\d{2}\b/i
+    .test(String(testo ?? ""));
+}
