@@ -54,7 +54,7 @@ il deposito.
 | Elenco componenti di terzi e licenze | ✅ **fatto** | fatto |
 | Dichiarazione: libero da pegni, licenze esclusive, contenziosi | **bozza pronta** | tu firmi, il legale controlla |
 | Titolarità dell'output degli strumenti AI | ✅ **fatto**: clausole verificate e piani commerciali accertati, `docs/perizia/titolarita-output-strumenti-ai.md` | restano i tre PDF delle condizioni e le fatture dei due abbonamenti |
-| Il nome: «Andreychuk» sui documenti, «Andriciuc» negli strumenti | ✅ **dichiarato**: equivalenza nella bozza A, tabella in `docs/provenienza-del-codice.md` | sul Mod. 349 va la grafia del documento |
+| Il nome sui documenti: **Andriciuc Florin Ovidiu** | ✅ **nessuna discrepanza**: il cognome della cronologia Git è quello del documento; negli strumenti manca solo il secondo nome, dichiarato al punto 5 della bozza A | sul Mod. 349 va la forma completa |
 | L'opera è della persona, non di un'azienda (art. 12-bis) | **dichiarazione pronta** (bozza A, punto 6): identità canonica portata sull'email personale | serve la liberatoria di Over the Mol, se è una società |
 | Un solo autore nella cronologia Git | ✅ **fatto** il 07/12/2026: file `.mailmap`, 18 identità → 5, 9.950 revisioni sotto il tuo nome | fatto |
 | Marchi e domini collegati | **da completare** | solo tu |

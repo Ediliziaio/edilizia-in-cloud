@@ -26,7 +26,7 @@ quelle vere.
 
 GitHub mostra cinque contributori, ma la storia Git ne contiene **diciotto
 identità**: quattro sono strumenti, **quattordici sono la stessa persona,
-Andreychuk Florin**. Non sono due account con due email: sono due email «vere» più dodici
+Florin Andriciuc**. Non sono due account con due email: sono due email «vere» più dodici
 generate dalle macchine su cui ha lavorato (`agenteai@Mac-mini-di-Florin.local`,
 `florinandriciuc@MacBook-Air-di-Florin.local` e simili), che Git si è inventato
 dall'hostname quando `user.email` non era impostato.
@@ -34,7 +34,7 @@ dall'hostname quando `user.email` non era impostato.
 | | Commit | Che cos'è |
 |---|---:|---|
 | `gpt-engineer-app[bot]` + `Lovable` | 6.346 | strumento (vedi sotto) |
-| le 14 identità di Andreychuk Florin | **9.950** | l'autore |
+| le 14 identità di Florin Andriciuc | **9.950** | l'autore |
 | `Claude` | 252 | strumento |
 | `Codex` | 98 | strumento |
 
@@ -86,7 +86,7 @@ un perito lancia mostrano l'identità canonica.
 
 ```
 $ git shortlog -sne 161d058c1
-  9950  Florin Andreychuk <flo.andriciuc@gmail.com>
+  9950  Florin Andriciuc <flo.andriciuc@gmail.com>
   6345  gpt-engineer-app[bot] <159125892+gpt-engineer-app[bot]@users.noreply.github.com>
    252  Claude <noreply@anthropic.com>
     98  Codex <codex@openai.com>
@@ -124,33 +124,31 @@ problema vero: un perito che li trovasse dopo — e li troverebbe, perché la
 cronologia è pubblica e il nome del bot è il contributore più numeroso dopo
 l'autore — avrebbe ragione a diffidare di tutto il resto.
 
-## Il nome dell'autore: «Andreychuk» e «Andriciuc» sono la stessa persona
+## Il nome dell'autore
 
-Questo va scritto una volta e per iscritto, perché è la prima cosa che un perito
-confronta: il nome sul modulo di deposito, quello sul documento d'identità e
-quello che compare nel repository devono combaciare.
+Il nome completo dell'autore, quello del documento d'identità e quindi quello
+che va sul Mod. 349, nelle dichiarazioni e nell'atto di conferimento, è
+**Andriciuc Florin Ovidiu**.
 
-- **Il nome del documento d'identità, e quindi quello che va sul Mod. 349 e
-  nell'atto di conferimento, è «Andreychuk Florin».** È il nome canonico del
-  file `.mailmap` e delle dichiarazioni.
-- Nel repository, negli indirizzi di posta (`f.andriciuc@overthemol.com`,
-  `florinandriciuc@…`), nelle firme degli articoli del blog, nel profilo GitHub
-  e negli account sviluppatore Apple e Google compare la variante
-  **«Andriciuc»**: è una traslitterazione dello stesso cognome, usata di fatto.
+Nel repository, negli indirizzi di posta (`flo.andriciuc@gmail.com`,
+`f.andriciuc@overthemol.com`, `florinandriciuc@…`), nel profilo GitHub, nelle
+firme degli articoli del blog e negli account sviluppatore compare come
+**Florin Andriciuc**: stesso cognome e stesso primo nome, senza il secondo nome.
+Non è una grafia diversa e non è un'altra persona — è la forma d'uso corrente.
 
-Nessuna delle due è un soggetto diverso, e **non vanno riscritti all'indietro né
-il blog né gli account**: quelli sono registrati così e cambiarli ora creerebbe
-la discrepanza invece di risolverla. La discrepanza si risolve dichiarandola.
+Non c'è niente da riscrivere: il cognome nella cronologia Git e il cognome sul
+documento **sono lo stesso**, e il `.mailmap` attribuisce le 9.950 revisioni a
+`Florin Andriciuc`. L'unica regola da ricordare è la direzione:
 
-| Dove | Nome usato | Che fare |
-|---|---|---|
-| Mod. 349, dichiarazioni, atto di conferimento | **Andreychuk Florin** | come sul documento, lettera per lettera |
-| `.mailmap` e cronologia Git letta | Florin Andreychuk | ✅ fatto |
-| Email, profilo GitHub, firme del blog | Florin Andriciuc | si lascia, e si dichiara l'equivalenza |
-| Account sviluppatore Apple e Google | Andriciuc | **da verificare**: quando passano alla società conta il nome registrato lì |
+| Dove | Nome |
+|---|---|
+| Mod. 349, dichiarazioni, atto di conferimento | **Andriciuc Florin Ovidiu**, come sul documento |
+| `.mailmap` e cronologia Git letta | Florin Andriciuc |
+| Email, profilo GitHub, firme del blog, account sviluppatore | Florin Andriciuc |
 
-La clausola di equivalenza sta nella bozza A di
-[`perizia/dichiarazione-titolarita.md`](perizia/dichiarazione-titolarita.md).
+Sui moduli il nome si **copia dal documento**, non si scrive a memoria: la SIAE
+confronta il modulo con la carta d'identità allegata, e una differenza diventa
+una richiesta di integrazione con i 60 giorni di decadenza.
 
 ## L'indirizzo dell'autore: perché il canonico è quello personale
 

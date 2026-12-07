@@ -14,7 +14,7 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 
 ## A. Dichiarazione di paternità e titolarità
 
-> Il sottoscritto **Andreychuk Florin**, nato a ⟨luogo⟩ il ⟨data⟩, codice fiscale
+> Il sottoscritto **Andriciuc Florin Ovidiu**, nato a ⟨luogo⟩ il ⟨data⟩, codice fiscale
 > ⟨CF⟩, residente in ⟨indirizzo⟩, consapevole delle responsabilità penali per le
 > dichiarazioni mendaci,
 >
@@ -33,9 +33,10 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 > 4. che la cronologia Git del repository riporta **diciotto identità di
 >    autore**, delle quali **quattordici appartengono al sottoscritto** e quattro
 >    corrispondono a strumenti di generazione del codice (punto B). Le quattordici
->    identità sono elencate nell'allegato ⟨n⟩ e derivano dall'uso di due indirizzi
->    di posta elettronica propri (`f.andriciuc@overthemol.com` e
->    `info@edilizia.io`) e di dodici indirizzi generati automaticamente dal
+>    identità sono elencate nell'allegato ⟨n⟩ e derivano dall'uso di indirizzi
+>    di posta elettronica propri (`flo.andriciuc@gmail.com`,
+>    `f.andriciuc@overthemol.com`, `info@edilizia.io`) e di indirizzi generati
+>    automaticamente dal
 >    programma Git a partire dal nome delle macchine utilizzate, quando il
 >    parametro `user.email` non era stato impostato. In particolare il nome
 >    «Florin Ai» che compare in alcune revisioni **non identifica un soggetto
@@ -46,13 +47,11 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    identità e la propria: per effetto di tale file i comandi di consultazione
 >    della cronologia attribuiscono al sottoscritto **9.950 revisioni sotto
 >    un'unica identità**, senza che la cronologia sia stata modificata;
-> 5. che il proprio cognome compare, negli strumenti tecnici utilizzati per lo
->    sviluppo, anche nella traslitterazione **«Andriciuc»** — in particolare
->    negli indirizzi di posta elettronica `flo.andriciuc@gmail.com`,
->    `f.andriciuc@overthemol.com` e `florinandriciuc@…`, nel profilo della
+> 5. che nel repository, negli indirizzi di posta elettronica, nel profilo della
 >    piattaforma GitHub e nelle firme degli articoli pubblicati sul sito del
->    programma — e che **tale traslitterazione identifica il sottoscritto
->    medesimo** e non un soggetto diverso;
+>    programma il sottoscritto compare come **«Florin Andriciuc»**, ossia col
+>    proprio cognome e primo nome senza il secondo nome, e che **tale forma
+>    identifica il sottoscritto medesimo**;
 > 6. che il programma **non è stato creato nell'esecuzione di mansioni derivanti
 >    da un rapporto di lavoro subordinato, né in esecuzione di un contratto
 >    d'opera o di appalto** conferito da terzi, e che pertanto non si applica

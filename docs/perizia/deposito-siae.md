@@ -131,8 +131,8 @@ Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere t
 
 | Campo | Valore |
 |---|---|
-| Richiedente | **Andreychuk Florin**, persona fisica — ⟨dati anagrafici, CF, residenza⟩ |
-| Autori effettivi del software | **Andreychuk Florin** (unico autore) |
+| Richiedente | **Andriciuc Florin Ovidiu**, persona fisica — ⟨dati anagrafici, CF, residenza⟩ |
+| Autori effettivi del software | **Andriciuc Florin Ovidiu** (unico autore) |
 | Titolo del programma | **Edilizia in Cloud** ⟨decidi se aggiungere la versione: «Edilizia in Cloud 2026.1»⟩ |
 | Luogo e data di pubblicazione | ⟨luogo⟩, **24/04/2026** (prima messa a disposizione a un soggetto terzo; vedi § 0) |
 | Linguaggio di programmazione | **TypeScript** (frontend React e backend Deno), **SQL / PL-pgSQL** (database PostgreSQL); in misura minore JavaScript, Python, Swift, Java |
@@ -141,14 +141,14 @@ Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere t
 Due avvertenze su questi due campi, perché un errore qui costa il deposito.
 
 - **Il nome va scritto esattamente come sta sul documento d'identità:
-  «Andreychuk Florin».** La SIAE confronta il modulo col documento allegato, e
-  una grafia diversa è un'integrazione da chiedere — con i 60 giorni di
-  decadenza del § 7. Attenzione perché il cognome ha **due grafie in giro**: il
-  repository, la posta, il profilo GitHub e gli account sviluppatore usano
-  «Andriciuc». Sul modulo va la grafia del documento, non quella dell'email.
-  L'equivalenza fra le due è dichiarata nella bozza A di
-  `dichiarazione-titolarita.md` e spiegata in `../provenienza-del-codice.md`.
-  **Prima di scrivere: carta d'identità alla mano, lettera per lettera.**
+  «Andriciuc Florin Ovidiu».** La SIAE confronta il modulo col documento
+  allegato, e una differenza è un'integrazione da chiedere, coi 60 giorni di
+  decadenza del § 7. Attenzione al **secondo nome**: nel repository, nelle
+  email, nel profilo GitHub e nelle firme del blog compare «Florin Andriciuc»,
+  senza «Ovidiu». Sul modulo va la forma completa del documento. L'equivalenza
+  fra le due è dichiarata al punto 5 della bozza A di
+  `dichiarazione-titolarita.md`. **Prima di scrivere: carta d'identità alla
+  mano, lettera per lettera.**
 - **«Unico autore» è una affermazione verificabile, e adesso regge anche alla
   prova tecnica.** La cronologia del repository attribuisce 9.950 revisioni a
   una sola identità, col nome del documento (il file `.mailmap`, vedi
@@ -232,7 +232,7 @@ giga di archivio:
 ```
 Oggetto: Deposito con data certa — Edilizia in Cloud <versione>
 
-Il sottoscritto Andreychuk Florin dichiara di essere autore del programma
+Il sottoscritto Andriciuc Florin Ovidiu dichiara di essere autore del programma
 "Edilizia in Cloud", versione <versione>, identificato dal commit Git
 <sha completo> e dai seguenti impronte informatiche:
 
