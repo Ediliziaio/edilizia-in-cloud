@@ -45,7 +45,11 @@ describe("Fasi di lavoro dal contratto", () => {
 
   it("diventano fasi di modello con sottofasi a peso uguale", () => {
     const ex = parseContractExtract({ fasi_lavoro: [{ nome: "Posa pavimenti", giorni: 2, sottofasi: ["Bagno", "Cucina"] }] });
-    expect(fasiDalContratto(ex)).toEqual([{ nome: "Posa pavimenti", giorni: 2, sottofasi: [{ nome: "Bagno", peso: 1 }, { nome: "Cucina", peso: 1 }] }]);
+    // Dal piano acquisti del contratto (#189) fasi e sottofasi portano anche il riferimento al
+    // contratto, e le sottofasi quantità e unità: qui contano nomi, giorni e pesi.
+    const fasi = fasiDalContratto(ex);
+    expect(fasi).toMatchObject([{ nome: "Posa pavimenti", giorni: 2, sottofasi: [{ nome: "Bagno", peso: 1 }, { nome: "Cucina", peso: 1 }] }]);
+    expect(fasi[0].sottofasi).toHaveLength(2);
   });
 
   it("la riga «da confermare» dice quante fasi controllare", () => {

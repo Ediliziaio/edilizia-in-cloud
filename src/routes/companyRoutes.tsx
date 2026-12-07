@@ -922,8 +922,9 @@ export default function CompanyRoutesContainer() {
         {/* Unified Agenti AI page (2 tabs: custom, platform) — gated: ai_agents */}
         <Route path="agenti-ai" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentiAIPage /></FeatureRoute>)} />
         {LocalLeadTrialPage && <Route path="centralino/collaudo-lead" element={withCompanyPermission("canViewMarketingAiAgent", <LocalLeadTrialPage />)} />}
-        {LocalAssistanceLabPage && <Route path="centralino/collaudo-locale" element={<LocalAssistanceLabPage />} />}
-        {LocalPhoneTrialPage && <Route path="centralino/collaudo-telefonia" element={<LocalPhoneTrialPage />} />}
+        {/* Solo in sviluppo; stesso permesso del collaudo dei lead qui sopra (07/12/2026). */}
+        {LocalAssistanceLabPage && <Route path="centralino/collaudo-locale" element={withCompanyPermission("canViewMarketingAiAgent", <LocalAssistanceLabPage />)} />}
+        {LocalPhoneTrialPage && <Route path="centralino/collaudo-telefonia" element={withCompanyPermission("canViewMarketingAiAgent", <LocalPhoneTrialPage />)} />}
         <Route path="centralino" element={<CentralinoRouter />} />
         <Route path="agenti-ai/:agentId" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentDetailPage /></FeatureRoute>)} />
 

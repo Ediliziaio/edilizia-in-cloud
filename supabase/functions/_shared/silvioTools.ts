@@ -9325,7 +9325,12 @@ export function getToolsForChannel(opts: {
     // Domain-set filter (token-opt): tool senza domain = sempre incluso
     if (opts.gruppoFisso) {
       const ricaricato = !!(domainSet && tool.domain && domainSet.has(tool.domain));
-      if (!ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !SILVIO_PERMISSION_CONTRACTS[tool.schema.function.name]) continue;
+      // Fuori dal gruppo entrano da soli solo gli strumenti di servizio con contratto (attività
+      // d'area, lettura dei dati consentiti: area «meta», che non si carica). Gli altri con
+      // contratto hanno la loro area e arrivano con `carica_strumenti`, come tutti (07/12/2026):
+      // prima entravano tutti e il gruppo fisso era salito a ~13.400 token, oltre il tetto di 10.000.
+      const diServizio = !!SILVIO_PERMISSION_CONTRACTS[tool.schema.function.name] && (!tool.domain || tool.domain === "meta");
+      if (!ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !diServizio) continue;
     } else if (domainSet && tool.domain && !domainSet.has(tool.domain)) continue;
     // RBAC granulare per-utente (MVP): esclude il tool SOLO se il permesso
     // staff mappato sul suo dominio è esplicitamente false.

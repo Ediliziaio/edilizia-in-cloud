@@ -25,6 +25,9 @@ export const SILVIO_PERMISSION_CONTRACTS:Record<string,Contract> = {
  commesse_generali:{all:['can_view_orders'],adapter:true},
  commessa_generale:{all:['can_view_orders'],adapter:true},
  scadenze_generali:{all:['can_view_orders'],adapter:true},
+ // Mezzi: il permesso è quello dei mezzi, non delle commesse (silvio_mezzi_utente, 20290821110000).
+ dove_sono_mezzi_attrezzi:{all:['can_view_mezzi'],adapter:true},
+ mezzi_del_cantiere:{all:['can_view_mezzi'],adapter:true},
 };
 export const AUTHORIZED_AREAS:Record<string,Contract>={
  commesse:{all:['can_view_orders'],fieldOrders:true},economia:{all:['can_view_orders'],fieldOrders:true},incassi:{all:['can_view_orders'],any:['can_view_order_amounts','can_view_order_payment_status']},

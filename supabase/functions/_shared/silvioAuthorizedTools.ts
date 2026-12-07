@@ -55,6 +55,16 @@ export async function executeAuthorizedRead(name:string,args:Record<string,unkno
    p_giorni:Number.isFinite(giorni)?Math.min(730,Math.max(1,Math.round(giorni))):60,
   }));
  }
+ if(name==='dove_sono_mezzi_attrezzi'||name==='mezzi_del_cantiere'){
+  const testo=(v:unknown)=>String(v??'').trim().slice(0,200)||null;
+  const limite=Number(args.limite);
+  return checked(await ctx.supabase.rpc('silvio_mezzi_utente',{
+   p_company_id:ctx.companyId,p_strumento:name,
+   p_cerca:testo(args.cerca),p_persona:testo(args.persona),p_classe:testo(args.classe),p_filtro:testo(args.filtro),
+   p_limite:Number.isFinite(limite)?Math.min(40,Math.max(1,Math.round(limite))):15,
+   p_cantiere:testo(args.cantiere),
+  }));
+ }
  if(['prendi_in_carico_attivita','rilascia_attivita_area'].includes(name)){
   if(Object.keys(args).some(k=>k!=='id')||!uuid.test(String(args.id??'')))throw new Error('Indica soltanto l’attività, l’utente è quello della tua sessione.');
   const id=checked(await ctx.supabase.rpc('attivita_prendi_in_carico',{p_task:args.id,p_rilascia:name==='rilascia_attivita_area'}));
