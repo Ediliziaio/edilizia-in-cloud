@@ -4,7 +4,7 @@
 // la testata. Gli importi non passano di qui: li calcola la lettera dal SAL.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { leggiLettera, type AziendaLettera, type LetteraTrasmissione } from "@/lib/orders/generali/letteraTrasmissione";
+import { leggiLettera, type AziendaLettera, type ClienteLettera, type LetteraTrasmissione } from "@/lib/orders/generali/letteraTrasmissione";
 
 const chiave = (generaleId: string) => ["generale-sal-lettere", generaleId] as const;
 
@@ -84,6 +84,34 @@ export function useAziendaLettera(companyId: string | null | undefined) {
         logoUrl: t(data.logo_url),
         colore: t(data.brand_primary_color),
       };
+    },
+  });
+}
+
+/**
+ * Il committente della commessa (anche generale) dalla sua scheda cliente: nome, via, città. Serve al
+ * destinatario della lettera quando sulla commessa il nome del cliente non è scritto.
+ */
+export function useClienteLettera(orderId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["cliente-lettera", orderId],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<ClienteLettera | null> => {
+      const { data: ordine, error } = await supabase.from("orders").select("customer_id").eq("id", orderId).maybeSingle();
+      if (error) throw error;
+      if (!ordine?.customer_id) return null;
+      const { data: p, error: e2 } = await supabase
+        .from("profiles")
+        .select("business_name, first_name, last_name, address, postal_code, city, province")
+        .eq("id", ordine.customer_id)
+        .maybeSingle();
+      if (e2) throw e2;
+      if (!p) return null;
+      const t = (v: string | null | undefined) => (v ?? "").trim() || null;
+      const persona = [t(p.first_name), t(p.last_name)].filter(Boolean).join(" ") || null;
+      const cittaRiga = [t(p.postal_code), t(p.city), t(p.province) ? `(${t(p.province)})` : null].filter(Boolean).join(" ") || null;
+      return { nome: t(p.business_name) ?? persona, indirizzo: t(p.address), cittaRiga };
     },
   });
 }

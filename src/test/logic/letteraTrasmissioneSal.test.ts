@@ -3,6 +3,7 @@
 // contabilizzato fuori dal gestionale, e un SAL che supera il residuo restando nel quinto.
 import { describe, expect, it } from "vitest";
 import {
+  destinatarioPredefinito,
   completaLettera, htmlLettera, leggiLettera, letteraPredefinita, numeriLettera, testiPredefiniti,
   type AziendaLettera,
 } from "@/lib/orders/generali/letteraTrasmissione";
@@ -166,5 +167,23 @@ describe("committente privato e SAL in bozza", () => {
     const tx = testiPredefiniti({ sal: { ...sal(), bozza: true }, contratto: null, commessa, precedentiEsterni: 0, data: "2026-12-07" });
     expect(tx.allegati).toContain("n. 1.");
     expect(tx.allegati).not.toContain("07/12/2026");
+  });
+});
+
+describe("destinatario", () => {
+  const scheda = { nome: "Edil Costruzioni Rossi S.r.l.", indirizzo: "Via Manzoni 45", cittaRiga: "20121 Milano (MI)" };
+  it("commessa senza nome del cliente: nome e indirizzo dalla scheda", () => {
+    expect(destinatarioPredefinito({ cliente: null }, scheda)).toBe("Spett.le\nEdil Costruzioni Rossi S.r.l.\nVia Manzoni 45\n20121 Milano (MI)");
+  });
+  it("il nome scritto sulla commessa vince", () => {
+    expect(destinatarioPredefinito({ cliente: "Comune di Brescia" }, null)).toBe("Spett.le\nComune di Brescia");
+  });
+  it("senza nome da nessuna parte resta «Spett.le», senza un indirizzo orfano", () => {
+    expect(destinatarioPredefinito({ cliente: " " }, { nome: null, indirizzo: "Via X 1", cittaRiga: null })).toBe("Spett.le");
+  });
+  it("la prima stesura usa la scheda; una lettera precedente vince su tutto", () => {
+    const base: Parameters<typeof letteraPredefinita>[0] = { sal: sal(), contratto: null, commessa: { ...commessa, cliente: null }, azienda: null, oggi: "2026-12-07", cliente: scheda };
+    expect(letteraPredefinita(base).destinatario).toContain("Edil Costruzioni Rossi");
+    expect(letteraPredefinita({ ...base, precedente: { destinatario: "Spett.le\nAltro" } }).destinatario).toBe("Spett.le\nAltro");
   });
 });

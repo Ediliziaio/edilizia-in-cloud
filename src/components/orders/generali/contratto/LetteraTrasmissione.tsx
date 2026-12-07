@@ -15,7 +15,7 @@ import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/contexts/AuthContext";
-import { useAziendaLettera, useLettereGenerale, useSalvaLettera } from "@/hooks/useLetteraSal";
+import { useAziendaLettera, useClienteLettera, useLettereGenerale, useSalvaLettera } from "@/hooks/useLetteraSal";
 import { salvaDocumento } from "@/lib/mobile/salvaDocumento";
 import { oggiIso, valoreContratto, type DatiContratto, type SalContratto } from "@/lib/orders/generali/contratto";
 import {
@@ -105,6 +105,8 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
   const companyId = effectiveCompany?.id ?? null;
   const lettere = useLettereGenerale(orderId, true);
   const azienda = useAziendaLettera(companyId);
+  // La scheda del committente serve solo se la commessa non ne ha il nome; se non si legge, «Spett.le» e basta.
+  const cliente = useClienteLettera(orderId, !commessa.cliente?.trim());
   const salva = useSalvaLettera(orderId);
   const [lettera, setLettera] = useState<Lettera | null>(null);
   const [modificata, setModificata] = useState(false);
@@ -113,14 +115,14 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
 
   // La prima stesura arriva quando ci sono la lettera salvata (se c'è) e la sede dell'azienda.
   useEffect(() => {
-    if (lettera || lettere.isLoading || azienda.isLoading) return;
+    if (lettera || lettere.isLoading || azienda.isLoading || cliente.isLoading) return;
     const salvata = lettere.data?.perSal.get(salId) ?? null;
     const partenza = letteraPredefinita({
       sal, contratto, commessa, azienda: azienda.data ?? null,
-      precedente: lettere.data?.ultima ?? null, oggi: oggiIso(), pubblico,
+      precedente: lettere.data?.ultima ?? null, oggi: oggiIso(), pubblico, cliente: cliente.data ?? null,
     });
     setLettera(completaLettera(salvata, partenza));
-  }, [lettera, lettere.isLoading, lettere.data, azienda.isLoading, azienda.data, sal, salId, contratto, commessa, pubblico]);
+  }, [lettera, lettere.isLoading, lettere.data, azienda.isLoading, azienda.data, cliente.isLoading, cliente.data, sal, salId, contratto, commessa, pubblico]);
 
   const numeri = useMemo(() => lettera ? numeriLettera(sal, valore, lettera.precedentiEsterni) : null, [sal, valore, lettera]);
   const html = useMemo(

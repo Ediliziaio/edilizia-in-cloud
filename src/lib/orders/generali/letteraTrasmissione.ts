@@ -87,6 +87,22 @@ export interface CommessaLettera {
   cliente: string | null;
 }
 
+/** Il committente dalla sua scheda cliente: serve quando la commessa non ne ha il nome scritto. */
+export interface ClienteLettera {
+  nome: string | null;
+  /** Via e numero. */
+  indirizzo: string | null;
+  /** «20121 Milano (MI)». */
+  cittaRiga: string | null;
+}
+
+/** «Spett.le» + committente + indirizzo: il nome scritto sulla commessa vince su quello della scheda. */
+export function destinatarioPredefinito(commessa: Pick<CommessaLettera, "cliente">, cliente?: ClienteLettera | null): string {
+  const nome = commessa.cliente?.trim() || cliente?.nome?.trim() || "";
+  const righe = nome ? [nome, cliente?.indirizzo?.trim() ?? "", cliente?.cittaRiga?.trim() ?? ""] : [];
+  return ["Spett.le", ...righe].filter(Boolean).join("\n");
+}
+
 export interface NumeriLettera {
   /** Valore del contratto aggiornato (lavori ribassati + sicurezza + atti). null = contratto senza importo. */
   contratto: number | null;
@@ -175,15 +191,17 @@ export function letteraPredefinita(args: {
   oggi: string;
   /** Committente pubblico (default): testo da appalto pubblico. Privato: richiesta di pagamento. */
   pubblico?: boolean;
+  /** La scheda del committente, per il destinatario quando la commessa non ne ha il nome. */
+  cliente?: ClienteLettera | null;
 }): LetteraTrasmissione {
-  const { sal, contratto, commessa, azienda, precedente, oggi, pubblico } = args;
+  const { sal, contratto, commessa, azienda, precedente, oggi, pubblico, cliente } = args;
   const fissi = precedente ?? {};
   const precedentiEsterni = typeof fissi.precedentiEsterni === "number" ? fissi.precedentiEsterni : 0;
   const base: Omit<LetteraTrasmissione, "oggetto" | "apertura" | "chiusura" | "allegati"> = {
     versione: 1,
     luogo: fissi.luogo?.trim() || azienda?.citta?.trim() || "",
     data: oggi,
-    destinatario: fissi.destinatario?.trim() || ["Spett.le", commessa.cliente?.trim() || ""].filter(Boolean).join("\n"),
+    destinatario: fissi.destinatario?.trim() || destinatarioPredefinito(commessa, cliente),
     firmatario: fissi.firmatario ?? "",
     ruoloFirmatario: fissi.ruoloFirmatario?.trim() || "Il Legale Rappresentante",
     precedentiEsterni,
