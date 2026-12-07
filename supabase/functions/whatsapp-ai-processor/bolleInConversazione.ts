@@ -48,18 +48,21 @@ export function leggiDestinazioneBolla(testo: string, allegato = false, seguitoB
   const senzaConferma = t.replace(/^confermo\s+/i, "");
   const ordineEsplicito = senzaConferma.match(/^(?:carica|salva|registra|collega|assegna|metti|manda)\s+(?:(?:la|questa|il|questo)\s+)?(?:bolla|ddt)\s+(?:in|nel|nella|su|sul|sulla|a|al|alla|per)\s+(.+)$/i);
   const rispostaEsplicita = senzaConferma.match(/^(?:(?:la|questa) bolla\s+)?(?:[èe]|va)\s+(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?(.+)$/i);
-  const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
+  // Frasi naturali scritte subito dopo la foto (07/12/2026): «mettila nel cantiere di
+  // via Manzoni», «portala in magazzino», «scaricala da Rossi».
+  const verboLuogo = senzaConferma.match(/^(?:mett[ie]l[aoie]|mett[ie]|portal[aoie]|porta|scarical[aoie]|lascial[aoie]|lascia|consegnal[aoie]|mandal[aoie])\s+(?:(?:la|questa|il|questo)\s+(?:bolla|ddt|merce)\s+)?(?:in|nel|nella|su|sul|sulla|a|al|alla|per|da|dal|dalla)\s+(.+)$/i);
+  const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? verboLuogo?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
     .replace(/^(?:(?:[èe]|va|mandala|scaricat[oa]|consegnat[oa])\s+)?(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?/i, "")
-    .replace(/^(?:il|la)\s+/i, "").trim();
+    .replace(/^(?:il|la)\s+/i, "").replace(/[.!]+$/, "").trim();
   const scarico = t.match(/^(?:confermo\s+)?scaricat[oa]\s+a\s+(.+)$/i);
   if (scarico) return { tipo: "luogo" as const, nome: scarico[1].trim(), conferma };
   const deposito = pulito.match(/^(?:magazzino|deposito)(?:\s+(?:di|a)\s+)?(.*)$/i);
   if (deposito) return { tipo: "magazzino" as const, nome: deposito[1].trim(), conferma };
-  const cantiere = pulito.match(/^(?:cantiere|commessa)\s+(.+)$/i);
+  const cantiere = pulito.match(/^(?:cantiere|commessa)\s+(?:(?:di|del|della|in)\s+)?(.+)$/i);
   if (cantiere) return { tipo: "cantiere" as const, nome: cantiere[1].trim(), conferma };
   const codice = pulito.match(/^([a-z]{1,12}-[a-z0-9-]+)[.!]?$/i);
   if (codice) return { tipo: "cantiere" as const, nome: codice[1], conferma };
-  if ((ordineEsplicito || (seguitoBolla && (rispostaEsplicita || /^per\s+/i.test(senzaConferma)))) && normalizza(pulito)) {
+  if ((ordineEsplicito || verboLuogo || (seguitoBolla && (rispostaEsplicita || /^per\s+/i.test(senzaConferma)))) && normalizza(pulito)) {
     return { tipo: "luogo" as const, nome: pulito, conferma };
   }
   if (allegato) {

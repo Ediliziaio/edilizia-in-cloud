@@ -58,6 +58,7 @@ import { adessoPerIlPrompt, formatoWhatsApp, prossimiGiorniPerIlPrompt } from ".
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { serveLeggereIDati } from "./datiObbligatori.ts";
 import { cronologiaUtile } from "./cronologiaUtile.ts";
+import { dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -1427,6 +1428,8 @@ Deno.serve(async (req) => {
     const giriMassimi = ponte ? 5 : MAX_ITERATIONS;
     let rispostaVuotaRiprovata = false;
     const strumentiDelTurno = new Set<string>();
+    let strumentoRiuscito = false;
+    let esitoFalsoRiprovato = false;
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1439,6 +1442,7 @@ Deno.serve(async (req) => {
         // Domande sullo stato di una commessa e «procedi»: al primo giro almeno
         // uno strumento, così la risposta viene dai dati e non dalla chat (07/12/2026).
         tool_choice: spec.length === 0 ? undefined
+          : esitoFalsoRiprovato && !strumentoRiuscito ? "required" as const
           : iter === 0 && ponte && serveLeggereIDati(testoDellaRisposta) ? "required" as const
           : "auto" as const,
         temperature: configAgente?.temperatura ?? 0.5,
@@ -1463,6 +1467,17 @@ Deno.serve(async (req) => {
         if (!String(assistantMsg.content ?? "").trim() && !rispostaVuotaRiprovata && iter + 1 < giriMassimi) {
           rispostaVuotaRiprovata = true;
           continue;
+        }
+        // «✅ Rapportino registrato» senza nessuno strumento riuscito (07/12/2026):
+        // si riprova obbligando uno strumento; se non basta, lo si dice.
+        if (!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) {
+          if (!esitoFalsoRiprovato && iter + 1 < giriMassimi) {
+            esitoFalsoRiprovato = true;
+            continue;
+          }
+          finalText = ESITO_NON_ESEGUITO;
+          answerFinishReason = choice.finish_reason;
+          break;
         }
         finalText = String(assistantMsg.content ?? "").trim() ? assistantMsg.content! : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
@@ -1660,6 +1675,7 @@ Deno.serve(async (req) => {
         }),
       );
 
+      if (results.some((r) => (r.result as { ok?: boolean } | null)?.ok === true)) strumentoRiuscito = true;
       conv.push(assistantMsg);
       for (const r of results) {
         const promptResult = silvioToolResultForPrompt(r.result);
