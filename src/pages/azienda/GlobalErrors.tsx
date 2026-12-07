@@ -4,7 +4,9 @@ import { AnomalyDetailDialog, type AnomalyActor } from "@/components/orders/Anom
 import { anomalyNotes, anomalyPriority, anomalyClosed } from "@/lib/orders/anomalyWorkflow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSearchParams } from "react-router-dom";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -1150,6 +1152,20 @@ export default function GlobalErrors() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / 25));
   const currentPage = Math.min(page, pageCount);
   const visibleRows = filtered.slice((currentPage - 1) * 25, currentPage * 25);
+  // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste che c'era già.
+  const colonneAnomalie = useColonneTabella("anomalie_operative", [
+    { chiave: "data", etichetta: t("Data"), fissa: true, ancorata: "inizio" },
+    { chiave: "commessa", etichetta: t("Commessa") },
+    { chiave: "problema", etichetta: t("Problema") },
+    { chiave: "responsabile", etichetta: t("Responsabile effettivo") },
+    { chiave: "priorita", etichetta: t("Priorità") },
+    { chiave: "scadenza", etichetta: t("Scadenza intervento") },
+    { chiave: "impatto", etichetta: t("Impatto economico") },
+    { chiave: "stato", etichetta: t("Stato") },
+    { chiave: "azioni", etichetta: t("Azioni"), fissa: true, ancorata: "fine" },
+  ]);
+  const inOrdineAnomalie = (celle: Record<string, ReactNode>) =>
+    colonneAnomalie.colonne.map((c) => <Fragment key={c.chiave}>{celle[c.chiave]}</Fragment>);
 
   if (error) {
     return (
@@ -1535,25 +1551,34 @@ export default function GlobalErrors() {
           </div>
         </CardHeader>
         <CardContent className="px-3 pb-3">
+          <div className="mb-2 flex justify-end"><SceltaColonne colonne={colonneAnomalie} compatto /></div>
           <div className="max-h-[65vh] overflow-auto rounded-lg border">
             <Table aria-label={t("Registro anomalie operative")} className="min-w-[1050px] text-xs [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3 [&_td]:py-2">
               <TableHeader className="sticky top-0 z-10 bg-background shadow-sm"><TableRow>
-                <SortableTableHead active={sort.key === "date"} direction={sort.direction} onClick={() => handleSort("date")}>{t("Data")}</SortableTableHead>
-                <SortableTableHead active={sort.key === "order"} direction={sort.direction} onClick={() => handleSort("order")}>{t("Commessa")}</SortableTableHead>
-                <TableHead>{t("Problema")}</TableHead><TableHead>{t("Responsabile effettivo")}</TableHead>
-                <SortableTableHead active={sort.key === "severity"} direction={sort.direction} onClick={() => handleSort("severity")}>{t("Priorità")}</SortableTableHead>
-                <TableHead>{t("Scadenza intervento")}</TableHead><TableHead className="text-right">{t("Impatto economico")}</TableHead><TableHead>{t("Stato")}</TableHead><TableHead>{t("Azioni")}</TableHead>
+                {inOrdineAnomalie({
+                  data: <SortableTableHead active={sort.key === "date"} direction={sort.direction} onClick={() => handleSort("date")}>{t("Data")}</SortableTableHead>,
+                  commessa: <SortableTableHead active={sort.key === "order"} direction={sort.direction} onClick={() => handleSort("order")}>{t("Commessa")}</SortableTableHead>,
+                  problema: <TableHead>{t("Problema")}</TableHead>,
+                  responsabile: <TableHead>{t("Responsabile effettivo")}</TableHead>,
+                  priorita: <SortableTableHead active={sort.key === "severity"} direction={sort.direction} onClick={() => handleSort("severity")}>{t("Priorità")}</SortableTableHead>,
+                  scadenza: <TableHead>{t("Scadenza intervento")}</TableHead>,
+                  impatto: <TableHead className="text-right">{t("Impatto economico")}</TableHead>,
+                  stato: <TableHead>{t("Stato")}</TableHead>,
+                  azioni: <TableHead>{t("Azioni")}</TableHead>,
+                })}
               </TableRow></TableHeader>
-              <TableBody>{isLoading ? <TableRow><TableCell colSpan={9}>{t("Caricamento anomalie…")}</TableCell></TableRow> : filtered.length === 0 ? <TableRow><TableCell colSpan={9} className="py-10 text-center">{t("Nessuna anomalia per questi filtri.")}</TableCell></TableRow> : visibleRows.map(e => <TableRow key={e.id}>
-                <TableCell className="whitespace-nowrap">{formatErrorDate(e.error_date)}</TableCell>
-                <TableCell><Link className="whitespace-nowrap font-medium text-primary hover:underline" to={`/azienda/ordini/${e.order_id}`}>{e.orders?.order_code || t("Apri commessa")}</Link></TableCell>
-                <TableCell className="max-w-[280px]"><button className="line-clamp-1 text-left font-medium hover:underline" onClick={() => setSelectedId(e.id)}>{e.operationalDetail || t(CATEGORY_META[e.normalizedCategory].label)}</button></TableCell>
-                <TableCell>{e.confirmed_responsibility_name || <span className="text-muted-foreground">{t("Da assegnare")}</span>}</TableCell>
-                <TableCell><Badge variant="outline" className={SEVERITY_META[e.severity].color}>{t(SEVERITY_META[e.severity].label)}</Badge></TableCell>
-                <TableCell className={cn("whitespace-nowrap", !anomalyClosed(e.reviewStatus) && e.corrective_due_date && e.corrective_due_date < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>{e.corrective_due_date ? formatErrorDate(e.corrective_due_date) : t("Da definire")}</TableCell>
-                <TableCell className="text-right tabular-nums"><span className="font-semibold">{formatCurrency(getErrorAmount(e.amount))}</span><span className="ml-2 text-xs text-muted-foreground">{anomalyNotes(e).finalCost == null ? t("stima") : t("finale netto")}</span></TableCell>
-                <TableCell><Badge variant="outline" className={REVIEW_STATUS_META[e.reviewStatus].color}>{t(REVIEW_STATUS_META[e.reviewStatus].label)}</Badge></TableCell>
-                <TableCell><Button variant="outline" size="sm" className="h-8 whitespace-nowrap" onClick={() => setSelectedId(e.id)}>{t("Apri dettaglio")}</Button></TableCell>
+              <TableBody>{isLoading ? <TableRow><TableCell colSpan={colonneAnomalie.colonne.length}>{t("Caricamento anomalie…")}</TableCell></TableRow> : filtered.length === 0 ? <TableRow><TableCell colSpan={colonneAnomalie.colonne.length} className="py-10 text-center">{t("Nessuna anomalia per questi filtri.")}</TableCell></TableRow> : visibleRows.map(e => <TableRow key={e.id}>
+                {inOrdineAnomalie({
+                  data: <TableCell className="whitespace-nowrap">{formatErrorDate(e.error_date)}</TableCell>,
+                  commessa: <TableCell><Link className="whitespace-nowrap font-medium text-primary hover:underline" to={`/azienda/ordini/${e.order_id}`}>{e.orders?.order_code || t("Apri commessa")}</Link></TableCell>,
+                  problema: <TableCell className="max-w-[280px]"><button className="line-clamp-1 text-left font-medium hover:underline" onClick={() => setSelectedId(e.id)}>{e.operationalDetail || t(CATEGORY_META[e.normalizedCategory].label)}</button></TableCell>,
+                  responsabile: <TableCell>{e.confirmed_responsibility_name || <span className="text-muted-foreground">{t("Da assegnare")}</span>}</TableCell>,
+                  priorita: <TableCell><Badge variant="outline" className={SEVERITY_META[e.severity].color}>{t(SEVERITY_META[e.severity].label)}</Badge></TableCell>,
+                  scadenza: <TableCell className={cn("whitespace-nowrap", !anomalyClosed(e.reviewStatus) && e.corrective_due_date && e.corrective_due_date < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>{e.corrective_due_date ? formatErrorDate(e.corrective_due_date) : t("Da definire")}</TableCell>,
+                  impatto: <TableCell className="text-right tabular-nums"><span className="font-semibold">{formatCurrency(getErrorAmount(e.amount))}</span><span className="ml-2 text-xs text-muted-foreground">{anomalyNotes(e).finalCost == null ? t("stima") : t("finale netto")}</span></TableCell>,
+                  stato: <TableCell><Badge variant="outline" className={REVIEW_STATUS_META[e.reviewStatus].color}>{t(REVIEW_STATUS_META[e.reviewStatus].label)}</Badge></TableCell>,
+                  azioni: <TableCell><Button variant="outline" size="sm" className="h-8 whitespace-nowrap" onClick={() => setSelectedId(e.id)}>{t("Apri dettaglio")}</Button></TableCell>,
+                })}
               </TableRow>)}</TableBody>
             </Table>
           </div>
