@@ -69,6 +69,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { stimaMancante } from "@/lib/orders/generali/budgetCompletezza";
 import { totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
+import { CATEGORIE_UNITA, categoriaUnita, type CategoriaUnita } from "@/lib/orders/generali/unita";
 
 export interface PropsTabellaVoci {
   generaleId: string;
@@ -108,6 +109,8 @@ export const nomeCategoria = (c: string) =>
 
 export interface GruppoVoci {
   categoria: string;
+  /** Nome da mostrare quando il gruppo non è una categoria del piano (le vendite per tipo di unità). */
+  nome?: string;
   righe: RigaConfronto[];
   piene: RigaConfronto[];
   vuote: RigaConfronto[];
@@ -174,6 +177,38 @@ function Intestazione({
   );
 }
 
+/**
+ * Le vendite di un'operazione immobiliare per tipo di unità (07/12/2026): su Via Callimaco 28 i
+ * ricavi erano 26 righe una sotto l'altra (7 unità, 16 posti auto, 3 posti moto) prima di
+ * arrivare ai costi. Si raggruppano come i costi: unità, box e posti auto, posti moto, cantine.
+ */
+export function gruppiRicavi(righe: readonly RigaConfronto[]): GruppoVoci[] {
+  const gruppi = gruppiPerCategoria(righe);
+  return gruppi.flatMap((g) => {
+    if (g.categoria !== "vendite" || g.righe.length < 6) return [g];
+    const perTipo = new Map<CategoriaUnita, RigaConfronto[]>();
+    for (const r of g.righe) {
+      const c = categoriaUnita({ tipologia: null, sigla: r.voce?.descrizione ?? "" });
+      perTipo.set(c, [...(perTipo.get(c) ?? []), r]);
+    }
+    if (perTipo.size < 2) return [g];
+    return [...perTipo.entries()]
+      .sort(([a], [b]) => CATEGORIE_UNITA[a].ordine - CATEGORIE_UNITA[b].ordine)
+      .map(([c, rr]) => ({
+        categoria: `vendite:${c}`,
+        nome: CATEGORIE_UNITA[c].nome,
+        righe: rr,
+        piene: rr.filter(rigaPiena),
+        vuote: rr.filter((r) => !rigaPiena(r)),
+        daStimare: rr.filter((r) => r.voce && stimaMancante(r.voce)).length,
+      }));
+  });
+}
+
+/** Un gruppo si apre da solo se ha qualcosa da guardare: voci da stimare o uno scostamento. */
+const gruppoDaGuardare = (g: GruppoVoci) =>
+  g.daStimare > 0 || Math.abs(totaliRigheFiltrate(g.righe).scostamento) >= 0.5;
+
 export function TabellaVoci(p: PropsTabellaVoci) {
   const tr = useT();
   const { piano, modificabile, conApprovato, figlie } = p;
@@ -182,7 +217,9 @@ export function TabellaVoci(p: PropsTabellaVoci) {
   const aggiungi = useAggiungiVoci(p.generaleId, p.versioneId);
   const [aggancia, setAggancia] = useState<VocePiano | null>(null);
   const modifica = useModificaVoce(p.generaleId, p.versioneId);
-  // Gruppi aperti o chiusi a mano; senza scelta, aperto il gruppo che ha qualcosa da mostrare.
+  // Gruppi aperti o chiusi a mano. Senza scelta (07/12/2026) i gruppi partono chiusi con i loro
+  // totali, e si apre da solo chi ha voci da stimare o uno scostamento: prima erano tutti aperti,
+  // 115 righe e 435 campi per arrivare in fondo.
   const [aperti, setAperti] = useState<Record<string, boolean>>({});
   // Gruppi in cui si vedono anche le voci senza importo.
   const [conVuote, setConVuote] = useState<Record<string, boolean>>({});
@@ -243,11 +280,11 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           </td>
         </tr>
       )}
-      {gruppiPerCategoria(righe).map((g, _i, tutti) => {
+      {(tipo === "ricavo" ? gruppiRicavi(righe) : gruppiPerCategoria(righe)).map((g, _i, tutti) => {
         const chiave = `${tipo}:${g.categoria}`;
-        // Un gruppo solo (i ricavi di un'operazione con sole vendite): niente intestazione.
+        // Un gruppo solo (i ricavi di un'operazione con poche vendite): niente intestazione.
         const conTesta = tutti.length > 1;
-        const aperto = !conTesta || (aperti[chiave] ?? g.piene.length > 0);
+        const aperto = !conTesta || (aperti[chiave] ?? gruppoDaGuardare(g));
         const vuoteVisibili = conVuote[chiave] ?? false;
         const riga = (r: RigaConfronto, vuota = false) => (
           <RigaVoce
@@ -412,7 +449,10 @@ export function TabellaVoci(p: PropsTabellaVoci) {
             <tfoot>
               <RigaTotale
                 etichetta={tr("Margine")}
-                t={totali.margine}
+                // Niente venduto: il «margine reale» sarebbe tutta la spesa in negativo (07/12/2026,
+                // −739.837 € su Via Callimaco 28). Come nelle altre schede: si calcola quando si vende.
+                t={totali.ricavi.reale > 0.005 ? totali.margine : { ...totali.margine, reale: null }}
+                notaReale={totali.ricavi.reale > 0.005 ? undefined : tr("si calcola quando si vende")}
                 tipo="margine"
                 conFiglie={conFiglie}
                 conApprovato={conApprovato}
@@ -466,9 +506,12 @@ function RigaTotale({
   conFiglie,
   conApprovato,
   forte,
+  notaReale,
 }: {
   etichetta: string;
-  t: TotaliColonne;
+  /** Il reale può mancare (null): si scrive «—». */
+  t: Omit<TotaliColonne, "reale"> & { reale: number | null };
+  notaReale?: string;
   tipo: TipoVoce | "margine";
   conFiglie: boolean;
   conApprovato: boolean;
@@ -487,8 +530,8 @@ function RigaTotale({
         </td>
       )}
       <td className="px-2 py-2 text-right tabular-nums">{cifra(t.previsto)}</td>
-      <td className={cn("px-2 py-2 text-right tabular-nums", TONI.reale.testo)}>
-        {cifra(t.reale)}
+      <td className={cn("px-2 py-2 text-right tabular-nums", TONI.reale.testo)} title={notaReale}>
+        {t.reale === null ? <span className="text-muted-foreground">—</span> : cifra(t.reale)}
       </td>
       <td
         className={cn("px-2 py-2 text-right tabular-nums", TONI.aFinire.testo)}
@@ -535,7 +578,7 @@ function RigaGruppo({
       <th scope="rowgroup" colSpan={conFiglie ? 5 : 4} className="text-left">
         <button type="button" aria-expanded={aperto} onClick={onApri}>
           <ChevronRight aria-hidden="true" />
-          <span className="generale-plan-cat-name">{tr(nomeCategoria(gruppo.categoria))}</span>
+          <span className="generale-plan-cat-name">{tr(gruppo.nome ?? nomeCategoria(gruppo.categoria))}</span>
           <span className="generale-plan-cat-count">
             {tr(n === 1 ? "{n} voce" : "{n} voci", { n })}
           </span>

@@ -71792,5 +71792,7 @@ const dizionario: Dizionario = {
   "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "The company that buys and sells: pick it from the address book, where VAT number and billing data are needed.",
   "1 riquadro modificato": "1 section modified",
   "{n} riquadri modificati": "{n} sections modified",
+  "Registrati {reale} + a finire {aFinire}": "Recorded {reale} + to complete {aFinire}",
+  "budget {importo}": "budget {importo}",
 };
 export default dizionario;

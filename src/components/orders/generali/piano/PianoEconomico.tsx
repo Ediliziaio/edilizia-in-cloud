@@ -20,6 +20,7 @@ import {
   History,
   Loader2,
   Lock,
+  MoreHorizontal,
   RotateCcw,
   ShieldCheck,
   Trash2,
@@ -45,9 +46,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useChiusuraGenerale } from "@/hooks/useCommesseGenerali";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -433,27 +439,6 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                   >
                     <CalendarDays className="mr-1.5 h-3.5 w-3.5" /> {tr("Calendario")}
                   </Button>
-                  {n.approvata && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={elimina.isPending}
-                      onClick={() =>
-                        elimina.mutate(v.id, {
-                          onSuccess: () => {
-                            setVersioneId(null);
-                            toast.success(
-                              tr("Revisione buttata via: resta l'approvato"),
-                            );
-                          },
-                          onError: (e) =>
-                            toast.error(messaggioPiano(e, "la revisione")),
-                        })
-                      }
-                    >
-                      <Trash2 className="mr-1.5 h-3.5 w-3.5" /> {tr("Butta via la revisione")}
-                    </Button>
-                  )}
                   <Button
                     variant="brand"
                     size="sm"
@@ -464,7 +449,22 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                   </Button>
                 </>
               )}
-              <ChiusuraOperazione generaleId={g.id} chiusa={!!piano.chiusa} />
+              {/* Le azioni rare e definitive stanno in un menu, lontane dagli strumenti di tutti i giorni (07/12/2026). */}
+              <AltreAzioniPiano
+                generaleId={g.id}
+                chiusa={!!piano.chiusa}
+                buttaVia={v.stato === "bozza" && n.approvata ? {
+                  pending: elimina.isPending,
+                  onClick: () =>
+                    elimina.mutate(v.id, {
+                      onSuccess: () => {
+                        setVersioneId(null);
+                        toast.success(tr("Revisione buttata via: resta l'approvato"));
+                      },
+                      onError: (e) => toast.error(messaggioPiano(e, "la revisione")),
+                    }),
+                } : undefined}
+              />
               {v.stato !== "bozza" && n.bozza && (
                 <Button
                   variant="outline"
@@ -506,7 +506,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               provvisorio={incompleto}
               valore={riepilogo.permessi.costi ? euro(piano.confronto.totali.costi.stima) : tr("Riservato")}
               nota={riepilogo.permessi.costi ? <>
-                {tr("Registrati {importo}", { importo: euro(piano.confronto.totali.costi.reale) })}
+                {/* Il conto che prima stava in «Dal budget alla stima finale» (07/12/2026). */}
+                {tr("Registrati {reale} + a finire {aFinire}", { reale: euro(piano.confronto.totali.costi.reale), aFinire: euro(piano.confronto.totali.costi.aFinire) })}
+                <span aria-hidden="true"> · </span>{tr("budget {importo}", { importo: euro(piano.confronto.totali.costi.previsto) })}
                 {incompleto && <> <span aria-hidden="true">·</span> {tr(daStimare === 1 ? "{n} voce da stimare" : "{n} voci da stimare", { n: daStimare })}</>}
               </> : undefined}
             />
@@ -584,6 +586,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         {vista === "voci" && (
           <>
             <ConfrontoPiano
+              soloScostamenti
               piano={piano}
               permessi={{
                 costi:
@@ -768,29 +771,56 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   );
 }
 
-/** «Chiudi l'operazione» / «Riapri», con conferma: da chiusa il piano non prevede più nulla «a finire». */
-function ChiusuraOperazione({ generaleId, chiusa }: { generaleId: string; chiusa: boolean }) {
+/**
+ * Il menu «Altre azioni»: «Chiudi l'operazione» (con conferma: da chiusa il piano non prevede più
+ * nulla «a finire») e «Butta via la revisione». Da chiusa, «Riapri l'operazione» resta in vista.
+ */
+function AltreAzioniPiano({
+  generaleId,
+  chiusa,
+  buttaVia,
+}: {
+  generaleId: string;
+  chiusa: boolean;
+  buttaVia?: { onClick: () => void; pending: boolean };
+}) {
   const t = useT();
   const chiusura = useChiusuraGenerale(generaleId);
+  const [conferma, setConferma] = useState(false);
   const cambia = (valore: boolean) =>
     chiusura.mutate(valore, {
       onSuccess: () => toast.success(valore ? t("Operazione chiusa: la stima finale è il registrato") : t("Operazione riaperta")),
       onError: (e) => toast.error(e instanceof Error ? e.message : t("Non riesco a cambiare lo stato dell'operazione")),
     });
-  if (chiusa) {
-    return (
-      <Button variant="ghost" size="sm" disabled={chiusura.isPending} onClick={() => cambia(false)}>
-        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("Riapri l'operazione")}
-      </Button>
-    );
-  }
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm" disabled={chiusura.isPending}>
-          <Flag className="mr-1.5 h-3.5 w-3.5" /> {t("Chiudi l'operazione")}
+    <>
+      {chiusa && (
+        <Button variant="ghost" size="sm" disabled={chiusura.isPending} onClick={() => cambia(false)}>
+          <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> {t("Riapri l'operazione")}
         </Button>
-      </AlertDialogTrigger>
+      )}
+      {(!chiusa || buttaVia) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {buttaVia && (
+              <DropdownMenuItem disabled={buttaVia.pending} onSelect={buttaVia.onClick}>
+                <Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> {t("Butta via la revisione")}
+              </DropdownMenuItem>
+            )}
+            {!chiusa && (
+              <DropdownMenuItem disabled={chiusura.isPending} onSelect={() => setConferma(true)}>
+                <Flag className="mr-2 h-3.5 w-3.5" aria-hidden="true" /> {t("Chiudi l'operazione")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    <AlertDialog open={conferma} onOpenChange={setConferma}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("Chiudere l'operazione?")}</AlertDialogTitle>
@@ -804,6 +834,7 @@ function ChiusuraOperazione({ generaleId, chiusa }: { generaleId: string; chiusa
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+    </>
   );
 }
 

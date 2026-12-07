@@ -72120,5 +72120,7 @@ const dizionario: Dizionario = {
   "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "Societatea care cumpără și vinde: se alege din agendă, unde sunt necesare CUI și datele de facturare.",
   "1 riquadro modificato": "1 secțiune modificată",
   "{n} riquadri modificati": "{n} secțiuni modificate",
+  "Registrati {reale} + a finire {aFinire}": "Înregistrate {reale} + de finalizat {aFinire}",
+  "budget {importo}": "buget {importo}",
 };
 export default dizionario;

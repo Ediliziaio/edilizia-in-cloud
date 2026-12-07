@@ -54,21 +54,34 @@ export function CompletezzaBudget({
       </p>
     );
   const riga = "flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2";
+  // Un problema solo (07/12/2026): niente testata più una riga, un avviso unico che comincia
+  // col titolo. La testata resta quando i problemi sono due o più.
+  const problemi =
+    (spesoSenzaPrevisto.length > 0 ? 1 : 0) + (c.calendario.length > 0 ? 1 : 0) + (c.mancanti.length > 0 ? 1 : 0) + c.altri.length;
+  const unico = problemi === 1;
+  const titolo = c.completo ? t("Budget da controllare") : t("Budget da completare");
+  const prefisso = unico ? (
+    <>
+      <strong id="budget-da-completare" className="font-semibold">{titolo}</strong>
+      <span aria-hidden="true"> · </span>
+    </>
+  ) : null;
   return (
     <section
       aria-labelledby="budget-da-completare"
       className="overflow-hidden rounded-lg border border-amber-300 bg-amber-50 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
     >
-      <header className="flex flex-wrap items-baseline gap-x-2 border-b border-amber-200 px-4 py-2 dark:border-amber-500/30">
+      {!unico && <header className="flex flex-wrap items-baseline gap-x-2 border-b border-amber-200 px-4 py-2 dark:border-amber-500/30">
         <AlertTriangle className="h-4 w-4 shrink-0 self-center" aria-hidden="true" />
-        <h3 id="budget-da-completare" className="font-semibold">{c.completo ? t("Budget da controllare") : t("Budget da completare")}</h3>
+        <h3 id="budget-da-completare" className="font-semibold">{titolo}</h3>
         {!c.completo && <span className="text-xs text-amber-800 dark:text-amber-200/80">{t("L'approvazione si sblocca quando non manca niente.")}</span>}
-      </header>
+      </header>}
       <ul className="divide-y divide-amber-200 dark:divide-amber-500/30">
         {spesoSenzaPrevisto.length > 0 && (
           <li className={riga}>
             <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">
+              {prefisso}
               <span className="font-medium">
                 {spesoSenzaPrevisto.length === 1
                   ? t("1 voce ha già spese per {importo}", { importo: euro(speso) })
@@ -88,6 +101,7 @@ export function CompletezzaBudget({
           <li className={riga}>
             <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">
+              {prefisso}
               <span className="font-medium">{c.calendario.length === 1 ? t("1 voce") : t("{n} voci", { n: c.calendario.length })}</span>{" "}
               {c.calendario.length === 1
                 ? t("con un importo non ha il mese: non entrano nella cassa né nel capitale impegnato.")
@@ -105,6 +119,7 @@ export function CompletezzaBudget({
             <div className={riga}>
               <PencilLine className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1">
+                {prefisso}
                 <span className="font-medium">{c.mancanti.length === 1 ? t("1 voce") : t("{n} voci", { n: c.mancanti.length })}</span>{" "}
                 {c.mancanti.length === 1
                   ? t("non ha ancora una stima: scrivi il previsto, oppure togli quelle che non servono.")
@@ -154,7 +169,7 @@ export function CompletezzaBudget({
         {c.altri.map((p) => (
           <li key={p} className={riga}>
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1">{p}</span>
+            <span className="min-w-0 flex-1">{prefisso}{p}</span>
           </li>
         ))}
       </ul>

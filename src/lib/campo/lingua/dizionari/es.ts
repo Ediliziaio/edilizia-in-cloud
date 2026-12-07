@@ -71791,5 +71791,7 @@ const dizionario: Dizionario = {
   "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "La sociedad que compra y vende: se elige de la agenda, donde hacen falta NIF y datos de facturación.",
   "1 riquadro modificato": "1 recuadro modificado",
   "{n} riquadri modificati": "{n} recuadros modificados",
+  "Registrati {reale} + a finire {aFinire}": "Registrados {reale} + por terminar {aFinire}",
+  "budget {importo}": "presupuesto {importo}",
 };
 export default dizionario;

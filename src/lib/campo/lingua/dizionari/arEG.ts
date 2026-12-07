@@ -71790,5 +71790,7 @@ const dizionario: Dizionario = {
   "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "الشركة اللي بتشتري وتبيع: بتتختار من الدليل، اللي فيه الرقم الضريبي وبيانات الفوترة.",
   "1 riquadro modificato": "1 جزء اتعدّل",
   "{n} riquadri modificati": "{n} أجزاء اتعدّلت",
+  "Registrati {reale} + a finire {aFinire}": "متسجّلين {reale} + الباقي {aFinire}",
+  "budget {importo}": "الميزانية {importo}",
 };
 export default dizionario;

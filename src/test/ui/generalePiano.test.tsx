@@ -155,9 +155,17 @@ describe("la scheda del piano economico", () => {
     expect(m.crea).not.toHaveBeenCalled();
   });
 
+  // Dal 07/12/2026 i gruppi di costo partono chiusi, tranne quelli con scostamenti o voci da
+  // stimare: per leggere le celle si aprono, come fa chi usa la tabella.
+  const apriGruppi = () =>
+    document
+      .querySelectorAll<HTMLButtonElement>('th[scope="rowgroup"] button[aria-expanded="false"]')
+      .forEach((b) => fireEvent.click(b));
+
   it("una bozza: celle modificabili, totali, reale fuori piano e Approva", () => {
     m.numeri = numeri("bozza");
     disegna();
+    apriGruppi();
     expect(screen.getByRole("button", { name: /Approva/ })).toBeEnabled();
     expect(screen.getByLabelText("Previsto di Costruzione")).toBeInTheDocument();
     expect(screen.getByLabelText("Descrizione di Terreno e notaio")).toHaveValue("Terreno e notaio");
@@ -176,6 +184,7 @@ describe("la scheda del piano economico", () => {
     d.piano = calcolaPianoEconomico({ oggi: "2026-10-30", generaleId: "G", voci: d.voci, righe, incassi: [], figlie: [] });
     m.numeri = d;
     disegna(false);
+    apriGruppi();
     // Le voci senza importo stanno raccolte sotto il loro gruppo: si aprono a richiesta.
     expect(within(screen.getByRole("table")).queryByText("Voce a zero confermato")).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /Mostra 1 voce senza importo/ }));
@@ -192,7 +201,9 @@ describe("la scheda del piano economico", () => {
   it("chiudere l'operazione chiede conferma e passa dal database", () => {
     m.numeri = numeri("approvata");
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Chiudi l'operazione" }));
+    // Sta nel menu «Altre azioni», lontano dagli strumenti di tutti i giorni.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Altre azioni" }), { button: 0, ctrlKey: false });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Chiudi l'operazione" }));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Chiudi l'operazione" }));
     expect(m.chiudi.mock.calls[0][0]).toBe(true);
   });
@@ -219,6 +230,7 @@ describe("la scheda del piano economico", () => {
     m.numeri = numeri("approvata");
     disegna();
     expect(screen.getByText("bloccata")).toBeVisible();
+    apriGruppi();
     expect(screen.queryByLabelText("Previsto di Costruzione")).not.toBeInTheDocument();
     expect(screen.getByLabelText("A finire di Costruzione")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Nuova revisione/ })).toBeVisible();

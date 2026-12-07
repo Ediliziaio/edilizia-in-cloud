@@ -72100,5 +72100,7 @@ const dizionario: Dizionario = {
   "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "Shoqëria që blen dhe shet: zgjidhet nga rubrika, ku duhen NIPT dhe të dhënat e faturimit.",
   "1 riquadro modificato": "1 seksion i ndryshuar",
   "{n} riquadri modificati": "{n} seksione të ndryshuara",
+  "Registrati {reale} + a finire {aFinire}": "Të regjistruara {reale} + për t'u përfunduar {aFinire}",
+  "budget {importo}": "buxheti {importo}",
 };
 export default dizionario;

@@ -71792,5 +71792,7 @@ const dizionario: Dizionario = {
   "La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.": "Die Gesellschaft, die kauft und verkauft: aus dem Adressbuch wählen, dort braucht es USt-IdNr. und Rechnungsdaten.",
   "1 riquadro modificato": "1 Bereich geändert",
   "{n} riquadri modificati": "{n} Bereiche geändert",
+  "Registrati {reale} + a finire {aFinire}": "Erfasst {reale} + noch offen {aFinire}",
+  "budget {importo}": "Budget {importo}",
 };
 export default dizionario;
