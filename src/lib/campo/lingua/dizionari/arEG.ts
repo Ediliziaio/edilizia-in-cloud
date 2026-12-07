@@ -71879,5 +71879,9 @@ const dizionario: Dizionario = {
   "Disfatta: le rate sono tornate come stavano.": "اتلغى: الأقساط رجعت زي ما كانت.",
   "Non si è potuto disfare": "ما قدرناش نلغي",
   "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "مستند الكشف لسه ما اتحمّلش: طالما ناقص، الـ {n} سطر كلهم بيظهروا عندنا إحنا بس. حمّله من «Lavora questa distinta» والفرق هيتفسّر لوحده.",
+  "Distinta Ri.Ba.": "كشف Ri.Ba.",
+  "Distinta RID": "كشف RID",
+  "Uscita nella distinta Ri.Ba. del {data}": "خرجت في كشف Ri.Ba. بتاع {data}",
+  "Uscita nella distinta RID del {data}": "خرجت في كشف RID بتاع {data}",
 };
 export default dizionario;

@@ -13,6 +13,10 @@ export const linkFornitore = (id: string) =>
 export const linkFattura = (id: string, nativa: boolean) =>
   nativa ? `/azienda/documenti/${id}/dettaglio` : `/azienda/documenti/importata/${id}`;
 export const linkTesoreriaMovimento = (id: string) => `/azienda/tesoreria?tab=transazioni&movimento=${encodeURIComponent(id)}`;
+/** La distinta Ri.Ba./RID nel registro, aperta sul suo movimento (07/12/2026):
+ *  lo stesso addebito visto come distinta e non come riga dell'estratto conto. */
+export const linkDistinta = (movimentoId: string) =>
+  `/azienda/tesoreria?tab=distinte&distinta=${encodeURIComponent(movimentoId)}`;
 
 export interface ScadenzaPerStato {
   direction: "entrata" | "uscita";

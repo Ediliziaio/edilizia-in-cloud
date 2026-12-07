@@ -71881,5 +71881,9 @@ const dizionario: Dizionario = {
   "Disfatta: le rate sono tornate come stavano.": "Undone: the instalments are back as they were.",
   "Non si è potuto disfare": "Could not undo",
   "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "The slip's document has not been uploaded: while it is missing, all {n} rows show only on our side. Upload it from «Lavora questa distinta» and the difference explains itself.",
+  "Distinta Ri.Ba.": "Ri.Ba. slip",
+  "Distinta RID": "RID slip",
+  "Uscita nella distinta Ri.Ba. del {data}": "Paid out in the Ri.Ba. slip of {data}",
+  "Uscita nella distinta RID del {data}": "Paid out in the RID slip of {data}",
 };
 export default dizionario;

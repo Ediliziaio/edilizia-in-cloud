@@ -37,6 +37,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { queryKeys } from "@/lib/queryKeys";
+import { linkDistinta } from "@/lib/finance/collegamentiFinanza";
 import {
   AZIONI_RIBA,
   riepilogoRiba,
@@ -117,6 +118,22 @@ export function RibaFornitoriCard({
     },
     enabled: !!companyId,
     staleTime: 5 * 60 * 1000,
+  });
+
+  /* «Passata: addebitata?» è una domanda che spesso ha già risposta: se la rata
+     è uscita in una distinta, il registro lo sa. Una chiamata sola per tutte le
+     righe della scheda — il giro inverso costa quanto una query, non quanto una
+     per riga. */
+  const rateIds = righe.map((x) => x.rata_id).filter((id): id is string => !!id);
+  const { data: distinte } = useQuery<Record<string, { movimento_id: string; data: string | null; strumento: string }>>({
+    queryKey: ["riba-fornitori", "distinte", companyId, rateIds.length],
+    enabled: !!companyId && rateIds.length > 0,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("distinte_delle_rate", { p_company: companyId, p_rate: rateIds });
+      if (error) throw new Error(error.message);
+      return (data ?? {}) as Record<string, { movimento_id: string; data: string | null; strumento: string }>;
+    },
   });
 
   const queryClient = useQueryClient();
@@ -293,6 +310,17 @@ export function RibaFornitoriCard({
                     {x.rate_riba_della_fattura > 1 ? ` · ${t("RiBa {numero_rata} di {rate_riba_della_fattura}", { numero_rata: String(x.numero_rata ?? ""), rate_riba_della_fattura: String(x.rate_riba_della_fattura ?? "") })}` : ""}
                     {x.order_code ? ` · ${x.order_code}` : ""}
                   </p>
+                  {x.rata_id && distinte?.[x.rata_id] && (
+                    <Link
+                      to={linkDistinta(distinte[x.rata_id].movimento_id)}
+                      className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                    >
+                      <Landmark aria-hidden="true" className="h-3 w-3" />
+                      {distinte[x.rata_id].strumento === "rid"
+                        ? t("Uscita nella distinta RID del {data}", { data: formatDateIt(distinte[x.rata_id].data) })
+                        : t("Uscita nella distinta Ri.Ba. del {data}", { data: formatDateIt(distinte[x.rata_id].data) })}
+                    </Link>
+                  )}
                 </div>
                 <span className="shrink-0 tabular-nums font-medium">{formatCurrency(x.importo)}</span>
                 <Badge className={cn("shrink-0 text-[10px] font-normal", s.classe)}>{s.testo}</Badge>

@@ -72209,5 +72209,9 @@ const dizionario: Dizionario = {
   "Disfatta: le rate sono tornate come stavano.": "Anulată: ratele au revenit cum erau.",
   "Non si è potuto disfare": "Nu s-a putut anula",
   "Il documento della distinta non è stato caricato: finché manca, tutte e {n} le righe risultano solo a noi. Caricalo da «Lavora questa distinta» e la differenza si spiega da sé.": "Documentul borderoului nu a fost încărcat: cât timp lipsește, toate cele {n} rânduri apar doar la noi. Încarcă-l din «Lavora questa distinta» și diferența se explică singură.",
+  "Distinta Ri.Ba.": "Borderou Ri.Ba.",
+  "Distinta RID": "Borderou RID",
+  "Uscita nella distinta Ri.Ba. del {data}": "Ieșită în borderoul Ri.Ba. din {data}",
+  "Uscita nella distinta RID del {data}": "Ieșită în borderoul RID din {data}",
 };
 export default dizionario;
