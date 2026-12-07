@@ -28,6 +28,11 @@ marketing e restano **fuori**. L'asset conferito è il solo repository
 `edilizia-in-cloud`, con la sua storia, le sue migrazioni, le sue edge function
 e i progetti mobile che contiene.
 
+> **La lista dei documenti chiesti dal commercialista** è presa punto per punto
+> in `docs/perizia-documenti-richiesti.md`, con gli allegati misurati in
+> `docs/perizia/`. Questo piano resta il lavoro sul repository; quello è il
+> fascicolo per la perizia.
+
 ## Cosa stiamo conferendo (numeri da mettere in perizia)
 
 | | |
