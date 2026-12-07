@@ -45,6 +45,20 @@ interface Args {
   photo_urls?: string[];
   manca_materiale?: boolean;
   serve_entro?: string;
+  /** Solo dal codice (guasto di un mezzo diventato ticket): id diverso da quello del messaggio. */
+  id?: string;
+}
+
+const paroleChiave = (t: string) => new Set(t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+  .split(/[^a-z0-9]+/).filter(w => w.length >= 4));
+
+/** Stessa richiesta riscritta con altre parole: almeno 3/5 delle parole lunghe in comune. */
+export function stessaRichiesta(a: string, b: string): boolean {
+  const x = paroleChiave(a), y = paroleChiave(b);
+  if (!x.size || !y.size) return false;
+  let comuni = 0;
+  for (const w of x) if (y.has(w)) comuni++;
+  return comuni / Math.min(x.size, y.size) >= 0.6;
 }
 
 // Urgenza dell'operaio → priorità del ticket (stessi valori dell'app Campo).
@@ -100,10 +114,25 @@ export async function creaSegnalazione(
   const titolo = `${cantiere ? `${ordine?.order_code ?? cantiere}: ` : ""}${breve}`.slice(0, 200);
   const origine = ctx.sourceMessageId ?? ctx.requestId;
 
+  // La stessa richiesta ripetuta poco dopo (07/12/2026: il modello riapriva «20 sacchi di colla»
+  // rispondendo al messaggio successivo) non apre un secondo ticket.
+  if (ctx.user_id) {
+    const recenti = await ctx.supabase.from("tickets").select("id, descrizione, order_id")
+      .eq("company_id", ctx.company_id).eq("created_by", ctx.user_id).eq("fonte", "campo")
+      .gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString()).limit(10);
+    const gia = ((recenti.data ?? []) as Array<{ id: string; descrizione: string | null; order_id: string | null }>)
+      .find(t => t.id !== origine && t.order_id === orderId && stessaRichiesta(t.descrizione ?? "", descrizione));
+    if (gia) {
+      return okResult({ id: gia.id, urgenza: args.urgenza ?? "media" },
+        `Questa richiesta l'hai già mandata poco fa: l'ufficio ce l'ha.\n${linkTicket(gia.id)}`);
+    }
+  }
+
+  const idTicket = args.id ?? origine;
   const { data: ticket, error } = await ctx.supabase
     .from("tickets")
     .insert({
-      ...(origine ? { id: origine } : {}),
+      ...(idTicket ? { id: idTicket } : {}),
       company_id: ctx.company_id,
       order_id: orderId,
       created_by: ctx.user_id,
@@ -126,9 +155,9 @@ export async function creaSegnalazione(
     .single();
 
   let ticketId = ticket?.id;
-  if (error?.code === "23505" && origine) {
+  if (error?.code === "23505" && idTicket) {
     const precedente = await ctx.supabase.from("tickets").select("id, descrizione, order_id, created_by")
-      .eq("company_id", ctx.company_id).eq("id", origine).eq("fonte", "campo").maybeSingle();
+      .eq("company_id", ctx.company_id).eq("id", idTicket).eq("fonte", "campo").maybeSingle();
     if (!precedente.error && precedente.data?.descrizione === descrizione && precedente.data.order_id === orderId &&
       precedente.data.created_by === ctx.user_id) ticketId = precedente.data.id;
   }
