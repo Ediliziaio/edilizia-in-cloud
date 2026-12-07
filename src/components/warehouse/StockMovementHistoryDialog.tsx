@@ -98,6 +98,20 @@ export function StockMovementHistoryDialog({
   const t = useT();
   const permissions = usePermissions();
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
+  // Le quantità si rileggono: chi apre la finestra passa l'articolo com'era in elenco, e dopo un'unione
+  // («Unisci in questo») o un carico fatto altrove il riquadro in alto mostrerebbe ancora la giacenza vecchia.
+  const { data: quantitaVive } = useQuery({
+    queryKey: ["stock-articolo-quantita", item?.id],
+    enabled: !!item && open,
+    queryFn: async () => {
+      if (!item) return null;
+      const { data } = await supabase.from("warehouse_stock")
+        .select("quantity, quantity_available, quantity_reserved, updated_at").eq("id", item.id).maybeSingle();
+      return (data ?? null) as Pick<StockItem, "quantity" | "quantity_available" | "quantity_reserved" | "updated_at"> | null;
+    },
+  });
+  const articolo = item && quantitaVive ? { ...item, ...quantitaVive } : item;
+
   const { data: movements = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["stock-movements", item?.id, canViewCosts],
     queryFn: async () => {
@@ -236,7 +250,7 @@ export function StockMovementHistoryDialog({
           {azioni && <div className="flex flex-wrap gap-1.5 pt-1">{azioni}</div>}
         </DialogHeader>
 
-        {item && <StockItemOverview item={item} supplierName={supplierName} sectionName={sectionName} warehouseName={warehouseName} inArrivo={inArrivo} arriviUnavailable={arriviUnavailable} canViewCosts={canViewCosts} />}
+        {articolo && <StockItemOverview item={articolo} supplierName={supplierName} sectionName={sectionName} warehouseName={warehouseName} inArrivo={inArrivo} arriviUnavailable={arriviUnavailable} canViewCosts={canViewCosts} />}
 
         {item && <ArticoliDoppiCard item={item} />}
 

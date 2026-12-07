@@ -92,16 +92,22 @@ export function CollegamentiDDTCard({
   const altreCommesse = [
     ...new Set((consegne.data ?? []).map((c) => c.order_id).filter((id): id is string => !!id && id !== commessaPrincipaleId)),
   ].sort();
+  // I codici arrivano già con le consegne (orders(order_code)); la lettura a parte resta solo per
+  // quelli che mancano, così la scheda non mostra «Commessa» senza codice mentre aspetta.
+  const codiciConsegne = new Map(
+    (consegne.data ?? []).flatMap((c) => (c.order_id && c.orders?.order_code ? [[c.order_id, c.orders.order_code] as [string, string]] : [])),
+  );
+  const codiciMancanti = altreCommesse.filter((id) => !codiciConsegne.has(id));
   const codici = useQuery({
-    queryKey: ["ddt-commesse-consegne", ddt.company_id, altreCommesse],
-    enabled: altreCommesse.length > 0,
+    queryKey: ["ddt-commesse-consegne", ddt.company_id, codiciMancanti],
+    enabled: codiciMancanti.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
         .select("id,order_code")
         .eq("company_id", ddt.company_id)
-        .in("id", altreCommesse);
+        .in("id", codiciMancanti);
       if (error) throw error;
       return new Map((data ?? []).map((o) => [o.id, o.order_code ?? ""]));
     },
@@ -109,7 +115,7 @@ export function CollegamentiDDTCard({
   const commesse = commesseDellaBolla(
     commessaPrincipaleId ? { id: commessaPrincipaleId, codice: commessaPrincipaleCodice } : null,
     consegne.data ?? [],
-    codici.data ?? new Map(),
+    new Map([...codiciConsegne, ...(codici.data ?? new Map<string, string>())]),
   );
 
   const fatture = useQuery<FatturaCollegata[]>({

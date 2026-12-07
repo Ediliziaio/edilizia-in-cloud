@@ -369,7 +369,9 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
   // copre le voci esatte: si approva proprio quell'elenco.
   if (action === "salva_preventivo_bozza") {
     const r = riepilogoPreventivo(args);
-    const conferma = args.invia_pdf_qui === true ? "Salvo la bozza e ti mando il PDF in questa chat?" : "Salvo questa bozza? Nulla viene inviato al cliente.";
+    const cosa = args.come_computo === true ? "il computo metrico" : "la bozza";
+    const conferma = args.invia_pdf_qui === true ? `Salvo ${cosa} e ti mando il PDF in questa chat?`
+      : args.come_computo === true ? "Salvo il computo metrico? Nulla viene inviato al cliente." : "Salvo questa bozza? Nulla viene inviato al cliente.";
     const completo = [r.intestazione, ...r.righe, r.totali, "", conferma].join("\n");
     const bottoni = [{ id: `approve:${pending.id}`, title: args.invia_pdf_qui === true ? "Salva e mandami PDF" : "Sì, salva" }, { id: `reject:${pending.id}`, title: "No" }];
     if (completo.length <= 1024) return { pending, interactive: buildInteractivePayload(completo, bottoni) };

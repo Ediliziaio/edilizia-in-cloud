@@ -16,12 +16,12 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
  * `magazzino_unisci_articoli` (20290820220000) sposta movimenti, righe e consegne sull'articolo aperto,
  * somma le giacenze e toglie i doppioni. I controlli veri (stessa azienda, magazzino, unità; matricole;
  * movimenti legati a fatture) stanno nella funzione: qui si propone soltanto.
+ *
+ * Dal 07/12 propone anche i nomi QUASI uguali («Cemento 32.5 - sacco 25 kg» / «Cemento 32.5 sacco 25kg»):
+ * li trova `magazzino_articoli_simili` (20290820240000), e per quelli il nome si vede, perché sia chi
+ * conferma a decidere che sono davvero lo stesso materiale.
  */
-type Doppio = Pick<StockItem, "id" | "name" | "internal_code" | "quantity" | "unita_misura" | "tracking_mode">;
-
-const normale = (s: string | null | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
-/** Il nome va cercato com'è: % e _ in un ILIKE sono caratteri jolly. */
-const letterale = (s: string) => s.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+type Doppio = Pick<StockItem, "id" | "name" | "internal_code" | "quantity" | "unita_misura"> & { nome_identico: boolean };
 
 export function ArticoliDoppiCard({ item }: { item: StockItem }) {
   const t = useT();
@@ -35,21 +35,9 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
     enabled: puo && !!item.warehouse_id && !!item.name?.trim(),
     staleTime: 30_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("warehouse_stock")
-        .select("id,name,internal_code,quantity,unita_misura,tracking_mode")
-        .eq("company_id", item.company_id)
-        .eq("warehouse_id", item.warehouse_id!)
-        .ilike("name", letterale(item.name))
-        .neq("id", item.id)
-        .limit(20);
+      const { data, error } = await supabase.rpc("magazzino_articoli_simili" as never, { p_id: item.id } as never);
       if (error) throw error;
-      return ((data ?? []) as Doppio[]).filter(
-        (d) =>
-          normale(d.name) === normale(item.name) &&
-          normale(d.unita_misura) === normale(item.unita_misura) &&
-          d.tracking_mode !== "serialized",
-      );
+      return (data ?? []) as unknown as Doppio[];
     },
   });
 
@@ -72,13 +60,16 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
   });
 
   const elenco = doppi.data ?? [];
+  const tuttiIdentici = elenco.every((d) => d.nome_identico);
   if (!puo || elenco.length === 0) return null;
   const um = item.unita_misura ?? "";
   const quantita = (n: number | null | undefined) => Number(n ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 6 });
 
   const chiedi = async () => {
     const ok = await confirm({
-      title: elenco.length === 1 ? t("Unire l'articolo uguale in questo?") : t("Unire {n} articoli uguali in questo?", { n: elenco.length }),
+      title: !tuttiIdentici
+        ? t("Sono lo stesso materiale? Unirli in questo?")
+        : elenco.length === 1 ? t("Unire l'articolo uguale in questo?") : t("Unire {n} articoli uguali in questo?", { n: elenco.length }),
       description: t("Movimenti, consegne e righe dei documenti passano su questo articolo, le giacenze si sommano e gli altri spariscono dall'elenco. Non si può annullare."),
       confirmLabel: t("Unisci"),
     });
@@ -90,9 +81,13 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 font-medium text-amber-900">
           <Copy className="h-4 w-4" aria-hidden="true" />
-          {elenco.length === 1
-            ? t("C'è un altro articolo uguale in questo magazzino")
-            : t("Ci sono altri {n} articoli uguali in questo magazzino", { n: elenco.length })}
+          {tuttiIdentici
+            ? elenco.length === 1
+              ? t("C'è un altro articolo uguale in questo magazzino")
+              : t("Ci sono altri {n} articoli uguali in questo magazzino", { n: elenco.length })
+            : elenco.length === 1
+              ? t("C'è un articolo con un nome quasi uguale in questo magazzino")
+              : t("Ci sono altri {n} articoli con un nome quasi uguale in questo magazzino", { n: elenco.length })}
         </p>
         <Button size="sm" onClick={() => void chiedi()} disabled={unisci.isPending}>
           {unisci.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
@@ -102,6 +97,7 @@ export function ArticoliDoppiCard({ item }: { item: StockItem }) {
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-amber-900">
         {elenco.map((d) => (
           <li key={d.id}>
+            {!d.nome_identico && <span className="font-medium">{d.name} · </span>}
             {d.internal_code ? <span className="font-mono">{d.internal_code}</span> : t("Senza codice")}
             {" · "}
             {t("giacenza {q} {um}", { q: quantita(d.quantity), um })}

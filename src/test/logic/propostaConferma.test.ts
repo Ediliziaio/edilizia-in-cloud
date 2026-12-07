@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { propostaConferma, riepilogoProposta, rigaNonMerce, type ArticoloProponibile, type RigaDaProporre } from "@/lib/ddt/propostaConferma";
+import { articoloSimile, propostaConferma, riepilogoProposta, rigaNonMerce, type ArticoloProponibile, type RigaDaProporre } from "@/lib/ddt/propostaConferma";
 
 const riga = (id: string, descrizione: string, extra: Partial<RigaDaProporre> = {}): RigaDaProporre => ({
   id, descrizione, codice_articolo: null, unita_misura: "pz", quantita: 1, ...extra,
@@ -88,7 +88,7 @@ describe("propostaConferma", () => {
     expect(p.b).toEqual({ tipo: "servizio", motivo: "bancale" });
     expect(p.o).toBeUndefined();
     expect(p.g).toBeUndefined();
-    expect(riepilogoProposta(p)).toEqual({ abbinate: 0, nuove: 0, servizi: 2, daGuardare: 0, ripetute: 0 });
+    expect(riepilogoProposta(p)).toEqual({ abbinate: 0, nuove: 0, servizi: 2, daGuardare: 0, ripetute: 0, simili: 0 });
   });
 });
 
@@ -101,5 +101,35 @@ describe("carico al salvataggio", () => {
       articoli: [{ id: "a", name: "Bancale Ytong a rendere", internal_code: null, barcode: null, unita_misura: "pz" }],
     });
     expect(escluse).toEqual([{ riga_id: "b", descrizione: "Bancale Ytong a rendere", motivo: "bancale o vuoto a rendere" }]);
+  });
+});
+
+describe("articoloSimile: il nome quasi uguale non diventa un doppione (07/12/2026)", () => {
+  const stock: ArticoloProponibile[] = [
+    { id: "ws-mattoni", name: "Mattoni forati", unita_misura: "pz", codice: null, warehouse_id: "W1" },
+    { id: "ws-cemento", name: "Cemento 32.5 sacco 25kg", unita_misura: "sacchi", codice: "CEM32", warehouse_id: "W1" },
+    { id: "ws-tubo", name: "Tubo", unita_misura: "pz", codice: null, warehouse_id: "W1" },
+  ];
+  const proponi = (righe: RigaDaProporre[]) =>
+    propostaConferma({ righe, destinazione: () => "magazzino", luogo: () => "W1", articoliCommessa: [], articoliStock: stock });
+
+  it("«Mattoni forati 12cm» indica «Mattoni forati», non propone un articolo nuovo", () => {
+    expect(proponi([riga("r1", "Mattoni forati 12cm")]).r1).toEqual({ motivo: "simile", simile: "ws-mattoni" });
+  });
+  it("«Cemento 32,5 - sacco 25 kg» trova il cemento: virgola, trattino e spazio non contano", () => {
+    expect(articoloSimile({ descrizione: "Cemento 32,5 - sacco 25 kg", unita_misura: "sacchi" }, stock)?.id).toBe("ws-cemento");
+  });
+  it("con un'unità diversa non è simile", () => {
+    expect(articoloSimile({ descrizione: "Mattoni forati 12cm", unita_misura: "mq" }, stock)).toBeNull();
+  });
+  it("una parola sola non basta: «Tubo PVC 100» non è «Tubo»", () => {
+    expect(articoloSimile({ descrizione: "Tubo PVC 100", unita_misura: "pz" }, stock)).toBeNull();
+  });
+  it("due simili alla pari: nessuno, decide la persona", () => {
+    const due = [...stock, { id: "ws-mattoni-2", name: "Forati mattoni", unita_misura: "pz", codice: null, warehouse_id: "W1" }];
+    expect(articoloSimile({ descrizione: "Mattoni forati 12cm", unita_misura: "pz" }, due)).toBeNull();
+  });
+  it("il riepilogo li conta a parte", () => {
+    expect(riepilogoProposta(proponi([riga("r1", "Mattoni forati 12cm")])).simili).toBe(1);
   });
 });

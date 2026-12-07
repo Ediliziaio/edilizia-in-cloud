@@ -40,6 +40,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ArrivoPosizioniPanel } from "@/components/ddt/ArrivoPosizioniPanel";
 import { avvisoQuantitaTestata } from "@/lib/ddt/collegamentiBolla";
 import { importoRiga } from "@/lib/ddt/letturaAI";
+import { rigaNonMerce } from "@/lib/ddt/propostaConferma";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -191,10 +192,17 @@ export function DDTRigheCard({
   const [bozza, setBozza] = useState<Bozza>(BOZZA_VUOTA);
   const [nuova, setNuova] = useState<Bozza | null>(null);
 
-  const importi = righe.map((r) => importoRiga(r)).filter((v): v is number => v != null);
+  // Trasporto, nolo, pompaggio e vuoti a rendere non sono merce (S13, S14): restano nell'elenco e
+  // nell'importo, ma non si sommano ai pezzi né al «valore merce» (prima: «326 pz» con 1 trasporto).
+  const righeMerce = righe.filter((r) => !rigaNonMerce(r.descrizione));
+  const importiDi = (rr: typeof righe) => rr.map((r) => importoRiga(r)).filter((v): v is number => v != null);
+  const importi = importiDi(righeMerce);
   const totale = importi.length > 0 ? importi.reduce((s, v) => s + v, 0) : null;
+  const importiServizi = importiDi(righe.filter((r) => rigaNonMerce(r.descrizione)));
+  const totaleServizi = importiServizi.length > 0 ? importiServizi.reduce((s, v) => s + v, 0) : null;
+  const totaleBolla = totale != null || totaleServizi != null ? (totale ?? 0) + (totaleServizi ?? 0) : null;
   const quantitaRighe = quantitaOmogenea(righe);
-  const gruppiQuantita = raggruppaQuantitaPerUnita(righe);
+  const gruppiQuantita = raggruppaQuantitaPerUnita(righeMerce);
   const quantitaPerUnita = new Map(gruppiQuantita.map(g => [g.unita || "UM da indicare", g.quantita]));
   const senzaPrezzo = righe.filter((r) => importoRiga(r) == null).length;
   // Scarto fra la quantità in testata e la somma delle righe: una testata a
@@ -279,6 +287,12 @@ export function DDTRigheCard({
             {totale != null && (
               <span className="text-xs text-muted-foreground">
                 {t("Valore merce:")} <strong className="tabular-nums">{euro(totale)}</strong>
+                {totaleServizi != null && ` · ${t("servizi e vuoti {importo}", { importo: euro(totaleServizi) })}`}
+              </span>
+            )}
+            {totale == null && totaleServizi != null && (
+              <span className="text-xs text-muted-foreground">
+                {t("Servizi e vuoti:")} <strong className="tabular-nums">{euro(totaleServizi)}</strong>
               </span>
             )}
             {modificabile && !nuova && (
@@ -563,7 +577,7 @@ export function DDTRigheCard({
                       {[...quantitaPerUnita].map(([um, q]) => `${numero(q)} ${um}`).join(" · ") || "—"}
                     </td>
                     <td className="text-right tabular-nums">
-                      {totale != null ? euro(totale) : "—"}
+                      {totaleBolla != null ? euro(totaleBolla) : "—"}
                     </td>
                     {modificabile && <td />}
                   </tr>

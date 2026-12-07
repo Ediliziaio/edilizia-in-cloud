@@ -59,6 +59,7 @@ import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts
 import { serveLeggereIDati } from "./datiObbligatori.ts";
 import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
+import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
@@ -88,8 +89,8 @@ import {
   messaggioPerTutteLeBolle, posticipaInvioBolle, preletturaInvio, raccogliInvioBolle, recuperaAllegatoInRitardo, statoInvioBolle,
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
-import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
-import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, type ScontrinoLetto } from "./scontriniInConversazione.ts";
+import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
+import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
 import { callOpenAI, type ChatMessage } from "./openai.ts";
@@ -800,8 +801,11 @@ Deno.serve(async (req) => {
         originaleId = originale.id;
       }
       const dati = azione === "salva_preventivo_bozza"
-        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto &&
-          (vuolePreventivoInChat(testoOperativo) || input.invia_pdf_qui === true) } : input;
+        // Il PDF arriva in chat in automatico a chi salva da WhatsApp (07/12/2026, Florin:
+        // «sarebbe figo che mi mandassi il PDF»), salvo «senza PDF» / «non mandarlo».
+        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto && !rifiutaPdf(testoOperativo),
+          // Senza un modulo chiesto per nome si salva il computo metrico dell'azienda (07/12/2026).
+          come_computo: !modelloDedicatoRichiesto } : input;
       const frozen = await freezeConfirmation(contesto, azione, dati, originaleId);
       if (azione === "carica_ddt") confermaDdtPreparata = true;
       const parametri = frozen.pending.parametri;
@@ -1316,8 +1320,19 @@ Deno.serve(async (req) => {
       const pdfDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
         nomiBot.has("invia_pdf_preventivo") && !sbloccatiOra.includes("invia_pdf_preventivo") &&
         result.ok && isPlainRecord(result.data) && typeof result.data.quote_id === "string" ? result.data.quote_id : null;
+      // Il computo metrico (07/12/2026): il PDF col modello dell'azienda lo stampa l'edge computo-whatsapp.
+      const computoDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
+        result.ok && isPlainRecord(result.data) && typeof result.data.computo_id === "string" ? result.data : null;
       const esito = result.user_message || (result.ok ? "Operazione completata." : "Operazione non completata. Verifica dall’app prima di riprovare.");
-      await sendReply(msg, esito + (pdfDaInviare ? " Sto preparando il PDF per questa chat." : ""));
+      await sendReply(msg, esito + (pdfDaInviare || computoDaInviare ? "\nSto preparando il PDF per questa chat." : ""));
+      if (computoDaInviare) {
+        const lavoro = inviaPdfComputo(contestoConfermato, String(computoDaInviare.computo_id), String(computoDaInviare.titolo ?? "Computo")).then(async pdf => {
+          if (!pdf.ok) await sendReply({ ...msg, id: msg.id + ":pdf", attivita: undefined }, pdf.user_message);
+        }).catch(() => console.warn("computo_whatsapp_pdf_esito_non_disponibile", { message_id: msg.id }));
+        const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } }).EdgeRuntime;
+        if (runtime) runtime.waitUntil(lavoro);
+        else await lavoro;
+      }
       if (pdfDaInviare) {
         const attivitaPdf = avviaAttivitaAi(supabase, {
           companyId: msg.company_id, userId: identity.user_id, attore: identity.display_name,
@@ -1627,6 +1642,11 @@ Deno.serve(async (req) => {
           try {
             validateToolArguments(tool.parameters, args);
             if (args.order_id && tool.name !== "crea_rapportino") await requireSiteAccess(toolCtx, String(args.order_id));
+            const azioneVoluta = tool.name === "chiedi_conferma" && typeof args.azione === "string" ? args.azione.trim() : tool.name;
+            if (azioneVoluta === "carica_scontrino" && !parlaDiSpesa(testoDellaRisposta, ["image", "document"].includes(msg.message_type))) {
+              throw new ConfirmationReviewError("non_e_uno_scontrino",
+                "Questo messaggio non parla di una spesa: non è uno scontrino. Se descrive lavoro e ore usa crea_rapportino; se chiede materiale, una segnalazione o un'attività all'ufficio.");
+            }
             if (tool.name === "chiedi_conferma" && typeof args.azione === "string" && args.azione.trim()) {
               const action = args.azione.trim();
               const target = nomiBot.has(action) ? findTool(action) : undefined;
