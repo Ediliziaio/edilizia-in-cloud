@@ -104,14 +104,35 @@ per costruzione**.
 
 Masterizza due copie identiche: una va alla SIAE e non torna, una la tieni tu.
 
+## 3-bis. Prima di produrre il pacchetto: la PR va unita
+
+Il pacchetto si produce da un commit di `main`, e il 07/12/2026 una prova sul
+commit `f5c037335` ha mostrato che **su `main` non c'è ancora nessuno dei
+documenti che accompagnano il deposito**: `LICENSE`, `THIRD_PARTY_NOTICES.md`,
+`docs/sbom.json`, `docs/provenienza-del-codice.md`, `INSTALLATION.md`,
+`SECURITY.md`, `DEPLOYMENT.md`, `docs/integrazioni-esterne.md`. Sono tutti sul
+ramo della PR #317, non ancora unita.
+
+Depositare adesso vorrebbe dire consegnare il software **senza** la distinta
+delle licenze, senza la storia degli autori e senza la dichiarazione di
+titolarità: cioè senza le carte che rispondono alle domande del perito.
+
+Quindi l'ordine è: **PR #317 unita → pacchetto prodotto da `main` → tag**. Lo
+script lo controlla da sé e lo scrive nella scheda: se un documento manca lo
+elenca fra gli assenti invece di dichiararlo presente.
+
+La prova del 07/12/2026 ha anche misurato il pacchetto: **512 MB**, 27.519 file.
+Ci sta su un CD-R da 700 MB, ma **si usa un DVD-R**: più margine, e i 512 MB
+sono quasi tutti immagini di riferimento dei render, che crescono.
+
 ## 4. I dati da scrivere nel Mod. 349
 
 Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere tu.
 
 | Campo | Valore |
 |---|---|
-| Richiedente | **Andrejchuk Florin**, persona fisica — ⟨dati anagrafici, CF, residenza⟩ |
-| Autori effettivi del software | **Andrejchuk Florin** (unico autore) |
+| Richiedente | **Andreychuk Florin**, persona fisica — ⟨dati anagrafici, CF, residenza⟩ |
+| Autori effettivi del software | **Andreychuk Florin** (unico autore) |
 | Titolo del programma | **Edilizia in Cloud** ⟨decidi se aggiungere la versione: «Edilizia in Cloud 2026.1»⟩ |
 | Luogo e data di pubblicazione | ⟨luogo⟩, **24/04/2026** (prima messa a disposizione a un soggetto terzo; vedi § 0) |
 | Linguaggio di programmazione | **TypeScript** (frontend React e backend Deno), **SQL / PL-pgSQL** (database PostgreSQL); in misura minore JavaScript, Python, Swift, Java |
@@ -120,7 +141,7 @@ Precompilati con quello che è misurato; fra ⟨…⟩ quello che devi mettere t
 Due avvertenze su questi due campi, perché un errore qui costa il deposito.
 
 - **Il nome va scritto esattamente come sta sul documento d'identità:
-  «Andrejchuk Florin».** La SIAE confronta il modulo col documento allegato, e
+  «Andreychuk Florin».** La SIAE confronta il modulo col documento allegato, e
   una grafia diversa è un'integrazione da chiedere — con i 60 giorni di
   decadenza del § 7. Attenzione perché il cognome ha **due grafie in giro**: il
   repository, la posta, il profilo GitHub e gli account sviluppatore usano
@@ -211,7 +232,7 @@ giga di archivio:
 ```
 Oggetto: Deposito con data certa — Edilizia in Cloud <versione>
 
-Il sottoscritto Andrejchuk Florin dichiara di essere autore del programma
+Il sottoscritto Andreychuk Florin dichiara di essere autore del programma
 "Edilizia in Cloud", versione <versione>, identificato dal commit Git
 <sha completo> e dai seguenti impronte informatiche:
 

@@ -12,6 +12,7 @@ verticali SaaS per le PMI italiane.
 | `ARCHITECTURE.md` | stack, routing, database, edge function, moduli |
 | `INSTALLATION.md` | installazione e build da zero, con i tempi misurati |
 | `DEPLOYMENT.md` | come si pubblica frontend, edge function, migrazioni e app |
+| `LICENSE` | titolarità: software proprietario, tutti i diritti riservati, nessuna licenza concessa |
 | `SECURITY.md` | segreti, RLS, permessi per colonna, guardiani, backup |
 | `THIRD_PARTY_NOTICES.md` | licenze dei 1.239 componenti npm e dei 46 non npm, coi tredici casi non banali |
 | `docs/sbom.json` | distinta dei componenti (CycloneDX 1.5), rigenerabile con `node scripts/genera-sbom.mjs` |

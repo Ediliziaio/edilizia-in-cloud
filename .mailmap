@@ -5,7 +5,7 @@
 # dall'utente del sistema e dal nome della macchina. Così quattordici identità
 # diverse — nove varianti con il nome delle macchine, tre dell'agente locale,
 # l'account GitHub dell'organizzazione e un `user.name` lasciato a «x» — sono
-# tutte la stessa persona: **Andrejchuk Florin**, che ha scritto e diretto questo
+# tutte la stessa persona: **Andreychuk Florin**, che ha scritto e diretto questo
 # software.
 #
 # Il nome canonico è quello del documento d'identità, perché è quello che va sul
@@ -39,28 +39,28 @@
 # ── Le due email vere ──────────────────────────────────────────────────────
 # L'indirizzo personale è il canonico. Quello su dominio aziendale è una
 # variante come le altre: copre anche l'unico commit col nome «x».
-Florin Andrejchuk <flo.andriciuc@gmail.com>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <f.andriciuc@overthemol.com>
+Florin Andreychuk <flo.andriciuc@gmail.com>
+Florin Andreychuk <flo.andriciuc@gmail.com> <f.andriciuc@overthemol.com>
 
 # ── Le nove varianti generate da Git dal nome della macchina ───────────────
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@Mac-mini-di-Florin-2.local>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@MacBook-Air-di-Florin.local>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@mac-mini-di-florin-21.home>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@Mac.home>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@mac-mini-di-florin-2.home>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@d1f8d86b-5517-4a66-89a6-879efa18edc1.home>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@Mac.fritz.box>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <florinandriciuc@minidiflorin2.home>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@Mac-mini-di-Florin-2.local>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@MacBook-Air-di-Florin.local>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@mac-mini-di-florin-21.home>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@Mac.home>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@mac-mini-di-florin-2.home>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@d1f8d86b-5517-4a66-89a6-879efa18edc1.home>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@Mac.fritz.box>
+Florin Andreychuk <flo.andriciuc@gmail.com> <florinandriciuc@minidiflorin2.home>
 
 # ── L'agente locale «Florin Ai»: è la stessa persona alla stessa tastiera ──
 # Non è un'altra persona e non è un servizio di terzi: è lo script locale con
 # cui l'autore lavorava, su tre macchine diverse.
-Florin Andrejchuk <flo.andriciuc@gmail.com> <agenteai@Mac-mini-di-Florin.local>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <agenteai@mac-mini-di-florin2.home>
-Florin Andrejchuk <flo.andriciuc@gmail.com> <agenteai@mini-di-florin.home>
+Florin Andreychuk <flo.andriciuc@gmail.com> <agenteai@Mac-mini-di-Florin.local>
+Florin Andreychuk <flo.andriciuc@gmail.com> <agenteai@mac-mini-di-florin2.home>
+Florin Andreychuk <flo.andriciuc@gmail.com> <agenteai@mini-di-florin.home>
 
 # ── L'account GitHub dell'organizzazione, usato dalla stessa persona ───────
 # «Ediliziaio» non è una società: all'epoca di quei commit nessuna società
 # esisteva. È l'account dell'organizzazione GitHub, intestato e usato
 # dall'autore.
-Florin Andrejchuk <flo.andriciuc@gmail.com> <info@edilizia.io>
+Florin Andreychuk <flo.andriciuc@gmail.com> <info@edilizia.io>

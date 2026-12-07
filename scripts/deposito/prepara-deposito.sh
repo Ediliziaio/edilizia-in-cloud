@@ -42,6 +42,23 @@ else
   echo "  nessun segreto, nessun foglio di dati"
 fi
 
+# La scheda elenca i documenti che accompagnano il deposito. Se uno non c'è nel
+# commit, la scheda direbbe una cosa falsa a chi la legge in SIAE: quindi si
+# guarda, non si dà per scontato.
+echo "▸ Controllo i documenti che la scheda dichiara"
+DOCUMENTI_ATTESI="README.md INSTALLATION.md THIRD_PARTY_NOTICES.md docs/sbom.json docs/provenienza-del-codice.md docs/integrazioni-esterne.md SECURITY.md DEPLOYMENT.md LICENSE"
+presenti=""; mancanti=""
+for d in $DOCUMENTI_ATTESI; do
+  if git cat-file -e "$COMMIT:$d" 2>/dev/null; then presenti="$presenti $d"; else mancanti="$mancanti $d"; fi
+done
+if [ -n "$mancanti" ]; then
+  echo "  MANCANO nel commit $breve:"; for d in $mancanti; do echo "    - $d"; done
+  echo "  La scheda li ometterà. Se fra questi c'è LICENSE, il deposito è incompleto:"
+  echo "  la titolarità va dichiarata nel pacchetto, non solo a parole."
+else
+  echo "  tutti presenti"
+fi
+
 echo "▸ Archivio"
 git archive --format=tar.gz --prefix="$nome/" -o "$USCITA/$nome.tar.gz" "$COMMIT"
 
@@ -97,15 +114,10 @@ find . -type f -print0 | sort -z | xargs -0 shasum -a 256 | sed 's|  \./|  |' | 
 
 ## Documenti che accompagnano il deposito
 
-Sono tutti dentro l'archivio:
+Verificati uno per uno dentro l'archivio:
 
-- \`README.md\` — che cos'è e com'è fatto
-- \`INSTALLATION.md\` — installazione da zero, misurata
-- \`THIRD_PARTY_NOTICES.md\` + \`docs/sbom.json\` — distinta dei componenti e licenze
-- \`docs/provenienza-del-codice.md\` — storia, autori, strumenti
-- \`docs/integrazioni-esterne.md\` — i servizi esterni e le vie d'uscita
-- \`SECURITY.md\`, \`DEPLOYMENT.md\` — sicurezza e pubblicazione
-- \`LICENSE\` — titolarità
+$(for d in $presenti; do echo "- \`$d\`"; done)
+$(if [ -n "$mancanti" ]; then echo; echo "**Assenti in questo commit** (e quindi non nell'archivio):"; echo; for d in $mancanti; do echo "- \`$d\`"; done; fi)
 
 ## Ultimo gesto, a mano
 

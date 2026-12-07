@@ -14,7 +14,7 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 
 ## A. Dichiarazione di paternità e titolarità
 
-> Il sottoscritto **Andrejchuk Florin**, nato a ⟨luogo⟩ il ⟨data⟩, codice fiscale
+> Il sottoscritto **Andreychuk Florin**, nato a ⟨luogo⟩ il ⟨data⟩, codice fiscale
 > ⟨CF⟩, residente in ⟨indirizzo⟩, consapevole delle responsabilità penali per le
 > dichiarazioni mendaci,
 >
