@@ -18,7 +18,7 @@ vi.mock('@/hooks/useProgrammazioneGiornata',()=>({
     cambia:vi.fn(),annulla:vi.fn(),rifai:vi.fn(),puoAnnullare:false,puoRifare:false,ricarica:vi.fn(),ricominciaDallaProposta:vi.fn(),pubblica:vi.fn(),leggiGiorno:vi.fn(),
     verificaAltriGiorni:state.verifica,salvaAltriGiorni:state.salva,
   }),
-  useGiornatePreparate:(_c:string,date:string[]):ReturnType<typeof useGiornatePreparate>=>date.map((giorno):ReturnType<typeof useGiornatePreparate>[number]=>({giorno,giornata:{giorno,interventi:[]},caricamento:false,errore:null,versione:1})),
+  useProposteGiorni:()=>({data:{}}),useGiornatePreparate:(_c:string,date:string[]):ReturnType<typeof useGiornatePreparate>=>date.map((giorno):ReturnType<typeof useGiornatePreparate>[number]=>({giorno,giornata:{giorno,interventi:[]},caricamento:false,errore:null,versione:1})),
   useCercaCommesse:():Pick<ReturnType<typeof useCercaCommesse>,'data'|'isFetching'|'error'>=>({data:[],isFetching:false,error:null}),useFasiCommesse:():Pick<ReturnType<typeof useFasiCommesse>,'data'|'error'>=>({data:[],error:null}),useFasiAssistenze:():Pick<ReturnType<typeof useFasiAssistenze>,'data'|'isError'|'refetch'>=>({data:[],isError:false,refetch:vi.fn()}),
   useMeteoPunti:()=>new Map(),usePuntiCommesse:()=>({data:new Map()}),leggiBozza:():Giornata|null=>null,chiaveMeteo:()=>'',conflittoDiVersione:()=>false,
 }));

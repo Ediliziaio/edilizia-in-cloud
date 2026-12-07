@@ -1061,3 +1061,55 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
       errore: scopeError ?? query?.error ?? null, versione: data?.versione ?? 0 };
   });
 }
+
+/** Giorno civile a Roma di un istante (sopralluoghi e assistenze sono salvati in UTC). */
+function giornoRoma(istante: string): string {
+  return new Date(istante).toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+}
+
+/**
+ * Quanti cantieri la proposta metterebbe in ciascun giorno di un intervallo, per i giorni non ancora preparati.
+ * Stesse fonti della proposta (manodopera_oggi + useCommesseDelGiorno + useUsciteDelGiorno): commesse in
+ * calendario, commesse con persone o squadre assegnate in quel periodo, sopralluoghi e assistenze.
+ * Cinque letture per tutto l'intervallo, non una per giorno. Non conta le assenze: è un «da preparare»,
+ * non il numero esatto che si troverà aprendo il giorno.
+ */
+export function useProposteGiorni(companyId: string | null, dal: string, al: string) {
+  return useQuery({
+    queryKey: ["programmazione", "proposte-giorni", companyId, dal, al],
+    enabled: !!companyId,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const da = `${spostaGiorno(dal, -1)}T00:00:00Z`;
+      const a = `${spostaGiorno(al, 2)}T00:00:00Z`;
+      const [ord, sop, ass, inc, squ] = await Promise.all([
+        supabase.from("orders").select("id, work_start_date, work_end_date").eq("company_id", companyId!).is("deleted_at", null)
+          .neq("status", "completato").lte("work_start_date", al)
+          .or(`work_end_date.gte.${dal},and(work_end_date.is.null,work_start_date.gte.${dal})`).limit(500),
+        supabase.from("surveys").select("id, scheduled_at").eq("company_id", companyId!).is("deleted_at", null)
+          .neq("status", "cancelled").gte("scheduled_at", da).lt("scheduled_at", a).limit(500),
+        supabase.from("tickets").select("id, data_intervento_prevista").eq("company_id", companyId!)
+          .not("status", "in", "(risolto,chiuso)").gte("data_intervento_prevista", da).lt("data_intervento_prevista", a).limit(500),
+        supabase.from("order_campo_assignments").select("order_id, data_inizio, data_fine_prevista").eq("company_id", companyId!)
+          .or(`data_inizio.is.null,data_inizio.lte.${al}`).or(`data_fine_prevista.is.null,data_fine_prevista.gte.${dal}`).limit(1000),
+        supabase.from("squadre_commesse").select("order_id, dal, al").eq("company_id", companyId!)
+          .or(`dal.is.null,dal.lte.${al}`).or(`al.is.null,al.gte.${dal}`).limit(1000),
+      ]);
+      if (ord.error) throw ord.error;
+      const out: Record<string, number> = {};
+      const periodi = [
+        ...(inc.error ? [] : inc.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.data_inizio as string | null, al: x.data_fine_prevista as string | null })),
+        ...(squ.error ? [] : squ.data ?? []).map((x) => ({ id: x.order_id as string, dal: x.dal as string | null, al: x.al as string | null })),
+      ];
+      for (let g = dal; g <= al; g = spostaGiorno(g, 1)) {
+        const commesse = new Set((ord.data ?? []).filter((o) => !!o.work_start_date && o.work_start_date <= g && (o.work_end_date ? o.work_end_date >= g : o.work_start_date === g)).map((o) => o.id));
+        for (const x of periodi) if (x.id && (!x.dal || x.dal <= g) && (!x.al || x.al >= g)) commesse.add(x.id);
+        out[g] = commesse.size;
+      }
+      // Sopralluoghi e assistenze: una fonte che non si legge (permessi, modulo spento) non ferma il conteggio.
+      for (const s of sop.error ? [] : sop.data ?? []) { const g = s.scheduled_at ? giornoRoma(s.scheduled_at) : null; if (g && g in out) out[g] += 1; }
+      for (const t of ass.error ? [] : ass.data ?? []) { const g = t.data_intervento_prevista ? giornoRoma(t.data_intervento_prevista) : null; if (g && g in out) out[g] += 1; }
+      return out;
+    },
+  });
+}

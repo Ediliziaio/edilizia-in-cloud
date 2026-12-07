@@ -11,7 +11,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, MapPin, Package, Plus, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
-import { useGiornatePreparate, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
+import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
 import { Avatar, Trascinabile, Zona, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { spostaGiorno, type Avviso, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
@@ -59,6 +59,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
   const inizio = lunediDi(giorno);
   const giorni = useMemo(() => Array.from({ length: GIORNI_VISIBILI }, (_, n) => spostaGiorno(inizio, n)), [inizio]);
   const preparate = useGiornatePreparate(companyId, giorni, nelDatabase);
+  const proposte = useProposteGiorni(companyId, giorni[0], giorni[giorni.length - 1]);
   const lista = useRef<HTMLOListElement | null>(null);
   useEffect(() => {
     // Solo la striscia dei giorni scorre (su telefono e tablet): scrollIntoView spostava anche la pagina di lato.
@@ -83,11 +84,13 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
           const persone = dati ? new Set(dati.interventi.flatMap((i) => i.persone)).size : 0;
           const scoperti = dati ? dati.interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length)).length : 0;
           const scelto = g === giorno;
+          // Mai preparato (né nel database né aperto adesso): si apre con la proposta delle squadre.
+          const daPreparare = !dati && !preparate[n]?.caricamento && !preparate[n]?.errore ? proposte.data?.[g] ?? 0 : 0;
           return (
             <li key={g} className={cn("shrink-0", n === 7 && "lg:mt-2 lg:border-t lg:border-slate-100 lg:pt-2")}>
               <ZonaGiorno giorno={g} attiva={trascinaCarta && !scelto}>
               <button type="button" onClick={() => onGiorno(g)} aria-current={scelto ? "date" : undefined}
-                aria-label={`${titoloGiorno(g)}: ${cantieri} ${cantieri === 1 ? "cantiere" : "cantieri"}, ${persone} ${persone === 1 ? "persona" : "persone"}`}
+                aria-label={daPreparare ? `${titoloGiorno(g)}: da preparare, ${daPreparare} ${daPreparare === 1 ? "cantiere proposto" : "cantieri proposti"}` : `${titoloGiorno(g)}: ${cantieri} ${cantieri === 1 ? "cantiere" : "cantieri"}, ${persone} ${persone === 1 ? "persona" : "persone"}`}
                 className={cn("group flex w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-left transition-colors lg:w-full lg:flex-row lg:items-center lg:gap-2.5",
                   scelto ? "bg-orange-500 text-white shadow-sm" : "hover:bg-slate-50", !scelto && p.festivo && "opacity-60")}>
                 <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "text-white/80" : g === oggi ? "text-orange-600" : "text-slate-400")}>{p.sett}</span>
@@ -98,11 +101,16 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
                       {cantieri} {cantieri === 1 ? "cantiere" : "cantieri"}
                       <span className={cn("block", scelto ? "text-white/80" : scoperti ? "text-amber-600" : "text-slate-400")}>{scoperti ? `${scoperti} senza nessuno` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
                     </span>
+                  ) : daPreparare > 0 ? (
+                    <span title="Giorno non ancora preparato: aprendolo trovi la proposta dalle squadre e dal calendario" className={cn("block truncate text-[11px] italic leading-tight", scelto ? "text-white" : "text-slate-500")}>
+                      proposta
+                      <span className={cn("block not-italic", scelto ? "text-white/80" : "text-slate-400")}>{daPreparare} {daPreparare === 1 ? "cantiere" : "cantieri"}</span>
+                    </span>
                   ) : (
                     <span className={cn("block text-[11px]", scelto ? "text-white/80" : "text-slate-300")}>{g === oggi ? "oggi" : p.num === 1 ? p.mese : "—"}</span>
                   )}
                 </span>
-                <span aria-hidden="true" className={cn("h-1 w-1 rounded-full lg:hidden", cantieri ? (scelto ? "bg-white" : scoperti ? "bg-amber-500" : "bg-emerald-500") : "bg-transparent")} />
+                <span aria-hidden="true" className={cn("h-1 w-1 rounded-full lg:hidden", cantieri ? (scelto ? "bg-white" : scoperti ? "bg-amber-500" : "bg-emerald-500") : daPreparare ? (scelto ? "bg-white/70" : "ring-1 ring-slate-400") : "bg-transparent")} />
               </button>
               </ZonaGiorno>
             </li>
