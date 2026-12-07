@@ -9790,6 +9790,8 @@ const dizionario: Dizionario = {
   "Movimenti delle fonti per mese": "Movimientos de las fuentes por mes",
   "Versato": "Aportado",
   "Rimborsato": "Reembolsado",
+  "Accollo": "Asunción de deuda",
+  "Interessi, spese e utile pagati": "Intereses, gastos y beneficios pagados",
   "Oneri e utili": "Cargas y beneficios",
   "Capitale atteso": "Capital esperado",
   "Rimborsi attesi": "Reembolsos esperados",

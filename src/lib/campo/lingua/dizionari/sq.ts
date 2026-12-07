@@ -10743,6 +10743,8 @@ const dizionario: Dizionario = {
   "Movimenti delle fonti per mese": "Lëvizjet e burimeve sipas muajit",
   "Versato": "Derdhur",
   "Rimborsato": "Rimbursuar",
+  "Accollo": "Marrje përsipër e borxhit",
+  "Interessi, spese e utile pagati": "Interesa, shpenzime dhe fitim të paguara",
   "Oneri e utili": "Shpenzime dhe fitime",
   "Capitale atteso": "Kapitali i pritur",
   "Rimborsi attesi": "Rimbursime të pritura",

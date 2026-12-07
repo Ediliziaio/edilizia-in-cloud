@@ -9789,6 +9789,8 @@ const dizionario: Dizionario = {
   "Movimenti delle fonti per mese": "حركات المصادر حسب الشهر",
   "Versato": "مدفوع",
   "Rimborsato": "مردود",
+  "Accollo": "تحمّل الدين",
+  "Interessi, spese e utile pagati": "الفوائد والمصاريف والأرباح المدفوعة",
   "Oneri e utili": "المصاريف والأرباح",
   "Capitale atteso": "رأس المال المتوقع",
   "Rimborsi attesi": "السدادات المتوقعة",
