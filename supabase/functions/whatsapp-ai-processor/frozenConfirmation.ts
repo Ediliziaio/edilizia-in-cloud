@@ -8,6 +8,7 @@ import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRappor
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
 import { rigaMateriale } from "./tools/shared/quantitaMateriale.ts";
+import { giornalieroDelGiorno } from "../_shared/rapportoGiornaliero.ts";
 import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { elencoPersoneRapportino } from "./sceltaPersonaRapportino.ts";
@@ -427,6 +428,19 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
       if (args.order_id && !autoassegna) {
         const verificate = await verificaContestoRapportino(ctx, String(args.order_id), data, persone);
         controllaGiorniRapportino(data, verificate.giorniIndietro, now);
+        // Il suo rapportino di quel giorno su quel cantiere è già all'ufficio (07/12/2026): prima la
+        // conferma si mostrava e il Sì rispondeva «già all'ufficio». Lo si dice subito, con la via d'uscita.
+        if (!persone?.length) {
+          const { data: righe } = await ctx.supabase.from("campo_rapportini").select("id, stato, ore_lavorate, lavoro_completato, firma_cliente_url")
+            .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id!).eq("order_id", String(args.order_id)).eq("data_lavoro", data).limit(5);
+          const giornaliero = giornalieroDelGiorno(righe as Array<Record<string, unknown>> | null);
+          if (giornaliero && (giornaliero.stato === "inviato" || giornaliero.stato === "approvato")) {
+            const ore = Number(giornaliero.ore_lavorate);
+            throw new Error(`Il tuo rapportino del ${dataIt(data)} su questo cantiere è già all’ufficio${Number.isFinite(ore) && ore > 0 ? ` (${numeroIt(ore)} h)` : ""}` +
+              (giornaliero.stato === "approvato" ? " ed è già approvato: per cambiarlo scrivi all’ufficio."
+                : ". Le ore le corregge l’ufficio; lavori e materiale in più posso aggiungerli a quel rapportino: dimmi cosa aggiungere."));
+          }
+        }
         if (verificate.presenze?.length) {
           anteprimaPersone = verificate.presenze.map((p, i) => ({ nome: verificate.nomiPerRiepilogo?.[i] ?? p.nome, ore: p.ore }));
           rapportino = { identificativi: verificate.presenze.map(p => p.employee_id), nomi: anteprimaPersone.map(p => p.nome) };
