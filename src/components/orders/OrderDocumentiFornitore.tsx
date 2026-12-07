@@ -732,20 +732,20 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
   const visibili = filtro && filtri[filtro] && conta(filtro) > 0 ? data.filter(filtri[filtro]) : data;
   const importo = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(n));
   const colonne: ColonnaTabella<RigaFattura>[] = [
-    { titolo: t("Fattura"), principale: true, cella: (f) => {
+    { titolo: t("Data"), chiave: "data", valore: (f) => f.data, cella: (f) => <span className="whitespace-nowrap">{dataIt(f.data)}</span> },
+    { titolo: t("Fattura"), chiave: "numero", principale: true, valore: (f) => f.numero, cella: (f) => {
       const testo = `${f.notaCredito ? t("Nota di credito") : "N."} ${f.numero ?? "—"}`;
       return puoAprireFatture
         ? <button type="button" className="text-left font-medium underline-offset-2 hover:underline" onClick={() => setRiepilogoId(f.id)}>{testo}</button>
         : <span className="font-medium">{testo}</span>;
     } },
-    { titolo: t("Data"), cella: (f) => <span className="whitespace-nowrap">{dataIt(f.data)}</span> },
-    { titolo: t("Fornitore"), cella: (f) => (
+    { titolo: t("Fornitore"), chiave: "fornitore", valore: (f) => f.fornitore, cella: (f) => (
       <div className="min-w-0 max-sm:text-right">
         <p>{f.fornitore ?? t("Fornitore")}</p>
         {f.descrizione && <p className="line-clamp-1 text-xs text-muted-foreground" title={f.descrizione}>{f.descrizione}</p>}
       </div>
     ) },
-    { titolo: t("Collegata a"), cella: (f) => (
+    { titolo: t("Collegata a"), chiave: "collegata", cella: (f) => (
       <div className="text-xs text-muted-foreground">
         {f.oda ?? t(LEGAME[f.legame])}
         {f.ripartizione.length > 0 && (
@@ -764,14 +764,14 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
         {f.confidenza != null && <p>{t("L’AI è sicura al {pct}%", { pct: Math.round(f.confidenza * 100) })}</p>}
       </div>
     ) },
-    { titolo: t("Verifica"), cella: (f) => f.legame === "suggerita" ? <StatoPill tono="ambra">{t("Da collegare")}</StatoPill> : (
+    { titolo: t("Verifica"), chiave: "verifica", valore: (f) => (f.legame === "suggerita" ? 0 : f.verificata ? 2 : 1), cella: (f) => f.legame === "suggerita" ? <StatoPill tono="ambra">{t("Da collegare")}</StatoPill> : (
       <div className="space-y-0.5">
         <VerificaFatturaPill id={f.id} numero={f.numero} verificata={f.verificata} avviso={!!f.daControllare} puoCambiare={puoModificare}
           altreAzioni={!f.contabilizzata ? [{ testo: t("Contabilizza"), fai: () => contabilizza(f) }] : undefined} />
         {f.daControllare && <p className="text-xs text-muted-foreground">{t(f.daControllare)}</p>}
       </div>
     ) },
-    { titolo: t("Pagamento"), cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
+    { titolo: t("Pagamento"), chiave: "pagamento", valore: (f) => ({ da_pagare: 0, parziale: 1, pagata: 2 })[f.pagamento], cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
       <div className="space-y-0.5">
         {puoModificare || f.costId ? (
           <button type="button" title={f.costId ? t("Pagamenti e residuo") : f.pagamento === "pagata" ? t("Rimetti da pagare") : t("Segna pagata")} aria-label={t("Pagamento della fattura {numero}", { numero: f.numero ?? "" })} disabled={segnaPagata.isPending}
@@ -788,13 +788,13 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
       </div>
     ) },
     ...(mostraImporti ? [
-      { titolo: t("Fattura"), destra: true, cella: (f: RigaFattura) => (
+      { titolo: t("Totale fattura"), chiave: "totale", destra: true, valore: (f: RigaFattura) => f.totaleDocumento ?? f.totale, cella: (f: RigaFattura) => (
         <div className="whitespace-nowrap">
           <p>{importo(f.totaleDocumento ?? f.totale)}</p>
           {f.imponibileDocumento != null && <p className="text-xs text-muted-foreground">{t("imp.")} {formatCurrency((f.notaCredito ? -1 : 1) * Math.abs(f.imponibileDocumento))}</p>}
         </div>
       ) },
-      { titolo: t("Su questa commessa"), destra: true, cella: (f: RigaFattura) => f.legame === "suggerita" ? <span className="text-muted-foreground">—</span> : (
+      { titolo: t("Su questa commessa"), chiave: "qui", destra: true, valore: (f: RigaFattura) => f.costoQui, cella: (f: RigaFattura) => f.legame === "suggerita" ? <span className="text-muted-foreground">—</span> : (
         <div className="whitespace-nowrap">
           <p className="font-medium">{importo(f.costoQui)}</p>
           {f.imponibileDocumento == null && f.costoQui != null && <p className="text-xs text-muted-foreground">{t("IVA inclusa: imponibile non letto")}</p>}
@@ -802,10 +802,10 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
           <BolleQui f={f} />
         </div>
       ) },
-      { titolo: t("Pagato"), destra: true, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)) },
-      { titolo: t("Da pagare"), destra: true, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>{importo(f.residuo)}</span>) },
+      { titolo: t("Pagato"), chiave: "pagato", destra: true, valore: (f: RigaFattura) => f.pagato, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)) },
+      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>{importo(f.residuo)}</span>) },
     ] : []),
-    { titolo: t("Azioni"), destra: true, senzaEtichetta: true, cella: (f) => (
+    { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (f) => (
       <div className="flex flex-wrap justify-end gap-1">
         {puoModificare && f.legame !== "oda" && <Button size="sm" variant="outline" className="h-8 px-2 text-xs" onClick={() => setDaDividere(f)}>{f.legame === "suggerita" ? t("Dividi su più commesse") : t("Commesse")}</Button>}
         {puoModificare && f.legame === "suggerita" && <>
@@ -876,7 +876,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
           )}
           {data.length === 0
             ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.")}</p>
-            : <TabellaCommessa etichetta={t("Fatture dei fornitori")} colonne={colonne} righe={visibili} chiave={(f) => f.id}
+            : <TabellaCommessa nome="fatture_fornitori" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={t("Fatture dei fornitori")} colonne={colonne} righe={visibili} chiave={(f) => f.id}
                 onRiga={puoAprireFatture ? (f) => setRiepilogoId(f.id) : undefined} />}
           {suggerite.length > 0 && <p className="text-xs text-muted-foreground">{t("Le fatture «Da collegare» le ha riconosciute l’AI: finché non le colleghi non entrano nei costi.")}</p>}
           {puoAprireFatture && <Link to="/azienda/documenti/fatture-ricevute" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4">
