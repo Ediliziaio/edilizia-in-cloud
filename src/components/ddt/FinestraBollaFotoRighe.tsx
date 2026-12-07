@@ -524,6 +524,7 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
   const fonteCampo = (campo: string) => { const e = evidenzaPerCampo(evidenze, campo); if (e) mostraFonte(e); };
   const campoRiga = (i: number, campo: string) => { const indice = indiceFonteRiga(letturaOriginale, righe[i]); return indice === null ? "" : `righe_merce.${indice}.${campo}`; };
   const largo = useSchermoLargo();
+  const numeroRef = useRef<HTMLInputElement>(null);
   const problemi = useMemo(() => problemiBolla({ ...testata, righe }), [testata, righe]);
   const bloccata = conferma?.bloccata ?? (problemi.length ? problemi.join(" · ") : null);
   const contenuto = (
@@ -552,10 +553,15 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
               <legend className="sr-only">{t("Testata della bolla")}</legend>
               <label className="space-y-1 text-xs font-medium text-muted-foreground">
                 {t("Numero")}
-                <Input aria-label={t("Numero bolla")} onFocus={() => fonteCampo("intestazione.numero_ddt")} value={testata.numero} className="h-9 text-sm text-foreground" onChange={(e) => onTestataChange({ numero: e.target.value })} />
+                <Input ref={numeroRef} aria-label={t("Numero bolla")} onFocus={() => fonteCampo("intestazione.numero_ddt")} value={testata.numero} className="h-9 text-sm text-foreground" onChange={(e) => onTestataChange({ numero: e.target.value })} />
                 {/* S12: certe bolle non hanno numero. Si identificano per fornitore e data: «S/N 11/09/2026». */}
                 {!testata.numero.trim() && !!testata.data && (
-                  <button type="button" className="text-[11px] font-normal text-primary underline" onClick={() => onTestataChange({ numero: `S/N ${testata.data.split("-").reverse().join("/")}` })}>
+                  <button type="button" className="text-[11px] font-normal text-primary underline" onClick={() => {
+                    // Il pulsante sparisce appena c'è un numero: se avesse ancora il focus la finestra lo
+                    // perderebbe e si chiuderebbe. Il focus passa prima al campo Numero.
+                    numeroRef.current?.focus();
+                    onTestataChange({ numero: `S/N ${testata.data.split("-").reverse().join("/")}` });
+                  }}>
                     {t("La bolla non ha numero")}
                   </button>
                 )}

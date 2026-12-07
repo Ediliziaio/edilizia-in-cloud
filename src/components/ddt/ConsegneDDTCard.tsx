@@ -117,13 +117,18 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
   };
   const consegne = useConsegneDDT(ddt.company_id, ddt.id);
   const quoteRicezioni = useQuoteRicezioniDDT(ddt.company_id, ddt.id);
+  // Un reso di merce già confermata sulla stessa riga (200 caricati, 20 resi) non chiude altra merce
+  // della bolla: la riga resta aperta per quello che manca, come nel server (20290820290000).
+  const resoDellaStessaRiga = (c: Consegna) =>
+    c.tipo === "reso" && !!c.consegna_origine_id &&
+    (consegne.data ?? []).some((o) => o.id === c.consegna_origine_id && o.riga_id === c.riga_id);
   const fatte = useMemo(
     () =>
       new Map(
         (righe.data ?? []).map((r) => [
           r.id,
           (consegne.data ?? [])
-            .filter((c) => c.riga_id === r.id)
+            .filter((c) => c.riga_id === r.id && !resoDellaStessaRiga(c))
             .reduce((s, c) => s + Number(c.quantita), 0) +
             (quoteRicezioni.data ?? []).filter((q) => q.riga_id === r.id).reduce((s, q) => s + Number(q.quantita), 0),
         ]),
@@ -286,9 +291,11 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     });
   const erroriQuantita = new Map(righeDaInviare.flatMap((r) => {
     const residuo = residui.get(r.riga_id) ?? 0;
+    // Il reso di merce della stessa riga ha come tetto la consegna che rende (lo controlla il server).
+    const resoStessaRiga = r.tipo === "reso" && (consegne.data ?? []).some((o) => o.id === r.consegna_origine_id && o.riga_id === r.riga_id);
     const errore = !Number.isFinite(r.quantita) || r.quantita <= 0
       ? t("Inserisci una quantità valida, maggiore di zero.")
-      : r.quantita > residuo + 0.000001
+      : !resoStessaRiga && r.quantita > residuo + 0.000001
         ? t("Puoi confermare al massimo {residuo}: è la quantità ancora aperta sulla bolla.", { residuo: numero(residuo) })
         : null;
     return errore ? [[r.riga_id, errore] as const] : [];
@@ -375,10 +382,28 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
 
   // Spuntando una riga sola si propone solo per lei (articolo, servizio o nuovo), come fa
   // «Seleziona tutte e proponi»: prima la riga spuntata restava su «Scegli un articolo».
+  // Il resto di una riga già confermata in parte va, di norma, dove è andata la prima parte: stesso
+  // luogo e stesso articolo. Prima si ripartiva dalla destinazione della bolla, e i 100 mattoni rimasti
+  // di 300 (200 già caricati in magazzino) venivano proposti «in cantiere, articolo nuovo» (07/12/2026).
+  const sceltaPrecedente = (id: string): Scelta => {
+    const c = (consegne.data ?? [])
+      .filter((x) => x.riga_id === id && x.tipo === "ingresso")
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    if (!c || (c.destinazione === "cantiere" && !c.order_id)) return {};
+    return {
+      destinazione: c.destinazione,
+      ...(c.destinazione === "cantiere" ? { orderId: c.order_id ?? undefined } : { warehouseId: c.warehouse_id ?? undefined }),
+      ...((c.destinazione === "cantiere" ? c.order_item_id : c.stock_item_id) ? { articolo: (c.destinazione === "cantiere" ? c.order_item_id : c.stock_item_id) as string } : {}),
+    };
+  };
+  const conPrecedente = (id: string, s: Scelta | undefined): Scelta =>
+    s?.destinazione || s?.orderId || s?.warehouseId ? s : { ...sceltaPrecedente(id), ...s };
+
   const proponiRiga = (id: string, scelta?: Scelta) => {
     const riga = aperte.find((r) => r.id === id);
     if (!riga || !catalogo.isSuccess) return;
-    const sceltaDi = (rid: string) => (rid === id && scelta ? scelta : scelte[rid] ?? {});
+    const base = conPrecedente(id, scelta ?? scelte[id]);
+    const sceltaDi = (rid: string) => (rid === id ? base : scelte[rid] ?? {});
     const x = propostaConferma({
       righe: [riga],
       destinazione: (rid) => destinazioneDi(sceltaDi(rid)),
@@ -390,25 +415,29 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       articoliStock: (catalogo.data?.stock ?? []).map((a) => ({ ...a, codice: a.internal_code })),
     })[id];
     if (!x) return;
-    setScelte((p) => ({
-      ...p,
-      [id]: {
-        ...p[id],
-        ...(x.tipo && !p[id]?.tipo ? { tipo: x.tipo } : {}),
-        ...(x.articolo && !p[id]?.articolo ? { articolo: x.articolo } : {}),
-      },
-    }));
+    setScelte((p) => {
+      const prima = conPrecedente(id, p[id]);
+      return {
+        ...p,
+        [id]: {
+          ...prima,
+          ...(x.tipo && !prima.tipo ? { tipo: x.tipo } : {}),
+          ...(x.articolo && !prima.articolo ? { articolo: x.articolo } : {}),
+        },
+      };
+    });
   };
 
   const proponiTutte = () => {
     // L1, 07/12/2026: selezionare tutte propone anche articolo, servizio o articolo
     // nuovo per ogni riga (src/lib/ddt/propostaConferma.ts). Le scelte già fatte a
     // mano restano: la proposta riempie solo quello che manca.
+    const base = Object.fromEntries(aperte.map((r) => [r.id, conPrecedente(r.id, scelte[r.id])]));
     const proposte = propostaConferma({
       righe: aperte,
-      destinazione: (id) => destinazioneDi(scelte[id] ?? {}),
+      destinazione: (id) => destinazioneDi(base[id] ?? {}),
       luogo: (id) => {
-        const s = scelte[id] ?? {};
+        const s = base[id] ?? {};
         return destinazioneDi(s) === "cantiere" ? s.orderId ?? commessaBolla : s.warehouseId ?? ddt.warehouse_id;
       },
       articoliCommessa: (catalogo.data?.commessa ?? []).map((a) => ({ ...a, codice: a.product_code })),
@@ -416,11 +445,16 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     });
     setScelte((p) => ({
       ...p,
-      ...Object.fromEntries(Object.entries(proposte).map(([id, x]) => [id, {
-        ...(x.tipo && !p[id]?.tipo ? { tipo: x.tipo } : {}),
-        ...(x.articolo && !p[id]?.articolo ? { articolo: x.articolo } : {}),
-        ...p[id],
-      }])),
+      ...Object.fromEntries(aperte.map((r) => {
+        const id = r.id;
+        const x: Partial<(typeof proposte)[string]> = proposte[id] ?? {};
+        const prima = conPrecedente(id, p[id]);
+        return [id, {
+          ...(x.tipo && !prima.tipo ? { tipo: x.tipo } : {}),
+          ...(x.articolo && !prima.articolo ? { articolo: x.articolo } : {}),
+          ...prima,
+        }];
+      })),
     }));
     setProposta(riepilogoProposta(proposte));
     setSelezione(new Set(aperte.map((r) => r.id)));
