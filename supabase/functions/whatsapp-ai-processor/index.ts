@@ -1449,7 +1449,7 @@ Deno.serve(async (req) => {
       const { data: giaInviati } = await supabase.from("campo_rapportini")
         .select("order_id, stato, orders(order_code, client_name)")
         .eq("company_id", msg.company_id).eq("user_id", toolCtx.user_id).eq("data_lavoro", oggi)
-        .in("stato", ["inviato", "approvato"]).limit(5);
+        .eq("stato", "inviato").limit(5);
       const righe = ((giaInviati ?? []) as unknown as Array<{ order_id: string; orders: { order_code?: string; client_name?: string } | null }>)
         .map((r) => `${r.orders?.order_code ?? "cantiere"}${r.orders?.client_name ? ` · ${r.orders.client_name}` : ""} (order_id ${r.order_id})`);
       if (righe.length) {

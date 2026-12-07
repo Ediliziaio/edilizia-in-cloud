@@ -101,7 +101,14 @@ export async function aggiungiAttivitaRapportino(
       `Non c’è un rapportino del ${dataLavoro} su questo cantiere. Dimmi le ore o le attività per prepararne una bozza.`,
     );
   }
-  if (existing.stato !== "bozza") return errResult("rapportino_locked", "Il rapportino è già inviato o approvato: la rettifica va gestita dall’ufficio.");
+  // Un rapportino inviato e non ancora approvato riceve le aggiunte (07/12/2026, «il rapportino segni tutto
+  // quello che uno chiede»), con una nota che l'ufficio vede; uno approvato o respinto no.
+  const dopoInvio = existing.stato === "inviato";
+  if (existing.stato !== "bozza" && !dopoInvio) {
+    return errResult("rapportino_locked", existing.stato === "approvato"
+      ? "Il rapportino di quel giorno è già approvato dall’ufficio: non lo modifico. Scrivi all’ufficio cosa aggiungere."
+      : "Il rapportino di quel giorno è stato respinto: correggilo e rimandalo dall’app.");
+  }
   if (existing.materiali_usati != null && !Array.isArray(existing.materiali_usati)) return errResult("invalid_existing_materials", "Elenco materiali esistente da verificare nell’app.");
 
   const newAttivita = args.attivita?.join(". ");
@@ -111,9 +118,13 @@ export async function aggiungiAttivitaRapportino(
     ...((existing.materiali_usati as unknown as Array<Record<string, unknown>>) ?? []),
     ...(args.materiali_usati ?? []),
   ];
-  const mergedNote = existing.note && args.note
-    ? `${existing.note}\n${args.note}`
-    : (existing.note ?? args.note ?? null);
+  const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }).format(new Date());
+  const cosaAggiunta = [
+    args.attivita?.length ? `lavori: ${args.attivita.join(", ")}` : "",
+    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map((m) => [m.quantita, m.unita_misura, m.descrizione].filter((x) => x != null && x !== "").join(" ")).join(", ")}` : "",
+  ].filter(Boolean).join("; ");
+  const notaInvio = dopoInvio ? `Aggiunto dopo l’invio (WhatsApp, ${ora}): ${cosaAggiunta || "nota"}` : null;
+  const mergedNote = [existing.note, args.note, notaInvio].filter(Boolean).join("\n") || null;
 
   let update = ctx.supabase
     .from("campo_rapportini")
@@ -123,7 +134,7 @@ export async function aggiungiAttivitaRapportino(
       note: mergedNote,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", "bozza");
+    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
   update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
   const { data: updated, error } = await update.select("id").maybeSingle();
 
@@ -134,6 +145,10 @@ export async function aggiungiAttivitaRapportino(
   if (args.materiali_usati?.length) parts.push(`${args.materiali_usati.length} materiali`);
   if (args.note) parts.push("nota");
 
+  if (dopoInvio) {
+    return okResult({ id: existing.id },
+      `✅ Aggiunto al rapportino del ${dataLavoro.split("-").reverse().join("/")} (già inviato): ${parts.join(", ")}. L’ufficio lo vede nelle note prima di approvare. Materiali annotati, nessuno scarico di magazzino.`);
+  }
   return okResult(
     { id: existing.id },
     `✅ Aggiunto alla bozza del ${dataLavoro}: ${parts.join(", ")}. Non ancora inviata all’ufficio. Materiali annotati, nessuno scarico di magazzino.`,
