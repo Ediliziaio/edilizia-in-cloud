@@ -309,3 +309,28 @@ describe("uscita: la risposta del bot parte dal numero Locale", () => {
     expect(db.tabelle.whatsapp_messages).toHaveLength(0);
   });
 });
+
+describe("le scelte già elencate nel testo non si ripetono (07/12/2026)", () => {
+  it("cantieri numerati nel testo: resta solo Annulla", () => {
+    const { testo, opzioni } = testoDaInterattivo({
+      type: "list",
+      body: { text: "Scegli il cantiere.\n\n1. Costruzioni Rossi Srl · Via Manzoni 8, Roma · ORD-2026-001\n2. Nicola Marchetti · Viale Europa 22, Bergamo · ORD-2026-037" },
+      action: { sections: [{ rows: [
+        { id: "site:x:0", title: "Costruzioni Rossi Sr", description: "Via Manzoni 8" },
+        { id: "site:x:1", title: "Nicola Marchetti", description: "Viale Europa 22" },
+        { id: "reject:x", title: "Annulla" },
+      ] }] },
+    });
+    expect(opzioni.map((o) => o.n)).toEqual([1, 2, 3]);
+    expect(testo).not.toContain("*1.*");
+    expect(testo).not.toContain("*2.*");
+    expect(testo).toContain("*3.* Annulla");
+    expect(testo.match(/Nicola Marchetti/g)).toHaveLength(1);
+  });
+  it("senza elenco nel testo le scelte si scrivono tutte", () => {
+    const { testo } = testoDaInterattivo({ type: "list", body: { text: "Dove è arrivata la merce?" },
+      action: { sections: [{ rows: [{ id: "a", title: "Magazzino centrale" }, { id: "b", title: "ORD-2026-001" }] }] } });
+    expect(testo).toContain("*1.* Magazzino centrale");
+    expect(testo).toContain("*2.* ORD-2026-001");
+  });
+});
