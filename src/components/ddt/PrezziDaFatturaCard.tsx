@@ -377,7 +377,7 @@ function PrezziDaFatturaForm({
                     />
                     {r.descrizione}
                   </label>
-                  {selezionate.has(r.id) && !proposte[r.id] && !!documento.data?.tutte.length && (
+                  {selezionate.has(r.id) && !proposte[r.id] && !!documento.data?.tutte?.length && (
                     // 07/12/2026: senza abbinamento certo (descrizione o codice un po' diversi) il prezzo
                     // si scriveva a mano anche con la riga della fattura lì accanto. Ora si sceglie la riga.
                     <label className="block text-xs">
@@ -387,7 +387,7 @@ function PrezziDaFatturaForm({
                         aria-label={t("Riga della fattura per {descrizione}", { descrizione: String(r.descrizione ?? "") })}
                         value={v?.fid ?? ""}
                         onChange={(e) => {
-                          const f = documento.data?.tutte.find((x) => x.id === e.target.value);
+                          const f = documento.data?.tutte?.find((x) => x.id === e.target.value);
                           if (!f) return;
                           setBozze((p) => ({
                             ...p,
@@ -401,7 +401,7 @@ function PrezziDaFatturaForm({
                         }}
                       >
                         <option value="">{t("Scegli la riga…")}</option>
-                        {documento.data.tutte.map((f) => (
+                        {(documento.data?.tutte ?? []).map((f) => (
                           <option key={f.id} value={f.id}>
                             {f.descrizione}
                             {f.quantita != null ? ` · ${Number(f.quantita).toLocaleString(intlCampo())} ${f.um ?? ""}` : ""}
@@ -453,7 +453,7 @@ function PrezziDaFatturaForm({
                     </div>
                   )}
                   {selezionate.has(r.id) && (() => {
-                    const f = v?.fid ? documento.data?.tutte.find((x) => x.id === v.fid) : abbinate[r.id];
+                    const f = v?.fid ? documento.data?.tutte?.find((x) => x.id === v.fid) : abbinate[r.id];
                     const prezzo = v?.prezzo?.trim() ? Number(v.prezzo.replace(",", ".")) : f?.prezzo;
                     const d = f ? differenzaQuantita(r.quantita, f.quantita, prezzo) : null;
                     if (!d || !f) return null;

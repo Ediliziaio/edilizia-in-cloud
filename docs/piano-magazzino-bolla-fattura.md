@@ -406,7 +406,7 @@ manifesta col prossimo uso; **bassa** = pulizia.
 | B4 | Due lettori AI della bolla con schemi diversi; uno senza cache | media | `ai-ddt-analyzer` contro `ddt-ai-extract` |
 | B5 | ~~La giacenza si può ancora caricare fuori dalla conferma (bozze WhatsApp/email, procedura vecchia)~~ chiuso con L6 | media | `conferma_carico_ddt`, `ddt_righe.movimento_id` |
 | B6 | ~~Il costo dalla bolla è ancora possibile~~ chiuso (L6: già bloccato) | media (0 usi oggi) | `ddt_ricezione.company_cost_id` |
-| B7 | La quota a magazzino non si assegna mai | media | 0 € su 4.074 costi |
+| B7 | ~~La quota a magazzino non si assegna mai~~ chiuso con L7 | media | 0 € su 4.074 costi |
 | B8 | Unità di misura delle fatture vecchie non salvata (il parser l'ha imparata dopo) | media | Azienda A: nell'XML in 918 fatture su 1.383, salvata in 154 righe su 6.872 |
 | B9 | Fornitori doppi per P.IVA | bassa | 2 gruppi |
 | B10 | Una bolla senza fornitore sfugge all'antidoppione | **chiuso 07/12** | `20290816100000`: numero normalizzato + stessa data fra le bolle senza fornitore |
@@ -673,6 +673,24 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
 - F4 sulla giacenza: medio ponderato da provvisorio a vero; avviso di rincaro (S9).
 - *Verifica:* `sum(quota_magazzino)` > 0; il margine di commessa non cambia per uno
   spostamento dello stesso importo.
+
+**Fatto il 07/12/2026** (migrazioni `20290821210000_magazzino_prezzo_vero_quota`,
+`20290821220000_magazzino_prezzi_fatture_mai_verificate`). I pezzi c'erano quasi tutti
+(`fattura_ddt_allinea` calcola la quota, `ddt_prezzo_stock` ricostruisce il medio,
+`magazzino_annota_rincaro` segna i rincari); tre difetti li tenevano fermi:
+- il piano dei prezzi rifiutava ogni riga consegnata **solo** a magazzino («consegna»):
+  delle 55 consegne a magazzino nessuna aveva mai preso il prezzo della fattura. Nello
+  stesso piano, le righe di testo con quantità «0» erano scambiate per merce senza prezzo;
+- il medio non si ricostruiva se la bolla era confermata in un giorno diverso dall'arrivo:
+  ora si sospende solo se l'articolo ha avuto uscite fra l'arrivo e la conferma;
+- il rincaro si valutava solo all'inserimento del carico: ora anche quando il prezzo vero
+  cambia il costo del carico (e sparisce se il prezzo vero lo smentisce).
+
+B7: 14 fatture tutte a magazzino, mai ripartite perché le bolle erano state completate con
+operazioni massive, ora hanno la loro quota (7.264,67 €). **Non** riallineate: 18 fatture
+della stessa azienda che andrebbero su commesse (circa 55.000 €), perché cambierebbero il
+margine di commesse vive; e 1.303 fatture (12 aziende) che la coda dei prezzi non ha mai
+visto, perché porterebbero il prezzo sulle voci di commessa. Si accodano con una decisione.
 
 ### L8 — La pagina del magazzino e le rimanenze
 
