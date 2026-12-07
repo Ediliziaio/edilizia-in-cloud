@@ -13,7 +13,7 @@ import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { queryKeys } from "@/lib/queryKeys";
 import { useDebounce } from "@/hooks/useDebounce";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
-import { proponiPrezziFattura, righeDocumentoFattura, righePrezzoDiQuestoDdt } from "@/lib/ddt/proponiPrezziFattura";
+import { abbinaRigheFattura, differenzaQuantita, proponiPrezziFattura, righeDocumentoFattura, righePrezzoDiQuestoDdt } from "@/lib/ddt/proponiPrezziFattura";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Fattura {
@@ -48,7 +48,8 @@ function descriviDifferenza(d: PrezzoDiverso) {
 }
 
 type Props = { ddt: DDTRicezione; incorporato?: boolean; altreAzioni?: ReactNode };
-type Bozze = Record<string, { q: string; prezzo: string }>;
+/** `fid`: la riga della fattura scelta a mano, per mostrare la differenza di quantità (S8). */
+type Bozze = Record<string, { q: string; prezzo: string; fid?: string }>;
 const nuovoConfronto = (fattura: string) => ({ fattura, bozze: {} as Bozze, selezionate: null as Set<string> | null, confermo: false });
 
 function useConfrontoFattura(fattura: string, proposte: Bozze) {
@@ -160,15 +161,21 @@ function PrezziDaFatturaForm({
       if (!data || data.id !== fattura) throw new Error('Fattura non disponibile');
       const perRiga = (contesto.data as { contesto?: { ddt_per_numero_xml?: Record<string, string[]> } })?.contesto?.ddt_per_numero_xml;
       const piuDdt = ((legami.data as { ddt?: unknown[] })?.ddt?.length ?? 0) > 1;
+      const tutte = righeDocumentoFattura(data);
       return {
         id: String(data.id), numero_fattura: String(data.numero_fattura ?? ''), data_fattura: String(data.data_fattura ?? ''),
         cedente_ragione_sociale: String(data.cedente_ragione_sociale ?? ''),
-        righe: righePrezzoDiQuestoDdt(righeDocumentoFattura(data), ddt.id, perRiga, piuDdt),
+        righe: righePrezzoDiQuestoDdt(tutte, ddt.id, perRiga, piuDdt),
+        // Tutte le righe, per la scelta a mano: senza XML e con più bolle sulla stessa fattura
+        // il filtro qui sopra non sa quali sono di questa bolla e le toglie tutte.
+        tutte,
       };
     },
   });
   const proposte = useMemo(() => documento.data?.id === fattura
     ? proponiPrezziFattura(righe.data ?? [], documento.data.righe) : {}, [documento.data, fattura, righe.data]);
+  const abbinate = useMemo(() => documento.data?.id === fattura
+    ? abbinaRigheFattura(righe.data ?? [], documento.data.righe) : {}, [documento.data, fattura, righe.data]);
   const { bozze, selezionate, confermo, setBozze, setSelezionate, setConfermo } = useConfrontoFattura(fattura, proposte);
   const elencoFatture = documento.data?.id === fattura && !fatture.data?.some(f => f.id === fattura)
     ? [...(fatture.data ?? []), documento.data] : fatture.data ?? [];
@@ -370,6 +377,40 @@ function PrezziDaFatturaForm({
                     />
                     {r.descrizione}
                   </label>
+                  {selezionate.has(r.id) && !proposte[r.id] && !!documento.data?.tutte?.length && (
+                    // 07/12/2026: senza abbinamento certo (descrizione o codice un po' diversi) il prezzo
+                    // si scriveva a mano anche con la riga della fattura lì accanto. Ora si sceglie la riga.
+                    <label className="block text-xs">
+                      {t("Prendi da una riga della fattura")}
+                      <UniformSelect
+                        className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm"
+                        aria-label={t("Riga della fattura per {descrizione}", { descrizione: String(r.descrizione ?? "") })}
+                        value={v?.fid ?? ""}
+                        onChange={(e) => {
+                          const f = documento.data?.tutte?.find((x) => x.id === e.target.value);
+                          if (!f) return;
+                          setBozze((p) => ({
+                            ...p,
+                            [r.id]: {
+                              fid: f.id,
+                              q: f.quantita != null && f.quantita > 0 && r.quantita != null ? String(Math.min(Number(r.quantita), f.quantita)) : p[r.id]?.q ?? String(r.quantita ?? ""),
+                              prezzo: f.prezzo != null ? String(Math.round(f.prezzo * 10_000) / 10_000) : p[r.id]?.prezzo ?? "",
+                            },
+                          }));
+                          setConfermo(false);
+                        }}
+                      >
+                        <option value="">{t("Scegli la riga…")}</option>
+                        {(documento.data?.tutte ?? []).map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.descrizione}
+                            {f.quantita != null ? ` · ${Number(f.quantita).toLocaleString(intlCampo())} ${f.um ?? ""}` : ""}
+                            {f.prezzo != null ? ` · ${euro(f.prezzo)}` : ""}
+                          </option>
+                        ))}
+                      </UniformSelect>
+                    </label>
+                  )}
                   {selezionate.has(r.id) && (
                     <div className="grid grid-cols-2 items-end gap-2">
                       <label className="text-xs">
@@ -411,6 +452,24 @@ function PrezziDaFatturaForm({
                       </label>
                     </div>
                   )}
+                  {selezionate.has(r.id) && (() => {
+                    const f = v?.fid ? documento.data?.tutte?.find((x) => x.id === v.fid) : abbinate[r.id];
+                    const prezzo = v?.prezzo?.trim() ? Number(v.prezzo.replace(",", ".")) : f?.prezzo;
+                    const d = f ? differenzaQuantita(r.quantita, f.quantita, prezzo) : null;
+                    if (!d || !f) return null;
+                    const um = String(r.unita_misura ?? "");
+                    const q = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 4 });
+                    return (
+                      <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                        {d.quantita > 0
+                          ? t("La fattura dice {f} {um}, la bolla {b}: {d} {um} fatturati in più del consegnato", { f: q(f.quantita as number), b: q(Number(r.quantita)), d: q(d.quantita), um })
+                          : t("La fattura dice {f} {um}, la bolla {b}: {d} {um} consegnati e non fatturati", { f: q(f.quantita as number), b: q(Number(r.quantita)), d: q(-d.quantita), um })}
+                        {d.euro != null && ` (${euro(Math.abs(d.euro))})`}
+                        {". "}
+                        {d.quantita > 0 ? t("Chiedi la nota di credito o correggi la bolla.") : t("Il resto arriverà in un'altra fattura, o va chiesto.")}
+                      </p>
+                    );
+                  })()}
                 </li>
               );
             })}

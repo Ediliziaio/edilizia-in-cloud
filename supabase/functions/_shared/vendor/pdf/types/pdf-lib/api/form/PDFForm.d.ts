@@ -1,0 +1,52 @@
+import PDFDocument from "../PDFDocument.d.ts";
+import PDFField from "./PDFField.d.ts";
+import PDFButton from "./PDFButton.d.ts";
+import PDFCheckBox from "./PDFCheckBox.d.ts";
+import PDFDropdown from "./PDFDropdown.d.ts";
+import PDFOptionList from "./PDFOptionList.d.ts";
+import PDFRadioGroup from "./PDFRadioGroup.d.ts";
+import PDFSignature from "./PDFSignature.d.ts";
+import PDFTextField from "./PDFTextField.d.ts";
+import PDFFont from "../PDFFont.d.ts";
+import { PDFAcroForm, PDFRef } from "../../core/index.d.ts";
+export interface FlattenOptions {
+    updateFieldAppearances: boolean;
+}
+export default class PDFForm {
+    static of: (acroForm: PDFAcroForm, doc: PDFDocument) => PDFForm;
+    readonly acroForm: PDFAcroForm;
+    readonly doc: PDFDocument;
+    private readonly dirtyFields;
+    private readonly defaultFontCache;
+    private constructor();
+    hasXFA(): boolean;
+    deleteXFA(): void;
+    getFields(): PDFField[];
+    getFieldMaybe(name: string): PDFField | undefined;
+    getField(name: string): PDFField;
+    getButton(name: string): PDFButton;
+    getCheckBox(name: string): PDFCheckBox;
+    getDropdown(name: string): PDFDropdown;
+    getOptionList(name: string): PDFOptionList;
+    getRadioGroup(name: string): PDFRadioGroup;
+    getSignature(name: string): PDFSignature;
+    getTextField(name: string): PDFTextField;
+    createButton(name: string): PDFButton;
+    createCheckBox(name: string): PDFCheckBox;
+    createDropdown(name: string): PDFDropdown;
+    createOptionList(name: string): PDFOptionList;
+    createRadioGroup(name: string): PDFRadioGroup;
+    createTextField(name: string): PDFTextField;
+    flatten(options?: FlattenOptions): void;
+    removeField(field: PDFField): void;
+    updateFieldAppearances(font?: PDFFont): void;
+    markFieldAsDirty(fieldRef: PDFRef): void;
+    markFieldAsClean(fieldRef: PDFRef): void;
+    fieldIsDirty(fieldRef: PDFRef): boolean;
+    getDefaultFont(): PDFFont;
+    private findWidgetPage;
+    private findWidgetAppearanceRef;
+    private findOrCreateNonTerminals;
+    private findNonTerminal;
+    private embedDefaultFont;
+}

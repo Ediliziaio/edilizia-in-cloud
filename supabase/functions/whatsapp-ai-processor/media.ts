@@ -283,7 +283,13 @@ export async function leggiFotoOperativa(
 
   const tipoFoto = ddtDichiarato ? "ddt" : scontrinoDichiarato ? "scontrino" : await descrivi();
   if (tipoFoto === "ddt" && await salvaBollaOperativa(supabase, opts, { file, accodaLettura: true })) return bozzaDdT;
-  if (tipoFoto === "incerto") return "[Allegato WhatsApp da smistare]";
+  // Foto poco chiara ma con una didascalia che dice di cosa si tratta («Finita la posa del pavimento
+  // in bagno», 07/12/2026): decide la didascalia, non si chiede «bolla, scontrino o foto?».
+  if (tipoFoto === "incerto") {
+    return didascalia
+      ? `[Foto — cosa si vede]: ${descrizione || "immagine poco chiara"}\n\nTesto dell'utente: ${didascalia}`
+      : "[Allegato WhatsApp da smistare]";
+  }
   if (tipoFoto !== "foto") {
     try {
       const letto = await aiRouterComplete({

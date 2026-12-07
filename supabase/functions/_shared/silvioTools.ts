@@ -26,7 +26,7 @@ import { chargeDirectAiCall, estimateEmbeddingUsage } from "./directAiLedger.ts"
 import { normalizzaStatoPreventivo } from "./statoPreventivo.ts";
 import { buildDdtCarico } from "./ddtCarico.ts";
 import { silvioOrderReport } from "./silvioOrderReport.ts";
-import { silvioCalcolaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
+import { silvioCalcolaPiano, silvioApplicaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
 import { compattaCarico } from "./allocazioneOperai.ts";
 import { silvioQuadroCommessa } from "./silvioQuadroCommessa.ts";
 import { silvioSiteHealth } from "./silvioSiteHealth.ts";
@@ -352,7 +352,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "get_manutenzione_overview",
-        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (totali, in lavorazione, urgenti + lista con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
+        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (ticket.aperti = TUTTI i non chiusi; in_lavorazione e urgenti sono PARTE di aperti, non si sommano; lista dei primi 15 con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
         parameters: { type: "object", properties: {}, required: [] },
       },
     },
@@ -624,6 +624,63 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     riskLevel: "safe",
     domain: "cantiere",
     resultContract: "Mostra calendario operativo per giorno: lavori/pose, merce in arrivo, sopralluoghi, blocchi e cosa preparare prima.",
+  },
+
+  // L5/A6 (07/12/2026): i controlli fra bolle e fatture ricevute, per il brief del mattino e la chat.
+  // Le funzioni SQL rispondono al service role; il permesso dell'utente lo controlla l'executor:
+  // ci sono importi, quindi serve «Costi» o «Acquisti» (come nella pagina delle bolle).
+  controlli_bolle_fatture: {
+    schema: {
+      type: "function",
+      function: {
+        name: "controlli_bolle_fatture",
+        description: "Controlli fra bolle (DDT fornitori) e fatture ricevute: righe dove bolla e fattura non tornano (quantità fatturate in più o in meno, prezzi sopra l'ordine) con la differenza in euro, e bolle arrivate e mai fatturate oltre i giorni di attesa. Usa per 'cosa non torna con i fornitori', 'bolle non fatturate', 'rincari dei fornitori'.",
+        parameters: { type: "object", properties: {}, required: [] },
+      },
+    },
+    executor: async (_args, ctx) => {
+      const admin = ["super_admin", "company_admin"].includes(ctx.primaryRole);
+      const p = ctx.staffPermissions ?? {};
+      if (!admin && p.can_view_costs !== true && p.can_manage_purchasing !== true) {
+        return { error: "Servono i permessi Costi o Acquisti" };
+      }
+      const [disc, nonFatt] = await Promise.all([
+        ctx.supabase.rpc("ddt_discordanze", { p_company: ctx.companyId, p_ddt: null }),
+        ctx.supabase.rpc("ddt_arrivate_non_fatturate", { p_company: ctx.companyId }),
+      ]);
+      if (disc.error) return { error: disc.error.message };
+      if (nonFatt.error) return { error: nonFatt.error.message };
+      const d = (disc.data ?? []) as Array<Record<string, unknown>>;
+      const n = (nonFatt.data ?? []) as Array<Record<string, unknown>>;
+      const euro = (x: unknown) => Math.round(Number(x ?? 0) * 100) / 100;
+      return {
+        count: d.length + n.length,
+        non_tornano: {
+          righe: d.length,
+          totale_euro: euro(d.reduce((t, r) => t + Number(r.differenza_euro ?? 0), 0)),
+          principali: [...d].sort((a, b) => Math.abs(Number(b.differenza_euro)) - Math.abs(Number(a.differenza_euro))).slice(0, 8).map((r) => ({
+            fornitore: r.fornitore, fattura: r.numero_fattura, articolo: r.descrizione, tipo: r.tipo,
+            quantita_bolla: r.quantita_bolla, quantita_fattura: r.quantita_fattura,
+            prezzo_fattura: r.prezzo_fattura, prezzo_atteso: r.prezzo_riferimento, da: r.fonte_riferimento,
+            differenza_euro: euro(r.differenza_euro),
+          })),
+        },
+        mai_fatturate: {
+          bolle: n.length,
+          valore_euro: euro(n.reduce((t, r) => t + Number(r.valore ?? 0), 0)),
+          principali: [...n].sort((a, b) => Number(b.giorni) - Number(a.giorni)).slice(0, 8).map((r) => ({
+            fornitore: r.fornitore, bolla: r.numero_ddt, giorni: r.giorni, valore_euro: euro(r.valore),
+            fattura_che_la_cita_da_collegare: r.fattura_citata ?? null,
+          })),
+        },
+      };
+    },
+    allowedRoles: ["super_admin", "company_admin", "company_staff"],
+    allowedPersonas: ["silvio", "acquisti", "controller", "amministrazione", "assistente_imprenditore", "*"],
+    allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram"],
+    riskLevel: "safe",
+    domain: "filiera",
+    resultContract: "Per ogni bolla che non torna: fornitore, fattura, articolo e differenza in euro, con l'azione (nota di credito, correggere la bolla, aggiornare l'ordine). Per le bolle mai fatturate: giorni e valore; se una fattura la cita, va solo collegata.",
   },
 
   get_revenue_forecast: {
@@ -4582,7 +4639,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "calcola_piano_cantiere",
-        description: "Calcola per UNA commessa quante ore e quanti operai servono per fase per finire entro una data, chi è libero, quali mezzi, quanto margine resta e quando finirà al ritmo attuale, con la fonte di ogni numero. Usalo SEMPRE per 'quanti operai servono', 'chi metto', 'ce la faccio entro', 'quanto margine faccio'. Non assegna nessuno.",
+        description: "Calcola per UNA commessa quante ore e quanti operai servono per fase per finire entro una data, chi è libero, quali mezzi, quanto margine resta e quando finirà al ritmo attuale, con la fonte di ogni numero. Usalo SEMPRE per 'quanti operai servono', 'chi metto', 'ce la faccio entro', 'quanto margine faccio'. Non assegna nessuno: per mettere date e persone sulla commessa, dopo il sì dell'utente, usa applica_piano_cantiere.",
         parameters: {
           type: "object",
           properties: {
@@ -4600,6 +4657,36 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     allowedPersonas: ["silvio", "cfo", "controller", "pm_cantiere", "assistente_imprenditore", "titolare"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "voice"],
     riskLevel: "safe",
+    domain: "cantiere",
+  },
+
+  applica_piano_cantiere: {
+    schema: {
+      type: "function",
+      function: {
+        name: "applica_piano_cantiere",
+        description:
+          "Applica a UNA commessa il piano calcolato con calcola_piano_cantiere: mette le date nuove sulle fasi non finite e assegna le persone proposte (come «Assegna le persone proposte» nell'app). " +
+          "Usalo quando l'utente, dopo aver visto il piano, dice di procedere ('ok procedi', 'applicalo', 'metti le date', 'assegnali'). " +
+          "Passa gli STESSI argomenti usati per calcola_piano_cantiere (commessa e, se dati, data_fine, ore_giorno, costo_orario): il piano si ricalcola uguale. " +
+          "Non creare un'attività per fase al posto di questo: le date e le assegnazioni vanno sulla commessa.",
+        parameters: {
+          type: "object",
+          properties: {
+            commessa_codice: { type: "string", description: "Codice della commessa (es. O-0002)" },
+            order_id: { type: "string", description: "Id della commessa, se lo conosci" },
+            data_fine: { type: "string", format: "date", description: "La stessa data di fine usata nel calcolo, se c'era" },
+            costo_orario: { type: "number", description: "Solo se usato nel calcolo" },
+            ore_giorno: { type: "number", description: "Solo se usato nel calcolo" },
+          },
+        },
+      },
+    },
+    executor: (args, ctx) => silvioApplicaPiano(args, ctx),
+    allowedRoles: ["super_admin", "company_admin"],
+    allowedPersonas: ["silvio", "pm_cantiere", "assistente_imprenditore", "titolare"],
+    allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "voice"],
+    riskLevel: "yellow",
     domain: "cantiere",
   },
 

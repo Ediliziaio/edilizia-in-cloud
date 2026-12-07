@@ -107,7 +107,7 @@ function CaricoRow({
           </Button>
           <Button size="sm" onClick={onConferma} disabled={busy}>
             {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
-            {t("Registra carico")}
+            {t("Registra la bolla")}
           </Button>
         </div>
       </div>

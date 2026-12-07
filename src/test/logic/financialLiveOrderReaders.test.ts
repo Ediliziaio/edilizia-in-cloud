@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { isFinancialQuery, refreshFinancialQueries } from '@/lib/orders/financialRefresh';
 import { createFinancialLiveRefresh } from '@/lib/finance/financialLiveRefresh';
-const prefixes = ['orders-registered-payables','orders-margin-scope','orders-margin-fuori-pagina','elenco-commesse-dettagli'] as const;
+const prefixes = ['orders-registered-payables','orders-margin-scope','orders-margin-fuori-pagina','elenco-commesse-dettagli','fattura-conto-generale','contabilita-generale'] as const;
 const dispose: Array<()=>void> = [];
 beforeEach(()=>vi.useFakeTimers());afterEach(()=>{dispose.splice(0).forEach(f=>f());vi.useRealTimers();});
 it.each(prefixes)('il primo fingerprint aspetta il reader %s senza saltare il refresh iniziale',async prefix=>{
@@ -19,7 +19,7 @@ it.each(prefixes)('il primo fingerprint aspetta il reader %s senza saltare il re
  release();await vi.advanceTimersByTimeAsync(300);expect(fingerprint).toHaveBeenCalledTimes(1);expect(refresh).toHaveBeenCalledTimes(1);expect(reads).toBe(2);expect(client.getQueryData([prefix,'company'])).toBe(2);
  queue.request();await vi.advanceTimersByTimeAsync(300);expect(fingerprint).toHaveBeenCalledTimes(2);expect(refresh).toHaveBeenCalledTimes(1);
 });
-it('il normale commit aggiorna tutti e quattro i reader attivi e conserva le query estranee',async()=>{
+it('il normale commit aggiorna tutti i reader attivi e conserva le query estranee',async()=>{
  const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity,gcTime:Infinity}}});const stops:Array<()=>void>=[];
  for(const prefix of prefixes){const reader=new QueryObserver(client,{queryKey:[prefix,'company'],initialData:0,queryFn:async()=>1});stops.push(reader.subscribe(()=>{}));}
  client.setQueryData(['calendar','company'],0);

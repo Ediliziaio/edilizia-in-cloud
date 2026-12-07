@@ -1,18 +1,23 @@
+import { totalmem } from 'node:os';
 import { createRequire } from 'node:module';
 import { resolve,dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn,spawnSync } from 'node:child_process';
 import { mkdirSync,writeFileSync,statfsSync } from 'node:fs';
 
-export function bundleInvocation(root,args=[],env=process.env) {
- const runtime=env.EIC_BUILD_RUNTIME??'bun';
- if(!['bun','node'].includes(runtime))throw new Error('EIC_BUILD_RUNTIME non valido: scegli bun oppure node; nessun fallback automatico');
+export function defaultBuildRuntime(env,{platform=process.platform,memoryBytes=totalmem()}={}) {
+ // Keep CI explicit/stable; laptops use the already-pinned native bundler.
+ return env.EIC_BUILD_RUNTIME??(!env.CI&&platform==='darwin'&&memoryBytes<=12*1024**3?'rolldown':'bun');
+}
+export function bundleInvocation(root,args=[],env=process.env,host) {
+ const runtime=defaultBuildRuntime(env,host);
+ if(!['bun','node','rolldown'].includes(runtime))throw new Error('EIC_BUILD_RUNTIME non valido: scegli bun, node oppure rolldown; nessun fallback automatico');
  const require=createRequire(resolve(root,'package.json'));
  const vite=resolve(dirname(require.resolve('vite/package.json')),'bin/vite.js');
- if(runtime==='node') {
-  const heapMb=Number(env.BUILD_HEAP_MB??8192);
+ if(runtime==='node'||runtime==='rolldown') {
+  const heapMb=Number(env.BUILD_HEAP_MB??(runtime==='rolldown'?3072:8192));
   if(!Number.isSafeInteger(heapMb)||heapMb<=0)throw new Error('BUILD_HEAP_MB deve essere un intero positivo per il runtime Node');
-  return {runtime,heapMb,command:process.versions.bun?'node':process.execPath,args:[`--max-old-space-size=${heapMb}`,vite,'build',...args]};
+  return {runtime,heapMb,command:process.versions.bun?'node':process.execPath,args:runtime==='rolldown'?[`--max-old-space-size=${heapMb}`,resolve(root,'tools/local-build/build.mjs'),'--outDir','dist',...args]:[`--max-old-space-size=${heapMb}`,vite,'build',...args]};
  }
  return {runtime,heapMb:null,command:env.EIC_BUN_BIN||'bun',args:['--smol',vite,'build',...args]};
 }
@@ -51,7 +56,7 @@ export async function runBundle({root=resolve(import.meta.dirname,'../..'),args=
  const invocation=bundleInvocation(root,args,env);
  const version=spawnSync(invocation.command,['--version'],{encoding:'utf8',timeout:5000});
  if(version.error||version.status!==0)throw new Error(`Runtime build ${invocation.runtime} non disponibile. Installa la versione indicata dal CI${invocation.runtime==='bun'?' oppure imposta EIC_BUN_BIN':''}. Nessun fallback automatico.`);
- const runtimeLabel=`${invocation.runtime==='node'?'Node':'Bun'} ${version.stdout.trim()}`;
+ const runtimeLabel=`${invocation.runtime==='bun'?'Bun':invocation.runtime==='rolldown'?'Rolldown (Node)':'Node'} ${version.stdout.trim()}`;
  console.log(`[build] ${runtimeLabel} ${invocation.args[0]}; Vite completo, nessuna route esclusa`);
  // Includes the bounded Tailwind worker as well as the selected Vite runtime.
  const maxRssBytes=Number(env.BUILD_MAX_RSS_MB||8192)*1024*1024;

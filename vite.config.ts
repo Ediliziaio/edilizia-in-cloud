@@ -1,3 +1,4 @@
+import { ufficioLocale } from "./dev/ufficio-locale/plugin";
 import { personaleLocale } from "./dev/personale-local/plugin.mts";
 import { clonedPublic } from "./scripts/build-memory/clonedPublic.mjs";
 import { localWarehousePlugin } from "./dev/magazzino-local/plugin.mts";
@@ -98,6 +99,7 @@ export default defineConfig(({ command, mode }) => ({
     __EIC_BUILD__: JSON.stringify(DATA_BUILD),
   },
   plugins: [
+    ufficioLocale(),
     isolatedTailwind(__dirname),
     clonedPublic(),
     dizionariComeJson(),

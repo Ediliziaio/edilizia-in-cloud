@@ -48,21 +48,46 @@ export function righePrezzoDiQuestoDdt(
   });
 }
 
-/** Solo corrispondenze univoche con UM compatibili. I casi ambigui restano manuali. */
-export function proponiPrezziFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfronto[]): Record<string, PropostaPrezzo> {
+/** La riga della fattura che corrisponde con certezza a ogni riga della bolla (univoca, UM compatibile, quantità e prezzo validi). */
+export function abbinaRigheFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfronto[]): Record<string, RigaConfronto> {
   const candidati = bolle.map(b => {
     const voce: RigaConfronto = { id: b.id, descrizione: b.descrizione, codice: b.codice_articolo ?? null, um: b.unita_misura, quantita: b.quantita, prezzo: null, importo: null };
     const match = fattura.filter(f => stessaVoce(voce, f) && !!unitaConfronto(f.um) && unitaConfronto(f.um) === unitaConfronto(b.unita_misura));
     return { b, match };
   });
-  const proposte: Record<string, PropostaPrezzo> = {};
+  const abbinate: Record<string, RigaConfronto> = {};
   for (const { b, match } of candidati) {
     if (match.length !== 1) continue;
     const f = match[0];
     if (candidati.filter(c => c.match.some(r => r.id === f.id)).length !== 1) continue;
     if (f.quantita == null || f.quantita <= 0 || b.quantita == null || b.quantita <= 0 || f.prezzo == null || f.prezzo < 0) continue;
     if (![f.quantita, b.quantita, f.prezzo].every(Number.isFinite)) continue;
-    proposte[b.id] = { q: String(Math.min(b.quantita, f.quantita)), prezzo: String(Math.round(f.prezzo * 10_000) / 10_000) };
+    abbinate[b.id] = f;
+  }
+  return abbinate;
+}
+
+/** Solo corrispondenze univoche con UM compatibili. I casi ambigui restano manuali. */
+export function proponiPrezziFattura(bolle: RigaPrezzoDDT[], fattura: RigaConfronto[]): Record<string, PropostaPrezzo> {
+  const abbinate = abbinaRigheFattura(bolle, fattura);
+  const proposte: Record<string, PropostaPrezzo> = {};
+  for (const b of bolle) {
+    const f = abbinate[b.id];
+    if (!f) continue;
+    proposte[b.id] = { q: String(Math.min(b.quantita as number, f.quantita as number)), prezzo: String(Math.round((f.prezzo as number) * 10_000) / 10_000) };
   }
   return proposte;
+}
+
+/**
+ * S8 (07/12/2026): bolla e fattura che non dicono la stessa quantità. Prima la proposta prendeva
+ * la minore e basta, e la differenza spariva. Torna la differenza (fattura − bolla) e il suo
+ * valore al prezzo della fattura, oppure null se le quantità tornano o non si possono confrontare.
+ */
+export function differenzaQuantita(bolla: number | null | undefined, fattura: number | null | undefined, prezzo: number | null | undefined): { quantita: number; euro: number | null } | null {
+  if (bolla == null || fattura == null || !Number.isFinite(bolla) || !Number.isFinite(fattura)) return null;
+  const quantita = Math.round((fattura - bolla) * 10_000) / 10_000;
+  if (quantita === 0) return null;
+  const euro = prezzo != null && Number.isFinite(prezzo) ? Math.round(quantita * prezzo * 100) / 100 : null;
+  return { quantita, euro };
 }

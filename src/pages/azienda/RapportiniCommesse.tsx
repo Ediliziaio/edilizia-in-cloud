@@ -59,6 +59,7 @@ import type { StatoRapportino } from "@/lib/campo/rapportinoStato";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const RendicontiAzienda = lazy(() => import("@/components/orders/RendicontiAzienda"));
+const DiarioAssistenzeAzienda = lazy(() => import("@/components/orders/DiarioAssistenzeAzienda").then((m) => ({ default: m.DiarioAssistenzeAzienda })));
 /* Il giornale dei lavori era una pagina a sé nel menu: le tre cose dello stesso cantiere
    (documenti, rendiconti, giornale) stanno ora nella stessa scheda, una pillola per una. */
 const GiornaleLavoriContenuto = lazy(() => import("@/pages/azienda/GiornaleLavori").then((m) => ({ default: m.GiornaleLavoriContenuto })));
@@ -120,7 +121,7 @@ type Sezione = "rapportini" | "rendiconti" | "giornale";
 export default function RapportiniCommesse() {
   const { effectiveCompany } = useAuth();
   const t = useT();
-  const { canViewOrderAmounts, canViewGiornaleLavori } = usePermissions();
+  const { canViewOrderAmounts, canViewGiornaleLavori, canViewTickets, canViewCosts, canViewManutenzione } = usePermissions();
   const [params, setParams] = useSearchParams();
   const accessoGiornale = useFeatureAccess("cantieri_avanzati");
   const { isScopriPlan } = useSubscriptionLimits();
@@ -134,7 +135,7 @@ export default function RapportiniCommesse() {
     "rapportini",
     [
       "rap_sezione", "rap_vista", "rap_periodo", "rap_mese", "rap_da", "rap_a",
-      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato",
+      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato", "rap_origine",
     ],
     { nonRipristinare: { rap_arretrato: ["1"] } },
   );
@@ -163,10 +164,17 @@ export default function RapportiniCommesse() {
   ) : null;
   // Cambiando azienda non resta niente della precedente.
   const chiave = effectiveCompany?.id ?? "nessuna-azienda";
+  const puoAssistenze = canViewTickets && sezione !== "giornale" && (sezione !== "rendiconti" || canViewCosts);
+  const origine = puoAssistenze && params.get("rap_origine") === "assistenze" ? "assistenze"
+    : puoAssistenze && canViewManutenzione && params.get("rap_origine") === "manutenzioni" ? "manutenzioni" : "commesse";
   return (
     <div className="space-y-3">
       {selettore}
-      {sezione === "rendiconti" ? (
+      {puoAssistenze && <div role="group" aria-label={t("Origine dei documenti")} className={cn(RIGA_PILLOLE, "flex-wrap overflow-x-visible")}>
+        {([["commesse", t("Commesse")], ["assistenze", t("Assistenze")], ["manutenzioni", t("Manutenzioni")]] as const).filter(([v]) => v !== "manutenzioni" || canViewManutenzione).map(([v, label]) => <button key={v} type="button" aria-pressed={origine === v} className={cn(PILLOLA, origine === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setParams((prev) => { const next = new URLSearchParams(prev); if (v !== "commesse") next.set("rap_origine", v); else next.delete("rap_origine"); return next; }, { replace: true })}>{label}</button>)}
+      </div>}
+      {origine !== "commesse" ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
+      : sezione === "rendiconti" ? (
         <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
       ) : sezione === "giornale" ? (
         <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
@@ -181,6 +189,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const t = useT();
   const { canViewCosts, canEditOrders } = usePermissions();
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
+  const [statisticheAperte, setStatisticheAperte] = useState(false);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
   const isMobile = useIsMobile();
   const pdf = useScaricaPdf();
@@ -377,7 +386,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                 {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === "inviato")} />)}
               </OperationalSummary>
 
-              <details className="group border-t border-slate-200">
+              <details className="group border-t border-slate-200" onToggle={(e) => setStatisticheAperte(e.currentTarget.open)}>
                 <summary className="cursor-pointer px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">{periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}</summary>
                 <div className="grid grid-cols-2 gap-3 px-4 pb-3 sm:grid-cols-4">
                   {numeri.filter((n) => n.soloScrivania).map((n) => <div key={n.label}>
@@ -387,15 +396,15 @@ function Pagina({ companyId }: { companyId?: string }) {
                   </div>)}
                 </div>
               {/* Le statistiche: l'andamento del mese e dove sono andate le ore */}
-              {!isMobile && periodo === "mese" && (
+              {statisticheAperte && !isMobile && periodo === "mese" && (
                 <aside className="grid min-w-0 gap-3 border-t border-slate-200 p-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:border-l xl:border-t-0">
                   <div aria-label={t("Ore per giorno")} className="min-w-0">
                     <div className="mb-1 flex items-baseline justify-between gap-2">
                       <h2 className="text-sm font-semibold text-slate-900">{t("Ore per giorno")}</h2>
                       <span className="truncate text-xs text-slate-400">{t("Clicca un giorno")}</span>
                     </div>
-                    <div className="h-36">
-                      <ResponsiveContainer width="100%" height="100%">
+                    <div className="h-36 min-w-0">
+                      <ResponsiveContainer width="100%" height={144} minWidth={0}>
                         <BarChart data={andamento} margin={{ top: 4, right: 0, bottom: 0, left: -22 }}>
                           <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 3" />
                           <XAxis dataKey="giorno" tickLine={false} axisLine={false} interval={1} tick={{ fontSize: 10, fill: "#64748b" }} />

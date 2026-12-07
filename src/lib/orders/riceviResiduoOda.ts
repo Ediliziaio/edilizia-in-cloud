@@ -68,7 +68,7 @@ export async function riceviResiduoOda(params: {
 
   const { data: items, error: itemsErr } = await supabase
     .from("purchase_order_items")
-    .select("id, description, sku, quantity, quantity_received, unit_price, vat_rate, order_item_id")
+    .select("id, description, sku, quantity, quantity_received, unit_price, line_total, vat_rate, order_item_id")
     .eq("purchase_order_id", odaId);
   if (itemsErr) throw itemsErr;
   if (!items || items.length === 0) return { righe: 0, senzaRighe: true, completo: false, errori: [] };
@@ -158,7 +158,7 @@ export async function riceviResiduoOda(params: {
           name: item.description,
           description: item.sku ? `SKU ${item.sku}` : null,
           quantity: 0, // la quantità la mette la funzione, con il movimento
-          unit_cost: Number(item.unit_price ?? 0),
+          unit_cost: Number(item.quantity) > 0 && item.line_total != null ? Number(item.line_total) / Number(item.quantity) : Number(item.unit_price ?? 0),
           vat_rate: Number(item.vat_rate ?? 22),
           supplier_id: odaData?.supplier_id ?? null,
           min_stock_level: 0,

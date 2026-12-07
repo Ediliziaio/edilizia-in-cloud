@@ -63,6 +63,7 @@ import {
   type ToolContext,
   type ToolDomain,
 } from "../_shared/silvioTools.ts";
+// 07/12/2026: ripubblicata per lo strumento controlli_bolle_fatture (_shared/silvioTools.ts, L5/A6).
 import { executeToolWithRouting } from "../_shared/silvioToolExecution.ts";
 import { buildEnrichedSystemPrompt } from "../_shared/promptBuilder.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";

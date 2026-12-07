@@ -364,3 +364,15 @@ it("lettura non propone nuove azioni di incasso o collegamento",()=>{s.manage=fa
 it("le preferenze precedenti conservano le colonne e aggiungono Note interne",()=>{
  localStorage.setItem("fatture-emesse-colonne-v1:sessione:c1",JSON.stringify(["cliente","numero","iva"]));monta();expect(screen.getByRole("columnheader",{name:"IVA"})).toBeInTheDocument();expect(screen.getByRole("columnheader",{name:"Note interne"})).toBeInTheDocument();expect(screen.queryByRole("columnheader",{name:"Imponibile"})).not.toBeInTheDocument();
 });
+
+it('importata storica dichiarata pagata con residuo: verifica visibile e nessuna nuova insoluta',async()=>{
+ s.documenti=[{...importata,stato:'pagata',importo_pagato:200}];monta();
+ expect((await screen.findAllByText('Da verificare')).length).toBeGreaterThan(0);
+ expect(screen.queryByRole('button',{name:'Segna pagata'})).toBeNull();
+ expect(s.documenti[0].stato).toBe('pagata');expect(s.documenti[0].importo_pagato).toBe(200);
+});
+it('separa saldo locale parziale dalla verifica su Fatture in Cloud',async()=>{
+ s.documenti=[{...importata,stato:'parzialmente_pagata',importo_pagato:300,incasso_esterno_da_verificare:true}];monta();
+ expect((await screen.findAllByText('Da verificare · Fatture in Cloud')).length).toBeGreaterThan(0);
+ expect(s.documenti[0].stato).toBe('parzialmente_pagata');expect(s.documenti[0].importo_pagato).toBe(300);
+});

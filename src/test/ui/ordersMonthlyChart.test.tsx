@@ -90,8 +90,9 @@ describe("Viste separate e dati accessibili dell’andamento", () => {
     expect(screen.getAllByTestId("series").map((el) => el.textContent)).toEqual(
       ["Numero commesse"],
     );
+    // La spiegazione sta nella «i» del titolo (07/12/2026), non più in una riga di testo.
     expect(
-      screen.getByText("Commesse create per mese."),
+      screen.getByRole("img", { name: /^Commesse create per mese\./ }),
     ).toBeVisible();
   });
   it("offre una tabella consultabile senza hover e distingue mesi futuri e correnti", () => {

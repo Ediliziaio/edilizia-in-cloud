@@ -50,6 +50,21 @@ it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in 
   }
 });
 
+it("sconto finale ODA: tutte le etichette anche tra apici singoli sono tradotte", () => {
+  const sorgente = readFileSync("src/components/orders/OdaScontoFinale.tsx", "utf8");
+  // Il cricchetto storico legge le stringhe doppie; il nuovo widget usa anche
+  // apici singoli. Copriamo il suo intero contratto senza alterare il debito storico.
+  const frasi = [...sorgente.matchAll(/\bt\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g)]
+    .map(m => m[1] !== undefined ? JSON.parse(`"${m[1]}"`) as string : m[2].replace(/\\(['\\])/g, "$1"));
+  expect(frasi.length).toBeGreaterThan(10);
+  frasi.push("Importo fuori intervallo", "Lo sconto della riga supera il suo importo", "Sconto non valido", "Lo sconto supera il valore delle righe ammesse");
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of new Set(frasi)) {
+    expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+  }
+});
+
 it("revisione OCR: anche le frasi dinamiche hanno traduzioni con gli stessi parametri", () => {
   const frasi = [
     "Lettura da controllare: confronta i dati con l'originale prima di confermarli.",
@@ -79,6 +94,17 @@ it("acquisizione OCR e separazione locale: tutte le nuove frasi UI sono tradotte
 });
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */
+it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/orders/ScegliLavoroDocumento.tsx",
+    "src/components/orders/AssistenzaCombobox.tsx",
+    "src/components/orders/ManutenzioneCombobox.tsx",
+    "src/components/orders/DiarioAssistenzeAzienda.tsx",
+    "src/components/orders/ScriviRapportiniScegliCommessa.tsx",
+    "src/components/orders/ScriviRendicontoScegliCommessa.tsx",
+  ])).toEqual([]);
+});
+
 export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R24": [
     "src/components/ui/sidebar.tsx",
@@ -1188,6 +1214,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/NewPhaseMaterial.tsx",
     "src/components/orders/NumeroOdaModificabile.tsx",
     "src/components/orders/NuovoOdaCommessaDialog.tsx",
+    "src/components/orders/AnteprimaLocaleOda.tsx",
     "src/components/orders/OdVSection.tsx",
     "src/components/orders/OdaAccountingCard.tsx",
     "src/components/orders/OdaDettagliCard.tsx",
@@ -1197,6 +1224,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OdaImpattoCommessaCard.tsx",
     "src/components/orders/OdaNoteCard.tsx",
     "src/components/orders/OdaPaymentsDialog.tsx",
+    "src/components/orders/OdaScontoFinale.tsx",
     "src/components/orders/OfficeTemplateApplyDialog.tsx",
     "src/components/orders/OfficeWorkspace.tsx",
     "src/components/orders/OperationalArchive.tsx",
@@ -1718,6 +1746,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ddt/CollegamentiBolla.tsx",
     "src/components/ddt/CollegamentiDDTCard.tsx",
     "src/components/ddt/ConsegneDDTCard.tsx",
+    "src/components/ddt/ConfermaInBloccoDialog.tsx",
     "src/components/ddt/ControlloOrdiniDDTCard.tsx",
     "src/components/ddt/DDTAttachmentUploader.tsx",
     "src/components/ddt/DDTFilePreview.tsx",
@@ -1850,6 +1879,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/CompletezzaFatture.tsx",
     "src/components/fatturazione/ConfrontoFatturaDialog.tsx",
     "src/components/fatturazione/ContoDiCosto.tsx",
+    "src/components/fatturazione/ConfermaContoFattura.tsx",
+    "src/components/fatturazione/ContoDocumentoCella.tsx",
+    "src/hooks/useContiDocumenti.ts",
     "src/components/fatturazione/ContoPerRiga.tsx",
     "src/components/fatturazione/ControlloSubappaltoFattura.tsx",
     "src/components/fatturazione/DatiXmlRicevuta.tsx",

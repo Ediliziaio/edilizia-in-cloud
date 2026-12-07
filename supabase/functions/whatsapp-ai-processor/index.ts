@@ -54,8 +54,15 @@ import {
   vietatiPer,
 } from "../_shared/agenteOperativoConfig.ts";
 import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
-import { adessoPerIlPrompt, formatoWhatsApp } from "../_shared/formatoWhatsApp.ts";
+import { adessoPerIlPrompt, formatoWhatsApp, prossimiGiorniPerIlPrompt } from "../_shared/formatoWhatsApp.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
+import { serveLeggereIDati } from "./datiObbligatori.ts";
+import { cronologiaUtile } from "./cronologiaUtile.ts";
+import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
+import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
+import { sceltaDocumento } from "./sceltaDocumento.ts";
+import { dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
+import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
 import { sanitizeAnswer } from "../_shared/structuredOutput.ts";
@@ -67,7 +74,7 @@ import { SITE_HEALTH_TOOL, siteHealthPreflight, siteHealthDirectAnswer } from ".
 import { MediaWhatsAppNonDisponibile } from "./metaMedia.ts";
 import { resolveIdentity } from "./identity.ts";
 import { aggiungiPaginaBolla, paginaDiBolla } from "./pagineBolla.ts";
-import { leggiDestinazioneBolla, riprendiOriginaleBolla, trattaBollaInConversazione, type DomandaDestinazioneBolla } from "./bolleInConversazione.ts";
+import { bollaDellUltimaDomanda, leggiDestinazioneBolla, riprendiOriginaleBolla, trattaBollaInConversazione, ultimoAllegatoDaSmistare, type DomandaDestinazioneBolla } from "./bolleInConversazione.ts";
 import { propostaDestinazioneBolla, rispostaDestinazioneBolla } from "./sceltaDestinazioneBolla.ts";
 import { correggiOreNelRiepilogo, elencoPersoneRapportino, leggiCorrezioneOre, rispostaPersonaRapportino } from "./sceltaPersonaRapportino.ts";
 import { linguaItaliana, traduciVocaleInItaliano } from "./traduzioneVocale.ts";
@@ -83,8 +90,8 @@ import {
   messaggioPerTutteLeBolle, posticipaInvioBolle, preletturaInvio, raccogliInvioBolle, recuperaAllegatoInRitardo, statoInvioBolle,
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
-import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
-import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, type ScontrinoLetto } from "./scontriniInConversazione.ts";
+import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
+import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
 import { callOpenAI, type ChatMessage } from "./openai.ts";
@@ -745,8 +752,8 @@ Deno.serve(async (req) => {
     // una proposta di Silvio in attesa di Sì (va eseguita).
     const apriSilvio = piano.usaSilvio || !!statoSessione.conferma?.proposta_id;
 
-    const preparaPonte = (): Promise<PonteSilvio | null> => {
-      if (!apriSilvio || identity.solaLettura || identity.kind === "unknown" || !usaStrumentiSilvio(identity.kind) ||
+    const preparaPonte = (forza = false): Promise<PonteSilvio | null> => {
+      if ((!apriSilvio && !forza) || identity.solaLettura || identity.kind === "unknown" || !usaStrumentiSilvio(identity.kind) ||
           !identity.user_id || !identity.ruolo_silvio) return Promise.resolve(null);
       return apriPonteSilvio(supabase, {
         companyId: msg.company_id,
@@ -781,6 +788,24 @@ Deno.serve(async (req) => {
       await sendRemaining();
       return termina("processed");
     }
+    // «Ok procedi» o «sì» subito dopo un piano del cantiere: si applica senza
+    // modello (07/12/2026, vedi pianoDaApplicareSubito).
+    if (!statoSessione.conferma && msg.message_type === "text" && eViaLiberaBreve(testoDellaRisposta)) {
+      const argsPiano = await pianoDaApplicareSubito(supabase, msg);
+      const ponteDiretto = argsPiano ? (ponte ?? await preparaPonte(true)) : null;
+      if (argsPiano && ponteDiretto) {
+        const inizioPiano = Date.now();
+        const { risultato } = await eseguiStrumentoSilvio(ponteDiretto, "applica_piano_cantiere", argsPiano, { giaConfermata: true });
+        await logToolCall(supabase, { company_id: msg.company_id, wa_message_id: msg.id, tool_name: "applica_piano_cantiere",
+          role_kind: identity.kind, args: argsPiano, result: risultato, duration_ms: Date.now() - inizioPiano, model_used: "via_libera_diretto" });
+        const dati = risultato.ok && isPlainRecord(risultato.data) ? risultato.data : null;
+        const testo = typeof dati?.nota === "string" && dati.nota.trim()
+          ? `✅ ${dati.nota}`
+          : risultato.user_message ?? "Non sono riuscito ad applicare il piano: controlla la commessa nell’app.";
+        await sendReply(msg, formatoWhatsApp(testo));
+        return termina("processed");
+      }
+    }
     if (confirmIsNegative && statoSessione.conferma) {
       const annullaSceltaPersona = !!statoSessione.conferma.rapportino?.scelta;
       await sessionState.consume(true);
@@ -809,7 +834,9 @@ Deno.serve(async (req) => {
       mediaCorrente,
     };
 
-    const relazione = citazioneRicevuta;
+    // Risposta (scritta o a voce) alla scelta della destinazione di una bolla, senza citare la foto.
+    const relazione = citazioneRicevuta ?? (["text", "audio"].includes(msg.message_type) && !statoSessione.conferma
+      ? await bollaDellUltimaDomanda(toolCtx).catch((): null => null) : null);
     const testoOperativo = msg.message_type === "audio" ? testoDellaRisposta : msg.content_text ?? "";
     const correzioneOre = ["text", "audio"].includes(msg.message_type) ? leggiCorrezioneOre(testoOperativo) : null;
     const pdfQuiDisponibile = nomiBot.has("invia_pdf_preventivo") && !sbloccatiOra.includes("invia_pdf_preventivo");
@@ -827,8 +854,11 @@ Deno.serve(async (req) => {
         originaleId = originale.id;
       }
       const dati = azione === "salva_preventivo_bozza"
-        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto &&
-          (vuolePreventivoInChat(testoOperativo) || input.invia_pdf_qui === true) } : input;
+        // Il PDF arriva in chat in automatico a chi salva da WhatsApp (07/12/2026, Florin:
+        // «sarebbe figo che mi mandassi il PDF»), salvo «senza PDF» / «non mandarlo».
+        ? { ...input, invia_pdf_qui: pdfQuiDisponibile && !modelloDedicatoRichiesto && !rifiutaPdf(testoOperativo),
+          // Senza un modulo chiesto per nome si salva il computo metrico dell'azienda (07/12/2026).
+          come_computo: !modelloDedicatoRichiesto && (input.documento as { tipo?: string } | undefined)?.tipo !== "bagni" } : input;
       const frozen = await freezeConfirmation(contesto, azione, dati, originaleId);
       if (azione === "carica_ddt") confermaDdtPreparata = true;
       const parametri = frozen.pending.parametri;
@@ -914,8 +944,10 @@ Deno.serve(async (req) => {
     }
     const pagante = paganteScontrino(testoOperativo);
     const totaleDetto = importoScontrinoDetto(testoOperativo);
-    const tipoDetto = relazione && ["text", "audio"].includes(msg.message_type) ? tipoAllegatoDetto(testoOperativo) : null;
-    const originaleCitato = tipoDetto ? await riprendiOriginaleBolla(toolCtx, null, relazione) : null;
+    const tipoDetto = ["text", "audio"].includes(msg.message_type) ? tipoAllegatoDetto(testoOperativo) : null;
+    // Senza citazione vale l'ultimo allegato ancora da smistare (risposta scritta e basta).
+    const originaleCitato = !tipoDetto ? null : relazione
+      ? await riprendiOriginaleBolla(toolCtx, null, relazione) : await ultimoAllegatoDaSmistare(toolCtx);
     const daInstradare = originaleCitato && isPlainRecord(originaleCitato.estrazione) &&
       !originaleCitato.estrazione.ddt_job_id && !originaleCitato.estrazione.scontrino_wa &&
       typeof originaleCitato.estrazione.testo_per_assistente === "string" &&
@@ -1351,8 +1383,19 @@ Deno.serve(async (req) => {
       const pdfDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
         nomiBot.has("invia_pdf_preventivo") && !sbloccatiOra.includes("invia_pdf_preventivo") &&
         result.ok && isPlainRecord(result.data) && typeof result.data.quote_id === "string" ? result.data.quote_id : null;
+      // Il computo metrico (07/12/2026): il PDF col modello dell'azienda lo stampa l'edge computo-whatsapp.
+      const computoDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
+        result.ok && isPlainRecord(result.data) && typeof result.data.computo_id === "string" ? result.data : null;
       const esito = result.user_message || (result.ok ? "Operazione completata." : "Operazione non completata. Verifica dall’app prima di riprovare.");
-      await sendReply(msg, esito + (pdfDaInviare ? " Sto preparando il PDF per questa chat." : ""));
+      await sendReply(msg, esito + (pdfDaInviare || computoDaInviare ? "\nSto preparando il PDF per questa chat." : ""));
+      if (computoDaInviare) {
+        const lavoro = inviaPdfComputo(contestoConfermato, String(computoDaInviare.computo_id), String(computoDaInviare.titolo ?? "Computo")).then(async pdf => {
+          if (!pdf.ok) await sendReply({ ...msg, id: msg.id + ":pdf", attivita: undefined }, pdf.user_message);
+        }).catch(() => console.warn("computo_whatsapp_pdf_esito_non_disponibile", { message_id: msg.id }));
+        const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (promise: Promise<unknown>) => void } }).EdgeRuntime;
+        if (runtime) runtime.waitUntil(lavoro);
+        else await lavoro;
+      }
       if (pdfDaInviare) {
         const attivitaPdf = avviaAttivitaAi(supabase, {
           companyId: msg.company_id, userId: identity.user_id, attore: identity.display_name,
@@ -1420,7 +1463,7 @@ Deno.serve(async (req) => {
     // Keep current time and triage out of the reusable instruction prefix.
     const stablePrompt = `${basePrompt}\n\n${buildOperationalSystemPrompt(operationalSettings)}` + WA_SECURITY_GUARD
       + (ponte ? WHATSAPP_SILVIO_REPLY_STYLE + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES : "");
-    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
+    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
       (istruzioni ? `\n\n${istruzioni}` : "") +
       (ponte ? `\n\n${ponte.promptExtra()}` : "") +
       (piano.approfondito
@@ -1429,7 +1472,8 @@ Deno.serve(async (req) => {
 
     const messages: ChatMessage[] = [
       ...whatsappPromptContext(stablePrompt, currentContext),
-      ...historyFormatted,
+      // Solo la parte di chat ancora aperta (07/12/2026, vedi cronologiaUtile).
+      ...(statoSessione.conferma ? historyFormatted : cronologiaUtile(historyFormatted, testoDellaRisposta)),
       { role: "user", content: userContent },
     ];
 
@@ -1462,6 +1506,10 @@ Deno.serve(async (req) => {
 
     // Con Silvio serve un giro in più: carica_strumenti, poi lo strumento vero.
     const giriMassimi = ponte ? 5 : MAX_ITERATIONS;
+    let rispostaVuotaRiprovata = false;
+    const strumentiDelTurno = new Set<string>();
+    let strumentoRiuscito = false;
+    let esitoFalsoRiprovato = false;
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1471,7 +1519,12 @@ Deno.serve(async (req) => {
         wa_message_id: msg.id,
         messages: conv,
         tools: spec.length > 0 ? (spec as ReturnType<typeof toOpenAISpec>) : undefined,
-        tool_choice: spec.length > 0 ? "auto" as const : undefined,
+        // Domande sullo stato di una commessa e «procedi»: al primo giro almeno
+        // uno strumento, così la risposta viene dai dati e non dalla chat (07/12/2026).
+        tool_choice: spec.length === 0 ? undefined
+          : esitoFalsoRiprovato && !strumentoRiuscito ? "required" as const
+          : iter === 0 && ponte && serveLeggereIDati(testoDellaRisposta) ? "required" as const
+          : "auto" as const,
         temperature: configAgente?.temperatura ?? 0.5,
         max_tokens: piano.maxTokens,
         session_id: aiSessionKey,
@@ -1489,14 +1542,34 @@ Deno.serve(async (req) => {
       const assistantMsg = choice.message;
 
       if (!assistantMsg.tool_calls || assistantMsg.tool_calls.length === 0) {
-        finalText = assistantMsg.content ?? STR.shared.generic_error;
+        // Risposta vuota, né testo né strumenti (07/12/2026, operaio su DeepSeek:
+        // «manca il silicone» → «Ho avuto un problema»): si riprova una volta.
+        if (!String(assistantMsg.content ?? "").trim() && !rispostaVuotaRiprovata && iter + 1 < giriMassimi) {
+          rispostaVuotaRiprovata = true;
+          continue;
+        }
+        // «✅ Rapportino registrato» senza nessuno strumento riuscito (07/12/2026):
+        // si riprova obbligando uno strumento; se non basta, lo si dice.
+        if (!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) {
+          if (!esitoFalsoRiprovato && iter + 1 < giriMassimi) {
+            esitoFalsoRiprovato = true;
+            continue;
+          }
+          finalText = ESITO_NON_ESEGUITO;
+          answerFinishReason = choice.finish_reason;
+          break;
+        }
+        finalText = String(assistantMsg.content ?? "").trim() ? assistantMsg.content! : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
         break;
       }
 
       // Esegui tool in parallelo
       const results = await Promise.all(
-        assistantMsg.tool_calls.map(async (tc) => {
+        assistantMsg.tool_calls.map(async (tcOriginale) => {
+          // chiedi_conferma con «azione» = uno strumento di Silvio (07/12/2026): quello
+          // chiede già da sé il Sì/No con la proposta, quindi si chiama lui.
+          const tc = confermaVersoSilvio(tcOriginale, ponte?.nomi, nomiBot);
           // Strumento di Silvio (solo ufficio/admin): stesso registro dell'app.
           if (ponte && !nomiBot.has(tc.function.name) && ponte.nomi.has(tc.function.name)) {
             let argsSilvio: Record<string, unknown>;
@@ -1520,8 +1593,26 @@ Deno.serve(async (req) => {
                 },
               };
             }
+            // Piano calcolato in QUESTO turno: l'utente non l'ha ancora visto (07/12/2026,
+            // «Preparami un piano» → subito «Applico il piano?» senza fasi né date).
+            if (tc.function.name === "applica_piano_cantiere" && !eViaLibera(testoDellaRisposta) &&
+                (strumentiDelTurno.has("calcola_piano_cantiere") ||
+                  assistantMsg.tool_calls!.some((t) => t.function.name === "calcola_piano_cantiere"))) {
+              return {
+                tool_call_id: tc.id,
+                result: {
+                  ok: false as const,
+                  error: "piano_da_mostrare",
+                  user_message: "Non applicare ancora: mostra all’utente il piano (fasi con date, persone, fine lavori, avvisi) e chiudi con la domanda «Applico il piano?». Lo applichi solo dopo la sua risposta.",
+                },
+              };
+            }
             const t0s = Date.now();
-            const { risultato, proposta } = await eseguiStrumentoSilvio(ponte, tc.function.name, argsSilvio);
+            // «Ok procedi» subito dopo aver visto il piano della stessa commessa: niente secondo Sì.
+            const giaConfermata = tc.function.name === "applica_piano_cantiere" && eViaLibera(testoDellaRisposta) &&
+              await pianoGiaMostrato(supabase, { company_id: msg.company_id, wa_number_id: msg.wa_number_id, from_phone: msg.from_phone }, argsSilvio);
+            const { risultato, proposta } = await eseguiStrumentoSilvio(ponte, tc.function.name, argsSilvio, { giaConfermata });
+            if (risultato.ok) strumentiDelTurno.add(tc.function.name);
             if (proposta) proposteDelGiro.push(proposta);
             if (sbloccatiOra.includes(tc.function.name) && risultato.ok) confermaDopo = null;
             await logToolCall(supabase, {
@@ -1568,6 +1659,7 @@ Deno.serve(async (req) => {
           try {
             args = JSON.parse(tc.function.arguments);
             if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("invalid_args");
+            args = commessaPerLoStrumento(tool.parameters, args);
           } catch {
             return {
               tool_call_id: tc.id,
@@ -1614,14 +1706,23 @@ Deno.serve(async (req) => {
           try {
             validateToolArguments(tool.parameters, args);
             if (args.order_id && tool.name !== "crea_rapportino") await requireSiteAccess(toolCtx, String(args.order_id));
+            const azioneVoluta = tool.name === "chiedi_conferma" && typeof args.azione === "string" ? args.azione.trim() : tool.name;
+            if (azioneVoluta === "carica_scontrino" && !parlaDiSpesa(testoDellaRisposta, ["image", "document"].includes(msg.message_type))) {
+              throw new ConfirmationReviewError("non_e_uno_scontrino",
+                "Questo messaggio non parla di una spesa: non è uno scontrino. Se descrive lavoro e ore usa crea_rapportino; se chiede materiale, una segnalazione o un'attività all'ufficio.");
+            }
             if (tool.name === "chiedi_conferma" && typeof args.azione === "string" && args.azione.trim()) {
               const action = args.azione.trim();
               const target = nomiBot.has(action) ? findTool(action) : undefined;
               if (!target || action === "chiedi_conferma") throw new Error("Azione non disponibile per questa persona.");
-              // Several intentions may use the same tool. Never substitute the last
-              // payload merely because the tool name matches.
+              // Prima i parametri di QUESTA richiesta di conferma, poi quelli dell'azione
+              // bloccata (07/12/2026). Più intenzioni possono usare lo stesso strumento:
+              // quella bloccata si usa solo se è l'unica con quel nome (mai l'ultima a caso).
               const matches = [...blockedCandidates.values()].filter(c => c.name === action);
-              const input = args.parametri ?? (matches.length === 1 ? matches[0].args : undefined);
+              const candidati = [args.parametri, matches.length === 1 ? matches[0].args : undefined]
+                .filter(isPlainRecord).map((c) => commessaPerLoStrumento(target.parameters, c));
+              const input = candidati.find((c) => { try { validateToolArguments(target.parameters, c); return true; } catch { return false; } })
+                ?? candidati[0];
               validateToolArguments(target.parameters, input);
               const frozen = await preparaConferma(action, input as Record<string, unknown>);
               result = { ok: true, data: { __interactive: frozen.interactive, __pending: frozen.pending, __preambolo: frozen.preambolo ?? [] }, user_message: "" };
@@ -1636,6 +1737,12 @@ Deno.serve(async (req) => {
                 (actionId) => tool.handler({ ...toolCtx, actionId }, args), {
                   source_message_id: msg.id, actor_id: toolCtx.user_id,
                 }) : await tool.handler(toolCtx, args);
+              // Computo o modello del modulo attivo, deciso dal lavoro chiesto (07/12/2026).
+              if (tool.name === "crea_preventivo_ai" && result.ok && isPlainRecord(result.data) && isPlainRecord(result.data.dati_da_confermare)) {
+                const d = result.data.dati_da_confermare;
+                d.documento = await sceltaDocumento(supabase, msg.company_id,
+                  [testoDellaRisposta, d.description, d.tipo_lavoro].filter((x) => typeof x === "string").join("\n"));
+              }
               if (tool.name === "crea_preventivo_ai" && !modelloDedicatoRichiesto && nomiBot.has("salva_preventivo_bozza") && result.ok &&
                   isPlainRecord(result.data) && !result.data.needs_clarification && isPlainRecord(result.data.dati_da_confermare)) {
                 const frozen = await preparaConferma("salva_preventivo_bozza", result.data.dati_da_confermare);
@@ -1669,6 +1776,7 @@ Deno.serve(async (req) => {
         }),
       );
 
+      if (results.some((r) => (r.result as { ok?: boolean } | null)?.ok === true)) strumentoRiuscito = true;
       conv.push(assistantMsg);
       for (const r of results) {
         const promptResult = silvioToolResultForPrompt(r.result);
@@ -1773,6 +1881,12 @@ Deno.serve(async (req) => {
 
     // Il Markdown del modello scritto per WhatsApp (**x** → *x*, # titoli, link).
     finalText = formatoWhatsApp(silvioCompletionNotice(finalText, answerFinishReason, partialToolContext));
+
+    // Conferma in sospeso e un messaggio che non è né Sì né No (07/12/2026: «am pus faianța, nu făină»):
+    // il bot ha risposto con un riepilogo scritto a parole, la conferma vecchia restava valida e il Sì
+    // successivo inviava il rapportino con «farina». Se il turno non ha preparato una conferma nuova,
+    // quella vecchia decade: al Sì il bot prepara un riepilogo vero con i dati corretti.
+    if (statoSessione.conferma && !userJustConfirmed && !confirmIsNegative && confermaDopo === undefined) confermaDopo = null;
 
     // Si ricordano la domanda in attesa e le aree di Silvio caricate.
     if (!replyHandled && sessionId && (confermaDopo !== undefined || ponte)) {

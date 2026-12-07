@@ -328,7 +328,7 @@ describe("editor computo integrato", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("sostituisce la rata che hai scritto");
     expect(screen.getByLabelText("Nome della rata 1")).toHaveValue("Come d'accordo");
     fireEvent.click(screen.getByRole("button", { name: "Sostituisci" }));
-    await waitFor(() => expect(screen.getByLabelText("Nome della rata 1")).toHaveValue("Acconto"));
+    await waitFor(() => expect(screen.getByRole("combobox", {name:"Tipo di rata 1"})).toHaveTextContent("Acconto"));
   });
 });
 

@@ -14,10 +14,14 @@ const state = vi.hoisted(() => ({
   mostraF24: false,
   csv: vi.fn(),
   conflittoGenera: false,
+  erroreCron: false,
+  massivo: 0,
+  paginaErrore: -1,
+  pagine: [] as Array<[number, number]>,
   toastErrore: vi.fn(),
   toastSuccesso: vi.fn(),
 }));
-beforeEach(() => { state.manuale = false; state.conflittoGenera = false; state.toastErrore.mockClear(); state.toastSuccesso.mockClear(); state.rpc = []; });
+beforeEach(() => { state.manuale = false; state.conflittoGenera = false; state.erroreCron = false; state.massivo = 0; state.paginaErrore = -1; state.pagine = []; state.toastErrore.mockClear(); state.toastSuccesso.mockClear(); state.rpc = []; });
 
 const conti = [
   { id: "clienti", codice: "05.01", descrizione: "Crediti verso clienti", natura: "attivo", sezione_cee: "SPA", voce_cee: "C.II.1", mastro_id: null as string | null, movimentabile: true, attivo: true, codice_standard: "05.01" },
@@ -46,12 +50,14 @@ const esercizio = { anno: 2026, chiuso_il: null as string | null, stampato_fino_
     "Movimento di prima nota del 03/02/2026 (1000 €, «bonifico»): su «Partite da verificare», va classificato."], errori: [] as string[] } };
 
 function builder(table: string) {
-  const dati = table === "contabilita_conti" ? conti : table === "contabilita_scritture" ? (state.mostraF24 ? [{ ...scrittura(4, "2026-02-16", "f24", "Versamento F24", [["banca", 0, 50, null], ["iva", 50, 0, null]]), origine_id: "versamento-4" }] : [...scritture, ...(state.manuale ? [scrittura(4, "2026-11-19", "manuale", "Giroconto di prova", [["banca", 100, 0, null], ["clienti", 0, 100, null]])] : [])])
+  const dati = table === "contabilita_scritture" && state.massivo ? Array.from({ length: state.massivo }, (_, i) => scrittura(i + 1, "2026-03-01", "fattura_ricevuta", `Acquisto ${i + 1}`, [["materie", 40, 0, null], ["fornitori", 0, 40, null]])) : table === "contabilita_conti" ? conti : table === "contabilita_scritture" ? (state.mostraF24 ? [{ ...scrittura(4, "2026-02-16", "f24", "Versamento F24", [["banca", 0, 50, null], ["iva", 50, 0, null]]), origine_id: "versamento-4" }] : [...scritture, ...(state.manuale ? [scrittura(4, "2026-11-19", "manuale", "Giroconto di prova", [["banca", 100, 0, null], ["clienti", 0, 100, null]])] : [])])
     : table === "f24_entries" ? { tributo_code: "6001", tributo_descrizione: "IVA gennaio", importo: 50, stato: "pagato", data_pagamento: "2026-02-16" }
-    : table === "contabilita_esercizi" ? esercizio : [];
+    : table === "contabilita_esercizi" ? (state.erroreCron ? { ...esercizio, generato_il: "2026-12-05T10:00:00Z", generato_esito: { errore: "Documenti potenzialmente sovrapposti: riepilogo da verificare" } } : esercizio) : [];
   const b: Record<string, unknown> = {};
   for (const m of ["select", "eq", "order", "range", "limit", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
-  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: dati, error: null }).then(ok);
+  let da = 0; let a = Infinity;
+  b.range = (inizio: number, fine: number) => { da = inizio; a = fine; if (table === "contabilita_scritture") state.pagine.push([inizio, fine]); return b; };
+  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === "contabilita_scritture" && Array.isArray(dati) ? dati.slice(da, a + 1) : dati, error: table === "contabilita_scritture" && da === state.paginaErrore ? { message: "Timeout pagina" } : null }).then(ok);
   return b;
 }
 
@@ -227,4 +233,33 @@ it("un conflitto di generazione mostra un errore e permette un retry esplicito",
   opzioni.action!.onClick();
   await waitFor(() => expect(state.toastSuccesso).toHaveBeenCalled());
   expect(state.rpc.filter((r) => r.fn === "contabilita_genera_da_documenti")).toHaveLength(2);
+});
+
+
+it("l'errore del cron è visibile anche nel riepilogo e non viene presentato come aggiornamento riuscito", async () => {
+  state.erroreCron = true;
+  apri("riepilogo");
+  expect(await screen.findByText("Aggiornamento contabile non riuscito")).toBeInTheDocument();
+  expect(screen.getByText("Documenti potenzialmente sovrapposti: riepilogo da verificare")).toBeInTheDocument();
+  expect(screen.queryByText(/aggiornata alle/)).toBeNull();
+  expect(await screen.findByText("Costi contabilizzati")).toBeInTheDocument();
+});
+
+it("carica più di mille scritture prima di presentare i costi per conto", async () => {
+  state.massivo = 1505;
+  apri("riepilogo");
+  expect((await screen.findAllByText(/60.200,00/)).length).toBeGreaterThan(0);
+  expect(state.pagine).toEqual([[0, 999], [1000, 1999]]);
+});
+
+it("un errore nella seconda pagina non pubblica un totale parziale e il retry rilegge l'intero esercizio", async () => {
+  state.massivo = 1505;
+  state.paginaErrore = 1000;
+  apri("riepilogo");
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText("Costi contabilizzati")).toBeNull();
+  state.paginaErrore = -1;
+  fireEvent.click(screen.getByRole("button", { name: "Riprova caricamento" }));
+  expect((await screen.findAllByText(/60.200,00/)).length).toBeGreaterThan(0);
+  expect(state.pagine).toEqual([[0, 999], [1000, 1999], [0, 999], [1000, 1999]]);
 });

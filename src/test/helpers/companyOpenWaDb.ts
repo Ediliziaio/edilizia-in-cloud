@@ -170,6 +170,12 @@ export async function makeDb() {
   // commercialMessaging/Workflow/FullStack SQL suites, not these affirmative stubs.
   await db.exec(`
     ALTER TABLE company_openwa_messages ADD COLUMN commercial_actor_id uuid;
+    -- Scopo del numero (migrazione 20290814100000; il resto di quella
+    -- migrazione tocca ai_whatsapp_numbers, che qui non c'è).
+    ALTER TABLE company_openwa_sessions ADD COLUMN purpose text NOT NULL DEFAULT 'marketing'
+      CHECK (purpose IN ('marketing','operativo','assistenza'));
+    CREATE UNIQUE INDEX company_openwa_un_operativo_attivo ON company_openwa_sessions(company_id)
+      WHERE purpose = 'operativo' AND revoked_at IS NULL;
     CREATE FUNCTION commercial_service_visible_ids(p_actor_id uuid,p_company_id uuid,p_table text,p_ids uuid[]) RETURNS uuid[] LANGUAGE sql AS $$SELECT p_ids$$;
     CREATE FUNCTION commercial_openwa_threads(p_company uuid,p_actor uuid,p_before timestamptz,p_before_id uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$SELECT company_openwa_threads(p_company,p_before,p_before_id,p_limit)$$;
     CREATE FUNCTION commercial_openwa_history(p_company uuid,p_actor uuid,p_session uuid,p_chat text,p_contact uuid,p_before timestamptz,p_before_id uuid,p_limit int) RETURNS jsonb LANGUAGE sql AS $$SELECT company_openwa_history(p_company,p_session,p_chat,p_contact,p_before,p_before_id,p_limit)$$;

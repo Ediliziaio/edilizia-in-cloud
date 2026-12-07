@@ -208,3 +208,36 @@ describe("ciclo di vita reale del boundary", () => {
     expect(new URL(replace.mock.calls[1][0]).searchParams.get("_chunk_recovery")).toBe(`1:${NOW + 1500}`);
   });
 });
+
+describe("crawler: nessun reload, nessun URL duplicato", () => {
+  afterEach(() => { delete (actualWindow as unknown as { __EIC_IS_CRAWLER__?: boolean }).__EIC_IS_CRAWLER__; });
+
+  it("con __EIC_IS_CRAWLER__ né il deploy né l'ErrorBoundary ricaricano", async () => {
+    (actualWindow as unknown as { __EIC_IS_CRAWLER__?: boolean }).__EIC_IS_CRAWLER__ = true;
+    const { recovery, ErrorBoundary } = await freshDocument();
+    expect(recovery.reserveChunkRecovery()).toBeNull();
+    recovery.reloadChunkForDeploy();
+    show(ErrorBoundary);
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    expect(replace).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("la regex di index.html riconosce i crawler e lascia stare i telefoni veri", async () => {
+    const { readFileSync } = await import("node:fs");
+    const html = readFileSync("index.html", "utf8");
+    const fonte = html.match(/__EIC_IS_CRAWLER__ = (\/.+\/i)/)?.[1];
+    expect(fonte).toBeTruthy();
+    const re = new Function(`return ${fonte}`)() as RegExp;
+    for (const ua of [
+      "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0)",
+    ]) expect(re.test(ua)).toBe(true);
+    for (const ua of [
+      "Mozilla/5.0 (Linux; Android 9; CUBOT X19) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/131.0.0.0 Safari/537.36",
+    ]) expect(re.test(ua)).toBe(false);
+  });
+});

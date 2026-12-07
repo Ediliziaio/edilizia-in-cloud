@@ -1,3 +1,4 @@
+import { erroriFatturaRiferimento } from "../_shared/fatturaRiferimento.ts";
 import { validateCodiceFiscale } from "../_shared/italianFiscalValidation.ts";
 import { puoGestireDocumento } from "../_shared/permessoDocumentoFiscale.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -319,9 +320,10 @@ Deno.serve(async (req) => {
     // Nota di credito o di debito: la fattura che rettifica va nell'XML
     // (DatiFattureCollegate, art. 26 DPR 633/72). Prima non c'era mai.
     let docXml = doc;
-    if ((doc.tipo === "nota_credito" || doc.tipo === "nota_debito") && doc.documento_correlato_id) {
-      const { data: originale } = await supabase.from("documenti_fiscali")
-        .select("numero, data_emissione").eq("id", doc.documento_correlato_id).maybeSingle();
+    if ((doc.tipo === "nota_credito" || doc.tipo === "nota_debito") && doc.documento_correlato_id && !doc.fattura_riferimento?.numero) {
+      const { data: originale, error: erroreOriginale } = await supabase.from("documenti_fiscali")
+        .select("numero, data_emissione").eq("id", doc.documento_correlato_id).eq("company_id", doc.company_id).single();
+      if (erroreOriginale) throw new Error("Impossibile verificare la fattura originaria della nota di credito");
       if (originale?.numero) docXml = { ...doc, fattura_collegata: { numero: originale.numero, data: originale.data_emissione } };
     }
 
@@ -334,6 +336,10 @@ Deno.serve(async (req) => {
 
     if (allegatiInvio.allegati.length) docXml = { ...docXml, allegati: allegatiInvio.allegati };
 
+    if (doc.tipo === "nota_credito") {
+      const errori = erroriFatturaRiferimento(docXml.fattura_riferimento?.numero ? docXml.fattura_riferimento : docXml.fattura_collegata, doc.data_emissione);
+      if (errori.length) throw new Error(errori.join(". "));
+    }
     // Generate XML
     const xml = generateXML(docXml, azienda, progressivoInvio);
 

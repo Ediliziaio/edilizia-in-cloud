@@ -1,4 +1,52 @@
+-- «La riga appena creata non esiste ancora»: la causa a monte, e il guardiano.
+--
+-- Terzo caso in un giorno dello stesso difetto (opportunità il 02/12 mattina con
+-- 20290801124000, preventivatori lo stesso pomeriggio con 20290801150000). Lo schema è
+-- sempre questo:
+--
+--   1. il client scrive con `insert(...).select(...)`, cioè INSERT ... RETURNING;
+--   2. la RETURNING passa dalle regole di SELECT (e il WITH CHECK di una regola FOR ALL
+--      vale anche sull'INSERT puro);
+--   3. la regola chiama una funzione STABLE SECURITY DEFINER passandole l'`id` della riga;
+--   4. la funzione rilegge la riga per id e, non trovandola, risponde «non esiste, quindi
+--      vietato».
+--
+-- La riga appena inserita dallo stesso comando NON è nello snapshot di una funzione STABLE:
+-- la rilettura torna vuota e la creazione viene rifiutata con 42501, per tutti, titolari e
+-- super admin compresi. Lo stesso INSERT senza RETURNING passa — ed è per questo che il
+-- difetto non si vede nei test SQL scritti a mano.
+--
+-- Questa migrazione fa due cose.
+--
+-- ── 1. La correzione alla radice di private.commercial_resource_exists ───────────────────
+-- `commercial_decision` comincia con:
+--     IF NOT private.commercial_resource_exists(...) THEN RETURN 'resource_missing' (vietato)
+-- e `commercial_resource_exists` rilegge la risorsa per id. Conseguenza misurata il
+-- 02/12/2026 su Edilizia Scavolo: creare un'automazione falliva SEMPRE, con e senza
+-- RETURNING, perché `commercial_flow_configuration` è una restrittiva FOR ALL il cui
+-- WITH CHECK passa da `commercial_flow_visible` → `commercial_decision`.
+--
+-- Quel controllo serve a impedire che si passi l'id di una risorsa di un'ALTRA azienda, non
+-- a pretendere che la riga sia già visibile. Quindi: se la risorsa esiste nella mia azienda
+-- va bene (come prima); se esiste in un'altra azienda è vietata (come prima); se non si vede
+-- da nessuna parte — riga in corso di inserimento, o id inesistente, che non dà accesso a
+-- niente — si prosegue coi controlli veri (appartenenza, amministratore, modulo, grant).
+--
+-- Provato in transazioni annullate: creazione automazione riuscita con e senza RETURNING;
+-- `commercial_resource_exists(azienda,'pipeline',pipeline_propria)` ancora true, con la
+-- pipeline di un'altra azienda ancora false.
+--
+-- ── 2. Il guardiano ─────────────────────────────────────────────────────────────────────
+-- `v_regole_che_pretendono_la_riga` elenca ogni regola di SELECT (o FOR ALL) che passa
+-- l'`id` della propria riga a una funzione, cioè ogni regola che PUÒ avere questo difetto,
+-- meno quelle classificate in `regole_riga_appena_creata_consentite` con un motivo scritto.
+-- La vista deve restare vuota: una riga è una regola nuova da verificare — si prova
+-- `insert ... returning` in una transazione annullata e, se passa, si classifica col
+-- perché; se non passa, si corregge.
+
 SET LOCAL lock_timeout = '5s';
+
+-- ── 1 ───────────────────────────────────────────────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION private.commercial_resource_exists(p_company uuid, p_type text, p_id uuid)
  RETURNS boolean
@@ -25,6 +73,8 @@ BEGIN
  RETURN NOT altrove;
 END $function$;
 
+-- ── 2 ───────────────────────────────────────────────────────────────────────────────────
+
 CREATE TABLE IF NOT EXISTS public.regole_riga_appena_creata_consentite (
   tabella text NOT NULL,
   regola  text NOT NULL,
@@ -37,6 +87,9 @@ COMMENT ON TABLE public.regole_riga_appena_creata_consentite IS
 
 ALTER TABLE public.regole_riga_appena_creata_consentite ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS regole_riga_consentite_lettura ON public.regole_riga_appena_creata_consentite;
+-- Non è un dato di nessuna azienda: è la documentazione della classificazione, e la vista
+-- che la sottrae gira come chi la interroga (security_invoker). Se fosse leggibile solo dai
+-- super admin, a tutti gli altri la vista mostrerebbe righe già classificate.
 CREATE POLICY regole_riga_consentite_lettura ON public.regole_riga_appena_creata_consentite
   FOR SELECT TO authenticated USING (true);
 REVOKE ALL ON public.regole_riga_appena_creata_consentite FROM PUBLIC, anon;

@@ -1,6 +1,6 @@
 /**
- * Cantiere → Rapportini → Rendiconti al committente: il foglio per il committente, un rendiconto PER
- * GIORNO, coi prezzi. Nasce prendendo le voci di tutti i rapportini di quel giorno, o si scrive a mano;
+ * Cantiere → Rapportini → Rendiconti al committente: il foglio per il committente, più rendiconti anche nello stesso
+ * giorno, coi prezzi. Nasce prendendo le voci di tutti i rapportini di quel giorno, o si scrive a mano;
  * i confermati entrano nel rendiconto del periodo (Finanza → Rendiconto).
  *
  * 28/11/2026: stessa veste dell'elenco dei rapportini — tessera del giorno, colpo d'occhio in testa,
@@ -23,7 +23,7 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import {
-  elencoRendiconti, rendicontiDaRapportini, rendicontoDelGiorno, riassuntoTestata,
+  elencoRendiconti, salvaRendiconto, rendicontiDaRapportini, riassuntoTestata,
   type EsitoDaRapportini, type RendicontoGiornaliero, type StatoRendiconto,
 } from "@/lib/rendiconti/rendicontiGiornalieri";
 import {
@@ -55,8 +55,8 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
   const [aperto, setAperto] = useState<{ id: string | null; trasporti?: boolean } | null>(null);
   const [prova, setProva] = useState<EsitoDaRapportini | null>(null);
-  // «Nuovo rendiconto» chiede prima il giorno: lo stesso giorno apre sempre lo stesso rendiconto.
-  const [scegliGiorno, setScegliGiorno] = useState<{ data: string; trasporti: boolean } | null>(null);
+  // «Nuovo rendiconto» chiede prima il giorno: ogni apertura crea un documento distinto, anche nello stesso giorno.
+  const [scegliGiorno, setScegliGiorno] = useState<{ data: string; trasporti: boolean; richiestaId: string } | null>(null);
   const [filtri, setFiltri] = useState<FiltriRendiconti>(FILTRI_RENDICONTI_VUOTI);
   const [quanti, setQuanti] = useState(10);
   const cambiaFiltri = (patch: Partial<FiltriRendiconti>) => { setFiltri((f) => ({ ...f, ...patch })); setQuanti(10); };
@@ -81,7 +81,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     onError: (e) => toast.error(messaggioErrore(e, tr("Controllo non riuscito"))),
   });
   const apriGiorno = useMutation({
-    mutationFn: (s: { data: string; trasporti: boolean }) => rendicontoDelGiorno(orderId, s.data).then((r) => ({ r, trasporti: s.trasporti })),
+    mutationFn: (s: { data: string; trasporti: boolean; richiestaId: string }) => salvaRendiconto({ order_id: orderId, data: s.data, descrizione_lavori: "", note: "", righe: [], richiesta_id: s.richiestaId }).then((id) => ({ r: { id, aggiunti: 0, rapportini: 0 }, trasporti: s.trasporti })),
     onSuccess: ({ r, trasporti }) => {
       setScegliGiorno(null);
       if (r.aggiunti > 0) toast.success(tr("Prese le voci di {n} rapportini", { n: r.rapportini }));
@@ -165,10 +165,10 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
         <div className="flex flex-wrap items-center gap-2">
           {canEditOrders && (
             <>
-              <Button size="sm" className="h-9" onClick={() => setScegliGiorno({ data: oggi(), trasporti: false })}>
+              <Button size="sm" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: false })}>
                 <Plus className="mr-1.5 h-4 w-4" />{tr("Rendiconto lavori")}
               </Button>
-              <Button size="sm" variant="outline" className="h-9" onClick={() => setScegliGiorno({ data: oggi(), trasporti: true })}>
+              <Button size="sm" variant="outline" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: true })}>
                 <Truck className="mr-1.5 h-4 w-4" />{tr("Rendiconto trasporti")}
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={calcola.isPending} onClick={() => calcola.mutate()}>

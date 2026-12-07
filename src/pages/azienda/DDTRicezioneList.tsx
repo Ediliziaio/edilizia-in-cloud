@@ -73,6 +73,8 @@ import {
   type DDTStato,
   type DDTRicezioneWithJoins,
 } from "@/hooks/useDDTRicezione";
+import { useBolleNonFatturate, useDiscordanzeBolle } from "@/hooks/useControlliBolle";
+import { useStatoConfermaBolle } from "@/hooks/useStatoConfermaBolle";
 import {
   DDTStatusBadge,
   DDT_STATO_META,
@@ -87,6 +89,7 @@ import { originaliBolla } from "@/lib/fatturazione/originaliConfronto";
 import { STATO_DOCUMENTO } from "@/hooks/useDocumentiDDT";
 import type { DocumentoPersistente } from "@/lib/ddt/documentiPersistenti";
 import { BolleInBloccoDialog } from "@/components/ddt/BolleInBloccoDialog";
+import { ConfermaInBloccoDialog } from "@/components/ddt/ConfermaInBloccoDialog";
 import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { useToast } from "@/hooks/use-toast";
 import { OperationalViewSwitch } from "@/components/orders/OperationalViewSwitch";
@@ -397,7 +400,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     "ddt_ambito",
     params.has("ddt_stato") || view === "elenco" ? "all" : "active",
   );
-  const focus = ["pendenti", "verifica"].includes(params.get("ddt_focus") ?? "")
+  const focus = ["pendenti", "verifica", "da_confermare", "non_tornano", "non_fatturate"].includes(params.get("ddt_focus") ?? "")
     ? params.get("ddt_focus")
     : "";
   const filterOrder = params.get("ddt_commessa") ?? "all";
@@ -410,6 +413,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const setFilterPeriodo = (v: string) => update({ periodo: v });
   const [newOpen, setNewOpen] = useState(false);
   const [bloccoOpen, setBloccoOpen] = useState(false);
+  const [confermaBloccoOpen, setConfermaBloccoOpen] = useState(false);
   const movement = usePipelineTransition({ kind: "ddt", enabled: canCreate });
   const ingresso = useDocumentiInIngresso(canCreate, undefined, invioSelezionato);
 
@@ -432,6 +436,37 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const errorePermessi = !!search.trim() && (searchAccessState === "error" || searchAccessState === "denied");
   const isLoading = caricaDdt || verificaPermessi;
   const isError = erroreDdt || errorePermessi;
+  // L1, 07/12/2026: le bolle con merce arrivata e non ancora confermata (né giacenza né
+  // materiale della commessa). Lo stato lo calcola il database (ddt_stato_conferma).
+  const statoConferma = useStatoConfermaBolle();
+  const conMerceDaConfermare = (id: string) => (statoConferma.data?.get(id)?.righe_aperte ?? 0) > 0;
+  // L5, 07/12/2026: bolle che non tornano con la fattura e bolle arrivate e mai fatturate.
+  const discordanze = useDiscordanzeBolle();
+  const nonFatturate = useBolleNonFatturate();
+  const euroNonTornano = useMemo(() => {
+    const m = new Map<string, number>();
+    const righe = Array.isArray(discordanze.data) ? discordanze.data : [];
+    for (const d of righe) for (const id of d.ddt_ids ?? []) m.set(id, (m.get(id) ?? 0) + Number(d.differenza_euro ?? 0));
+    return m;
+  }, [discordanze.data]);
+  const bolleNonTornano = useMemo(() => new Set(euroNonTornano.keys()), [euroNonTornano]);
+  const euro = (n: number) => n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  const segnaleControlli = (id: string) => {
+    const e = euroNonTornano.get(id);
+    const nf = nonFatturate.data?.get(id);
+    if (e == null && !nf) return null;
+    return (
+      <span className="block text-[11px] leading-tight text-amber-800">
+        {e != null && (e >= 0
+          ? t("Fattura non torna: {e} in più", { e: euro(e) })
+          : t("Fattura non torna: {e} in meno", { e: euro(-e) }))}
+        {e != null && nf && " · "}
+        {nf && (nf.fattura_citata
+          ? t("Mai fatturata ({g} gg) · la cita la fattura {f}", { g: nf.giorni, f: nf.fattura_citata })
+          : t("Mai fatturata ({g} gg)", { g: nf.giorni }))}
+      </span>
+    );
+  };
   const ddtList = useMemo(() => isError || verificaPermessi ? [] : datiDdt ?? [], [datiDdt, isError, verificaPermessi]);
   // 11/11/2026: «Nuovo DDT» non dipende più dagli ordini. La bolla senza ordine
   // si registra già (NewDDTDialog, origine «senza ordine»): chi non usa gli
@@ -543,10 +578,16 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       (!focus ||
         (focus === "pendenti"
           ? ["atteso", "parziale"].includes(stage(d))
-          : stage(d) === "ricevuto")),
+          : focus === "da_confermare"
+            ? conMerceDaConfermare(d.id)
+            : focus === "non_tornano"
+              ? bolleNonTornano.has(d.id)
+              : focus === "non_fatturate"
+                ? !!nonFatturate.data?.has(d.id)
+                : stage(d) === "ricevuto")),
   );
   const pendingBase = ingresso.documenti.filter((j) => {
-    if (archive.scope === "history" || filterSupplier !== "all" || focus === "pendenti")
+    if (archive.scope === "history" || filterSupplier !== "all" || focus === "pendenti" || focus === "da_confermare")
       return false;
     if (filterOrder === "none" && j.order_id) return false;
     if (
@@ -560,8 +601,15 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       ...j.files.map((f) => f.name), STATO_DOCUMENTO[j.status], j.source,
     ]);
   });
+  const daConfermare = baseFiltered.filter((d) => conMerceDaConfermare(d.id)).length;
+  const nonTornano = baseFiltered.filter((d) => bolleNonTornano.has(d.id)).length;
+  const mai_fatturate = baseFiltered.filter((d) => nonFatturate.data?.has(d.id)).length;
   const pendingDaVerificare = pendingBase.filter(j => ["review", "da_leggere", "error"].includes(j.status));
-  const pending = tab === "ricevuto" || focus === "verifica"
+  // I filtri sulle bolle registrate (merce da confermare, controlli con la fattura) non
+  // riguardano i documenti ancora da leggere: con quei filtri l'elenco li nasconde.
+  const pending = focus === "da_confermare" || focus === "non_tornano" || focus === "non_fatturate"
+    ? []
+    : tab === "ricevuto" || focus === "verifica"
     ? pendingDaVerificare
     : ["tutti", "da_registrare"].includes(tab) ? pendingBase : [];
   type ListRow =
@@ -1034,8 +1082,63 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               ? ` ${t("· Attesi e parziali")}`
               : focus === "verifica"
                 ? ` ${t("· Ricevuti da verificare")}`
-                : ""}
+                : focus === "da_confermare"
+                  ? ` ${t("· Con merce da confermare")}`
+                  : focus === "non_tornano"
+                    ? ` ${t("· Bolla e fattura non tornano")}`
+                    : focus === "non_fatturate"
+                      ? ` ${t("· Arrivate e mai fatturate")}`
+                      : ""}
           </span>
+          {daConfermare > 0 && (
+            <Button
+              type="button"
+              variant={focus === "da_confermare" ? "secondary" : "outline"}
+              size="sm"
+              className="h-7 text-xs"
+              aria-pressed={focus === "da_confermare"}
+              onClick={() => update({ focus: focus === "da_confermare" ? null : "da_confermare", stato: null, invio: null })}
+            >
+              {daConfermare === 1
+                ? t("1 bolla con merce da confermare")
+                : t("{n} bolle con merce da confermare", { n: daConfermare })}
+            </Button>
+          )}
+          {(nonTornano > 0 || focus === "non_tornano") && (
+            <Button
+              type="button"
+              variant={focus === "non_tornano" ? "secondary" : "outline"}
+              size="sm"
+              className="h-7 border-amber-300 text-xs text-amber-900"
+              aria-pressed={focus === "non_tornano"}
+              title={t("Righe dove la fattura dice una quantità o un prezzo diverso dalla bolla o dall'ordine")}
+              onClick={() => update({ focus: focus === "non_tornano" ? null : "non_tornano", stato: null, invio: null })}
+            >
+              {nonTornano === 1
+                ? t("1 bolla non torna con la fattura")
+                : t("{n} bolle non tornano con la fattura", { n: nonTornano })}
+            </Button>
+          )}
+          {(mai_fatturate > 0 || focus === "non_fatturate") && (
+            <Button
+              type="button"
+              variant={focus === "non_fatturate" ? "secondary" : "outline"}
+              size="sm"
+              className="h-7 text-xs"
+              aria-pressed={focus === "non_fatturate"}
+              title={t("Merce arrivata e confermata, ancora senza una fattura collegata dopo i giorni di attesa")}
+              onClick={() => update({ focus: focus === "non_fatturate" ? null : "non_fatturate", stato: null, invio: null })}
+            >
+              {mai_fatturate === 1
+                ? t("1 bolla arrivata e mai fatturata")
+                : t("{n} bolle arrivate e mai fatturate", { n: mai_fatturate })}
+            </Button>
+          )}
+          {canCreate && focus === "da_confermare" && filtered.length > 0 && (
+            <Button type="button" size="sm" className="h-7 text-xs" onClick={() => setConfermaBloccoOpen(true)}>
+              {t("Conferma in blocco")}
+            </Button>
+          )}
           <span>{t("Le esportazioni includono i DDT registrati filtrati.")}</span>
         </div>
       </div></OperationalExtraFilters></div>
@@ -1114,6 +1217,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           onCreate={() => {
             if (canCreate) setNewOpen(true);
           }}
+          // Un controllo che non trova niente (per es. dopo aver alzato le soglie) lascia la lista
+          // vuota, e sul telefono il pulsante del filtro sta nel pannello chiuso: si esce da qui.
+          onTogliFiltro={focus ? () => update({ focus: null, stato: null, invio: null }) : undefined}
         />
       ) : view === "pipeline" && tab !== "da_registrare" ? (
         <>
@@ -1194,6 +1300,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         <span className="block truncate text-xs text-muted-foreground">
                           DDT {ddt.numero_ddt}{ddt.data_ricezione ? ` · ${new Date(ddt.data_ricezione).toLocaleDateString(intlCampo(), { day: "2-digit", month: "2-digit", year: "2-digit" })}` : ""}{ddt.has_damages ? ` ${t("· con danni")}` : ""}
                         </span>
+                        {segnaleControlli(ddt.id)}
                       </span>
                       <DDTStatusBadge stato={ddt.stato} size="sm" />
                     </Link>
@@ -1298,6 +1405,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                           {ddt.numero_ddt}
                         </Link>
                       </div>
+                      {segnaleControlli(ddt.id)}
                     </td>
                     <td className="p-3" onClick={(e) => e.stopPropagation()}>
                       {canCreate ? (
@@ -1379,6 +1487,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                         </Link>
                       ) : (
                         "—"
+                      )}
+                      {commessaIdDi(ddt) && ddt.orders?.deleted_at && (
+                        <span className="ml-1 text-[10px] text-amber-700">{t("nel cestino")}</span>
                       )}
                     </td>
                     <td className="p-3 text-xs">
@@ -1466,6 +1577,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       {canCreate && bloccoOpen && (
         <BolleInBloccoDialog open onOpenChange={setBloccoOpen} />
       )}
+      {canCreate && confermaBloccoOpen && (
+        <ConfermaInBloccoDialog open onOpenChange={setConfermaBloccoOpen} bolle={filtered} />
+      )}
     </div>
   );
 }
@@ -1477,10 +1591,12 @@ function EmptyState({
   hasFilter,
   canCreate,
   onCreate,
+  onTogliFiltro,
 }: {
   hasFilter: boolean;
   canCreate: boolean;
   onCreate: () => void;
+  onTogliFiltro?: () => void;
 }) {
   const t = useT();
   return (
@@ -1498,6 +1614,11 @@ function EmptyState({
           ? t("Prova a cambiare i filtri o la ricerca per trovare il DDT.")
           : t("Registra il primo DDT per tracciare le ricezioni merce con allegati, dati corriere e verifica qualità.")}
       </p>
+      {onTogliFiltro && (
+        <Button type="button" variant="outline" size="sm" onClick={onTogliFiltro}>
+          {t("Mostra tutte le bolle")}
+        </Button>
+      )}
       {canCreate && !hasFilter && (
         <Button
           onClick={onCreate}

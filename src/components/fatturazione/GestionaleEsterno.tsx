@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/formatters";
 import { queryKeys } from "@/lib/queryKeys";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { invalidaStatisticheFatturazione } from "@/lib/fatturazione/invalidaStatistiche";
 import { ACCONTI_SU_FATTURE_IN_CLOUD, residuoDaIncassare } from "@/lib/fatturazione/incassi";
 import { eseguiInBlocco } from "@/lib/fatturazione/azioniInBlocco";
@@ -19,6 +20,8 @@ import { cn } from "@/lib/utils";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { preparaIncassoImportato } from "@/lib/fatturazione/incassoImportato";
+import { OperazioneGiaRegistrata } from "@/lib/fatturazione/richiestaIncasso";
 
 /**
  * Chi fattura con un altro programma (Fatture in Cloud, Zucchetti, XML…) usa lo stesso
@@ -84,6 +87,7 @@ export function syncFreshness(iso?: string | null): { label: string; stale: bool
 
 /** Dopo un import o un incasso: l'elenco, le linguette, la striscia dei mesi, le statistiche. */
 export function invalidaFattureImportate(qc: QueryClient, companyId: string | null | undefined) {
+  refreshFinancialQueries(qc);
   void qc.invalidateQueries({ queryKey: ["invoices"], refetchType: "all" });
   void qc.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all, refetchType: "all" });
   void qc.invalidateQueries({ queryKey: ["billing-doc-counts"] });
@@ -272,24 +276,22 @@ export function importataPagabile(doc: DocumentoFiscale): boolean {
  * `invoice_payments`; `paid_amount` e lo stato li ricalcolano i trigger. Se la fattura
  * arriva da Fatture in Cloud, il pagamento si registra anche lì (best effort).
  */
-/** Un incasso su una fattura importata; il pagamento va anche su Fatture in Cloud, se viene da lì. */
 async function registraIncassoImportata(
   fattura: DocumentoFiscale,
   companyId: string,
   { importo, residuo, data, metodo }: { importo: number; residuo: number; data: string; metodo: string },
 ) {
-  const { error } = await supabase.from("invoice_payments").insert({
-    invoice_id: fattura.id,
-    company_id: companyId,
-    amount: importo,
-    payment_date: data,
-    payment_method: metodo,
-  });
-  if (error) throw error;
+  const { data: sessione, error: erroreSessione } = await supabase.auth.getUser();
+  if (erroreSessione || !sessione.user) throw new Error("Sessione non disponibile. Accedi di nuovo.");
+  const richiesta = await preparaIncassoImportato((nome, args) => supabase.rpc(nome as never, args as never) as never,
+    companyId, fattura.id, sessione.user.id, { importo, data, metodo });
   let writeback: "ok" | "problema" | "error" | "skipped" | "solo_qui" = "skipped";
   let messaggio = "";
   const saldo = importo >= residuo - 0.005;
-  if (fattura.external_provider === "fattureincloud" && !saldo && !ACCONTI_SU_FATTURE_IN_CLOUD) {
+  if (fattura.external_provider === "fattureincloud" && richiesta.recuperato) {
+    // Un replay conferma il pagamento locale, non ripete un effetto esterno incerto.
+    writeback = "error";
+  } else if (fattura.external_provider === "fattureincloud" && !saldo && !ACCONTI_SU_FATTURE_IN_CLOUD) {
     writeback = "solo_qui";
   } else if (fattura.external_provider === "fattureincloud") {
     try {
@@ -302,7 +304,7 @@ async function registraIncassoImportata(
       else if (pr?.messaggio) { writeback = "problema"; messaggio = String(pr.messaggio); }
     } catch { writeback = "error"; }
   }
-  return { writeback, messaggio, saldo };
+  return { writeback, messaggio, saldo, completa: richiesta.completa };
 }
 
 /** «Segna incassate» sulla selezione: ognuna per il suo residuo. Una che non riesce non ferma le altre. */
@@ -327,6 +329,7 @@ export function SegnaIncassateImportateDialog({ fatture, escluse, companyId, ope
       const residuo = residuoImportata(f);
       const r = await registraIncassoImportata(f, companyId, { importo: residuo, residuo, data, metodo });
       if (r.writeback === "error" || r.writeback === "problema") nonAllineate += 1;
+      r.completa();
     }, setFatte, 3);
     setFatte(null);
     invalidaFattureImportate(queryClient, companyId);
@@ -416,13 +419,17 @@ export function SegnaPagataImportataDialog({ fattura, companyId, onClose }: { fa
       else if (res.writeback === "error") toast.warning(t("{cosa} in Edilizia in Cloud", { cosa: String(cosa ?? "") }), { description: t("Aggiornamento su Fatture in Cloud non riuscito, riprova più tardi.") });
       else toast.success(cosa);
       invalidaFattureImportate(queryClient, companyId);
+      res.completa();
       onClose();
     },
-    onError: (e) => toast.error(t("Incasso non registrato"), { description: messaggioErrore(e) }),
+    onError: (e) => {
+      if (e instanceof OperazioneGiaRegistrata) invalidaFattureImportate(queryClient, companyId);
+      toast.error(t("Incasso non registrato"), { description: messaggioErrore(e) });
+    },
   });
 
   return (
-    <Dialog open={!!fattura} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={!!fattura} onOpenChange={(open) => !open && !registra.isPending && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("Registra incasso")}</DialogTitle>
@@ -433,24 +440,24 @@ export function SegnaPagataImportataDialog({ fattura, companyId, onClose }: { fa
         <div className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="incasso-importo">{t("Importo incassato")}</Label>
-            <Input id="incasso-importo" inputMode="decimal" value={importo} onChange={(e) => setImporto(e.target.value)} />
+            <Input id="incasso-importo" disabled={registra.isPending} inputMode="decimal" value={importo} onChange={(e) => setImporto(e.target.value)} />
             {importo && !valido && valore > residuo + 0.005 && <p className="text-xs text-destructive">{t("Supera quanto resta da incassare.")}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="incasso-data">{t("Data")}</Label>
-              <Input id="incasso-data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
+              <Input id="incasso-data" disabled={registra.isPending} type="date" value={data} onChange={(e) => setData(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="incasso-metodo">{t("Metodo")}</Label>
-              <UniformSelect id="incasso-metodo" value={metodo} onChange={(e) => setMetodo(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+              <UniformSelect id="incasso-metodo" disabled={registra.isPending} value={metodo} onChange={(e) => setMetodo(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
                 {METODI.map((m) => <option key={m.value} value={m.value}>{t(m.label)}</option>)}
               </UniformSelect>
             </div>
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>{t("Annulla")}</Button>
+          <Button variant="outline" disabled={registra.isPending} onClick={onClose}>{t("Annulla")}</Button>
           <Button disabled={!valido || registra.isPending} onClick={() => registra.mutate()}>
             {registra.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             {valore >= residuo - 0.005 ? t("Segna pagata") : t("Registra acconto")}

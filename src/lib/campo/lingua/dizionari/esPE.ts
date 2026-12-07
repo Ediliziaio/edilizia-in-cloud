@@ -3,6 +3,16 @@ import es from "./es";
 
 /** Spagnolo peruviano: lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Costi e incassi": "Costos y cobros",
+  "Costi contabilizzati": "Costos contabilizados",
+  "Ricavi contabilizzati": "Ingresos contabilizados",
+  "Entrate registrate": "Entradas registradas",
+  "Uscite registrate": "Salidas registradas",
+  "Cerca conto": "Buscar cuenta",
+  "Nessun conto movimentato nei filtri scelti.": "No hay movimientos de cuentas con estos filtros.",
+  "Costi e ricavi seguono le registrazioni economiche; entrate e uscite seguono cassa e banche, al netto degli storni e dei giroconti interni. La riconciliazione bancaria resta separata.": "Los costos e ingresos siguen los asientos contables; las entradas y salidas siguen la caja y los bancos, netas de anulaciones y transferencias internas. La conciliación bancaria permanece separada.",
+  "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
+  "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
 
   ...es,
   "Trasferisci proposte nella bozza da completare": "Pasa las propuestas al borrador para completarlo",
@@ -3972,5 +3982,24 @@ const dizionario: Dizionario = {
   "Prove bancarie collegate: nessun nuovo incasso": "Justificantes bancarios vinculados: ningún cobro nuevo",
   "Importo ancora da documentare in banca": "Importe pendiente de justificar con el banco",
   "Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».": "En las facturas abiertas se registra el pago; en las ya cobradas solo se vincula el justificante bancario. Para otros pagos del libro de caja, usa «Vincular pagos ya registrados».",
+  "Conto di costo salvato": "Cuenta de gastos guardada",
+  "Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.": "Con el plan de cuentas, elige la cuenta en una factura y confirma que también se aplique a las próximas facturas del proveedor. Las categorías anteriores se conservan.",
+  "Regole storiche conservate": "Reglas históricas conservadas",
+  "Collega il fornitore in anagrafica per memorizzare il conto abituale.": "Vincula la ficha del proveedor para guardar la cuenta habitual.",
+  "Conferma conto": "Confirmar cuenta",
+  "Conti non caricati: riprova": "Cuentas sin cargar: reintentar",
+  "Conti per riga": "Cuentas por línea",
+  "Conto non disponibile o documento da classificare": "Cuenta no disponible o documento pendiente de clasificar",
+  "Dove applicare il conto?": "¿Dónde aplicar la cuenta?",
+  "Escluse perché ripartite, condivise o in periodi chiusi": "Excluidas por reparto por línea, costes compartidos o periodos cerrados",
+  "Fatture da aggiornare": "Facturas por actualizar",
+  "Ho verificato l’elenco e confermo la riclassificazione dello storico e il conto per le prossime fatture.": "He revisado la lista y confirmo la reclasificación del histórico y la cuenta para las próximas facturas.",
+  "I pagamenti e i movimenti bancari non cambiano. Le scritture contabili vengono rettificate conservando lo storico.": "Los pagos y los movimientos bancarios no cambian. Los asientos contables se rectifican conservando su historial.",
+  "Le altre fatture e il conto abituale restano invariati.": "Las demás facturas y la cuenta habitual no cambian.",
+  "Questa fattura e le prossime del fornitore": "Esta factura y las próximas del proveedor",
+  "Rivedi anche le fatture precedenti del fornitore": "Revisar también las facturas anteriores del proveedor",
+  "Solo questa fattura": "Solo esta factura",
+  "Usa questo conto come abituale. Lo storico resta invariato.": "Usar esta cuenta como habitual. El histórico no cambia.",
+  "categoria storica": "categoría histórica",
 };
 export default dizionario;

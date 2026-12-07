@@ -55,6 +55,7 @@ export interface RigaExport {
   note: string;
   /** Assegni ed effetti in attesa, «Assegno n. 12 15/12/2026 1.200,00 €», uno dopo l'altro separati da « | ». */
   effetti: string;
+  conto?: string;
 }
 
 export interface Gruppo {
@@ -128,6 +129,7 @@ export function costruisciRighe(scadenze: Scadenza[], oggi = oggiIso()): RigaExp
       tipo: entrata ? "Incasso" : "Pagamento",
       note: pulito(s.note_export),
       effetti: pulito(s.effetti_export),
+      conto: pulito(s.conto_export),
     };
   });
 }
@@ -193,6 +195,7 @@ export const COLONNE_EXPORT = [
   { key: "controparte", label: "Fornitore / Cliente", xlsx: 32, pdf: 46 },
   { key: "cantiere", label: "Cantiere", xlsx: 30, pdf: 40 },
   { key: "lavorazione", label: "Lavorazione / Descrizione", xlsx: 40, pdf: 56 },
+  { key: "conto", label: "Conto di costo / ricavo", xlsx: 35, pdf: 40 },
   { key: "modalita", label: "Modalità", xlsx: 14, pdf: 15 },
   { key: "importo", label: "Importo", xlsx: 14, pdf: 22 },
   { key: "residuo", label: "Residuo", xlsx: 14, pdf: 22 },
@@ -213,7 +216,7 @@ export type FormatoExport = "xlsx" | "pdf" | "csv";
  * dei pagamenti, come è sempre stato).
  */
 export function colonneDiSerie(formato: FormatoExport): ChiaveExport[] {
-  return COLONNE_EXPORT.filter((c) => c.key !== "note" && c.key !== "effetti" && (formato !== "pdf" || c.key !== "tipo")).map((c) => c.key);
+  return COLONNE_EXPORT.filter((c) => c.key !== "conto" && c.key !== "note" && c.key !== "effetti" && (formato !== "pdf" || c.key !== "tipo")).map((c) => c.key);
 }
 
 /** Toglie le chiavi sconosciute e i doppioni; se non resta niente, le colonne di serie. */
@@ -230,7 +233,7 @@ export function colonneValide(colonne: readonly string[] | undefined, formato: F
  */
 export const DA_TABELLA_A_EXPORT: Record<string, ChiaveExport[]> = {
   scadenza: ["data"], tipo: ["tipo"], controparte: ["controparte"], descrizione: ["lavorazione"],
-  documento: ["numero", "cantiere"], metodo: ["modalita"], importo: ["importo"], residuo: ["residuo"], stato: ["stato"],
+  conto: ["conto"], documento: ["numero", "cantiere"], metodo: ["modalita"], importo: ["importo"], residuo: ["residuo"], stato: ["stato"],
 };
 export function colonneExportDaTabella(chiaviTabella: readonly string[] | undefined): ChiaveExport[] {
   const fuori: ChiaveExport[] = [];

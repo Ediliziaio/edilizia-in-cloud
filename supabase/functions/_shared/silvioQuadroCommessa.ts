@@ -43,7 +43,7 @@ export async function silvioQuadroCommessa(args: Record<string, unknown>, ctx: T
   const o = trovate[0];
   const oggi = oggiRoma();
 
-  const [fasi, persone, ditte, contratti, piani, presenze, rapportini, articoli, problemiGiornale] = await Promise.all([
+  const [fasi, persone, ditte, contratti, piani, presenze, rapportini, articoli, problemiGiornale, modifiche] = await Promise.all([
     ctx.supabase.from("order_work_phases")
       .select("id, name, position, status, start_date, end_date, percentuale, completata_il, sottofasi:order_work_subphases(name, position, fatta, data_inizio, data_fine, giorni)")
       .eq("order_id", o.id).eq("company_id", ctx.companyId).order("position"),
@@ -59,6 +59,10 @@ export async function silvioQuadroCommessa(args: Record<string, unknown>, ctx: T
     ctx.supabase.from("order_items").select("name, quantity, phase_id, supplier_id, purchase_price").eq("order_id", o.id).limit(500),
     ctx.supabase.from("giornale_eventi").select("testo, giornale:giornale_lavori!inner(id, data_lavori, order_id)")
       .eq("company_id", ctx.companyId).eq("tipo", "problema").eq("stato", "aperto").eq("giornale.order_id", o.id).limit(50),
+    // Lo storico delle modifiche (07/12/2026): «è già stato fatto?» si risponde da qui, non dalla chat.
+    ctx.supabase.from("order_events").select("created_at, event_type, payload, actor_id")
+      .eq("order_id", o.id).eq("company_id", ctx.companyId).in("event_type", ["nota_interna", "stato_cambiato"])
+      .order("created_at", { ascending: false }).limit(5),
   ]);
   if (fasi.error) return { error: "Non riesco a leggere le fasi della commessa. Riprova." };
 
@@ -136,6 +140,16 @@ export async function silvioQuadroCommessa(args: Record<string, unknown>, ctx: T
     .sort((a, b) => b.giorni_aperto - a.giorni_aperto);
   if (problemi.length) daSistemare.push(`${problemi.length} problemi aperti nel giornale dei lavori.`);
 
+  // L'autore punta ad auth.users: i nomi si leggono dai profili a parte.
+  // deno-lint-ignore no-explicit-any
+  const eventi = (modifiche.error ? [] : modifiche.data ?? []) as any[];
+  const idAutori = [...new Set(eventi.map((e) => e.actor_id).filter(Boolean))];
+  const { data: profili } = idAutori.length
+    ? await ctx.supabase.from("profiles").select("id, first_name, last_name").in("id", idAutori)
+    : { data: [] };
+  // deno-lint-ignore no-explicit-any
+  const autori = new Map(((profili ?? []) as any[]).map((p) => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || null]));
+
   return {
     commessa: {
       codice: o.order_code, descrizione: o.description, lavori: o.work_description,
@@ -157,8 +171,15 @@ export async function silvioQuadroCommessa(args: Record<string, unknown>, ctx: T
     rapportini_ultimi_30_giorni: { totale: rap.length, da_approvare: daApprovare, giorni_senza_rapportino_14gg: mancanti },
     materiali: { righe: art.length, senza_fornitore: senzaFornitore, senza_prezzo: art.filter((a) => !(Number(a.purchase_price) > 0)).length },
     da_sistemare: daSistemare,
+    ultime_modifiche: eventi.map((e) => ({
+      quando: e.created_at,
+      chi: e.actor_id ? autori.get(e.actor_id) ?? null : null,
+      cosa: typeof e.payload?.description === "string" ? e.payload.description.slice(0, 300)
+        : e.event_type === "stato_cambiato" ? `Stato cambiato${e.payload?.to ? ` in ${e.payload.to}` : ""}` : e.event_type,
+    })),
     come_usare:
       "Rispondi su questi dati, senza inventare. Parti da «da_sistemare» quando chiedono cosa manca o cosa fare. " +
+      "Per dire cosa è già stato fatto (piani applicati, ritardi, cambi di stato) usa «ultime_modifiche», con data e autore. " +
       "Per margini e costi consuntivi usa report_commessa. Le azioni che cambiano i dati si propongono e le conferma l'utente.",
   };
 }

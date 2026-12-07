@@ -46,6 +46,11 @@ Deno.test("Carico: un POS di oltre 150 pagine passa dal server, in un processo n
     // La mappa degli import della funzione, con `pdfmake` sostituito da un modulo che lancia: se il server lo carica, muore.
     const config = JSON.parse(await Deno.readTextFile(CONFIG));
     delete config.lock;
+    // Keep relative vendor paths anchored to the real runtime configuration
+    // when the controlled cold-start fixture is moved to a temporary directory.
+    for (const [name, value] of Object.entries(config.imports)) {
+      if (typeof value === "string" && value.startsWith(".")) config.imports[name] = new URL(value, new URL(`file://${CONFIG}`)).href;
+    }
     config.imports.pdfmake = `file://${dir}/pdfmake_vietato.ts`;
     await Deno.writeTextFile(`${dir}/pdfmake_vietato.ts`, `export default new Proxy({}, { get() { throw new Error("pdfmake caricato sul server nel percorso del PDF disegnato dal browser"); } });\n`);
     await Deno.writeTextFile(`${dir}/deno.json`, JSON.stringify(config));
@@ -86,7 +91,7 @@ async function importStatici(...entrate: string[]): Promise<string[]> {
   }
   return [...raggiunti];
 }
-const PDFMAKE = /pdfmake@[\d.]+\/build\/pdfmake\.js$/;
+const PDFMAKE = /(?:pdfmake@[\d.]+\/build\/pdfmake\.js|vendor\/pdf\/pdfMake\.mjs)$/;
 
 Deno.test("Avvio a freddo: il percorso del PDF disegnato dal browser non importa pdfmake (il bundle costa CPU a ogni avvio)", async () => {
   const nuovo = await importStatici("./posEmissioneBrowser.ts", "./posSorgenti.ts", "./posRichiesta.ts");

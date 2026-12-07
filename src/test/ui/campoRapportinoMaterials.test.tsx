@@ -8,7 +8,9 @@ import { summarizeCampoTime, type CampoPunch } from "@/lib/campo/timeSummary";
 import type { RapportinoArticle } from "@/lib/campo/rapportinoMaterials";
 
 const state = vi.hoisted(() => ({
-  insert: vi.fn(), timbrature: vi.fn(), error: vi.fn(), allowed: true,
+  insert: vi.fn(), update: vi.fn(), timbrature: vi.fn(), error: vi.fn(), allowed: true,
+  ricevute: new Map<string, Record<string, unknown>>(),
+  invii: [] as Array<{ payload: RapportoInCoda; operationId: string }>,
   role: { isCapocantiere: false, esisteCapo: false } as { isCapocantiere: boolean; esisteCapo: boolean } | undefined,
   phases: [] as Array<{ id: string; name: string; status: string; percentuale: number }>,
   punches: [] as CampoPunch[], timeError: false, orderId: "order",
@@ -17,12 +19,13 @@ const state = vi.hoisted(() => ({
   articles: [] as RapportinoArticle[], articlesError: false, articlesRefetch: vi.fn(),
   deliveries: [] as RapportinoArticle[], deliveriesError: false,
   prodotti: [] as Array<{ id: string; nome: string; unit_of_measure: string | null }>,
-  reportDate: null as string | null, existing: null as { id: string; created_at: string } | null,
+  reportDate: null as string | null, existing: null as ({ id: string; created_at: string; stato?: string; invio_operazione_id?: string; descrizione_lavori?: string; ore_lavorate?: number } & Record<string, unknown>) | null,
   dayArgs: vi.fn(), setParams: vi.fn(),
 }));
 vi.mock("@/lib/campo/sync-queue", async (importOriginal) => {
   const originale = await importOriginal<typeof import("@/lib/campo/sync-queue")>();
   return { ...originale, syncQueue: { ...originale.syncQueue, enqueue: async (voce: { payload: RapportoInCoda; operationId: string }) => {
+    state.invii.push(voce);
     const { inviaRapportoInCoda } = await import("@/lib/campo/rapportoInCoda");
     await inviaRapportoInCoda(voce.payload, voce.operationId);
     return voce.operationId;
@@ -62,15 +65,32 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => {
     const result = { data: table === "campo_rapportini" ? { id: "report" } : {}, error: null as Error | null };
     let ricevuta = false;
-    const lettura = async () => ricevuta ? { ...result, data: state.existing } : result;
-    const query = { insert: (value: unknown) => { if (table === "campo_rapportini") state.insert(value); if (table === "campo_timbrature") state.timbrature(value); return query; },
-      select: (colonne?: string) => { ricevuta = colonne?.startsWith("invio_operazione_id") ?? false; return query; }, eq: () => query, is: () => query, single: async () => result, maybeSingle: lettura,
+    const filtri: Record<string, unknown> = {};
+    const lettura = async () => {
+      if (!ricevuta) return result;
+      const candidata = state.ricevute.get(String(filtri.id)) ?? (state.existing?.id === filtri.id ? state.existing : null);
+      const corrisponde = candidata && Object.entries(filtri).every(([key, value]) => candidata[key] === value);
+      return { ...result, data: corrisponde ? candidata : null };
+    };
+    const query = { insert: (value: unknown) => {
+      if (table === "campo_rapportini") {
+        state.insert(value);
+        const row = value as Record<string, unknown>;
+        state.ricevute.set(String(row.id), { ...row });
+        result.data = { id: String(row.id) };
+      }
+      if (table === "campo_timbrature") state.timbrature(value);
+      return query;
+    },
+      update: (value: unknown) => { if (table === "campo_rapportini") state.update(value); return query; },
+      select: (colonne?: string) => { ricevuta = colonne?.startsWith("invio_operazione_id") ?? false; return query; },
+      eq: (key: string, value: unknown) => { filtri[key] = value; return query; }, is: () => query, single: async () => result, maybeSingle: lettura,
       then: Promise.resolve(result).then.bind(Promise.resolve(result)) };
     return query;
   }, functions: { invoke: async () => ({ data: { pdf_url: "https://local.invalid/rapportino-v2-test.pdf" }, error: null as null }) },
 } }));
 beforeEach(() => { vi.clearAllMocks(); state.allowed = true; state.role = { isCapocantiere: true, esisteCapo: true }; state.phases = []; state.punches = []; state.timeError = false; state.crew = []; state.orderId = "order"; state.weather = undefined; state.articles = [{ id: "article", name: "Malta", categoria: "Materiali" }]; state.articlesError = false; });
-beforeEach(() => { localStorage.clear(); state.reportDate = null; state.existing = null; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-09-24T15:00:00+02:00")); });
+beforeEach(() => { localStorage.clear(); state.ricevute.clear(); state.invii = []; state.reportDate = null; state.existing = null; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-09-24T15:00:00+02:00")); });
 beforeEach(() => { state.deliveries = []; state.deliveriesError = false; state.prodotti = []; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 const openMaterials = () => { render(<CampoRapportino />); changeFormControl(screen.getByLabelText("Ore ordinarie su questo cantiere"), { target: { value: "0" } }); fireEvent.click(screen.getByRole("button", { name: "Avanti" })); fireEvent.click(screen.getByRole("button", { name: "Malta" })); };
@@ -139,11 +159,36 @@ describe("Giornata e invio entro il giorno successivo", () => {
     expect(state.insert).not.toHaveBeenCalled();
     expect(screen.getByText("4h")).toBeInTheDocument();
   });
-  it("non propone un doppione del rapportino giornaliero", () => {
-    state.existing = { id: "old-report", created_at: "2026-09-24T08:00:00Z" };
+  it.each(["inviato", "approvato"])("dopo un giornaliero %s crea un documento distinto senza sovrascrivere l'originale e senza duplicare il replay", async stato => {
+    // Dal contratto main bda1af77b e migrazione documenti_operativi_multipli:
+    // stessa giornata è ammessa, stessa operazione resta idempotente.
+    const originale = Object.freeze({ id: "old-report", created_at: "2026-09-24T08:00:00Z", stato,
+      company_id: "company", order_id: "order", user_id: "worker", data_lavoro: "2026-09-24",
+      invio_operazione_id: "old-operation", descrizione_lavori: "Primo intervento già inviato", ore_lavorate: 8 });
+    state.existing = originale;
+    state.ricevute.set(originale.id, { ...originale });
     render(<CampoRapportino />);
-    expect(screen.getByText(/Esiste già un rapportino/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Avanti" })).toBeEnabled();
+    expect(screen.getByLabelText("Lavori svolti nella giornata")).toHaveValue("");
+    changeFormControl(screen.getByLabelText("Lavori svolti nella giornata"), { target: { value: "Secondo intervento autonomo" } });
+    changeFormControl(screen.getByLabelText("Ore ordinarie su questo cantiere"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
+    await waitFor(() => expect(state.insert).toHaveBeenCalledTimes(1));
+    const nuovo = state.insert.mock.calls[0][0] as Record<string, unknown>;
+    expect(nuovo).toMatchObject({ data_lavoro: originale.data_lavoro, ore_lavorate: 2, descrizione_lavori: "Secondo intervento autonomo" });
+    expect(nuovo.id).not.toBe(originale.id);
+    expect(nuovo.id).toBe(nuovo.invio_operazione_id);
+    expect(nuovo.id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(nuovo.invio_operazione_id).not.toBe(originale.invio_operazione_id);
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.ricevute.get(originale.id)).toEqual(originale);
+    const { inviaRapportoInCoda } = await import("@/lib/campo/rapportoInCoda");
+    await inviaRapportoInCoda(state.invii[0].payload, state.invii[0].operationId);
+    expect(state.insert).toHaveBeenCalledTimes(1);
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.ricevute.size).toBe(2);
+    expect(state.ricevute.get(originale.id)).toEqual(originale);
   });
   it("con questo cantiere ancora aperto l'invio chiude anche la giornata: prima l'uscita, poi il rapportino", async () => {
     state.punches = [punch("entrata", "08:00")]; render(<CampoRapportino />);

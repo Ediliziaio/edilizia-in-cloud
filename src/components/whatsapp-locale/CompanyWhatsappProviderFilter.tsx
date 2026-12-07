@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 export type ConversationProvider = 'other' | 'meta' | 'openwa';
 export function CompanyWhatsappProviderFilter({ value, allowLocal, onChange }: {
@@ -8,14 +9,13 @@ export function CompanyWhatsappProviderFilter({ value, allowLocal, onChange }: {
 }) {
   const id = useId();
   return <div className="space-y-1">
-    <Label htmlFor={id}>Filtra elenco per canale</Label>
-    <select id={id} className="w-full rounded-md border bg-background p-2 text-sm"
-      value={value === 'openwa' && !allowLocal ? 'other' : value}
-      onChange={(e) => onChange(e.target.value as ConversationProvider)}>
-      <option value="other">Altri canali (email, SMS e WhatsApp)</option>
-      <option value="meta">WhatsApp Meta</option>
-      {allowLocal && <option value="openwa">WhatsApp Locale aziendale</option>}
-    </select>
+    <Label htmlFor={id}>Canale o numero collegato</Label>
+    <Select value={value === 'openwa' && !allowLocal ? 'other' : value} onValueChange={v=>onChange(v as ConversationProvider)}>
+      <SelectTrigger id={id}><SelectValue/></SelectTrigger><SelectContent>
+      <SelectItem value="other">Tutti i canali</SelectItem>
+      <SelectItem value="meta">WhatsApp Meta</SelectItem>
+      {allowLocal && <SelectItem value="openwa">WhatsApp Locale aziendale</SelectItem>}
+      </SelectContent></Select>
     {value === 'meta' && <p className="text-xs text-muted-foreground">
       Il filtro riguarda l’elenco. Per rispondere con Meta, scegli WhatsApp nel composer della conversazione.
     </p>}

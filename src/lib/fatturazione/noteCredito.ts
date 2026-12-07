@@ -113,6 +113,7 @@ export async function creaNotaCredito(
   return {
     tipo: "nota_credito",
     documento_correlato_id: fatturaOriginaleId,
+    fattura_riferimento: { fonte: "native", id: fatturaOriginaleId, numero: fattura.numero ?? "", data: fattura.data_emissione ?? "" },
     anagrafica_id: fattura.anagrafica_id,
     cliente_snapshot: fattura.cliente_snapshot,
     righe,

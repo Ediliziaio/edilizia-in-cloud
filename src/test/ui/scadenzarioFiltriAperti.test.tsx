@@ -7,7 +7,7 @@ import { AuthContext } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import Scadenzario from "@/pages/azienda/billing/Scadenzario";
 
-const state = vi.hoisted(() => ({ fail: false, summaryFail: false, extraRows: false, senzaData: false, exportCompleto: false, exportCsv: vi.fn(), writes: vi.fn(), projectionErrors: vi.fn() }));
+const state = vi.hoisted(() => ({ fail: false, summaryFail: false, extraRows: false, senzaData: false, exportCompleto: false, exportCsv: vi.fn(), writes: vi.fn(), projectionErrors: vi.fn(), documento: "" }));
 vi.mock("@/components/charts/grafici/GraficoEntrateUscite", () => ({ GraficoEntrateUscite: (): null => null }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: state.exportCsv }));
@@ -18,12 +18,16 @@ vi.mock("@/components/scadenzario/IncassiPerSettimana", () => ({ IncassiPerSetti
 vi.mock("@/components/scadenzario/NewScadenzaDialog", () => ({ default: (): null => null }));
 vi.mock("@/components/scadenzario/MarkPaidDialog", () => ({ default: (): null => null }));
 vi.mock("@/components/scadenzario/AnnullaIncassoDialog", () => ({ AnnullaIncassoDialog: (): null => null }));
-vi.mock("@/components/scadenzario/ScadenzarioTable", () => ({ default: ({ scadenze }: { scadenze: { id: string; description: string }[] }) => <ul aria-label="Risultati scadenze">{scadenze.map(s => <li key={s.id}>{s.description}</li>)}</ul> }));
+vi.mock("@/components/scadenzario/ScadenzarioTable", () => ({ default: ({ scadenze, onRowClick }: { scadenze: { id: string; description: string }[]; onRowClick: (s: never) => void }) => <ul aria-label="Risultati scadenze">{scadenze.map(s => <li key={s.id}>{s.description}<button aria-label={`Apri ${s.id}`} onClick={() => onRowClick(s as never)}>Apri</button></li>)}</ul> }));
+vi.mock("@/components/fatturazione/FatturaRicevutaOperativa", () => ({ FatturaRicevutaOperativa: ({fatturaId, companyId, onClose}: {fatturaId:string;companyId:string;onClose:()=>void}) => <div role="dialog" aria-label="Fattura ricevuta completa"><p>{companyId}:{fatturaId}</p><button onClick={onClose}>Chiudi fattura</button></div> }));
+vi.mock("@/components/scadenzario/ScadenzeDocumentoConcordate", () => ({ScadenzeDocumentoConcordate:():null=>null}));
+vi.mock("@/pages/azienda/fatturazione/DocumentoDetail", async()=>{const {useIdDocumento}=await import("@/lib/orders/documentoPopup");return {default:function FatturaNativa(){const id=useIdDocumento(undefined);return <div>Fattura nativa completa {id}<button>Apri PDF</button></div>}};});
+vi.mock("@/pages/azienda/fatturazione/DettaglioFatturaImportata", async()=>{const {useIdDocumento}=await import("@/lib/orders/documentoPopup");return {default:function FatturaImportata(){const id=useIdDocumento(undefined);return <div>Fattura importata completa {id}<button>Apri PDF</button></div>}};});
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   // scadenzario_totali (23/11/2026) risponde riepilogo e mesi insieme: una
   // chiamata sola invece del riepilogo più due giri del grafico.
-  rpc: (name: string) => name === "scadenzario_fonti" ? supabase.from("scadenze") : Promise.resolve({ data: { riepilogo: { senza_data_count: state.senzaData ? 1 : 0 }, mesi: null }, error: state.summaryFail ? { message: "Riepilogo assente" } : null }),
-  from: () => {
+  rpc: (name: string) => name === "fatture_email_ultimo_invio" ? Promise.resolve({data:[],error:null}) : name === "scadenzario_fonti" ? supabase.from("scadenze") : Promise.resolve({ data: { riepilogo: { senza_data_count: state.senzaData ? 1 : 0 }, mesi: null }, error: state.summaryFail ? { message: "Riepilogo assente" } : null }),
+  from: (table: string) => {
     const year = new Date().getFullYear();
     let rows = [
       { id: "1", description: "Incasso aperto", direction: "entrata", status: "da_pagare" },
@@ -34,9 +38,14 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       { id: "6", description: "Incasso annullato", direction: "entrata", status: "annullata" },
     ].map(r => ({ ...r, company_id: "demo", due_date: `${year}-01-01` as string | null, amount: 100, paid_amount: 0,
       order_id: state.exportCompleto ? "commessa-demo" : null, orders: state.exportCompleto ? { order_code: "C-DEMO" } : null,
-      notes: state.exportCompleto ? "Nota piano" : null }));
+      notes: state.exportCompleto ? "Nota piano" : null,
+      fattura_ricevuta_id: state.documento === "ricevuta" && r.id === "4" ? "fr-demo" : null,
+      invoice_id: state.documento === "importata" && r.id === "1" ? "11111111-1111-4111-8111-111111111111" : null,
+    }));
+    if (state.documento === "nativa") rows = rows.map(r => r.id === "1" ? {...r,notes:"[DOC:11111111-1111-4111-8111-111111111111]"} : r);
     if (state.extraRows) rows = [...rows, ...Array.from({ length: 1001 }, (_, i) => ({ ...rows[0], id: `extra-${i}`, description: `Scadenza demo ${i}` }))];
     if (state.senzaData) rows.push({ ...rows[0], id: "senza-data", description: "Commessa senza data", due_date: null });
+    if (table === "documenti_fiscali") rows = [];
     let from = 0, to = Infinity;
     let proiezione = "*";
     const q: Record<string, unknown> = {};
@@ -45,7 +54,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       neq: (k, v) => { rows = rows.filter(r => r[k as keyof typeof r] !== v); },
       in: (k, v) => { rows = rows.filter(r => (v as unknown[]).includes(r[k as keyof typeof r])); },
       is: (k, v) => { rows = rows.filter(r => r[k as keyof typeof r] === v); },
-      or: () => {},
+      or: () => {}, abortSignal: () => {},
       gte: () => {}, lte: () => {}, lt: () => {},
       ilike: (_, v) => { rows = rows.filter(r => r.description.toLowerCase().includes(String(v).slice(1, -1).toLowerCase())); },
       order: (campo) => {
@@ -58,6 +67,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     };
     for (const [name, fn] of Object.entries(methods)) q[name] = (a: unknown, b: unknown) => { fn(a, b); return q; };
     for (const name of ["insert", "update", "delete"]) q[name] = state.writes;
+    q.maybeSingle = async () => ({data: null as null,error:null as null});
     q.then = (ok: (value: unknown) => unknown) => Promise.resolve({ data: state.fail ? null : rows.slice(from, to + 1), count: rows.length, error: state.fail ? { message: "Rete assente" } : null }).then(ok);
     return q;
   },
@@ -84,7 +94,7 @@ beforeEach(() => {
   // Ogni prova parte in una nuova scheda, senza i filtri della prova precedente.
   sessionStorage.clear();
   state.fail = false; state.summaryFail = false; state.extraRows = false; state.senzaData = false; state.exportCompleto = false;
-  state.exportCsv.mockClear(); state.writes.mockClear(); state.projectionErrors.mockClear();
+  state.documento = ""; state.exportCsv.mockClear(); state.writes.mockClear(); state.projectionErrors.mockClear();
 });
 afterEach(cleanup);
 
@@ -242,4 +252,21 @@ it("rende visibili gli importi senza data anche con l'anno corrente e li esporta
   await esportaCsv();
   await waitFor(() => expect(state.exportCsv).toHaveBeenCalledOnce());
   expect(state.exportCsv.mock.calls[0][0]).toEqual([expect.objectContaining({ lavorazione: "Commessa senza data", data: "" })]);
+});
+
+
+it("dal pagamento apre la scheda completa della fattura ricevuta e torna allo stesso elenco", async()=>{
+  state.documento="ricevuta";setup();fireEvent.click(await screen.findByRole("button",{name:"Apri 4"}));
+  const dialog=await screen.findByRole("dialog",{name:"Fattura ricevuta completa"});
+  expect(dialog).toHaveTextContent("demo:fr-demo");
+  fireEvent.click(screen.getByText("Chiudi fattura"));
+  expect(screen.queryByRole("dialog",{name:"Fattura ricevuta completa"})).toBeNull();
+  expect(screen.getByText("Pagamento aperto")).toBeVisible();expect(state.writes).not.toHaveBeenCalled();
+});
+it.each(["nativa","importata"])("dall'incasso apre la fattura %s completa nel popup con PDF", async tipo=>{
+  state.documento=tipo;setup();fireEvent.click(await screen.findByRole("button",{name:"Apri 1"}));
+  const doc=await screen.findByText(`Fattura ${tipo} completa 11111111-1111-4111-8111-111111111111`);
+  expect(doc.closest('[role="dialog"]')).toHaveClass("scadenzario-documento-completo");
+  expect(screen.getByRole("button",{name:"Apri PDF"})).toBeVisible();
+  expect(state.writes).not.toHaveBeenCalled();
 });

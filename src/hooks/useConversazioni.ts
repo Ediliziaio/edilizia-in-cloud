@@ -34,6 +34,9 @@ export interface ConversazioneMessaggio {
   oggetto: string | null;
   testo: string | null;
   media_url: string | null;
+  mittente?:string|null;
+  destinatario?:string|null;
+  fileAllegati?:import("@/lib/conversazioni/allegati").AllegatoConversazione[];
   ts: string;
   ref_tabella: string;
   ref_id: string;

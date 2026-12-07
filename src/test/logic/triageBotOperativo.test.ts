@@ -21,4 +21,10 @@ describe("smistamento dei messaggi del bot operativo", () => {
     expect(intento("ti mando le fotografie")).toBe("foto_cantiere");
     expect(intento("oggi 8 ore da Rossi")).toBe("rapportino");
   });
+  it("una domanda su un cantiere non è una foto (07/12/2026)", () => {
+    expect(intento("A che punto è il cantiere di via Manzoni?")).toBe("domanda");
+    expect(intento("Come siamo messi col cantiere dei Rossi?")).toBe("domanda");
+    // Con una foto vera la regola resta valida.
+    expect(classifyOperationalMessage({ contentText: "cantiere via Manzoni", messageType: "image" }).intent).toBe("foto_cantiere");
+  });
 });

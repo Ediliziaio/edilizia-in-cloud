@@ -1,0 +1,49 @@
+name: Master invoices / isolated database verification
+
+# Targeted feedback while developing SQL. The ordinary CI remains mandatory
+# before release. This workflow has no deploy, project keys or hosted database.
+on:
+  push:
+    tags: [verify-master-db-*]
+
+permissions:
+  contents: read
+
+jobs:
+  invoice-cost-account:
+    name: Invoice cost account / native PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify native accounting and account selection in isolation
+        run: |
+          for script in test-scadenza-imported-native test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore test-commission-ledger-compatibility test-imported-view-acl-compatibility; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            if [ "$script" = "test-scadenza-imported-native" ]; then
+              docker run --rm --network none --user postgres \
+                -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+                -e EIC_QA_CLUSTER_ROOT=/tmp -e EIC_QA_RESTRICTED_SIX_ARG=1 \
+                -v "$PWD:/workspace:ro" \
+                -v "$(command -v node):/usr/local/bin/node:ro" \
+                -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            fi
+          done
+  database:
+    name: Complete offline database and financial contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify bounded diagnostics
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner
+      - name: Replay canonical history, Auth, Storage and native financial contracts
+        run: python3 scripts/test-commercial-financial-activation.py

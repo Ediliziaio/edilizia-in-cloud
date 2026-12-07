@@ -278,6 +278,8 @@ export interface DocumentoFiscale {
   origine?: "nativa" | "importata";
   /** Il gestionale da cui arriva una fattura importata (fattureincloud, xml_import…). */
   external_provider?: string;
+  /** Incassi locali superiori alla fonte esterna: richiede verifica, non un nuovo invio automatico. */
+  incasso_esterno_da_verificare?: boolean;
   /** Metadati aggregati dell'elenco; non si salvano nel documento fiscale. */
   commesse?: { id: string; codice: string | null; descrizione: string | null }[];
   elenco_allegati?: number;
@@ -373,6 +375,7 @@ export interface DocumentoFiscale {
   riferimenti_ordine?: unknown[];
   riferimenti_ddt?: unknown[];
   documento_correlato_id?: string;
+  fattura_riferimento?: { fonte: "native" | "importate" | "manuale"; id?: string; numero: string; data: string } | null;
   ordine_id?: string;
 
   // PA

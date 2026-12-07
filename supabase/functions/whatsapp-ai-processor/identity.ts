@@ -122,6 +122,14 @@ async function riconosciuto(
     soloMieiMagazzini = data?.only_my_warehouse === true;
     if (tipo === "ufficio" && data?.can_view_billing === true) grants.push("fatture.read");
   }
+  // L'attività a un ufficio la può creare solo chi è in un ufficio (office_area_task_guard): a un
+  // operaio senza ufficio falliva SEMPRE dopo la conferma (07/12/2026, materiale per via Manzoni).
+  // Senza lo strumento il bot apre un ticket «Manca materiale», come l'app operai.
+  if (tipo === "operaio" && dati.user_id) {
+    const { count, error } = await db.from("ufficio_membri").select("ufficio_id", { count: "exact", head: true })
+      .eq("profile_id", dati.user_id);
+    if (error || !count) grants.splice(grants.indexOf("attivita_ufficio.write"), 1);
+  }
   if (tipo === "admin") {
     console.warn(
       "[whatsapp-identity][SECURITY] poteri ADMIN concessi dal numero di telefono",

@@ -2,7 +2,7 @@
 import { pdfTextByLines, readPdfPages, testoPdfCorrotto, type PdfDocumentLike, type PdfPageLike } from "./pdfLettura.ts";
 export * from "./pdfLettura.ts";
 
-// deno-lint-ignore no-explicit-any -- remote PDF libraries are loaded dynamically.
+// deno-lint-ignore no-explicit-any -- pinned PDF library interop is loaded lazily.
 let modules: Promise<{ pdfjs: any; pdfLib: any }> | undefined;
 async function pdfModules() {
   modules ??= (async () => {
@@ -10,15 +10,12 @@ async function pdfModules() {
     // include nel pacchetto solo i moduli che riesce a leggere nel codice. Passati
     // da una variabile restavano fuori, e ogni lettura finiva in «Module not found»
     // (computi e PDF in chat falliti dal 15/10).
-    // Stessa versione del lettore, dal pacchetto ufficiale verificato dal lock.
+    // Stessa versione del lettore: file originali npm verificati con SHA-512 e conservati localmente.
     // Il bundle CDN cambiava byte allo stesso URL e falliva il controllo SHA.
     const [pdfjs, worker, pdfLib] = await Promise.all([
-      // @ts-ignore -- modulo remoto: lo risolve Deno al deploy
-      import(/* @vite-ignore */ "npm:pdfjs-dist@4.0.379/legacy/build/pdf.mjs"),
-      // @ts-ignore -- modulo remoto: lo risolve Deno al deploy
-      import(/* @vite-ignore */ "npm:pdfjs-dist@4.0.379/legacy/build/pdf.worker.mjs"),
-      // @ts-ignore -- modulo remoto: lo risolve Deno al deploy
-      import(/* @vite-ignore */ "https://esm.sh/pdf-lib@1.17.1"),
+      import(/* @vite-ignore */ "./vendor/pdf/pdfjs/pdf.mjs"),
+      import(/* @vite-ignore */ "./vendor/pdf/pdfjs/pdf.worker.mjs"),
+      import(/* @vite-ignore */ "./vendor/pdf/pdfLib.mjs"),
     ]);
     (globalThis as typeof globalThis & { pdfjsWorker?: unknown }).pdfjsWorker = worker;
     pdfjs.GlobalWorkerOptions.workerSrc = "";

@@ -41,6 +41,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { NuovoOdaCommessaDialog } from "@/components/orders/NuovoOdaCommessaDialog";
 import { CampoNumeroNuovoOda } from "@/components/orders/CampoNumeroNuovoOda";
 import { messaggioErroreNumeroOda, numeroManualeOda } from "@/lib/acquisti/numerazioneOda";
 import {
@@ -303,7 +304,7 @@ export default function PurchaseOrdersList() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { orders, isLoading, isError, create } = usePurchaseOrders();
-  const { suppliers } = useOperationalSuppliers();
+  const { suppliers, isLoading: suppliersLoading, isError: suppliersError, refetch: refetchSuppliers } = useOperationalSuppliers();
   const { effectiveCompany } = useAuth();
   const perm = usePermissions();
   const { rfqs, contatori, isLoading: rfqInCaricamento } = useSupplierRfqs();
@@ -435,6 +436,7 @@ export default function PurchaseOrdersList() {
   const [newNumero, setNewNumero] = useState<{ scritto: string | null; anteprima: string | null }>({ scritto: null, anteprima: null });
   // Null e' una scelta legittima: scorte di magazzino e attrezzatura non
   // hanno una commessa, e non devono fingerne una.
+  const [importDocumentOpen, setImportDocumentOpen] = useState(false);
   const [newOrderId, setNewOrderId] = useState<string | null>(null);
 
   // Filtri, tutti in vista: commessa, fornitore, periodo. Prima stavano in
@@ -1728,6 +1730,7 @@ export default function PurchaseOrdersList() {
         </>
       )}
 
+      {importDocumentOpen && <NuovoOdaCommessaDialog open onOpenChange={setImportDocumentOpen} orderId={newOrderId} items={[]} initialOrigine="documento" />}
       {/* New OdA Dialog */}
       <Dialog open={newOpen} onOpenChange={(open) => { if (!create.isPending) setNewOpen(open); }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
@@ -1735,6 +1738,9 @@ export default function PurchaseOrdersList() {
             <DialogTitle>{tTesto("Nuovo ordine d’acquisto")}</DialogTitle>
             <DialogDescription>{tTesto("Scegli come acquisti e il fornitore. Nel passaggio successivo aggiungi articoli, quantità e prezzi.")}</DialogDescription>
           </DialogHeader>
+          <Button type="button" variant="outline" className="justify-start" onClick={() => { setNewOpen(false); setImportDocumentOpen(true); }}>
+            <FileSpreadsheet className="mr-2 h-4 w-4" />{tTesto("Importa da PDF, foto o Excel / CSV")}
+          </Button>
           <div className="space-y-4">
             {/* Prima domanda: come stai ordinando. Decide i passaggi che
                 l'ordine dovra' fare — chi compra al banco ha gia' la merce e
@@ -1807,7 +1813,7 @@ export default function PurchaseOrdersList() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="nuovo-oda-fornitore">{tTesto("Fornitore")} <span className="font-normal text-slate-400">{tTesto("· obbligatorio")}</span></Label>
-              <FornitoreCombobox fornitori={suppliers} value={newSupplierId} onChange={setNewSupplierId}/>
+              <FornitoreCombobox fornitori={suppliers} value={newSupplierId} onChange={setNewSupplierId} isLoading={suppliersLoading} isError={suppliersError} onRetry={() => void refetchSuppliers()}/>
 
             </div>
             </div>

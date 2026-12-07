@@ -21,6 +21,10 @@ export interface Scadenza {
   due_date: string | null;
   status: "da_pagare" | "pagata" | "parziale" | "annullata";
   paid_amount: number;
+  /** Metadata della proiezione: nessuna modifica al piano fisico. */
+  piano_nc_da_verificare?: boolean;
+  conto_export?: string;
+  credit_note_applied?: boolean;
   paid_date: string | null;
   payment_method: string | null;
   invoice_id: string | null;
@@ -221,7 +225,7 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
       queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.scadenze(companyId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.summary(companyId) });
     },
-    onError: (e) => toast.error("Errore", { description: String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErroreOperazione(e) }),
   });
 
   const createMutation = useMutation({

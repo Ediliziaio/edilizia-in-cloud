@@ -40,6 +40,8 @@ export interface OrderMarginRow {
   consuntivo: number | null;
   margine: number | null;
   margine_perc: number | null;
+  /** Media delle fasi (0-100): la legge solo l'elenco commesse, gli altri non la chiedono. */
+  percentuale_avanzamento?: number | null;
 }
 export type MarginKind = "negative_margin" | "low_margin" | "missing_costs" | "good";
 export type OrderFocus = "all" | MarginKind | "missing_data";

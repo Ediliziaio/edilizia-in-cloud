@@ -16,6 +16,7 @@
  *     di tutte, e ne usciva una fattura che non esiste.
  */
 import type { DocumentoXml, ElementoXml, LettoreXml } from "./fatturapaReader.ts";
+import { tipoRigaFattura } from "./tipoRigaFattura.ts";
 
 export interface FatturaRicevutaLetta {
   cedente_piva: string;
@@ -144,22 +145,41 @@ export function leggiFatturaRicevuta(xml: string, parser: LettoreXml, indiceCorp
   // Righe e riepiloghi del PRIMO corpo soltanto.
   const righe: Array<Record<string, unknown>> = [];
   let sommaRighe = 0;
+  // Una fattura che cita le bolle (DatiDDT) è una fattura di merce consegnata: le sue righe con
+  // quantità e unità sono materiale anche senza codice articolo.
+  const citaDdt = body.getElementsByTagName("DatiDDT").length > 0;
   Array.from(body.getElementsByTagName("DettaglioLinee")).forEach((r, i) => {
     const prezzoTotale = numero(r, "PrezzoTotale");
     const codici = Array.from(r.getElementsByTagName("CodiceArticolo"))
       .map(c => ({ tipo: testo(c, "CodiceTipo"), valore: testo(c, "CodiceValore") }))
       .filter(c => c.valore);
     sommaRighe += prezzoTotale;
+    // La quantità è facoltativa nell'XML (un servizio a corpo spesso non l'ha). «quantita» resta 1
+    // per chi la usa nei conti, ma «quantita_assente» dice che quell'1 non viene dal fornitore:
+    // non va confrontato con una bolla né caricato in giacenza.
+    const quantitaScritta = testo(r, "Quantita") ? numero(r, "Quantita") : null;
+    const unita = testo(r, "UnitaMisura");
+    const tipoCessione = testo(r, "TipoCessionePrestazione");
+    const descrizione = testo(r, "Descrizione");
+    const prezzoUnitario = numero(r, "PrezzoUnitario");
+    const tipo = tipoRigaFattura({
+      descrizione, quantita: quantitaScritta, unita_misura: unita, prezzo_unitario: prezzoUnitario,
+      imponibile: prezzoTotale, codice_articolo: codici[0]?.valore ?? null, tipo_cessione: tipoCessione,
+    }, citaDdt);
     righe.push({
       numero_linea: i + 1,
-      descrizione: testo(r, "Descrizione"),
-      quantita: numero(r, "Quantita") || 1,
-      prezzo_unitario: numero(r, "PrezzoUnitario"),
+      descrizione,
+      quantita: quantitaScritta || 1,
+      ...(quantitaScritta ? {} : { quantita_assente: true }),
+      prezzo_unitario: prezzoUnitario,
       imponibile: prezzoTotale,
       aliquota_iva: String(numero(r, "AliquotaIVA")),
       natura_iva: testo(r, "Natura") || null,
-      ...(testo(r, "UnitaMisura") ? { unita_misura: testo(r, "UnitaMisura") } : {}),
+      ...(unita ? { unita_misura: unita } : {}),
       ...(codici.length ? { codice_articolo: codici[0].valore, codici_articolo: codici } : {}),
+      ...(tipoCessione ? { tipo_cessione: tipoCessione } : {}),
+      tipo_riga: tipo.tipo,
+      tipo_riga_motivo: tipo.motivo,
     });
   });
 

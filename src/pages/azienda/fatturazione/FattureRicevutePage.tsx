@@ -1,3 +1,6 @@
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
+import { statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
 import { CampoRicercaRicevute } from "@/components/fatturazione/CampoRicercaRicevute";
 import { InvoiceSearchError, useInvoiceSearchIds } from "@/hooks/useInvoiceSearch";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
@@ -24,7 +27,7 @@ import { AzioniInBloccoRicevute } from "@/components/fatturazione/AzioniInBlocco
 import type { RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
 import { PagamentoRicevutaCella, etichettaTipoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
 import { useSaldiRicevute, type SaldoRicevuta } from "@/hooks/useSaldiRicevute";
-import { imponibileIvaFornitori, importoFornitori, nonSiPaga, testoRatePagate } from "@/lib/fatturazione/noteDiCredito";
+import { imponibileIvaFornitori, importoFornitori, nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
 import { importoNotaCredito } from "@/lib/fatturazione/notaCreditoStorno";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { COLONNE_RICEVUTE, metodiPagamento, prossimaScadenza } from "@/lib/fatturazione/colonneRicevute";
@@ -247,15 +250,7 @@ const segnataNonRegistrata = (saldo: SaldoRicevuta | undefined) => (saldo?.segna
 
 function testoSaldo(saldo: SaldoRicevuta | undefined, t: ReturnType<typeof useT>) {
   if (!saldo) return "—";
-  if (saldo.stornata) return t("Stornata");
-  if (segnataNonRegistrata(saldo)) return t("Segnata, non registrata");
-  if (saldo.pagata_il || saldo.data_saldo) return t("Pagata");
-  if (saldo.residuo == null) return t("Da verificare");
-  if (saldo.residuo === 0) return saldo.pagato ? t("Pagata") : t("Nessun residuo");
-  if (saldo.rate_pagate > 0 && saldo.rate_pagate < saldo.rate_totali) {
-    return testoRatePagate(saldo.rate_pagate, saldo.rate_totali);
-  }
-  return saldo.pagato ? t("Parziale") : t("Da pagare");
+  return t(statoSaldoRicevuta(saldo));
 }
 
 function ImportoRicevuta({ valore, titolo }: { valore?: number | null; titolo?: string }) {
@@ -363,6 +358,7 @@ const COLONNE_FATTURE_RICEVUTE: ColonnaTabella[] = [
   { chiave: "data", etichetta: "Emessa il" },
   { chiave: "scadenza", etichetta: "Prossima scadenza" },
   { chiave: "fornitore", etichetta: "Fornitore", fissa: true },
+  { chiave: "conto", etichetta: "Conto di costo" },
   { chiave: "arrivo", etichetta: "Arrivata il" },
   { chiave: "imponibile", etichetta: "Imponibile" },
   { chiave: "totale", etichetta: "Totale" },
@@ -659,6 +655,7 @@ export default function FattureRicevutePage() {
 
   // Le fatture divise tra più ordini: una quota per ordine (30/10/2026).
   // Il tipo dei fornitori collegati (materiali, subappalto, spese generali…).
+  const contiDocumenti = useContiDocumenti(companyId, { ricevute: fatture.map(f => f.id) }, colonne.has("conto"));
   const { data: tipiFornitori = {} } = useQuery({
     queryKey: ["fatture-ricevute-tipi-fornitori", companyId],
     enabled: !!companyId,
@@ -1672,6 +1669,7 @@ export default function FattureRicevutePage() {
                 {colonne.has("data") && <IntestazioneOrdinabile key="data" campo="data" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Emessa il")}</IntestazioneOrdinabile>}
                 {colonne.has("scadenza") && <TableHead key="scadenza" className="whitespace-nowrap">{tr("Prossima scadenza")}</TableHead>}
                 <IntestazioneOrdinabile key="fornitore" campo="fornitore" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Fornitore")}</IntestazioneOrdinabile>
+                {colonne.has("conto") && <TableHead key="conto">{tr("Conto di costo")}</TableHead>}
                 {colonne.has("arrivo") && <TableHead key="arrivo" className="whitespace-nowrap">{tr("Arrivata il")}</TableHead>}
                 {colonne.has("imponibile") && <TableHead key="imponibile" className="text-right">{tr("Imponibile")}</TableHead>}
                 {colonne.has("totale") && <IntestazioneOrdinabile key="totale" campo="totale" ordinamento={ordinamento} onOrdina={ordinaPer} className="text-right">{tr("Totale")}</IntestazioneOrdinabile>}
@@ -1745,6 +1743,7 @@ export default function FattureRicevutePage() {
                       {f.cedente_ragione_sociale}
                     </button>
                   </TableCell>
+                  {colonne.has("conto") && <TableCell key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "ricevuta" && d.id === f.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>}
                   {colonne.has("arrivo") && <TableCell key="arrivo" className="whitespace-nowrap">
                     <DataArrivo f={f} />
                   </TableCell>}

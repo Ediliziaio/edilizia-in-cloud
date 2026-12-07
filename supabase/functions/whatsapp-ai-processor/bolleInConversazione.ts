@@ -48,18 +48,21 @@ export function leggiDestinazioneBolla(testo: string, allegato = false, seguitoB
   const senzaConferma = t.replace(/^confermo\s+/i, "");
   const ordineEsplicito = senzaConferma.match(/^(?:carica|salva|registra|collega|assegna|metti|manda)\s+(?:(?:la|questa|il|questo)\s+)?(?:bolla|ddt)\s+(?:in|nel|nella|su|sul|sulla|a|al|alla|per)\s+(.+)$/i);
   const rispostaEsplicita = senzaConferma.match(/^(?:(?:la|questa) bolla\s+)?(?:[èe]|va)\s+(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?(.+)$/i);
-  const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
+  // Frasi naturali scritte subito dopo la foto (07/12/2026): «mettila nel cantiere di
+  // via Manzoni», «portala in magazzino», «scaricala da Rossi».
+  const verboLuogo = senzaConferma.match(/^(?:mett[ie]l[aoie]|mett[ie]|portal[aoie]|porta|scarical[aoie]|lascial[aoie]|lascia|consegnal[aoie]|mandal[aoie])\s+(?:(?:la|questa|il|questo)\s+(?:bolla|ddt|merce)\s+)?(?:in|nel|nella|su|sul|sulla|a|al|alla|per|da|dal|dalla)\s+(.+)$/i);
+  const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? verboLuogo?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
     .replace(/^(?:(?:[èe]|va|mandala|scaricat[oa]|consegnat[oa])\s+)?(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?/i, "")
-    .replace(/^(?:il|la)\s+/i, "").trim();
+    .replace(/^(?:il|la)\s+/i, "").replace(/[.!]+$/, "").trim();
   const scarico = t.match(/^(?:confermo\s+)?scaricat[oa]\s+a\s+(.+)$/i);
   if (scarico) return { tipo: "luogo" as const, nome: scarico[1].trim(), conferma };
   const deposito = pulito.match(/^(?:magazzino|deposito)(?:\s+(?:di|a)\s+)?(.*)$/i);
   if (deposito) return { tipo: "magazzino" as const, nome: deposito[1].trim(), conferma };
-  const cantiere = pulito.match(/^(?:cantiere|commessa)\s+(.+)$/i);
+  const cantiere = pulito.match(/^(?:cantiere|commessa)\s+(?:(?:di|del|della|in)\s+)?(.+)$/i);
   if (cantiere) return { tipo: "cantiere" as const, nome: cantiere[1].trim(), conferma };
   const codice = pulito.match(/^([a-z]{1,12}-[a-z0-9-]+)[.!]?$/i);
   if (codice) return { tipo: "cantiere" as const, nome: codice[1], conferma };
-  if ((ordineEsplicito || (seguitoBolla && (rispostaEsplicita || /^per\s+/i.test(senzaConferma)))) && normalizza(pulito)) {
+  if ((ordineEsplicito || verboLuogo || (seguitoBolla && (rispostaEsplicita || /^per\s+/i.test(senzaConferma)))) && normalizza(pulito)) {
     return { tipo: "luogo" as const, nome: pulito, conferma };
   }
   if (allegato) {
@@ -102,6 +105,45 @@ export async function riprendiOriginaleBolla(ctx: ToolCtx, fotoId?: string | nul
   if (!data?.media_storage_path || !data.media_storage_path.startsWith(`${ctx.company_id}/`) || !percorsoStorageSicuro(data.media_storage_path)) return null;
   return { id: data.id as string, media: { storagePath: data.media_storage_path as string, url: data.media_url ?? "", tipo: data.message_type },
     estrazione: data.ai_extracted_data };
+}
+
+/**
+ * La bolla dell'ultima domanda del bot (07/12/2026): a «La merce è arrivata qui? 1. Assegna qui
+ * 2. Magazzino» l'operaio ha risposto col vocale «questa bolla è per via Manzoni», senza citare la
+ * foto, e il bot non lo collegava alla bolla («Non ce l'ho fatta»). Se l'ultimo messaggio del bot,
+ * negli ultimi 30 minuti, è la scelta della destinazione di una bolla, la risposta riguarda quella.
+ * Restituisce il wa_message_id della foto, come una citazione.
+ */
+export async function bollaDellUltimaDomanda(ctx: ToolCtx): Promise<string | null> {
+  const { data: ultima } = await ctx.supabase.from("whatsapp_messages").select("metadata")
+    .eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId).eq("to_phone", ctx.phone)
+    .eq("direction", "outbound").gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const opzioni = (ultima?.metadata as { opzioni_locale?: Array<{ id?: unknown }> } | null)?.opzioni_locale;
+  const fotoId = Array.isArray(opzioni) ? opzioni.map(o => String(o?.id ?? "").split(":"))
+    .find(p => (p[0] === "ddt" || p[0] === "ddt-invio") && /^[0-9a-f-]{36}$/i.test(p[2] ?? ""))?.[2] : undefined;
+  if (!fotoId) return null;
+  const { data } = await ctx.supabase.from("whatsapp_messages").select("wa_message_id")
+    .eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId).eq("from_phone", ctx.phone)
+    .eq("direction", "inbound").in("message_type", TIPI_DOCUMENTO).eq("id", fotoId).maybeSingle();
+  const id = (data as { wa_message_id?: unknown } | null)?.wa_message_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * L'ultimo allegato rimasto «da smistare» (07/12/2026): al «È una bolla, uno scontrino o una foto
+ * di cantiere?» quasi tutti rispondono scrivendo e basta, senza citare la foto. Vale solo l'ultimo
+ * allegato arrivato negli ultimi 30 minuti, e solo se è ancora da smistare.
+ */
+export async function ultimoAllegatoDaSmistare(ctx: ToolCtx) {
+  const { data, error } = await messaggiConDocumento(ctx)
+    .gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error("allegato_da_smistare_non_reperibile");
+  const estrazione = data?.ai_extracted_data as Record<string, unknown> | null | undefined;
+  const testo = estrazione && typeof estrazione === "object" && !Array.isArray(estrazione) ? estrazione.testo_per_assistente : null;
+  if (!data?.id || typeof testo !== "string" || !/^\[(?:Allegato WhatsApp da smistare|Foto ricevuta — non sono riuscito|Documento (?:PDF )?ricevuto — non sono riuscito)/.test(testo)) return null;
+  return riprendiOriginaleBolla(ctx, data.id as string);
 }
 
 export async function magazziniPerBolla(ctx: ToolCtx): Promise<{ id: string; name: string }[]> {

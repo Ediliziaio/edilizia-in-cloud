@@ -11,11 +11,11 @@ describe("rapportini dall'ufficio", () => {
     expect(giornoVuoto(oggi, "c", { ...primo, data: oggi }).data).toBe(oggi);
   });
 
-  it("dice cosa manca: data, descrizione, futuro, doppioni della stessa persona", () => {
+  it("dice cosa manca: data, descrizione e futuro", () => {
     const g = (data: string, descrizione: string, autore = "") => ({ ...giornoVuoto(oggi, data + autore), data, descrizione, autore });
     expect(erroriGiorni([g("2026-10-30", "ok")], oggi)).toEqual([]);
     expect(erroriGiorni([g("2026-11-02", ""), g("2026-10-30", "x"), g("2026-10-30", "y")], oggi)).toEqual([
-      "La data non può essere nel futuro (giorno 1).", "Scrivi cosa si è fatto (giorno 1).", "Due rapportini della stessa persona lo stesso giorno (giorno 3).",
+      "La data non può essere nel futuro (giorno 1).", "Scrivi cosa si è fatto (giorno 1).",
     ]);
   });
 
@@ -163,4 +163,12 @@ describe("senzaViaggiVuoti", () => {
     const solo = { ...base, voci: [altra] } as unknown as Parameters<typeof senzaViaggiVuoti>[0];
     expect(senzaViaggiVuoti(solo)).toBe(solo);
   });
+});
+
+it("accetta due rapportini distinti della stessa persona nella stessa giornata",()=>{
+ const oggi="2026-12-01";
+ const primo={...giornoVuoto(oggi,"primo"),autore:"u1",descrizione:"Primo viaggio"};
+ const secondo={...giornoVuoto(oggi,"secondo"),autore:"u1",descrizione:"Secondo viaggio"};
+ expect(erroriGiorni([primo,secondo],oggi)).toEqual([]);
+ expect(caricoRapportini([primo,secondo],[],new Map())).toHaveLength(2);
 });

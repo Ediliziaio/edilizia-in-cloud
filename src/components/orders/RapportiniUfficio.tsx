@@ -4,7 +4,7 @@ import { VociRapportinoUfficio } from "@/components/orders/VociRapportinoUfficio
 import { ArrivoRapportino } from "@/components/orders/ArrivoRapportino";
 import { ARRIVI_VUOTI, mezzoStradale } from "@/lib/campo/arrivoRapportino";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useCatalogoVociRapportino } from "@/hooks/useCatalogoVociRapportino";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarRange, Camera, Check, FileUp, Hammer, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
@@ -365,12 +365,17 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
     }
   };
 
+  const idRichieste = useRef(new Map<string, string>());
   const salva = useMutation({
     mutationFn: async () => {
       const carico = caricoRapportini(giorniDaSalvare, phases.map((p) => ({ id: p.id, percentuale: p.percentuale })), sottofasiDi,
         { persone, mezzi, materiali: articoli.data ?? [], campi: campiModulo, nomiFasi });
       const { data, error } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)(
-        "ufficio_crea_rapportini", { p_order_id: orderId, p_rapportini: carico });
+        "ufficio_crea_rapportini", { p_order_id: orderId, p_rapportini: carico.map((r, i) => {
+          const chiave = giorniDaSalvare[i].chiave;
+          if (!idRichieste.current.has(chiave)) idRichieste.current.set(chiave, crypto.randomUUID());
+          return { ...r, id: idRichieste.current.get(chiave) };
+        }) });
       if (error) throw error;
       return Number(data) || 0;
     },
