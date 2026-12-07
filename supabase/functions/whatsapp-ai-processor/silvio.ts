@@ -22,6 +22,7 @@ import {
 } from "../_shared/silvioTools.ts";
 import { executeToolWithRouting } from "../_shared/silvioToolExecution.ts";
 import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
+import { datiCompatti } from "./datiCompatti.ts";
 import { frozenConfirmationValid, canonicalJson } from "./frozenConfirmation.ts";
 import type { ConfermaAttesa } from "../_shared/botOperativoConferme.ts";
 import { usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
@@ -191,7 +192,7 @@ export async function eseguiStrumentoSilvio(
       proposta: null,
     };
   }
-  return { risultato: { ok: true, data: r.data }, proposta: null };
+  return { risultato: { ok: true, data: datiCompatti(nome, r.data) }, proposta: null };
 }
 
 /**
