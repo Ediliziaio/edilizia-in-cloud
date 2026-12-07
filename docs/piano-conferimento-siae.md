@@ -155,21 +155,27 @@ heap e una fase di prerender): va registrato il requisito, non aggirato.
 
 ---
 
-## Blocco D — Documentazione per il perito
+## Blocco D — Documentazione per il perito ✅ fatto il 07/12/2026
 
-`README.md` e `ARCHITECTURE.md` esistono e si aggiornano. Mancano, e vanno
-scritti:
+`README.md` e `ARCHITECTURE.md` esistevano già. Scritti:
 
-- `INSTALLATION.md` — l'installazione da zero provata nel Blocco C.
-- `DEPLOYMENT.md` — Cloudflare Pages per il frontend, workflow CI per le edge
-  function, Capacitor per le app. Esiste già in forma sparsa in `CLAUDE.md`.
-- `SECURITY.md` — gestione dei segreti (Vault Supabase, non `platform_settings`),
-  RLS su ogni tabella, permessi per colonna.
-- `THIRD_PARTY_NOTICES.md` e SBOM — generati dal `bun.lock`, non scritti a mano.
-- Inventario delle integrazioni esterne: per ciascuna, a cosa serve, se è
-  indispensabile, e cosa accade se manca. La base è `.env.example`.
-- Documento di provenienza: strumenti usati nel tempo e quando sono stati
-  dismessi, con i commit a riprova.
+- `INSTALLATION.md` — l'installazione **eseguita davvero**: 1.239 pacchetti in
+  4,4 s, 12.235 moduli, build in 1 m 06 s, `dist/` di 534 MB. È la prova di
+  indipendenza operativa.
+- `DEPLOYMENT.md` — Cloudflare Pages, il job delle edge function con la trappola
+  di `shared/`, le migrazioni, Capacitor, il ritorno indietro.
+- `SECURITY.md` — segreti nel Vault, RLS, permessi per colonna, funzioni chiuse
+  ad `anon`, i sette guardiani, backup e ripristino.
+- `THIRD_PARTY_NOTICES.md` + `docs/sbom.json` — generati da
+  `scripts/genera-sbom.mjs` leggendo `node_modules`: 1.239 componenti, nessuna
+  licenza virale obbligatoria, nove casi guardati uno per uno.
+- `docs/integrazioni-esterne.md` — ventidue servizi, due indispensabili.
+- `docs/provenienza-del-codice.md` — strumenti, date, autori, cosa resta di
+  Lovable e perché, con i comandi per verificare ogni affermazione.
+
+Resta per il Blocco F: aggiungere all'SBOM le dipendenze non npm (Deno delle
+edge, Gradle e CocoaPods dei progetti nativi, font) e chiudere le quattro
+licenze non dichiarate nei manifesti.
 
 ---
 
