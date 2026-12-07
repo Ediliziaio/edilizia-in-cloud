@@ -71851,5 +71851,12 @@ const dizionario: Dizionario = {
   "Tutta l'operazione": "العملية كلها",
   "totale {importo}": "الإجمالي {importo}",
   "Vedi tutte le registrazioni": "شوف كل التسجيلات",
+  "Ordina per questa colonna": "رتّب حسب هذا العمود",
+  "Listino €/m²": "سعر القائمة €/م²",
+  "Prezzo €/m²": "السعر €/م²",
+  "N. documento": "رقم المستند",
+  "Competenza": "فترة الاستحقاق",
+  "Ordinate per «{colonna}» · clic sulla testa per cambiare": "مرتبة حسب «{colonna}» · انقر على رأس العمود للتغيير",
+  "Clic sulla testa di una colonna per ordinare": "انقر على رأس عمود للترتيب",
 };
 export default dizionario;

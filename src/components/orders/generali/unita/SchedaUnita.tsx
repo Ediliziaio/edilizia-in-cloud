@@ -18,7 +18,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { PropsScheda } from "@/components/orders/generali/tipiScheda";
 import { DividiUnitaDialog } from "@/components/orders/generali/unita/DividiUnitaDialog";
 import { SerieUnitaDialog } from "@/components/orders/generali/unita/SerieUnitaDialog";
-import { TabellaUnita } from "@/components/orders/generali/unita/TabellaUnita";
+import { TabellaUnita, valoreUnita } from "@/components/orders/generali/unita/TabellaUnita";
+import { leggiOrdinamento, ordinaPer, prossimoOrdinamento, scriviOrdinamento } from "@/lib/tabelle/ordinamento";
 import { TabelloneUnita } from "@/components/orders/generali/unita/TabelloneUnita";
 import { RiordinaUnita } from "@/components/orders/generali/unita/RiordinaUnita";
 import { UnitaDialog } from "@/components/orders/generali/unita/UnitaDialog";
@@ -129,8 +130,10 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     (!cerca.trim() || cercaNellOperazione(cerca, [u.sigla, u.codice, u.nome, u.edificio, u.tipologia, u.acquirente, u.piano && etichettaPiano(u.piano)])),
   );
   // Prima le unità abitative e commerciali, poi box, posti moto e cantine (07/12/2026).
+  // In tabella un clic sulla testa ordina tutte le unità filtrate, prima delle pagine (07/12/2026).
+  const ordinamento = leggiOrdinamento(parametri.get("ordina-unita"));
   const ordinate = vista === "tabella"
-    ? [...filtrate].sort(confrontaUnita)
+    ? ordinaPer([...filtrate].sort(confrontaUnita), ordinamento, (u, chiave) => valoreUnita(u, chiave, conti))
     : raggruppaTabellone(filtrate).flatMap(e => e.piani.flatMap(p => p.unita));
   const dimensione = Number(parametri.get("righe-unita"));
   // Il tabellone sta su una pagina sola finché le caselle sono una schermata ragionevole: a pagine,
@@ -298,7 +301,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
       ) : riordina && gestisci ? (
         <RiordinaUnita generaleId={generaleId} unita={vive} onChiudi={() => setRiordina(false)} />
       ) : elencoInVista.unita.length === 0 ? <div className="generale-panel p-6 text-sm text-muted-foreground">{t("Nessuna unità corrisponde ai filtri.")}</div> : vista === "tabella" && !telefono ? (
-        <TabellaUnita elenco={elencoInVista} conti={conti} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
+        <TabellaUnita elenco={elencoInVista} tutte={vive} conti={conti} ordinamento={ordinamento}
+          onOrdina={(chiave) => aggiornaFiltro({ "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />
       ) : (
         <div className={cn(!telefono && "rounded-lg border bg-card p-3")}>

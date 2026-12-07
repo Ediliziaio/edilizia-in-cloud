@@ -73,7 +73,19 @@ export interface CostoOperazioneRiga {
   is_paid: boolean | null;
   paid_date: string | null;
   supplier_id: string | null;
+  documento_riferimento?: string | null;
+  category?: string | null;
+  cost_type?: string | null;
+  vat_rate?: number | null;
+  payment_method?: string | null;
+  mese_competenza?: string | null;
+  notes?: string | null;
+  allegato_nome?: string | null;
 }
+
+/** Le colonne dei costi su cui si può ordinare: si ordina nel database, su tutte le pagine. */
+export const COSTI_ORDINABILI = ["documento_data", "name", "amount", "due_date", "paid_date", "category", "documento_riferimento"] as const;
+export type OrdineCosti = { colonna: (typeof COSTI_ORDINABILI)[number]; crescente: boolean };
 
 export interface GiornaleOperazione {
   id: string;
@@ -145,6 +157,7 @@ async function leggiRegistro<T>(
   tabella: string, colonne: string, companyId: string, generaleId: string, commessaId: string | undefined,
   ordina: string, periodo: PeriodoRegistro, pagina: number, signal: AbortSignal, priorita: boolean, edificio: string | undefined,
   filtra?: (q: typeof db) => typeof db,
+  ordineScelto?: OrdineCosti | null,
 ): Promise<T[]> {
   const unita = edificio ? ",unita:unita_immobiliari!unita_immobiliari_order_id_fkey!inner(id)" : "";
   let q = db.from(tabella).select(`${colonne},ambito:orders!${tabella}_order_id_fkey!inner(id${unita})`)
@@ -180,6 +193,8 @@ async function leggiRegistro<T>(
   const da = (pagina - 1) * RIGHE_REGISTRO;
   // Le fasi in ordine di inizio, dalla prima (07/12/2026): prima per «ultima modifica».
   const crescente = priorita || tabella === "order_work_phases";
+  // La colonna scelta da chi guarda (07/12/2026), poi l'ordine di sempre a parità.
+  if (ordineScelto) q = q.order(ordineScelto.colonna, { ascending: ordineScelto.crescente, nullsFirst: false });
   q = q.order(ordina, { ascending: crescente, nullsFirst: false });
   // Senza data del documento i costi vanno per pagamento e poi per scadenza.
   if (tabella === "company_costs") q = q.order("paid_date", { ascending: false, nullsFirst: false }).order("due_date", { ascending: false, nullsFirst: false });
@@ -230,11 +245,12 @@ export function useMovimentiOperazione(
   r: RiepilogoGenerale, vista: VistaOperazione, commessaId?: string,
   periodo: PeriodoRegistro = { dal: "", al: "" }, pagine: PagineRegistro = {}, categoria: CategoriaPriorita = "tutte",
   edificio?: { nome: string; idCommesse: string[] },
+  ordineCosti?: OrdineCosti | null,
 ) {
   const companyId = useEffectiveCompanyId();
   const ids = edificio?.idCommesse ?? [r.generale.id, ...r.figlie.map((f) => f.id)].filter(id => !commessaId || id === commessaId);
   return useQuery({
-    queryKey: ["generale-movimenti-operazione", companyId, r.generale.id, ids.join(","), r.permessi.costi, r.permessi.importi, vista, periodo, pagine, categoria, edificio?.nome],
+    queryKey: ["generale-movimenti-operazione", companyId, r.generale.id, ids.join(","), r.permessi.costi, r.permessi.importi, vista, periodo, pagine, categoria, edificio?.nome, ordineCosti?.colonna, ordineCosti?.crescente],
     enabled: !!companyId && ids.length > 0,
     staleTime: 30_000,
     refetchOnMount: "always",
@@ -248,7 +264,8 @@ export function useMovimentiOperazione(
         registro: RegistroOperazione, tabella: string, colonne: string, ordina: string, filtra?: (q: typeof db) => typeof db,
       ) => {
         const righe = await leggiRegistro<T>(tabella, colonne, companyId!, r.generale.id, commessaId,
-          ordina, periodo, pagine[registro] ?? 1, signal, daSeguire, edificio?.nome, filtra);
+          ordina, periodo, pagine[registro] ?? 1, signal, daSeguire, edificio?.nome, filtra,
+          registro === "costi" ? ordineCosti : null);
         metadati[registro] = { altre: righe.length > RIGHE_REGISTRO };
         return righe.slice(0, RIGHE_REGISTRO);
       };
@@ -268,7 +285,7 @@ export function useMovimentiOperazione(
           "data_ricezione",
           daSeguire ? q => q.in("stato", ["ricevuto", "parziale", "non_conforme"]) : undefined) : [],
         vista === "fatture" && r.permessi.costi
-          ? elenco<CostoOperazioneRiga>("costi", "company_costs", "id, order_id, name, amount, documento_data, due_date, is_paid, paid_date, supplier_id", "documento_data")
+          ? elenco<CostoOperazioneRiga>("costi", "company_costs", "id, order_id, name, amount, documento_data, due_date, is_paid, paid_date, supplier_id, documento_riferimento, category, cost_type, vat_rate, payment_method, mese_competenza, notes, allegato_nome", "documento_data")
           : Promise.resolve(null),
         vista === "rapportini" ? elenco<GiornaleOperazione>("giornale", "giornale_lavori", "id, order_id, data_lavori, lavorazioni_eseguite, personale_presente, stato", "data_lavori") : [],
         vista === "squadre" ? elenco<TimbraturaOperazione>(

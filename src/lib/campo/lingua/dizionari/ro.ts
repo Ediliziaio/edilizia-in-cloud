@@ -72181,5 +72181,12 @@ const dizionario: Dizionario = {
   "Tutta l'operazione": "Toată operațiunea",
   "totale {importo}": "total {importo}",
   "Vedi tutte le registrazioni": "Vezi toate înregistrările",
+  "Ordina per questa colonna": "Sortează după această coloană",
+  "Listino €/m²": "Preț listă €/m²",
+  "Prezzo €/m²": "Preț €/m²",
+  "N. documento": "Nr. document",
+  "Competenza": "Perioada de competență",
+  "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Sortate după „{colonna}” · clic pe antet pentru a schimba",
+  "Clic sulla testa di una colonna per ordinare": "Clic pe antetul unei coloane pentru sortare",
 };
 export default dizionario;

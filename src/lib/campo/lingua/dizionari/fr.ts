@@ -71852,5 +71852,12 @@ const dizionario: Dizionario = {
   "Tutta l'operazione": "Toute l'opération",
   "totale {importo}": "total {importo}",
   "Vedi tutte le registrazioni": "Voir tous les enregistrements",
+  "Ordina per questa colonna": "Trier selon cette colonne",
+  "Listino €/m²": "Prix catalogue €/m²",
+  "Prezzo €/m²": "Prix €/m²",
+  "N. documento": "N° de document",
+  "Competenza": "Période de rattachement",
+  "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Triées par « {colonna} » · cliquez sur un en-tête pour changer",
+  "Clic sulla testa di una colonna per ordinare": "Cliquez sur un en-tête de colonne pour trier",
 };
 export default dizionario;

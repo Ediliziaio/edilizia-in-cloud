@@ -72161,5 +72161,12 @@ const dizionario: Dizionario = {
   "Tutta l'operazione": "I gjithë operacioni",
   "totale {importo}": "gjithsej {importo}",
   "Vedi tutte le registrazioni": "Shiko të gjitha regjistrimet",
+  "Ordina per questa colonna": "Rendit sipas kësaj kolone",
+  "Listino €/m²": "Çmimi i listës €/m²",
+  "Prezzo €/m²": "Çmimi €/m²",
+  "N. documento": "Nr. i dokumentit",
+  "Competenza": "Periudha e kompetencës",
+  "Ordinate per «{colonna}» · clic sulla testa per cambiare": "Renditur sipas «{colonna}» · kliko titullin për ta ndryshuar",
+  "Clic sulla testa di una colonna per ordinare": "Kliko titullin e një kolone për ta renditur",
 };
 export default dizionario;

@@ -16,7 +16,12 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { formatCurrency } from "@/lib/formatters";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useMovimentiOperazione, type VistaOperazione } from "@/hooks/useMovimentiOperazione";
+import { COSTI_ORDINABILI, useMovimentiOperazione, type CostoOperazioneRiga, type OrdineCosti, type VistaOperazione } from "@/hooks/useMovimentiOperazione";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
+import { leggiOrdinamento, prossimoOrdinamento, scriviOrdinamento, type Ordinamento } from "@/lib/tabelle/ordinamento";
 import { useEdificiPriorita } from "@/hooks/useDettagliPrioritaOperazione";
 import { useConsegneFasiOperazione } from "@/hooks/useMaterialiOperazione";
 import { DDTStatusBadge, DDT_STATO_META } from "@/components/ddt/DDTStatusBadge";
@@ -109,8 +114,19 @@ export function MovimentiOperazione({
   const pagine: PagineRegistro = {};
   for (const id of registri ?? []) pagine[id] = paginaRegistro(parametri.get(`mov-pagina-${id}`));
   if (categoria === "fasi" || categoria === "ordini" || categoria === "ddt" || categoria === "rapportini") pagine[categoria] = paginaPriorita;
+  // I costi si ordinano cliccando la testa della colonna, nel database: valgono tutte le pagine.
+  const ordinamentoCosti = leggiOrdinamento(parametri.get("ordina-costi"));
+  const ordineCosti = ordinamentoCosti && (COSTI_ORDINABILI as readonly string[]).includes(ordinamentoCosti.chiave)
+    ? { colonna: ordinamentoCosti.chiave as OrdineCosti["colonna"], crescente: ordinamentoCosti.crescente } : null;
   const { data, isLoading, isError, refetch } = useMovimentiOperazione(riepilogo, vista, commessaId, periodo, pagine, categoria,
-    attendeEdificio ? { nome: richiestoEdificio!, idCommesse: [] } : edificio);
+    attendeEdificio ? { nome: richiestoEdificio!, idCommesse: [] } : edificio, ordineCosti);
+  const ordinaCosti = (chiave: string) => {
+    const p = new URLSearchParams(parametri);
+    const prossimo = scriviOrdinamento(prossimoOrdinamento(ordinamentoCosti, chiave));
+    if (prossimo) p.set("ordina-costi", prossimo); else p.delete("ordina-costi");
+    p.delete("mov-pagina-costi");
+    setParametri(p, { replace: true });
+  };
   const serveFabbisogno = !!onApriMateriali && (vista === "cronoprogramma" || (daSeguire && (categoria === "tutte" || categoria === "materiali")));
   const forniture = useConsegneFasiOperazione(g.id, commessaId, edificio?.nome, serveFabbisogno && !attendeEdificio);
   const oggi = giornoLocale(new Date().toISOString());
@@ -241,7 +257,6 @@ export function MovimentiOperazione({
   // «Completata il» solo se qualche fase lo è (07/12/2026): una colonna di trattini toglieva
   // spazio ai nomi delle fasi, che venivano tagliati.
   const conCompletamento = data.fasi.some((f) => !!f.completata_il);
-  const conDataDocumento = (data.costi ?? []).some((x) => dataVera(x.documento_data));
   const quante = (n: number, una: string, tante: string) => t(n === 1 ? una : tante, { n: n.toLocaleString(intlCampo()) });
   const colonnaEdificio = edificioPerCommessa.size > 0 && <Th className="w-28">{t("Edificio")}</Th>;
   const cellaEdificio = (id: string) => edificioPerCommessa.size > 0 && <Td>{edificioPerCommessa.get(id) ?? "—"}</Td>;
@@ -516,50 +531,144 @@ export function MovimentiOperazione({
       )}
 
       {v === "fatture" && data.costi && (
-        <Riquadro
-          icona={ReceiptText}
-          titolo={t("Costi e fatture dei fornitori")}
+        <CostiOperazione
+          costi={data.costi}
+          fornitore={fornitore}
+          commessa={piuCommesse ? (id) => <Commessa id={id} /> : null}
           strumenti={strumenti}
-          // Il totale (07/12/2026), solo quando l'elenco è tutto in questa pagina: con altre pagine
-          // sarebbe la somma di una parte spacciata per il tutto.
           sintesi={[
             quante(data.costi.length, "{n} costo registrato", "{n} costi registrati"),
+            // Il totale (07/12/2026), solo quando l'elenco è tutto in questa pagina: con altre pagine
+            // sarebbe la somma di una parte spacciata per il tutto.
             impagina("costi").pagina === 1 && !impagina("costi").altre && data.costi.some((x) => x.amount != null)
               ? t("totale {importo}", { importo: formatCurrency(data.costi.reduce((somma, x) => somma + (Number(x.amount) || 0), 0)) })
               : null,
           ].filter(Boolean).join(" · ")}
-          vuoto={t("Nessun costo sull'operazione.")}
-          righe={data.costi.length}
           paginazione={impagina("costi")} onCambiaPagina={cambiaPagina}
-        >
-          <thead>
-            <tr>{conDataDocumento && <Th>{t("Data")}</Th>}{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Fornitore")}</Th><Th>{t("Descrizione")}</Th><Th className="text-right">{t("Importo")}</Th><Th>{t("Pagamento")}</Th></tr>
-          </thead>
-          <tbody>
-            {data.costi.map((x) => (
-              <tr key={x.id} className="border-t">
-                {conDataDocumento && <Td className="whitespace-nowrap">{dataVera(x.documento_data) ? dataBreve(x.documento_data) : "—"}</Td>}
-                {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
-                <Td>{fornitore(x.supplier_id)}</Td>
-                <Td className="max-w-[20rem] truncate" title={x.name ?? undefined}>{senzaFornitore(x.name, fornitore(x.supplier_id)) || "—"}</Td>
-                <Td className="whitespace-nowrap text-right tabular-nums">{x.amount != null ? formatCurrency(x.amount) : "—"}</Td>
-                <Td className={cn("whitespace-nowrap", !x.is_paid && "text-amber-700",
-                  !x.is_paid && !ignoto(x.due_date) && x.due_date && x.due_date < oggi && "font-medium text-destructive")}>
-                  {x.is_paid
-                    ? (dataVera(x.paid_date) ? t("Pagato il {data}", { data: dataBreve(x.paid_date) }) : t("Pagato"))
-                    : ignoto(x.due_date)
-                      ? t("Scadenza da indicare")
-                      : x.due_date
-                        // Una scadenza passata non è «Scade il» (07/12/2026): DR ENGILAB, 4.300 €, scaduta il 09/11.
-                        ? x.due_date < oggi ? t("Scaduta il {data}", { data: dataBreve(x.due_date) }) : t("Scade il {data}", { data: dataBreve(x.due_date) })
-                        : t("Da pagare")}
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Riquadro>
+          oggi={oggi}
+          ordinamento={ordinamentoCosti}
+          onOrdina={ordinaCosti}
+        />
       )}
     </>
+  );
+}
+
+type ColonnaCosto = ColonnaTabella & { destra?: boolean; ordinabile?: boolean };
+
+/**
+ * I costi e le fatture dei fornitori, con le colonne scelte da chi guarda (07/12/2026): oltre
+ * a data, fornitore, descrizione, importo e pagamento ci sono numero del documento, categoria,
+ * IVA, scadenza, modo di pagamento, competenza, note e allegato. Quelle vuote su tutte le righe
+ * partono spente; un clic sulla testa ordina tutte le pagine.
+ */
+function CostiOperazione({
+  costi, fornitore, commessa, strumenti, sintesi, paginazione, onCambiaPagina, oggi, ordinamento, onOrdina,
+}: {
+  costi: CostoOperazioneRiga[];
+  fornitore: (id: string | null) => string;
+  /** Null se le righe vengono tutte dalla stessa commessa: la colonna non serve. */
+  commessa: ((id: string) => React.ReactNode) | null;
+  strumenti: React.ReactNode;
+  sintesi: string;
+  paginazione: { id: RegistroOperazione; pagina: number; altre: boolean };
+  onCambiaPagina: (id: RegistroOperazione, pagina: number) => void;
+  oggi: string;
+  ordinamento: Ordinamento | null;
+  onOrdina: (chiave: string) => void;
+}) {
+  const t = useT();
+  const conCommessa = !!commessa;
+  const def = useMemo<ColonnaCosto[]>(() => {
+    const vuota = (f: (x: CostoOperazioneRiga) => unknown) => !costi.some((x) => { const v = f(x); return v !== null && v !== undefined && v !== ""; });
+    const colonne: (ColonnaCosto | false)[] = [
+      { chiave: "documento_data", etichetta: "Data", ordinabile: true, spentaDiSerie: !costi.some((x) => dataVera(x.documento_data)) },
+      conCommessa && { chiave: "commessa", etichetta: "Commessa" },
+      { chiave: "fornitore", etichetta: "Fornitore", fissa: true },
+      { chiave: "documento_riferimento", etichetta: "N. documento", ordinabile: true, spentaDiSerie: vuota((x) => x.documento_riferimento) },
+      { chiave: "name", etichetta: "Descrizione", ordinabile: true },
+      { chiave: "category", etichetta: "Categoria", ordinabile: true, spentaDiSerie: vuota((x) => x.category) },
+      { chiave: "cost_type", etichetta: "Tipo di costo", spentaDiSerie: true },
+      { chiave: "vat_rate", etichetta: "IVA", destra: true, spentaDiSerie: true },
+      { chiave: "amount", etichetta: "Importo", destra: true, ordinabile: true, fissa: true },
+      { chiave: "paid_date", etichetta: "Pagamento", ordinabile: true },
+      { chiave: "due_date", etichetta: "Scadenza", ordinabile: true, spentaDiSerie: true },
+      { chiave: "payment_method", etichetta: "Modo di pagamento", spentaDiSerie: true },
+      { chiave: "mese_competenza", etichetta: "Competenza", spentaDiSerie: true },
+      { chiave: "notes", etichetta: "Note", spentaDiSerie: true },
+      { chiave: "allegato_nome", etichetta: "Allegato", spentaDiSerie: true },
+    ];
+    return colonne.filter((c): c is ColonnaCosto => !!c);
+  }, [costi, conCommessa]);
+  const colonne = useColonneTabella("costi_operazione", def);
+  const visibili = colonne.colonne as ColonnaCosto[];
+
+  const cella = (c: ColonnaCosto, x: CostoOperazioneRiga): React.ReactNode => {
+    const nomeFornitore = fornitore(x.supplier_id);
+    switch (c.chiave) {
+      case "documento_data": return dataVera(x.documento_data) ? dataBreve(x.documento_data) : "—";
+      case "commessa": return commessa?.(x.order_id);
+      case "fornitore": return <span className="block max-w-[16rem] truncate" title={nomeFornitore}>{nomeFornitore}</span>;
+      case "documento_riferimento": return x.documento_riferimento || "—";
+      case "name": {
+        const testo = senzaFornitore(x.name, nomeFornitore) || "—";
+        return <span className="block max-w-[20rem] truncate" title={x.name ?? undefined}>{testo}</span>;
+      }
+      case "category": return parola(x.category ?? null);
+      case "cost_type": return parola(x.cost_type ?? null);
+      case "vat_rate": return x.vat_rate != null ? `${x.vat_rate}%` : "—";
+      case "amount": return <span className="font-medium">{x.amount != null ? formatCurrency(x.amount) : "—"}</span>;
+      case "paid_date":
+        return (
+          <span className={cn(!x.is_paid && "text-amber-700",
+            !x.is_paid && !ignoto(x.due_date) && x.due_date && x.due_date < oggi && "font-medium text-destructive")}>
+            {x.is_paid
+              ? (dataVera(x.paid_date) ? t("Pagato il {data}", { data: dataBreve(x.paid_date) }) : t("Pagato"))
+              : ignoto(x.due_date)
+                ? t("Scadenza da indicare")
+                : x.due_date
+                  // Una scadenza passata non è «Scade il» (07/12/2026): DR ENGILAB, 4.300 €, scaduta il 09/11.
+                  ? x.due_date < oggi ? t("Scaduta il {data}", { data: dataBreve(x.due_date) }) : t("Scade il {data}", { data: dataBreve(x.due_date) })
+                  : t("Da pagare")}
+          </span>
+        );
+      case "due_date": return dataVera(x.due_date) ? dataBreve(x.due_date) : "—";
+      case "payment_method": return parola(x.payment_method ?? null);
+      case "mese_competenza": return x.mese_competenza ? x.mese_competenza.slice(0, 7).split("-").reverse().join("/") : "—";
+      case "notes": return <span className="block max-w-[16rem] truncate" title={x.notes ?? undefined}>{x.notes || "—"}</span>;
+      case "allegato_nome": return <span className="block max-w-[12rem] truncate" title={x.allegato_nome ?? undefined}>{x.allegato_nome || "—"}</span>;
+      default: return null;
+    }
+  };
+
+  return (
+    <Riquadro
+      icona={ReceiptText}
+      titolo={t("Costi e fatture dei fornitori")}
+      strumenti={<>{strumenti}<SceltaColonne colonne={colonne} /></>}
+      sintesi={sintesi}
+      vuoto={t("Nessun costo sull'operazione.")}
+      righe={costi.length}
+      paginazione={paginazione} onCambiaPagina={onCambiaPagina}
+    >
+      <thead>
+        <tr>
+          {visibili.map((c) => (
+            <TestaOrdinabile key={c.chiave} chiave={c.chiave} etichetta={t(c.etichetta)} destra={c.destra}
+              ordinamento={ordinamento} onOrdina={c.ordinabile ? onOrdina : undefined} className="whitespace-nowrap" />
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {costi.map((x) => (
+          <tr key={x.id} className="border-t">
+            {visibili.map((c) => (
+              <Td key={c.chiave} className={cn("whitespace-nowrap", c.destra && "text-right tabular-nums")}>{cella(c, x)}</Td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </Riquadro>
   );
 }
 
