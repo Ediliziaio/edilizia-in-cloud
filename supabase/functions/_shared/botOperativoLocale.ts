@@ -20,6 +20,7 @@ import {
   opzioniValide,
   rispostaAOpzioni,
   tipoMessaggioLocale,
+  tipoMimeBase,
 } from "./botLocaleTesto.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -31,7 +32,8 @@ export type ChiamaGateway = (path: string, init: RequestInit) => Promise<Rispost
 const DURATA_LINK_SECONDI = 60 * 60 * 24 * 30;
 const ESTENSIONI: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf",
-  "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "video/mp4": "mp4",
+  "audio/ogg": "ogg", "audio/opus": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac",
+  "audio/webm": "webm", "audio/wav": "wav", "video/mp4": "mp4",
 };
 
 async function dati<T = any>(q: PromiseLike<{ data: T; error: any }>): Promise<T> {
@@ -94,7 +96,7 @@ export async function inoltraAlBotOperativo(
   const metadata: Record<string, unknown> = {
     canale: "openwa",
     openwa_session_id: session.id,
-    ...(input.mediaType ? { mime_type: input.mediaType } : {}),
+    ...(input.mediaType ? { mime_type: tipoMimeBase(input.mediaType) } : {}),
   };
 
   // Risposta scritta a pulsanti/liste mandati dal bot: torna come tocco del pulsante.
@@ -120,7 +122,9 @@ export async function inoltraAlBotOperativo(
   if (input.mediaPath) {
     const scaricato = await admin.storage.from("company-openwa-media").download(input.mediaPath);
     if (scaricato.error || !scaricato.data) throw new Error("allegato_locale_non_leggibile");
-    const tipo = String(input.mediaType ?? "application/octet-stream");
+    // WhatsApp manda i vocali come «audio/ogg; codecs=opus»: senza togliere i
+    // parametri il file diventava .bin e la trascrizione lo rifiutava (07/12/2026).
+    const tipo = tipoMimeBase(input.mediaType);
     const adesso = new Date();
     const mese = `${adesso.getUTCFullYear()}-${String(adesso.getUTCMonth() + 1).padStart(2, "0")}`;
     mediaStoragePath = `${session.company_id}/${mese}/${id}.${ESTENSIONI[tipo] ?? "bin"}`;

@@ -300,7 +300,7 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
           ),
         ].map((b) => b.toString(16).padStart(2, "0")).join("");
         mediaPath = `${session.company_id}/${session.id}/${digest}.${
-          extensions[mediaType] ?? "bin"
+          extensions[mediaType.split(";")[0].trim().toLowerCase()] ?? "bin"
         }`;
         const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
         const { error } = await admin.storage.from("company-openwa-media")

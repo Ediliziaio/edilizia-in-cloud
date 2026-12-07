@@ -7,6 +7,7 @@ import {
   rispostaAOpzioni,
   testoDaInterattivo,
   tipoMessaggioLocale,
+  tipoMimeBase,
 } from "../../../supabase/functions/_shared/botLocaleTesto";
 import {
   inoltraAlBotOperativo,
@@ -80,7 +81,7 @@ function fintoDb(tabelle: Record<string, Riga[]>, opzioni: { soppresso?: boolean
     storage: {
       from: (bucket: string) => ({
         download: async (p: string): Promise<{ data: Blob | null; error: unknown }> =>
-          bucket === "company-openwa-media" && p === "foto.jpg"
+          bucket === "company-openwa-media" && (p === "foto.jpg" || p === "vocale.bin")
             ? { data: new Blob([new Uint8Array([1, 2, 3])], { type: "image/jpeg" }), error: null }
             : { data: null, error: { message: "manca" } },
         upload: async (p: string, b: Uint8Array): Promise<{ error: unknown }> => ((caricati[`${bucket}/${p}`] = b), { error: null }),
@@ -174,6 +175,23 @@ describe("entrata: dal numero Locale al bot", () => {
     expect(riga.media_url).toBe(`https://firmato/${riga.media_storage_path}`);
     expect(db.caricati[`whatsapp-media/${riga.media_storage_path}`]).toEqual(new Uint8Array([1, 2, 3]));
     expect(avvia).toHaveBeenCalledWith(riga.id);
+  });
+  it("un vocale «audio/ogg; codecs=opus» diventa un .ogg che la trascrizione riconosce", async () => {
+    const db = fintoDb({ ai_whatsapp_numbers: [gemello()], whatsapp_messages: [] });
+    await inoltraAlBotOperativo(db.admin, {
+      session: sessione, phone: "393483467567", providerId: "true_vocale", text: "",
+      mediaPath: "vocale.bin", mediaType: "audio/ogg; codecs=opus",
+    }, vi.fn());
+    const [riga] = db.tabelle.whatsapp_messages;
+    expect(riga.message_type).toBe("audio");
+    expect(riga.media_storage_path).toMatch(/\.ogg$/);
+    expect(riga.metadata.mime_type).toBe("audio/ogg");
+  });
+  it("tipo del file senza parametri", () => {
+    expect(tipoMimeBase("audio/ogg; codecs=opus")).toBe("audio/ogg");
+    expect(tipoMimeBase("IMAGE/JPEG")).toBe("image/jpeg");
+    expect(tipoMimeBase(null)).toBe("application/octet-stream");
+    expect(tipoMimeBase("niente")).toBe("application/octet-stream");
   });
   it("lo stesso messaggio due volte entra una volta sola", async () => {
     const db = fintoDb({ ai_whatsapp_numbers: [gemello()], whatsapp_messages: [] });
