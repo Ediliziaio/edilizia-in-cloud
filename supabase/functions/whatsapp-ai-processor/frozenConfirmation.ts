@@ -342,7 +342,12 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     try {
       const data = giornoRapportinoWhatsapp(typeof args.data_lavoro === "string" ? args.data_lavoro : undefined, ricevuto, /^ieri\b/i.test(ctx.transcript ?? ""));
       args.data_lavoro = data;
-      if (args.order_id) {
+      // Cantiere dove non è ancora in squadra: i permessi si verificano al Sì, dopo l'aggiunta
+      // (crea_rapportino li ricontrolla). Le ore degli altri non si possono ancora verificare.
+      if (autoassegna && persone?.length) {
+        throw new Error("Non sei in squadra su questo cantiere: posso registrare solo le tue ore. Quelle degli altri le aggiunge l’ufficio o il capocantiere.");
+      }
+      if (args.order_id && !autoassegna) {
         const verificate = await verificaContestoRapportino(ctx, String(args.order_id), data, persone);
         if (verificate.presenze?.length) {
           anteprimaPersone = verificate.presenze.map((p, i) => ({ nome: verificate.nomiPerRiepilogo?.[i] ?? p.nome, ore: p.ore }));
