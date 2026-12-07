@@ -72179,5 +72179,7 @@ const dizionario: Dizionario = {
   "Completa i dati per fatturare": "Completează datele de facturare",
   "scorri →": "derulează →",
   "Tutta l'operazione": "Toată operațiunea",
+  "totale {importo}": "total {importo}",
+  "Vedi tutte le registrazioni": "Vezi toate înregistrările",
 };
 export default dizionario;

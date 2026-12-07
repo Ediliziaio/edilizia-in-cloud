@@ -71851,5 +71851,7 @@ const dizionario: Dizionario = {
   "Completa i dati per fatturare": "Rechnungsdaten vervollständigen",
   "scorri →": "scrollen →",
   "Tutta l'operazione": "Gesamtes Vorhaben",
+  "totale {importo}": "Summe {importo}",
+  "Vedi tutte le registrazioni": "Alle Buchungen ansehen",
 };
 export default dizionario;

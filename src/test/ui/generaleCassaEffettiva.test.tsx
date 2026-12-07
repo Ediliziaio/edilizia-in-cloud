@@ -61,8 +61,9 @@ it("distingue 183 € pagati dai 500 € delle fonti e apre investitori e pagame
     />,
   );
   const kpi = screen.getByLabelText("Cassa registrata dell’intera operazione");
-  expect(kpi).toHaveTextContent("183,00");
-  expect(kpi).not.toHaveTextContent("500,00");
+  // Riquadri senza centesimi, come il resto della pagina (07/12/2026); la tabella li tiene.
+  expect(kpi).toHaveTextContent("183 €");
+  expect(kpi).not.toHaveTextContent("500");
   expect(
     screen.getByRole("table", { name: "Movimenti di cassa per mese" }),
   ).toHaveTextContent("-183,00");
@@ -89,7 +90,9 @@ it("non mostra un fabbisogno residuo certo se una scadenza manca", () => {
       }
     />,
   );
-  expect(screen.getByText("Da completare")).toBeVisible();
+  // Niente cifra (07/12/2026): un trattino, e la nota dice cosa manca.
+  expect(screen.getByText("mancano date dei movimenti")).toBeVisible();
+  expect(screen.queryByText("Da completare")).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(
     "1 movimento non ha la data",
   );

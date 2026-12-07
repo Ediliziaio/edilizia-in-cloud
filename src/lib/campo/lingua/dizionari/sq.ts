@@ -72159,5 +72159,7 @@ const dizionario: Dizionario = {
   "Completa i dati per fatturare": "Plotëso të dhënat e faturimit",
   "scorri →": "lëviz →",
   "Tutta l'operazione": "I gjithë operacioni",
+  "totale {importo}": "gjithsej {importo}",
+  "Vedi tutte le registrazioni": "Shiko të gjitha regjistrimet",
 };
 export default dizionario;

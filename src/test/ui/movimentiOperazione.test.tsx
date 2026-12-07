@@ -160,7 +160,7 @@ describe("tutta l'operazione nel cantiere", () => {
 
   it("costi: totale, non pagati, e il pagamento ignoto (9999) non diventa né una data né una scadenza", () => {
     disegna("fatture");
-    expect(screen.getByText("2 costi registrati")).toBeInTheDocument();
+    expect(screen.getByText(/^2 costi registrati · totale /)).toBeInTheDocument();
     expect(screen.getByText("Pagato il 10/11/2026")).toBeInTheDocument();
     expect(screen.getByText("Scadenza da indicare")).toBeInTheDocument();
     expect(screen.queryByText(/9999/)).toBeNull();

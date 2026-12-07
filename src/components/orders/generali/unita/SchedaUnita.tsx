@@ -244,7 +244,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
       )}
 
       {garanzie && (telefono ? (
-        <details className="rounded-md border border-amber-300 bg-amber-50 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <details className="generale-freccia-apribile rounded-md border border-amber-300 bg-amber-50 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
           <summary className="cursor-pointer px-3 py-2.5 font-medium">
             {t(garanzie.sigle.length === 1 ? "Garanzie pre-rogito · {n} unità interessata" : "Garanzie pre-rogito · {n} unità interessate", { n: garanzie.sigle.length })}
           </summary>

@@ -98,7 +98,8 @@ describe("Gestione dell'intera operazione", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("Costi dell'intera commessa")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: /400/ }));
+    // Tutto sulla generale: niente totale ripetuto, il collegamento apre le registrazioni (07/12/2026).
+    fireEvent.click(screen.getByRole("button", { name: "Vedi tutte le registrazioni" }));
     expect(apri.mock.calls[0][1][0].orderId).toBe("operazione-globale");
     expect(screen.getByRole("table", { name: "Costi registrati per voce del piano" })).toBeVisible();
     expect(screen.queryByRole("columnheader", { name: "Margine pieno" })).not.toBeInTheDocument();

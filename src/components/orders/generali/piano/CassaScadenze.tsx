@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IndicatoreScheda } from "../design/ElementiScheda";
 import { formatCurrency } from "@/lib/formatters";
-import { nomeMese } from "./formato";
+import { euro, nomeMese } from "./formato";
 import { dayKey } from "@/lib/finance/forecastLedger";
 import "./cassa-andamento.css";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -124,13 +124,13 @@ export function CassaScadenze({
       >
         <IndicatoreScheda
           titolo={t("Incassato")}
-          valore={formatCurrency(somma("incassato"))}
+          valore={euro(somma("incassato"))}
           tono="verde"
           nota={t("soldi entrati")}
         />
         <IndicatoreScheda
           titolo={t("Pagato")}
-          valore={formatCurrency(somma("pagato"))}
+          valore={euro(somma("pagato"))}
           tono="ambra"
           nota={q.pagateSenzaMovimento > 0
             ? t(q.pagateSenzaMovimento === 1 ? "soldi usciti; 1 fattura segnata pagata non ha il movimento in prima nota" : "soldi usciti; {n} fatture segnate pagate non hanno il movimento in prima nota", { n: q.pagateSenzaMovimento })
@@ -138,15 +138,15 @@ export function CassaScadenze({
         />
         <IndicatoreScheda
           titolo={t("Saldo")}
-          valore={formatCurrency(somma("incassato") - somma("pagato"))}
+          valore={euro(somma("incassato") - somma("pagato"))}
           tono={somma("incassato") < somma("pagato") ? "rosso" : "blu"}
           nota={t("incassato meno pagato")}
         />
         <IndicatoreScheda
           titolo={t("Da pagare alle scadenze")}
-          valore={
-            incompleta ? t("Da completare") : formatCurrency(c.fabbisogno / 100)
-          }
+          // Senza le date il numero non c'è (07/12/2026): un trattino, e la nota dice perché. Prima
+          // «Da completare» stava in grande al posto dell'importo. Senza centesimi, come il resto.
+          valore={incompleta ? "—" : euro(c.fabbisogno / 100)}
           nota={incompleta ? t("mancano date dei movimenti") : t("pagamenti già fissati e non ancora fatti")}
         />
       </div>
@@ -392,7 +392,7 @@ export function CassaScadenze({
             <strong>{formatCurrency(somma("oneriFinanziari"))}</strong>
           </div>
         </div>
-        <details className="generale-cash-funding-detail">
+        <details className="generale-cash-funding-detail generale-freccia-apribile">
           <summary>{t("Calendario delle fonti")}</summary>
           <div className="generale-cash-table">
             <table aria-label={t("Movimenti delle fonti per mese")}>

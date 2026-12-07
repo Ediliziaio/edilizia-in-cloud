@@ -71850,5 +71850,7 @@ const dizionario: Dizionario = {
   "Completa i dati per fatturare": "Compléter les données de facturation",
   "scorri →": "faire défiler →",
   "Tutta l'operazione": "Toute l'opération",
+  "totale {importo}": "total {importo}",
+  "Vedi tutte le registrazioni": "Voir tous les enregistrements",
 };
 export default dizionario;

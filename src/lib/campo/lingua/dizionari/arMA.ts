@@ -71849,5 +71849,7 @@ const dizionario: Dizionario = {
   "Completa i dati per fatturare": "كمّل المعلومات ديال الفاكتورة",
   "scorri →": "سحب ←",
   "Tutta l'operazione": "العملية كاملة",
+  "totale {importo}": "المجموع {importo}",
+  "Vedi tutte le registrazioni": "شوف جميع التسجيلات",
 };
 export default dizionario;

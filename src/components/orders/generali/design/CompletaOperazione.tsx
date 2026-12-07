@@ -56,7 +56,7 @@ export function CompletaOperazione({ passi, telefono, inLista = false }: {
         ))}
       </ul>
       {completati.length > 0 && (
-        <details className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">
+        <details className="generale-freccia-apribile border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">
           <summary className="w-fit cursor-pointer font-medium">{t(completati.length === 1 ? "1 passaggio completato" : "{n} passaggi completati", { n: completati.length })}</summary>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {completati.map(p => <li key={p.id} className="flex items-start gap-2">

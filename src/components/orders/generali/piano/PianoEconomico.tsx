@@ -405,7 +405,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               )}
               {/* Niente etichetta «bozza» (07/12/2026): il nome della versione lo dice già. */}
             </div>
-            <details className="generale-version-details">
+            <details className="generale-version-details generale-freccia-apribile">
               <summary>{tr("Dettagli e note della versione")}</summary>
               <div><p>{spiegazione}</p>{v.nota && <p className="mt-2">{tr("Nota: {nota}", { nota: v.nota })}</p>}</div>
             </details>

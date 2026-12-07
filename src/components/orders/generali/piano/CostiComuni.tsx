@@ -46,7 +46,8 @@ export function CostiComuni({ piano, riepilogo, onApriRighe }: {
             : <>
                 {righe.length > 0 ? (
                   <button type="button" className="text-sky-800 underline underline-offset-2 dark:text-sky-300" onClick={() => onApriRighe(t("Costi comuni · registrati sulla generale"), righe)}>
-                    {t("{importo} sull'operazione", { importo: euro(totale) })}
+                    {/* Tutto sulla generale (07/12/2026): «739.837 € sull'operazione» ripeteva il totale qui sopra. */}
+                    {costoUnita > 0.005 ? t("{importo} sull'operazione", { importo: euro(totale) }) : t("Vedi tutte le registrazioni")}
                   </button>
                 ) : t("{importo} sull'operazione", { importo: euro(0) })}
                 {costoUnita > 0.005 && <> · {t("{importo} sulle {tipo}", { importo: euro(costoUnita), tipo: t(def.figlia.tante).toLowerCase() })}</>}

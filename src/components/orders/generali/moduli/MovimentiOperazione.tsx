@@ -238,6 +238,9 @@ export function MovimentiOperazione({
   const fornitore = (id: string | null) => (id ? data.fornitori[id] || "—" : "—");
   // «Esecuzione» vuota su tutte le fasi: la colonna non serve (07/12/2026).
   const conEsecuzione = data.fasi.some((f) => f.esecuzione && ESECUZIONE_FASE[f.esecuzione]);
+  // «Completata il» solo se qualche fase lo è (07/12/2026): una colonna di trattini toglieva
+  // spazio ai nomi delle fasi, che venivano tagliati.
+  const conCompletamento = data.fasi.some((f) => !!f.completata_il);
   const conDataDocumento = (data.costi ?? []).some((x) => dataVera(x.documento_data));
   const quante = (n: number, una: string, tante: string) => t(n === 1 ? una : tante, { n: n.toLocaleString(intlCampo()) });
   const colonnaEdificio = edificioPerCommessa.size > 0 && <Th className="w-28">{t("Edificio")}</Th>;
@@ -393,7 +396,7 @@ export function MovimentiOperazione({
         righe={data.fasi.length} paginazione={impagina("fasi")} onCambiaPagina={cambiaPagina}>
         <thead><tr>
           <Th>{t("Fase")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}{colonnaEdificio}{conEsecuzione && <Th>{t("Esecuzione")}</Th>}
-          <Th>{t("Stato")}</Th><Th>{t("Avanzamento")}</Th><Th>{t("Dal")}</Th><Th>{t("Al")}</Th><Th>{t("Completata il")}</Th><Th><span className="sr-only">{t("Apri fase")}</span></Th>
+          <Th>{t("Stato")}</Th><Th>{t("Avanzamento")}</Th><Th>{t("Dal")}</Th><Th>{t("Al")}</Th>{conCompletamento && <Th>{t("Completata il")}</Th>}<Th><span className="sr-only">{t("Apri fase")}</span></Th>
         </tr></thead>
         <tbody>
           {data.fasi.map(fase => {
@@ -403,7 +406,7 @@ export function MovimentiOperazione({
             const dettaglio = `fase-operazione-${fase.id}`;
             return <Fragment key={fase.id}>
               <tr className={aperta ? "bg-muted/40" : undefined}>
-                <Td><button type="button" className="flex max-w-52 items-center gap-1.5 rounded text-left font-medium hover:text-primary"
+                <Td><button type="button" className="flex max-w-72 items-center gap-1.5 rounded text-left font-medium hover:text-primary"
                   title={fase.name} aria-expanded={aperta} aria-controls={aperta ? dettaglio : undefined}
                   onClick={() => setFaseEspansa(aperta ? null : fase.id)}>
                   <ChevronRight className={cn("size-3.5 shrink-0 text-primary", aperta && "rotate-90")} aria-hidden="true" />
@@ -425,7 +428,7 @@ export function MovimentiOperazione({
                 </div></Td>
                 <Td className="whitespace-nowrap">{dataBreve(fase.start_date)}</Td>
                 <Td className="whitespace-nowrap">{dataBreve(fase.end_date)}</Td>
-                <Td>{dataBreve(fase.completata_il)}</Td>
+                {conCompletamento && <Td>{dataBreve(fase.completata_il)}</Td>}
                 <Td><button type="button" className="inline-flex size-6 items-center justify-center rounded text-primary hover:bg-muted"
                   title={t("Apri scheda della fase")} aria-label={t("Apri {fase} · {commessa}", { fase: fase.name, commessa: commesse.get(fase.order_id)?.codice || t("Commessa") })}
                   onClick={() => onApri(fase.order_id, fase.id)}>
@@ -433,7 +436,7 @@ export function MovimentiOperazione({
                 </button></Td>
               </tr>
               {aperta && <tr id={dettaglio} className="bg-muted/25">
-                <td colSpan={(edificioPerCommessa.size > 0 ? 10 : 9) - (piuCommesse ? 0 : 1) - (conEsecuzione ? 0 : 1)}>
+                <td colSpan={(edificioPerCommessa.size > 0 ? 10 : 9) - (piuCommesse ? 0 : 1) - (conEsecuzione ? 0 : 1) - (conCompletamento ? 0 : 1)}>
                   <Suspense fallback={<Skeleton className="h-20 w-full" />}>
                     <DettaglioFaseOperazione fase={fase} vedeCosti={riepilogo.permessi.costi} vedeImporti={riepilogo.permessi.importi}
                       apri={() => onApri(fase.order_id, fase.id)} />
@@ -517,7 +520,14 @@ export function MovimentiOperazione({
           icona={ReceiptText}
           titolo={t("Costi e fatture dei fornitori")}
           strumenti={strumenti}
-          sintesi={`${quante(data.costi.length, "{n} costo registrato", "{n} costi registrati")}`}
+          // Il totale (07/12/2026), solo quando l'elenco è tutto in questa pagina: con altre pagine
+          // sarebbe la somma di una parte spacciata per il tutto.
+          sintesi={[
+            quante(data.costi.length, "{n} costo registrato", "{n} costi registrati"),
+            impagina("costi").pagina === 1 && !impagina("costi").altre && data.costi.some((x) => x.amount != null)
+              ? t("totale {importo}", { importo: formatCurrency(data.costi.reduce((somma, x) => somma + (Number(x.amount) || 0), 0)) })
+              : null,
+          ].filter(Boolean).join(" · ")}
           vuoto={t("Nessun costo sull'operazione.")}
           righe={data.costi.length}
           paginazione={impagina("costi")} onCambiaPagina={cambiaPagina}

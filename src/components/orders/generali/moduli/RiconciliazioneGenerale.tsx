@@ -207,7 +207,7 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
         soloProblemi={soloProblemi}
         onApriFattura={setFatturaAperta}
       />
-      {d.fattureConOrdine.length > 0 && <details className="rounded-lg border p-4">
+      {d.fattureConOrdine.length > 0 && <details className="generale-freccia-apribile rounded-lg border p-4">
         <summary className="cursor-pointer font-medium">
           {t(d.fattureConOrdine.length === 1 ? "Collega le righe delle fatture agli ordini (1 documento)" : "Collega le righe delle fatture agli ordini ({n} documenti)", { n: d.fattureConOrdine.length })}
         </summary>
