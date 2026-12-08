@@ -8,6 +8,7 @@
 import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
+import { cercaCommesseUfficio } from "../shared/cantieriAperti.ts";
 import { buildInteractivePayload } from "../../interactive.ts";
 import { percorsoCommessa } from "../../doveNellApp.ts";
 
@@ -45,22 +46,30 @@ async function puoVedereSquadre(ctx: ToolCtx): Promise<boolean> {
   return data.can_view_orders === true && (data.can_view_operai === true || data.can_view_employees === true || data.can_view_persone === true);
 }
 
+// Come cerca l'ufficio il resto del bot: cliente, descrizione, indirizzo, codice, anagrafica
+// (prova dal vivo: «Marchetti» con la sola ricerca per nome della commessa non si trovava).
 async function trovaCommessa(ctx: ToolCtx, query: string): Promise<{ id?: string; risposta?: ToolResult }> {
   const q = query.trim();
-  const { data: perCodice } = await ctx.supabase.from("orders").select("id")
-    .eq("company_id", ctx.company_id).is("deleted_at", null).ilike("order_code", q).limit(1);
-  if (perCodice?.[0]?.id) return { id: perCodice[0].id as string };
-  const { data } = await ctx.supabase.rpc("search_cantieri_by_trigram", { p_company_id: ctx.company_id, p_query: q, p_limit: 5 });
-  const ms = (data ?? []) as Array<{ id: string; name: string }>;
-  if (!ms.length) return { risposta: errResult("not_found", `Non trovo cantieri con «${q}».`) };
-  if (ms.length > 1) {
+  let trovate: Array<{ id: string; titolo: string }> = [];
+  try {
+    trovate = (await cercaCommesseUfficio(ctx, q)).map((o) => ({
+      id: o.id,
+      titolo: [o.client_name, o.order_code].filter(Boolean).join(" · ") || o.description || "Cantiere",
+    }));
+  } catch { /* si prova con la ricerca per somiglianza */ }
+  if (!trovate.length) {
+    const { data } = await ctx.supabase.rpc("search_cantieri_by_trigram", { p_company_id: ctx.company_id, p_query: q, p_limit: 5 });
+    trovate = ((data ?? []) as Array<{ id: string; name: string }>).map((m) => ({ id: m.id, titolo: m.name }));
+  }
+  if (!trovate.length) return { risposta: errResult("not_found", `Non trovo cantieri aperti con «${q}».`) };
+  if (trovate.length > 1) {
     return { risposta: okResult({ __interactive: buildInteractivePayload(
-      `Ho trovato ${ms.length} cantieri. Quale?`,
-      ms.slice(0, 10).map((m) => ({ id: `cantiere:${m.id}`, title: m.name })),
+      `Ho trovato ${trovate.length} cantieri. Quale?`,
+      trovate.slice(0, 10).map((m) => ({ id: `cantiere:${m.id}`, title: m.titolo.slice(0, 24) })),
       "Scegli il cantiere",
     ) }, "") };
   }
-  return { id: ms[0].id };
+  return { id: trovate[0].id };
 }
 
 export async function squadraCantiere(ctx: ToolCtx, args: { query?: string; order_id?: string; giorno?: string }): Promise<ToolResult> {

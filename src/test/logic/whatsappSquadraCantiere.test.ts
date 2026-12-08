@@ -45,6 +45,13 @@ describe("chi lavora sul cantiere", () => {
     expect(JSON.stringify(r)).not.toContain("Vecchio");
   });
 
+  it("trova il cantiere dal nome del cliente (prova dal vivo: «Marchetti»)", async () => {
+    db.rpcs.search_cantieri_by_trigram = () => [];
+    const r = await squadraCantiere(ctx, { query: "Marchetti" }) as { ok: boolean; data: Record<string, unknown> };
+    expect(r.ok).toBe(true);
+    expect(r.data.commessa).toBe("ORD-2026-037");
+  });
+
   it("se non c'è nessuno lo dice, senza parlare di permessi", async () => {
     const r = await squadraCantiere(ctx, { query: "ORD-2026-037" });
     expect(JSON.stringify(r)).toContain("Non risulta nessuno assegnato");
