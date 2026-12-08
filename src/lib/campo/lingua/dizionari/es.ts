@@ -71755,5 +71755,11 @@ const dizionario: Dizionario = {
   "Solo questa fattura": "Solo esta factura",
   "Usa questo conto come abituale. Lo storico resta invariato.": "Usar esta cuenta como habitual. El histórico no cambia.",
   "categoria storica": "categoría histórica",
+  "La consultazione degli articoli di magazzino non ti è consentita.": "No tienes permiso para consultar los artículos de almacén.",
+  "Non puoi eliminare articoli di magazzino.": "No puedes eliminar artículos de almacén.",
+  "Questa operazione sulla reputazione non ti è consentita.": "No tienes permiso para esta operación de reputación.",
+  "La consultazione della reputazione non ti è consentita.": "No tienes permiso para consultar la reputación.",
+  "Questa operazione sulla scontistica non ti è consentita.": "No tienes permiso para esta operación de descuentos.",
+  "La consultazione della scontistica non ti è consentita.": "No tienes permiso para consultar los descuentos.",
 };
 export default dizionario;

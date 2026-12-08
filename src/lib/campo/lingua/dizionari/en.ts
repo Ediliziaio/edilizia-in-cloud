@@ -71756,5 +71756,11 @@ const dizionario: Dizionario = {
   "Solo questa fattura": "Only this invoice",
   "Usa questo conto come abituale. Lo storico resta invariato.": "Use this as the usual account. Historical invoices remain unchanged.",
   "categoria storica": "historical category",
+  "La consultazione degli articoli di magazzino non ti è consentita.": "You are not allowed to view warehouse items.",
+  "Non puoi eliminare articoli di magazzino.": "You cannot delete warehouse items.",
+  "Questa operazione sulla reputazione non ti è consentita.": "You are not allowed to perform this reputation operation.",
+  "La consultazione della reputazione non ti è consentita.": "You are not allowed to view reputation.",
+  "Questa operazione sulla scontistica non ti è consentita.": "You are not allowed to perform this discount settings operation.",
+  "La consultazione della scontistica non ti è consentita.": "You are not allowed to view discount settings.",
 };
 export default dizionario;

@@ -71755,5 +71755,11 @@ const dizionario: Dizionario = {
   "Solo questa fattura": "Cette facture uniquement",
   "Usa questo conto come abituale. Lo storico resta invariato.": "Utiliser ce compte habituellement. Les factures précédentes restent inchangées.",
   "categoria storica": "catégorie historique",
+  "La consultazione degli articoli di magazzino non ti è consentita.": "La consultation des articles de stock ne t’est pas autorisée.",
+  "Non puoi eliminare articoli di magazzino.": "Tu ne peux pas supprimer d’articles de stock.",
+  "Questa operazione sulla reputazione non ti è consentita.": "Cette opération sur la réputation ne t’est pas autorisée.",
+  "La consultazione della reputazione non ti è consentita.": "La consultation de la réputation ne t’est pas autorisée.",
+  "Questa operazione sulla scontistica non ti è consentita.": "Cette opération sur les remises ne t’est pas autorisée.",
+  "La consultazione della scontistica non ti è consentita.": "La consultation des remises ne t’est pas autorisée.",
 };
 export default dizionario;

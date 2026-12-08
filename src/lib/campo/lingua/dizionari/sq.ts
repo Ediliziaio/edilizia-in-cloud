@@ -72064,5 +72064,11 @@ const dizionario: Dizionario = {
   "Solo questa fattura": "Vetëm kjo faturë",
   "Usa questo conto come abituale. Lo storico resta invariato.": "Përdor këtë llogari si të zakonshme. Historiku mbetet i pandryshuar.",
   "categoria storica": "kategori historike",
+  "La consultazione degli articoli di magazzino non ti è consentita.": "Nuk të lejohet të shohësh artikujt e magazinës.",
+  "Non puoi eliminare articoli di magazzino.": "Nuk mund të fshish artikuj magazine.",
+  "Questa operazione sulla reputazione non ti è consentita.": "Nuk të lejohet ky veprim për reputacionin.",
+  "La consultazione della reputazione non ti è consentita.": "Nuk të lejohet të shohësh reputacionin.",
+  "Questa operazione sulla scontistica non ti è consentita.": "Nuk të lejohet ky veprim për zbritjet.",
+  "La consultazione della scontistica non ti è consentita.": "Nuk të lejohet të shohësh zbritjet.",
 };
 export default dizionario;

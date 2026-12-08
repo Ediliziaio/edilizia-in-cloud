@@ -72084,5 +72084,11 @@ const dizionario: Dizionario = {
   "Solo questa fattura": "Doar această factură",
   "Usa questo conto come abituale. Lo storico resta invariato.": "Folosește acest cont ca obișnuit. Istoricul rămâne neschimbat.",
   "categoria storica": "categorie istorică",
+  "La consultazione degli articoli di magazzino non ti è consentita.": "Nu ai permisiunea să consulți articolele din depozit.",
+  "Non puoi eliminare articoli di magazzino.": "Nu poți șterge articole din depozit.",
+  "Questa operazione sulla reputazione non ti è consentita.": "Nu ai permisiunea pentru această operațiune de reputație.",
+  "La consultazione della reputazione non ti è consentita.": "Nu ai permisiunea să consulți reputația.",
+  "Questa operazione sulla scontistica non ti è consentita.": "Nu ai permisiunea pentru această operațiune pe reduceri.",
+  "La consultazione della scontistica non ti è consentita.": "Nu ai permisiunea să consulți reducerile.",
 };
 export default dizionario;

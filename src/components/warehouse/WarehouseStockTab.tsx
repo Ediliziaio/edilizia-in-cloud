@@ -11,6 +11,7 @@ import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMagazzinoAuthorization } from "@/hooks/useMagazzinoAuthorization";
+import { useArticoliMagazzinoAuthorization } from "@/hooks/useArticoliMagazzinoAuthorization";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { toast } from "sonner";
@@ -127,6 +128,10 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
   const magazzino = useMagazzinoAuthorization();
+  const articoli = useArticoliMagazzinoAuthorization();
+  // Scheda dell’articolo: il catalogo del Magazzino e, sopra, i «nega» degli Articoli.
+  const puoCreareArticoli = magazzino.catalogo && articoli.crea;
+  const puoEliminareArticoli = magazzino.catalogo && articoli.elimina;
   const readOnly = readOnlyProp || permissions.isLoading || !permissions.canEditWarehouse;
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   const assertWritable = () => { if (readOnly) throw new Error(t("Il magazzino è in sola lettura.")); };
@@ -284,6 +289,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const eliminaArticolo = useMutation({
     mutationFn: async (item: StockItem) => {
       assertWritable();
+      if (!puoEliminareArticoli) throw new Error(t("Non puoi eliminare articoli di magazzino."));
       if (daEliminare?.id !== item.id || !verificaEliminazione?.eliminabile || verificaInCorso) throw new Error(t("Verifica l’articolo prima di eliminarlo."));
       const { error } = await supabase
         .from("warehouse_stock")
@@ -878,11 +884,11 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
                 <DropdownMenuContent align="end" className="max-h-[75vh] w-64 overflow-y-auto">
                   {!readOnly && permissions.canEditOrders && <DropdownMenuItem className="2xl:hidden" onClick={() => setReservation({})}><CalendarClock className="mr-2 h-4 w-4" />{t("Prenota per una commessa")}</DropdownMenuItem>}
                   <DropdownMenuLabel>{t("Articoli e inventario")}</DropdownMenuLabel>
-                  {!readOnly && magazzino.catalogo && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
+                  {!readOnly && puoCreareArticoli && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
                   <DropdownMenuItem onClick={() => setQuickScanOpen(true)}><ScanLine className="mr-2 h-4 w-4" />{t("Cerca con QR / barcode")}</DropdownMenuItem>
                   {hasSerialized && <DropdownMenuItem onClick={() => setSerialsView({ mode: "all" })}><Barcode className="mr-2 h-4 w-4" />{t("Seriali azienda")}{serialCount > 0 ? ` (${serialCount})` : ""}</DropdownMenuItem>}
                   {!readOnly && <DropdownMenuItem onClick={() => setZonesDialogOpen(true)}><MapPin className="mr-2 h-4 w-4" />{t("Zone e planimetria")}</DropdownMenuItem>}
-                  {!readOnly && magazzino.catalogo && <DropdownMenuItem onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
+                  {!readOnly && puoCreareArticoli && <DropdownMenuItem onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
                   <DropdownMenuItem onClick={() => exportRows(false)} disabled={isLoading || isError || filtered.length === 0}><Download className="mr-2 h-4 w-4" />{t("Esporta elenco filtrato")}</DropdownMenuItem>
                   {!readOnly && showMovementActions && <DropdownMenuItem onClick={() => setOdaReceiveOpen(true)}><Package className="mr-2 h-4 w-4" />{t("Ricevi da ordine fornitore")}</DropdownMenuItem>}
                   {additionalMenuItems && <><DropdownMenuSeparator />{additionalMenuItems}</>}
@@ -963,7 +969,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
         ) : metricFilter === "incoming_7d" && arriviError ? null : filtered.length === 0 ? (
           <Card>
             <CardContent className="py-8 text-center text-muted-foreground">
-              {searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all" ? t("Nessun articolo corrisponde ai filtri.") : t("Nessun articolo in questo magazzino.")}
+              {searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all" ? t("Nessun articolo corrisponde ai filtri.") : !articoli.loading && !articoli.read ? t("La consultazione degli articoli di magazzino non ti è consentita.") : t("Nessun articolo in questo magazzino.")}
               {(searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all") && <Button variant="ghost" className="ml-2" onClick={() => { setSearchQueryWithReset(""); setSectionFilterWithReset("all"); setLottoFilterWithReset("all"); onMetricFilterChange?.("all"); }}>{t("Rimuovi filtri")}</Button>}
             </CardContent>
           </Card>
@@ -1016,8 +1022,8 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
                         optionalColumns={optionalColumns}
                         supplierName={getSupplierName(item.supplier_id)}
                         onToggleSelect={() => toggleSelect(item.id)}
-                        onEdit={() => { setEditingItem(item); setDialogOpen(true); }}
-                        onDelete={() => chiediEliminazione(item)}
+                        onEdit={puoCreareArticoli ? () => { setEditingItem(item); setDialogOpen(true); } : undefined}
+                        onDelete={puoEliminareArticoli ? () => chiediEliminazione(item) : undefined}
                         onCarico={() => { if (onRegisterArrival) onRegisterArrival(item); else { setCaricoItem(item); setCaricoOpen(true); } }}
                         onScarico={() => { setUscitaItem(item); setUscitaOpen(true); }}
                         onHistory={() => setHistoryItem(item)}
@@ -1046,8 +1052,8 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
                   isSelected={selectedIds.has(item.id)}
                   supplierName={getSupplierName(item.supplier_id)}
                   onToggleSelect={() => toggleSelect(item.id)}
-                  onEdit={() => { setEditingItem(item); setDialogOpen(true); }}
-                  onDelete={() => chiediEliminazione(item)}
+                  onEdit={puoCreareArticoli ? () => { setEditingItem(item); setDialogOpen(true); } : undefined}
+                  onDelete={puoEliminareArticoli ? () => chiediEliminazione(item) : undefined}
                   onCarico={() => { if (onRegisterArrival) onRegisterArrival(item); else { setCaricoItem(item); setCaricoOpen(true); } }}
                   onScarico={() => { setUscitaItem(item); setUscitaOpen(true); }}
                   onHistory={() => setHistoryItem(item)}
@@ -1309,7 +1315,7 @@ interface DraggableStockRowProps {
   supplierName: string;
   warehouseName?: string;
   onToggleSelect: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onCarico: () => void;
   onReserve?: () => void;
   onScarico: () => void;
@@ -1317,7 +1323,7 @@ interface DraggableStockRowProps {
   onTask: () => void;
   onAudit: () => void;
   onSerials: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   readOnly?: boolean;
   canViewCosts?: boolean;
   showWarehouse?: boolean;
@@ -1435,9 +1441,9 @@ const DraggableStockRow = memo(function DraggableStockRow({
                 <DropdownMenuItem onClick={onScarico} disabled={Number(item.quantity) <= 0}><ArrowDownCircle className="mr-2 h-4 w-4" />{t("Preleva articolo")}</DropdownMenuItem>
                 <DropdownMenuItem onClick={onAudit}><ClipboardCheck className="mr-2 h-4 w-4" />{t("Conta / rettifica inventario")}</DropdownMenuItem>
                 <DropdownMenuItem onClick={onTask}><CheckSquare className="mr-2 h-4 w-4" />{t("Crea attività")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />{t("Modifica articolo")}</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />{t("Elimina articolo")}</DropdownMenuItem>
+                {onEdit && <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />{t("Modifica articolo")}</DropdownMenuItem>}
+                {onDelete && <><DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />{t("Elimina articolo")}</DropdownMenuItem></>}
               </>}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -1460,7 +1466,7 @@ interface StockItemMobileCardProps {
   isSelected: boolean;
   supplierName: string;
   onToggleSelect: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onCarico: () => void;
   onReserve?: () => void;
   onScarico: () => void;
@@ -1468,7 +1474,7 @@ interface StockItemMobileCardProps {
   onTask: () => void;
   onAudit: () => void;
   onSerials: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   readOnly?: boolean;
   canViewCosts?: boolean;
 }
@@ -1539,10 +1545,10 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
                     {t("Scarico")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={onEdit}>
+                  {onEdit && <DropdownMenuItem onClick={onEdit}>
                     <Pencil className="h-4 w-4 mr-2" />
                     {t("Modifica")}
-                  </DropdownMenuItem>
+                  </DropdownMenuItem>}
                 </>
               )}
               <DropdownMenuItem onClick={onHistory}>
@@ -1567,11 +1573,11 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
                     <CheckSquare className="h-4 w-4 mr-2 text-primary" />
                     {t("Task")}
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
+                  {onDelete && <><DropdownMenuSeparator />
                   <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
                     <Trash2 className="h-4 w-4 mr-2" />
                     {t("Elimina")}
-                  </DropdownMenuItem>
+                  </DropdownMenuItem></>}
                 </>
               )}
             </DropdownMenuContent>

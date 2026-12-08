@@ -71754,5 +71754,11 @@ const dizionario: Dizionario = {
   "Solo questa fattura": "هذه الفاتورة فقط",
   "Usa questo conto come abituale. Lo storico resta invariato.": "استخدم هذا الحساب كحساب معتاد. الفواتير السابقة لا تتغير.",
   "categoria storica": "التصنيف السابق",
+  "La consultazione degli articoli di magazzino non ti è consentita.": "ما مسموحش ليك تشوف السلع ديال المخزن.",
+  "Non puoi eliminare articoli di magazzino.": "ما تقدرش تمسح السلع ديال المخزن.",
+  "Questa operazione sulla reputazione non ti è consentita.": "ما مسموحش ليك بهاد العملية على السمعة.",
+  "La consultazione della reputazione non ti è consentita.": "ما مسموحش ليك تشوف السمعة.",
+  "Questa operazione sulla scontistica non ti è consentita.": "ما مسموحش ليك بهاد العملية على التخفيضات.",
+  "La consultazione della scontistica non ti è consentita.": "ما مسموحش ليك تشوف التخفيضات.",
 };
 export default dizionario;
