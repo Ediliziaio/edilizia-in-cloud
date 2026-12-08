@@ -58,3 +58,77 @@ export function testoRiepilogoGiornata(input: DatiRiepilogoGiornata): string {
     r.note ? `Note:\n${r.note}` : null,
   ].filter(Boolean).join("\n")), !righe.length ? "Nessun intervento nella giornata." : null].filter(Boolean).join("\n\n");
 }
+
+/** Il link per il navigatore di un indirizzo (si apre anche da WhatsApp). */
+export function linkNavigatore(indirizzo: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(indirizzo)}`;
+}
+
+/**
+ * Il messaggio unico per il gruppo WhatsApp della squadra: un blocco per cantiere, con il grassetto
+ * di WhatsApp (*testo*) e poche icone per leggerlo al volo dal telefono.
+ */
+export function testoGruppoWhatsApp(input: DatiRiepilogoGiornata): string {
+  const righe = righeRiepilogoGiornata(input);
+  const titolo = pulisci(input.titolo) || input.giornata.giorno;
+  const blocchi = righe.map((r, n) => {
+    const capo = r.persone.find((p) => p.endsWith(" (capocantiere)"))?.replace(" (capocantiere)", "");
+    const altri = r.persone.filter((p) => !p.endsWith(" (capocantiere)"));
+    return [
+      `*${n + 1}. ${r.titolo}*${r.codice ? ` (${r.codice})` : ""}`,
+      `🕖 ${r.orario}`,
+      r.indirizzo ? `📍 ${r.indirizzo}\n${linkNavigatore(r.indirizzo)}` : "📍 Indirizzo da completare",
+      capo ? `👷 Capo: *${capo}*${altri.length ? ` · con ${altri.join(", ")}` : ""}` : `👷 ${r.persone.join(", ") || "Da assegnare"}`,
+      r.esterni.length ? `🤝 ${r.esterni.join(", ")}` : null,
+      r.mezzi.length ? `🚚 ${r.mezzi.join(", ")}` : null,
+      r.coseDaFare.length ? `🔨 Da fare: ${r.coseDaFare.join(" · ")}` : null,
+      r.note ? `📝 ${r.note}` : null,
+    ].filter(Boolean).join("\n");
+  });
+  return [`*📋 Programma di ${titolo}*`, pulisci(input.avvisoFonti) || null, ...blocchi, !righe.length ? "Nessun intervento in programma." : null, "Per dubbi chiamate l'ufficio."]
+    .filter(Boolean).join("\n\n");
+}
+
+export interface MessaggioCaposquadra {
+  personaId: string;
+  nome: string;
+  telefono: string | null;
+  cantieri: number;
+  testo: string;
+}
+
+/**
+ * Un messaggio per ogni caposquadra: i suoi cantieri, chi ha con sé, mezzi, cose da fare e note.
+ * Gli interventi senza capo restano fuori: li elenca `senzaCaposquadra`.
+ */
+export function messaggiCapisquadra(input: DatiRiepilogoGiornata): MessaggioCaposquadra[] {
+  const perCapo = new Map<string, Intervento[]>();
+  for (const i of ordina(input.giornata.interventi)) if (i.capoId) perCapo.set(i.capoId, [...(perCapo.get(i.capoId) ?? []), i]);
+  const titolo = pulisci(input.titolo) || input.giornata.giorno;
+  return [...perCapo.entries()].map(([id, lista]) => {
+    const p = input.personaDi.get(id);
+    const nome = p ? pulisci(p.nome) : "capo";
+    const righe = righeRiepilogoGiornata({ ...input, giornata: { ...input.giornata, interventi: lista } });
+    const testo = [
+      `Ciao ${nome}, ecco il programma di *${titolo}*.`,
+      ...righe.map((r) => {
+        const squadra = r.persone.filter((x) => !x.endsWith(" (capocantiere)"));
+        return [
+          `*${r.titolo}*${r.codice ? ` (${r.codice})` : ""} · ${r.orario}`,
+          r.indirizzo ? `📍 ${r.indirizzo}\n${linkNavigatore(r.indirizzo)}` : null,
+          `👷 Con te: ${squadra.join(", ") || "nessun altro"}`,
+          r.esterni.length ? `🤝 ${r.esterni.join(", ")}` : null,
+          r.mezzi.length ? `🚚 ${r.mezzi.join(", ")}` : null,
+          r.coseDaFare.length ? `🔨 Da fare: ${r.coseDaFare.join(" · ")}` : null,
+          r.note ? `📝 ${r.note}` : null,
+        ].filter(Boolean).join("\n");
+      }),
+      "Sei tu il capo: a fine giornata manda il rapportino. Grazie!",
+    ].join("\n\n");
+    return { personaId: id, nome: p ? pulisci(`${p.nome} ${p.cognome}`) : "Capo", telefono: p?.telefono ?? null, cantieri: lista.length, testo };
+  });
+}
+
+export function senzaCaposquadra(giornata: Giornata): Intervento[] {
+  return ordina(giornata.interventi).filter((i) => !i.capoId && i.persone.length > 0);
+}

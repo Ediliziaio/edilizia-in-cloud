@@ -200,7 +200,7 @@ describe("Riepilogo autorizzato della giornata",()=>{
  });
  it("prepara i messaggi individuali senza link WhatsApp o invii",()=>{
   mocks.people=[{id:"p",nome:"Luca",cognome:"Test",telefono:"390000000000",haApp:true,colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];mocks.nativeRows=[{...intervention(),persone:["p"],note:"Nota del programma"}];
-  render(<Shell/>);apri();fireEvent.click(screen.getByRole("button",{name:"Prepara messaggi"}));
+  render(<Shell/>);apri();fireEvent.click(screen.getByRole("button",{name:"Un messaggio a ciascuno"}));
   const dialog=screen.getByRole("dialog",{name:"Il programma da mandare"});expect(dialog).toHaveTextContent("Nota del programma");expect(within(dialog).queryByRole("link",{name:"WhatsApp"})).toBeNull();
   expect(mocks.rpc).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
  });

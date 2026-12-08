@@ -978,7 +978,7 @@ export default function ProgrammazioneGiornata() {
       )}
       {giornata && (
         <>
-          {richiestaCondivisione && giornataCondivisione && !fontiInCaricamento && <FoglioStampa giornata={giornataCondivisione} titolo={etichettaGiorno(giorno)} personaDi={risorseCondivisione.personaDi} mezzoDi={risorseCondivisione.mezzoDi} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} />}
+          {richiestaCondivisione && giornataCondivisione && !fontiInCaricamento && <FoglioStampa azienda={(auth.effectiveCompany as { name?: string | null } | null)?.name ?? ""} giornata={giornataCondivisione} titolo={etichettaGiorno(giorno)} personaDi={risorseCondivisione.personaDi} mezzoDi={risorseCondivisione.mezzoDi} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} />}
           {riempi && (
             <RiempiBuchi aperto onChiudi={() => setRiempi(null)} suggerimenti={riempi} giornata={giornata} personaDi={personaDi}
               onApplica={(sc) => {

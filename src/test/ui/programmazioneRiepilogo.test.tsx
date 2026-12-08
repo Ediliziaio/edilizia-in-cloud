@@ -43,13 +43,13 @@ it("scarica un file locale e libera l'URL temporanea senza navigare verso provid
 it("prepara stampa e messaggi tramite i percorsi esistenti senza invio automatico", () => {
   const stampa = vi.fn(), messaggi = vi.fn();
   render(<RiepilogoGiornata {...dati} aperto onChiudi={vi.fn()} onStampa={stampa} onMessaggi={messaggi} />);
-  fireEvent.click(screen.getByRole("button", { name: "Stampa / PDF" })); fireEvent.click(screen.getByRole("button", { name: "Prepara messaggi" }));
+  fireEvent.click(screen.getByRole("button", { name: "Stampa / PDF" })); fireEvent.click(screen.getByRole("button", { name: "Un messaggio a ciascuno" }));
   expect(stampa).toHaveBeenCalledOnce(); expect(messaggi).toHaveBeenCalledOnce(); expect(m.copy).not.toHaveBeenCalled(); expect(screen.queryByRole("link")).toBeNull();
 });
 it("stampa e messaggio individuale conservano indicazioni e avviso delle fonti", async () => {
   const avvisoFonti = "Cose da fare da verificare: fonti non disponibili.";
   const print = render(<FoglioStampa {...dati} avvisoFonti={avvisoFonti} />);
-  expect(print.container).toHaveTextContent("Verificare le misure"); expect(print.container).toHaveTextContent(avvisoFonti); expect(print.container).toHaveTextContent("2026-12-04"); print.unmount();
+  expect(print.container).toHaveTextContent("Verificare le misure"); expect(print.container).toHaveTextContent(avvisoFonti); expect(print.container).toHaveTextContent("04/12/2026"); print.unmount();
   render(<MessaggiSenzaApp {...dati} aperto tutti soloTesto giornoTesto="venerdì" onChiudi={vi.fn()} avvisoFonti={avvisoFonti} />);
   expect(screen.queryByRole("link")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Copia", exact: true })); await waitFor(() => expect(m.copy).toHaveBeenCalled());
