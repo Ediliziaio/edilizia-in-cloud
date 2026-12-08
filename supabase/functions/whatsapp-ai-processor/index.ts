@@ -1509,6 +1509,9 @@ Deno.serve(async (req) => {
     let esitoFalsoRiprovato = false;
     let confermaFintaVista = false;
     let primoMotivoStrumento: string | null = null;
+    // Colleghi esclusi dal rapportino perché fuori squadra: il modello salva «solo per gli altri»
+    // senza dirlo, e chi preme Sì non vede che mancano ore (08/12/2026, prova sq3 con Giacomo).
+    const esclusiDallaSquadra = new Set<string>();
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1728,6 +1731,15 @@ Deno.serve(async (req) => {
               const input = candidati.find((c) => { try { validateToolArguments(target.parameters, c); return true; } catch { return false; } })
                 ?? candidati[0];
               validateToolArguments(target.parameters, input);
+              if (action === "crea_rapportino" && esclusiDallaSquadra.size && isPlainRecord(input)) {
+                const presenti = (Array.isArray(input.persone) ? input.persone : [])
+                  .map((p) => String((p as { nome?: unknown })?.nome ?? "").toLowerCase());
+                const mancanti = [...esclusiDallaSquadra].filter((n) => !presenti.some((p) => p.includes(n.toLowerCase())));
+                if (mancanti.length) {
+                  const avviso = `${mancanti.join(", ")} non ${mancanti.length > 1 ? "sono" : "è"} in squadra: ore non registrate, le segna l’ufficio.`;
+                  (input as Record<string, unknown>).note = [typeof input.note === "string" ? input.note.trim() : "", avviso].filter(Boolean).join(" ");
+                }
+              }
               const frozen = await preparaConferma(action, input as Record<string, unknown>);
               result = { ok: true, data: { __interactive: frozen.interactive, __pending: frozen.pending, __preambolo: frozen.preambolo ?? [] }, user_message: "" };
             } else {
@@ -1783,6 +1795,9 @@ Deno.serve(async (req) => {
       // modello poi si perde, la persona riceve quello e non «Non ce l'ho fatta».
       for (const r of results) {
         const esito = r.result as { ok?: boolean; error?: string; user_message?: string } | null;
+        const fuori = esito?.ok === false && typeof esito.user_message === "string"
+          ? /^(.{1,60}?) non risulta nella squadra di questa commessa\..*In squadra lo mette/.exec(esito.user_message) : null;
+        if (fuori) esclusiDallaSquadra.add(fuori[1].trim());
         if (!primoMotivoStrumento && esito?.ok === false && typeof esito.user_message === "string" &&
           esito.user_message.trim() && !/^NON_IN_SQUADRA:/.test(esito.user_message) && esito.user_message !== STR.shared.generic_error &&
           // Istruzioni per il modello, non per la persona (08/12/2026: «Usa carica_scontrino…» arrivava a Marco).
