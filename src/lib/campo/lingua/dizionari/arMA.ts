@@ -71839,6 +71839,7 @@ const dizionario: Dizionario = {
   "Non puoi eliminare articoli di magazzino.": "ما تقدرش تمسح السلع ديال المخزن.",
   "Questa operazione sulla reputazione non ti è consentita.": "ما مسموحش ليك بهاد العملية على السمعة.",
   "La consultazione della reputazione non ti è consentita.": "ما مسموحش ليك تشوف السمعة.",
+  "Collegare documenti non ti è consentito.": "ما عندكش الصلاحية باش تربط الوثائق.",
   "Questa operazione sulla scontistica non ti è consentita.": "ما مسموحش ليك بهاد العملية على التخفيضات.",
   "La consultazione della scontistica non ti è consentita.": "ما مسموحش ليك تشوف التخفيضات.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "ما مسموحش ليك تشوف الأطقم والباكيات.",

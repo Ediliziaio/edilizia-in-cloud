@@ -71840,6 +71840,7 @@ const dizionario: Dizionario = {
   "Non puoi eliminare articoli di magazzino.": "Tu ne peux pas supprimer d’articles de stock.",
   "Questa operazione sulla reputazione non ti è consentita.": "Cette opération sur la réputation ne t’est pas autorisée.",
   "La consultazione della reputazione non ti è consentita.": "La consultation de la réputation ne t’est pas autorisée.",
+  "Collegare documenti non ti è consentito.": "Vous n'êtes pas autorisé à associer des documents.",
   "Questa operazione sulla scontistica non ti è consentita.": "Cette opération sur les remises ne t’est pas autorisée.",
   "La consultazione della scontistica non ti è consentita.": "La consultation des remises ne t’est pas autorisée.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "Vous n’êtes pas autorisé à consulter les kits et les forfaits.",

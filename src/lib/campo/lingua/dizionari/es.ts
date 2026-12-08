@@ -71840,6 +71840,7 @@ const dizionario: Dizionario = {
   "Non puoi eliminare articoli di magazzino.": "No puedes eliminar artículos de almacén.",
   "Questa operazione sulla reputazione non ti è consentita.": "No tienes permiso para esta operación de reputación.",
   "La consultazione della reputazione non ti è consentita.": "No tienes permiso para consultar la reputación.",
+  "Collegare documenti non ti è consentito.": "No tienes permiso para vincular documentos.",
   "Questa operazione sulla scontistica non ti è consentita.": "No tienes permiso para esta operación de descuentos.",
   "La consultazione della scontistica non ti è consentita.": "No tienes permiso para consultar los descuentos.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "No tienes permiso para consultar kits y paquetes.",

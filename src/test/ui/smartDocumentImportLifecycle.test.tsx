@@ -7,6 +7,7 @@ vi.mock("@/components/documenti/QualitaDocumento", () => ({QualitaDocumento: ():
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => { const t = (s: string, p: Record<string, unknown> = {}) => s.replace(/\{([^}]+)\}/g, (m, k) => k in p ? String(p[k]) : m); return {useT: () => t, intlCampo: () => "it-IT"}; });
 vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany: {id: "company-test"}, user: {id: "user-test"}})}));
 vi.mock("react-router-dom", () => ({useNavigate: () => mocks.navigate}));
+vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({isAdmin: false, isLoading: false, actionPolicy: null as null})}));
 vi.mock("@/integrations/supabase/client", () => {
   const query = {select: vi.fn(), eq: mocks.query, maybeSingle: mocks.stato};
   query.select.mockReturnValue(query); mocks.query.mockReturnValue(query);

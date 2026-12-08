@@ -72169,6 +72169,7 @@ const dizionario: Dizionario = {
   "Non puoi eliminare articoli di magazzino.": "Nu poți șterge articole din depozit.",
   "Questa operazione sulla reputazione non ti è consentita.": "Nu ai permisiunea pentru această operațiune de reputație.",
   "La consultazione della reputazione non ti è consentita.": "Nu ai permisiunea să consulți reputația.",
+  "Collegare documenti non ti è consentito.": "Nu ai permisiunea să atașezi documente.",
   "Questa operazione sulla scontistica non ti è consentita.": "Nu ai permisiunea pentru această operațiune pe reduceri.",
   "La consultazione della scontistica non ti è consentita.": "Nu ai permisiunea să consulți reducerile.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "Nu ai voie să consulți kiturile și pachetele.",

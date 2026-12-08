@@ -1,3 +1,4 @@
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
 import { useBillingMode } from "@/contexts/BillingModeContext";
@@ -2274,7 +2275,7 @@ export default function OrdersList() {
     { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders && orderAccess.read },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts && !isMobile },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
-    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !isMobile },
+    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !isMobile && !azioneNegata(permissions, "trasversale.9.2", false) },
   ].filter((t) => t.show);
   const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders && orderAccess.read) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");

@@ -72149,6 +72149,7 @@ const dizionario: Dizionario = {
   "Non puoi eliminare articoli di magazzino.": "Nuk mund të fshish artikuj magazine.",
   "Questa operazione sulla reputazione non ti è consentita.": "Nuk të lejohet ky veprim për reputacionin.",
   "La consultazione della reputazione non ti è consentita.": "Nuk të lejohet të shohësh reputacionin.",
+  "Collegare documenti non ti è consentito.": "Nuk të lejohet të lidhësh dokumente.",
   "Questa operazione sulla scontistica non ti è consentita.": "Nuk të lejohet ky veprim për zbritjet.",
   "La consultazione della scontistica non ti è consentita.": "Nuk të lejohet të shohësh zbritjet.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "Nuk të lejohet të shohësh kitet dhe paketat.",

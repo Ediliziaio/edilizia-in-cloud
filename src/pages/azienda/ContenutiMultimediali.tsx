@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const PdfToolkitDialog = lazy(() =>
   import("@/components/documenti/PdfToolkitDialog").then((m) => ({ default: m.PdfToolkitDialog })),
@@ -292,6 +293,8 @@ type DocumentoOperaioRow = Pick<
 interface MediaLibraryLoadOptions {
   userId?: string | null;
   completa?: boolean;
+  /** «Consultare documento classificato» (trasversale.6.1) negato: niente documenti collegati. */
+  senzaCollegati?: boolean;
   signal: AbortSignal;
 }
 
@@ -670,7 +673,7 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    options.senzaCollegati ? Promise.resolve(EMPTY_QUERY_RESULT) : fonte((da, a) => supabase
       .from("entity_attachments")
       .select(
         "id,entity_table,entity_id,file_name,file_size,mime_type,storage_bucket,storage_path,doc_type,doc_subtype,attached_at,attached_by,ai_suggested,user_confirmed,link_confidence,link_reasoning",
@@ -1264,6 +1267,7 @@ export default function ContenutiMultimediali() {
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
   const permissions = usePermissions();
+  const senzaCollegati = azioneNegata(permissions, "trasversale.6.1", false);
   const companyId = effectiveCompany?.id ?? null;
   const hasAccess = canAccessMediaLibrary(permissions);
   const puoScrivere = hasAccess && !!companyId && !!user && !permissions.solaLettura;
@@ -1311,17 +1315,17 @@ export default function ContenutiMultimediali() {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null],
+    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, senzaCollegati],
     enabled: !!companyId && hasAccess && !permissions.isLoading,
     staleTime: 20_000,
-    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, signal }),
+    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, senzaCollegati, signal }),
   });
 
   const archivioCompleto = useQuery({
-    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, "completo"],
+    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, senzaCollegati, "completo"],
     enabled: !!companyId && hasAccess && !permissions.isLoading && anteprimaArchivio.altre,
     staleTime: 30_000,
-    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, completa: true, signal }),
+    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, completa: true, senzaCollegati, signal }),
   });
   const mediaLoadResult = anteprimaArchivio.altre ? archivioCompleto.data ?? anteprimaArchivio : anteprimaArchivio;
   const sincronizzaArchivio = () => qc.invalidateQueries({ queryKey: ["contenuti-multimediali", companyId, user?.id ?? null] });

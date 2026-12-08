@@ -71841,6 +71841,7 @@ const dizionario: Dizionario = {
   "Non puoi eliminare articoli di magazzino.": "You cannot delete warehouse items.",
   "Questa operazione sulla reputazione non ti è consentita.": "You are not allowed to perform this reputation operation.",
   "La consultazione della reputazione non ti è consentita.": "You are not allowed to view reputation.",
+  "Collegare documenti non ti è consentito.": "You are not allowed to link documents.",
   "Questa operazione sulla scontistica non ti è consentita.": "You are not allowed to perform this discount settings operation.",
   "La consultazione della scontistica non ti è consentita.": "You are not allowed to view discount settings.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "You are not allowed to view kits and packages.",

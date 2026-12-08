@@ -58,6 +58,8 @@ const COMMISSION_TYPE_LABELS: Record<string, { label: string; icon: React.ReactN
 
 import { DEFAULT_PERMISSIONS, ROLE_PRESETS } from "@/components/users/permissionsDefaults";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 /** Il venditore nasce col suo standard (solo Marketing & Vendita), come dalla
  *  creazione utente: prima qui partiva da tutto spento. */
@@ -72,6 +74,8 @@ const INTERNAL_SECTIONS = ALL_PERMISSION_SECTIONS.filter(s => !MARKETING_SECTION
 const MARKETING_SECTIONS = ALL_PERMISSION_SECTIONS.filter(s => MARKETING_SECTION_KEYS.includes(s.viewKey as string));
 
 export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boolean } = {}) {
+  // «Gestire regole provvigionali» (trasversale.9.3) negato: niente pulsante; il database lo ferma comunque.
+  const regoleNegate = azioneNegata(usePermissions(), "trasversale.9.3", false);
   const t = useT();
   const { effectiveCompany } = useAuth();
   
@@ -307,9 +311,11 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
             </p>
           </div>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <Button onClick={() => setRulesDialogOpen(true)} size="sm" variant="outline" className="w-full sm:w-auto shrink-0">
-              <Settings2 className="h-4 w-4 mr-2" aria-hidden="true" />{t("Regole provvigioni")}
-            </Button>
+            {!regoleNegate && (
+              <Button onClick={() => setRulesDialogOpen(true)} size="sm" variant="outline" className="w-full sm:w-auto shrink-0">
+                <Settings2 className="h-4 w-4 mr-2" aria-hidden="true" />{t("Regole provvigioni")}
+              </Button>
+            )}
             <Button onClick={handleCreate} size="sm" className="w-full sm:w-auto shrink-0" disabled={soloLettura}>
               <Plus className="h-4 w-4 mr-2" aria-hidden="true" />{t("Nuovo venditore")}
             </Button>

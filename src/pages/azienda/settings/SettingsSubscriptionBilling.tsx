@@ -11,6 +11,7 @@
  * sotto-scheda «Consumi crediti» dei Pagamenti, che conteneva solo un rimando. Un vecchio indirizzo
  * `?tab=notifiche` apre il Piano.
  */
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -947,7 +948,8 @@ export default function SettingsSubscriptionBilling() {
     );
   }
 
-  if (permissions.loadError || (!canManagePlan && !permissions.canViewBilling)) {
+  // «Consultare consumi e crediti» (trasversale.10.3) negato: chi non gestisce il piano non vede il portafoglio.
+  if (permissions.loadError || (!canManagePlan && (!permissions.canViewBilling || azioneNegata(permissions, "trasversale.10.3", false)))) {
     return <p role="alert">{t("Non hai i permessi per accedere a questa sezione.")}</p>;
   }
 
