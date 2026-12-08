@@ -75,7 +75,9 @@ DO $commercial$DECLARE p numeric;r numeric;BEGIN
  EXCEPTION WHEN insufficient_privilege THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_READ_DENIED';END;
  IF p IS DISTINCT FROM 300::numeric OR r IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_VALUE';END IF;
  BEGIN PERFORM public.dettaglio_pagamento_costo('fa130000-0000-4000-a000-000000000040');RAISE EXCEPTION'EIC_ARCORE_SALDI_COMMERCIAL_COSTS_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- BEGIN PERFORM *FROM private.fatture_ricevute_calcola_saldi('fa130000-0000-4000-a000-000000000001',2026,null);RAISE EXCEPTION'EIC_ARCORE_SALDI_RAW_LEAK';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ -- 20290823151000: i rami ristretti invoker chiamano l'aiuto interno, quindi authenticated lo esegue;
+ -- resta fuori dall'API (schema private non esposto) e chiuso ad anon.
+ IF has_function_privilege('anon','private.fatture_ricevute_calcola_saldi(uuid,integer,uuid)','EXECUTE')THEN RAISE EXCEPTION'EIC_ARCORE_SALDI_RAW_LEAK';END IF;
 END $commercial$;RESET ROLE;
 ROLLBACK TO SAVEPOINT received_reader_prior_request;
 RELEASE SAVEPOINT received_reader_prior_request;

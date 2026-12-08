@@ -65,8 +65,17 @@ jobs:
           node --test scripts/tests/edgePdfDeployment.test.mjs
           bunx vitest run src/test/logic/funzioniDaRipubblicare.test.ts --maxWorkers=2
           node node_modules/typescript/lib/tsc.js -p scripts/fixtures/edge-pdf/tsconfig.json
+      # esm.sh a volte serve da un nodo della rete una copia ricompilata di un file (tslib@2.8.1,
+      # 08/12/2026): l'impronta non torna col lock e il controllo fallisce senza colpa del codice.
+      # Si riprova una volta dopo aver buttato le copie scaricate da esm.sh; il lock resta quello.
       - name: Native synthetic PDF regression and byte parity
-        run: node scripts/test-edge-pdf-runtime.mjs
+        run: |
+          if ! node scripts/test-edge-pdf-runtime.mjs; then
+            echo "::warning::Seconda prova: copie esm.sh scaricate buttate"
+            rm -rf "$(deno info --json | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0)).modulesCache)')/https/esm.sh"
+            sleep 20
+            node scripts/test-edge-pdf-runtime.mjs
+          fi
       - name: Check actual runtime entrypoints against frozen locks
         run: |
           DENO_NO_PACKAGE_JSON=1 deno check --frozen --config supabase/functions/genera-pos/deno.json supabase/functions/genera-pos/index.ts
