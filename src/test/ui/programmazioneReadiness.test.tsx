@@ -11,23 +11,23 @@ vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewOrders:true,c
 vi.mock("@/hooks/useProntezzaOperativa",()=>({useProntezzaOperativa:(input:unknown)=>mocks.hook(input)}));
 vi.mock("@/hooks/useOperai",()=>({oggiRoma:()=>"2026-12-04"}));
 vi.mock("@/hooks/useProgrammazioneGiornata",()=>({
- useBozzaGiornata:(giorno:string)=>({companyId:mocks.company,giornata:{giorno,interventi:mocks.local},persone:[],squadre:[],mezzi:[],commesse:[],esterni:[],merce:[],uscite:[],utenteDi:new Map(),capi:new Map(),caricamento:mocks.loading,errore:mocks.dayError,daBozza:true,conAbilitazioni:false,conCosti:false,nelDatabase:true,pubblicando:false,salvataggio:mocks.save,server:{esiste:true,stato:"bozza",versione:mocks.version,pubblicata_at:null,modificata_dopo:false,interventi:mocks.registered,utenti:{}},erroreServer:mocks.serverError,cambia:vi.fn(),annulla:vi.fn(),rifai:vi.fn(),puoAnnullare:false,puoRifare:false,ricarica:vi.fn(),ricominciaDallaProposta:vi.fn(),pubblica:mocks.publish,leggiGiorno:vi.fn(),verificaAltriGiorni:vi.fn(),salvaAltriGiorni:vi.fn()}),
- useProposteGiorni:()=>({data:{}}),useGiornatePreparate:(_c:string,date:string[])=>date.map(giorno=>({giorno,giornata:{giorno,interventi:[]},caricamento:false,errore:null,versione:1})),useCercaCommesse:()=>({data:[],isFetching:false,error:null}),useFasiCommesse:()=>({data:[],error:null}),useFasiAssistenze:()=>({data:[],isError:false,refetch:vi.fn()}),useMeteoPunti:()=>new Map(),usePuntiCommesse:()=>({data:new Map()}),leggiBozza:()=>null,chiaveMeteo:()=>"",conflittoDiVersione:()=>false,
+ useBozzaGiornata:(giorno:string)=>({companyId:mocks.company,giornata:{giorno,interventi:mocks.local},persone:[] as unknown[],squadre:[] as unknown[],mezzi:[] as unknown[],commesse:[] as unknown[],esterni:[] as unknown[],merce:[] as unknown[],uscite:[] as unknown[],utenteDi:new Map(),capi:new Map(),caricamento:mocks.loading,errore:mocks.dayError,daBozza:true,conAbilitazioni:false,conCosti:false,nelDatabase:true,pubblicando:false,salvataggio:mocks.save,server:{esiste:true,stato:"bozza",versione:mocks.version,pubblicata_at:null as string | null,modificata_dopo:false,interventi:mocks.registered,utenti:{}},erroreServer:mocks.serverError,cambia:vi.fn(),annulla:vi.fn(),rifai:vi.fn(),puoAnnullare:false,puoRifare:false,ricarica:vi.fn(),ricominciaDallaProposta:vi.fn(),pubblica:mocks.publish,leggiGiorno:vi.fn(),verificaAltriGiorni:vi.fn(),salvaAltriGiorni:vi.fn()}),
+ useProposteGiorni:()=>({data:{}}),useGiornatePreparate:(_c:string,date:string[])=>date.map(giorno=>({giorno,giornata:{giorno,interventi:[] as unknown[]},caricamento:false,errore:null as Error | null,versione:1})),useCercaCommesse:()=>({data:[] as unknown[],isFetching:false,error:null as Error | null}),useFasiCommesse:()=>({data:[] as unknown[],error:null as Error | null}),useFasiAssistenze:()=>({data:[] as unknown[],isError:false,refetch:vi.fn()}),useMeteoPunti:()=>new Map(),usePuntiCommesse:()=>({data:new Map()}),leggiBozza:():null=>null,chiaveMeteo:()=>"",conflittoDiVersione:()=>false,
 }));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:mocks.rpc,from:()=>{const q:Record<string,unknown>={};for(const k of ["select","eq","neq","is","in","gte","lte","order","limit","or","range"])q[k]=()=>q;q.then=(ok:(x:unknown)=>unknown)=>Promise.resolve({data:[],error:null}).then(ok);return q;}}}));
-vi.mock("@/components/programmazione/ImpostazioniProgrammazione",()=>({ImpostazioniProgrammazione:()=>null}));
+vi.mock("@/components/programmazione/ImpostazioniProgrammazione",()=>({ImpostazioniProgrammazione:():null=>null}));
 vi.mock("@/components/programmazione/VistaMappa",()=>({default:(p:{giornata:Giornata})=>{mocks.map(p);return <section aria-label="Mappa verificata">{p.giornata.interventi.map(i=><p key={i.id}>{i.titolo}</p>)}</section>;}}));
-vi.mock("@/components/programmazione/VistaPersone",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/VistaGiorno",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/ProgrammazionePeriodo",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/CruscottoProgrammazione",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/VistaCantieriAperti",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/NuovaCommessaVeloce",()=>({NuovaCommessaVeloce:()=>null}));
-vi.mock("@/components/programmazione/NuovoInterventoLibero",()=>({NuovoInterventoLibero:()=>null}));
-vi.mock("@/components/programmazione/DettaglioIntervento",()=>({DettaglioIntervento:()=>null}));
-vi.mock("@/components/programmazione/SalvaComeSquadra",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/RiepiloghiProgrammazione",()=>({RiepilogoCommessa:()=>null,RiepilogoFase:()=>null}));
-vi.mock("@/components/programmazione/DialoghiProgrammazione",()=>({FoglioStampa:()=>null,MessaggiSenzaApp:()=>null,PortaADomani:()=>null,RiempiBuchi:()=>null}));
+vi.mock("@/components/programmazione/VistaPersone",()=>({default:():null=>null}));
+vi.mock("@/components/programmazione/VistaGiorno",()=>({default:():null=>null}));
+vi.mock("@/components/programmazione/ProgrammazionePeriodo",()=>({default:():null=>null}));
+vi.mock("@/components/programmazione/CruscottoProgrammazione",()=>({default:():null=>null}));
+vi.mock("@/components/programmazione/VistaCantieriAperti",()=>({default:():null=>null}));
+vi.mock("@/components/programmazione/NuovaCommessaVeloce",()=>({NuovaCommessaVeloce:():null=>null}));
+vi.mock("@/components/programmazione/NuovoInterventoLibero",()=>({NuovoInterventoLibero:():null=>null}));
+vi.mock("@/components/programmazione/DettaglioIntervento",()=>({DettaglioIntervento:():null=>null}));
+vi.mock("@/components/programmazione/SalvaComeSquadra",()=>({default:():null=>null}));
+vi.mock("@/components/programmazione/RiepiloghiProgrammazione",()=>({RiepilogoCommessa:():null=>null,RiepilogoFase:():null=>null}));
+vi.mock("@/components/programmazione/DialoghiProgrammazione",()=>({FoglioStampa:():null=>null,MessaggiSenzaApp:():null=>null,PortaADomani:():null=>null,RiempiBuchi:():null=>null}));
 import ProgrammazioneGiornata from "@/components/programmazione/ProgrammazioneGiornata";
 let client:QueryClient;
 function intervention(title="Cantiere locale"):Intervento{return{id:"i",tipo:"commessa",orderId:O,codice:"DEMO",titolo:title,indirizzo:null,faseId:null,inizio:null,fine:null,persone:[],capoId:null,mezzi:[],note:null};}

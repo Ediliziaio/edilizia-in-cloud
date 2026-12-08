@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useOperationsApprovers } from "@/hooks/useOperationsApprovers";
 const m = vi.hoisted(() => ({
-  auth: { user: {id:"actor"}, effectiveCompany:{id:"company"}, isLoading:false, role:"admin",viewAsUserId:null as string|null,viewAsRole:null },
+  auth: { user: {id:"actor"}, effectiveCompany:{id:"company"}, isLoading:false, role:"admin",viewAsUserId:null as string|null,viewAsRole:null as string | null },
   perms: {canViewMarketingAutomations:true,isLoading:false,loadError:null as string|null},
   response: {schema_version:1,approvers:[{id:"d2000000-0000-4000-a000-000000000010",name:"Admin sintetico"}]} as unknown,
   error:false,hold:null as Promise<void>|null,calls:[] as {company?:string;signal?:AbortSignal;args:unknown}[],

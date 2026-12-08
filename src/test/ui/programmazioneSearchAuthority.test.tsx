@@ -2,7 +2,7 @@ import {act,cleanup,renderHook,waitFor} from '@testing-library/react';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {useCercaCommesse} from '@/hooks/useProgrammazioneGiornata';
-const m=vi.hoisted(()=>({auth:{user:{id:'actor-a'},effectiveCompany:{id:'company-a'},role:'admin',viewAsUserId:null as string|null,viewAsRole:null},permissions:{canViewCustomers:true,canViewOrders:true,isLoading:false,loadError:null as string|null},today:'2026-12-05',calls:[] as {table:string;signal?:AbortSignal;company?:string;range?:[number,number]}[],failure:false,failureTable:'',recordQuery:false,urls:[] as string[],rows:[{id:'order-a',order_code:'RISERVATO-A',client_name:null,client_company:null,description:'Cantiere autorizzato',cliente:null}],hold:null as Promise<void>|null}));
+const m=vi.hoisted(()=>({auth:{user:{id:'actor-a'},effectiveCompany:{id:'company-a'},role:'admin',viewAsUserId:null as string|null,viewAsRole:null as string | null},permissions:{canViewCustomers:true,canViewOrders:true,isLoading:false,loadError:null as string|null},today:'2026-12-05',calls:[] as {table:string;signal?:AbortSignal;company?:string;range?:[number,number]}[],failure:false,failureTable:'',recordQuery:false,urls:[] as string[],rows:[{id:'order-a',order_code:'RISERVATO-A',client_name:null as string | null,client_company:null as string | null,description:'Cantiere autorizzato',cliente:null as string | null}],hold:null as Promise<void>|null}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>m.auth}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>m.permissions}));
 vi.mock('@/hooks/useOperai',async()=>({...await vi.importActual<typeof import('@/hooks/useOperai')>('@/hooks/useOperai'),oggiRoma:()=>m.today}));
@@ -52,7 +52,7 @@ it.each(['','OS360'])('contratto URL reale conserva stati null e compone ricerca
 });
 
 
-const righe = (n:number) => Array.from({length:n},(_,k)=>({id:`order-${String(k).padStart(3,"0")}`,order_code:`OS-${k}`,client_name:null,client_company:null,description:`Cantiere ${k}`,cliente:null}));
+const righe = (n:number) => Array.from({length:n},(_,k)=>({id:`order-${String(k).padStart(3,"0")}`,order_code:`OS-${k}`,client_name:null as string | null,client_company:null as string | null,description:`Cantiere ${k}`,cliente:null as string | null}));
 it("una pagina espone dodici righe e usa la tredicesima solo come sentinella",async()=>{
  m.rows=righe(13);const{result}=renderHook(()=>useCercaCommesse(""),{wrapper});
  await waitFor(()=>expect(result.current.data).toHaveLength(12));expect(result.current.hasNext).toBe(true);

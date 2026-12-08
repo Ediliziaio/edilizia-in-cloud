@@ -5,7 +5,7 @@ import { TaskDependencySection } from "@/components/attivita/TaskDependencySecti
 
 const backend = vi.hoisted(() => ({ calls: [] as { table: string; filters: [string, unknown][] }[], fail: false, readonly: false, seed: false }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: backend.readonly }) }));
-vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: [] }) }));
+vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: [] as unknown[] }) }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
   const call = { table, filters: [] as [string, unknown][] }; backend.calls.push(call);

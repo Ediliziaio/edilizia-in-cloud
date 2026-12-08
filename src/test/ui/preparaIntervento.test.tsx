@@ -9,8 +9,8 @@ const mezzi: MezzoGiorno[] = [{ id: "m1", nome: "Furgone Demo", targa: null, ord
 const intervento = (extra: Partial<Intervento> = {}): Intervento => ({ id: "draft", tipo: "commessa", orderId: "order", codice: "C1", titolo: "Posa materiali", indirizzo: null, faseId: null, inizio: null, fine: null, persone: [], mezzi: [], capoId: null, note: "Nota da conservare dal chiamante", ...extra });
 const props = (i = intervento()) => ({ intervento: i, giorno: "2026-12-02", persone, mezzi, presenti: [] as Intervento[], onConferma: vi.fn(), onIndietro: vi.fn() });
 afterEach(cleanup);
-const conferma = () => fireEvent.click(screen.getByRole("button", { name: "Aggiungi alla giornata", exact: true }));
-const seleziona = (nome: string) => fireEvent.click(screen.getByRole("checkbox", { name: nome, exact: true }));
+const conferma = () => fireEvent.click(screen.getByRole("button", { name: "Aggiungi alla giornata"}));
+const seleziona = (nome: string) => fireEvent.click(screen.getByRole("checkbox", { name: nome}));
 
 it("scegliere orari e risorse non inserisce finché non viene confermato", () => {
   const p = props(); render(<PreparaIntervento {...p} />);
@@ -90,7 +90,7 @@ it("distingue mezzi omonimi usando la targa già disponibile", () => {
 it("cancellare un orario non reintroduce un momento precedente invisibile", () => {
  const p = props(intervento({tipo:"commissione",momento:"prima"})); render(<PreparaIntervento {...p} />);
  fireEvent.change(screen.getByLabelText("Inizio"),{target:{value:"08:00"}}); fireEvent.change(screen.getByLabelText("Inizio"),{target:{value:""}});
- expect(screen.getByRole("button",{name:"In giornata",exact:true})).toHaveAttribute("aria-pressed","true"); conferma();expect(p.onConferma.mock.calls[0][0].momento).toBeNull();
+ expect(screen.getByRole("button",{name:"In giornata"})).toHaveAttribute("aria-pressed","true"); conferma();expect(p.onConferma.mock.calls[0][0].momento).toBeNull();
 });
 
 it("il nuovo passo porta il focus al titolo senza attivare il campo orario", () => {

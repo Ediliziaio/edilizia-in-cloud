@@ -7,7 +7,7 @@ import { FILTRI_CANTIERI, type ElencoCantieri } from "@/lib/programmazione/asseg
 const C = "d2000000-0000-4000-a000-000000000002";
 const m = vi.hoisted(() => ({
   auth: { user: { id: "actor-a" }, effectiveCompany: { id: "d2000000-0000-4000-a000-000000000002" }, role: "company_admin", viewAsUserId: null as string | null, viewAsRole: null as string | null },
-  permissions: { isLoading: false, loadError: null, canViewOrders: true, canViewOperai: true, canEditOrders: true, solaLettura: false },
+  permissions: { isLoading: false, loadError: null as Error | null, canViewOrders: true, canViewOperai: true, canEditOrders: true, solaLettura: false },
   rpc: vi.fn(), signals: [] as AbortSignal[],
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => m.auth }));

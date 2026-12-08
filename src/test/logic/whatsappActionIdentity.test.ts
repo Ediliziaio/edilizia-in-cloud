@@ -23,7 +23,7 @@ function setup() {
       const insert = query.insert.bind(query);
       query.insert = ((row: Riga) => {
         if (db.tabelle.tasks?.some(t => t.id === row.id)) return {
-          select: () => ({ maybeSingle: async () => ({ data: null, error: { code: "23505" } }) }),
+          select: () => ({ maybeSingle: async () => ({ data: null as unknown, error: { code: "23505" } }) }),
         };
         return insert(row);
       }) as typeof query.insert;
@@ -32,8 +32,8 @@ function setup() {
   }) as typeof db.from;
   const files = new Map<string, Blob>([[`${company}/${source}.ogg`, new Blob(["audio"], { type: "audio/ogg" })]]);
   Object.assign(db, { storage: { from: () => ({
-    download: async (path: string) => ({ data: files.get(path), error: null }),
-    upload: async (path: string, file: Blob) => { files.set(path, file); return { error: null }; },
+    download: async (path: string): Promise<{ data: Blob | undefined; error: null }> => ({ data: files.get(path), error: null }),
+    upload: async (path: string, file: Blob): Promise<{ error: null }> => { files.set(path, file); return { error: null }; },
   }) } });
   const ctx = { supabase: db, company_id: company, user_id: actor, sourceMessageId: source,
     role_grants: ["attivita_ufficio.write"], mediaCorrente: { storagePath: `${company}/${source}.ogg`, tipo: "audio", url: "https://synthetic.invalid/audio" },
@@ -99,7 +99,7 @@ describe("Reserved identity reaches the effect only after durable claim", () => 
     const id = randomUUID();
     const rpc = vi.fn().mockResolvedValueOnce({ data: { state: "claimed", id } }).mockResolvedValueOnce({ data: true });
     const execute = vi.fn(async operationId => ({ id: operationId }));
-    const result = await runWhatsAppTool({ rpc } as ToolCtx["supabase"], company, "approval:fixture", "crea_attivita_ufficio", args(), execute,
+    const result = await runWhatsAppTool({ rpc } as unknown as ToolCtx["supabase"], company, "approval:fixture", "crea_attivita_ufficio", args(), execute,
       { source_message_id: source, actor_id: actor, confirmation_id: "confirmed-fixture" });
     expect(execute).toHaveBeenCalledWith(id);
     expect(result).toEqual({ id });

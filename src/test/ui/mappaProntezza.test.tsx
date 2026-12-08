@@ -2,22 +2,22 @@ import {cleanup,fireEvent,render,screen,waitFor,within} from "@testing-library/r
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import VistaMappa from "@/components/programmazione/VistaMappa";
-import type {Intervento,PersonaGiorno} from "@/lib/programmazione/giornata";
+import type {Intervento,MerceGiorno,PersonaGiorno} from "@/lib/programmazione/giornata";
 import type {ProntezzaCommessa} from "@/lib/operations/readiness";
 const m=vi.hoisted(()=>({actor:"u",permissions:{canViewOrders:true,canViewCalendar:true,canViewPersone:true,canViewAllTeamCalendar:true,isLoading:false,loadError:false},gps:vi.fn(),rpc:vi.fn(),service:vi.fn(),strade:vi.fn(),carto:vi.fn()}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:m.actor},effectiveCompany:{id:"a"}})}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>m.permissions}));
 vi.mock("@/hooks/useCompanyBase",()=>({useCompanyBase:()=>({lat:45,lng:9})}));
-vi.mock("@/hooks/useRisorseMappa",()=>({useRisorseMappa:()=>({persone:[{id:"p",nome:"Persona",cognome:"Locale",user_id:"u"}],mezzi:[],personePronte:true,mezziPronti:true,personeErrore:false,parziale:false})}));
+vi.mock("@/hooks/useRisorseMappa",()=>({useRisorseMappa:()=>({persone:[{id:"p",nome:"Persona",cognome:"Locale",user_id:"u"}],mezzi:[] as unknown[],personePronte:true,mezziPronti:true,personeErrore:false,parziale:false})}));
 vi.mock("@/hooks/useOperai",()=>({oggiRoma:()=>"2026-12-04"}));
-vi.mock("@/hooks/useStradeGiri",()=>({useStradeGiri:(...args:unknown[])=>{m.strade(...args);return[];}}));
+vi.mock("@/hooks/useStradeGiri",()=>({useStradeGiri:(...args:unknown[]):unknown[]=>{m.strade(...args);return[];}}));
 vi.mock("@/components/calendar/mappa/servizio",()=>({fonteCartografica:"openfreemap",servizioMappa:(...args:unknown[])=>m.service(...args)}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:(...args:unknown[])=>{m.rpc(...args);return{setHeader:()=>({abortSignal:()=>m.gps()})};}}}));
 vi.mock("@/components/calendar/mappa/CartografiaOperativa",()=>({default:(props:{pin:Array<{id:string;title?:string;tipo?:string;[key:string]:unknown}>;erroreTiles?:string;onSeleziona:(id:string)=>void})=>{m.carto(props);return <div aria-label="Mappa di collaudo">{props.erroreTiles&&<p>{props.erroreTiles}</p>}<span>{props.pin.filter(p=>p.tipo==="gps").map(p=>String(p.titolo)).join(" ")}</span></div>;}}));
 function intervention(id:string,orderId:string|null,punto:{lat:number;lng:number}|null):Intervento{return{id,orderId,punto,tipo:"commessa",codice:id,titolo:`Cantiere ${id}`,indirizzo:null,faseId:null,inizio:"08:00",fine:"10:00",persone:["p"],capoId:"p",mezzi:[],note:null};}
 const persona={id:"p",nome:"Persona",cognome:"Locale",operaio:true,ruolo:"operaio",assenza:null,colore:null,mansione:null,squadraId:null,previstoOrderId:null} as PersonaGiorno;
 function dto(orderId:string,stato:ProntezzaCommessa["stato"]):ProntezzaCommessa{return{companyId:"a",orderId,giorno:"2026-12-04",stato,ruleVersion:"operations-readiness-v1",evaluatedAt:"2026-12-04T08:00:00Z",fonti:Object.fromEntries(["programma","risorse","materiali","sicurezza","prerequisiti"].map(k=>[k,{stato:"ready",updatedAt:"2026-12-04T08:00:00Z"}])),motivi:[],completa:true} as ProntezzaCommessa;}
-function props(){return{companyId:"a",giornata:{giorno:"2026-12-04",interventi:[intervention("i1","o1",{lat:45.1,lng:9.1}),intervention("i2","o2",null)]},persone:[persona],personaDi:new Map([["p",persona]]),mezzoDi:new Map(),utenteAPersona:new Map([["u","p"]]),merce:[],puntoDi:(i:Intervento)=>i.punto??null,onApri:vi.fn(),prontezza:{byOrder:{o1:dto("o1","pronto"),o2:dto("o2","bloccato")},isPending:false,error:null,refetch:vi.fn()}};}
+function props(){return{companyId:"a",giornata:{giorno:"2026-12-04",interventi:[intervention("i1","o1",{lat:45.1,lng:9.1}),intervention("i2","o2",null)]},persone:[persona],personaDi:new Map([["p",persona]]),mezzoDi:new Map(),utenteAPersona:new Map([["u","p"]]),merce:[] as MerceGiorno[],puntoDi:(i:Intervento)=>i.punto??null,onApri:vi.fn(),prontezza:{byOrder:{o1:dto("o1","pronto"),o2:dto("o2","bloccato")},isPending:false,error:null as Error | null,refetch:vi.fn()}};}
 function shell(p=props()){return<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><VistaMappa {...p}/></QueryClientProvider>;}
 beforeEach(()=>{m.actor="u";m.permissions={canViewOrders:true,canViewCalendar:true,canViewPersone:true,canViewAllTeamCalendar:true,isLoading:false,loadError:false};m.rpc.mockClear();m.carto.mockClear();m.strade.mockClear();m.service.mockReset().mockResolvedValue({});m.gps.mockReset().mockResolvedValue({data:[],error:null});});afterEach(cleanup);
 describe("Mappa operativa e prontezza comune",()=>{

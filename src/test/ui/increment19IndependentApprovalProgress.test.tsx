@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ rows: [] as unknown[] }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "actor" }, effectiveCompany: { id: "company" }, role: "admin", isLoading: false }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewAutomazioni: true, isLoading: false, loadError: null, solaLettura: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewAutomazioni: true, isLoading: false, loadError: null as Error | null, solaLettura: false }) }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (text: string) => text }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: () => {
   const builder = {

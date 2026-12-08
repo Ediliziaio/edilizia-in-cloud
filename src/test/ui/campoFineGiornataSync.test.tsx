@@ -7,8 +7,8 @@ const state=vi.hoisted(()=>({getAll:vi.fn(),remove:vi.fn(),rpc:vi.fn(),listeners
 vi.mock('@/lib/campo/sync-queue',()=>({syncQueue:{getAll:state.getAll,remove:state.remove,on:(event:string,callback:()=>void)=>{state.listeners[event]=callback;return()=>{};}}}));
 vi.mock('@/hooks/campo/useOfflineSync',()=>({useOfflineSync:()=>({enqueue:vi.fn(),sync:vi.fn()})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:()=>{const p=state.rpc();p.setHeader=()=>p;return p;}}}));
-const c={order_id:'o',codice:'C',squadra_id:null,squadra_nome:null,rapportino_inviato:true,materiali:{stato:'non_risposto' as const,revision:0,updated_at:null}};
-const item=()=>({id:'i',type:'fine_giornata_materiali',status:'failed',errorCode:'40001',payload:{company_id:'C',user_id:'U',giorno:'2026-12-04',order_id:'o',squadra_id:null}});
+const c={order_id:'o',codice:'C',squadra_id:null as string | null,squadra_nome:null as string | null,rapportino_inviato:true,materiali:{stato:'non_risposto' as const,revision:0,updated_at:null as string | null}};
+const item=()=>({id:'i',type:'fine_giornata_materiali',status:'failed',errorCode:'40001',payload:{company_id:'C',user_id:'U',giorno:'2026-12-04',order_id:'o',squadra_id:null as string | null}});
 function render(){const q=new QueryClient({defaultOptions:{queries:{retry:false}}});return renderHook(()=>useFineGiornataServer('C','U','2026-12-04'),{wrapper:({children}:{children:ReactNode})=><QueryClientProvider client={q}>{children}</QueryClientProvider>});}
 beforeEach(()=>{vi.clearAllMocks();state.listeners={};state.getAll.mockResolvedValue([item()]);state.remove.mockResolvedValue(undefined);state.rpc.mockResolvedValue({data:{company_id:'C',user_id:'U',giorno:'2026-12-04',can_write:true,cantieri:[c]},error:null});});afterEach(cleanup);
 describe('Riconciliazione coda e conflitti materiali',()=>{

@@ -52,6 +52,6 @@ it("stampa e messaggio individuale conservano indicazioni e avviso delle fonti",
   expect(print.container).toHaveTextContent("Verificare le misure"); expect(print.container).toHaveTextContent(avvisoFonti); expect(print.container).toHaveTextContent("04/12/2026"); print.unmount();
   render(<MessaggiSenzaApp {...dati} aperto tutti soloTesto giornoTesto="venerdì" onChiudi={vi.fn()} avvisoFonti={avvisoFonti} />);
   expect(screen.queryByRole("link")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Copia", exact: true })); await waitFor(() => expect(m.copy).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole("button", { name: "Copia"})); await waitFor(() => expect(m.copy).toHaveBeenCalled());
   const testo = m.copy.mock.calls[0][0]; expect(testo).toContain("Verificare le misure"); expect(testo).toContain("Portare i campioni"); expect(testo).toContain(avvisoFonti); expect(testo).toContain("2026-12-04");
 });

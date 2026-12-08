@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 const chiamate = vi.hoisted(() => [] as unknown[][]);
 const stato = vi.hoisted(() => ({ servizioMancante: false }));
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'attore' }, effectiveCompany: { id: 'azienda' }, role: 'admin', viewAsUserId: null, viewAsRole: null }) }));
-vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ canViewOrders: true, canViewTickets: true, isLoading: false, loadError: null }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'attore' }, effectiveCompany: { id: 'azienda' }, role: 'admin', viewAsUserId: null as string | null, viewAsRole: null as string | null }) }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ canViewOrders: true, canViewTickets: true, isLoading: false, loadError: null as Error | null }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (tabella: string) => {
  let valori: string[] = [];
  const q = { select: () => q, eq: (k: string, v: unknown) => { chiamate.push([tabella,k,v]); return q; }, in: (_k: string, v: string[]) => { valori=v; return q; }, order: () => q, range: () => q, setHeader: () => q, abortSignal: () => q,

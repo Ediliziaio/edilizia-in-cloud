@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: state.user }, profile: { company_id: "A" }, effectiveCompany: { id: state.company } }) }));
 vi.mock("@/hooks/campo/useNetworkStatus", () => ({ useNetworkStatus: () => state.online }));
-vi.mock("@/hooks/campo/useRapportinoVocale", () => ({ useRapportinoVocale: () => ({ processAudio: state.process, error: null, draft: null }) }));
+vi.mock("@/hooks/campo/useRapportinoVocale", () => ({ useRapportinoVocale: () => ({ processAudio: state.process, error: null as Error | null, draft: null as unknown }) }));
 vi.mock("idb-keyval", () => ({ createStore: () => ({}), get: async (key: string) => { if (state.readError) throw new Error("indexedDB unavailable"); return state.data.get(key); }, set: async (key: string, value: unknown) => { if(state.writeError)throw new Error("quota exceeded");state.data.set(key, value); }, del: async (key: string) => { state.remove(key); state.data.delete(key); } }));
 const contesto = { companyId: "A", userId: "u1", orderId: "o1", workDay: "2026-12-03" };
 const voce = () => ({ ...contesto, versione: 2, blob: new Blob(["audio"], { type: "audio/webm" }), durata: 10, tipo: "audio/webm" });

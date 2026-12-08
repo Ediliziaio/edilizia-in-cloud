@@ -5,7 +5,7 @@ import type { Giornata, Intervento } from "@/lib/programmazione/giornata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api=vi.hoisted(()=>({rpc:vi.fn(),erroreSalva:"" as ""|"risposta"|"trasporto",erroreLeggi:false,batchRispostaPersa:false,versioneServer:1,verificaVersione:false}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"admin"},effectiveCompany:{id:"azienda"},role:"company_admin"})}));
-vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewOrders:true,canEditOrders:true,isLoading:false,loadError:null,solaLettura:false})}));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewOrders:true,canEditOrders:true,isLoading:false,loadError:null as Error | null,solaLettura:false})}));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"azienda"}));
 vi.mock("@/hooks/useOperai",()=>({oggiRoma:()=>"2026-12-02",useGiornataOperai:()=>({data:[] as unknown[],isLoading:false}),useOperai:()=>({data:[] as unknown[],isLoading:false}),useSquadre:()=>({data:[] as unknown[],isLoading:false}),chiaviOperai:{persone:(c:string)=>['persone',c]}}));
 vi.mock("@/hooks/useMezzi",()=>({useMezzi:()=>({data:[] as unknown[],isLoading:false})}));

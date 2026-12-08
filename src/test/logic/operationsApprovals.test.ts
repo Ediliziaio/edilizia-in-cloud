@@ -16,7 +16,7 @@ describe("Native operations approval adapter",()=>{
   const legacy=database({});await assertOperationsSendApproval(legacy,"c","q",undefined,{to:"39333"});expect(legacy.rpc).toHaveBeenCalledWith("operations_approval_verify",expect.objectContaining({p_token:"00000000-0000-0000-0000-000000000000"}));
   const governed=database({operations_policy:{mode:"approval"}},false);await expect(assertOperationsSendApproval(governed,"c","q","token",{to:"39333",text:"changed"})).rejects.toThrow("revocata");
   expect(governed.rpc).toHaveBeenCalledWith("operations_approval_verify",expect.objectContaining({p_token:"token",p_send:{to:"39333",text:"changed"}}));
-  await expect(assertOperationsApproval({rpc:async()=>({data:null,error:null})},"c","q","token")).rejects.toThrow();
+  await expect(assertOperationsApproval({rpc:async()=>({data:null as unknown,error:null as Error | null})},"c","q","token")).rejects.toThrow();
  });
  it("never skips native receipt validation when today's policy was removed, with or without a token",async()=>{
   const from=vi.fn(()=>{throw Error("must not inspect config before native provenance guard")});

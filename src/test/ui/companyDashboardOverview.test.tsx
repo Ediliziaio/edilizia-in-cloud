@@ -37,7 +37,7 @@ vi.mock("@/hooks/useSubscriptionLimits", () => ({
   }),
 }));
 vi.mock("@/hooks/useProntezzaOperativa", () => ({
-  useProntezzaOperativa: (args: unknown) => { mocks.prontezza(args); return ({ byOrder: {}, orderIdsConfermati: [], ordiniConfermati: {}, isPending: false, error: null, refetch: vi.fn() }); },
+  useProntezzaOperativa: (args: unknown) => { mocks.prontezza(args); return ({ byOrder: {}, orderIdsConfermati: [] as unknown[], ordiniConfermati: {}, isPending: false, error: null as Error | null, refetch: vi.fn() }); },
 }));
 vi.mock("@/hooks/useRegiaOperativa", () => ({
   GIORNI_AGENDA: 14,

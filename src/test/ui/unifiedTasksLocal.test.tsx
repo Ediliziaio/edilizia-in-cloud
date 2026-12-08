@@ -8,15 +8,15 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, canViewTeamTasks: true, solaLettura: false, permissionsLoading: false }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: [{ value: "da_fare", label: "Da fare", stage: "todo", order: 0 }], saveStatuses: vi.fn(), resetStatuses: vi.fn() }) }));
-vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, args?: Record<string, unknown>) => s.replace(/\{([^}]+)\}/g, (_, key) => String(args?.[key] ?? key)), dateFnsCampo: () => undefined }));
-vi.mock("@/lib/orders/archivedOrderScope", () => ({ loadArchivedOrderIds: async () => [], excludeArchivedOrders: (q: unknown) => q }));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, args?: Record<string, unknown>) => s.replace(/\{([^}]+)\}/g, (_, key) => String(args?.[key] ?? key)), dateFnsCampo: (): undefined => undefined }));
+vi.mock("@/lib/orders/archivedOrderScope", () => ({ loadArchivedOrderIds: async (): Promise<unknown[]> => [], excludeArchivedOrders: (q: unknown) => q }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  rpc: async (_name: string, args: any) => {
   data.reads.push("rpc-page");
   const all = Array.from({length: data.count}, (_, i) => `task-${i}`);
   const filtered = args.p_filters.search ? all.filter(id => `Lavoro ${id.slice(5)}`.toLowerCase().includes(args.p_filters.search.toLowerCase())) : all;
   return { data: { ids: filtered.slice(args.p_offset,args.p_offset+args.p_limit),total:data.count,filtered_total:filtered.length,
-   stats:{active:data.count,inReview:0,expiring:0,overdue:0,completedThisWeek:0},statuses:["da_fare"],assignees:[] },error:null };
+   stats:{active:data.count,inReview:0,expiring:0,overdue:0,completedThisWeek:0},statuses:["da_fare"],assignees:[] as unknown[] },error:null as Error | null };
  },
  from: (table: string) => {
   data.reads.push(table); const q: Record<string, unknown> = {}; let ids: string[]=[];

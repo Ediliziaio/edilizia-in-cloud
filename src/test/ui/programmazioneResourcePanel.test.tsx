@@ -13,14 +13,14 @@ function mount(modificabile=true) {
 afterEach(cleanup);
 describe('Pannello risorse: categorie e ricerca trasversale',()=>{
  it('separa Persone e Mezzi senza perdere lo stato del filtro',()=>{
-  mount();expect(screen.getByRole('button',{name:'Persone',exact:true})).toHaveAttribute('aria-pressed','true');
+  mount();expect(screen.getByRole('button',{name:'Persone'})).toHaveAttribute('aria-pressed','true');
   expect(screen.getByRole('button',{name:/Luca Rossi 1 intervento/})).toBeVisible();expect(screen.getByText('Ferie')).toBeVisible();
   expect(screen.queryByRole('button',{name:/Furgone aziendale/})).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Mezzi',exact:true}));
-  expect(screen.getByRole('button',{name:'Mezzi',exact:true})).toHaveAttribute('aria-pressed','true');
+  fireEvent.click(screen.getByRole('button',{name:'Mezzi'}));
+  expect(screen.getByRole('button',{name:'Mezzi'})).toHaveAttribute('aria-pressed','true');
   expect(screen.getByRole('button',{name:/Furgone aziendale TEST 2 interventi/})).toBeVisible();expect(screen.queryByRole('button',{name:/Luca Rossi/})).toBeNull();
   fireEvent.click(screen.getByRole('checkbox',{name:'Non ancora assegnati'}));expect(screen.queryByRole('button',{name:/Furgone aziendale/})).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Persone',exact:true}));expect(screen.getByRole('checkbox',{name:'Non ancora assegnati'})).toBeChecked();expect(screen.queryByRole('button',{name:/Luca Rossi/})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Persone'}));expect(screen.getByRole('checkbox',{name:'Non ancora assegnati'})).toBeChecked();expect(screen.queryByRole('button',{name:/Luca Rossi/})).toBeNull();
  });
  it('ricerca anche nei mezzi dalla categoria Persone e apre le attrezzature corrispondenti',()=>{
   mount();const search=screen.getByRole('textbox',{name:'Cerca persona, squadra o mezzo'});
@@ -29,14 +29,14 @@ describe('Pannello risorse: categorie e ricerca trasversale',()=>{
   fireEvent.change(search,{target:{value:''}});expect(screen.queryByRole('button',{name:/Furgone aziendale/})).toBeNull();expect(screen.getByRole('button',{name:/Luca Rossi/})).toBeVisible();
  });
  it('ricerca persone, assenze ed esterni anche dalla categoria Mezzi',()=>{
-  mount();fireEvent.click(screen.getByRole('button',{name:'Mezzi',exact:true}));const search=screen.getByRole('textbox',{name:'Cerca persona, squadra o mezzo'});
+  mount();fireEvent.click(screen.getByRole('button',{name:'Mezzi'}));const search=screen.getByRole('textbox',{name:'Cerca persona, squadra o mezzo'});
   fireEvent.change(search,{target:{value:'Luca'}});expect(screen.getByRole('button',{name:/Luca Rossi/})).toBeVisible();
   fireEvent.change(search,{target:{value:'Anna'}});expect(screen.getByText('Ferie')).toBeVisible();
   fireEvent.change(search,{target:{value:'esterna'}});expect(screen.getByRole('button',{name:'Squadra esterna'})).toBeVisible();
  });
  it('permette consultazione per categoria in sola lettura ma impedisce selezione e assegnazione',()=>{
   const select=mount(false);const p=screen.getByRole('button',{name:/Luca Rossi/});expect(p).toHaveAttribute('aria-disabled','true');fireEvent.click(p);fireEvent.keyDown(p,{key:'Enter'});
-  fireEvent.click(screen.getByRole('button',{name:'Mezzi',exact:true}));const m=screen.getByRole('button',{name:/Furgone aziendale/});expect(m).toHaveAttribute('aria-disabled','true');fireEvent.click(m);fireEvent.keyDown(m,{key:'Enter'});expect(select).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Mezzi'}));const m=screen.getByRole('button',{name:/Furgone aziendale/});expect(m).toHaveAttribute('aria-disabled','true');fireEvent.click(m);fireEvent.keyDown(m,{key:'Enter'});expect(select).not.toHaveBeenCalled();
  });
  it('conserva selezione da tastiera e segnala le assegnazioni senza promettere disponibilità',()=>{
   const select=mount();const p=screen.getByRole('button',{name:/Luca Rossi/});fireEvent.keyDown(p,{key:'Enter'});expect(select).toHaveBeenLastCalledWith({kind:'persona',id:'p',da:null});

@@ -42,7 +42,7 @@ describe("Prontezza condivisa: presentazione senza falsi verdi", () => {
   it("filtra e pagina lo stesso insieme verificato senza dichiarare pronto il resto",()=>{
     const orders=Array.from({length:8},(_,n)=>({id:`o${n}`,label:`Cantiere ${n}`}));const byOrder=Object.fromEntries(orders.map((o,n)=>[o.id,value({orderId:o.id,stato:n===7?"bloccato":"dati_insufficienti",completa:false})]));panel({orders,byOrder});
     expect(screen.getByText("1–6 di 8")).toBeInTheDocument();expect(screen.queryByText("Cantiere 7")).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"Successive"}));expect(screen.getByText("Cantiere 7")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button",{name:"Da sbloccare",exact:true}));expect(screen.getByText("Cantiere 7")).toBeInTheDocument();expect(screen.queryByText("Cantiere 0")).not.toBeInTheDocument();expect(screen.queryByRole("navigation",{name:"Pagine della prontezza"})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"Da sbloccare"}));expect(screen.getByText("Cantiere 7")).toBeInTheDocument();expect(screen.queryByText("Cantiere 0")).not.toBeInTheDocument();expect(screen.queryByRole("navigation",{name:"Pagine della prontezza"})).not.toBeInTheDocument();
   });
   it("senza azienda non mostra righe precedenti",()=>{
     panel({companyId:null});expect(screen.queryByText("Cantiere dimostrativo")).not.toBeInTheDocument();expect(screen.getByText(/Seleziona un’azienda/)).toBeInTheDocument();

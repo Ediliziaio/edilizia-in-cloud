@@ -2,7 +2,7 @@ import { render, screen, fireEvent, cleanup, within, waitFor, act } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api=vi.hoisted(()=>({rpc:vi.fn(),headers:[] as {name:string;value:string}[],signals:[] as AbortSignal[]}));
-const auth=vi.hoisted(()=>({user:{id:"actor"},effectiveCompany:{id:"company"},role:"admin",isLoading:false,viewAsRole:null as string|null,viewAsUserId:null as string|null,impersonatedCompanyId:null}));
+const auth=vi.hoisted(()=>({user:{id:"actor"},effectiveCompany:{id:"company"},role:"admin",isLoading:false,viewAsRole:null as string|null,viewAsUserId:null as string|null,impersonatedCompanyId:null as string | null}));
 const permissions=vi.hoisted(()=>({canViewAutomazioni:true,isLoading:false,loadError:null as string|null,solaLettura:false}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>auth}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>permissions}));
@@ -33,7 +33,7 @@ describe("Selective persistent Operations approvals",()=>{
   expect(await screen.findByRole("alert")).toHaveTextContent("già decisa");expect(screen.queryByText("Messaggio inviato")).toBeNull();
  });
  it("never interprets raw aliases without the native canonical preview contract",async()=>{
-  const row={...proposal("raw"),effective_action:undefined,preview_verified:undefined,action:{titolo:"Alias visibile",task_title:"Titolo effettivo"}};
+  const row={...proposal("raw"),effective_action:undefined as string | undefined,preview_verified:undefined as boolean | undefined,action:{titolo:"Alias visibile",task_title:"Titolo effettivo"}};
   api.rpc.mockResolvedValue({data:[row]});renderPanel();await screen.findByRole("alert");expect(screen.queryByRole("button",{name:"Conferma questa azione"})).toBeNull();expect(screen.queryByText("Alias visibile")).toBeNull();
  });
  it("renders only canonical server fields, including notes, priority and zero deadline",async()=>{

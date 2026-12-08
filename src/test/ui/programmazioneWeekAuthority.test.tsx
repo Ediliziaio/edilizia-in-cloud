@@ -4,7 +4,7 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {salvaBozza,useGiornatePreparate} from '@/hooks/useProgrammazioneGiornata';
 import type {Giornata} from '@/lib/programmazione/giornata';
 const C='d2000000-0000-4000-a000-000000000002',DAY='2026-12-04';
-const m=vi.hoisted(()=>({auth:{user:{id:'actor-a'},effectiveCompany:{id:'d2000000-0000-4000-a000-000000000002'},role:'company_admin',viewAsUserId:null as string|null,viewAsRole:null},permissions:{canViewOrders:true,isAdmin:true,canEditOrders:true,isLoading:false,loadError:null as string|null,solaLettura:false},calls:[] as {signal?:AbortSignal;company?:string}[],failure:false,hold:null as Promise<void>|null}));
+const m=vi.hoisted(()=>({auth:{user:{id:'actor-a'},effectiveCompany:{id:'d2000000-0000-4000-a000-000000000002'},role:'company_admin',viewAsUserId:null as string|null,viewAsRole:null as string | null},permissions:{canViewOrders:true,isAdmin:true,canEditOrders:true,isLoading:false,loadError:null as string|null,solaLettura:false},calls:[] as {signal?:AbortSignal;company?:string}[],failure:false,hold:null as Promise<void>|null}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>m.auth}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>m.permissions}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=>m.auth.effectiveCompany.id}));

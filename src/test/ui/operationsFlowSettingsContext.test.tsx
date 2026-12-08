@@ -2,18 +2,18 @@ import { render, screen, fireEvent, cleanup, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const fixture=vi.hoisted(()=>({companyId:"company-a",actorId:"actor-a",error:false,pending:false,fetching:false,viewAs:null as string|null,role:"admin",canView:true,graphError:false,graphFetching:false,nodes:[] as any[],settings:{} as any,queries:[] as any[],mutations:[] as any[],calls:[] as any[]}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({effectiveCompany:{id:fixture.companyId},user:{id:fixture.actorId},isLoading:false,viewAsUserId:fixture.viewAs,role:fixture.role})}));
-vi.mock("@/components/flow-builder/tabs/OperationsApprovalsPanel",()=>({OperationsApprovalsPanel:()=>null}));
-vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewMarketingAutomations:fixture.canView,isLoading:false,loadError:null,solaLettura:false})}));
-vi.mock("@/hooks/useOperationsApprovers",()=>({useOperationsApprovers:()=>({ready:false,data:undefined})}));
+vi.mock("@/components/flow-builder/tabs/OperationsApprovalsPanel",()=>({OperationsApprovalsPanel:():null=>null}));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewMarketingAutomations:fixture.canView,isLoading:false,loadError:null as Error | null,solaLettura:false})}));
+vi.mock("@/hooks/useOperationsApprovers",()=>({useOperationsApprovers:()=>({ready:false,data:undefined as unknown})}));
 vi.mock("@/lib/campo/lingua/LinguaCampo",()=>({useT:()=>(s:string)=>s}));
-vi.mock("@/components/commercial/CommercialAutomationScope",()=>({CommercialAutomationScopeEditor:()=>null}));
-vi.mock("@/integrations/supabase/client",()=>({supabase:{from:(table:string)=>{const q:any={select:()=>q,eq:(key:string,value:string)=>{fixture.calls.push([table,key,value]);return q;},order:()=>q,limit:()=>q,setHeader:(name:string,value:string)=>{fixture.calls.push([table,"header",name,value]);return q;},abortSignal:(signal:AbortSignal)=>{fixture.calls.push([table,"signal",signal]);return q;},then:async(resolve:any)=>resolve({data:fixture.nodes,error:null}),single:async()=>({data:fixture.settings,error:null})};return q;}}}));
+vi.mock("@/components/commercial/CommercialAutomationScope",()=>({CommercialAutomationScopeEditor:():null=>null}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{from:(table:string)=>{const q:any={select:()=>q,eq:(key:string,value:string)=>{fixture.calls.push([table,key,value]);return q;},order:()=>q,limit:()=>q,setHeader:(name:string,value:string)=>{fixture.calls.push([table,"header",name,value]);return q;},abortSignal:(signal:AbortSignal)=>{fixture.calls.push([table,"signal",signal]);return q;},then:async(resolve:any)=>resolve({data:fixture.nodes,error:null}),single:async()=>({data:fixture.settings,error:null as Error | null})};return q;}}}));
 vi.mock("@tanstack/react-query",()=>({
-  useQuery:(options:any)=>{fixture.queries.push(options);return options.queryKey[0]==="flow-settings"?{data:fixture.settings,isPending:fixture.pending,isError:fixture.error,isFetching:fixture.fetching}:options.queryKey[0]==="flow-settings-summary"?{data:fixture.nodes,isSuccess:!fixture.graphError,isError:fixture.graphError,isFetching:fixture.graphFetching}:{data:[]};},
+  useQuery:(options:any)=>{fixture.queries.push(options);return options.queryKey[0]==="flow-settings"?{data:fixture.settings,isPending:fixture.pending,isError:fixture.error,isFetching:fixture.fetching}:options.queryKey[0]==="flow-settings-summary"?{data:fixture.nodes,isSuccess:!fixture.graphError,isError:fixture.graphError,isFetching:fixture.graphFetching}:{data:[] as unknown[]};},
   useQueryClient:()=>({invalidateQueries:vi.fn()}),useMutation:(options:any)=>{fixture.mutations.push(options);return {mutate:vi.fn(),isPending:false,isError:false};},
 }));
 import { WorkflowImpostazioni } from "@/components/flow-builder/tabs/WorkflowImpostazioni";
-const settings=(company="company-a")=>({company_id:company,name:"Automazione di esempio",status:"draft",updated_at:"revision",version:1,config_json:{operations_policy:{schema_version:1,mode:"off",channel:"whatsapp_meta",allowed_actions:[]}},timezone:"Europe/Rome"});
+const settings=(company="company-a")=>({company_id:company,name:"Automazione di esempio",status:"draft",updated_at:"revision",version:1,config_json:{operations_policy:{schema_version:1,mode:"off",channel:"whatsapp_meta",allowed_actions:[] as unknown[]}},timezone:"Europe/Rome"});
 beforeEach(()=>{fixture.companyId="company-a";fixture.actorId="actor-a";fixture.error=false;fixture.pending=false;fixture.fetching=false;fixture.viewAs=null;fixture.role="admin";fixture.canView=true;fixture.graphError=false;fixture.graphFetching=false;fixture.nodes=[{id:"trigger",node_type:"trigger",config_json:{item_id:"contatto_creato"}},{id:"action",node_type:"action",config_json:{item_id:"crea_task"}}];fixture.settings=settings();fixture.queries=[];fixture.mutations=[];fixture.calls=[];});
 afterEach(cleanup);
 describe("Operations settings context fence",()=>{

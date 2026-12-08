@@ -7,7 +7,7 @@ const DAY = '2026-12-04';
 type PhaseRow = { id: string; order_id: string; name: string; status: string; start_date: string | null; end_date: string | null; position: number; percentuale: number; notes: string | null };
 type Call = { table: string; company?: string; signal?: AbortSignal; ids?: string[]; range: number[]; order: string[] };
 const m = vi.hoisted(() => ({
-  auth: { user: { id: 'actor-a' }, effectiveCompany: { id: 'company-a' }, role: 'admin', viewAsUserId: null as string | null, viewAsRole: null },
+  auth: { user: { id: 'actor-a' }, effectiveCompany: { id: 'company-a' }, role: 'admin', viewAsUserId: null as string | null, viewAsRole: null as string | null },
   permissions: { canViewOrders: true, canViewTickets: true, isLoading: false, loadError: null as string | null },
   calls: [] as Call[], failure: false, hold: null as Promise<void> | null, mainRows: null as PhaseRow[] | null,
 }));

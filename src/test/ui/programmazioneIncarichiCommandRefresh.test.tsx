@@ -8,7 +8,7 @@ import type { ElencoCantieri, CantiereOperativo } from "@/lib/programmazione/ass
 const stato = vi.hoisted(() => ({ company: "demo", actor: "admin", modifica: true, errore: false, malformato: false, paginaFallita: false, attesa: null as Promise<void> | null, richieste: [] as { nome: string; args: Record<string, unknown> }[] }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => stato.company }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: stato.actor }, effectiveCompany: { id: stato.company }, role: "admin" }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewOrders: true, isLoading: false, loadError: null, canEditOrders: stato.modifica, solaLettura: !stato.modifica }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewOrders: true, isLoading: false, loadError: null as Error | null, canEditOrders: stato.modifica, solaLettura: !stato.modifica }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (nome: string, args: Record<string, unknown>) => {
  const work = async (): Promise<{ data: unknown; error: { code?: string; message: string } | null }> => {
   stato.richieste.push({ nome, args });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aggregaFonti, conteggioVerificato, fonteRegia } from "@/lib/regia/sourceStatus";
-const ok = {isPending:false,isFetching:false,isError:false,dataUpdatedAt:100,error:null};
+const ok = {isPending:false,isFetching:false,isError:false,dataUpdatedAt:100,error:null as Error | null};
 describe("Regia: assenza di dati non è zero",()=>{
  it("un errore non riutilizza il timestamp del successo precedente",()=>expect(fonteRegia(true,false,{...ok,isError:true,error:new Error("offline")})).toEqual({status:"error",updatedAt:null}));
  it("un diniego attuale prevale sulla vecchia cache",()=>expect(fonteRegia(false,false,ok)).toEqual({status:"denied",updatedAt:null}));

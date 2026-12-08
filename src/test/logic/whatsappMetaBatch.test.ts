@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createBatch, readBatch, batchMenu, selectBatch, reviseBatch, consumeBatch, finishBatch, isExplicitBatchRevision } from "../../../supabase/functions/whatsapp-ai-processor/confirmationBatch";
 import { buildInteractivePayload } from "../../../supabase/functions/whatsapp-ai-processor/interactive";
 const now = new Date("2026-12-04T10:00:00Z");
-const frozen = (id: string, titolo = id) => ({ pending: { id, azione: "crea_attivita_ufficio", proposta_id: null, chiesta_il: now.toISOString(), numero_id: "meta", source_message_id: "source", parametri: { titolo }, payload_hash: titolo }, interactive: buildInteractivePayload(titolo, [{ id: `approve:${id}`, title: "Sì" }]) });
+const frozen = (id: string, titolo = id) => ({ pending: { id, azione: "crea_attivita_ufficio", proposta_id: null as string | null, chiesta_il: now.toISOString(), numero_id: "meta", source_message_id: "source", parametri: { titolo }, payload_hash: titolo }, interactive: buildInteractivePayload(titolo, [{ id: `approve:${id}`, title: "Sì" }]) });
 const make = () => createBatch([frozen("one"), frozen("two")], "scope", "source", now);
 describe("Durable Meta multi-confirmations", () => {
  it("persists every same-tool proposal with distinct stable action identity", () => {

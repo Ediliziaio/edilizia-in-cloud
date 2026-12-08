@@ -17,7 +17,7 @@ const item = (patch: Partial<SyncItem> = {}): SyncItem => ({ id, operationId: id
 beforeEach(() => { vi.clearAllMocks(); state.owner = "u"; state.error = null; state.existing = null; state.upload.mockResolvedValue({ error: null }); state.download.mockResolvedValue({ data: new BlobNode(["foto"]), error: null }); });
 describe("Sincronizzazione con API simulate", () => {
   it("fine giornata riusa la coda e il request ID; conferma solo ricevuta esatta",async()=>{
-    const payload={company_id:"c",user_id:"u",order_id:"o",giorno:"2026-12-04",squadra_id:null,stato:"nessuna_necessita_dichiarata",expected_revision:0};
+    const payload={company_id:"c",user_id:"u",order_id:"o",giorno:"2026-12-04",squadra_id:null as string | null,stato:"nessuna_necessita_dichiarata",expected_revision:0};
     rpc.mockImplementation(async(name:string)=>name==="get_effective_company_id"?{data:"c",error:null}:{data:{...payload,request_id:id,revision:1},error:null});
     await expect(processCampoOffline(item({type:"fine_giornata_materiali",payload}))).resolves.toBeUndefined();
     expect(rpc).toHaveBeenCalledWith("campo_fine_giornata_materiali_salva",expect.objectContaining({p_request_id:id,p_expected_revision:0,p_company:"c"}));expect(state.insert).not.toHaveBeenCalled();
