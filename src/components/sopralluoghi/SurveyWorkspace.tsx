@@ -27,7 +27,6 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRenderAiAuthorization } from "@/hooks/useRenderAiAuthorization";
-import { useRenderAiAuthorization } from "@/hooks/useRenderAiAuthorization";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useSurveyDetail, useSurveyReferences } from "@/hooks/useSurveyDetail";
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";

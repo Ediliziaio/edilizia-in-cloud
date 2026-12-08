@@ -1,0 +1,59 @@
+import {beforeAll,afterAll,it,expect} from 'vitest';
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import {authorizationDatabaseFixture,AUTH_COMPANY_A as A,AUTH_STAFF as U,AUTH_ADMIN} from '../fixtures/authorizationDatabase';
+import {authorizationLocationsFixture} from '../fixtures/authorizationLocations';
+import {authorizationLegacyTriggerFixture} from '../fixtures/authorizationLegacyTrigger';
+
+// Cruscotti e consultazioni: le 21 azioni si conferiscono; il «nega» lo applica usePermissions.
+let db:PGlite;
+const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
+const val=async(sql:string,args:unknown[]=[])=>Object.values((await q(sql,args)).rows[0])[0];
+const actor=async(id=U)=>{await db.exec('RESET ROLE');await q("SELECT set_config('request.jwt.claim.sub',$1,true)",[id]);await db.exec("SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL ROLE authenticated");};
+const run=(fn:()=>Promise<void>)=>async()=>{await db.exec('BEGIN');try{await fn();}finally{await db.exec('ROLLBACK;RESET ROLE');}};
+const S='can_view_margins',P=S;
+const save=async(rules:Record<string,'allow'|'deny'|'inherit'>,pronte=true)=>{
+ await db.exec('RESET ROLE');if(pronte)await db.exec(`UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE '${S}.%'`);
+ await actor(AUTH_ADMIN);const revision=await val('SELECT action_permissions_revision::int FROM staff_permissions WHERE user_id=$1',[U]);
+ await q("SELECT public.authorization_save_user($1,$2,$3,'{}',$4)",[A,U,revision,JSON.stringify(Object.fromEntries(Object.entries(rules).map(([id,decision])=>[id,{decision,scope:'company'}])))]);await actor();
+};
+import {CONSULTAZIONI,consultazioneNegata,conConsultazioniNegate} from '@/lib/authorization/consultazioniAccess';
+import {mapDbRowToPermissions} from '@/hooks/usePermissions';
+
+beforeAll(async()=>{
+ db=new PGlite();
+ await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
+ await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
+ await db.exec(readFileSync('supabase/migrations/20290816300000_action_permissions_consultazioni.sql','utf8'));
+},60000);
+afterAll(async()=>{await db?.close();});
+
+it('finché le azioni non sono agganciate non si possono conferire',run(async()=>{
+ await expect(save({[`${S}.1`]:'deny'},false)).rejects.toThrow(/non sono ancora disponibili/);
+}));
+it.each(Object.values(CONSULTAZIONI))('%s.1 si nega e si salva nel profilo',dominio=>run(async()=>{
+ await db.exec('RESET ROLE');await db.exec(`UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE '${dominio}.%'`);
+ await actor(AUTH_ADMIN);const revision=await val('SELECT action_permissions_revision::int FROM staff_permissions WHERE user_id=$1',[U]);
+ await q("SELECT public.authorization_save_user($1,$2,$3,'{}',$4)",[A,U,revision,JSON.stringify({[`${dominio}.1`]:{decision:'deny',scope:'company'}})]);
+ await db.exec('RESET ROLE');
+ expect(await val("SELECT action_permissions->'actions'->$2->>'decision' FROM staff_permissions WHERE user_id=$1",[U,`${dominio}.1`])).toBe('deny');
+})());
+
+const policy=(rules:Record<string,'allow'|'deny'>)=>({version:1 as const,actions:Object.fromEntries(Object.entries(rules).map(([k,d])=>[k,{decision:d,scope:'company' as const}]))});
+const tutti=()=>({...mapDbRowToPermissions({permessi_dettagliati:true,can_view_dashboard:true,can_view_margins:true,can_view_bank_balances:true,can_view_users:true})});
+it('il «nega» su .1 spegne il permesso nativo, solo quello',()=>{
+ const p=conConsultazioniNegate({...tutti(),actionPolicy:policy({'can_view_margins.1':'deny'})});
+ expect(p.canViewMargins).toBe(false);expect(p.canViewDashboard).toBe(true);expect(p.canViewBankBalances).toBe(true);
+});
+it('senza regole, con «consenti» o da amministratore niente cambia',()=>{
+ const base=tutti();expect(conConsultazioniNegate(base)).toBe(base);
+ const consentito={...tutti(),actionPolicy:policy({'can_view_margins.1':'allow'})};expect(conConsultazioniNegate(consentito)).toBe(consentito);
+ expect(conConsultazioniNegate({...tutti(),isAdmin:true,actionPolicy:policy({'can_view_margins.1':'deny'})}).canViewMargins).toBe(true);
+});
+it('il «nega» non accende chi non aveva il permesso, e .1 negata nega anche .2',()=>{
+ const p=conConsultazioniNegate({...mapDbRowToPermissions({permessi_dettagliati:true}),actionPolicy:policy({'can_view_users.1':'deny'})});
+ expect(p.canViewUsers).toBe(false);
+ expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'can_view_bank_balances.1':'deny'})},'can_view_bank_balances.2')).toBe(true);
+ expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'can_view_bank_balances.2':'deny'})},'can_view_bank_balances.1')).toBe(false);
+});

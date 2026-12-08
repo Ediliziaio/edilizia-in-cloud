@@ -11,6 +11,7 @@ import { resolveSelectedAccessRole } from "@/lib/auth/multiCompany";
 import { useCurrentCommercialistaAccessMode } from "@/hooks/accountant/useAccountantPortalData";
 import {parseStoredActionPolicy} from '../../shared/authorization/policy';
 import type {ActionPolicy} from '../../shared/authorization/types';
+import { conConsultazioniNegate } from '@/lib/authorization/consultazioniAccess';
 
 export interface Permissions {
   canViewDashboard: boolean;
@@ -706,7 +707,9 @@ export function senzaScritture(permessi: Permissions): Permissions {
 }
 
 export function usePermissions(): Permissions {
-  const permessi = usePermessiGrezzi();
+  const grezzi = usePermessiGrezzi();
+  // Cruscotti e consultazioni: il «nega» del titolare spegne il permesso di lettura del dominio.
+  const permessi = useMemo(() => conConsultazioniNegate(grezzi), [grezzi]);
   const cache = useQueryClient();
   const previousBalances = useRef<boolean | null>(null);
   useEffect(() => {
