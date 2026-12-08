@@ -71763,5 +71763,6 @@ const dizionario: Dizionario = {
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "ما مسموحش ليك تشوف الأطقم والباكيات.",
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "ما تقدرش تسجل شركات تمويل جديدة: ختار وحدة مسجلة من قبل.",
   "La consultazione delle condizioni contrattuali non ti è consentita.": "ما مسموحش ليك تشوف الشروط ديال العقد.",
+  "Le notifiche dei colleghi non le puoi cambiare.": "ما تقدرش تبدل الإشعارات ديال الزملاء.",
 };
 export default dizionario;
