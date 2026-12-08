@@ -32,7 +32,8 @@ afterAll(async()=>{await db?.close();});
 it('finché le azioni non sono agganciate non si possono conferire',run(async()=>{
  await expect(save({[`${S}.1`]:'deny'},false)).rejects.toThrow(/non sono ancora disponibili/);
 }));
-it.each(Object.values(CONSULTAZIONI))('%s.1 si nega e si salva nel profilo',dominio=>run(async()=>{
+// Operai e dipendenti si rendono conferibili in 20290816310000: lì il loro test.
+it.each(Object.values(CONSULTAZIONI).filter(d=>!['can_view_operai','can_view_employees'].includes(d)))('%s.1 si nega e si salva nel profilo',dominio=>run(async()=>{
  await db.exec('RESET ROLE');await db.exec(`UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE '${dominio}.%'`);
  await actor(AUTH_ADMIN);const revision=await val('SELECT action_permissions_revision::int FROM staff_permissions WHERE user_id=$1',[U]);
  await q("SELECT public.authorization_save_user($1,$2,$3,'{}',$4)",[A,U,revision,JSON.stringify({[`${dominio}.1`]:{decision:'deny',scope:'company'}})]);

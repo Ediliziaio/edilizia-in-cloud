@@ -5,6 +5,7 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Users, Building2, Clock, Loader2, Check, Copy, Palmtree } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
@@ -57,8 +58,10 @@ interface EmployeesProps {
 function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: EmployeesProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
-  const { canViewCosts, canViewEmployees, canViewPersone } = usePermissions();
-  const canViewIndividualCosts = canViewCosts && (canViewEmployees || canViewPersone);
+  const permessi = usePermissions();
+  const { canViewCosts, canViewPersone } = permessi;
+  // Tariffe (.2) e retribuzioni (.3) della scheda dipendente: la tabella le mostra insieme.
+  const canViewIndividualCosts = canViewCosts && (dipendentiCosti(permessi) || canViewPersone);
 
   const queryClient = useQueryClient();
   const effectiveCompanyId = effectiveCompany?.id;

@@ -51,6 +51,7 @@ import { toast } from "sonner";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
+import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { matchesWorkFilter, summarizeWork, parseWorkAmount, validWorkDates, wouldDuplicateAssignment, phasePlanningIssues, type PlanningSection, type WorkFilter } from "@/lib/orders/workPlanning";
 import { ElencoAssegnazioni, WorkAssignmentRow as AssignmentRow, type AssignmentPatch } from "./WorkAssignmentRow";
@@ -207,7 +208,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   const paginaLavorazioni = view === "lavorazioni" && logisticaIntegrata;
   const showWork = true;
   const showTeam = showWork;
-  const { canEditOrders, canViewCosts, canEditOperai, canViewOrderAmounts, canViewMargins, canEditSettingsOrders, canViewSubappaltatoriAmministrazione, canViewEmployees, canViewMezzi, isAdmin, solaLettura } = usePermissions();
+  const permessiFasi = usePermissions();
+  const { canEditOrders, canViewCosts, canEditOperai, canViewOrderAmounts, canViewMargins, canEditSettingsOrders, canViewSubappaltatoriAmministrazione, canViewMezzi, isAdmin, solaLettura } = permessiFasi;
   const { role, user, effectiveCompany } = useAuth();
   const puoModelli = role === "company_admin" || role === "super_admin" || !!canEditSettingsOrders;
   // Squadre: le mette sulla commessa chi modifica le commesse o gli operai.
@@ -245,7 +247,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   const assegnaSquadre = useAssegnaAlleFasi(orderId);
   const squadraSuCommessa = useSquadraSuCommessa();
   const squadreDisponibili = useSquadre(!!organizza && puoSquadre);
-  const previsionale = usePrevisionaleCantiereLocale(orderId, canViewCosts && canViewEmployees);
+  const previsionale = usePrevisionaleCantiereLocale(orderId, canViewCosts && dipendentiCosti(permessiFasi, "tariffe"));
   // Silvio delle fasi apre «Ditte e contratti», «Assegna» o il cronoprogramma (31/10/2026).
   const [ditteAperto, setDitteAperto] = useState(false);
   const [organizzazioneOrdine, setOrganizzazioneOrdine] = useState<string | null>(null);

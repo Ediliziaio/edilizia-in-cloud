@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAssignmentHourlyCost } from "@/hooks/useAssignmentHourlyCost";
 import { useAssignmentCompanies } from "@/hooks/useAssignmentCompanies";
@@ -96,7 +97,9 @@ export function AddAssignmentDialog({
   onAdd,
 }: AddAssignmentDialogProps) {
   const tr = useT();
-  const { canViewCosts, canViewMargins, canEditOrders, canEditOperai, canViewPersone, canViewEmployees, canManagePurchasing, solaLettura } = usePermissions();
+  const permessi = usePermissions();
+  const { canViewCosts, canViewMargins, canEditOrders, canEditOperai, canViewPersone, canManagePurchasing, solaLettura } = permessi;
+  const canViewEmployees = dipendentiCosti(permessi, "tariffe");
   const puoPersona = !!canEditOrders && !solaLettura;
   // La ditta su una fase la scrive chi ha anche «Costi» (regola del database su
   // order_external_teams): senza, il pulsante si vedeva e il salvataggio veniva rifiutato.

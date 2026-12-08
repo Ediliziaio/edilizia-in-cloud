@@ -7,6 +7,8 @@ export const CONSULTAZIONI={
  canViewCallcenterDashboard:'can_view_callcenter_dashboard',canViewUsers:'can_view_users',
  canViewAllTeamCalendar:'can_view_all_team_calendar',canViewMargins:'can_view_margins',
  canViewBankBalances:'can_view_bank_balances',
+ // 20290816310000: rubrica operai e schede dei dipendenti
+ canViewOperai:'can_view_operai',canViewEmployees:'can_view_employees',
 }as const satisfies Partial<Record<keyof Permissions,string>>;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;
 /** Vero se l'azione (o la consultazione .1 del suo dominio) è negata. L'amministratore no. */
@@ -18,7 +20,20 @@ export function consultazioneNegata(p:Source,actionId:string){
 /** I permessi con le consultazioni negate spente. Stesso oggetto se non cambia niente. */
 export function conConsultazioniNegate<T extends Permissions>(p:T):T{
  if(p.isAdmin||p.isLoading||!p.actionPolicy)return p;
- const spenti=(Object.keys(CONSULTAZIONI)as(keyof typeof CONSULTAZIONI)[]).filter(k=>p[k]===true&&consultazioneNegata(p,`${CONSULTAZIONI[k]}.1`));
+ const spenti:(keyof Permissions)[]=(Object.keys(CONSULTAZIONI)as(keyof typeof CONSULTAZIONI)[]).filter(k=>p[k]===true&&consultazioneNegata(p,`${CONSULTAZIONI[k]}.1`));
+ // Operai .3 «Gestire dati operativi» (o la rubrica negata) spegne la modifica.
+ if(p.canEditOperai===true&&consultazioneNegata(p,'can_view_operai.3'))spenti.push('canEditOperai');
  if(!spenti.length)return p;
  return{...p,...Object.fromEntries(spenti.map(k=>[k,false]))};
+}
+/** Schede dei dipendenti: tariffe individuali (.2) e dati retributivi (.3).
+ * Vero se chi guarda le vede passando dalla scheda dipendente (canViewEmployees). */
+export function dipendentiCosti(p:Source&Pick<Permissions,'canViewEmployees'>,quali:'tariffe'|'retribuzione'|'tutti'='tutti'){
+ if(!p.canViewEmployees)return false;
+ const t=!consultazioneNegata(p,'can_view_employees.2'),r=!consultazioneNegata(p,'can_view_employees.3');
+ return quali==='tariffe'?t:quali==='retribuzione'?r:t&&r;
+}
+/** Operai .2 «Consultare impiego nei cantieri»: dove lavora ogni operaio. */
+export function operaiImpiegoVisibile(p:Source&Pick<Permissions,'canViewOperai'>){
+ return !!p.canViewOperai&&!consultazioneNegata(p,'can_view_operai.2');
 }

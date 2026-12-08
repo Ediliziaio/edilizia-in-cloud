@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Building2, Loader2, Pencil, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import type { ExecutorOption, PhaseAssignment } from "@/hooks/useOrderWorkPhases";
+import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { parseAssignmentAmount, formatAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { assignmentName } from "@/lib/orders/teamWorkPlan";
@@ -65,7 +66,9 @@ interface Props {
 
 export function WorkAssignmentRow({ assignment: a, employees, externalTeams, phases, onUpdate, onDelete, compact = false, previstoVoci = 0 }: Props) {
   const tr = useT();
-  const { canEditOrders, canViewCosts, canManagePayments, canManagePurchasing, canViewEmployees, canViewPersone } = usePermissions();
+  const permessi = usePermissions();
+  const { canEditOrders, canViewCosts, canManagePayments, canManagePurchasing, canViewPersone } = permessi;
+  const canViewEmployees = dipendentiCosti(permessi, "tariffe");
   const internal = a.executor_type === "interno";
   // Note, costi e pagamento della persona sono di «Costi e Personale», come nel database
   // (14/11/2026): chi ha solo «Modifica commesse» sposta la persona di fase o la toglie.
