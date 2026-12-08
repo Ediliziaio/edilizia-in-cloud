@@ -206,7 +206,9 @@ BEGIN
   OR EXISTS(SELECT 1 FROM public.order_work_phases WHERE id='af260000-0000-4000-a000-000000000042' AND percentuale<>0)
   OR EXISTS(SELECT 1 FROM public.staff_permissions WHERE user_id='af260000-0000-4000-a000-000000000010' AND action_permissions IS NOT NULL)
   OR has_function_privilege('authenticated','private.authorization_native_quantity_body(uuid,date,text,uuid,jsonb)','EXECUTE')
-  OR has_function_privilege('authenticated','private.avanzamento_registra(uuid,uuid,date,text,numeric,numeric,text,uuid,text,boolean,text)','EXECUTE') THEN
+  -- private.avanzamento_registra è un aiuto che i rami ristretti chiamano: 20290823151000 (main)
+  -- lo apre ad authenticated di proposito (private non è esposto dall'API). Resta chiuso ad anon.
+  OR has_function_privilege('anon','private.avanzamento_registra(uuid,uuid,date,text,numeric,numeric,text,uuid,text,boolean,text)','EXECUTE') THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_FINAL_BOUNDARY';END IF;
 END;
 $quantity_final_checks$;
