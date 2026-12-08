@@ -42,8 +42,8 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   it("la conversazione con Silvio nasce nell'azienda effettiva (anche per chi entra dall'area super admin)", () => {
     const sql = leggi("supabase/migrations/20290823150400_silvio_conversazione_azienda_effettiva.sql");
     expect(sql).toMatch(/get_effective_company_id\(\)/);
-    expect(sql).toMatch(/commercial_raw_rpc_163827/);
-    expect(sql).toMatch(/commercial_rls_rpc_163827/);
+    expect(sql).toMatch(/silvio_crea_conversazione\(text\)'::regprocedure::oid/);
+    expect(sql).toMatch(/commercial_raw_rpc_%s[\s\S]*commercial_rls_rpc_%s/);
     // Il corpo non nomina orders: una funzione invoker che lo fa finirebbe fra i lettori scoperti.
     const corpo = sql.slice(sql.indexOf("$corpo$"), sql.lastIndexOf("$corpo$"));
     expect(corpo).not.toMatch(/\borders\b/i);
