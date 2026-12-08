@@ -1,6 +1,6 @@
 // Vocale di rapportino finito sullo scontrino in sospeso (07/12/2026).
 import { describe, expect, it } from "vitest";
-import { parlaDiSpesa } from "../../../supabase/functions/whatsapp-ai-processor/scontriniInConversazione";
+import { parlaDiSpesa, datiScontrino, scontrinoGiaRegistrato } from "../../../supabase/functions/whatsapp-ai-processor/scontriniInConversazione";
 
 describe("lo scontrino solo se si parla di soldi", () => {
   it("il vocale del rapportino non è una spesa", () => {
@@ -26,5 +26,31 @@ describe("dettoScontrino: la parola di chi manda la foto", () => {
     expect(dettoScontrino("scontrino e bolla insieme")).toBe(false);
     expect(dettoScontrino("ha pagato l'azienda")).toBe(false);
     expect(dettoScontrino("materiale arrivato in cantiere")).toBe(false);
+  });
+});
+
+describe("scontrino già caricato (08/12/2026)", () => {
+  const filtri: string[] = [];
+  const ctx = (righe: unknown[]) => {
+    filtri.length = 0;
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "not", "ilike", "gt", "order"]) q[m] = (...a: unknown[]) => { filtri.push(`${m}:${a.join("=")}`); return q; };
+    q.limit = async () => ({ data: righe, error: null });
+    return { supabase: { from: () => q }, company_id: "c", user_id: "u", employee_id: null } as never;
+  };
+  it("porta il numero del documento letto dalla foto", () => {
+    expect(datiScontrino({ totale: 25, fornitore: "FERRAMENTA ROSSI", data: "2026-12-07", numero: " 0045-0123 " } as never, "").numero).toBe("0045-0123");
+  });
+  it("con il numero cerca lo stesso documento di chiunque, senza limite di tempo", async () => {
+    const testo = await scontrinoGiaRegistrato(ctx([{ created_at: "2026-12-08T06:40:00Z" }]),
+      { importo: 25, esercente: "FERRAMENTA ROSSI", data: "2026-12-07", numero: "0045-0123" });
+    expect(testo).toMatch(/già caricato il 08\/12/);
+    expect(filtri).toContain("eq:numero_documento=0045-0123");
+    expect(filtri.some((f) => f.startsWith("eq:user_id"))).toBe(false);
+  });
+  it("senza numero guarda solo la stessa persona nelle ultime 6 ore", async () => {
+    expect(await scontrinoGiaRegistrato(ctx([]), { importo: 25, esercente: "FERRAMENTA ROSSI" })).toBeNull();
+    expect(filtri).toContain("eq:user_id=u");
+    expect(filtri.some((f) => f.startsWith("gt:created_at"))).toBe(true);
   });
 });

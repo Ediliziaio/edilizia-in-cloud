@@ -91,7 +91,7 @@ import {
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
 import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
-import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, dettoScontrino, type ScontrinoLetto } from "./scontriniInConversazione.ts";
+import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, dettoScontrino, scontrinoGiaRegistrato, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
 import { callOpenAI, type ChatMessage } from "./openai.ts";
@@ -964,6 +964,15 @@ Deno.serve(async (req) => {
         }).eq("id", scontrino.id).eq("company_id", msg.company_id).eq("wa_number_id", msg.wa_number_id)
           .eq("from_phone", msg.from_phone);
         if (error) throw new Error("scontrino_non_aggiornato");
+        // Prima di chiedere altro o di mostrare la conferma: lo stesso scontrino già in «Merce presa».
+        const giaCaricato = identity.kind === "operaio" ? await scontrinoGiaRegistrato(toolCtx, dati) : null;
+        if (giaCaricato) {
+          const { scontrino_wa: _giaInCoda, ...resto } = isPlainRecord(scontrino.estrazione) ? scontrino.estrazione : {};
+          await supabase.from("whatsapp_messages").update({ ai_extracted_data: { ...resto, scontrino_doppione: dati, operational_triage: triage } })
+            .eq("id", scontrino.id).eq("company_id", msg.company_id).eq("wa_number_id", msg.wa_number_id);
+          await sendReply(msg, giaCaricato);
+          return termina("processed");
+        }
         if (dati.importo == null || (identity.kind === "operaio" && !dati.pagato_da)) {
           await sendReply(msg, domandaScontrino(dati));
         } else {
@@ -972,6 +981,7 @@ Deno.serve(async (req) => {
             const pronto = await preparaConferma("carica_scontrino", {
               importo: dati.importo, ...(dati.esercente ? { esercente: dati.esercente } : {}),
               ...(dati.data ? { data: dati.data } : {}), ...(dati.pagato_da ? { pagato_da: dati.pagato_da } : {}),
+              ...(dati.numero ? { numero_documento: dati.numero } : {}),
               ...(cantiere ? { cantiere } : {}),
             }, scontrino);
             await sessionState.save({ conferma: pronto.pending });
