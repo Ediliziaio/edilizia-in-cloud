@@ -492,7 +492,11 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     const nome = data.client_name || data.description || data.order_code || "Cantiere";
     const codice = data.order_code && data.order_code !== nome ? ` · ${data.order_code}` : "";
     siteName = action === "crea_rapportino"
-      ? (testo(data.order_code, 80) || testo(nome, 80)) + (autoassegna ? ` (${motivoCantiere})` : "")
+      // Il nome del cliente prima del codice (08/12/2026: «Cantiere: ORD-2026-037» l'operaio non lo riconosce).
+      // Senza cliente resta il codice: la descrizione («8 operai in economia…») confonde il riepilogo.
+      ? (data.client_name
+        ? testo(data.client_name, 60) + (data.order_code ? ` · ${data.order_code}` : "")
+        : testo(data.order_code, 80) || testo(nome, 80)) + (autoassegna ? ` (${motivoCantiere})` : "")
       : [nome, data.indirizzo_lavori].filter(Boolean).join(" — ") + codice + (motivoCantiere ? ` (${motivoCantiere})` : "");
   }
   // Il rapportino a cui aggiungere si cerca PRIMA del Sì (08/12/2026: «ho preso dal magazzino 5 sacchi

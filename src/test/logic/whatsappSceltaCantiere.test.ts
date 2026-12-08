@@ -152,6 +152,14 @@ describe("la conferma della bolla su WhatsApp", () => {
     expect(await frozenConfirmationValid(altro)).toBe(false);
   });
 
+  it("il rapportino mostra il nome del cliente col codice, non il solo codice (08/12/2026)", async () => {
+    db.tabelle.orders[0].client_name = "Nicola Marchetti";
+    db.rpcs.whatsapp_contesto_rapportino = () => ({ persone: [], giorni_indietro: 7, solo_ore: false, solo_timbratura: false });
+    db.tabelle.campo_timbrature = [{ company_id: "company", user_id: "user", order_id: "rossi", timestamp_evento: "2026-10-18T06:30:00Z" }];
+    const { interactive } = await freezeConfirmation(ctx, "crea_rapportino", { ore_lavorate: 8, attivita: ["posa"] }, "message", ADESSO);
+    expect(interactive.body.text).toContain("Cantiere: Nicola Marchetti · ORD-rossi");
+  });
+
   it("chi non è su nessun cantiere aperto riceve un messaggio chiaro, non un errore generico", async () => {
     db.tabelle.order_employees = [];
     const errore = await freezeConfirmation(ctx, "crea_rapportino", { ore_lavorate: 8 }, "message", ADESSO).catch((e) => e);
