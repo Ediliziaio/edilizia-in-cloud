@@ -56,7 +56,7 @@ export function PrintPreviewModal({
   const t = useT();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const chiudiRef = useRef(onOpenChange);
-  chiudiRef.current = onOpenChange;
+  useEffect(() => { chiudiRef.current = onOpenChange; }, [onOpenChange]);
   // L'iframe nasce dentro il portale del Dialog DOPO il primo effetto: col solo
   // ref l'effetto trovava null, usciva e non ripartiva più (anteprima vuota e
   // rotella infinita quando la modale si monta già aperta). Con l'elemento nello

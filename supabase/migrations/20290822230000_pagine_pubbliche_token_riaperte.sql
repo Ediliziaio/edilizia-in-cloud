@@ -30,40 +30,66 @@
 
 set local lock_timeout = '3s';
 
--- sal_view_by_token
-create or replace function public.commercial_guard_rpc_557380(p_token uuid)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$ begin return private.commercial_raw_rpc_557380(p_token); end $$;
+-- I wrapper si chiamano col numero interno (oid) della funzione pubblica che
+-- avvolgono: commercial_guard_rpc_<oid>, commercial_raw_rpc_<oid>. Quel numero
+-- cambia da un database all'altro (in produzione sal_view_by_token è 557380, in
+-- una ricostruzione da zero è un altro): per questo si cerca dal nome, come fa
+-- 20290801124900, e non si scrive a mano. Se il wrapper non c'è, si salta.
+do $migr$
+declare
+  v_oid oid;
+begin
+  -- sal_view_by_token
+  v_oid := to_regprocedure('public.sal_view_by_token(uuid)');
+  if v_oid is not null and to_regprocedure(format('private.commercial_raw_rpc_%s(uuid)', v_oid)) is not null then
+    execute format($f$
+      create or replace function public.commercial_guard_rpc_%1$s(p_token uuid)
+      returns jsonb language plpgsql security definer set search_path = ''
+      as $b$ begin return private.commercial_raw_rpc_%1$s(p_token); end $b$
+    $f$, v_oid);
+  else
+    raise notice 'sal_view_by_token: nessun wrapper commerciale, salto';
+  end if;
 
--- sal_sign_with_token
-create or replace function public.commercial_guard_rpc_557381(p_token uuid, p_nome text)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$ begin return private.commercial_raw_rpc_557381(p_token, p_nome); end $$;
+  -- sal_sign_with_token
+  v_oid := to_regprocedure('public.sal_sign_with_token(uuid,text)');
+  if v_oid is not null and to_regprocedure(format('private.commercial_raw_rpc_%s(uuid,text)', v_oid)) is not null then
+    execute format($f$
+      create or replace function public.commercial_guard_rpc_%1$s(p_token uuid, p_nome text)
+      returns jsonb language plpgsql security definer set search_path = ''
+      as $b$ begin return private.commercial_raw_rpc_%1$s(p_token, p_nome); end $b$
+    $f$, v_oid);
+  else
+    raise notice 'sal_sign_with_token: nessun wrapper commerciale, salto';
+  end if;
 
--- pos_verifica_pubblica
-create or replace function public.commercial_guard_rpc_1040228(p_emissione uuid)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$ begin return private.commercial_raw_rpc_1040228(p_emissione); end $$;
+  -- pos_verifica_pubblica
+  v_oid := to_regprocedure('public.pos_verifica_pubblica(uuid)');
+  if v_oid is not null and to_regprocedure(format('private.commercial_raw_rpc_%s(uuid)', v_oid)) is not null then
+    execute format($f$
+      create or replace function public.commercial_guard_rpc_%1$s(p_emissione uuid)
+      returns jsonb language plpgsql security definer set search_path = ''
+      as $b$ begin return private.commercial_raw_rpc_%1$s(p_emissione); end $b$
+    $f$, v_oid);
+  else
+    raise notice 'pos_verifica_pubblica: nessun wrapper commerciale, salto';
+  end if;
 
--- slot_occupati_pubblici
-create or replace function public.commercial_guard_rpc_603416(
-  p_calendario uuid, p_da timestamptz, p_a timestamptz)
-returns table(inizio timestamptz, fine timestamptz)
-language plpgsql
-security definer
-set search_path = ''
-as $$ begin
-  return query select * from private.commercial_raw_rpc_603416(p_calendario, p_da, p_a);
-end $$;
+  -- slot_occupati_pubblici
+  v_oid := to_regprocedure('public.slot_occupati_pubblici(uuid,timestamptz,timestamptz)');
+  if v_oid is not null and to_regprocedure(format('private.commercial_raw_rpc_%s(uuid,timestamptz,timestamptz)', v_oid)) is not null then
+    execute format($f$
+      create or replace function public.commercial_guard_rpc_%1$s(p_calendario uuid, p_da timestamptz, p_a timestamptz)
+      returns table(inizio timestamptz, fine timestamptz) language plpgsql security definer set search_path = ''
+      as $b$ begin
+        return query select * from private.commercial_raw_rpc_%1$s(p_calendario, p_da, p_a);
+      end $b$
+    $f$, v_oid);
+  else
+    raise notice 'slot_occupati_pubblici: nessun wrapper commerciale, salto';
+  end if;
+end
+$migr$;
 
 -- Guardiano --------------------------------------------------------------------
 create or replace view public.v_funzioni_pubbliche_dietro_controllo_commerciale

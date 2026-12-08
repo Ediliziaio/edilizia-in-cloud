@@ -7,7 +7,7 @@ import { leggiNumero } from "@/lib/orders/generali/contrattoElenco";
 export const euro = (n: number | null | undefined) => (n === null || n === undefined ? "—" : formattaEuroContratto(n));
 const NUMERO = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 4, useGrouping: "always" } as Intl.NumberFormatOptions);
 export const numeroIt = (n: number | null | undefined, decimali = 4) =>
-  n === null || n === undefined ? "" : new Intl.NumberFormat("it-IT", { maximumFractionDigits: decimali, useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
+  n === null || n === undefined ? "" : new Intl.NumberFormat("it-IT", { maximumFractionDigits: decimali }).format(n);
 export const percentoIt = (n: number) => `${NUMERO.format(n)}%`;
 export const dataIt = (iso: string | null | undefined) => {
   if (!iso) return "—";

@@ -114,15 +114,15 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
   useEffect(() => { onModificata(modificata); }, [modificata, onModificata]);
 
   // La prima stesura arriva quando ci sono la lettera salvata (se c'è) e la sede dell'azienda.
-  useEffect(() => {
-    if (lettera || lettere.isLoading || azienda.isLoading || cliente.isLoading) return;
+  // Si imposta durante il render (non in un effetto): React rifà subito il render con la lettera.
+  if (!lettera && !lettere.isLoading && !azienda.isLoading && !cliente.isLoading) {
     const salvata = lettere.data?.perSal.get(salId) ?? null;
     const partenza = letteraPredefinita({
       sal, contratto, commessa, azienda: azienda.data ?? null,
       precedente: lettere.data?.ultima ?? null, oggi: oggiIso(), pubblico, cliente: cliente.data ?? null,
     });
     setLettera(completaLettera(salvata, partenza));
-  }, [lettera, lettere.isLoading, lettere.data, azienda.isLoading, azienda.data, cliente.isLoading, cliente.data, sal, salId, contratto, commessa, pubblico]);
+  }
 
   const numeri = useMemo(() => lettera ? numeriLettera(sal, valore, lettera.precedentiEsterni) : null, [sal, valore, lettera]);
   const html = useMemo(

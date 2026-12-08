@@ -2,7 +2,7 @@
 // Destinatario e testo sono proposti dalla scheda cliente e dalla commessa: chi manda li rilegge
 // e li cambia. Niente parte da solo: l'email parte solo con «Invia email», WhatsApp si apre col
 // testo pronto e il messaggio lo manda la persona dal proprio telefono o computer.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Copy, Loader2, Mail, MessageCircle } from "lucide-react";
@@ -45,9 +45,9 @@ export function InviaLinkFirmaSal({ link, onClose, orderId, companyId }: Props) 
   const [inviataA, setInviataA] = useState<string | null>(null);
 
   // Proposta iniziale, una volta per link: dopo, quello che l'utente scrive non si tocca più.
+  // Si aggiorna durante il render (non in un effetto): React rifà subito il render con i campi pieni.
   const [propostaPer, setPropostaPer] = useState<string | null>(null);
-  useEffect(() => {
-    if (!link || propostaPer === link.url || contatto.isLoading) return;
+  if (link && propostaPer !== link.url && !contatto.isLoading) {
     const c = contatto.data ?? { nome: "", email: null, telefono: null, commessa: "", azienda: "" };
     const proposta = testoInvitoFirma(c, link.numeroSal, link.url);
     setEmail(c.email ?? "");
@@ -56,7 +56,7 @@ export function InviaLinkFirmaSal({ link, onClose, orderId, companyId }: Props) 
     setTesto(proposta.testo);
     setInviataA(null);
     setPropostaPer(link.url);
-  }, [link, propostaPer, contatto.isLoading, contatto.data]);
+  }
 
   const invia = useMutation({
     mutationFn: async () => {

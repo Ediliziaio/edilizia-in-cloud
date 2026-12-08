@@ -160,7 +160,7 @@ export function numeriLettera(sal: SalLettera, valoreContratto: number | null, p
 // In italiano Intl non separa le migliaia sotto i 10.000 («2500,00 €»): in una lettera all'ente si scrive «2.500,00 €».
 const EURO = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" } as Intl.NumberFormatOptions);
 const PCT = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-export const euroLettera = (n: number) => EURO.format(n).replace(/ /g, " ");
+export const euroLettera = (n: number) => EURO.format(n).replace(/\u00a0/g, " ");
 export const percentoLettera = (n: number) => `${PCT.format(n)}%`;
 export const dataLettera = (iso: string | null) => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "";

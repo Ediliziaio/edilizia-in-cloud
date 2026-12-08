@@ -24,34 +24,45 @@ const MIGRAZIONI = readdirSync(CARTELLA)
   .filter((f) => /^\d{14}_.+\.sql$/.test(f))
   .sort();
 
-/** Il testo dell'ultima `CREATE OR REPLACE FUNCTION <qualificato>(`, fino alla definizione successiva. */
-function ultimaDefinizione(qualificato: string): { file: string; corpo: string } {
-  const inizio = new RegExp(`create\\s+or\\s+replace\\s+function\\s+${qualificato.replace(".", "\\.")}\\s*\\(`, "gi");
+/**
+ * I wrapper si chiamano col numero interno (oid) della funzione pubblica, che cambia da un database
+ * all'altro: le migrazioni li cercano dal nome (`to_regprocedure('public.<nome>(…)')`) e scrivono la
+ * definizione con `%1$s` al posto del numero. Qui si prende il pezzo dell'ULTIMA migrazione che lo fa
+ * per quella funzione, fino alla funzione successiva cercata allo stesso modo.
+ */
+function ultimaDefinizione(nome: string): { file: string; corpo: string } {
+  const inizio = new RegExp(`to_regprocedure\\('public\\.${nome}\\(`, "gi");
   for (const file of [...MIGRAZIONI].reverse()) {
     const testo = readFileSync(join(CARTELLA, file), "utf8");
     const trovati = [...testo.matchAll(inizio)];
     if (trovati.length === 0) continue;
     const da = trovati[trovati.length - 1].index ?? 0;
-    const dopo = testo.slice(da + 10).search(/create\s+or\s+replace\s+(function|view)/i);
+    const dopo = testo.slice(da + 10).search(/to_regprocedure\('public\.|\$migr\$;/i);
     return { file, corpo: testo.slice(da, dopo === -1 ? undefined : da + 10 + dopo) };
   }
-  throw new Error(`nessuna migrazione definisce ${qualificato}`);
+  throw new Error(`nessuna migrazione cerca public.${nome}`);
 }
 
-const PAGINE_COL_TOKEN = [
-  ["sal_view_by_token", "public.commercial_guard_rpc_557380", "private.commercial_raw_rpc_557380"],
-  ["sal_sign_with_token", "public.commercial_guard_rpc_557381", "private.commercial_raw_rpc_557381"],
-  ["pos_verifica_pubblica", "public.commercial_guard_rpc_1040228", "private.commercial_raw_rpc_1040228"],
-  ["slot_occupati_pubblici", "public.commercial_guard_rpc_603416", "private.commercial_raw_rpc_603416"],
-] as const;
+/** Nessuna migrazione deve scrivere a mano il numero di produzione: in una ricostruzione da zero non esiste. */
+const NUMERI_DI_PRODUZIONE = ["557380", "557381", "1040228", "603416", "1152326", "1050632"];
+
+const PAGINE_COL_TOKEN = ["sal_view_by_token", "sal_sign_with_token", "pos_verifica_pubblica", "slot_occupati_pubblici"];
 
 describe("pagine pubbliche col token: niente controllo commerciale per l'anonimo", () => {
-  it.each(PAGINE_COL_TOKEN)("%s va dritta al corpo originale", (_nome, wrapper, corpoOriginale) => {
-    const { corpo, file } = ultimaDefinizione(wrapper);
-    expect(corpo, `${file}: ${wrapper} è tornata dietro il controllo commerciale`).not.toContain(
-      "commercial_rpc_assert_legacy",
-    );
-    expect(corpo, `${file}: ${wrapper} non chiama più ${corpoOriginale}`).toContain(`${corpoOriginale}(`);
+  it.each(PAGINE_COL_TOKEN)("%s va dritta al corpo originale", (nome) => {
+    const { corpo, file } = ultimaDefinizione(nome);
+    expect(corpo, `${file}: ${nome} non riscrive più il suo wrapper`).toMatch(/create\s+or\s+replace\s+function\s+public\.commercial_guard_rpc_%1\$s\(/i);
+    expect(corpo, `${file}: ${nome} è tornata dietro il controllo commerciale`).not.toContain("commercial_rpc_assert_legacy");
+    expect(corpo, `${file}: ${nome} non chiama più il corpo originale`).toContain("private.commercial_raw_rpc_%1$s(");
+  });
+
+  it("nessuna migrazione dell'08/12 scrive a mano i numeri interni di produzione", () => {
+    for (const file of MIGRAZIONI.filter((f) => f >= "20290822230000")) {
+      const testo = readFileSync(join(CARTELLA, file), "utf8").replace(/^\s*--.*$/gm, "");
+      for (const n of NUMERI_DI_PRODUZIONE) {
+        expect(testo, `${file} usa il numero ${n}, che esiste solo in produzione`).not.toMatch(new RegExp(`_rpc_${n}\\b`));
+      }
+    }
   });
 
   it("il guardiano nel database esiste ancora", () => {
@@ -62,12 +73,11 @@ describe("pagine pubbliche col token: niente controllo commerciale per l'anonimo
 });
 
 describe("«Ritira link» di rendiconti e subappalti", () => {
-  it.each([
-    ["appalto_sal_firma_annulla", "private.commercial_rls_rpc_1152326", "private.commercial_raw_rpc_1152326"],
-    ["subappalto_firma_annulla", "private.commercial_rls_rpc_1050632", "private.commercial_raw_rpc_1050632"],
-  ])("%s passa al corpo originale dopo i controlli", (_nome, variante, corpoOriginale) => {
-    const { corpo, file } = ultimaDefinizione(variante);
-    expect(corpo, `${file}: ${variante} non passa più da ${corpoOriginale}`).toContain(`${corpoOriginale}(`);
+  it.each(["appalto_sal_firma_annulla", "subappalto_firma_annulla"])("%s passa al corpo originale dopo i controlli", (nome) => {
+    const { corpo, file } = ultimaDefinizione(nome);
+    const variante = "private.commercial_rls_rpc_%1$s";
+    expect(corpo, `${file}: ${nome} non riscrive più la sua variante`).toMatch(/create\s+or\s+replace\s+function\s+private\.commercial_rls_rpc_%1\$s\(/i);
+    expect(corpo, `${file}: ${variante} non passa più dal corpo originale`).toContain("private.commercial_raw_rpc_%1$s(");
     // la variante non deve scrivere da sé dove authenticated non ha UPDATE
     expect(corpo, `${file}: ${variante} scrive di nuovo su signature_requests`).not.toMatch(
       /update\s+public\.signature_requests/i,
