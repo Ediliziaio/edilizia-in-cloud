@@ -48,10 +48,30 @@ export const TITOLARE = {
    */
   indirizzoPubblico: "Via 1° Maggio 7F, 20097 San Donato Milanese (MI)",
 
-  pec: "[DA COMPILARE: PEC]",
-  email: "[DA COMPILARE: email di contatto pubblica]",
-  telefono: "[DA COMPILARE: telefono pubblico]",
-  codiceDestinatarioSdi: "[DA COMPILARE: codice destinatario SDI]",
+  /**
+   * Recapito pubblico. Il GDPR chiede identità e un recapito del titolare: una
+   * email basta, e questa è l'unico recapito che il sito deve dare.
+   */
+  email: "info@ediliziaincloud.com",
+  /**
+   * PEC: non ce n'è una da pubblicare. Dove le pagine la citavano come
+   * indirizzo per le comunicazioni formali (recessi, contestazioni, diffide),
+   * ora c'è raccomandata A/R all'indirizzo del titolare, oppure la email qui
+   * sopra. Le clausole restano valide: cambia il canale, non il diritto.
+   */
+  pec: null,
+  /**
+   * Telefono: il numero che c'era in pagina non è stato confermato come suo,
+   * e pubblicare un recapito di un altro soggetto è peggio che non averne.
+   * Se ne arriva uno, si aggiunge qui.
+   */
+  telefono: null,
+  /**
+   * Codice destinatario SDI: serve a chi deve fatturare AL titolare (i
+   * partner), non ai clienti, che le fatture le ricevono. Fuori dal sito
+   * finché non c'è un partner attivo che lo chiede.
+   */
+  codiceDestinatarioSdi: null,
 
   /** Nome commerciale del servizio. */
   nomeCommerciale: "Edilizia in Cloud",

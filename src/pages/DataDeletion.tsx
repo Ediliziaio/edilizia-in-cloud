@@ -46,7 +46,7 @@ export default function DataDeletion() {
     <LegalLayout
       title="Cancellazione dei dati"
       metaDescription="Istruzioni per richiedere la cancellazione dei dati personali raccolti da Edilizia in Cloud — diritto all'oblio GDPR Art. 17 e procedura Meta/Facebook."
-      lastUpdate="27 maggio 2026"
+      lastUpdate="8 dicembre 2026"
       currentPath="/data-deletion"
     >
       <p>
@@ -61,7 +61,7 @@ export default function DataDeletion() {
 
       <h2>1. Quali dati raccogliamo via Meta / Facebook / WhatsApp</h2>
       <p>
-        Edilizia in Cloud (gestito da <strong>Domus Group S.r.l.</strong>) raccoglie
+        Edilizia in Cloud (gestito da <strong>Andriciuc Florin Ovidiu</strong>) raccoglie
         dati personali tramite il <em>Facebook Login</em> e il flow <em>WhatsApp
         Embedded Signup</em> esclusivamente nell'ambito del servizio SaaS B2B
         fornito alle aziende clienti (Titolari autonomi del trattamento dei dati
@@ -221,7 +221,7 @@ export default function DataDeletion() {
 
       <h2>5. Contatti</h2>
       <p>
-        <strong>Titolare del trattamento</strong>: Domus Group S.r.l.
+        <strong>Titolare del trattamento</strong>: Andriciuc Florin Ovidiu
         <br />
         <strong>Email DPO</strong>:{" "}
         <a href="mailto:privacy@ediliziaincloud.com" className="underline">

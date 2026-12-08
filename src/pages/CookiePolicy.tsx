@@ -4,8 +4,8 @@ export default function CookiePolicy() {
   return (
     <LegalLayout
       title="Cookie Policy"
-      metaDescription="Cookie Policy di Edilizia in Cloud (Domus Group S.r.l.): elenco di cookie tecnici, statistici e di marketing, finalità, durata e gestione del consenso."
-      lastUpdate="30 ottobre 2026"
+      metaDescription="Cookie Policy di Edilizia in Cloud (Andriciuc Florin Ovidiu): elenco di cookie tecnici, statistici e di marketing, finalità, durata e gestione del consenso."
+      lastUpdate="8 dicembre 2026"
       downloadHref="/legal/Edilizia-in-Cloud_Cookie-Policy.pdf"
       currentPath="/cookie-policy"
     >
@@ -52,10 +52,9 @@ export default function CookiePolicy() {
 
       <h2>2. Titolare del trattamento</h2>
       <p>
-        Il Titolare del trattamento dei dati personali raccolti tramite cookie è <strong>Domus Group S.r.l.</strong>,
-        con sede in Via Aurelio Saffi 29, 20123 Milano (MI), P.IVA 13132010961, contattabile all'indirizzo{" "}
-        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a> o alla PEC{" "}
-        <a href="mailto:domusgroupsrl@legalmail.it">domusgroupsrl@legalmail.it</a>. Per i dati
+        Il Titolare del trattamento dei dati personali raccolti tramite cookie è <strong>Andriciuc Florin Ovidiu</strong>,
+        con sede in Via 1° Maggio 7F, 20097 San Donato Milanese (MI), P.IVA 02010390439, contattabile all'indirizzo{" "}
+        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>. Per i dati
         anagrafici completi e per le ulteriori informazioni sul trattamento dei dati personali, si
         rinvia alla <a href="/privacy-policy/">Privacy Policy</a>.
       </p>
@@ -307,7 +306,7 @@ export default function CookiePolicy() {
       </table>
       <p>
         <strong>Tracciamento server-side (Conversions API).</strong> Oltre ai cookie, quando un
-        visitatore invia una richiesta tramite i moduli del Sito, la Società può trasmettere
+        visitatore invia una richiesta tramite i moduli del Sito, il Titolare può trasmettere
         l&apos;evento di conversione dai propri server a Meta (Meta Conversions API), usando
         identificatori pseudonimizzati (es. impronta crittografica dell&apos;email e del telefono)
         e i cookie _fbp/_fbc. Questa trasmissione è soggetta alle stesse scelte di consenso dei
@@ -397,7 +396,7 @@ export default function CookiePolicy() {
 
       <h2>10. Modifiche alla Cookie Policy</h2>
       <p>
-        La Società si riserva il diritto di modificare la presente Cookie Policy in qualsiasi momento, ad
+        Il Titolare si riserva il diritto di modificare la presente Cookie Policy in qualsiasi momento, ad
         esempio per riflettere modifiche normative, tecnologiche o nei servizi di terze parti utilizzati.
         Le versioni aggiornate sono pubblicate su questa pagina con indicazione della data dell'ultimo
         aggiornamento. In caso di modifiche sostanziali alle finalità di trattamento o all'utilizzo dei
@@ -405,7 +404,7 @@ export default function CookiePolicy() {
       </p>
 
       <p>
-        © 2026 Domus Group S.r.l. — Tutti i diritti riservati. P.IVA 13132010961
+        © 2026 Andriciuc Florin Ovidiu — Tutti i diritti riservati. P.IVA 02010390439
       </p>
     </LegalLayout>
   );
