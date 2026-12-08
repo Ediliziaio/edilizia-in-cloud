@@ -161,6 +161,8 @@ export interface SalExtra {
   allegati?: string[] | null;
   /** Il certificato di pagamento del SAL (sal_certificati, importi a tutto oggi tranne il netto), se c'è. */
   certificato?: CertificatoPdf | null;
+  /** SAL di contratto: le voci a misura (per id di sal_voci), che non hanno importo di contratto né percentuale. */
+  vociAMisura?: Record<string, { quantita: number | null; unita: string | null }> | null;
 }
 
 /** Il certificato come sta in sal_certificati (15/11/2026): nel PDF prende il posto della «quota nuova». */
@@ -300,6 +302,10 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
   const datiContratto=contratto ? [contratto.riferimento_contratto && (/^\s*contratto\b/i.test(contratto.riferimento_contratto) ? contratto.riferimento_contratto : `Contratto ${contratto.riferimento_contratto}`), contratto.cig && `CIG ${contratto.cig}`, contratto.cup && `CUP ${contratto.cup}`].filter(Boolean).join(" · ") : "";
   const periodo=contratto?.periodo_al ? `Lavori ${contratto.periodo_dal ? `dal ${fmtDate(contratto.periodo_dal)} ` : ""}al ${fmtDate(contratto.periodo_al)}` : "";
   const percMedia = totaleContrattuale > 0 ? (totaleSal / totaleContrattuale) * 100 : 0;
+  // Le voci a misura si contano in quantità: niente importo di contratto, niente percentuale. Se ce n'è
+  // anche una sola, il totale «contratto» e la percentuale media della tabella non vogliono dire niente.
+  const aMisura = (v: SalVoce) => extra.vociAMisura?.[v.id] ?? null;
+  const conMisure = voci.some((v) => aMisura(v) !== null);
   const pct = (n: number) => `${n.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`;
 
   const indirizzo = [azienda.indirizzo, azienda.cap, azienda.citta].filter(Boolean).join(", ");
@@ -363,7 +369,9 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
     <tr${conDettaglio(r.v) ? ` class="riga-fase"` : ""}>
       <td class="num" style="text-align:center;color:var(--muted);">${i + 1}</td>
       <td class="voce">${escHtml(r.v.descrizione)}${r.v.note ? `<div class="nota" style="margin-top:2px;">${escHtml(r.v.note)}</div>` : ""}</td>
-      <td class="num">${fmtEur(r.contr)}</td>
+      ${aMisura(r.v) ? `<td class="num" style="color:var(--muted);">a misura</td>
+      ${perVoceAffidabile ? `<td></td>` : ""}
+      <td class="num">${aMisura(r.v)!.quantita != null ? `${fmtQ(aMisura(r.v)!.quantita)}${aMisura(r.v)!.unita ? ` ${escHtml(aMisura(r.v)!.unita!)}` : ""}` : "—"}</td>` : `<td class="num">${fmtEur(r.contr)}</td>
       ${perVoceAffidabile ? `<td class="num">${pct(r.pPct)}</td>` : ""}
       <td class="num">
         <div style="display:flex;align-items:center;gap:4px;justify-content:flex-end;">
@@ -373,7 +381,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
           </div>
           <span style="min-width:30px;text-align:right;">${pct(Number(r.v.percentuale_avanzamento))}</span>
         </div>
-      </td>
+      </td>`}
       <td class="num">${fmtEur(r.cum)}</td>
       ${perVoceAffidabile ? `<td class="num">${fmtEur(r.p)}</td>` : ""}
       ${perVoceAffidabile ? `<td class="num" style="font-weight:700;">${fmtEur(r.quota)}</td>` : ""}
@@ -392,6 +400,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
   // aggiornato del contratto, e se il SAL lo supera si dice di quanto invece di scrivere 0.
   const valoreContratto = contratto?.valore_contratto != null && Number.isFinite(Number(contratto.valore_contratto)) && Number(contratto.valore_contratto) > 0
     ? Number(contratto.valore_contratto) : null;
+  // Con voci a misura e senza valore del contratto il residuo non si sa: il riquadro non c'è (vedi sotto).
   const baseResiduo = valoreContratto ?? totaleContrattuale;
   const residuoGrezzo = Math.round((baseResiduo - economic.totale) * 100) / 100;
   const restaDaEseguire = Math.max(0, residuoGrezzo);
@@ -517,7 +526,7 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
     <thead>
       <tr>
         ${th("N.", "center", "20px")}${th("Voce / lavorazione", "left")}${th("Importo contratto", "right", "72px")}
-        ${perVoceAffidabile ? th("% prec.", "right", "33px") : ""}${perVoceAffidabile ? th("% a oggi", "right", "64px") : th("Avanzamento", "right", "76px")}${th("A tutto il SAL", "right", "72px")}
+        ${perVoceAffidabile ? th("% prec.", "right", "33px") : ""}${perVoceAffidabile ? th(conMisure ? "% o quantità" : "% a oggi", "right", "64px") : th(conMisure ? "Avanzamento o quantità" : "Avanzamento", "right", "76px")}${th("A tutto il SAL", "right", "72px")}
         ${perVoceAffidabile ? th("Precedente", "right", "65px") + th("Questo SAL", "right", "67px") : ""}
       </tr>
     </thead>
@@ -525,9 +534,9 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
     <tfoot>
       <tr class="totale">
         <td></td><td>TOTALE</td>
-        <td class="num">${fmtEur(totaleContrattuale)}</td>
+        <td class="num">${conMisure ? "" : fmtEur(totaleContrattuale)}</td>
         ${perVoceAffidabile ? `<td></td>` : ""}
-        <td class="num">${pct(percMedia)}</td>
+        <td class="num">${conMisure ? "" : pct(percMedia)}</td>
         <td class="num">${fmtEur(totaleSal)}</td>
         ${perVoceAffidabile ? `<td class="num">${fmtEur(sommaPrec)}</td><td class="num">${fmtEur(economic.daFatturare)}</td>` : ""}
       </tr>
@@ -544,7 +553,7 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
         ${ivaQuota != null ? rigaRiep(`IVA ${aliquota!.toLocaleString("it-IT")}%`, ivaQuota) + rigaRiep("Totale della quota, IVA inclusa", Math.round((economic.daFatturare + ivaQuota) * 100) / 100, "totale") : ""}
       </tbody>
     </table>`}
-    ${soloPeriodo ? "" : `<div class="doc-riquadro" style="flex:1;">
+    ${soloPeriodo || (conMisure && valoreContratto === null) ? "" : `<div class="doc-riquadro" style="flex:1;">
       ${etichetta(oltreContratto > 0 ? "Oltre il valore del contratto" : "Resta da eseguire")}
       <div class="numero">${fmtEur(oltreContratto > 0 ? oltreContratto : restaDaEseguire)}</div>
       <div class="nota" style="margin-top:2px;">${valoreContratto !== null ? `su ${fmtEur(valoreContratto)} di valore aggiornato del contratto` : `su ${fmtEur(totaleContrattuale)} di voci del contratto`}</div>

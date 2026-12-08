@@ -208,6 +208,11 @@ Deno.serve(async (req) => {
     if(contratto){
       const {data:valore,error:valoreError}=await supabase.rpc("generale_contratto_valore",{p_generale_id:sal.order_id});
       contratto.valore_contratto=!valoreError && valore!=null && Number.isFinite(Number(valore)) ? Number(valore) : null;
+      // Le voci a misura (08/12/2026): quantità × prezzo, sempre al 100%. Senza questo dato il documento
+      // scriveva «importo contratto» = «a tutto il SAL» e «100%», numeri che non dicono niente.
+      const {data:tipi,error:tipiError}=await supabase.from("generale_sal_voci").select("sal_voce_id,tipo,quantita,unita_misura").eq("sal_id",sal_id).eq("company_id",company_id);
+      if(!tipiError)extra.vociAMisura=Object.fromEntries((tipi ?? []).filter((t:{tipo:string})=>t.tipo==="misure")
+        .map((t:{sal_voce_id:string;quantita:number|null;unita_misura:string|null})=>[t.sal_voce_id,{quantita:t.quantita==null ? null : Number(t.quantita),unita:t.unita_misura}]));
     }
 
     // Fetch azienda (e il colore del marchio, per l'accento se l'anagrafica non ne ha uno)
