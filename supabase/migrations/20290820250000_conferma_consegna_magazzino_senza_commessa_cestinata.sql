@@ -19,8 +19,8 @@ declare
   if v_dest='magazzino' and v_tipo='ingresso' and v_order is not null and not exists(select 1 from orders where id=v_order and company_id=d.company_id and deleted_at is null) then v_order:=null; end if;$b$;
 begin
  foreach f in array array[
-   to_regprocedure(format('private.commercial_raw_rpc_%s(uuid,uuid,jsonb)', 'public.ddt_conferma_consegna(uuid,uuid,jsonb)'::regprocedure::oid)),
-   to_regprocedure(format('private.commercial_rls_rpc_%s(uuid,uuid,jsonb)', 'public.ddt_conferma_consegna(uuid,uuid,jsonb)'::regprocedure::oid))] loop
+   to_regprocedure('private.commercial_raw_rpc_'||to_regprocedure('public.ddt_conferma_consegna(uuid,uuid,jsonb)')::oid||'(uuid,uuid,jsonb)'),
+   to_regprocedure('private.commercial_rls_rpc_'||to_regprocedure('public.ddt_conferma_consegna(uuid,uuid,jsonb)')::oid||'(uuid,uuid,jsonb)')] loop
   if f is null then raise exception 'Conferma della consegna mancante' using errcode = '55000'; end if;
   select * into strict prima from pg_proc where oid = f;
   definizione := pg_get_functiondef(f);

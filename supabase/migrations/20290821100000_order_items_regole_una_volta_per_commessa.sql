@@ -156,6 +156,8 @@ grant execute on function private.order_items_ordine_visibile(uuid, boolean) to 
 -- ogni commessa. Ripetere la stessa condizione davanti al controllo su
 -- orders_visibili non cambia l'OR complessivo (né per SELECT né per le scritture,
 -- dove anche quella del titolare vale): lo rende solo inutile per il titolare.
+-- La scorciatoia chiede e_amministratore_di dell'azienda dell'utente, non il ruolo
+-- company_admin da solo (che può essere di un'altra azienda): così è in produzione.
 lock table public.order_items in access exclusive mode;
 
 drop policy if exists commercial_ancestor_select on public.order_items;
@@ -169,13 +171,13 @@ create policy "Staff can manage order items if permitted" on public.order_items
   using (
     (select public.has_permission((select auth.uid()), 'can_edit_orders'::text))
     and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-    and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+    and ((select public.e_amministratore_di((select public.get_user_company_id((select auth.uid())))))
          or private.order_items_ordine_visibile(order_id, true))
   )
   with check (
     (select public.has_permission((select auth.uid()), 'can_edit_orders'::text))
     and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-    and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+    and ((select public.e_amministratore_di((select public.get_user_company_id((select auth.uid())))))
          or private.order_items_ordine_visibile(order_id, true))
   );
 
@@ -186,7 +188,7 @@ create policy order_items_lettura_authenticated on public.order_items
     (
       (select public.has_permission((select auth.uid()), 'can_view_orders'::text))
       and public.get_order_company_id(order_id) = (select public.get_user_company_id((select auth.uid())))
-      and ((select public.has_role((select auth.uid()), 'company_admin'::public.app_role))
+      and ((select public.e_amministratore_di((select public.get_user_company_id((select auth.uid())))))
            or private.order_items_ordine_visibile(order_id, false))
     )
     or public.user_can_read_accountant_company(public.get_order_company_id(order_id))

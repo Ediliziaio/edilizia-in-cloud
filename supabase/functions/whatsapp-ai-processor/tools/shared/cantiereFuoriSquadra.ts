@@ -8,6 +8,9 @@
 import { cercaCommesseUfficio, type CommessaAperta } from "./cantieriAperti.ts";
 import type { ToolCtx } from "./types.ts";
 
+const normalizza = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
+const PAROLE_VUOTE = new Set(["cantiere", "cliente", "commessa", "viale", "piazza", "corso", "lavoro", "lavorato", "oggi", "ieri", "presso", "dalla", "dallo", "dove", "sono", "stato"]);
+
 export type PermessoAutoassegnazione = "si" | "solo_capi" | "solo_ufficio";
 
 export async function permessoAutoassegnazione(ctx: ToolCtx): Promise<PermessoAutoassegnazione> {
@@ -28,6 +31,19 @@ export async function cercaCantiereNominato(ctx: ToolCtx, testo: string): Promis
   const t = testo.trim().slice(0, 120);
   if (t.length < 3) return [];
   const diretti = await cercaCommesseUfficio(ctx, t).catch((): CommessaAperta[] => []);
+  if (diretti.length === 1) return diretti;
+  // Frase intera («Marchetti viale Europa 22 Bergamo»): si cerca parola per parola e vince la
+  // commessa che ne contiene di più; a pari merito nessuna scelta automatica.
+  const parole = [...new Set(normalizza(t).split(" ").filter((p) => p.length >= 4 && !PAROLE_VUOTE.has(p)))].slice(0, 5);
+  if (parole.length > 1) {
+    const perParola = await Promise.all(parole.map((p) => cercaCommesseUfficio(ctx, p).catch((): CommessaAperta[] => [])));
+    const tutte = new Map([...diretti, ...perParola.flat()].map((c) => [c.id, c]));
+    const punteggi = [...tutte.values()].map((c) => {
+      const testo = " " + normalizza([c.order_code, c.client_name, c.description, c.indirizzo_lavori].filter(Boolean).join(" ")) + " ";
+      return { c, punti: parole.filter((p) => testo.includes(p)).length };
+    }).sort((a, b) => b.punti - a.punti);
+    if (punteggi.length && punteggi[0].punti >= 2) return punteggi.filter((x) => x.punti === punteggi[0].punti).map((x) => x.c).slice(0, 5);
+  }
   if (diretti.length) return diretti.slice(0, 5);
   const { data } = await ctx.supabase.rpc("search_cantieri_by_trigram", {
     p_company_id: ctx.company_id, p_query: t, p_limit: 3,
@@ -73,7 +89,10 @@ export async function propostaFuoriSquadra(ctx: ToolCtx, hint: string | undefine
 export async function cantiereFuoriSquadraUnico(ctx: ToolCtx, hint: string, suoi: string[]):
   Promise<{ id: string; titolo: string; dettaglio: string } | null> {
   if (hint.trim().length < 3 || await permessoAutoassegnazione(ctx) !== "si") return null;
-  const trovati = (await cercaCantiereNominato(ctx, hint)).filter((c) => !suoi.includes(c.id));
+  const tutti = await cercaCantiereNominato(ctx, hint);
+  // Se tra i migliori c'è anche un suo cantiere, il nome non indica un cantiere «altro».
+  if (tutti.some((c) => suoi.includes(c.id))) return null;
+  const trovati = tutti;
   if (trovati.length !== 1) return null;
   const c = trovati[0];
   return { id: c.id, titolo: (c.order_code || c.client_name || c.description || "Cantiere").slice(0, 24),
