@@ -39,6 +39,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePersonalizzazioneAuthorization } from "@/hooks/usePersonalizzazioneAuthorization";
 import { BolleDalTelefono } from "@/components/settings/BolleDalTelefonoAI";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { Button } from "@/components/ui/button";
@@ -246,7 +247,8 @@ export default function SettingsAIAutomazioni() {
 
   const isSuperAdmin = role === "super_admin";
   // L'RPC che scrive le scelte vuole il ruolo di amministratore: il permesso «Personalizzazione» da solo non basta.
-  const canEdit = permissions.isAdmin && permissions.canEditSettingsCustomization;
+  const personalizzazione = usePersonalizzazioneAuthorization();
+  const canEdit = permissions.isAdmin && permissions.canEditSettingsCustomization && personalizzazione.ai;
 
   const [drafts, setDrafts] = useState<Record<string, PermissionDraft>>({});
 

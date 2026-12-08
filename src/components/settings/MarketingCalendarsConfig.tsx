@@ -9,6 +9,7 @@ import { PROVIDER_LABEL as PROVIDER_NOME, useCaselleCalendario } from "@/hooks/u
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePersonalizzazioneAuthorization } from "@/hooks/usePersonalizzazioneAuthorization";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { supabase } from "@/integrations/supabase/client";
@@ -160,7 +161,8 @@ export default function MarketingCalendarsConfig() {
   const permissions = usePermissions();
   // Stessa regola della RLS (calendari_gestiti_dallo_staff): admin o staff con
   // la modifica di «Personalizzazione».
-  const canManageCalendars = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsCustomization;
+  const personalizzazione = usePersonalizzazioneAuthorization();
+  const canManageCalendars = (role === "company_admin" || role === "super_admin" || permissions.canEditSettingsCustomization) && personalizzazione.calendari;
   const queryClient = useQueryClient();
   // Gli elenchi dei calendari vivono anche fuori da questa pagina (dialog
   // appuntamento, scheda contatto, demo outreach, suggerimenti): senza

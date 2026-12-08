@@ -1,4 +1,5 @@
 import { useMemo, useState, forwardRef } from "react";
+import { usePersonalizzazioneAuthorization } from "@/hooks/usePersonalizzazioneAuthorization";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -54,6 +55,8 @@ export const TagSelector = forwardRef<HTMLDivElement, TagSelectorProps>(({ selec
     enabled: !!companyId,
   });
 
+  // Un tag nuovo è una gestione dei tag: col «nega» si scelgono solo quelli che ci sono.
+  const personalizzazione = usePersonalizzazioneAuthorization();
   const createMutation = useMutation({
     mutationFn: async (name: string) => {
       if (!companyId) throw new Error("Azienda non disponibile");
@@ -113,7 +116,7 @@ export const TagSelector = forwardRef<HTMLDivElement, TagSelectorProps>(({ selec
     () => tags.filter((tag) => !searchNormalized || normalizeTagName(tag.name).includes(searchNormalized)),
     [searchNormalized, tags],
   );
-  const canCreate = searchNormalized.length > 0 && !!companyId && !tags.some((t) => normalizeTagName(t.name) === searchNormalized);
+  const canCreate = personalizzazione.tag && searchNormalized.length > 0 && !!companyId && !tags.some((t) => normalizeTagName(t.name) === searchNormalized);
   const colorByName = useMemo(
     () => new Map(tags.map((tag) => [normalizeTagName(tag.name), tag.color || DEFAULT_TAG_COLOR])),
     [tags],
