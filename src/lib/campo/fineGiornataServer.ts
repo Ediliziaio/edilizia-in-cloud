@@ -15,7 +15,7 @@ export function validaFineGiornata(value: unknown, companyId: string, userId: st
 type RpcClient={rpc:(name:string,args:Record<string,unknown>)=>PromiseLike<{data:unknown;error:{code?:string;message:string}|null}>};
 export async function inviaMaterialiFineGiornata(db: RpcClient, payload: Record<string, unknown>, requestId: string) {
  const {data,error}=await db.rpc("campo_fine_giornata_materiali_salva",{p_company:payload.company_id,p_order:payload.order_id,p_giorno:payload.giorno,p_squadra:payload.squadra_id??null,p_stato:payload.stato,p_expected_revision:payload.expected_revision,p_request_id:requestId});
- if(error){if(["40001","42501","22023","22P02"].includes(error.code??""))throw new SyncPermanentError(error.message,error.code);throw new Error(error.message);}
+ if(error){if(["PT409","40001","42501","22023","22P02"].includes(error.code??""))throw new SyncPermanentError(error.message,error.code);throw new Error(error.message);}
  const r=data as Record<string,unknown>|null;
  if(!r || r.request_id!==requestId || r.company_id!==payload.company_id || r.order_id!==payload.order_id || r.giorno!==payload.giorno || (r.squadra_id??null)!==(payload.squadra_id??null) || r.stato!==payload.stato || !Number.isSafeInteger(r.revision) || Number(r.revision)!==Number(payload.expected_revision)+1)throw new Error("Il server non ha confermato la risposta: la copia locale resta in attesa.");
  return r;
