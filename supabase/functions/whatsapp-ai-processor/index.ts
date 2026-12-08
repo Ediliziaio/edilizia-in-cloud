@@ -105,6 +105,7 @@ import { freezeConfirmation, confirmationReplyMatches, frozenConfirmationValid, 
 import { validateToolArguments } from "./toolArguments.ts";
 import { assignedSiteIds, requireSiteAccess } from "./tools/shared/siteAccess.ts";
 import { cantiereFuoriSquadraUnico } from "./tools/shared/cantiereFuoriSquadra.ts";
+import { nomiCantieriPerTrascrizione } from "./tools/shared/cantieriAperti.ts";
 import { runWhatsAppTool } from "../_shared/whatsappOperations.ts";
 import { AiTurnControl, AiTurnLimitError } from "../_shared/aiTurnControl.ts";
 import { whatsappPromptContext, whatsappAiSessionKey } from "../_shared/whatsappPromptContext.ts";
@@ -515,10 +516,14 @@ Deno.serve(async (req) => {
       userContent = precedenteLettura;
     } else if (msg.message_type === "audio" && msg.media_storage_path) {
       let originaleSalvato = false;
+      // I nomi dei clienti aiutano a trascrivere i cantieri (08/12/2026: «Marchetti» sentito «Market»).
+      const lessicoVocale = ["DDT, POS, mq, ml, mc, mm, km", await nomiCantieriPerTrascrizione(supabase, msg.company_id)]
+        .filter(Boolean).join(". Cantieri: ");
       try {
         const audio = await runWhatsAppTool(supabase, msg.company_id, `trascrivi:${msg.id}`, "trascrivi_vocale",
           { path: msg.media_storage_path }, () => attivita.misura("trascrizione", () =>
-            transcribeAudio(supabase, msg.media_storage_path!, "DDT, POS, mq, ml, mc, mm, km",
+            transcribeAudio(supabase, msg.media_storage_path!,
+              lessicoVocale,
               { companyId: msg.company_id, messageId: msg.id }, mediaOriginale)));
         // Vocale vuoto/incomprensibile: rispondo subito invece di passare testo vuoto all'AI.
         if (audio.testo.length < 2) {

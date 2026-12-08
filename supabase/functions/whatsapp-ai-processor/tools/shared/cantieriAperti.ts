@@ -252,3 +252,25 @@ export async function rapportiniWhatsAppDelDipendente(ctx: ToolCtx, daQuando: st
     .filter((r) => Array.isArray(r.presenze) && r.presenze.some((p) => (p as { employee_id?: string })?.employee_id === ctx.employee_id))
     .map(({ presenze: _presenze, ...r }) => r);
 }
+
+/**
+ * I nomi dei clienti dei cantieri aperti, come suggerimento alla trascrizione dei vocali
+ * (08/12/2026: «șantierul Marchetti» diventava «Market»). Mai bloccante: in caso di errore, niente.
+ */
+export async function nomiCantieriPerTrascrizione(
+  supabase: ToolCtx["supabase"], companyId: string,
+): Promise<string> {
+  try {
+    const { data, error } = await supabase.from("orders").select("client_name, status")
+      .eq("company_id", companyId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(80);
+    if (error || !data) return "";
+    const nomi: string[] = [];
+    for (const r of data as Array<{ client_name: string | null; status: string | null }>) {
+      const nome = (r.client_name ?? "").replace(/\s+/g, " ").trim();
+      if (nome && commessaAperta(r.status) && !nomi.includes(nome)) nomi.push(nome);
+    }
+    let out = "";
+    for (const n of nomi) { if ((out + ", " + n).length > 400) break; out = out ? out + ", " + n : n; }
+    return out;
+  } catch { return ""; }
+}

@@ -489,7 +489,10 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
   if (action === "aggiungi_attivita_rapportino" && ctx.user_id) {
     let orderId = typeof args.order_id === "string" ? args.order_id : null;
     if (!orderId && typeof args.cantiere_hint === "string" && args.cantiere_hint.trim()) {
-      orderId = (await resolveCantiere(ctx, args.cantiere_hint)).cantiere_id ?? null;
+      const trovato = await resolveCantiere(ctx, args.cantiere_hint);
+      orderId = trovato.cantiere_id ?? null;
+      if (!orderId) throw new ConfirmationReviewError("cantiere_non_trovato",
+        trovato.ask_user ?? `Non trovo il cantiere «${testo(args.cantiere_hint, 60)}». Dimmi il cliente, l’indirizzo o il codice.`);
     }
     if (orderId) {
       const giorno = typeof args.data_lavoro === "string" && args.data_lavoro
