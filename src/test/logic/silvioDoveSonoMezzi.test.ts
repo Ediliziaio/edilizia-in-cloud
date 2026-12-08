@@ -133,7 +133,7 @@ describe("mezzi per lo staff: contratto e sessione dell'utente (20290821110000)"
   });
 
   it("la funzione per l'utente prende l'utente dalla sessione e pretende il permesso dei mezzi", () => {
-    const sql = readFileSync(resolve("supabase/migrations/20290821110000_silvio_mezzi_utente.sql"), "utf8");
+    const sql = readFileSync(resolve("supabase/migrations/20290823150100_silvio_mezzi_utente.sql"), "utf8");
     const raw = sql.slice(sql.indexOf("create or replace function private.silvio_mezzi_utente_raw("));
     expect(raw).toMatch(/security definer/);
     expect(raw).toMatch(/v_utente uuid := auth\.uid\(\)/);

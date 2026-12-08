@@ -32,7 +32,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("i movimenti bancari si leggono dalle colonne vere di bank_transactions", () => {
-    const sql = leggi("supabase/migrations/20290821130000_silvio_lista_transazioni_colonne_vere.sql");
+    const sql = leggi("supabase/migrations/20290823150300_silvio_lista_transazioni_colonne_vere.sql");
     const corpo = sql.slice(sql.indexOf("as $$"));
     expect(corpo).toMatch(/booking_date/);
     expect(corpo).not.toMatch(/\bt\.transaction_date\b|matched_invoice_id\s+is\s+null|from public\.bank_transactions[\s\S]*transaction_date >=/);
@@ -40,7 +40,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("la conversazione con Silvio nasce nell'azienda effettiva (anche per chi entra dall'area super admin)", () => {
-    const sql = leggi("supabase/migrations/20290821140000_silvio_conversazione_azienda_effettiva.sql");
+    const sql = leggi("supabase/migrations/20290823150400_silvio_conversazione_azienda_effettiva.sql");
     expect(sql).toMatch(/get_effective_company_id\(\)/);
     expect(sql).toMatch(/commercial_raw_rpc_163827/);
     expect(sql).toMatch(/commercial_rls_rpc_163827/);
@@ -57,7 +57,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
     const adattatori = leggi("supabase/functions/_shared/silvioAuthorizedTools.ts");
     expect(adattatori).toMatch(/silvio_magazzino_utente/);
     expect(adattatori).toMatch(/sessioneUtente:true/);
-    const sql = leggi("supabase/migrations/20290821150000_silvio_staff_promemoria_magazzino.sql");
+    const sql = leggi("supabase/migrations/20290823150500_silvio_staff_promemoria_magazzino.sql");
     expect(sql).toMatch(/p_user_id is distinct from auth\.uid\(\)/);
     expect(sql).toMatch(/has_permission_for_company\(v_utente, 'can_view_warehouse'/);
     expect(sql).toContain("revoke all on function public.silvio_magazzino_utente(uuid, text) from public, anon;");
@@ -70,7 +70,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("un utente non è «ristretto» dalle aziende di cui non fa parte (app di campo)", () => {
-    const sql = leggi("supabase/migrations/20290821160000_commercial_ristretto_solo_aziende_proprie.sql");
+    const sql = leggi("supabase/migrations/20290823150600_commercial_ristretto_solo_aziende_proprie.sql");
     const corpo = sql.slice(sql.indexOf("as $function$"));
     // L'ultimo giro su tutte le aziende vale solo senza utente verificato.
     expect(corpo).toMatch(/IF actor IS NULL AND EXISTS\(SELECT 1 FROM public\.companies c WHERE EXISTS/);
@@ -80,7 +80,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("nelle aziende con regole commerciali i non titolari usano campo, call center e clienti", () => {
-    const sql = leggi("supabase/migrations/20290821170000_commercial_ristretti_aiuti_su_di_se.sql");
+    const sql = leggi("supabase/migrations/20290823150700_commercial_ristretti_aiuti_su_di_se.sql");
     for (const f of ["campo_mie_squadre()", "_solo_ufficio()", "puo_vedere_clienti(uuid)", "callcenter_operatori_ammessi(uuid, uuid)"]) {
       expect(sql).toContain(`'public.${f}'`);
     }
@@ -92,7 +92,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("le operazioni di campo funzionano anche per i ristretti, senza aprire gli aiuti all'API", () => {
-    const sql = leggi("supabase/migrations/20290821180000_campo_ristretti_passaggi_interni.sql");
+    const sql = leggi("supabase/migrations/20290823150800_campo_ristretti_passaggi_interni.sql");
     const codice = sql.slice(sql.indexOf("do $m$"));
     // Gli aiuti chiusi passano da private (non esposto dall'API), mai da un grant sul pubblico.
     expect(codice).toMatch(/create or replace function private\.%I\(%s\)/);
@@ -105,7 +105,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("la mappa dello storico cantieri legge solo colonne di orders permesse al browser", () => {
-    const sql = leggi("supabase/migrations/20290821190000_mappa_storico_cantieri_colonne_leggibili.sql");
+    const sql = leggi("supabase/migrations/20290823150900_mappa_storico_cantieri_colonne_leggibili.sql");
     const corpo = sql.slice(sql.indexOf("as $$"));
     // `o.*` su orders falliva per tutti (GRANT per colonna): il CTE candidati elenca le colonne.
     expect(corpo).not.toMatch(/select o\.\*, c\.dal/);
@@ -114,7 +114,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("i ristretti usano le funzioni d'ufficio senza aprire la parte vendite né gli aiuti all'API", () => {
-    const sql = leggi("supabase/migrations/20290821200000_ristretti_ufficio_passaggi_interni.sql");
+    const sql = leggi("supabase/migrations/20290823151000_ristretti_ufficio_passaggi_interni.sql");
     const codice = sql.slice(sql.indexOf("do $m$"));
     // Passaggi interni in private, mai un grant su funzioni pubbliche.
     expect(codice).toMatch(/create or replace function private\.%I\(%s\)/);
@@ -129,7 +129,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("l'operaio rilegge (e quindi invia) il suo rapportino, il capocantiere quelli dei suoi cantieri", () => {
-    const sql = leggi("supabase/migrations/20290821210000_rapportini_propri_e_capocantiere_leggibili.sql");
+    const sql = leggi("supabase/migrations/20290823151100_rapportini_propri_e_capocantiere_leggibili.sql");
     expect(sql).toMatch(/alter policy office_financial_select on public\.campo_rapportini/);
     expect(sql).toMatch(/user_id = \(select auth\.uid\(\)\)\s+or exists/);
     expect(sql).toMatch(/oca\.is_capocantiere/);
@@ -139,7 +139,7 @@ describe("simulazioni di Silvio: le correzioni restano", () => {
   });
 
   it("chi ha «Modifica magazzino» e non è legato a magazzini precisi scrive in tutti quelli dell'azienda", () => {
-    const sql = leggi("supabase/migrations/20290821220000_magazzino_scrittura_senza_assegnazioni.sql");
+    const sql = leggi("supabase/migrations/20290823151200_magazzino_scrittura_senza_assegnazioni.sql");
     // Stessa regola della lettura: nessuna assegnazione nell'azienda → tutti i magazzini.
     expect(sql).toMatch(/OR NOT EXISTS\(SELECT 1 FROM public\.warehouse_assignments a JOIN public\.warehouses x ON x\.id=a\.warehouse_id/);
     expect(sql).toMatch(/x\.company_id=p_company/);

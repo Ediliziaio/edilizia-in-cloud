@@ -103,7 +103,7 @@ describe("strumenti delle commesse generali", () => {
   });
 
   it("la funzione per l'utente prende l'utente dalla sessione e pretende il permesso delle commesse", () => {
-    const sql = readFileSync(resolve("supabase/migrations/20290821100000_silvio_commesse_generali_utente.sql"), "utf8");
+    const sql = readFileSync(resolve("supabase/migrations/20290823150000_silvio_commesse_generali_utente.sql"), "utf8");
     const raw = sql.slice(sql.indexOf("create or replace function private.silvio_commesse_generali_utente_raw("));
     expect(raw).toMatch(/security definer/);
     expect(raw).toMatch(/v_utente uuid := auth\.uid\(\)/);
