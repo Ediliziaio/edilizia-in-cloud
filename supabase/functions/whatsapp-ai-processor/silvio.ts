@@ -27,6 +27,7 @@ import { frozenConfirmationValid, canonicalJson } from "./frozenConfirmation.ts"
 import type { ConfermaAttesa } from "../_shared/botOperativoConferme.ts";
 import { usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
 import { unisciCatalogo } from "../_shared/botOperativoCatalogo.ts";
+import { percorsoCommessa } from "./doveNellApp.ts";
 import { apriSessioneUtente, type SessioneUtente } from "./sessioneUtente.ts";
 import type { ToolResult } from "./tools/shared/types.ts";
 
@@ -216,7 +217,7 @@ export async function eseguiStrumentoSilvio(
       proposta: null,
     };
   }
-  return { risultato: { ok: true, data: conLinkCommesse(datiCompatti(nome, r.data)) }, proposta: null };
+  return { risultato: { ok: true, data: conPercorsoCommesse(datiCompatti(nome, r.data)) }, proposta: null };
 }
 
 /**
@@ -293,26 +294,22 @@ export async function chiudiPropostaDaChat(
   return typeof dati?.nota === "string" && dati.nota.trim() ? `✅ ${dati.nota}` : "✅ Fatto.";
 }
 
-const APP = "https://app.ediliziaincloud.com";
-
 /**
- * Il link alla pagina della commessa accanto a ogni commessa letta (08/12/2026): a «dove lo vedo
- * nell'app?» il modello descriveva schermate inventate («dalla home tocca Cantieri…»). Con il link
- * non serve descrivere niente. La pagina si apre solo a chi ha il permesso di vedere le commesse.
+ * Dove si trova la commessa nel gestionale, accanto a ogni commessa letta (08/12/2026): a «dove lo
+ * vedo nell'app?» il modello descriveva schermate inventate. Il percorso arriva già scritto con i
+ * nomi veri del menu (doveNellApp.ts); Florin lo preferisce ai link.
  */
-export function conLinkCommesse(dati: unknown, profondita = 0): unknown {
+export function conPercorsoCommesse(dati: unknown, profondita = 0): unknown {
   if (profondita > 4 || !dati || typeof dati !== "object") return dati;
-  // Un elenco lungo (50 commesse) non porta i link: costano testo e servono solo per una commessa precisa.
-  if (Array.isArray(dati)) return dati.length > 10 ? dati : dati.map((d) => conLinkCommesse(d, profondita + 1));
+  // Un elenco lungo (50 commesse) non porta il percorso: costa testo e serve solo per una commessa precisa.
+  if (Array.isArray(dati)) return dati.length > 10 ? dati : dati.map((d) => conPercorsoCommesse(d, profondita + 1));
   const riga = dati as Record<string, unknown>;
   const fuori: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(riga)) fuori[k] = conLinkCommesse(v, profondita + 1);
-  const id = typeof riga.order_id === "string" && UUID.test(riga.order_id) && (riga.order_code || riga.codice_commessa)
-    ? riga.order_id
-    : typeof riga.id === "string" && UUID.test(riga.id) && (riga.order_code || riga.codice_commessa) ? riga.id : null;
-  if (id && !fuori.link_app) {
-    fuori.link_app = `${APP}/azienda/ordini/${id}`;
-    fuori.link_cantiere = `${APP}/azienda/ordini/${id}?tab=cantiere`;
+  for (const [k, v] of Object.entries(riga)) fuori[k] = conPercorsoCommesse(v, profondita + 1);
+  const codice = riga.order_code ?? riga.codice_commessa;
+  const eCommessa = (typeof riga.order_id === "string" && UUID.test(riga.order_id)) || (typeof riga.id === "string" && UUID.test(riga.id));
+  if (eCommessa && typeof codice === "string" && codice.trim() && !fuori.dove_nell_app) {
+    fuori.dove_nell_app = percorsoCommessa(codice.trim());
   }
   return fuori;
 }

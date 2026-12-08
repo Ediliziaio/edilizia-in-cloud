@@ -10,6 +10,7 @@
  * segnalato, annotato, avvisato, ordinato, prenotato.
  * Funzione pura.
  */
+import { percorsiVeriNelTesto } from "./doveNellApp.ts";
 const ESITO = /^\s*(?:✅|💶|✔️?)|\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)[oaie]\b/iu;
 const NEGATO = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,40}\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)/iu;
 
@@ -50,6 +51,15 @@ const PERCORSO_MENU = /(?:\b(?:in|dalla|nella|alla|sulla|da|su)\s+(?:sezione\s+|
 const PERCORSO_IN_GRASSETTO = /(?:\b(?:in|dalla|nella|alla|sulla|da|su)\s+(?:sezione\s+|pagina\s+|voce\s+|menu\s+)?)?\*[A-ZÀ-Ý][^*\n:\d€%]{0,60}(?:→|->|›|\s>\s)\s*[A-ZÀ-Ý][^*\n:\d€%]{0,80}\*/gu;
 
 export function senzaPercorsiMenu(testo: string): string {
+  if (!/→|->|›|\s>\s/.test(testo)) return testo;
+  // I percorsi veri del menu (doveNellApp.ts) restano: si mettono da parte e si rimettono alla fine.
+  const veri = percorsiVeriNelTesto(testo);
+  let t = testo;
+  veri.forEach((p, i) => { t = t.split(p).join(`\u0000${i}\u0000`); });
+  return pulisciPercorsiInventati(t).replace(/\u0000(\d+)\u0000/g, (_m, i: string) => veri[Number(i)]);
+}
+
+function pulisciPercorsiInventati(testo: string): string {
   if (!/→|->|›|\s>\s/.test(testo)) return testo;
   return testo.replace(PERCORSO_IN_GRASSETTO, "nell'app").replace(PERCORSO_MENU, "nell'app").replace(/nell'app nell'app/g, "nell'app")
     // «Nell'app vai in *Commesse → …*» diventava «Nell'app vai nell'app» (08/12/2026, prova dal vivo).
