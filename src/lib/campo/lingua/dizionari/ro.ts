@@ -72095,5 +72095,6 @@ const dizionario: Dizionario = {
   "La consultazione delle condizioni contrattuali non ti è consentita.": "Nu ai voie să consulți condițiile contractuale.",
   "Le notifiche dei colleghi non le puoi cambiare.": "Nu poți schimba notificările colegilor.",
   "La consultazione del profilo aziendale non ti è consentita.": "Nu ai voie să consulți profilul firmei.",
+  "La consultazione della tua privacy non ti è consentita.": "Nu ai voie să consulți setările tale de confidențialitate.",
 };
 export default dizionario;

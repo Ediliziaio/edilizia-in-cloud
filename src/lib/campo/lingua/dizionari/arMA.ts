@@ -71765,5 +71765,6 @@ const dizionario: Dizionario = {
   "La consultazione delle condizioni contrattuali non ti è consentita.": "ما مسموحش ليك تشوف الشروط ديال العقد.",
   "Le notifiche dei colleghi non le puoi cambiare.": "ما تقدرش تبدل الإشعارات ديال الزملاء.",
   "La consultazione del profilo aziendale non ti è consentita.": "ما مسموحش ليك تشوف الملف ديال الشركة.",
+  "La consultazione della tua privacy non ti è consentita.": "ما مسموحش ليك تشوف الخصوصية ديالك.",
 };
 export default dizionario;

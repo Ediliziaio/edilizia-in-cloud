@@ -72075,5 +72075,6 @@ const dizionario: Dizionario = {
   "La consultazione delle condizioni contrattuali non ti è consentita.": "Nuk të lejohet të shohësh kushtet kontraktuale.",
   "Le notifiche dei colleghi non le puoi cambiare.": "Nuk mund të ndryshosh njoftimet e kolegëve.",
   "La consultazione del profilo aziendale non ti è consentita.": "Nuk të lejohet të shohësh profilin e kompanisë.",
+  "La consultazione della tua privacy non ti è consentita.": "Nuk të lejohet të shohësh privatësinë tënde.",
 };
 export default dizionario;

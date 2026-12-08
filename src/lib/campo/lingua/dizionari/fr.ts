@@ -71766,5 +71766,6 @@ const dizionario: Dizionario = {
   "La consultazione delle condizioni contrattuali non ti è consentita.": "Vous n’êtes pas autorisé à consulter les conditions contractuelles.",
   "Le notifiche dei colleghi non le puoi cambiare.": "Vous ne pouvez pas modifier les notifications de vos collègues.",
   "La consultazione del profilo aziendale non ti è consentita.": "Vous n’êtes pas autorisé à consulter le profil de l’entreprise.",
+  "La consultazione della tua privacy non ti è consentita.": "Vous n’êtes pas autorisé à consulter votre confidentialité.",
 };
 export default dizionario;

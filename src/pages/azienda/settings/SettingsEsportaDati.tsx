@@ -17,6 +17,7 @@ import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSicurezzaAuthorization } from "@/hooks/useSicurezzaAuthorization";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,10 @@ export default function SettingsEsportaDati() {
   const isMobile = useIsMobile();
   // L'archivio contiene contatti e anagrafiche dei clienti: oltre alla voce
   // Sicurezza (che apre la pagina) serve «Esporta Clienti».
-  const { canExportClients } = usePermissions();
+  const { canExportClients: nativoEsporta } = usePermissions();
+  // E il «nega» di «Esportare archivio aziendale» (20290816260000), che ricontrolla il registro.
+  const sicurezza = useSicurezzaAuthorization();
+  const canExportClients = nativoEsporta && sicurezza.archivio;
   const [inCorso, setInCorso] = useState(false);
   const [fatte, setFatte] = useState(0);
   const [inLavorazione, setInLavorazione] = useState<string | null>(null);

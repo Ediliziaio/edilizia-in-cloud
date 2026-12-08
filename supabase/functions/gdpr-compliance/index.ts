@@ -31,6 +31,11 @@ async function puoEsportareDatiAzienda(
   }
 }
 
+/** Le azioni della edge function che hanno un «nega» in Impostazioni → Sicurezza. */
+const AZIONI_SICUREZZA: Record<string, number> = {
+  get_consents: 1, get_requests: 1, update_consent: 2, request_export: 3,
+};
+
 Deno.serve(conMetriche("gdpr-compliance", async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: getCorsHeaders(req) });
@@ -61,6 +66,21 @@ Deno.serve(conMetriche("gdpr-compliance", async (req) => {
 
     if (!profile?.company_id && !isSuperAdmin) return errorResponse("Profilo non trovato", 403);
     const companyId = profile?.company_id || null;
+
+    // I «nega» di Impostazioni → Sicurezza (20290816260000): consultare la propria
+    // privacy, gestire i consensi, chiedere l'esportazione personale. Se la funzione
+    // non c'è ancora (migrazione non applicata) si prosegue; ogni altro errore ferma.
+    const azioneSicurezza = AZIONI_SICUREZZA[action as string];
+    if (azioneSicurezza && companyId && !isSuperAdmin) {
+      const { data: negata, error: errNegata } = await admin.rpc("authorization_sicurezza_negata", {
+        _user: user.id, _company: companyId, _action: azioneSicurezza,
+      });
+      if (errNegata && errNegata.code !== "PGRST202" && errNegata.code !== "42883") {
+        console.error("[gdpr-compliance] controllo dei permessi d'azione non riuscito:", errNegata.message);
+        return errorResponse("Controllo dei permessi non riuscito, riprova tra poco", 503);
+      }
+      if (negata === true) return errorResponse("Questa operazione di privacy non ti è consentita.", 403);
+    }
 
     switch (action) {
       // ── Request Data Export ──

@@ -19,6 +19,7 @@ import { Shield, Download, Trash2, FileCheck, Clock, CheckCircle, XCircle, Alert
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { messaggioErrorePersone } from "@/lib/users/erroriPersone";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useSicurezzaAuthorization } from "@/hooks/useSicurezzaAuthorization";
 
 /**
  * Privacy personale: consensi, copia dei propri dati, richiesta di cancellazione.
@@ -64,6 +65,8 @@ export default function SettingsPrivacy() {
   const t = useT();
   const queryClient = useQueryClient();
   const [deletionReason, setDeletionReason] = useState("");
+  // I «nega» di Sicurezza e privacy (20290816260000): li ricontrolla gdpr-compliance.
+  const sicurezza = useSicurezzaAuthorization();
 
   // Consents
   const { data: consents = [], isLoading: consentsLoading, isError: consentsError, refetch: reloadConsents } = useQuery({
@@ -122,6 +125,10 @@ export default function SettingsPrivacy() {
   });
 
   const isMobile = useIsMobile();
+
+  if (!sicurezza.loading && !sicurezza.read) {
+    return <p className="p-4 text-sm text-muted-foreground">{t("La consultazione della tua privacy non ti è consentita.")}</p>;
+  }
   const consensoDi = (type: string) => consents.find((c) => c.consent_type === type);
   const getConsentValue = (type: string) => consensoDi(type)?.granted ?? false;
 
@@ -183,7 +190,7 @@ export default function SettingsPrivacy() {
                   <Switch
                     aria-label={t(ct.label)}
                     checked={getConsentValue(ct.key)}
-                    disabled={updateConsent.isPending || consentsLoading || consentsError}
+                    disabled={updateConsent.isPending || consentsLoading || consentsError || !sicurezza.consensi}
                     onCheckedChange={(granted) => updateConsent.mutate({ consent_type: ct.key, granted })}
                   />
                 </div>
@@ -214,7 +221,7 @@ export default function SettingsPrivacy() {
                   </p>
                 ) : (
                   <>
-                    <Button onClick={() => requestExport.mutate()} disabled={requestExport.isPending} className="w-full gap-2">
+                    <Button onClick={() => requestExport.mutate()} disabled={requestExport.isPending || !sicurezza.esportazione} className="w-full gap-2">
                       <Download className="h-4 w-4" aria-hidden="true" />
                       {requestExport.isPending ? t("Preparazione del file…") : t("Scarica i miei dati")}
                     </Button>

@@ -24,6 +24,8 @@ const stato = vi.hoisted(() => ({
   rispostaAzione: { data: { success: true } as unknown, error: null as unknown },
   chiamate: [] as Array<Record<string, unknown>>,
   toasts: [] as Array<{ tipo: string; testo: string; descrizione?: string }>,
+  // I «nega» di Sicurezza e privacy (20290816260000): di base nessuno.
+  sicurezza: { read: true, consensi: true, esportazione: true, archivio: true, hasOverride: false, loading: false },
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -39,6 +41,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.mobile }));
+vi.mock("@/hooks/useSicurezzaAuthorization", () => ({ useSicurezzaAuthorization: () => stato.sicurezza }));
 vi.mock("sonner", () => ({
   toast: {
     success: (testo: string, o?: { description?: string }) => stato.toasts.push({ tipo: "ok", testo, descrizione: o?.description }),
@@ -72,10 +75,23 @@ beforeEach(() => {
   stato.rispostaAzione = { data: { success: true }, error: null as unknown };
   stato.chiamate = [];
   stato.toasts = [];
+  stato.sicurezza = { read: true, consensi: true, esportazione: true, archivio: true, hasOverride: false, loading: false };
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+describe("Privacy: i «nega»", () => {
+  it("consensi negati: gli interruttori sono spenti; consultare negata lo dice", async () => {
+    stato.sicurezza = { ...stato.sicurezza, consensi: false };
+    pagina();
+    expect(await screen.findByRole("switch", { name: "Email marketing" })).toBeDisabled();
+    cleanup();
+    stato.sicurezza = { ...stato.sicurezza, read: false };
+    pagina();
+    expect(screen.getByText("La consultazione della tua privacy non ti è consentita.")).toBeVisible();
+  });
 });
 
 describe("Privacy: consensi", () => {
