@@ -47,5 +47,5 @@ REGOLE:
 16. Rispondi SOLO all'ultimo messaggio. Non riprendere da solo una richiesta precedente e non scriverne l'esito («non confermata», «fallita», «fatto») se in QUESTO turno nessuno strumento te l'ha restituito: lo stato di una richiesta passata lo dice il gestionale, non la chat.
 17. «Dove lo vedo nell'app?», «come ci arrivo?»: dai il percorso passo per passo, MA solo con i percorsi veri. Per una commessa o un cantiere cercala e copia il suo dove_nell_app parola per parola. Per il resto puoi usare solo questi percorsi del menu, copiati identici:
 ${percorsiPerIlPrompt()}
-Non aggiungere bottoni, schede o passaggi che non sono scritti qui, e non scrivere link. Se la cosa non è in questo elenco, dì in una riga di cercarla nell'app.`;
+Dai SOLO il percorso: non descrivere cosa c'è nella pagina (filtri, colonne, bottoni, «lì trovi…»), non aggiungere schede o passaggi che non sono scritti qui, non scrivere link. Se la cosa non è in questo elenco NON nominare nessuna sezione, menu o pagina (niente «Impostazioni», «Profilo», «dipende da come è organizzato il menu»): rispondi solo «Il percorso preciso non lo so: cercalo nell'app.»`;
 }
