@@ -89,7 +89,7 @@ Nella cartella `deposito/` escono tre file, e sul disco vanno tutti e tre:
 | File | Che cos'è |
 |---|---|
 | `edilizia-in-cloud-<versione>-<commit>.tar.gz` | il sorgente completo, solo file versionati (~512 MB: ci sta su un DVD-R, al limite su un CD-R da 700 MB) |
-| `MANIFEST-SHA256.txt` | una riga per ognuno dei 27.501 file, con il suo SHA-256 |
+| `MANIFEST-SHA256.txt` | una riga per ogni file versionato, con il suo SHA-256 |
 | `DEPOSITO.md` | la scheda: versione, commit, hash dell'archivio e del manifesto, come si verifica |
 
 **La regola da non sbagliare:** quello che masterizzi, quello che il perito
@@ -169,9 +169,14 @@ il modulo ha poco spazio):
 > controllo di gestione, personale e sicurezza, più assistenti basati su
 > intelligenza artificiale per preventivazione, lettura dei documenti e
 > comunicazione coi clienti. Architettura: interfaccia React/TypeScript,
-> database PostgreSQL con regole di accesso per riga, 533 funzioni di backend
-> serverless in Deno. Alla versione depositata: 27.501 file, 1.548 tabelle di
-> database, 6.767 migrazioni applicate.
+> database PostgreSQL con regole di accesso per riga, 535 funzioni di backend
+> serverless in Deno. Alla versione depositata: 27.673 file, 6.821 migrazioni
+> del database (circa 607.600 righe di SQL).
+
+I numeri cambiano a ogni commit: **la copia da trascrivere, coi numeri riletti
+dal pacchetto, è in `mod-349-compilato.md`, § 4**, che è anche l'unico posto
+dove tenerli aggiornati. Se questo documento e quello dicono numeri diversi,
+vale quello.
 
 La descrizione lunga, se il perito o il notaio la chiedono, è in
 `docs/perizia/descrizione-funzionale-e-architettura.md`.
@@ -238,7 +243,7 @@ Il sottoscritto Andriciuc Florin Ovidiu dichiara di essere autore del programma
 
   archivio   edilizia-in-cloud-<versione>-<breve>.tar.gz
              SHA-256 <hash archivio>
-  manifesto  MANIFEST-SHA256.txt  (27.501 file, uno per riga)
+  manifesto  MANIFEST-SHA256.txt  (un file per riga)
              SHA-256 <hash manifesto>
 
 Il contenuto corrispondente a tali impronte è conservato dal sottoscritto.
