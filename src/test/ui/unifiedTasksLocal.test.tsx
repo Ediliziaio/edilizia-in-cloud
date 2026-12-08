@@ -22,18 +22,18 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   data.reads.push(table); const q: Record<string, unknown> = {}; let ids: string[]=[];
   for(const name of ["select","eq","order"])q[name]=()=>q;
   q.in=(_key: string, values: string[])=>{ids=values;return q};
-  q.then=(resolve: (v:unknown)=>void)=> { if(table === "tasks" && ids.length === 1 && data.denyLink) return resolve({ data: null, error: new Error("revoked") }); if(table === "tasks" && ids.length === 1 && data.holdLink) return data.holdLink.then(resolve); return resolve({data:table==="tasks"?ids.map(id=>({id,company_id:data.companyId,title:`Lavoro ${id.slice(5)}`,status:"da_fare",priority:"normale",assigned_to:"user-a",created_by:null,due_date:null})):[],error:null}); };
+  q.then=(resolve: (v:unknown)=>void)=> { if(table === "tasks" && ids.length === 1 && data.denyLink) return resolve({ data: null, error: new Error("revoked") }); if(table === "tasks" && ids.length === 1 && data.holdLink) return data.holdLink.then(resolve); return resolve({data:table==="tasks"?ids.map(id=>({id,company_id:data.companyId,title:`Lavoro ${id.slice(5)}`,status:"da_fare",priority:"normale",assigned_to:"user-a",created_by:null as string | null,due_date:null as string | null})):[],error:null}); };
   return q;
  }
 } }));
 vi.mock("@/components/attivita/SortableTaskRow", () => ({ SortableTaskRow: ({ task, onSelect, onToggleSelect, isSelected, dragDisabled }: any) => <tr><td><button onClick={onSelect}>{task.title}</button><input aria-label={`Seleziona ${task.title}`} type="checkbox" checked={isSelected} onChange={onToggleSelect} /><span data-testid="drag-state">{dragDisabled ? "disabled" : "enabled"}</span></td></tr> }));
 vi.mock("@/components/attivita/TaskDetailPanel", () => ({ TaskDetailPanel: ({ task }: any) => task ? <div data-testid="task-detail">{task.title}</div> : null }));
 vi.mock("@/components/attivita/MyDayView", () => ({ MyDayView: () => <div>Giornata personale</div> }));
-vi.mock("@/components/attivita/TaskQuickAdd", () => ({ TaskQuickAdd: () => null }));
-vi.mock("@/components/attivita/VistiSalvate", () => ({ VistiSalvate: () => null }));
-vi.mock("@/components/campo/DaApprovareCantieri", () => ({ DaApprovareCantieri: () => null }));
-vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: () => null }));
-vi.mock("@/components/tasks/TaskStatusSettingsDialog", () => ({ TaskStatusSettingsDialog: () => null }));
+vi.mock("@/components/attivita/TaskQuickAdd", () => ({ TaskQuickAdd: (): null => null }));
+vi.mock("@/components/attivita/VistiSalvate", () => ({ VistiSalvate: (): null => null }));
+vi.mock("@/components/campo/DaApprovareCantieri", () => ({ DaApprovareCantieri: (): null => null }));
+vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: (): null => null }));
+vi.mock("@/components/tasks/TaskStatusSettingsDialog", () => ({ TaskStatusSettingsDialog: (): null => null }));
 vi.mock("@/components/tasks/BulkActionsBar", () => ({ BulkActionsBar: ({ selectedIds }: any) => <p data-testid="selection-count">{selectedIds.size}</p> }));
 afterEach(cleanup); beforeEach(() => { data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
 function mount(initialTab: "all" | "myday" = "all", url = "/azienda/attivita") {

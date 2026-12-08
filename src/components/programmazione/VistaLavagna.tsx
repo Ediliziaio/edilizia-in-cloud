@@ -237,7 +237,9 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   const capoDiverso = !!i.capoId && !!i.orderId && i.tipo === "commessa" && i.capoId !== info.capoCommessa;
   const [nota, setNota] = useState(i.note ?? "");
   const [scriviNota, setScriviNota] = useState(false);
-  useEffect(() => { setNota(i.note ?? ""); }, [i.note]);
+  // La nota cambia da fuori (un altro utente, un ricaricamento): si riallinea durante il render.
+  const [notaDi, setNotaDi] = useState(i.note);
+  if (notaDi !== i.note) { setNotaDi(i.note); setNota(i.note ?? ""); }
   const nodo = useRef<HTMLElement | null>(null);
   useEffect(() => { if (appenaAggiunto) nodo.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [appenaAggiunto]);
 
