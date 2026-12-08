@@ -7,6 +7,7 @@ import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
 import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { faseNominata } from "./tools/operaio/segna_fase.ts";
 import { rigaMateriale } from "./tools/shared/quantitaMateriale.ts";
 import { giornalieroDelGiorno } from "../_shared/rapportoGiornaliero.ts";
 import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
@@ -39,6 +40,7 @@ const names: Record<string, string> = {
   registra_presenza: "Registrare la presenza", carica_ddt: "Registrare la bolla", carica_scontrino: "Registrare la spesa",
   crea_attivita_ufficio: "Inviare l’attività all’ufficio",
   crea_segnalazione: "Aprire un ticket in Assistenza",
+  carica_foto_cantiere: "Salvare la foto nel cantiere",
   segna_fase: "Segnare la fase come completata", aggiungimi_al_cantiere: "Aggiungerti alla squadra del cantiere", assegna_fattura: "Assegnare la fattura alla commessa",
   approva_richiesta: "Gestire la richiesta", invia_pdf_preventivo: "Inviare il preventivo", crea_preventivo_ai: "Creare il preventivo",
   salva_preventivo_bozza: "Salvare le voci approvate del preventivo",
@@ -127,6 +129,8 @@ function riepilogoOperativo(action: string, args: Record<string, unknown>, voci:
       ...(args.urgenza ? [urgenze[String(args.urgenza)] ?? testo(args.urgenza, 20)] : [])];
   }
   if (action === "segna_fase") return [`Fase: ${testo(args.fase, 80)} → completata`];
+  // 08/12/2026: prima «carica foto cantiere», «(3dcf1bef)» e il nome del file.
+  if (action === "carica_foto_cantiere") return args.descrizione ? [testo(args.descrizione, 200)] : [];
   if (action === "aggiungimi_al_cantiere") return [`Ti aggiungo alla squadra del cantiere ${testo(args.cantiere, 140) || "indicato"} ${args.giorno === "ieri" ? "per ieri" : "per oggi"}.`, "L’ufficio viene avvisato."];
   if (action === "assegna_fattura") return [testo(args.fattura, 300)];
   if (action === "registra_presenza") {
@@ -210,10 +214,10 @@ export function confirmationPreview(action: string, args: Record<string, unknown
   if (leggibile) return leggibile;
   const lines = [names[action] ?? action.replace(/_/g, " ")];
   for (const [key, value] of Object.entries(args)) {
-    if (key === "order_id" && siteName) lines.push(`Cantiere: ${siteName} (${String(value).slice(0, 8)})`);
+    if (key === "order_id" && siteName) lines.push(`Cantiere: ${siteName}`);
     else lines.push(`${labels[key] ?? key.replace(/_/g, " ")}: ${typeof value === "boolean" ? (value ? "Sì" : "No") : typeof value === "string" ? value : JSON.stringify(value)}`);
   }
-  if (media) lines.push(`Allegato: ${media.storagePath.split("/").pop()}`);
+  lines.push(...descrizioneAllegato(media));
   const preview = lines.join("\n") + "\n\nConfermi questi dati?";
   if (preview.length > 1024) throw new Error("confirmation_preview_too_long");
   return preview;
@@ -478,6 +482,25 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     siteName = action === "crea_rapportino"
       ? (testo(data.order_code, 80) || testo(nome, 80)) + (autoassegna ? ` (${motivoCantiere})` : "")
       : [nome, data.indirizzo_lavori].filter(Boolean).join(" — ") + codice + (motivoCantiere ? ` (${motivoCantiere})` : "");
+  }
+  // La fase si controlla PRIMA del Sì e la scheda mostra il suo nome vero (08/12/2026: «rivestimento
+  // del bagno» veniva confermato e solo dopo il Sì arrivava «Non trovo la fase»).
+  if (action === "segna_fase" && args.order_id) {
+    const { data: righe, error } = await ctx.supabase.from("order_work_phases")
+      .select("id, name, status, percentuale, position, foto_urls")
+      .eq("company_id", ctx.company_id).eq("order_id", String(args.order_id)).order("position", { ascending: true });
+    if (error) throw new Error("fasi_non_lette");
+    const fasi = (righe ?? []) as Parameters<typeof faseNominata>[0];
+    if (fasi.length === 0) throw new ConfirmationReviewError("nessuna_fase", "Questo cantiere non ha fasi da segnare: l'avanzamento lo aggiorna l'ufficio.");
+    const { fase, candidate } = faseNominata(fasi, String(args.fase ?? ""));
+    if (!fase) {
+      const elenco = (candidate.length > 1 ? candidate : fasi).filter((f) => f.status !== "completata").slice(0, 10).map((f) => `• ${f.name}`).join("\n");
+      throw new ConfirmationReviewError("fase_ambigua", candidate.length > 1
+        ? `Quale fase hai finito?\n${elenco}`
+        : `Non trovo la fase «${testo(args.fase, 80)}» su questo cantiere. Le fasi da fare sono:\n${elenco}`);
+    }
+    if (fase.status === "completata") throw new ConfirmationReviewError("fase_gia_completata", `La fase «${fase.name}» risulta già completata.`);
+    args.fase = fase.name;
   }
   // Approvazioni: il titolare deve vedere l'OGGETTO della segnalazione, non il
   // suo codice. Lo recuperiamo qui e lo passiamo alla preview, come il siteName.
