@@ -35,7 +35,7 @@ describe("scontrino già caricato (08/12/2026)", () => {
     filtri.length = 0;
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "not", "ilike", "gt", "order", "or"]) q[m] = (...a: unknown[]) => { filtri.push(`${m}:${a.join("=")}`); return q; };
-    q.limit = async () => ({ data: righe, error: null });
+    q.limit = async () => ({ data: righe, error: null as unknown });
     return { supabase: { from: () => q }, company_id: "c", user_id: "u", employee_id: null } as never;
   };
   it("porta il numero del documento letto dalla foto", () => {
