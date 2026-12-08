@@ -53,7 +53,10 @@ export function leggiDestinazioneBolla(testo: string, allegato = false, seguitoB
   const verboLuogo = senzaConferma.match(/^(?:mett[ie]l[aoie]|mett[ie]|portal[aoie]|porta|scarical[aoie]|lascial[aoie]|lascia|consegnal[aoie]|mandal[aoie])\s+(?:(?:la|questa|il|questo)\s+(?:bolla|ddt|merce)\s+)?(?:in|nel|nella|su|sul|sulla|a|al|alla|per|da|dal|dalla)\s+(.+)$/i);
   const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? verboLuogo?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
     .replace(/^(?:(?:[èe]|va|mandala|scaricat[oa]|consegnat[oa])\s+)?(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?/i, "")
-    .replace(/^(?:il|la)\s+/i, "").replace(/[.!]+$/, "").trim();
+    .replace(/^(?:il|la)\s+/i, "").replace(/[.!]+$/, "")
+    // «mandalo in via Manzoni questo DDT» detto a voce: «questo di di te» non fa parte del luogo.
+    .replace(/[,\s]+(?:quest[oa]|il|la|l[ao]|grazie)?\s*(?:ddt|d\s*d\s*t|di\s*di\s*t[ieè]|bolla|documento|materiale|merce|grazie)\b.*$/i, "")
+    .trim();
   const scarico = t.match(/^(?:confermo\s+)?scaricat[oa]\s+a\s+(.+)$/i);
   if (scarico) return { tipo: "luogo" as const, nome: scarico[1].trim(), conferma };
   const deposito = pulito.match(/^(?:magazzino|deposito)(?:\s+(?:di|a)\s+)?(.*)$/i);
@@ -82,12 +85,34 @@ export function descriviCommessa(riga: CommessaAperta) {
   return [riga.client_name || riga.description, riga.indirizzo_lavori, riga.order_code].filter(Boolean).join(" · ");
 }
 
+// Una lettera diversa, in più o in meno, su parole di almeno 5 lettere (via Manzone → Manzoni).
+export function quasiUguali(a: string, b: string) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + (a.length >= b.length ? 1 : 0)) === b.slice(i + (b.length >= a.length ? 1 : 0));
+}
+
+export function conParoleSimili(nome: string, testo: string) {
+  const parole = normalizza(nome).split(" ").filter(p => p && !["di", "del", "della"].includes(p));
+  const paroleRecord = normalizza(testo).split(" ");
+  return parole.length > 0 && parole.every(p => paroleRecord.some(r => quasiUguali(p, r)));
+}
+
 export async function cercaDestinazione(ctx: ToolCtx, hint: string) {
   const commesse = await commesseAperte(ctx);
-  const trova = (c: CommessaAperta) => conParole(hint, [c.client_name, c.description, c.indirizzo_lavori, c.order_code].join(" "));
+  const testoCommessa = (c: CommessaAperta) => [c.client_name, c.description, c.indirizzo_lavori, c.order_code].join(" ");
+  const trova = (c: CommessaAperta) => conParole(hint, testoCommessa(c));
   const trovate = commesse.filter(trova);
   const candidati = trovate.length || ctx.kind === "operaio" ? trovate : (await cercaCommesseUfficio(ctx, hint)).filter(trova);
-  return { candidati, disponibili: commesse };
+  // Nome storpiato da una lettera (07/12/2026, Florin: «ho detto via Manzone, il sistema deve correggere»):
+  // se un solo cantiere aperto corrisponde, si prende quello e la risposta dice la correzione.
+  if (!candidati.length) {
+    const simili = commesse.filter(c => conParoleSimili(hint, testoCommessa(c)));
+    if (simili.length === 1) return { candidati: simili, disponibili: commesse, corretto: hint };
+  }
+  return { candidati, disponibili: commesse, corretto: null as string | null };
 }
 
 function messaggiConDocumento(ctx: ToolCtx) {
@@ -163,7 +188,9 @@ export async function magazziniPerBolla(ctx: ToolCtx): Promise<{ id: string; nam
 }
 
 export type SceltaDestinazioneBolla = { tipo: "cantiere" | "magazzino"; id: string };
-export type DomandaDestinazioneBolla = { domandaDestinazione: string; fotoId: string; etichetta: string; posticipata?: boolean; invio?: boolean };
+export type DomandaDestinazioneBolla = { domandaDestinazione: string; fotoId: string; etichetta: string; posticipata?: boolean; invio?: boolean;
+  /** La domanda è già il testo da mostrare sopra l'elenco numerato (luogo detto ma non riconosciuto). */
+  elenco?: true };
 
 /** La stessa acquisizione resta nella coda DDT. Mai un movimento implicito. */
 export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
@@ -278,7 +305,10 @@ export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
     }
     const scelti = depositi.filter(d => scelta ? d.id === scelta.id : !destinazione!.nome || conParole(destinazione!.nome, d.name));
     if (destinazione.tipo === "luogo" && candidati.length + scelti.length !== 1) {
-      return `${etichetta} conservata. Scrivi «Cantiere» o «Magazzino» seguito dal codice o dal nome.`;
+      // Luogo non riconosciuto (07/12/2026, vocale «via manzone»): l'elenco numerato tra cui scegliere
+      // (1, 2, 3…), con gli id della bolla, così la risposta col numero o col nome si aggancia.
+      return { ...scegli, elenco: true,
+        domandaDestinazione: `${etichetta} conservata. Non sono sicuro di «${destinazione.nome}». Dove è arrivata la merce? Rispondi con il numero.` };
     }
     if (destinazione.tipo === "cantiere" || candidati.length === 1) {
       if (candidati.length > 1) return `Quale cantiere?${candidati.slice(0, 5).map(c => `\n• ${descriviCommessa(c)}`).join("")}\nScrivi «Cantiere» seguito dal codice o dall’indirizzo.`;
@@ -292,6 +322,7 @@ export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
       await requireSiteAccess(ctx, cantiere.id);
       orderId = cantiere.id;
       descrizione = `cantiere ${descriviCommessa(cantiere)}`;
+      if (opzioni && "corretto" in opzioni && opzioni.corretto) descrizione += ` (hai detto «${opzioni.corretto}»: se non è questo, scrivilo all’ufficio)`;
     } else {
       if (scelti.length !== 1 || (!scelta && depositi.length === 51)) return `${etichetta} conservata. Quale magazzino? Scrivi «Magazzino» seguito dal nome del deposito.`;
       warehouseId = scelti[0].id;

@@ -53,6 +53,15 @@ describe("Identity ambiguity and revocation", () => {
     expect(await resolveIdentity(db([{ ...employee, is_active: false }], [{ id: "user", phone: employee.phone }]), "393331234567", "company"))
       .toMatchObject({ matched: false, negata: true, role_grants: [] });
   });
+  it("keeps every worker's rights intact across consecutive messages (no shared list mutation)", async () => {
+    // 08/12/2026: lo splice sulla lista comune toglieva un permesso a ogni messaggio sullo stesso worker.
+    const primo = (await resolveIdentity(db([employee], []), "393331234567", "company")).role_grants;
+    for (let i = 0; i < 5; i++) await resolveIdentity(db([employee], []), "393331234567", "company");
+    const dopo = (await resolveIdentity(db([employee], []), "393331234567", "company")).role_grants;
+    expect(dopo).toEqual(primo);
+    expect(dopo).toEqual(expect.arrayContaining(["spese.write", "fasi.write", "cantieri.read_assigned"]));
+    expect(dopo).not.toContain("attivita_ufficio.write");
+  });
   it("does not grant writes to a read-only user", async () => {
     const identity = await resolveIdentity(db([employee], [], false, true), "393331234567", "company");
     expect(identity.solaLettura).toBe(true);

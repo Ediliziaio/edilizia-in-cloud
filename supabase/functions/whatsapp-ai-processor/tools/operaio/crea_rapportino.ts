@@ -208,7 +208,7 @@ export async function creaRapportino(
     // Inviato o approvato: lo corregge l'ufficio. Una bozza dell'app o un
     // rapportino respinto si completano e si (ri)mandano, come dall'app.
     if (existing.stato !== "bozza" && existing.stato !== "rifiutato") {
-      return errResult("rapportino_locked", `Il rapportino di oggi per ${cantiereNome} è già all'ufficio. Per correggerlo scrivi all'ufficio: non lo modifico.`);
+      return errResult("rapportino_locked", `Il rapportino ${dataLavoro === oggi ? "di oggi" : `del ${dataLavoro.split("-").reverse().join("/")}`} per ${cantiereNome} è già all'ufficio. Per correggerlo scrivi all'ufficio: non lo modifico.`);
     }
     let presenzeCorrette: Record<string, unknown>[] | undefined;
     if (stessoVocale && ctx.rapportinoOrePrima) {

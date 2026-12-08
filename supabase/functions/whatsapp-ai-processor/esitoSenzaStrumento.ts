@@ -24,3 +24,17 @@ export function dichiaraFatto(testo: string | null | undefined): boolean {
 
 export const ESITO_NON_ESEGUITO =
   "Non ho registrato niente. Riscrivimi cosa devo segnare (per esempio «7 ore in via Manzoni») e te lo preparo da confermare.";
+
+/**
+ * Il riepilogo da confermare scritto a mano dal modello (07/12/2026, correzione «3 secchi, non
+ * setti»): a video sembrava aggiornato, ma la conferma congelata nel sistema restava la vecchia o
+ * non c'era più. Un riepilogo con «Rispondi SÌ» esiste solo se l'ha costruito chiedi_conferma.
+ */
+const CONFERMA_FINTA = /Rispondi\s+\*?S[IÌ]\*?\s+per|Confermi l[’']invio\s*\?|^\s*Inviare il rapportino all[’']ufficio\s*$/imu;
+
+export function confermaScrittaAMano(testo: string | null | undefined): boolean {
+  return CONFERMA_FINTA.test(String(testo ?? ""));
+}
+
+export const CONFERMA_NON_PREPARATA =
+  "Non ho aggiornato il riepilogo. Riscrivimi tutto il rapportino con la correzione (per esempio «ieri 6 ore, stuccatura, 3 secchi di pittura») e te lo preparo da confermare.";

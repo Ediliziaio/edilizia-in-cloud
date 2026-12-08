@@ -414,7 +414,7 @@ manifesta col prossimo uso; **bassa** = pulizia.
 | B12 | «Sotto scorta» calcolato in due modi | bassa | `WarehousePurchaseListTab.tsx:362` contro la statistica del database |
 | B14 | L'indice delle bolle usa l'anno della data di **ricezione**: la stessa bolla a cavallo d'anno può entrare due volte | **non è un difetto** | `data_ricezione` è la data del documento: 282 agganci fattura→bolla su 282 hanno la stessa data. Il controllo vero è il trigger `trg_ddt_zz_duplicato_normalizzato` (numero normalizzato + anno, sotto lucchetto), non l'indice |
 | B15 | L'indice confronta il numero solo con `upper(btrim)`: `0010736` e `10736` sono due bolle diverse | **chiuso 07/12** | il trigger normalizzava già punteggiatura e prefissi; `20290816120000` toglie anche gli zeri in testa (24 bolle, 0 nuovi conflitti) |
-| B16 | Chi ha solo fatture non ha magazzino: la voce «A magazzino» sposta soldi, non merce | media | nessuna funzione carica la giacenza da una fattura |
+| B16 | Chi ha solo fatture non ha magazzino: la voce «A magazzino» sposta soldi, non merce | media | nessuna funzione carica la giacenza da una fattura. **07/12/2026: «Crea la bolla dalla fattura» (L4b) e, dalla ripartizione, la voce «a magazzino» propone di crearla (`20290822160000`)** |
 | B13 | Tabelle mai usate che confondono lo schema | bassa | `warehouse_transfers`, `warehouse_lot_batches`, `inventory_audits`, `material_consumption_daily`, `cg_rimanenze_magazzino` (quest'ultima da riempire, L8) |
 
 ---
@@ -608,8 +608,65 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
   «sale … *sconto particolare*» (prodotto in sconto, non uno sconto).
   Resta: le righe «da decidere» al dizionario del fornitore (L3), e l'uso del tipo nella
   ripartizione e nel carico a magazzino (sotto).
+- **Fatta il 07/12/2026, seconda parte: «Crea la bolla dalla fattura»** (`fattura_crea_bolle`,
+  migrazione `20290822110000`). Misura di partenza: delle fatture scartate dalla coda dei
+  prezzi, 600 citavano un DDT mai caricato e 395 (lette da PDF, senza XML) citavano i DDT solo
+  nel testo delle righe; nessuno di quei DDT era in casa.
+  - È un **gesto**, mai automatico, dal riepilogo DDT della fattura, accanto a «Collega DDT»,
+    quando il motivo è «il DDT citato non è in casa». Crea la bolla (`source='fattura'`) con le
+    sole righe di merce e il prezzo della fattura, la collega e registra i prezzi come conferma
+    di chi ha fatto il gesto. **La merce non entra**: la bolla resta da confermare e passa per la
+    conferma di sempre (FR2). Diverso da FR5 di proposito: un clic non carica il magazzino.
+  - I DDT si leggono dall'XML (`DatiDDT` / `RiferimentoNumeroLinea`); se l'XML li elenca senza
+    righe, dalle intestazioni nel testo («Riferimento: DDT Nr. 004548 del 09/03/26»), ma solo se
+    ogni DDT letto nel testo è anche nell'XML; senza XML, dal testo, anche quando il DDT è scritto
+    dentro la riga («… BOLLA 2026002632 DATA 04/03/26»).
+  - Rifiuta invece di indovinare: DDT citato ma illeggibile («Costi Trasporto Spedizione Nr.
+    DDT25-007767», senza data); più DDT senza sapere a quale va ogni voce (**X7: qui si rifiuta,
+    non si creano bolle vuote**); fattura differita TD24 senza un DDT leggibile; DDT che
+    corrisponde a più bolle; note di credito, autofatture, fatture con ODA.
+  - Una bolla che c'è già (stesso fornitore, numero, data vicina) si collega, non si ricrea:
+    il secondo clic collega.
+  - Trasporto, spese, sconti, cauzioni, bancali, canoni, posa, smaltimenti restano fuori.
+  - Fattura accompagnatoria (nessun DDT citato in nessuna riga, e non TD24): la bolla prende
+    numero e data della fattura (**§10.8 deciso**).
+  - Prova su 130 fatture vere in coda, in transazioni annullate: 101 create, 13 rifiutate per
+    DDT illeggibile, 2 per più DDT senza attribuzione, 3 senza voci di merce. Fattura da 99
+    righe e 20 DDT: 3 secondi (il limite del browser è 8). Le righe si scrivono con un INSERT
+    solo, e i prezzi senza passare riga per riga da `ddt_valorizza_applica`.
+  - Simulazione su Demo 2 dal browser: fattura differita con due DDT nel testo e una riga di
+    trasporto → due bolle (901: cemento e sabbia; 905: blocchi), trasporto escluso, prezzi
+    «confermata»; conferma della consegna della 901 → carico a magazzino a 6,50 € e 45 €.
+- **Il piano dei prezzi dice il motivo vero** (07/12/2026):
+  - senza XML: «ddt_mancante» se la bolla non è in casa, non più «serve l'XML»
+    (`20290822110000`);
+  - XML senza `DatiDDT` che cita i DDT solo nel testo: «ddt_mancante», non «riferimento_ddt»
+    (`20290822130000`, 65 fatture su 82);
+  - bolla mai confermata: «consegna_da_confermare» («La bolla non è ancora confermata»), separato
+    da «consegna», che resta per la consegna confermata ma diversa dalla riga
+    (`20290822140000`; le 58 fatture ferme su «consegna» erano tutte del primo tipo);
+  - bolle collegate con tutte le righe valorizzate da questa fattura, e nessun DDT citato che
+    manca: «confermata» (o «aggiornata» se i prezzi li ha messi il sistema), anche quando l'XML
+    non dice a quale DDT va ogni riga (`20290822120000`). Su 1.000 fatture in coda non cambia
+    nessun esito di oggi.
 - Interfaccia: la ripartizione mostra, voce per voce, «entra in magazzino» accanto
-  all'importo.
+  all'importo. **Fatta il 07/12/2026** (`20290822160000_ripartizione_voci_entra_in_magazzino`):
+  - `fattura_voci_merce(fattura)` dice per ogni voce di quale bolla è e che fine ha fatto la
+    merce: entrata in magazzino, consegnata in cantiere, divisa, bolla da confermare, senza
+    bolla, bolla non attribuita (più bolle senza legame riga per riga), non è merce. Conta solo
+    la consegna confermata (FR4). Le righe salvate prima della classificazione si classificano
+    nel browser con `tipoRigaFattura`.
+  - Il dialogo «A quale commessa va?» lo scrive sotto ogni voce e ogni bolla, e avvisa quando la
+    ripartizione contraddice la bolla («La bolla 901 l'ha consegnata in cantiere: non entra in
+    magazzino»; «Non è merce: a magazzino va solo il costo»).
+  - `fattura_crea_bolle(uuid)` scrive il numero di linea della fattura nelle valorizzazioni:
+    le voci si ritrovano riga per riga anche quando la fattura cita più DDT.
+  - Difetto trovato provando: una bolla creata dalla fattura e confermata nel Magazzino
+    Principale risultava a «più destinazioni» (magazzino senza id + magazzino con id) e fermava
+    la ripartizione automatica. Ora per il costo il magazzino è uno solo.
+  - B16: se una voce di merce va a magazzino e la fattura non ha bolle, il dialogo propone
+    (spunta già messa) «Crea anche la bolla dalla fattura»: dopo il salvataggio la crea, e la
+    merce entra quando si conferma la consegna.
 - *Verifica:* i dieci intrecci X1-X10 provati uno per uno, in transazione annullata, nei
   due ordini di arrivo: la giacenza finale è la stessa qualunque documento arrivi prima.
 
@@ -692,10 +749,65 @@ della stessa azienda che andrebbero su commesse (circa 55.000 €), perché camb
 margine di commesse vive; e 1.303 fatture (12 aziende) che la coda dei prezzi non ha mai
 visto, perché porterebbero il prezzo sulle voci di commessa. Si accodano con una decisione.
 
+Decisione presa lo stesso giorno (`20290821230000_fatture_ripartizione_e_prezzi_arretrati`):
+le 18 fatture sono state ripartite sulle commesse e le fatture mai verificate accodate
+(1.355 in coda; il cron ne lavora 12 al minuto, circa due ore).
+
+### L7b — L'abbinamento impara, le differenze si chiudono
+
+**Fatto il 07/12/2026** (`20290821240000_abbinamento_imparato_e_decisioni_discordanze`).
+Il margine d'errore stava nell'abbinamento per descrizione esatta: la stessa voce scritta in
+un modo in bolla e in un altro in fattura non si abbinava, e le differenze sparivano in
+silenzio oppure il prezzo restava da scrivere a mano.
+- **Dizionario del fornitore imparato solo dalle persone.** Quando qualcuno sceglie a mano
+  la riga della fattura per una riga della bolla, `ddt_valorizza_applica` registra
+  l'equivalenza in `fattura_equivalenze_fornitore` (per fornitore, descrizioni
+  normalizzate, mai descrizioni sotto gli 8 caratteri o generiche come «materiale vario»).
+  La usano il piano dei prezzi (`ddt_piano_prezzi_riferimento`), le discordanze e la
+  proposta sullo schermo, **sempre** con le guardie di prima: candidato unico, unità
+  compatibile, quantità e prezzo validi. Un'equivalenza sbagliata si spegne con
+  `fattura_equivalenza_disattiva`. L'automatismo non insegna mai a sé stesso.
+- **Ogni differenza si chiude con una decisione** (`discordanza_decidi`,
+  `ddt_discordanze_decisioni`): «Accetta il rincaro» la toglie da elenchi e conteggi;
+  «Nota chiesta» la lascia in vista, segnata con la data, finché la nota di credito non
+  la compensa. Le accettate si vedono e si riaprono, con chi e quando.
+- Riquadro ridisegnato: il collegamento alla fattura una volta sola, una riga per voce
+  con confronto e differenza allineati, e l'elenco dei prezzi già presi dalla fattura
+  ridotto a una riga di riepilogo apribile.
+
 ### L8 — La pagina del magazzino e le rimanenze
 
 - F10: la pagina sulle quattro domande del titolare; **B12**; **B13**.
 - F11: rimanenze nel controllo di gestione a fine periodo.
+
+**Fatto il 07/12/2026.**
+- **F10.** La fascia in testa al magazzino risponde alle quattro domande: *cosa ho*
+  (articoli a stock), *quanto vale* (valore inventario), *cosa è arrivato e non è fatturato*
+  (nuovo riquadro «Arrivata, non fatturata»: le bolle di `ddt_arrivate_non_fatturate`, col
+  valore), *cosa non torna* (nuovo riquadro «Bolla e fattura non tornano»: le righe di
+  `ddt_discordanze`, con la differenza in euro). I due riquadri nuovi aprono l'elenco dei DDT
+  già filtrato (`ddt_focus=non_fatturate` / `non_tornano`); si vedono solo con il permesso dei
+  controlli (costi, acquisti o amministratore). Entrano anche nelle scelte dei riquadri già
+  salvate, una volta sola. Su Demo 2: 2 bolle e 252,00 € (41+44+103+26+8+30), gli stessi
+  numeri dell'elenco DDT. Con sei riquadri la fascia va a capo invece di sovrapporre le
+  cifre; sul telefono i numeri stanno sotto il titolo, due per riga.
+- **B12** era già chiuso il 17/11/2026: «sotto scorta» è uno solo (`isSottoScorta`, il
+  disponibile sotto il minimo), nel riquadro e nella lista acquisti.
+- **F11.** `cg_rimanenze_magazzino` non era vuota per un difetto: si riempie quando si
+  registrano le rimanenze di fine anno in contabilità (`contabilita_rimanenze`), e nessuno
+  l'ha ancora fatto. Il difetto vero era la **proposta**: la giacenza di oggi, non quella al
+  31/12. Chi chiude il 2026 a febbraio si vedeva proporre il magazzino di febbraio. Ora la
+  proposta viene da `magazzino_valore_al(azienda, data)`: quantità alla data = giacenza di
+  oggi − movimenti successivi (i movimenti ricostruiscono la giacenza di 196 articoli su
+  196); costo medio = quello di oggi se l'articolo non si è più mosso, altrimenti il medio
+  ponderato rifatto sui carichi fino alla data. Misurato: alla data di oggi il valore è
+  identico a quello attuale in tutte e 6 le aziende con giacenza; Demo 2 al 31/12/2025 dà
+  43.217,20 € (9 articoli, 6 col medio ricostruito), al 31/12/2026 174.137,50 €.
+- **B13**, misurato: le quattro tabelle sono vuote, ma tre hanno dietro una funzione vera
+  dell'app mai usata dalle aziende (`warehouse_transfers` → pannello trasferimenti,
+  `warehouse_lot_batches` → lotti, `inventory_audits` → inventario fisico): non sono schema
+  morto e non si tolgono. Solo `material_consumption_daily` non è citata da nessun codice:
+  si può togliere in una pulizia a parte, dopo aver controllato catalogo del backup e purga.
 
 **Ordine e dipendenze**
 
@@ -725,5 +837,6 @@ L0, L2 e L4 non dipendono da niente e si possono fare in parallelo.
 6. **Tolleranza delle discordanze**: in percentuale, in euro, o tutte e due?
 7. **Fattura che carica il magazzino**: sempre disponibile, o solo per le aziende che
    dichiarano di tenere un magazzino?
-8. **Fattura accompagnatoria senza DDT citati**: la bolla dalla fattura prende il numero
-   della fattura (proposta), o un numero proprio?
+8. ~~**Fattura accompagnatoria senza DDT citati**: la bolla dalla fattura prende il numero
+   della fattura (proposta), o un numero proprio?~~ **Deciso il 07/12/2026**: il numero e la
+   data della fattura. Mai per una differita (TD24), che senza DDT leggibili si rifiuta.

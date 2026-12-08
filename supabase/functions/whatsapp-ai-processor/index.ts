@@ -61,7 +61,7 @@ import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { sceltaDocumento } from "./sceltaDocumento.ts";
-import { dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
+import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -91,7 +91,7 @@ import {
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
 import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
-import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, type ScontrinoLetto } from "./scontriniInConversazione.ts";
+import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, dettoScontrino, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
 import { callOpenAI, type ChatMessage } from "./openai.ts";
@@ -104,7 +104,8 @@ import { ticketPerUfficio } from "./ticketUfficio.ts";
 import { classificaErroreBot } from "./erroreBot.ts";
 import { freezeConfirmation, confirmationReplyMatches, frozenConfirmationValid, confirmationHash, canonicalJson, confirmationPreview, ConfirmationReviewError, rispostaCantiere, elencoCantieri, AZIONI_CON_CANTIERE } from "./frozenConfirmation.ts";
 import { validateToolArguments } from "./toolArguments.ts";
-import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { assignedSiteIds, requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { cantiereFuoriSquadraUnico } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { runWhatsAppTool } from "../_shared/whatsappOperations.ts";
 import { AiTurnControl, AiTurnLimitError } from "../_shared/aiTurnControl.ts";
 import { whatsappPromptContext, whatsappAiSessionKey } from "../_shared/whatsappPromptContext.ts";
@@ -831,6 +832,7 @@ Deno.serve(async (req) => {
       sourceMessageId: msg.id,
       sentAt: isPlainRecord(msg.metadata) && typeof msg.metadata.sent_at === "string" ? msg.metadata.sent_at : msg.created_at ?? undefined,
       transcript: msg.message_type === "audio" ? testoDellaRisposta : undefined,
+      testoUtente: msg.message_type === "audio" ? testoDellaRisposta : msg.message_type === "text" ? msg.content_text ?? "" : undefined,
       mediaCorrente,
     };
 
@@ -1331,6 +1333,23 @@ Deno.serve(async (req) => {
       // Il cantiere scelto viene dall'elenco congelato nella conferma, mai dal testo libero.
       const parametri = cantiereScelto ? { ...pending.parametri!, order_id: cantiereScelto } : pending.parametri!;
       validateToolArguments(tool.parameters, parametri);
+      // Cantiere non suo, ammesso dalla regola dell'azienda: il Sì lo aggiunge alla squadra (07/12/2026).
+      if (pending.autoassegna && parametri.order_id === pending.autoassegna && toolCtx.user_id) {
+        const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+        const giorno = typeof parametri.data_lavoro === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parametri.data_lavoro) &&
+          parametri.data_lavoro <= oggi ? parametri.data_lavoro : oggi;
+        const { data: aggiunta, error: erroreAggiunta } = await supabase.rpc("campo_autoassegna_cantiere", {
+          p_company_id: msg.company_id, p_order_id: pending.autoassegna, p_user_id: toolCtx.user_id, p_giorno: giorno, p_fonte: "whatsapp",
+        });
+        const esitoAggiunta = (aggiunta as { esito?: string } | null)?.esito;
+        if (erroreAggiunta || (esitoAggiunta !== "aggiunto" && esitoAggiunta !== "gia_assegnato")) {
+          await sessionState.consume();
+          await sendReply(msg, esitoAggiunta === "solo_capi"
+            ? "Nella tua azienda solo i capisquadra possono aggiungersi da soli a un cantiere. Chiedi al capo o all’ufficio."
+            : "Non sono riuscito ad aggiungerti a quel cantiere. Chiedi all’ufficio di metterti in squadra, poi rimandami il messaggio.");
+          return termina("processed");
+        }
+      }
       if (parametri.order_id && tool.name !== "crea_rapportino") await requireSiteAccess(toolCtx, String(parametri.order_id));
       if (!await sessionState.consume()) throw new Error("confirmation_already_consumed");
       const contestoConfermato = {
@@ -1386,7 +1405,11 @@ Deno.serve(async (req) => {
       // Il computo metrico (07/12/2026): il PDF col modello dell'azienda lo stampa l'edge computo-whatsapp.
       const computoDaInviare = tool.name === "salva_preventivo_bozza" && parametri.invia_pdf_qui === true &&
         result.ok && isPlainRecord(result.data) && typeof result.data.computo_id === "string" ? result.data : null;
-      const esito = result.user_message || (result.ok ? "Operazione completata." : "Operazione non completata. Verifica dall’app prima di riprovare.");
+      // Le istruzioni per il modello («NON_IN_SQUADRA: … chiedi_conferma …») non arrivano mai alla persona (07/12/2026).
+      const istruzioneInterna = /^NON_IN_SQUADRA:/.test(result.user_message ?? "");
+      const esito = istruzioneInterna
+        ? "Non sei in squadra su quel cantiere. Scrivimi «aggiungimi al cantiere» con indirizzo o cliente, poi rimandami la richiesta."
+        : result.user_message || (result.ok ? "Operazione completata." : "Operazione non completata. Verifica dall’app prima di riprovare.");
       await sendReply(msg, esito + (pdfDaInviare || computoDaInviare ? "\nSto preparando il PDF per questa chat." : ""));
       if (computoDaInviare) {
         const lavoro = inviaPdfComputo(contestoConfermato, String(computoDaInviare.computo_id), String(computoDaInviare.titolo ?? "Computo")).then(async pdf => {
@@ -1463,7 +1486,40 @@ Deno.serve(async (req) => {
     // Keep current time and triage out of the reusable instruction prefix.
     const stablePrompt = `${basePrompt}\n\n${buildOperationalSystemPrompt(operationalSettings)}` + WA_SECURITY_GUARD
       + (ponte ? WHATSAPP_SILVIO_REPLY_STYLE + FINANCE_RECONCILIATION_RULES + MONEY_CONFIRMATION_RULES : "");
-    const currentContext = `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
+    // Cantiere nominato dove la persona non è in squadra, con la regola dell'azienda che lo permette
+    // (07/12/2026): il modello rispondeva «non lo trovo tra i tuoi» senza provare. Glielo diciamo noi.
+    const fuoriSquadra = identity.kind === "operaio" && !statoSessione.conferma && ["text", "audio"].includes(msg.message_type) &&
+      nomiBot.has("aggiungimi_al_cantiere") && (operationalTriage.intent === "rapportino" || /\baggiung/i.test(testoOperativo))
+      ? await cantiereFuoriSquadraUnico(toolCtx, testoOperativo, [...(await assignedSiteIds(toolCtx).catch((): null => null) ?? [])])
+        .catch((): null => null)
+      : null;
+    const notaFuoriSquadra = fuoriSquadra
+      ? `\n\n[CANTIERE NON SUO] La persona nomina il cantiere ${fuoriSquadra.titolo} (${fuoriSquadra.dettaglio}): non è in squadra lì, ma la sua azienda permette di aggiungersi. ` +
+        `Non dire che non lo trovi. Per un rapportino, una bolla o una foto usa chiedi_conferma con cantiere_hint «${fuoriSquadra.titolo}»: il Sì lo aggiunge alla squadra e avvisa l'ufficio. ` +
+        `Se chiede solo di essere aggiunto, chiedi_conferma con azione aggiungimi_al_cantiere e cantiere_id ${fuoriSquadra.id}.`
+      : "";
+    // Materiale preso a rapportino già inviato (07/12/2026): il modello non lo sapeva, chiedeva di nuovo
+    // le ore e scriveva «annoto» senza annotare niente. Gli diciamo noi quale rapportino c'è già.
+    const parlaDiMaterialePreso = /\b(?:pres[oai]|prelevat[oai]|ritirat[oai]|prendo|abbiamo preso)\b/i.test(testoOperativo) &&
+      /\b(?:magazzin\w*|scatol\w*|sacch\w*|metri|pezzi|rotol\w*|secchi\w*|tubi|viti|\d+)\b/i.test(testoOperativo);
+    let notaMateriale = "";
+    if (identity.kind === "operaio" && toolCtx.user_id && !statoSessione.conferma && ["text", "audio"].includes(msg.message_type) &&
+      parlaDiMaterialePreso && nomiBot.has("aggiungi_attivita_rapportino")) {
+      const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+      const { data: giaInviati } = await supabase.from("campo_rapportini")
+        .select("order_id, stato, orders(order_code, client_name)")
+        .eq("company_id", msg.company_id).eq("user_id", toolCtx.user_id).eq("data_lavoro", oggi)
+        .eq("stato", "inviato").limit(5);
+      const righe = ((giaInviati ?? []) as unknown as Array<{ order_id: string; orders: { order_code?: string; client_name?: string } | null }>)
+        .map((r) => `${r.orders?.order_code ?? "cantiere"}${r.orders?.client_name ? ` · ${r.orders.client_name}` : ""} (order_id ${r.order_id})`);
+      if (righe.length) {
+        notaMateriale = `\n\n[RAPPORTINO DI OGGI GIÀ INVIATO] ${righe.join("; ")}. Per il materiale preso usa subito chiedi_conferma con ` +
+          "azione aggiungi_attivita_rapportino, order_id del cantiere giusto e il materiale in materiali_usati (descrizione, quantita, unita_misura). " +
+          "Non chiedere le ore e non scrivere «annoto» prima del Sì. Se il cantiere non è chiaro tra quelli elencati, chiedi quale.";
+      }
+    }
+    const note = (notaFuoriSquadra + notaMateriale).trimStart();
+    const currentContext = note + (note ? "\n\n" : "") + `${adessoPerIlPrompt(inizioTurno)}\n${prossimiGiorniPerIlPrompt(inizioTurno)}\n\n${buildTriagePrompt(operationalTriage)}` +
       (istruzioni ? `\n\n${istruzioni}` : "") +
       (ponte ? `\n\n${ponte.promptExtra()}` : "") +
       (piano.approfondito
@@ -1510,6 +1566,11 @@ Deno.serve(async (req) => {
     const strumentiDelTurno = new Set<string>();
     let strumentoRiuscito = false;
     let esitoFalsoRiprovato = false;
+    let confermaFintaVista = false;
+    let primoMotivoStrumento: string | null = null;
+    // Colleghi esclusi dal rapportino perché fuori squadra: il modello salva «solo per gli altri»
+    // senza dirlo, e chi preme Sì non vede che mancano ore (08/12/2026, prova sq3 con Giacomo).
+    const esclusiDallaSquadra = new Set<string>();
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1522,7 +1583,7 @@ Deno.serve(async (req) => {
         // Domande sullo stato di una commessa e «procedi»: al primo giro almeno
         // uno strumento, così la risposta viene dai dati e non dalla chat (07/12/2026).
         tool_choice: spec.length === 0 ? undefined
-          : esitoFalsoRiprovato && !strumentoRiuscito ? "required" as const
+          : esitoFalsoRiprovato && (!strumentoRiuscito || confermaFintaVista) ? "required" as const
           : iter === 0 && ponte && serveLeggereIDati(testoDellaRisposta) ? "required" as const
           : "auto" as const,
         temperature: configAgente?.temperatura ?? 0.5,
@@ -1550,12 +1611,14 @@ Deno.serve(async (req) => {
         }
         // «✅ Rapportino registrato» senza nessuno strumento riuscito (07/12/2026):
         // si riprova obbligando uno strumento; se non basta, lo si dice.
-        if (!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) {
+        const confermaFinta = confermaScrittaAMano(assistantMsg.content);
+        if (confermaFinta) confermaFintaVista = true;
+        if ((!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) || confermaFinta) {
           if (!esitoFalsoRiprovato && iter + 1 < giriMassimi) {
             esitoFalsoRiprovato = true;
             continue;
           }
-          finalText = ESITO_NON_ESEGUITO;
+          finalText = confermaFinta ? CONFERMA_NON_PREPARATA : ESITO_NON_ESEGUITO;
           answerFinishReason = choice.finish_reason;
           break;
         }
@@ -1711,6 +1774,10 @@ Deno.serve(async (req) => {
               throw new ConfirmationReviewError("non_e_uno_scontrino",
                 "Questo messaggio non parla di una spesa: non è uno scontrino. Se descrive lavoro e ore usa crea_rapportino; se chiede materiale, una segnalazione o un'attività all'ufficio.");
             }
+            if (azioneVoluta === "carica_ddt" && dettoScontrino(testoDellaRisposta)) {
+              throw new ConfirmationReviewError("e_uno_scontrino",
+                "La persona ha detto che è uno scontrino (o che l'ha pagato lei): è una spesa, non una bolla. Usa carica_scontrino con chi l'ha pagato, non carica_ddt.");
+            }
             if (tool.name === "chiedi_conferma" && typeof args.azione === "string" && args.azione.trim()) {
               const action = args.azione.trim();
               const target = nomiBot.has(action) ? findTool(action) : undefined;
@@ -1724,6 +1791,15 @@ Deno.serve(async (req) => {
               const input = candidati.find((c) => { try { validateToolArguments(target.parameters, c); return true; } catch { return false; } })
                 ?? candidati[0];
               validateToolArguments(target.parameters, input);
+              if (action === "crea_rapportino" && esclusiDallaSquadra.size && isPlainRecord(input)) {
+                const presenti = (Array.isArray(input.persone) ? input.persone : [])
+                  .map((p) => String((p as { nome?: unknown })?.nome ?? "").toLowerCase());
+                const mancanti = [...esclusiDallaSquadra].filter((n) => !presenti.some((p) => p.includes(n.toLowerCase())));
+                if (mancanti.length) {
+                  const avviso = `${mancanti.join(", ")} non ${mancanti.length > 1 ? "sono" : "è"} in squadra: ore non registrate, le segna l’ufficio.`;
+                  (input as Record<string, unknown>).note = [typeof input.note === "string" ? input.note.trim() : "", avviso].filter(Boolean).join(" ");
+                }
+              }
               const frozen = await preparaConferma(action, input as Record<string, unknown>);
               result = { ok: true, data: { __interactive: frozen.interactive, __pending: frozen.pending, __preambolo: frozen.preambolo ?? [] }, user_message: "" };
             } else {
@@ -1777,6 +1853,20 @@ Deno.serve(async (req) => {
       );
 
       if (results.some((r) => (r.result as { ok?: boolean } | null)?.ok === true)) strumentoRiuscito = true;
+      // Il primo motivo scritto per la persona da uno strumento che non è riuscito (07/12/2026): se il
+      // modello poi si perde, la persona riceve quello e non «Non ce l'ho fatta».
+      for (const r of results) {
+        const esito = r.result as { ok?: boolean; error?: string; user_message?: string } | null;
+        const fuori = esito?.ok === false && typeof esito.user_message === "string"
+          ? /^(.{1,60}?) non risulta nella squadra di questa commessa\..*In squadra lo mette/.exec(esito.user_message) : null;
+        if (fuori) esclusiDallaSquadra.add(fuori[1].trim());
+        if (!primoMotivoStrumento && esito?.ok === false && typeof esito.user_message === "string" &&
+          esito.user_message.trim() && !/^NON_IN_SQUADRA:/.test(esito.user_message) && esito.user_message !== STR.shared.generic_error &&
+          // Istruzioni per il modello, non per la persona (08/12/2026: «Usa carica_scontrino…» arrivava a Marco).
+          !["e_uno_scontrino", "non_e_uno_scontrino"].includes(String(esito.error ?? ""))) {
+          primoMotivoStrumento = esito.user_message.trim();
+        }
+      }
       conv.push(assistantMsg);
       for (const r of results) {
         const promptResult = silvioToolResultForPrompt(r.result);
@@ -1855,7 +1945,29 @@ Deno.serve(async (req) => {
       if (proposteDelGiro.length > 0) break;
     }
 
-    if (!finalText) finalText = STR.operaio.max_iterations;
+    // Conferma chiesta a parole (18/10/2026): il modello ha preparato l'azione
+    // ma ha scritto «Confermi?» invece di mandare i bottoni, e al «sì» non
+    // c'era niente da eseguire. Si congela qui l'ultima azione bloccata e
+    // partono i bottoni con il riepilogo, come se l'avesse chiesto lui.
+    if (!replyHandled && proposteDelGiro.length === 0 && blockedCandidates.size > 0
+      && (!finalText || /conferm|procedo|registro|lo salvo|va bene\?/i.test(finalText))) {
+      const { name: nome, args: argomenti } = [...blockedCandidates.values()].at(-1)!;
+      const strumento = nomiBot.has(nome) ? findTool(nome) : undefined;
+      try {
+        if (!strumento) throw new Error("tool_not_found");
+        validateToolArguments(strumento.parameters, argomenti);
+        const frozen = await preparaConferma(nome, argomenti);
+        await sessionState.save({ conferma: frozen.pending, domini: ponte ? [...ponte.domini] : undefined });
+        await inviaPreambolo(msg, frozen.preambolo);
+        await sendInteractiveReply(msg, frozen.interactive as unknown as Record<string, unknown>);
+        return termina("processed");
+      } catch (e) {
+        // Il motivo scritto per l'utente (cantiere mancante, chi ha pagato…) vale più di un «Confermi?» senza bottoni.
+        if (e instanceof ConfirmationReviewError) finalText = e.message;
+      }
+    }
+
+    if (!finalText) finalText = primoMotivoStrumento ?? STR.operaio.max_iterations;
 
     // 🛡️ Sanitize: strip tool names ("send_attendance ritorna..."), opener
     // narrativi ("Ho i dati dai tool. Analizzo:") prima dell'invio WhatsApp.

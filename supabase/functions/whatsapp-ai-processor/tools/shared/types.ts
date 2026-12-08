@@ -19,6 +19,8 @@ export interface ToolCtx {
   /** Durable whatsapp_operations.id, set by the server runner after claim.
    * Never supplied by model arguments; distinct actions can share one source. */
   actionId?: string;
+  /** Testo di QUESTO messaggio (o trascrizione del vocale): per non fidarsi di un cantiere che la persona non ha nominato. */
+  testoUtente?: string;
   sentAt?: string;
   transcript?: string;
   /** Identità verificate e vincolate al riepilogo del rapportino. */
