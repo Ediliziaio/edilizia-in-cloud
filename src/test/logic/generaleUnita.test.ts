@@ -354,3 +354,17 @@ describe("pagamenti oltre il residuo e date", () => {
     expect(errorePagamentoUnita(n as number, residuo as number | null, data as string, "2026-11-11")).toBe(errore);
   });
 });
+
+describe("ordine delle unità (07/12/2026)", () => {
+  it("prima le abitative, poi box, moto e cantine; dentro, la posizione scelta poi la sigla", async () => {
+    const { confrontaUnita, categoriaUnita } = await import("@/lib/orders/generali/unita");
+    const u = (sigla: string, tipologia: string | null, posizione: number | null = null) => ({ sigla, tipologia, posizione });
+    expect(categoriaUnita(u("Posto auto 3", "Posto auto"))).toBe("posto_auto");
+    expect(categoriaUnita(u("Posto moto 1", "Posto moto"))).toBe("posto_moto");
+    expect(categoriaUnita(u("Box 2", null))).toBe("posto_auto");
+    expect(categoriaUnita(u("C1", "Cantina"))).toBe("cantina");
+    expect(categoriaUnita(u("Unità 1", null))).toBe("abitativa");
+    const elenco = [u("Posto auto 1", "Posto auto"), u("Unità 2", null), u("Posto moto 1", "Posto moto"), u("Unità 10", null), u("Unità 1", null, 2), u("Unità 3", null, 1)];
+    expect([...elenco].sort(confrontaUnita).map((x) => x.sigla)).toEqual(["Unità 3", "Unità 1", "Unità 2", "Unità 10", "Posto auto 1", "Posto moto 1"]);
+  });
+});

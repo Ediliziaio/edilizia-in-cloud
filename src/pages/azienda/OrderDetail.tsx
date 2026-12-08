@@ -83,6 +83,7 @@ import { dataAttesaRata } from "@/lib/orders/rateEventi";
 import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { OrderCommessaSummary } from "@/components/orders/OrderCommessaSummary";
+const ProntezzaCommessa = lazy(() => import("@/components/orders/ProntezzaCommessa"));
 const SubappaltatoriCommessa = lazy(() => import("@/components/orders/SubappaltatoriCommessa").then(m => ({ default: m.SubappaltatoriCommessa })));
 const OrdineRapportiniCampo = lazy(() => import("@/components/orders/OrdineRapportiniCampo").then(m => ({ default: m.OrdineRapportiniCampo })));
 const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then(m => ({ default: m.RendicontiGiornalieri })));
@@ -317,7 +318,7 @@ function getOrderAlerts(
 
 // ── Types ────────────────────────────────────────────────────────
 
-interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to"> {
+interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
   deleted_at?: string | null;
   id: string;
   order_code: string | null;
@@ -1732,6 +1733,11 @@ function OrderDetailInner() {
           <TabsContent value="panoramica" className="order-detail-tab-panel space-y-4 mt-4">
             <OrderPaymentStatus orderId={id!} />
             <OrderViewTransition viewKey="panoramica">
+            {activeTab === "panoramica" && companyId && id === order.id && order.company_id === companyId && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError && (
+              <Suspense fallback={<p role="status" className="text-xs text-muted-foreground">Carico i controlli operativi…</p>}>
+                <ProntezzaCommessa key={`${companyId}:${order.id}`} companyId={companyId} orderId={order.id} />
+              </Suspense>
+            )}
             {isMobile && <div className="rounded-xl border bg-card px-3 py-2">{statoCommessa}</div>}
             {contractLink.data?.workflow_kind !== "intervento" && <ContractInterventions key={id} orderId={id!} />}
             {orderAlerts.length > 0 && <section aria-labelledby="order-attention-title" className="rounded-xl border border-orange-200 bg-white">

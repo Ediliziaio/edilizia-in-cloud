@@ -75,7 +75,15 @@ export function FlowBuilderPage() {
   } = builder;
 
   // UI state
-  const [activeTab, setActiveTab] = useState<BuilderTab>("builder");
+  // "?tab=impostazioni" comes from the "Tocca a te approvare" bell notification.
+  const [activeTab, setActiveTab] = useState<BuilderTab>(() => searchParams.get("tab") === "impostazioni" ? "impostazioni" : "builder");
+  // Also when the page is already open on another flow or tab (adjusting state during render, no effect).
+  const tabLink = `${flowId ?? ""}|${searchParams.get("tab") ?? ""}`;
+  const [lastTabLink, setLastTabLink] = useState(tabLink);
+  if (tabLink !== lastTabLink) {
+    setLastTabLink(tabLink);
+    if (searchParams.get("tab") === "impostazioni") setActiveTab("impostazioni");
+  }
   const [leftPanel, setLeftPanel] = useState<LeftPanel>("none");
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [rightPanelMode, setRightPanelMode] = useState<"catalog" | "config">("catalog");

@@ -628,6 +628,9 @@ jobs:
   typecheck:
     name: TypeScript check
     runs-on: ubuntu-latest
+    # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
+    # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -698,7 +701,7 @@ jobs:
         run: node --test scripts/tests/ultimoDeployRiuscito.test.mjs
 
       - name: Install XML schema validator for cumulative DDT invoices
-        if: matrix.group == 'economics'
+        if: matrix.group == 'economics' || matrix.group == 'invoices'
         run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
 
       - name: Typecheck webhook and photovoltaic edge functions with frozen dependencies

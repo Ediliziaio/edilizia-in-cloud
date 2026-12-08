@@ -5,6 +5,8 @@
  * rap_da, rap_a) come per i rapportini.
  */
 import { lazy, Suspense, useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, ChevronRight, FileText, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
@@ -109,6 +111,21 @@ export default function RendicontiAzienda() {
     }
     return { euro, bozze, senzaPrezzo, vivi };
   }, [filtrati]);
+
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  type Riga = (typeof filtrati)[number];
+  const tab = useTabellaAScelta<Riga>("rendiconti_azienda", [
+    { chiave: "giorno", titolo: tr("Giorno"), valore: (r) => r.data, prima: true, classe: "w-24" },
+    { chiave: "numero", titolo: tr("N."), valore: (r) => r.numero, destra: true, classe: "w-10" },
+    { chiave: "cantiere", titolo: tr("Cantiere"), valore: (r) => r.commessa_nome },
+    { chiave: "committente", titolo: tr("Committente"), valore: (r) => r.committente_nome, classe: "w-36 max-md:hidden" },
+    { chiave: "contenuto", titolo: tr("Contenuto"), classe: "w-36 max-lg:hidden" },
+    { chiave: "righe", titolo: tr("Righe"), valore: (r) => r.righe, destra: true, classe: "w-12 max-xl:hidden" },
+    { chiave: "fatturazione", titolo: tr("Fatturazione"), classe: "w-40 max-lg:hidden" },
+    { chiave: "totale", titolo: tr("Totale"), valore: (r) => r.totale, destra: true, classe: "w-24" },
+    { chiave: "stato", titolo: tr("Stato"), valore: (r) => r.stato, classe: "w-20" },
+    { chiave: "pdf", titolo: tr("PDF"), ultima: true, destra: true, classe: "w-16" },
+  ]);
 
   if (!canViewOrderAmounts) {
     return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -215,6 +232,7 @@ export default function RendicontiAzienda() {
               <OfficeSelect label={tr("Fatturazione")} value={filtri.fatturazione} onValueChange={(v) => setFiltri((f) => ({ ...f, fatturazione: v as FiltriRendicontiAzienda["fatturazione"] }))} className="h-8 w-40 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Fatturazione") }, ...(Object.entries(nomeFatturazione) as Array<[FiltroFatturazione, string]>).map(([value, label]) => ({ value, label }))]} />
               {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}
+              <SceltaColonne colonne={tab.scelta} compatto />
               </div>}
               <div role="group" aria-label={tr("Dividi i rendiconti")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">
                 {([["elenco", tr("Elenco")], ["committenti", tr("Per committente")], ["dafatturare", tr("Da fatturare")]] as const).map(([id, etichetta]) => (
@@ -236,25 +254,22 @@ export default function RendicontiAzienda() {
                     <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                     <thead>
                       <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
-                        <th scope="col" className="w-24 px-3 py-1.5 text-left font-medium">{tr("Giorno")}</th>
-                        <th scope="col" className="w-10 px-2 py-1.5 text-right font-medium">{tr("N.")}</th>
-                        <th scope="col" className="px-2 py-1.5 text-left font-medium">{tr("Cantiere")}</th>
-                        <th scope="col" className="w-36 px-2 py-1.5 text-left font-medium max-md:hidden">{tr("Committente")}</th>
-                        <th scope="col" className="w-36 px-2 py-1.5 text-left font-medium max-lg:hidden">{tr("Contenuto")}</th>
-                        <th scope="col" className="w-12 px-2 py-1.5 text-right font-medium max-xl:hidden">{tr("Righe")}</th>
-                        <th scope="col" className="w-40 px-2 py-1.5 text-left font-medium max-lg:hidden">{tr("Fatturazione")}</th>
-                        <th scope="col" className="w-24 px-2 py-1.5 text-right font-medium">{tr("Totale")}</th>
-                        <th scope="col" className="w-20 px-2 py-1.5 text-left font-medium">{tr("Stato")}</th>
-                        <th scope="col" className="w-16 px-2 py-1.5 text-right font-medium">{tr("PDF")}</th>
+                        {tab.teste("px-2 py-1.5 font-medium")}
                       </tr>
                     </thead>
                     <tbody>
-                      {filtrati.map((r) => (
+                      {tab.ordina(filtrati).map((r) => (
                         <tr key={r.id} className={cn("border-b align-middle last:border-b-0 hover:bg-slate-50", r.stato === "annullato" && "opacity-60")}>
+                          {tab.celle({
+                            giorno: (
                           <td className="whitespace-nowrap px-3 py-1.5">
                             <button type="button" onClick={() => apri(r)} className="text-left font-medium tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{fmtSafeDate(r.data, "dd/MM/yyyy")}</button>
                           </td>
+                            ),
+                            numero: (
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-xs text-muted-foreground">{r.numero}</td>
+                            ),
+                            cantiere: (
                           <td className="overflow-hidden px-2 py-1.5">
                             <div className="flex min-w-0 items-center gap-1.5">
                               <button type="button" onClick={() => apri(r)} className="min-w-0 truncate text-left font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" title={r.descrizione_lavori ?? undefined}>
@@ -263,16 +278,32 @@ export default function RendicontiAzienda() {
                               <Link to={`/azienda/ordini/${r.order_id}`} aria-label={tr("Apri la commessa {nome}", { nome: r.commessa_nome })} className="shrink-0 text-slate-400 hover:text-slate-700"><ArrowUpRight className="h-3.5 w-3.5" /></Link>
                             </div>
                           </td>
+                            ),
+                            committente: (
                           <td className="truncate px-2 py-1.5 text-xs text-slate-600 max-md:hidden">{r.committente_nome}</td>
+                            ),
+                            contenuto: (
                           <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
                             {riassuntoTestata(r, tr)}
                             {r.senza_prezzo > 0 && <span className="ml-2 font-medium text-amber-700">{tr("{n} senza prezzo", { n: r.senza_prezzo })}</span>}
                           </td>
+                            ),
+                            righe: (
                           <td className="whitespace-nowrap px-2 py-1.5 text-right text-xs tabular-nums text-slate-600 max-xl:hidden">{r.righe}</td>
+                            ),
+                            fatturazione: (
                           <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs max-lg:hidden">{cellaFatturazione(r)}</td>
+                            ),
+                            totale: (
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
+                            ),
+                            stato: (
                           <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("rounded border px-1.5 text-[10px]", COLORE[r.stato])}>{nomeStato[r.stato]}</span></td>
+                            ),
+                            pdf: (
                           <td className="whitespace-nowrap px-2 py-1.5 text-right">{r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-7 px-2 text-xs" />}</td>
+                            ),
+                          })}
                         </tr>
                       ))}
                     </tbody>

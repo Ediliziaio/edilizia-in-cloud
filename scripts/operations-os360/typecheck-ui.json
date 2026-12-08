@@ -1,0 +1,31 @@
+{
+  "extends": "../../tsconfig.app.json",
+  "compilerOptions": {
+    "incremental": false,
+    "types": [
+      "vitest/globals",
+      "node"
+    ]
+  },
+  "include": [
+    "../../src/pages/azienda/UnifiedTasks.tsx",
+    "../../src/components/attivita/TaskDependencySection.tsx",
+    "../../src/components/tasks/TaskStatCards.tsx",
+    "../../src/components/campo/RegistraGiornata.tsx",
+    "../../src/types/**/*.d.ts",
+    "../../src/deno-shim.d.ts",
+    "../../src/vite-env.d.ts",
+    "../../src/lib/campo/lingua/dizionari.d.ts",
+    "../../src/components/campo/FineGiornataCaposquadra.tsx",
+    "../../src/components/flow-builder/tabs/WorkflowImpostazioni.tsx",
+    "../../src/pages/azienda/CompanyDashboard.tsx",
+    "../../src/components/orders/generali/moduli/MaterialiOperazione.tsx",
+    "../../src/components/programmazione/ProgrammazioneGiornata.tsx",
+    "../../src/components/programmazione/VistaMappa.tsx",
+    "../../src/components/operations/ProntezzaOperativa.tsx",
+    "../../src/components/orders/ProntezzaCommessa.tsx"
+  ],
+  "exclude": [
+    "../../src/lib/campo/lingua/dizionari/**"
+  ]
+}

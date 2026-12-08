@@ -141,7 +141,12 @@ Deno.serve(async (req) => {
             historyLimit: 5,
           }),
         });
-        const data = await subRes.json();
+        // Una risposta d'errore non è una risposta vuota (07/12/2026): prima finiva «(nessuna
+        // risposta)» senza motivo, e la sintesi riempiva il vuoto con consigli generici.
+        const data = await subRes.json().catch(() => null);
+        if (!subRes.ok || !data || (data.error && !data.response)) {
+          throw new Error(String(data?.error ?? `risposta ${subRes.status} dall'area`).slice(0, 300));
+        }
         return {
           area: d.area,
           persona_key: d.persona_key,
@@ -190,6 +195,7 @@ Deno.serve(async (req) => {
           "Componi una risposta unica come Silvio, senza mostrare la cucina interna:",
           GENERAL_EXECUTION_PLAYBOOKS,
           TOOL_SELECTION_AND_RESULT_PLAYBOOK,
+          "0. Se una risposta interna è un errore o manca, NON inventare dati né consigli generici per quella parte: di' in una riga che quel dato non è stato letto e come ottenerlo.",
           "1. Rispondi DIRETTAMENTE alla domanda originale. Non aprire con 'dipende' se hai dati numerici utili: dai il minimo certificato e separa cosa manca.",
           "2. NON nominare consulenti/personas interne (es. CFO, Cliente Tutor, Silvio come fonte, Amministrazione). Usa 'dai dati aziendali' o 'dalla situazione attuale'.",
           "3. Sintetizza i punti chiave per area senza etichette interne e senza conflitti accademici inutili.",

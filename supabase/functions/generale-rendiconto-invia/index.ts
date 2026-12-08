@@ -143,7 +143,10 @@ Deno.serve(async (req) => {
     }
     if (bytes.length < 5 || String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") return await fallito("Il file allegato non è un PDF.", 400);
     const { error: upErr } = await supabaseAdmin.storage.from(BUCKET).upload(path, bytes, { contentType: "application/pdf", upsert: true });
-    if (upErr) return await fallito(`PDF non salvato: ${upErr.message}`, 500);
+    if (upErr) {
+      console.error("generale-rendiconto-invia: upload PDF", upErr.message);
+      return await fallito("Il PDF non si è salvato. Riprova tra poco.", 500);
+    }
     await supabaseAdmin.from("generale_rendiconti").update({ pdf_path: path }).eq("id", riga.id);
 
     if (archivia) {

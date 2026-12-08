@@ -2,6 +2,7 @@ import { assertEmailDocumentAction, emailAuthorizationResponse, emailAuthorizati
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
+import { caricaIntestazioneAzienda } from "../_shared/datiSocietari.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { allegatoFatturaPdf, datiPdfDaFatturaImportata, leggiLogoDocumento } from "../_shared/fatturaPdfAllegato.ts";
 import { emailDocumentoHtml } from "../_shared/emailDocumentoHtml.ts";
@@ -56,11 +57,13 @@ Deno.serve(async (req) => {
     catch (error) { return emailAuthorizationResponse(error, getCorsHeaders(req)); }
 
     // Fetch company
-    const { data: company } = await supabase
-      .from("companies").select("name, vat_number, fiscal_code, address, city, zip, phone, email")
-      .eq("id", invoice.company_id).single();
-
-    const companyData = company || { name: "Azienda" };
+    // `companies` non ha address/city/zip: chiederli faceva fallire la lettura (400) e, senza
+    // anagrafica, l'email e il PDF uscivano intestati «Azienda» (08/12/2026).
+    const az = await caricaIntestazioneAzienda(supabase, invoice.company_id, "Azienda");
+    const companyData: Record<string, unknown> = {
+      name: az.nome, vat_number: az.partitaIva, fiscal_code: az.codiceFiscale,
+      address: az.via, city: az.citta, zip: az.cap, phone: az.telefono, email: az.email, logo_url: az.logo,
+    };
     // I dati fiscali veri dell'azienda stanno sull'anagrafica, non su `companies`:
     // leggendo solo quest'ultima, al cliente arrivava un'email intestata «Azienda».
     const { data: anagrafica } = await supabase

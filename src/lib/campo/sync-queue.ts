@@ -16,6 +16,7 @@ export type SyncItemType =
   | "documento_ddt"
   | "checklist"
   | "rapportino_vocale"
+  | "fine_giornata_materiali"
   | "rapportino"
   | "prelievo"
   | "avanzamento"

@@ -6,12 +6,17 @@
  *  - Per ogni tappa: km e minuti stimati (linea d'aria × 1,3, 45 km/h), l'ora
  *    in cui partire, l'avviso se fra due tappe non c'è il tempo di arrivare.
  *  - Un clic su un punto: cosa c'è da fare lì.
- *  - Oggi: dove sono davvero (timbrature con GPS).
+ *  - Ultime timbrature visibili, soltanto su richiesta: non una posizione attuale.
  * Il tempo di strada vero si chiede a HERE solo a mappa aperta (useStradeGiri):
  * dove non arriva, km e minuti restano stime, dette come tali.
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ProntezzaBadge, ProntezzaDettaglio, type ProntezzaLettura } from "@/components/operations/ProntezzaOperativa";
+import { STATI_MAPPA, descriviRilevazioneGps, filtraProntezzaMappa, leggiGpsMappa, prontezzaDelPunto, type FiltroProntezzaMappa, type PosizioneGpsMappa } from "@/lib/programmazione/mappaReadiness";
+import { useRisorseMappa } from "@/hooks/useRisorseMappa";
 import { useStradeGiri } from "@/hooks/useStradeGiri";
 import { AlertTriangle, Car, Clock, ExternalLink, Flag, MapPin, Maximize2, Minimize2, Navigation, Package, Pause, Play, Route, Truck, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,9 +38,9 @@ const COLORI_PERSONA = ["#2563EB", "#DC2626", "#16A34A", "#9333EA", "#EA580C", "
 
 const durata = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}` : `${min} min`);
 
-type PosizioneGps = { persona_id: string; nome: string | null; tipo: string; ora: string; lat: number; lng: number };
+type PosizioneGps = PosizioneGpsMappa;
 
-export default function VistaMappa({ companyId, giornata, persone, personaDi, mezzoDi, utenteAPersona, merce, puntoDi, onApri }: {
+interface Props {
   companyId: string | null;
   giornata: Giornata;
   persone: PersonaGiorno[];
@@ -46,7 +51,27 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
   merce: MerceGiorno[];
   puntoDi: (i: Intervento) => Punto | null;
   onApri: (interventoId: string) => void;
-}) {
+  prontezza?: ProntezzaLettura;
+  /** Fresh native programme confirmed for this actor, company and day. */
+  scopeReady?: boolean;
+}
+export default function VistaMappa(props: Props) {
+  const auth = useAuth();
+  const permessi = usePermissions();
+  const ready = !!props.companyId && !!auth.user?.id && auth.effectiveCompany?.id === props.companyId && !permessi.isLoading && !permessi.loadError && permessi.canViewOrders && permessi.canViewCalendar;
+  const identity = JSON.stringify([props.companyId, auth.user?.id, auth.viewAsUserId, auth.viewAsRole, props.giornata.giorno, permessi]);
+  if (!ready) return <section className="rounded-xl border bg-background p-5 text-sm text-muted-foreground" role={permessi.loadError ? "alert" : "status"}>{permessi.isLoading ? "Verifica accesso alla mappa…" : "Mappa non disponibile per questo ambito o permesso. Nessuna posizione viene mostrata."}</section>;
+  const scopeReady = ready && props.scopeReady !== false && !prontezzaInVerifica(props.prontezza);
+  return <VistaMappaContenuto key={identity} {...props} scopeReady={scopeReady} risorseHRConsentite={scopeReady && permessi.canViewPersone && permessi.canViewAllTeamCalendar} risorseMezziConsentiti={scopeReady && permessi.canViewMezzi} gpsConsentito={scopeReady && permessi.canViewPersone && permessi.canViewAllTeamCalendar && permessi.canViewCalendar && permessi.canViewOrders} actorScope={identity} />;
+}
+function prontezzaInVerifica(prontezza: ProntezzaLettura | undefined) {
+  return !!prontezza && (prontezza.isPending || !!prontezza.error);
+}
+function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, scopeReady, gpsConsentito, actorScope, risorseHRConsentite, risorseMezziConsentiti }: Props & { scopeReady: boolean; gpsConsentito: boolean; actorScope: string; risorseHRConsentite:boolean; risorseMezziConsentiti:boolean }) {
+  const [mostraGps, setMostraGps] = useState(false);
+  const [richiediStrade, setRichiediStrade] = useState(false);
+  const [filtroProntezza, setFiltroProntezza] = useState<FiltroProntezzaMappa>("tutti");
+  const [limiteElenco, setLimiteElenco] = useState(24);
   const [tileOk, setTileOk] = useState<string | null>(null);
   const [erroreTiles, setErroreTiles] = useState("");
   const [selezionato, setSelezionato] = useState<string | null>(null);
@@ -60,6 +85,20 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
   // Il cursore dell'ora: null = spento; altrimenti minuti del giorno.
   const [ora, setOra] = useState<number | null>(null);
   const [inRiproduzione, setInRiproduzione] = useState(false);
+  const [ambitoPrecedentePronto, setAmbitoPrecedentePronto] = useState(scopeReady);
+  if (ambitoPrecedentePronto !== scopeReady) {
+    setAmbitoPrecedentePronto(scopeReady);
+    if (!scopeReady) {
+      setMostraGps(false);
+      setRichiediStrade(false);
+      setSelezionato(null);
+      setPersona(null);
+      setFuocoTappa(null);
+      setOra(null);
+      setInRiproduzione(false);
+      setSchermoIntero(false);
+    }
+  }
   useEffect(() => {
     if (!inRiproduzione) return;
     const t = setInterval(() => setOra((m) => {
@@ -75,42 +114,58 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
     window.addEventListener("keydown", esci);
     return () => window.removeEventListener("keydown", esci);
   }, [schermoIntero]);
-  const sede = useCompanyBase();
+  const base = useCompanyBase();
+  const sede = scopeReady ? base : null;
   const oggi = giornata.giorno === oggiRoma();
 
+  const prontezze = prontezza?.isPending || prontezza?.error ? undefined : prontezza?.byOrder;
+  const tuttiInterventi = useMemo(() => scopeReady ? ordina(giornata.interventi).map((i) => ({ ...i, punto: puntoDi(i) })) : [], [scopeReady, giornata, puntoDi]);
+  const interventi = useMemo(() => filtraProntezzaMappa(tuttiInterventi, filtroProntezza, prontezze, companyId, giornata.giorno), [tuttiInterventi, filtroProntezza, prontezze, companyId, giornata.giorno]);
+  const valoreDi = (i: Intervento) => prontezzaDelPunto(prontezze, companyId, giornata.giorno, i.orderId);
+  const statoDi = (i: Intervento) => STATI_MAPPA.find(([stato]) => stato === valoreDi(i)?.stato)?.[1] ?? "Dati insufficienti";
+  const risorse = useRisorseMappa(companyId, interventi, actorScope, risorseHRConsentite, risorseMezziConsentiti);
+  const persone = useMemo(() => risorseHRConsentite ? risorse.persone : [], [risorseHRConsentite, risorse.persone]);
+  const personaDi = useMemo(() => new Map(persone.map(p=>[p.id,p])), [persone]);
+  const mezzoDi = useMemo(() => new Map((risorseMezziConsentiti ? risorse.mezzi : []).map(m=>[m.id,m])), [risorseMezziConsentiti, risorse.mezzi]);
+  const utenteAPersona = useMemo(() => new Map(persone.flatMap(p=>p.user_id?[[p.user_id,p.id] as const]:[])), [persone]);
   // Come la mappa del calendario: la prima apertura registra la vista e sblocca lo sfondo.
   useEffect(() => {
-    if (!companyId) return;
+    if (!companyId || !scopeReady) return;
     let vivo = true;
-    servizioMappa(companyId, "lavori", { azione: "vista", tile: fonteCartografica !== "leaflet", cartografia: fonteCartografica })
-      .then(() => { if (vivo) setTileOk(companyId); })
-      .catch((e) => { if (vivo && fonteCartografica !== "leaflet") setErroreTiles((e as Error).message); });
-    return () => { vivo = false; };
-  }, [companyId]);
+    const controller = new AbortController();
+    servizioMappa(companyId, "lavori", { azione: "vista", tile: fonteCartografica !== "leaflet", cartografia: fonteCartografica }, controller.signal)
+      .then(() => { if (vivo && !controller.signal.aborted) setTileOk(actorScope); })
+      .catch((e) => { if (vivo) setErroreTiles(fonteCartografica !== "leaflet" ? (e as Error).message : "Sfondo della mappa non disponibile in questo momento."); });
+    return () => { vivo = false; controller.abort(); };
+  }, [companyId, scopeReady, actorScope]);
 
-  // Oggi: dove hanno timbrato davvero (stessa funzione della mappa del calendario).
+  // Explicit opt-in; the native RPC applies its own row scope and session checks.
   const gps = useQuery({
-    queryKey: ["programmazione", "gps", companyId, giornata.giorno],
-    enabled: !!companyId && oggi,
-    refetchInterval: 120_000,
-    queryFn: async (): Promise<PosizioneGps[]> => {
-      const { data, error } = await supabase.rpc("mappa_timbrature_gps", { p_company: companyId!, p_giorno: giornata.giorno, p_personale: false });
-      if (error) return [];
-      return (data ?? []) as PosizioneGps[];
+    queryKey: ["programmazione", "gps", actorScope, giornata.giorno, mostraGps],
+    enabled: scopeReady && gpsConsentito && mostraGps && oggi,
+    gcTime: 0, staleTime: 0, retry: false,
+    refetchInterval: mostraGps ? 120_000 : false,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("mappa_timbrature_gps", { p_company: companyId!, p_giorno: giornata.giorno, p_personale: false })
+        .setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+      if (error) throw error;
+      signal.throwIfAborted();
+      return leggiGpsMappa(data, giornata.giorno);
     },
   });
+  const gpsReady = scopeReady && gpsConsentito && mostraGps && oggi && !gps.isPending && !gps.isFetching && !gps.isError && risorse.personePronte;
   // L'ultima posizione di ciascuno.
   const ultime = useMemo(() => {
     const out = new Map<string, PosizioneGps>();
-    for (const e of gps.data ?? []) {
+    for (const e of gpsReady ? gps.data?.eventi ?? [] : []) {
       const chi = utenteAPersona.get(e.persona_id) ?? e.persona_id;
+      if (!personaDi.has(chi)) continue;
       const prima = out.get(chi);
       if (!prima || prima.ora < e.ora) out.set(chi, e);
     }
     return out;
-  }, [gps.data, utenteAPersona]);
+  }, [gpsReady, gps.data, utenteAPersona, personaDi]);
 
-  const interventi = useMemo(() => ordina(giornata.interventi).map((i) => ({ ...i, punto: puntoDi(i) })), [giornata, puntoDi]);
   const conPunto = interventi.filter((i) => i.punto);
   const senzaPunto = interventi.filter((i) => !i.punto);
   const numero = new Map(conPunto.map((i, k) => [i.id, k + 1]));
@@ -120,7 +175,7 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
   // (la squadra sul furgone), quindi un giro solo con tutti i nomi, un colore e
   // una richiesta di percorso. p = il primo della squadra (il capo, se c'è).
   const basi = useMemo(() => {
-    const gruppi = new Map<string, { chi: PersonaGiorno[]; tappe: Intervento[] }>();
+    const gruppi = new Map<string, { chi: (typeof persone)[number][]; tappe: Intervento[] }>();
     for (const p of persone) {
       const tappe = giro(agenda.get(p.id) ?? []);
       if (!tappe.length) continue;
@@ -142,11 +197,11 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
   // La strada vera (HERE senza traffico, dalla edge mappa-operativa), un giro per
   // richiesta e in cache per mezz'ora. Se il servizio non c'è, ha finito il tetto
   // del giorno o non trova la strada, resta la stima in linea d'aria.
-  const strade = useStradeGiri(companyId, basi.map((b) => b.punti), { chiedi: true });
+  const strade = useStradeGiri(companyId, basi.map((b) => b.punti), { chiedi: scopeReady && richiediStrade });
   const avvisoStrade = strade.map((q) => q.error?.message).find(Boolean) ?? null;
 
   const giri = basi.map((b, k) => {
-    const strada = strade[k]?.data ?? null;
+    const strada = richiediStrade ? strade[k]?.data ?? null : null;
     return { ...b, strada, viaggi: viaggiDelGiro(b.tappe, sede, strada?.tratte) };
   });
   const visibili = giri.filter((g) => !spente.has(g.p.id) && (!persona || g.p.id === persona));
@@ -197,14 +252,14 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
     ...(sede ? [{ id: "sede", titolo: "Sede operativa", punto: sede, tipo: "base" as const, etichetta: "S" }] : []),
     ...conPunto.map((i) => ({
       id: i.id,
-      titolo: `${numero.get(i.id)}. ${i.inizio ?? (i.momento === "dopo" ? "Dopo il cantiere" : i.momento === "prima" ? "Prima del cantiere" : "In giornata")} · ${i.titolo}`,
+      titolo: `${statoDi(i)} · ${numero.get(i.id)}. ${i.inizio ?? (i.momento === "dopo" ? "Dopo il cantiere" : i.momento === "prima" ? "Prima del cantiere" : "In giornata")} · ${i.titolo}`,
       punto: i.punto!,
       numero: numero.get(i.id),
-      avviso: i.persone.length === 0 && !(i.esterni?.length),
+      // Readiness is in the label; avviso is reserved to cartographic coverage errors.
     })),
     ...posizioniAlle.map(({ g, dove }) => ({
       id: `ora:${g.p.id}`,
-      titolo: `${g.nome} · ${descriviDove(dove)}`,
+      titolo: `Da programma: ${g.nome} · ${descriviDove(dove)}`,
       punto: dove.punto,
       tipo: "mezzo" as const,
       etichetta: iniziali(g),
@@ -213,7 +268,7 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
     })),
     ...[...ultime.entries()].map(([chi, e]) => ({
       id: `gps:${chi}`,
-      titolo: `${personaDi.get(chi) ? `${personaDi.get(chi)!.nome} ${personaDi.get(chi)!.cognome}` : e.nome ?? "Persona"} · ${e.tipo.replace("_", " ")} alle ${new Date(e.ora).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`,
+      titolo: `${personaDi.get(chi) ? `${personaDi.get(chi)!.nome} ${personaDi.get(chi)!.cognome}` : e.nome ?? "Persona"} · ${descriviRilevazioneGps(e)}`,
       punto: { lat: e.lat, lng: e.lng },
       tipo: "gps" as const,
     })),
@@ -221,8 +276,37 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
 
   const scelto = interventi.find((i) => i.id === selezionato) ?? null;
 
+  // Keep the scope component mounted during polling, preserving its filter only.
+  // Data, resource names, GPS and provider requests stay fenced until reconfirmed.
+  if (!scopeReady) return <section role={prontezza?.error ? "alert" : "status"} className="rounded-xl border bg-background p-6 text-sm text-muted-foreground">{prontezza?.error ? "La mappa non può verificare il programma corrente. Riprova dopo aver aggiornato le fonti." : "Verifico il programma autorizzato prima di mostrare la mappa…"}</section>;
+
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <section className="rounded-xl border bg-background p-4 lg:col-span-2" aria-label="Prontezza sulla mappa">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h3 className="text-sm font-semibold">La giornata sulla mappa</h3><p className="mt-1 text-xs text-muted-foreground">Luoghi programmati e risorse previste. Le valutazioni sono le stesse della Programmazione.</p></div>
+          <label className="flex items-center gap-2 text-xs font-medium">Prontezza
+            <select aria-label="Filtro prontezza mappa" value={filtroProntezza} onChange={e => { setFiltroProntezza(e.target.value as FiltroProntezzaMappa); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); }} className="min-h-10 rounded-md border bg-background px-3 text-xs">
+              <option value="tutti">Tutti gli stati</option>{STATI_MAPPA.map(([id,nome]) => <option key={id} value={id}>{nome}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full bg-muted px-2.5 py-1">{interventi.length} tappe · {conPunto.length} con posizione</span>
+          <button type="button" disabled={!scopeReady || !basi.length} aria-pressed={richiediStrade} onClick={() => setRichiediStrade(v => !v)} className="min-h-10 rounded-md border px-3 disabled:opacity-50">{richiediStrade ? "Usa stime in linea d’aria" : "Calcola percorsi stradali"}</button>
+          {oggi && gpsConsentito && <button type="button" aria-pressed={mostraGps} onClick={() => setMostraGps(v => !v)} className="min-h-10 rounded-md border px-3">{mostraGps ? "Nascondi timbrature GPS" : "Mostra ultime timbrature GPS"}</button>}
+        </div>
+        {risorse.parziale && <p className="mt-2 text-xs text-muted-foreground">Alcune risorse del programma non sono verificabili in questa vista. Nomi e giri sono mostrati solo per le righe autorizzate.</p>}
+        {!risorseHRConsentite && <p className="mt-2 text-xs text-muted-foreground">Nomi delle persone non disponibili per questo profilo.</p>}
+        {!scopeReady && <p role="status" className="mt-2 text-xs text-muted-foreground">Accesso alla mappa in verifica. Nessun dato di un contesto precedente viene mostrato.</p>}
+        {Boolean(prontezza?.error) && <p role="alert" className="mt-2 text-xs text-amber-800">Prontezza non disponibile: la lista resta consultabile, senza certificare i cantieri pronti.</p>}
+        {filtroProntezza !== "tutti" && <p className="mt-2 text-xs text-muted-foreground">Il filtro mostra solo alcune tappe. Non modifica il programma e non rappresenta il giro completo.</p>}
+        {richiediStrade && basi.length > 10 && <p className="mt-2 text-xs text-muted-foreground">Percorsi stradali limitati ai primi 10 giri. Gli altri restano stime in linea d’aria.</p>}
+        {ora != null && <p className="mt-2 text-xs text-muted-foreground">Simulazione del programma: non indica la posizione attuale delle persone.</p>}
+        {mostraGps && oggi && <div className="mt-2 text-xs text-muted-foreground" aria-label="Stato timbrature GPS">
+          {!gpsConsentito ? "Timbrature GPS non autorizzate." : (gps.isError || risorse.personeErrore) ? <><span role="alert">Rilevazioni GPS non disponibili. Nessuna posizione precedente viene mostrata.</span> <button type="button" onClick={() => void gps.refetch()} className="underline">Riprova GPS</button></> : !gpsReady ? <span role="status">Verifica rilevazioni GPS…</span> : <>{ultime.size} ultime timbrature visibili · rilevazioni storiche, non posizione attuale. Solo risorse del programma riconfermate in questa vista.{gps.data?.truncated && " Quadro parziale: prime 500 rilevazioni."}</>}
+        </div>}
+      </section>
       {schermoIntero && <div className="fixed inset-0 z-40 bg-slate-900/40" onClick={() => setSchermoIntero(false)} aria-hidden="true" />}
       <div className={cn("h-fit space-y-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-sm",
         schermoIntero && "fixed inset-2 z-50 h-auto shadow-2xl")}>
@@ -259,9 +343,9 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
           </div>
         ) : (
           <Suspense fallback={<div className="h-[34rem] animate-pulse rounded-lg bg-slate-50" />}>
-            <CartografiaOperativa pin={pin} selezionato={selezionato} percorso={percorso} nomiPin tileConsentito={tileOk === companyId}
+            <CartografiaOperativa pin={pin} selezionato={selezionato} percorso={percorso} nomiPin tileConsentito={scopeReady && tileOk === actorScope}
               fuoco={fuoco} rotellinaAlClic classeAltezza={schermoIntero ? "h-[calc(100dvh-9rem)]" : "h-[62dvh] min-h-[26rem] lg:h-[40rem]"}
-              erroreTiles={erroreTiles} contesto={`programmazione:${giornata.giorno}:${persona ?? ""}:${spente.size}:${inquadra}:${fuocoTappa ?? ""}`}
+              erroreTiles={erroreTiles} contesto={`programmazione:${actorScope}:${filtroProntezza}:${persona ?? ""}:${spente.size}:${inquadra}:${fuocoTappa ?? ""}`}
               onSeleziona={(id) => {
                 if (id.startsWith("ora:")) { setFuocoTappa(null); setPersona(id.slice(4)); return; }
                 setSelezionato(id.startsWith("gps:") || id === "sede" ? null : id);
@@ -274,7 +358,7 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
             {ora == null ? (
               <button type="button" onClick={() => { const adesso = new Date(); setOra(oggi ? Math.min(Math.max(adesso.getHours() * 60 + adesso.getMinutes(), 6 * 60), 20 * 60) : 8 * 60); }}
                 className="inline-flex h-7 min-h-0 items-center gap-1 rounded-md px-2 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />Dove sono alle…
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />Simula il programma alle…
               </button>
             ) : (
               <>
@@ -287,7 +371,7 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
                   onChange={(e) => { setInRiproduzione(false); setOra(Number(e.target.value)); }}
                   className="h-1.5 min-w-[10rem] flex-1 cursor-pointer accent-orange-600" />
                 <span className="hidden text-slate-500 lg:inline">
-                  {posizioniAlle.filter((x) => x.dove.stato === "viaggio").length} in viaggio · {posizioniAlle.filter((x) => x.dove.stato === "cantiere").length} in cantiere
+                  {posizioniAlle.filter((x) => x.dove.stato === "viaggio").length} previsti in viaggio · {posizioniAlle.filter((x) => x.dove.stato === "cantiere").length} previsti in cantiere
                 </span>
                 <button type="button" aria-label="Chiudi il cursore dell'ora" onClick={() => { setInRiproduzione(false); setOra(null); }}
                   className="flex h-7 min-h-0 w-7 min-w-0 items-center justify-center rounded-md p-0 text-slate-500 hover:bg-slate-100"><X className="h-3.5 w-3.5" /></button>
@@ -314,13 +398,51 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-[10px] text-slate-400">
           <span><span className="font-semibold">S</span> sede operativa{!sede && " (da impostare in Impostazioni → Azienda)"}</span>
           <span>Linee: il giro di ciascuno{giri.some((g) => g.viaggi.stradale) ? ", sulla strada (senza traffico); tratteggiate dove manca" : ", in linea retta"}</span>
-          {oggi && <span className="inline-flex items-center gap-1"><Navigation className="h-3 w-3" aria-hidden="true" />dove ha timbrato, aggiornato ogni 2 minuti</span>}
+          {oggi && <span className="inline-flex items-center gap-1"><Navigation className="h-3 w-3" aria-hidden="true" />timbrature storiche, non posizione attuale</span>}
           {giri.some((g) => !g.viaggi.stradale) && <span>Dove manca la strada, km e tempi sono stime (linea d'aria × 1,3, a 45 km/h)</span>}
           {avvisoStrade && <span className="text-amber-700">{avvisoStrade}</span>}
         </p>
       </div>
 
       <aside className="space-y-3">
+        <section className="rounded-xl border bg-background p-3 shadow-sm" aria-label="Cantieri e tappe della mappa">
+          <h3 className="text-sm font-semibold">Cantieri e tappe</h3><p className="mt-1 text-xs text-muted-foreground">Tocca una tappa per vederla sulla mappa.</p>
+          {interventi.length === 0 && <p className="mt-3 text-xs text-muted-foreground">Nessuna tappa nel filtro corrente. Questo non certifica la prontezza dei cantieri.</p>}
+          <ul className="mt-3 space-y-2">{interventi.slice(0, limiteElenco).map(i => {
+            const chi = i.persone.map(id => personaDi.get(id)).filter((x): x is NonNullable<typeof x> => !!x);
+            const capo = i.capoId ? personaDi.get(i.capoId) : null;
+            const quando = i.inizio ? `${i.inizio}${i.fine ? `–${i.fine}` : ""}` : i.momento === "dopo" ? "Dopo il cantiere" : i.momento === "prima" ? "Prima del cantiere" : "In giornata";
+            const mancano = i.servono != null && i.servono > i.persone.length + (i.esterni?.length ?? 0) ? i.servono - i.persone.length - (i.esterni?.length ?? 0) : 0;
+            const valore = valoreDi(i);
+            const colore = coloreIntervento(i);
+            return <li key={i.id} className={cn("overflow-hidden rounded-lg border", selezionato === i.id && "border-primary ring-1 ring-primary")}>
+              <button type="button" aria-pressed={selezionato === i.id} onClick={() => { setSelezionato(i.id); setFuocoTappa(i.punto ? i.id : null); }} className="flex w-full gap-2 p-2 text-left hover:bg-muted/40">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ backgroundColor: i.punto ? "#1f2937" : "#94a3b8" }}>{numero.get(i.id) ?? "—"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold">{i.titolo}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-0.5"><Clock className="h-3 w-3" aria-hidden="true" />{quando}</span>{i.indirizzo && <span className="truncate">{i.indirizzo}</span>}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+                    {chi.length > 0 ? <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5"><Users className="h-3 w-3" aria-hidden="true" />{chi.length}{capo ? ` · capo ${capo.nome}` : ""}</span>
+                      : !i.esterni?.length && <span className="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Nessuno assegnato</span>}
+                    {(i.esterni?.length ?? 0) > 0 && <span className="rounded bg-muted px-1.5 py-0.5">{i.esterni!.length} esterni</span>}
+                    {i.mezzi.length > 0 && <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5"><Truck className="h-3 w-3" aria-hidden="true" />{i.mezzi.length}</span>}
+                    {mancano > 0 && <span className="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">mancano {mancano}</span>}
+                    {!i.punto && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">senza posizione</span>}
+                  </span>
+                </span>
+                <span className="w-1 shrink-0 self-stretch rounded-full" style={{ backgroundColor: colore }} aria-hidden="true" />
+              </button>
+              <div className="flex items-center gap-1 border-t bg-muted/20 px-2 py-1">
+                {valore && valore.stato !== "dati_insufficienti" && <ProntezzaBadge value={valore} pending={prontezza?.isPending} />}
+                <span className="ml-auto" />
+                {i.punto && <a href={`https://www.google.com/maps/dir/?api=1&destination=${i.punto.lat.toFixed(6)},${i.punto.lng.toFixed(6)}`} target="_blank" rel="noreferrer" className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] text-muted-foreground hover:bg-muted"><Navigation className="h-3 w-3" aria-hidden="true" />Naviga</a>}
+                <button type="button" onClick={() => onApri(i.id)} className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium text-primary hover:bg-primary/5"><ExternalLink className="h-3 w-3" aria-hidden="true" />Apri</button>
+              </div>
+            </li>;
+          })}</ul>
+          {interventi.length > limiteElenco && <button type="button" onClick={() => setLimiteElenco(v => v + 24)} className="mt-3 min-h-10 w-full rounded-md border text-xs">Mostra altre tappe ({Math.min(limiteElenco,interventi.length)} di {interventi.length})</button>}
+        </section>
+        {scelto && valoreDi(scelto) && <ProntezzaDettaglio value={valoreDi(scelto)!} />}
         {scelto && <SchedaPunto i={scelto} numero={numero.get(scelto.id)} personaDi={personaDi} mezzoDi={mezzoDi}
           vicini={scelto.persone.length || scelto.esterni?.length || !scelto.punto ? [] : giri
             .map((g) => {
@@ -345,7 +467,7 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
             return [{ chi: g.nome, colore: g.colore, da: prima ? `${numero.get(prima.id) ?? ""} ${prima.titolo}`.trim() : "la sede",
               km: t.km, minuti: t.minuti ?? 0, partenza: t.partenza, ritardo: t.ritardo, stima: !g.viaggi.stradale }];
           })}
-          merce={merce.filter((m) => m.orderId && m.orderId === scelto.orderId)} onApri={() => onApri(scelto.id)} onChiudi={() => setSelezionato(null)} />}
+          merce={[]} onApri={() => onApri(scelto.id)} onChiudi={() => setSelezionato(null)} />}
 
         <section className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
           <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -355,7 +477,7 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
                 className="text-[10px] text-slate-500 underline-offset-2 hover:underline">{spente.size ? "Mostra tutti" : "Nascondi tutti"}</button>
             )}
           </div>
-          {giri.length === 0 && <p className="text-[11px] text-slate-400">Nessuno ha ancora un intervento in questa giornata.</p>}
+          {giri.length === 0 && <p className="text-[11px] text-slate-400">Nessun giro completo verificato nelle risorse visibili. Le tappe restano nell’elenco.</p>}
           <ul className="space-y-1.5">
             {giri.map(({ p, chi, nome, mezzi, colore, viaggi, punti }) => {
               const acceso = !spente.has(p.id) && (!persona || persona === p.id);
@@ -379,12 +501,12 @@ export default function VistaMappa({ companyId, giornata, persone, personaDi, me
                         <span>{viaggi.tappe.length} {viaggi.tappe.length === 1 ? "tappa" : "tappe"}</span>
                         {viaggi.km > 0 && <span className="inline-flex items-center gap-0.5" title={viaggi.stradale ? "Sulla strada, senza traffico" : "Stima in linea d'aria"}><Car className="h-2.5 w-2.5" aria-hidden="true" />{viaggi.stradale ? "" : "~"}{viaggi.km.toLocaleString("it-IT")} km · {durata(viaggi.minuti)}</span>}
                         {mezzi.length > 0 && <span className="inline-flex items-center gap-0.5"><Truck className="h-2.5 w-2.5" aria-hidden="true" />{mezzi.join(", ")}</span>}
-                        {viaggi.rientroAlle && <span title="Di nuovo in sede">rientro {viaggi.rientroAlle}</span>}
+                        {viaggi.rientroAlle && <span title="Di nuovo in sede">rientro previsto {viaggi.rientroAlle}</span>}
                         {viaggi.trasferta && <span className="text-sky-700" title="Il primo cantiere è a oltre 150 km dalla sede: il giro parte dal cantiere">in trasferta</span>}
                         {ritardi > 0 && <span className="inline-flex items-center gap-0.5 font-medium text-rose-600"><AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />{ritardi === 1 ? "un arrivo stretto" : `${ritardi} arrivi stretti`}</span>}
-                        {oggi && (pos
-                          ? <span className="inline-flex items-center gap-0.5 text-emerald-700"><Navigation className="h-2.5 w-2.5" aria-hidden="true" />{pos.tipo.startsWith("uscita") ? "uscito" : "timbrato"} {new Date(pos.ora).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}{chi.length > 1 && ` · ${timbrati.length} su ${chi.length}`}</span>
-                          : <span className="text-slate-400">{chi.length > 1 ? "nessuno ha timbrato" : "non ha timbrato"}</span>)}
+                        {oggi && mostraGps && (gpsReady ? pos
+                          ? <span className="inline-flex items-center gap-0.5 text-violet-700"><Navigation className="h-2.5 w-2.5" aria-hidden="true" />{pos.tipo.startsWith("uscita") ? "uscito" : "timbrato"} {new Date(pos.ora).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}{chi.length > 1 && ` · ${timbrati.length} su ${chi.length}`}</span>
+                          : <span className="text-slate-400">Nessuna rilevazione GPS visibile</span> : <span className="text-slate-400">Rilevazioni GPS da verificare</span>)}
                       </span>
                     </button>
                   </div>
@@ -470,8 +592,8 @@ function SchedaPunto({ i, numero, personaDi, mezzoDi, merce, arrivi, vicini, onA
   /** Come ci arriva ogni giro che passa di qui. */
   arrivi: Arrivo[];
   numero: number | undefined;
-  personaDi: Map<string, PersonaGiorno>;
-  mezzoDi: Map<string, MezzoGiorno>;
+  personaDi: Map<string, {id:string;nome:string;cognome:string}>;
+  mezzoDi: Map<string, {id:string;nome:string}>;
   merce: MerceGiorno[];
   onApri: () => void;
   onChiudi: () => void;
@@ -491,8 +613,8 @@ function SchedaPunto({ i, numero, personaDi, mezzoDi, merce, arrivi, vicini, onA
         {i.indirizzo && <div className="flex gap-1.5"><MapPin className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(i.indirizzo)}`} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">{i.indirizzo}</a></div>}
         <div className="flex gap-1.5"><Users className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
-          {i.persone.length ? i.persone.map((p) => `${personaDi.get(p)?.nome ?? "?"}${i.capoId === p ? " (capo)" : ""}`).join(", ") : <span className="text-amber-700">nessuno</span>}</div>
-        {i.mezzi.length > 0 && <div className="flex gap-1.5"><Truck className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />{i.mezzi.map((m) => mezzoDi.get(m)?.nome).filter(Boolean).join(", ")}</div>}
+          {i.persone.length ? i.persone.flatMap((p) => personaDi.has(p) ? [`${personaDi.get(p)!.nome}${i.capoId === p ? " (capo)" : ""}`] : []).join(", ") || "Risorse da verificare" : <span className="text-amber-700">nessuno</span>}</div>
+        {i.mezzi.length > 0 && <div className="flex gap-1.5"><Truck className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />{i.mezzi.map((m) => mezzoDi.get(m)?.nome).filter(Boolean).join(", ") || "Mezzi da verificare"}</div>}
         {merce.length > 0 && <div className="flex gap-1.5 text-amber-800"><Package className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />Merce: {merce.map((m) => m.fornitore ?? m.numero).join(", ")}</div>}
         {i.note && <div className="italic text-slate-500">{i.note}</div>}
       </dl>
@@ -517,7 +639,7 @@ function SchedaPunto({ i, numero, personaDi, mezzoDi, merce, arrivi, vicini, onA
             {vicini.map((v) => (
               <li key={v.chi} className="flex gap-1.5 text-amber-900/90">
                 <span className="mt-1 block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: v.colore }} aria-hidden="true" />
-                <span className="min-w-0"><span className="font-medium">{v.chi}</span> · passa a ~{v.km.toLocaleString("it-IT")} km ({v.da}){v.liberoDalle ? <> · <strong>libero dalle {v.liberoDalle}</strong></> : ""}</span>
+                <span className="min-w-0"><span className="font-medium">{v.chi}</span> · passa a ~{v.km.toLocaleString("it-IT")} km ({v.da}){v.liberoDalle ? <> · <strong>fine programma {v.liberoDalle}</strong></> : ""}</span>
               </li>
             ))}
           </ul>

@@ -1,4 +1,5 @@
 import { assertWhatsAppAction, assertWhatsAppMetaAttempt, WhatsAppPermissionError } from "../_shared/authorizationWhatsApp.ts";
+import { assertOperationsSendApproval } from "../_shared/operationsApprovals.ts";
 import {commercialWhatsAppOperationKey,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isTrustedInternalSender, metaSendOutcome } from "./safety.ts";
@@ -22,6 +23,7 @@ type TemplateLanguageInput = string | { code?: string } | undefined;
 
 interface SendBody {
   commercialQueueId?: string;
+  operationsApprovalToken?: string;
   commercialRenderFence?:unknown;
   commercialOpportunityId?: string;
   commercialCalendarId?: string;
@@ -478,6 +480,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     if (body.idempotency_key != null && (typeof body.idempotency_key !== "string" || !body.idempotency_key.trim() || body.idempotency_key.length > 200)) {
       return new Response(JSON.stringify({ error: "invalid_idempotency_key" }), { status: 400, headers: jsonHeaders });
     }
+    await assertOperationsSendApproval(adminClient, companyId, body.commercialQueueId, body.operationsApprovalToken, { to, type, text: logContent, contact_id: body.contact_id, wa_number_id: body.wa_number_id, sender_graph_id: phoneNumberId });
     operationDb = adminClient;
     operation = await claimWhatsAppOperation(adminClient, companyId, "send", commercialWhatsAppOperationKey(body.commercialQueueId,body.idempotency_key) ?? crypto.randomUUID(),
       canonicalJson({ payload, number: body.wa_number_id ?? null, phoneNumberId }),
@@ -506,6 +509,7 @@ serveConMetriche("whatsapp-send", async (req) => {
 
     await assertCommercialMessageSend(adminClient,commercialInput);
     if (actualActorId) await assertWhatsAppMetaAttempt(adminClient, companyId, actualActorId, operation, body.wa_number_id ?? null, phoneNumberId, to);
+    await assertOperationsSendApproval(adminClient, companyId, body.commercialQueueId, body.operationsApprovalToken, { to, type, text: logContent, contact_id: body.contact_id, wa_number_id: body.wa_number_id, sender_graph_id: phoneNumberId });
     providerAttempted = true;
     const metaRes = await fetch(
       `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,

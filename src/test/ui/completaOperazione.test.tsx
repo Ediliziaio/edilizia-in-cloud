@@ -38,6 +38,11 @@ function Indirizzo() {
   const l = useLocation();
   return <output data-testid="indirizzo">{l.search}</output>;
 }
+/** I passi da fare: la prima lista del riquadro (quelli fatti stanno nel «passaggi completati»). */
+const daFare = () => {
+  const lista = document.querySelector("#completa-operazione")!.closest("section")!.querySelector(":scope > ul") as HTMLElement;
+  return within(lista).getAllByRole("listitem");
+};
 const disegna = (r: RiepilogoGenerale, unita: UnitaDalPiano | null = dalPiano) =>
   render(
     <MemoryRouter initialEntries={["/?g=O-0002"]}>
@@ -50,18 +55,21 @@ beforeEach(() => { n = 0; m.telefono = false; m.fonti = [{ id: "f1" }]; });
 afterEach(cleanup);
 
 describe("completa l'operazione", () => {
-  it("cinque passi nell'ordine del titolare, il primo da fare in evidenza", () => {
+  it("i passi da fare nell'ordine del titolare, il primo in evidenza; stime e approvazione sono un passo", () => {
     m.numeri = numeri([voce({ mese: null }), voce({ mese: null }), voce({ importo: 0, mese: null, nota: DA_STIMARE })]);
     disegna(riepilogo());
-    const passi = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(passi.map((p) => p.querySelector("p")?.textContent?.replace(/: da fare|: fatto/, ""))).toEqual([
-      "Cosa vendi", "Quando entrano ed escono i soldi", "Le stime che mancano", "Il budget di riferimento", "Da dove arrivano i soldi",
+    const passi = daFare();
+    // Con stime mancanti l'approvazione non si può fare: un passo solo (07/12/2026).
+    expect(passi.map((p) => p.querySelector("p")?.textContent)).toEqual([
+      "Cosa vendi", "Quando entrano ed escono i soldi", "Completa e approva il budget",
     ]);
-    expect(passi[0]).toHaveAttribute("aria-current", "step");
+    expect(passi[0].className).toContain("bg-orange-50");
     expect(screen.getByText(/7 unità, 16 posti auto/)).toBeInTheDocument();
     expect(screen.getByText(/2 voci non hanno il mese/)).toBeInTheDocument();
-    expect(screen.getByText(/1 voce è ancora da stimare/)).toBeInTheDocument();
-    expect(screen.getByText("1 di 5")).toBeInTheDocument();
+    expect(screen.getByText("1 voce è ancora da stimare: poi il budget si approva.")).toBeInTheDocument();
+    expect(screen.getByText("3 da completare")).toBeInTheDocument();
+    // Le fonti ci sono già: il passo è fra quelli completati, al singolare.
+    expect(screen.getByText("1 passaggio completato")).toBeInTheDocument();
   });
 
   it("ogni azione porta dove si fa la cosa", () => {
@@ -79,9 +87,10 @@ describe("completa l'operazione", () => {
   it("i passi fatti si spuntano; a lavoro finito il percorso sparisce", () => {
     m.numeri = numeri([voce({}), voce({ mese: null })]);
     disegna(riepilogo(3), null);
-    expect(within(screen.getByRole("list")).getAllByRole("listitem")[0]).toHaveTextContent("Cosa vendi: fatto");
-    expect(screen.getByText("3 unità create.")).toBeInTheDocument();
-    expect(screen.getByText("3 di 5")).toBeInTheDocument();
+    // Unità, stime e fonti fatte: restano i mesi e l'approvazione.
+    expect(daFare().map((p) => p.querySelector("p")?.textContent)).toEqual(["Quando entrano ed escono i soldi", "Approva il budget"]);
+    expect(screen.getByText("3 passaggi completati")).toBeInTheDocument();
+    expect(screen.getByText(/3 unità create\./)).toBeInTheDocument();
     cleanup();
     m.numeri = numeri([voce({})], "approvata");
     const { container } = disegna(riepilogo(3), null);
@@ -102,9 +111,9 @@ describe("da dove arrivano i soldi", () => {
     m.fonti = [];
     m.numeri = numeri([voce({})], "approvata");
     disegna(riepilogo(3), null);
-    const passi = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(passi).toHaveLength(5);
-    expect(passi[4]).toHaveTextContent("Da dove arrivano i soldi: da fare");
+    const passi = daFare();
+    expect(passi).toHaveLength(1);
+    expect(passi[0]).toHaveTextContent("Da dove arrivano i soldi");
     fireEvent.click(screen.getByRole("button", { name: /Indica le fonti/ }));
     expect(screen.getByTestId("indirizzo").textContent).toContain("scheda=investitori");
   });

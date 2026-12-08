@@ -15,6 +15,8 @@
  */
 import { RICERCA_BARRA, TENDINA_STATO_BARRA, BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -41,7 +43,7 @@ import {
 import {
   IN_MAGAZZINO, IN_SEDE, documentiRichiesti, doveSiTrova, mancanzeMezzo, raggruppaPerPosto, type DocumentoRichiesto, type TipoPosto,
 } from "@/lib/mezzi/gruppiMezzi";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/formatters";
 import { MezzoFormDialog } from "@/components/mezzi/MezzoFormDialog";
 import { MezziSenzaVoceListino } from "@/components/mezzi/MezziSenzaVoceListino";
@@ -952,29 +954,37 @@ function ElencoMezzi({
   const [tabella, setTabella] = useState<HTMLDivElement | null>(null);
   const attrezzi = classe === "attrezzatura";
   const oggi = oggiIso();
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026). Mezzi e attrezzature
+  // hanno ognuno la sua scelta, perché le colonne non sono le stesse.
+  const colonneMezzi = useTabellaAScelta<MezzoConAssegnazione>(attrezzi ? "attrezzature" : "mezzi", [
+    { chiave: "nome", titolo: attrezzi ? t("Attrezzatura") : t("Mezzo"), prima: true, valore: (m) => m.nome },
+    { chiave: "targa", titolo: attrezzi ? t("Codice") : t("Targa"), valore: (m) => (attrezzi ? m.codice : m.targa) || null },
+    { chiave: "tipo", titolo: attrezzi ? t("Categoria") : t("Tipo"),
+      valore: (m) => (attrezzi ? (m.categoria_id ? nomeCategoria.get(m.categoria_id) ?? null : null) : t(tipoMezzoLabel(m.tipo))) },
+    { chiave: "dove", titolo: t("Dove"), valore: (m) => dovePerElenco(m, disponibilita?.get(m.id), libero, t) },
+    { chiave: "assegnato", titolo: t("Assegnato a"), valore: (m) => m.assegnato_persona || null },
+    { chiave: "stato", titolo: t("Stato"), valore: (m) => t(statoMezzo(m.stato).label) },
+    { chiave: "scadenza", titolo: t("Scadenza da guardare"), valore: (m) => scadenzaDaMostrare(perMezzo.get(m.id) ?? [])?.data_scadenza ?? null },
+    { chiave: "documenti", titolo: attrezzi ? t("Ultima lettura QR") : t("Documenti"),
+      valore: (m) => (attrezzi ? ultimeViste?.get(m.id) ?? null : mancanzePer.get(m.id)?.length ?? null) },
+    { chiave: "contatore", titolo: attrezzi ? t("Quantità / ore") : t("Km / ore"), destra: true,
+      valore: (m) => (m.gestione === "quantita" ? m.quantita_totale ?? null : m.contatore ?? null) },
+    { chiave: "marca", titolo: t("Marca"), valore: (m) => m.marca || null },
+    { chiave: "modello", titolo: t("Modello"), valore: (m) => m.modello || null },
+    ...(attrezzi ? [{ chiave: "matricola", titolo: t("Matricola"), valore: (m: MezzoConAssegnazione) => m.matricola || null }] : []),
+  ]);
   return (
     <div className="min-w-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
+      <div className="flex justify-end px-3 pt-2">
+        <SceltaColonne colonne={colonneMezzi.scelta} compatto />
+      </div>
       <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
       <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_th]:px-3">
         <TableHeader>
-          <TableRow>
-            <TableHead>{classe === "attrezzatura" ? t("Attrezzatura") : t("Mezzo")}</TableHead>
-            <TableHead>{attrezzi ? t("Codice") : t("Targa")}</TableHead>
-            <TableHead>{classe === "attrezzatura" ? t("Categoria") : t("Tipo")}</TableHead>
-            <TableHead>{t("Dove")}</TableHead>
-            <TableHead>{t("Assegnato a")}</TableHead>
-            <TableHead>{t("Stato")}</TableHead>
-            <TableHead>{t("Scadenza da guardare")}</TableHead>
-            {/* Gli attrezzi quasi mai hanno documenti obbligatori: per loro conta quando si sono visti l'ultima volta. */}
-            <TableHead>{attrezzi ? t("Ultima lettura QR") : t("Documenti")}</TableHead>
-            <TableHead className="text-right">{attrezzi ? t("Quantità / ore") : t("Km / ore")}</TableHead>
-            <TableHead>{t("Marca")}</TableHead>
-            <TableHead>{t("Modello")}</TableHead>
-            {attrezzi && <TableHead>{t("Matricola")}</TableHead>}
-          </TableRow>
+          <TableRow>{colonneMezzi.teste("h-12 px-3 align-middle font-medium text-muted-foreground")}</TableRow>
         </TableHeader>
         <TableBody>
-          {righe.map((m) => {
+          {colonneMezzi.ordina(righe).map((m) => {
             const scadenza = scadenzaDaMostrare(perMezzo.get(m.id) ?? []);
             const guasti = guastiPerMezzo.get(m.id) ?? 0;
             const mancano = mancanzePer.get(m.id);
@@ -984,6 +994,8 @@ function ElencoMezzi({
             const giorniLettura = lettura ? giorniTra(giornoItaliano(lettura), oggi) : null;
             return (
               <TableRow key={m.id} className="cursor-pointer" onClick={() => navigate(`/azienda/mezzi/${m.id}`)}>
+                {colonneMezzi.celle({
+                  nome: (
                 <TableCell className="max-w-[240px]">
                   <Link to={`/azienda/mezzi/${m.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-slate-900 hover:text-orange-700">
                     {m.nome}
@@ -993,18 +1005,30 @@ function ElencoMezzi({
                     <Route className="size-3" /> {t("Storico percorsi")}
                   </Link>}
                 </TableCell>
+                  ),
+                  targa: (
                 <TableCell className="font-mono text-xs">{(attrezzi ? m.codice : m.targa) || "—"}</TableCell>
+                  ),
+                  tipo: (
                 <TableCell className="text-sm text-slate-600">
                   {classe === "attrezzatura" ? (m.categoria_id ? nomeCategoria.get(m.categoria_id) : null) ?? "—" : t(tipoMezzoLabel(m.tipo))}
                 </TableCell>
+                  ),
+                  dove: (
                 <TableCell className="max-w-[220px] truncate text-sm text-slate-600">{dovePerElenco(m, disponibilita?.get(m.id), libero, t)}</TableCell>
+                  ),
+                  assegnato: (
                 <TableCell>{m.assegnato_persona || "—"}</TableCell>
+                  ),
+                  stato: (
                 <TableCell className="whitespace-nowrap text-sm">
                   {m.stato !== "in_servizio"
                     ? <Badge variant="outline" className={`px-1.5 py-0 text-[11px] ${stato.cls}`}>{t(stato.label)}</Badge>
                     : <span className="text-emerald-700">{t("In servizio")}</span>}
                   {guasti > 0 && <span className="ml-1.5 text-xs font-medium text-red-700">{guasti === 1 ? t("1 guasto") : t("{guasti} guasti", { guasti: String(guasti ?? "") })}</span>}
                 </TableCell>
+                  ),
+                  scadenza: (
                 <TableCell className="max-w-[260px] text-sm">
                   {scadenza ? (
                     <span className={cn("flex min-w-0 items-center gap-1.5", scadenza.stato === "scaduto" ? "text-red-700" : scadenza.stato === "in_scadenza" ? "text-amber-700" : "text-slate-600")}>
@@ -1013,6 +1037,8 @@ function ElencoMezzi({
                     </span>
                   ) : <span className="text-muted-foreground">—</span>}
                 </TableCell>
+                  ),
+                  documenti: (
                 <TableCell className="max-w-[220px] text-sm">
                   {attrezzi ? (
                     lettura
@@ -1023,14 +1049,24 @@ function ElencoMezzi({
                     : richiesti && mancano ? <span className="text-emerald-700" title={t("Ci sono tutti i documenti richiesti")}>{t("Completi")}</span>
                     : <span className="text-muted-foreground">—</span>}
                 </TableCell>
+                  ),
+                  contatore: (
                 <TableCell className="whitespace-nowrap text-right text-sm tabular-nums text-slate-600">
                   {m.gestione === "quantita"
                     ? formatQuantita(m.quantita_totale, m.unita_misura)
                     : m.contatore != null ? formatContatore(m.contatore, m.contatore_unita) : "—"}
                 </TableCell>
+                  ),
+                  marca: (
                 <TableCell>{m.marca || "—"}</TableCell>
+                  ),
+                  modello: (
                 <TableCell>{m.modello || "—"}</TableCell>
-                {attrezzi && <TableCell>{m.matricola || "—"}</TableCell>}
+                  ),
+                  matricola: (
+                <TableCell>{m.matricola || "—"}</TableCell>
+                  ),
+                })}
               </TableRow>
             );
           })}

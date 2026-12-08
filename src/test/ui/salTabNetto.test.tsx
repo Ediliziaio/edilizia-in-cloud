@@ -10,6 +10,7 @@ const dati = vi.hoisted(() => ({
   sal: [] as Array<Record<string, unknown>>, importi: true,
   invoca: vi.fn(), disegnaPdf: vi.fn(), scaricaPdf: vi.fn(),
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("@/components/shared/PrintPreviewModal", () => ({ PrintPreviewModal: (): null => null }));

@@ -298,7 +298,7 @@ describe("le schede dei moduli", () => {
     expect(within(numeri).getByRole("button", { name: "Dettaglio dei numeri" })).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("un'operazione che costruisce e non vende ancora: spesa in testata e «Apri il cantiere» come bottone", () => {
+  it("un'operazione che costruisce e non vende ancora: spesa nei numeri una volta sola e «Apri il cantiere» come bottone", () => {
     const base = riepilogo();
     m.riepilogo = {
       ...base,
@@ -306,7 +306,11 @@ describe("le schede dei moduli", () => {
       figlie: base.figlie.map((f) => ({ ...f, statoVendita: "libera", fatturato: 0, incassato: 0 })),
     };
     disegna();
-    expect(screen.getByText("Speso finora").closest(".generale-kpi")).toHaveTextContent(/1\.120\.000/);
+    // Un solo blocco di numeri (07/12/2026): col quadro «Previsionale e reale» aperto lo speso sta lì,
+    // e la casella «Speso finora» che lo ripeteva non c'è più.
+    const numeri = screen.getByRole("region", { name: "La commessa in numeri" });
+    expect(numeri.textContent?.match(/1\.120\.000/g)).toHaveLength(1);
+    expect(within(numeri).queryByText("Speso finora")).not.toBeInTheDocument();
     // Senza piano non c'è un budget: niente barre (prima: prezzi, fatturato e incassato a zero).
     expect(screen.queryByText("Ancora da spendere")).not.toBeInTheDocument();
     expect(screen.queryByText("Da incassare")).not.toBeInTheDocument();

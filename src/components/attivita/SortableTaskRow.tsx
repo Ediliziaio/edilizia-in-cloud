@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
@@ -55,7 +55,14 @@ interface SortableTaskRowProps {
   dragDisabled?: boolean;
   statusOptions?: TaskStatusDefinition[];
   azioni?: AzioniRiga;
+  /**
+   * Le colonne scelte, nell'ordine scelto (07/12/2026). Senza, tutte nell'ordine di sempre.
+   * Maniglia e casella restano sempre in testa, il menu sempre in fondo.
+   */
+  colonne?: readonly string[];
 }
+
+export const COLONNE_ATTIVITA = ["titolo", "assegnatario", "collegamento", "categoria", "priorita", "scadenza", "stato"] as const;
 
 function ScadenzaPopover({ value, onChange, children }: { value: string | null; onChange: (d: string | null) => void; children: React.ReactNode }) {
   const t = useT();
@@ -85,6 +92,7 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 
 export function SortableTaskRow({
   task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
   const t = useT();
   const {
@@ -195,7 +203,8 @@ export function SortableTaskRow({
         <Checkbox checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
       </TableCell>
 
-      {/* Title */}
+      {colonne.map((k) => <Fragment key={k}>{({
+        titolo: (
       <TableCell className="font-medium">
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
@@ -210,25 +219,25 @@ export function SortableTaskRow({
           </div>
         </div>
       </TableCell>
-
-      {/* Assignee: su una riga (a 1024px «Florin / Andriciuc» andava a capo) */}
+        ),
+        assegnatario: (
       <TableCell className="max-w-[160px] truncate whitespace-nowrap text-muted-foreground">
         {task.assigned_profile
           ? `${task.assigned_profile.first_name} ${task.assigned_profile.last_name}`
           : "—"}
       </TableCell>
-
-      {/* Correlation e categoria: da 1280px (vedi le intestazioni in UnifiedTasks) */}
+        ),
+        collegamento: (
       <TableCell className="hidden max-w-[180px] truncate whitespace-nowrap xl:table-cell">{renderCorrelation()}</TableCell>
-
-      {/* Category */}
+        ),
+        categoria: (
       <TableCell className="hidden xl:table-cell">
         <span className="text-xs text-muted-foreground">
           {ALL_CATEGORY_LABELS[task.category] ? t(ALL_CATEGORY_LABELS[task.category]) : task.category}
         </span>
       </TableCell>
-
-      {/* Priority: menu a scelta */}
+        ),
+        priorita: (
       <TableCell onClick={ferma}>
         {azioni ? (
           <DropdownMenu>
@@ -248,8 +257,8 @@ export function SortableTaskRow({
           </DropdownMenu>
         ) : badgePriorita}
       </TableCell>
-
-      {/* Due date: popover con scorciatoie */}
+        ),
+        scadenza: (
       <TableCell onClick={ferma}>
         {azioni ? (
           <ScadenzaPopover value={task.due_date ? String(task.due_date).slice(0, 10) : null} onChange={azioni.onChangeDueDate}>
@@ -257,8 +266,8 @@ export function SortableTaskRow({
           </ScadenzaPopover>
         ) : testoScadenza}
       </TableCell>
-
-      {/* Status: cerchio = azione rapida, badge = SCELTA dello stato */}
+        ),
+        stato: (
       <TableCell onClick={ferma}>
         <div className="flex items-center gap-1 whitespace-nowrap">
           <button
@@ -300,7 +309,8 @@ export function SortableTaskRow({
           )}
         </div>
       </TableCell>
-
+        ),
+      } as Record<string, React.ReactNode>)[k]}</Fragment>)}
       {/* Menu azioni riga */}
       <TableCell className="w-10 pr-2" onClick={ferma}>
         {azioni && (

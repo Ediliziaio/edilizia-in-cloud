@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -59,6 +61,24 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
   const t = useT();
   const [sortBy, setSortBy] = useState<SortField>("appuntamenti_fissati");
   const [ascending, setAscending] = useState(false);
+  // Colonne a scelta (07/12/2026): l'ordinamento resta quello del menu «Ordina per».
+  const colonne = useColonneTabella("classifica_operatori", [
+    { chiave: "rank", etichetta: "#", fissa: true, ancorata: "inizio" },
+    { chiave: "operatore", etichetta: t("Operatore"), fissa: true, ancorata: "inizio" },
+    { chiave: "lead", etichetta: "Lead" },
+    { chiave: "lavorati", etichetta: t("Lead lavorati %") },
+    { chiave: "contatto", etichetta: t("Cont. %") },
+    { chiave: "stl", etichetta: t("Tempo di risposta") },
+    { chiave: "tentativi", etichetta: t("Tentativi per contatto") },
+    { chiave: "app", etichetta: t("Appuntamenti") },
+    { chiave: "appC", etichetta: t("App%C") },
+    { chiave: "appL", etichetta: t("App%L") },
+    { chiave: "show", etichetta: t("Show%") },
+    { chiave: "call", etichetta: t("Chiamate al giorno") },
+    { chiave: "durata", etichetta: t("Durata media") },
+  ]);
+  const chiavi = colonne.colonne.map((c) => c.chiave);
+  const celle = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k]}</Fragment>);
 
   if (isLoading) {
     return (
@@ -125,6 +145,7 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
               {ascending ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               <span className="text-xs ml-1">{ascending ? t("Cresc.") : t("Decr.")}</span>
             </Button>
+            <span className="max-sm:hidden"><SceltaColonne colonne={colonne} compatto /></span>
           </div>
         </div>
       </CardHeader>
@@ -153,19 +174,21 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-10">#</TableHead>
-                <TableHead>{t("Operatore")}</TableHead>
-                <TableHead className="text-right">Lead</TableHead>
-                <TableHead className="text-right">{t("Lav. %")}</TableHead>
-                <TableHead className="text-right">{t("Cont. %")}</TableHead>
-                <TableHead className="text-right">STL</TableHead>
-                <TableHead className="text-right">{t("Tent/C")}</TableHead>
-                <TableHead className="text-right">{t("App.")}</TableHead>
-                <TableHead className="text-right">{t("App%C")}</TableHead>
-                <TableHead className="text-right">{t("App%L")}</TableHead>
-                <TableHead className="text-right">{t("Show%")}</TableHead>
-                <TableHead className="text-right">{t("Call/gg")}</TableHead>
-                <TableHead className="text-right">{t("Dur.")}</TableHead>
+                {celle({
+                  rank: <TableHead className="w-10">#</TableHead>,
+                  operatore: <TableHead>{t("Operatore")}</TableHead>,
+                  lead: <TableHead className="text-right">Lead</TableHead>,
+                  lavorati: <TableHead className="text-right">{t("Lav. %")}</TableHead>,
+                  contatto: <TableHead className="text-right">{t("Cont. %")}</TableHead>,
+                  stl: <TableHead className="text-right">STL</TableHead>,
+                  tentativi: <TableHead className="text-right">{t("Tent/C")}</TableHead>,
+                  app: <TableHead className="text-right">{t("App.")}</TableHead>,
+                  appC: <TableHead className="text-right">{t("App%C")}</TableHead>,
+                  appL: <TableHead className="text-right">{t("App%L")}</TableHead>,
+                  show: <TableHead className="text-right">{t("Show%")}</TableHead>,
+                  call: <TableHead className="text-right">{t("Call/gg")}</TableHead>,
+                  durata: <TableHead className="text-right">{t("Dur.")}</TableHead>,
+                })}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -177,39 +200,67 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
 
                 return (
                   <TableRow key={k.operatore_id}>
+                    {celle({
+                      rank: (
                     <TableCell>
                       {RankIcon
                         ? <RankIcon className={cn("h-4 w-4", RANK_COLORS[idx])} />
                         : <span className="text-muted-foreground text-xs">{idx + 1}</span>}
                     </TableCell>
+                      ),
+                      operatore: (
                     <TableCell>
                       <div className="font-medium text-sm">{k.nome_operatore}</div>
                       <div className="text-xs text-muted-foreground">{k.email_operatore}</div>
                     </TableCell>
+                      ),
+                      lead: (
                     <TableCell className="text-right">{k.lead_assegnati}</TableCell>
+                      ),
+                      lavorati: (
                     <TableCell className="text-right">
                       <CellBadge val={k.pct_lead_lavorati} field="pct_lead_lavorati" suffix="%" />
                     </TableCell>
+                      ),
+                      contatto: (
                     <TableCell className="text-right">
                       <CellBadge val={k.tasso_contatto} field="tasso_contatto" suffix="%" />
                     </TableCell>
+                      ),
+                      stl: (
                     <TableCell className="text-right">
                       <CellBadge val={k.avg_speed_to_lead_min} field="avg_speed_to_lead_min" />
                       <div className="text-xs text-muted-foreground">{speedFmt}</div>
                     </TableCell>
+                      ),
+                      tentativi: (
                     <TableCell className="text-right">
                       <CellBadge val={k.tentativi_per_contatto} field="tentativi_per_contatto" />
                     </TableCell>
+                      ),
+                      app: (
                     <TableCell className="text-right font-semibold">{k.appuntamenti_fissati}</TableCell>
+                      ),
+                      appC: (
                     <TableCell className="text-right">
                       <CellBadge val={k.tasso_app_su_contattati} field="tasso_app_su_contattati" suffix="%" />
                     </TableCell>
+                      ),
+                      appL: (
                     <TableCell className="text-right">
                       <CellBadge val={k.tasso_app_su_assegnati} field="tasso_app_su_assegnati" suffix="%" />
                     </TableCell>
+                      ),
+                      show: (
                     <TableCell className="text-right">{k.tasso_show_up}%</TableCell>
+                      ),
+                      call: (
                     <TableCell className="text-right">{k.chiamate_per_giorno}</TableCell>
+                      ),
+                      durata: (
                     <TableCell className="text-right">{k.durata_media_min}m</TableCell>
+                      ),
+                    })}
                   </TableRow>
                 );
               })}
@@ -217,19 +268,47 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
               {/* Team average footer */}
               {len > 1 && (
                 <TableRow className="bg-muted/50 font-medium border-t-2">
+                  {celle({
+                    rank: (
                   <TableCell />
+                    ),
+                    operatore: (
                   <TableCell className="text-sm">{t("Media Team")}</TableCell>
+                    ),
+                    lead: (
                   <TableCell className="text-right">{Math.round(teamAvg("lead_assegnati"))}</TableCell>
+                    ),
+                    lavorati: (
                   <TableCell className="text-right">{teamAvg("pct_lead_lavorati")}%</TableCell>
+                    ),
+                    contatto: (
                   <TableCell className="text-right">{teamAvg("tasso_contatto")}%</TableCell>
+                    ),
+                    stl: (
                   <TableCell className="text-right">{teamAvg("avg_speed_to_lead_min")}m</TableCell>
+                    ),
+                    tentativi: (
                   <TableCell className="text-right">{teamAvg("tentativi_per_contatto").toFixed(1)}</TableCell>
+                    ),
+                    app: (
                   <TableCell className="text-right">{Math.round(teamAvg("appuntamenti_fissati"))}</TableCell>
+                    ),
+                    appC: (
                   <TableCell className="text-right">{teamAvg("tasso_app_su_contattati")}%</TableCell>
+                    ),
+                    appL: (
                   <TableCell className="text-right">{teamAvg("tasso_app_su_assegnati")}%</TableCell>
+                    ),
+                    show: (
                   <TableCell className="text-right">{teamAvg("tasso_show_up")}%</TableCell>
+                    ),
+                    call: (
                   <TableCell className="text-right">{Math.round(teamAvg("chiamate_per_giorno"))}/gg</TableCell>
+                    ),
+                    durata: (
                   <TableCell className="text-right">{teamAvg("durata_media_min").toFixed(1)}m</TableCell>
+                    ),
+                  })}
                 </TableRow>
               )}
             </TableBody>

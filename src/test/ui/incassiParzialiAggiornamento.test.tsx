@@ -26,7 +26,7 @@ function Flusso() {
  const documenti=useQuery({queryKey:['ordine-fatture','o1','c1','incassi-completi-v2'],queryFn:async()=>[fattura(versamenti.reduce((a,b)=>a+b,0))]});
  const scheda=useQuery({queryKey:['orders','o1'],queryFn:async():Promise<Installment[]>=>[{id:'r1',position:0,label:'Saldo lavoro',type:'deposit',amount:TOTALE,is_paid:versamenti.reduce((a,b)=>a+b,0)>=TOTALE,documento_fiscale_id:'f1',fattura:{id:'f1',numero:'FT-1',stato:'emessa',importo_pagato:versamenti.reduce((a,b)=>a+b,0)}},{id:'r2',position:1,label:'Rata senza fattura',type:'deposit',amount:220,is_paid:false}]});
  if(!documenti.data||!scheda.data)return null;
- return <><FinancialSummaryReadOnly totalAmount={TOTALE + 220} vatRate={0} paymentType="standard" installments={scheda.data} elencoUnificato={piano=><FattureIncassiElenco documents={documenti.data} piano={piano} onRetry={()=>{}} onDownload={()=>{}}/>}/><button onClick={()=>setAperto(true)}>Nuovo versamento</button><SegnaPagataDialog open={aperto} onOpenChange={setAperto} fatture={[documenti.data[0]]}/></>;
+ return <><FinancialSummaryReadOnly totalAmount={TOTALE + 220} vatRate={0} paymentType="standard" installments={scheda.data} elencoUnificato={piano=><FattureIncassiElenco vistaIniziale="schede" documents={documenti.data} piano={piano} onRetry={()=>{}} onDownload={()=>{}}/>}/><button onClick={()=>setAperto(true)}>Nuovo versamento</button><SegnaPagataDialog open={aperto} onOpenChange={setAperto} fatture={[documenti.data[0]]}/></>;
 }
 beforeEach(()=>{
  versamenti=[];attendi=false;termina=undefined;m.rpc.mockReset();

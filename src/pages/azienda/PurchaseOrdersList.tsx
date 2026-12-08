@@ -21,6 +21,8 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { usePipelineTransition } from "@/hooks/usePipelineTransition";
 import { Fragment, useState, useMemo, useCallback } from "react";
 import {
@@ -614,7 +616,19 @@ export default function PurchaseOrdersList() {
     1,
     Math.min(Math.floor(Number(params.get("oda_pagina")) || 1), pagineElenco),
   );
-  const visibili = filtered.slice((paginaElenco - 1) * 25, paginaElenco * 25);
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026): senza un ordine scelto
+  // resta quello di sempre. Vale anche dentro i gruppi «per commessa».
+  const colonneOda = useTabellaAScelta<PurchaseOrder>("ordini_acquisto", [
+    { chiave: "numero", titolo: tTesto("N° OdA"), prima: true, valore: (o) => o.oda_number, classe: "p-3 font-medium" },
+    { chiave: "stato", titolo: tTesto("Stato"), valore: (o) => tTesto(STATUS_LABELS[o.status] || o.status), classe: "p-3 font-medium" },
+    { chiave: "fornitore", titolo: tTesto("Fornitore"), valore: (o) => o.suppliers?.name ?? null, classe: "p-3 font-medium" },
+    { chiave: "commessa", titolo: tTesto("Commessa"), valore: (o) => o.orders?.order_code ?? null, classe: "p-3 font-medium" },
+    { chiave: "data", titolo: tTesto("Data"), valore: (o) => o.issue_date, classe: "p-3 font-medium" },
+    { chiave: "arrivato", titolo: tTesto("Arrivato"), valore: (o) => (Number(o.total) > 0 ? valoreArrivato(o) / Number(o.total) : null), classe: "p-3 font-medium" },
+    ...(vedeCosti ? [{ chiave: "totale", titolo: tTesto("Totale"), destra: true, valore: (o: PurchaseOrder) => Number(o.total), classe: "p-3 font-medium" }] : []),
+    { chiave: "consegna", titolo: tTesto("Consegna"), valore: (o) => o.expected_delivery_date, classe: "p-3 font-medium" },
+  ]);
+  const visibili = colonneOda.ordina(filtered).slice((paginaElenco - 1) * 25, paginaElenco * 25);
   const selection = useOperationalDeletion("oda", visibili.map(o => ({
     id: o.id, label: o.oda_number, href: `/azienda/ordini-acquisto/${o.id}`,
     phase: { id: o.id, label: o.oda_number, href: `/azienda/ordini-acquisto/${o.id}`, status: o.status, stage: o.status === "bozza" ? "da_ordinare" : o.status === "ricevuto" ? "consegnato" : o.status === "parziale" ? "in_consegna" : "ordinato" },
@@ -977,7 +991,11 @@ export default function PurchaseOrdersList() {
       onClick={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}
     >
       {selection.enabled && <td onClick={e => e.stopPropagation()}>{selection.checkbox(o.id, o.oda_number)}</td>}
+      {colonneOda.celle({
+        numero: (
       <td className="p-3 font-mono text-xs font-medium">{o.oda_number}</td>
+        ),
+        stato: (
       <td className="p-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex flex-wrap items-center gap-1.5">
           {puoAgire ? (
@@ -1025,6 +1043,8 @@ export default function PurchaseOrdersList() {
           <VerificationBadge result={o.last_verification?.result} />
         </div>
       </td>
+        ),
+        fornitore: (
       <td className="p-3">
         <div className="flex items-center gap-1.5">
           <Truck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
@@ -1033,20 +1053,28 @@ export default function PurchaseOrdersList() {
           </span>
         </div>
       </td>
+        ),
+        commessa: (
       <td className="p-3 text-xs">
         <CommessaCella o={o} />
       </td>
+        ),
+        data: (
       <td className="p-3 text-muted-foreground">
         {format(new Date(o.issue_date), "dd/MM/yyyy", { locale: dateFnsCampo() })}
       </td>
+        ),
+        arrivato: (
       <td className="p-3">
         <Arrivato o={o} />
       </td>
-      {vedeCosti && (
+        ),
+        totale: (
         <td className="p-3 text-right font-medium">
           {formatCurrency(Number(o.total))}
         </td>
-      )}
+        ),
+        consegna: (
       <td className="p-3 text-sm">
         {o.expected_delivery_date ? (
           <>
@@ -1069,6 +1097,8 @@ export default function PurchaseOrdersList() {
           <span className="text-muted-foreground">—</span>
         )}
       </td>
+        ),
+      })}
     </tr>
   );
 
@@ -1588,23 +1618,17 @@ export default function PurchaseOrdersList() {
             </ul>
           )}
           <div className={cn(vista === "elenco" && "max-sm:hidden")}>
+          <div className="flex justify-end pb-2">
+            <SceltaColonne colonne={colonneOda.scelta} compatto />
+          </div>
           <OperationalTable label={tTesto("Elenco ordini d’acquisto")}>
             <thead>
               <tr className="border-b bg-muted/50">
                 {selection.enabled && <th scope="col">{selection.header}</th>}
-                <th className="text-left p-3 font-medium">{tTesto("N° OdA")}</th>
-                <th className="text-left p-3 font-medium">{tTesto("Stato")}</th>
-                <th className="text-left p-3 font-medium">{tTesto("Fornitore")}</th>
-                <th className="text-left p-3 font-medium">{tTesto("Commessa")}</th>
                 {/* La colonna "Destinazione" e' stata tolta: su 41 ordini nessuno
                   aveva il magazzino impostato, quindi diceva "Da decidere" 41
                   volte su 41. Il dato resta nel dettaglio, dove si imposta. */}
-                <th className="text-left p-3 font-medium">{tTesto("Data")}</th>
-                <th className="text-left p-3 font-medium">{tTesto("Arrivato")}</th>
-                {vedeCosti && (
-                  <th className="text-right p-3 font-medium">{tTesto("Totale")}</th>
-                )}
-                <th className="text-left p-3 font-medium">{tTesto("Consegna")}</th>
+                {colonneOda.teste()}
               </tr>
             </thead>
             <tbody>
@@ -1627,7 +1651,9 @@ export default function PurchaseOrdersList() {
                             })
                           }
                         >
-                          <td colSpan={5} className="p-3">
+                          {/* Una cella sola su tutta la riga: le colonne si scelgono e si spostano,
+                              il riepilogo del gruppo resta in fondo a destra. */}
+                          <td colSpan={colonneOda.quante + (selection.enabled ? 1 : 0)} className="p-3">
                             <div className="flex items-center gap-2">
                               <ChevronDown
                                 className={cn(
@@ -1666,28 +1692,21 @@ export default function PurchaseOrdersList() {
                                 {g.inRitardo > 0 && (
                                   <span className="ml-2 font-semibold text-destructive">{tTesto("{inRitardo} in ritardo", { inRitardo: String(g.inRitardo ?? "") })}</span>
                                 )}
+                                <span className="ml-3" title={tTesto("Valore degli ordini ricevuti sul totale impegnato")}>
+                                  {g.impegnato > 0
+                                    ? tTesto("{valore}% arrivato", { valore: Math.round((g.arrivato / g.impegnato) * 100) })
+                                    : "—"}
+                                </span>
+                                {vedeCosti && (
+                                  <span className="ml-3 font-semibold tabular-nums text-slate-900" title={tTesto("Impegnato: ordini mandati, senza bozze e annullati")}>
+                                    {formatCurrency(g.impegnato)}
+                                  </span>
+                                )}
                               </span>
                             </div>
                           </td>
-                          <td
-                            className="p-3 text-xs text-slate-600"
-                            title={tTesto("Valore degli ordini ricevuti sul totale impegnato")}
-                          >
-                            {g.impegnato > 0
-                              ? tTesto("{valore}% arrivato", { valore: Math.round((g.arrivato / g.impegnato) * 100) })
-                              : "—"}
-                          </td>
-                          {vedeCosti && (
-                            <td
-                              className="p-3 text-right font-semibold tabular-nums"
-                              title={tTesto("Impegnato: ordini mandati, senza bozze e annullati")}
-                            >
-                              {formatCurrency(g.impegnato)}
-                            </td>
-                          )}
-                          <td className="p-3" />
                         </tr>
-                        {aperto && g.ordini.map(rigaOrdine)}
+                        {aperto && colonneOda.ordina(g.ordini).map(rigaOrdine)}
                       </Fragment>
                     );
                   })}

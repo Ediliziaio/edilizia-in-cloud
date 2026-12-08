@@ -12,7 +12,7 @@ export async function scopedToolContext(ctx:ToolContext):Promise<ToolContext>{
  const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{Authorization:`Bearer ${token}`},fetch:(input:RequestInfo|URL,init?:RequestInit)=>fetch(protectedOrderUrl(String(input)),init)}});
  const {data,error}=await client.auth.getUser(token);
  if(error||data.user?.id!==ctx.userId)throw new Error('Sessione non valida per questo utente. Nessuna operazione eseguita.');
- return {...ctx,supabase:client};
+ return {...ctx,supabase:client,sessioneUtente:true};
 }
 function checked<T>(result:{data:T;error:unknown}):T{if(result.error)throw new Error('Non riesco a leggere o modificare i dati consentiti. Nessuna conferma di esecuzione.');return result.data;}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +44,29 @@ export async function executeAuthorizedRead(name:string,args:Record<string,unkno
    return {documenti:checked(await ctx.supabase.from('order_attachments').select('id,order_id,file_name,access_scope').in('order_id',visible.map(r=>r.id)).limit(50)),nota:'Apri la commessa per scaricare: il file viene autorizzato nuovamente a ogni richiesta.'};
   }
   throw new Error('Categoria non supportata.');
+ }
+ if(name==='commesse_generali'||name==='commessa_generale'||name==='scadenze_generali'){
+  // L'utente lo prende il database dalla sessione (auth.uid()), mai dagli argomenti.
+  const giorni=Number(args.giorni);
+  return checked(await ctx.supabase.rpc('silvio_commesse_generali_utente',{
+   p_company_id:ctx.companyId,p_strumento:name,
+   p_cerca:String(args.cerca??'').trim().slice(0,200)||null,
+   p_anche_chiuse:args.anche_chiuse===true,
+   p_giorni:Number.isFinite(giorni)?Math.min(730,Math.max(1,Math.round(giorni))):60,
+  }));
+ }
+ if(name==='get_warehouse_status'){
+  return checked(await ctx.supabase.rpc('silvio_magazzino_utente',{p_company_id:ctx.companyId,p_search:String(args.search??'').trim().slice(0,200)||null}));
+ }
+ if(name==='dove_sono_mezzi_attrezzi'||name==='mezzi_del_cantiere'){
+  const testo=(v:unknown)=>String(v??'').trim().slice(0,200)||null;
+  const limite=Number(args.limite);
+  return checked(await ctx.supabase.rpc('silvio_mezzi_utente',{
+   p_company_id:ctx.companyId,p_strumento:name,
+   p_cerca:testo(args.cerca),p_persona:testo(args.persona),p_classe:testo(args.classe),p_filtro:testo(args.filtro),
+   p_limite:Number.isFinite(limite)?Math.min(40,Math.max(1,Math.round(limite))):15,
+   p_cantiere:testo(args.cantiere),
+  }));
  }
  if(['prendi_in_carico_attivita','rilascia_attivita_area'].includes(name)){
   if(Object.keys(args).some(k=>k!=='id')||!uuid.test(String(args.id??'')))throw new Error('Indica soltanto l’attività, l’utente è quello della tua sessione.');

@@ -24,6 +24,8 @@ import { errorePagamentoUnita, NOMI_MOVIMENTO, prezzoConVarianti, tipiMovimentoA
 import { pagamentiUnita } from "@/lib/orders/generali/unitaConti";
 import { percento } from "@/components/orders/generali/piano/formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 interface Props {
   generaleId: string;
@@ -43,7 +45,15 @@ export function PagamentiUnita({ generaleId, unita: u, gestisci, apriVendita }: 
   const puoRegistrare = gestisci && ammessi.length > 0;
   const prezzo = u.stato === "libera" ? null : prezzoConVarianti(u);
   const coperto = prezzo !== null && prezzo > 0 && pag.pagato !== null ? Math.max(0, Math.min(1, pag.pagato / prezzo)) : null;
-  const movimenti = [...u.movimenti].sort((a, b) => b.data.localeCompare(a.data));
+  const statoCassa = (m: MovimentoUnita) => m.tipo === "permuta" ? 2 : m.primaNotaId ? 1 : 0;
+  const tab = useTabellaAScelta<MovimentoUnita>("unita_pagamenti", [
+    { chiave: "data", titolo: t("Data"), classe: "px-4 py-2", valore: (m) => m.data },
+    { chiave: "movimento", titolo: t("Movimento"), classe: "px-4 py-2", valore: (m) => t(NOMI_MOVIMENTO[m.tipo]) },
+    { chiave: "importo", titolo: t("Quota prezzo"), destra: true, classe: "px-4 py-2", valore: (m) => m.importo },
+    { chiave: "cassa", titolo: t("Cassa e prima nota"), classe: "px-4 py-2", valore: statoCassa },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, destra: true, classe: "px-4 py-2" },
+  ]);
+  const movimenti = tab.ordina([...u.movimenti].sort((a, b) => b.data.localeCompare(a.data)));
   const storna = (id: string) => elimina.mutate(id, {
     onSuccess: () => toast.success(t("Movimento stornato")),
     onError: e => toast.error(messaggioGenerale(e, "il pagamento")),
@@ -78,38 +88,35 @@ export function PagamentiUnita({ generaleId, unita: u, gestisci, apriVendita }: 
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <WalletCards className="size-4 text-blue-700 dark:text-blue-300" aria-hidden="true" /> {t("Movimenti dell’unità")}
         </h3>
+        <div className="flex items-center gap-2">
+        {movimenti.length > 0 && <SceltaColonne colonne={tab.scelta} compatto />}
         {puoRegistrare && !nuovo && <Button type="button" size="sm" className="gap-1.5" onClick={() => setNuovo(true)}>
           <Plus className="size-4" aria-hidden="true" /> {t("Nuovo pagamento")}
         </Button>}
+        </div>
       </header>
       {puoRegistrare && nuovo && <NuovoPagamento generaleId={generaleId} u={u} ammessi={ammessi}
         residuo={pag.residuo} chiudi={() => setNuovo(false)} />}
       {movimenti.length > 0 ? <div className="overflow-x-auto">
         <table aria-label={t("Registro dei pagamenti")} className="w-full min-w-[40rem] text-sm">
-          <thead className="bg-muted/35 text-xs text-muted-foreground"><tr>
-            <th scope="col" className="px-4 py-2 text-left">{t("Data")}</th>
-            <th scope="col" className="px-4 py-2 text-left">{t("Movimento")}</th>
-            <th scope="col" className="px-4 py-2 text-right">{t("Quota prezzo")}</th>
-            <th scope="col" className="px-4 py-2 text-left">{t("Cassa e prima nota")}</th>
-            <th scope="col" className="px-4 py-2 text-right">{t("Azioni")}</th>
-          </tr></thead>
+          <thead className="bg-muted/35 text-xs text-muted-foreground"><tr>{tab.teste()}</tr></thead>
           <tbody className="divide-y">
-            {movimenti.map(m => <tr key={m.id}>
-              <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">{dataBreve(m.data)}</td>
-              <td className="px-4 py-2.5">
+            {movimenti.map(m => <tr key={m.id}>{tab.celle({
+              data: <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">{dataBreve(m.data)}</td>,
+              movimento: <td className="px-4 py-2.5">
                 <span className="font-medium">{t(NOMI_MOVIMENTO[m.tipo])}</span>
                 {m.descrizione && <span className="block break-words text-xs text-muted-foreground">{m.descrizione}</span>}
-              </td>
-              <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums">{euro(m.importo)}</td>
-              <td className="px-4 py-2.5 text-xs">
+              </td>,
+              importo: <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums">{euro(m.importo)}</td>,
+              cassa: <td className="px-4 py-2.5 text-xs">
                 {m.tipo === "permuta" ? <span className="text-muted-foreground">{t("Permuta")}</span> : m.primaNotaId
                   ? <Link className="inline-flex items-center gap-1.5 font-medium text-emerald-700 hover:underline dark:text-emerald-300" to="/azienda/prima-nota">
                     {t("In prima nota")}{m.importoCassa != null && <span className="whitespace-nowrap tabular-nums">{euro(m.importoCassa)}</span>}
                   </Link>
                   : gestisci ? <AllineaIncasso generaleId={generaleId} orderId={u.orderId} movimentoId={m.id} />
                     : <span className="text-amber-700 dark:text-amber-300">{t("Prima nota da collegare")}</span>}
-              </td>
-              <td className="px-3 py-2.5">
+              </td>,
+              azioni: <td className="px-3 py-2.5">
                 <div className="flex items-center justify-end gap-1">
                   {m.tipo !== "permuta" && <BottoneFattura generaleId={generaleId} origine="movimento" id={m.id} crea={gestisci} compatto />}
                   {gestisci && <Button type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-destructive"
@@ -118,8 +125,8 @@ export function PagamentiUnita({ generaleId, unita: u, gestisci, apriVendita }: 
                     <Undo2 className="size-4" aria-hidden="true" />
                   </Button>}
                 </div>
-              </td>
-            </tr>)}
+              </td>,
+            })}</tr>)}
           </tbody>
         </table>
       </div> : <div className="flex flex-wrap items-center gap-3 px-4 py-5">

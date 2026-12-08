@@ -24,6 +24,15 @@ const euroMq = (v: number | null) =>
 const pct = (v: number | null) => (v === null ? null : `${v.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`);
 
 function Cella({ valore, nota, tono }: { valore: string; nota?: string | null; tono?: "verde" | "rosso" }) {
+  // Senza numero (07/12/2026): niente trattino grande in una casella piena, che sembrava un dato
+  // mancante. La casella si alleggerisce e dice solo perché è vuota.
+  if (valore === "—" && nota) {
+    return (
+      <div className="quadro-prev-cella quadro-prev-cella-vuota">
+        <p className="quadro-prev-nota">{nota}</p>
+      </div>
+    );
+  }
   return (
     <div className="quadro-prev-cella">
       <p className={cn("quadro-prev-valore tabular-nums", tono === "verde" && "generale-positive", tono === "rosso" && "generale-negative")}>
@@ -48,9 +57,11 @@ interface Props {
   /** Con questo la superficie si scrive da qui, senza passare dalla scheda Dati. */
   superficieAMano?: { generaleId: string; area: Record<string, string | number | boolean | null> | undefined };
   appalto?: boolean;
+  /** La percentuale spesa sta già nella barra sotto: qui non si ripete (07/12/2026). */
+  spesoInBarra?: boolean;
 }
 
-export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false }: Props) {
+export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const mq = n.superficie;
@@ -112,7 +123,7 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
           />
           <Cella
             valore={euro(r.costi)}
-            nota={[euroMq(r.costiMq), n.spesoPct !== null ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
+            nota={[euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}

@@ -102,6 +102,8 @@ export interface ToolContext {
   companyId: string;
   userId: string;
   primaryRole: string;
+  /** Il client è quello della sessione dell'utente (scopedToolContext): le regole del database filtrano già. */
+  sessioneUtente?: boolean;
   /**
    * Track 1 Cervello Supremo: array di area_id KB universale a cui la persona corrente
    * ha accesso (es. ["02-finanza-cashflow","05-fiscale-compliance"]).
@@ -1244,7 +1246,9 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     allowedPersonas: ["silvio", "pm_cantiere", "capocantiere", "acquisti", "tecnico"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram"],
     riskLevel: "safe",
-    domain: "cantiere",
+    // Area «magazzino» (07/12/2026): caricando il magazzino Silvio trovava solo gli strumenti
+    // di scrittura e diceva «non esiste un riepilogo del magazzino».
+    domain: "warehouse",
   },
 
   get_suppliers_summary: {
@@ -9117,7 +9121,9 @@ export const AREE_CARICABILI: Record<string, { etichetta: string; domini: ToolDo
   preventivi: { etichetta: "preventivi, offerte, listini", domini: ["preventivi", "sales"] },
   fatture: { etichetta: "fatture, scadenze, incassi", domini: ["fattura"] },
   banca: { etichetta: "banca, cassa, anomalie di spesa", domini: ["banking", "finance", "anomalie"] },
-  cantieri: { etichetta: "cantieri, commesse, squadre, pose", domini: ["cantiere", "operations"] },
+  // «commesse generali» nell'etichetta (07/12/2026): chiesto delle generali, Silvio rispondeva
+  // con le commesse normali perché non sapeva che i loro strumenti stanno in quest'area.
+  cantieri: { etichetta: "cantieri, commesse, commesse generali (appalti e operazioni immobiliari), squadre, pose", domini: ["cantiere", "operations"] },
   mezzi: { etichetta: "mezzi, attrezzi e ponteggi: dove sono e chi li ha", domini: ["mezzi"] },
   posta: { etichetta: "posta aziendale", domini: ["email"] },
   campagne: { etichetta: "campagne e marketing", domini: ["marketing"] },
@@ -9404,7 +9410,12 @@ export function getToolsForChannel(opts: {
     // Domain-set filter (token-opt): tool senza domain = sempre incluso
     if (opts.gruppoFisso) {
       const ricaricato = !!(domainSet && tool.domain && domainSet.has(tool.domain));
-      if (!ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !SILVIO_PERMISSION_CONTRACTS[tool.schema.function.name]) continue;
+      // Fuori dal gruppo entrano da soli solo gli strumenti di servizio con contratto (attività
+      // d'area, lettura dei dati consentiti: area «meta», che non si carica). Gli altri con
+      // contratto hanno la loro area e arrivano con `carica_strumenti`, come tutti (07/12/2026):
+      // prima entravano tutti e il gruppo fisso era salito a ~13.400 token, oltre il tetto di 10.000.
+      const diServizio = !!SILVIO_PERMISSION_CONTRACTS[tool.schema.function.name] && (!tool.domain || tool.domain === "meta");
+      if (!ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !diServizio) continue;
     } else if (domainSet && tool.domain && !domainSet.has(tool.domain)) continue;
     // RBAC granulare per-utente (MVP): esclude il tool SOLO se il permesso
     // staff mappato sul suo dominio è esplicitamente false.

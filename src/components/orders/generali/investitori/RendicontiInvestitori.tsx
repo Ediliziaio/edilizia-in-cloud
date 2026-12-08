@@ -17,6 +17,8 @@ import { DialogContentOperativo } from "../design/ContestoOperativo";
 import { dataBreve } from "../piano/formato";
 import { ReportMensile } from "./ReportMensile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const PdfPanel = lazy(() => import("@/components/shared/PdfBlobLivePreviewPanel").then(m => ({ default: m.PdfBlobLivePreviewPanel })));
 const STATI = {
@@ -91,6 +93,14 @@ function StoricoRendiconti({ generaleId, fonti, fonte, scegliFonte, prepara, apr
   const nomi = new Map(fonti.map(f => [f.id, f.nome]));
   const righe = (query.data ?? []).filter(r => (!fonte || r.fonteId === fonte.id) && (!stato || r.stato === stato)
     && cercaNellOperazione(ricerca, [r.fonteNome, nomi.get(r.fonteId ?? ""), r.oggetto, r.destinatario, r.versionePiano]));
+  const tab = useTabellaAScelta<RendicontoInviato>("investitori_rendiconti", [
+    { chiave: "data", titolo: t("Data"), valore: (r) => r.inviatoIl ?? r.creatoIl },
+    { chiave: "fonte", titolo: t("Fonte e destinatario"), valore: (r) => nomi.get(r.fonteId ?? "") ?? r.fonteNome },
+    { chiave: "documento", titolo: t("Documento"), valore: (r) => r.oggetto || null },
+    { chiave: "stato", titolo: t("Stato"), valore: (r) => t(STATI[r.stato].label) },
+    { chiave: "azioni", titolo: t("Azioni PDF"), ultima: true, nascosta: true },
+  ]);
+  const ordinate = tab.ordina(righe);
   const pagine = Math.max(1, Math.ceil(righe.length / PER_PAGINA));
   const corrente = Math.min(pagina, pagine);
   const inizio = (corrente - 1) * PER_PAGINA;
@@ -127,6 +137,7 @@ function StoricoRendiconti({ generaleId, fonti, fonte, scegliFonte, prepara, apr
       <OfficeSelect label={t("Stato del rendiconto")} value={stato} onValueChange={v => { setStato(v); setPagina(1); }}
         className="h-8 w-40 text-xs" options={[{ value: "", label: t("Tutti gli stati") },
           ...Object.entries(STATI).map(([value, { label }]) => ({ value, label: t(label) }))]} />
+      <div className="ml-auto"><SceltaColonne colonne={tab.scelta} compatto /></div>
     </div>
     {query.isLoading ? <Skeleton className="m-3 h-8" /> : query.isError ? <div role="alert" className="flex items-center gap-2 p-3 text-sm">
       {t("Storico dei rendiconti non disponibile.")}
@@ -136,31 +147,28 @@ function StoricoRendiconti({ generaleId, fonti, fonte, scegliFonte, prepara, apr
     </p> : <>
       <div className="overflow-x-auto">
         <table aria-label={t("PDF archiviati")} className="generale-registro-tabella min-w-[42rem]">
-          <thead className="bg-muted/40"><tr>
-            <th scope="col">{t("Data")}</th><th scope="col">{t("Fonte e destinatario")}</th><th scope="col">{t("Documento")}</th>
-            <th scope="col">{t("Stato")}</th><th scope="col"><span className="sr-only">{t("Azioni PDF")}</span></th>
-          </tr></thead>
-          <tbody>{righe.slice(inizio, inizio + PER_PAGINA).map(r => {
+          <thead className="bg-muted/40"><tr>{tab.teste()}</tr></thead>
+          <tbody>{ordinate.slice(inizio, inizio + PER_PAGINA).map(r => {
             const nomeAttuale = nomi.get(r.fonteId ?? "");
             const data = dataBreve((r.inviatoIl ?? r.creatoIl).slice(0, 10));
-            return <tr key={r.id}>
-              <td className="tabular-nums">{data}</td>
-              <td>
+            return <tr key={r.id}>{tab.celle({
+              data: <td className="tabular-nums">{data}</td>,
+              fonte: <td>
                 {nomeAttuale && r.fonteId ? <button type="button" className="font-medium text-primary hover:underline"
                   onClick={() => apriFonte(r.fonteId!)}>{nomeAttuale}</button> : <span className="font-medium">{r.fonteNome}</span>}
                 {r.destinatario && r.destinatario !== "—" && r.stato !== "scaricato" && <span className="block text-xs text-muted-foreground">{r.destinatario}</span>}
-              </td>
-              <td>
+              </td>,
+              documento: <td>
                 <span className="generale-registro-testo" title={r.oggetto}>{r.oggetto || t("Rendiconto PDF")}</span>
                 {(r.versionePiano || r.conPiano !== null) && <span className="block text-xs text-muted-foreground">
                   {[r.versionePiano, r.conPiano === false ? t("senza il piano voce per voce") : r.conPiano ? t("con il piano voce per voce") : null].filter(Boolean).join(" · ")}
                 </span>}
-              </td>
-              <td>
+              </td>,
+              stato: <td>
                 <span className="generale-registro-stato" data-tono={STATI[r.stato].tono}>{t(STATI[r.stato].label)}</span>
                 {r.stato === "fallito" && r.errore && <p className="max-w-44 whitespace-normal text-xs text-destructive">{r.errore}</p>}
-              </td>
-              <td>{r.pdfPath && <div className="flex justify-end gap-1">
+              </td>,
+              azioni: <td>{r.pdfPath && <div className="flex justify-end gap-1">
                 <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 px-2 text-xs"
                   onClick={e => r.pdfPath && setAnteprima({ r, path: r.pdfPath, trigger: e.currentTarget })}>
                   <Eye className="size-3.5" aria-hidden="true" /> {t("Apri PDF")}
@@ -170,8 +178,8 @@ function StoricoRendiconti({ generaleId, fonti, fonte, scegliFonte, prepara, apr
                   onClick={() => r.pdfPath && void scarica(r, r.pdfPath)}>
                   {scaricando === r.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
                 </Button>
-              </div>}</td>
-            </tr>;
+              </div>}</td>,
+            })}</tr>;
           })}</tbody>
         </table>
       </div>

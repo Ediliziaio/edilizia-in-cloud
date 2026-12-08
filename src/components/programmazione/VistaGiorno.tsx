@@ -11,7 +11,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { Clock, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
-import { agendaPersone, cambiaDurata, giro, ordina, puntiDelGiro, siSovrappongono, viaggiDelGiro, type Giornata, type Intervento, type PersonaGiorno, type Punto } from "@/lib/programmazione/giornata";
+import { agendaPersone, cambiaDurata, finePresunta, giro, ordina, puntiDelGiro, siSovrappongono, viaggiDelGiro, type Giornata, type Intervento, type PersonaGiorno, type Punto } from "@/lib/programmazione/giornata";
 import { useCompanyBase } from "@/hooks/useCompanyBase";
 import { useStradeGiri } from "@/hooks/useStradeGiri";
 import { ALLE, DALLE, ID_GRIGLIA, PX_MIN, PX_ORA, minuti as min } from "@/lib/programmazione/calendarioGiorno";
@@ -19,7 +19,7 @@ import { ALLE, DALLE, ID_GRIGLIA, PX_MIN, PX_ORA, minuti as min } from "@/lib/pr
 /** Corsie: interventi che si accavallano vanno affiancati. */
 function corsie(interventi: Intervento[]): Map<string, { corsia: number; di: number }> {
   const conOra = ordina(interventi.filter((i) => i.inizio));
-  const fine = (i: Intervento) => (i.fine ? min(i.fine) : min(i.inizio!) + 60);
+  const fine = (i: Intervento) => (i.fine ? min(i.fine) : finePresunta(i.inizio!));
   const gruppi: Intervento[][] = [];
   for (const i of conOra) {
     const g = gruppi.find((gr) => gr.some((x) => min(i.inizio!) < fine(x) && min(x.inizio!) < fine(i)));
@@ -126,7 +126,7 @@ export default function VistaGiorno({ companyId, puntoDi, giornata, personaDi, o
             {giornata.interventi.filter((i) => i.inizio).map((i) => {
               const l = lane.get(i.id) ?? { corsia: 0, di: 1 };
               const top = (Math.max(min(i.inizio!), DALLE * 60) - DALLE * 60) * PX_MIN;
-              const h = Math.max(((i.fine ? min(i.fine) : min(i.inizio!) + 60) - min(i.inizio!)) * PX_MIN, 22);
+              const h = Math.max(((i.fine ? min(i.fine) : finePresunta(i.inizio!)) - min(i.inizio!)) * PX_MIN, 22);
               // Solo contro chi ha un orario: un intervento «in giornata» vale tutto
               // il giorno e segnava di rosso ogni blocco (vista Persone non lo fa).
               const accavallato = i.persone.some((p) => giornata.interventi.some((j) => j.id !== i.id && !!j.inizio && j.persone.includes(p) && siSovrappongono(i, j)));
@@ -197,6 +197,8 @@ function Blocco({ i, personaDi, attiva, onTocca, onApri, compatto, accavallato, 
       }}
       className={cn(
         "relative touch-none overflow-hidden rounded-md border-l-[3px] bg-white text-[11px] shadow-sm ring-1 ring-slate-200",
+        // Senza ora di fine il blocco arriva alla fine presunta, sfumato: si vede che è da indicare.
+        !compatto && i.inizio && !i.fine && "bg-[linear-gradient(to_bottom,white_45%,rgba(248,250,252,0.5))] ring-0 outline-dashed outline-1 outline-slate-300",
         compatto ? "inline-flex max-w-[14rem] cursor-grab items-center gap-1 px-1.5 py-1" : "h-full cursor-grab px-1.5 py-1",
         isDragging && "z-30 opacity-80 shadow-lg ring-orange-300",
         attiva && "cursor-copy hover:ring-orange-400",
@@ -206,7 +208,7 @@ function Blocco({ i, personaDi, attiva, onTocca, onApri, compatto, accavallato, 
     >
       {!compatto && (
         <p className="flex items-center gap-1 text-[10px] font-semibold tabular-nums text-slate-500">
-          <Clock className="h-2.5 w-2.5" aria-hidden="true" />{i.inizio}{i.fine ? `–${i.fine}` : ""}
+          <Clock className="h-2.5 w-2.5" aria-hidden="true" />{i.inizio}{i.fine ? `–${i.fine}` : <span className="font-normal text-amber-700"> · fine da indicare</span>}
         </p>
       )}
       <p className="truncate font-semibold text-slate-800">{i.titolo}</p>

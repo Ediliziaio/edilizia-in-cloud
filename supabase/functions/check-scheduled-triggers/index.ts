@@ -103,6 +103,24 @@ function scheduledRomeDate(days = 0, now = new Date()): string {
   return day.toISOString().slice(0, 10);
 }
 
+// OS360 catalogue (07/12/2026): lower bound of the periodic checks. finestra_giorni (node) and
+// operations_attivo_dal (flow, stamped on publish): a delay counts only if it started from
+// activation onwards and within the last N days. Without either, unchanged behaviour.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function periodicLowerBound(cfg: any, flowConfig: any, toleranceDays = 0): string | null {
+  const bounds: string[] = [];
+  // Minimum 1 day: 0 would give an always-empty interval [today, today).
+  if (cfg?.finestra_giorni != null) bounds.push(scheduledRomeDate(-(Math.max(1, integerSetting(cfg.finestra_giorni, 7)) + toleranceDays)));
+  const activated = typeof flowConfig?.operations_attivo_dal === "string" ? new Date(flowConfig.operations_attivo_dal) : null;
+  if (activated && !Number.isNaN(activated.getTime())) {
+    // With a tolerance, a job becomes "late" N days after its end: the bound moves back by N.
+    const day = new Date(`${activated.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - toleranceDays);
+    bounds.push(day.toISOString().slice(0, 10));
+  }
+  return bounds.length ? bounds.sort().at(-1)! : null;
+}
+
 // Arruola direttamente UN flusso specifico (bypassa il fan-out per-evento). Usato dai
 // trigger cron (per rispettare giorno/orario per-nodo, che handleTrigger ignorerebbe) e
 // dall'avvio manuale. Replica il minimo di handleTrigger: enrollment + queue dei nodi
@@ -351,7 +369,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
     // Get all published flows
     const { data: flows, error: flowsError } = await supabase
       .from("automation_flows")
-      .select("id, company_id")
+      .select("id, company_id, config_json")
       .eq("status", "published").is("deleted_at", null);
     if (flowsError) throw flowsError;
 
@@ -448,13 +466,19 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
           case "task_overdue": {
             // task_scaduto: due_date passata e task non completato (valore reale 'completato').
             const todayStr = scheduledRomeDate();
-            const { data: overdueTasks, error: overdueError } = await supabase
+            // finestra_giorni (OS360 catalogue, 07/12/2026): only delays that started in the last N
+            // days. Without it, activating the flow enrolled ALL old overdue tasks at once (131
+            // in Demo Azienda 2). Absent = behaviour unchanged for existing flows.
+            const finestraTask = periodicLowerBound(cfg, flow.config_json);
+            let overdueQuery = supabase
               .from("tasks")
               .select("id, title, due_date, assigned_to, status")
               .eq("company_id", flow.company_id)
               .not("due_date", "is", null)
               .lt("due_date", todayStr)
               .not("status", "in", "(completata,completato,completed,done,fatto,annullata)");
+            if (finestraTask) overdueQuery = overdueQuery.gte("due_date", finestraTask);
+            const { data: overdueTasks, error: overdueError } = await overdueQuery;
             if (overdueError) throw overdueError;
 
             for (const task of overdueTasks || []) {
@@ -743,13 +767,17 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             // cantiere_in_ritardo: ordine/cantiere oltre la data di fine prevista (work_end_date).
             const giorniTolleranza = integerSetting(cfg.giorni_tolleranza, 0);
             const cutoffStr = scheduledRomeDate(-giorniTolleranza);
+            // finestra_giorni: as for tasks, only jobs that went late in the last N days.
+            const finestraSite = periodicLowerBound(cfg, flow.config_json, giorniTolleranza);
 
-            const { data: lateSites, error: sitesError } = await supabase
+            let lateQuery = supabase
               .from("orders")
               .select("id, order_code, description, status, assigned_to, work_end_date")
               .eq("company_id", flow.company_id)
               .not("work_end_date", "is", null)
               .lt("work_end_date", cutoffStr);
+            if (finestraSite) lateQuery = lateQuery.gte("work_end_date", finestraSite);
+            const { data: lateSites, error: sitesError } = await lateQuery;
             if (sitesError) throw sitesError;
 
             for (const o of lateSites || []) {

@@ -19,6 +19,9 @@ const m = vi.hoisted(() => ({
   storna: vi.fn(),
 }));
 
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
+}));
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: (): null => null }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
 vi.mock("@/hooks/useCommesseGenerali", () => ({ messaggioGenerale: (_e: unknown, cosa: string) => `errore ${cosa}`, useCriterioRipartizione: () => ({ data: { criterio: "auto", disponibile: false } }) }));
@@ -121,7 +124,8 @@ describe("da computer", () => {
     expect(piani).toEqual(["2° piano", "1° piano", "Piano terra"]);
     const legenda = screen.getByRole("list", { name: "Unità per stato" });
     expect(within(legenda).getByText("Libere").nextSibling).toHaveTextContent("1");
-    expect(screen.getByText(/Venduto 600\.000 € · incassato 360\.000 €/)).toBeVisible();
+    // Il valore di tutto, non solo il venduto (07/12/2026).
+    expect(screen.getByText(/venduto 600\.000 € \(\d+%\) · incassato 360\.000 €/)).toBeVisible();
     expect(screen.getByRole("note")).toHaveTextContent(/su A2 ci sono somme versate prima del rogito \(50\.000 €\).*fideiussione.*polizza assicurativa decennale/);
     expect(screen.getByRole("button", { name: /Nuove unità in serie/ })).toBeVisible();
   });
