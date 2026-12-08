@@ -190,7 +190,7 @@ export async function cantieriInOrdine(ctx: ToolCtx, aperte: CommessaAperta[], a
       .eq("id", ctx.sessionId).eq("company_id", ctx.company_id).maybeSingle();
     const quando = data?.last_activity_at ? Date.parse(String(data.last_activity_at)) : NaN;
     if (Number.isFinite(quando) && adesso.getTime() - quando < 12 * 3_600_000) {
-      segna(data?.current_cantiere_id as string | null, 80, "è il cantiere che mi hai indicato");
+      segna(data?.current_cantiere_id as string | null, 80, "è l’ultimo cantiere di cui mi hai parlato");
     }
   }
 
