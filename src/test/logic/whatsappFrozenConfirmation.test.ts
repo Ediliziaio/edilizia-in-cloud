@@ -79,7 +79,7 @@ describe("riepilogo del materiale aggiunto al rapportino", () => {
 });
 
 describe("il cantiere lo nomina la persona, non il modello", async () => {
-  const { hintNelMessaggio, NON_RICORDA_CANTIERE } = await import("../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation");
+  const { hintNelMessaggio, hintNelTesto, NON_RICORDA_CANTIERE } = await import("../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation");
   it("scarta un nome che nel messaggio non c'è", () => {
     expect(hintNelMessaggio("Nicola Marchetti", "Oggi 4 ore di intonaco, una casa in zona stazione")).toBe(false);
   });
@@ -94,6 +94,12 @@ describe("il cantiere lo nomina la persona, non il modello", async () => {
   it("senza testo (bottone, foto) non decide lui", () => {
     expect(hintNelMessaggio("Marchetti", undefined)).toBe(true);
     expect(hintNelMessaggio(null, "qualsiasi")).toBe(true);
+  });
+  it("il nome detto in un messaggio di poco prima vale (08/12/2026: magazzino per Marchetti, poi «6 ore, stuccatura»)", () => {
+    expect(hintNelMessaggio("Marchetti", "6 ore, stuccatura pareti e rasatura")).toBe(false);
+    expect(hintNelTesto("Marchetti", "ho preso dal magazzino 4 sacchi di stucco per il cantiere Marchetti")).toBe(true);
+    expect(hintNelTesto("Marchetti", "ho preso dal magazzino 4 sacchi di stucco")).toBe(false);
+    expect(hintNelTesto("Marchetti", undefined)).toBe(false);
   });
   it("riconosce chi non ricorda il cantiere", () => {
     expect(NON_RICORDA_CANTIERE.test("Oggi 4 ore di intonaco ma non mi ricordo il cantiere")).toBe(true);

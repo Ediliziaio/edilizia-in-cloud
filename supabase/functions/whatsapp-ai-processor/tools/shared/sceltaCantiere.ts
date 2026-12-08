@@ -26,6 +26,21 @@ function normalizza(testo: unknown): string {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+/** Una parola come si pronuncia: «Marchetti» e «Market» diventano entrambe «market». */
+export function suono(parola: string): string {
+  return normalizza(parola).replace(/\s+/g, "")
+    .replace(/ch|ck|q/g, "k").replace(/c(?=[aou]|$)/g, "k").replace(/gh/g, "g").replace(/ph/g, "f").replace(/y/g, "i")
+    .replace(/(.)\1+/g, "$1")
+    .replace(/[aeiou]+$/, "");
+}
+
+/** Il nome detto suona come una parola del nome del cantiere (almeno 4 suoni in comune all'inizio). */
+export function suonaComeNome(detto: string, nomeCantiere: string): boolean {
+  const parole = normalizza(detto).split(" ").filter((p) => p.length >= 4).map(suono).filter((p) => p.length >= 4);
+  const delNome = normalizza(nomeCantiere).split(" ").filter((p) => p.length >= 4).map(suono).filter((p) => p.length >= 4);
+  return parole.some((d) => delNome.some((n) => n === d || (Math.min(n.length, d.length) >= 5 && (n.startsWith(d) || d.startsWith(n)))));
+}
+
 async function candidatoDaId(ctx: ToolCtx, id: string, candidati: CantiereCandidato[]): Promise<CantiereCandidato | null> {
   const noto = candidati.find((c) => c.id === id);
   if (noto) return noto;
@@ -82,6 +97,9 @@ export async function sceltaCantiere(
     if (trovati.length === 1) return { proposto: { ...trovati[0], motivo: "come mi hai scritto" }, candidati };
     if (trovati.length > 1) return { proposto: null, candidati: trovati };
     if (hint.length >= 3) {
+      // Come suona: un vocale trascrive «Marchetti» detto in rumeno come «Market» (08/12/2026).
+      const aOrecchio = candidati.filter((c) => suonaComeNome(hint, c.titolo));
+      if (aOrecchio.length === 1) return { proposto: { ...aOrecchio[0], motivo: "mi sembra il cantiere che hai detto" }, candidati };
       const simile = await resolveCantiere(ctx, String(opzioni.hint));
       if (simile.cantiere_id) {
         const c = await candidatoDaId(ctx, simile.cantiere_id, candidati);
