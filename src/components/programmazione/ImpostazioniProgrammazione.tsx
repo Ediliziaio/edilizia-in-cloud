@@ -45,8 +45,9 @@ function ImpostazioniPerAzienda() {
   </>;
 }
 
-function Sezione({ id, titolo, sottotitolo, icona: Icona, children, azione }: { id: string; titolo: string; sottotitolo: string; icona: typeof Bell; children: ReactNode; azione?: ReactNode }) {
-  return <section id={`imp-${id}`} className="scroll-mt-4 rounded-xl border bg-card p-4">
+function Sezione({ id, visibile, titolo, sottotitolo, icona: Icona, children, azione }: { id: string; visibile: boolean; titolo: string; sottotitolo: string; icona: typeof Bell; children: ReactNode; azione?: ReactNode }) {
+  // Le sezioni nascoste restano montate: le modifiche non salvate non si perdono cambiando sezione.
+  return <section id={`imp-${id}`} className={cn("rounded-xl border bg-card p-4", !visibile && "hidden")}>
     <div className="mb-3 flex items-start gap-3">
       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icona className="h-4 w-4" /></span>
       <div className="min-w-0 flex-1"><h3 className="font-semibold leading-tight">{titolo}</h3><p className="text-xs text-muted-foreground">{sottotitolo}</p></div>
@@ -89,33 +90,22 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
   const errore = (e: unknown) => toast.error(e instanceof Error ? e.message : "Non riesco a salvare le impostazioni.");
   const modifica = (id: string, patch: Partial<RuoloProgrammazione>) => setRuoli(rows => rows.map(r => r.id === id ? { ...r, ...patch } : r));
   const baseRuoli = cfg.ruoli.filter(x => !x.id.startsWith("azienda:"));
-  const scelta = useRef<string | null>(null);
-  const vai = (id: string) => { scelta.current = id; setAttiva(id); corpo.current?.querySelector(`#imp-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const vai = (id: string) => { setAttiva(id); corpo.current?.scrollTo?.({ top: 0 }); };
   const pillole = useRef<HTMLElement>(null);
   // Da telefono la pillola attiva resta in vista nella striscia orizzontale.
   useEffect(() => { pillole.current?.querySelector<HTMLElement>(`[data-sezione="${attiva}"]`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [attiva]);
-  /**
-   * L'indice segue lo scorrimento. La linea di riferimento scende con lo scorrimento (in cima
-   * a inizio pagina, in fondo a fine pagina): così anche le ultime sezioni, che non arrivano mai
-   * in cima, si accendono a turno. Dopo un clic sull'indice vale la sezione scelta finché si vede.
-   */
-  const seguiScorrimento = () => {
-    const box = corpo.current;
-    if (!box) return;
-    const r = box.getBoundingClientRect();
-    const corsa = Math.max(1, box.scrollHeight - box.clientHeight);
-    const linea = r.top + 48 + Math.min(1, box.scrollTop / corsa) * Math.max(0, box.clientHeight - 96);
-    let corrente: string = SEZIONI[0].id;
-    for (const sez of SEZIONI) {
-      const el = box.querySelector(`#imp-${sez.id}`);
-      if (el && el.getBoundingClientRect().top <= linea) corrente = sez.id;
-    }
-    const scelto = scelta.current ? box.querySelector(`#imp-${scelta.current}`) : null;
-    if (scelto) {
-      const t = scelto.getBoundingClientRect().top;
-      if (t >= r.top - 8 && t < r.bottom - 48) corrente = scelta.current!;
-    }
-    setAttiva(corrente);
+  // Come sta ogni sezione, scritto nell'indice: si capisce senza aprirla.
+  const stato: Record<string, string> = {
+    promemoria: prom.attivo ? `Acceso · ${prom.ora}` : "Spento",
+    avvisi: !cfg.eventi_disponibili ? "Non disponibili" : eventi.modalita === "automatico" ? "Invio automatico" : "Solo simulazione",
+    ruoli: ruoli.length ? `${ruoli.length} ${ruoli.length === 1 ? "tuo" : "tuoi"}` : "Solo quelli di base",
+    "per-me": miei.map(c => ETICHETTE[c]).join(", ") || "Nessun canale",
+  };
+  const modificata: Record<string, boolean> = {
+    promemoria: JSON.stringify(prom) !== JSON.stringify(cfg.promemoria),
+    avvisi: JSON.stringify(eventi) !== JSON.stringify(cfg.eventi),
+    ruoli: JSON.stringify(ruoli) !== JSON.stringify(cfg.ruoli.filter(r => r.id.startsWith("azienda:"))),
+    "per-me": mieiSporchi,
   };
   const toggleGiorno = (g: number) => setProm(p => ({ ...p, giorni: p.giorni.includes(g) ? p.giorni.filter(x => x !== g) : [...p.giorni, g].sort() }));
   const canaliScelti = prom.canali.map(c => ETICHETTE[c]).join(", ") || "nessun canale";
@@ -127,11 +117,15 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
     </nav>
     <div className="grid min-h-0 flex-1 md:grid-cols-[190px_minmax(0,1fr)]">
       <nav aria-label="Sezioni" className="hidden space-y-1 border-r bg-muted/30 p-3 md:block">
-        {SEZIONI.map(s => <button key={s.id} type="button" onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm", attiva === s.id ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:bg-background/60")}><s.icona className="h-4 w-4" />{s.nome}</button>)}
+        {SEZIONI.map(s => <button key={s.id} type="button" onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left", attiva === s.id ? "bg-background shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background/60")}>
+          <s.icona className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1"><span className={cn("block text-sm", attiva === s.id && "font-medium text-foreground")}>{s.nome}</span><span className="block truncate text-[11px] text-muted-foreground">{stato[s.id]}</span></span>
+          {modificata[s.id] && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" title="Modifiche non salvate" aria-label="Modifiche non salvate" />}
+        </button>)}
         {ro && <p className="px-2.5 pt-3 text-xs text-muted-foreground">Sola lettura: le impostazioni aziendali le cambia chi gestisce la programmazione.</p>}
       </nav>
-      <div ref={corpo} onScroll={seguiScorrimento} onWheel={() => { scelta.current = null; }} onTouchMove={() => { scelta.current = null; }} className="min-h-0 space-y-4 overflow-y-auto p-4">
-        <Sezione id="promemoria" titolo="Promemoria periodico" sottotitolo="Un messaggio a orario fisso a chi è nel programma." icona={CalendarClock}
+      <div ref={corpo} className="min-h-0 overflow-y-auto p-4">
+        <Sezione visibile={attiva === "promemoria"} id="promemoria" titolo="Promemoria periodico" sottotitolo="Un messaggio a orario fisso a chi è nel programma." icona={CalendarClock}
           azione={<label className="flex items-center gap-2 text-sm"><span className="hidden sm:inline">{prom.attivo ? "Acceso" : "Spento"}</span><Switch aria-label="Prepara i promemoria della programmazione pubblicata" checked={prom.attivo} disabled={ro} onCheckedChange={v => setProm({ ...prom, attivo: v })} /></label>}>
           <div className={cn("space-y-4", !prom.attivo && "opacity-60")}>
             <div className="space-y-1.5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Cosa mandare</p>
@@ -177,13 +171,13 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
           </div>
         </Sezione>
 
-        <Sezione id="avvisi" titolo="Avvisi sulle modifiche" sottotitolo="Quando pubblichi o cambi il programma, chi è coinvolto lo sa subito." icona={BellRing}
+        <Sezione visibile={attiva === "avvisi"} id="avvisi" titolo="Avvisi sulle modifiche" sottotitolo="Quando pubblichi o cambi il programma, chi è coinvolto lo sa subito." icona={BellRing}
           azione={cfg.eventi_disponibili && cfg.modificabile ? <Button variant="ghost" size="sm" disabled={dati.simulaEventi.isPending} onClick={() => dati.simulaEventi.mutate(undefined, { onError: errore })}><FlaskConical className="mr-1.5 h-3.5 w-3.5" /><span className="sr-only sm:not-sr-only">Simula regole evento salvate</span></Button> : undefined}>
           <RegoleNotificheProgrammazione config={cfg} valore={eventi} onChange={setEventi} />
           {cfg.eventi_disponibili && dati.simulaEventi.data && <p role="status" className="mt-2 text-sm">{dati.simulaEventi.data.messaggi.length} notifiche avrebbero canali aggiuntivi. Nessun messaggio è stato inviato.</p>}
         </Sezione>
 
-        <Sezione id="ruoli" titolo="Ruoli della tua azienda" sottotitolo="Nomi tuoi (es. «Gruista») che si comportano come un ruolo di base." icona={UserCog}
+        <Sezione visibile={attiva === "ruoli"} id="ruoli" titolo="Ruoli della tua azienda" sottotitolo="Nomi tuoi (es. «Gruista») che si comportano come un ruolo di base." icona={UserCog}
           azione={cfg.modificabile ? <Button variant="outline" size="sm" onClick={() => setRuoli(rows => [...rows, { id: `azienda:${crypto.randomUUID()}`, nome: "Nuovo ruolo", base: "operaio", attivo: true }])}><Plus className="mr-1.5 h-3.5 w-3.5" />Aggiungi ruolo</Button> : undefined}>
           <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs"><span className="text-muted-foreground">Di base:</span>{baseRuoli.map(r => <span key={r.id} className="rounded-full bg-muted px-2 py-0.5">{r.nome}</span>)}</div>
           {!ruoli.length && <p className="rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">Nessun ruolo personalizzato. Bastano quelli di base nella maggior parte dei casi.</p>}
@@ -195,7 +189,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
           <p className="mt-2 text-xs text-muted-foreground">Dopo il primo utilizzo un ruolo si può rinominare o spegnere, non cancellare: lo storico resta.</p>
         </Sezione>
 
-        <Sezione id="per-me" titolo="Le tue notifiche" sottotitolo="Solo per te: dove vuoi ricevere i promemoria. Togli tutto per non riceverli." icona={UserRound}
+        <Sezione visibile={attiva === "per-me"} id="per-me" titolo="Le tue notifiche" sottotitolo="Solo per te: dove vuoi ricevere i promemoria. Togli tutto per non riceverli." icona={UserRound}
           azione={<Button variant={mieiSporchi ? "default" : "outline"} size="sm" disabled={dati.preferenze.isPending} onClick={() => dati.preferenze.mutate(miei, { onSuccess: () => toast.success("Preferenze aggiornate"), onError: errore })}>Salva le tue preferenze</Button>}>
           <div className="flex flex-wrap gap-2">{cfg.connettori.map(c => {
             const Icona = ICONE[c.id]; const on = miei.includes(c.id);
