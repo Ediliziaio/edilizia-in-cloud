@@ -21,6 +21,7 @@ import { readSiteForecast, siteForecastAvailable, SITE_WEATHER_DAYS } from "@/li
 import { useMezzi } from "@/hooks/useMezzi";
 import { etichettaGiornata, statoNoto } from "@/lib/manodopera/giornata";
 import { salvaGiornate, verificaGiornate, type OpzioniSalvaGiornate } from "@/lib/programmazione/salvataggi";
+import { commessaChiusa, STATI_COMMESSA_CHIUSA } from "@/lib/campo/cantieriAperti";
 import {
   abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, completaConProposta, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
@@ -43,11 +44,14 @@ export interface FaseGiorno {
  * Il nome vero del cliente si legge dal profilo collegato (come fa l'elenco
  * Commesse), e quelli vecchi restano come ripiego.
  */
-export const SELECT_COMMESSA = "id, order_code, client_name, client_company, client_phone, description, work_address, indirizzo_lavori, work_start_time, work_start_date, work_end_date, percentuale_avanzamento, work_lat, work_lng, customer_id, cliente:profiles!orders_customer_id_fkey(first_name, last_name, business_name, phone)";
+const STATI_CHIUSI_FILTRO = STATI_COMMESSA_CHIUSA.join(",");
+
+export const SELECT_COMMESSA = "id, order_code, status, client_name, client_company, client_phone, description, work_address, indirizzo_lavori, work_start_time, work_start_date, work_end_date, percentuale_avanzamento, work_lat, work_lng, customer_id, cliente:profiles!orders_customer_id_fkey(first_name, last_name, business_name, phone)";
 
 export type RigaCommessa = {
   id: string;
   order_code: string | null;
+  status?: string | null;
   client_name: string | null;
   client_company: string | null;
   description: string | null;
@@ -88,6 +92,7 @@ export function commessaDaRiga(r: RigaCommessa): CommessaGiorno {
     avanzamento: r.percentuale_avanzamento,
     telefono: r.client_phone || r.cliente?.phone || null,
     punto: punto(r.work_lat, r.work_lng),
+    chiusa: commessaChiusa(r.status),
   };
 }
 
@@ -512,7 +517,8 @@ export function useCercaCommesse(testo: string, { enabled: requested = true, pag
       if (cercaCliente) query = query
         .eq("cliente_cerca.company_id", companyId!)
         .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%,business_name.ilike.%${q}%`, { referencedTable: "cliente_cerca" });
-      const aperti = "or(status.is.null,status.neq.completato)";
+      // La stessa regola dell'app di cantiere (commessaChiusa): completate, chiuse e annullate non sono cantieri aperti.
+      const aperti = `or(status.is.null,status.not.in.(${STATI_CHIUSI_FILTRO}))`;
       if (q) {
         const pezzi = [
           `order_code.ilike.%${q}%`,
@@ -525,7 +531,7 @@ export function useCercaCommesse(testo: string, { enabled: requested = true, pag
         ];
         // Un solo OR della risorsa principale: ricerca e stato devono essere AND.
         query = query.or(statoSicuro === "aperti" ? `and(${aperti},or(${pezzi.join(",")}))` : pezzi.join(","));
-      } else if (statoSicuro === "aperti") query = query.or("status.is.null,status.neq.completato");
+      } else if (statoSicuro === "aperti") query = query.or(`status.is.null,status.not.in.(${STATI_CHIUSI_FILTRO})`);
       const { data, error } = await query;
       signal.throwIfAborted();
       if (error) throw error;

@@ -236,6 +236,8 @@ export interface CommessaGiorno {
   avanzamento?: number | null;
   telefono?: string | null;
   punto?: Punto | null;
+  /** Completata, chiusa o annullata (stessa regola dell'app di cantiere). */
+  chiusa?: boolean;
 }
 
 export type Risorsa = { tipo: "persona" | "mezzo"; id: string };

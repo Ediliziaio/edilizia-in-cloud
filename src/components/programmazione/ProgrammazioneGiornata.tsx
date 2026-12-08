@@ -54,7 +54,7 @@ import {
   aggiorna, aggiungiSquadra, aggiungiUsciteMancanti, fasiVisibiliPerIntervento, avvisi as calcolaAvvisi, conteggi, copiaGiornata, documentiScaduti, esitoSera,
   giorniLavorativiDopo, ripetiSuGiorni, proponiRiempimento, capoMancante, spostaGruppo, unisciIntervento, ABILITAZIONI, type EsternoGiorno, type MerceGiorno,
   type Suggerimento, type EsitoSera, type Giornata, type Punto, interventoDaCommessa, nuovoId, sposta,
-  commissioniAgganciate, type TipoIntervento, spostaGiorno, togliIntervento, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
+  commissioniAgganciate, giornoDelCantiere, testoGiornoCantiere, type TipoIntervento, spostaGiorno, togliIntervento, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
 const VistaMappa = lazy(() => import("@/components/programmazione/VistaMappa"));
@@ -1389,6 +1389,17 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
 
 // ── Nuovo intervento ───────────────────────────────────────────────────────
 
+/** Com'è il cantiere nel giorno che si prepara: chiuso, finito, non ancora iniziato o a che giorno è. */
+function StatoCantiereNelGiorno({ c, giorno }: { c: CommessaGiorno; giorno: string }) {
+  const breve = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  if (c.chiusa) return <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">Chiusa</span>;
+  if (c.al && c.al < giorno) return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800" title="La data di fine lavori è già passata">Lavori finiti il {breve(c.al)}</span>;
+  if (c.dal && c.dal > giorno) return <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">Inizia il {breve(c.dal)}</span>;
+  const g = giornoDelCantiere(giorno, c.dal ?? null, c.al ?? null);
+  if (g && g.n > 0) return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{testoGiornoCantiere(g)}</span>;
+  return null;
+}
+
 function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto: apertoEsterno, onAperto, giorno, puoCreareCommessa = false, onCommessaCreata, modificabile = true, triggerLabel = "Nuovo intervento", soloCantieri = false, tipoIniziale = "ricerca", presenti = [], persone = [], mezzi = [] }: {
   modificabile?: boolean;
   triggerLabel?: string;
@@ -1572,7 +1583,12 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
             return <li key={c.id}>
               <button type="button" aria-label={`${c.cliente || c.descrizione || c.codice} · ${c.codice ?? ""} · ${giaPresente ? "Già presente · aggiungi un altro intervento" : "Aggiungi alla giornata"}`} onClick={() => { posizioneRisultati.current = listaCantieri.current?.scrollTop ?? 0; preparaCommessa(c); }}
                 className="flex min-h-16 w-full items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400">
-                <span className="min-w-0 flex-1"><span className="block break-words text-sm font-semibold text-slate-900">{c.cliente || c.descrizione || c.codice}</span><span className="mt-0.5 block break-words text-xs text-slate-500">{[c.codice, c.indirizzo].filter(Boolean).join(" · ")}</span>{giaPresente && <span className="mt-1 inline-block text-xs font-medium text-orange-700">Già in giornata · altro intervento</span>}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5"><span className="break-words text-sm font-semibold text-slate-900">{c.cliente || c.descrizione || c.codice}</span><StatoCantiereNelGiorno c={c} giorno={giorno} /></span>
+                  {c.cliente && c.descrizione && <span className="mt-0.5 block break-words text-xs text-slate-700">{c.descrizione}</span>}
+                  <span className="mt-0.5 block break-words text-xs text-slate-500">{[c.codice, c.indirizzo].filter(Boolean).join(" · ")}{c.avanzamento ? ` · ${Math.round(c.avanzamento)}% fatto` : ""}</span>
+                  {giaPresente && <span className="mt-1 inline-block text-xs font-medium text-orange-700">Già in giornata · altro intervento</span>}
+                </span>
                 <Plus className="h-4 w-4 shrink-0 text-orange-600" aria-hidden="true" />
               </button>
             </li>;

@@ -99,6 +99,8 @@ UPDATE ai_action_proposals SET status='expired' WHERE id IN (SELECT proposal_id 
 UPDATE automation_queue SET status='cancelled' WHERE flow_id in ('${F_SITE}','${F_TASK}') AND status='pending';
 UPDATE automation_flows SET status='archived',deleted_at=now() WHERE id in ('${F_SITE}','${F_TASK}');
 -- La commessa di prova al cestino: non deve comparire fra i cantieri della demo.
-UPDATE orders SET deleted_at=now() WHERE id='${ORDER}';COMMIT;`);
+UPDATE orders SET deleted_at=now() WHERE id='${ORDER}';
+-- L'attività scaduta di prova e quelle nate dai flussi: non devono restare tra le priorità della demo.
+DELETE FROM tasks WHERE company_id='${C}' AND (id='${TASK}' OR created_at>now()-interval '15 minutes' AND title ILIKE '%Collaudo OS22%');COMMIT;`);
  edges.close();
 }

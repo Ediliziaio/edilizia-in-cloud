@@ -43,11 +43,11 @@ it.each(['','OS360'])('contratto URL reale conserva stati null e compone ricerca
  expect(params.getAll('or')).toHaveLength(1);
  const predicate=params.get('or')!;
  expect(predicate).toContain('status.is.null');
- expect(predicate).toContain('status.neq.completato');
+ expect(predicate).toContain('status.not.in.(completato,chiuso,annullato,completed,cancelled)');
  if(term){
   expect(predicate).toMatch(/^\(and\(or\(status\.is\.null,status\.neq\.completato\),or\(/);
   expect(predicate).toContain('order_code.ilike.%OS360%');
- }else expect(predicate).toBe('(status.is.null,status.neq.completato)');
+ }else expect(predicate).toBe('(status.is.null,status.not.in.(completato,chiuso,annullato,completed,cancelled))');
  expect(m.urls.some(raw=>new URL(raw).pathname.endsWith('/profiles'))).toBe(false);
 });
 
