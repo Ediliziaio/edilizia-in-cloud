@@ -1784,7 +1784,9 @@ Deno.serve(async (req) => {
       for (const r of results) {
         const esito = r.result as { ok?: boolean; error?: string; user_message?: string } | null;
         if (!primoMotivoStrumento && esito?.ok === false && typeof esito.user_message === "string" &&
-          esito.user_message.trim() && !/^NON_IN_SQUADRA:/.test(esito.user_message) && esito.user_message !== STR.shared.generic_error) {
+          esito.user_message.trim() && !/^NON_IN_SQUADRA:/.test(esito.user_message) && esito.user_message !== STR.shared.generic_error &&
+          // Istruzioni per il modello, non per la persona (08/12/2026: «Usa carica_scontrino…» arrivava a Marco).
+          !["e_uno_scontrino", "non_e_uno_scontrino"].includes(String(esito.error ?? ""))) {
           primoMotivoStrumento = esito.user_message.trim();
         }
       }
