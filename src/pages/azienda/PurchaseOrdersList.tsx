@@ -98,6 +98,7 @@ import {
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useUfficioAcquistiAuthorization } from "@/hooks/useUfficioAcquistiAuthorization";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { useSupplierRfqs } from "@/hooks/useSupplierRfqs";
 import { useAcquistiDaOrdinare } from "@/hooks/useAcquistiDaOrdinare";
@@ -316,6 +317,8 @@ export default function PurchaseOrdersList() {
   const puoAgire =
     !perm.solaLettura &&
     (perm.canManagePurchasing || perm.canEditOrders || perm.isAdmin);
+  const acquisti = useUfficioAcquistiAuthorization();
+  const puoCreareOda = puoAgire && acquisti.crea;
   const vedeCosti = (perm.canViewCosts || perm.isAdmin) && !letturaSenzaPrezzi();
   const odaMovement = usePipelineTransition({ kind: "oda", enabled: puoAgire });
   const rfqMovement = usePipelineTransition({ kind: "rfq", enabled: puoAgire });
@@ -1075,7 +1078,7 @@ export default function PurchaseOrdersList() {
       {rfqMovement.dialog}
       {/* Telefono: «+» tondo sulla riga delle sezioni di Commesse, niente barra arancio a tutta riga. */}
       {slotAzioni && createPortal(
-        <QuotePrimaryButton disabled={!puoAgire} onClick={() => setNewOpen(true)} size="sm" aria-label={tTesto("Nuovo ordine d'acquisto")} className="h-9 w-9 justify-center rounded-full p-0">
+        <QuotePrimaryButton disabled={!puoCreareOda} onClick={() => setNewOpen(true)} size="sm" aria-label={tTesto("Nuovo ordine d'acquisto")} className="h-9 w-9 justify-center rounded-full p-0">
           <Plus className="h-4 w-4" />
         </QuotePrimaryButton>, slotAzioni)}
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta» nel «⋯», «Nuovo OdA»
@@ -1097,7 +1100,7 @@ export default function PurchaseOrdersList() {
           { gruppo: tTesto("OdA filtrati ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX, disabled: !vedeCosti },
           { gruppo: tTesto("OdA filtrati ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF, disabled: !vedeCosti },
         ]}
-        nuovo={{ etichetta: tTesto("Nuovo OdA"), onClick: () => setNewOpen(true), disabled: !puoAgire }}
+        nuovo={{ etichetta: tTesto("Nuovo OdA"), onClick: () => setNewOpen(true), disabled: !puoCreareOda }}
       />}
 
       {/* KPI — cliccabili: ognuno filtra la lista sotto, cosi' il numero
@@ -1542,7 +1545,7 @@ export default function PurchaseOrdersList() {
               {tTesto("Azzera filtri")}
             </Button>
           )}
-          {!activeFiltersCount && puoAgire && (
+          {!activeFiltersCount && puoCreareOda && (
             <Button onClick={() => setNewOpen(true)} className="mt-2">
               <Plus className="h-4 w-4 mr-1" /> {tTesto("Crea il primo OdA")}
             </Button>

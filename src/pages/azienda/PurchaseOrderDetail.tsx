@@ -57,6 +57,7 @@ import type { DDTStato } from "@/hooks/useDDTRicezione";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useUfficioAcquistiAuthorization } from "@/hooks/useUfficioAcquistiAuthorization";
 import { CollegaRicezioneDdt } from "@/components/warehouse/CollegaRicezioneDdt";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/formatters";
@@ -175,6 +176,7 @@ function ContenutoPurchaseOrderDetail() {
   // Incidenza acquisti/vendita = dato di margine; costi e fatture = dato di
   // costo. Chi lavora solo sugli ordini (magazzino) non deve vederli.
   const permissions = usePermissions();
+  const acquisti = useUfficioAcquistiAuthorization();
   const puoRegistrareDDT = !permissions.solaLettura
     && (permissions.isAdmin || permissions.canEditOrders || permissions.canEditWarehouse || permissions.canManagePurchasing);
   const confirm = useConfirm();
@@ -245,7 +247,8 @@ function ContenutoPurchaseOrderDetail() {
   // I passaggi dipendono da come si e' ordinato: chi compra al banco ha gia'
   // la merce, "inviato" e "confermato" sarebbero due clic per finta.
   const arrivato = ddtList.length > 0 || items.some((i) => Number(i.quantity_received ?? 0) > 0);
-  const nextStatuses = prossimiStatiOda(order.status, origine, arrivato);
+  // Solo i passaggi che il server consente: invio e conferma, ricezione, il resto è modifica.
+  const nextStatuses = prossimiStatiOda(order.status, origine, arrivato).filter((stato) => acquisti.statoOrdine(stato));
 
   // Oggetto e corpo precompilati per il compositore: sono solo una bozza, chi
   // invia li puo' riscrivere come vuole prima di mandare.
@@ -283,7 +286,8 @@ function ContenutoPurchaseOrderDetail() {
   const documentoInvio: DocumentoOperativo = documentoDaOrdineAcquisto({...order,suppliers:supplier},items);
   // Chi non vede i prezzi non modifica le righe: salverebbe un prezzo vuoto al posto di quello vero.
   const senzaPrezzi = letturaSenzaPrezzi();
-  const canEdit = !senzaPrezzi && permissions.canEditOrders && ["bozza", "inviato", "confermato", "parziale", "ricevuto"].includes(order.status);
+  const canEdit = !senzaPrezzi && permissions.canEditOrders && ["bozza", "inviato", "confermato", "parziale", "ricevuto"].includes(order.status)
+    && (order.status === "bozza" ? acquisti.crea : acquisti.modifica);
   const isEditable = canEdit && parametri.get("modifica") === "1";
   const mostraRicezione = !isEditable && order.status !== "annullato";
   const soloResidui = mostraRicezione && ordineFiltroResidui === order.id;
@@ -383,7 +387,7 @@ function ContenutoPurchaseOrderDetail() {
   // In testata restano Modifica, Arrivata merce e il passo principale: il resto nel menu.
   const arrivoPossibile = ["inviato", "confermato", "parziale"].includes(order.status);
   const statiPrincipali = nextStatuses.filter((ns) => ns !== "annullato" && !(ns === "inviato" && origine === "email"));
-  const attendeConferma = order.status === "inviato" && canEdit;
+  const attendeConferma = order.status === "inviato" && canEdit && acquisti.conferma;
   const registraConferma = async () => {
     const ricevuta = await confirm({
       title: t("Conferma ricevuta dal fornitore?"),

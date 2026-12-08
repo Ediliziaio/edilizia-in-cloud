@@ -58,6 +58,7 @@ import {
 import { useSupplierRfqs, type SupplierRfq } from "@/hooks/useSupplierRfqs";
 import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useUfficioAcquistiAuthorization } from "@/hooks/useUfficioAcquistiAuthorization";
 import { RDO_STATUS_LABELS, RDO_STATUS_COLORS } from "@/lib/rdoStatus";
 import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { exportToCSV } from "@/lib/csvExport";
@@ -135,9 +136,10 @@ export default function SupplierRfqsList() {
   const { rfqs, contatori, isLoading, isError, create } = useSupplierRfqs();
   const { suppliers } = useOperationalSuppliers();
   const perm = usePermissions();
+  const acquisti = useUfficioAcquistiAuthorization();
   const canCreate =
     !perm.solaLettura &&
-    (perm.canManagePurchasing || perm.canEditOrders || perm.isAdmin);
+    (perm.canManagePurchasing || perm.canEditOrders || perm.isAdmin) && acquisti.richiedi;
   const view = params.get("rdo_vista") === "pipeline" ? "pipeline" : "elenco";
   const search = params.get("rdo_cerca") ?? "";
   const ricercaDocumento = useMemo(() => compileDocumentSearch(search), [search]);

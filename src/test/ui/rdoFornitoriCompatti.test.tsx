@@ -6,6 +6,8 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+const acquisti = vi.hoisted(() => ({ scegli: true, confronta: true }));
+vi.mock("@/hooks/useUfficioAcquistiAuthorization", () => ({ useUfficioAcquistiAuthorization: () => ({ read: true, richiedi: true, confronta: acquisti.confronta, scegli: acquisti.scegli, crea: true, modifica: true, conferma: true, ricezione: true, statoOrdine: () => true, hasOverride: false, loading: false }) }));
 vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
 vi.mock("@/components/acquisti/StoricoAcquistiCard", () => ({ StoricoAcquistiCard: (): null => null }));
 const m = vi.hoisted(() => ({
@@ -77,6 +79,15 @@ it("ogni fornitore è una riga: nome, stato, totale, consegna e «Scegli questo�
   expect(within(righe[1]).queryByRole("button", { name: /Scegli questo/ })).not.toBeInTheDocument();
   // Con più fornitori i dettagli partono chiusi.
   expect(screen.queryByRole("button", { name: /Documenti e invio/ })).not.toBeInTheDocument();
+});
+
+it("«Scegliere fornitore» negato: niente «Scegli questo»; «Confrontare» negato: niente confronto", () => {
+  acquisti.scegli = false; acquisti.confronta = false;
+  try {
+    apri();
+    expect(screen.queryByRole("button", { name: /Scegli questo/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Confronto offerte")).not.toBeInTheDocument();
+  } finally { acquisti.scegli = true; acquisti.confronta = true; }
 });
 
 it("un clic apre i dettagli di un fornitore alla volta", () => {

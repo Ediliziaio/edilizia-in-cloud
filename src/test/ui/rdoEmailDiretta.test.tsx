@@ -1,3 +1,4 @@
+vi.mock("@/hooks/useUfficioAcquistiAuthorization", () => ({ useUfficioAcquistiAuthorization: () => ({ read: true, richiedi: true, confronta: true, scegli: true, crea: true, modifica: true, conferma: true, ricezione: true, statoOrdine: () => true, hasOverride: false, loading: false }) }));
 vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
 vi.mock("@/components/acquisti/StoricoAcquistiCard",()=>({StoricoAcquistiCard:():null=>null}));
 import "@testing-library/jest-dom/vitest";
