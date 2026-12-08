@@ -3,7 +3,7 @@
 // validazione del tecnico, e i dati che servono al fabbisogno (giorni di
 // consegna, promemoria all'ufficio acquisti), e la soglia oltre cui la
 // quadratura dello scadenzario con la banca diventa un avviso (30/11/2026).
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,8 +11,8 @@ import { RigaImpostazione, RigaInterruttore, SezioneImpostazione } from "@/compo
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useFattureNelloScadenzario, useImpostazioniAcquisti, useQuantiValidatori,
-  useSalvaFattureNelloScadenzario, useSalvaSoglieQuadratura, useSoglieQuadratura,
-  type ImpostazioniAcquisti, type SoglieQuadratura,
+  useSalvaFattureNelloScadenzario, useSalvaSoglieDiscordanze, useSalvaSoglieQuadratura, useSoglieDiscordanze, useSoglieQuadratura,
+  type ImpostazioniAcquisti, type SoglieDiscordanze, type SoglieQuadratura,
 } from "@/hooks/useImpostazioniAcquisti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -156,6 +156,7 @@ function Modulo({ iniziali, isLoading, salva, salvaConferma, puoModificare }: {
         />
       </SezioneImpostazione>
 
+      <DiscordanzeBollaFatturaConfig puoModificare={puoModificare} />
       <QuadraturaScadenzarioConfig puoModificare={puoModificare} />
       <FattureNelloScadenzarioConfig puoModificare={puoModificare} />
 
@@ -304,6 +305,107 @@ function FattureNelloScadenzarioConfig({ puoModificare }: { puoModificare: boole
         checked={attivo}
         disabled={bloccato}
         onCheckedChange={(v) => salva.mutate(v)}
+      />
+    </SezioneImpostazione>
+  );
+}
+
+/**
+ * Bolla e fattura che non tornano (L5, 07/12/2026): le soglie di `ddt_discordanze` e
+ * `ddt_arrivate_non_fatturate`. Stesso schema della quadratura: vuoto = vale quella di
+ * piattaforma (2% / 5 € / 60 giorni), e una differenza si segnala solo se supera TUTTE e
+ * due le soglie, così un centesimo su un prezzo da 0,30 € o 4 € su 20.000 restano zitti.
+ */
+function DiscordanzeBollaFatturaConfig({ puoModificare }: { puoModificare: boolean }) {
+  const tr = useT();
+  const { effectiveCompany } = useAuth();
+  const soglie = useSoglieDiscordanze(effectiveCompany?.id);
+  const salva = useSalvaSoglieDiscordanze();
+  const s = soglie.data;
+  return <DiscordanzeModulo
+    key={`${s?.sua_pct}-${s?.sua_euro}-${s?.sue_giorni}`}
+    tr={tr} soglie={s} salva={salva}
+    bloccato={!puoModificare || soglie.isLoading || salva.isPending}
+  />;
+}
+
+function DiscordanzeModulo({ tr, soglie, salva, bloccato }: {
+  tr: (s: string) => string;
+  soglie: SoglieDiscordanze | undefined;
+  salva: ReturnType<typeof useSalvaSoglieDiscordanze>;
+  bloccato: boolean;
+}) {
+  const testo = (n: number | null | undefined) => (n == null ? "" : String(n));
+  const [pct, setPct] = useState(testo(soglie?.sua_pct));
+  const [euro, setEuro] = useState(testo(soglie?.sua_euro));
+  const [giorni, setGiorni] = useState(testo(soglie?.sue_giorni));
+
+  // Vuoto NON è zero: è «vale quella di piattaforma». Fuori scala: si torna a prima.
+  const leggi = (t: string, minimo: number, massimo: number, intero = false): number | null | undefined => {
+    if (t.trim() === "") return null;
+    const n = Number(t.replace(",", "."));
+    if (!Number.isFinite(n) || n < minimo || n > massimo || (intero && !Number.isInteger(n))) return undefined;
+    return n;
+  };
+  const scrivi = () => {
+    const p = leggi(pct, 0, 100);
+    const e = leggi(euro, 0, 1_000_000);
+    const g = leggi(giorni, 1, 730, true);
+    if (p === undefined || e === undefined || g === undefined) {
+      setPct(testo(soglie?.sua_pct));
+      setEuro(testo(soglie?.sua_euro));
+      setGiorni(testo(soglie?.sue_giorni));
+      return;
+    }
+    if (p === (soglie?.sua_pct ?? null) && e === (soglie?.sua_euro ?? null) && g === (soglie?.sue_giorni ?? null)) return;
+    salva.mutate({ pct: p, euro: e, giorni: g });
+  };
+  const invio = (ev: KeyboardEvent<HTMLInputElement>) => { if (ev.key === "Enter") ev.currentTarget.blur(); };
+
+  return (
+    <SezioneImpostazione
+      id="bolla-fattura"
+      titolo={tr("Bolla e fattura che non tornano")}
+      descrizione={tr("Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.")}
+    >
+      <RigaImpostazione
+        titolo={tr("Scarto minimo in percentuale")}
+        descrizione={tr("Sotto questa quota una differenza è arrotondamento. Vuoto: vale quella di piattaforma.")}
+        htmlFor="discordanze-pct"
+        comando={
+          <div className="flex items-center gap-1.5">
+            <Input id="discordanze-pct" inputMode="decimal" className="h-8 w-16 text-right tabular-nums"
+              placeholder={String(soglie?.scarto_pct ?? 2)} value={pct} disabled={bloccato}
+              onChange={(e) => setPct(e.target.value)} onBlur={scrivi} onKeyDown={invio} />
+            <span className="text-xs text-muted-foreground">%</span>
+          </div>
+        }
+      />
+      <RigaImpostazione
+        titolo={tr("Scarto minimo in euro")}
+        descrizione={tr("Le due soglie valgono insieme: una riga si segnala solo se le supera tutte e due. Vuoto: vale quella di piattaforma.")}
+        htmlFor="discordanze-euro"
+        comando={
+          <div className="flex items-center gap-1.5">
+            <Input id="discordanze-euro" inputMode="decimal" className="h-8 w-20 text-right tabular-nums"
+              placeholder={String(soglie?.scarto_euro ?? 5)} value={euro} disabled={bloccato}
+              onChange={(e) => setEuro(e.target.value)} onBlur={scrivi} onKeyDown={invio} />
+            <span className="text-xs text-muted-foreground">€</span>
+          </div>
+        }
+      />
+      <RigaImpostazione
+        titolo={tr("Bolla senza fattura da segnalare dopo")}
+        descrizione={tr("Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale quella di piattaforma.")}
+        htmlFor="discordanze-giorni"
+        comando={
+          <div className="flex items-center gap-1.5">
+            <Input id="discordanze-giorni" inputMode="numeric" className="h-8 w-16 text-right tabular-nums"
+              placeholder={String(soglie?.attesa_giorni ?? 60)} value={giorni} disabled={bloccato}
+              onChange={(e) => setGiorni(e.target.value)} onBlur={scrivi} onKeyDown={invio} />
+            <span className="text-xs text-muted-foreground">{tr("giorni")}</span>
+          </div>
+        }
       />
     </SezioneImpostazione>
   );

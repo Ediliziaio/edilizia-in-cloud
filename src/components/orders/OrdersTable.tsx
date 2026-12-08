@@ -46,6 +46,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
+import type { PrevistoCommessa } from "@/lib/orders/costoPrevistoCommesse";
 import { type OrderWithDetails, type OrderStatus, getPendingPayments, getAmountDue, getAmountCollected, getGrossOrderAmount, contrattoPattuito, listinoNonPianificato } from "@/lib/orderUtils";
 
 export interface OrderCosts {
@@ -53,7 +54,12 @@ export interface OrderCosts {
   grossMargin: number;
   marginPercent: number;
   marginReliable: boolean;
+  /** Media delle fasi (0-100), null se non letta. */
+  avanzamento?: number | null;
 }
+
+/** Percentuale intera, senza decimali inutili. */
+const pct = (n: number) => `${Math.round(n)}%`;
 
 interface OrdersTableProps {
   tabellaSuTablet?: boolean;
@@ -68,6 +74,8 @@ interface OrdersTableProps {
   companyId?: string | null;
   isDeleting: boolean;
   orderCosts: Map<string, OrderCosts>;
+  /** Costo previsto senza IVA e numero di lavorazioni per commessa: da qui «da sostenere», % sul previsto, margine previsto. */
+  costiPrevisti?: Map<string, PrevistoCommessa>;
   costsState?: "ready" | "loading" | "error";
   statuses?: OrderStatus[];
   onBulkStatusChange?: (orderIds: string[], statusId: string) => void;
@@ -136,6 +144,7 @@ export const OrdersTable = React.memo(function OrdersTable({
   companyId,
   isDeleting,
   orderCosts,
+  costiPrevisti,
   costsState = "ready",
   statuses = [],
   onBulkStatusChange,
@@ -167,6 +176,7 @@ export const OrdersTable = React.memo(function OrdersTable({
       const costs = orderCosts.get(o.id);
       return costs?.marginReliable ? costs.grossMargin : Number.NEGATIVE_INFINITY;
     },
+    avanzamento: (o: OrderWithDetails) => orderCosts.get(o.id)?.avanzamento ?? -1,
     salesperson: (o: OrderWithDetails) => (salespeopleMap.get(o.id) || []).join(", "),
     labor: (o: OrderWithDetails) => (laborMap.get(o.id) || []).join(", "),
     supplier: (o: OrderWithDetails) => (supplierMap.get(o.id) || []).join(", "),
@@ -464,12 +474,13 @@ export const OrdersTable = React.memo(function OrdersTable({
               {visibleColumns.has("date") && <SortableTableHead key="date" column="created_at" label={t("Data")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
               <SortableTableHead key="description" column="description" label={t("Descrizione")} sortConfig={sortConfig} onSort={toggleSort} />
               {visibleColumns.has("customer") && <SortableTableHead key="customer" column="customer" label={t("Nome Cliente")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
-              {visibleColumns.has("totalIvato") && <SortableTableHead key="totalIvato" column="totalIvato" label={t("Tot. Ivato")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
-              {visibleColumns.has("imponibile") && <SortableTableHead key="imponibile" column="total_amount" label={t("Imponibile con varianti")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
-              {visibleColumns.has("collected") && <SortableTableHead key="collected" column="collected" label={t("Incassato")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
-              {visibleColumns.has("due") && <SortableTableHead key="due" column="due" label={t("Da incassare")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
-              {visibleColumns.has("variableCosts") && <SortableTableHead key="variableCosts" column="variableCosts" label={t("Costi Var.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
-              {visibleColumns.has("margin") && <SortableTableHead key="margin" column="grossMargin" label={t("Margine")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("totalIvato") && <SortableTableHead key="totalIvato" column="totalIvato" label={t("Contratto")} info={t("Quanto vale il lavoro, IVA inclusa. Sotto, lo stesso importo senza IVA.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("imponibile") && <SortableTableHead key="imponibile" column="total_amount" label={t("Imponibile")} info={t("Quanto vale il lavoro senza IVA.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("collected") && <SortableTableHead key="collected" column="collected" label={t("Incassato")} info={t("Soldi già ricevuti dal cliente, IVA inclusa.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("due") && <SortableTableHead key="due" column="due" label={t("Da incassare")} info={t("Contratto meno incassato, IVA inclusa. Sotto, la prossima scadenza.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("variableCosts") && <SortableTableHead key="variableCosts" column="variableCosts" label={t("Costi variabili")} info={t("In grande i costi già sostenuti: materiali, ditte, persone e spese registrati sulla commessa, senza IVA. Sotto, quanto resta da sostenere rispetto al costo previsto nelle lavorazioni.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("avanzamento") && <SortableTableHead key="avanzamento" column="avanzamento" label={t("Avanzamento")} info={t("Lavori: media delle lavorazioni. Incassato: sul contratto. Spesi: sul costo previsto. L'avviso compare quando lavori, incassi e costi non vanno di pari passo.")} sortConfig={sortConfig} onSort={toggleSort} />}
+              {visibleColumns.has("margin") && <SortableTableHead key="margin" column="grossMargin" label={t("Margine")} info={t("Imponibile meno costi già sostenuti, e la percentuale sull'imponibile.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("deposit") && <SortableTableHead key="deposit" column="deposit" label={t("Acconti")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("balance") && <SortableTableHead key="balance" column="balance" label={t("Saldo")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("salesperson") && <SortableTableHead key="salesperson" column="salesperson" label={t("Venditore")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
@@ -510,6 +521,28 @@ export const OrdersTable = React.memo(function OrdersTable({
               const marginReliable = generale
                 ? riga.figlie.length > 0 && riga.figlie.every((f) => orderCosts.get(f.id)?.marginReliable)
                 : costs?.marginReliable ?? false;
+              // Percentuali (07/12/2026): incassato sul contratto, costi sul previsto, margine previsto, avanzamento.
+              const imponibile = generale ? ricaviFiglie : contrattoPattuito(order);
+              const previstoDi = (id: string) => costiPrevisti?.get(id);
+              const previsto = !costiPrevisti ? null : generale
+                ? sommaFiglie(riga.figlie, (f) => previstoDi(f.id)?.costo ?? 0) + (previstoDi(order.id)?.costo ?? 0)
+                : previstoDi(order.id)?.costo ?? 0;
+              const lavorazioni = generale
+                ? sommaFiglie(riga.figlie, (f) => previstoDi(f.id)?.lavorazioni ?? 0) + (previstoDi(order.id)?.lavorazioni ?? 0)
+                : previstoDi(order.id)?.lavorazioni ?? 0;
+              const previstoParziale = generale
+                ? riga.figlie.some((f) => previstoDi(f.id)?.parziale) || !!previstoDi(order.id)?.parziale
+                : !!previstoDi(order.id)?.parziale;
+              const incassatoPct = !libera && totalIvato > 0.01 ? (collected / totalIvato) * 100 : null;
+              const spesiPct = costsState === "ready" && previsto != null && previsto > 0 ? (variableCosts / previsto) * 100 : null;
+              const margineNetto = imponibile - (previsto ?? 0);
+              // Con il previsto a metà il «margine previsto» sarebbe gonfiato: non si mostra.
+              const marginePrevisto = previsto != null && previsto > 0 && imponibile > 0 && !previstoParziale
+                ? { euro: margineNetto, perc: (margineNetto / imponibile) * 100 } : null;
+              const avanzamento = costs?.avanzamento ?? null;
+              const haLavorazioni = lavorazioni > 0 || (avanzamento ?? 0) > 0;
+              const incassiIndietro = haLavorazioni && avanzamento != null && incassatoPct != null && avanzamento - incassatoPct >= 20;
+              const costiAvanti = haLavorazioni && !previstoParziale && avanzamento != null && spesiPct != null && spesiPct - avanzamento >= 15;
               const isSelected = selectedIds.has(order.id);
 
               return (
@@ -594,6 +627,9 @@ export const OrdersTable = React.memo(function OrdersTable({
                       {generale && listinoInVendita > 0 && (
                         <span className="block text-xs text-muted-foreground">{t("in vendita {importo}", { importo: formatCurrency(listinoInVendita) })}</span>
                       )}
+                      {!libera && !visibleColumns.has("imponibile") && (generale ? ricaviFiglie : contrattoPattuito(order)) > 0 && !(generale && nienteVenduto) && (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{t("imponibile {importo}", { importo: formatCurrency(generale ? ricaviFiglie : contrattoPattuito(order)) })}</span>
+                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("imponibile") && (
@@ -606,6 +642,14 @@ export const OrdersTable = React.memo(function OrdersTable({
                       <span className={collected > 0 ? "text-emerald-600 dark:text-emerald-400" : ""}>
                         {formatCurrency(collected)}
                       </span>
+                      {incassatoPct != null && (
+                        <span className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground" title={t("Incassato sul contratto")}>
+                          <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.max(0, incassatoPct))}%` }} />
+                          </span>
+                          {pct(incassatoPct)}
+                        </span>
+                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("due") && (
@@ -624,9 +668,39 @@ export const OrdersTable = React.memo(function OrdersTable({
                   )}
                   {visibleColumns.has("variableCosts") && (
                     <TableCell key="variableCosts" className="text-right">
-                      <span className="text-muted-foreground">
+                      <span className={variableCosts > 0 ? "text-slate-800 dark:text-slate-200" : "text-muted-foreground"}>
                         {costsState === "loading" ? "…" : costsState === "error" ? "—" : formatCurrency(variableCosts)}
                       </span>
+                      {costsState === "ready" && previsto != null && (
+                        previsto <= 0
+                          ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("previsto non indicato")}</span>
+                          : <span
+                              className={`mt-0.5 block text-xs ${variableCosts > previsto + 0.01 ? "font-medium text-red-700" : "text-muted-foreground"}`}
+                              title={t("Costo previsto {importo}", { importo: formatCurrency(previsto) })}
+                            >
+                              {t("{perc} del previsto", { perc: pct(spesiPct ?? 0) })}
+                              {variableCosts < previsto - 0.01 && <span className="block">{t("da sostenere {importo}", { importo: formatCurrency(previsto - variableCosts) })}</span>}
+                              {previstoParziale && <span className="block text-amber-700 dark:text-amber-300" title={t("Alcune lavorazioni non hanno ancora il costo previsto: il previsto è più alto di così.")}>{t("previsto parziale")}</span>}
+                            </span>
+                      )}
+                    </TableCell>
+                  )}
+                  {visibleColumns.has("avanzamento") && (
+                    <TableCell key="avanzamento" className="text-xs">
+                      {!haLavorazioni && incassatoPct == null ? <span className="text-muted-foreground">—</span> : (
+                        <span className="block leading-5">
+                          <span className="block text-muted-foreground">
+                            {haLavorazioni && avanzamento != null ? t("Lavori {perc}", { perc: pct(avanzamento) }) : t("Lavori non pianificati")}
+                            {incassatoPct != null && <> · {t("Incassato {perc}", { perc: pct(incassatoPct) })}</>}
+                            {spesiPct != null && !previstoParziale && <> · {t("Spesi {perc}", { perc: pct(spesiPct) })}</>}
+                          </span>
+                          {costiAvanti ? (
+                            <span className="block font-medium text-red-700" title={t("Hai speso più del previsto rispetto al lavoro fatto: rischio di sforare.")}>● {t("Costi avanti rispetto al lavoro")}</span>
+                          ) : incassiIndietro ? (
+                            <span className="block font-medium text-orange-700" title={t("Il lavoro è più avanti degli incassi: stai anticipando i soldi al cliente.")}>● {t("Lavoro avanti, incassi indietro")}</span>
+                          ) : null}
+                        </span>
+                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("margin") && (
@@ -635,11 +709,24 @@ export const OrdersTable = React.memo(function OrdersTable({
                         <span className={`font-medium ${
                           grossMargin < 0 ? "text-destructive" : marginPercent < 20 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
                         }`}>
-                          {formatCurrency(grossMargin)} ({marginPercent.toFixed(1)}%)
+                          {formatCurrency(grossMargin)} ({pct(marginPercent)})
+                        </span>
+                      ) : marginePrevisto ? (
+                        <span className="text-muted-foreground" title={t("Imponibile meno costo previsto nelle lavorazioni. Diventa il margine vero quando i costi sono registrati.")}>
+                          {t("previsto {importo} ({perc})", { importo: formatCurrency(marginePrevisto.euro), perc: pct(marginePrevisto.perc) })}
+                          <span className="block text-xs text-amber-700 dark:text-amber-300">{t("Costi da completare")}</span>
                         </span>
                       ) : (
                         <span className="inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
                           {t("Costi da completare")}
+                        </span>
+                      )}
+                      {costsState === "ready" && marginReliable && marginePrevisto && (
+                        <span
+                          className={`mt-0.5 block text-xs ${marginPercent < marginePrevisto.perc - 5 ? "font-medium text-red-700" : "text-muted-foreground"}`}
+                          title={t("Margine previsto {importo}", { importo: formatCurrency(marginePrevisto.euro) })}
+                        >
+                          {t("previsto {perc}", { perc: pct(marginePrevisto.perc) })}
                         </span>
                       )}
                     </TableCell>

@@ -162,9 +162,17 @@ describe("DDT operativo", () => {
     expect(writes).toHaveBeenCalledWith("ddt_document_jobs", expect.any(Object));
   });
 
-  it("offre il codice di un cantiere accessibile dopo un refuso senza collegare la bolla", async () => {
+  // Decisione di Florin del 07/12/2026: un nome sbagliato di una lettera con un solo cantiere che
+  // corrisponde si corregge da solo, e la risposta dice cosa era stato scritto.
+  it("corregge un refuso di una lettera se un solo cantiere corrisponde, e lo dice", async () => {
+    const { ctx } = ambiente({ whatsapp_messages: [foto], ddt_document_jobs: [{ ...job }] });
+    const risposta = await trattaBollaInConversazione(ctx, { id: "destinazione", tipo: "text", testo: "Cantiere Rosssi", riferimento: "wamid.foto", ddtLetto: false });
+    expect(risposta).toContain("ORD-042");
+    expect(risposta).toContain("hai detto «Rosssi»");
+  });
+  it("un nome che non somiglia a nessun cantiere non collega la bolla e propone i codici", async () => {
     const { ctx, writes } = ambiente({ whatsapp_messages: [foto], ddt_document_jobs: [{ ...job }] });
-    expect(await trattaBollaInConversazione(ctx, { id: "destinazione", tipo: "text", testo: "Cantiere Rosssi", riferimento: "wamid.foto", ddtLetto: false }))
+    expect(await trattaBollaInConversazione(ctx, { id: "destinazione", tipo: "text", testo: "Cantiere Bianchini", riferimento: "wamid.foto", ddtLetto: false }))
       .toContain("Cantiere ORD-042");
     expect(writes).not.toHaveBeenCalled();
   });
@@ -356,6 +364,9 @@ describe("rapportino operativo", () => {
   it("segnala gli omonimi da distinguere e usa l'istante del messaggio in ora italiana", () => {
     expect(() => normalizzaPresenze([{ nome: "Marco", ore: 8 }], [...persone, { employee_id: "e4", nome: "Marco Rossi" }])).toThrow("Quale Marco");
     expect(() => normalizzaPresenze([{ nome: "Luca", ore: 4 }], [{ ...persone[2], gia_registrato_da_altri: true }])).toThrow("già registrato");
+    // Un collega fuori squadra: niente invito ad «aggiungerlo», lo fa l'ufficio (07/12/2026).
+    expect(() => normalizzaPresenze([{ nome: "Giacomo", ore: 8 }], persone)).toThrow("In squadra lo mette l’ufficio");
+    expect(() => normalizzaPresenze([{ nome: "Giacomo", ore: 8 }], persone)).not.toThrow("Aggiungi la persona");
     expect(giornoRapportinoWhatsapp("oggi", new Date("2026-11-19T23:40Z"))).toBe("2026-11-20");
     expect(giornoRapportinoWhatsapp("ieri", new Date("2026-11-19T23:40Z"))).toBe("2026-11-19");
     expect(() => giornoRapportinoWhatsapp("2026-02-31", new Date())).toThrow("data di lavoro valida");

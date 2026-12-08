@@ -62,13 +62,15 @@ const GRANTS_TITOLARE = [
 ];
 
 /** Cose d'ufficio del bot (oltre agli strumenti di Silvio): PDF del preventivo e preventivo col motore listino+manodopera. */
-const GRANTS_UFFICIO = ["preventivi.pdf", "preventivi.ai"];
+// approvazioni.list (08/12/2026): anche l'ufficio vede cosa aspetta, rapportini, scontrini, materiale.
+const GRANTS_UFFICIO = ["preventivi.pdf", "preventivi.ai", "approvazioni.list"];
 
 /** Ufficio e admin fanno anche tutto quello che fa un operaio. */
 function grantsPer(tipo: TipoUtenteBot): string[] {
   if (tipo === "admin") return [...GRANTS_OPERAIO, ...GRANTS_UFFICIO, ...GRANTS_TITOLARE];
   if (tipo === "ufficio") return [...GRANTS_OPERAIO, ...GRANTS_UFFICIO];
-  return GRANTS_OPERAIO;
+  // Sempre una copia: chi la riceve la modifica (07/12 lo splice svuotava la lista di tutti).
+  return [...GRANTS_OPERAIO];
 }
 
 function unknownResult(companyId: string, negata = false): ResolvedIdentity {
@@ -121,6 +123,15 @@ async function riconosciuto(
     solaLettura = data?.sola_lettura === true;
     soloMieiMagazzini = data?.only_my_warehouse === true;
     if (tipo === "ufficio" && data?.can_view_billing === true) grants.push("fatture.read");
+  }
+  // L'attività a un ufficio la può creare solo chi è in un ufficio (office_area_task_guard): a un
+  // operaio senza ufficio falliva SEMPRE dopo la conferma (07/12/2026, materiale per via Manzoni).
+  // Senza lo strumento il bot apre un ticket «Manca materiale», come l'app operai.
+  if (tipo === "operaio" && dati.user_id) {
+    const { count, error } = await db.from("ufficio_membri").select("ufficio_id", { count: "exact", head: true })
+      .eq("profile_id", dati.user_id);
+    const i = grants.indexOf("attivita_ufficio.write");
+    if ((error || !count) && i >= 0) grants.splice(i, 1);
   }
   if (tipo === "admin") {
     console.warn(

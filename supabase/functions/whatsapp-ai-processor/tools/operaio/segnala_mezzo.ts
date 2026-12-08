@@ -1,5 +1,6 @@
 import { percorsoStorageSicuro } from "../../../_shared/storageAmmesso.ts";
 import { errResult, okResult, type ToolCtx, type ToolDef, type ToolResult } from "../shared/types.ts";
+import { creaSegnalazione } from "./crea_segnalazione.ts";
 
 interface Args {
   descrizione?: string;
@@ -62,7 +63,27 @@ export async function segnalaMezzo(ctx: ToolCtx, args: Args): Promise<ToolResult
   const indicati = hint ? mezzi.filter(m => [m.targa, m.codice].some(v => v && compatto(v) === hint.replace(/ /g, ""))
       || [m.nome, m.tipo, m.modello].some(v => norm(v).includes(hint)))
     : mezzi.filter(m => [m.targa, m.codice].some(v => v && (" " + norm(descrizione) + " ").includes(" " + norm(v) + " ")));
-  const candidati = indicati.length || hint ? indicati : mezzi;
+  let candidati = indicati.length || hint ? indicati : mezzi;
+  // Attrezzo nominato ma non in carico alla persona (07/12/2026: «la smerigliatrice grande non parte
+  // più» da un operaio senza mezzi assegnati): si cerca per nome tra quelli dell'azienda.
+  // Senza nome del mezzo si cerca nella descrizione («la smerigliatrice si è rotta»).
+  if (!candidati.length && !aziendali) {
+    const tutti = await ricerca();
+    const testo = " " + (hint || norm(descrizione)) + " ";
+    if (!tutti.error) {
+      candidati = ((tutti.data ?? []) as Mezzo[]).filter(m => hint && ([m.targa, m.codice].some(v => v && compatto(v) === hint.replace(/ /g, ""))
+        || [m.nome, m.tipo, m.modello].some(v => norm(v).includes(hint)))
+        || [m.nome, m.tipo].some(v => norm(v).length >= 4 && testo.includes(" " + norm(v))));
+    }
+  }
+  // Nessun mezzo in anagrafica: il guasto non deve restare solo in chat, diventa un ticket in Assistenza.
+  if (!candidati.length) {
+    const ticket = await creaSegnalazione(ctx, {
+      descrizione: `Guasto ${args.mezzo?.trim() || "attrezzatura"}: ${descrizione}`,
+      tipo_problema: "manutenzione", urgenza: "media", id: crypto.randomUUID(),
+    });
+    if (ticket.ok) return ticket;
+  }
   if (candidati.length !== 1) {
     const elenco = candidati.length > 1 ? candidati : mezzi;
     return errResult("mezzo_da_indicare", elenco.length

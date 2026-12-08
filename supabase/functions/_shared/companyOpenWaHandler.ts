@@ -60,7 +60,7 @@ async function result<T = any>(q: any): Promise<T> {
   return data;
 }
 const sessionFields =
-  "id,state,phone,profile_name,last_connected_at,last_seen_at,last_error,created_at,revoked_at";
+  "id,state,phone,profile_name,last_connected_at,last_seen_at,last_error,created_at,revoked_at,purpose";
 const viewPermissions = [
   "can_view_settings_integrations",
   "can_edit_settings_integrations",
@@ -650,6 +650,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             record_only: recordOnly,
             suspended: false,
             preferred_provider: access.preferred_provider,
+            max_sessions: access.max_sessions ?? 1,
             sessions,
           });
         }
@@ -811,7 +812,15 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         );
         if (!session) fail(404, "Sessione non trovata");
       } else if (action === "connect") {
-        const existing = await result<any[]>(
+        // Scopo del numero (07/12/2026): con `purpose` si collega un numero
+        // IN PIÙ con quello scopo (fino a max_sessions dell'azienda); senza,
+        // si riprende il primo numero come prima.
+        const scopo = body.purpose;
+        if (
+          scopo !== undefined &&
+          !["marketing", "operativo", "assistenza"].includes(scopo)
+        ) fail(400, "Scopo del numero non valido.");
+        const existing = scopo !== undefined ? [] : await result<any[]>(
           admin.from("company_openwa_sessions").select("*").eq(
             "company_id",
             companyId,
@@ -831,6 +840,26 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
             );
           }
           session = reserved.data;
+          if (scopo !== undefined && scopo !== session.purpose) {
+            const scelto = await admin.from("company_openwa_sessions").update({
+              purpose: scopo,
+            }).eq("id", session.id).eq("company_id", companyId).select("*")
+              .single();
+            if (scelto.error) {
+              // Il numero appena riservato non serve più: non deve occupare un posto.
+              await admin.from("company_openwa_sessions").update({
+                state: "revoked",
+                revoked_at: new Date().toISOString(),
+              }).eq("id", session.id).is("provider_session_id", null);
+              fail(
+                409,
+                scelto.error.code === "23505"
+                  ? "L'azienda ha già un numero operativo collegato."
+                  : "Scopo del numero non salvato. Riprova.",
+              );
+            }
+            session = scelto.data;
+          }
         }
       } else fail(400, "Seleziona una sessione.");
 

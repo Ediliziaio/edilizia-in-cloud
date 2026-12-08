@@ -50,6 +50,8 @@ vi.mock("@/lib/ddt/documentiPersistenti", () => ({
     rpc: async () => ({ data: [] as unknown[], error: null as null }),
   },
 }));
+// Le differenze bolla/fattura hanno test propri: qui il riquadro resta vuoto.
+vi.mock("@/components/ddt/DiscordanzeBolla", () => ({ DiscordanzeBolla: (): null => null }));
 vi.mock("@/components/orders/SupplierSelect", () => ({ SupplierSelect: () => <p>scelta fornitore</p> }));
 vi.mock("@/components/warehouse/WarehouseSelect", () => ({ WarehouseSelect: () => <p>scelta magazzino</p> }));
 vi.mock("@/components/warehouse/OrderSelectCombobox", () => ({

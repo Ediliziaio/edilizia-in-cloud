@@ -140,6 +140,11 @@ export function CarichiSection({ emailId, documentoId }: { emailId?: string | nu
               <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-[10px]">{t("Nessun ordine collegato")}</Badge>
             )}
             {c.stato === "confermato" && <Badge className="bg-emerald-600 text-[10px]">{t("Confermato")}</Badge>}
+            {c.stato === "confermato" && c.ddt_ricezione_id && (
+              <a href={`/azienda/ddt/${c.ddt_ricezione_id}`} className="text-[11px] font-medium text-primary underline-offset-2 hover:underline">
+                {t("Apri la bolla")}
+              </a>
+            )}
             {c.scostamenti_totali > 0 && (
               <Badge variant="outline" className="border-rose-300 bg-rose-50 text-rose-700 text-[10px]">{t("{scostamenti_totali} scostamenti", { scostamenti_totali: String(c.scostamenti_totali ?? "") })}</Badge>
             )}
@@ -185,7 +190,7 @@ export function CarichiSection({ emailId, documentoId }: { emailId?: string | nu
               <Button size="sm" className="h-8 gap-1 bg-emerald-600 text-xs hover:bg-emerald-700"
                       disabled={aggiorna.isPending}
                       onClick={() => aggiorna.mutate({ id: c.id, stato: "confermato", email_id: emailId ?? undefined, documento_estratto_id: c.documento_estratto_id })}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> {t("Conferma carico")}
+                <CheckCircle2 className="h-3.5 w-3.5" /> {t("Registra la bolla")}
               </Button>
               <Button size="sm" variant="outline" className="h-8 gap-1 text-xs"
                       disabled={aggiorna.isPending}

@@ -660,6 +660,8 @@ export interface DdtCarico {
   scostamenti_totali: number;
   stato: "bozza" | "confermato" | "scartato";
   created_at: string;
+  /** L6: la bolla nata dalla conferma. La merce entra confermando la bolla. */
+  ddt_ricezione_id?: string | null;
 }
 
 export function useCreaCaricoDdt() {
@@ -737,13 +739,17 @@ export function useAggiornaStatoCaricoDdt() {
     mutationFn: async (input: { id: string; stato: "confermato" | "scartato"; email_id?: string; documento_estratto_id?: string | null }) => {
       if (!canAct) throw new Error("Operazione email non autorizzata.");
       if (input.stato === "confermato") {
-        // Conferma = carico vero (27/09/2026): ricezione sull'ordine, movimenti
-        // e giacenza per gli articoli riconosciuti. Prima cambiava solo lo stato.
+        // L6, 07/12/2026: confermare la bozza crea la bolla con le sue righe, NON la giacenza.
+        // La merce entra quando si conferma la consegna dalla bolla, come per ogni altra bolla:
+        // una strada sola, così la stessa merce non entra due volte.
         const { data, error } = access.positive
           ? {data:await commitEmailConfirmation("load",input.id),error:null}
           : await sbAny.rpc("conferma_carico_ddt", { p_carico_id: input.id });
         if (error) throw new Error(error.message);
-        const esito = data as { ok: boolean; errore?: string; caricati?: unknown[]; da_abbinare?: unknown[] };
+        const esito = data as {
+          ok: boolean; errore?: string; caricati?: unknown[]; da_abbinare?: unknown[];
+          ricezione_id?: string | null; numero_ddt?: string | null; righe_create?: number; gia_arrivata?: boolean;
+        };
         if (!esito?.ok) throw new Error(esito?.errore ?? "Conferma non riuscita");
         // Il carico è fatto: la bozza del DDT da cui nasce ha esaurito il suo scopo e esce
         // dall'elenco «Documenti da confermare» (altrimenti il numero non scenderebbe mai
@@ -760,20 +766,32 @@ export function useAggiornaStatoCaricoDdt() {
             .eq("stato", "da_confermare");
           if (errBozza) console.warn("[email-ai] bozza del DDT non segnata come confermata:", errBozza.message);
         }
-        return { ...input, caricati: esito.caricati?.length ?? 0, daAbbinare: esito.da_abbinare?.length ?? 0 };
+        return {
+          ...input, caricati: esito.caricati?.length ?? 0, daAbbinare: esito.da_abbinare?.length ?? 0,
+          ricezioneId: esito.ricezione_id ?? null, numeroDdt: esito.numero_ddt ?? null,
+          righeCreate: esito.righe_create ?? 0, giaArrivata: !!esito.gia_arrivata,
+        };
       }
       if(access.positive){await setEmailConfirmationStatus("load",input.id,input.stato);return{...input,caricati:0,daAbbinare:0};}
       const patch: Record<string, unknown> = { stato: input.stato };
       const { error } = await sbAny.from("email_ddt_carico").update(patch).eq("id", input.id);
       if (error) throw error;
-      return { ...input, caricati: 0, daAbbinare: 0 };
+      return { ...input, caricati: 0, daAbbinare: 0, ricezioneId: null, numeroDdt: null, righeCreate: 0, giaArrivata: false };
     },
     onSuccess: (input) => {
       if (input.stato === "confermato") {
-        toast.success("Carico confermato", {
-          description: input.daAbbinare > 0
-            ? `${input.caricati} articoli caricati in magazzino, ${input.daAbbinare} righe da sistemare: le trovi in Magazzino, «Righe di bolla da sistemare».`
-            : `${input.caricati} articoli caricati in magazzino.`,
+        const bolla = input.numeroDdt ? `Bolla ${input.numeroDdt}` : "Bolla";
+        const apri = input.ricezioneId
+          ? { label: "Apri la bolla", onClick: () => window.location.assign(`/azienda/ddt/${input.ricezioneId}`) }
+          : undefined;
+        toast.success(`${bolla} registrata`, {
+          description: input.giaArrivata
+            ? "La sua merce era già stata registrata: niente da caricare di nuovo."
+            : input.righeCreate > 0
+              ? `${input.righeCreate === 1 ? "1 riga" : `${input.righeCreate} righe`} da confermare: la merce entra in magazzino quando confermi la consegna dalla bolla.`
+              : "La merce entra in magazzino quando confermi la consegna dalla bolla.",
+          action: apri,
+          duration: 10_000,
         });
       } else {
         toast.success("Carico scartato");
@@ -787,6 +805,7 @@ export function useAggiornaStatoCaricoDdt() {
       void qc.invalidateQueries({ queryKey: ["email-ddt-carichi-da-registrare"] });
       void qc.invalidateQueries({ queryKey: ["warehouse"] });
       void qc.invalidateQueries({ queryKey: ["magazzino-righe-da-abbinare"] });
+      void qc.invalidateQueries({ queryKey: ["ddt-ricezione"] });
     },
     onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });

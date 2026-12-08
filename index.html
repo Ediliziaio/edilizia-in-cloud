@@ -5,9 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- SW Emergency Recovery — must run before Vite module scripts are injected -->
     <script>
+      // Crawler (Googlebot, Bing, ispezione URL di Search Console…): MAI recovery
+      // automatica. Il renderer di Google rimanda o blocca alcune risorse, i
+      // moduli falliscono, e la recovery ricaricava la pagina con
+      // ?__recovery=<timestamp>: Google indicizzava una pagina in ricarica e
+      // scopriva decine di URL duplicati (GSC dic 2026). Un bot non ha cache
+      // o service worker stale da ripulire: la recovery non gli serve mai.
+      // Solo nomi espliciti: un generico "bot" prende anche telefoni veri
+      // (es. "CUBOT X19"), che resterebbero senza recovery.
+      window.__EIC_IS_CRAWLER__ = /googlebot|google-inspectiontool|googleother|storebot-google|adsbot-google|mediapartners-google|bingbot|bingpreview|duckduckbot|yandexbot|baiduspider|applebot|facebookexternalhit|slurp|chrome-lighthouse/i
+        .test(navigator.userAgent || '');
       // Skip SW recovery entirely on Capacitor native — there are no service workers
       if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
         /* native: no-op */
+      } else if (window.__EIC_IS_CRAWLER__) {
+        /* crawler: no-op */
       } else
       (function () {
         function nukeAndReload(reason) {
@@ -722,6 +734,11 @@
           }, 16000);
           return;
         }
+
+        // Crawler: niente watchdog né reload (vedi __EIC_IS_CRAWLER__ in testa).
+        // Il guard resta display:none e __EIC_BOOT_OK__ (definita sopra) lo
+        // rimuove al mount di React.
+        if (window.__EIC_IS_CRAWLER__) return;
 
         var BOOT_RECOVERY_KEY = 'eic_boot_recovery_v1';
         var BLANK_RECOVERY_KEY = 'eic_blank_recovery_v1';

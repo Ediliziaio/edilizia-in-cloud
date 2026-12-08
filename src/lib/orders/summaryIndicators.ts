@@ -17,6 +17,47 @@ export function directMarginSummary(rows: readonly OrderMarginRow[], ids: Readon
   return { revenue, costs, margin, percentage: revenue > 0 ? ((revenue - costs) / revenue) * 100 : null, count, missing };
 }
 
+/**
+ * Margine cantieri A FINE LAVORI (07/12/2026). Il margine sui soli costi registrati premia i
+ * cantieri aperti: ricavo intero, costi a metà (Demo 2: 39% contro 3,2% sulle commesse finite).
+ * Qui una commessa aperta conta con il costo che avrà a fine lavori: il più alto tra il registrato
+ * e il costo previsto delle lavorazioni. Senza un previsto completo resta fuori, e si dice quante.
+ * Una commessa finita conta con i costi veri, se ne ha.
+ */
+export function margineCantieriAFine(
+  rows: readonly OrderMarginRow[],
+  ids: ReadonlySet<string>,
+  previsti: ReadonlyMap<string, { costo: number; parziale: boolean }>,
+  completate: ReadonlySet<string>,
+) {
+  let revenue = 0, costs = 0, count = 0, apertePrevisto = 0, senzaPrevisto = 0, finiteSenzaCosti = 0;
+  const byId = new Map(rows.filter(row => row.id).map(row => [row.id!, row]));
+  for (const id of ids) {
+    const row = byId.get(id);
+    const ricavo = Number(row?.preventivo_totale);
+    if (!row || !Number.isFinite(ricavo) || ricavo <= 0) continue;
+    const registrati = Math.max(0, Number(row.consuntivo) || 0);
+    let costo: number;
+    if (completate.has(id)) {
+      if (registrati <= 0) { finiteSenzaCosti++; continue; }
+      costo = registrati;
+    } else {
+      const previsto = previsti.get(id);
+      if (!previsto || previsto.costo <= 0 || previsto.parziale) { senzaPrevisto++; continue; }
+      costo = Math.max(registrati, previsto.costo);
+      apertePrevisto++;
+    }
+    revenue += ricavo;
+    costs += costo;
+    count++;
+  }
+  return {
+    revenue, costs, count, apertePrevisto, senzaPrevisto, finiteSenzaCosti,
+    margin: count ? revenue - costs : null,
+    percentage: revenue > 0 ? ((revenue - costs) / revenue) * 100 : null,
+  };
+}
+
 /** Debiti registrati: esclude impegni senza fattura e prestazioni ancora da maturare. */
 export function registeredPayables(rows: readonly { stato: string; residuo: number }[]) {
   return rows.reduce((sum, row) => ["scaduto", "da_pagare", "parziale"].includes(row.stato)

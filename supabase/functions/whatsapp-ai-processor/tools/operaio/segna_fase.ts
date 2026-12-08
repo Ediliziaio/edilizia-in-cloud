@@ -68,7 +68,23 @@ export function faseNominata(fasi: Fase[], nome: string): { fase: Fase | null; c
     const nf = normalizza(f.name);
     return nf.includes(n) || (parole.length > 0 && parole.every((p) => nf.includes(p)));
   });
-  return { fase: simili.length === 1 ? simili[0] : null, candidate: simili };
+  if (simili.length > 0) return { fase: simili.length === 1 ? simili[0] : null, candidate: simili };
+  // Singolare/plurale e parole in più (08/12/2026: «rivestimento del bagno» non trovava «Pavimenti e
+  // rivestimenti»). Conta le radici in comune e vince la fase che ne ha di più, se è una sola.
+  const chiave = (t: string) => t.split(" ").filter((p) => p.length >= 4 && !PAROLE_VUOTE.has(p)).map(radice);
+  const cercate = chiave(n);
+  if (cercate.length === 0) return { fase: null, candidate: [] };
+  const punti = fasi.map((f) => ({ f, p: new Set(chiave(normalizza(f.name)).filter((r) => cercate.includes(r))).size }));
+  const migliore = Math.max(...punti.map((x) => x.p));
+  if (migliore === 0) return { fase: null, candidate: [] };
+  const vincenti = punti.filter((x) => x.p === migliore).map((x) => x.f);
+  return { fase: vincenti.length === 1 ? vincenti[0] : null, candidate: vincenti };
+}
+
+const PAROLE_VUOTE = new Set(["della", "delle", "dello", "degli", "nella", "nelle", "sulla", "sulle", "fatto", "fatta", "finito", "finita", "completato", "completata", "lavori", "lavoro"]);
+/** «rivestimento» e «rivestimenti» → «rivestiment». */
+function radice(p: string): string {
+  return p.length >= 5 ? p.replace(/[aeio]$/, "") : p;
 }
 
 export async function segnaFase(ctx: ToolCtx, args: { fase?: string; order_id?: string }): Promise<ToolResult> {

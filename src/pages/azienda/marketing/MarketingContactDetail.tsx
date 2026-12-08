@@ -481,7 +481,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     companyWaInFlight.current = true;
     setWaLocaleSending(true);
     try {
-      const localSession=companyWa.data?.sessions.find(s=>s.state==='connected');
+      // Dalla scheda contatto si scrive col numero commerciale: il numero
+      // operativo è del bot dei cantieri (07/12/2026), resta l'ultima scelta.
+      const collegati=companyWa.data?.sessions.filter(s=>s.state==='connected')??[];
+      const localSession=collegati.find(s=>(s.purpose??'marketing')==='marketing')??collegati.find(s=>s.purpose!=='operativo')??collegati[0];
       const requestKey=`${effectiveCompany?.id}:${id}:${text}`;
       if(companyWaRequest.current?.key!==requestKey) companyWaRequest.current={key:requestKey,id:crypto.randomUUID()};
       const { data, error } = isPlatformContext

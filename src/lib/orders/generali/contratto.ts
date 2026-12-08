@@ -39,6 +39,14 @@ export interface ContrattoGenerale {
   /** Lavori a base del contratto, soggetti a ribasso. Senza, il contratto non dà ancora il valore. */
   importoBase: number | null;
   ribassoPct: number;
+  /**
+   * Moltiplica i prezzi dell'elenco del committente prima del ribasso (0,90 = «dal coefficiente 2,00
+   * all'1,80»). Il database lo applica da sé: `VoceElenco.prezzo` è già al coefficiente.
+   */
+  coefficientePrezzi: number;
+  /** Analisi prezzi delle voci «al costo»: costo × (1 + spese generali) × (1 + utile). */
+  analisiSpeseGeneraliPct: number;
+  analisiUtilePct: number;
   oneriSicurezza: number;
   dataFirma: string | null;
   dataConsegnaLavori: string | null;
@@ -189,6 +197,9 @@ export function leggiContratto(c: unknown): ContrattoGenerale | null {
     riferimento: testo(r.riferimento),
     importoBase: numero(r.importo_base),
     ribassoPct: zero(r.ribasso_pct),
+    coefficientePrezzi: numero(r.coefficiente_prezzi) ?? 1,
+    analisiSpeseGeneraliPct: numero(r.analisi_spese_generali_pct) ?? 15,
+    analisiUtilePct: numero(r.analisi_utile_pct) ?? 10,
     oneriSicurezza: zero(r.oneri_sicurezza),
     dataFirma: testo(r.data_firma),
     dataConsegnaLavori: testo(r.data_consegna_lavori),
@@ -389,10 +400,26 @@ export interface VoceElenco {
   codice: string | null;
   descrizione: string;
   unitaMisura: string;
+  /** Il prezzo al coefficiente del contratto: quello che entra nel SAL (prima del ribasso). */
   prezzo: number;
+  /** Il prezzo come è scritto nell'elenco del committente (null = uguale a `prezzo`). */
+  prezzoOriginale?: number | null;
+  /** Voce «al costo» dell'analisi prezzi: quantità = euro di costo. */
+  analisi?: "materiali" | "attrezzature" | null;
   soggettoRibasso: boolean;
   quantitaContratto: number | null;
   posizione: number;
+}
+
+/** Il prezzo di elenco che il database porta al coefficiente (come fa il trigger su generale_elenco_prezzi). */
+export function prezzoAlCoefficiente(prezzoElenco: number, coefficiente: number): number {
+  return Math.round(prezzoElenco * coefficiente * 10_000) / 10_000;
+}
+
+/** Il prezzo di un euro di costo in analisi prezzi: (1 + spese generali) × (1 + utile), poi il coefficiente. */
+export function prezzoAnalisi(c: Pick<ContrattoGenerale, "analisiSpeseGeneraliPct" | "analisiUtilePct" | "coefficientePrezzi">): number {
+  const base = Math.round((1 + c.analisiSpeseGeneraliPct / 100) * (1 + c.analisiUtilePct / 100) * 10_000) / 10_000;
+  return prezzoAlCoefficiente(base, c.coefficientePrezzi);
 }
 
 /** Il prezzo dopo il ribasso del contratto (se la voce è soggetta). */
@@ -423,6 +450,8 @@ export interface MisuraFiglia {
   quantita: number;
   descrizione: string | null;
   salId: string | null;
+  /** 'rendiconto' = portata dal rendiconto di una località (generale_misure_da_rendiconti). */
+  origine?: "manuale" | "rendiconto";
 }
 
 /** Per ogni voce di un ordine: quantità prevista (computo), eseguita (misure) e a finire. */
@@ -582,6 +611,9 @@ export function contrattoPerDb(c: ContrattoGenerale) {
     riferimento: c.riferimento,
     importo_base: c.importoBase,
     ribasso_pct: c.ribassoPct,
+    coefficiente_prezzi: c.coefficientePrezzi,
+    analisi_spese_generali_pct: c.analisiSpeseGeneraliPct,
+    analisi_utile_pct: c.analisiUtilePct,
     oneri_sicurezza: c.oneriSicurezza,
     data_firma: c.dataFirma,
     data_consegna_lavori: c.dataConsegnaLavori,
@@ -603,6 +635,7 @@ export function contrattoPerDb(c: ContrattoGenerale) {
 
 export const CONTRATTO_VUOTO: ContrattoGenerale = {
   riferimento: null, importoBase: null, ribassoPct: 0, oneriSicurezza: 0,
+  coefficientePrezzi: 1, analisiSpeseGeneraliPct: 15, analisiUtilePct: 10,
   dataFirma: null, dataConsegnaLavori: null, dataFinePrevista: null, dataUltimazione: null,
   penaleGiornaliera: null, penaleMassimaPct: 10,
   anticipazionePct: 0, anticipazioneImporto: null, anticipazioneData: null,
@@ -615,6 +648,9 @@ export function erroriContratto(c: ContrattoGenerale): Partial<Record<keyof Cont
   if (c.importoBase !== null && c.importoBase < 0) e.importoBase = "L'importo non può essere negativo.";
   if (c.ribassoPct < 0 || c.ribassoPct >= 100) e.ribassoPct = "Il ribasso va da 0 a meno di 100%.";
   if (c.oneriSicurezza < 0) e.oneriSicurezza = "Gli oneri non possono essere negativi.";
+  if (!(c.coefficientePrezzi > 0) || c.coefficientePrezzi > 5) e.coefficientePrezzi = "Un moltiplicatore maggiore di 0 e fino a 5 (1 = prezzi di elenco così come sono).";
+  if (c.analisiSpeseGeneraliPct < 0 || c.analisiSpeseGeneraliPct > 100) e.analisiSpeseGeneraliPct = "Una percentuale tra 0 e 100.";
+  if (c.analisiUtilePct < 0 || c.analisiUtilePct > 100) e.analisiUtilePct = "Una percentuale tra 0 e 100.";
   if (c.ritenutaPct < 0 || c.ritenutaPct > 100) e.ritenutaPct = "Una percentuale tra 0 e 100.";
   if (c.anticipazionePct < 0 || c.anticipazionePct > 100) e.anticipazionePct = "Una percentuale tra 0 e 100.";
   if (c.penaleMassimaPct < 0 || c.penaleMassimaPct > 100) e.penaleMassimaPct = "Una percentuale tra 0 e 100.";

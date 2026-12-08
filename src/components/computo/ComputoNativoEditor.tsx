@@ -31,7 +31,7 @@ import type { ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
 const FirmatoSuCartaDialog = lazy(() => import("@/components/marketing/preventivi/FirmatoSuCarta").then(m => ({ default: m.FirmatoSuCartaDialog })));
 import { calcolaDetrazione } from "@/lib/computo/detrazioneComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
-import { analizzaEconomia, eventoPerCommessa, testoQuando, testoTermine } from "@/lib/computo/economiaComputo";
+import { intestazioneDocumentoComputo, opzionaliDelDocumento, pianoDelDocumento, vociDelDocumento } from "@/lib/computo/documentoComputo";
 import ComputoCapitoli from "./ComputoCapitoli";
 import { destinazioneVoceComputo } from "@/lib/computo/destinazioniPdf";
 import ComputoMisure from "./ComputoMisure";
@@ -51,11 +51,10 @@ import { formatEuro } from "@/lib/computo/computoStrutturato";
 import { createPdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import { personalizzazioneDocumento } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import {
-  bozzaVuota, calcolaVoce, datiFiscaliBozza, misuraSenzaCollegamento, numeroEditor, leggiBozzaComputo, salvaBozzaComputo, voceVuota, misuraVuota, vociDaBozza, vociPerAnteprima, ConflittoBozzaComputo,
+  bozzaVuota, calcolaVoce, misuraSenzaCollegamento, numeroEditor, leggiBozzaComputo, salvaBozzaComputo, voceVuota, misuraVuota, vociDaBozza, vociPerAnteprima, ConflittoBozzaComputo,
   type BozzaComputo, type VoceEditor,
   oggettoDopoMisure,
 } from "@/lib/computo/editorNativo";
-import { rigaDatiFiscali } from "@/lib/preventivatore/datiFiscaliCliente";
 import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import { controlliPreventivo } from "@/lib/computo/controlliPreventivo";
@@ -84,45 +83,6 @@ const subscribeDesktop = (notify: () => void) => {
   return () => m.removeEventListener("change", notify);
 };
 
-function vociDelDocumento(bozza: BozzaComputo) {
-  return bozza.voci.filter(v => !bozza.capitoliEsclusiPdf.includes(v.capitolo.trim() || "Opere edili"));
-}
-
-function opzionaliDelDocumento(bozza: BozzaComputo, senzaPrezzi: boolean) {
-  return vociDelDocumento(bozza).filter(v => v.opzionale).map(v => {
-    const c = calcolaVoce(v, senzaPrezzi);
-    return { descrizione: v.descrizione.trim() || "Voce opzionale", unita: v.unita, quantita: c.quantita, prezzo: c.prezzo, importo: c.importo };
-  });
-}
-
-function pianoDelDocumento(bozza: BozzaComputo) {
-  const a = analizzaEconomia(bozza);
-  const rate = a.rate.map(r => r.rata);
-  const quanteAMisura = a.rate.filter(r => r.rata.base === "avanzamento").length;
-  const r0 = bozza.pianoPagamenti.ritenuta;
-  return {
-    pianoErrore: a.errorePiano,
-    ritenutaPdf: a.ritenuta ? { percentuale: a.ritenuta.percentuale, totale: a.ritenuta.totale,
-      svincolo: r0.svincolo === "collaudo" ? "al collaudo" : `${r0.mesi} mesi dopo la fine dei lavori` } : null,
-    pianoPdf: a.rate.map(r => ({
-      descrizione: r.rata.descrizione.trim() || "Rata",
-      quando: testoQuando(r.rata, rate),
-      percentuale: r.percentuale, importo: r.importo, importoConcordato: r.rata.base === "importo",
-      imponibile: r.rata.base === "avanzamento" ? null : r.importoNetto,
-      termine: r.rata.termineGiorni || r.rata.termineFineMese ? testoTermine(r.rata.termineGiorni, r.rata.termineFineMese) : "",
-      aMisura: r.rata.base === "avanzamento",
-      quotaIndicativa: r.rata.base === "avanzamento" && quanteAMisura ? Math.round(a.quotaAMisura / quanteAMisura * 100) / 100 : null,
-    })),
-    // Una rata a misura arriva nella commessa con il suo evento e con la previsione di cassa.
-    rateCommessa: a.rate.map(r => ({
-      descrizione: [r.rata.descrizione.trim() || "Rata", r.rata.evento === "accordo" ? testoQuando(r.rata, rate) : ""].filter(Boolean).join(" — "),
-      percentuale: r.percentuale, importo: r.importo ?? r.stima, aMisura: r.rata.base === "avanzamento",
-      termineGiorni: r.rata.termineGiorni, termineFineMese: r.rata.termineFineMese,
-      ...eventoPerCommessa(r.rata, rate),
-    })),
-    netto: a.netto, totaleCliente: a.totaleCliente,
-  };
-}
 
 function aggiornaVoceManuale(voce: VoceEditor, patch: Partial<VoceEditor>): VoceEditor {
   const prezzoModificato = patch.prezzo !== undefined && numeroEditor(patch.prezzo) !== numeroEditor(voce.prezzo);
@@ -286,7 +246,6 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const [esportando, setEsportando] = useState(false);
   const senzaPrezzi = bozza.formatoPdf === "senza-prezzi" || ((bozza.formatoPdf === "riepilogo" || bozza.mostraPrezziUnitariPdf === false) && bozza.mostraImportiPdf === false);
   const [documentoPronto, setDocumentoPronto] = useState(false);
-  const presentazione = bozza.formatoPdf === "cliente" || !bozza.formatoPdf ? "preventivo" as const : "tecnico" as const;
   const [anteprima, setAnteprima] = useState<Blob | null>(null);
   const [anteprimaParziale, setAnteprimaParziale] = useState(false);
   const renderAnteprima = useCallback(async () => {
@@ -327,14 +286,13 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   // Il documento: senza i capitoli spenti nel passo Documento. Totali, piano e detrazione del PDF stanno su questo.
   const bozzaPdf = useMemo(() => bozza.capitoliEsclusiPdf.length || bozza.voci.some(r => r.opzionale)
     ? { ...bozza, voci: vociDelDocumento(bozza).filter(v => !v.opzionale) } : bozza, [bozza]);
-  const vociOpzionali = useMemo(() => opzionaliDelDocumento(bozza, senzaPrezzi), [bozza, senzaPrezzi]);
   const lordoDocumento = useMemo(() => bozzaPdf.voci.reduce((t, r) => t + (calcolaVoce(r, senzaPrezzi).importo ?? 0), 0), [bozzaPdf, senzaPrezzi]);
   const sicurezzaDocumento = useMemo(() => bozzaPdf.voci.reduce((s, r) => s + (r.sicurezza ? calcolaVoce(r, senzaPrezzi).importo ?? 0 : 0), 0), [bozzaPdf, senzaPrezzi]);
   const sconto = calcolaSconto(lordoDocumento, senzaPrezzi ? undefined : bozza.sconto, sicurezzaDocumento);
   const totaleDocumento = lordoDocumento - sconto.importo;
   const fiscaleDocumento = calcolaIvaComputo(totaleDocumento, bozza);
   const spesaCliente = fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? 0;
-  const { pianoPdf, pianoErrore, ritenutaPdf, rateCommessa } = useMemo(() => pianoDelDocumento(bozzaPdf), [bozzaPdf]);
+  const { pianoErrore, rateCommessa } = useMemo(() => pianoDelDocumento(bozzaPdf), [bozzaPdf]);
   const erroreIva = bozza.formatoPdf !== "senza-prezzi" && bozza.mostraImportiPdf !== false ? fiscaleDocumento.errore : "";
   const daQuantificare = bozza.voci.filter(r => r.daQuantificare).length;
   /** Quello che ferma davvero il documento. Il piano dei pagamenti no: ferma la firma e la commessa. */
@@ -355,31 +313,10 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const percorsoPiano = fonte && rigaDellaVoce && !percorsoMisura
     ? percorsoVariantePlanimetria(fonte, {livello:rigaDellaVoce.livelloId}) : undefined;
   const righeVerificate = useMemo(() => datiPianta ? verificaComputoConPlanimetria(bozza.voci, datiPianta.righe) : undefined, [datiPianta, bozza.voci]);
-  const intestazione = useMemo(() => ({ companyId: idAzienda, titolo: bozza.titolo, committente: bozza.mostraDatiCliente === false ? null : [bozza.committente.trim(), nomeCointestatario(bozza)].filter(Boolean).join(" e "), oggetto: bozza.oggetto,
-    datiFiscaliCommittente: bozza.mostraDatiCliente === false ? null : rigaDatiFiscali(datiFiscaliBozza(bozza)),
-    stato: "Bozza - non ancora inviata", senzaPrezzi, presentazione, azienda, dettagliAzienda, datiAzienda, colore,
-    datiCliente: { codiceFiscale: bozza.clienteCodiceFiscale, partitaIva: bozza.clientePartitaIva, email: bozza.clienteEmail, telefono: bozza.clienteTelefono, indirizzo: bozza.indirizzo, sdi: bozza.clienteSdi },
-    numero: bozza.numero, ivaModalita: bozza.ivaModalita, ivaAliquota: bozza.ivaAliquota, ivaNota: bozza.ivaNota,
-    indirizzoIntervento: bozza.mostraDatiCliente === false ? "" : bozza.indirizzo,
-    nascondiCliente: bozza.mostraDatiCliente === false, condizioni: bozza.mostraCondizioni === false ? "" : bozza.condizioni,
-    // Fino al 29/10/2026 era sempre «editoriale»: scegliere «Computo dettagliato» dava lo stesso documento del preventivo cliente.
-    impaginazione: bozza.formatoPdf === "elenco-prezzi" ? "elenco-prezzi" as const : bozza.formatoPdf === "tecnico" || bozza.formatoPdf === "senza-prezzi" ? "primus" as const : "editoriale" as const,
-    dettaglioMisure: bozza.mostraMisurePdf, accorpaPerLavorazione: !!bozza.fontePlanimetria, dataDocumento: bozza.dataDocumento, revisione: bozza.revisione,
-    tecnico: bozza.tecnico, riferimentoPrezzi: bozza.riferimentoPrezzi,
-    mostraPrezziUnitari: bozza.mostraPrezziUnitariPdf, mostraImporti: bozza.mostraImportiPdf,
-    mostraCodici: bozza.mostraCodiciPdf, mostraFonti: bozza.mostraFontiPdf, soloRiepilogo: bozza.formatoPdf === "riepilogo" || bozza.sezioniPdf.lavorazioni === false,
-    inclusioni: bozza.mostraCondizioni === false ? "" : bozza.inclusioni, esclusioni: bozza.mostraCondizioni === false ? "" : bozza.esclusioni,
-    tempi: bozza.mostraCondizioni === false ? "" : bozza.tempi, pagamenti: bozza.mostraCondizioni === false ? "" : bozza.pagamenti,
-    veste: veste && { ...veste, premessa: bozza.sezioniPdf.premessa === false ? "" : veste.premessa }, sezioni: bozza.sezioniPdf,
-    contrattoOrigine: bozza.contrattoOrigine,
-    cronoprogramma: bozza.mostraCronoprogrammaPdf === false || bozza.sezioniPdf.cronoprogramma === false ? null : bozza.cronoprogramma, sconto: bozza.sconto,
-    ratePagamento: bozza.mostraCondizioni === false || bozza.sezioniPdf.pagamenti === false || pianoErrore ? [] : pianoPdf,
-    ritenutaPagamenti: bozza.mostraCondizioni === false || bozza.sezioniPdf.pagamenti === false || pianoErrore ? null : ritenutaPdf,
-    calcoloDetrazione: bozza.sezioniPdf.detrazione === false || senzaPrezzi ? null : calcolaDetrazione(bozza.detrazione, spesaCliente, fiscaleDocumento.totale != null),
-    condizioniContrattuali: bozza.mostraCondizioni === false || bozza.sezioniPdf.contrattuali === false ? "" : bozza.condizioniContrattuali,
-    firmaCommittente: bozza.committente.trim(), firmaCointestatario: nomeCointestatario(bozza) ?? "",
-    immagineCopertina: idFoto ? fotoCopertina : null, vociOpzionali }),
-  [bozza, senzaPrezzi, presentazione, idAzienda, azienda, dettagliAzienda, datiAzienda, colore, veste, pianoPdf, pianoErrore, ritenutaPdf, spesaCliente, fiscaleDocumento.totale, idFoto, fotoCopertina, vociOpzionali]);
+  // La testata del PDF (07/12/2026): la stessa funzione della stampa lato server (WhatsApp).
+  const intestazione = useMemo(() => intestazioneDocumentoComputo(bozza, {
+    companyId: idAzienda, azienda, dettagliAzienda, datiAzienda, colore, veste, fotoCopertina: idFoto ? fotoCopertina : null,
+  }), [bozza, idAzienda, azienda, dettagliAzienda, datiAzienda, colore, veste, idFoto, fotoCopertina]);
   const intestazionePdf = useCallback(async () => {
     if (!fonte || bozza.piantaOrigine) return intestazione;
     const dati = idAzienda ? await queryClient.fetchQuery(opzioniPlanimetria).catch((): null => null) : null;

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,11 +14,11 @@ const db = supabase as unknown as {
 
 const motiviPrezzo: Record<string, string> = {
   fornitore: "Verifica l’anagrafica del fornitore e i suoi dati fiscali.",
-  xml: "Serve l’XML originale della fattura.",
+  xml: "Senza XML il prezzo si conferma sul DDT.",
   divisa: "La valuta richiede una verifica manuale.",
   sconto_documento: "Verifica come ripartire lo sconto o la maggiorazione della fattura.",
-  riferimento_ddt: "Controlla numero e data del DDT nell’XML.",
-  ddt_mancante: "Il DDT citato va registrato o collegato alla fattura.",
+  riferimento_ddt: "La fattura non dice numero e data del DDT: collegalo a mano.",
+  ddt_mancante: "Il DDT citato non è in casa: collegalo o crealo dalla fattura.",
   ddt_ambiguo: "Controlla quali DDT corrispondono ai riferimenti della fattura.",
   ddt_da_collegare: "Conferma il collegamento al DDT.",
   riferimento_riga: "Indica a quale DDT appartiene la voce della fattura.",
@@ -27,6 +27,7 @@ const motiviPrezzo: Record<string, string> = {
   fattura_concorrente: "Controlla le altre fatture collegate allo stesso DDT.",
   ripartizione_manuale: "Controlla la ripartizione delle quantità già salvata.",
   consegna: "Controlla la consegna confermata e associa il materiale alla commessa.",
+  consegna_da_confermare: "La bolla non è ancora confermata: conferma la consegna sul DDT e il prezzo segue.",
   valorizzazione_precedente: "Controlla il prezzo o la quantità registrati in precedenza.",
   altre_consegne: "Completa i prezzi degli altri DDT per aggiornare il prezzo in commessa.",
   automatico_disattivato: "L’azienda richiede la conferma del confronto prezzi.",
@@ -34,7 +35,11 @@ const motiviPrezzo: Record<string, string> = {
 };
 
 const motiviCollegamento = ["riferimento_ddt", "ddt_mancante", "ddt_da_collegare", "ddt_ambiguo"];
-const verificaConsegna = (motivo?: string) => motivo === "consegna" || motivo === "altre_consegne";
+const verificaConsegna = (motivo?: string) => motivo === "consegna" || motivo === "consegna_da_confermare" || motivo === "altre_consegne";
+// L4b (07/12/2026): i motivi per cui la bolla che la fattura cita non c'è, e si può creare da lei.
+const motiviBollaDaCreare = ["ddt_mancante"];
+
+interface BolleDallaFattura { creati: Array<{ id: string; numero: string; righe: number }>; collegati: Array<{ id: string; numero: string }> }
 
 export interface RiepilogoDdt {
   ddt: Array<{ id: string | null; numero: string; data: string | null; ddt_id: string | null;
@@ -60,6 +65,7 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
 }) {
   const t = useT();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const aspetto = useAspettoOperativo();
   const q = useQuery({
     queryKey: ["fattura-ddt-riepilogo", companyId, fatturaId],
@@ -99,6 +105,40 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
     },
     onError: e => toast.error(t("Costo non diviso"), { description: messaggioSalvataggio(e) }),
   });
+  // La bolla che la fattura cita e che nessuno ha caricato: la crea la fattura, con le sue righe
+  // di merce e i suoi prezzi. La merce entra solo quando si conferma la consegna sulla bolla.
+  const creaBolle = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await db.rpc("fattura_crea_bolle", { p_fattura: fatturaId });
+      if (error) throw error;
+      return data as BolleDallaFattura;
+    },
+    onSuccess: esito => {
+      const creati = esito?.creati ?? [];
+      const collegati = esito?.collegati ?? [];
+      const prima = creati[0] ?? collegati[0];
+      const descrizione = [
+        creati.length > 0 && t("Create: {elenco}.", { elenco: creati.map(c => c.numero).join(", ") }),
+        collegati.length > 0 && t("Già in casa, collegate: {elenco}.", { elenco: collegati.map(c => c.numero).join(", ") }),
+        creati.length > 0 && t("La merce entra quando confermi la consegna sulla bolla."),
+      ].filter(Boolean).join(" ");
+      toast.success(creati.length > 0 ? t("{n} bolle create dalla fattura", { n: creati.length }) : t("Bolle collegate alla fattura"), {
+        description: descrizione,
+        action: prima ? { label: t("Apri DDT"), onClick: () => navigate(percorsoDocumentoGenerale(`/azienda/ddt/${prima.id}`, aspetto?.generaleId)) } : undefined,
+      });
+      void qc.invalidateQueries({ queryKey: ["fattura-ddt-riepilogo", companyId, fatturaId] });
+      void qc.invalidateQueries({ queryKey: ["ddt-ricezione"] });
+      refreshFinancialQueries(qc);
+    },
+    onError: e => toast.error(t("Bolla non creata"), { description: messaggioSalvataggio(e) }),
+  });
+  const bottoneCreaBolle = puoModificare && (
+    <button type="button" className="text-primary underline underline-offset-2 disabled:opacity-50" disabled={creaBolle.isPending}
+      title={t("Crea le bolle che la fattura cita, con le sue righe di merce e i suoi prezzi. La merce entra solo quando confermi la consegna.")}
+      onClick={() => { if (window.confirm(t("Creo dalla fattura le bolle che mancano, con le sue righe di merce e i suoi prezzi. Trasporto, sconti e spese restano fuori. La merce entra solo quando confermi la consegna. Continuare?"))) creaBolle.mutate(); }}>
+      {creaBolle.isPending ? t("Creo le bolle…") : t("Crea la bolla dalla fattura")}
+    </button>
+  );
   const bottoneBolle = (sostituisce: boolean) => puoModificare && (
     <Button variant="link" size="sm" className="h-auto p-0 text-xs" disabled={comeLeBolle.isPending}
       onClick={() => { if (!sostituisce || window.confirm(t("Le quote scelte a mano vengono sostituite da quelle delle bolle. Continuare?"))) comeLeBolle.mutate(); }}>
@@ -145,6 +185,7 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
           <p className="mt-0.5">{nomi(mancantiSenzaAvvisoPrezzi)}.</p>
         </details>
       : <p role="alert" className="text-amber-800 dark:text-amber-300">{t("{n} DDT da collegare: {elenco}.", { n: mancantiSenzaAvvisoPrezzi.length, elenco: nomi(mancantiSenzaAvvisoPrezzi) })}</p>)}
+    {mancantiSenzaAvvisoPrezzi.length > 0 && !(prezzi && motiviBollaDaCreare.includes(prezzi.motivo ?? "")) && !pendenti.length && bottoneCreaBolle}
     {senzaDestinazione.length > 0 && <p role="alert" className="text-amber-800 dark:text-amber-300">{t("{n} DDT senza cantiere o magazzino: {elenco}.", { n: senzaDestinazione.length, elenco: nomi(senzaDestinazione) })}</p>}
     {daVerificare.length > 0 && <p role="alert" className="text-amber-800 dark:text-amber-300">{t("Verifica fornitore e destinazione dei DDT: {elenco}.", { elenco: nomi(daVerificare) })}</p>}
     {destinazioni.length > 0 && <p className="flex flex-wrap gap-x-3 gap-y-1"><span className="text-muted-foreground">{t("Destinazioni DDT:")}</span>{destinazioni.map(d =>
@@ -180,9 +221,12 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
             </Link>}
           </li>)}
         </ul>
-        {puoModificare && onCollegaDdt && pendenti.some(r => motiviCollegamento.includes(r.motivo)) && (
-          <button type="button" className="text-primary underline underline-offset-2" onClick={onCollegaDdt}>{t("Collega DDT")}</button>
-        )}
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {puoModificare && onCollegaDdt && pendenti.some(r => motiviCollegamento.includes(r.motivo)) && (
+            <button type="button" className="text-primary underline underline-offset-2" onClick={onCollegaDdt}>{t("Collega DDT")}</button>
+          )}
+          {pendenti.some(r => motiviBollaDaCreare.includes(r.motivo)) && bottoneCreaBolle}
+        </div>
       </div>
     )}
     {prezzi && pendenti.length === 0 && (prezzi.stato === "da_verificare" || prezzi.stato === "pronta") && (
@@ -197,6 +241,7 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
           {puoModificare && motiviCollegamento.includes(prezzi.motivo ?? "") && onCollegaDdt && (
             <button type="button" className="text-primary underline underline-offset-2" onClick={onCollegaDdt}>{t("Collega DDT")}</button>
           )}
+          {motiviBollaDaCreare.includes(prezzi.motivo ?? "") && bottoneCreaBolle}
           {percorsoPrezzi && prezzi.motivo !== "fornitore" && (
             <Link className="text-primary underline underline-offset-2" to={percorsoPrezzi}>
               {consegnaDaControllare ? t("Apri DDT") : t("Verifica prezzi sul DDT")}

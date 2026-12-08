@@ -55,4 +55,24 @@ describe("Magazzino P0: riepilogo e dettaglio", () => {
     expect(screen.getByText(/Arrivi non verificati/)).toBeTruthy();
     expect(screen.queryByText(/Nessun arrivo/)).toBeNull();
   });
+  it("L8: arrivata non fatturata e bolla/fattura che non tornano, con l'euro e il clic", () => {
+    const click = vi.fn();
+    render(<WarehouseInventoryStats riepilogo={riepilogo} onCardClick={click}
+      controlli={{ nonFatturate: { bolle: 2, valore: 1234.5 }, nonTornano: { righe: 3, euro: 87.4 } }} />);
+    expect(screen.getByText("Arrivata, non fatturata")).toBeTruthy();
+    expect(screen.getByText("2 bolle senza fattura oltre i termini")).toBeTruthy();
+    expect(screen.getByText("3 righe da decidere")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Bolla e fattura non tornano/ }));
+    expect(click).toHaveBeenLastCalledWith("non_tornano");
+    fireEvent.click(screen.getByRole("button", { name: /Arrivata, non fatturata/ }));
+    expect(click).toHaveBeenLastCalledWith("non_fatturate");
+  });
+  it("L8: senza permesso i controlli bolla/fattura non compaiono; a zero rassicurano", () => {
+    const { rerender } = render(<WarehouseInventoryStats riepilogo={riepilogo} controlli={{ nonFatturate: null, nonTornano: null }} />);
+    expect(screen.queryByText("Arrivata, non fatturata")).toBeNull();
+    expect(screen.queryByText("Bolla e fattura non tornano")).toBeNull();
+    rerender(<WarehouseInventoryStats riepilogo={riepilogo} controlli={{ nonFatturate: { bolle: 0, valore: 0 }, nonTornano: { righe: 0, euro: 0 } }} />);
+    expect(screen.getByText("tutto fatturato")).toBeTruthy();
+    expect(screen.getByText("tutto torna")).toBeTruthy();
+  });
 });

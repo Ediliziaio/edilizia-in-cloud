@@ -38,11 +38,30 @@ describe("WhatsApp report persistence is scoped and truthful", () => {
     expect(result.user_message).toContain("lo approva");
     expect(result.user_message).toContain("nessuno scarico");
   });
-  it.each(["inviato", "approvato"])("cannot change a report already %s", async stato => {
+  it.each(["inviato", "approvato"])("cannot rewrite a report already %s", async stato => {
     db.tabelle.campo_rapportini = [{ ...row(), stato }];
     expect(await creaRapportino(ctx, input)).toMatchObject({ ok: false, error: "rapportino_locked" });
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("le ore in più su un rapportino in attesa non si perdono: vanno nella nota per l'ufficio", async () => {
+    db.tabelle.campo_rapportini = [{ ...row(), stato: "inviato" }];
+    const esito = await aggiungiAttivitaRapportino(ctx, { ...input, attivita: ["pulizia corridoio"], ore_in_piu: 2 });
+    expect(esito.ok).toBe(true);
+    expect(db.tabelle.campo_rapportini[0].note).toContain("ore in più dichiarate: 2 h, da registrare dall’ufficio");
+    expect(esito.ok && esito.user_message).toContain("Le 2 ore in più le registra l’ufficio");
+  });
+  it("un rapportino approvato non riceve aggiunte", async () => {
+    db.tabelle.campo_rapportini = [{ ...row(), stato: "approvato" }];
     expect(await aggiungiAttivitaRapportino(ctx, input)).toMatchObject({ ok: false, error: "rapportino_locked" });
     expect(db.scritture).toHaveLength(0);
+  });
+  it("a un rapportino in attesa si aggiunge il materiale, con la nota per l'ufficio (07/12/2026)", async () => {
+    db.tabelle.campo_rapportini = [{ ...row(), stato: "inviato" }];
+    const esito = await aggiungiAttivitaRapportino(ctx, { ...input, materiali_usati: [{ descrizione: "viti", quantita: 2, unita_misura: "scatole" }] });
+    expect(esito.ok).toBe(true);
+    expect(db.tabelle.campo_rapportini[0].stato).toBe("inviato");
+    expect(db.tabelle.campo_rapportini[0].note).toContain("Aggiunto dopo l’invio");
+    expect(db.tabelle.campo_rapportini[0].note).toContain("2 scatole viti");
   });
   it("un rapportino respinto dall'ufficio si corregge e torna all'ufficio, come dall'app", async () => {
     db.tabelle.campo_rapportini = [{ ...row(), stato: "rifiutato", motivo_rifiuto: "Ore da rivedere" }];

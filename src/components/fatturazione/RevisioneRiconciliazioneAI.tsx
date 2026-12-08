@@ -47,12 +47,14 @@ const titoli = {
   scostamento: "Scostamento",
   da_controllare: "Da controllare",
   senza_riferimento: "Da abbinare",
+  non_merce: "Non è merce",
 };
 const colori = {
   coerente: "border-emerald-200 bg-emerald-50 text-emerald-800",
   scostamento: "border-red-200 bg-red-50 text-red-800",
   da_controllare: "border-amber-200 bg-amber-50 text-amber-900",
   senza_riferimento: "border-slate-200 bg-slate-50 text-slate-600",
+  non_merce: "border-slate-200 bg-white text-slate-500",
 };
 const numero = (v: number | null) =>
   v == null ? "—" : v.toLocaleString(intlCampo(), { maximumFractionDigits: 4 });
@@ -90,7 +92,7 @@ function Scelte({
   const daRivedere = Object.values(decisioni).filter(
     (d) => d === "da_rivedere",
   ).length;
-  const problemi = analisi.esiti.filter((e) => e.stato !== "coerente").length;
+  const problemi = analisi.esiti.filter((e) => e.stato !== "coerente" && e.stato !== "non_merce").length;
   const coerenti = analisi.proposta.righe.filter(
     (r, i) =>
       analisi.esiti[i]?.stato === "coerente" &&

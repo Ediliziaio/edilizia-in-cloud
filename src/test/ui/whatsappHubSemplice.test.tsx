@@ -40,6 +40,7 @@ vi.mock("@/pages/azienda/whatsapp/TemplatesPage", () => ({ default: () => <div>p
 vi.mock("@/pages/azienda/whatsapp/NotificheConfigPage", () => ({ default: () => <div>pagina notifiche</div> }));
 vi.mock("@/pages/azienda/whatsapp/BroadcastListPage", () => ({ default: () => <div>pagina invii di massa</div> }));
 vi.mock("@/pages/azienda/whatsapp/OperationalControlPage", () => ({ default: () => <div>pagina regia</div> }));
+vi.mock("@/components/whatsapp/AttivitaAiWhatsApp", () => ({ default: () => <div>pagina attività AI</div> }));
 vi.mock("@/pages/azienda/whatsapp/AutomazioniBotPage", () => ({ default: () => <div>pagina automazioni</div> }));
 
 import { WhatsAppMultiNumeroTab } from "@/components/whatsapp-multi/WhatsAppMultiNumeroTab";
@@ -158,7 +159,7 @@ describe("le schede dell'hub", () => {
   it("«Modelli» e «Invii di massa» al posto di «Template» e «Broadcast»", () => {
     monta(<WhatsAppHubPage />);
     const schede = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(schede).toEqual(["Numeri", "Regia", "Automazioni", "Modelli", "Invii di massa", "Notifiche"]);
+    expect(schede).toEqual(["Numeri", "Regia", "Automazioni", "Attività AI", "Modelli", "Invii di massa", "Notifiche"]);
     expect(screen.queryByRole("tab", { name: /Template|Broadcast/ })).toBeNull();
     // Niente «Tab …» davanti al nome della scheda per il lettore di schermo.
     expect(screen.getByRole("tab", { name: "Modelli" })).toBeTruthy();

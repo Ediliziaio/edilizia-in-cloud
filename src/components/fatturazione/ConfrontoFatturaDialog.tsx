@@ -83,12 +83,14 @@ const titoli = {
   scostamento: "Scostamento",
   da_controllare: "Da controllare",
   senza_riferimento: "Da abbinare",
+  non_merce: "Non è merce",
 };
 const colori = {
   coerente: "border-emerald-200 bg-emerald-50 text-emerald-800",
   scostamento: "border-red-200 bg-red-50 text-red-800",
   da_controllare: "border-amber-200 bg-amber-50 text-amber-900",
   senza_riferimento: "border-slate-200 bg-slate-50 text-slate-600",
+  non_merce: "border-slate-200 bg-white text-slate-500",
 };
 
 function TabellaDocumenti({
@@ -625,7 +627,7 @@ export function ConfrontoFatturaDialog({
         </div>
         <div className="shrink-0 border-b px-4 py-1.5 sm:px-5"><RiepilogoConfronto indicatori={[
           {label:t("Voci coerenti"),valore:esiti.filter(e=>e.stato==="coerente").length,tono:"verde",attivo:filtroRighe==="coerenti",onClick:()=>setFiltroRighe(filtroRighe==="coerenti"?"tutte":"coerenti")},
-          {label:t("Da verificare"),valore:esiti.filter(e=>e.stato!=="coerente").length,tono:"ambra",attivo:filtroRighe==="differenze",onClick:()=>setFiltroRighe(filtroRighe==="differenze"?"tutte":"differenze")},
+          {label:t("Da verificare"),valore:esiti.filter(e=>e.stato!=="coerente"&&e.stato!=="non_merce").length,tono:"ambra",attivo:filtroRighe==="differenze",onClick:()=>setFiltroRighe(filtroRighe==="differenze"?"tutte":"differenze")},
           {label:t("Documenti selezionati"),valore:scelti.size,onClick:()=>setFiltroRighe("tutte")},
         ]}/></div>
         {import.meta.env.DEV && parametri.has("qa_riconciliazione") && (
@@ -812,7 +814,7 @@ export function ConfrontoFatturaDialog({
                           {righe.map((r, i) => (
                             <tr
                               key={`${r.id}-${i}`}
-                              hidden={filtroRighe==="coerenti"&&esiti[i]?.stato!=="coerente"||filtroRighe==="differenze"&&esiti[i]?.stato==="coerente"}
+                              hidden={filtroRighe==="coerenti"&&esiti[i]?.stato!=="coerente"||filtroRighe==="differenze"&&(esiti[i]?.stato==="coerente"||esiti[i]?.stato==="non_merce")}
                               ref={(el) => {
                                 if (el) righeFatturaRef.current.set(i, el);
                                 else righeFatturaRef.current.delete(i);

@@ -48,6 +48,27 @@ async function membriDellUfficio(ctx: ToolCtx, uffici: string[]) {
   });
 }
 
+/**
+ * La persona c'è in azienda ma non in un ufficio (07/12/2026, Demo 2: «Giulia»
+ * esiste, l'unico ufficio è Acquisti con dentro solo il titolare): lo si dice
+ * chiaro, con gli uffici veri tra cui scegliere.
+ */
+async function personaSenzaUfficio(ctx: ToolCtx, persona: string, disponibili: { id: string; nome: string }[]) {
+  const uffici = disponibili.slice(0, 6).map(a => a.nome).join(", ");
+  const scegli = uffici ? ` Posso mandarla a un ufficio: ${uffici}.` : "";
+  const { data } = await ctx.supabase.from("profiles").select("first_name, last_name, is_blocked")
+    .eq("company_id", ctx.company_id).is("deleted_at", null).limit(500);
+  const persone = (data ?? []).filter((p: { first_name?: string | null; last_name?: string | null; is_blocked?: boolean | null }) => {
+    if (p.is_blocked) return false;
+    const intero = nomeUfficio([p.first_name, p.last_name].filter(Boolean).join(" "));
+    return intero === persona || nomeUfficio(p.first_name ?? "") === persona;
+  }).map((p: { first_name?: string | null; last_name?: string | null }) => [p.first_name, p.last_name].filter(Boolean).join(" "));
+  if (persone.length) {
+    return `${persone.slice(0, 3).join(" / ")} non fa parte di nessun ufficio: non posso assegnare l’attività a questa persona.${scegli} Per farlo, aggiungi la persona a un ufficio dall’app (Personale → Uffici).`;
+  }
+  return `Non trovo nessuno con questo nome in azienda.${scegli}`;
+}
+
 function validaCampi(args: Record<string, unknown>) {
   const titolo = typeof args.titolo === "string" ? args.titolo.trim() : "";
   const note = typeof args.note === "string" ? args.note.trim() : "";
@@ -74,11 +95,18 @@ export async function preparaAttivitaUfficio(ctx: ToolCtx, args: Record<string, 
   const corrispondenze = disponibili.filter(a => !nome || nomeUfficio(a.nome) === nome);
   if (persona && corrispondenze.length) {
     const membri = await membriDellUfficio(ctx, corrispondenze.map(a => a.id));
-    const trovati = membri.filter(m => nomeUfficio(m.nome) === persona || m.primoNome === persona);
+    const stessa = (m: { nome: string; primoNome: string }) => nomeUfficio(m.nome) === persona || m.primoNome === persona;
+    let trovati = membri.filter(stessa);
+    // Il modello a volte indovina l'ufficio («Acquisti»): se la persona sta in un
+    // altro ufficio, vale quello (07/12/2026).
+    if (!trovati.length && nome) {
+      trovati = (await membriDellUfficio(ctx, disponibili.map(a => a.id))).filter(stessa);
+    }
     const area = trovati.length === 1 ? disponibili.find(a => a.id === trovati[0].ufficio_id) : undefined;
     if (!area) {
       const opzioni = trovati.slice(0, 5).map(m => `${m.nome} · ${disponibili.find(a => a.id === m.ufficio_id)?.nome}`).join(" / ");
-      throw new Error(opzioni ? `Quale persona? ${opzioni}.` : "Non trovo questa persona negli uffici indicati. Dimmi il nome completo oppure scegli l’ufficio.");
+      if (opzioni) throw new Error(`Quale persona? ${opzioni}.`);
+      throw new Error(await personaSenzaUfficio(ctx, persona, disponibili));
     }
     return { ...campi, ufficio: area.nome as string, ufficio_id: area.id as string,
       responsabile: trovati[0].nome, assegnatario_id: trovati[0].profile_id as string };

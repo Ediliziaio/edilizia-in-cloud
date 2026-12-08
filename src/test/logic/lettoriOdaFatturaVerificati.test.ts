@@ -29,7 +29,10 @@ beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks(); stato.inserimenti = []; stato.cacheCancellate = []; stato.risposte = []; stato.handler = null;
   vi.stubGlobal("crypto", webcrypto);
   vi.stubGlobal("Deno", { serve: (h: typeof stato.handler) => { stato.handler = h; }, env: { get: (): undefined => undefined } });
-  stato.db = { storage: { from: () => ({ download: async () => ({ data: new NodeBlob(["file"], { type: "image/jpeg" }) }), createSignedUrl: async () => ({ data: { signedUrl: "https://file.invalid/preview" } }) }) },
+  stato.db = {
+    // Controllo doppioni senza P.IVA (L0): nessuna fattura uguale già registrata.
+    rpc: async () => ({ data: [] as unknown[], error: null as null }),
+    storage: { from: () => ({ download: async () => ({ data: new NodeBlob(["file"], { type: "image/jpeg" }) }), createSignedUrl: async () => ({ data: { signedUrl: "https://file.invalid/preview" } }) }) },
     from: (table: string) => {
       if (table === "ai_response_cache") {
         const filtri: unknown[] = [];

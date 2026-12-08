@@ -123,6 +123,11 @@ più piccola.
   (`node scripts/bgn-render/build.mjs`, pochi secondi) e committarlo insieme.
   Il 07/10/2026 era fermo al 28/09 e mandava ancora «Firma del contratto» e la
   testata di allora, senza che nessun controllo lo dicesse.
+- Stessa cosa per il **computo metrico** che il bot WhatsApp crea e stampa
+  (`computo-whatsapp`, dal 07/12/2026): usa `supabase/functions/computo-whatsapp/_render.mjs`,
+  costruito da `node scripts/computo-render/build.mjs`. Toccare il documento del computo
+  (`src/lib/computo/esportaComputo.ts`, `preventivoComputoPdf.ts`, `documentoComputo.ts`,
+  `modelloComputo.ts`, `editorNativo.ts`…) vuol dire rigenerarlo e committarlo insieme.
 
 ## Segreti
 
