@@ -877,7 +877,7 @@ export default function PianificaMigrazione() {
                   <input type="checkbox" name="privacy" checked={form.privacy} onChange={handleChange} className="mt-1 accent-eic-orange" />
                   <span className="text-xs text-[#111111]/70 leading-relaxed">
                     Ho letto la <Link to="/privacy-policy/" className="underline font-semibold">Privacy Policy</Link> (art. 13 GDPR) e
-                    autorizzo Domus Group S.r.l. al trattamento dei dati per la valutazione della migrazione (base giuridica: art. 6.1.b GDPR — pre-contrattuale). *
+                    autorizzo Andriciuc Florin Ovidiu al trattamento dei dati per la valutazione della migrazione (base giuridica: art. 6.1.b GDPR — pre-contrattuale). *
                   </span>
                 </label>
                 {errors.privacy && <p className="text-red-500 text-xs">{errors.privacy}</p>}

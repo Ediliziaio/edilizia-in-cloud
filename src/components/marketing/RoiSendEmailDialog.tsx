@@ -8,7 +8,7 @@
  *    e chiama l'edge `send-roi-report` (che passa da sendEmailUnified → allegati
  *    supportati su tutti i provider). Toast successo/errore.
  *
- * Brand EdiliziaInCloud nel corpo; Domus Group resta solo nel footer legale del
+ * Brand EdiliziaInCloud nel corpo; i dati del titolare restano solo nel footer legale del
  * PDF. Nessun claim su localizzazione server (UE/Italia/Europa).
  */
 import { useMemo, useState } from "react";
@@ -121,7 +121,7 @@ function buildEmailHtml(
 </td></tr>
 
 <tr><td style="background:#f4f6fa;padding:16px 32px;text-align:center;">
-  <p style="font-size:11px;color:#94a3b8;margin:0;">Domus Group S.r.l. · P.IVA 13132010961 · info@ediliziaincloud.com</p>
+  <p style="font-size:11px;color:#94a3b8;margin:0;">Andriciuc Florin Ovidiu · P.IVA 02010390439 · info@ediliziaincloud.com</p>
 </td></tr>
 
 </table>
