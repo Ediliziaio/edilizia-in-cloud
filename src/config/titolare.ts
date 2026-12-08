@@ -36,17 +36,17 @@ export const TITOLARE = {
   /** Sede operativa. */
   sedeOperativa: {
     via: "Via 1° Maggio 7F",
-    cap: "[DA COMPILARE: CAP di San Donato Milanese]",
+    cap: "20097",
     comune: "San Donato Milanese",
     provincia: "MI",
   },
   /**
    * L'indirizzo che compare in pubblico (titolare del trattamento, piè di
-   * pagina, dati strutturati). Va scelto: la residenza fiscale è un domicilio
-   * privato, e pubblicarla su un sito indicizzato è una decisione, non un
-   * dettaglio.
+   * pagina, dati strutturati). Scelta dell'08/12/2026: la sede operativa, non
+   * la residenza fiscale di Pioraco, che resta un domicilio privato e compare
+   * solo sulle fatture emesse.
    */
-  indirizzoPubblico: "[DA COMPILARE: quale fra sede fiscale e sede operativa]",
+  indirizzoPubblico: "Via 1° Maggio 7F, 20097 San Donato Milanese (MI)",
 
   pec: "[DA COMPILARE: PEC]",
   email: "[DA COMPILARE: email di contatto pubblica]",
