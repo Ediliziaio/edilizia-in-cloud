@@ -20,8 +20,8 @@ export const squadraCantiereDef: Omit<ToolDef, "handler"> = {
   parameters: {
     type: "object",
     properties: {
-      query: { type: "string", description: "Nome del cliente, del cantiere o codice della commessa" },
-      order_id: { type: "string" },
+      // Niente order_id per il modello: il controllo prima dello strumento rifiuta il codice passato lì.
+      query: { type: "string", description: "Nome del cliente, del cantiere o codice della commessa (es. ORD-2026-037)" },
       giorno: { type: "string", description: "Data AAAA-MM-GG; se manca, oggi" },
     },
     additionalProperties: false,
