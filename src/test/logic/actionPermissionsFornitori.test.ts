@@ -36,7 +36,7 @@ beforeAll(async()=>{
   CREATE FUNCTION public.fornitore_da_fattura() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $f$
   BEGIN INSERT INTO public.suppliers(company_id,name,creato_dalla_fattura_id) VALUES(NEW.company_id,'Da fattura',NEW.id);RETURN NULL;END $f$;
   CREATE TRIGGER fornitore_da_fattura AFTER INSERT ON public.fatture_prova FOR EACH ROW EXECUTE FUNCTION public.fornitore_da_fattura();`);
- await db.exec(readFileSync('supabase/migrations/20290816130000_action_permissions_fornitori.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904130000_action_permissions_fornitori.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

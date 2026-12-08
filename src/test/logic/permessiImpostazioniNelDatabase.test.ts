@@ -287,7 +287,7 @@ describe("5. sedi e catalogo render si modificano col permesso", () => {
     expect(endpoint).toContain("await verifyCompanyAccess(supabase, userId, company_id)");
     expect(endpoint).toContain("supabase.rpc('authorization_service_manage_sede'");
     expect(endpoint).not.toContain(".from('sedi')");
-    const binding=leggi("supabase/migrations/20290809040000_action_permissions_resource_bindings.sql");
+    const binding=leggi("supabase/migrations/20290901040000_action_permissions_resource_bindings.sql");
     expect(binding).toContain("public.has_permission_for_company(_actor,'can_edit_settings',_company)");
     expect(binding).toContain("public.has_permission_for_company(_actor,'can_edit_settings_orders',_company)");
   });

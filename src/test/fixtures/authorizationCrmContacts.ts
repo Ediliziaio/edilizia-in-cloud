@@ -108,10 +108,10 @@ export async function authorizationCrmContactsDatabase(database?: PGlite) {
   // Authorization primitives come after the native factory, just as canonical.
   for (
     const name of [
-      "20290809010000_action_permissions_compatibility",
-      "20290809020000_action_permissions_runtime",
-      "20290809030000_action_permissions_delegation",
-      "20290809040000_action_permissions_resource_bindings",
+      "20290901010000_action_permissions_compatibility",
+      "20290901020000_action_permissions_runtime",
+      "20290901030000_action_permissions_delegation",
+      "20290901040000_action_permissions_resource_bindings",
     ]
   ) await db.exec(migration(name));
   // Test-only catalog registration; candidate migration never activates actions.
@@ -126,11 +126,11 @@ export async function authorizationCrmContactsDatabase(database?: PGlite) {
     );
   }
   await db.exec(`CREATE TABLE private.crm_native_before AS SELECT oid,md5(prosrc)hash,proacl,prosecdef FROM pg_proc WHERE oid IN('private.commercial_module_allowed(uuid,uuid,text,text)'::regprocedure,'private.commercial_decision(uuid,uuid,text,uuid,text)'::regprocedure,'private.commercial_rpc_restricted(uuid,uuid[])'::regprocedure,'private.commercial_storage_source(uuid,text,uuid,text,uuid,integer,text[])'::regprocedure)`);
-  await db.exec(migration("20290816020000_action_permissions_crm_context"));
-  await db.exec(migration("20290816021000_action_permissions_crm_contacts_commands"));
-  await db.exec(migration("20290816022000_action_permissions_crm_contacts_atomic_delete"));
-  await db.exec(migration("20290816023000_action_permissions_crm_contacts_readers"));
-  await db.exec(migration("20290816024000_action_permissions_crm_contacts_import"));
-  await db.exec(migration("20290816025000_action_permissions_crm_contacts_registration"));
+  await db.exec(migration("20290904020000_action_permissions_crm_context"));
+  await db.exec(migration("20290904021000_action_permissions_crm_contacts_commands"));
+  await db.exec(migration("20290904022000_action_permissions_crm_contacts_atomic_delete"));
+  await db.exec(migration("20290904023000_action_permissions_crm_contacts_readers"));
+  await db.exec(migration("20290904024000_action_permissions_crm_contacts_import"));
+  await db.exec(migration("20290904025000_action_permissions_crm_contacts_registration"));
   return db;
 }

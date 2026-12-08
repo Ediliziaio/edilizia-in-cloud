@@ -1,6 +1,6 @@
 # Contratto operativo — assegnazioni e percorsi da completare
 
-La migrazione 20290809050000 è soltanto un primitivo privato, senza grant API, nuove policy o aggiornamenti di dati. Nessuna attività Campo è ancora registrata ready.
+La migrazione 20290901050000 è soltanto un primitivo privato, senza grant API, nuove policy o aggiornamenti di dati. Nessuna attività Campo è ancora registrata ready.
 
 ## Fonti verificate
 

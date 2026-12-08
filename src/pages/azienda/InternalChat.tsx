@@ -1296,7 +1296,7 @@ function InternalChatContenuto({ companyIdOverride, embedded, areaCampo = false 
   const navigate = useNavigate();
   const { role, profile: currentUserProfile, isImpersonating } = useAuth();
   const isCompanyAdmin = role === "company_admin" || role === "super_admin";
-  // Permessi per azione (20290816320000): il database rifiuta comunque; qui il messaggio chiaro.
+  // Permessi per azione (20290904320000): il database rifiuta comunque; qui il messaggio chiaro.
   const permessiChat = usePermissions();
   const azioniChat = chatTeamAuthorization(permessiChat);
   const azioniSilvio = silvioInternoAuthorization(permessiChat);

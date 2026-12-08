@@ -11,7 +11,7 @@
 -- Impatto misurato in produzione (365 giorni): 6 carichi, una persona, ultimo
 -- il 18/06/2026; i 3 fatti senza permesso erano in un'altra azienda.
 --
--- Stesso metodo di 20290816030000: implementazioni raw/rls dal risolutore,
+-- Stesso metodo di 20290904030000: implementazioni raw/rls dal risolutore,
 -- impronta del corpo (produzione = ricostruzione da zero), innesti a punti
 -- unici, proprietario/modo/diritti identici.
 BEGIN;

@@ -4,7 +4,7 @@ export const SICUREZZA_CANTIERE_ACTIONS={read:'can_view_sicurezza_cantiere.1',ca
 type Key=keyof typeof SICUREZZA_CANTIERE_ACTIONS;
 type Decision=(id:string,legacy:boolean)=>AuthorizationResult;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'solaLettura'|'canViewSicurezzaCantiere'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le quattro azioni di Sicurezza Cantiere. Come sul server (20290816091000):
+/** Le quattro azioni di Sicurezza Cantiere. Come sul server (20290904091000):
  * can_view_sicurezza_cantiere è la fonte per leggere e per scrivere, una regola
  * può solo restringere; consultazione negata = nessuna scrittura. */
 export function sicurezzaCantiereAuthorization(p:Source,decide:Decision,pending=false){

@@ -2,7 +2,7 @@
 import json
 import re
 
-FILES = {'20290810181000_action_permissions_email_rpc_dependencies.sql'}
+FILES = {'20290902181000_action_permissions_email_rpc_dependencies.sql'}
 EXPECTED = {
     'email_structured_search': (5, '7d69ab297ebdc5406ba1dd6b0ed53fd9', 'c1753dfec05b053fb836bc7b308103ad'),
     'email_semantic_search': (2, 'f90ad146d9dcbc17d67f0e7baec96f9f', '347a7ab78e73aee05db8ee60efe40a79'),

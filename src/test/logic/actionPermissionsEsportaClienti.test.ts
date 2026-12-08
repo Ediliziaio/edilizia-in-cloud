@@ -34,7 +34,7 @@ beforeAll(async()=>{
    INSERT INTO public.user_audit_log(company_id,actor_id,action,details)
    VALUES(p_company_id,private.authorization_request_actor(),'crm_exported',jsonb_build_object('oggetto',p_oggetto)) RETURNING id INTO _id;RETURN _id;END$f$;
   GRANT EXECUTE ON FUNCTION public.registra_esportazione_crm(uuid,text) TO authenticated;`);
- await db.exec(readFileSync('supabase/migrations/20290816220000_action_permissions_esporta_clienti.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904220000_action_permissions_esporta_clienti.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

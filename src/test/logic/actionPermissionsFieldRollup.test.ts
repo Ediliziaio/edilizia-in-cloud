@@ -171,7 +171,7 @@ beforeAll(async () => {
   await owner();
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290809180000_action_permissions_field_progress_rollup.sql",
+      "supabase/migrations/20290901180000_action_permissions_field_progress_rollup.sql",
       "utf8",
     ),
   );

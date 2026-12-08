@@ -49,7 +49,7 @@ beforeAll(async()=>{
  for(const[t,cols]of Object.entries(tabelle))await db.exec(`CREATE TABLE public.${t}(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,${cols},updated_at timestamptz);
   ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON public.${t} TO authenticated;
   CREATE POLICY nativa ON public.${t} FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id());`);
- await db.exec(readFileSync('supabase/migrations/20290816270000_action_permissions_listino.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904270000_action_permissions_listino.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 const semina=async()=>{await db.exec('RESET ROLE');

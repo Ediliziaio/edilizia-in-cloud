@@ -51,7 +51,7 @@ Stato: in sviluppo, NON pubblicato. Worktree `codex/permessi-completi-20261203`;
 
 - Audit precedente: 120 configurazioni / 250 righe permessi, caso Federica Vulcano, 115 capacità e 3993 confronti editor. Devono essere riletti prima del rilascio, non usati come unica certificazione del nuovo motore.
 - Schema live (sola metadata): 1544 tabelle, 154 viste; 849 tabelle/viste consumate dal codice UI. File di inventario in `/Users/andriciuc/outputs/implementazione-permessi-20261203`.
-- Migrazioni live arrivavano a 20290809001000 all'avvio. Riservate 20290809010000, 20290809020000, 20290809030000; ricontrollare prima di apply.
+- Migrazioni live arrivavano a 20290809001000 all'avvio. Riservate 20290901010000, 20290901020000, 20290901030000; ricontrollare prima di apply.
 - Altre chat hanno confermato assenza di scritture concorrenti ai permessi; account create/delete e commercial_rpc_restricted restano separati.
 - Build Bun iniziale PASS. I typecheck diretti Node con heap 12 GB hanno terminato per memoria. Corretto un test che importava 10 dizionari senza il caricatore `?dizionario` previsto dal progetto; tutti i 10 casi di traduzione passano. Typecheck ufficiale con ratchet/14GB da completare e ricontrollare sui cambi finali.
 - Nessuna migrazione o distribuzione eseguita finora.

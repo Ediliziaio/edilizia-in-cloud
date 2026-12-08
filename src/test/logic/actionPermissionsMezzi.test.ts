@@ -30,7 +30,7 @@ beforeAll(async()=>{
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
  for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_mezzi=true,can_edit_mezzi=true WHERE user_id=$1',[U]);
- await db.exec(readFileSync('supabase/migrations/20290816050000_action_permissions_mezzi.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904050000_action_permissions_mezzi.sql','utf8'));
  // Tabelle e regole native come in produzione (07/12/2026): can_view_mezzi legge, can_edit_mezzi scrive.
  const tabelle:Record<string,string>={mezzi:'nome text,targa text,contatore numeric,stato text,assegnato_hr_profilo_id uuid,assegnato_order_id uuid,su_mezzo_id uuid,deleted_at timestamptz,updated_at timestamptz',
   mezzi_assegnazioni:'mezzo_id uuid,hr_profilo_id uuid',mezzi_allocazioni:'mezzo_id uuid,quantita numeric',mezzi_manutenzioni:'mezzo_id uuid,tipo text,costo numeric',
@@ -45,7 +45,7 @@ beforeAll(async()=>{
   CREATE TRIGGER mezzi_storico AFTER UPDATE ON public.mezzi FOR EACH ROW EXECUTE FUNCTION public.mezzi_storico_assegnazione();
   INSERT INTO public.mezzi(id,company_id,nome,targa,stato) VALUES('${M}','${A}','Furgone','AB123CD','in_servizio'),('${M2}','${B}','Gru','ZZ999ZZ','in_servizio');
   INSERT INTO public.mezzi_manutenzioni(company_id,mezzo_id,tipo) VALUES('${A}','${M}','tagliando');`);
- await db.exec(readFileSync('supabase/migrations/20290816051000_action_permissions_mezzi_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904051000_action_permissions_mezzi_guards.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

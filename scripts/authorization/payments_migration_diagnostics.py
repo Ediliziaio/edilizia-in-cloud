@@ -6,8 +6,8 @@ never SQL bodies, error context, ACL payloads or user data.
 import json
 import re
 
-FILE = '20290814211000_action_permissions_payments_native_commands.sql'
-SOURCE_FILE = '20290814212500_action_permissions_payments_source_commands.sql'
+FILE = '20290903211000_action_permissions_payments_native_commands.sql'
+SOURCE_FILE = '20290903212500_action_permissions_payments_source_commands.sql'
 SOURCE_ROUTINES = ('pagamento_costo_annulla_dedicato', 'registra_pagamenti_costi_autorizzato',
                    'collega_pagamento_sal_fattura', 'bank_conferma_ripartizione', 'annulla_saldo_fattura_ricevuta')
 # The fingerprinted entrypoints of that migration, in its own order.

@@ -30,7 +30,7 @@ beforeAll(async()=>{
   ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT ALL ON public.${t} TO authenticated;
   CREATE POLICY nativa ON public.${t} FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id());
   INSERT INTO public.${t}(company_id) VALUES('${A}');`).join('\n'));
- await db.exec(readFileSync('supabase/migrations/20290816120000_action_permissions_subappaltatori.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904120000_action_permissions_subappaltatori.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

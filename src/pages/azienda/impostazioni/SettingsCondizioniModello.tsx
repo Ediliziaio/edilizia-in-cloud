@@ -47,7 +47,7 @@ export default function SettingsCondizioniModello() {
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
   const nativoGestisce = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canManageCondizioni);
-  // I «nega» (20290816210000): un modello nuovo chiede «creare», uno esistente «modificare».
+  // I «nega» (20290904210000): un modello nuovo chiede «creare», uno esistente «modificare».
   const azioni = useCondizioniAuthorization();
   const archivio = useCondizioniArchivio();
   const nuovo = id === "nuovo";

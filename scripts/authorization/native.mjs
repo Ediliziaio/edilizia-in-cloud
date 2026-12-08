@@ -122,7 +122,7 @@ try {
     readFileSync(
       resolve(
         root,
-        "supabase/migrations/20290810010000_action_permissions_field_atomic_photos.sql",
+        "supabase/migrations/20290902010000_action_permissions_field_atomic_photos.sql",
       ),
       "utf8",
     ),
@@ -131,7 +131,7 @@ try {
     readFileSync(
       resolve(
         root,
-        "supabase/migrations/20290810040000_action_permissions_field_report_progress.sql",
+        "supabase/migrations/20290902040000_action_permissions_field_report_progress.sql",
       ),
       "utf8",
     ),
@@ -140,7 +140,7 @@ try {
     readFileSync(
       resolve(
         root,
-        "supabase/migrations/20290810060000_action_permissions_field_progress_permissions.sql",
+        "supabase/migrations/20290902060000_action_permissions_field_progress_permissions.sql",
       ),
       "utf8",
     ),

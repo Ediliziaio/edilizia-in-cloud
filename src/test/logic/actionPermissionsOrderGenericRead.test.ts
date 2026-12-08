@@ -17,7 +17,7 @@ const scalar = async (sql: string, args: unknown[] = []) => Object.values((await
 const policy = async (rules: Record<string, "allow" | "deny"> = {}) => {
   await q("UPDATE staff_permissions SET action_permissions=$1::jsonb WHERE user_id=$2 AND company_id=$3", [Object.keys(rules).length ? JSON.stringify({ version: 1, actions: Object.fromEntries(Object.entries(rules).map(([id, decision]) => [id, { decision, scope: "company" }])) }) : null, U, A]);
 };
-const applyGate = () => db.exec(readFileSync("supabase/migrations/20290810166500_action_permissions_order_generic_read_gate.sql", "utf8").replace(/^BEGIN;\n/m, "").replace(/\nCOMMIT;\s*$/, ""));
+const applyGate = () => db.exec(readFileSync("supabase/migrations/20290902166500_action_permissions_order_generic_read_gate.sql", "utf8").replace(/^BEGIN;\n/m, "").replace(/\nCOMMIT;\s*$/, ""));
 const run = (check: () => Promise<void>) => async () => { await db.exec("BEGIN");try { await check(); } finally { await db.exec("ROLLBACK"); } };
 beforeAll(async () => {
   if (process.env.EIC_AUTH_ORDER_GENERIC_PG === "1") {
@@ -31,8 +31,8 @@ beforeAll(async () => {
     db = { exec: sql => c.query(sql), query: async <T extends Record<string, unknown>>(sql: string, args?: unknown[]) => await c.query(sql, args) as { rows: T[] }, close: () => c.end() };
   } else db = new PGlite();
   await db.exec(authorizationDatabaseFixture());await db.exec(authorizationLocationsFixture);
-  for (const [version, name] of [["20290809010000", "compatibility"], ["20290809020000", "runtime"], ["20290809030000", "delegation"], ["20290809040000", "resource_bindings"]]) await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
-  const orders = readFileSync("supabase/migrations/20290810120000_action_permissions_orders.sql", "utf8");
+  for (const [version, name] of [["20290901010000", "compatibility"], ["20290901020000", "runtime"], ["20290901030000", "delegation"], ["20290901040000", "resource_bindings"]]) await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
+  const orders = readFileSync("supabase/migrations/20290902120000_action_permissions_orders.sql", "utf8");
   await db.exec("CREATE FUNCTION private.authorization_order_allowed" + orders.split("CREATE FUNCTION private.authorization_order_allowed")[1].split("REVOKE ALL ON FUNCTION private.authorization_order_allowed")[0]);
   await db.exec(`CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT coalesce(nullif(current_setting('request.jwt.claim.role',true),''),'authenticated')$$;
    CREATE FUNCTION public.user_can_access_company(c uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT c=public.get_my_company_id() OR EXISTS(SELECT 1 FROM public.multi_company_access WHERE user_id=auth.uid() AND company_id=c AND status='active' AND(expires_at IS NULL OR expires_at>now()))$$;
@@ -64,7 +64,7 @@ const installGateways = async () => {
   const definition = "create or replace function public.economia_commesse(p_ids uuid[])" + native.split("create or replace function public.economia_commesse(p_ids uuid[])")[1].split("$$;")[0] + "$$;";
   await db.exec(definition);
   await db.exec(definition.replace("public.economia_commesse(p_ids uuid[])", "private.office_order_economics_projection()").replace("b.id = any (p_ids)\n    and ", ""));
-  const readContext = readFileSync("supabase/migrations/20290810125000_action_permissions_order_reads.sql", "utf8");
+  const readContext = readFileSync("supabase/migrations/20290902125000_action_permissions_order_reads.sql", "utf8");
   await db.exec("CREATE FUNCTION public.authorization_orders_read_context()" + readContext.split("CREATE FUNCTION public.authorization_orders_read_context()")[1].split("REVOKE ALL ON FUNCTION public.authorization_orders_read_context()")[0]);
 };
 it("reproduces the native owner-reader bypass and fences only the generic gateways", run(async () => {

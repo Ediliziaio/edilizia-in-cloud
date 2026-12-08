@@ -2,7 +2,7 @@ import type {Permissions} from '@/hooks/usePermissions';
 export const PERSONALIZZAZIONE_ACTIONS={tag:'can_view_settings_customization.1',campi:'can_view_settings_customization.2',form:'can_view_settings_customization.3',sequenze:'can_view_settings_customization.4',calendari:'can_view_settings_customization.5',ai:'can_view_settings_customization.6'}as const;
 type Key=keyof typeof PERSONALIZZAZIONE_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le sei azioni di Personalizzazione (20290816240000): tag, campi, form e sequenze le applica
+/** Le sei azioni di Personalizzazione (20290904240000): tag, campi, form e sequenze le applica
  * anche il server; calendari e AI solo qui. Conta solo il «nega», e ognuna vale da sé. */
 export function personalizzazioneAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[PERSONALIZZAZIONE_ACTIONS[key]]?.decision;

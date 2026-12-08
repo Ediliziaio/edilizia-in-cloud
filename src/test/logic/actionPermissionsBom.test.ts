@@ -37,11 +37,11 @@ beforeAll(async()=>{
  await q('INSERT INTO order_work_phases(id,company_id,order_id,name) VALUES($1,$2,$3,\'Native phase\')',[P,A,O]);
  await q("INSERT INTO order_items(id,order_id,phase_id,name,quantity,unit_price,discount_percent,specifiche) VALUES($1,$2,$3,'Native material',1,100,15,'Original specifications')",[I,O,P]);
  await q("INSERT INTO scomposizioni_voce(id,company_id,nome,origine,attiva,parole_chiave) VALUES($1,$2,'Proposed decomposition','ai',false,ARRAY['sample'])",[S,A]);
- await db.exec(readFileSync('supabase/migrations/20290814250000_action_permissions_bom.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290814251000_action_permissions_bom_commands.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290814252000_action_permissions_bom_reads.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290814253000_action_permissions_bom_native_fences.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290814254000_action_permissions_bom_decomposition_reader.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290903250000_action_permissions_bom.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290903251000_action_permissions_bom_commands.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290903252000_action_permissions_bom_reads.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290903253000_action_permissions_bom_native_fences.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290903254000_action_permissions_bom_decomposition_reader.sql','utf8'));
  await db.exec("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'can_validate_bom.%'");
 },60000);
 afterAll(async()=>{await db?.close();if(control){await control.query('DROP DATABASE IF EXISTS authorization_bom_fixture');await control.end();}});

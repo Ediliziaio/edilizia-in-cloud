@@ -21,10 +21,10 @@ export async function authorizationSmsDatabase(database?: PGlite) {
   await db.exec(authorizationLocationsFixture);
   for (
     const [v, n] of [
-      ["20290809010000", "compatibility"],
-      ["20290809020000", "runtime"],
-      ["20290809030000", "delegation"],
-      ["20290809040000", "resource_bindings"],
+      ["20290901010000", "compatibility"],
+      ["20290901020000", "runtime"],
+      ["20290901030000", "delegation"],
+      ["20290901040000", "resource_bindings"],
     ]
   ) {
     await db.exec(
@@ -88,13 +88,13 @@ export async function authorizationSmsDatabase(database?: PGlite) {
   }
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290814230000_action_permissions_sms_context.sql",
+      "supabase/migrations/20290903230000_action_permissions_sms_context.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290814231000_action_permissions_sms_send.sql",
+      "supabase/migrations/20290903231000_action_permissions_sms_send.sql",
       "utf8",
     ),
   );

@@ -34,7 +34,7 @@ beforeAll(async()=>{
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
  for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_manutenzione=true WHERE user_id=$1',[U]);
- await db.exec(readFileSync('supabase/migrations/20290816080000_action_permissions_manutenzione.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904080000_action_permissions_manutenzione.sql','utf8'));
  // Regole native come in produzione: tutta l'azienda, nessun permesso.
  await db.exec(`CREATE TABLE public.piani_manutenzione(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,titolo text,attivo boolean DEFAULT true,
    frequenza_tipo text,frequenza_giorni int,prossima_scadenza date,tecnico_preferito uuid,ultima_esecuzione date,checklist_attivita jsonb);
@@ -47,7 +47,7 @@ beforeAll(async()=>{
    USING(piano_id IN(SELECT id FROM public.piani_manutenzione)) WITH CHECK(piano_id IN(SELECT id FROM public.piani_manutenzione));
   INSERT INTO public.piani_manutenzione(id,company_id,titolo,frequenza_tipo) VALUES('${P}','${A}','Caldaia','annuale'),('${P2}','${B}','Altro','annuale');
   INSERT INTO public.esecuzioni_manutenzione(piano_id,esito) VALUES('${P}','ok');`);
- await db.exec(readFileSync('supabase/migrations/20290816081000_action_permissions_manutenzione_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904081000_action_permissions_manutenzione_guards.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

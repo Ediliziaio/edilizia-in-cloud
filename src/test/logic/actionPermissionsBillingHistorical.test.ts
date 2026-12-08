@@ -4,7 +4,7 @@ import {authorizationBillingHistoricalBefore,authorizationBillingHistoricalFollo
 import {AUTH_COMPANY_A as A,AUTH_COMPANY_B as B,AUTH_STAFF as U} from "../fixtures/authorizationDatabase";
 let db:LedgerTestDatabase;
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
-const migration=()=>historicalBillingMigration('20290814204000_action_permissions_billing_delete_commands');
+const migration=()=>historicalBillingMigration('20290903204000_action_permissions_billing_delete_commands');
 beforeAll(async()=>{db=await ledgerTestDatabase(authorizationBillingHistoricalBefore(),"groups");},30_000);
 afterAll(async()=>{await db?.close();});
 describe("canonical fiscal history with direct original definers",()=>{

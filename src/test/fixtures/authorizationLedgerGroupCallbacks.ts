@@ -59,5 +59,5 @@ CREATE FUNCTION private.fattura_rpc_implementazioni(rpc regprocedure)RETURNS TAB
  ('public.scollega_riga_ripartita(uuid)','private.commercial_raw_rpc_1129318(uuid)',false),('public.scollega_riga_ripartita(uuid)','private.commercial_rls_rpc_1129318(uuid)',true),
  ('public.bank_scollega_pagamento(uuid)','private.commercial_raw_rpc_1186195(uuid)',false),('public.bank_scollega_pagamento(uuid)','private.commercial_rls_rpc_1186195(uuid)',true))f(original,sig,restricted)
  WHERE rpc=f.original::regprocedure$$;
-`+readFileSync("supabase/migrations/20290810178000_action_permissions_ledger_bank_callbacks.sql","utf8");
+`+readFileSync("supabase/migrations/20290902178000_action_permissions_ledger_bank_callbacks.sql","utf8");
 }

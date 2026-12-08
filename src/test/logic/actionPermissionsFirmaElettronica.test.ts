@@ -26,7 +26,7 @@ beforeAll(async()=>{
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
  for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_firma_elettronica=false WHERE user_id=$1',[U]);
- await db.exec(readFileSync('supabase/migrations/20290816110000_action_permissions_firma_elettronica.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904110000_action_permissions_firma_elettronica.sql','utf8'));
  await db.exec(`CREATE TABLE public.signature_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,status text);
   CREATE TABLE public.fea_audit_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,evento text);
   ALTER TABLE public.signature_requests ENABLE ROW LEVEL SECURITY;ALTER TABLE public.fea_audit_log ENABLE ROW LEVEL SECURITY;
@@ -35,7 +35,7 @@ beforeAll(async()=>{
   CREATE POLICY staff ON public.fea_audit_log FOR SELECT TO authenticated USING(company_id=public.get_my_company_id());
   INSERT INTO public.signature_requests(company_id,status) VALUES('${A}','pending');
   INSERT INTO public.fea_audit_log(company_id,evento) VALUES('${A}','link_inviato');`);
- await db.exec(readFileSync('supabase/migrations/20290816111000_action_permissions_firma_elettronica_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904111000_action_permissions_firma_elettronica_guards.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

@@ -18,7 +18,7 @@ const S = "af250000-0000-4000-a000-000000000006",
 const source =
   "supabase/migrations/20290704200000_avanzamento_del_giorno_anche_le_fasi.sql";
 const migration =
-  "supabase/migrations/20290810020000_action_permissions_native_quantity_command.sql";
+  "supabase/migrations/20290902020000_action_permissions_native_quantity_command.sql";
 function native(file: string, name: string) {
   const text = readFileSync(file, "utf8"),
     start = text.search(
@@ -244,7 +244,7 @@ beforeAll(async () => {
   `);
   await db.exec(
     native(
-      "supabase/migrations/20290809150000_action_permissions_field_raw_reads.sql",
+      "supabase/migrations/20290901150000_action_permissions_field_raw_reads.sql",
       "public.authorization_field_table_overlay",
     ),
   );
@@ -310,7 +310,7 @@ beforeAll(async () => {
   await db.exec("ROLLBACK;RESET ROLE");
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810030000_action_permissions_native_quantity_total.sql",
+      "supabase/migrations/20290902030000_action_permissions_native_quantity_total.sql",
       "utf8",
     ),
   );
@@ -337,7 +337,7 @@ beforeAll(async () => {
   await db.exec("ROLLBACK;RESET ROLE");
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810050000_action_permissions_native_quantity_basis.sql",
+      "supabase/migrations/20290902050000_action_permissions_native_quantity_basis.sql",
       "utf8",
     ),
   );

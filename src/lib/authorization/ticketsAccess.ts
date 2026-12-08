@@ -3,7 +3,7 @@ import type {AuthorizationResult} from '../../../shared/authorization/types';
 export const TICKETS_ACTIONS={read:'can_view_tickets.1',apri:'can_view_tickets.2',modifica:'can_view_tickets.3',assegna:'can_view_tickets.4',chiudi:'can_view_tickets.5'}as const;
 type Decision=(id:string,legacy:boolean)=>AuthorizationResult;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'solaLettura'|'canViewTickets'|'canEditTickets'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le cinque azioni dei Ticket assistenza. Come sul server (20290816061000) una
+/** Le cinque azioni dei Ticket assistenza. Come sul server (20290904061000) una
  * regola può solo restringere: il permesso nativo resta il tetto, «consenti»
  * non apre niente in più; consultazione negata = nessuna scrittura. */
 export function ticketsAuthorization(p:Source,decide:Decision,pending=false){

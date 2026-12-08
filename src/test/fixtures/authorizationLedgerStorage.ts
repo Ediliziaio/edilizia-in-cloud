@@ -11,5 +11,5 @@ GRANT USAGE ON SCHEMA storage TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated;
 CREATE POLICY native_unrelated_bucket ON storage.objects TO authenticated USING(bucket_id='unrelated') WITH CHECK(bucket_id='unrelated');
 ` + native.slice(native.indexOf('drop policy if exists "pna_sel"'))
-    + readFileSync("supabase/migrations/20290810174000_action_permissions_ledger_storage.sql", "utf8");
+    + readFileSync("supabase/migrations/20290902174000_action_permissions_ledger_storage.sql", "utf8");
 }

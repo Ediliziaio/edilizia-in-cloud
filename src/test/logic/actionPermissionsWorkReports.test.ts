@@ -133,15 +133,15 @@ beforeAll(async()=>{
     "INSERT INTO private.authorization_test_field_source(company_id,visible,children_visible) VALUES($1,true,true),($2,true,true)",
     [A, B],
   );
-  await db.exec(readFileSync("supabase/migrations/20290809230000_action_permissions_field_mutation_fence.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810010000_action_permissions_field_atomic_photos.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290901230000_action_permissions_field_mutation_fence.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902010000_action_permissions_field_atomic_photos.sql","utf8"));
   await db.exec(`CREATE SCHEMA storage;CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text,UNIQUE(bucket_id,name));
    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated;
    GRANT USAGE ON SCHEMA storage TO authenticated;
    CREATE POLICY native_storage_tenant ON storage.objects FOR ALL TO authenticated USING(bucket_id IN('campo-rapportini','foto-cantiere') AND split_part(name,'/',1)=public.get_my_company_id()::text) WITH CHECK(bucket_id IN('campo-rapportini','foto-cantiere') AND split_part(name,'/',1)=public.get_my_company_id()::text);`);
   const nativeStorage=readFileSync("supabase/migrations/20290801123800_commercial_storage_access.sql","utf8");
   await db.exec(nativeStorage.match(/CREATE FUNCTION private\.commercial_storage_uuid\([\s\S]*?\$\$;/)![0]);
-  await db.exec(readFileSync("supabase/migrations/20290810169000_action_permissions_field_administration_and_photos.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902169000_action_permissions_field_administration_and_photos.sql","utf8"));
   await q("UPDATE staff_permissions SET must_change_password=false,can_view_orders=false,can_edit_orders=false WHERE user_id=$1",[U]);
   await db.exec(authorizationWorkReportsFixture);
   await db.exec(`ALTER TABLE public.campo_rapportini ADD COLUMN note text,ADD COLUMN meteo text,ADD COLUMN source text,ADD COLUMN whatsapp_message_id uuid;
@@ -152,12 +152,12 @@ beforeAll(async()=>{
    GRANT SELECT,INSERT,UPDATE,DELETE ON public.campo_rapportini_visibili TO authenticated;
    GRANT USAGE ON SCHEMA public,auth TO service_role;`);
   await db.exec(`CREATE FUNCTION private.authorization_orders_lock(uuid,uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$BEGIN PERFORM pg_advisory_xact_lock_shared(hashtextextended('authorization-company:'||$1::text,0));END$$;`);
-  await db.exec(readFileSync("supabase/migrations/20290814219900_action_permissions_work_report_catalog.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290814220000_action_permissions_work_reports.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290814221000_action_permissions_work_reports_surfaces.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290814222000_action_permissions_work_reports_whatsapp.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290903219900_action_permissions_work_report_catalog.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290903220000_action_permissions_work_reports.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290903221000_action_permissions_work_reports_surfaces.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290903222000_action_permissions_work_reports_whatsapp.sql","utf8"));
   await db.exec(authorizationWorkReportOfficeFixture);
-  await db.exec(readFileSync("supabase/migrations/20290814223000_action_permissions_work_reports_office_commands.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290903223000_action_permissions_work_reports_office_commands.sql","utf8"));
   await q("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id=ANY($1)",[actions]);
   await q("INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3)",[SUB,A,O]);
   await q("INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3),($4,$5,$6)",[FOREIGN_PHASE,B,OB,OTHER_ORDER_PHASE,A,O2]);

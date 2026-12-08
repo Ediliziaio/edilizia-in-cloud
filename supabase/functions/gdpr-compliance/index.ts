@@ -67,7 +67,7 @@ Deno.serve(conMetriche("gdpr-compliance", async (req) => {
     if (!profile?.company_id && !isSuperAdmin) return errorResponse("Profilo non trovato", 403);
     const companyId = profile?.company_id || null;
 
-    // I «nega» di Impostazioni → Sicurezza (20290816260000): consultare la propria
+    // I «nega» di Impostazioni → Sicurezza (20290904260000): consultare la propria
     // privacy, gestire i consensi, chiedere l'esportazione personale. Se la funzione
     // non c'è ancora (migrazione non applicata) si prosegue; ogni altro errore ferma.
     const azioneSicurezza = AZIONI_SICUREZZA[action as string];

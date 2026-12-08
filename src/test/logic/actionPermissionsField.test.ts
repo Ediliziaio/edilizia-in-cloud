@@ -124,9 +124,9 @@ beforeAll(async () => {
   await db.exec(authorizationDatabaseFixture());
   await db.exec(authorizationFieldFixture);
   for (const name of [
-    "20290809010000_action_permissions_compatibility.sql",
-    "20290809050000_action_permissions_field_scopes.sql",
-    "20290809090000_action_permissions_field_assignment_batch.sql",
+    "20290901010000_action_permissions_compatibility.sql",
+    "20290901050000_action_permissions_field_scopes.sql",
+    "20290901090000_action_permissions_field_assignment_batch.sql",
   ])
     await db.exec(readFileSync(`supabase/migrations/${name}`, "utf8"));
   await q("UPDATE user_roles SET role='employee' WHERE user_id=$1", [U]);

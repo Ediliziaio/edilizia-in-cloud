@@ -29,7 +29,7 @@ beforeAll(async()=>{
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
  for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_warehouse=true,can_edit_warehouse=true WHERE user_id=$1',[U]);
- await db.exec(readFileSync('supabase/migrations/20290816040000_action_permissions_magazzino.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904040000_action_permissions_magazzino.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

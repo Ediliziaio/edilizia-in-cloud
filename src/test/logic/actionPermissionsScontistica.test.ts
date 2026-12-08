@@ -33,7 +33,7 @@ beforeAll(async()=>{
   +`INSERT INTO public.discount_rules(id,company_id,name,sconto_max_pct) VALUES('${FASCIA}','${A}','Fascia base',5);
   INSERT INTO public.discount_rules(id,company_id,name,salesperson_id,sconto_max_pct) VALUES('${VEND}','${A}','Limite Rossi','${U}',8);
   INSERT INTO public.quote_approvals(id,company_id,sconto_richiesto_pct) VALUES('${APPR}','${A}',12);`);
- await db.exec(readFileSync('supabase/migrations/20290816180000_action_permissions_scontistica.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904180000_action_permissions_scontistica.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

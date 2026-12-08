@@ -36,7 +36,7 @@ beforeAll(async()=>{
   INSERT INTO public.reputation_automation_settings(company_id,enabled) VALUES('${A}',true);
   INSERT INTO public.reputation_public_links(company_id,public_slug) VALUES('${A}','impresa');
   INSERT INTO public.reputation_events(company_id,title) VALUES('${A}','Creata');`);
- await db.exec(readFileSync('supabase/migrations/20290816170000_action_permissions_reputazione.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904170000_action_permissions_reputazione.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

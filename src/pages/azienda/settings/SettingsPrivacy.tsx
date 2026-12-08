@@ -65,7 +65,7 @@ export default function SettingsPrivacy() {
   const t = useT();
   const queryClient = useQueryClient();
   const [deletionReason, setDeletionReason] = useState("");
-  // I «nega» di Sicurezza e privacy (20290816260000): li ricontrolla gdpr-compliance.
+  // I «nega» di Sicurezza e privacy (20290904260000): li ricontrolla gdpr-compliance.
   const sicurezza = useSicurezzaAuthorization();
 
   // Consents

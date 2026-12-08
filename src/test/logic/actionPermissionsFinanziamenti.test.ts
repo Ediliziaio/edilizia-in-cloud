@@ -34,7 +34,7 @@ beforeAll(async()=>{
   INSERT INTO public.eic_tabelle_finanziamento(company_id,finanziaria_id,tan_base) VALUES('${A}','${F}',5);
   INSERT INTO public.eic_tabelle_finanziamento_righe(company_id,tan) VALUES('${A}',5);
   INSERT INTO public.eic_tabelle_noleggio(company_id,contenuto) VALUES('${A}','x');`);
- await db.exec(readFileSync('supabase/migrations/20290816190000_action_permissions_finanziamenti.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904190000_action_permissions_finanziamenti.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 const T=['eic_finanziarie','eic_tabelle_finanziamento','eic_tabelle_finanziamento_righe','eic_tabelle_noleggio'];

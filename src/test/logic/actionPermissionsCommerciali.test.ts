@@ -84,7 +84,7 @@ beforeAll(async()=>{
   const azienda=c.includes('company_id')?'company_id=public.get_my_company_id()':'true';
   await db.exec(`DROP TABLE IF EXISTS public.${t};CREATE TABLE public.${t}(${c});ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON public.${t} TO authenticated;CREATE POLICY nativa ON public.${t} FOR ALL TO authenticated USING(${azienda}) WITH CHECK(${azienda});`);
  }
- for(const f of['20290816290000_action_permissions_portale','20290816320000_action_permissions_chat_silvio_corsi','20290816330000_action_permissions_commerciali'])
+ for(const f of['20290904290000_action_permissions_portale','20290904320000_action_permissions_chat_silvio_corsi','20290904330000_action_permissions_commerciali'])
   await db.exec(readFileSync(`supabase/migrations/${f}.sql`,'utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});

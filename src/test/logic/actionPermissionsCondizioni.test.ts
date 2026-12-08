@@ -40,7 +40,7 @@ beforeAll(async()=>{
   CREATE TRIGGER condizioni_modello_fotografia AFTER INSERT OR UPDATE ON public.condizioni_modelli FOR EACH ROW EXECUTE FUNCTION public.fotografia();
   INSERT INTO public.condizioni_modelli(id,company_id,nome,predefinito) VALUES('${M}','${A}','Base',true),('${M2}','${A}','Altro',false);
   INSERT INTO public.condizioni_clausole(id,company_id,titolo,testo) VALUES('${C}','${A}','Pagamenti','30 gg');`);
- await db.exec(readFileSync('supabase/migrations/20290816210000_action_permissions_condizioni.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904210000_action_permissions_condizioni.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

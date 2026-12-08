@@ -32,7 +32,7 @@ beforeAll(async()=>{
   await db.exec(tab('bundle_prodotti','nome text,attivo boolean DEFAULT true')+tab('bundle_voci','bundle_id uuid,quantita numeric',false)
   +`INSERT INTO public.bundle_prodotti(id,company_id,nome) VALUES('${K}','${A}','Kit bagno'),('${VUOTO}','${A}','Kit vuoto');
   INSERT INTO public.bundle_voci(id,bundle_id,quantita) VALUES('${V}','${K}',1);`);
- await db.exec(readFileSync('supabase/migrations/20290816200000_action_permissions_kit.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904200000_action_permissions_kit.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 // Il salvataggio del kit: le voci nuove, poi via le vecchie, nella stessa richiesta.

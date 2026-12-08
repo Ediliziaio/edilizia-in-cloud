@@ -60,8 +60,8 @@ beforeAll(async()=>{
   DO $d$ DECLARE t text;BEGIN FOREACH t IN ARRAY ARRAY['internal_chat_channels','internal_chat_members','internal_chat_messages','portal_courses','portal_course_modules','portal_course_assets','portal_course_enrollments'] LOOP
    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON public.%I TO authenticated;CREATE POLICY nativa ON public.%I FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id())',t,t,t);
   END LOOP;END $d$;`);
- await db.exec(readFileSync('supabase/migrations/20290816290000_action_permissions_portale.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290816320000_action_permissions_chat_silvio_corsi.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904290000_action_permissions_portale.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904320000_action_permissions_chat_silvio_corsi.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

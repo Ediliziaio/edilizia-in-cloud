@@ -16,7 +16,7 @@ const grant=async(ids=["email_documenti.1","email_documenti.2","email_documenti.
 };
 beforeAll(async()=>{
  db=await authorizationEmailDatabase();
- await db.exec(readFileSync("supabase/migrations/20290810184000_action_permissions_email_personal_grants.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20290902184000_action_permissions_email_personal_grants.sql","utf8"));
  await db.exec("ALTER TYPE public.app_role ADD VALUE 'accountant'");
  await db.exec(` ALTER TABLE public.invoices ADD visible_to uuid,ADD source_denied boolean DEFAULT false;
  ALTER TABLE public.quotes ADD visible_to uuid,ADD source_denied boolean DEFAULT false;
@@ -43,7 +43,7 @@ beforeAll(async()=>{
  CREATE FUNCTION public.user_can_write_accountant_company(uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;`);
  const collection=readFileSync("supabase/migrations/20281019370000_sedicesimo_controllo.sql","utf8").match(/create or replace function public[.]puo_incassare_fatture[\s\S]*?\$function\$;/i)?.[0];
  if(!collection)throw Error("Native collections predicate missing");await db.exec(collection);
- await db.exec(readFileSync("supabase/migrations/20290810185000_action_permissions_email_document_receipts.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20290902185000_action_permissions_email_document_receipts.sql","utf8"));
  for(const[n,kind]of [[1,"prepare"],[2,"send"],[3,"read"]]as const)await query("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],delegable=true,grant_check='private.authorization_email_document_eligible(uuid,uuid,text)'::regprocedure,delegation_check=$2::regprocedure WHERE action_id=$1",[`email_documenti.${n}`,`private.authorization_email_document_${kind}_capacity(uuid,text)`]);
 },30_000);
 afterAll(async()=>{await db?.close();});

@@ -1,4 +1,4 @@
-// Chiusura dei buchi nativi del Magazzino (20290816030000) provata sui corpi
+// Chiusura dei buchi nativi del Magazzino (20290904030000) provata sui corpi
 // esatti: quelli di produzione (fixture catturata il 07/12/2026) e quelli della
 // ricostruzione da zero (20270616100000, coi commenti). Per ogni strada: chi
 // non ha il permesso del magazzino viene fermato con 42501 senza effetti, chi
@@ -11,11 +11,11 @@ import { describe, expect, it } from "vitest";
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const C = id(1), U = id(2), W1 = id(3), W2 = id(4), S1 = id(5), A1 = id(6), O1 = id(7), R1 = id(8), FOREIGN = id(99);
 const md5 = (s: string) => createHash("md5").update(s).digest("hex");
-const migration = readFileSync("supabase/migrations/20290816030000_magazzino_buchi_nativi_chiusi.sql", "utf8");
-const migrationScansioni = readFileSync("supabase/migrations/20290816031000_magazzino_carico_scansioni_chiuso.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20290904030000_magazzino_buchi_nativi_chiusi.sql", "utf8");
+const migrationScansioni = readFileSync("supabase/migrations/20290904031000_magazzino_carico_scansioni_chiuso.sql", "utf8");
 const fixture = readFileSync("src/test/fixtures/magazzino-buchi-native.sql", "utf8");
 const fixtureComandi = readFileSync("src/test/fixtures/magazzino-comandi-native.sql", "utf8");
-const migrationComandi = readFileSync("supabase/migrations/20290816041000_action_permissions_magazzino_commands.sql", "utf8");
+const migrationComandi = readFileSync("supabase/migrations/20290904041000_action_permissions_magazzino_commands.sql", "utf8");
 const comandoDefinition = (name: string) => {
  const match = new RegExp(`CREATE OR REPLACE FUNCTION (?:private|public)\\.${name}\\([\\s\\S]*?\\$function\\$;`).exec(fixtureComandi);
  if (!match) throw Error(`${name} assente dalla fixture dei comandi`);
@@ -309,7 +309,7 @@ it("la fixture di produzione ha ancora le impronte catturate", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Agganci delle azioni (20290816041000). Il motore di decisione qui è ridotto a
+// Agganci delle azioni (20290904041000). Il motore di decisione qui è ridotto a
 // «deny» esplicito (quello vero è provato in actionPermissionsMagazzino.test.ts):
 // la prova riguarda QUALE azione viene chiesta per ogni scrittura.
 const autorizzazioni = `
@@ -451,8 +451,8 @@ it("il segno di un comando non vale oltre la sua transazione, e lo scarico nato 
 }, 60_000);
 
 // ---------------------------------------------------------------------------
-// Letture (20290816042000): regole restrittive e innesto in warehouse_access_v2.
-const migrationLetture = readFileSync("supabase/migrations/20290816042000_action_permissions_magazzino_reads.sql", "utf8");
+// Letture (20290904042000): regole restrittive e innesto in warehouse_access_v2.
+const migrationLetture = readFileSync("supabase/migrations/20290904042000_action_permissions_magazzino_reads.sql", "utf8");
 const accessoProduzione = `CREATE OR REPLACE FUNCTION public.warehouse_access_v2(p_company uuid, p_permission text)
  RETURNS void
  LANGUAGE plpgsql

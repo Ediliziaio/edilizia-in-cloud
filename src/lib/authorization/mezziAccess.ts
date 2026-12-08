@@ -3,7 +3,7 @@ import type {AuthorizationResult} from '../../../shared/authorization/types';
 export const MEZZI_ACTIONS={read:'can_view_mezzi.1',crea:'can_view_mezzi.2',modifica:'can_view_mezzi.3',assegna:'can_view_mezzi.4',manutenzione:'can_view_mezzi.5',archivia:'can_view_mezzi.6'}as const;
 type Decision=(id:string,legacy:boolean)=>AuthorizationResult;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'solaLettura'|'canViewMezzi'|'canEditMezzi'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le sei azioni di Mezzi e attrezzature. Come sul server (20290816051000) una
+/** Le sei azioni di Mezzi e attrezzature. Come sul server (20290904051000) una
  * regola può solo restringere: il permesso nativo resta il tetto, «consenti»
  * non apre niente in più; consultazione negata = nessuna scrittura. */
 export function mezziAuthorization(p:Source,decide:Decision,pending=false){

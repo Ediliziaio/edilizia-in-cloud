@@ -74,7 +74,7 @@ export default function SettingsPeople() {
 
   const isAdmin = permissions.isAdmin;
   const canViewUsers = isAdmin || permissions.canViewUsers;
-  // Sopra il permesso, il «nega» di «Consultare organizzazione» (20290816230000).
+  // Sopra il permesso, il «nega» di «Consultare organizzazione» (20290904230000).
   const persone = usePersoneAuthorization();
   const canViewPeople = (isAdmin || permissions.canViewSettingsPeople) && persone.read;
   const canViewAccessSecurity = canViewUsers || permissions.canViewSettingsSecurity;

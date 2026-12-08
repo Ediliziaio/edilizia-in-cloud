@@ -23,7 +23,7 @@ const grant=async(ids=actions)=>{
 };
 beforeAll(async()=>{
  db=await authorizationEmailDatabase();
- await db.exec(readFileSync("supabase/migrations/20290810184000_action_permissions_email_personal_grants.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20290902184000_action_permissions_email_personal_grants.sql","utf8"));
  for(const id of actions){
   const name=id.replace("email_", "authorization_email_").replace(".","_")+"_capacity";
   await query("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],delegable=true,grant_check='private.authorization_email_personal_eligible(uuid,uuid,text)'::regprocedure,delegation_check=$2::regprocedure WHERE action_id=$1",[id,`private.${name}(uuid,text)`]);

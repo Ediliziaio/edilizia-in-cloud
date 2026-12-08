@@ -2,7 +2,7 @@ import type {Permissions} from '@/hooks/usePermissions';
 export const FIRMA_ACTIONS={read:'can_view_firma_elettronica.1',prepara:'can_view_firma_elettronica.2',invia:'can_view_firma_elettronica.3',esito:'can_view_firma_elettronica.4',annulla:'can_view_firma_elettronica.5'}as const;
 type Key=keyof typeof FIRMA_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le cinque azioni della Firma elettronica. Come sul server (20290816111000):
+/** Le cinque azioni della Firma elettronica. Come sul server (20290904111000):
  * chi manda in firma lo decide il permesso del documento; una regola esplicita
  * può solo togliere. Qui quindi conta solo il «nega» (e la consultazione negata,
  * che toglie tutto). L'ingresso all'area resta can_view_firma_elettronica. */

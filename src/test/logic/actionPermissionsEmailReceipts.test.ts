@@ -12,7 +12,7 @@ const run=(fn:()=>Promise<void>)=>async()=>{await db.exec("RESET ROLE;BEGIN");tr
 const grant=async()=>{await as(ADMIN);const rev=await value("SELECT action_permissions_revision FROM public.staff_permissions WHERE user_id=$1 AND company_id=$2",[U,A]);await query("SELECT public.authorization_save_user($1,$2,$3,'{}',$4::jsonb)",[A,U,rev,JSON.stringify({"email_caselle.6":{decision:"allow",scope:"company"}})]);await as();};
 beforeAll(async()=>{
  db=await authorizationEmailDatabase();
- await db.exec(readFileSync("supabase/migrations/20290810184000_action_permissions_email_personal_grants.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20290902184000_action_permissions_email_personal_grants.sql","utf8"));
  await db.exec(`CREATE FUNCTION public.puo_incassare_fatture(uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
  ALTER TABLE public.documenti_fiscali ENABLE ROW LEVEL SECURITY;GRANT SELECT ON public.documenti_fiscali TO authenticated;
  ALTER TABLE public.documenti_fiscali ADD source_visible boolean DEFAULT true;
@@ -26,8 +26,8 @@ beforeAll(async()=>{
  ('${A}','2026-02-01','owned@example.test','Own delivery receipt','delivered','${O}','{}'),
  ('${A}','2026-02-02','private@example.test','Coworker private delivery','sent','${X}','{}'),
  ('${B}','2026-02-03','foreign@example.test','Foreign tenant delivery','sent','${Y}','{}');`);
- await db.exec(readFileSync("supabase/migrations/20290810185000_action_permissions_email_document_receipts.sql","utf8"));
- await db.exec(readFileSync("supabase/migrations/20290810186000_action_permissions_email_receipt_projection.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20290902185000_action_permissions_email_document_receipts.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20290902186000_action_permissions_email_receipt_projection.sql","utf8"));
  await db.exec("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],delegable=true,grant_check='private.authorization_email_settings_eligible(uuid,uuid,text)'::regprocedure,delegation_check='private.authorization_email_receipt_capacity(uuid,text)'::regprocedure WHERE action_id='email_caselle.6'");
 },30_000);
 afterAll(async()=>{await db?.close();});

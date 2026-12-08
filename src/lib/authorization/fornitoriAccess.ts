@@ -3,7 +3,7 @@ export const FORNITORI_ACTIONS={read:'can_manage_suppliers.1',crea:'can_manage_s
 type Key=keyof typeof FORNITORI_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Le quattro azioni della Gestione Fornitori. Come sul server
- * (20290816130000): le fonti native restano quelle di oggi (Fornitori o
+ * (20290904130000): le fonti native restano quelle di oggi (Fornitori o
  * Commesse), conta solo il «nega»; consultazione negata = niente. */
 export function fornitoriAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[FORNITORI_ACTIONS[key]]?.decision;

@@ -173,7 +173,7 @@ export function FascicoloDocumenti({
   const [cerca, setCerca] = useState("");
   const [contesto, setContesto] = useState("tutti");
   const [storico, setStorico] = useState(false);
-  // Fascicolo: azione «caricare documenti» (20290816091000).
+  // Fascicolo: azione «caricare documenti» (20290904091000).
   const scrive = perms.canViewSicurezzaCantiere && !perms.solaLettura && azioniSicurezza.carica;
   if (!perms.canViewSicurezzaCantiere || !azioniSicurezza.read)
     return (

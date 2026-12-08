@@ -3,7 +3,7 @@ export const CONFIGURAZIONE_FORNITORI_ACTIONS={read:'can_view_settings_suppliers
 type Key=keyof typeof CONFIGURAZIONE_FORNITORI_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Le due azioni di Impostazioni → Fornitori. Come sul server
- * (20290816160000): le fonti native restano quelle di oggi, conta solo il
+ * (20290904160000): le fonti native restano quelle di oggi, conta solo il
  * «nega»; consultazione negata = niente. */
 export function configurazioneFornitoriAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[CONFIGURAZIONE_FORNITORI_ACTIONS[key]]?.decision;

@@ -13,5 +13,5 @@ CREATE OR REPLACE FUNCTION public.commercial_ancestor_access(c uuid,r jsonb,a te
  RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT c=public.get_my_company_id() AND NOT coalesce((r->>'source_denied')::boolean,false)
   AND NOT EXISTS(SELECT 1 FROM public.orders o WHERE o.id=nullif(r->>'order_id','')::uuid AND(o.company_id<>c OR o.source_private))$$;
-` + readFileSync("supabase/migrations/20290810173000_action_permissions_ledger_group_source_guard.sql", "utf8");
+` + readFileSync("supabase/migrations/20290902173000_action_permissions_ledger_group_source_guard.sql", "utf8");
 }

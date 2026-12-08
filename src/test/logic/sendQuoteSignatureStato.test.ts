@@ -68,7 +68,7 @@ async function invia(corpo: Riga = {}) {
 beforeEach(() => {
   condiviso.db = new DbMinimo();
   condiviso.db.rpcs.authorization_email_document_needs_source = () => false;
-  // Firma elettronica: nessuna regola esplicita, decide la funzione (20290816111000).
+  // Firma elettronica: nessuna regola esplicita, decide la funzione (20290904111000).
   condiviso.db.rpcs.authorization_firma_action_check = () => true;
   condiviso.db.rpcs.authorization_email_document_check = (args) => args._kind === "quote"
     && args._actor === "u-1" && ["email_documenti.1","email_documenti.2"].includes(String(args._action))

@@ -1,5 +1,5 @@
 -- Contatti CRM: registrazione delle sei azioni con comandi veri (1,2,3,4,5,7).
--- Le funzioni di idoneità e di delega c'erano (20290816021000) ma nessuna riga
+-- Le funzioni di idoneità e di delega c'erano (20290904021000) ma nessuna riga
 -- del catalogo le usava: un «consenti» non si sarebbe potuto salvare, né
 -- delegare. Qui solo il collegamento; binding_ready resta al rilascio.
 -- La 6 (esportare) ha la sua strada e non è toccata.

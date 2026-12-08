@@ -90,7 +90,7 @@ beforeAll(async () => {
   before = (await metadata()).rows;
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290814232000_action_permissions_sms_conversations.sql",
+      "supabase/migrations/20290903232000_action_permissions_sms_conversations.sql",
       "utf8",
     ),
   );

@@ -10,13 +10,13 @@ SIGNATURES = (
     'public.set_order_trashed(uuid,uuid,boolean,boolean)',
 )
 FILES = frozenset((
-    '20290810121000_action_permissions_order_native_entries.sql',
-    '20290810122000_action_permissions_order_save.sql',
-    '20290810122500_action_permissions_order_status.sql',
+    '20290902121000_action_permissions_order_native_entries.sql',
+    '20290902122000_action_permissions_order_save.sql',
+    '20290902122500_action_permissions_order_status.sql',
 ))
 
-READ_FILE='20290810125000_action_permissions_order_reads.sql'
-ECONOMIC_FILE='20290810166500_action_permissions_order_generic_read_gate.sql'
+READ_FILE='20290902125000_action_permissions_order_reads.sql'
+ECONOMIC_FILE='20290902166500_action_permissions_order_generic_read_gate.sql'
 
 def order_economic_catalog_query():
     return r"""\pset format unaligned

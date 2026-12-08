@@ -1,6 +1,6 @@
 -- Sicurezza Cantiere: quattro azioni finite (consultare documenti, caricare
 -- documenti, gestire scadenze, gestire POS/PSC/DUVRI). Base del dominio:
--- idoneità, contesto e decisione. Gli agganci sono in 20290816091000.
+-- idoneità, contesto e decisione. Gli agganci sono in 20290904091000.
 --
 -- Fonte nativa: can_view_sicurezza_cantiere, per consultare e per scrivere
 -- (non ha un gemello «modifica»; le regole native aggiungono solo il blocco

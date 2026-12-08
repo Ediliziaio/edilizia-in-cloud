@@ -59,7 +59,7 @@ beforeAll(async()=>{
     SELECT m->>'id',p_company_id,v_id,m->>'title' FROM jsonb_array_elements(coalesce(p_course->'modules','[]'))m;
   END $f$;
   GRANT EXECUTE ON FUNCTION public.upsert_portal_course(uuid,jsonb) TO authenticated;`);
- await db.exec(readFileSync('supabase/migrations/20290816290000_action_permissions_portale.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904290000_action_permissions_portale.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

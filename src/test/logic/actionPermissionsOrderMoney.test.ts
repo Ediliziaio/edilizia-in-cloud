@@ -34,10 +34,10 @@ beforeAll(async () => {
     db = { exec: sql => c.query(sql), query: async <T extends Record<string, unknown>>(sql: string, args?: unknown[]) => await c.query(sql, args) as { rows: T[] }, close: () => c.end() };
   } else db = new PGlite();
   await db.exec(authorizationDatabaseFixture());await db.exec(authorizationLocationsFixture);
-  for (const [version, name] of [["20290809010000", "compatibility"], ["20290809020000", "runtime"], ["20290809030000", "delegation"], ["20290809040000", "resource_bindings"]]) await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
-  const orders = readFileSync("supabase/migrations/20290810120000_action_permissions_orders.sql", "utf8");
+  for (const [version, name] of [["20290901010000", "compatibility"], ["20290901020000", "runtime"], ["20290901030000", "delegation"], ["20290901040000", "resource_bindings"]]) await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
+  const orders = readFileSync("supabase/migrations/20290902120000_action_permissions_orders.sql", "utf8");
   await db.exec("CREATE FUNCTION private.authorization_order_allowed" + orders.split("CREATE FUNCTION private.authorization_order_allowed")[1].split("REVOKE ALL ON FUNCTION private.authorization_order_allowed")[0]);
-  const reads = readFileSync("supabase/migrations/20290810125000_action_permissions_order_reads.sql", "utf8");
+  const reads = readFileSync("supabase/migrations/20290902125000_action_permissions_order_reads.sql", "utf8");
   await db.exec(reads.slice(reads.indexOf("CREATE FUNCTION public.authorization_orders_read_context()"), reads.indexOf("-- Owner readers also")));
   await db.exec(reads.slice(reads.indexOf("CREATE FUNCTION private.authorization_orders_read_grant("), reads.indexOf("DO $native$")));
   await db.exec(`CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT coalesce(nullif(current_setting('request.jwt.claim.role',true),''),'authenticated')$$;
@@ -51,7 +51,7 @@ beforeAll(async () => {
   await db.exec(`CREATE FUNCTION private.office_visible_order(p_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.orders o WHERE o.id=p_id AND o.company_id=public.get_my_company_id() AND (NOT coalesce((SELECT s.only_assigned FROM public.staff_permissions s WHERE s.user_id=auth.uid() AND s.company_id=o.company_id),false) OR o.assigned_to=auth.uid())) AND (public.has_permission_for_company(auth.uid(),'can_view_orders',public.get_my_company_id()) OR private.authorization_orders_read_grant(public.get_my_company_id()))$$`);
   await db.exec(orderRead.order_rights);
   await db.exec("CREATE VIEW private.ordine_valori_protetti AS " + orderRead.protected_view);
-  await db.exec(readFileSync("supabase/migrations/20290810167000_action_permissions_order_money_projection.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902167000_action_permissions_order_money_projection.sql", "utf8"));
   expect(await scalar("SELECT count(*)::int FROM private.authorization_actions WHERE action_id=ANY($1) AND binding_ready", [ids])).toBe(0);
   await q("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id=ANY($1)", [[...ids, "can_view_orders.1"]]);
   await q("UPDATE staff_permissions SET must_change_password=false,can_view_order_amounts=false,can_view_costs=false,can_view_margins=false WHERE user_id=$1", [U]);
@@ -143,7 +143,7 @@ it.each([ids[0], ids[2]])("uses the native phase/line value readers under only %
   const native = readFileSync("supabase/migrations/20290327110000_fasi_voci_importi_protetti.sql", "utf8");
   await db.exec("create or replace function private.diritti_economici_azienda" + native.split("create or replace function private.diritti_economici_azienda")[1].split("create or replace function private.voce_costo_manodopera")[0]);
   await q("INSERT INTO order_work_phases VALUES($1,$2,1300)", [O, A]);await q("INSERT INTO order_work_phase_voci VALUES($1,$2,50)", [O, A]);
-  const migration = readFileSync("supabase/migrations/20290810168000_action_permissions_order_money_readers.sql", "utf8");
+  const migration = readFileSync("supabase/migrations/20290902168000_action_permissions_order_money_readers.sql", "utf8");
   await db.exec("DO $phase_values$" + migration.split("DO $phase_values$")[1].split("END $phase_values$;")[0] + "END $phase_values$;");
   await policy({ [action]: "allow" });
   expect(await scalar("SELECT private.voce_importo($1)", [O])).toBe(action === ids[0] ? "50" : null);
@@ -157,7 +157,7 @@ it("keeps native financial sums and limits a positive totals grant to assigned r
   const history = JSON.parse(readFileSync("src/test/fixtures/authorization-order-financial-read-native.json", "utf8")) as { routines: { source: string }[] };
   const source = history.routines.find(r => r.source.includes("FUNCTION private.commercial_raw_rpc_"))!.source;
   await db.exec(source.replace(/FUNCTION private\.commercial_raw_rpc_\d+\(/, "FUNCTION public.commesse_importi_finanziari("));
-  const migration = readFileSync("supabase/migrations/20290810168000_action_permissions_order_money_readers.sql", "utf8");
+  const migration = readFileSync("supabase/migrations/20290902168000_action_permissions_order_money_readers.sql", "utf8");
   await db.exec("DO $financial$" + migration.split("DO $financial$")[1].split("END $financial$;")[0] + "END $financial$;");
   await q("UPDATE orders SET order_type='cliente' WHERE id=$1", [O]);
   await q("INSERT INTO unita_immobiliari VALUES($1,$2,$1)", [O, A]);
@@ -178,7 +178,7 @@ const installItemProjection = async () => {
    GRANT USAGE ON SCHEMA private TO authenticated;GRANT SELECT ON public.orders,public.order_items,public.order_items_senza_prezzi TO authenticated;`);
   await q("INSERT INTO public.order_items VALUES($1,$1,'Real stored item',2,125,10,40)", [O]);
   await q("INSERT INTO public.order_items VALUES('ff720000-0000-4000-8000-000000000001',$1,'Restricted source',1,9999,0,500)", [O]);
-  const migration = readFileSync("supabase/migrations/20290810168000_action_permissions_order_money_readers.sql", "utf8");
+  const migration = readFileSync("supabase/migrations/20290902168000_action_permissions_order_money_readers.sql", "utf8");
   await db.exec(migration.split("DO $item_projection$")[0].replace(/^BEGIN;\n/m, ""));
   await db.exec("DO $item_projection$" + migration.split("DO $item_projection$")[1].split("END $item_projection$;")[0] + "END $item_projection$;");
   await db.exec("CREATE POLICY authorization_order_item_prices" + migration.split("CREATE POLICY authorization_order_item_prices")[1].split("CREATE FUNCTION private.authorization_order_items_bootstrap")[0]);

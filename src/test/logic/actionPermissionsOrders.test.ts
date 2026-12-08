@@ -169,11 +169,11 @@ beforeAll(async () => {
  UPDATE public.orders SET status='forged' WHERE id='${O}';RETURN NEW;END $$;
  CREATE TRIGGER attack AFTER INSERT ON nested_attack FOR EACH ROW EXECUTE FUNCTION public.nested_order_attack();`);
   for (const [version, name] of [
-    ["20290809010000", "compatibility"],
-    ["20290809020000", "runtime"],
-    ["20290809030000", "delegation"],
-    ["20290809040000", "resource_bindings"],
-    ["20290810120000", "orders"],
+    ["20290901010000", "compatibility"],
+    ["20290901020000", "runtime"],
+    ["20290901030000", "delegation"],
+    ["20290901040000", "resource_bindings"],
+    ["20290902120000", "orders"],
   ])
     await db.exec(
       readFileSync(
@@ -219,7 +219,7 @@ beforeAll(async () => {
   }
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+      "supabase/migrations/20290902121000_action_permissions_order_native_entries.sql",
       "utf8",
     ),
   );
@@ -238,13 +238,13 @@ beforeAll(async () => {
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810122000_action_permissions_order_save.sql",
+      "supabase/migrations/20290902122000_action_permissions_order_save.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810122500_action_permissions_order_status.sql",
+      "supabase/migrations/20290902122500_action_permissions_order_status.sql",
       "utf8",
     ),
   );
@@ -259,7 +259,7 @@ beforeAll(async () => {
  `);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810123000_action_permissions_order_create.sql",
+      "supabase/migrations/20290902123000_action_permissions_order_create.sql",
       "utf8",
     ),
   );
@@ -285,7 +285,7 @@ beforeAll(async () => {
  `);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810124000_action_permissions_order_trash.sql",
+      "supabase/migrations/20290902124000_action_permissions_order_trash.sql",
       "utf8",
     ),
   );
@@ -383,7 +383,7 @@ beforeAll(async () => {
   ).rows;
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810125000_action_permissions_order_reads.sql",
+      "supabase/migrations/20290902125000_action_permissions_order_reads.sql",
       "utf8",
     ),
   );
@@ -396,13 +396,13 @@ beforeAll(async () => {
   ).toEqual(projectionBefore);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810126000_action_permissions_order_creation_receipt.sql",
+      "supabase/migrations/20290902126000_action_permissions_order_creation_receipt.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810127000_action_permissions_order_references.sql",
+      "supabase/migrations/20290902127000_action_permissions_order_references.sql",
       "utf8",
     ),
   );
@@ -433,7 +433,7 @@ beforeAll(async () => {
   `);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810128000_action_permissions_order_quote_conversion.sql",
+      "supabase/migrations/20290902128000_action_permissions_order_quote_conversion.sql",
       "utf8",
     ),
   );
@@ -446,25 +446,25 @@ beforeAll(async () => {
   `);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810129000_action_permissions_order_initial_links.sql",
+      "supabase/migrations/20290902129000_action_permissions_order_initial_links.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810129500_action_permissions_order_inherited_fastpath.sql",
+      "supabase/migrations/20290902129500_action_permissions_order_inherited_fastpath.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810130000_action_permissions_order_closure.sql",
+      "supabase/migrations/20290902130000_action_permissions_order_closure.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810131000_action_permissions_order_quote_source.sql",
+      "supabase/migrations/20290902131000_action_permissions_order_quote_source.sql",
       "utf8",
     ),
   );
@@ -485,11 +485,11 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20290410300000_order_riferimenti_pa.sql", "utf8").split("-- Accessi: come le fasi della commessa.")[0]);
   await db.exec(readFileSync("supabase/migrations/20290410300300_order_riferimenti_pa_ufficio_stessa_azienda.sql", "utf8"));
   await db.exec(readFileSync("src/test/fixtures/authorization-order-initial-phases-native.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810160000_action_permissions_order_initial_setup.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810161000_action_permissions_order_quote_schedule.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810162000_action_permissions_order_consultation_dependency.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810163000_action_permissions_order_delegation_capacity.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810164000_action_permissions_order_explicit_consultation_denial.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902160000_action_permissions_order_initial_setup.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902161000_action_permissions_order_quote_schedule.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902162000_action_permissions_order_consultation_dependency.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902163000_action_permissions_order_delegation_capacity.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902164000_action_permissions_order_explicit_consultation_denial.sql", "utf8"));
   const protectedColumns = new Set(
     (
       await q(
@@ -558,7 +558,7 @@ describe("order writes: native inheritance and per-operation fences", () => {
     await activateHeader({ "can_view_orders.3": "allow" });
     await rejected("SELECT public.authorization_order_save($1,$2,0,'{}',NULL,NULL,NULL,$3::jsonb)", [A, O, '{"salesperson_id":"ff390000-0000-4000-8000-000000000001","commission_type":"fixed","commission_value":17.45}']);
     await db.exec("RESET ROLE");
-    await db.exec(readFileSync("supabase/migrations/20290810166700_action_permissions_order_commission_callback.sql", "utf8").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+    await db.exec(readFileSync("supabase/migrations/20290902166700_action_permissions_order_commission_callback.sql", "utf8").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
     await actor();
     await saveHeader({ total_amount: 430000 });
     expect(await value("SELECT commission_amount FROM public.order_salespeople WHERE order_id=$1", [O])).toBe("8600.00");
@@ -963,8 +963,8 @@ describe("five native order dispatchers", () => {
         "DROP FUNCTION public.authorization_order_status_context(uuid,uuid),public.authorization_order_status(uuid,uuid,uuid,integer)",
       );
       for (const migration of [
-        "20290810121000_action_permissions_order_native_entries.sql",
-        "20290810122500_action_permissions_order_status.sql",
+        "20290902121000_action_permissions_order_native_entries.sql",
+        "20290902122500_action_permissions_order_status.sql",
       ]) {
         await db.exec(
           readFileSync("supabase/migrations/" + migration, "utf8")
@@ -1026,7 +1026,7 @@ describe("five native order dispatchers", () => {
       );
       await db.exec("SET LOCAL standard_conforming_strings=off");
       const migration = readFileSync(
-        "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+        "supabase/migrations/20290902121000_action_permissions_order_native_entries.sql",
         "utf8",
       )
         .replace(/^BEGIN;$/m, "")
@@ -1045,7 +1045,7 @@ describe("five native order dispatchers", () => {
     run(async () => {
       await db.exec("RESET ROLE");
       const migration = readFileSync(
-        "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+        "supabase/migrations/20290902121000_action_permissions_order_native_entries.sql",
         "utf8",
       )
         .replace(/^BEGIN;$/m, "")
@@ -1100,7 +1100,7 @@ describe("five native order dispatchers", () => {
       }
       await db.exec(
         readFileSync(
-          "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+          "supabase/migrations/20290902121000_action_permissions_order_native_entries.sql",
           "utf8",
         )
           .replace(/^BEGIN;$/m, "")
@@ -1193,7 +1193,7 @@ describe("five native order dispatchers", () => {
       );
       // The migration owns its transaction, so test its guarded DO body inside the test savepoint.
       const migration = readFileSync(
-        "supabase/migrations/20290810121000_action_permissions_order_native_entries.sql",
+        "supabase/migrations/20290902121000_action_permissions_order_native_entries.sql",
         "utf8",
       )
         .replace(/^BEGIN;$/m, "")

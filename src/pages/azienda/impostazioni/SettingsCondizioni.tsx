@@ -75,7 +75,7 @@ export default function SettingsCondizioni() {
   const t = useT();
   const permessi = usePermissions();
   const nativoGestisce = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canManageCondizioni);
-  // Sopra il permesso, i «nega» delle condizioni (20290816210000): creare, modificare, archiviare.
+  // Sopra il permesso, i «nega» delle condizioni (20290904210000): creare, modificare, archiviare.
   const azioni = useCondizioniAuthorization();
   const puoCreare = nativoGestisce && azioni.crea;
   const puoCambiare = nativoGestisce && azioni.modifica;

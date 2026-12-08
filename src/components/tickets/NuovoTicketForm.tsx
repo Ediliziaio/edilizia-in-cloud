@@ -92,7 +92,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
 
   const rawTipo = initial?.tipo ?? "supporto";
   const [tipo, setTipo] = useState<string>(["intervento", "emergenza", "supporto"].includes(rawTipo) ? rawTipo : "supporto");
-  // Creare un ticket è «aprire»; se è un intervento serve anche «programmare» (20290816071000).
+  // Creare un ticket è «aprire»; se è un intervento serve anche «programmare» (20290904071000).
   const azioniTicket = useTicketsAuthorization();
   const azioniIntervento = useInterventiAuthorization();
   const [indirizzoIntervento, setIndirizzoIntervento] = useState("");

@@ -1,6 +1,6 @@
 -- Configurazione fornitori (Impostazioni → Fornitori): due azioni,
 -- consultare e modificare. La pagina scrive gli stessi fornitori della
--- Gestione Fornitori (20290816130000), quindi il «nega» si aggiunge alla
+-- Gestione Fornitori (20290904130000), quindi il «nega» si aggiunge alla
 -- stessa guardia di public.suppliers:
 --   .2 modificare negata  → nessuna scrittura sui fornitori (crea, modifica, archivia)
 --   .1 consultare negata  → la pagina sparisce e, come .2, niente scritture

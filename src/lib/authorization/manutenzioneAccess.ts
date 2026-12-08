@@ -4,7 +4,7 @@ export const MANUTENZIONE_ACTIONS={read:'can_view_manutenzione.1',crea:'can_view
 type Decision=(id:string,legacy:boolean)=>AuthorizationResult;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'solaLettura'|'canViewManutenzione'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Le cinque azioni della Manutenzione programmata. Come sul server
- * (20290816081000): can_view_manutenzione è la fonte per leggere e per scrivere,
+ * (20290904081000): can_view_manutenzione è la fonte per leggere e per scrivere,
  * una regola può solo restringere; consultazione negata = nessuna scrittura. */
 export function manutenzioneAuthorization(p:Source,decide:Decision,pending=false){
  const rule=(key:keyof typeof MANUTENZIONE_ACTIONS)=>p.actionPolicy?.actions[MANUTENZIONE_ACTIONS[key]]?.decision;

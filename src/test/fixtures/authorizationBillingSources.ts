@@ -27,6 +27,6 @@ CREATE FUNCTION private.fattura_rpc_implementazioni(rpc regprocedure)RETURNS TAB
  UNION ALL SELECT f.sig::regprocedure,f.restricted FROM(VALUES
  ('private.commercial_raw_rpc_1377789(uuid,uuid,jsonb)',false),('private.commercial_rls_rpc_1377789(uuid,uuid,jsonb)',true))f(sig,restricted)
  WHERE rpc='public.documento_fattura_da_ddt(uuid,uuid,jsonb)'::regprocedure$$;
-`+readFileSync("supabase/migrations/20290814205000_action_permissions_billing_source_constructors.sql","utf8")
- +readFileSync("supabase/migrations/20290814205500_action_permissions_billing_conversion_command.sql","utf8");
+`+readFileSync("supabase/migrations/20290903205000_action_permissions_billing_source_constructors.sql","utf8")
+ +readFileSync("supabase/migrations/20290903205500_action_permissions_billing_conversion_command.sql","utf8");
 }

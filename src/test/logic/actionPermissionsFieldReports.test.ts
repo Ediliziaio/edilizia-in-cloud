@@ -103,13 +103,13 @@ beforeAll(async () => {
     );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810040000_action_permissions_field_report_progress.sql",
+      "supabase/migrations/20290902040000_action_permissions_field_report_progress.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810060000_action_permissions_field_progress_permissions.sql",
+      "supabase/migrations/20290902060000_action_permissions_field_progress_permissions.sql",
       "utf8",
     ),
   );

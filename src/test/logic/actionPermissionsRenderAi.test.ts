@@ -36,7 +36,7 @@ beforeAll(async()=>{
   CREATE POLICY nativa ON public.${t} FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id());`);
  await db.exec(`CREATE FUNCTION public.salva_render_definer(_c uuid) RETURNS int LANGUAGE sql SECURITY DEFINER SET search_path='' AS $f$
   UPDATE public.render_gallery SET titolo='d' WHERE company_id=_c RETURNING 1 $f$;GRANT EXECUTE ON FUNCTION public.salva_render_definer(uuid) TO authenticated;`);
- await db.exec(readFileSync('supabase/migrations/20290816280000_action_permissions_render_ai.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904280000_action_permissions_render_ai.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

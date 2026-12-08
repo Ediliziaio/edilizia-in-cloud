@@ -1,7 +1,7 @@
 -- Documenti mensili dei subappaltatori: cinque azioni finite (consultare il
 -- fascicolo mensile, caricare, verificare, sostituire, consultare lo stato
 -- degli adempimenti). Base del dominio: idoneità, contesto e decisione. Gli
--- agganci sono in 20290816101000.
+-- agganci sono in 20290904101000.
 --
 -- Fonte nativa: can_view_subappaltatori_amministrazione, per consultare e per
 -- scrivere (le regole native aggiungono solo il blocco della sola lettura).

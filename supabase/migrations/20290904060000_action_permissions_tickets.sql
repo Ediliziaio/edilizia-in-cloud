@@ -1,7 +1,7 @@
 -- Ticket assistenza: cinque azioni finite (consultare, aprire, modificare,
--- assegnare, chiudere). Base del dominio, come 20290816050000 per i mezzi:
+-- assegnare, chiudere). Base del dominio, come 20290904050000 per i mezzi:
 -- idoneità, contesto e decisione. Nessun aggancio è attivo qui: scritture e
--- letture si legano in 20290816061000.
+-- letture si legano in 20290904061000.
 --
 -- I controlli nativi restano identici e restano il tetto: can_view_tickets e
 -- can_edit_tickets nelle regole per riga, e le strade dei clienti esterni

@@ -1,5 +1,5 @@
 -- Corpi letti in produzione il 07/12/2026 (pg_get_functiondef), prima della
--- chiusura 20290816030000. Le copie rls di trasferimento e rettifica hanno lo
+-- chiusura 20290904030000. Le copie rls di trasferimento e rettifica hanno lo
 -- stesso corpo della raw; la rls del rientro differisce in due righe, che il
 -- test ricostruisce e controlla con l'impronta.
 CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_161401(p_company_id uuid, p_from_warehouse_id uuid, p_to_warehouse_id uuid, p_transfer_date date DEFAULT CURRENT_DATE, p_notes text DEFAULT NULL::text, p_items jsonb DEFAULT '[]'::jsonb)

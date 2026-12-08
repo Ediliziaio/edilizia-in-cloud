@@ -46,7 +46,7 @@ beforeAll(async()=>{
   CREATE FUNCTION public.ricevi_da_ddt() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $f$
   BEGIN UPDATE public.purchase_order_items SET quantity_received=10 WHERE id=NEW.riga;UPDATE public.purchase_orders SET status='ricevuto';RETURN NULL;END $f$;
   CREATE TRIGGER ricevi_da_ddt AFTER INSERT ON public.ddt_prova FOR EACH ROW EXECUTE FUNCTION public.ricevi_da_ddt();`);
- await db.exec(readFileSync('supabase/migrations/20290816150000_action_permissions_ufficio_acquisti.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904150000_action_permissions_ufficio_acquisti.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

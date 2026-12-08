@@ -193,12 +193,12 @@ beforeAll(async () => {
    GRANT SELECT ON company_qr_codes TO anon;
    INSERT INTO company_qr_codes(id,company_id,name,destination_url,public_token,created_by) VALUES('${QR}','${A}','QR attuale','https://example.test/old','first-qr-token-123456','${AUTH_ADMIN}'),('${FOREIGN}','${B}','QR esterno','https://example.test/other','other-qr-token-12345','${AUTH_OTHER_ADMIN}');`);
   for (const [prefix, name] of [
-    ["20290809010000", "compatibility"],
-    ["20290809020000", "runtime"],
-    ["20290809030000", "delegation"],
-    ["20290809040000", "resource_bindings"],
+    ["20290901010000", "compatibility"],
+    ["20290901020000", "runtime"],
+    ["20290901030000", "delegation"],
+    ["20290901040000", "resource_bindings"],
     ["20290810075000", "PUBLIC_QR_COMPATIBILITY"],
-    ["20290810080000", "qr_settings"],
+    ["20290902080000", "qr_settings"],
   ])
     await db.exec(
       readFileSync(

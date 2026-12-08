@@ -54,7 +54,7 @@ beforeAll(async()=>{
   END $f$;
   REVOKE ALL ON FUNCTION public.manodopera_salva_operaio(uuid,uuid,jsonb) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.manodopera_salva_operaio(uuid,uuid,jsonb) TO authenticated;`);
- await db.exec(readFileSync('supabase/migrations/20290816310000_action_permissions_operai_dipendenti.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904310000_action_permissions_operai_dipendenti.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

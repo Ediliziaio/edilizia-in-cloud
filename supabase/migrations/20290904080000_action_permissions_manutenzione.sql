@@ -1,6 +1,6 @@
 -- Manutenzione programmata: cinque azioni finite (consultare piani, creare,
 -- modificare, programmare, archiviare). Base del dominio: idoneità, contesto e
--- decisione. Gli agganci a scritture e letture sono in 20290816081000.
+-- decisione. Gli agganci a scritture e letture sono in 20290904081000.
 --
 -- Fonte nativa: can_view_manutenzione, per consultare e per scrivere (non ha
 -- un gemello «modifica»). Oggi nessuna regola per riga la controlla: le

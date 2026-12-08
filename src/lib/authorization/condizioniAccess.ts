@@ -2,7 +2,7 @@ import type {Permissions} from '@/hooks/usePermissions';
 export const CONDIZIONI_ACTIONS={read:'can_view_condizioni.1',crea:'can_view_condizioni.2',modifica:'can_view_condizioni.3',archivia:'can_view_condizioni.4',riscrivi:'can_riscrivere_condizioni.1'}as const;
 type Key=keyof typeof CONDIZIONI_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le azioni delle condizioni contrattuali (20290816210000), più «riscrivere sul documento». Conta solo il «nega»; la consultazione negata toglie tutto. */
+/** Le azioni delle condizioni contrattuali (20290904210000), più «riscrivere sul documento». Conta solo il «nega»; la consultazione negata toglie tutto. */
 export function condizioniAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[CONDIZIONI_ACTIONS[key]]?.decision;
  const ok=(key:Key)=>{

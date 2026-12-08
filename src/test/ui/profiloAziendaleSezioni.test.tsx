@@ -20,7 +20,7 @@ const stato = vi.hoisted(() => ({
     notes: "nota della piattaforma", logo_url: null as string | null, customer_portal_enabled: false,
   } as Record<string, unknown>,
   aggiornamenti: [] as Record<string, unknown>[],
-  // I «nega» del Profilo azienda (20290816250000): di base nessuno.
+  // I «nega» del Profilo azienda (20290904250000): di base nessuno.
   profilo: { read: true, anagrafica: true, branding: true, fiscali: true, portale: true, hasOverride: false, loading: false },
   successo: vi.fn(),
   errore: vi.fn(),

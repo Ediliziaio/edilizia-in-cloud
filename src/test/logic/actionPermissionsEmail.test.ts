@@ -59,10 +59,10 @@ beforeAll(async () => {
   await db.exec(authorizationDatabaseFixture());
   await db.exec(authorizationLocationsFixture);
   for (const [v, n] of [
-    ["20290809010000", "compatibility"],
-    ["20290809020000", "runtime"],
-    ["20290809030000", "delegation"],
-    ["20290809040000", "resource_bindings"],
+    ["20290901010000", "compatibility"],
+    ["20290901020000", "runtime"],
+    ["20290901030000", "delegation"],
+    ["20290901040000", "resource_bindings"],
   ])
     await db.exec(
       readFileSync(
@@ -223,20 +223,20 @@ beforeAll(async () => {
   }
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810150000_action_permissions_email_context.sql",
+      "supabase/migrations/20290902150000_action_permissions_email_context.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810151000_action_permissions_email_rpc_fences.sql",
+      "supabase/migrations/20290902151000_action_permissions_email_rpc_fences.sql",
       "utf8",
     ),
   );
   await db.exec(mailbox.definition);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290810153000_action_permissions_personal_mailboxes.sql",
+      "supabase/migrations/20290902153000_action_permissions_personal_mailboxes.sql",
       "utf8",
     ),
   );
@@ -260,9 +260,9 @@ beforeAll(async () => {
     GRANT SELECT,INSERT,UPDATE,DELETE ON public.email_attachments,public.email_inbox_labels TO authenticated;
     CREATE POLICY native_attachment ON public.email_attachments FOR ALL TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());
     CREATE POLICY native_label ON public.email_inbox_labels FOR ALL TO authenticated USING(true) WITH CHECK(true);`);
-  await db.exec(readFileSync("supabase/migrations/20290810180000_action_permissions_email_boundaries.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290810182000_action_permissions_email_settings_commands.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902180000_action_permissions_email_boundaries.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902181000_action_permissions_email_rpc_dependencies.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290902182000_action_permissions_email_settings_commands.sql", "utf8"));
   await db.exec(`CREATE TABLE private.email_snapshot_probe(n integer);
    ALTER FUNCTION private.authorization_build_snapshot(uuid,uuid) RENAME TO email_snapshot_original;
    CREATE FUNCTION private.authorization_build_snapshot(_user uuid,_company uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN INSERT INTO private.email_snapshot_probe VALUES(1);RETURN private.email_snapshot_original(_user,_company);END$$;
@@ -310,7 +310,7 @@ describe("personal email permission overlays", () => {
         captures.push({oid:clone.oid as number,acl:clone.acl,definer:clone.definer});
       }
     }
-    const source=readFileSync("supabase/migrations/20290810181000_action_permissions_email_rpc_dependencies.sql","utf8");
+    const source=readFileSync("supabase/migrations/20290902181000_action_permissions_email_rpc_dependencies.sql","utf8");
     await db.exec(source.match(/DO \$native\$[\s\S]+?END \$native\$;/)![0]);
     for(const clone of captures) {
       const {rows:[after]}=await query("SELECT proacl::text acl,prosecdef definer FROM pg_proc WHERE oid=$1",[clone.oid]);

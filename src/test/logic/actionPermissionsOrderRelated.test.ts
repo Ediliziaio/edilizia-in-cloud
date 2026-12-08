@@ -45,8 +45,8 @@ beforeAll(async () => {
     db = { exec: sql => c.query(sql), query: async <T extends Record<string, unknown>>(sql: string, args?: unknown[]) => await c.query(sql, args) as { rows: T[] }, close: () => c.end() };
   } else db = new PGlite();
   await db.exec(authorizationDatabaseFixture());await db.exec(authorizationLocationsFixture);
-  for (const [version, name] of [["20290809010000", "compatibility"], ["20290809020000", "runtime"], ["20290809030000", "delegation"], ["20290809040000", "resource_bindings"]]) await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
-  const orders = readFileSync("supabase/migrations/20290810120000_action_permissions_orders.sql", "utf8");
+  for (const [version, name] of [["20290901010000", "compatibility"], ["20290901020000", "runtime"], ["20290901030000", "delegation"], ["20290901040000", "resource_bindings"]]) await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
+  const orders = readFileSync("supabase/migrations/20290902120000_action_permissions_orders.sql", "utf8");
   await db.exec("CREATE FUNCTION private.authorization_order_allowed" + orders.split("CREATE FUNCTION private.authorization_order_allowed")[1].split("REVOKE ALL ON FUNCTION private.authorization_order_allowed")[0]);
   await db.exec(`
    ALTER TABLE public.orders ADD COLUMN total_amount numeric DEFAULT 1000;
@@ -77,7 +77,7 @@ beforeAll(async () => {
    GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_${oid}(uuid),private.commercial_rls_rpc_${oid}(uuid) TO authenticated`);
   const workflow = readFileSync("supabase/migrations/20290701090000_lavoro_extra_accettato_senza_documento.sql", "utf8");
   await db.exec("CREATE OR REPLACE FUNCTION public.variation_workflow_commit" + workflow.split("CREATE OR REPLACE FUNCTION public.variation_workflow_commit")[1]);
-  for (const file of ["20290810165000_action_permissions_order_payment_status.sql", "20290810166000_action_permissions_variation_approvals.sql", "20290810166900_action_permissions_order_related_delegation_contract.sql"]) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
+  for (const file of ["20290902165000_action_permissions_order_payment_status.sql", "20290902166000_action_permissions_variation_approvals.sql", "20290902166900_action_permissions_order_related_delegation_contract.sql"]) await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   expect(await scalar("SELECT count(*)::int FROM private.authorization_actions WHERE action_id=ANY($1) AND binding_ready", [[status, evidence, approval]])).toBe(0);
   await q("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id=ANY($1)", [[status, evidence, approval, "can_view_orders.1"]]);
   await q("UPDATE staff_permissions SET must_change_password=false,can_approve_variations=true,can_view_order_amounts=false,can_view_order_payment_status=false WHERE user_id=$1", [U]);
@@ -167,7 +167,7 @@ it("reproduces the actual signed-copy parent mismatch and recognizes only native
   await proposal();await policy({ [approval]: "allow", [evidence]: "allow" });await as("service_role");
   await reject("SELECT public.variation_workflow_commit('evidence',$1,$2,$3,0,$4)", [U, O, V, JSON.stringify(copy)], "42501");
   await db.exec("RESET ROLE");expect(await scalar("SELECT count(*)::int FROM order_variation_evidence")).toBe(0);
-  await db.exec(readFileSync("supabase/migrations/20290810166800_action_permissions_variation_storage_parent.sql", "utf8").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+  await db.exec(readFileSync("supabase/migrations/20290902166800_action_permissions_variation_storage_parent.sql", "utf8").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
   const classify = (path: string, bucket = "order-variation-documents") => scalar("SELECT private.commercial_storage_path_sources($1,$2)", [bucket, path]);
   const expected = [{ source_type: "ordini_variazione", source_id: V, company_id: A }];
   // Neither document nor evidence metadata exists for these new upload ids.
@@ -244,6 +244,6 @@ it("keeps the canonical guard dispatcher unchanged and refuses an incomplete nat
   const oid = await scalar("SELECT 'public.commessa_stato_incassi(uuid)'::regprocedure::oid");
   expect(await scalar("SELECT prosrc FROM pg_proc WHERE oid='public.commessa_stato_incassi(uuid)'::regprocedure")).toBe(`BEGIN RETURN public.commercial_guard_rpc_${oid}(p_order_id);END`);
   await db.exec(`DROP FUNCTION private.commercial_rls_rpc_${oid}(uuid)`);
-  const migration = readFileSync("supabase/migrations/20290810165000_action_permissions_order_payment_status.sql", "utf8");
+  const migration = readFileSync("supabase/migrations/20290902165000_action_permissions_order_payment_status.sql", "utf8");
   await expect(db.exec("DO $native$" + migration.split("DO $native$")[1].split("END $native$;")[0] + "END $native$;")).rejects.toMatchObject({ message: "Rami dello stato incassi commessa incompleti." });
 }));

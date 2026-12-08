@@ -2,7 +2,7 @@
 import json
 import re
 
-FILES = {'20290810170000_action_permissions_ledger_split_commands.sql'}
+FILES = {'20290902170000_action_permissions_ledger_split_commands.sql'}
 SIGNATURES = (
     'private.prima_nota_divisa_autorizza(uuid,uuid)',
     'private.prima_nota_divisa_scrivi(uuid,jsonb,jsonb)',

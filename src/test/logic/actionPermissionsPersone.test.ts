@@ -35,7 +35,7 @@ beforeAll(async()=>{
   +`INSERT INTO public.teams(id,company_id,name) VALUES('${T}','${A}','Vendite');
   INSERT INTO public.team_members(company_id,team_id,user_id) VALUES('${A}','${T}','${U}');
   INSERT INTO public.user_notification_preferences(company_id,user_id) VALUES('${A}','${U}'),('${A}','${AUTH_ADMIN}');`);
- await db.exec(readFileSync('supabase/migrations/20290816230000_action_permissions_persone.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904230000_action_permissions_persone.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

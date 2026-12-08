@@ -20,7 +20,7 @@
 -- a authorization_silvio_interno_negata; .1 negata ferma tutto e chiude il
 -- pannello nell'interfaccia.
 --
--- Creazione corsi: il builder salva sulle tabelle del Portale (20290816290000),
+-- Creazione corsi: il builder salva sulle tabelle del Portale (20290904290000),
 -- il cui controllo ora guarda anche creazione_corsi .1 creare, .2 modificare,
 -- .3 pubblicare. Le azioni valgono da sé, senza cascata.
 BEGIN;

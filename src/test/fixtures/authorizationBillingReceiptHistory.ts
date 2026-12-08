@@ -3,7 +3,7 @@ import {billingHistoryFunction} from "./authorizationBillingCanonicalNative";
 import {authorizationBillingStorageFixture} from "./authorizationBillingStorage";
 import native from "./authorization-billing-receipt-readers-native.json";
 import policies from "./authorization-billing-receipt-policies-native.json";
-export const billingReceiptMigration=()=>readFileSync("supabase/migrations/20290814211800_action_permissions_billing_receipt_history.sql","utf8");
+export const billingReceiptMigration=()=>readFileSync("supabase/migrations/20290903211800_action_permissions_billing_receipt_history.sql","utf8");
 /** Both original reader bodies and policies are pinned. The canonical chain
  * supplies real commercial/bank primitives; this local fixture varies them. */
 export function authorizationBillingReceiptHistoryBefore(canonical=false){

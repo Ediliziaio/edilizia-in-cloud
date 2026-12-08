@@ -39,7 +39,7 @@ beforeAll(async()=>{
   CREATE FUNCTION public.articolo_da_movimento() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $f$
   BEGIN INSERT INTO public.warehouse_stock(company_id,product_name) VALUES(NEW.company_id,NEW.nome);RETURN NULL;END $f$;
   CREATE TRIGGER articolo_da_movimento AFTER INSERT ON public.movimenti_prova FOR EACH ROW EXECUTE FUNCTION public.articolo_da_movimento();`);
- await db.exec(readFileSync('supabase/migrations/20290816140000_action_permissions_articoli_magazzino.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904140000_action_permissions_articoli_magazzino.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

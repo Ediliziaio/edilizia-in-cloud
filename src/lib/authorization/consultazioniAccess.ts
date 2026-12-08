@@ -1,5 +1,5 @@
 import type {Permissions} from '@/hooks/usePermissions';
-/** Cruscotti e consultazioni (20290816300000): il dominio del catalogo dietro ogni permesso
+/** Cruscotti e consultazioni (20290904300000): il dominio del catalogo dietro ogni permesso
  * nativo di sola lettura. Un «nega» su .1 spegne il permesso: rotte, menu e riquadri insieme. */
 export const CONSULTAZIONI={
  canViewDashboard:'can_view_dashboard',canViewMarketingDashboard:'can_view_marketing_dashboard',
@@ -7,11 +7,11 @@ export const CONSULTAZIONI={
  canViewCallcenterDashboard:'can_view_callcenter_dashboard',canViewUsers:'can_view_users',
  canViewAllTeamCalendar:'can_view_all_team_calendar',canViewMargins:'can_view_margins',
  canViewBankBalances:'can_view_bank_balances',
- // 20290816310000: rubrica operai e schede dei dipendenti
+ // 20290904310000: rubrica operai e schede dei dipendenti
  canViewOperai:'can_view_operai',canViewEmployees:'can_view_employees',
- // 20290816330000: attività della squadra
+ // 20290904330000: attività della squadra
  canViewTeamTasks:'can_view_team_tasks',
- // 20290816330000: domini commerciali, la consultazione (.1)
+ // 20290904330000: domini commerciali, la consultazione (.1)
  canViewSopralluoghi:'can_view_sopralluoghi',canViewCalendar:'can_view_calendar',
  canViewMarketingAppointments:'can_view_marketing_appointments',canViewAutomazioni:'can_view_automazioni',
  canViewMarketingAiAgent:'can_view_marketing_ai_agent',
