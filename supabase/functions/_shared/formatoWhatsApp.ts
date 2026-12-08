@@ -47,6 +47,11 @@ export function formatoWhatsApp(testo: string): string {
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1: $2")
     // Asterischi doppi rimasti spaiati.
     .replace(/\*\*/g, "")
+    // Link in grassetto/corsivo (08/12/2026): su alcuni telefoni l'asterisco
+    // finale entra nel link e la pagina non si apre. Il link resta nudo:
+    // «*https://…*» → «https://…», «*Apri qui: https://…*» → «*Apri qui:* https://…».
+    .replace(/([*_~])(https?:\/\/[^\s*~]+?)\1(?=[\s.,;:!?)]|$)/gm, "$2")
+    .replace(/\*([^*\n]*?\S)[ \t]+(https?:\/\/[^\s*]+)\*/g, "*$1* $2")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

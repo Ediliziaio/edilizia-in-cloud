@@ -155,3 +155,15 @@ describe("An output limit cannot silently look like a completed analysis", () =>
     expect(silvioCompletionNotice("Saldo: 3.000 €.", finish)).toBe("Saldo: 3.000 €.");
   });
 });
+
+describe("nota sui dati letti a metà e permessi", () => {
+  it("non compare quando la risposta dice solo che il dato è fuori dai permessi", () => {
+    const r = "I dati della squadra non sono visibili con i tuoi permessi. Verifica nell'app: *Cantieri & Lavori → Commesse → cerca ORD-2026-037 → scheda Cantiere*.";
+    expect(silvioCompletionNotice(r, "stop", true)).toBe(r);
+  });
+  it("resta quando accanto ci sono numeri o un elenco", () => {
+    const r = "Gli incassi non sono visibili con i tuoi permessi. Commesse aperte:\n• ORD-1 — 12.000 €";
+    expect(silvioCompletionNotice(r, "stop", true)).toContain("solo una parte dei dati");
+  });
+});
+

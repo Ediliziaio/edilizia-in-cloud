@@ -27,6 +27,7 @@ import {
 } from "./tools/registry.ts";
 import { SYSTEM_PROMPT_OPERAIO } from "./prompts/system_operaio.ts";
 import { promptUfficio } from "./prompts/system_ufficio.ts";
+import { eDomandaDove, soloIlPercorso } from "./doveNellApp.ts";
 import { STR } from "./prompts/strings.ts";
 import {
   confermaValePer,
@@ -61,7 +62,7 @@ import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { sceltaDocumento } from "./sceltaDocumento.ts";
-import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, ESITO_NON_ESEGUITO, senzaPercorsiMenu } from "./esitoSenzaStrumento.ts";
+import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, senzaPercorsiMenu, senzaPermessiInventati } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -1578,6 +1579,8 @@ Deno.serve(async (req) => {
     let finalText: string | null = siteHealthDirectAnswer(testoDellaRisposta, healthMessages);
     let answerFinishReason: unknown = null;
     let partialToolContext = false;
+    // «Dove lo trovo nell'app?» da chi lavora in ufficio: solo il percorso vero (doveNellApp.ts).
+    const staffDove = (identity.kind === "ufficio" || identity.kind === "admin") && eDomandaDove(testoDellaRisposta);
     // MP-P1 — true quando un tool (chiedi_conferma) ha già inviato una risposta
     // interattiva: il sendReply testuale finale va saltato per non duplicare.
     let replyHandled = false;
@@ -1588,6 +1591,8 @@ Deno.serve(async (req) => {
     let rispostaVuotaRiprovata = false;
     const strumentiDelTurno = new Set<string>();
     let strumentoRiuscito = false;
+    // Qualche strumento ha davvero rifiutato o nascosto un dato per permessi (08/12/2026).
+    let permessiNegati = false;
     let esitoFalsoRiprovato = false;
     let confermaFintaVista = false;
     let primoMotivoStrumento: string | null = null;
@@ -1645,7 +1650,9 @@ Deno.serve(async (req) => {
           answerFinishReason = choice.finish_reason;
           break;
         }
-        finalText = String(assistantMsg.content ?? "").trim() ? senzaPercorsiMenu(assistantMsg.content!) : STR.shared.generic_error;
+        finalText = String(assistantMsg.content ?? "").trim()
+          ? senzaPermessiInventati(staffDove ? soloIlPercorso(testoDellaRisposta, senzaPercorsiMenu(assistantMsg.content!)) : senzaPercorsiMenu(assistantMsg.content!), permessiNegati)
+          : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
         break;
       }
@@ -1876,6 +1883,7 @@ Deno.serve(async (req) => {
       );
 
       if (results.some((r) => (r.result as { ok?: boolean } | null)?.ok === true)) strumentoRiuscito = true;
+      if (results.some((r) => esitoConPermessi(r.result))) permessiNegati = true;
       // Il primo motivo scritto per la persona da uno strumento che non è riuscito (07/12/2026): se il
       // modello poi si perde, la persona riceve quello e non «Non ce l'ho fatta».
       for (const r of results) {
@@ -2015,7 +2023,8 @@ Deno.serve(async (req) => {
     }
 
     // Il Markdown del modello scritto per WhatsApp (**x** → *x*, # titoli, link).
-    finalText = formatoWhatsApp(silvioCompletionNotice(finalText, answerFinishReason, partialToolContext));
+    // A «dove lo trovo?» la nota sui dati letti a metà non c'entra: la risposta è un percorso, non un elenco.
+    finalText = formatoWhatsApp(silvioCompletionNotice(finalText, answerFinishReason, partialToolContext && !staffDove));
 
     // Conferma in sospeso e un messaggio che non è né Sì né No (07/12/2026: «am pus faianța, nu făină»):
     // il bot ha risposto con un riepilogo scritto a parole, la conferma vecchia restava valida e il Sì
