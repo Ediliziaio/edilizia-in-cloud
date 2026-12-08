@@ -32,10 +32,18 @@ describe("percorsi di menu inventati (08/12/2026)", async () => {
     expect(senzaPercorsiMenu("Lo trovi nella sezione Commesse > Dettaglio > Documenti."))
       .toBe("Lo trovi nell'app.");
   });
+  it("non lascia «vai nell'app» doppio", () => {
+    expect(senzaPercorsiMenu("Nell'app vai in *Commesse → Cartongesso Marchetti* (o cerca il codice ORD-2026-037)."))
+      .toBe("Apri l'app (o cerca il codice ORD-2026-037).");
+    expect(senzaPercorsiMenu("Per vederlo vai su Commesse → Avanzamento."))
+      .toBe("Per vederlo apri l'app.");
+  });
   it("non tocca il resto", () => {
     const t = "Il cantiere Marchetti è al 45%. Fasi: posa → stuccatura completate? No, la posa manca.";
     expect(senzaPercorsiMenu("Rapportino di 8 ore inviato all'ufficio.")).toBe("Rapportino di 8 ore inviato all'ufficio.");
     expect(senzaPercorsiMenu("Margine € 4.700 (16,8%).")).toBe("Margine € 4.700 (16,8%).");
+    expect(senzaPercorsiMenu("*Fase: Massetto → completata*")).toBe("*Fase: Massetto → completata*");
+    expect(senzaPercorsiMenu("*Avanzamento: 40% → 45%*")).toBe("*Avanzamento: 40% → 45%*");
     expect(senzaPercorsiMenu(t).startsWith("Il cantiere Marchetti è al 45%.")).toBe(true);
   });
 });
