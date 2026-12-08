@@ -14,7 +14,8 @@
 // Senza `signals` il comportamento è identico alla versione MP02 (zero regressioni
 // per rapportino/foto/segnalazione/imposta_cantiere_corrente).
 
-import { propostaFuoriSquadra } from "./cantiereFuoriSquadra.ts";
+import { cercaCantiereNominato, propostaFuoriSquadra } from "./cantiereFuoriSquadra.ts";
+import type { CommessaAperta } from "./cantieriAperti.ts";
 import type { ToolCtx } from "./types.ts";
 import { assignedSiteIds } from "./siteAccess.ts";
 import { commessaAperta, commesseAperte } from "./cantieriAperti.ts";
@@ -294,6 +295,19 @@ export async function resolveCantiere(
         candidates: ms.map((m) => ({ id: m.id, name: m.name, indirizzo: m.indirizzo })),
         source: "ask",
       };
+    }
+    // La ricerca per somiglianza può non trovare nemmeno un cognome esatto («Marchetti» su
+    // «Cartongesso — Nicola Marchetti», 07/12/2026): prima di dire «non è tuo» si cerca per
+    // nome, cliente, indirizzo o codice, e vale solo un cantiere della persona.
+    const perNome = (await cercaCantiereNominato(ctx, hint).catch((): CommessaAperta[] => []))
+      .filter((c) => !assigned || assigned.has(c.id));
+    if (perNome.length === 1) {
+      return { cantiere_id: perNome[0].id, cantiere_nome: cantiereNome(perNome[0]), ask_user: null, source: "fuzzy" };
+    }
+    if (perNome.length > 1) {
+      return { cantiere_id: null, cantiere_nome: null, source: "ask",
+        ask_user: `Ho trovato più cantieri:\n${perNome.map((c, i) => `${i + 1}. ${cantiereNome(c)}`).join("\n")}\n\nQuale?`,
+        candidates: perNome.map((c) => ({ id: c.id, name: cantiereNome(c), indirizzo: c.indirizzo_lavori ?? null })) };
     }
     return { cantiere_id: null, cantiere_nome: null, source: "ask",
       ask_user: (assigned ? await propostaFuoriSquadra(ctx, hint).catch((): null => null) : null) ??

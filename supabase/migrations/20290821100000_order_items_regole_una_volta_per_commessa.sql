@@ -156,6 +156,8 @@ grant execute on function private.order_items_ordine_visibile(uuid, boolean) to 
 -- ogni commessa. Ripetere la stessa condizione davanti al controllo su
 -- orders_visibili non cambia l'OR complessivo (né per SELECT né per le scritture,
 -- dove anche quella del titolare vale): lo rende solo inutile per il titolare.
+-- La scorciatoia chiede e_amministratore_di dell'azienda dell'utente, non il ruolo
+-- company_admin da solo (che può essere di un'altra azienda): così è in produzione.
 lock table public.order_items in access exclusive mode;
 
 drop policy if exists commercial_ancestor_select on public.order_items;

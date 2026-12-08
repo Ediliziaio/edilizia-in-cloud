@@ -60,8 +60,15 @@ export function testoDaInterattivo(raw: unknown): { testo: string; opzioni: Opzi
       opzioni,
     };
   }
-  const elenco = righe.map((r, i) => `*${i + 1}.* ${r.title}${r.description ? ` — ${r.description}` : ""}`).join("\n");
-  return { testo: `${corpo}\n\n${elenco}\n\nRispondi con il numero.`, opzioni };
+  // Il testo del bot può già elencare le scelte numerate (i cantieri: «1. Rossi · via…»), perché sui
+  // pulsanti Meta si vede solo il codice. Qui non c'è quel limite: non si ripete due volte (07/12/2026).
+  const giaNelTesto = (n: number, titolo: string) => {
+    const riga = corpo.split("\n").find((l) => l.trim().startsWith(`${n}. `));
+    return !!riga && normalizza(riga).includes(normalizza(titolo).slice(0, 18));
+  };
+  const elenco = righe.flatMap((r, i) => giaNelTesto(i + 1, r.title) ? []
+    : [`*${i + 1}.* ${r.title}${r.description ? ` — ${r.description}` : ""}`]).join("\n");
+  return { testo: `${corpo}${elenco ? `\n\n${elenco}` : ""}\n\nRispondi con il numero.`, opzioni };
 }
 
 function normalizza(s: string): string {

@@ -414,7 +414,7 @@ manifesta col prossimo uso; **bassa** = pulizia.
 | B12 | «Sotto scorta» calcolato in due modi | bassa | `WarehousePurchaseListTab.tsx:362` contro la statistica del database |
 | B14 | L'indice delle bolle usa l'anno della data di **ricezione**: la stessa bolla a cavallo d'anno può entrare due volte | **non è un difetto** | `data_ricezione` è la data del documento: 282 agganci fattura→bolla su 282 hanno la stessa data. Il controllo vero è il trigger `trg_ddt_zz_duplicato_normalizzato` (numero normalizzato + anno, sotto lucchetto), non l'indice |
 | B15 | L'indice confronta il numero solo con `upper(btrim)`: `0010736` e `10736` sono due bolle diverse | **chiuso 07/12** | il trigger normalizzava già punteggiatura e prefissi; `20290816120000` toglie anche gli zeri in testa (24 bolle, 0 nuovi conflitti) |
-| B16 | Chi ha solo fatture non ha magazzino: la voce «A magazzino» sposta soldi, non merce | media | nessuna funzione carica la giacenza da una fattura. **07/12/2026: «Crea la bolla dalla fattura» (L4b); resta la voce «a magazzino» della ripartizione** |
+| B16 | Chi ha solo fatture non ha magazzino: la voce «A magazzino» sposta soldi, non merce | media | nessuna funzione carica la giacenza da una fattura. **07/12/2026: «Crea la bolla dalla fattura» (L4b) e, dalla ripartizione, la voce «a magazzino» propone di crearla (`20290822160000`)** |
 | B13 | Tabelle mai usate che confondono lo schema | bassa | `warehouse_transfers`, `warehouse_lot_batches`, `inventory_audits`, `material_consumption_daily`, `cg_rimanenze_magazzino` (quest'ultima da riempire, L8) |
 
 ---
@@ -650,7 +650,23 @@ Dipende da L0 (indice delle bolle corretto), L1 (conferma), L3 (dizionario), L4 
     non dice a quale DDT va ogni riga (`20290822120000`). Su 1.000 fatture in coda non cambia
     nessun esito di oggi.
 - Interfaccia: la ripartizione mostra, voce per voce, «entra in magazzino» accanto
-  all'importo. *(Da fare.)*
+  all'importo. **Fatta il 07/12/2026** (`20290822160000_ripartizione_voci_entra_in_magazzino`):
+  - `fattura_voci_merce(fattura)` dice per ogni voce di quale bolla è e che fine ha fatto la
+    merce: entrata in magazzino, consegnata in cantiere, divisa, bolla da confermare, senza
+    bolla, bolla non attribuita (più bolle senza legame riga per riga), non è merce. Conta solo
+    la consegna confermata (FR4). Le righe salvate prima della classificazione si classificano
+    nel browser con `tipoRigaFattura`.
+  - Il dialogo «A quale commessa va?» lo scrive sotto ogni voce e ogni bolla, e avvisa quando la
+    ripartizione contraddice la bolla («La bolla 901 l'ha consegnata in cantiere: non entra in
+    magazzino»; «Non è merce: a magazzino va solo il costo»).
+  - `fattura_crea_bolle(uuid)` scrive il numero di linea della fattura nelle valorizzazioni:
+    le voci si ritrovano riga per riga anche quando la fattura cita più DDT.
+  - Difetto trovato provando: una bolla creata dalla fattura e confermata nel Magazzino
+    Principale risultava a «più destinazioni» (magazzino senza id + magazzino con id) e fermava
+    la ripartizione automatica. Ora per il costo il magazzino è uno solo.
+  - B16: se una voce di merce va a magazzino e la fattura non ha bolle, il dialogo propone
+    (spunta già messa) «Crea anche la bolla dalla fattura»: dopo il salvataggio la crea, e la
+    merce entra quando si conferma la consegna.
 - *Verifica:* i dieci intrecci X1-X10 provati uno per uno, in transazione annullata, nei
   due ordini di arrivo: la giacenza finale è la stessa qualunque documento arrivi prima.
 
@@ -763,6 +779,35 @@ silenzio oppure il prezzo restava da scrivere a mano.
 
 - F10: la pagina sulle quattro domande del titolare; **B12**; **B13**.
 - F11: rimanenze nel controllo di gestione a fine periodo.
+
+**Fatto il 07/12/2026.**
+- **F10.** La fascia in testa al magazzino risponde alle quattro domande: *cosa ho*
+  (articoli a stock), *quanto vale* (valore inventario), *cosa è arrivato e non è fatturato*
+  (nuovo riquadro «Arrivata, non fatturata»: le bolle di `ddt_arrivate_non_fatturate`, col
+  valore), *cosa non torna* (nuovo riquadro «Bolla e fattura non tornano»: le righe di
+  `ddt_discordanze`, con la differenza in euro). I due riquadri nuovi aprono l'elenco dei DDT
+  già filtrato (`ddt_focus=non_fatturate` / `non_tornano`); si vedono solo con il permesso dei
+  controlli (costi, acquisti o amministratore). Entrano anche nelle scelte dei riquadri già
+  salvate, una volta sola. Su Demo 2: 2 bolle e 252,00 € (41+44+103+26+8+30), gli stessi
+  numeri dell'elenco DDT. Con sei riquadri la fascia va a capo invece di sovrapporre le
+  cifre; sul telefono i numeri stanno sotto il titolo, due per riga.
+- **B12** era già chiuso il 17/11/2026: «sotto scorta» è uno solo (`isSottoScorta`, il
+  disponibile sotto il minimo), nel riquadro e nella lista acquisti.
+- **F11.** `cg_rimanenze_magazzino` non era vuota per un difetto: si riempie quando si
+  registrano le rimanenze di fine anno in contabilità (`contabilita_rimanenze`), e nessuno
+  l'ha ancora fatto. Il difetto vero era la **proposta**: la giacenza di oggi, non quella al
+  31/12. Chi chiude il 2026 a febbraio si vedeva proporre il magazzino di febbraio. Ora la
+  proposta viene da `magazzino_valore_al(azienda, data)`: quantità alla data = giacenza di
+  oggi − movimenti successivi (i movimenti ricostruiscono la giacenza di 196 articoli su
+  196); costo medio = quello di oggi se l'articolo non si è più mosso, altrimenti il medio
+  ponderato rifatto sui carichi fino alla data. Misurato: alla data di oggi il valore è
+  identico a quello attuale in tutte e 6 le aziende con giacenza; Demo 2 al 31/12/2025 dà
+  43.217,20 € (9 articoli, 6 col medio ricostruito), al 31/12/2026 174.137,50 €.
+- **B13**, misurato: le quattro tabelle sono vuote, ma tre hanno dietro una funzione vera
+  dell'app mai usata dalle aziende (`warehouse_transfers` → pannello trasferimenti,
+  `warehouse_lot_batches` → lotti, `inventory_audits` → inventario fisico): non sono schema
+  morto e non si tolgono. Solo `material_consumption_daily` non è citata da nessun codice:
+  si può togliere in una pulizia a parte, dopo aver controllato catalogo del backup e purga.
 
 **Ordine e dipendenze**
 

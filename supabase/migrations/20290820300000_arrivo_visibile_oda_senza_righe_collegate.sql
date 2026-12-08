@@ -10,8 +10,10 @@ declare
   nuovo constant text := 'where p.purchase_order_id = po.id and public.arrivo_puo_registrare(v_company, oi.order_id))
          and not public.arrivo_puo_registrare(v_company, v_order)) then';
 begin
-  foreach f in array array['private.commercial_raw_rpc_1129569(uuid,uuid)'::regprocedure,
-                           'private.commercial_rls_rpc_1129569(uuid,uuid)'::regprocedure] loop
+  -- I corpi si trovano dall'OID di public.arrivo_elenco: in un'altra base (replay) l'OID cambia.
+  foreach f in array array[
+      ('private.commercial_raw_rpc_'||'public.arrivo_elenco(uuid,uuid)'::regprocedure::oid||'(uuid,uuid)')::regprocedure,
+      ('private.commercial_rls_rpc_'||'public.arrivo_elenco(uuid,uuid)'::regprocedure::oid||'(uuid,uuid)')::regprocedure] loop
     def := pg_get_functiondef(f);
     if position('and not public.arrivo_puo_registrare(v_company, v_order)) then' in def) > 0 then
       continue;

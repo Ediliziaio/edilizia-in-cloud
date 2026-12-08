@@ -87,6 +87,9 @@ export async function sceltaCantiere(
         const c = await candidatoDaId(ctx, simile.cantiere_id, candidati);
         if (c) return { proposto: { ...c, motivo: "come mi hai scritto" }, candidati };
       }
+      // Ha nominato un cantiere che non troviamo: si mostra l'elenco, non si propone «quello di oggi»
+      // (08/12/2026: vocale «șantierul Marchetti» trascritto «Market» → proposto Rossi, con le ore lì).
+      return { proposto: null, candidati };
     }
   }
 

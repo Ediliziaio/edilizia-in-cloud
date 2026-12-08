@@ -68,7 +68,8 @@ const GRANTS_UFFICIO = ["preventivi.pdf", "preventivi.ai"];
 function grantsPer(tipo: TipoUtenteBot): string[] {
   if (tipo === "admin") return [...GRANTS_OPERAIO, ...GRANTS_UFFICIO, ...GRANTS_TITOLARE];
   if (tipo === "ufficio") return [...GRANTS_OPERAIO, ...GRANTS_UFFICIO];
-  return GRANTS_OPERAIO;
+  // Sempre una copia: chi la riceve la modifica (07/12 lo splice svuotava la lista di tutti).
+  return [...GRANTS_OPERAIO];
 }
 
 function unknownResult(companyId: string, negata = false): ResolvedIdentity {
@@ -128,7 +129,8 @@ async function riconosciuto(
   if (tipo === "operaio" && dati.user_id) {
     const { count, error } = await db.from("ufficio_membri").select("ufficio_id", { count: "exact", head: true })
       .eq("profile_id", dati.user_id);
-    if (error || !count) grants.splice(grants.indexOf("attivita_ufficio.write"), 1);
+    const i = grants.indexOf("attivita_ufficio.write");
+    if ((error || !count) && i >= 0) grants.splice(i, 1);
   }
   if (tipo === "admin") {
     console.warn(

@@ -89,7 +89,10 @@ export async function propostaFuoriSquadra(ctx: ToolCtx, hint: string | undefine
 export async function cantiereFuoriSquadraUnico(ctx: ToolCtx, hint: string, suoi: string[]):
   Promise<{ id: string; titolo: string; dettaglio: string } | null> {
   if (hint.trim().length < 3 || await permessoAutoassegnazione(ctx) !== "si") return null;
-  const trovati = (await cercaCantiereNominato(ctx, hint)).filter((c) => !suoi.includes(c.id));
+  const tutti = await cercaCantiereNominato(ctx, hint);
+  // Se tra i migliori c'è anche un suo cantiere, il nome non indica un cantiere «altro».
+  if (tutti.some((c) => suoi.includes(c.id))) return null;
+  const trovati = tutti;
   if (trovati.length !== 1) return null;
   const c = trovati[0];
   return { id: c.id, titolo: (c.order_code || c.client_name || c.description || "Cantiere").slice(0, 24),
