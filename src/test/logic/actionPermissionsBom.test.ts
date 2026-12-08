@@ -29,7 +29,7 @@ beforeAll(async()=>{
   db={exec:sql=>client.query(sql),query:async<T extends Record<string,unknown>>(sql:string,args?:unknown[])=>await client.query(sql,args)as{rows:T[]},close:()=>client.end()};
  }else db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
  await db.exec(authorizationBomFixture);
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_orders=true,can_edit_orders=true,can_validate_bom=true WHERE user_id=$1',[U]);
  await q('INSERT INTO orders(id,company_id,order_code) VALUES($1,$2,\'LAB\')',[O,A]);

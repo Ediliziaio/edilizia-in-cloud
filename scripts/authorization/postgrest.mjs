@@ -160,7 +160,7 @@ try {
       readFileSync(
         join(
           root,
-          `supabase/migrations/20290809${v}_action_permissions_${name}.sql`,
+          `supabase/migrations/20290901${v}_action_permissions_${name}.sql`,
         ),
         "utf8",
       ),

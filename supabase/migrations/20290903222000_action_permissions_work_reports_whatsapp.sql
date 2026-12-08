@@ -39,9 +39,17 @@ BEGIN
  PERFORM private.authorization_orders_lock(_company,_actor);
  IF _id IS NOT NULL THEN
   SELECT r.* INTO previous FROM public.campo_rapportini r WHERE r.id=_id AND r.company_id=_company AND r.order_id=_order AND r.user_id=_actor FOR UPDATE;
-  IF NOT FOUND OR previous.stato NOT IN('bozza','rifiutato') OR previous.annullato_at IS NOT NULL
-   OR previous.updated_at IS DISTINCT FROM _expected_updated_at THEN
+  IF NOT FOUND OR previous.annullato_at IS NOT NULL OR previous.updated_at IS DISTINCT FROM _expected_updated_at
+   OR previous.stato NOT IN('bozza','rifiutato','inviato') OR previous.stato='inviato' AND _patch->>'stato'<>'inviato'
+   OR previous.stato='inviato' AND coalesce(previous.approvato,false) THEN
    RAISE EXCEPTION 'Rapportino cambiato: verifica prima di inviarlo.' USING ERRCODE='PT409';END IF;
+  -- Inviato e non approvato (main, 07/12/2026): si aggiunge soltanto. Attività e nota allungano
+  -- il testo che c'era, i materiali si accodano (controllo più sotto); ore e presenze non si toccano.
+  IF previous.stato='inviato' AND(
+   EXISTS(SELECT 1 FROM jsonb_object_keys(_patch)k WHERE k<>ALL(ARRAY['descrizione_lavori','materiali_usati','note','stato','updated_at']))
+   OR _patch ? 'descrizione_lavori' AND coalesce(previous.descrizione_lavori,'')<>'' AND left(_patch->>'descrizione_lavori',length(previous.descrizione_lavori))<>previous.descrizione_lavori
+   OR _patch ? 'note' AND coalesce(previous.note,'')<>'' AND left(coalesce(_patch->>'note',''),length(previous.note))<>previous.note) THEN
+   RAISE EXCEPTION 'A un rapportino inviato si aggiunge soltanto.' USING ERRCODE='22023';END IF;
   IF _patch ? 'data_lavoro' OR _patch ? 'role_type' THEN RAISE EXCEPTION 'Identità del rapportino non modificabile.' USING ERRCODE='22023';END IF;
  END IF;
  -- New WhatsApp materials are annotations, never phase/stock declarations.

@@ -249,6 +249,10 @@ describe("finite operational email confirmations", () => {
     "keeps native warehouse permission before any movement",
     run(async () => {
       await grant();
+      // Da L6 (main, 07/12/2026) conferma chi ha Magazzino, Commesse o Acquisti: senza nessuno dei tre, no.
+      await db.exec("RESET ROLE");
+      await query("UPDATE public.staff_permissions SET can_edit_warehouse=false,can_edit_orders=false,can_manage_purchasing=false WHERE user_id=$1", [U]);
+      await as();
       await db.exec("SAVEPOINT native_denial");
       await expect(
         query(

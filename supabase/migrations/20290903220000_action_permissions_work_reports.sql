@@ -114,11 +114,16 @@ BEGIN
    needed:=needed||ARRAY['can_view_giornale_lavori.6'];
   ELSIF _after.annullato_at IS DISTINCT FROM _before.annullato_at AND _after.annullato_at IS NOT NULL THEN needed:=needed||ARRAY['can_view_giornale_lavori.8'];
   ELSIF _after.stato='rifiutato' AND _after.annullato_at IS NOT DISTINCT FROM _before.annullato_at AND coalesce(_before.stato,CASE WHEN _before.approvato THEN 'approvato' ELSE 'inviato' END)='inviato' THEN needed:=needed||ARRAY['can_view_giornale_lavori.7'];
+  -- Aggiunte di chi l'ha scritto a un rapportino inviato e non ancora approvato (WhatsApp,
+  -- main 07/12/2026): restano inviate, come modificare la propria bozza e rinviarla.
+  ELSIF _before.user_id=actor AND _before.stato='inviato' AND _after.stato='inviato' AND NOT coalesce(_after.approvato,false) THEN
+   IF content_changed THEN needed:=needed||ARRAY['can_view_giornale_lavori.3','can_view_giornale_lavori.4'];END IF;
   ELSIF _before.user_id=actor AND _before.stato IN('bozza','rifiutato') THEN
    IF content_changed THEN needed:=needed||ARRAY['can_view_giornale_lavori.3'];END IF;
    IF _after.stato='inviato' AND _after.stato IS DISTINCT FROM _before.stato THEN needed:=needed||ARRAY['can_view_giornale_lavori.4'];END IF;
   END IF;
-  IF content_changed AND NOT(_before.user_id=actor AND _before.stato IN('bozza','rifiutato')) THEN
+  IF content_changed AND NOT(_before.user_id=actor AND(_before.stato IN('bozza','rifiutato')
+   OR _before.stato='inviato' AND _after.stato='inviato' AND NOT coalesce(_after.approvato,false))) THEN
    needed:=needed||ARRAY['can_view_giornale_lavori.9'];END IF;
  END IF;
  IF NOT EXISTS(SELECT 1 FROM unnest(needed)a WHERE coalesce(policy->a->>'decision','inherit')<>'inherit')

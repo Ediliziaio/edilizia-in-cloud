@@ -16,7 +16,7 @@ export function installWorkReportTransport(db: DbMinimo) {
     if (args._id) {
       let query = db.from("campo_rapportini").update({ ...patch, source: "whatsapp" })
         .eq("id", args._id).eq("company_id", args._company).eq("user_id", args._actor).eq("order_id", args._order)
-        .in("stato", ["bozza", "rifiutato"]);
+        .in("stato", patch.stato === "inviato" ? ["bozza", "rifiutato", "inviato"] : ["bozza", "rifiutato"]);
       query = args._expected_updated_at == null ? query.is("updated_at", null) : query.eq("updated_at", args._expected_updated_at);
       return await query.select("id").maybeSingle();
     }

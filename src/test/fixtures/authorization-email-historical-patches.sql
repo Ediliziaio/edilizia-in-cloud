@@ -388,3 +388,110 @@ FOR f IN SELECT oid FROM pg_proc WHERE pronamespace='public'::regnamespace AND p
 v_def:=pg_get_functiondef(f.oid);
 EXECUTE regexp_replace(v_def,'(\S+) <> public\.(get_my_company_id|get_effective_company_id)\(\)','\1 IS DISTINCT FROM public.\2()');
 END LOOP;END $seq$;
+-- Magazzino L6 (20290821200000, su main dal 07/12/2026): la bozza diventa una bolla.
+-- Stesso corpo della migrazione, sostituito solo se è ancora quello verificato prima.
+-- La bolla di arrivo che il corpo dichiara come tipo di riga: qui basta che esista.
+CREATE TABLE IF NOT EXISTS public.ddt_ricezione(id uuid PRIMARY KEY);
+DO $l6$ DECLARE p record;nuovo text:=$l6corpo$
+declare
+  v_c public.email_ddt_carico%rowtype;
+  v_utente uuid := coalesce(auth.uid(), p_utente);
+  v_ric public.ddt_ricezione%rowtype;
+  v_data date; v_wh uuid; v_order uuid;
+  v_creata boolean := false; v_gia_arrivata boolean := false;
+  v_riga jsonb; v_q numeric; v_poi uuid; v_um text; v_pos integer := 0; v_n integer := 0;
+begin
+  -- L6, 07/12/2026: la bozza non scrive più la giacenza. Diventa una bolla con le sue righe;
+  -- la merce entra quando qualcuno conferma la consegna della bolla (ddt_conferma_consegna).
+  if v_utente is null then
+    return jsonb_build_object('ok', false, 'errore', 'Serve una persona che confermi il carico.');
+  end if;
+  select * into v_c from public.email_ddt_carico where id = p_carico_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'errore', 'Carico non trovato.');
+  end if;
+  if auth.uid() is not null and not public.user_can_access_company(v_c.company_id) then
+    raise exception 'Non autorizzato' using errcode = '42501';
+  end if;
+  if not coalesce(public.has_permission_for_company(v_utente, 'can_edit_warehouse', v_c.company_id)
+                  or public.has_permission_for_company(v_utente, 'can_edit_orders', v_c.company_id)
+                  or public.has_permission_for_company(v_utente, 'can_manage_purchasing', v_c.company_id), false) then
+    raise exception 'Non autorizzato' using errcode = '42501';
+  end if;
+  if v_c.stato = 'scartato' then
+    return jsonb_build_object('ok', false, 'errore', 'Questo carico e stato scartato.');
+  end if;
+  if v_c.stato = 'confermato' then
+    return jsonb_build_object('ok', true, 'gia_confermato', true, 'ricezione_id', v_c.ddt_ricezione_id,
+                              'caricati', '[]'::jsonb, 'da_abbinare', '[]'::jsonb, 'da_confermare', v_c.ddt_ricezione_id is not null);
+  end if;
+
+  v_data := coalesce(v_c.ddt_data, current_date);
+  if v_c.purchase_order_id is not null then
+    select po.order_id into v_order from public.purchase_orders po
+     where po.id = v_c.purchase_order_id and po.company_id = v_c.company_id;
+    if not found then
+      return jsonb_build_object('ok', false, 'errore', 'Ordine non compatibile con il carico. Verifica il fornitore e rigenera la bozza del carico.');
+    end if;
+  end if;
+
+  -- La stessa bolla può essere già nel sistema (foto dell'operaio, caricamento dell'ufficio).
+  select * into v_ric from public.ddt_ricezione
+   where id = public.bolla_da_bozza_trova(v_c.company_id, v_c.ddt_numero, v_c.fornitore_match_id, v_data)
+   for update;
+
+  if v_ric.id is null then
+    select w.id into v_wh from public.warehouses w
+     where w.company_id = v_c.company_id and coalesce(w.is_active, true)
+     order by coalesce(w.is_default, false) desc, w.created_at
+     limit 1;
+    insert into public.ddt_ricezione (company_id, purchase_order_id, order_id, supplier_id, numero_ddt, data_ricezione,
+                                      stato, source, created_by, note, destinazione, warehouse_id)
+    values (v_c.company_id, v_c.purchase_order_id, v_order, v_c.fornitore_match_id, coalesce(nullif(btrim(v_c.ddt_numero), ''), 's.n.'),
+            v_data, 'ricevuto', case when v_c.email_id is null then 'whatsapp' else 'manual' end, v_utente,
+            case when v_c.email_id is null then 'Dalla foto mandata su WhatsApp' else 'Dalla bolla arrivata per email' end,
+            'magazzino', v_wh)
+    returning * into v_ric;
+    v_creata := true;
+  elsif v_ric.purchase_order_id is null and v_c.purchase_order_id is not null then
+    update public.ddt_ricezione set purchase_order_id = v_c.purchase_order_id where id = v_ric.id;
+  end if;
+
+  -- Righe: solo se la bolla non ne ha già, e se la sua merce non è già entrata dalla strada vecchia
+  -- (testata caricata, ricevimenti o scansioni legati alla bolla): rimetterle aperte la raddoppierebbe.
+  v_gia_arrivata := public.bolla_merce_gia_arrivata(v_ric.id);
+  if not exists (select 1 from public.ddt_righe r where r.ddt_ricezione_id = v_ric.id) and not v_gia_arrivata then
+    for v_riga in select value from jsonb_array_elements(coalesce(v_c.righe, '[]'::jsonb)) loop
+      v_q := case when (v_riga->>'qta_bolla') ~ '^[0-9]+(\.[0-9]+)?$' then (v_riga->>'qta_bolla')::numeric end;
+      continue when v_q is null or v_q <= 0;
+      v_poi := null; v_um := null;
+      if v_c.purchase_order_id is not null and (v_riga->>'po_item_id') ~ '^[0-9a-f-]{36}$' then
+        select i.id, i.unit_of_measure into v_poi, v_um from public.purchase_order_items i
+         where i.id = (v_riga->>'po_item_id')::uuid and i.purchase_order_id = v_c.purchase_order_id;
+      end if;
+      v_pos := v_pos + 1;
+      insert into public.ddt_righe (company_id, ddt_ricezione_id, posizione, codice_articolo, descrizione, unita_misura,
+                                    quantita, purchase_order_item_id, abbinamento, origine, ai_originale, note)
+      values (v_c.company_id, v_ric.id, v_pos, nullif(btrim(coalesce(v_riga->>'codice', '')), ''),
+              coalesce(nullif(btrim(coalesce(v_riga->>'descrizione', '')), ''), 'Riga senza descrizione'),
+              v_um, v_q, v_poi, case when v_poi is not null then 'auto' end, 'ai', v_riga,
+              nullif(btrim(coalesce(v_riga->>'note', '')), ''));
+      v_n := v_n + 1;
+    end loop;
+  end if;
+
+  update public.email_ddt_carico
+     set stato = 'confermato', confirmed_by = v_utente, confirmed_at = now(), movimento_created = false,
+         ddt_ricezione_id = v_ric.id, da_abbinare = '[]'::jsonb
+   where id = p_carico_id;
+
+  return jsonb_build_object('ok', true, 'ricezione_id', v_ric.id, 'numero_ddt', v_ric.numero_ddt,
+                            'bolla_creata', v_creata, 'righe_create', v_n, 'gia_arrivata', v_gia_arrivata,
+                            'da_confermare', not v_gia_arrivata,
+                            'caricati', '[]'::jsonb, 'da_abbinare', '[]'::jsonb, 'registrati_su_ordine', 0);
+end;
+$l6corpo$;BEGIN
+SELECT oid,prosrc INTO p FROM pg_proc WHERE oid='public.conferma_carico_ddt(uuid,uuid)'::regprocedure;
+IF md5(p.prosrc)<>'02cb3d37ee8640bedfa8d40e81e0c62e' THEN RAISE EXCEPTION 'conferma_carico_ddt prima di L6 diverso: %',md5(p.prosrc);END IF;
+EXECUTE replace(pg_get_functiondef(p.oid),p.prosrc,nuovo);
+END $l6$;

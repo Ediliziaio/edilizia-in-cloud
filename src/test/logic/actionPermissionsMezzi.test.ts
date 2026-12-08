@@ -28,7 +28,7 @@ const consentite=async()=>{
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_mezzi=true,can_edit_mezzi=true WHERE user_id=$1',[U]);
  await db.exec(readFileSync('supabase/migrations/20290904050000_action_permissions_mezzi.sql','utf8'));
  // Tabelle e regole native come in produzione (07/12/2026): can_view_mezzi legge, can_edit_mezzi scrive.

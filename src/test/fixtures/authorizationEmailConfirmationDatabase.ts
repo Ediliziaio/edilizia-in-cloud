@@ -45,6 +45,18 @@ export async function authorizationEmailConfirmationDatabase() {
   }
   await db.exec(
     `ALTER TABLE public.email_ddt_carico ADD COLUMN IF NOT EXISTS da_abbinare jsonb;
+ -- Magazzino L6 (main, 07/12/2026): la conferma crea la bolla. Qui solo ciò che il corpo tocca.
+ ALTER TABLE public.email_ddt_carico ADD COLUMN IF NOT EXISTS ddt_ricezione_id uuid,ADD COLUMN IF NOT EXISTS movimento_created boolean;
+ ALTER TABLE public.ddt_ricezione ADD COLUMN IF NOT EXISTS company_id uuid,ADD COLUMN IF NOT EXISTS purchase_order_id uuid,ADD COLUMN IF NOT EXISTS order_id uuid,
+  ADD COLUMN IF NOT EXISTS supplier_id uuid,ADD COLUMN IF NOT EXISTS numero_ddt text,ADD COLUMN IF NOT EXISTS data_ricezione date,ADD COLUMN IF NOT EXISTS stato text,
+  ADD COLUMN IF NOT EXISTS source text,ADD COLUMN IF NOT EXISTS created_by uuid,ADD COLUMN IF NOT EXISTS note text,ADD COLUMN IF NOT EXISTS destinazione text,ADD COLUMN IF NOT EXISTS warehouse_id uuid;
+ ALTER TABLE public.ddt_ricezione ALTER COLUMN id SET DEFAULT gen_random_uuid();
+ CREATE TABLE IF NOT EXISTS public.ddt_righe(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,ddt_ricezione_id uuid,posizione int,codice_articolo text,descrizione text,unita_misura text,quantita numeric,purchase_order_item_id uuid,abbinamento text,origine text,ai_originale jsonb,note text);
+ CREATE TABLE IF NOT EXISTS public.warehouses(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,is_active boolean,is_default boolean,created_at timestamptz DEFAULT now());
+ CREATE TABLE IF NOT EXISTS public.purchase_orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid);ALTER TABLE public.purchase_orders ADD COLUMN IF NOT EXISTS order_id uuid;
+ CREATE TABLE IF NOT EXISTS public.purchase_order_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),purchase_order_id uuid);ALTER TABLE public.purchase_order_items ADD COLUMN IF NOT EXISTS unit_of_measure text;
+ CREATE FUNCTION public.bolla_da_bozza_trova(uuid,text,uuid,date)RETURNS uuid LANGUAGE sql STABLE AS $$SELECT NULL::uuid$$;
+ CREATE FUNCTION public.bolla_merce_gia_arrivata(uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
  CREATE TABLE public.scadenze(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,tipo text,description text,amount numeric,due_date date,status text,paid_amount numeric,is_recurring boolean,is_auto_generated boolean,auto_source text,is_previsionale boolean,email_id uuid,email_documento_estratto_id uuid,created_by uuid,invoice_id uuid);
  CREATE FUNCTION public.puo_incassare_fatture(uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
  CREATE FUNCTION public.puo_gestire_scadenze(c uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT public.has_permission_for_company(auth.uid(),'can_manage_payments',c)$$;
@@ -60,7 +72,7 @@ export async function authorizationEmailConfirmationDatabase() {
     ]
   ) {
     await db.exec(
-      readFileSync(`supabase/migrations/20290810${name}.sql`, "utf8"),
+      readFileSync(`supabase/migrations/20290902${name}.sql`, "utf8"),
     );
   }
   return db;

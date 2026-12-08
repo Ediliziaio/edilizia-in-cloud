@@ -32,7 +32,7 @@ const superuser=async(sql:string,args:unknown[]=[])=>{await db.exec('RESET ROLE'
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_manutenzione=true WHERE user_id=$1',[U]);
  await db.exec(readFileSync('supabase/migrations/20290904080000_action_permissions_manutenzione.sql','utf8'));
  // Regole native come in produzione: tutta l'azienda, nessun permesso.

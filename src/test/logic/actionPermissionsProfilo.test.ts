@@ -25,7 +25,7 @@ const upd=(n:number)=>`UPDATE public.companies SET ${SET[n]} WHERE id=$1`;
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290809${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  await db.exec(`ALTER TABLE public.companies ADD COLUMN business_name text,ADD COLUMN brand_primary_color text,ADD COLUMN logo_url text,
   ADD COLUMN vat_number text,ADD COLUMN customer_portal_enabled boolean DEFAULT false,ADD COLUMN sal_auto_enabled boolean DEFAULT false;

@@ -151,7 +151,7 @@ DECLARE target record;entry oid;native record;body text;found integer;
 BEGIN
  FOR target IN SELECT * FROM(VALUES
   ('email_scadenza_conferma',1,'591b4a7580432972f659aeed14462f21','authorization_email_confirm_deadline'),
-  ('conferma_carico_ddt',2,'44eb8115cf506f7fd91f65079715b2ce','authorization_email_confirm_load')
+  ('conferma_carico_ddt',2,'82e9fc60af50e87a84e3c0d4f3875c12','authorization_email_confirm_load')
  )t(name,argc,hash,clone) LOOP
   SELECT min(p.oid::bigint)::oid,count(*) INTO entry,found FROM pg_proc p
    WHERE p.pronamespace='public'::regnamespace AND p.proname=target.name AND p.pronargs=target.argc;

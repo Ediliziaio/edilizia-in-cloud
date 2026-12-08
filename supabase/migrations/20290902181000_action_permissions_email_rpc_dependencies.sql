@@ -52,7 +52,7 @@ BEGIN
   ('scheda_email_inviate',3,'30c49125aec5682a8ee4164bb41933e9','document',NULL),
   ('email_scadenza_conferma',1,'d6c671ab37cfc888072cd44eef2e7b3c','command',
    'PERFORM public.authorization_email_resource_guard($1,''deadline'',''email_operativa.10'');'),
-  ('conferma_carico_ddt',2,'02cb3d37ee8640bedfa8d40e81e0c62e','command',
+  ('conferma_carico_ddt',2,'ba459c34d7448826a7292446290abfdc','command',
    'PERFORM public.authorization_email_resource_guard($1,''load'',''email_operativa.10'');'),
   ('registra_correzione_email',5,'b2918e4e08174e510bc66a75f100eae3','command',
    'PERFORM public.authorization_email_resource_guard($1,''message'',''email_operativa.11'');'),

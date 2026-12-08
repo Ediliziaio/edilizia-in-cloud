@@ -13,7 +13,7 @@ EXPECTED = {
     'cliente_email_storico': (2, '2b7994c4f7c2dafeddc1dfd6166fadbf', '5cda33b5ef5e5911df1ccdf2ed6a01ad'),
     'scheda_email_inviate': (3, '30c49125aec5682a8ee4164bb41933e9', '6336ec3bbba7fb5daa0a8551e5f65fe5'),
     'email_scadenza_conferma': (1, 'd6c671ab37cfc888072cd44eef2e7b3c', '591b4a7580432972f659aeed14462f21'),
-    'conferma_carico_ddt': (2, '02cb3d37ee8640bedfa8d40e81e0c62e', '44eb8115cf506f7fd91f65079715b2ce'),
+    'conferma_carico_ddt': (2, 'ba459c34d7448826a7292446290abfdc', '82e9fc60af50e87a84e3c0d4f3875c12'),
     'registra_correzione_email': (5, 'b2918e4e08174e510bc66a75f100eae3', '10df7584e74e424ff9bcb25468740664'),
     'reclassify_email_manuale': (4, 'fba33691ca242473356c68a6a6496d75', '2a3116e7447a19e5b925c58c30673b86'),
     'sequenza_approva_attiva': (2, '1e8faae3b39ed6ac24ac58bc52dc7155', 'a50b487fe44bbce064f045d4532a11f0'),

@@ -772,7 +772,7 @@ export function useAggiornaStatoCaricoDdt() {
           righeCreate: esito.righe_create ?? 0, giaArrivata: !!esito.gia_arrivata,
         };
       }
-      if(access.positive){await setEmailConfirmationStatus("load",input.id,input.stato);return{...input,caricati:0,daAbbinare:0};}
+      if(access.positive){await setEmailConfirmationStatus("load",input.id,input.stato);return{...input,caricati:0,daAbbinare:0,ricezioneId:null,numeroDdt:null,righeCreate:0,giaArrivata:false};}
       const patch: Record<string, unknown> = { stato: input.stato };
       const { error } = await sbAny.from("email_ddt_carico").update(patch).eq("id", input.id);
       if (error) throw error;

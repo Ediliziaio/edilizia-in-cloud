@@ -103,7 +103,7 @@ beforeAll(async()=>{
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290809${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20290901${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );
@@ -269,6 +269,20 @@ it("executes the real WhatsApp report handler and SQL producer, preserving exact
  expect(result.ok).toBe(true);await db.exec("RESET ROLE");
  expect((await q("SELECT user_id,ore_lavorate,stato,source,approvato FROM campo_rapportini")).rows).toEqual([{user_id:U,ore_lavorate:"7.25",stato:"inviato",source:"whatsapp",approvato:false}]);
  expect(await val("SELECT can_edit_orders FROM staff_permissions WHERE user_id=$1",[U])).toBe(false);
+}));
+it("adds to an own sent report from WhatsApp without touching hours, and only with edit and send",run(async()=>{
+ // Main, 07/12/2026: a un rapportino inviato e non approvato si aggiunge, resta inviato, l'ufficio vede la nota.
+ await save({"can_view_giornale_lavori.2":"allow","can_view_giornale_lavori.3":"allow","can_view_giornale_lavori.4":"allow"});const c=await whatsapp();
+ expect((await creaRapportino(c.ctx,{order_id:O,ore_lavorate:4,attivita:["Sent work"]})).ok).toBe(true);
+ await c.refresh();expect(await aggiungiAttivitaRapportino(c.ctx,{order_id:O,attivita:["Late work"]})).toMatchObject({ok:true});
+ await db.exec("RESET ROLE");
+ expect((await q("SELECT stato,ore_lavorate,descrizione_lavori,note LIKE 'Aggiunto dopo l’invio%' AS nota FROM campo_rapportini")).rows)
+  .toEqual([{stato:"inviato",ore_lavorate:"4",descrizione_lavori:"Sent work. Late work",nota:true}]);
+ const r=await q("SELECT id,updated_at FROM campo_rapportini");const id=r.rows[0].id,v=r.rows[0].updated_at;
+ await service();await rejected("SELECT public.authorization_work_report_whatsapp_save($1,$2,$3,$4,$5,$6)",[A,U,O,id,v,JSON.stringify({stato:"inviato",ore_lavorate:9})],"22023");
+ await service();await rejected("SELECT public.authorization_work_report_whatsapp_save($1,$2,$3,$4,$5,$6)",[A,U,O,id,v,JSON.stringify({stato:"inviato",descrizione_lavori:"Rewritten"})],"22023");
+ await save({"can_view_giornale_lavori.3":"deny"});await c.refresh();
+ expect((await aggiungiAttivitaRapportino(c.ctx,{order_id:O,attivita:["Forbidden late work"]})).ok).toBe(false);
 }));
 it("edits an own remote draft through the real WhatsApp handler and refuses revoked edit/send/create grants",run(async()=>{
  await save({"can_view_giornale_lavori.2":"allow","can_view_giornale_lavori.3":"allow","can_view_giornale_lavori.4":"deny"});const c=await whatsapp();
