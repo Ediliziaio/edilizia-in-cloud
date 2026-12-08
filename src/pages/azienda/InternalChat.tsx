@@ -9,6 +9,9 @@ import { normalizzaMetadatiMessaggio } from "@/lib/chat/normalizzaMetadatiMessag
  * nel rendering "Sconosciuto" — accettato dall'utente: "Lucia non deve
  * essere più".
  */
+import { usePermissions } from "@/hooks/usePermissions";
+import { chatTeamAuthorization, silvioInternoAuthorization } from "@/lib/authorization/chatSilvioAccess";
+import { AzioneNegataAvviso } from "@/components/authorization/AzioneNegataAvviso";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { type ChatMarkdownSource } from "@/components/ui/ChatMarkdown";
@@ -1279,12 +1282,24 @@ interface InternalChatProps {
   areaCampo?: boolean;
 }
 
-export default function InternalChat({ companyIdOverride, embedded, areaCampo = false }: InternalChatProps = {}) {
+/** «Chat del team · Consultare» negata: la chat non si apre, da nessun ingresso. */
+export default function InternalChat(props: InternalChatProps = {}) {
+  const t = useT();
+  const { consulta } = chatTeamAuthorization(usePermissions());
+  if (!consulta) return <AzioneNegataAvviso titolo={t("Chat del team non disponibile")} />;
+  return <InternalChatContenuto {...props} />;
+}
+
+function InternalChatContenuto({ companyIdOverride, embedded, areaCampo = false }: InternalChatProps = {}) {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const { role, profile: currentUserProfile, isImpersonating } = useAuth();
   const isCompanyAdmin = role === "company_admin" || role === "super_admin";
+  // Permessi per azione (20290816320000): il database rifiuta comunque; qui il messaggio chiaro.
+  const permessiChat = usePermissions();
+  const azioniChat = chatTeamAuthorization(permessiChat);
+  const azioniSilvio = silvioInternoAuthorization(permessiChat);
   const {
     channels, members, profiles, companyId, userId,
     queryClient, unreadCounts, markChannelRead, refetchUnread, lastMessages, myMemberships, internalProfileIds,
@@ -1609,6 +1624,7 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
       if (!channels.some((channel) => channel.id === selectedChannelId)) {
         throw new Error(t("Non hai accesso a questa conversazione."));
       }
+      if (!azioniChat.scrive) throw new Error(t("Non ti è consentito scrivere nella chat."));
       const mentionedIds = parseMentions(newMsg.trim());
       const { error } = await supabase.from("internal_chat_messages").insert({
         channel_id: selectedChannelId, sender_id: userId, company_id: companyId,
@@ -1636,6 +1652,10 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
     if (!selectedChannelId || !companyId || !userId || !messageText.trim()) return;
     if (!channels.some((channel) => channel.id === selectedChannelId)) {
       toast.error(t("Non hai accesso a questa conversazione."));
+      return;
+    }
+    if (!azioniSilvio.conversa) {
+      toast.error(t("Non ti è consentito conversare con Silvio."));
       return;
     }
     setSilvioError(null);
@@ -1718,7 +1738,7 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
       void queryClient.invalidateQueries({ queryKey: ["internal-chat-messages", selectedChannelId] });
       setAiTyping(false);
     }
-  }, [selectedChannelId, companyId, userId, channels, queryClient, refetchUnread, isSilvioAdminChannel, aiSelector.showSelector, aiSelector.selectedModel, t]);
+  }, [selectedChannelId, companyId, userId, channels, queryClient, refetchUnread, isSilvioAdminChannel, aiSelector.showSelector, aiSelector.selectedModel, t, azioniSilvio.conversa]);
 
   // Create group channel
   const [channelName, setChannelName] = useState("");
@@ -1730,6 +1750,7 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
   const createChannelMutation = useMutation({
     mutationFn: async () => {
       if (!companyId || !userId) return;
+      if (!azioniChat.avvia) throw new Error(t("Non ti è consentito avviare conversazioni nella chat."));
       const safeChannelName = channelName.trim();
       if (!safeChannelName) throw new Error(t("Inserisci un nome gruppo."));
       const safeSelectedMembers = Array.from(new Set(selectedMembers.filter((id) => internalProfileIds.has(id))));
@@ -1799,6 +1820,10 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
       setDmDialogSearch("");
       return;
     }
+    if (!azioniChat.avvia) {
+      toast.error(t("Non ti è consentito avviare conversazioni nella chat."));
+      return;
+    }
     const target = profileMap.get(targetUserId);
     const me = profileMap.get(userId);
     const dmName = `${me?.first_name ?? ""} & ${target?.first_name ?? ""}`;
@@ -1824,7 +1849,7 @@ export default function InternalChat({ companyIdOverride, embedded, areaCampo = 
     setCreateDmOpen(false);
     setDmDialogSearch("");
     toast.success(t("Chat creata!"));
-  }, [companyId, userId, channels, profileMap, queryClient, handleSelectChannel, internalProfileIds, t]);
+  }, [companyId, userId, channels, profileMap, queryClient, handleSelectChannel, internalProfileIds, t, azioniChat.avvia]);
 
   // ── File Attachment ──
   const attachInputRef = useRef<HTMLInputElement>(null);

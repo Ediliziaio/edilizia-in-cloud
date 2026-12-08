@@ -71773,5 +71773,11 @@ const dizionario: Dizionario = {
   "Render non consultabili": "Renders no consultables",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "El titular te ha quitado esta parte de los Render AI. Pídesela si la necesitas.",
   "Il titolare ti ha tolto questa operazione del Portale formativo.": "El titular te ha quitado esta operación del Portal de formación.",
+  "Non ti è consentito scrivere nella chat.": "No puedes escribir en el chat.",
+  "Non ti è consentito conversare con Silvio.": "No puedes hablar con Silvio.",
+  "Non ti è consentito avviare conversazioni nella chat.": "No puedes iniciar conversaciones en el chat.",
+  "Chat del team non disponibile": "Chat del equipo no disponible",
+  "Silvio non disponibile": "Silvio no disponible",
+  "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "Tus permisos no lo permiten. Si lo necesitas, pídeselo al administrador de la empresa.",
 };
 export default dizionario;

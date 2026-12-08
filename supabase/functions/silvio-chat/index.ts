@@ -82,6 +82,7 @@ import { classifyQuery, type QueryClassification } from "../_shared/queryClassif
 import { dominiPerAree, indiceAreeCaricabili, indiceAreeGruppoFisso } from "../_shared/silvioTools.ts";
 import { ruoloPrincipaleSilvio, usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
 import { dichiaraAzioneNonEseguita, esitoStrumenti, politicaErroreStrumento, RICHIAMO_AZIONE_NON_ESEGUITA } from "../_shared/azioneDichiarata.ts";
+import { silvioInternoConsentito } from "../_shared/silvioInternoNegato.ts";
 import {
   CONCLUDI_ADESSO,
   domandaDiSolaLettura,
@@ -481,6 +482,10 @@ serve(async (req: Request) => {
     if (channel.name !== "silvio-ai") return errorResponse("Canale non è Silvio", 400, corsHeaders);
 
     const companyId: string = channel.company_id;
+    // Permessi per azione: «Silvio · Conversare» (o «Aprire») negato → niente modello.
+    if (!(await silvioInternoConsentito(supabaseAdmin, userId, companyId, 2))) {
+      return errorResponse("Non ti è consentito conversare con Silvio.", 403, corsHeaders);
+    }
     // Cache di coda, sola lettura, tetti e gruppo fisso: per tutti dal 03/11/2026, misurati prima su
     // Demo Azienda 2. Kill-switch, senza ripubblicare: SILVIO_RISPARMIO_TOKEN_DISABLED=true.
     const risparmioToken = Deno.env.get("SILVIO_RISPARMIO_TOKEN_DISABLED") !== "true";

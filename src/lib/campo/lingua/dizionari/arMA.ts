@@ -71772,5 +71772,11 @@ const dizionario: Dizionario = {
   "Render non consultabili": "الصور التصورية ماشي متاحة للعرض",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "مول الشركة حيد ليك هاد الجزء من صور الذكاء الاصطناعي. طلبو منو إلا كنتي محتاجو.",
   "Il titolare ti ha tolto questa operazione del Portale formativo.": "مول الشركة حيد ليك هاد العملية فبوابة التكوين.",
+  "Non ti è consentito scrivere nella chat.": "ما مسموحش ليك تكتب فالشات.",
+  "Non ti è consentito conversare con Silvio.": "ما مسموحش ليك تهضر مع سيلفيو.",
+  "Non ti è consentito avviare conversazioni nella chat.": "ما مسموحش ليك تبدا محادثات فالشات.",
+  "Chat del team non disponibile": "شات الفريق ما متوفرش",
+  "Silvio non disponibile": "سيلفيو ما متوفرش",
+  "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "الصلاحيات ديالك ما كتسمحش بهادشي. إلا كنتي محتاجو، طلبو من مدير الشركة.",
 };
 export default dizionario;

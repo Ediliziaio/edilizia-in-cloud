@@ -173,6 +173,7 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { CompanyLayout } from "@/components/layouts/CompanyLayout";
 import { LinguaCampoProvider } from "@/lib/campo/lingua/LinguaCampo";
 import { SoloTabletDesktop } from "@/components/layouts/SoloTabletDesktop";
+import { SilvioInternoGate } from "@/components/silvio/SilvioInternoGate";
 
 // Company pages
 const SettingsLayout = lazy(() => import("@/components/layouts/SettingsLayout"));
@@ -792,7 +793,7 @@ export default function CompanyRoutesContainer() {
             «espandi» della chat di Silvio, che vive nella chat interna. Cosa
             legge Silvio lo decidono i permessi dei suoi strumenti. */}
         <Route path="chat" element={<ChatHub />} />
-        <Route path="silvio-ai" element={<SilvioAIPage />} />
+        <Route path="silvio-ai" element={<SilvioInternoGate><SilvioAIPage /></SilvioInternoGate>} />
         <Route path="silvio-ai/attivita" element={<SilvioActivityPage />} />
         {/* EiC Drive: la stessa regola del menu e della pagina (canAccessMediaLibrary,
             che mette in OR i permessi delle aree che hanno file). Prima la rotta

@@ -13,5 +13,8 @@ export function portaleAuthorization(p:Source,pending=false){
   return rule(key)!=='deny';
  };
  const r=Object.fromEntries((Object.keys(PORTALE_ACTIONS)as Key[]).map(k=>[k,ok(k)]))as Record<Key,boolean>;
+ // Creazione corsi (20290816320000): creare, modificare, pubblicare valgono anche dal builder.
+ const corsoNegato=(n:1|2|3)=>!p.isAdmin&&p.actionPolicy?.actions[`creazione_corsi.${n}`]?.decision==='deny';
+ if(corsoNegato(1))r.crea=false;if(corsoNegato(2))r.modifica=false;if(corsoNegato(3))r.pubblica=false;
  return{...r,hasOverride:Object.values(PORTALE_ACTIONS).some(id=>{const d=p.actionPolicy?.actions[id]?.decision;return d!==undefined&&d!=='inherit';})};
 }

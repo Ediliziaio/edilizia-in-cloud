@@ -72102,5 +72102,11 @@ const dizionario: Dizionario = {
   "Render non consultabili": "Randările nu pot fi consultate",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Titularul ți-a retras această parte din Render AI. Cere-o dacă ai nevoie.",
   "Il titolare ti ha tolto questa operazione del Portale formativo.": "Titularul ți-a retras această operațiune din Portalul de formare.",
+  "Non ti è consentito scrivere nella chat.": "Nu ai voie să scrii în chat.",
+  "Non ti è consentito conversare con Silvio.": "Nu ai voie să vorbești cu Silvio.",
+  "Non ti è consentito avviare conversazioni nella chat.": "Nu ai voie să începi conversații în chat.",
+  "Chat del team non disponibile": "Chatul echipei nu este disponibil",
+  "Silvio non disponibile": "Silvio nu este disponibil",
+  "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "Permisiunile tale nu permit acest lucru. Dacă ai nevoie, cere-i administratorului firmei.",
 };
 export default dizionario;

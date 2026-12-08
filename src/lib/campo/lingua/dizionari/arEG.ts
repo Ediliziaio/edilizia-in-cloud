@@ -71772,5 +71772,11 @@ const dizionario: Dizionario = {
   "Render non consultabili": "الصور التصورية مش متاحة للعرض",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "صاحب الشركة شال منك الجزء ده من صور الذكاء الاصطناعي. اطلبه منه لو محتاجه.",
   "Il titolare ti ha tolto questa operazione del Portale formativo.": "صاحب الشركة شال منك العملية دي في بوابة التدريب.",
+  "Non ti è consentito scrivere nella chat.": "مش مسموح لك تكتب في الشات.",
+  "Non ti è consentito conversare con Silvio.": "مش مسموح لك تتكلم مع سيلفيو.",
+  "Non ti è consentito avviare conversazioni nella chat.": "مش مسموح لك تبدأ محادثات في الشات.",
+  "Chat del team non disponibile": "شات الفريق مش متاح",
+  "Silvio non disponibile": "سيلفيو مش متاح",
+  "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "صلاحياتك مش بتسمح بكده. لو محتاجه، اطلبه من مدير الشركة.",
 };
 export default dizionario;

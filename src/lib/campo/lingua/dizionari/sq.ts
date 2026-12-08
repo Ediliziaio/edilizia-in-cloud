@@ -72082,5 +72082,11 @@ const dizionario: Dizionario = {
   "Render non consultabili": "Render-at nuk mund të shihen",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Pronari ta ka hequr këtë pjesë të Render AI. Kërkoja nëse të duhet.",
   "Il titolare ti ha tolto questa operazione del Portale formativo.": "Pronari ta ka hequr këtë veprim të Portalit të formimit.",
+  "Non ti è consentito scrivere nella chat.": "Nuk të lejohet të shkruash në chat.",
+  "Non ti è consentito conversare con Silvio.": "Nuk të lejohet të flasësh me Silvio.",
+  "Non ti è consentito avviare conversazioni nella chat.": "Nuk të lejohet të nisësh biseda në chat.",
+  "Chat del team non disponibile": "Chat-i i ekipit nuk është i disponueshëm",
+  "Silvio non disponibile": "Silvio nuk është i disponueshëm",
+  "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "Lejet e tua nuk e lejojnë. Nëse të duhet, pyet administratorin e kompanisë.",
 };
 export default dizionario;
