@@ -121,7 +121,7 @@ describe("simulazioni: 400 operazioni inventate", () => {
         else if (Array.isArray(v)) v.forEach(raccogli);
         else if (v && typeof v === "object") Object.values(v).forEach(raccogli);
       };
-      raccogli({ ...c, fonti: c.fonti.map((f) => ({ ...f, fonte: null })) });
+      raccogli({ ...c, fonti: c.fonti.map((f) => ({ ...f, fonte: null as string | null })) });
       const cattivo = tutti.find((n) => !finito(n as number));
       expect(cattivo, `seme ${caso.seme}`).toBeUndefined();
     }

@@ -54,7 +54,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table, TableBody, TableCell, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { QuoteCard } from "@/components/marketing/preventivi/ui/builderUI";
 import { SalAppalto } from "@/components/orders/SalAppalto";

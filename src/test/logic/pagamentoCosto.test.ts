@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pagamentoCosto } from "@/lib/orders/generali/pagamentoCosto";
 
-const base = { amount: 4300, is_paid: false, paid_date: null, due_date: "9999-12-31", documento_data: null };
+const base = { amount: 4300, is_paid: false, paid_date: null as string | null, due_date: "9999-12-31", documento_data: null as string | null };
 const fattura = { data_fattura: "2026-11-09", numero_fattura: "FPR 521/26", totale_documento: 5246, iva_totale: 946, netto_a_pagare: 5246 };
 
 describe("pagato e residuo di un costo (Via Callimaco 28)", () => {

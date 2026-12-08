@@ -13,7 +13,7 @@ import { BolleInBloccoDialog } from "@/components/ddt/BolleInBloccoDialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table, TableBody, TableCell, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { FileText, AlertTriangle, RefreshCw, ArrowDownToLine, Truck, Download, Loader2 } from "lucide-react";
 import { format } from "date-fns";

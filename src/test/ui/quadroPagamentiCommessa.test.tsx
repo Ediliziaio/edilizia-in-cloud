@@ -27,7 +27,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: mockRpc,
     // Le date delle fatture dei costi: qui nessuna, la colonna resta vuota.
-    from: () => ({ select: () => ({ in: async () => ({ data: [], error: null }) }) }),
+    from: () => ({ select: () => ({ in: async () => ({ data: [] as unknown[], error: null as unknown }) }) }),
   },
 }));
 vi.mock("@/contexts/AuthContext", () => ({

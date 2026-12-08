@@ -42,7 +42,7 @@ import {
 import {
   IN_MAGAZZINO, IN_SEDE, documentiRichiesti, doveSiTrova, mancanzeMezzo, raggruppaPerPosto, type DocumentoRichiesto, type TipoPosto,
 } from "@/lib/mezzi/gruppiMezzi";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/formatters";
 import { MezzoFormDialog } from "@/components/mezzi/MezzoFormDialog";
 import { MezziSenzaVoceListino } from "@/components/mezzi/MezziSenzaVoceListino";

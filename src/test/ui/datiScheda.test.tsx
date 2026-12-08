@@ -12,9 +12,9 @@ vi.mock("@/components/orders/generali/ScegliCliente", () => ({
   ScegliCliente: ({ id, onCambia }: { id: string; onCambia: (v: string | null) => void }) => <button id={id} type="button" onClick={() => onCambia("cli-2")}>Scegli cliente</button>,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/hooks/useGeneraleUnita", () => ({ useUnitaGenerale: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useGeneraleUnita", () => ({ useUnitaGenerale: () => ({ data: undefined as unknown }) }));
 vi.mock("@/hooks/useFornitoriAnagrafica", () => ({
-  useFornitoriAnagrafica: () => ({ data: [{ id: "f1", nome: "DR ENGILAB Srl", telefono: "06 123456", email: "info@engilab.it", referente: null }] }),
+  useFornitoriAnagrafica: () => ({ data: [{ id: "f1", nome: "DR ENGILAB Srl", telefono: "06 123456", email: "info@engilab.it", referente: null as string | null }] }),
   trovaFornitore: (lista: { nome: string }[] | undefined, nome: string) => lista?.find((f) => f.nome.toLowerCase() === nome.trim().toLowerCase()) ?? null,
 }));
 import { SchedaDati } from "@/components/orders/generali/moduli/DatiScheda";
