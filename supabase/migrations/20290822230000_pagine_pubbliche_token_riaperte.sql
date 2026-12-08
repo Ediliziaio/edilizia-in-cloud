@@ -30,40 +30,55 @@
 
 set local lock_timeout = '3s';
 
+-- Il numero nel nome dei corpi protetti è l'OID della funzione pubblica: si calcola
+-- qui (in produzione coincide con quello scritto in origine), così la migrazione
+-- si ricostruisce anche su un database nuovo.
+do $oid$
+declare s text := $sql$
 -- sal_view_by_token
-create or replace function public.commercial_guard_rpc_557380(p_token uuid)
+create or replace function public.commercial_guard_rpc_{sal_view}(p_token uuid)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$ begin return private.commercial_raw_rpc_557380(p_token); end $$;
+as $$ begin return private.commercial_raw_rpc_{sal_view}(p_token); end $$;
 
 -- sal_sign_with_token
-create or replace function public.commercial_guard_rpc_557381(p_token uuid, p_nome text)
+create or replace function public.commercial_guard_rpc_{sal_sign}(p_token uuid, p_nome text)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$ begin return private.commercial_raw_rpc_557381(p_token, p_nome); end $$;
+as $$ begin return private.commercial_raw_rpc_{sal_sign}(p_token, p_nome); end $$;
 
 -- pos_verifica_pubblica
-create or replace function public.commercial_guard_rpc_1040228(p_emissione uuid)
+create or replace function public.commercial_guard_rpc_{pos_verifica}(p_emissione uuid)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$ begin return private.commercial_raw_rpc_1040228(p_emissione); end $$;
+as $$ begin return private.commercial_raw_rpc_{pos_verifica}(p_emissione); end $$;
 
 -- slot_occupati_pubblici
-create or replace function public.commercial_guard_rpc_603416(
+create or replace function public.commercial_guard_rpc_{slot}(
   p_calendario uuid, p_da timestamptz, p_a timestamptz)
 returns table(inizio timestamptz, fine timestamptz)
 language plpgsql
 security definer
 set search_path = ''
 as $$ begin
-  return query select * from private.commercial_raw_rpc_603416(p_calendario, p_da, p_a);
+  return query select * from private.commercial_raw_rpc_{slot}(p_calendario, p_da, p_a);
 end $$;
+
+$sql$;
+begin
+  s := replace(s, '{sal_view}', ('public.sal_view_by_token(uuid)'::regprocedure::oid)::text);
+  s := replace(s, '{sal_sign}', ('public.sal_sign_with_token(uuid,text)'::regprocedure::oid)::text);
+  s := replace(s, '{pos_verifica}', ('public.pos_verifica_pubblica(uuid)'::regprocedure::oid)::text);
+  s := replace(s, '{slot}', ('public.slot_occupati_pubblici(uuid,timestamptz,timestamptz)'::regprocedure::oid)::text);
+  execute s;
+end
+$oid$;
 
 -- Guardiano --------------------------------------------------------------------
 create or replace view public.v_funzioni_pubbliche_dietro_controllo_commerciale

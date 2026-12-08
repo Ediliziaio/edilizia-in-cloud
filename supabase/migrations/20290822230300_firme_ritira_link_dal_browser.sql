@@ -24,7 +24,12 @@
 -- Lo stesso difetto riguarda molte altre commercial_rls_rpc_* (censimento
 -- dell'08/12): qui si correggono solo le due della firma.
 
-create or replace function private.commercial_rls_rpc_1152326(p_id uuid)
+-- Il numero nel nome dei corpi protetti è l'OID della funzione pubblica: si calcola
+-- qui (in produzione coincide con quello scritto in origine), così la migrazione
+-- si ricostruisce anche su un database nuovo.
+do $oid$
+declare s text := $sql$
+create or replace function private.commercial_rls_rpc_{sal_annulla}(p_id uuid)
 returns void
 language plpgsql
 set search_path = ''
@@ -39,10 +44,10 @@ begin
   end if;
   -- signature_requests non è scrivibile da authenticated: la scrittura passa
   -- dalla variante definer, che rifà i controlli qui sopra.
-  perform private.commercial_raw_rpc_1152326(p_id);
+  perform private.commercial_raw_rpc_{sal_annulla}(p_id);
 end $$;
 
-create or replace function private.commercial_rls_rpc_1050632(p_company uuid, p_contratto uuid)
+create or replace function private.commercial_rls_rpc_{sub_annulla}(p_company uuid, p_contratto uuid)
 returns jsonb
 language plpgsql
 set search_path = ''
@@ -52,8 +57,15 @@ begin
   if not exists(select 1 from public.contratti_subappalto where id = p_contratto and company_id = p_company) then
     raise exception 'Contratto non disponibile' using errcode = '42501';
   end if;
-  return private.commercial_raw_rpc_1050632(p_company, p_contratto);
+  return private.commercial_raw_rpc_{sub_annulla}(p_company, p_contratto);
 end $$;
 
-grant execute on function private.commercial_raw_rpc_1152326(uuid) to authenticated;
-grant execute on function private.commercial_raw_rpc_1050632(uuid, uuid) to authenticated;
+grant execute on function private.commercial_raw_rpc_{sal_annulla}(uuid) to authenticated;
+grant execute on function private.commercial_raw_rpc_{sub_annulla}(uuid, uuid) to authenticated;
+$sql$;
+begin
+  s := replace(s, '{sal_annulla}', ('public.appalto_sal_firma_annulla(uuid)'::regprocedure::oid)::text);
+  s := replace(s, '{sub_annulla}', ('public.subappalto_firma_annulla(uuid,uuid)'::regprocedure::oid)::text);
+  execute s;
+end
+$oid$;

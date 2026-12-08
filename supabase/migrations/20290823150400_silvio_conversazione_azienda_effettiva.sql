@@ -26,9 +26,9 @@ BEGIN
 END;
 $corpo$;
 begin
-  execute format($f$create or replace function private.commercial_raw_rpc_163827(p_titolo text default 'Nuova conversazione')
-    returns uuid language plpgsql security definer set search_path to 'public' as %L$f$, corpo);
-  execute format($f$create or replace function private.commercial_rls_rpc_163827(p_titolo text default 'Nuova conversazione')
-    returns uuid language plpgsql set search_path to 'public' as %L$f$, corpo);
+  execute format($f$create or replace function private.commercial_raw_rpc_%s(p_titolo text default 'Nuova conversazione')
+    returns uuid language plpgsql security definer set search_path to 'public' as %L$f$, ('public.silvio_crea_conversazione(text)'::regprocedure::oid), corpo);
+  execute format($f$create or replace function private.commercial_rls_rpc_%s(p_titolo text default 'Nuova conversazione')
+    returns uuid language plpgsql set search_path to 'public' as %L$f$, ('public.silvio_crea_conversazione(text)'::regprocedure::oid), corpo);
 end
 $m$;;
