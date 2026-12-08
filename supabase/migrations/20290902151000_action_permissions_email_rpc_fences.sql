@@ -1,5 +1,27 @@
 -- Retain native mailbox/source predicates in both factory readers.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Ingresso: le due forme dello smistamento (ramo ristretto o corpo ufficiale) e gli OID.
+CREATE OR REPLACE FUNCTION private.authorization_native_dispatch_shape(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(
+  regexp_replace(_source,'private\.commercial_raw_rpc_([0-9]+)\(','private.commercial_rls_rpc_\1(','g'),
+  '(commercial_(guard|rls)_rpc_)[0-9]+','\1OID','g')
+$function$;
+-- Corpo: le chiamate senza prefisso di schema (public.x( / private.x( / x( sono la stessa forma).
+CREATE OR REPLACE FUNCTION private.authorization_native_unqualified(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(_source,'(public|private)\.([a-z_][a-z0-9_]*)\(','\2(','g')
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_dispatch_shape(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_unqualified(text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE VIEW private.authorization_email_inbox WITH(security_invoker=true,security_barrier=true) AS
  SELECT * FROM public.email_inbox WHERE
  public.authorization_email_overlay((SELECT public.authorization_email_read_context()),company_id,'email_operativa.1')
@@ -78,8 +100,8 @@ BEGIN
   $guard$PERFORM public.authorization_email_message_guard($1,'thread','email_operativa.7');$guard$)) t(signature,hash,prefix) LOOP
   SELECT p.oid,p.prosrc,p.prosecdef,p.proacl,pg_get_functiondef(p.oid) AS definition INTO native
   FROM pg_proc p WHERE oid=to_regprocedure(target.signature);
-  normalized:=regexp_replace(regexp_replace(native.prosrc,'commercial_rls_rpc_[0-9]+','commercial_rls_rpc_OID','g'),
-   'commercial_guard_rpc_[0-9]+','commercial_guard_rpc_OID','g');
+  -- Dopo 20290823151000 l'ingresso può mandare i ristretti al corpo ufficiale: stessa forma rivista.
+  normalized:=private.authorization_native_dispatch_shape(native.prosrc);
   IF native.oid IS NULL OR native.prosecdef OR md5(normalized)<>target.hash OR strpos(upper(native.prosrc),'BEGIN')>3 THEN
    RAISE EXCEPTION 'Native email dispatcher drift: % (%)',target.signature,md5(normalized) USING ERRCODE='55000';END IF;
   body:=regexp_replace(native.prosrc,'BEGIN','BEGIN '||target.prefix,'i');

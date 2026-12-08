@@ -15,6 +15,12 @@ export const CONSULTAZIONI={
  canViewSopralluoghi:'can_view_sopralluoghi',canViewCalendar:'can_view_calendar',
  canViewMarketingAppointments:'can_view_marketing_appointments',canViewAutomazioni:'can_view_automazioni',
  canViewMarketingAiAgent:'can_view_marketing_ai_agent',
+ // 20290904340000: consultazioni economiche e formazione
+ canViewCruscotto:'can_view_cruscotto',canViewControlloGestione:'can_view_controllo_gestione',
+ canViewCosts:'can_view_costs',canViewFinancialReports:'can_view_financial_reports',
+ canViewForecast:'can_view_forecast',canViewFormazione:'can_view_formazione',
+ // 20290904350000: integrazioni e personale, dove la .1 è la consultazione
+ canViewSettingsIntegrations:'can_view_settings_integrations',canViewPersone:'can_view_persone',
 }as const satisfies Partial<Record<keyof Permissions,string>>;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;
 /** Vero se l'azione (o la consultazione .1 del suo dominio) è negata. L'amministratore no. */
@@ -22,6 +28,13 @@ export function consultazioneNegata(p:Source,actionId:string){
  if(p.isAdmin||p.isLoading)return false;
  const d=(id:string)=>p.actionPolicy?.actions[id]?.decision==='deny';
  return d(`${actionId.split('.')[0]}.1`)||d(actionId);
+}
+/** Come nel database (authorization_azione_negata): un'azione di modifica è negata se è negata
+ * lei o, con la cascata, la .1 del dominio. Senza cascata dove la .1 non è la consultazione
+ * (impostazioni commesse: .1 è «Configurare stati»). L'amministratore no. */
+export function azioneNegata(p:Source,actionId:string,cascata=true){
+ if(p.isAdmin||p.isLoading)return false;
+ return cascata?consultazioneNegata(p,actionId):p.actionPolicy?.actions[actionId]?.decision==='deny';
 }
 /** I permessi con le consultazioni negate spente. Stesso oggetto se non cambia niente. */
 export function conConsultazioniNegate<T extends Permissions>(p:T):T{

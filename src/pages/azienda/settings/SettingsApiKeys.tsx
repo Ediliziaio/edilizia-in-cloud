@@ -36,6 +36,7 @@ import { userErrorMessage } from "@/lib/userErrorMessage";
 import { ApiDocsTab } from "@/components/api/ApiDocsTab";
 import { ApiUsageChart } from "@/components/api/ApiUsageChart";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 /** Nome in italiano di un permesso (`contacts:read` → «Leggi contatti»); se non lo conosciamo resta com'è. */
 const ETICHETTE_PERMESSI = new Map<string, string>(
@@ -314,7 +315,7 @@ export default function SettingsApiKeys() {
   const [rotatedCopied, setRotatedCopied] = useState(false);
   const permissions = usePermissions();
   // 13/7/2026: vale anche il permesso "Integrazioni & Canali" (Modifica), non solo il ruolo admin
-  const canManageApiKeys = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsIntegrations;
+  const canManageApiKeys = role === "company_admin" || role === "super_admin" || (permissions.canEditSettingsIntegrations && !azioneNegata(permissions, "can_view_settings_integrations.4"));
 
   const activeKeys = apiKeys.filter((k) => k.is_active && !k.revoked_at);
   const revokedKeys = apiKeys.filter((k) => !k.is_active || !!k.revoked_at);

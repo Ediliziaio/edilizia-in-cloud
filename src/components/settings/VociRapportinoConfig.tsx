@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 interface Voce { id: string; nome: string; unita: string; costo_unitario: number | null; vendita_unitaria: number | null; attivo: boolean; ordine: number }
 const db = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -38,7 +39,8 @@ export default function VociRapportinoConfig() {
   const t = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
-  const { canEditSettingsOrders } = usePermissions();
+  const permessi = usePermissions();
+  const canEditSettingsOrders = permessi.canEditSettingsOrders && !azioneNegata(permessi, "can_view_settings_orders.5", false);
   const companyId = effectiveCompany?.id;
   const [nuovo, setNuovo] = useState("");
   const chiave = ["rapportino-voci-modello", companyId];

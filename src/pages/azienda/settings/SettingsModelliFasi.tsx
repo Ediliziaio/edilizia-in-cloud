@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const SEZIONI: VoceIndice[] = [
   { id: "lavori", etichetta: "I nostri lavori" },
@@ -28,7 +29,7 @@ export default function SettingsModelliFasi() {
   const t = useT();
   const { role } = useAuth();
   const permissions = usePermissions();
-  const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders);
+  const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.2", false);
   const { evidenziata, vai } = useVaiASezione(true);
   return (
     <div className="max-w-3xl space-y-4">

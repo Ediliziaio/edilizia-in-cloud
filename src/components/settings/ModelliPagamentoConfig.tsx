@@ -41,6 +41,7 @@ import {
 import ModelloPagamentoEditor from "./ModelloPagamentoEditor";
 import AnteprimaModelloPagamento from "./AnteprimaModelloPagamento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const testoMancanti = (n: number, t: (testo: string, valori?: Record<string, string | number>) => string): string =>
   n === 1
@@ -64,7 +65,7 @@ export default function ModelliPagamentoConfig({
     !permissions.isLoading &&
     (role === "company_admin" ||
       role === "super_admin" ||
-      !!permissions.canEditSettingsOrders);
+      !!permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.3", false);
   const {
     modelli,
     offerti,

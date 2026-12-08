@@ -44,6 +44,7 @@ import { OrderProgressTracker, type OrderStatus } from "@/components/orders/Orde
 import { cn } from "@/lib/utils";
 import { ORDER_WORKFLOW_MODELS, addWorkflowStatuses } from "@/lib/orders/workflowModels";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const PIPELINE_PRESETS = ORDER_WORKFLOW_MODELS;
 
@@ -94,7 +95,7 @@ function OrderStatusConfigCompany() {
   const company = effectiveCompany;
   const queryClient = useQueryClient();
   // Gli stati si salvano con una funzione del database che chiede «Configurazione Ordini» in modifica.
-  const puoModificare = !permissions.isLoading && Boolean(permissions.isAdmin || permissions.canEditSettingsOrders);
+  const puoModificare = !permissions.isLoading && Boolean(permissions.isAdmin || permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.1", false);
   const puoVedereAutomazioni = Boolean(permissions.isAdmin || permissions.canViewAutomazioni);
 
   // La lista in modifica: finché non si tocca niente c'è solo quella salvata (nessuna copia da tenere allineata).

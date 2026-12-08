@@ -31,6 +31,7 @@ import { HrQueryError } from "@/components/hr/HrQueryError";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
 import { preparaFilePersonale, ACCEPT_DOCUMENTO_PERSONALE } from "@/lib/documenti/filePersonale";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 function fmt(d: string | null): string {
   if (!d) return "—";
@@ -47,7 +48,7 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
   const [archiviati,setArchiviati]=useState(false);
   const { data: docs = [], isLoading, isError, refetch } = useHrDocumenti(profiloId,archiviati);
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.5")));
   const isMobile = useIsMobile();
   const upsert = useUpsertHrDocumento(profiloId,{silenzioso:true});
   const del = useDeleteHrDocumento(profiloId);

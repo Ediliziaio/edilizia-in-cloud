@@ -5,7 +5,8 @@ import {authorizationDatabaseFixture,AUTH_COMPANY_A as A,AUTH_STAFF as U,AUTH_AD
 import {authorizationLocationsFixture} from '../fixtures/authorizationLocations';
 import {authorizationLegacyTriggerFixture} from '../fixtures/authorizationLegacyTrigger';
 
-// Cruscotti e consultazioni: le 21 azioni si conferiscono; il «nega» lo applica usePermissions.
+// Cruscotti e consultazioni: le 21 azioni (più le 17 economiche e di formazione, 20290904340000)
+// si conferiscono; il «nega» lo applica usePermissions.
 let db:PGlite;
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
 const val=async(sql:string,args:unknown[]=[])=>Object.values((await q(sql,args)).rows[0])[0];
@@ -26,6 +27,7 @@ beforeAll(async()=>{
  for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  await db.exec(readFileSync('supabase/migrations/20290904300000_action_permissions_consultazioni.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290904340000_action_permissions_consultazioni_economiche.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 
@@ -33,7 +35,9 @@ it('finché le azioni non sono agganciate non si possono conferire',run(async()=
  await expect(save({[`${S}.1`]:'deny'},false)).rejects.toThrow(/non sono ancora disponibili/);
 }));
 // Operai e dipendenti si rendono conferibili in 20290904310000: lì il loro test.
-it.each(Object.values(CONSULTAZIONI).filter(d=>!['can_view_operai','can_view_employees','can_view_team_tasks','can_view_sopralluoghi','can_view_calendar','can_view_marketing_appointments','can_view_automazioni','can_view_marketing_ai_agent'].includes(d)))('%s.1 si nega e si salva nel profilo',dominio=>run(async()=>{
+it.each(Object.values(CONSULTAZIONI).filter(d=>!['can_view_operai','can_view_employees','can_view_team_tasks','can_view_sopralluoghi','can_view_calendar','can_view_marketing_appointments','can_view_automazioni','can_view_marketing_ai_agent',
+ // provate in actionPermissionsImpostazioniPersone (20290904350000)
+ 'can_view_settings_integrations','can_view_persone'].includes(d)))('%s.1 si nega e si salva nel profilo',dominio=>run(async()=>{
  await db.exec('RESET ROLE');await db.exec(`UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE '${dominio}.%'`);
  await actor(AUTH_ADMIN);const revision=await val('SELECT action_permissions_revision::int FROM staff_permissions WHERE user_id=$1',[U]);
  await q("SELECT public.authorization_save_user($1,$2,$3,'{}',$4)",[A,U,revision,JSON.stringify({[`${dominio}.1`]:{decision:'deny',scope:'company'}})]);
@@ -57,4 +61,17 @@ it('il «nega» non accende chi non aveva il permesso, e .1 negata nega anche .2
  expect(p.canViewUsers).toBe(false);
  expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'can_view_bank_balances.1':'deny'})},'can_view_bank_balances.2')).toBe(true);
  expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'can_view_bank_balances.2':'deny'})},'can_view_bank_balances.1')).toBe(false);
+});
+it('consultazioni economiche e formazione: 17 azioni conferibili solo in azienda, non delegabili',run(async()=>{
+ await db.exec('RESET ROLE');
+ const r=(await q("SELECT count(*)::int n,bool_and(scope_options=ARRAY['company']) azienda,bool_or(delegable) delega FROM private.authorization_actions WHERE split_part(action_id,'.',1)=ANY($1)",[['can_view_cruscotto','can_view_controllo_gestione','can_view_costs','can_view_financial_reports','can_view_forecast','can_view_formazione']])).rows[0];
+ expect(r).toEqual({n:17,azienda:true,delega:false});
+}));
+it('il «nega» su cruscotto, costi, report, previsione e formazione spegne ognuno il suo permesso',()=>{
+ const base={...mapDbRowToPermissions({permessi_dettagliati:true,can_view_cruscotto:true,can_view_costs:true,can_view_financial_reports:true,can_view_forecast:true,can_view_bank_balances:true,can_view_formazione:true}),canViewControlloGestione:true};
+ const p=conConsultazioniNegate({...base,actionPolicy:policy({'can_view_costs.1':'deny','can_view_formazione.1':'deny'})});
+ expect([p.canViewCosts,p.canViewFormazione]).toEqual([false,false]);
+ expect([p.canViewCruscotto,p.canViewFinancialReports,p.canViewForecast,p.canViewControlloGestione]).toEqual([true,true,true,true]);
+ const g=conConsultazioniNegate({...base,actionPolicy:policy({'can_view_controllo_gestione.1':'deny'})});
+ expect([g.canViewControlloGestione,g.canViewCruscotto]).toEqual([false,true]);
 });

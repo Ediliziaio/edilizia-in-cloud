@@ -81,6 +81,7 @@ import IntegrationsGrid, {
 } from "@/components/integrations/IntegrationsGrid";
 import type { Integration, MetaWizardStep } from "@/types/integrations";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const TOKEN_STALE_DAYS = 60;
 
@@ -160,7 +161,7 @@ export default function SettingsIntegrations() {
   };
   const catalogo = INTEGRATIONS_CATALOG.filter((i) => visibile[i.id] ?? true);
   // 13/7/2026: vale anche il permesso "Integrazioni & Canali" (Modifica), non solo il ruolo admin
-  const canManageIntegrations = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsIntegrations;
+  const canManageIntegrations = role === "company_admin" || role === "super_admin" || (permissions.canEditSettingsIntegrations && !azioneNegata(permissions, "can_view_settings_integrations.2"));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 

@@ -28,6 +28,7 @@ import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoS
 import { ImpostazioniDocumentiGenerali } from "@/components/orders/generali/documenti/ImpostazioniDocumentiGenerali";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const messaggio = (e: unknown) => (messaggioErrore(e));
 
@@ -50,7 +51,7 @@ function CartelleDocumentiConfig() {
   const { data: uso, isError: erroreConteggi, refetch: ricaricaConteggi } = useDocumentiPerCartella(tutte.map((c) => c.id));
   const busy = salva.isPending || riordina.isPending;
   // Chi modifica: amministratore o «Configurazione Ordini» in modifica. Senza, la pagina si consulta e basta, e lo dice.
-  const haPermessoDiModifica = !permissions.isLoading && Boolean(permissions.isAdmin || permissions.canEditSettingsOrders);
+  const haPermessoDiModifica = !permissions.isLoading && Boolean(permissions.isAdmin || permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.4", false);
   const soloLettura = !permissions.isLoading && !haPermessoDiModifica;
   const canEdit = haPermessoDiModifica && !isLoading && !isError;
 

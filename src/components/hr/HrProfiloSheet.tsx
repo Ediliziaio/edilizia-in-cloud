@@ -38,6 +38,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { normalizeHrNumbers } from "@/lib/personale/profileNumbers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { LinguaAppDipendente } from "@/components/hr/LinguaAppDipendente";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 interface Props {
   open: boolean;
@@ -72,7 +73,7 @@ const ORARIO_TIPO_OPTIONS = [
 export function HrProfiloSheet(props: Props) {
   const t = useT();
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.7")));
   if (canEdit) return <HrProfiloEditor {...props} />;
   return <Dialog open={props.open && !!props.profilo} onOpenChange={props.onOpenChange}>
     <DialogContent aria-describedby={undefined} className="top-1/2 w-[calc(100%-1.5rem)] rounded-xl sm:max-w-lg"><DialogHeader className="pr-8"><DialogTitle>{props.profilo?.nome} {props.profilo?.cognome}</DialogTitle></DialogHeader>

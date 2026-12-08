@@ -42,6 +42,7 @@ import {
 } from "@/lib/personale/organizzazione";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 export function TabOrganigramma() {
   const companyId = useEffectiveCompanyId();
@@ -57,7 +58,7 @@ function OrganigrammaContent() {
   const canEdit =
     !permissions.isLoading &&
     !permissions.solaLettura &&
-    (permissions.isAdmin || permissions.canEditPersone);
+    (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.7")));
   const syncMutation = useSyncFromEmployees();
   const [params, setParams] = useSearchParams();
   const siteFilter = params.get("sede_hr") || "__all__";

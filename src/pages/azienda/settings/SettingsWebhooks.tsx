@@ -45,6 +45,7 @@ import {
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 type ValidatedWebhookUrl = { ok: true; url: string } | { ok: false; message: string };
 
@@ -565,7 +566,7 @@ export default function SettingsWebhooks() {
   const { toast } = useToast();
   const permissions = usePermissions();
   // 13/7/2026: vale anche il permesso "Integrazioni & Canali" (Modifica), non solo il ruolo admin
-  const canManageWebhooks = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsIntegrations;
+  const canManageWebhooks = role === "company_admin" || role === "super_admin" || (permissions.canEditSettingsIntegrations && !azioneNegata(permissions, "can_view_settings_integrations.3"));
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingWebhook, setEditingWebhook] = useState<Webhook | null>(null);

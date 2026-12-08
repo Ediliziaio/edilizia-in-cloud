@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const SEZIONI: VoceIndice[] = [
   { id: "modelli", etichetta: "Come si paga" },
@@ -29,7 +30,7 @@ export default function SettingsModelliPagamento() {
     !permissions.isLoading &&
     (role === "company_admin" ||
       role === "super_admin" ||
-      !!permissions.canEditSettingsOrders);
+      !!permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.3", false);
   const { evidenziata, vai } = useVaiASezione(true);
   return (
     <div className="w-full min-w-0 space-y-4">

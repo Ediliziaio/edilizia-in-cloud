@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import ModelloFasiEditor from "./ModelloFasiEditor";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 const piega = (testo: string) => testo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -37,7 +38,7 @@ export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata
   const t = useT();
   const { role } = useAuth();
   const permissions = usePermissions();
-  const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders);
+  const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.2", false);
   const { modelli, inizializzati, disponibile, isLoading, isError, refetch, salva, elimina, inizializza } = useModelliFasi();
   const [bozza, setBozza] = useState<BozzaModello | null>(null);
   const [anteprima, setAnteprima] = useState<ModelloFasi | null>(null);

@@ -18,13 +18,14 @@ import { format, parseISO } from "date-fns";
 import { it } from "date-fns/locale";
 import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
 export function TabFestivita() {
   const t = useT();
   const { data: festivita = [], isLoading, isError, refetch } = useHrFestivita();
   const importMut = useImportHrFestivita();
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.3")));
   const deleteMut = useDeleteHrFestivita();
   const [editItem, setEditItem] = useState<HrFestivita | null>(null);
   const [showNew, setShowNew] = useState(false);

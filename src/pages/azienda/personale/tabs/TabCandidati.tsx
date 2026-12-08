@@ -50,6 +50,7 @@ import {
 
 import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/ConfermaQuantita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 const RUOLI_SUGGERITI = [
   "Muratore", "Manovale", "Capocantiere", "Posatore serramenti", "Carpentiere",
   "Elettricista", "Idraulico", "Imbianchino", "Geometra", "Impiegato/a ufficio",
@@ -865,7 +866,7 @@ export function TabCandidati() {
   const t = useT();
   const p = usePermissions();
   if (p.isLoading) return <p role="status">{t("Verifica accesso…")}</p>;
-  if (p.solaLettura || !(p.isAdmin || p.canEditPersone)) return <CandidatiSolaLettura />;
+  if (p.solaLettura || !(p.isAdmin || (p.canEditPersone && !azioneNegata(p, "can_view_persone.6")))) return <CandidatiSolaLettura />;
   return <CandidatiGestione />;
 }
 
