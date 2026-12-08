@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Segnare il rendiconto n. {numero} come mandato al committente?": "¿Marcar la liquidación n.º {numero} como enviada al cliente?",
+  "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "Las {righe} líneas quedan vinculadas a esta liquidación y ya no se podrán modificar ni anular. No se envía ningún correo: el documento lo envías tú, desde «Imprimir». Después podrás marcarla como aceptada o enviarla a firmar.",
+  "Segna mandato": "Marcar como enviada",
   "Maturato nei SAL": "Devengado en las certificaciones",
   "SAL in bozza": "Certificación en borrador",
   "Quota nuova, non ancora emessa": "Importe nuevo, aún no emitido",

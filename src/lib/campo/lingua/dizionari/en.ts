@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Segnare il rendiconto n. {numero} come mandato al committente?": "Mark statement no. {numero} as sent to the client?",
+  "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "The {righe} lines stay tied to this statement and can no longer be edited or cancelled. No email is sent: you send the document yourself, from «Print». Afterwards you can mark it accepted or send it for signature.",
+  "Segna mandato": "Mark as sent",
   "Maturato nei SAL": "Accrued in progress claims",
   "SAL in bozza": "Progress claim in draft",
   "Quota nuova, non ancora emessa": "New amount, not yet issued",

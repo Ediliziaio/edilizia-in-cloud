@@ -636,7 +636,7 @@ export default function CompanyCustomerDetail() {
       <PlanimetrieAssociate companyId={effectiveCompany?.id} tipo="cliente" schedaId={customer.id} nascondiSeVuoto />
       <div className="flex flex-col lg:flex-row gap-3 lg:gap-4 lg:h-[calc(100dvh-14rem)]">
         {/* ─── LEFT 280px (su mobile va dopo center → order-2) ─── */}
-        <ColonnaAnagrafica chiusa={anagraficaChiusa} onApri={() => setAnagraficaChiusa(false)}>
+        <ColonnaAnagrafica chiusa={anagraficaChiusa} cediSpazio={!!rightTab} onApri={() => { setAnagraficaChiusa(false); if (window.innerWidth < 1536) setRightTab(null); }}>
           <CustomerProfileCard
             customer={customer}
             linkedContact={linkedContact}

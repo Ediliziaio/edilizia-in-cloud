@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Segnare il rendiconto n. {numero} come mandato al committente?": "Marquer le décompte n° {numero} comme envoyé au client ?",
+  "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "Les {righe} lignes restent liées à ce décompte et ne pourront plus être modifiées ni annulées. Aucun e-mail n'est envoyé : c'est toi qui envoies le document, depuis « Imprimer ». Ensuite tu pourras le marquer accepté ou l'envoyer à signer.",
+  "Segna mandato": "Marquer envoyé",
   "Maturato nei SAL": "Acquis dans les situations",
   "SAL in bozza": "Situation en brouillon",
   "Quota nuova, non ancora emessa": "Nouvelle part, pas encore émise",

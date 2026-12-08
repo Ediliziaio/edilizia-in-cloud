@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Segnare il rendiconto n. {numero} come mandato al committente?": "Ta shënosh raportin nr. {numero} si të dërguar te porositësi?",
+  "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "{righe} rreshtat mbeten të lidhur me këtë raport dhe nuk mund të ndryshohen më as të anulohen. Nuk dërgohet asnjë email: dokumentin e dërgon ti, nga «Printo». Më pas mund ta shënosh të pranuar ose ta dërgosh për nënshkrim.",
+  "Segna mandato": "Shëno të dërguar",
   "Maturato nei SAL": "E maturuar në situacionet",
   "SAL in bozza": "Situacion në draft",
   "Quota nuova, non ancora emessa": "Pjesë e re, ende e palëshuar",

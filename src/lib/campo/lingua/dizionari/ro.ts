@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Segnare il rendiconto n. {numero} come mandato al committente?": "Marchezi decontul nr. {numero} ca trimis beneficiarului?",
+  "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "Cele {righe} rânduri rămân legate de acest decont și nu mai pot fi modificate sau anulate. Nu pleacă niciun e-mail: documentul îl trimiți tu, din «Tipărește». După aceea îl poți marca acceptat sau îl poți trimite la semnat.",
+  "Segna mandato": "Marchează trimis",
   "Maturato nei SAL": "Acumulat în situațiile de lucrări",
   "SAL in bozza": "Situație de lucrări în ciornă",
   "Quota nuova, non ancora emessa": "Cotă nouă, încă neemisă",
