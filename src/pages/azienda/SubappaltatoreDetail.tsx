@@ -15,6 +15,7 @@ import { DocumentiMensiliSub } from "@/components/subappaltatori/DocumentiMensil
 import { SubcontractorSupplierLink } from "@/components/suppliers/SubcontractorSupplierLink";
 import { FattureDebitiSubappaltatore } from "@/components/suppliers/FattureDebitiSubappaltatore";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSubappaltatoriAuthorization } from "@/hooks/useSubappaltatoriAuthorization";
 import { useContext, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -122,6 +123,8 @@ export default function SubappaltatoreDetail() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? '';
   const permessi = usePermissions();
+  // Consultazioni dei Subappaltatori (20290816120000): conta solo il «nega».
+  const azioniSub = useSubappaltatoriAuthorization();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
 
@@ -821,6 +824,7 @@ export default function SubappaltatoreDetail() {
 
         {/* ─── Tab 1: Anagrafica ─────────────────────────────────────────────── */}
         <TabsContent value="anagrafica" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
+          {!azioniSub.scheda ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare la scheda di questo subappaltatore.")}</p> : (<>
           <div className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
           <Card>
             <CardHeader className="pb-3 max-sm:p-3">
@@ -903,6 +907,7 @@ export default function SubappaltatoreDetail() {
 
           <IncarichiCantiere key={`${companyId}:${id}`} companyId={companyId} subId={id!} />
           </div>
+        </>)}
         </TabsContent>
         <TabsContent value="operai" className="mt-4">
           <OperaiSubappaltatore key={`${companyId}:${id}`} companyId={companyId} subId={id!} />
@@ -1064,11 +1069,13 @@ export default function SubappaltatoreDetail() {
                 onApriContratto={(cid) => { setContrattoSelId(cid); setContrattoDaAprire(cid); setTabAttiva('contratto'); }} />
             </TabsContent>
             <TabsContent value="contratto">
+              {!azioniSub.contratto ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare i contratti di questo subappaltatore.")}</p> : (<>
               <ContrattiSubappalto companyId={companyId} sub={sub} selezionatoId={contratto?.id ?? null} richiestaApertura={contrattoDaAprire} onAperturaGestita={() => setContrattoDaAprire(null)} invioRichiesto={invioDaAprire}
                 onInvioGestito={() => { setInvioDaAprire(null); setParametri((p) => { const n = new URLSearchParams(p); n.delete('invia'); return n; }, { replace: true }); }}
                 onSeleziona={(cid) => setContrattoSelId(cid)}
                 onApriAnagrafica={openAnagraficaDialog}
                 onApriContabilita={(cid) => { setContrattoDaAprire(null); setContrattoSelId(cid); setVistaContabilita('sal'); setTabAttiva('contabilita'); }} />
+            </>)}
             </TabsContent>
           </Tabs>
         </TabsContent>
@@ -1090,6 +1097,7 @@ export default function SubappaltatoreDetail() {
             {permessi.canViewSubappaltatoriAmministrazione && <TabsContent value="mensili" className="mt-4">{caricoContratti ? <p className="text-sm text-muted-foreground">{t("Caricamento contratti…")}</p> : erroreContratti ? <p role="alert" className="text-sm text-destructive">{t("Contratti non disponibili.")} <Button variant="link" onClick={()=>void ricaricaContratti()}>{t("Riprova")}</Button></p> : <DocumentiMensiliSub key={`${companyId}:${id}`} companyId={companyId} subId={id!} contratti={contratti}/>}</TabsContent>}
             <TabsContent value="fatture" className="mt-4"><FattureDebitiSubappaltatore subId={id!} partitaIva={sub.piva ?? null} /></TabsContent>
             <TabsContent value="sal" className="space-y-4 mt-4">
+              {!azioniSub.sal ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare i SAL di questo subappaltatore.")}</p> : (<>
           <div className={`flex items-center justify-between gap-3 ${!contratto ? 'max-sm:hidden' : ''}`}><h3 className="text-sm font-semibold">{t("SAL del contratto")}</h3>
             <Button
               size="sm"
@@ -1142,7 +1150,8 @@ export default function SubappaltatoreDetail() {
               onVerbale={setSalVerbale} onApprova={(sal) => approvaSALMutation.mutate(sal)} onContesta={setSalDaContestare}
               onPagamento={setPaymentSAL} />
           )}
-        </TabsContent>
+        </>)}
+            </TabsContent>
 
         {/* ─── Tab 4: Ritenute & Pagamenti ──────────────────────────────────── */}
         <TabsContent value="ritenute" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
