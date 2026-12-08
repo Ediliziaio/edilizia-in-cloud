@@ -71762,5 +71762,6 @@ const dizionario: Dizionario = {
   "La consultazione della scontistica non ti è consentita.": "مش مسموح لك تشوف الخصومات.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "لا يُسمح لك بعرض الأطقم والحزم.",
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "لا يمكنك تسجيل جهات تمويل جديدة: اختر واحدة مسجلة بالفعل.",
+  "La consultazione delle condizioni contrattuali non ti è consentita.": "لا يُسمح لك بعرض الشروط التعاقدية.",
 };
 export default dizionario;

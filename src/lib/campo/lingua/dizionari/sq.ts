@@ -72072,5 +72072,6 @@ const dizionario: Dizionario = {
   "La consultazione della scontistica non ti è consentita.": "Nuk të lejohet të shohësh zbritjet.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "Nuk të lejohet të shohësh kitet dhe paketat.",
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "Nuk mund të regjistrosh financues të rinj: zgjidh një tashmë të regjistruar.",
+  "La consultazione delle condizioni contrattuali non ti è consentita.": "Nuk të lejohet të shohësh kushtet kontraktuale.",
 };
 export default dizionario;

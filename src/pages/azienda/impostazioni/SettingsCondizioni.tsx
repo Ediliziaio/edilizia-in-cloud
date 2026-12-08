@@ -23,6 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { caricaDatiSocietari, eSocieta, eSocietaDiCapitali } from "../../../../supabase/functions/_shared/datiSocietari";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useCondizioniAuthorization } from "@/hooks/useCondizioniAuthorization";
 import { useAuth } from "@/contexts/AuthContext";
 import { anteprimaCondizioniUrl, aziendaPerAnteprima } from "@/lib/condizioni/anteprimaPdf";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
@@ -73,7 +74,12 @@ const SCHEDE: readonly SchedaCondizioni[] = ["modelli", "clausole", "firma", "fi
 export default function SettingsCondizioni() {
   const t = useT();
   const permessi = usePermissions();
-  const puoGestire = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canManageCondizioni);
+  const nativoGestisce = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canManageCondizioni);
+  // Sopra il permesso, i «nega» delle condizioni (20290816210000): creare, modificare, archiviare.
+  const azioni = useCondizioniAuthorization();
+  const puoCreare = nativoGestisce && azioni.crea;
+  const puoCambiare = nativoGestisce && azioni.modifica;
+  const puoArchiviare = nativoGestisce && azioni.archivia;
   const puoVedereFirma = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canViewSettingsPricing);
   const puoVedereFea = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canViewSettingsIntegrations);
   const archivio = useCondizioniArchivio();
@@ -110,7 +116,7 @@ export default function SettingsCondizioni() {
   })), [attivi]);
 
   const importa = useCondizioniImporta({
-    attivo: puoGestire && archivio.disponibile,
+    attivo: puoCreare && archivio.disponibile,
     clausoleNellArchivio: archivio.clausole,
     modelliNellArchivio: attivi,
   });
@@ -124,6 +130,10 @@ export default function SettingsCondizioni() {
   // Un modello si scrive nella sua pagina (07/11/2026), non più in un popup.
   const nuovo = (ambito: AmbitoCondizioni): void => { void navigate(`${PAGINA_CONDIZIONI}/modello/nuovo?ambito=${ambito}`); };
   const apriModello = (m: ModelloCondizioni): void => { void navigate(paginaDelModello(m.id)); };
+
+  if (!azioni.loading && !azioni.read) {
+    return <p className="p-4 text-sm text-muted-foreground">{t("La consultazione delle condizioni contrattuali non ti è consentita.")}</p>;
+  }
 
   if (!archivio.disponibile) {
     return (
@@ -152,7 +162,7 @@ export default function SettingsCondizioni() {
             </button>
           ))}
         </div>
-        {scheda === "clausole" && puoGestire && (
+        {scheda === "clausole" && puoCreare && (
           <Button size="sm" variant="outline" onClick={() => setClausola({ titolo: "", testo: "", vessatoria: false, attiva: true })}>
             <Plus className="mr-1.5 h-4 w-4" />{t("Nuova clausola")}
           </Button>
@@ -212,7 +222,7 @@ export default function SettingsCondizioni() {
                         <h3 className="min-w-0 truncate text-sm font-semibold" title={t(DOVE_SI_USA[ambito])}>{t(NOMI_AMBITI[ambito])}</h3>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <StatoTipo ambito={ambito} haModello={!!predefinito} />
-                          {puoGestire && (
+                          {puoCreare && (
                             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => nuovo(ambito)}>
                               <Plus className="mr-1 h-3.5 w-3.5" />{t("Modello")}
                             </Button>
@@ -220,7 +230,7 @@ export default function SettingsCondizioni() {
                         </div>
                       </div>
                       {predefinito && (
-                        <RigaModello m={predefinito} puoGestire={puoGestire} predefinito scelto={predefinito.id === mostrato?.id}
+                        <RigaModello m={predefinito} puoCambiare={puoCambiare} puoArchiviare={puoArchiviare} predefinito scelto={predefinito.id === mostrato?.id}
                           onScegli={() => setScelto(predefinito.id)} onApri={() => apriModello(predefinito)}
                           onArchivia={() => archivio.eliminaModello.mutate(predefinito.id)} />
                       )}
@@ -231,7 +241,7 @@ export default function SettingsCondizioni() {
                           </summary>
                           <div className="mt-1 space-y-1.5">
                             {altri.map((m) => (
-                              <RigaModello key={m.id} m={m} puoGestire={puoGestire} scelto={m.id === mostrato?.id}
+                              <RigaModello key={m.id} m={m} puoCambiare={puoCambiare} puoArchiviare={puoArchiviare} scelto={m.id === mostrato?.id}
                                 onScegli={() => setScelto(m.id)} onApri={() => apriModello(m)}
                                 onArchivia={() => archivio.eliminaModello.mutate(m.id)}
                                 onUsa={() => archivio.salvaModello.mutate({ id: m.id, nome: m.nome, ambito: m.ambito, clausole: m.clausole, predefinito: true })} />
@@ -255,7 +265,7 @@ export default function SettingsCondizioni() {
                     <p className="text-xs text-muted-foreground">{t("{valore} · versione {versione} · com'esce, con dati d'esempio", { valore: t(NOMI_AMBITI[mostrato.ambito]), versione: String(mostrato.versione ?? "") })}</p>
                   </div>
                   <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={() => apriModello(mostrato)}>
-                    <Pencil className="mr-1.5 h-3.5 w-3.5" />{puoGestire ? t("Modifica") : t("Apri")}
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />{puoCambiare ? t("Modifica") : t("Apri")}
                   </Button>
                 </div>
                 <div className="h-[72dvh] min-h-[420px]">
@@ -271,7 +281,7 @@ export default function SettingsCondizioni() {
           </aside>
         </div>
       ) : scheda === "clausole" ? (
-        <Libreria clausole={archivio.clausole} modelli={attivi} puoGestire={puoGestire}
+        <Libreria clausole={archivio.clausole} modelli={attivi} puoCreare={puoCreare} puoCambiare={puoCambiare} puoArchiviare={puoArchiviare}
           onApri={(c) => setClausola(c)}
           onElimina={(id) => archivio.eliminaClausola.mutate(id)}
           onPartenza={() => archivio.clausoleDiPartenza.mutate(CLAUSOLE_DI_PARTENZA)} />
@@ -297,8 +307,8 @@ function StatoTipo({ ambito, haModello }: { ambito: AmbitoCondizioni; haModello:
   return <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", classe)}>{t(testo)}</span>;
 }
 
-function RigaModello({ m, puoGestire, predefinito, scelto, onScegli, onApri, onArchivia, onUsa }: {
-  m: ModelloCondizioni; puoGestire: boolean; predefinito?: boolean; scelto?: boolean;
+function RigaModello({ m, puoCambiare, puoArchiviare, predefinito, scelto, onScegli, onApri, onArchivia, onUsa }: {
+  m: ModelloCondizioni; puoCambiare: boolean; puoArchiviare: boolean; predefinito?: boolean; scelto?: boolean;
   onScegli: () => void; onApri: () => void; onArchivia: () => void;
   /** Lo fa diventare il modello in uso per questo tipo di documento. */
   onUsa?: () => void;
@@ -322,16 +332,16 @@ function RigaModello({ m, puoGestire, predefinito, scelto, onScegli, onApri, onA
         </span>
       </button>
       <div className="flex shrink-0 items-center gap-0.5">
-        {puoGestire && onUsa && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label={t("Usa {nome}", { nome: String(m.nome ?? "") })} onClick={onUsa}>{t("Usa")}</Button>}
-        <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={puoGestire ? t("Modifica {nome}", { nome: m.nome }) : t("Apri {nome}", { nome: m.nome })} onClick={onApri}><Pencil className="h-3.5 w-3.5" /></Button>
-        {puoGestire && <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" aria-label={t("Archivia {nome}", { nome: String(m.nome ?? "") })} onClick={onArchivia}><Archive className="h-3.5 w-3.5" /></Button>}
+        {puoCambiare && onUsa && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label={t("Usa {nome}", { nome: String(m.nome ?? "") })} onClick={onUsa}>{t("Usa")}</Button>}
+        <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={puoCambiare ? t("Modifica {nome}", { nome: m.nome }) : t("Apri {nome}", { nome: m.nome })} onClick={onApri}><Pencil className="h-3.5 w-3.5" /></Button>
+        {puoArchiviare && <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" aria-label={t("Archivia {nome}", { nome: String(m.nome ?? "") })} onClick={onArchivia}><Archive className="h-3.5 w-3.5" /></Button>}
       </div>
     </div>
   );
 }
 
-function Libreria({ clausole, modelli, puoGestire, onApri, onElimina, onPartenza }: {
-  clausole: ClausolaArchivio[]; modelli: ModelloCondizioni[]; puoGestire: boolean;
+function Libreria({ clausole, modelli, puoCreare, puoCambiare, puoArchiviare, onApri, onElimina, onPartenza }: {
+  clausole: ClausolaArchivio[]; modelli: ModelloCondizioni[]; puoCreare: boolean; puoCambiare: boolean; puoArchiviare: boolean;
   onApri: (c: ClausolaArchivio) => void; onElimina: (id: string) => void; onPartenza: () => void;
 }) {
   const t = useT();
@@ -354,7 +364,7 @@ function Libreria({ clausole, modelli, puoGestire, onApri, onElimina, onPartenza
         <p className="mx-auto max-w-xl text-sm text-muted-foreground">
           {t("Le clausole sono i pezzi che componi nei modelli: pagamenti, tempi, varianti, garanzie, foro competente. Scrivile tu, oppure parti da sette clausole già pronte e correggile come vuoi.")}
         </p>
-        {puoGestire && (
+        {puoCreare && (
           <Button size="sm" onClick={onPartenza}><Sparkles className="mr-1.5 h-4 w-4" />{t("Parti dalle clausole di base")}</Button>
         )}
       </div>
@@ -387,10 +397,10 @@ function Libreria({ clausole, modelli, puoGestire, onApri, onElimina, onPartenza
                   <div className="line-clamp-3 text-xs text-muted-foreground [&_h1]:text-xs [&_h1]:font-semibold [&_h2]:text-xs [&_h2]:font-semibold [&_p]:my-0 [&_strong]:text-foreground"
                     dangerouslySetInnerHTML={{ __html: perVedere(c.testo) }} />
                 </div>
-                {puoGestire && (
+                {(puoCambiare || puoArchiviare) && (
                   <div className="flex shrink-0 gap-0.5">
-                    <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={t("Modifica {titolo}", { titolo: String(c.titolo ?? "") })} onClick={() => onApri(c)}><Pencil className="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" aria-label={t("Elimina {titolo}", { titolo: String(c.titolo ?? "") })} onClick={() => onElimina(c.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    {puoCambiare && <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={t("Modifica {titolo}", { titolo: String(c.titolo ?? "") })} onClick={() => onApri(c)}><Pencil className="h-3.5 w-3.5" /></Button>}
+                    {puoArchiviare && <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" aria-label={t("Elimina {titolo}", { titolo: String(c.titolo ?? "") })} onClick={() => onElimina(c.id)}><Trash2 className="h-3.5 w-3.5" /></Button>}
                   </div>
                 )}
               </div>

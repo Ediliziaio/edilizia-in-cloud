@@ -17,6 +17,7 @@ import DOMPurify from "dompurify";
 import { ArrowLeft, ChevronDown, ChevronUp, Copy, Plus, Save, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useCondizioniAuthorization } from "@/hooks/useCondizioniAuthorization";
 import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
 import {
   AMBITI_CONDIZIONI, DOVE_SI_USA, NOMI_AMBITI, testoPiano,
@@ -45,9 +46,12 @@ export default function SettingsCondizioniModello() {
   const navigate = useNavigate();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
-  const puoGestire = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canManageCondizioni);
+  const nativoGestisce = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canManageCondizioni);
+  // I «nega» (20290816210000): un modello nuovo chiede «creare», uno esistente «modificare».
+  const azioni = useCondizioniAuthorization();
   const archivio = useCondizioniArchivio();
   const nuovo = id === "nuovo";
+  const puoGestire = nativoGestisce && (nuovo ? azioni.crea : azioni.modifica);
   const salvato = useMemo(() => archivio.modelli.find((m) => m.id === id) ?? null, [archivio.modelli, id]);
 
   // La bozza nasce una volta, quando il modello è arrivato (o subito, se è nuovo).

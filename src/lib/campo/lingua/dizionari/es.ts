@@ -71763,5 +71763,6 @@ const dizionario: Dizionario = {
   "La consultazione della scontistica non ti è consentita.": "No tienes permiso para consultar los descuentos.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "No tienes permiso para consultar kits y paquetes.",
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "No puedes registrar nuevas financieras: elige una ya registrada.",
+  "La consultazione delle condizioni contrattuali non ti è consentita.": "No tienes permiso para consultar las condiciones contractuales.",
 };
 export default dizionario;

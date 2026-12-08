@@ -71764,5 +71764,6 @@ const dizionario: Dizionario = {
   "La consultazione della scontistica non ti è consentita.": "Die Ansicht der Rabatteinstellungen ist dir nicht erlaubt.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "Du darfst Kits und Pakete nicht einsehen.",
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "Du kannst keine neuen Finanzierungsgesellschaften anlegen: wähle eine bereits erfasste aus.",
+  "La consultazione delle condizioni contrattuali non ti è consentita.": "Du darfst die Vertragsbedingungen nicht einsehen.",
 };
 export default dizionario;

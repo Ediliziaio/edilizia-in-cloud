@@ -72092,5 +72092,6 @@ const dizionario: Dizionario = {
   "La consultazione della scontistica non ti è consentita.": "Nu ai permisiunea să consulți reducerile.",
   "La consultazione dei kit e dei pacchetti non ti è consentita.": "Nu ai voie să consulți kiturile și pachetele.",
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "Nu poți înregistra finanțatori noi: alege unul deja înregistrat.",
+  "La consultazione delle condizioni contrattuali non ti è consentita.": "Nu ai voie să consulți condițiile contractuale.",
 };
 export default dizionario;
