@@ -48,6 +48,7 @@ const TABELLE_VERIFICATE: Record<string, string> = {
   order_item_misure_storico: "lettura: user_can_access_company + materiali_puo('can_view_orders')",
   cg_rimanenze_lavori: "lettura: staff d'ufficio dell'azienda, mai clienti esterni né squadre di campo",
   giornale_da_aggiornare: "nessun GRANT ad authenticated: coda interna del giornale",
+  ddt_discordanze_decisioni: "nessun GRANT ad authenticated né ad anon (provato sul database 08/12/2026): la leggono e scrivono solo discordanza_decidi e ddt_discordanze, che controllano costi o acquisti",
   login_lock_resets: "nessun GRANT ad authenticated: la scrive solo la funzione di sblocco",
   contabilita_esercizi: "lettura: contabilita_puo_leggere(company_id)",
   // 07/12/2026: regola restrittiva permessi_finanza con aziende_area(permessi di finanza) più il
