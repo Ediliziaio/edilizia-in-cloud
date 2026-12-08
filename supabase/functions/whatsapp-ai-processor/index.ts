@@ -27,6 +27,7 @@ import {
 } from "./tools/registry.ts";
 import { SYSTEM_PROMPT_OPERAIO } from "./prompts/system_operaio.ts";
 import { promptUfficio } from "./prompts/system_ufficio.ts";
+import { eDomandaDove, soloIlPercorso } from "./doveNellApp.ts";
 import { STR } from "./prompts/strings.ts";
 import {
   confermaValePer,
@@ -1519,6 +1520,8 @@ Deno.serve(async (req) => {
     let finalText: string | null = siteHealthDirectAnswer(testoDellaRisposta, healthMessages);
     let answerFinishReason: unknown = null;
     let partialToolContext = false;
+    // «Dove lo trovo nell'app?» da chi lavora in ufficio: solo il percorso vero (doveNellApp.ts).
+    const staffDove = (identity.kind === "ufficio" || identity.kind === "admin") && eDomandaDove(testoDellaRisposta);
     // MP-P1 — true quando un tool (chiedi_conferma) ha già inviato una risposta
     // interattiva: il sendReply testuale finale va saltato per non duplicare.
     let replyHandled = false;
@@ -1586,7 +1589,9 @@ Deno.serve(async (req) => {
           answerFinishReason = choice.finish_reason;
           break;
         }
-        finalText = String(assistantMsg.content ?? "").trim() ? senzaPercorsiMenu(assistantMsg.content!) : STR.shared.generic_error;
+        finalText = String(assistantMsg.content ?? "").trim()
+          ? (staffDove ? soloIlPercorso(testoDellaRisposta, senzaPercorsiMenu(assistantMsg.content!)) : senzaPercorsiMenu(assistantMsg.content!))
+          : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
         break;
       }
@@ -1945,7 +1950,8 @@ Deno.serve(async (req) => {
     }
 
     // Il Markdown del modello scritto per WhatsApp (**x** → *x*, # titoli, link).
-    finalText = formatoWhatsApp(silvioCompletionNotice(finalText, answerFinishReason, partialToolContext));
+    // A «dove lo trovo?» la nota sui dati letti a metà non c'entra: la risposta è un percorso, non un elenco.
+    finalText = formatoWhatsApp(silvioCompletionNotice(finalText, answerFinishReason, partialToolContext && !staffDove));
 
     // Conferma in sospeso e un messaggio che non è né Sì né No (07/12/2026: «am pus faianța, nu făină»):
     // il bot ha risposto con un riepilogo scritto a parole, la conferma vecchia restava valida e il Sì

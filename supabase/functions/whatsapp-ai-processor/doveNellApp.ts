@@ -43,3 +43,33 @@ export function percorsiVeriNelTesto(testo: string): string[] {
 export function percorsiPerIlPrompt(): string {
   return Object.values(PERCORSI_APP).map((p) => `• ${p}`).join("\n");
 }
+
+/**
+ * La regola nel prompt non basta (08/12/2026, prova dal vivo come Giulia): dopo il percorso giusto
+ * il modello aggiunge «Lì vedi… Puoi filtrarle per cliente, data o stato», tutto inventato, e per
+ * ciò che non è nell'elenco nomina sezioni a caso («Impostazioni o Profilo, dipende da come è
+ * organizzato il menu»). Quando la domanda è «dove lo trovo nell'app?», il testo si pulisce qui.
+ */
+const DOMANDA_DOVE = /\bdove\b[^?\n]{0,40}?\b(?:vedo|trovo|cambio|imposto|modifico|aggiungo|carico|guardo|controllo|metto|cerco|inserisco|creo|vedere|trovare|cambiare|impostare|modificare|aggiungere|controllare)\b|\bcome ci arrivo\b/i;
+
+export const PERCORSO_NON_NOTO = "Il percorso preciso non lo so: cercalo nell'app.";
+
+export function eDomandaDove(domanda: string): boolean {
+  return DOMANDA_DOVE.test(domanda);
+}
+
+// Frasi che descrivono la pagina: il modello non sa com'è fatta, quindi le inventa.
+const DESCRIVE_PAGINA = /^(?:lì|li|là|qui|da lì|dentro)(?=[\s,]).*\b(?:trovi|vedi|puoi|c['’]è|ci sono|hai|compaiono|trovano)\b|\bpuoi (?:filtrar|ordinar|cercar|esportar|scaricar|raggruppar)|\b(?:filtri|colonne|bottone|pulsante|icona)\b/i;
+const SEZIONE_NOMINATA = /\b(?:sezione|pagina|menu|voce|scheda|impostazioni|profilo)\b/i;
+
+export function soloIlPercorso(domanda: string, risposta: string): string {
+  if (!eDomandaDove(domanda)) return risposta;
+  const veri = percorsiVeriNelTesto(risposta);
+  if (/dipende da come/i.test(risposta) || (!veri.length && SEZIONE_NOMINATA.test(risposta))) return PERCORSO_NON_NOTO;
+  return risposta
+    .split("\n")
+    .map((riga) => riga.split(/(?<=[.!?])\s+/).filter((frase) => !DESCRIVE_PAGINA.test(frase.trim())).join(" "))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim() || PERCORSO_NON_NOTO;
+}
