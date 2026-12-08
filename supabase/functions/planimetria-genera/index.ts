@@ -36,6 +36,7 @@
 import { requireAuth } from "../_shared/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
 import { getCorsHeaders, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
@@ -137,6 +138,10 @@ serveConMetricheRapida(NOME, async (req: Request) => {
     if (!INGRESSI.includes(ingresso) && !ASSISTENZE.includes(assistenza)) return rifiuto("richiesta", "Ingresso non valido.", 400, cors);
     if (!(await canAccessCompany(supabase, userId, companyId))) {
       return rifiuto("accesso", "Non hai accesso a questa azienda.", 403, cors);
+    }
+    // Render AI → «Generare render» negata dal titolare: niente generazione né assistenza.
+    if (!(await renderAIConsentito(supabase, userId, companyId))) {
+      return rifiuto("accesso", "Il titolare ti ha tolto la generazione dei render e delle planimetrie.", 403, cors);
     }
 
     if (ASSISTENZE.includes(assistenza)) {

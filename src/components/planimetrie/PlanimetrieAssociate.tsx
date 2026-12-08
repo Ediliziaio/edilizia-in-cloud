@@ -5,6 +5,7 @@ import { ChevronRight, LayoutPanelTop, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useRenderAiAuthorization } from "@/hooks/useRenderAiAuthorization";
 import { accessiCollegamenti } from "@/lib/planimetrie/collegamenti";
 import { ASSOCIATE_PER_PAGINA, caricaPianteAssociate, type DestinazionePianta } from "@/lib/planimetrie/pianteAssociate";
 import { percorsoProgettoAssociato } from "@/lib/planimetrie/render/percorsi";
@@ -21,7 +22,8 @@ type Props = { companyId: string | null | undefined; tipo: DestinazionePianta; s
 /** Accesso al progetto originale, senza comandi di creazione o modifica della scheda ospite. */
 export function PlanimetrieAssociate({ companyId, tipo, schedaId, nascondiSeVuoto = false }: Props) {
   const permessi = usePermissions();
-  if (!companyId || !schedaId || !permessi.canViewRenderAi || !accessiCollegamenti(permessi)[tipo]) return null;
+  const azioniRender = useRenderAiAuthorization();
+  if (!companyId || !schedaId || !permessi.canViewRenderAi || !azioniRender.read || !accessiCollegamenti(permessi)[tipo]) return null;
   return <ElencoPianteAssociate key={`${companyId}:${tipo}:${schedaId}`} companyId={companyId} tipo={tipo} schedaId={schedaId} nascondiSeVuoto={nascondiSeVuoto} />;
 }
 

@@ -72098,5 +72098,8 @@ const dizionario: Dizionario = {
   "La consultazione della tua privacy non ti è consentita.": "Nu ai voie să consulți setările tale de confidențialitate.",
   "Importazione del listino non consentita": "Importul listei de prețuri nu este permis",
   "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "Titularul ți-a retras importul listei de prețuri. Cere-l dacă ai nevoie.",
+  "Generazione dei render non consentita": "Generarea randărilor nu este permisă",
+  "Render non consultabili": "Randările nu pot fi consultate",
+  "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Titularul ți-a retras această parte din Render AI. Cere-o dacă ai nevoie.",
 };
 export default dizionario;

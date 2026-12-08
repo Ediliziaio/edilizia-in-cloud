@@ -3,6 +3,7 @@ import { vincoloFonte3d } from "../../../shared/render-planimetria/fonte3d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth } from "../_shared/auth.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { deductRenderCreditSafe } from "../_shared/renderCreditDeduct.ts";
 import { captureRealCost } from "../_shared/renderCost.ts";
 import { prepareInputImage } from "../_shared/renderImage.ts";
@@ -366,6 +367,10 @@ Deno.serve(async (req) => {
     refundableCompanyId = typedSession.company_id;
 
     const allowed = await canAccessCompany(
+      supabase,
+      userId,
+      typedSession.company_id,
+    ) && await renderAIConsentito(
       supabase,
       userId,
       typedSession.company_id,

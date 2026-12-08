@@ -14,6 +14,7 @@ import {
   orientationFromDimensions,
 } from "../_shared/imageDimensions.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { deductRenderCreditSafe } from "../_shared/renderCreditDeduct.ts";
 import { captureRealCost } from "../_shared/renderCost.ts";
 import { prepareInputImage } from "../_shared/renderImage.ts";
@@ -204,6 +205,10 @@ async function runBathroomAnalysis(params: {
     companyId = session.company_id;
 
     const allowed = await canAccessCompany(
+      supabase,
+      userId,
+      session.company_id,
+    ) && await renderAIConsentito(
       supabase,
       userId,
       session.company_id,
@@ -472,6 +477,10 @@ Deno.serve(async (req) => {
     refundableCompanyId = session.company_id;
 
     const allowed = await canAccessCompany(
+      supabase,
+      user.id,
+      session.company_id,
+    ) && await renderAIConsentito(
       supabase,
       user.id,
       session.company_id,

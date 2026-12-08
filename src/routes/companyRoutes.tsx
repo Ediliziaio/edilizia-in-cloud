@@ -1,3 +1,4 @@
+import { RenderAiAzione } from "@/components/render/RenderAiAzione";
 import { canEnterConversations, canEnterLocale } from "@/lib/authorization/whatsappNavigation";
 import { canEnterBomLibrary } from "@/lib/authorization/navigationAccess";
 import { CompanyEmailActions } from "@/contexts/EmailActionsContext";
@@ -658,7 +659,7 @@ export default function CompanyRoutesContainer() {
         element={
           <ProtectedRoute allowedRoles={[...COMPANY_ROLES]}>
             <ErrorBoundary title="Errore nel render builder">
-              {withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderNew /></FeatureRoute>)}
+              {withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderNew /></RenderAiAzione></FeatureRoute>)}
             </ErrorBoundary>
           </ProtectedRoute>
         }
@@ -945,79 +946,79 @@ export default function CompanyRoutesContainer() {
         <Route path="agenti-ai/:agentId" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentDetailPage /></FeatureRoute>)} />
 
         {/* Render AI Routes — gated: render_ai */}
-        <Route path="render" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderCategoryHub /></FeatureRoute>)} />
+        <Route path="render" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderCategoryHub /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Infissi */}
-        <Route path="render/infissi" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderHub /></FeatureRoute>)} />
-        <Route path="render/infissi/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderNew /></FeatureRoute>)} />
-        <Route path="render/infissi/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderGallery /></FeatureRoute>)} />
-        <Route path="render/infissi/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/infissi" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/infissi/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/infissi/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/infissi/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Bagno */}
-        <Route path="render/bagno" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoHub /></FeatureRoute>)} />
-        <Route path="render/bagno/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoNew /></FeatureRoute>)} />
-        <Route path="render/bagno/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoGallery /></FeatureRoute>)} />
-        <Route path="render/bagno/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderBagnoGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/bagno" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderBagnoHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/bagno/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderBagnoNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/bagno/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderBagnoGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/bagno/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderBagnoGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Pavimento */}
-        <Route path="render/pavimento" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoHub /></FeatureRoute>)} />
-        <Route path="render/pavimento/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoNew /></FeatureRoute>)} />
-        <Route path="render/pavimento/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoGallery /></FeatureRoute>)} />
-        <Route path="render/pavimento/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPavimentoGalleryDetail /></FeatureRoute>)} />
-        <Route path="render/facciata" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataHub /></FeatureRoute>)} />
-        <Route path="render/facciata/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataNew /></FeatureRoute>)} />
-        <Route path="render/facciata/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataGallery /></FeatureRoute>)} />
-        <Route path="render/facciata/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderFacciataGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/pavimento" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPavimentoHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimento/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPavimentoNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimento/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPavimentoGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimento/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPavimentoGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderFacciataHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderFacciataNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderFacciataGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/facciata/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderFacciataGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Persiane */}
-        <Route path="render/persiane" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeHub /></FeatureRoute>)} />
-        <Route path="render/persiane/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeNew /></FeatureRoute>)} />
-        <Route path="render/persiane/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeGallery /></FeatureRoute>)} />
-        <Route path="render/persiane/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPersianeGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/persiane" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPersianeHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/persiane/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPersianeNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/persiane/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPersianeGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/persiane/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPersianeGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Tetto */}
-        <Route path="render/tetto" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoHub /></FeatureRoute>)} />
-        <Route path="render/tetto/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoNew /></FeatureRoute>)} />
-        <Route path="render/tetto/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoGallery /></FeatureRoute>)} />
-        <Route path="render/tetto/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTettoGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/tetto" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTettoHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/tetto/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTettoNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/tetto/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTettoGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/tetto/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTettoGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Pergole */}
-        <Route path="render/pergole" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleHub /></FeatureRoute>)} />
-        <Route path="render/pergole/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleNew /></FeatureRoute>)} />
-        <Route path="render/pergole/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleGallery /></FeatureRoute>)} />
-        <Route path="render/pergole/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPergoleGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/pergole" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPergoleHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pergole/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPergoleNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pergole/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPergoleGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pergole/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPergoleGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Piscine */}
-        <Route path="render/piscine" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineHub /></FeatureRoute>)} />
-        <Route path="render/piscine/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineNew /></FeatureRoute>)} />
-        <Route path="render/piscine/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineGallery /></FeatureRoute>)} />
-        <Route path="render/piscine/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPiscineGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/piscine" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPiscineHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/piscine/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPiscineNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/piscine/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPiscineGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/piscine/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderPiscineGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Render Stanza */}
         {import.meta.env.DEV && <Route path="render/verifica-completa" element={withCompanyPermission("canViewRenderAi", <VerificaRenderCompleta />)} />}
-        <Route path="render/stanza" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaHub /></FeatureRoute>)} />
-        <Route path="render/stanza/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaNew /></FeatureRoute>)} />
-        <Route path="render/stanza/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaGallery /></FeatureRoute>)} />
-        <Route path="render/stanza/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderStanzaGalleryDetail /></FeatureRoute>)} />
+        <Route path="render/stanza" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderStanzaHub /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/stanza/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderStanzaNew /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/stanza/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderStanzaGallery /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/stanza/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderStanzaGalleryDetail /></RenderAiAzione></FeatureRoute>)} />
         {/* Planimetrie autonome; stessi permessi e collegamenti alle generazioni delle stanze. */}
-        <Route path="planimetrie" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetrieHub /></SoloDaTabletOComputer></FeatureRoute>)} />
-        <Route path="planimetrie/nuova" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPlanimetriaNuova /></FeatureRoute>)} />
-        <Route path="planimetrie/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaScheda /></SoloDaTabletOComputer></FeatureRoute>)} />
-        <Route path="planimetrie/:id/modifica" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderPlanimetriaModifica /></FeatureRoute>)} />
-        <Route path="planimetrie/:id/stanza/:localeId" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaStanza /></SoloDaTabletOComputer></FeatureRoute>)} />
-        <Route path="render/planimetrie/*" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><LegacyPlanimetrieRedirect /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/ristrutturazioni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="ristrutturazioni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/pavimenti-esterni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="pavimenti-esterni" /></FeatureRoute>)} />
-        <Route path="render/giardini" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/giardini/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/giardini/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/giardini/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="giardini" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-blindate/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="porte-blindate" /></FeatureRoute>)} />
-        <Route path="render/porte-interne" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleHub moduleId="porte-interne" /></FeatureRoute>)} />
-        <Route path="render/porte-interne/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleNew moduleId="porte-interne" /></FeatureRoute>)} />
-        <Route path="render/porte-interne/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGallery moduleId="porte-interne" /></FeatureRoute>)} />
-        <Route path="render/porte-interne/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderTechnicalModuleGalleryDetail moduleId="porte-interne" /></FeatureRoute>)} />
+        <Route path="planimetrie" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetrieHub /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/nuova" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPlanimetriaNuova /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaScheda /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/:id/modifica" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderPlanimetriaModifica /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="planimetrie/:id/stanza/:localeId" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><SoloDaTabletOComputer titolo="Planimetrie" dove={<>le trovi nel menu, sezione <strong>Marketing e vendita → Planimetrie</strong>, e nella scheda della commessa.</>} indietro={{ url: "/azienda/attivita", etichetta: "Torna alle attività" }}><RenderPlanimetriaStanza /></SoloDaTabletOComputer></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/planimetrie/*" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><LegacyPlanimetrieRedirect /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/ristrutturazioni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="ristrutturazioni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/pavimenti-esterni/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="pavimenti-esterni" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/giardini/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="giardini" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-blindate/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="porte-blindate" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleHub moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne/new" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="genera"><RenderTechnicalModuleNew moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
+        <Route path="render/porte-interne/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
 
         <Route path="call-center" element={withCompanyPermission("canViewCallcenterDashboard", <CallCenterDashboard />)} />
 

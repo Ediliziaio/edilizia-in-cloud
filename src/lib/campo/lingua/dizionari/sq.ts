@@ -72078,5 +72078,8 @@ const dizionario: Dizionario = {
   "La consultazione della tua privacy non ti è consentita.": "Nuk të lejohet të shohësh privatësinë tënde.",
   "Importazione del listino non consentita": "Importimi i listës së çmimeve nuk lejohet",
   "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "Pronari ta ka hequr importimin e listës së çmimeve. Kërkoja nëse të duhet.",
+  "Generazione dei render non consentita": "Gjenerimi i render-ave nuk lejohet",
+  "Render non consultabili": "Render-at nuk mund të shihen",
+  "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Pronari ta ka hequr këtë pjesë të Render AI. Kërkoja nëse të duhet.",
 };
 export default dizionario;

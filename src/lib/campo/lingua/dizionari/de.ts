@@ -71770,5 +71770,8 @@ const dizionario: Dizionario = {
   "La consultazione della tua privacy non ti è consentita.": "Du darfst deine Datenschutzeinstellungen nicht einsehen.",
   "Importazione del listino non consentita": "Import der Preisliste nicht erlaubt",
   "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "Der Inhaber hat dir den Import der Preisliste entzogen. Frag ihn, wenn du ihn brauchst.",
+  "Generazione dei render non consentita": "Erstellung von Renderings nicht erlaubt",
+  "Render non consultabili": "Renderings nicht einsehbar",
+  "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Der Inhaber hat dir diesen Teil der KI-Renderings entzogen. Frag ihn, wenn du ihn brauchst.",
 };
 export default dizionario;

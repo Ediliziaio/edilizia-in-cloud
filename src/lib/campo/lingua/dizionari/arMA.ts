@@ -71768,5 +71768,8 @@ const dizionario: Dizionario = {
   "La consultazione della tua privacy non ti è consentita.": "ما مسموحش ليك تشوف الخصوصية ديالك.",
   "Importazione del listino non consentita": "استيراد لائحة الأثمنة غير مسموح",
   "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "مول الشركة حيد ليك استيراد لائحة الأثمنة. طلبو منو إلا كنتي محتاجو.",
+  "Generazione dei render non consentita": "إنشاء الصور التصورية ماشي مسموح",
+  "Render non consultabili": "الصور التصورية ماشي متاحة للعرض",
+  "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "مول الشركة حيد ليك هاد الجزء من صور الذكاء الاصطناعي. طلبو منو إلا كنتي محتاجو.",
 };
 export default dizionario;

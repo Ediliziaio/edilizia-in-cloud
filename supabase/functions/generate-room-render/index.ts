@@ -11,6 +11,7 @@ import { caricaTavoleMateriali } from "./materiali.ts";
 
 import { requireAuth } from "../_shared/auth.ts";
 import { canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { renderAIConsentito } from "../_shared/renderAINegato.ts";
 import { captureRealCost } from "../_shared/renderCost.ts";
 import { prepareInputImage } from "../_shared/renderImage.ts";
 import {
@@ -156,6 +157,10 @@ Deno.serve(async (req: Request) => {
     // vulnerabilità tenant. Ora controlliamo esplicitamente tramite helper
     // che rispetta super_admin + active_impersonations + profiles.company_id.
     const allowed = await canAccessCompany(
+      supabase,
+      user.id,
+      companyId as string,
+    ) && await renderAIConsentito(
       supabase,
       user.id,
       companyId as string,

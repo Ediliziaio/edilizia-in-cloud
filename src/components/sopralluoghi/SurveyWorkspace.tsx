@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useRenderAiAuthorization } from "@/hooks/useRenderAiAuthorization";
+import { useRenderAiAuthorization } from "@/hooks/useRenderAiAuthorization";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useSurveyDetail, useSurveyReferences } from "@/hooks/useSurveyDetail";
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
@@ -181,7 +183,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
       references = useSurveyReferences(query.data?.survey);
     const qc = useQueryClient();
     const [copySource, setCopySource] = useState<SurveyElementRow | null>(null);
-    const { effectiveCompany } = useAuth(), permissions = usePermissions();
+    const { effectiveCompany } = useAuth(), permissions = usePermissions(), azioniRender = useRenderAiAuthorization();
     const access = useSurveyAccess();
     const solaLettura = permissions.solaLettura || (access.field && !access.canEdit);
     const [tab, setTab] = useState("rilievo"),
@@ -462,7 +464,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                   references.isPending || editState.dirty || editState.saving
                 }
               />
-              {!access.field && !solaLettura && permissions.canViewRenderAi && survey.status !== "cancelled" && !survey.deleted_at &&
+              {!access.field && !solaLettura && permissions.canViewRenderAi && azioniRender.genera && survey.status !== "cancelled" && !survey.deleted_at &&
                 <PreparaPlanimetria disabled={editState.dirty || editState.saving}
                   onClick={() => navigate(() => routeTo(percorsiPlanimetrie.dalSopralluogo(survey.id, survey.order_id)))} />}
               {access.field && access.canEdit && <SurveyFieldHandoff compact={small} detail={detail} disabled={editState.dirty || editState.saving}/>}
