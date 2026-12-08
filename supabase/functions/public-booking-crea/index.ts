@@ -1,3 +1,4 @@
+// redeploy: fix resolver advanced (booking_settings?.published) in _shared/commercialBookingHandler.ts
 import {commercialBookingRequest} from '../_shared/commercialBookingHandler.ts';
 /**
  * public-booking-crea — prenotazione dalla pagina pubblica /prenota/:slug.

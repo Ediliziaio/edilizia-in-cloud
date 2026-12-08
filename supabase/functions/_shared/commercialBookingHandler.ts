@@ -16,7 +16,12 @@ export async function resolveCommercialPublicCalendar(db:any,body:any){const slu
  if(typeof group.count!=='number'||group.count>grouped.length)return null;
  if(exact.data&&grouped.some(c=>c.id!==exact.data.id))return null;
  let calendars:any[]=exact.data?[exact.data]:grouped;
- if(!calendars.length)return null;const advanced=calendars.some(c=>c.booking_settings!=null);if(!advanced)return {calendar:calendars[0],sites:[],sede:null,advanced:false};
+ if(!calendars.length)return null;// Avanzato = esperienza commerciale PUBBLICATA, non il semplice oggetto settings:
+ // un calendario con booking_settings di default ma published:false (nessuna sede,
+ // nessun site_slug) e' un calendario legacy e va delegato al percorso classico,
+ // altrimenti il filtro published lo svuota, resolve torna null e la funzione
+ // risponde 404 'Calendario non disponibile' rompendo visualizzazione e prenotazione.
+ const advanced=calendars.some(c=>c.booking_settings?.published===true);if(!advanced)return {calendar:calendars[0],sites:[],sede:null,advanced:false};
  calendars=calendars.filter(c=>c.booking_settings?.published===true);if(!calendars.length||new Set(calendars.map(c=>c.company_id)).size!==1||!await features(db,calendars[0].company_id))return null;
  const ids=[...new Set(calendars.map(c=>c.booking_sede_id).filter(Boolean))];const q=await db.from('sedi').select('id,nome,indirizzo,citta,cap,provincia,lat,lng,booking_capacity').eq('company_id',calendars[0].company_id).eq('attiva',true).in('id',ids);if(q.error)throw new Error('Sedi non disponibili');const sites=calendars.flatMap(c=>{const b=(q.data??[]).find((x:any)=>x.id===c.booking_sede_id);return b?[{...b,slug:c.booking_settings.sede_slug??bookingSlug(b.nome),booking_slug:c.booking_slug,calendar_id:c.id}]:[];});
  const requested=String(body.sede_slug??'');const choice=requested?sites.find((x:any)=>x.slug===requested):sites.length===1?sites[0]:null;const calendar=choice?calendars.find(c=>c.id===choice.calendar_id):null;return {calendar,sede:choice,sites,advanced:true};

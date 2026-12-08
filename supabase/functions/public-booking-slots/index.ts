@@ -1,3 +1,4 @@
+// redeploy: fix resolver advanced (booking_settings?.published) in _shared/commercialBookingHandler.ts
 import {commercialBookingRequest} from '../_shared/commercialBookingHandler.ts';
 /** Public, read-only slot lookup. Never accepts company, owner or member IDs. */
 import {createClient} from 'npm:@supabase/supabase-js@2.106.2';
