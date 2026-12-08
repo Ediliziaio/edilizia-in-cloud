@@ -206,6 +206,7 @@ export default function ProgrammazioneGiornata() {
   const [ripeti, setRipeti] = useState(false);
   const [riempi, setRiempi] = useState<Suggerimento[] | null>(null);
   const [condivisione, setCondivisione] = useState<{ scope: string; modo: "riepilogo" | "messaggi" } | null>(null);
+  const [schedaRiepilogo, setSchedaRiepilogo] = useState<"anteprima" | "persone">("anteprima");
   const scopeCondivisione = JSON.stringify([pickerScope, giorno, vista]);
   if (condivisione && condivisione.scope !== scopeCondivisione) setCondivisione(null);
   const richiestaCondivisione = condivisione?.scope === scopeCondivisione && vistaDellaGiornata;
@@ -432,7 +433,11 @@ export default function ProgrammazioneGiornata() {
         r.tolti ? `${r.tolti} ${r.tolti === 1 ? "tolta dal programma" : "tolte dal programma"}` : null,
         r.senza_app ? `${r.senza_app} senza app: avvisale tu` : null,
       ].filter(Boolean);
-      toast.success("Giornata pubblicata", { description: pezzi.join(" · ") });
+      toast.success("Giornata pubblicata", {
+        description: pezzi.join(" · "),
+        // Chi non ha l'app lo sa solo se gli si manda il programma: un tocco e si apre l'invio.
+        action: { label: "Manda su WhatsApp", onClick: () => { setSchedaRiepilogo("persone"); setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); } },
+      });
     } catch (e) {
       const err = e as { message?: string };
       const conflitto = conflittoDiVersione(e);
@@ -860,6 +865,7 @@ export default function ProgrammazioneGiornata() {
               esternoDi={esternoDi}
               assenti={assenti}
               senzaDocumenti={senzaDocumenti}
+              visti={visti}
               scelto={scelto}
               onScegli={scegli}
               attiva={!!scelto}
@@ -997,7 +1003,7 @@ export default function ProgrammazioneGiornata() {
           )}
           {richiestaCondivisione && giornataCondivisione && !fontiInCaricamento && (condivisione?.modo === "messaggi"
             ? <MessaggiSenzaApp key={scopeCondivisione} aperto tutti soloTesto onChiudi={() => setCondivisione(null)} giornata={giornataCondivisione} personaDi={risorseCondivisione.personaDi} mezzoDi={risorseCondivisione.mezzoDi} giornoTesto={etichettaGiorno(giorno)} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} />
-            : <RiepilogoGiornata key={scopeCondivisione} aperto companyId={companyId} puoInviare={modificabile} onChiudi={() => setCondivisione(null)} giornata={giornataCondivisione} titolo={etichettaGiorno(giorno)} {...risorseCondivisione} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} onStampa={() => window.print()} onMessaggi={() => setCondivisione({ scope: scopeCondivisione, modo: "messaggi" })} />)}
+            : <RiepilogoGiornata key={scopeCondivisione} aperto schedaIniziale={schedaRiepilogo} companyId={companyId} puoInviare={modificabile} onChiudi={() => { setCondivisione(null); setSchedaRiepilogo("anteprima"); }} giornata={giornataCondivisione} titolo={etichettaGiorno(giorno)} {...risorseCondivisione} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} onStampa={() => window.print()} onMessaggi={() => setCondivisione({ scope: scopeCondivisione, modo: "messaggi" })} />)}
           {richiestaCondivisione && (!giornataCondivisione || fontiInCaricamento) && <Dialog open onOpenChange={v => { if (!v) setCondivisione(null); }}><DialogContent><DialogHeader><DialogTitle>Riepilogo della giornata</DialogTitle><DialogDescription>{snapshotCondivisione?.caricamento || fontiInCaricamento ? "Verifico il programma e le fonti autorizzate…" : "Il programma non è verificato oppure è cambiato. Chiudi, salva o ricarica la giornata e riprova."}</DialogDescription></DialogHeader><Button variant="outline" onClick={() => setCondivisione(null)}>Chiudi</Button></DialogContent></Dialog>}
           {portaDomani && (
             <PortaADomani aperto onChiudi={() => setPortaDomani(false)} giornata={giornata} domaniTesto={etichettaGiorno(spostaGiorno(giorno, 1)).split(",")[0].toLowerCase()}

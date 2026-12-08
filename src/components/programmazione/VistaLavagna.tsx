@@ -15,9 +15,9 @@ import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast"
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
 import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
-import { coloreIntervento } from "@/components/programmazione/aspetto";
+import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
 import { Avatar, Trascinabile, Zona, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
-import { giornoDelCantiere, giorniLavorativiDopo, spostaGiorno, testoGiornoCantiere, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
+import { esitoSera, giornoDelCantiere, giorniLavorativiDopo, spostaGiorno, testoGiornoCantiere, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
 
 const GIORNI_VISIBILI = 14;
 
@@ -164,6 +164,8 @@ interface PropsCarta {
   merce: MerceGiorno[];
   assenti: Set<string>;
   senzaDocumenti: Set<string>;
+  /** Chi ha aperto il programma pubblicato (hr_profilo → quando). */
+  visti: Record<string, string>;
   scelto: Trascinato | null;
   onScegli: (d: Trascinato) => void;
   attiva: boolean;
@@ -225,7 +227,7 @@ function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode
   );
 }
 
-function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
+function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, visti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
   const colore = coloreIntervento(i);
   const giornoCantiere = info.commessa ? giornoDelCantiere(giorno, info.commessa.dal ?? null, info.commessa.al ?? null) : null;
   // Quanto è fatto: l'avanzamento della commessa, altrimenti la media delle sue lavorazioni.
@@ -370,7 +372,11 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
                     return (
                       <Trascinabile key={id} disabled={!modificabile} dato={dato} scelto={scelto?.kind === "persona" && scelto.id === id && scelto.da === i.id} onScegli={() => onScegli(dato)} className="max-w-full rounded-full">
                         <Chip modificabile={modificabile} titolo={nome} onTogli={() => onTogliRisorsa({ tipo: "persona", id })}>
-                          <Avatar p={p} piccolo />
+                          <span className="relative shrink-0">
+                            <Avatar p={p} piccolo />
+                            {(() => { const e = esitoSera(i, p.consuntivo); return e ? <span className={cn("absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-white", TONO_SERA[e].classe)} title={TONO_SERA[e].testo} aria-label={TONO_SERA[e].testo} /> : null; })()}
+                          </span>
+                          {visti[id] && !p.consuntivo && <Eye className="h-3 w-3 shrink-0 text-sky-600" aria-label="Ha visto il programma" />}
                           <span className={cn("truncate", assenti.has(id) && "text-rose-700 line-through", senzaDocumenti.has(id) && "text-rose-700")}>{p.nome} {p.cognome}</span>
                           {modificabile ? (
                             <button type="button" aria-label={i.capoId === id ? `Togli ${nome} da capo` : `Fai capo ${nome}`} title={i.capoId === id ? "Capo: tocca per toglierlo" : "Fai capo"}

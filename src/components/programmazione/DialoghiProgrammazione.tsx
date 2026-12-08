@@ -27,11 +27,13 @@ async function copiaTesto(testo: string) {
 }
 
 /** Preview of the current authorized day; sharing stays an explicit user action. */
-export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, companyId = null, puoInviare = false, ...dati }: DatiRiepilogoGiornata & {
+export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, companyId = null, puoInviare = false, schedaIniziale = "anteprima", ...dati }: DatiRiepilogoGiornata & {
   aperto: boolean;
   /** Per mandare i messaggi dal numero WhatsApp dell'azienda. */
   companyId?: string | null;
   puoInviare?: boolean;
+  /** Da quale scheda aprire (dopo «Pubblica» si apre direttamente l'invio a tutti). */
+  schedaIniziale?: "anteprima" | "persone";
   onChiudi: () => void;
   onStampa: () => void;
   onMessaggi?: () => void;
@@ -64,11 +66,11 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, comp
   const conCapo = ordinati.filter((i) => i.capoId).length;
   return <Dialog open={aperto} onOpenChange={v => !v && onChiudi()}>
     <DialogContent className="flex max-h-[92vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
-      <DialogHeader className="space-y-3 border-b border-slate-100 bg-gradient-to-b from-orange-50/70 to-white px-6 pb-4 pt-6 text-left">
+      <DialogHeader className="space-y-2 border-b border-slate-100 bg-gradient-to-b from-orange-50/70 to-white px-4 pb-3 pt-5 text-left sm:space-y-3 sm:px-6 sm:pb-4 sm:pt-6">
         <div>
           <DialogTitle className="text-xs font-semibold uppercase tracking-widest text-orange-600">Riepilogo da condividere</DialogTitle>
           <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{dati.titolo}</p>
-          <DialogDescription className="mt-1 text-sm text-slate-500">Controllalo, poi scegli come mandarlo: PDF, gruppo WhatsApp o un messaggio ai capisquadra.</DialogDescription>
+          <DialogDescription className="mt-1 hidden text-sm text-slate-500 sm:block">Controllalo, poi scegli come mandarlo: PDF, gruppo WhatsApp o un messaggio ai capisquadra.</DialogDescription>
         </div>
         <dl className="flex flex-wrap gap-2 text-sm">
           {([["cantieri", ordinati.length], ["persone", persone], ["mezzi", mezzi], ["con capo", `${conCapo}/${ordinati.length}`]] as const).map(([k, v]) => (
@@ -77,15 +79,15 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, comp
         </dl>
         {dati.avvisoFonti && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{dati.avvisoFonti}</p>}
       </DialogHeader>
-      <Tabs defaultValue="anteprima" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-6 mt-4 grid h-auto grid-cols-2 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
-          <TabsTrigger value="anteprima" className="rounded-lg py-2"><FileText className="mr-1.5 h-4 w-4" aria-hidden="true" />Anteprima</TabsTrigger>
-          <TabsTrigger value="gruppo" className="rounded-lg py-2"><Users className="mr-1.5 h-4 w-4" aria-hidden="true" />Gruppo WhatsApp</TabsTrigger>
-          <TabsTrigger value="capi" className="rounded-lg py-2"><Crown className="mr-1.5 h-4 w-4" aria-hidden="true" />Capisquadra · {capi.length}</TabsTrigger>
-          <TabsTrigger value="persone" className="rounded-lg py-2"><Send className="mr-1.5 h-4 w-4" aria-hidden="true" />Tutti · {personali.length}</TabsTrigger>
+      <Tabs defaultValue={schedaIniziale} className="flex min-h-0 flex-1 flex-col">
+        <TabsList className="mx-4 mt-3 grid h-auto grid-cols-4 rounded-xl bg-slate-100 p-1 sm:mx-6 sm:mt-4">
+          <TabsTrigger value="anteprima" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><FileText className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Anteprima</TabsTrigger>
+          <TabsTrigger value="gruppo" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><Users className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Gruppo<span className="hidden sm:inline">&nbsp;WhatsApp</span></TabsTrigger>
+          <TabsTrigger value="capi" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><Crown className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Capi<span className="hidden sm:inline">squadra</span>&nbsp;· {capi.length}</TabsTrigger>
+          <TabsTrigger value="persone" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><Send className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Tutti&nbsp;· {personali.length}</TabsTrigger>
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto">
-        <TabsContent value="anteprima" className="mt-0 space-y-3 px-6 py-5">
+        <TabsContent value="anteprima" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
           <ol className="space-y-3" aria-label="Anteprima riepilogo giornata">
             {!righe.length && <li className="rounded-2xl bg-slate-50 py-8 text-center text-sm text-slate-500">Nessun intervento nella giornata.</li>}
             {righe.map((r, n) => {
@@ -121,7 +123,7 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, comp
           </ol>
           <details className="rounded-xl border border-slate-200 px-4 py-2 text-sm"><summary className="cursor-pointer text-slate-600">Testo del messaggio</summary><textarea readOnly aria-label="Testo completo da copiare" value={testo} className="mt-3 min-h-56 w-full rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-700" /></details>
         </TabsContent>
-        <TabsContent value="gruppo" className="mt-0 space-y-3 px-6 py-5">
+        <TabsContent value="gruppo" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-sm text-slate-600">Un solo messaggio con tutti i cantieri, da incollare nel gruppo della squadra. Il grassetto e le icone si vedono su WhatsApp.</p>
           <pre aria-label="Messaggio per il gruppo" className="whitespace-pre-wrap rounded-2xl bg-[#e7f8e9] p-4 font-sans text-sm text-slate-800 ring-1 ring-emerald-100">{gruppo}</pre>
           <div className="flex flex-wrap gap-2">
@@ -129,14 +131,14 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, comp
             <Button asChild className="bg-emerald-600 hover:bg-emerald-700"><a href={`https://wa.me/?text=${encodeURIComponent(gruppo)}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />Apri in WhatsApp e scegli il gruppo</a></Button>
           </div>
         </TabsContent>
-        <TabsContent value="capi" className="mt-0 space-y-3 px-6 py-5">
+        <TabsContent value="capi" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-sm text-slate-600">Un messaggio per ogni caposquadra, con i suoi cantieri, chi ha con sé, mezzi e cose da fare.</p>
           {senzaCapo.length > 0 && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">Senza capo: {senzaCapo.map((i) => i.titolo).join(", ")}. Mettilo con la corona sulla carta per includerli qui.</p>}
           {capi.length === 0 ? <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nessun caposquadra nella giornata.</p>
             : <InvioWhatsApp companyId={companyId} giorno={dati.giornata.giorno} puoInviare={puoInviare} onCopia={(t) => void copiaTesto(t)}
                 destinatari={capi.map((c) => ({ personaId: `capo:${c.personaId}`, nome: `${c.nome} · ${c.cantieri} ${c.cantieri === 1 ? "cantiere" : "cantieri"}`, telefono: c.telefono, testo: c.testo }))} />}
         </TabsContent>
-        <TabsContent value="persone" className="mt-0 space-y-3 px-6 py-5">
+        <TabsContent value="persone" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-sm text-slate-600">A ciascuno il suo programma: dove va, a che ora, con chi e con quale mezzo.</p>
           {personali.length === 0 ? <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nessuna persona nella giornata.</p>
             : <InvioWhatsApp companyId={companyId} giorno={dati.giornata.giorno} puoInviare={puoInviare} onCopia={(t) => void copiaTesto(t)}

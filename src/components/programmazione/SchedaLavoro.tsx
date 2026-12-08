@@ -169,7 +169,7 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
     <Dialog open={aperto} onOpenChange={(v) => !v && onChiudi()}>
       <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto p-0">
         <div className="h-2 rounded-t-lg" style={{ backgroundColor: colore }} aria-hidden="true" />
-        <div className="space-y-5 p-6 pt-4">
+        <div className="space-y-4 p-4 pt-3 sm:space-y-5 sm:p-6 sm:pt-4">
           <DialogHeader className="space-y-1 text-left">
             <p className="font-mono text-xs text-slate-500">{[i.codice, commessa?.descrizione].filter(Boolean).join(" · ")}</p>
             <DialogTitle className="text-2xl font-semibold tracking-tight">{i.titolo}</DialogTitle>
@@ -183,17 +183,17 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {modificabile && <Button size="sm" onClick={onModifica} className="gap-1.5 bg-orange-500 hover:bg-orange-600"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Modifica intervento</Button>}
             {i.orderId && <Button size="sm" variant="outline" asChild><Link to={`/azienda/ordini/${i.orderId}`}><HardHat className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Apri la commessa</Link></Button>}
           </div>
 
           <Tabs defaultValue="panoramica">
-            <TabsList className="flex h-auto flex-wrap justify-start">
-              <TabsTrigger value="panoramica">Panoramica</TabsTrigger>
-              {conCommessa && <TabsTrigger value="rapportini">Rapportini e foto</TabsTrigger>}
-              {conCommessa && <TabsTrigger value="pagamenti">Pagamenti</TabsTrigger>}
-              {conCommessa && <TabsTrigger value="presenze">Presenze di oggi</TabsTrigger>}
+            <TabsList className="grid h-auto w-full grid-cols-4 rounded-xl bg-slate-100 p-1 sm:flex sm:w-auto sm:justify-start">
+              <TabsTrigger value="panoramica" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm"><span className="sm:hidden">Info</span><span className="hidden sm:inline">Panoramica</span></TabsTrigger>
+              {conCommessa && <TabsTrigger value="rapportini" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm">Rapportini<span className="hidden sm:inline">&nbsp;e foto</span></TabsTrigger>}
+              {conCommessa && <TabsTrigger value="pagamenti" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm"><span className="sm:hidden">Incassi</span><span className="hidden sm:inline">Pagamenti</span></TabsTrigger>}
+              {conCommessa && <TabsTrigger value="presenze" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm">Presenze<span className="hidden sm:inline">&nbsp;di oggi</span></TabsTrigger>}
             </TabsList>
 
             <TabsContent value="panoramica" className="mt-4 space-y-5">
