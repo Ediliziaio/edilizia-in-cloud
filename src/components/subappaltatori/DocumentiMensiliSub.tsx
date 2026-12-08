@@ -17,6 +17,7 @@ import {
 } from "@/hooks/useDocumentiMensiliSub";
 import { apriFileRiservato } from "@/lib/storagePrivato";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSubappaltatoriMensiliAuthorization } from "@/hooks/useSubappaltatoriMensiliAuthorization";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,6 +68,8 @@ export function DocumentiMensiliSub({
 }) {
   const t = useT();
   const p = usePermissions();
+  // Azioni dei documenti mensili (20290816101000).
+  const azioni = useSubappaltatoriMensiliAuthorization();
   const [contrattoId, setContrattoId] = useState(() =>
     contratti.length === 1 ? contratti[0].id : "",
   );
@@ -77,13 +80,15 @@ export function DocumentiMensiliSub({
   const [form, setForm] = useState<Form | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
-  if (!p.canViewSubappaltatoriAmministrazione)
+  if (!p.canViewSubappaltatoriAmministrazione || !azioni.read)
     return (
       <p className="rounded-lg border p-4 text-sm text-muted-foreground">
         {t("Serve il permesso Documenti mensili subappaltatori per consultare questo fascicolo riservato.")}
       </p>
     );
-  const scrive = !p.solaLettura;
+  const scrive = !p.solaLettura && azioni.carica;
+  // «verificato» si mette o si toglie solo con «Verificare documento».
+  const statoBloccato = !azioni.verifica && form?.stato === "verificato";
   const correnti = (q.data ?? []).filter((d) => d.stato !== "superato");
   const storico = (q.data ?? []).filter((d) => d.stato === "superato");
   const riepilogo = riepilogoMensili(q.data ?? []);
@@ -253,9 +258,9 @@ export function DocumentiMensiliSub({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
+              {azioni.stato && <p className="text-sm text-muted-foreground">
                 {t("{configurati}/6 voci configurate · {daConfigurare} da configurare · {verificati} verificate · {aperti} da gestire · {nonApplicabili} non applicabili", { configurati: riepilogo.configurati, daConfigurare: 6 - riepilogo.configurati, verificati: riepilogo.verificati, aperti: riepilogo.aperti, nonApplicabili: riepilogo.nonApplicabili })}
-              </p>
+              </p>}
               {scrive && correnti.length < 6 && (
                 <Button
                   variant="outline"
@@ -393,9 +398,10 @@ export function DocumentiMensiliSub({
                   className="mt-1 h-10 w-full rounded-md border bg-background px-2 text-sm"
                   value={form.stato}
                   onChange={(e) => campo("stato", e.target.value)}
+                  disabled={statoBloccato}
                 >
                   {Object.entries(STATO_EVIDENZA).map(([v, l]) => (
-                    <option key={v} value={v}>
+                    <option key={v} value={v} disabled={v === "verificato" && !azioni.verifica}>
                       {l}
                     </option>
                   ))}
