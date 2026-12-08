@@ -62,7 +62,8 @@ const GRANTS_TITOLARE = [
 ];
 
 /** Cose d'ufficio del bot (oltre agli strumenti di Silvio): PDF del preventivo e preventivo col motore listino+manodopera. */
-const GRANTS_UFFICIO = ["preventivi.pdf", "preventivi.ai"];
+// approvazioni.list (08/12/2026): anche l'ufficio vede cosa aspetta, rapportini, scontrini, materiale.
+const GRANTS_UFFICIO = ["preventivi.pdf", "preventivi.ai", "approvazioni.list"];
 
 /** Ufficio e admin fanno anche tutto quello che fa un operaio. */
 function grantsPer(tipo: TipoUtenteBot): string[] {

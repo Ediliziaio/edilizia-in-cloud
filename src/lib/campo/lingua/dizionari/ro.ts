@@ -72397,5 +72397,20 @@ const dizionario: Dizionario = {
   "Bolla {numeri} dalla fattura": "Aviz {numeri} din factură",
   "La merce entra in magazzino quando confermi la consegna sulla bolla.": "Marfa intră în depozit când confirmi livrarea pe aviz.",
   "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Creează și avizul din factură: marfa intră în depozit când confirmi livrarea. Fără aviz, în depozit merge doar costul.",
+  // Cantieri non assegnati (07/12/2026), da far rivedere a un madrelingua.
+  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Cine lucrează pe un șantier unde nu este în echipă se adaugă singur pentru acea zi; biroul primește o alertă.",
+  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Șefii de echipă și șefii de șantier se adaugă singuri la șantierele unde nu sunt în echipă; biroul primește o alertă. Ceilalți îl întreabă pe șef.",
+  "Si lavora solo sui cantieri assegnati dall’ufficio.": "Se lucrează doar pe șantierele atribuite de birou.",
+  "Chi lavora su un cantiere dove non è in squadra?": "Cine lucrează pe un șantier unde nu este în echipă?",
+  "Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.": "Se întâmplă când nimeni nu a atribuit persoane lucrării. Se aplică în aplicație și pe WhatsApp.",
+  "Lo assegna l’ufficio": "Îl atribuie biroul",
+  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Rapoartele, orele, avizele și fotografiile se pot trimite doar pentru șantierele atribuite.",
+  "Si aggiunge da solo, l’ufficio viene avvisato": "Se adaugă singur, biroul este anunțat",
+  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Spune sau scrie pe ce șantier a lucrat și, cu un Da, intră în echipă pentru acea zi. Biroul primește alerta și poate elimina atribuirea.",
+  "Chi può aggiungersi da solo": "Cine se poate adăuga singur",
+  "Solo capisquadra e capocantiere": "Doar șefii de echipă și șefii de șantier",
+  "Gli altri operai chiedono al capo o all’ufficio.": "Ceilalți muncitori îl întreabă pe șef sau biroul.",
+  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Oricine lucrează pentru firmă se poate adăuga la șantierul unde a fost.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;

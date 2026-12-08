@@ -21,6 +21,8 @@ export interface ToolCtx {
   actionId?: string;
   /** Testo di QUESTO messaggio (o trascrizione del vocale): per non fidarsi di un cantiere che la persona non ha nominato. */
   testoUtente?: string;
+  /** I messaggi della persona poco prima, nella stessa conversazione ancora aperta: solo per riconoscere un cantiere già nominato. */
+  testoUtentePrecedente?: string;
   sentAt?: string;
   transcript?: string;
   /** Identità verificate e vincolate al riepilogo del rapportino. */

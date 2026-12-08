@@ -11,7 +11,7 @@
 export type Riga = Record<string, unknown>;
 
 type Filtro = (r: Riga) => boolean;
-export type Esito = { data: unknown; error: { message: string; code?: string } | null };
+export type Esito = { data: unknown; error: { message: string; code?: string } | null; count?: number | null };
 
 function contieneJson(dato: unknown, cercato: unknown): boolean {
   if (Array.isArray(cercato)) return Array.isArray(dato) && cercato.every(v => dato.some(r => contieneJson(r, v)));
@@ -54,10 +54,15 @@ class Interrogazione {
   private intervallo: [number, number] | null = null;
   private unica: "single" | "maybe" | null = null;
   private conSelectDopoScrittura = false;
+  private conteggio = false;
+  private soloTesta = false;
 
   constructor(private db: DbMinimo, private tabella: string) {}
 
-  select(colonne = "*") {
+  select(colonne = "*", opzioni?: { count?: "exact" | "planned" | "estimated"; head?: boolean }) {
+    // { count: "exact", head: true }: il numero di righe in `count`, nessuna riga in `data`.
+    this.conteggio = opzioni?.count != null;
+    this.soloTesta = opzioni?.head === true;
     if (this.verbo === "select") this.colonne = colonne;
     else this.conSelectDopoScrittura = true;
     return this;
@@ -183,6 +188,7 @@ class Interrogazione {
         : { data: null, error: { message: "JSON object requested, multiple (or no) rows returned", code: "PGRST116" } };
     }
     if (this.unica === "maybe") return { data: visibili[0] ?? null, error: null };
+    if (this.conteggio) return { data: this.soloTesta ? null : visibili, error: null, count: visibili.length };
     return { data: this.verbo === "select" || this.conSelectDopoScrittura ? visibili : null, error: null };
   }
 

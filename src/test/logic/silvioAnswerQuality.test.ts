@@ -148,7 +148,7 @@ describe("An output limit cannot silently look like a completed analysis", () =>
     const answer = "Registrati 3.000 €; manca il consuntivo.";
     expect(silvioAnswerWasInterrupted(finish)).toBe(true);
     expect(silvioCompletionNotice(answer, finish)).toContain(answer);
-    expect(silvioCompletionNotice(answer, finish)).toContain("non considero completata l’analisi");
+    expect(silvioCompletionNotice(answer, finish)).toContain("può essere incompleto");
   });
   it.each(["stop", "tool_calls", null, undefined])("does not change completed output (%s)", finish => {
     expect(silvioAnswerWasInterrupted(finish)).toBe(false);

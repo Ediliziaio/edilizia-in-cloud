@@ -79,7 +79,7 @@ describe("riepilogo del materiale aggiunto al rapportino", () => {
 });
 
 describe("il cantiere lo nomina la persona, non il modello", async () => {
-  const { hintNelMessaggio, NON_RICORDA_CANTIERE } = await import("../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation");
+  const { hintNelMessaggio, hintNelTesto, NON_RICORDA_CANTIERE } = await import("../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation");
   it("scarta un nome che nel messaggio non c'è", () => {
     expect(hintNelMessaggio("Nicola Marchetti", "Oggi 4 ore di intonaco, una casa in zona stazione")).toBe(false);
   });
@@ -94,6 +94,12 @@ describe("il cantiere lo nomina la persona, non il modello", async () => {
   it("senza testo (bottone, foto) non decide lui", () => {
     expect(hintNelMessaggio("Marchetti", undefined)).toBe(true);
     expect(hintNelMessaggio(null, "qualsiasi")).toBe(true);
+  });
+  it("il nome detto in un messaggio di poco prima vale (08/12/2026: magazzino per Marchetti, poi «6 ore, stuccatura»)", () => {
+    expect(hintNelMessaggio("Marchetti", "6 ore, stuccatura pareti e rasatura")).toBe(false);
+    expect(hintNelTesto("Marchetti", "ho preso dal magazzino 4 sacchi di stucco per il cantiere Marchetti")).toBe(true);
+    expect(hintNelTesto("Marchetti", "ho preso dal magazzino 4 sacchi di stucco")).toBe(false);
+    expect(hintNelTesto("Marchetti", undefined)).toBe(false);
   });
   it("riconosce chi non ricorda il cantiere", () => {
     expect(NON_RICORDA_CANTIERE.test("Oggi 4 ore di intonaco ma non mi ricordo il cantiere")).toBe(true);
@@ -150,5 +156,24 @@ describe("un ritardo o un'assenza non diventano una timbratura (07/12/2026)", as
     for (const t of ["Sono arrivato al cantiere", "entrata", "Ho finito, esco adesso", "sono in cantiere Rossi"]) {
       expect(AVVISO_NON_TIMBRATURA.test(t)).toBe(false);
     }
+  });
+});
+
+describe("aggiunta al rapportino: il rapportino si cerca prima del Sì (08/12/2026)", () => {
+  const prepara = (rapportini: unknown[]) => {
+    const db = new DbMinimo();
+    db.tabelle.orders = [{ id: "o1", company_id: "company", order_code: "ORD-1", client_name: "Marchetti", description: "Cartongesso", deleted_at: null, status: "in_corso" }];
+    db.tabelle.campo_rapportini = rapportini as never[];
+    return { supabase: db, company_id: "company", user_id: "u1", kind: "admin", waNumberId: "number", mediaCorrente: null } as unknown as ToolCtx;
+  };
+  const args = { order_id: "o1", data_lavoro: "2026-12-08", materiali_usati: [{ descrizione: "cemento", quantita: 5, unita_misura: "sacchi" }] };
+  it("senza rapportino chiede le ore invece di proporre un'aggiunta impossibile", async () => {
+    await expect(freezeConfirmation(prepara([]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z")))
+      .rejects.toMatchObject({ code: "rapportino_non_trovato" });
+  });
+  it("con il rapportino in bozza prepara la conferma", async () => {
+    const r = { id: "r1", company_id: "company", user_id: "u1", order_id: "o1", data_lavoro: "2026-12-08", stato: "bozza", updated_at: null as string | null };
+    const frozen = await freezeConfirmation(prepara([r]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z"));
+    expect(frozen.interactive.body.text).toContain("5 sacchi cemento");
   });
 });

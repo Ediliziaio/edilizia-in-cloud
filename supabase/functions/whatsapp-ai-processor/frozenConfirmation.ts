@@ -2,11 +2,13 @@ import { aiRequestHash } from "../_shared/aiRequestGuard.ts";
 import type { CantiereDaScegliere, ConfermaAttesa, PersoneRapportinoAttesa } from "../_shared/botOperativoConferme.ts";
 import type { ToolCtx } from "./tools/shared/types.ts";
 import { sceltaCantiere, cantiereDalTesto } from "./tools/shared/sceltaCantiere.ts";
-import { cantieriInOrdine, cercaCommesseUfficio } from "./tools/shared/cantieriAperti.ts";
+import { cantieriInOrdine, cercaCommesseUfficio, type CommessaAperta } from "./tools/shared/cantieriAperti.ts";
 import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
 import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
+import { faseNominata } from "./tools/operaio/segna_fase.ts";
+import { resolveCantiere } from "./tools/shared/resolve_cantiere.ts";
 import { rigaMateriale } from "./tools/shared/quantitaMateriale.ts";
 import { giornalieroDelGiorno } from "../_shared/rapportoGiornaliero.ts";
 import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
@@ -39,6 +41,7 @@ const names: Record<string, string> = {
   registra_presenza: "Registrare la presenza", carica_ddt: "Registrare la bolla", carica_scontrino: "Registrare la spesa",
   crea_attivita_ufficio: "Inviare l’attività all’ufficio",
   crea_segnalazione: "Aprire un ticket in Assistenza",
+  carica_foto_cantiere: "Salvare la foto nel cantiere",
   segna_fase: "Segnare la fase come completata", aggiungimi_al_cantiere: "Aggiungerti alla squadra del cantiere", assegna_fattura: "Assegnare la fattura alla commessa",
   approva_richiesta: "Gestire la richiesta", invia_pdf_preventivo: "Inviare il preventivo", crea_preventivo_ai: "Creare il preventivo",
   salva_preventivo_bozza: "Salvare le voci approvate del preventivo",
@@ -127,6 +130,8 @@ function riepilogoOperativo(action: string, args: Record<string, unknown>, voci:
       ...(args.urgenza ? [urgenze[String(args.urgenza)] ?? testo(args.urgenza, 20)] : [])];
   }
   if (action === "segna_fase") return [`Fase: ${testo(args.fase, 80)} → completata`];
+  // 08/12/2026: prima «carica foto cantiere», «(3dcf1bef)» e il nome del file.
+  if (action === "carica_foto_cantiere") return args.descrizione ? [testo(args.descrizione, 200)] : [];
   if (action === "aggiungimi_al_cantiere") return [`Ti aggiungo alla squadra del cantiere ${testo(args.cantiere, 140) || "indicato"} ${args.giorno === "ieri" ? "per ieri" : "per oggi"}.`, "L’ufficio viene avvisato."];
   if (action === "assegna_fattura") return [testo(args.fattura, 300)];
   if (action === "registra_presenza") {
@@ -210,10 +215,10 @@ export function confirmationPreview(action: string, args: Record<string, unknown
   if (leggibile) return leggibile;
   const lines = [names[action] ?? action.replace(/_/g, " ")];
   for (const [key, value] of Object.entries(args)) {
-    if (key === "order_id" && siteName) lines.push(`Cantiere: ${siteName} (${String(value).slice(0, 8)})`);
+    if (key === "order_id" && siteName) lines.push(`Cantiere: ${siteName}`);
     else lines.push(`${labels[key] ?? key.replace(/_/g, " ")}: ${typeof value === "boolean" ? (value ? "Sì" : "No") : typeof value === "string" ? value : JSON.stringify(value)}`);
   }
-  if (media) lines.push(`Allegato: ${media.storagePath.split("/").pop()}`);
+  lines.push(...descrizioneAllegato(media));
   const preview = lines.join("\n") + "\n\nConfermi questi dati?";
   if (preview.length > 1024) throw new Error("confirmation_preview_too_long");
   return preview;
@@ -238,16 +243,22 @@ export function hintNelMessaggio(hint: string | null, testoUtente: string | unde
   // cantieri: il nome sta nella domanda, non nella risposta (07/12/2026). Il controllo vale per il
   // messaggio che racconta il lavoro, dove un cantiere mai nominato è inventato.
   if (testoUtente.trim().split(/\s+/).filter(Boolean).length <= 3) return true;
+  return hintNelTesto(hint, testoUtente);
+}
+
+/** Il nome del cantiere compare davvero in questo testo della persona. */
+export function hintNelTesto(hint: string, testo: string | undefined): boolean {
+  if (!testo?.trim()) return false;
   const norm = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
-  const testo = " " + norm(testoUtente) + " ";
+  const t = " " + norm(testo) + " ";
   const parole = norm(hint).split(" ").filter((p) => p.length >= 3 || /\d/.test(p));
-  return parole.length === 0 || parole.some((p) => testo.includes(" " + p) || (p.length >= 5 && testo.includes(p.slice(0, -1))));
+  return parole.length === 0 || parole.some((p) => t.includes(" " + p) || (p.length >= 5 && t.includes(p.slice(0, -1))));
 }
 
 /** Il modello ha messo il codice (ORD-…) del cantiere che la persona ha descritto a parole: vale. */
 async function hintDelCantiereDescritto(ctx: ToolCtx, hint: string): Promise<boolean> {
   if (!ctx.testoUtente || ctx.testoUtente.trim().length < 3) return false;
-  const trovati = await cercaCantiereNominato(ctx, ctx.testoUtente).catch((): never[] => []);
+  const trovati = await cercaCantiereNominato(ctx, ctx.testoUtente).catch((): CommessaAperta[] => []);
   const h = hint.toLowerCase();
   return trovati.some((c) => [c.order_code, c.client_name, c.description].some((v) => !!v && (v.toLowerCase().includes(h) || h.includes(v.toLowerCase()))));
 }
@@ -356,7 +367,12 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     const nonRicorda = ctx.kind === "operaio" && !!ctx.testoUtente && NON_RICORDA_CANTIERE.test(ctx.testoUtente);
     const hintModello = str(args.cantiere_hint ?? args.cantiere);
     const hint = nonRicorda ? null
-      : hintNelMessaggio(hintModello, ctx.testoUtente) || await hintDelCantiereDescritto(ctx, hintModello!) ? hintModello : null;
+      : hintNelMessaggio(hintModello, ctx.testoUtente) ||
+          // Detto in un messaggio di poco prima della stessa conversazione (08/12/2026: «ho preso dal
+          // magazzino 4 sacchi per Marchetti», poi «6 ore, stuccatura»: il nome cadeva e le ore
+          // andavano sul cantiere dove era stato oggi).
+          (!!hintModello && hintNelTesto(hintModello, ctx.testoUtentePrecedente)) ||
+          await hintDelCantiereDescritto(ctx, hintModello!) ? hintModello : null;
     const scelta = await sceltaCantiere(ctx, {
       hint: str(hint),
       signals: action === "carica_ddt"
@@ -476,8 +492,62 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     const nome = data.client_name || data.description || data.order_code || "Cantiere";
     const codice = data.order_code && data.order_code !== nome ? ` · ${data.order_code}` : "";
     siteName = action === "crea_rapportino"
-      ? (testo(data.order_code, 80) || testo(nome, 80)) + (autoassegna ? ` (${motivoCantiere})` : "")
+      // Il nome del cliente prima del codice (08/12/2026: «Cantiere: ORD-2026-037» l'operaio non lo riconosce).
+      // Senza cliente resta il codice: la descrizione («8 operai in economia…») confonde il riepilogo.
+      ? (data.client_name
+        ? testo(data.client_name, 60) + (data.order_code ? ` · ${data.order_code}` : "")
+        : testo(data.order_code, 80) || testo(nome, 80)) + (autoassegna ? ` (${motivoCantiere})` : "")
       : [nome, data.indirizzo_lavori].filter(Boolean).join(" — ") + codice + (motivoCantiere ? ` (${motivoCantiere})` : "");
+  }
+  // Il rapportino a cui aggiungere si cerca PRIMA del Sì (08/12/2026: «ho preso dal magazzino 5 sacchi
+  // di cemento per Marchetti» → Sì → «Non c'è un rapportino», e il materiale non finiva da nessuna parte).
+  if (action === "aggiungi_attivita_rapportino" && ctx.user_id) {
+    let orderId = typeof args.order_id === "string" ? args.order_id : null;
+    if (!orderId && typeof args.cantiere_hint === "string" && args.cantiere_hint.trim()) {
+      const trovato = await resolveCantiere(ctx, args.cantiere_hint);
+      orderId = trovato.cantiere_id ?? null;
+      if (!orderId) throw new ConfirmationReviewError("cantiere_non_trovato",
+        trovato.ask_user ?? `Non trovo il cantiere «${testo(args.cantiere_hint, 60)}». Dimmi il cliente, l’indirizzo o il codice.`);
+    }
+    if (orderId) {
+      const giorno = typeof args.data_lavoro === "string" && args.data_lavoro
+        ? args.data_lavoro : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
+      const { data: righe, error } = await ctx.supabase.from("campo_rapportini")
+        .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
+        .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("data_lavoro", giorno).limit(5);
+      if (error) throw new Error("rapportino_non_letto");
+      const esistente = giornalieroDelGiorno(righe);
+      const quando = giorno === new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now)
+        ? "Oggi" : `Il ${giorno.split("-").reverse().join("/")}`;
+      if (!esistente) {
+        throw new ConfirmationReviewError("rapportino_non_trovato",
+          `${quando} non hai ancora un rapportino su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`);
+      }
+      if (esistente.stato !== "bozza" && esistente.stato !== "inviato") {
+        throw new ConfirmationReviewError("rapportino_chiuso", esistente.stato === "approvato"
+          ? "Il rapportino di quel giorno è già approvato dall’ufficio: non lo modifico. Scrivi all’ufficio cosa aggiungere."
+          : "Quel rapportino non si può più modificare da qui: scrivi all’ufficio cosa aggiungere.");
+      }
+    }
+  }
+  // La fase si controlla PRIMA del Sì e la scheda mostra il suo nome vero (08/12/2026: «rivestimento
+  // del bagno» veniva confermato e solo dopo il Sì arrivava «Non trovo la fase»).
+  if (action === "segna_fase" && args.order_id) {
+    const { data: righe, error } = await ctx.supabase.from("order_work_phases")
+      .select("id, name, status, percentuale, position, foto_urls")
+      .eq("company_id", ctx.company_id).eq("order_id", String(args.order_id)).order("position", { ascending: true });
+    if (error) throw new Error("fasi_non_lette");
+    const fasi = (righe ?? []) as Parameters<typeof faseNominata>[0];
+    if (fasi.length === 0) throw new ConfirmationReviewError("nessuna_fase", "Questo cantiere non ha fasi da segnare: l'avanzamento lo aggiorna l'ufficio.");
+    const { fase, candidate } = faseNominata(fasi, String(args.fase ?? ""));
+    if (!fase) {
+      const elenco = (candidate.length > 1 ? candidate : fasi).filter((f) => f.status !== "completata").slice(0, 10).map((f) => `• ${f.name}`).join("\n");
+      throw new ConfirmationReviewError("fase_ambigua", candidate.length > 1
+        ? `Quale fase hai finito?\n${elenco}`
+        : `Non trovo la fase «${testo(args.fase, 80)}» su questo cantiere. Le fasi da fare sono:\n${elenco}`);
+    }
+    if (fase.status === "completata") throw new ConfirmationReviewError("fase_gia_completata", `La fase «${fase.name}» risulta già completata.`);
+    args.fase = fase.name;
   }
   // Approvazioni: il titolare deve vedere l'OGGETTO della segnalazione, non il
   // suo codice. Lo recuperiamo qui e lo passiamo alla preview, come il siteName.

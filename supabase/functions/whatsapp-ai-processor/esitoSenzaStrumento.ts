@@ -38,3 +38,20 @@ export function confermaScrittaAMano(testo: string | null | undefined): boolean 
 
 export const CONFERMA_NON_PREPARATA =
   "Non ho aggiornato il riepilogo. Riscrivimi tutto il rapportino con la correzione (per esempio «ieri 6 ore, stuccatura, 3 secchi di pittura») e te lo preparo da confermare.";
+
+/**
+ * Percorsi di menu inventati (08/12/2026): «verifica in *Economia → Incassi*». Il modello non sa com'è
+ * fatta l'app e la regola nel prompt non basta: un percorso con le frecce diventa «nell'app».
+ */
+// Ogni voce comincia con la maiuscola (Economia → Incassi): «posa → stuccatura» è un passaggio, non un menu.
+const PERCORSO_MENU = /(?:\b(?:in|dalla|nella|alla|sulla|da|su)\s+(?:sezione\s+|pagina\s+|voce\s+|menu\s+)?)?\*?[«"]?[A-ZÀ-Ý][\wÀ-ÿ'’]*(?:\s+[\wÀ-ÿ'’]+){0,2}?(?:\s*(?:→|->|›|>)\s*[A-ZÀ-Ý][\wÀ-ÿ'’]*(?:\s+[\wÀ-ÿ'’]+){0,2}?){1,3}[»"]?\*?(?=[\s.,;:!?)]|$)/gu;
+
+// In grassetto il percorso va da un asterisco all'altro, nomi lunghi compresi («*Commesse → Cartongesso Marchetti*»).
+const PERCORSO_IN_GRASSETTO = /(?:\b(?:in|dalla|nella|alla|sulla|da|su)\s+(?:sezione\s+|pagina\s+|voce\s+|menu\s+)?)?\*[A-ZÀ-Ý][^*\n:\d€%]{0,60}(?:→|->|›|\s>\s)\s*[A-ZÀ-Ý][^*\n:\d€%]{0,80}\*/gu;
+
+export function senzaPercorsiMenu(testo: string): string {
+  if (!/→|->|›|\s>\s/.test(testo)) return testo;
+  return testo.replace(PERCORSO_IN_GRASSETTO, "nell'app").replace(PERCORSO_MENU, "nell'app").replace(/nell'app nell'app/g, "nell'app")
+    // «Nell'app vai in *Commesse → …*» diventava «Nell'app vai nell'app» (08/12/2026, prova dal vivo).
+    .replace(/\b(?:nell'app,?\s+)?(?:vai|entra|apri|clicca|cerca|naviga)\s+nell'app/giu, (m) => (/^[A-ZÀ-Ý]/.test(m) ? "Apri l'app" : "apri l'app"));
+}

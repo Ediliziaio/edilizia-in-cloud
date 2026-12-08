@@ -190,7 +190,7 @@ export async function cantieriInOrdine(ctx: ToolCtx, aperte: CommessaAperta[], a
       .eq("id", ctx.sessionId).eq("company_id", ctx.company_id).maybeSingle();
     const quando = data?.last_activity_at ? Date.parse(String(data.last_activity_at)) : NaN;
     if (Number.isFinite(quando) && adesso.getTime() - quando < 12 * 3_600_000) {
-      segna(data?.current_cantiere_id as string | null, 80, "è il cantiere che mi hai indicato");
+      segna(data?.current_cantiere_id as string | null, 80, "è l’ultimo cantiere di cui mi hai parlato");
     }
   }
 
@@ -251,4 +251,26 @@ export async function rapportiniWhatsAppDelDipendente(ctx: ToolCtx, daQuando: st
   return ((data ?? []) as Array<{ id: string; order_id: string; data_lavoro: string; stato: string; presenze: unknown }>)
     .filter((r) => Array.isArray(r.presenze) && r.presenze.some((p) => (p as { employee_id?: string })?.employee_id === ctx.employee_id))
     .map(({ presenze: _presenze, ...r }) => r);
+}
+
+/**
+ * I nomi dei clienti dei cantieri aperti, come suggerimento alla trascrizione dei vocali
+ * (08/12/2026: «șantierul Marchetti» diventava «Market»). Mai bloccante: in caso di errore, niente.
+ */
+export async function nomiCantieriPerTrascrizione(
+  supabase: ToolCtx["supabase"], companyId: string,
+): Promise<string> {
+  try {
+    const { data, error } = await supabase.from("orders").select("client_name, status")
+      .eq("company_id", companyId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(80);
+    if (error || !data) return "";
+    const nomi: string[] = [];
+    for (const r of data as Array<{ client_name: string | null; status: string | null }>) {
+      const nome = (r.client_name ?? "").replace(/\s+/g, " ").trim();
+      if (nome && commessaAperta(r.status) && !nomi.includes(nome)) nomi.push(nome);
+    }
+    let out = "";
+    for (const n of nomi) { if ((out + ", " + n).length > 400) break; out = out ? out + ", " + n : n; }
+    return out;
+  } catch { return ""; }
 }

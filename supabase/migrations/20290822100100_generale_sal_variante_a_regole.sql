@@ -25,24 +25,30 @@
 
 set local lock_timeout = '3s';
 
+-- I corpi privati portano nel nome l'OID della funzione pubblica (commercial_*_rpc_<oid>):
+-- in produzione 1044419 (crea), 1044424 (emetti), 1044426 (annulla). In una base ricostruita
+-- dai file gli OID sono altri, quindi i nomi si calcolano qui; in produzione il testo è identico.
+do $ponti$
+begin
+  execute format($sql$
 -- ── Ponti verso i corpi da proprietario ──────────────────────────────────────────────────
 create or replace function private.generale_sal_crea_esegui(
   p_generale_id uuid, p_dal date, p_al date, p_data date, p_avanzamenti jsonb, p_note text)
 returns uuid language plpgsql security definer set search_path to '' as $$
 begin
-  return private.commercial_raw_rpc_1044419(p_generale_id, p_dal, p_al, p_data, p_avanzamenti, p_note);
+  return private.commercial_raw_rpc_%1$s(p_generale_id, p_dal, p_al, p_data, p_avanzamenti, p_note);
 end $$;
 
 create or replace function private.generale_sal_emetti_esegui(p_sal_id uuid)
 returns jsonb language plpgsql security definer set search_path to '' as $$
 begin
-  return private.commercial_raw_rpc_1044424(p_sal_id);
+  return private.commercial_raw_rpc_%2$s(p_sal_id);
 end $$;
 
 create or replace function private.generale_sal_annulla_esegui(p_sal_id uuid)
 returns void language plpgsql security definer set search_path to '' as $$
 begin
-  perform private.commercial_raw_rpc_1044426(p_sal_id);
+  perform private.commercial_raw_rpc_%3$s(p_sal_id);
 end $$;
 
 revoke all on function private.generale_sal_crea_esegui(uuid, date, date, date, jsonb, text) from public, anon;
@@ -53,7 +59,7 @@ grant execute on function private.generale_sal_emetti_esegui(uuid) to authentica
 grant execute on function private.generale_sal_annulla_esegui(uuid) to authenticated;
 
 -- ── Corpi a regole: controllo RLS, poi il ponte ─────────────────────────────────────────
-create or replace function private.commercial_rls_rpc_1044419(
+create or replace function private.commercial_rls_rpc_%1$s(
   p_generale_id uuid, p_dal date, p_al date, p_data date default current_date,
   p_avanzamenti jsonb default '{}'::jsonb, p_note text default null)
 returns uuid language plpgsql set search_path to 'public' as $$
@@ -66,7 +72,7 @@ begin
   return private.generale_sal_crea_esegui(p_generale_id, p_dal, p_al, p_data, p_avanzamenti, p_note);
 end $$;
 
-create or replace function private.commercial_rls_rpc_1044424(p_sal_id uuid)
+create or replace function private.commercial_rls_rpc_%2$s(p_sal_id uuid)
 returns jsonb language plpgsql set search_path to 'public' as $$
 begin
   -- Il SAL dev'essere modificabile da chi chiama con le sue regole (FOR UPDATE = regole di UPDATE).
@@ -77,7 +83,7 @@ begin
   return private.generale_sal_emetti_esegui(p_sal_id);
 end $$;
 
-create or replace function private.commercial_rls_rpc_1044426(p_sal_id uuid)
+create or replace function private.commercial_rls_rpc_%3$s(p_sal_id uuid)
 returns void language plpgsql set search_path to 'public' as $$
 begin
   perform 1 from public.sal_records s where s.id = p_sal_id for update;
@@ -86,3 +92,9 @@ begin
   end if;
   perform private.generale_sal_annulla_esegui(p_sal_id);
 end $$;
+$sql$,
+    'public.generale_sal_crea(uuid,date,date,date,jsonb,text)'::regprocedure::oid,
+    'public.generale_sal_emetti(uuid)'::regprocedure::oid,
+    'public.generale_sal_annulla(uuid)'::regprocedure::oid);
+end
+$ponti$;
