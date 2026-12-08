@@ -1,7 +1,6 @@
 /**
  * @file SmsTriggerBadge.tsx
  * @description Badge per il tipo di trigger di un messaggio SMS.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

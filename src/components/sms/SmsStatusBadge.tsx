@@ -1,7 +1,6 @@
 /**
  * @file SmsStatusBadge.tsx
  * @description Badge colorato per lo stato di un messaggio SMS transazionale.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

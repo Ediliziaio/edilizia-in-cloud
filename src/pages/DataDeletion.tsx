@@ -227,11 +227,6 @@ export default function DataDeletion() {
         <a href="mailto:privacy@ediliziaincloud.com" className="underline">
           privacy@ediliziaincloud.com
         </a>
-        <br />
-        <strong>PEC</strong>:{" "}
-        <a href="mailto:domusgroup@pec.it" className="underline">
-          domusgroup@pec.it
-        </a>
       </p>
       <p>
         Per reclami all'Autorità di controllo:{" "}

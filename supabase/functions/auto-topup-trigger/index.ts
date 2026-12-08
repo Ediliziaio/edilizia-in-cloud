@@ -181,7 +181,8 @@ serveConMetriche("auto-topup-trigger", async (req) => {
 
     // Mittente: la PIATTAFORMA, non l'azienda. resolveSender, se gli passi il
 // companyId, sceglie l'identita' del cliente: il sollecito di pagamento
-// arrivava cosi' "da Domus Group" a Domus Group, con Reply-To a Domus Group.
+// arrivava cosi' dall'azienda cliente all'azienda cliente stessa, con il
+// Reply-To sul suo stesso indirizzo.
 // companyId resta valorizzato per il log e l'associazione, ma il From lo
 // forziamo su quello di piattaforma.
     const mittente = await resolveSender(null, "transactional", supabase);

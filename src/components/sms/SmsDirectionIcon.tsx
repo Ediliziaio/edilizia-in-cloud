@@ -1,7 +1,6 @@
 /**
  * @file SmsDirectionIcon.tsx
  * @description Icona direzionale per messaggi SMS in entrata/uscita.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 
