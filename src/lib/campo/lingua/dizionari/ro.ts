@@ -72101,5 +72101,6 @@ const dizionario: Dizionario = {
   "Generazione dei render non consentita": "Generarea randărilor nu este permisă",
   "Render non consultabili": "Randările nu pot fi consultate",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Titularul ți-a retras această parte din Render AI. Cere-o dacă ai nevoie.",
+  "Il titolare ti ha tolto questa operazione del Portale formativo.": "Titularul ți-a retras această operațiune din Portalul de formare.",
 };
 export default dizionario;

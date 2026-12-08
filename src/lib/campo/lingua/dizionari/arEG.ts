@@ -71771,5 +71771,6 @@ const dizionario: Dizionario = {
   "Generazione dei render non consentita": "إنشاء الصور التصورية غير مسموح",
   "Render non consultabili": "الصور التصورية مش متاحة للعرض",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "صاحب الشركة شال منك الجزء ده من صور الذكاء الاصطناعي. اطلبه منه لو محتاجه.",
+  "Il titolare ti ha tolto questa operazione del Portale formativo.": "صاحب الشركة شال منك العملية دي في بوابة التدريب.",
 };
 export default dizionario;

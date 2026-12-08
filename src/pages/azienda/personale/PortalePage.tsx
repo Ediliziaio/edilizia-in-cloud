@@ -75,6 +75,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePortaleAuthorization } from "@/hooks/usePortaleAuthorization";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { AvvisoSoloDaComputer } from "@/components/mobile/SoloDaComputer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1073,6 +1074,13 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
+  // Le azioni del Portale formativo: un «nega» del titolare ferma il gesto e lo dice.
+  const portale = usePortaleAuthorization();
+  const negatoPortale = (consentito: boolean) => {
+    if (consentito) return false;
+    toast.error(t("Il titolare ti ha tolto questa operazione del Portale formativo."), { id: "portale-negato" });
+    return true;
+  };
   const isMobile = useIsMobile();
   const companyId = effectiveCompany?.id ?? null;
   const userId = user?.id ?? null;
@@ -1414,6 +1422,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
   // sensati e apre subito il Builder — titolo e impostazioni si modificano
   // in-place lì (vedi editable title + "Impostazioni" nel CourseBuilder).
   const createCourseQuick = () => {
+    if (negatoPortale(portale.crea)) return;
     const newCourse: PortalCourse = {
       id: createId("course"),
       title: "Nuovo corso senza titolo",
@@ -1449,6 +1458,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
   // (350ms) e ignora i corsi platform → sicuro anche a ogni battuta del titolo.
   const updateCourseMeta = (patch: Partial<PortalCourse>) => {
     if (!selectedCourse || selectedCourse.sourceType === "platform") return;
+    if (negatoPortale(portale.modifica)) return;
     const updated: PortalCourse = { ...selectedCourse, ...patch, updatedAt: "Modificato ora" };
     setCourses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
     persistCourse(updated);
@@ -1495,6 +1505,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
   // titolo e descrizione si modificano poi in-place nella card (updateModule).
   const addModule = () => {
     if (!selectedCourse || selectedCourse.sourceType === "platform") return;
+    if (negatoPortale(portale.modifica)) return;
     const module: PortalModule = {
       id: createId("module"),
       title: "Nuovo modulo",
@@ -1513,6 +1524,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
   // Patch inline di un modulo (titolo/descrizione). persistCourse è debounced.
   const updateModule = (moduleId: string, patch: Partial<PortalModule>) => {
     if (!selectedCourse || selectedCourse.sourceType === "platform") return;
+    if (negatoPortale(portale.modifica)) return;
     const nextCourse: PortalCourse = {
       ...selectedCourse,
       modules: selectedCourse.modules.map((m) => (m.id === moduleId ? { ...m, ...patch } : m)),
@@ -1630,6 +1642,8 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
       toast.info(t("Corso fornito dalla piattaforma: è in sola lettura."));
       return false;
     }
+    // Il salvataggio riscrive anche moduli e materiali: pubblicare chiede pure «modificare».
+    if (negatoPortale(portale.modifica && (status === "pubblicato" || selectedCourse.status === "pubblicato" ? portale.pubblica : true))) return false;
     if (status === "pubblicato") {
       const publishQuality = getCourseQuality(selectedCourse);
       if (publishQuality.score < 80) {
@@ -1646,6 +1660,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
 
   const duplicateCourse = () => {
     if (!selectedCourse) return;
+    if (negatoPortale(portale.crea)) return;
     const moduleIdMap = new Map(selectedCourse.modules.map((module) => [module.id, createId("module")]));
     const copy: PortalCourse = {
       ...selectedCourse,
@@ -3926,6 +3941,7 @@ function PeopleProgressPanel({
   metriche?: Map<string, StatisticheIscrizioniCorso> | null;
 }) {
   const t = useT();
+  const { assegna: portaleAssegna } = usePortaleAuthorization();
   // Avanzamento reale dalle iscrizioni. Hook prima di ogni early-return.
   const { data: people = [], isLoading } = useQuery({
     queryKey: ["portal-course-progress", companyId, course?.id ?? null],
@@ -3987,6 +4003,10 @@ function PeopleProgressPanel({
   const enrolledIds = new Set(people.map((p) => p.userId));
   const handleAssignCourse = async () => {
     if (!companyId || assignSel.size === 0) return;
+    if (!portaleAssegna) {
+      toast.error(t("Il titolare ti ha tolto questa operazione del Portale formativo."), { id: "portale-negato" });
+      return;
+    }
     setAssigning(true);
     try {
       const res = await assignPortalCourseToUsers(companyId, course.id, [...assignSel], userId ?? null, assignDue || null);

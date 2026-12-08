@@ -72081,5 +72081,6 @@ const dizionario: Dizionario = {
   "Generazione dei render non consentita": "Gjenerimi i render-ave nuk lejohet",
   "Render non consultabili": "Render-at nuk mund të shihen",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Pronari ta ka hequr këtë pjesë të Render AI. Kërkoja nëse të duhet.",
+  "Il titolare ti ha tolto questa operazione del Portale formativo.": "Pronari ta ka hequr këtë veprim të Portalit të formimit.",
 };
 export default dizionario;

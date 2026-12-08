@@ -71772,5 +71772,6 @@ const dizionario: Dizionario = {
   "Generazione dei render non consentita": "Génération des rendus non autorisée",
   "Render non consultabili": "Rendus non consultables",
   "Il titolare ti ha tolto questa parte dei Render AI. Chiedila a lui se ti serve.": "Le titulaire t'a retiré cette partie des Rendus IA. Demande-la-lui si tu en as besoin.",
+  "Il titolare ti ha tolto questa operazione del Portale formativo.": "Le titulaire t'a retiré cette opération du Portail de formation.",
 };
 export default dizionario;
