@@ -71778,5 +71778,8 @@ const dizionario: Dizionario = {
   "Chat del team non disponibile": "شات الفريق مش متاح",
   "Silvio non disponibile": "سيلفيو مش متاح",
   "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "صلاحياتك مش بتسمح بكده. لو محتاجه، اطلبه من مدير الشركة.",
+  "Non ti è consentito creare o configurare agenti AI.": "مش مسموح لك تعمل أو تظبط وكلاء الذكاء الاصطناعي.",
+  "Non ti è consentito attivare o sospendere agenti AI.": "مش مسموح لك تشغّل أو توقف وكلاء الذكاء الاصطناعي.",
+  "Cronologia esecuzioni": "سجل التشغيل",
 };
 export default dizionario;

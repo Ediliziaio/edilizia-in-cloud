@@ -23,6 +23,7 @@ import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { usePermissions } from "@/hooks/usePermissions";
+import { sopralluoghiAuthorization } from "@/lib/authorization/commercialiAccess";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -271,7 +272,7 @@ export default function SopralluoghiList() {
   const t = useT();
   const vaiA = useNavigate();
   const permessi = usePermissions();
-  const puoCreare = !permessi.solaLettura;
+  const puoCreare = !permessi.solaLettura && sopralluoghiAuthorization(permessi).crea;
   const companyId = useEffectiveCompanyId();
   const [params, setParams] = useSearchParams();
   useOperationalViewMemory("sop", [

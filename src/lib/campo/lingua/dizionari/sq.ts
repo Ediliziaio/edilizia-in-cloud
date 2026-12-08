@@ -72088,5 +72088,8 @@ const dizionario: Dizionario = {
   "Chat del team non disponibile": "Chat-i i ekipit nuk është i disponueshëm",
   "Silvio non disponibile": "Silvio nuk është i disponueshëm",
   "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "Lejet e tua nuk e lejojnë. Nëse të duhet, pyet administratorin e kompanisë.",
+  "Non ti è consentito creare o configurare agenti AI.": "Nuk të lejohet të krijosh ose të konfigurosh agjentë AI.",
+  "Non ti è consentito attivare o sospendere agenti AI.": "Nuk të lejohet të aktivizosh ose të pezullosh agjentë AI.",
+  "Cronologia esecuzioni": "Historiku i ekzekutimeve",
 };
 export default dizionario;

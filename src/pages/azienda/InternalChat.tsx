@@ -2234,8 +2234,8 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
   }, [channels, chatFilter, searchQuery, userId, profileMap, membershipByChannel, lastMessages]);
 
   const filteredMessages = useMemo(
-    () => msgSearch.trim() ? messages.filter((m) => m.content.toLowerCase().includes(msgSearch.toLowerCase())) : messages,
-    [messages, msgSearch],
+    () => msgSearch.trim() && azioniChat.cerca ? messages.filter((m) => m.content.toLowerCase().includes(msgSearch.toLowerCase())) : messages,
+    [messages, msgSearch, azioniChat.cerca],
   );
 
   // DM display helpers
@@ -2579,10 +2579,12 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
                     <Sparkles className="h-4 w-4" /> <span className="hidden sm:inline">{t("Apri Silvio AI")}</span>
                   </Button>
                 )}
+                {azioniChat.cerca && (
                 <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#54656f] dark:text-gray-400"
                   onClick={() => { setShowSearch((s) => !s); setMsgSearch(""); }} aria-label={t("Cerca nei messaggi")}>
                   <Search className="h-5 w-5" />
                 </Button>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#54656f] dark:text-gray-400" aria-label={t("Opzioni conversazione")}>
@@ -2590,9 +2592,11 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
+                    {azioniChat.cerca && (
                     <DropdownMenuItem onClick={() => setShowSearch(true)}>
                       <Search className="h-4 w-4 mr-2" /> {t("Cerca nei messaggi")}
                     </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={() => toggleChannelPin(selectedChannel.id)}>
                       {membershipByChannel.get(selectedChannel.id)?.is_pinned
                         ? <><PinOff className="h-4 w-4 mr-2" /> {t("Togli dall'alto")}</>

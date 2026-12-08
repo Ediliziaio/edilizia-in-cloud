@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { agentiAiAuthorization } from "@/lib/authorization/commercialiAccess";
+import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { callElevenLabsProxy, requireAgentProxyV2 } from "@/modules/ai-agents/hooks/useElevenLabsProxy";
@@ -109,9 +111,12 @@ export function useUnifiedAgent(id: string | undefined) {
 export function useCreateUnifiedAgent() {
   const queryClient = useQueryClient();
   const companyId = useEffectiveCompanyId();
+  const agentiAi = agentiAiAuthorization(usePermissions());
 
   return useMutation({
     mutationFn: async (input: UnifiedAgentInsert) => {
+      // Prima del fornitore esterno: il database rifiuterebbe dopo, ad agente già cambiato.
+      if (!agentiAi.configura) throw new Error("Non ti è consentito creare o configurare agenti AI.");
       if (!companyId) throw new Error("Nessuna azienda associata");
       assertAgentBaseConfig(input);
 
@@ -201,9 +206,12 @@ export function useCreateUnifiedAgent() {
 export function useDeleteUnifiedAgent() {
   const queryClient = useQueryClient();
   const companyId = useEffectiveCompanyId();
+  const agentiAi = agentiAiAuthorization(usePermissions());
 
   return useMutation({
     mutationFn: async (id: string) => {
+      // Prima del fornitore esterno: il database rifiuterebbe dopo, ad agente già cambiato.
+      if (!agentiAi.configura) throw new Error("Non ti è consentito eliminare agenti AI.");
       if (!companyId) throw new Error("Nessuna azienda associata");
 
       const { data: agent, error: fetchError } = await supabase
@@ -248,9 +256,12 @@ export function useDeleteUnifiedAgent() {
 export function useUpdateUnifiedAgentStatus() {
   const queryClient = useQueryClient();
   const companyId = useEffectiveCompanyId();
+  const agentiAi = agentiAiAuthorization(usePermissions());
 
   return useMutation({
     mutationFn: async ({ id, stato }: { id: string; stato: string }) => {
+      // Prima del fornitore esterno: il database rifiuterebbe dopo, ad agente già cambiato.
+      if (!agentiAi.attiva) throw new Error("Non ti è consentito attivare o sospendere agenti AI.");
       if (!companyId) throw new Error("Nessuna azienda associata");
       {
         const { data, error } = await supabase
@@ -291,9 +302,12 @@ export function useUpdateUnifiedAgentStatus() {
 export function useDuplicateUnifiedAgent() {
   const queryClient = useQueryClient();
   const companyId = useEffectiveCompanyId();
+  const agentiAi = agentiAiAuthorization(usePermissions());
 
   return useMutation({
     mutationFn: async (sourceId: string) => {
+      // Prima del fornitore esterno: il database rifiuterebbe dopo, ad agente già cambiato.
+      if (!agentiAi.configura) throw new Error("Non ti è consentito creare o configurare agenti AI.");
       if (!companyId) throw new Error("Nessuna azienda associata");
 
       const { data: source, error: fetchError } = await supabase

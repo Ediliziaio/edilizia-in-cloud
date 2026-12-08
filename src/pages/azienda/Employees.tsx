@@ -55,6 +55,19 @@ interface EmployeesProps {
   soloLetturaSquadre?: boolean;
 }
 
+// €/h scritto a mano, se c'è. Altrimenti resta vuoto e il costo lo calcola il database
+// (costo_orario_dipendente: lordo, mensilità e oneri del tipo di dipendente sulle ore
+// produttive del mese). Prima si salvava lordo ÷ ore, senza i contributi, e contava come
+// tariffa scritta a mano: la formula giusta non scattava mai e i costi risultavano bassi.
+function costiDelModulo(data: EmployeeFormData) {
+  return {
+    gross_salary: data.gross_salary, net_salary: data.net_salary,
+    costo_orario: (data.costo_orario && data.costo_orario > 0) ? data.costo_orario : null,
+    monthly_hours: data.monthly_hours,
+    profilo_costo: data.profilo_costo === "auto" ? null : data.profilo_costo,
+  };
+}
+
 function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: EmployeesProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
@@ -82,22 +95,26 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
   const [activeRoleType, setActiveRoleType] = useState<'operaio' | 'staff_interno'>('operaio');
 
   const { data: employees = [], isLoading: loadingEmployees } = useQuery({
-    queryKey: queryKeys.employees.list(effectiveCompanyId),
+    queryKey: [...queryKeys.employees.list(effectiveCompanyId), canViewIndividualCosts ? "costi" : "senza-costi"],
     queryFn: async () => {
       const { data, error } = await supabase.from("employees")
-        .select("id, company_id, first_name, last_name, email, phone, phone_whatsapp, gross_salary, net_salary, monthly_hours, costo_orario, inps_rate, is_active, user_id, role_type, area, qualifica, profilo_costo")
+        // Stipendi e tariffe solo a chi li può vedere: nascosti a schermo non basta.
+        .select(canViewIndividualCosts
+          ? "id, company_id, first_name, last_name, email, phone, phone_whatsapp, gross_salary, net_salary, monthly_hours, costo_orario, inps_rate, is_active, user_id, role_type, area, qualifica, profilo_costo"
+          : "id, company_id, first_name, last_name, email, phone, phone_whatsapp, is_active, user_id, role_type, area, qualifica")
         .eq("company_id", effectiveCompanyId!).order("last_name");
       if (error) {
         // Fallback if area column doesn't exist yet
         if (error.message?.includes("area")) {
-          const { data: fallbackData, error: fallbackError } = await supabase.from("employees").select("*")
+          const { data: fallbackData, error: fallbackError } = await supabase.from("employees")
+            .select(canViewIndividualCosts ? "*" : "id, company_id, first_name, last_name, email, phone, is_active, user_id, role_type")
             .eq("company_id", effectiveCompanyId!).order("last_name");
           if (fallbackError) throw fallbackError;
-          return fallbackData as Employee[];
+          return fallbackData as unknown as Employee[];
         }
         throw error;
       }
-      return data as Employee[];
+      return data as unknown as Employee[];
     },
     enabled: !!effectiveCompanyId,
     staleTime: 5 * 60 * 1000,
@@ -121,16 +138,10 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
         const { data: updated, error } = await supabase.from("employees").update({
           first_name: data.first_name, last_name: data.last_name,
           email: data.email || null, phone: data.phone || null,
-          gross_salary: data.gross_salary, net_salary: data.net_salary,
-          // €/h scritto a mano, se c'è. Altrimenti resta vuoto e il costo lo
-          // calcola il database (costo_orario_dipendente: lordo, mensilità e oneri
-          // del tipo di dipendente sulle ore produttive del mese). Prima qui si salvava lordo ÷ ore, senza i
-          // contributi, e contava come tariffa scritta a mano: la formula
-          // giusta non scattava mai e i costi di manodopera risultavano bassi.
-          costo_orario: (data.costo_orario && data.costo_orario > 0) ? data.costo_orario : null,
-          monthly_hours: data.monthly_hours, is_active: data.is_active,
+          // Chi non vede i costi non li ha nel modulo: non li sovrascrive.
+          ...(canViewIndividualCosts ? costiDelModulo(data) : {}),
+          is_active: data.is_active,
           area: data.area || null,
-          profilo_costo: data.profilo_costo === "auto" ? null : data.profilo_costo,
         }).eq("id", data.id).eq("company_id", effectiveCompanyId!).select("id");
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error("Non è stato aggiornato nessun dipendente: controlla di avere i permessi per farlo.");
@@ -139,17 +150,11 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
           company_id: effectiveCompanyId!,
           first_name: data.first_name, last_name: data.last_name,
           email: data.email || null, phone: data.phone || null,
-          gross_salary: data.gross_salary, net_salary: data.net_salary,
-          // €/h scritto a mano, se c'è. Altrimenti resta vuoto e il costo lo
-          // calcola il database (costo_orario_dipendente: lordo, mensilità e oneri
-          // del tipo di dipendente sulle ore produttive del mese). Prima qui si salvava lordo ÷ ore, senza i
-          // contributi, e contava come tariffa scritta a mano: la formula
-          // giusta non scattava mai e i costi di manodopera risultavano bassi.
-          costo_orario: (data.costo_orario && data.costo_orario > 0) ? data.costo_orario : null,
-          monthly_hours: data.monthly_hours, is_active: data.is_active,
+          // Chi non vede i costi non li ha nel modulo: non li sovrascrive.
+          ...(canViewIndividualCosts ? costiDelModulo(data) : {}),
+          is_active: data.is_active,
           role_type: data.role_type || 'operaio',
           area: data.area || null,
-          profilo_costo: data.profilo_costo === "auto" ? null : data.profilo_costo,
         });
         if (error) throw error;
       }
@@ -406,7 +411,8 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
 
       <EmployeeDialog open={employeeDialogOpen}
         onOpenChange={(open) => { setEmployeeDialogOpen(open); if (!open) setEditingEmployee(null); }}
-        employee={editingEmployee} onSave={handleSaveEmployee} isSaving={saveEmployeeMutation.isPending} roleType={activeRoleType} />
+        employee={editingEmployee} onSave={handleSaveEmployee} isSaving={saveEmployeeMutation.isPending} roleType={activeRoleType}
+        mostraCosti={!!canViewIndividualCosts} />
 
       <ExternalTeamDialog open={teamDialogOpen}
         onOpenChange={(open) => { setTeamDialogOpen(open); if (!open) setEditingTeam(null); }}

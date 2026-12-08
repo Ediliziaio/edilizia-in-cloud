@@ -72108,5 +72108,8 @@ const dizionario: Dizionario = {
   "Chat del team non disponibile": "Chatul echipei nu este disponibil",
   "Silvio non disponibile": "Silvio nu este disponibil",
   "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "Permisiunile tale nu permit acest lucru. Dacă ai nevoie, cere-i administratorului firmei.",
+  "Non ti è consentito creare o configurare agenti AI.": "Nu ai permisiunea să creezi sau să configurezi agenți AI.",
+  "Non ti è consentito attivare o sospendere agenti AI.": "Nu ai permisiunea să activezi sau să suspenzi agenți AI.",
+  "Cronologia esecuzioni": "Istoricul execuțiilor",
 };
 export default dizionario;

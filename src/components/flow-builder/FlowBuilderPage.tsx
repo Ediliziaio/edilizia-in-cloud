@@ -49,9 +49,13 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { automazioniAuthorization } from "@/lib/authorization/commercialiAccess";
+import { AzioneNegataAvviso } from "@/components/authorization/AzioneNegataAvviso";
 
 export function FlowBuilderPage() {
   const tr = useT();
+  const automazioniConsentite = automazioniAuthorization(usePermissions());
   const { id: routeId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const isMobileDevice = useIsMobile();
@@ -1493,7 +1497,7 @@ export function FlowBuilderPage() {
             </div>
           )}
           {activeTab === "impostazioni" && <WorkflowImpostazioni flowId={flowId} />}
-          {activeTab === "cronologia" && <WorkflowCronologia flowId={flowId} />}
+          {activeTab === "cronologia" && (automazioniConsentite.esecuzioni ? <WorkflowCronologia flowId={flowId} /> : <AzioneNegataAvviso titolo={tr("Cronologia esecuzioni")} />)}
           {activeTab === "registro" && <WorkflowRegistro flowId={flowId} />}
         </div>
 

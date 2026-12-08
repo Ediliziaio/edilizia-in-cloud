@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AutomationNode, AutomationConnection } from "@/types/automationBuilder";
 
 const state = vi.hoisted(() => ({ builder: {} as any, saved: null as any }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false, actionPolicy: null as null }) }));
 vi.mock("@/hooks/useAutomationBuilder", () => ({ useAutomationBuilder: () => state.builder }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
   const chain: any = { select: () => chain, eq: () => chain, then: (resolve: any) => Promise.resolve({ data: [], count: 0, error: null }).then(resolve) }; return chain;

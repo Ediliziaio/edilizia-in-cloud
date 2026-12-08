@@ -82,6 +82,9 @@ interface EmployeeDialogProps {
   onSave: (data: EmployeeFormData) => void;
   isSaving: boolean;
   roleType?: 'operaio' | 'staff_interno';
+  /** Contratto, stipendi, ore e tariffa: solo a chi vede i costi individuali. Senza, non si
+   *  mostrano e chi salva non li tocca. */
+  mostraCosti?: boolean;
 }
 
 export function EmployeeDialog({
@@ -91,6 +94,7 @@ export function EmployeeDialog({
   onSave,
   isSaving,
   roleType = 'operaio',
+  mostraCosti = true,
 }: EmployeeDialogProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
@@ -307,6 +311,7 @@ export function EmployeeDialog({
               )}
             />
 
+            {mostraCosti && (<>
             <FormField
               control={form.control}
               name="profilo_costo"
@@ -397,6 +402,7 @@ export function EmployeeDialog({
                 </FormItem>
               )}
             />
+            </>)}
 
             <FormField
               control={form.control}

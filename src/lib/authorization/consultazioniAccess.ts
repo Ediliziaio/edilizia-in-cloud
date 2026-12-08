@@ -9,6 +9,12 @@ export const CONSULTAZIONI={
  canViewBankBalances:'can_view_bank_balances',
  // 20290816310000: rubrica operai e schede dei dipendenti
  canViewOperai:'can_view_operai',canViewEmployees:'can_view_employees',
+ // 20290816330000: attività della squadra
+ canViewTeamTasks:'can_view_team_tasks',
+ // 20290816330000: domini commerciali, la consultazione (.1)
+ canViewSopralluoghi:'can_view_sopralluoghi',canViewCalendar:'can_view_calendar',
+ canViewMarketingAppointments:'can_view_marketing_appointments',canViewAutomazioni:'can_view_automazioni',
+ canViewMarketingAiAgent:'can_view_marketing_ai_agent',
 }as const satisfies Partial<Record<keyof Permissions,string>>;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;
 /** Vero se l'azione (o la consultazione .1 del suo dominio) è negata. L'amministratore no. */

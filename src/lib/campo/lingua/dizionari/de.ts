@@ -71780,5 +71780,8 @@ const dizionario: Dizionario = {
   "Chat del team non disponibile": "Team-Chat nicht verfügbar",
   "Silvio non disponibile": "Silvio nicht verfügbar",
   "Le tue autorizzazioni non lo consentono. Se ti serve, chiedi all'amministratore dell'azienda.": "Deine Berechtigungen erlauben das nicht. Wenn du es brauchst, frag den Administrator des Unternehmens.",
+  "Non ti è consentito creare o configurare agenti AI.": "Du darfst keine KI-Agenten erstellen oder konfigurieren.",
+  "Non ti è consentito attivare o sospendere agenti AI.": "Du darfst KI-Agenten nicht aktivieren oder pausieren.",
+  "Cronologia esecuzioni": "Ausführungsverlauf",
 };
 export default dizionario;

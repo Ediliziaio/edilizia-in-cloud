@@ -9,6 +9,8 @@
  * ai_agents_v2.tools_config.lead_whatsapp (lo legge la edge
  * lead-agente-whatsapp) e ai_whatsapp_numbers.agent_id.
  */
+import { agentiAiAuthorization } from "@/lib/authorization/commercialiAccess";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -113,8 +115,10 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
   const fasiPipeline = (dati?.fasi ?? []).filter((f) => f.pipeline_id === pipelineId);
   const numeroScelto = dati?.numeri.find((n) => n.id === numeroId);
 
+  const agentiAi = agentiAiAuthorization(usePermissions());
   const attiva = useMutation({
     mutationFn: async () => {
+      if (!agentiAi.attiva) throw new Error(t("Non ti è consentito attivare o sospendere agenti AI."));
       const { data: agg, error } = await db.from("ai_agents_v2").update({ stato: "attivo" })
         .eq("id", agentId).eq("company_id", companyId).select("id");
       if (error) throw new Error(error.message);
@@ -130,6 +134,7 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
 
   const salva = useMutation({
     mutationFn: async () => {
+      if (!agentiAi.configura) throw new Error(t("Non ti è consentito creare o configurare agenti AI."));
       if (!numeroId && numeroScritto !== SCOLLEGA) throw new Error(t("Scegli il numero WhatsApp su cui risponde l'agente."));
       if (numeroId && !calendarioId) throw new Error(t("Scegli il calendario su cui l'agente fissa le chiamate."));
       if (numeroScelto?.agent_id && numeroScelto.agent_id !== agentId) {
