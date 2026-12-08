@@ -59,19 +59,19 @@ export const TITOLARE = {
    * ora c'è raccomandata A/R all'indirizzo del titolare, oppure la email qui
    * sopra. Le clausole restano valide: cambia il canale, non il diritto.
    */
-  pec: null,
+  pec: null as string | null,
   /**
    * Telefono: il numero che c'era in pagina non è stato confermato come suo,
    * e pubblicare un recapito di un altro soggetto è peggio che non averne.
    * Se ne arriva uno, si aggiunge qui.
    */
-  telefono: null,
+  telefono: null as string | null,
   /**
    * Codice destinatario SDI: serve a chi deve fatturare AL titolare (i
    * partner), non ai clienti, che le fatture le ricevono. Fuori dal sito
    * finché non c'è un partner attivo che lo chiede.
    */
-  codiceDestinatarioSdi: null,
+  codiceDestinatarioSdi: null as string | null,
 
   /** Nome commerciale del servizio. */
   nomeCommerciale: "Edilizia in Cloud",
