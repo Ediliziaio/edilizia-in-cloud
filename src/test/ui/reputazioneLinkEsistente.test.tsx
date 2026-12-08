@@ -9,7 +9,9 @@ const db = vi.hoisted(() => ({
   offline: false,
   company: { id: "11111111-1111-4111-8111-111111111111", name: "Azienda test" },
   empty: [] as unknown[],
+  azioni: { read: true, prepara: true, pubblica: true, gestisci: true, hasOverride: false, loading: false },
 }));
+vi.mock("@/hooks/useReputazioneAuthorization", () => ({ useReputazioneAuthorization: () => db.azioni }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: db.company, profile: null as null, user: null as null }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === "reputation-public-link" ? db.row : db.empty, isLoading: false, isError: false }) }));
@@ -31,7 +33,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   },
 } }));
 import ReputationManager from "@/pages/azienda/marketing/ReputationManager";
-beforeEach(() => { db.row = null; db.attempts = 0; db.offline = false; localStorage.clear(); db.company.id = "11111111-1111-4111-8111-111111111111"; });
+beforeEach(() => { db.azioni = { read: true, prepara: true, pubblica: true, gestisci: true, hasOverride: false, loading: false }; db.row = null; db.attempts = 0; db.offline = false; localStorage.clear(); db.company.id = "11111111-1111-4111-8111-111111111111"; });
 afterEach(cleanup);
 function open(tab = "integrazioni") { render(<MemoryRouter initialEntries={[`/azienda/marketing/reputazione?tab=${tab}`]}><ReputationManager /></MemoryRouter>); }
 it("aprire Reputazione non riattiva né rinomina un link disabilitato", async () => {
@@ -49,6 +51,19 @@ it("mantiene la predisposizione del link quando non esiste ancora", async () => 
   await waitFor(() => expect(db.row).not.toBeNull());
   expect(db.row).toMatchObject({ company_id: db.company.id, active: true });
   expect(db.row?.public_slug).not.toBe("");
+});
+
+it("«Gestire richieste» negato: aprire la pagina non scrive il link", async () => {
+  db.azioni.gestisci = false;
+  open();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(db.attempts).toBe(0);
+});
+it("«Consultare» negato: la pagina lo dice e non mostra niente", () => {
+  db.azioni.read = false;
+  open("recensioni");
+  expect(screen.getByText("La consultazione della reputazione non ti è consentita.")).toBeInTheDocument();
+  expect(screen.queryByText("Nessuna recensione in questo filtro")).not.toBeInTheDocument();
 });
 
 it("un’azienda reale senza recensioni non vede le testimonianze di esempio", async () => {
