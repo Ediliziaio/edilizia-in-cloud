@@ -116,6 +116,11 @@ export interface PersonaGiorno {
   telefono?: string | null;
   /** €/ora, solo per chi può vedere i costi. */
   costoOrario?: number | null;
+  /**
+   * Scheda da completare: nessun contratto, nessuna data di assunzione e nessun documento registrato
+   * (di solito una persona aggiunta al volo dalla programmazione). Per la sicurezza va verificata.
+   */
+  daCompletare?: boolean;
 }
 
 export interface Consuntivo {
@@ -231,6 +236,8 @@ export interface CommessaGiorno {
   avanzamento?: number | null;
   telefono?: string | null;
   punto?: Punto | null;
+  /** Completata, chiusa o annullata (stessa regola dell'app di cantiere). */
+  chiusa?: boolean;
 }
 
 export type Risorsa = { tipo: "persona" | "mezzo"; id: string };
@@ -427,6 +434,7 @@ export function siSovrappongono(a: Intervento, b: Intervento): boolean {
 export type Avviso =
   | { tipo: "assente"; personaId: string; interventoId: string }
   | { tipo: "documenti"; personaId: string; interventoId: string }
+  | { tipo: "da_completare"; personaId: string; interventoId: string }
   | { tipo: "mancano"; interventoId: string; mancano: number }
   | { tipo: "abilitazione"; interventoId: string; manca: string }
   | { tipo: "senza_capo"; interventoId: string; proposto: string | null }
@@ -434,7 +442,7 @@ export type Avviso =
   | { tipo: "doppio_mezzo"; mezzoId: string; interventi: [string, string] }
   | { tipo: "vuoto"; interventoId: string };
 
-export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<string> = new Set(), abilitazioniDi?: Map<string, string[]>): Avviso[] {
+export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<string> = new Set(), abilitazioniDi?: Map<string, string[]>, daCompletare: Set<string> = new Set()): Avviso[] {
   const out: Avviso[] = [];
   if (abilitazioniDi) {
     for (const i of g.interventi) {
@@ -460,6 +468,7 @@ export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<st
     if (i.persone.length === 0 && !(i.esterni?.length)) out.push({ tipo: "vuoto", interventoId: i.id });
     for (const p of i.persone) if (assenti.has(p)) out.push({ tipo: "assente", personaId: p, interventoId: i.id });
     for (const p of i.persone) if (senzaDocumenti.has(p)) out.push({ tipo: "documenti", personaId: p, interventoId: i.id });
+    for (const p of i.persone) if (daCompletare.has(p) && !senzaDocumenti.has(p)) out.push({ tipo: "da_completare", personaId: p, interventoId: i.id });
     if (i.servono && i.persone.length > 0 && i.persone.length < i.servono) out.push({ tipo: "mancano", interventoId: i.id, mancano: i.servono - i.persone.length });
   }
   doppi("persone");
@@ -563,6 +572,28 @@ export function giorniLavorativiDopo(giorno: string, n: number): string[] {
 /** La stessa giornata copiata su altri giorni (chi è assente quel giorno resta a casa). */
 export function ripetiSuGiorni(g: Giornata, giorni: string[], assentiDi: (giorno: string) => Set<string> = () => new Set()): Giornata[] {
   return giorni.filter((x) => x !== g.giorno).map((x) => copiaGiornata(g, x, assentiDi(x)));
+}
+
+/** Il lunedì della settimana del giorno dato (settimana lun–dom). */
+export function lunediDi(giorno: string): string {
+  const dow = new Date(`${giorno}T12:00:00Z`).getUTCDay();
+  return spostaGiorno(giorno, dow === 0 ? -6 : 1 - dow);
+}
+
+/**
+ * Copia una settimana di giornate su quella `settimane` settimane dopo, giorno per giorno.
+ * Le giornate vuote non si copiano; quelle in `salta` (destinazioni già preparate) nemmeno.
+ * `ancoraAperta` toglie gli interventi di commesse chiuse o finite nel giorno di arrivo.
+ */
+export function copiaSettimana(sorgenti: readonly Giornata[], settimane: number, opzioni: { salta?: ReadonlySet<string>; ancoraAperta?: (orderId: string, giorno: string) => boolean } = {}): Giornata[] {
+  const out: Giornata[] = [];
+  for (const g of sorgenti) {
+    const giorno = spostaGiorno(g.giorno, 7 * settimane);
+    if (opzioni.salta?.has(giorno)) continue;
+    const copia = copiaGiornata({ ...g, interventi: g.interventi.filter((i) => !i.orderId || !opzioni.ancoraAperta || opzioni.ancoraAperta(i.orderId, giorno)) }, giorno, new Set());
+    if (copia.interventi.length > 0) out.push(copia);
+  }
+  return out;
 }
 
 /** La giornata di ogni persona: i suoi interventi in ordine di ora (senza orario in fondo). */
@@ -669,11 +700,21 @@ export function spostaOrario(i: Intervento, delta: number, inizioSenzaOra = "08:
 }
 
 /** Allunga o accorcia la fine (passo di 15, almeno 15 minuti). */
+/**
+ * Dove disegnare la fine di un intervento che non la indica (solo per disegnarlo e per
+ * allungarlo, non per gli avvisi di sovrapposizione): chi comincia la mattina lavora fino a
+ * fine giornata (17:00), chi comincia dopo le 13 per un paio d'ore. Minuti dalla mezzanotte.
+ */
+export function finePresunta(inizio: string): number {
+  const m = Number(inizio.slice(0, 2)) * 60 + Number(inizio.slice(3, 5));
+  return m < 13 * 60 ? Math.max(m + 60, 17 * 60) : Math.min(m + 120, 21 * 60);
+}
+
 export function cambiaDurata(i: Intervento, delta: number): Pick<Intervento, "fine"> {
   if (!i.inizio) return { fine: i.fine };
   const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
   const fmt = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-  const fine = i.fine ? m(i.fine) : m(i.inizio) + 60;
+  const fine = i.fine ? m(i.fine) : finePresunta(i.inizio);
   return { fine: fmt(Math.min(Math.max(fine + Math.round(delta / 15) * 15, m(i.inizio) + 15), 23 * 60 + 45)) };
 }
 

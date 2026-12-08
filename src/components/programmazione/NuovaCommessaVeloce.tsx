@@ -23,13 +23,14 @@ function nomeCliente(c: CompanyCustomer): string {
   return c.business_name?.trim() || `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() || c.email || "Cliente";
 }
 
-export function NuovaCommessaVeloce({ testo, giorno, onFatto, onIndietro }: {
+export function NuovaCommessaVeloce({ testo, giorno, onFatto, onIndietro, submitLabel = "Crea e aggiungi alla giornata" }: {
   /** Quello che l'utente aveva già scritto nella ricerca. */
   testo: string;
   /** Il giorno che si sta programmando: diventa l'inizio dei lavori. */
   giorno: string;
   onFatto: (c: CommessaGiorno, esito: EsitoCommessaVeloce) => void;
   onIndietro: () => void;
+  submitLabel?: string;
 }) {
   const companyId = useEffectiveCompanyId();
   const clienti = useCompanyCustomers(companyId);
@@ -164,7 +165,7 @@ export function NuovaCommessaVeloce({ testo, giorno, onFatto, onIndietro }: {
       <p className="text-[10px] text-slate-400">Codice e stato li mette il sistema. Fasi, importi e rate si mettono dalla commessa.</p>
       <Button type="submit" size="sm" disabled={lavora} className={cn("h-8 w-full gap-1.5 bg-orange-500 text-xs hover:bg-orange-600")}>
         {lavora && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-        {fase === "cliente" ? "Creo il cliente…" : fase === "commessa" ? "Creo la commessa…" : "Crea e aggiungi alla giornata"}
+        {fase === "cliente" ? "Creo il cliente…" : fase === "commessa" ? "Creo la commessa…" : submitLabel}
       </Button>
     </form>
   );

@@ -1,4 +1,4 @@
-import { render,screen,fireEvent,cleanup } from "@testing-library/react";
+import { render,screen,fireEvent,cleanup,within } from "@testing-library/react";
 import { afterEach,beforeEach,it,expect,vi } from "vitest";
 import { configurazioneProgrammazioneValida, eventiProgrammazioneDefault, type ConfigurazioneProgrammazione } from "@/hooks/useProgrammazioneImpostazioni";
 import { ImpostazioniProgrammazione } from "@/components/programmazione/ImpostazioniProgrammazione";
@@ -30,21 +30,34 @@ it("canale già selezionato ma scollegato resta deselezionabile per azienda e pr
 it("regole per evento selezionano canali distinti e restano in simulazione prima di salvare",()=>{
  const cfg:ConfigurazioneProgrammazione={...config,eventi_disponibili:true,connettori:[...config.connettori.filter(c=>c.id!=="email"),{id:"email",disponibile:true,motivo:null,opzioni:[{id:"casella",nome:"Ufficio"}]}]};
  h.hook.mockReturnValue({companyId:h.company,query:{data:cfg,isLoading:false,isError:false},salva:{mutate:h.salva},preferenze:{mutate:h.preferenze},simula:{mutate:h.simula},simulaEventi:{mutate:h.simulaEventi}});
- render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));fireEvent.click(screen.getByText("Notifiche per evento"));
+ render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));
  expect(screen.getByRole("combobox",{name:"Modalità notifiche per evento"})).toHaveValue("simulazione");fireEvent.click(screen.getByRole("checkbox",{name:"Programma modificato: Email"}));
  expect(screen.getByRole("checkbox",{name:"Programma pubblicato: Email"})).not.toBeChecked();fireEvent.change(screen.getByRole("combobox",{name:"Mittente eventi email"}),{target:{value:"casella"}});
  expect(h.salva).not.toHaveBeenCalled();fireEvent.click(screen.getByRole("button",{name:"Salva impostazioni"}));expect(h.salva).toHaveBeenCalledWith(expect.objectContaining({eventi:expect.objectContaining({modalita:"simulazione",canali:["email"],email_connessione:"casella",regole:expect.objectContaining({modifica:["email"],pubblicazione:[]})})}),expect.any(Object));
  fireEvent.click(screen.getByRole("button",{name:"Simula regole evento salvate"}));expect(h.simulaEventi).toHaveBeenCalledOnce();expect(h.rpc).not.toHaveBeenCalled();
 });
 it("servizio precedente non finge di salvare regole per evento",()=>{
- render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));fireEvent.click(screen.getByText("Notifiche per evento"));expect(screen.getByText(/Le regole per evento non sono ancora disponibili/)).toBeVisible();expect(screen.queryByRole("checkbox",{name:"Programma pubblicato: Email"})).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"Salva impostazioni"}));expect(h.salva.mock.calls[0][0]).not.toHaveProperty("eventi");
+ render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));expect(screen.getByText(/Le regole per evento non sono ancora disponibili/)).toBeVisible();expect(screen.queryByRole("checkbox",{name:"Programma pubblicato: Email"})).not.toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"Salva impostazioni"}));expect(h.salva.mock.calls[0][0]).not.toHaveProperty("eventi");
 });
 it("un canale evento scollegato può essere rimosso, senza modificare gli altri eventi",()=>{
  const eventi=eventiProgrammazioneDefault();eventi.canali=["email"];eventi.regole.modifica=["email"];const cfg:ConfigurazioneProgrammazione={...config,eventi,eventi_disponibili:true};
- h.hook.mockReturnValue({companyId:h.company,query:{data:cfg,isLoading:false,isError:false},salva:{mutate:h.salva},preferenze:{mutate:h.preferenze},simula:{mutate:h.simula},simulaEventi:{mutate:h.simulaEventi}});render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));fireEvent.click(screen.getByText("Notifiche per evento"));expect(screen.getByRole("checkbox",{name:"Programma modificato: Email"})).toBeEnabled();expect(screen.getByRole("checkbox",{name:"Programma pubblicato: Email"})).toBeDisabled();fireEvent.click(screen.getByRole("checkbox",{name:"Programma modificato: Email"}));fireEvent.click(screen.getByRole("button",{name:"Salva impostazioni"}));expect(h.salva).toHaveBeenCalledWith(expect.objectContaining({eventi:expect.objectContaining({canali:[],regole:expect.objectContaining({modifica:[]})})}),expect.any(Object));
+ h.hook.mockReturnValue({companyId:h.company,query:{data:cfg,isLoading:false,isError:false},salva:{mutate:h.salva},preferenze:{mutate:h.preferenze},simula:{mutate:h.simula},simulaEventi:{mutate:h.simulaEventi}});render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));expect(screen.getByRole("checkbox",{name:"Programma modificato: Email"})).toBeEnabled();expect(screen.getByRole("checkbox",{name:"Programma pubblicato: Email"})).toBeDisabled();fireEvent.click(screen.getByRole("checkbox",{name:"Programma modificato: Email"}));fireEvent.click(screen.getByRole("button",{name:"Salva impostazioni"}));expect(h.salva).toHaveBeenCalledWith(expect.objectContaining({eventi:expect.objectContaining({canali:[],regole:expect.objectContaining({modifica:[]})})}),expect.any(Object));
 });
 
 it("ricevere email non richiede una casella personale per inviarle",()=>{
  const cfg:ConfigurazioneProgrammazione={...config,connettori:config.connettori.map(c=>c.id==="email"?{...c,ricezione_disponibile:true}:c)};
  h.hook.mockReturnValue({companyId:h.company,query:{data:cfg,isLoading:false,isError:false},salva:{mutate:h.salva},preferenze:{mutate:h.preferenze},simula:{mutate:h.simula}});render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));expect(screen.getByLabelText(/Email.*Collega una casella/)).toBeDisabled();expect(screen.getByLabelText("Email")).toBeEnabled();fireEvent.click(screen.getByLabelText("Email"));fireEvent.click(screen.getByRole("button",{name:"Salva le tue preferenze"}));expect(h.preferenze).toHaveBeenCalledWith(["in_app","email"],expect.any(Object));
+});
+it("una sezione alla volta: l'indice mostra lo stato e le modifiche restano cambiando sezione",()=>{
+ Element.prototype.scrollIntoView=Element.prototype.scrollIntoView??(()=>{});
+ render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));
+ const nav=screen.getAllByRole("navigation",{name:"Sezioni"}).at(-1)!;
+ expect(document.getElementById("imp-promemoria")).not.toHaveClass("hidden");expect(document.getElementById("imp-ruoli")).toHaveClass("hidden");
+ const ruoli=within(nav).getByRole("button",{name:/Ruoli/});expect(ruoli).toHaveTextContent("Solo quelli di base");
+ fireEvent.click(ruoli);expect(ruoli).toHaveAttribute("aria-current","true");
+ expect(document.getElementById("imp-ruoli")).not.toHaveClass("hidden");expect(document.getElementById("imp-promemoria")).toHaveClass("hidden");
+ fireEvent.click(screen.getByRole("button",{name:"Aggiungi ruolo"}));
+ expect(ruoli).toHaveTextContent("1 tuo");expect(within(ruoli).getByLabelText("Modifiche non salvate")).toBeInTheDocument();
+ fireEvent.click(within(nav).getByRole("button",{name:/Promemoria/}));fireEvent.click(ruoli);
+ expect(ruoli).toHaveTextContent("1 tuo");
 });

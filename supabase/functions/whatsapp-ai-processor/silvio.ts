@@ -27,6 +27,7 @@ import { frozenConfirmationValid, canonicalJson } from "./frozenConfirmation.ts"
 import type { ConfermaAttesa } from "../_shared/botOperativoConferme.ts";
 import { usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
 import { unisciCatalogo } from "../_shared/botOperativoCatalogo.ts";
+import { percorsoCommessa } from "./doveNellApp.ts";
 import { apriSessioneUtente, type SessioneUtente } from "./sessioneUtente.ts";
 import type { ToolResult } from "./tools/shared/types.ts";
 
@@ -216,7 +217,7 @@ export async function eseguiStrumentoSilvio(
       proposta: null,
     };
   }
-  return { risultato: { ok: true, data: datiCompatti(nome, r.data) }, proposta: null };
+  return { risultato: { ok: true, data: conPercorsoCommesse(datiCompatti(nome, r.data)) }, proposta: null };
 }
 
 /**
@@ -291,4 +292,24 @@ export async function chiudiPropostaDaChat(
 
   if (errore) return errore;
   return typeof dati?.nota === "string" && dati.nota.trim() ? `✅ ${dati.nota}` : "✅ Fatto.";
+}
+
+/**
+ * Dove si trova la commessa nel gestionale, accanto a ogni commessa letta (08/12/2026): a «dove lo
+ * vedo nell'app?» il modello descriveva schermate inventate. Il percorso arriva già scritto con i
+ * nomi veri del menu (doveNellApp.ts); Florin lo preferisce ai link.
+ */
+export function conPercorsoCommesse(dati: unknown, profondita = 0): unknown {
+  if (profondita > 4 || !dati || typeof dati !== "object") return dati;
+  // Un elenco lungo (50 commesse) non porta il percorso: costa testo e serve solo per una commessa precisa.
+  if (Array.isArray(dati)) return dati.length > 10 ? dati : dati.map((d) => conPercorsoCommesse(d, profondita + 1));
+  const riga = dati as Record<string, unknown>;
+  const fuori: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(riga)) fuori[k] = conPercorsoCommesse(v, profondita + 1);
+  const codice = riga.order_code ?? riga.codice_commessa;
+  const eCommessa = (typeof riga.order_id === "string" && UUID.test(riga.order_id)) || (typeof riga.id === "string" && UUID.test(riga.id));
+  if (eCommessa && typeof codice === "string" && codice.trim() && !fuori.dove_nell_app) {
+    fuori.dove_nell_app = percorsoCommessa(codice.trim());
+  }
+  return fuori;
 }

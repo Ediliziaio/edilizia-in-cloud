@@ -1,0 +1,25 @@
+# B01/B02/B04 — implementazione locale sicurezza, 3 dicembre 2026
+
+Baseline 10d1282863a175e12f4b4d2ac625e8a4d60992b3, branch codex/operations-os360-audit-20261203. Letti integralmente gli originali README/MP00–12, coordinamento e CLAUDE; ereditarietà dei precedenti audit conservata. Nessun accesso cloud o DDL/DML remoto, dato cliente, messaggio, push/deploy o attivazione. Modello ereditato, metriche costo/token non esposte.
+
+## Risultato concreto
+
+1. Creato server dedicato PostgreSQL17.11 su **127.0.0.1:6547**, directory ignorata work/operations-os360/security-pg. Non era attiva la vecchia porta6545; nessun processo altrui arrestato o database riusato. Il runner impone endpoint loopback e credenziale sintetica; non legge DSN da ambiente né `.env`. Ogni esecuzione crea un database temporaneo univoco e lo elimina al termine. Non ci sono pg_net/provider/cron o fixture reali.
+2. Riprodotto con il **factory nativo completo** 20290801124900 e i corpi nativi documento_elimina_bozza/documento_fattura_mai_uscita: il cestino con utente lecito in azienda configurata fallisce **42501 permission denied for table documento_email_richieste**. Nessun helper SQL di autorizzazione è stato finto per nascondere questo errore; è il corpo fiscale reale a leggere la prova privata. Le identità OID vengono generate dal PostgreSQL locale.
+3. Candidato reale in docs/operations-os360/2026-12-03/sql-candidates/documento-trash-adapter.sql, fuori dalla cartella migrazioni automatica. Il pubblico resta INVOKER, firma/owner/ACL/config invariati; nessun grant sulle tabelle. Il clone INVOKER passa ad adapter privato **specifico per il cestino**, con controllo autenticazione/account/azienda/modulo/sola lettura/risorsa/antenati/valori prima dell'implementazione nativa privata. Anche chiamare direttamente l'adapter richiede quei controlli. Il predicato interno legge le prove private dalla implementazione nativa chiusa. Il codice non permette scelta di funzione/tabella/attore dal client.
+4. Fonte SQL riconosciuta tramite hash corpo, helper canonico di risoluzione e controlli metadata/ACL; drift rifiutato, idempotenza e percorso precedente al factory immutato. Nessun PK o documento storico riscritto; nessun backfill. I vincoli fiscali, numero e conservazione rimangono nel codice nativo.
+5. Matrice iniziale B01 consegnata in MATRICE_PERMESSI_F01.csv:15 ingressi, azioni, file, autorità, scope, negativi e test; verificati30percorsi. Non è un secondo registry runtime e non dichiara ogni endpoint del repository già collaudato.
+
+## Prove
+
+- `node scripts/operations-os360/test-documento-trash-native.mjs --reproduce-only`:1 riproduzione nativa PASS del diniego originale.
+- `node scripts/operations-os360/test-documento-trash-native.mjs`: **19 prove PASS** su PostgreSQL17.11. Include trigger fiscale nativo e correzione preesistente180000; bozza nel cestino con liberazione numero e record conservato; retry; cross-company; modulo negato; sola lettura; bloccato; esterno; risorsa; antenato; valori; anon; raw e prove private chiusi; email privata/contabilità/SDI impediscono annullamento; metadati/ACL e INVOKER; source drift; replay precedente al factory no-op. Le19 comprendono la riproduzione iniziale: non sommare1+19.
+- `npx vitest run src/test/logic/commercialEmesseProtection.test.ts src/test/logic/commercialFinancialCompatibility.test.ts src/test/logic/commercialPrivilegedRpcBoundary.test.ts src/test/logic/permissionsRegistryParity.test.ts src/test/logic/staffPermissionsEdgeParity.test.ts --maxWorkers=2`: **5 file/47 PASS**, exit0,4.04s. Queste fixture usano PGlite/helper/source-contract dove previsto; non sono19native aggiuntive né prove cloud.
+
+## Limiti e gate ancora aperti
+
+**Candidato non pronto per produzione.** I corpi fiscali/factory/trigger sono nativi; membership, permesso modulo e predicati risorsa/antenati del laboratorio sono sintetici e controllabili per casi indipendenti. Non equivalgono a tutte le policy native installate né al replay delle6713migrazioni. L'adapter DEFINER dedicato richiede revisione indipendente e confronto completo dei confini SQL/ruoli (anche commercialista/superadmin, readonly azienda, policy future) prima di entrare nella cartella canonica. Non si può chiudere B02 globale con questi19test.
+
+Restano famiglie Campo/contratti/assert controllo gestione da riprodurre separatamente, matrice endpoint completa, revoca end-to-end/Realtime/storage e ambiente Supabase isolato per il frontend. Non completati B01/B02/B04 nella loro interezza: è un incremento verificato con perimetro esplicito, non assenza di vulnerabilità globale. Nessun campo UI/Campo/WhatsApp/taskloader modificato da questo agente.
+
+Avvio e comandi in scripts/operations-os360/README.md. Il processo server dedicato rimane disponibile per revisione e viene arrestato soltanto dal coordinatore o con Ctrl+C nella sua sessione. Rollback della fixture = eliminazione database temporaneo; nessuna prova con rollback in produzione. Per il candidato futuro: rimuovere adapter dopo ripristino esatto del clone/raw precedente e revisione compensativa, senza riaprire invii o cancellare dati.

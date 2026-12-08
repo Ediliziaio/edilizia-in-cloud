@@ -1,3 +1,4 @@
+import { MaterialCoverageSummary } from "./MaterialCoverageSummary";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Layers, PackageSearch, Search, ShoppingCart, Sparkles } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -54,6 +55,7 @@ function StatoOrdiniMateriale({ riga }: { riga: RegistroMateriale }) {
       data-tono={riga.acquisto.stato === "consegnato" || riga.acquisto.stato === "installato" ? "verde" : odaAttivo ? "blu" : undefined}>
       {stato}
     </span>
+    <MaterialCoverageSummary coverage={riga.coperturaOperativa} unit={unitaMateriale(riga)} />
     {riga.oda.length === 1 && collegamento(riga.oda[0])}
     {riga.oda.length > 1 && <Popover>
       <PopoverTrigger asChild><Button size="sm" variant="link" className="h-auto px-0 text-xs">{t("{n} ordini collegati", { n: riga.oda.length })}</Button></PopoverTrigger>

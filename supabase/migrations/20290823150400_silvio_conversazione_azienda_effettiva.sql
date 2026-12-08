@@ -10,11 +10,13 @@
 -- niente: senza intestazione della scheda resta l'azienda del profilo.
 --
 -- Sono i due rami dell'ingresso commerciale (public.silvio_crea_conversazione resta uguale):
--- private.commercial_raw_rpc_163827 (definer) e private.commercial_rls_rpc_163827 (invoker).
--- Il corpo non nomina orders.
+-- private.commercial_raw_rpc_<n> (definer) e private.commercial_rls_rpc_<n> (invoker), dove <n> è
+-- l'OID di public.silvio_crea_conversazione(text) (in produzione 163827): dipende dal database,
+-- quindi si calcola. Il corpo non nomina orders.
 
 do $m$
 declare
+  n oid := 'public.silvio_crea_conversazione(text)'::regprocedure::oid;
   corpo text := $corpo$
 DECLARE
   v_user_id uuid := auth.uid();
@@ -40,9 +42,13 @@ BEGIN
 END;
 $corpo$;
 begin
-  execute format($f$create or replace function private.commercial_raw_rpc_163827(p_titolo text default 'Nuova conversazione')
-    returns uuid language plpgsql security definer set search_path to 'public' as %L$f$, corpo);
-  execute format($f$create or replace function private.commercial_rls_rpc_163827(p_titolo text default 'Nuova conversazione')
-    returns uuid language plpgsql set search_path to 'public' as %L$f$, corpo);
+  if to_regprocedure(format('private.commercial_raw_rpc_%s(text)', n)) is null
+     or to_regprocedure(format('private.commercial_rls_rpc_%s(text)', n)) is null then
+    raise exception 'Involucri di silvio_crea_conversazione mancanti (OID %)', n using errcode = '55000';
+  end if;
+  execute format($f$create or replace function private.commercial_raw_rpc_%s(p_titolo text default 'Nuova conversazione')
+    returns uuid language plpgsql security definer set search_path to 'public' as %L$f$, n, corpo);
+  execute format($f$create or replace function private.commercial_rls_rpc_%s(p_titolo text default 'Nuova conversazione')
+    returns uuid language plpgsql set search_path to 'public' as %L$f$, n, corpo);
 end
 $m$;

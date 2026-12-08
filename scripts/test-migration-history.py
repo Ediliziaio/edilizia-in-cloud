@@ -4,7 +4,7 @@ No hosted project, credentials, data copy, cron execution or paid branch is used
 Requires Docker; images can be preloaded. Errors report filenames, never SQL.
 """
 from pathlib import Path
-import json, os, re, subprocess, tempfile, time, uuid
+import hashlib, json, os, re, subprocess, tempfile, time, uuid
 from migration_history_diagnostics import extension_diagnostics, final_contract_diagnostics, guard_diagnostics, pn_insert_catalog_query, pn_insert_catalog_diagnostics, scadenze_finite_error_diagnostics
 from migration_history_images import pull_image
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +15,8 @@ name = 'eic-history-' + uuid.uuid4().hex[:10]
 storage_name = name + '-storage'
 auth_name = name + '-auth'
 stage = 'images'
+# Optional persistent local runtime: platform services must not replay already applied foundations.
+platform_checkpoints = os.getenv('EIC_LOCAL_PLATFORM_CHECKPOINTS') == '1'
 def run(args, **kwargs):
     return subprocess.run(args, text=True, capture_output=True, check=True, **kwargs)
 def sql(content):
@@ -246,18 +248,40 @@ try:
         run(['docker','cp',auth_name+':/usr/local/etc/auth/migrations',str(tmp/'auth')])
         for p in sorted((tmp/'auth').glob('*.up.sql')):
             body=re.sub(r'\{\{\s*index \.Options "Namespace"\s*\}\}', 'auth',p.read_text())
-            sql('begin;set local search_path=auth,public,extensions;\n'+body+'\n;commit;')
+            version=p.name.split('_',1)[0]
+            if not re.fullmatch(r'\d+',version): raise RuntimeError('Invalid official Auth migration version')
+            checkpoint=("\ninsert into auth.schema_migrations(version) values('"+version+"') on conflict(version) do nothing;") if platform_checkpoints else ''
+            sql('begin;set local search_path=auth,public,extensions;\n'+body+'\n;'+checkpoint+'\ncommit;')
         # The storage container is never started; extract official platform SQL.
         stage = 'storage_foundation'
         run(['docker','create','--name',storage_name,'--network','none',STORAGE])
         run(['docker','cp',storage_name+':/app/migrations',str(tmp/'platform')])
         platform=sorted((tmp/'platform'/'tenant').glob('*.sql'), key=lambda p:int(p.name.split('-')[0]))
         if len(platform) != 74: raise RuntimeError('Unexpected Storage foundation version')
+        if platform_checkpoints:
+            # The runtime library owns migration0. Read its exact source from the pinned image;
+            # never invent its fingerprint or mark an application migration applied here.
+            zero=tmp/'0_create-migrations-table.sql'
+            run(['docker','cp',storage_name+':/app/node_modules/postgres-migrations/dist/migrations/0_create-migrations-table.sql',str(zero)])
+            zero_body=zero.read_text()
+            zero_hash=hashlib.sha1((zero.name+zero_body).encode()).hexdigest()
+            sql("begin;set local search_path=storage,public;set local role supabase_storage_admin;\n"+zero_body+"\n;insert into storage.migrations(id,name,hash)values(0,'create-migrations-table','"+zero_hash+"')on conflict(id)do nothing;commit;")
         for p in platform:
             body=p.read_text()
-            if 'postgres-migrations ignore' in body: continue
+            ignored='postgres-migrations ignore' in body
+            if ignored and not platform_checkpoints: continue
             transaction='disable-transaction' not in body
-            sql(('begin;' if transaction else '')+"set storage.install_roles='false';set storage.multitenant='false';set search_path=storage,public;set role supabase_storage_admin;\n"+body+('\n;commit;' if transaction else ''))
+            checkpoint=''
+            if platform_checkpoints:
+                match=re.fullmatch(r'(\d+)[-_](.+)\.sql',p.name)
+                if not match: raise RuntimeError('Invalid official Storage migration name')
+                file_hash=hashlib.sha1((p.name+body).encode()).hexdigest()
+                checkpoint="\n;insert into storage.migrations(id,name,hash)values("+str(int(match[1]))+",'"+match[2].replace("'","''")+"','"+file_hash+"')on conflict(id)do nothing;"
+            # Vendor Storage skips ignored bodies but still records their IDs/checksums.
+            runnable='' if ignored else body
+            sql(('begin;' if transaction else '')+"set storage.install_roles='false';set storage.multitenant='false';set search_path=storage,public;set role supabase_storage_admin;\n"+runnable+checkpoint+('\n;commit;' if transaction else ''))
+        if platform_checkpoints:
+            sql((ROOT/'scripts/operations-os360/native-platform-ownership.sql').read_text())
         stage = 'application_replay'
         migrations=sorted((ROOT/'supabase/migrations').glob('*.sql'))
         versions=[p.name.split('_')[0] for p in migrations]

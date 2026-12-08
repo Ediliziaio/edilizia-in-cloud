@@ -118,14 +118,26 @@ export function silvioToolContextIsPartial(promptResult: string): boolean {
   return promptResult.startsWith('{"_silvio_partial_result":true,');
 }
 
+const DICE_PERMESSI = /\b(?:tuoi permessi|tuo ruolo|non hai (?:il |i )?permess|non (?:è|sono) (?:visibil|accessibil)|fuori dai (?:tuoi )?permessi)/i;
+// Un elenco o dei numeri: lì la nota serve ancora.
+const HA_DATI = /^\s*(?:[•\-*]|\d+[.)])\s|€\s?\d|\d+(?:[.,]\d+)?\s?(?:€|%|ore\b)/m;
+
+/** La risposta dice solo che il dato non rientra nei permessi, senza elenchi né numeri. */
+export function soloFuoriDaiPermessi(answer: string): boolean {
+  return DICE_PERMESSI.test(answer) && !HA_DATI.test(answer);
+}
+
 export function silvioCompletionNotice(answer: string, finishReason: unknown, partialToolContext = false): string {
   if (silvioAnswerWasInterrupted(finishReason)) {
-    return `${answer.trim()}\n\nLa risposta si è interrotta prima della fine. Il dettaglio è parziale: non considero completata l’analisi.`;
+    return `${answer.trim()}\n\nLa risposta si è interrotta prima della fine. Quello che ho scritto può essere incompleto.`;
   }
   // Una risposta che chiede soltanto («Quale delle due commesse?») non dà totali: la nota sull'elenco
   // incompleto confonde e basta (07/12/2026, ticket di Mario Bianchi da WhatsApp).
-  if (partialToolContext && !/\?\s*$/.test(answer.trim())) {
-    return `${answer.trim()}\n\nIl dettaglio letto è parziale: l’elenco potrebbe essere incompleto. Considera i totali solo per l’ambito e la copertura indicati.`;
+  // Né una che dice soltanto che il dato è fuori dai permessi (08/12/2026, Giulia: «I dati della squadra
+  // non sono visibili con i tuoi permessi» + la nota sull'elenco, che lì non c'è).
+  if (partialToolContext && !/\?\s*$/.test(answer.trim()) && !soloFuoriDaiPermessi(answer)) {
+    // In parole semplici (08/12/2026: «ambito e copertura indicati» non lo capiva nessuno).
+    return `${answer.trim()}\n\nNota: ho potuto leggere solo una parte dei dati, quindi l’elenco potrebbe essere incompleto e i totali valgono solo per quello che ho letto.`;
   }
   return answer;
 }
