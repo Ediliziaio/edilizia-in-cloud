@@ -190,6 +190,26 @@ function testoAvviso(a: Avviso, personaDi: Map<string, PersonaGiorno>): string {
   }
 }
 
+/** Barra dell'avanzamento: quanto è fatto contro quanto tempo è passato (il segno verticale). */
+function Avanzamento({ fatto, giorno }: { fatto: number | null; giorno: ReturnType<typeof giornoDelCantiere> }) {
+  const tempo = giorno?.di ? Math.min(100, Math.max(0, ((giorno.n - 1) / giorno.di) * 100)) : null;
+  const indietro = fatto != null && tempo != null && fatto + 15 < tempo;
+  const testo = [fatto != null ? `${Math.round(fatto)}% fatto` : null, testoGiornoCantiere(giorno)].filter(Boolean).join(" · ");
+  return (
+    <div className="mt-1.5" title={tempo != null ? `Tempo passato: ${Math.round(tempo)}% dei giorni previsti` : undefined}>
+      {fatto != null && (
+        <div className="relative h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Avanzamento del lavoro" aria-valuenow={Math.round(fatto)} aria-valuemin={0} aria-valuemax={100}>
+          <div className={cn("h-full rounded-full", indietro ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${Math.min(100, fatto)}%` }} />
+          {tempo != null && <div className="absolute inset-y-0 w-0.5 bg-slate-500" style={{ left: `${tempo}%` }} aria-hidden="true" />}
+        </div>
+      )}
+      <p className={cn("mt-0.5 text-[11px]", giorno && giorno.ritardo > 0 ? "font-medium text-rose-700" : indietro ? "font-medium text-amber-700" : "text-slate-400")}>
+        {testo}{indietro && !(giorno && giorno.ritardo > 0) ? " · indietro rispetto ai giorni" : ""}
+      </p>
+    </div>
+  );
+}
+
 function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode; onTogli: () => void; modificabile: boolean; titolo: string }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-1 text-[13px] text-slate-800 shadow-sm ring-1 ring-slate-200">
@@ -207,6 +227,10 @@ function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode
 function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
   const colore = coloreIntervento(i);
   const giornoCantiere = info.commessa ? giornoDelCantiere(giorno, info.commessa.dal ?? null, info.commessa.al ?? null) : null;
+  // Quanto è fatto: l'avanzamento della commessa, altrimenti la media delle sue lavorazioni.
+  const avanzamento = info.commessa?.avanzamento != null && info.commessa.avanzamento > 0
+    ? info.commessa.avanzamento
+    : fasi.length ? fasi.reduce((t, f) => t + (f.percentuale ?? 0), 0) / fasi.length : info.commessa?.avanzamento ?? null;
   const capoDiverso = !!i.capoId && !!i.orderId && i.tipo === "commessa" && i.capoId !== info.capoCommessa;
   const [nota, setNota] = useState(i.note ?? "");
   const [scriviNota, setScriviNota] = useState(false);
@@ -244,11 +268,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
           </div>
           <h3 className="mt-0.5 text-[15px] font-semibold leading-snug text-slate-900"><button type="button" onClick={onDettagli} aria-label={`Apri intervento ${i.titolo}`} className="break-words text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{i.titolo}</button></h3>
           {i.indirizzo && <p className="mt-0.5 flex items-start gap-1 text-xs text-slate-500"><MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{i.indirizzo}</span></p>}
-          {(giornoCantiere || info.commessa?.avanzamento != null) && (
-            <p className={cn("mt-0.5 text-[11px]", giornoCantiere && giornoCantiere.ritardo > 0 ? "font-medium text-rose-700" : "text-slate-400")}>
-              {[testoGiornoCantiere(giornoCantiere), info.commessa?.avanzamento != null ? `commessa al ${Math.round(info.commessa.avanzamento)}%` : null].filter(Boolean).join(" · ")}
-            </p>
-          )}
+          {(giornoCantiere || avanzamento != null) && <Avanzamento fatto={avanzamento} giorno={giornoCantiere} />}
         </div>
         {seri.length > 0 && (
           <span title={seri.map((a) => testoAvviso(a, personaDi)).join("\n")} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">

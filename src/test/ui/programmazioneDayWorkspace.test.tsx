@@ -139,12 +139,15 @@ it("la nota resta visibile sulla carta e «Dettagli» apre la scheda completa se
  expect(screen.getByDisplayValue("Nota operativa secondaria")).toBeVisible();
  fireEvent.keyDown(screen.getAllByRole("button",{name:/Luca Test/}).at(-1)!,{key:"Enter"});
  fireEvent.click(screen.getByRole("button",{name:"Dettagli Cantiere locale"}));
+ const scheda=screen.getByRole("dialog",{name:"Cantiere locale"});expect(within(scheda).getByText("Nota operativa secondaria")).toBeVisible();expect(mocks.change).not.toHaveBeenCalled();
+ fireEvent.click(within(scheda).getByRole("button",{name:"Modifica intervento"}));
  expect(screen.getByRole("dialog",{name:"Scheda intervento completa"})).toBeVisible();expect(mocks.change).not.toHaveBeenCalled();
 });
 it("in sola lettura i dettagli restano consultabili e gli strumenti non modificano il piano",()=>{
  mocks.readonly=true;mocks.local=[{...intervention(),note:"Nota consultabile"}];mocks.registered=mocks.local;render(<Shell/>);
  expect(screen.getByDisplayValue("Nota consultabile")).toBeDisabled();
- fireEvent.click(screen.getByRole("button",{name:"Dettagli Cantiere locale"}));expect(screen.getByRole("dialog",{name:"Scheda intervento completa"})).toBeVisible();
+ fireEvent.click(screen.getByRole("button",{name:"Dettagli Cantiere locale"}));const scheda=screen.getByRole("dialog",{name:"Cantiere locale"});
+ expect(within(scheda).getByText("Nota consultabile")).toBeVisible();expect(within(scheda).queryByRole("button",{name:"Modifica intervento"})).toBeNull();fireEvent.keyDown(scheda,{key:"Escape"});
  fireEvent.click(screen.getByText("Strumenti"));expect(screen.getByRole("button",{name:"Riempi i buchi"})).toBeDisabled();
  expect(screen.getByRole("button",{name:"Annulla (Ctrl+Z)"})).toBeDisabled();
  expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();

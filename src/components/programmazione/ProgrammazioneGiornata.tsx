@@ -69,6 +69,7 @@ import { useProntezzaOperativa } from "@/hooks/useProntezzaOperativa";
 import { ProntezzaPanel } from "@/components/operations/ProntezzaOperativa";
 import { Avatar, Trascinabile, Zona, ZONA_ELENCO, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazione/VistaLavagna";
+import { SchedaLavoro } from "@/components/programmazione/SchedaLavoro";
 
 type Vista = "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
@@ -443,7 +444,9 @@ export default function ProgrammazioneGiornata() {
   const allegatiDi = useMemo(() => commissioniAgganciate(giornata?.interventi ?? []), [giornata]);
   const agganciate = new Set([...allegatiDi.values()].flat().map((c) => c.id).filter((id) => !staccati.has(id)));
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
-  const apri = (id: string) => { setVista("lavagna"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); setDettaglioId(id); };
+  /** La scheda di riepilogo del lavoro (Dettagli); da lì «Modifica intervento» apre la scheda di modifica. */
+  const [schedaId, setSchedaId] = useState<string | null>(null);
+  const apri = (id: string) => { setVista("lavagna"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); setSchedaId(id); };
   const meteoDi = (i: Intervento) => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; };
   const aggiungiCommessa = (c: Parameters<typeof interventoDaCommessa>[0], scelte?: ScelteIntervento) => {
     if (!modificabile) return;
@@ -867,7 +870,7 @@ export default function ProgrammazioneGiornata() {
                   setAppenaAggiunto(copia.id);
                   return { ...g, interventi: [...g.interventi.slice(0, pos + 1), copia, ...g.interventi.slice(pos + 1)] };
                 }),
-                onDettagli: (id) => setDettaglioId(id),
+                onDettagli: (id) => setSchedaId(id),
                 onTogliRisorsa: (id, r) => cambia((g) => sposta(g, r, id, null)),
               }}
             />
@@ -935,6 +938,17 @@ export default function ProgrammazioneGiornata() {
         </div>}
       </div>
 
+      {(() => {
+        const i = schedaId && !dettaglioId ? giornata?.interventi.find((x) => x.id === schedaId) : undefined;
+        if (!i) return null;
+        return (
+          <SchedaLavoro aperto onChiudi={() => setSchedaId(null)} onModifica={() => setDettaglioId(i.id)}
+            i={i} giorno={giorno} companyId={companyId} commessa={i.orderId ? commessaDi.get(i.orderId) : undefined}
+            fasi={fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
+            meteo={meteoDi(i)} personaDi={personaDi} mezzoDi={mezzoDi} esternoDi={esternoDi}
+            merce={i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : []} modificabile={modificabile} />
+        );
+      })()}
       {(() => {
         const i = dettaglioId ? giornata?.interventi.find((x) => x.id === dettaglioId) : undefined;
         if (!i) return null;

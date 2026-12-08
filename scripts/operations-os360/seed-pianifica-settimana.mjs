@@ -4,7 +4,8 @@
  * 3 sopralluoghi, 2 assistenze, 2 ordini ai fornitori (uno da ritirare in magazzino, uno in cantiere).
  * Tutto ha il prefisso «SIM» e id che iniziano per e5170000: `node … --pulisci` cancella ogni cosa.
  * Inserito a trigger spenti (session_replication_role=replica): nessuna automazione o notifica parte. */
-import {loadNativeRuntime,assertNativeIsolation,nativeSql} from '../../dev/operations-os360-local/native-runtime.mjs';
+import {readFileSync} from 'node:fs';
+import {loadNativeRuntime,assertNativeIsolation,nativeSql,nativeToken} from '../../dev/operations-os360-local/native-runtime.mjs';
 
 const v=loadNativeRuntime();assertNativeIsolation(v);
 const C='d2000000-0000-4000-a000-000000000002',ADMIN='d2000000-0000-4000-a000-000000000010';
@@ -14,6 +15,7 @@ const GIORNI=['2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','
 
 const pulisci=`BEGIN;SET LOCAL session_replication_role=replica;
 DELETE FROM public.programmazione_giornate WHERE company_id='${C}' AND giorno IN (${GIORNI.map(q).join(',')});
+DELETE FROM public.campo_rapportini WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.purchase_orders WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.suppliers WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.warehouses WHERE id::text LIKE 'e5170000%';
@@ -29,7 +31,17 @@ DELETE FROM public.orders WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.hr_profili WHERE id::text LIKE 'e5170000%';
 COMMIT;`;
 
-if(process.argv.includes('--pulisci')){nativeSql(v,pulisci);console.log('Settimana SIM cancellata.');process.exit(0);}
+// Le foto si tolgono dall'API dello storage: il database rifiuta le cancellazioni dirette.
+async function eliminaFoto(){
+ const nomi=nativeSql(v,`SELECT bucket_id||'|'||name FROM storage.objects WHERE (bucket_id='campo-rapportini' AND name LIKE '${C}/e5170000-%/sim/%') OR (bucket_id='campo-foto' AND name LIKE '${C}/sim-settimana/%');`).trim().split('\n').filter(Boolean);
+ for(const bucket of ['campo-rapportini','campo-foto']){
+  const prefixes=nomi.filter(x=>x.startsWith(bucket+'|')).map(x=>x.slice(bucket.length+1));
+  if(!prefixes.length)continue;
+  const r=await fetch(`http://127.0.0.1:8086/__os360/storage/v1/object/${bucket}`,{method:'DELETE',headers:{Authorization:'Bearer '+nativeToken(v,'service_role'),apikey:nativeToken(v,'service_role'),'Content-Type':'application/json'},body:JSON.stringify({prefixes})});
+  if(!r.ok)console.log('Foto non tolte',bucket,r.status);
+ }
+}
+if(process.argv.includes('--pulisci')){await eliminaFoto();nativeSql(v,pulisci);console.log('Settimana SIM cancellata.');process.exit(0);}
 
 // Persone: [n, nome, cognome, mansione, in cantiere, colore]
 const persone=[
@@ -87,9 +99,25 @@ sql.push(`INSERT INTO public.suppliers(id,company_id,name) VALUES('${id(901)}','
 sql.push(`INSERT INTO public.warehouses(id,company_id,name,address) VALUES('${id(911)}','${C}','SIM Magazzino Sesto','Via Fiume 5, Sesto San Giovanni');`);
 sql.push(`INSERT INTO public.purchase_orders(id,company_id,supplier_id,oda_number,status,expected_delivery_date,order_id,delivery_warehouse_id) VALUES('${id(921)}','${C}','${id(901)}','SIM-ODA-1','confermato','2026-12-15','${id(401)}','${id(911)}');`);
 sql.push(`INSERT INTO public.purchase_orders(id,company_id,supplier_id,oda_number,status,expected_delivery_date,order_id,delivery_address) VALUES('${id(922)}','${C}','${id(901)}','SIM-ODA-2','inviato','2026-12-16','${id(403)}','Viale Gramsci 300, Sesto San Giovanni');`);
+// Rapportini dei giorni scorsi, con foto (dal repository, solo per provare la scheda Dettagli).
+const FOTO=['facades/Facciata-In-Arenaria-Beige.webp','facades/Dettaglio-Macro-Dellintonaco-Graffiato.webp','exterior/Gradini-Esterni-Rivestiti-Stesso-Materiale-BN.webp','facades/Facciata-Clinker-Rosso-Scuro.webp'];
+// Come l'app di cantiere: contenitore campo-rapportini, percorso azienda/commessa/…
+const percorsi=FOTO.map((f,n)=>`${C}/${id(n===3?403:401)}/sim/foto-${n+1}.webp`);
+const arr=a=>`ARRAY[${a.map(x=>q('campo-rapportini/'+x)).join(',')}]::text[]`;
+for(const [n,ord,data,ore,descr,perc,foto,stato] of [
+ [951,401,'2026-12-10',8,'Demolizione tramezze cucina e bagno, carico macerie nel cassone. Trovato tubo del gas da spostare: avvisato il cliente.',8,[percorsi[0],percorsi[1]],'approvato'],
+ [952,401,'2026-12-11',8,'Tracce per impianto elettrico in soggiorno e camere. Posate 12 scatole.',15,[percorsi[2]],'approvato'],
+ [953,401,'2026-12-12',7.5,'Passaggio cavi zona notte, in attesa del materiale per il quadro.',22,[],'inviato'],
+ [954,403,'2026-12-12',8,'Montato ponteggio lato nord, prima fila pannelli incollata.',20,[percorsi[3]],'inviato'],
+])sql.push(`INSERT INTO public.campo_rapportini(id,company_id,order_id,user_id,role_type,data_lavoro,ore_lavorate,descrizione_lavori,percentuale_avanzamento,foto_urls,stato,approvato,source,meteo) VALUES('${id(n)}','${C}','${id(ord)}','${ADMIN}','employee','${data}',${ore},${q(descr)},${perc},${arr(foto)},'${stato}',${stato==='approvato'},'campo','soleggiato');`);
 sql.push('COMMIT;');
 
+await eliminaFoto();
 nativeSql(v,pulisci);
 nativeSql(v,sql.join('\n'));
+for(const [n,f] of FOTO.entries()){
+ const r=await fetch(`http://127.0.0.1:8086/__os360/storage/v1/object/campo-rapportini/${percorsi[n]}`,{method:'POST',headers:{Authorization:'Bearer '+nativeToken(v,'service_role'),apikey:nativeToken(v,'service_role'),'Content-Type':'image/webp','x-upsert':'true'},body:readFileSync('public/render-references/'+f)});
+ if(!r.ok)console.log('Foto non caricata',f,r.status,(await r.text()).slice(0,120));
+}
 const conta=nativeSql(v,`SELECT (SELECT count(*) FROM public.hr_profili WHERE id::text LIKE 'e5170000%')||' persone, '||(SELECT count(*) FROM public.orders WHERE id::text LIKE 'e5170000%')||' commesse, '||(SELECT count(*) FROM public.mezzi WHERE id::text LIKE 'e5170000%')||' mezzi, '||(SELECT count(*) FROM public.surveys WHERE id::text LIKE 'e5170000%')||' sopralluoghi, '||(SELECT count(*) FROM public.tickets WHERE id::text LIKE 'e5170000%')||' assistenze';`).trim();
 console.log('Settimana SIM pronta:',conta);
