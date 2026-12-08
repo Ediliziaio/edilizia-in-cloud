@@ -114,6 +114,47 @@ export interface TotaliCommessaAppalto {
   rendicontatoConCosto: number;
   righeSenzaCosto: number;
   marginePct: number | null;
+  /** Da dove vengono i numeri: le righe dei rendiconti (default) o i SAL classici della commessa. */
+  fonte?: "rendiconti" | "sal";
+  /** Con fonte «sal»: quanti SAL emessi ci sono. */
+  salEmessi?: number;
+}
+
+export interface SalPerTotali {
+  stato: string | null;
+  importo_totale: number | string | null;
+  numero_sal: number | null;
+}
+
+/**
+ * Una commessa in appalto che va avanti coi SAL classici invece che coi rendiconti giornalieri
+ * (08/12/2026, SIM-CP-01: «Rendicontato 0 €» con 163.200 € di SAL emessi). L'importo di un SAL è
+ * cumulativo: il maturato è quello dell'ultimo SAL emesso, la bozza vale per la sua quota nuova.
+ * Costi e fatture non stanno sul SAL: margine e fatturato restano «non noti», non zero.
+ */
+export function totaliDaSalClassici(sal: ReadonlyArray<SalPerTotali>): TotaliCommessaAppalto {
+  const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const ultimo = (rs: ReadonlyArray<SalPerTotali>) =>
+    rs.reduce<SalPerTotali | null>((m, r) => (!m || (r.numero_sal ?? 0) > (m.numero_sal ?? 0) ? r : m), null);
+  const emessi = sal.filter((r) => r.stato && r.stato !== "bozza");
+  const maturato = num(ultimo(emessi)?.importo_totale);
+  const bozza = ultimo(sal.filter((r) => r.stato === "bozza"));
+  const inBozza = bozza ? Math.max(0, Math.round((num(bozza.importo_totale) - maturato) * 100) / 100) : 0;
+  return {
+    rendicontato: maturato,
+    inBozza,
+    daRendicontare: 0,
+    chiuso: maturato,
+    fatturato: 0,
+    extra: 0,
+    costo: null,
+    margine: null,
+    rendicontatoConCosto: 0,
+    righeSenzaCosto: 0,
+    marginePct: null,
+    fonte: "sal",
+    salEmessi: emessi.length,
+  };
 }
 
 export function totaliCommessaAppalto(righe: ReadonlyArray<RigaPerTotali>): TotaliCommessaAppalto {

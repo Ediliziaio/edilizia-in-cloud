@@ -61954,6 +61954,51 @@ export type Database = {
           },
         ]
       }
+      generale_sal_lettere: {
+        Row: {
+          company_id: string
+          contenuto: Json
+          created_at: string
+          generale_id: string
+          sal_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          company_id: string
+          contenuto?: Json
+          created_at?: string
+          generale_id: string
+          sal_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          contenuto?: Json
+          created_at?: string
+          generale_id?: string
+          sal_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "generale_sal_lettere_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generale_sal_lettere_sal_id_fkey"
+            columns: ["sal_id"]
+            isOneToOne: true
+            referencedRelation: "sal_records"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       generale_sal_voci: {
         Row: {
           company_id: string
@@ -171915,6 +171960,15 @@ export type Database = {
       sa_signalarea_to_problemarea: {
         Args: { p_area: string }
         Returns: string
+      }
+      sal_bozza_aggiorna: {
+        Args: {
+          p_installment_id: string
+          p_note: string
+          p_sal_id: string
+          p_voci: Json
+        }
+        Returns: number
       }
       sal_matura: {
         Args: { p_regola: string; p_stato: string }
