@@ -4,6 +4,7 @@
     "pdfmake": "../_shared/vendor/pdf/pdfMake.mjs",
     "pdfmake-fonts": "../_shared/vendor/pdf/pdfFonts.mjs",
     "pdf-lib": "../_shared/vendor/pdf/pdfLib.mjs",
-    "fflate": "npm:fflate@0.8.2"
+    "fflate": "npm:fflate@0.8.2",
+    "https://esm.sh/@supabase/supabase-js@2": "npm:@supabase/supabase-js@2.105.3"
   }
 }
