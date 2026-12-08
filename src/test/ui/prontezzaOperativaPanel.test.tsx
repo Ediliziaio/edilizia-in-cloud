@@ -67,7 +67,7 @@ describe("Controlli della giornata: riepilogo compatto", () => {
     const onApri=vi.fn();panel({compact:true,onApri});
     fireEvent.click(screen.getByRole("button",{name:"Dettagli"}));
     expect(screen.getByText("Cantiere dimostrativo")).toBeInTheDocument();
-    expect(screen.getByRole("group",{name:"Filtra per prontezza"})).toBeInTheDocument();
+    expect(screen.queryByRole("group",{name:"Filtra per prontezza"})).not.toBeInTheDocument();
     const button=screen.getByRole("button",{name:"Apri commessa Cantiere dimostrativo"});
     expect(button.parentElement?.querySelector("details")).toBeTruthy();
     fireEvent.click(button);expect(onApri).toHaveBeenCalledWith(O);
@@ -126,5 +126,25 @@ describe("Controlli della giornata: sistemare sul posto", () => {
     expect(esegui).toHaveBeenCalledTimes(1);expect(azioneDi).toHaveBeenCalledWith(O,expect.objectContaining({codice:"piano_vuoto"}));
     expect(screen.getAllByRole("link",{name:"Apri controllo"})).toHaveLength(1);
     expect(screen.getByRole("link",{name:"Apri controllo"})).toHaveAttribute("href",`/azienda/ordini/${O}`);
+  });
+});
+
+describe("Controlli della giornata: pannello sovrapposto e compatto", () => {
+  it("raggruppa le commesse senza dati in una riga, mostra i filtri solo se servono, si chiude con Esc",()=>{
+    const orders=[{id:"a",label:"SIM-01"},{id:"b",label:"SIM-03"},{id:"c",label:"SIM-06"}];
+    const v=(id:string)=>{const x=value({orderId:id,stato:"dati_insufficienti",completa:false});x.fonti.materiali={stato:"unknown",updatedAt:null};return x;};
+    const onApri=vi.fn();panel({compact:true,orders,byOrder:{a:v("a"),b:v("b"),c:v("c")},onApri});
+    fireEvent.click(screen.getByRole("button",{name:"Dettagli"}));
+    expect(screen.queryByRole("group",{name:"Filtra per prontezza"})).not.toBeInTheDocument();
+    expect(screen.getByText(/3 commesse · da completare: materiali/)).toBeInTheDocument();
+    expect(document.querySelectorAll("details")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button",{name:"Apri commessa SIM-03"}));expect(onApri).toHaveBeenCalledWith("b");
+    fireEvent.keyDown(document,{key:"Escape"});
+    expect(screen.getByRole("button",{name:"Dettagli"})).toHaveAttribute("aria-expanded","false");
+  });
+  it("con stati diversi i filtri restano",()=>{
+    panel({compact:true,orders:[{id:O,label:"A"},{id:"b",label:"B"}],byOrder:{[O]:value({stato:"bloccato",completa:false}),b:value({orderId:"b"})}});
+    fireEvent.click(screen.getByRole("button",{name:"Dettagli"}));
+    expect(screen.getByRole("group",{name:"Filtra per prontezza"})).toBeInTheDocument();
   });
 });

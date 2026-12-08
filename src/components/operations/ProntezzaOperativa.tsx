@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,9 +54,13 @@ export function ProntezzaBadge({ value, pending = false, className }: { value?: 
   </span>;
 }
 
+/** Motivi mostrabili: solo da fonti autorizzate e lette (anche in parte). */
+function motiviVisibili(value: ProntezzaCommessa) {
+  return value.motivi.filter(reason => ["ready", "partial"].includes(value.fonti[reason.fonte]?.stato));
+}
 export function ProntezzaDettaglio({ value, azioneDi }: { value: ProntezzaCommessa; azioneDi?: (motivo: MotivoProntezza) => AzioneMotivo | null }) {
   // Never render text or links from a source that is not currently authorized and complete.
-  const reasons = value.motivi.filter(reason => ["ready", "partial"].includes(value.fonti[reason.fonte]?.stato));
+  const reasons = motiviVisibili(value);
   const checkedAt = dataVerifica(value.evaluatedAt);
   return <div className="space-y-3 border-t bg-muted/20 px-4 py-3 text-xs">
     {reasons.length > 0 && <ul aria-label="Motivi della valutazione" className="space-y-2">
@@ -103,6 +107,16 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
   const [disclosure, setDisclosure] = useState({ identity, open: false });
   if (disclosure.identity !== identity) setDisclosure({ identity, open: false });
   const open = disclosure.identity === identity && disclosure.open;
+  const sectionRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!compact || !open) return;
+    const chiudi = () => setDisclosure({ identity, open: false });
+    const fuori = (e: PointerEvent) => { if (sectionRef.current && !sectionRef.current.contains(e.target as Node)) chiudi(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") chiudi(); };
+    document.addEventListener("pointerdown", fuori);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", fuori); document.removeEventListener("keydown", esc); };
+  }, [compact, open, identity]);
   const [selection, setSelection] = useState<{ identity: string; filter: Filtro; page: number }>({ identity, filter: "tutti", page: 0 });
   const filter = selection.identity === identity ? selection.filter : "tutti";
   const rows = [...new Map(orders.map(order => [order.id, order])).values()].map(order => {
@@ -111,8 +125,16 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
     return { ...order, value, state: statoVisibile(value) };
   });
   const filtered = rows.filter(row => filter === "tutti" || (filter === "criticita" ? ["bloccato", "a_rischio"].includes(row.state) : filter === "pronti" ? row.state === "pronto" : ["con_riserva", "da_verificare", "dati_insufficienti"].includes(row.state)));
-  const page = Math.min(selection.identity === identity ? selection.page : 0, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
-  const visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  // Nel riepilogo compatto le commesse senza dati né motivi non hanno niente da dire una per una: una riga sola.
+  const categoria = (state: StatoProntezzaUI) => ["bloccato", "a_rischio"].includes(state) ? "criticita" : state === "pronto" ? "pronti" : "verifica";
+  // Nel riepilogo compatto i filtri servono solo se c'è davvero da scegliere.
+  const mostraFiltri = !compact || filter !== "tutti" || new Set(rows.map(row => categoria(row.state))).size > 1;
+  const senzaDati = compact ? filtered.filter(row => row.state === "dati_insufficienti" && (!row.value || motiviVisibili(row.value).length === 0)) : [];
+  const fontiMancanti = [...new Set(senzaDati.flatMap(row => (Object.keys(SOURCE_LABEL) as FonteProntezza[]).filter(f => row.value?.fonti[f]?.stato !== "ready")))].map(f => SOURCE_LABEL[f]);
+  const elenco = senzaDati.length > 1 ? filtered.filter(row => !senzaDati.includes(row)) : filtered;
+  const raggruppa = senzaDati.length > 1;
+  const page = Math.min(selection.identity === identity ? selection.page : 0, Math.max(0, Math.ceil(elenco.length / PAGE_SIZE) - 1));
+  const visible = elenco.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const ready = rows.filter(row => row.state === "pronto").length;
   const blocked = rows.filter(row => row.state === "bloccato").length;
   const risk = rows.filter(row => row.state === "a_rischio").length;
@@ -124,7 +146,7 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
     toVerify ? `${toVerify} da verificare` : null,
     ready ? `${ready} ${ready === 1 ? "pronto verificato" : "pronti verificati"}` : null,
   ].filter(Boolean).join(" · ") : null;
-  return <section aria-label="Prontezza operativa" className={cn("overflow-hidden rounded-xl border bg-background", compact ? "border-slate-200 bg-slate-50/50" : "shadow-sm")}>
+  return <section ref={sectionRef} aria-label="Prontezza operativa" className={cn("rounded-xl border bg-background", compact ? "relative border-slate-200 bg-slate-50/50" : "overflow-hidden shadow-sm")}>
     {compact ? <div className="flex min-h-10 items-center justify-between gap-x-2 px-3 py-1 sm:gap-x-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 aria-label="Controlli della giornata" className="text-sm font-medium text-slate-700">Controlli<span className="max-sm:hidden"> della giornata</span></h2>
@@ -142,19 +164,19 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
       <div><h2 className="text-sm font-semibold text-foreground">Prima di partire</h2><p className="mt-1 text-xs text-muted-foreground">Risorse e controlli della commessa per il giorno selezionato.</p></div>
       {onRefresh && <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={isPending} className="h-8 gap-1.5 text-xs"><RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} aria-hidden="true" />Rivaluta</Button>}
     </div>}
-    <div id={contentId} hidden={compact && !open} className={cn(compact && open && "border-t")} >
+    <div id={contentId} hidden={compact && !open} className={cn(compact && "absolute inset-x-0 top-full z-40 mt-1 max-h-[min(65vh,30rem)] overflow-y-auto overscroll-contain rounded-xl border bg-background shadow-xl")} >
     {(!compact || open) && (isPending ? <p role="status" className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Controllo le fonti autorizzate…</p> : error ? <p role="alert" className="p-4 text-sm text-destructive">Non riesco a verificare la prontezza. Nessun cantiere viene considerato pronto.</p> : !scopeConfirmed ? <p className="p-4 text-sm text-muted-foreground">Le commesse di questa giornata non sono ancora verificate. Nessun riepilogo precedente viene riutilizzato.</p> : !companyId ? <p className="p-4 text-sm text-muted-foreground">Seleziona un’azienda per verificare la giornata.</p> : orders.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nessuna commessa da verificare in questa giornata.</p> : <>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2">
+      {mostraFiltri && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2">
         <div role="group" aria-label="Filtra per prontezza" className="flex flex-wrap gap-1">{FILTERS.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setSelection({ identity, filter: item.id, page: 0 })} className={cn("min-h-9 rounded-md px-2.5 text-xs font-medium transition-colors", filter === item.id ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background hover:text-foreground")}>{item.label}</button>)}</div>
         <span className="text-[11px] text-muted-foreground tabular-nums">{ready} pronti verificati · {rows.length} commesse</span>
-      </div>
-      {visible.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nessuna commessa con questo stato nelle informazioni verificate.</p> : <ul className="divide-y">
+      </div>}
+      {visible.length === 0 && !raggruppa ? <p className="p-4 text-sm text-muted-foreground">Nessuna commessa con questo stato nelle informazioni verificate.</p> : <ul className="divide-y">
         {visible.map(row => <li key={`${identity}:${row.id}`}>
           <div className={cn(compact && "flex items-start")}>
           <details className={cn("group", compact && "min-w-0 flex-1")}>
-            <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
-              <span className="min-w-0 flex-1 break-words text-sm font-medium">{row.label}</span><ProntezzaBadge value={row.value} />
+              <span className={cn("min-w-0 flex-1 break-words font-medium", compact ? "text-[13px]" : "text-sm")}>{row.label}</span><ProntezzaBadge value={row.value} />
             </summary>
             {row.value ? <ProntezzaDettaglio value={row.value} azioneDi={azioneDi ? motivo => azioneDi(row.id, motivo) : undefined} /> : <p className="border-t px-4 py-3 text-xs text-muted-foreground">Le fonti non sono ancora sufficienti per valutare questa commessa.</p>}
           </details>
@@ -162,11 +184,17 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
           </div>
           {!compact && onApri && <div className="border-t border-dashed px-4 py-1.5 text-right"><Button size="sm" variant="ghost" className="h-7 gap-1 text-xs" onClick={() => onApri(row.id)}>Apri commessa<ArrowRight className="h-3 w-3" aria-hidden="true" /></Button></div>}
         </li>)}
+        {raggruppa && page === Math.max(0, Math.ceil(elenco.length / PAGE_SIZE) - 1) && <li className="px-4 py-2.5 text-xs">
+          <p className="flex items-center gap-2"><ProntezzaBadge value={undefined} /><span className="text-muted-foreground">{senzaDati.length} commesse{fontiMancanti.length > 0 ? ` · da completare: ${fontiMancanti.join(", ").toLowerCase()}` : ""}</span></p>
+          <ul aria-label="Commesse con dati insufficienti" className="mt-1.5 flex flex-wrap gap-1.5">{senzaDati.map(row => <li key={row.id}>{onApri
+            ? <button type="button" aria-label={`Apri commessa ${row.label}`} onClick={() => onApri(row.id)} className="inline-flex min-h-0 items-center gap-1 rounded-md border bg-muted/30 px-2 py-1 font-medium hover:bg-muted">{row.label}<ArrowRight className="h-3 w-3" aria-hidden="true" /></button>
+            : <span className="rounded-md border bg-muted/30 px-2 py-1 font-medium">{row.label}</span>}</li>)}</ul>
+        </li>}
       </ul>}
-      {filtered.length > PAGE_SIZE && <nav aria-label="Pagine della prontezza" className="flex items-center justify-between gap-3 border-t px-4 py-2 text-xs">
+      {elenco.length > PAGE_SIZE && <nav aria-label="Pagine della prontezza" className="flex items-center justify-between gap-3 border-t px-4 py-2 text-xs">
         <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => setSelection({ identity, filter, page: page - 1 })}><ChevronLeft className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Precedenti</Button>
-        <span className="tabular-nums">{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} di {filtered.length}</span>
-        <Button size="sm" variant="ghost" disabled={(page + 1) * PAGE_SIZE >= filtered.length} onClick={() => setSelection({ identity, filter, page: page + 1 })}>Successive<ChevronRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></Button>
+        <span className="tabular-nums">{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, elenco.length)} di {elenco.length}</span>
+        <Button size="sm" variant="ghost" disabled={(page + 1) * PAGE_SIZE >= elenco.length} onClick={() => setSelection({ identity, filter, page: page + 1 })}>Successive<ChevronRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></Button>
       </nav>}
     </>)}
     </div>
