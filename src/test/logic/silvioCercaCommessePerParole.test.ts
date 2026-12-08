@@ -11,7 +11,7 @@ const db = {
   rpc: async (_fn: string, a: { p_query: string }) => {
     const q = a.p_query.toLowerCase();
     const risultati = commesse.filter((c) => c.testo.includes(q)).map(({ order_id }) => ({ order_id }));
-    return { data: { query: a.p_query, risultati, totale_match: risultati.length }, error: null };
+    return { data: { query: a.p_query, risultati, totale_match: risultati.length }, error: null as unknown };
   },
 };
 
