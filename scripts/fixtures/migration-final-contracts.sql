@@ -74,7 +74,11 @@ begin
           -- actual implementations, plus the identity and access of the bridge.
           if versione.implementation <> 'conditional_invoker' or f.prosecdef
              or position('private.commercial_rpc_restricted(' in f.prosrc)=0
-             or position('private.commercial_rls_rpc_'||f.oid||'(' in f.prosrc)=0
+             -- Dal 23/12/2026 (20290823151000) le funzioni senza dati di vendita mandano
+             -- anche chi è ristretto al corpo ufficiale: il ponte chiama raw invece di rls.
+             -- Entrambe le copie restano e sono controllate qui sotto.
+             or (position('private.commercial_rls_rpc_'||f.oid||'(' in f.prosrc)=0
+                 and position('private.commercial_raw_rpc_'||f.oid||'(' in f.prosrc)=0)
              or position('public.commercial_guard_rpc_'||f.oid||'(' in f.prosrc)=0 then
             raise exception 'EIC_FINAL_CONTRACT_MISMATCH %.%', requisito.schema_nome, requisito.funzione_nome;
           end if;
