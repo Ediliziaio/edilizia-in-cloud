@@ -8,7 +8,7 @@ import { confirmationPreview } from "../../../supabase/functions/whatsapp-ai-pro
 const ponte = (codice: string | null) => ({
   ctx: {
     companyId: "co",
-    supabase: { from: () => { const q: any = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: codice ? { order_code: codice } : null, error: null }) }; return q; } },
+    supabase: { from: () => { const q: any = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: codice ? { order_code: codice } : null, error: null as unknown }) }; return q; } },
   },
 }) as never;
 const ID = "3dcf1bef-7605-8802-9e25-8609a6a01d40";

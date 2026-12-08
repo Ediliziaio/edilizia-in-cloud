@@ -230,6 +230,8 @@ async function salvaBollaOperativa(supabase: SupabaseClient, opts: OpzioniDocume
   }
 }
 
+const SEGNAPOSTO_SENZA_DIDASCALIA = /^\[(?:Immagine|Video|Documento)\]$/;
+
 /**
  * La foto mandata su WhatsApp messa in parole per l'assistente di cantiere.
  * Se è un DDT (lo dice l'operaio, o lo riconosce l'AI) passa dal lettore
@@ -242,7 +244,10 @@ export async function leggiFotoOperativa(
 ): Promise<string> {
   const { data: file, error } = opts.file ? { data: opts.file, error: null } : await supabase.storage.from("whatsapp-media").download(opts.storagePath);
   if (error || !file) throw new Error(error?.message ?? "foto non scaricabile");
-  const didascalia = opts.didascalia?.trim() || null;
+  // «[Immagine]» è il segnaposto del parser per la foto SENZA didascalia (whatsapp-webhook/parser.ts):
+  // non è testo dell'utente. Preso per didascalia, una foto illeggibile non finiva più «da smistare»
+  // e l'operaio non riceveva la domanda «bolla, scontrino o foto?» (08/12/2026).
+  const didascalia = SEGNAPOSTO_SENZA_DIDASCALIA.test(opts.didascalia?.trim() ?? "") ? null : opts.didascalia?.trim() || null;
   // «Pagato da me» dice scontrino quanto la parola stessa (07/12/2026).
   const scontrinoDichiarato = SCONTRINO_DICHIARATO.test(didascalia ?? "") || dettoScontrino(didascalia ?? "");
   const ddtDichiarato = !scontrinoDichiarato && DDT_DICHIARATO.test(didascalia ?? "");

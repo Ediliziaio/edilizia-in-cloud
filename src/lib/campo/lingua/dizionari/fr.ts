@@ -71934,5 +71934,19 @@ const dizionario: Dizionario = {
   "Bolla {numeri} dalla fattura": "BL {numeri} depuis la facture",
   "La merce entra in magazzino quando confermi la consegna sulla bolla.": "La marchandise entre en stock quand tu confirmes la livraison sur le BL.",
   "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Créer aussi le BL depuis la facture : la marchandise entre en stock quand tu confirmes la livraison. Sans BL, seul le coût va au stock.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
+  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Qui travaille sur un chantier où il n’est pas dans l’équipe s’ajoute lui-même pour ce jour-là ; le bureau reçoit un avis.",
+  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Les chefs d’équipe et chefs de chantier s’ajoutent eux-mêmes aux chantiers où ils ne sont pas dans l’équipe ; le bureau reçoit un avis. Les autres demandent à leur chef.",
+  "Si lavora solo sui cantieri assegnati dall’ufficio.": "On travaille uniquement sur les chantiers attribués par le bureau.",
+  "Chi lavora su un cantiere dove non è in squadra?": "Qui travaille sur un chantier où il n’est pas dans l’équipe ?",
+  "Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.": "Cela arrive quand personne n’a attribué les personnes à l’affaire. Valable pour l’app et pour WhatsApp.",
+  "Lo assegna l’ufficio": "Le bureau l’attribue",
+  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Rapports, heures, bons et photos ne peuvent être envoyés que pour les chantiers auxquels on est attribué.",
+  "Si aggiunge da solo, l’ufficio viene avvisato": "Il s’ajoute lui-même, le bureau est averti",
+  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Il dit ou écrit sur quel chantier il a travaillé et, avec un Oui, rejoint l’équipe pour ce jour-là. Le bureau reçoit l’avis et peut retirer l’attribution.",
+  "Chi può aggiungersi da solo": "Qui peut s’ajouter lui-même",
+  "Solo capisquadra e capocantiere": "Seulement chefs d’équipe et chefs de chantier",
+  "Gli altri operai chiedono al capo o all’ufficio.": "Les autres ouvriers demandent à leur chef ou au bureau.",
+  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Toute personne qui travaille pour l’entreprise peut s’ajouter au chantier où elle a été.",
 };
 export default dizionario;

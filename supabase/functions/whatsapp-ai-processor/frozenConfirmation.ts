@@ -2,7 +2,7 @@ import { aiRequestHash } from "../_shared/aiRequestGuard.ts";
 import type { CantiereDaScegliere, ConfermaAttesa, PersoneRapportinoAttesa } from "../_shared/botOperativoConferme.ts";
 import type { ToolCtx } from "./tools/shared/types.ts";
 import { sceltaCantiere, cantiereDalTesto } from "./tools/shared/sceltaCantiere.ts";
-import { cantieriInOrdine, cercaCommesseUfficio } from "./tools/shared/cantieriAperti.ts";
+import { cantieriInOrdine, cercaCommesseUfficio, type CommessaAperta } from "./tools/shared/cantieriAperti.ts";
 import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
 import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
@@ -252,7 +252,7 @@ export function hintNelMessaggio(hint: string | null, testoUtente: string | unde
 /** Il modello ha messo il codice (ORD-…) del cantiere che la persona ha descritto a parole: vale. */
 async function hintDelCantiereDescritto(ctx: ToolCtx, hint: string): Promise<boolean> {
   if (!ctx.testoUtente || ctx.testoUtente.trim().length < 3) return false;
-  const trovati = await cercaCantiereNominato(ctx, ctx.testoUtente).catch((): never[] => []);
+  const trovati = await cercaCantiereNominato(ctx, ctx.testoUtente).catch((): CommessaAperta[] => []);
   const h = hint.toLowerCase();
   return trovati.some((c) => [c.order_code, c.client_name, c.description].some((v) => !!v && (v.toLowerCase().includes(h) || h.includes(v.toLowerCase()))));
 }

@@ -72243,5 +72243,19 @@ const dizionario: Dizionario = {
   "Bolla {numeri} dalla fattura": "Fletëdërgesa {numeri} nga fatura",
   "La merce entra in magazzino quando confermi la consegna sulla bolla.": "Malli hyn në magazinë kur konfirmon dorëzimin në fletëdërgesë.",
   "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Krijo edhe fletëdërgesën nga fatura: malli hyn në magazinë kur konfirmon dorëzimin. Pa fletëdërgesë, në magazinë shkon vetëm kostoja.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
+  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Kush punon në një kantier ku nuk është në ekip shtohet vetë për atë ditë; zyra merr një njoftim.",
+  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Kryeskuadrat dhe përgjegjësit e kantierit shtohen vetë në kantieret ku nuk janë në ekip; zyra merr një njoftim. Të tjerët pyesin shefin.",
+  "Si lavora solo sui cantieri assegnati dall’ufficio.": "Punohet vetëm në kantieret e caktuara nga zyra.",
+  "Chi lavora su un cantiere dove non è in squadra?": "Kush punon në një kantier ku nuk është në ekip?",
+  "Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.": "Ndodh kur askush nuk ka caktuar personat në porosinë e punës. Vlen për aplikacionin dhe për WhatsApp.",
+  "Lo assegna l’ufficio": "E cakton zyra",
+  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Raportet, orët, fletëdërgesat dhe fotot mund të dërgohen vetëm për kantieret ku je i caktuar.",
+  "Si aggiunge da solo, l’ufficio viene avvisato": "Shtohet vetë, zyra njoftohet",
+  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Thotë ose shkruan në cilin kantier ka punuar dhe, me një Po, shtohet në ekip për atë ditë. Zyra merr njoftimin dhe mund ta heqë caktimin.",
+  "Chi può aggiungersi da solo": "Kush mund të shtohet vetë",
+  "Solo capisquadra e capocantiere": "Vetëm kryeskuadrat dhe përgjegjësit e kantierit",
+  "Gli altri operai chiedono al capo o all’ufficio.": "Punëtorët e tjerë pyesin shefin ose zyrën.",
+  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Kushdo që punon për kompaninë mund të shtohet në kantierin ku ka qenë.",
 };
 export default dizionario;
