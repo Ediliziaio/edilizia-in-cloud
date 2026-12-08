@@ -15,6 +15,7 @@ import { useFotografieGenerale, useGeneralePianoNumeri } from "@/hooks/useGenera
 import { useUnitaGenerale as useElencoUnita } from "@/hooks/useGeneraleUnita";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { moduliDelModello } from "@/lib/orders/generali/moduli";
+import { caricaDatiSocietari } from "../../supabase/functions/_shared/datiSocietari";
 import {
   giornoIt,
   type AziendaDossier, type FotoDossier, type InputDossier, type LivelloDossier, type ModelloDossier, type SezioneDossier,
@@ -35,6 +36,32 @@ const oggiIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+/**
+ * I dati dell'azienda per la testata dei documenti della commessa generale (dossier e rendiconto
+ * agli investitori). `companies` non ha indirizzo, città, CAP e provincia: chiederli faceva fallire
+ * tutta la lettura (400) e la testata usciva col solo nome, senza partita IVA, sede, contatti né logo
+ * (08/12/2026). Ragione sociale, sede e partita IVA vengono da `caricaDatiSocietari`, come negli altri
+ * documenti; il logo prima dall'anagrafica, poi dall'azienda.
+ */
+export async function caricaAziendaDocumento(companyId: string, nomeRiserva?: string | null): Promise<AziendaDossier> {
+  const [societari, contatti, anagrafica] = await Promise.all([
+    caricaDatiSocietari(supabase, companyId),
+    supabase.from("companies").select("name, phone, email, logo_url").eq("id", companyId).maybeSingle(),
+    db.from("anagrafica_azienda").select("telefono, email, logo_url").eq("company_id", companyId).maybeSingle(),
+  ]);
+  const c = (contatti.error ? null : contatti.data) as Record<string, string | null> | null;
+  const a = (anagrafica?.error ? null : anagrafica?.data) as Record<string, string | null> | null;
+  const primo = (...v: Array<string | null | undefined>) => v.map((x) => (x ?? "").trim()).find(Boolean) || null;
+  return {
+    nome: primo(societari?.ragioneSociale, c?.name, nomeRiserva) ?? "La tua impresa",
+    partitaIva: primo(societari?.partitaIva),
+    indirizzo: primo(societari?.sede),
+    email: primo(c?.email, a?.email),
+    telefono: primo(c?.phone, a?.telefono),
+    logo: primo(a?.logo_url, c?.logo_url),
+  };
+}
+
 /** I dati dell'azienda per la copertina. */
 export function useAziendaDossier() {
   const { effectiveCompany } = useAuth();
@@ -42,23 +69,7 @@ export function useAziendaDossier() {
     queryKey: chiaviDossier.azienda(effectiveCompany?.id),
     enabled: !!effectiveCompany?.id,
     staleTime: 10 * 60_000,
-    queryFn: async (): Promise<AziendaDossier> => {
-      const { data } = await supabase
-        .from("companies")
-        .select("name, vat_number, address, city, postal_code, province, phone, email, logo_url")
-        .eq("id", effectiveCompany!.id)
-        .maybeSingle();
-      const a = (data ?? {}) as Record<string, string | null>;
-      const luogo = [a.postal_code, a.city, a.province ? `(${a.province})` : null].filter(Boolean).join(" ");
-      return {
-        nome: a.name ?? effectiveCompany?.name ?? "La tua impresa",
-        partitaIva: a.vat_number ?? null,
-        indirizzo: [a.address, luogo].filter(Boolean).join(", ") || null,
-        email: a.email ?? null,
-        telefono: a.phone ?? null,
-        logo: a.logo_url ?? null,
-      };
-    },
+    queryFn: () => caricaAziendaDocumento(effectiveCompany!.id, effectiveCompany?.name),
   });
 }
 
