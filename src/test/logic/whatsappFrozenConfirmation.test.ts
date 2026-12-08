@@ -172,7 +172,7 @@ describe("aggiunta al rapportino: il rapportino si cerca prima del Sì (08/12/20
       .rejects.toMatchObject({ code: "rapportino_non_trovato" });
   });
   it("con il rapportino in bozza prepara la conferma", async () => {
-    const r = { id: "r1", company_id: "company", user_id: "u1", order_id: "o1", data_lavoro: "2026-12-08", stato: "bozza", updated_at: null };
+    const r = { id: "r1", company_id: "company", user_id: "u1", order_id: "o1", data_lavoro: "2026-12-08", stato: "bozza", updated_at: null as string | null };
     const frozen = await freezeConfirmation(prepara([r]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z"));
     expect(frozen.interactive.body.text).toContain("5 sacchi cemento");
   });
