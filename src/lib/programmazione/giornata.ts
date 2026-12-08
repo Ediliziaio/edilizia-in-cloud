@@ -700,11 +700,21 @@ export function spostaOrario(i: Intervento, delta: number, inizioSenzaOra = "08:
 }
 
 /** Allunga o accorcia la fine (passo di 15, almeno 15 minuti). */
+/**
+ * Dove disegnare la fine di un intervento che non la indica (solo per disegnarlo e per
+ * allungarlo, non per gli avvisi di sovrapposizione): chi comincia la mattina lavora fino a
+ * fine giornata (17:00), chi comincia dopo le 13 per un paio d'ore. Minuti dalla mezzanotte.
+ */
+export function finePresunta(inizio: string): number {
+  const m = Number(inizio.slice(0, 2)) * 60 + Number(inizio.slice(3, 5));
+  return m < 13 * 60 ? Math.max(m + 60, 17 * 60) : Math.min(m + 120, 21 * 60);
+}
+
 export function cambiaDurata(i: Intervento, delta: number): Pick<Intervento, "fine"> {
   if (!i.inizio) return { fine: i.fine };
   const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
   const fmt = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-  const fine = i.fine ? m(i.fine) : m(i.inizio) + 60;
+  const fine = i.fine ? m(i.fine) : finePresunta(i.inizio);
   return { fine: fmt(Math.min(Math.max(fine + Math.round(delta / 15) * 15, m(i.inizio) + 15), 23 * 60 + 45)) };
 }
 
