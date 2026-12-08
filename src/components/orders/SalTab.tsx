@@ -39,6 +39,7 @@ import {saveSalDraft,SalSaveError} from "@/lib/orders/saveSalDraft";
 import {SalPlanInfo} from "./SalPlanInfo";
 import { FORMATI_VERBALE_SAL, type FormatoVerbaleSal } from "@/lib/orders/formatiVerbaleSal";
 import { VerbaleSalDialog } from "./VerbaleSalDialog";
+import { InviaLinkFirmaSal, type LinkFirmaSal } from "./InviaLinkFirmaSal";
 import { LetteraSalCommessa } from "./LetteraSalCommessa";
 import {CertificatoSal} from "./CertificatoSal";
 import {anticipazioneDalPiano,certificatoDelSal,certificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto} from "@/lib/orders/salCertificato";
@@ -172,7 +173,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const [dettaglioSalId, setDettaglioSalId] = useState<string | null>(null);
   const pulsanteDettaglioSal = useRef<HTMLButtonElement | null>(null);
   const [printTitle, setPrintTitle] = useState("");
-  const [signatureUrl,setSignatureUrl]=useState<string|null>(null);
+  const [signatureUrl,setSignatureUrl]=useState<LinkFirmaSal|null>(null);
   // Il SAL di cui si sta preparando il link (08/12/2026): prima un «occupato» unico spegneva il pulsante su tutti i SAL.
   const [signatureBusy,setSignatureBusy]=useState<string|null>(null);
 
@@ -942,7 +943,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                       if(signatureBusy===sal.id)return;setSignatureBusy(sal.id);
                       try{const {data,error}=await supabase.functions.invoke("generate-sal-pdf",{body:{sal_id:sal.id,company_id:companyId,prepare_signature:true}});
                         if(error || typeof data?.signature_url!=="string" || !/^https:\/\//.test(data.signature_url))throw new Error(tr("Link cliente non confermato."));
-                        setSignatureUrl(data.signature_url);
+                        setSignatureUrl({url:data.signature_url,numeroSal:sal.numero_sal});
                       }catch(e){toast.error(e instanceof Error?e.message:tr("Link non disponibile"));}finally{setSignatureBusy((x)=>x===sal.id ? null : x);}
                     }}>{signatureBusy===sal.id && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}{tr("Prepara link cliente")}</Button>}
                   </div>
@@ -1351,7 +1352,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!signatureUrl} onOpenChange={open=>{if(!open)setSignatureUrl(null);}}><DialogContent><DialogHeader><DialogTitle>{tr("Link per il cliente")}</DialogTitle><DialogDescription>{tr("Il link consente di approvare il SAL. Non è stata inviata alcuna email.")}</DialogDescription></DialogHeader><Input readOnly aria-label={tr("Link cliente SAL")} value={signatureUrl??""}/><Button onClick={async()=>{try{await navigator.clipboard.writeText(signatureUrl!);toast.success(tr("Link copiato"));}catch{toast.error(tr("Copia non riuscita: seleziona e copia il link dal campo."));}}}>{tr("Copia link")}</Button></DialogContent></Dialog>
+      <InviaLinkFirmaSal link={signatureUrl} onClose={()=>setSignatureUrl(null)} orderId={orderId} companyId={companyId}/>
 
       {verbaleDi && (() => {
         // salList è dal più recente: il precedente è il primo con un numero più basso e già emesso.
