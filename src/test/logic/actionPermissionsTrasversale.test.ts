@@ -113,3 +113,21 @@ it('l’amministratore e il database passano',run(async()=>{await semina();
  await save(Object.fromEntries(AZIONI.map(a=>[a,'deny'])));
  await actor(AUTH_ADMIN);await attese();await db.exec('RESET ROLE');await attese();
 }));
+// Lotto F: account e ruoli (3.x, 4.x), accessi commerciali (8.x), piano, abbonamento e ricariche
+// (10.1, 10.2, 10.4) sono già solo dell'amministratore, che il «nega» non ferma; i processi di
+// sistema (7.x) non hanno una persona che agisce. Restano non conferibili: senza grant_check
+// nessuna regola personale li può toccare, e una migrazione che li aprisse deve passare di qui.
+const NON_CONFERIBILI=[...[1,2,3,4,5,6].map(n=>`trasversale.3.${n}`),...[1,2,3,4,5,6,7,8].map(n=>`trasversale.4.${n}`),
+ ...[1,2,3,4,5].map(n=>`trasversale.7.${n}`),...[1,2,3,4,5,6,7].map(n=>`trasversale.8.${n}`),'trasversale.10.1','trasversale.10.2','trasversale.10.4'];
+it('le 29 azioni di amministratore e di sistema restano non conferibili',run(async()=>{await db.exec('RESET ROLE');
+ const r=(await q(`SELECT array_agg(action_id ORDER BY action_id) a FROM private.authorization_actions WHERE action_id ~ '^trasversale\\.(3|4|7|8|10)\\.' AND grant_check IS NULL`)).rows[0];
+ expect(r.a).toEqual([...NON_CONFERIBILI].sort());
+ for(const id of NON_CONFERIBILI)expect(await val(`SELECT private.authorization_can_receive_action($1,$2,$3,'company')`,[A,U,id])).toBe(false);
+}));
+it('un «nega» su un’azione non conferibile viene rifiutato',run(async()=>{
+ await db.exec(`RESET ROLE;UPDATE private.authorization_actions SET binding_ready=true WHERE action_id='trasversale.3.1'`);
+ await actor(AUTH_ADMIN);const revision=await val('SELECT action_permissions_revision::int FROM staff_permissions WHERE user_id=$1',[U]);
+ await db.exec('SAVEPOINT s');
+ await expect(q("SELECT public.authorization_save_user($1,$2,$3,'{}',$4)",[A,U,revision,JSON.stringify({'trasversale.3.1':{decision:'deny',scope:'company'}})])).rejects.toThrow();
+ await db.exec('ROLLBACK TO s');
+}));
