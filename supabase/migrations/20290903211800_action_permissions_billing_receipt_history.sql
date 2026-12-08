@@ -69,8 +69,8 @@ begin
  -- Smistamento dei ristretti: ramo ristretto (forma storica) o corpo ufficiale (20290823151000).
  select array_agg(distinct m[1]) into suffissi
  from regexp_matches(definizione,'private\.commercial_(?:rls|raw)_rpc_([0-9]+)\(','g') m;
- usa_ristretto:=position('private.commercial_rls_rpc_'||suffisso||'(' in definizione)>0;
- usa_ufficiale:=position('private.commercial_raw_rpc_'||suffisso||'(' in definizione)>0;
+ usa_ristretto:=position('private'||'.commercial_rls_rpc_'||suffisso||'(' in definizione)>0;
+ usa_ufficiale:=position('private'||'.commercial_raw_rpc_'||suffisso||'(' in definizione)>0;
  if cardinality(suffissi) is distinct from 1 or suffissi[1]<>suffisso
     or usa_ristretto=usa_ufficiale
     or position('private.commercial_rpc_restricted(' in definizione)=0
