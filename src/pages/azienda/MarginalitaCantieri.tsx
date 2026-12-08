@@ -1,6 +1,8 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
-import { useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
@@ -726,6 +728,23 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     });
   }, [rows, annoFilter, search, healthFilter, targetMarginPct, sort, getAdjustedMargin]);
 
+  // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste che c'era già.
+  // Materiali ed errori restano dietro «Dettagli costi», come prima.
+  const colonneMarginalita = useColonneTabella("marginalita_commesse", [
+    { chiave: "ordine", etichetta: t("Ordine"), fissa: true, ancorata: "inizio" },
+    { chiave: "cliente", etichetta: t("Cliente") },
+    { chiave: "stato", etichetta: t("Stato") },
+    { chiave: "ricavi", etichetta: t("Ricavi") },
+    { chiave: "costi", etichetta: t("Costi diretti") },
+    { chiave: "margine", etichetta: t("Margine diretto €") },
+    { chiave: "marginePerc", etichetta: t("Margine diretto %") },
+    { chiave: "struttura", etichetta: t("Struttura stimata") },
+    { chiave: "dopoStruttura", etichetta: t("Dopo struttura") },
+    ...(showCostColumns ? [{ chiave: "materiali", etichetta: t("Materiali") }, { chiave: "errori", etichetta: t("Errori") }] : []),
+  ]);
+  const inOrdineMarginalita = (celle: Record<string, ReactNode>) =>
+    colonneMarginalita.colonne.map((c) => <Fragment key={c.chiave}>{celle[c.chiave]}</Fragment>);
+
   const handleSort = (key: MarginalitaSortKey) => {
     setSort((current) => ({
       key,
@@ -1260,6 +1279,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded bg-sky-200" />{t("Diretto: ricavi − costi")}</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded bg-amber-200" />{t("Dopo struttura: diretto − quota stimata")}</span>
             <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" aria-pressed={showCostColumns} onClick={() => setShowCostColumns(value => !value)}>{showCostColumns ? t("Nascondi dettagli costi") : t("Dettagli costi")}</Button>
+            <SceltaColonne colonne={colonneMarginalita} compatto />
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -1296,19 +1316,19 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             <Table aria-label={t("Marginalità per commessa, importi IVA esclusa")} wrapperClassName="max-h-[65vh]" className="text-xs [&_td]:px-2.5 [&_td]:py-2 [&_th]:h-10 [&_th]:px-2.5">
               <TableHeader className="sticky top-0 z-20 bg-slate-50 shadow-sm">
                 <TableRow>
-                  <SortableTableHead active={sort.key === "order"} direction={sort.direction} onClick={() => handleSort("order")}>{t("Ordine")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "cliente"} direction={sort.direction} onClick={() => handleSort("cliente")}>{t("Cliente")}</SortableTableHead>
-                  <SortableTableHead active={sort.key === "stato"} direction={sort.direction} onClick={() => handleSort("stato")}>{t("Stato")}</SortableTableHead>
-                  <SortableTableHead className="text-right" align="right" active={sort.key === "preventivo"} direction={sort.direction} onClick={() => handleSort("preventivo")}>{t("Ricavi")}</SortableTableHead>
-                  <SortableTableHead className="text-right" align="right" active={sort.key === "consuntivo"} direction={sort.direction} onClick={() => handleSort("consuntivo")}>{t("Costi diretti")}</SortableTableHead>
-                  <SortableTableHead className="border-l border-sky-100 bg-sky-50 text-right" align="right" active={sort.key === "margine"} direction={sort.direction} onClick={() => handleSort("margine")}>{t("Margine diretto €")}</SortableTableHead>
-                  <SortableTableHead className="w-20 bg-sky-50 text-center" align="center" active={sort.key === "marginePerc"} direction={sort.direction} onClick={() => handleSort("marginePerc")}>{t("Margine diretto %")}</SortableTableHead>
-                  <SortableTableHead className="border-l border-amber-100 bg-amber-50 text-right" align="right" active={sort.key === "overhead"} direction={sort.direction} onClick={() => handleSort("overhead")}>{t("Struttura stimata")}</SortableTableHead>
-                  <SortableTableHead className="bg-amber-50 text-right" align="right" active={sort.key === "margineNetto"} direction={sort.direction} onClick={() => handleSort("margineNetto")}>{t("Dopo struttura")}</SortableTableHead>
-                  {showCostColumns && <>
-                  <SortableTableHead className="text-right" align="right" active={sort.key === "acquisti"} direction={sort.direction} onClick={() => handleSort("acquisti")}>{t("Materiali")}</SortableTableHead>
-                  <SortableTableHead className="text-right" align="right" active={sort.key === "errori"} direction={sort.direction} onClick={() => handleSort("errori")}>{t("Errori")}</SortableTableHead>
-                  </>}
+                  {inOrdineMarginalita({
+                    ordine: <SortableTableHead active={sort.key === "order"} direction={sort.direction} onClick={() => handleSort("order")}>{t("Ordine")}</SortableTableHead>,
+                    cliente: <SortableTableHead active={sort.key === "cliente"} direction={sort.direction} onClick={() => handleSort("cliente")}>{t("Cliente")}</SortableTableHead>,
+                    stato: <SortableTableHead active={sort.key === "stato"} direction={sort.direction} onClick={() => handleSort("stato")}>{t("Stato")}</SortableTableHead>,
+                    ricavi: <SortableTableHead className="text-right" align="right" active={sort.key === "preventivo"} direction={sort.direction} onClick={() => handleSort("preventivo")}>{t("Ricavi")}</SortableTableHead>,
+                    costi: <SortableTableHead className="text-right" align="right" active={sort.key === "consuntivo"} direction={sort.direction} onClick={() => handleSort("consuntivo")}>{t("Costi diretti")}</SortableTableHead>,
+                    margine: <SortableTableHead className="border-l border-sky-100 bg-sky-50 text-right" align="right" active={sort.key === "margine"} direction={sort.direction} onClick={() => handleSort("margine")}>{t("Margine diretto €")}</SortableTableHead>,
+                    marginePerc: <SortableTableHead className="w-20 bg-sky-50 text-center" align="center" active={sort.key === "marginePerc"} direction={sort.direction} onClick={() => handleSort("marginePerc")}>{t("Margine diretto %")}</SortableTableHead>,
+                    struttura: <SortableTableHead className="border-l border-amber-100 bg-amber-50 text-right" align="right" active={sort.key === "overhead"} direction={sort.direction} onClick={() => handleSort("overhead")}>{t("Struttura stimata")}</SortableTableHead>,
+                    dopoStruttura: <SortableTableHead className="bg-amber-50 text-right" align="right" active={sort.key === "margineNetto"} direction={sort.direction} onClick={() => handleSort("margineNetto")}>{t("Dopo struttura")}</SortableTableHead>,
+                    materiali: <SortableTableHead className="text-right" align="right" active={sort.key === "acquisti"} direction={sort.direction} onClick={() => handleSort("acquisti")}>{t("Materiali")}</SortableTableHead>,
+                    errori: <SortableTableHead className="text-right" align="right" active={sort.key === "errori"} direction={sort.direction} onClick={() => handleSort("errori")}>{t("Errori")}</SortableTableHead>,
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1333,6 +1353,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                       className="group cursor-pointer transition-colors hover:bg-slate-50"
                       onClick={() => setDrillRow(row)}
                     >
+                      {inOrdineMarginalita({
+                        ordine: (
                       <TableCell className="min-w-[155px]">
                         <div className="flex items-center gap-1 font-medium text-primary">
                           <button type="button" className="text-left hover:underline focus-visible:underline" aria-label={t("Dettaglio margine {commessa}", { commessa: String(row.order_code ?? row.description ?? "") })} onClick={(event) => { event.stopPropagation(); setDrillRow(row); }}>{row.order_code ? `#${row.order_code}` : "–"}</button>
@@ -1340,7 +1362,11 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         </div>
                         <p title={row.description} className="max-w-[160px] truncate text-[11px] text-muted-foreground">{row.description}</p>
                       </TableCell>
+                        ),
+                        cliente: (
                       <TableCell><span title={row.cliente_nome || undefined} className="block max-w-[115px] truncate text-slate-600">{row.cliente_nome || "–"}</span></TableCell>
+                        ),
+                        stato: (
                       <TableCell>
                         <div title={[decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="space-y-1 [&_.inline-flex]:text-[10px]">
                           {reliable
@@ -1350,20 +1376,30 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                           {reliable && notaAvanzamento(avanzamentoPerCommessa.get(row.id)) && <p className="max-w-[150px] truncate text-[10px] text-muted-foreground" title={notaAvanzamento(avanzamentoPerCommessa.get(row.id)) ?? undefined}>{notaAvanzamento(avanzamentoPerCommessa.get(row.id))}</p>}
                         </div>
                       </TableCell>
+                        ),
+                        ricavi: (
                       <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatCurrency(preventivoTotale)}</TableCell>
+                        ),
+                        costi: (
                       <TableCell className="whitespace-nowrap text-right tabular-nums">{formatCurrency(consuntivo)}</TableCell>
+                        ),
+                        margine: (
                       <TableCell className={cn("border-l border-sky-100 bg-sky-50/50 text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(marginePerc))}>
                         {reliable ? formatCurrency(margine) : "—"}
                         {reliable && quotaMezzi(row.id) > 0 && (
                           <div className="whitespace-nowrap text-xs font-normal text-muted-foreground">{t("con i mezzi {importo}", { importo: formatCurrency(margine - quotaMezzi(row.id)) })}</div>
                         )}
                       </TableCell>
+                        ),
+                        marginePerc: (
                       <TableCell className="bg-sky-50/50 text-center">
                         {reliable ? <div className="flex flex-col items-center gap-1">
                           <MargineBadge perc={marginePerc} />
 
                         </div> : <span className="text-muted-foreground">—</span>}
                       </TableCell>
+                        ),
+                        struttura: (
                       <TableCell className="border-l border-amber-100 bg-amber-50/40 text-right text-[11px] tabular-nums text-muted-foreground">
                         {adjusted.source === "none" ? (
                           <span title={t("Mancano le date della commessa o i costi di struttura")}>—</span>
@@ -1380,11 +1416,14 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                           </>
                         )}
                       </TableCell>
+                        ),
+                        dopoStruttura: (
                       <TableCell className={cn("bg-amber-50/40 text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(margineNetto))}>
                         {reliable && adjusted.source !== "none" ? <>{formatCurrency(margineNettoAbs)}
                         <span className="mt-0.5 block text-[11px] font-medium">{margineNetto.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%</span></> : "—"}
                       </TableCell>
-                      {showCostColumns && <>
+                        ),
+                        materiali: (
                       <TableCell className="text-right text-sm text-muted-foreground">
                         {costoAcquisti + costoMagazzino > 0 ? (
                           <span title={t("{acquisti} ODA · {scorta} scorta", { acquisti: formatCurrency(costoAcquisti), scorta: formatCurrency(costoMagazzino) })}>
@@ -1392,6 +1431,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                           </span>
                         ) : "–"}
                       </TableCell>
+                        ),
+                        errori: (
                       <TableCell className="text-right text-sm">
                         {costoErrori > 0 ? (
                           <span className="text-red-600">{formatCurrency(costoErrori)}</span>
@@ -1399,7 +1440,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                           <span className="text-muted-foreground">–</span>
                         )}
                       </TableCell>
-                      </>}
+                        ),
+                      })}
                     </TableRow>
                   );
                 })}

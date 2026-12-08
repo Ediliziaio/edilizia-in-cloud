@@ -33,6 +33,8 @@ interface Props {
   gestisci: boolean;
   telefono: boolean;
   linkCantiere?: string;
+  /** La scheda con cui si apre (di serie «vendita»; dagli incassi «pagamenti»). */
+  schedaIniziale?: string;
   onChiudi: () => void;
   onDividi: (orderId: string) => void;
 }
@@ -53,10 +55,10 @@ export function UnitaDialog({ unita, onChiudi, ...props }: Props) {
   </Dialog>;
 }
 
-function Contenuto({ generaleId, operazione, u, elenco, conti, gestisci, telefono, linkCantiere, onDividi }: Omit<Props, "unita" | "onChiudi"> & { u: UnitaGenerale }) {
+function Contenuto({ generaleId, operazione, u, elenco, conti, gestisci, telefono, linkCantiere, onDividi, schedaIniziale = "vendita" }: Omit<Props, "unita" | "onChiudi"> & { u: UnitaGenerale }) {
   const t = useT();
   const corpo = useRef<HTMLDivElement>(null);
-  const [scheda, setScheda] = useState("vendita");
+  const [scheda, setScheda] = useState(schedaIniziale);
   const cambiaScheda = (id: string) => {
     setScheda(id);
     if (corpo.current) corpo.current.scrollTop = 0;

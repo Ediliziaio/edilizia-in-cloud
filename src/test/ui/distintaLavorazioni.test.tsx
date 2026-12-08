@@ -6,6 +6,7 @@ import { setupRadixMenus, scegliNelMenu } from "@/test/helpers/radixMenus";
 setupRadixMenus();
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: [] as unknown[], isLoading: false, isError: false }) }));
 
 const fasi = [{ id: "f1", name: "Murature", percentuale: 64, status: "in_corso" }, { id: "f2", name: "Impianti", percentuale: 0, status: "da_iniziare" }];
@@ -54,6 +55,23 @@ describe("Tabella delle lavorazioni", () => {
     expect(screen.getAllByText("900,00 €").length).toBeGreaterThan(0);
     expect(screen.getAllByText("400,00 €").length).toBeGreaterThan(0);
     expect(screen.getAllByText("77,00 €").length).toBeGreaterThan(0);
+  });
+  it("margine di ogni fase in colonna; il consuntivo si accende da «Colonne»", () => {
+    localStorage.clear();
+    mostra();
+    const testata = () => within(screen.getByText("Voce").parentElement!);
+    expect(testata().queryByText("Consuntivo")).toBeNull();
+    // Murature: aperta, 900 venduti su 400 previsti → margine sul previsto.
+    expect(testata().getByText("Margine")).toBeInTheDocument();
+    expect(screen.getByText("55,6%")).toBeInTheDocument();
+    // Impianti: venduto senza nessun costo, fase aperta → nessun margine apparente del 100%.
+    expect(screen.queryByText("100%")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Colonne" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Consuntivo" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Margine" }));
+    expect(testata().getByText("Consuntivo")).toBeInTheDocument();
+    expect(testata().queryByText("Margine")).toBeNull();
+    expect(screen.queryByText("55,6%")).toBeNull();
   });
   it("una fase senza nessuno invita ad assegnare, e si assegna dalla riga", () => {
     mostra();

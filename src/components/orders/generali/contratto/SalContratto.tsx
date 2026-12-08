@@ -26,6 +26,8 @@ import type { CommessaLettera } from "@/lib/orders/generali/letteraTrasmissione"
 import { ProssimoPasso } from "./campi";
 import { dataIt, euro, numeroIt, percentoIt } from "./formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 export function SalContratto({ generaleId, dati, figlie, puoModificare, apriContratto, commessa }: {
   generaleId: string; dati: DatiContratto; figlie: FigliaGenerale[]; puoModificare: boolean; apriContratto: () => void;
@@ -103,6 +105,15 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
   const annulla = useAnnullaSal(generaleId);
   const registra = useRegistraRitenuta(generaleId);
   const [aperto, setAperto] = useState(apertoDiPartenza);
+  type VoceSal = Sal["voci"][number];
+  const daChi = (v: VoceSal) => { const f = v.figliaId ? perFiglia.get(v.figliaId) : undefined; return f ? f.codice ?? f.nome : v.tipo === "sicurezza" ? t("Contratto") : null; };
+  const tab = useTabellaAScelta<VoceSal>("contratto_voci_sal", [
+    { chiave: "voce", titolo: t("Voce"), prima: true, classe: "px-4", valore: (v) => v.descrizione },
+    { chiave: "da", titolo: t("Da"), valore: daChi },
+    { chiave: "contrattuale", titolo: t("Contrattuale"), destra: true, valore: (v) => v.importoContrattuale },
+    { chiave: "avanzamento", titolo: t("Avanzamento"), destra: true, valore: (v) => (v.tipo === "misure" && v.quantita !== null ? v.quantita : v.percentuale) },
+    { chiave: "importo", titolo: t("Importo"), destra: true, classe: "px-4", valore: (v) => v.importo },
+  ]);
   const [documento, setDocumento] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   // Ognuno il suo (08/12/2026): prima un «in corso» unico spegneva tutti e due i pulsanti mentre la
@@ -235,34 +246,29 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
 
       {aperto && s.voci.length > 0 && (
         <div className="overflow-x-auto border-t">
+          <div className="flex justify-end px-4 py-1.5"><SceltaColonne colonne={tab.scelta} compatto /></div>
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="px-4 py-2 font-medium">{t("Voce")}</th>
-                <th className="px-2 py-2 font-medium">{t("Da")}</th>
-                <th className="px-2 py-2 text-right font-medium">{t("Contrattuale")}</th>
-                <th className="px-2 py-2 text-right font-medium">{t("Avanzamento")}</th>
-                <th className="px-4 py-2 text-right font-medium">{t("Importo")}</th>
-              </tr>
+              <tr className="border-b text-left text-xs text-muted-foreground">{tab.teste("px-2 py-2 font-medium")}</tr>
             </thead>
             <tbody className="divide-y">
-              {s.voci.map((v) => {
+              {tab.ordina(s.voci).map((v) => {
                 const f = v.figliaId ? perFiglia.get(v.figliaId) : undefined;
                 return (
-                  <tr key={v.id}>
-                    <td className="max-w-[26rem] px-4 py-1.5">{v.descrizione}</td>
-                    <td className="px-2 py-1.5 text-xs">
+                  <tr key={v.id}>{tab.celle({
+                    voce: <td className="max-w-[26rem] px-4 py-1.5">{v.descrizione}</td>,
+                    da: <td className="px-2 py-1.5 text-xs">
                       {f ? <Link to={`/azienda/ordini/${f.id}`} className="hover:underline">{f.codice ?? f.nome}</Link>
                         : v.tipo === "sicurezza" ? <span className="text-muted-foreground">{t("Contratto")}</span>
                           : v.figliaId ? <span className="text-muted-foreground">{t("Ordine tolto dal contratto")}</span>
                             : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{euro(v.importoContrattuale)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">
+                    </td>,
+                    contrattuale: <td className="px-2 py-1.5 text-right tabular-nums">{euro(v.importoContrattuale)}</td>,
+                    avanzamento: <td className="px-2 py-1.5 text-right tabular-nums">
                       {v.tipo === "misure" && v.quantita !== null ? `${numeroIt(v.quantita, 3)} ${v.unita ?? ""}` : percentoIt(v.percentuale)}
-                    </td>
-                    <td className="px-4 py-1.5 text-right font-medium tabular-nums">{euro(v.importo)}</td>
-                  </tr>
+                    </td>,
+                    importo: <td className="px-4 py-1.5 text-right font-medium tabular-nums">{euro(v.importo)}</td>,
+                  })}</tr>
                 );
               })}
             </tbody>

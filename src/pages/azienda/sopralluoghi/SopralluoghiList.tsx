@@ -12,6 +12,8 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -350,9 +352,22 @@ export default function SopralluoghiList() {
     inOperationalScope(fasePratica(s) === "preventivo", archive.scope),
   );
   const totale = Object.values(contaPerFase(tutti)).reduce((a, b) => a + b, 0);
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026): senza un ordine scelto
+  // resta quello della bacheca.
+  const colonneSop = useTabellaAScelta<(typeof elenco)[number]>("sopralluoghi", [
+    { chiave: "codice", titolo: t("Codice"), prima: true, valore: (s) => s.code },
+    { chiave: "cliente", titolo: t("Cliente"), valore: (s) => s.cliente_nome ?? null },
+    { chiave: "fase", titolo: t("Fase"), valore: (s) => FASI.findIndex((f) => f.fase === fasePratica(s)) },
+    { chiave: "data", titolo: t("Data e ora"), valore: (s) => s.scheduled_at ?? null },
+    { chiave: "tecnico", titolo: t("Tecnico"), valore: (s) => s.tecnico_nome ?? null },
+    { chiave: "indirizzo", titolo: t("Indirizzo"), valore: (s) => [s.address, s.city].filter(Boolean).join(", ") || null },
+    { chiave: "telefono", titolo: t("Telefono"), valore: (s) => s.cliente_telefono ?? null },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true },
+  ]);
+  const elencoOrdinato = colonneSop.ordina(elenco);
   const pagine = Math.max(1, Math.ceil(elenco.length / 24));
   const paginaAttuale = Math.min(pagina, pagine);
-  const selection = useOperationalDeletion("surveys", elenco.slice((paginaAttuale - 1) * 24, paginaAttuale * 24).map(s => ({
+  const selection = useOperationalDeletion("surveys", elencoOrdinato.slice((paginaAttuale - 1) * 24, paginaAttuale * 24).map(s => ({
     id: s.id, label: s.code, href: `/azienda/sopralluoghi/${s.id}`,
     phase: { id: s.id, label: s.code, href: `/azienda/sopralluoghi/${s.id}`, status: s.status, stage: fasePratica(s) ?? "", scheduled: s.scheduled_at, linked: !!(s.estimate_id || s.order_id) },
     values: { cliente: s.cliente_nome ?? "", indirizzo: s.address ?? "", tecnico: s.tecnico_nome ?? "", data: s.scheduled_at ?? "", stato: FASI.find(f => f.fase === fasePratica(s))?.etichetta ?? s.status },
@@ -634,7 +649,7 @@ export default function SopralluoghiList() {
         <>
           {telefono && (
             <ul aria-label={t("Elenco sopralluoghi")} className="divide-y overflow-hidden rounded-lg border bg-card">
-              {elenco.slice((paginaAttuale - 1) * 24, paginaAttuale * 24).map((s) => {
+              {elencoOrdinato.slice((paginaAttuale - 1) * 24, paginaAttuale * 24).map((s) => {
                 const fase = fasePratica(s)!;
                 const data = quando(s.scheduled_at, adesso, ["completato", "firmato", "preventivo"].includes(fase));
                 return (
@@ -653,28 +668,16 @@ export default function SopralluoghiList() {
           )}
           {!telefono && selection.toolbar}
           {!telefono && selection.confirmation}
+          {!telefono && <div className="flex justify-end"><SceltaColonne colonne={colonneSop.scelta} compatto /></div>}
           {!telefono && <OperationalTable label={t("Elenco sopralluoghi")}>
             <thead>
               <tr>
                 {selection.enabled && <th scope="col">{selection.header}</th>}
-                {[
-                  "Codice",
-                  "Cliente",
-                  "Fase",
-                  "Data e ora",
-                  "Tecnico",
-                  "Indirizzo",
-                  "Telefono",
-                  "Azioni",
-                ].map((label) => (
-                  <th key={label} scope="col">
-                    {t(label)}
-                  </th>
-                ))}
+                {colonneSop.teste()}
               </tr>
             </thead>
             <tbody>
-              {elenco
+              {elencoOrdinato
                 .slice((paginaAttuale - 1) * 24, paginaAttuale * 24)
                 .map((s) => {
                   const fase = fasePratica(s)!;
@@ -690,6 +693,8 @@ export default function SopralluoghiList() {
                   return (
                     <tr key={s.id}>
                       {selection.enabled && <td>{selection.checkbox(s.id, s.code)}</td>}
+                      {colonneSop.celle({
+                        codice: (
                       <td>
                         <Link
                           to={href}
@@ -700,6 +705,8 @@ export default function SopralluoghiList() {
                         </Link>
                         <TipoSopralluogoBadge tipo={s.tipo} soloCommerciale />
                       </td>
+                        ),
+                        cliente: (
                       <td>
                         <Link
                           to={href}
@@ -709,6 +716,8 @@ export default function SopralluoghiList() {
                           {s.cliente_nome || t("Cliente non indicato")}
                         </Link>
                       </td>
+                        ),
+                        fase: (
                       <td>
                         <Badge
                           className={cn(
@@ -719,14 +728,20 @@ export default function SopralluoghiList() {
                           {t(FASI.find((f) => f.fase === fase)?.etichetta ?? "")}
                         </Badge>
                       </td>
+                        ),
+                        data: (
                       <td className="whitespace-nowrap">
                         <span className={cn("text-xs", TONO[data.tono])}>
                           {data.testo}
                         </span>
                       </td>
+                        ),
+                        tecnico: (
                       <td className="whitespace-nowrap text-xs text-slate-500">
                         {s.tecnico_nome || t("Da assegnare")}
                       </td>
+                        ),
+                        indirizzo: (
                       <td>
                         <span
                           className="block min-w-48 max-w-72 truncate text-xs text-slate-500"
@@ -736,6 +751,8 @@ export default function SopralluoghiList() {
                             t("Indirizzo da indicare")}
                         </span>
                       </td>
+                        ),
+                        telefono: (
                       <td className="whitespace-nowrap text-xs">
                         {s.cliente_telefono ? (
                           <a
@@ -748,6 +765,8 @@ export default function SopralluoghiList() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
+                        ),
+                        azioni: (
                       <td>
                         <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                           {canPlan && (
@@ -775,6 +794,8 @@ export default function SopralluoghiList() {
                           </Button>
                         </div>
                       </td>
+                        ),
+                      })}
                     </tr>
                   );
                 })}

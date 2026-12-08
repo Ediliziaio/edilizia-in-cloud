@@ -74,7 +74,10 @@ begin
           -- actual implementations, plus the identity and access of the bridge.
           if versione.implementation <> 'conditional_invoker' or f.prosecdef
              or position('private.commercial_rpc_restricted(' in f.prosrc)=0
-             or position('private.commercial_rls_rpc_'||f.oid||'(' in f.prosrc)=0
+             -- The restricted branch calls the invoker copy, or (20290823151000, functions that
+             -- never reach the sales area) the official body: both copies are checked below.
+             or (position('private.commercial_rls_rpc_'||f.oid||'(' in f.prosrc)=0
+                 and position('private.commercial_raw_rpc_'||f.oid||'(' in f.prosrc)=0)
              or position('public.commercial_guard_rpc_'||f.oid||'(' in f.prosrc)=0 then
             raise exception 'EIC_FINAL_CONTRACT_MISMATCH %.%', requisito.schema_nome, requisito.funzione_nome;
           end if;

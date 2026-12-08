@@ -10,7 +10,7 @@ import { useCompanyBase } from "@/hooks/useCompanyBase";
 import { useStradeGiri } from "@/hooks/useStradeGiri";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
 import {
-  agendaPersone, esitoSera, giro, puntiDelGiro, siSovrappongono, viaggiDelGiro, type Giornata, type Intervento, type PersonaGiorno, type Punto,
+  agendaPersone, esitoSera, finePresunta, giro, puntiDelGiro, siSovrappongono, viaggiDelGiro, type Giornata, type Intervento, type PersonaGiorno, type Punto,
   type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
@@ -29,7 +29,7 @@ function posizione(i: Intervento): { left: number; width: number } | null {
   if (!i.inizio) return null;
   const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
   const da = Math.max(m(i.inizio), DALLE * 60);
-  const a = Math.min(i.fine ? m(i.fine) : m(i.inizio) + 60, ALLE * 60);
+  const a = Math.min(i.fine ? m(i.fine) : finePresunta(i.inizio), ALLE * 60);
   const tot = (ALLE - DALLE) * 60;
   return { left: ((da - DALLE * 60) / tot) * 100, width: Math.max(((a - da) / tot) * 100, 2.5) };
 }
@@ -169,8 +169,10 @@ function Blocco({ i, p, onApri, accavallato, stretto, className, style }: {
   const esito = esitoSera(i, p.consuntivo);
   return (
     <button type="button" onClick={() => onApri(i.id)} style={{ ...style, borderLeftColor: colore }}
-      title={`${i.inizio ? `${i.inizio}${i.fine ? `–${i.fine}` : ""} · ` : ""}${i.titolo}${i.indirizzo ? ` · ${i.indirizzo}` : ""}${esito ? ` · ${TONO_SERA[esito].testo}` : ""}`}
+      title={`${i.inizio ? `${i.inizio}${i.fine ? `–${i.fine}` : " (fine da indicare)"} · ` : ""}${i.titolo}${i.indirizzo ? ` · ${i.indirizzo}` : ""}${esito ? ` · ${TONO_SERA[esito].testo}` : ""}`}
       className={cn("flex min-w-0 items-center gap-1 overflow-hidden rounded-md border-l-[3px] bg-slate-50 px-1.5 py-0.5 text-left text-[10px] text-slate-700 ring-1 ring-slate-200 hover:bg-white hover:ring-slate-300",
+        // Senza ora di fine la barra arriva alla fine presunta, tratteggiata e sfumata.
+        i.inizio && !i.fine && "border-y border-r border-dashed border-y-slate-300 border-r-slate-300 bg-gradient-to-r from-slate-50 to-transparent ring-0",
         accavallato && "ring-2 ring-rose-400", className)}>
       {esito && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONO_SERA[esito].classe)} aria-label={TONO_SERA[esito].testo} />}
       {stretto ? (

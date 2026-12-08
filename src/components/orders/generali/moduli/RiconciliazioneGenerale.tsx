@@ -14,7 +14,12 @@ import {
   riconciliaDdtDiretto,
   riconciliaRiga,
   valoreRigaFattura,
+  type RigaOrdinata,
 } from "@/lib/orders/generali/controlloForniture";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+
+type RigaRiconciliata = { r: RigaOrdinata; c: ReturnType<typeof riconciliaRiga> };
 import { DdtSenzaOrdine } from "./DdtSenzaOrdine";
 import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
@@ -39,6 +44,15 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
   const [costo, setCosto] = useState<string | null>(null);
   const [fatturaAperta, setFatturaAperta] = useState<string | null>(null);
   const companyId = useEffectiveCompanyId();
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const tab = useTabellaAScelta<RigaRiconciliata>("cantiere_righe_ordine", [
+    { chiave: "materiale", titolo: t("Commessa / ordine / materiale"), prima: true, classe: "p-3", valore: (x) => x.r.description },
+    { chiave: "ordinato", titolo: t("Ordinato"), classe: "p-3", valore: (x) => x.c.ordinata },
+    { chiave: "ricevuto", titolo: t("Ricevuto"), classe: "p-3", valore: (x) => x.c.ricevuta },
+    { chiave: "da_ricevere", titolo: t("Da ricevere"), classe: "p-3", valore: (x) => (x.c.ricevutaCompleta ? Math.max(0, x.c.ordinata - x.c.ricevuta) : null) },
+    { chiave: "fatturato", titolo: t("Fatturato netto"), classe: "p-3", valore: (x) => x.c.fatturato },
+    { chiave: "documenti", titolo: t("Documenti e controlli"), classe: "p-3", valore: (x) => x.c.avvisi.length },
+  ]);
   if (q.isError)
     return (
       <p role="alert">
@@ -123,77 +137,79 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
           {t("{n} righe di DDT non sono abbinate a una riga d'ordine. Apri la bolla per completare il collegamento; non sono considerate consegne a valore zero.", { n: nonAbbinate })}
         </p>
       )}
+      {righe.length > 0 && <div className="flex justify-end max-sm:hidden"><SceltaColonne colonne={tab.scelta} /></div>}
       {righe.length > 0 && <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-sm" aria-label={t("Righe d’ordine e consegne")}>
           <thead className="bg-muted text-left">
-            <tr>
-              {[
-                "Commessa / ordine / materiale",
-                "Ordinato",
-                "Ricevuto",
-                "Da ricevere",
-                "Fatturato netto",
-                "Documenti e controlli",
-              ].map((s) => (
-                <th key={s} className="p-3">
-                  {t(s)}
-                </th>
-              ))}
-            </tr>
+<tr>{tab.teste()}</tr>
           </thead>
           <tbody className="divide-y">
-            {visibili.map(({ r, c }) => {
+            {tab.ordina(visibili).map(({ r, c }) => {
               const o = d.ordini.find((o) => o.id === r.purchase_order_id);
               const fase = r.order_item_id ? d.fasiPerMateriale?.[r.order_item_id] : undefined;
               return (
                 <tr key={r.id}>
-                  <td className="p-3">
-                    <span className="block text-xs text-muted-foreground">{nomi.get(o?.order_id ?? "")}</span>
-                    <Link
-                      className="text-primary underline"
-                      to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
-                    >
-                      {o?.oda_number ?? t("Ordine")}
-                    </Link>
-                    <p>{r.description}</p>
-                    {fase && onApriFase && <button type="button" className="mt-1 block text-left text-xs text-primary hover:underline"
-                      onClick={() => onApriFase(fase.order_id, fase.id)}>{fase.name}</button>}
-                  </td>
-                  <td className="p-3 tabular-nums">{c.ordinata}</td>
-                  <td className="p-3 tabular-nums">{c.ricevuta}</td>
-                  <td className="p-3 tabular-nums">{c.ricevutaCompleta ? Math.max(0, c.ordinata - c.ricevuta).toLocaleString(intlCampo()) : t("Da verificare")}</td>
-                  <td className="p-3 tabular-nums">{euro(c.fatturato)}</td>
-                  <td className="space-y-1 p-3">
-                    {c.bolle.map((id) => (
-                      <Link
-                        key={id}
-                        className="mr-2 inline-block text-primary underline"
-                        to={`/azienda/ddt/${id}`}
-                      >
-                        DDT {d.bolle.find((b) => b.id === id)?.numero_ddt}
-                      </Link>
-                    ))}
-                    {c.fatture.map((id) => (
-                      <button
-                        key={id}
-                        className="mr-2 inline-block text-primary underline"
-                        onClick={() => setFatturaAperta(id)}
-                      >
-                        {t("Fattura {numero}", { numero: d.fatture.find((f) => f.id === id)?.numero_fattura ?? "" })}
-                      </button>
-                    ))}
-                    {c.avvisi.map((a) => (
-                      <p key={a} className="text-xs text-amber-800">
-                        {a}
-                      </p>
-                    ))}
-                  </td>
+                  {tab.celle({
+                    materiale: (
+                      <td className="p-3">
+                        <span className="block text-xs text-muted-foreground">{nomi.get(o?.order_id ?? "")}</span>
+                        <Link
+                          className="text-primary underline"
+                          to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
+                        >
+                          {o?.oda_number ?? t("Ordine")}
+                        </Link>
+                        <p>{r.description}</p>
+                        {fase && onApriFase && <button type="button" className="mt-1 block text-left text-xs text-primary hover:underline"
+                          onClick={() => onApriFase(fase.order_id, fase.id)}>{fase.name}</button>}
+                      </td>
+                    ),
+                    ordinato: (
+                      <td className="p-3 tabular-nums">{c.ordinata}</td>
+                    ),
+                    ricevuto: (
+                      <td className="p-3 tabular-nums">{c.ricevuta}</td>
+                    ),
+                    da_ricevere: (
+                      <td className="p-3 tabular-nums">{c.ricevutaCompleta ? Math.max(0, c.ordinata - c.ricevuta).toLocaleString(intlCampo()) : t("Da verificare")}</td>
+                    ),
+                    fatturato: (
+                      <td className="p-3 tabular-nums">{euro(c.fatturato)}</td>
+                    ),
+                    documenti: (
+                      <td className="space-y-1 p-3">
+                        {c.bolle.map((id) => (
+                          <Link
+                            key={id}
+                            className="mr-2 inline-block text-primary underline"
+                            to={`/azienda/ddt/${id}`}
+                          >
+                            DDT {d.bolle.find((b) => b.id === id)?.numero_ddt}
+                          </Link>
+                        ))}
+                        {c.fatture.map((id) => (
+                          <button
+                            key={id}
+                            className="mr-2 inline-block text-primary underline"
+                            onClick={() => setFatturaAperta(id)}
+                          >
+                            {t("Fattura {numero}", { numero: d.fatture.find((f) => f.id === id)?.numero_fattura ?? "" })}
+                          </button>
+                        ))}
+                        {c.avvisi.map((a) => (
+                          <p key={a} className="text-xs text-amber-800">
+                            {a}
+                          </p>
+                        ))}
+                      </td>
+                    ),
+                  })}
                 </tr>
               );
             })}
             {!visibili.length && (
               <tr>
-                <td colSpan={6} className="p-4 text-muted-foreground">
+                <td colSpan={tab.quante} className="p-4 text-muted-foreground">
                   {t("Nessuna anomalia nelle righe d’ordine lette.")}
                 </td>
               </tr>
@@ -207,7 +223,7 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
         soloProblemi={soloProblemi}
         onApriFattura={setFatturaAperta}
       />
-      {d.fattureConOrdine.length > 0 && <details className="rounded-lg border p-4">
+      {d.fattureConOrdine.length > 0 && <details className="generale-freccia-apribile rounded-lg border p-4">
         <summary className="cursor-pointer font-medium">
           {t(d.fattureConOrdine.length === 1 ? "Collega le righe delle fatture agli ordini (1 documento)" : "Collega le righe delle fatture agli ordini ({n} documenti)", { n: d.fattureConOrdine.length })}
         </summary>

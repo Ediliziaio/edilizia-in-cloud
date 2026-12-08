@@ -24,7 +24,7 @@ describe("regia operativa", () => {
   it("una sola lettura dell'agenda, senza il vecchio hook finanziario né il filtro periodo", () => {
     expect(existsSync(resolve(process.cwd(), "src/hooks/useCompanyDashboardData.ts"))).toBe(false);
     expect(existsSync(resolve(process.cwd(), "src/components/dashboard/CompanyDashboardFilters.tsx"))).toBe(false);
-    expect(hook).toContain("leggiAgendaOperativa(companyId!, oggi, fine, signal)");
+    expect(hook).toContain("leggiFonteAgenda(companyId!, oggi, fine,");
   });
 
   it("i ticket aperti sono quelli non risolti, qui e nel Cruscotto", () => {

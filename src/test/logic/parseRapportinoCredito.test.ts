@@ -6,7 +6,7 @@ const sorgente = readFileSync("supabase/functions/parse-rapportino-ai/index.ts",
 const corpo = sorgente.slice(sorgente.indexOf("await requireCompanyAccess("));
 
 describe("Compila parlando: il credito prima dell'audio", () => {
-  it("controlla carta e saldo dopo l'azienda e prima di tutto il resto", () => {
+  it("controlla carta e saldo prima di prendere in carico e chiamare il provider", () => {
     const carta = corpo.indexOf("gateAiPayment(");
     const saldo = corpo.indexOf("precheckCreditoAudio(");
     const risposta = corpo.indexOf("creditDecisionResponse(credito");
@@ -14,6 +14,8 @@ describe("Compila parlando: il credito prima dell'audio", () => {
     expect(carta).toBeGreaterThan(-1);
     expect(saldo).toBeGreaterThan(carta);
     expect(risposta).toBeGreaterThan(saldo);
-    expect(lettura).toBeGreaterThan(risposta);
+    expect(lettura).toBeGreaterThan(-1);
+    expect(corpo.indexOf('rpc("campo_voce_avvia"')).toBeGreaterThan(risposta);
+    expect(corpo.indexOf("trascrizione = await transcribeAudio(")).toBeGreaterThan(risposta);
   });
 });

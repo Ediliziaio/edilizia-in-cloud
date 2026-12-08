@@ -18,7 +18,7 @@ vi.mock('@/hooks/useProgrammazioneGiornata',()=>({
     cambia:vi.fn(),annulla:vi.fn(),rifai:vi.fn(),puoAnnullare:false,puoRifare:false,ricarica:vi.fn(),ricominciaDallaProposta:vi.fn(),pubblica:vi.fn(),leggiGiorno:vi.fn(),
     verificaAltriGiorni:state.verifica,salvaAltriGiorni:state.salva,
   }),
-  useGiornatePreparate:(_c:string,date:string[]):ReturnType<typeof useGiornatePreparate>=>date.map((giorno):ReturnType<typeof useGiornatePreparate>[number]=>({giorno,giornata:{giorno,interventi:[]},caricamento:false,errore:null,versione:1})),
+  useProposteGiorni:()=>({data:{}}),useGiornatePreparate:(_c:string,date:string[]):ReturnType<typeof useGiornatePreparate>=>date.map((giorno):ReturnType<typeof useGiornatePreparate>[number]=>({giorno,giornata:{giorno,interventi:[]},caricamento:false,errore:null,versione:1})),
   useCercaCommesse:():Pick<ReturnType<typeof useCercaCommesse>,'data'|'isFetching'|'error'>=>({data:[],isFetching:false,error:null}),useFasiCommesse:():Pick<ReturnType<typeof useFasiCommesse>,'data'|'error'>=>({data:[],error:null}),useFasiAssistenze:():Pick<ReturnType<typeof useFasiAssistenze>,'data'|'isError'|'refetch'>=>({data:[],isError:false,refetch:vi.fn()}),
   useMeteoPunti:()=>new Map(),usePuntiCommesse:()=>({data:new Map()}),leggiBozza:():Giornata|null=>null,chiaveMeteo:()=>'',conflittoDiVersione:()=>false,
 }));
@@ -37,7 +37,6 @@ function PeriodoFinto(p:PeriodoProps){
     <button onClick={()=>p.onApriGiorno('2026-12-14')}>Apri giorno dal periodo</button></section>;
 }
 vi.mock('@/components/programmazione/ProgrammazionePeriodo',()=>({default:(p:PeriodoProps)=><PeriodoFinto {...p}/>}));
-vi.mock('@/components/programmazione/VistaSettimana',()=>({default:(p:PeriodoProps)=><section aria-label="Settimana montata"><button onClick={()=>p.onVerificaGiorni([{giorno:p.giorno,interventi:[]}])}>Verifica settimana</button><button onClick={()=>p.onSalvaGiorni([{giorno:p.giorno,interventi:[]}])}>Salva settimana</button></section>}));
 interface RiepilogoProps {companyId:string;dal:string;al:string;filtroAnomalia?:string;onApriGiorno:(giorno:string)=>void;onApriCantiere:(id:string)=>void}
 vi.mock('@/components/programmazione/CruscottoProgrammazione',()=>({default:(p:RiepilogoProps)=><section aria-label="Riepilogo montato"><output data-testid="riepilogo-date">{`${p.dal} / ${p.al}`}</output><output data-testid="riepilogo-filtro">{p.filtroAnomalia}</output><span>Azienda riepilogo: {p.companyId}</span><button onClick={()=>p.onApriGiorno('2026-12-14')}>Apri giorno dal riepilogo</button><button onClick={()=>p.onApriCantiere('cantiere-demo')}>Apri cantiere dal riepilogo</button></section>}));
 interface CantieriProps {onComandoPeriodo:(c:Omit<ComandoPeriodo,'id'>)=>void;onFiltroAnomalia:(tipo:string)=>void}
@@ -58,16 +57,21 @@ let client:QueryClient;
 function Indirizzo(){const l=useLocation();return <output data-testid="indirizzo">{`${l.pathname}${l.search}`}</output>;}
 function Shell({url}:{url:string}){return <QueryClientProvider client={client}><MemoryRouter initialEntries={[url]}><ProgrammazioneGiornata/><Indirizzo/></MemoryRouter></QueryClientProvider>;}
 function app(giorno='2026-12-02',vista='tutti_cantieri'){return render(<Shell url={`/azienda/commesse?tab=programmazione&giorno=${giorno}&vista_programmazione=${vista}`}/>);}
-async function tab(nome:string){fireEvent.click(screen.getByRole('tab',{name:nome}));await waitFor(()=>expect(screen.getByRole('tab',{name:nome})).toHaveAttribute('aria-selected','true'));}
+async function tab(nome:string){
+ if(['Periodo','Riepilogo'].includes(nome)){
+  fireEvent.keyDown(screen.getByRole('button',{name:'Altre viste'}),{key:'Enter'});
+  fireEvent.click(await screen.findByRole('menuitem',{name:nome}));
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Altre viste'})).toHaveTextContent(nome));
+ }else{fireEvent.click(screen.getByRole('tab',{name:nome}));await waitFor(()=>expect(screen.getByRole('tab',{name:nome})).toHaveAttribute('aria-selected','true'));}
+}
 beforeEach(()=>{localStorage.clear();sessionStorage.clear();state.company='azienda-a';state.verifica.mockReset();state.salva.mockReset();state.rpc.mockReset();state.verifica.mockResolvedValue({versioni:{},problemi:[]});state.salva.mockResolvedValue({versioni:{}});client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0},mutations:{retry:false}}});});
 afterEach(()=>{cleanup();client.clear();});
 
 describe('Navigazione reale del contenitore Programmazione',()=>{
- it('Periodo e Settimana ricevono le funzioni native di verifica e salvataggio; impostazioni visibili',async()=>{
+ it('Periodo riceve le funzioni native di verifica e salvataggio; impostazioni visibili',async()=>{
   app();await screen.findByRole('button',{name:'Impostazioni della programmazione'});await tab('Periodo');await screen.findByRole('region',{name:'Periodo montato'});
   fireEvent.click(screen.getByRole('button',{name:'Verifica periodo'}));fireEvent.click(screen.getByRole('button',{name:'Salva periodo'}));
   expect(state.verifica).toHaveBeenLastCalledWith([{giorno:'2026-12-02',interventi:[]}]);expect(state.salva).toHaveBeenLastCalledWith([{giorno:'2026-12-02',interventi:[]}]);
-  await tab('Settimana');await screen.findByRole('region',{name:'Settimana montata'});fireEvent.click(screen.getByRole('button',{name:'Verifica settimana'}));fireEvent.click(screen.getByRole('button',{name:'Salva settimana'}));expect(state.verifica).toHaveBeenCalledTimes(2);expect(state.salva).toHaveBeenCalledTimes(2);
   expect(state.rpc).not.toHaveBeenCalled();
  });
  it('il comando di Tutti i cantieri apre Periodo conservando parametri e aggiungendo identificativo univoco',async()=>{
@@ -75,7 +79,7 @@ describe('Navigazione reale del contenitore Programmazione',()=>{
   const comando=JSON.parse(screen.getByTestId('comando-periodo').textContent!);expect(comando).toMatchObject({azione:'ripeti',personaId:'persona-demo',dal:'2026-12-07',al:'2026-12-18',giorniSettimana:[1,3,5],id:expect.any(String)});expect(comando.id).toMatch(/^[a-f0-9-]{36}$/);expect(screen.getByTestId('indirizzo')).toHaveTextContent('vista_programmazione=periodo');
  });
  it.each([['Verifica materiali dal catalogo','materiali'],['Verifica rapportini dal catalogo','rapportino_atteso']])('il comando %s apre Riepilogo con filtro canonico %s',async(bottone,filtro)=>{
-  app();fireEvent.click(await screen.findByRole('button',{name:bottone}));await screen.findByRole('region',{name:'Riepilogo montato'});expect(screen.getByTestId('riepilogo-filtro')).toHaveTextContent(filtro);expect(screen.getByRole('tab',{name:'Riepilogo'})).toHaveAttribute('aria-selected','true');
+  app();fireEvent.click(await screen.findByRole('button',{name:bottone}));await screen.findByRole('region',{name:'Riepilogo montato'});expect(screen.getByTestId('riepilogo-filtro')).toHaveTextContent(filtro);expect(screen.getByRole('button',{name:'Altre viste'})).toHaveTextContent('Riepilogo');
  });
  it.each([
   ['2026-03-29','2026-03-23 / 2026-03-29','2026-03-01 / 2026-03-31'],
@@ -90,6 +94,32 @@ describe('Navigazione reale del contenitore Programmazione',()=>{
   state.company='azienda-b';el.rerender(<Shell url="/azienda/commesse"/>);await screen.findByText('Azienda periodo: azienda-b');expect(screen.getByRole('textbox',{name:'Bozza nel periodo'})).toHaveValue('');await waitFor(()=>expect(screen.getByTestId('comando-periodo')).toHaveTextContent('null'));expect(state.salva).not.toHaveBeenCalled();
  });
  it('l’apertura di giorno e cantiere dal riepilogo usa le navigazioni del gestionale',async()=>{
-  app('2026-12-02','riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri giorno dal riepilogo'}));await waitFor(()=>expect(screen.getByRole('tab',{name:'Giornata'})).toHaveAttribute('aria-selected','true'));expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-14');await tab('Riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri cantiere dal riepilogo'}));expect(screen.getByTestId('indirizzo')).toHaveTextContent('/azienda/commesse/cantiere-demo');
+  app('2026-12-02','riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri giorno dal riepilogo'}));await waitFor(()=>expect(screen.getByRole('tab',{name:'Pianifica'})).toHaveAttribute('aria-selected','true'));expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-14');await tab('Riepilogo');fireEvent.click(await screen.findByRole('button',{name:'Apri cantiere dal riepilogo'}));expect(screen.getByTestId('indirizzo')).toHaveTextContent('/azienda/commesse/cantiere-demo');
  });
+});
+
+
+it('mantiene tre viste principali e la stessa testata negli incarichi continuativi', async()=>{
+ app(); await screen.findByRole('region',{name:'Tutti i cantieri montato'});
+ expect(screen.getByRole('heading',{level:1,name:'Programmazione'})).toBeVisible();
+ expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['Pianifica','Mappa']);
+ expect(screen.getByRole('button',{name:'Cantieri e incarichi'})).toHaveAttribute('aria-pressed','true');
+ expect(screen.getByText('Giorno da preparare:')).toBeVisible();
+ expect(screen.queryByText('È sera e domani non è ancora preparato.')).toBeNull();
+ expect(screen.queryByRole('button',{name:'Prepara domani'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Pubblica'})).toBeNull();
+ await tab('Pianifica');
+ expect(screen.getByRole('heading',{level:1,name:'Programmazione'})).toBeVisible();
+ expect(screen.getByTestId('indirizzo')).toHaveTextContent('vista_programmazione=lavagna');
+ expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-02');
+});
+it('la tastiera passa tra le viste principali senza modificare il giorno', async()=>{
+ app('2026-12-02','cantieri');
+ const first=screen.getByRole('tab',{name:'Pianifica'});first.focus();
+ fireEvent.keyDown(first,{key:'End'});
+ await waitFor(()=>expect(screen.getByRole('tab',{name:'Mappa'})).toHaveAttribute('aria-selected','true'));
+ expect(screen.getByRole('tab',{name:'Mappa'})).toHaveFocus();
+ fireEvent.keyDown(screen.getByRole('tab',{name:'Mappa'}),{key:'ArrowRight'});
+ expect(screen.getByRole('tab',{name:'Pianifica'})).toHaveAttribute('aria-selected','true');
+ expect(screen.getByLabelText('Scegli il giorno')).toHaveValue('2026-12-02');
 });

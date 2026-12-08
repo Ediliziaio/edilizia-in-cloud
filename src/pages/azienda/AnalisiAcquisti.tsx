@@ -10,7 +10,9 @@
  */
 
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useId, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { COLORI_GRAFICO, Comparsa, PillolaVariazione, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
@@ -447,6 +449,10 @@ function Intestazione({
   );
 }
 
+function inOrdine(chiavi: string[], celle: Record<string, ReactNode>) {
+  return chiavi.map((k) => <Fragment key={k}>{celle[k]}</Fragment>);
+}
+
 function TabellaFornitori({ righe, compatta = false }: { righe: FornitoreAnalisi[]; compatta?: boolean }) {
   const tr = useT();
   const navigate = useNavigate();
@@ -467,23 +473,39 @@ function TabellaFornitori({ righe, compatta = false }: { righe: FornitoreAnalisi
   }, [righe, cerca, ordine]);
   const visibili = compatta ? ordinate.slice(0, 5) : tutti ? ordinate : ordinate.slice(0, 10);
 
+  // Colonne a scelta (07/12/2026); la vista compatta del riepilogo resta fissa.
+  const colonneFornitori = useColonneTabella("analisi_acquisti_fornitori", [
+    { chiave: "nome", etichetta: tr("Fornitore"), fissa: true, ancorata: "inizio" },
+    { chiave: "ordinato", etichetta: tr("Ordinato") },
+    { chiave: "fatturato", etichetta: tr("Fatturato") },
+    { chiave: "nonFatturato", etichetta: tr("Ordinato non fatturato") },
+    { chiave: "scaduto", etichetta: tr("Scaduto") },
+    { chiave: "ultimo", etichetta: tr("Ultimo acquisto") },
+  ]);
+  const chiavi = compatta ? ["nome", "ordinato", "fatturato", "scaduto"] : colonneFornitori.colonne.map((c) => c.chiave);
+
   const intestazione = { compatta, ordine, onOrdina: (col: Colonna) => setOrdine((o) => ({ col, giu: o.col === col ? !o.giu : col !== "nome" })) };
 
   return (
     <>
       {!compatta && (
-        <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca fornitore o partita IVA")} className="mb-3 h-9 sm:max-w-xs" />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca fornitore o partita IVA")} className="h-9 sm:max-w-xs" />
+          <SceltaColonne colonne={colonneFornitori} compatto />
+        </div>
       )}
       <Scorre>
         <Table className="min-w-[640px] [&_td]:px-3 [&_th]:px-3">
           <TableHeader>
             <TableRow>
-              <Intestazione {...intestazione} col="nome" destra={false}>{tr("Fornitore")}</Intestazione>
-              <Intestazione {...intestazione} col="ordinato">{tr("Ordinato")}</Intestazione>
-              <Intestazione {...intestazione} col="fatturato">{tr("Fatturato")}</Intestazione>
-              {!compatta && <Intestazione {...intestazione} col="ordinatoNonFatturato">{tr("Ordinato non fatturato")}</Intestazione>}
-              <Intestazione {...intestazione} col="scaduto">{tr("Scaduto")}</Intestazione>
-              {!compatta && <Intestazione {...intestazione} col="ultimoAcquisto">{tr("Ultimo acquisto")}</Intestazione>}
+              {inOrdine(chiavi, {
+                nome: <Intestazione {...intestazione} col="nome" destra={false}>{tr("Fornitore")}</Intestazione>,
+                ordinato: <Intestazione {...intestazione} col="ordinato">{tr("Ordinato")}</Intestazione>,
+                fatturato: <Intestazione {...intestazione} col="fatturato">{tr("Fatturato")}</Intestazione>,
+                nonFatturato: <Intestazione {...intestazione} col="ordinatoNonFatturato">{tr("Ordinato non fatturato")}</Intestazione>,
+                scaduto: <Intestazione {...intestazione} col="scaduto">{tr("Scaduto")}</Intestazione>,
+                ultimo: <Intestazione {...intestazione} col="ultimoAcquisto">{tr("Ultimo acquisto")}</Intestazione>,
+              })}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -496,19 +518,21 @@ function TabellaFornitori({ righe, compatta = false }: { righe: FornitoreAnalisi
                   onClick={link ? () => navigate(link) : undefined}
                   title={link ? tr("Apri la scheda del fornitore: ordini, scadenze e pagamenti") : undefined}
                 >
-                  <TableCell className="max-w-[260px]">
+                  {inOrdine(chiavi, {
+                  nome: <TableCell className="max-w-[260px]">
                     <span className="block truncate font-medium">{r.nome}</span>
                     {!compatta && (
                       <span className="block truncate text-[11px] text-muted-foreground">
                         {r.supplierId ? r.categoria ?? tr("{numeroOrdini} ordini · {numeroFatture} fatture", { numeroOrdini: String(r.numeroOrdini ?? ""), numeroFatture: String(r.numeroFatture ?? "") }) : tr("Non in anagrafica fornitori")}
                       </span>
                     )}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{r.ordinato ? formatCurrency(r.ordinato) : "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.fatturato ? formatCurrency(r.fatturato) : "—"}</TableCell>
-                  {!compatta && <TableCell className="text-right tabular-nums">{r.ordinatoNonFatturato > 0.5 ? formatCurrency(r.ordinatoNonFatturato) : "—"}</TableCell>}
-                  <TableCell className={cn("text-right tabular-nums", r.scaduto > 0 && "font-medium text-red-600")}>{r.scaduto > 0 ? formatCurrency(r.scaduto) : "—"}</TableCell>
-                  {!compatta && <TableCell className="text-right text-xs text-muted-foreground">{r.ultimoAcquisto ? formatDateIt(r.ultimoAcquisto) : "—"}</TableCell>}
+                  </TableCell>,
+                  ordinato: <TableCell className="text-right tabular-nums">{r.ordinato ? formatCurrency(r.ordinato) : "—"}</TableCell>,
+                  fatturato: <TableCell className="text-right tabular-nums">{r.fatturato ? formatCurrency(r.fatturato) : "—"}</TableCell>,
+                  nonFatturato: <TableCell className="text-right tabular-nums">{r.ordinatoNonFatturato > 0.5 ? formatCurrency(r.ordinatoNonFatturato) : "—"}</TableCell>,
+                  scaduto: <TableCell className={cn("text-right tabular-nums", r.scaduto > 0 && "font-medium text-red-600")}>{r.scaduto > 0 ? formatCurrency(r.scaduto) : "—"}</TableCell>,
+                  ultimo: <TableCell className="text-right text-xs text-muted-foreground">{r.ultimoAcquisto ? formatDateIt(r.ultimoAcquisto) : "—"}</TableCell>,
+                  })}
                 </TableRow>
               );
             })}

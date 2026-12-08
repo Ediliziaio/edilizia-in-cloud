@@ -20,7 +20,9 @@
  * Il documento deve esistere (il movimento si appoggia al suo id): su un rendiconto nuovo la
  * sezione chiede di salvarlo prima, invece di far scrivere numeri che andrebbero perduti.
  */
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Loader2, Save, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -36,6 +38,11 @@ import {
   type LavorazioneDelGiorno, type OrigineAvanzamento,
 } from "@/lib/rendiconti/avanzamentoDelGiorno";
 import "./fasi-griglia.css";
+
+const CLASSE_COLONNA: Record<string, string> = {
+  nome: "sal-col-name", oggi: "sal-col-quantity", qta: "sal-col-quantity", pct: "sal-col-progress",
+  residuo: "sal-col-quantity", contrattuale: "sal-col-money", eseguito: "sal-col-money",
+};
 
 const quantita = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
@@ -194,24 +201,37 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
     );
   };
 
+  // Colonne a scelta (07/12/2026): nome e campo di oggi restano sempre, le altre si spengono.
+  const colonne = useColonneTabella("avanzamento_del_giorno", [
+    { chiave: "nome", etichetta: t("Fase / lavorazione"), fissa: true, ancorata: "inizio" },
+    { chiave: "oggi", etichetta: t("Oggi"), fissa: true, ancorata: "inizio" },
+    { chiave: "qta", etichetta: t("Quantità a oggi") },
+    { chiave: "pct", etichetta: t("% a oggi") },
+    { chiave: "residuo", etichetta: t("Residuo") },
+    { chiave: "contrattuale", etichetta: t("Contrattuale €") },
+    { chiave: "eseguito", etichetta: t("Eseguito €") },
+  ]);
+  const chiavi = colonne.colonne.map((c) => c.chiave);
+  const inOrdine = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k] ?? <td />}</Fragment>);
+
   /** Le cinque celle di destra: quantità a oggi, percentuale, residuo, contrattuale, eseguito. */
   const celle = (l: LavorazioneDelGiorno) => {
     const dopo = anteprimaAOggi(l, valore(l));
     const residuo = residuoAOggi(l, valore(l));
     const contrattuale = soldiDi(l);
-    return (
-      <>
+    return {
+      qta: (
         <td>
           {l.modo === "quantita"
             ? <>{quantita(dopo.quantita)} <span className="text-muted-foreground">{l.unita ?? ""}</span></>
             : <span className="text-muted-foreground">{t("A percentuale")}</span>}
         </td>
-        <td>{dopo.percentuale}%<Barra percentuale={dopo.percentuale} /></td>
-        <td>{residuo == null ? "—" : <>{quantita(residuo)} <span className="text-muted-foreground">{l.unita ?? ""}</span></>}</td>
-        <td className="sal-money-cell sal-contract-cell">{soldi(contrattuale)}</td>
-        <td className="sal-money-cell font-semibold text-primary">{soldi(eseguitoAllaPercentuale(contrattuale, percentualeEsatta(l, valore(l))))}</td>
-      </>
-    );
+      ),
+      pct: <td>{dopo.percentuale}%<Barra percentuale={dopo.percentuale} /></td>,
+      residuo: <td>{residuo == null ? "—" : <>{quantita(residuo)} <span className="text-muted-foreground">{l.unita ?? ""}</span></>}</td>,
+      contrattuale: <td className="sal-money-cell sal-contract-cell">{soldi(contrattuale)}</td>,
+      eseguito: <td className="sal-money-cell font-semibold text-primary">{soldi(eseguitoAllaPercentuale(contrattuale, percentualeEsatta(l, valore(l))))}</td>,
+    };
   };
 
   if (lavorazioni.isLoading) {
@@ -274,24 +294,25 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
               </Button>
             )}
           </div>
+          <div className="flex justify-end"><SceltaColonne colonne={colonne} compatto /></div>
           {cerca.trim() && <p className="text-xs text-muted-foreground">{t("{visibili} di {totale} lavorazioni", { visibili: visibili.length, totale: righe.length })}</p>}
           <div className="sal-phase-table-scroll" role="region" aria-label={t("Lavorazioni del giorno, tabella scorribile")} tabIndex={0}>
             <table className="sal-phase-table" data-giorno="true">
               <caption className="sr-only">{t("Quanto si è fatto oggi di ogni lavorazione, e quanto risulta fatto a oggi")}</caption>
               <colgroup>
-                <col className="sal-col-name" /><col className="sal-col-quantity" /><col className="sal-col-quantity" />
-                <col className="sal-col-progress" /><col className="sal-col-quantity" />
-                <col className="sal-col-money" /><col className="sal-col-money" />
+                {chiavi.map((k) => <col key={k} className={CLASSE_COLONNA[k]} />)}
               </colgroup>
               <thead>
                 <tr>
-                  <th>{t("Fase / lavorazione")}</th>
-                  <th>{t("Oggi")}</th>
-                  <th>{t("Quantità a oggi")}</th>
-                  <th>{t("% a oggi")}</th>
-                  <th>{t("Residuo")}</th>
-                  <th className="text-right">{t("Contrattuale €")}</th>
-                  <th className="text-right">{t("Eseguito €")}</th>
+                  {inOrdine({
+                    nome: <th>{t("Fase / lavorazione")}</th>,
+                    oggi: <th>{t("Oggi")}</th>,
+                    qta: <th>{t("Quantità a oggi")}</th>,
+                    pct: <th>{t("% a oggi")}</th>,
+                    residuo: <th>{t("Residuo")}</th>,
+                    contrattuale: <th className="text-right">{t("Contrattuale €")}</th>,
+                    eseguito: <th className="text-right">{t("Eseguito €")}</th>,
+                  })}
                 </tr>
               </thead>
               <tbody>
@@ -304,16 +325,18 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
                   if (laFaseStessa) {
                     return (
                       <tr key={faseId} className="sal-phase-main sal-riga-fase-libera">
-                        <td>
+                        {inOrdine({
+                        ...celle(laFaseStessa),
+                        nome: <td>
                           <span className="font-semibold">{nome}</span>
                           <small className="sal-cell-helper text-muted-foreground">
                             {laFaseStessa.voci_disponibili > 0
                               ? t("Senza lavorazioni · {n} voci nel computo: dividila in «Lavorazioni» per misurarla a quantità", { n: laFaseStessa.voci_disponibili })
                               : t("Senza lavorazioni: si misura a percentuale")}
                           </small>
-                        </td>
-                        <td>{campo(laFaseStessa)}{avvisoAltrove(laFaseStessa)}</td>
-                        {celle(laFaseStessa)}
+                        </td>,
+                        oggi: <td>{campo(laFaseStessa)}{avvisoAltrove(laFaseStessa)}</td>,
+                        })}
                       </tr>
                     );
                   }
@@ -321,7 +344,8 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
                   return (
                     <Fragment key={faseId}>
                       <tr className="sal-phase-main">
-                        <td>
+                        {inOrdine({
+                        nome: <td>
                           <button type="button" aria-expanded={apertaLaFase} className="flex items-center gap-1 text-left font-semibold"
                             onClick={() => setAperte((a) => ({ ...a, [faseId]: !apertaLaFase }))}>
                             {apertaLaFase ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -330,19 +354,19 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
                           <small className="sal-cell-helper ml-5 text-muted-foreground">
                             {lavorazioniDellaFase.length === 1 ? t("1 lavorazione") : t("{n} lavorazioni", { n: lavorazioniDellaFase.length })}
                           </small>
-                        </td>
-                        <td />
-                        <td />
-                        <td>{riepilogo?.pct ?? 0}%<Barra percentuale={riepilogo?.pct ?? 0} /></td>
-                        <td />
-                        <td className="sal-money-cell">{soldi(riepilogo?.contrattuale)}</td>
-                        <td className="sal-money-cell font-semibold text-primary"><span>{soldi(riepilogo?.eseguito)}</span></td>
+                        </td>,
+                        pct: <td>{riepilogo?.pct ?? 0}%<Barra percentuale={riepilogo?.pct ?? 0} /></td>,
+                        contrattuale: <td className="sal-money-cell">{soldi(riepilogo?.contrattuale)}</td>,
+                        eseguito: <td className="sal-money-cell font-semibold text-primary"><span>{soldi(riepilogo?.eseguito)}</span></td>,
+                        })}
                       </tr>
                       {apertaLaFase && lavorazioniDellaFase.map((l) => (
                         <tr key={chiaveLavorazione(l)} className="sal-subphase-row">
-                          <td>{l.lavorazione}{avvisoAltrove(l)}</td>
-                          <td>{campo(l)}</td>
-                          {celle(l)}
+                          {inOrdine({
+                            ...celle(l),
+                            nome: <td>{l.lavorazione}{avvisoAltrove(l)}</td>,
+                            oggi: <td>{campo(l)}</td>,
+                          })}
                         </tr>
                       ))}
                     </Fragment>

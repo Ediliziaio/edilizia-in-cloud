@@ -1,3 +1,4 @@
+import { MaterialCoverageSummary } from "./MaterialCoverageSummary";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Layers, PackageSearch, Search, ShoppingCart, Sparkles } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -26,6 +27,8 @@ import { RipartizioneComputoOperazione } from "./RipartizioneComputoOperazione";
 import { ProposteMaterialiOperazione } from "./ProposteMaterialiOperazione";
 import { RiservaMaterialeOperazione } from "./RiservaMaterialeOperazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const numero = new Intl.NumberFormat("it", { maximumFractionDigits: 4 });
 const quantita = (n: number, riga: ProcurementItem) => `${numero.format(n)} ${unitaMateriale(riga)}`;
@@ -52,6 +55,7 @@ function StatoOrdiniMateriale({ riga }: { riga: RegistroMateriale }) {
       data-tono={riga.acquisto.stato === "consegnato" || riga.acquisto.stato === "installato" ? "verde" : odaAttivo ? "blu" : undefined}>
       {stato}
     </span>
+    <MaterialCoverageSummary coverage={riga.coperturaOperativa} unit={unitaMateriale(riga)} />
     {riga.oda.length === 1 && collegamento(riga.oda[0])}
     {riga.oda.length > 1 && <Popover>
       <PopoverTrigger asChild><Button size="sm" variant="link" className="h-auto px-0 text-xs">{t("{n} ordini collegati", { n: riga.oda.length })}</Button></PopoverTrigger>
@@ -160,6 +164,29 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
   const sceltaValida = destinazione === generale.id || opzioniDestinazione.some(f => f.id === destinazione);
   const puoComprare = !permessi.solaLettura && permessi.canEditOrders && permessi.canViewCosts;
   const puoRiservare = vistaScorte && !permessi.solaLettura && permessi.canEditOrders && permessi.canEditWarehouse;
+  const nomeCommessa = (r: RegistroMateriale) => (r.order_id === generale.id ? t("Generale") : commesse.get(r.order_id) ?? t("Commessa"));
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026): l'ordine vale dentro ogni
+  // gruppo della pagina, i gruppi restano dove sono.
+  const tab = useTabellaAScelta<RegistroMateriale>("cantiere_materiali", [
+    { chiave: "articolo", titolo: t("Articolo"), prima: true, valore: (r) => r.name },
+    { chiave: "acquisto", titolo: t("Acquisto e OdA") },
+    { chiave: "commessa", titolo: t("Commessa"), valore: nomeCommessa },
+    { chiave: "previsti", titolo: t("Previsti"), destra: true, valore: (r) => Number(r.quantity) || 0 },
+    { chiave: "bozza", titolo: t("In bozza"), destra: true, valore: (r) => r.piano.drafted },
+    { chiave: "ordinati", titolo: t("Ordinati"), destra: true, valore: (r) => r.piano.issued },
+    { chiave: "arrivati", titolo: t("Arrivati"), destra: true, valore: (r) => (r.acquisto.unitaDaVerificare ? null : r.piano.received) },
+    ...(quote ? [
+      { chiave: "riservati", titolo: t("Riservati o prelevati"), destra: true, valore: (r: RegistroMateriale) => quote.get(r.id)?.riservata ?? null },
+      { chiave: "libero", titolo: t("Libero suggerito"), destra: true, valore: (r: RegistroMateriale) => quote.get(r.id)?.suggerita ?? null },
+    ] : []),
+    { chiave: "residuo", titolo: quote ? t("Da comprare (stima)") : t("Residuo"), destra: true,
+      valore: (r) => (quote ? quote.get(r.id)?.daComprare ?? null : r.piano.remaining) },
+    ...(edifici.length > 0 ? [{ chiave: "edificio", titolo: t("Edificio"), valore: (r: RegistroMateriale) => edificioDi.get(r.order_id) ?? null }] : []),
+    { chiave: "fase", titolo: t("Fase"), valore: (r) => r.fase?.name ?? null },
+    { chiave: "serve_entro", titolo: t("Serve entro"), valore: (r) => r.data_fabbisogno },
+    { chiave: "fornitore", titolo: t("Fornitore"), valore: (r) => r.fornitore?.name ?? null },
+    { chiave: "verifica", titolo: t("Verifica tecnica") },
+  ]);
 
   return <section aria-label={t("Materiali dell’operazione")} className="min-w-0 overflow-hidden rounded-xl border bg-card">
     <header className="generale-registro-header">
@@ -224,22 +251,15 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
     ) : righe.length === 0 ? (
       <p className="px-3 py-4 text-sm text-muted-foreground">{t("Nessun materiale corrisponde ai filtri.")}</p>
     ) : <div className="overflow-x-auto">
+      <div className="flex justify-end px-2 pt-1 max-sm:hidden"><SceltaColonne colonne={tab.scelta} compatto /></div>
       <table aria-label={t("Elenco materiali dell’operazione")} className="generale-registro-tabella generale-registro-materiali">
-        <thead><tr>
-          <th scope="col">{t("Articolo")}</th><th scope="col">{t("Acquisto e OdA")}</th><th scope="col">{t("Commessa")}</th>
-          <th scope="col" className="text-right">{t("Previsti")}</th><th scope="col" className="text-right">{t("In bozza")}</th>
-          <th scope="col" className="text-right">{t("Ordinati")}</th><th scope="col" className="text-right">{t("Arrivati")}</th>
-          {quote && <><th scope="col" className="text-right">{t("Riservati o prelevati")}</th><th scope="col" className="text-right">{t("Libero suggerito")}</th></>}
-          <th scope="col" className="text-right">{quote ? t("Da comprare (stima)") : t("Residuo")}</th>
-          {edifici.length > 0 && <th scope="col">{t("Edificio")}</th>}
-          <th scope="col">{t("Fase")}</th><th scope="col">{t("Serve entro")}</th><th scope="col">{t("Fornitore")}</th><th scope="col">{t("Verifica tecnica")}</th>
-        </tr></thead>
+        <thead><tr>{tab.teste()}</tr></thead>
         {sezioni.map(sezione => <tbody key={sezione.id}>
-          <tr><th scope="rowgroup" colSpan={12 + Number(edifici.length > 0) + (quote ? 2 : 0)} className="bg-muted/70">
+          <tr><th scope="rowgroup" colSpan={tab.quante} className="bg-muted/70">
             <span className="font-semibold text-foreground">{sezione.nome}</span>
             <span className="ml-2 font-normal tabular-nums">{t("{n} in questa pagina", { n: sezione.articoli.length })}</span>
           </th></tr>
-          {sezione.articoli.map(riga => {
+          {tab.ordina(sezione.articoli).map(riga => {
           const commessa = riga.order_id === generale.id ? t("Generale") : commesse.get(riga.order_id) ?? t("Commessa");
           const preparazione = riga.validazione ? t(ETICHETTA_STATO_FASE[riga.validazione]) : null;
           const avviso = riga.piano.review ?? (riga.verifica?.stato === "da_verificare" ? riga.verifica.motivi.join(" · ") || t("Verifica i dati del materiale") : null);
@@ -250,8 +270,8 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
             && !riga.auto_deducted && (riga.status === "da_ordinare" || riga.status === "ordinato" || !riga.status)
             && riga.fulfillment_status !== "delivered" && !riga.piano.received && !Number(riga.quantity_received)
             && !avviso;
-          return <tr key={riga.id} data-articolo>
-            <td>
+          return <tr key={riga.id} data-articolo>{tab.celle({
+            articolo: <td>
               <button type="button" className="generale-registro-testo text-left font-medium text-primary hover:underline"
                 title={t("Apri materiali · {commessa} · {nome}", { commessa, nome: riga.name })} onClick={() => apri(riga.order_id, riga.name)}>
                 {riga.product_code && <span className="mr-1.5 font-mono text-xs text-muted-foreground">{riga.product_code}</span>}
@@ -262,27 +282,29 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
                 onClick={() => setRiserva({ riga, stockId, suggerita: giacenza?.suggerita ?? 0, commessa })}>
                 {riga.piano.daScorta > 0 ? t("Modifica") : t("Riserva")}
               </Button>}
-            </td>
-            <td><StatoOrdiniMateriale riga={riga} /></td>
-            <td className="font-mono text-xs">{commessa}</td>
-            <td className="text-right tabular-nums">{quantita(Number(riga.quantity) || 0, riga)}</td>
-            <td className="text-right tabular-nums">{quantita(riga.piano.drafted, riga)}</td>
-            <td className="text-right tabular-nums">{quantita(riga.piano.issued, riga)}</td>
-            <td className="text-right tabular-nums">{riga.acquisto.unitaDaVerificare ? "—" : quantita(riga.piano.received, riga)}</td>
-            {quote && <><td className="text-right tabular-nums">
+            </td>,
+            acquisto: <td><StatoOrdiniMateriale riga={riga} /></td>,
+            commessa: <td className="font-mono text-xs">{commessa}</td>,
+            previsti: <td className="text-right tabular-nums">{quantita(Number(riga.quantity) || 0, riga)}</td>,
+            bozza: <td className="text-right tabular-nums">{quantita(riga.piano.drafted, riga)}</td>,
+            ordinati: <td className="text-right tabular-nums">{quantita(riga.piano.issued, riga)}</td>,
+            arrivati: <td className="text-right tabular-nums">{riga.acquisto.unitaDaVerificare ? "—" : quantita(riga.piano.received, riga)}</td>,
+            riservati: <td className="text-right tabular-nums">
                 {giacenza?.riservata ? t("{quantita} riservati", { quantita: quantita(giacenza.riservata, riga) }) : "—"}
                 {!!giacenza?.prelevata && <span className="block text-[11px] text-muted-foreground">{t("{quantita} prelevati", { quantita: quantita(giacenza.prelevata, riga) })}</span>}
-              </td>
-              <td className="text-right tabular-nums">{giacenza?.verifica ? t("Da verificare") : quantita(giacenza?.suggerita ?? 0, riga)}</td></>}
-            <td className="text-right tabular-nums font-medium">{quote
+              </td>,
+            libero: <td className="text-right tabular-nums">{giacenza?.verifica ? t("Da verificare") : quantita(giacenza?.suggerita ?? 0, riga)}</td>,
+            residuo: <td className="text-right tabular-nums font-medium">{quote
               ? giacenza?.daComprare == null ? "—" : quantita(giacenza.daComprare, riga)
-              : avviso || (riga.stock_item_id && !riga.piano.daScorta) ? "—" : quantita(riga.piano.remaining, riga)}</td>
-            {edifici.length > 0 && <td>{edificioDi.get(riga.order_id) ?? "—"}</td>}
-            <td>{riga.fase?.name || t("Senza fase")}</td><td>{dataBreve(riga.data_fabbisogno)}</td>
-            <td><span className="block max-w-36 truncate" title={riga.fornitore?.name ?? undefined}>{riga.fornitore?.name || "—"}</span></td>
-            <td>{(avviso || preparazione || prontoDaOrdinare(riga)) ? <span className="generale-registro-stato"
+              : avviso || (riga.stock_item_id && !riga.piano.daScorta) ? "—" : quantita(riga.piano.remaining, riga)}</td>,
+            edificio: <td>{edificioDi.get(riga.order_id) ?? "—"}</td>,
+            fase: <td>{riga.fase?.name || t("Senza fase")}</td>,
+            serve_entro: <td>{dataBreve(riga.data_fabbisogno)}</td>,
+            fornitore: <td><span className="block max-w-36 truncate" title={riga.fornitore?.name ?? undefined}>{riga.fornitore?.name || "—"}</span></td>,
+            verifica: <td>{(avviso || preparazione || prontoDaOrdinare(riga)) ? <span className="generale-registro-stato"
               data-tono={avviso || !acquistabile(riga.validazione) ? "arancio" : "verde"}
-              title={avviso ?? undefined}>{avviso ? t("Da verificare") : preparazione ?? t("Pronto da ordinare")}</span> : "—"}</td>
+              title={avviso ?? undefined}>{avviso ? t("Da verificare") : preparazione ?? t("Pronto da ordinare")}</span> : "—"}</td>,
+          })}
           </tr>;
         })}</tbody>)}
       </table>

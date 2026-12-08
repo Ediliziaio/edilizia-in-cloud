@@ -107,6 +107,12 @@
   padding: 0 18px 18px;
   flex: 1;
 }
+/* A tutta larghezza (scheda Voci, 07/12/2026): le schede affiancate, non una torre. */
+@media (min-width: 900px) {
+  .generale-plan-priorities[data-largo] > ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .generale-plan-priorities li > button {
   display: flex;
   flex-direction: column;

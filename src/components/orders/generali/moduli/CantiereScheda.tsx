@@ -47,11 +47,12 @@ const SCHEDE = [
   { id: "lavorazioni", nome: "Lavorazioni", icona: ListTree },
   { id: "cronoprogramma", nome: "Cronoprogramma", icona: CalendarRange },
   { id: "materiali", nome: "Materiali", icona: Package },
-  { id: "offerte", nome: "Richieste d’offerta", icona: FileQuestion },
-  { id: "acquisti", nome: "Ordini d’acquisto", icona: PackageCheck },
+  // Nomi corti (07/12/2026): con quelli lunghi l'ultima scheda finiva tagliata.
+  { id: "offerte", nome: "Offerte", icona: FileQuestion },
+  { id: "acquisti", nome: "Ordini", icona: PackageCheck },
   { id: "ddt", nome: "DDT", icona: Truck },
-  { id: "contabilita", nome: "Costi e pagamenti", icona: ReceiptText },
-  { id: "squadre", nome: "Squadre e ditte", icona: Users },
+  { id: "contabilita", nome: "Costi", icona: ReceiptText },
+  { id: "squadre", nome: "Squadre", icona: Users },
 ] as const;
 type Scheda = typeof SCHEDE[number]["id"];
 const SCHEDA_DELLA_SEZIONE: Record<string, Scheda> = {

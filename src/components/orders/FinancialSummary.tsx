@@ -975,6 +975,8 @@ export function FinancialSummary({
 export interface ContestoIncassiUnificati {
   rate: Installment[];
   renderRata: (rata: Installment, dettaglioDocumento?: ReactNode) => ReactNode;
+  /** L'importo della rata come la scheda lo mostra (saldo finale, finanziamento trattenuto…). */
+  importoRata?: (rata: Installment) => number;
   comandiBanca: ReactNode;
   notePiano: ReactNode;
   incassatoEffettivo?: number;
@@ -1300,7 +1302,7 @@ export function FinancialSummaryReadOnly({
           );
         })()}
   </div>;
-  if (elencoUnificato) return <>{elencoUnificato({rate: ordinate, renderRata: (rata, dettaglio) => renderPaymentRow(rata, importoRata(rata), dettaglio), comandiBanca, notePiano, incassatoEffettivo: totaliIncassi?.incassato, daIncassareEffettivo: totaliIncassi?.daIncassare, incassatoPiano: collectedAmount, daIncassarePiano: dueAmount, totalePiano: incassabile})}</>;
+  if (elencoUnificato) return <>{elencoUnificato({rate: ordinate, renderRata: (rata, dettaglio) => renderPaymentRow(rata, importoRata(rata), dettaglio), importoRata, comandiBanca, notePiano, incassatoEffettivo: totaliIncassi?.incassato, daIncassareEffettivo: totaliIncassi?.daIncassare, incassatoPiano: collectedAmount, daIncassarePiano: dueAmount, totalePiano: incassabile})}</>;
 
   return (
     <Card className="income-rates-card">

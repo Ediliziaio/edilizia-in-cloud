@@ -213,24 +213,20 @@ function MeteoWidget({ compatto = false }: { compatto?: boolean }) {
   // Con keepPreviousData, weatherMap può avere dati placeholder anche quando
   // loadingWeather=true (chiave cambiata) — non nasconderli dietro uno skeleton.
   if (!weatherMap && (loadingLoc || loadingWeather)) {
-    return <Card><CardContent className="p-4"><Skeleton className="h-24 w-full" /></CardContent></Card>;
+    return <Skeleton className="h-9 w-full rounded-lg" />;
   }
+  // Senza previsioni non serve un riquadro: una riga sottile, che non spinge giù le attività.
   if (!todayWeather) {
     return (
-      <Card>
-        <CardContent className="p-4 text-center text-sm text-muted-foreground">
-          <CloudSun className="h-8 w-8 mx-auto mb-1 opacity-40" />
-          <p>{t("Meteo non disponibile")}</p>
-          {weatherError && (
-            <button
-              onClick={() => refetchWeather()}
-              className="mt-2 text-xs text-primary underline hover:no-underline"
-            >
-              {t("Riprova")}
-            </button>
-          )}
-        </CardContent>
-      </Card>
+      <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+        <CloudSun className="h-3.5 w-3.5 opacity-50" aria-hidden="true" />
+        {t("Meteo non disponibile")}
+        {weatherError && (
+          <button onClick={() => refetchWeather()} className="text-primary underline hover:no-underline">
+            {t("Riprova")}
+          </button>
+        )}
+      </p>
     );
   }
 

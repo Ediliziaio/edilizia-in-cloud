@@ -109,19 +109,20 @@ describe("il cantiere in Panoramica", () => {
     expect(screen.queryByText("Strutture 94")).not.toBeInTheDocument();
     const avvii = within(screen.getByRole("list", { name: "Prossimi avvii" })).getAllByRole("listitem");
     expect(avvii).toHaveLength(2);
-    expect(avvii[0]).toHaveTextContent(/Finiture.*48 fasi.*15\/03\/2027/);
-    expect(avvii[1]).toHaveTextContent(/Collaudi e consegna.*01\/04\/2027/);
+    // La fase che doveva già partire viene prima, «in ritardo» (07/12/2026).
+    expect(avvii[0]).toHaveTextContent(/Bonifica.*in ritardo dal 01\/11\/2026/);
+    expect(avvii[1]).toHaveTextContent(/Finiture.*48 fasi.*15\/03\/2027/);
     fireEvent.click(screen.getByRole("button", { name: "Cronoprogramma" }));
     expect(screen.getByTestId("indirizzo")).toHaveTextContent("vista-cantiere=cronoprogramma");
   });
 
-  it("le uscite del mese contro il previsto, in rosso se sopra; gli ultimi costi per data", async () => {
+  it("niente costi nel riquadro: stanno in «Fatture dei fornitori», subito sotto", async () => {
     m.fasi = [];
     disegna();
-    expect(await screen.findByText("2.000 €")).toBeInTheDocument();
-    expect(screen.getByText("registrate su 1.500 € previste dal piano")).toHaveClass("text-destructive");
-    const voci = screen.getAllByRole("listitem").map((li) => li.textContent);
-    expect(voci[0]).toContain("Wuerth");
-    expect(voci[2]).toContain("ANIMA HOME");
+    expect(await screen.findByText("Nessuna fase")).toBeInTheDocument();
+    // «Costi principali» tolto (07/12/2026): ripeteva le prime righe delle fatture.
+    expect(screen.queryByText(/Costi principali/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ANIMA HOME/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/previste dal piano/)).not.toBeInTheDocument();
   });
 });

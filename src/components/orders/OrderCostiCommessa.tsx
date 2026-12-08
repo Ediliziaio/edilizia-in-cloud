@@ -311,20 +311,20 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
             )}
           </div>
         ) : (
-          <TabellaCommessa etichetta={tr("Altri costi")} righe={visibili} chiave={(c) => c.id} colonne={[
-            { titolo: tr("Costo"), principale: true, cella: (c) => <>
+          <TabellaCommessa nome="altri_costi" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={tr("Altri costi")} righe={visibili} chiave={(c) => c.id} colonne={[
+            { titolo: tr("Data"), chiave: "data", valore: (c) => c.due_date, cella: (c) => <span className="whitespace-nowrap">{dataIt(c.due_date)}</span> },
+            { titolo: tr("Costo"), chiave: "costo", principale: true, valore: (c) => c.name, cella: (c) => <>
               <span className="font-medium">{c.name}</span>
               {c.notes && <span className="block text-xs text-muted-foreground">{c.notes}</span>}
             </> },
-            { titolo: tr("Tipo"), cella: (c) => { const l = TIPI_COSTO.find((t) => t.value === c.tipo)?.label; return l ? tr(l) : l; } },
-            { titolo: tr("Data"), cella: (c) => <span className="whitespace-nowrap">{dataIt(c.due_date)}</span> },
-            { titolo: tr("Fase"), cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
+            { titolo: tr("Tipo"), chiave: "tipo", valore: (c) => c.tipo, cella: (c) => { const l = TIPI_COSTO.find((t) => t.value === c.tipo)?.label; return l ? tr(l) : l; } },
+            { titolo: tr("Fase"), chiave: "fase", valore: (c) => c.fase, cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
               <OfficeSelect label={tr("Fase di {costo}", { costo: c.name })} value={c.order_work_phase_id ?? ""} disabled={scegliFase.isPending}
                 onValueChange={(v) => scegliFase.mutate({ id: c.id, faseId: v || null })}
                 className="h-7 max-w-44 rounded-lg px-1 text-xs"
                 options={[{ value: "", label: tr("Senza fase") }, ...data!.fasi.map((f) => ({ value: f.id, label: f.name }))]} />
             ) : c.fase ?? "—" },
-            { titolo: tr("Documento"), cella: (c) => (
+            { titolo: tr("Documento"), chiave: "documento", valore: (c) => c.documento, cella: (c) => (
               <div className="space-y-0.5">
                 <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${DOCUMENTO[c.documento].classe}`}>{c.documento === "fattura" ? tr("Fattura n. {numero}", { numero: c.fattura }) : tr(DOCUMENTO[c.documento].testo(c))}</span>
                 {c.documento === "in_attesa" && arrivate.data?.get(c.id) && (() => {
@@ -361,7 +361,7 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
                 ) : null}
               </div>
             ) },
-            { titolo: tr("Pagamento"), cella: (c) => (
+            { titolo: tr("Pagamento"), chiave: "pagamento", valore: (c) => (c.is_paid ? 1 : 0), cella: (c) => (
               <div className="space-y-0.5">
                 <button type="button" title={tr("Pagamenti e residuo")} aria-label={tr("Pagamenti di {costo}", { costo: c.name })} onClick={() => setPagamentiDi(c.id)}>
                   <StatoPill tono={c.is_paid ? "verde" : "ambra"}>{c.is_paid ? tr("Pagato") : tr("Da pagare")}<ChevronDown className="ml-1 inline h-3 w-3" aria-hidden="true" /></StatoPill>
@@ -369,11 +369,15 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
                 {c.is_paid && c.paid_date && <p className="whitespace-nowrap text-xs text-muted-foreground">{tr("il {data}", { data: dataIt(c.paid_date) })}</p>}
               </div>
             ) },
-            { titolo: tr("Importo"), destra: true, cella: (c) => <>
+            { titolo: tr("Importo"), chiave: "importo", destra: true, valore: (c) => lordoCosto(c), cella: (c) => <>
               <span className="font-medium">{formatCurrency(lordoCosto(c))}</span>
               {!!c.vat_rate && <span className="block whitespace-nowrap text-xs text-muted-foreground">{formatCurrency(c.amount)} + IVA {c.vat_rate}%</span>}
             </> },
-            { titolo: tr("Azioni"), destra: true, senzaEtichetta: true, cella: (c) => puoModificare && !c.is_paid && c.documento !== "fattura" ? (
+            { titolo: tr("Imponibile"), chiave: "imponibile", destra: true, spenta: true, valore: (c) => c.amount, cella: (c) => formatCurrency(c.amount) },
+            { titolo: tr("Pagato il"), chiave: "pagato_il", spenta: true, valore: (c) => c.paid_date, cella: (c) => <span className="whitespace-nowrap">{c.paid_date ? dataIt(c.paid_date) : "—"}</span> },
+            { titolo: tr("Categoria"), chiave: "categoria", spenta: true, valore: (c) => c.category, cella: (c) => c.category ?? "—" },
+            { titolo: tr("Note"), chiave: "note", spenta: true, cella: (c) => <span className="line-clamp-2 text-xs">{c.notes ?? "—"}</span> },
+            { titolo: tr("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (c) => puoModificare && !c.is_paid && c.documento !== "fattura" ? (
               /* Un costo pagato ha già scritto in cassa: si toglie da Economia → Costi, che storna il pagamento. */
               <div className="flex justify-end gap-0.5">
                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Modifica {costo}", { costo: c.name })} onClick={() => setModulo({ costo: c })}>

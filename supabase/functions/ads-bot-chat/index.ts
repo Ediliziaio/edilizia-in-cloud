@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     // CONTEXT BUILDING — informazioni sull'azienda + PERFORMANCE reali (7gg)
     const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
     const [companyRes, campaignsRes, insightsRes, guardRes] = await Promise.all([
-      admin.from("companies").select("name, settore").eq("id", body.company_id).maybeSingle(),
+      admin.from("companies").select("name, sector").eq("id", body.company_id).maybeSingle(),
       admin
         .from("meta_campaigns")
         .select("id, name, status, daily_budget_cents, objective, last_published_at")
@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
     ]);
 
     const companyName = companyRes.data?.name ?? "l'azienda";
-    const settore = companyRes.data?.settore ?? "edilizia";
+    const settore = companyRes.data?.sector ?? "edilizia"; // `settore` non esiste: la lettura falliva (400) e il bot non sapeva il nome dell'azienda (08/12/2026).
     const allCampaigns = campaignsRes.data ?? [];
     const draftsCount = allCampaigns.filter((c) => c.status === "draft").length;
     const activeCount = allCampaigns.filter((c) => c.status === "active").length;

@@ -1,4 +1,6 @@
-import { useMemo } from "react";
+import { Fragment, type ReactNode, useMemo } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
@@ -87,6 +89,23 @@ export function VenditoriRanking({
   }), []);
 
   const { sortConfig, toggleSort, sortedItems } = useTableSort(kpiList, accessors);
+  // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste.
+  const colonne = useColonneTabella("classifica_venditori", [
+    { chiave: "rank", etichetta: "#", fissa: true, ancorata: "inizio" },
+    { chiave: "agente", etichetta: t("Agente"), fissa: true, ancorata: "inizio" },
+    { chiave: "fatturato", etichetta: t("Fatturato") },
+    { chiave: "chiusura", etichetta: t("Chiusura%") },
+    { chiave: "show", etichetta: t("Show-Up%") },
+    { chiave: "medio", etichetta: t("Deal Medio") },
+    { chiave: "vinte", etichetta: t("Vinte / chiuse") },
+    { chiave: "appClose", etichetta: t("App→Close") },
+    { chiave: "ciclo", etichetta: t("Ciclo") },
+    { chiave: "pipeline", etichetta: t("Pipeline") },
+    { chiave: "contatti", etichetta: t("Contatti") },
+    { chiave: "obiettivo", etichetta: t("Obiettivo") },
+  ]);
+  const chiavi = colonne.colonne.map((c) => c.chiave);
+  const celle = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k]}</Fragment>);
 
   if (isLoading) {
     return (
@@ -134,21 +153,24 @@ export function VenditoriRanking({
             />
           ))}
         </div>
+        <div className="flex justify-end px-3 pt-2 max-sm:hidden"><SceltaColonne colonne={colonne} compatto /></div>
         <Table className="max-sm:hidden">
           <TableHeader>
             <TableRow>
-              <SortableTableHead column="" label="#" sortConfig={null} onSort={() => {}} className="w-10 text-center" />
-              <SortableTableHead column="nome_agente" label={t("Agente")} sortConfig={sortConfig} onSort={toggleSort} />
-              <SortableTableHead column="fatturato_generato" label={t("Fatturato")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />
-              <SortableTableHead column="tasso_chiusura" label={t("Chiusura%")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />
-              <SortableTableHead column="tasso_show_up" label={t("Show-Up%")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />
-              <SortableTableHead column="importo_medio_chiusura" label={t("Deal Medio")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />
-              <SortableTableHead column="opp_vinte" label={t("Vinte / chiuse")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />
-              <SortableTableHead column="tasso_app_to_close" label={t("App→Close")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />
-              <SortableTableHead column="avg_giorni_chiusura" label={t("Ciclo")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />
-              <SortableTableHead column="pipeline_valore" label={t("Pipeline")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />
-              <SortableTableHead column="nuovi_contatti" label={t("Contatti")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />
-              {conObiettivi && <SortableTableHead column="" label={t("Obiettivo")} sortConfig={null} onSort={() => {}} className="text-center" />}
+              {celle({
+                rank: <SortableTableHead column="" label="#" sortConfig={null} onSort={() => {}} className="w-10 text-center" />,
+                agente: <SortableTableHead column="nome_agente" label={t("Agente")} sortConfig={sortConfig} onSort={toggleSort} />,
+                fatturato: <SortableTableHead column="fatturato_generato" label={t("Fatturato")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />,
+                chiusura: <SortableTableHead column="tasso_chiusura" label={t("Chiusura%")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />,
+                show: <SortableTableHead column="tasso_show_up" label={t("Show-Up%")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />,
+                medio: <SortableTableHead column="importo_medio_chiusura" label={t("Deal Medio")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />,
+                vinte: <SortableTableHead column="opp_vinte" label={t("Vinte / chiuse")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />,
+                appClose: <SortableTableHead column="tasso_app_to_close" label={t("App→Close")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />,
+                ciclo: <SortableTableHead column="avg_giorni_chiusura" label={t("Ciclo")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />,
+                pipeline: <SortableTableHead column="pipeline_valore" label={t("Pipeline")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />,
+                contatti: <SortableTableHead column="nuovi_contatti" label={t("Contatti")} sortConfig={sortConfig} onSort={toggleSort} className="text-center" />,
+                obiettivo: conObiettivi && <SortableTableHead column="" label={t("Obiettivo")} sortConfig={null} onSort={() => {}} className="text-center" />,
+              })}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -164,30 +186,54 @@ export function VenditoriRanking({
                   tabIndex={onApriVenditore ? 0 : undefined}
                   title={onApriVenditore ? t("Apri le opportunità di {nome_agente}", { nome_agente: String(k.nome_agente ?? "") }) : undefined}
                 >
+                  {celle({
+                    rank: (
                   <TableCell className="text-center font-medium">
                     {RankIcon ? <RankIcon className={`h-4 w-4 mx-auto ${rankColor}`} /> : idx + 1}
                   </TableCell>
+                    ),
+                    agente: (
                   <TableCell>
                     <div className="font-medium text-sm">{k.nome_agente}</div>
                     <div className="text-xs text-muted-foreground">{k.email_agente}</div>
                   </TableCell>
+                    ),
+                    fatturato: (
                   <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(k.fatturato_generato)}</TableCell>
+                    ),
+                    chiusura: (
                   <TableCell className="text-center">{kpiBadge(k.tasso_chiusura, "tasso_chiusura")}</TableCell>
+                    ),
+                    show: (
                   <TableCell className="text-center">{kpiBadge(k.tasso_show_up, "tasso_show_up")}</TableCell>
+                    ),
+                    medio: (
                   <TableCell className="text-right tabular-nums">{formatCurrency(k.importo_medio_chiusura)}</TableCell>
+                    ),
+                    vinte: (
                   <TableCell className="text-center">
                     <span className="font-semibold">{k.opp_vinte}</span>
                     <span className="text-muted-foreground text-xs"> / {k.opp_vinte + k.opp_perse}</span>
                   </TableCell>
+                    ),
+                    appClose: (
                   <TableCell className="text-center">{kpiBadge(k.tasso_app_to_close, "tasso_app_to_close")}</TableCell>
+                    ),
+                    ciclo: (
                   <TableCell className="text-center">{kpiBadge(k.avg_giorni_chiusura, "avg_giorni_chiusura", k.opp_vinte > 0)}</TableCell>
+                    ),
+                    pipeline: (
                   <TableCell className="text-right tabular-nums text-muted-foreground">{formatCurrency(k.pipeline_valore)}</TableCell>
+                    ),
+                    contatti: (
                   <TableCell className="text-center">{k.nuovi_contatti}</TableCell>
-                  {conObiettivi && (
+                    ),
+                    obiettivo: conObiettivi && (
                     <TableCell className="text-center">
                       <Obiettivo fatto={k.fatturato_generato} obiettivo={obiettivi?.get(k.agent_id)?.fatturato ?? 0} />
                     </TableCell>
-                  )}
+                    ),
+                  })}
                 </TableRow>
               );
             })}
@@ -195,25 +241,49 @@ export function VenditoriRanking({
           {n > 1 && team && (
             <TableFooter>
               <TableRow>
+                {celle({
+                  rank: (
                 <TableCell />
+                  ),
+                  agente: (
                 <TableCell className="font-semibold">{t("Totale Team")}</TableCell>
+                  ),
+                  fatturato: (
                 <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(team.fatturato_generato)}</TableCell>
+                  ),
+                  chiusura: (
                 <TableCell className="text-center text-xs text-muted-foreground">{tassoTesto(team.tasso_chiusura)}</TableCell>
+                  ),
+                  show: (
                 <TableCell className="text-center text-xs text-muted-foreground">{tassoTesto(team.tasso_show_up)}</TableCell>
+                  ),
+                  medio: (
                 <TableCell className="text-right tabular-nums text-muted-foreground">{formatCurrency(team.importo_medio_chiusura)}</TableCell>
+                  ),
+                  vinte: (
                 <TableCell className="text-center">
                   <span className="font-semibold">{team.opp_vinte}</span>
                   <span className="text-muted-foreground text-xs"> / {team.opp_vinte + team.opp_perse}</span>
                 </TableCell>
+                  ),
+                  appClose: (
                 <TableCell className="text-center text-xs text-muted-foreground">{tassoTesto(team.tasso_app_to_close)}</TableCell>
+                  ),
+                  ciclo: (
                 <TableCell className="text-center text-xs text-muted-foreground">{giorniTesto(team.avg_giorni_chiusura, team.opp_vinte > 0)}</TableCell>
+                  ),
+                  pipeline: (
                 <TableCell className="text-right tabular-nums text-muted-foreground">{formatCurrency(team.pipeline_valore)}</TableCell>
+                  ),
+                  contatti: (
                 <TableCell className="text-center">{team.nuovi_contatti}</TableCell>
-                {conObiettivi && (
+                  ),
+                  obiettivo: conObiettivi && (
                   <TableCell className="text-center">
                     <Obiettivo fatto={team.fatturato_generato} obiettivo={obiettivoTeam} />
                   </TableCell>
-                )}
+                  ),
+                })}
               </TableRow>
             </TableFooter>
           )}

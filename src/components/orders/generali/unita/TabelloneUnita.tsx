@@ -1,9 +1,13 @@
 // src/components/orders/generali/unita/TabelloneUnita.tsx
 // Il tabellone disponibilità: una casella per unità, colorata per stato, come la facciata
 // (per edificio, piani dall'alto in basso). Una casella si tocca per aprire l'unità.
-import { NOMI_STATO, raggruppaTabellone, prezzoCorrente, type UnitaGenerale } from "@/lib/orders/generali/unita";
+//
+// 07/12/2026: senza edifici né piani le unità si raggruppano per tipo — prima le unità
+// abitative e commerciali, poi box e posti auto, posti moto, cantine — con quante sono e
+// quanto valgono a listino. Prima erano in ordine di creazione e i posti auto venivano per primi.
+import { NOMI_STATO, prezzoCorrente, raggruppaPerTipo, raggruppaTabellone, type UnitaGenerale } from "@/lib/orders/generali/unita";
 import { formattaNumero } from "@/lib/orders/generali/unitaConti";
-import { STILE_STATO, euroBreve } from "@/components/orders/generali/unita/aspetto";
+import { STILE_STATO, euro, euroBreve } from "@/components/orders/generali/unita/aspetto";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -19,21 +23,53 @@ export function TabelloneUnita({ unita, vedeImporti, onApri, telefono }: Props) 
   const t = useT();
   const edifici = raggruppaTabellone(unita);
   const conEdifici = edifici.some((e) => e.edificio !== null);
+  const conPiani = edifici.some((e) => e.piani.length > 1 || e.piani[0]?.piano !== null);
+  const griglia = cn(telefono ? "grid grid-cols-3 gap-1.5" : "flex flex-1 flex-wrap gap-1.5");
+
+  // Niente edifici né piani: la facciata non dice niente, si raggruppa per tipo.
+  if (!conEdifici && !conPiani) {
+    const gruppi = raggruppaPerTipo(edifici.flatMap((e) => e.piani.flatMap((p) => p.unita)));
+    return (
+      <div className="space-y-4">
+        {gruppi.map((g) => {
+          const listino = g.unita.reduce((s, u) => s + (prezzoCorrente(u) ?? 0), 0);
+          return (
+            <section key={g.categoria} aria-label={t(g.nome)} className="space-y-2">
+              {gruppi.length > 1 && (
+                <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold">
+                  {t(g.nome)}
+                  <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                    {g.unita.length}{vedeImporti && listino > 0 ? ` · ${euro(listino)}` : ""}
+                  </span>
+                </h3>
+              )}
+              <ul className={griglia}>
+                {g.unita.map((u) => (
+                  <li key={u.orderId}><Casella u={u} vedeImporti={vedeImporti} telefono={telefono} onApri={onApri} /></li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {edifici.map((e) => {
         // Un solo piano non indicato: niente etichetta del piano, solo le caselle.
-        const conPiani = e.piani.length > 1 || e.piani[0]?.piano !== null;
+        const pianiEdificio = e.piani.length > 1 || e.piani[0]?.piano !== null;
         return (
           <section key={e.edificio ?? "-"} aria-label={e.edificio ? t("Edificio {nome}", { nome: e.edificio }) : t("Unità")} className="space-y-2">
             {conEdifici && <h3 className="text-sm font-semibold" dir="auto">{e.edificio ?? t("Senza edificio")}</h3>}
             <div className={cn(telefono ? "space-y-2" : "space-y-1.5")}>
               {e.piani.map((p) => (
                 <div key={p.piano ?? "-"} className={cn(!telefono && "flex items-start gap-3")}>
-                  {conPiani && (
+                  {pianiEdificio && (
                     <p className={cn("text-[11px] text-muted-foreground", telefono ? "mb-1" : "w-24 shrink-0 pt-2 text-right")}>{p.etichetta}</p>
                   )}
-                  <ul className={cn(telefono ? "grid grid-cols-3 gap-1.5" : "flex flex-1 flex-wrap gap-1.5")}>
+                  <ul className={griglia}>
                     {p.unita.map((u) => (
                       <li key={u.orderId}>
                         <Casella u={u} vedeImporti={vedeImporti} telefono={telefono} onApri={onApri} />
@@ -50,10 +86,16 @@ export function TabelloneUnita({ unita, vedeImporti, onApri, telefono }: Props) 
   );
 }
 
+/**
+ * Una casella uguale per tutte (07/12/2026): sigla, poi lo stato sempre nello stesso punto,
+ * poi tipo e m² se aggiungono qualcosa, in fondo prezzo o acquirente. Prima lo stato si leggeva
+ * solo dove mancava la tipologia, e «Posto auto 1 / Posto auto» ripeteva il nome.
+ */
 function Casella({ u, vedeImporti, telefono, onApri }: { u: UnitaGenerale; vedeImporti: boolean; telefono: boolean; onApri: (id: string) => void }) {
   const t = useT();
   const prezzo = vedeImporti ? prezzoCorrente(u) : null;
-  const dettagli = [u.tipologia, u.mq !== null ? `${formattaNumero(u.mq)} m²` : null].filter(Boolean).join(" · ");
+  const tipoNelNome = !!u.tipologia && u.sigla.toLowerCase().includes(u.tipologia.toLowerCase());
+  const dettagli = [tipoNelNome ? null : u.tipologia, u.mq !== null ? `${formattaNumero(u.mq)} m²` : null].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
@@ -66,7 +108,13 @@ function Casella({ u, vedeImporti, telefono, onApri }: { u: UnitaGenerale; vedeI
       )}
     >
       <span className="w-full truncate text-sm font-semibold leading-tight">{u.sigla}</span>
-      {!telefono && <span className="w-full truncate text-[11px] leading-tight opacity-80">{dettagli || t(NOMI_STATO[u.stato].una)}</span>}
+      {!telefono && (
+        <span className="flex w-full items-center gap-1 truncate text-[11px] leading-tight">
+          <span className={cn("size-1.5 shrink-0 rounded-full", STILE_STATO[u.stato].punto)} aria-hidden="true" />
+          <span className="font-medium">{t(NOMI_STATO[u.stato].una)}</span>
+          {dettagli && <span className="truncate opacity-75">· {dettagli}</span>}
+        </span>
+      )}
       <span className="mt-auto w-full truncate text-[11px] leading-tight tabular-nums opacity-90">
         {telefono ? euroBreve(prezzo) : u.stato !== "libera" && u.acquirente ? u.acquirente : euroBreve(prezzo)}
       </span>

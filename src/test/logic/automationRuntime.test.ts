@@ -1,3 +1,5 @@
+import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../../../supabase/functions/_shared/operationsApprovals";
+import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../../../supabase/functions/_shared/operationsAutomationPolicy";
 import {createCommercialScopedDatabase,commercialDatabaseMode} from "../../../supabase/functions/_shared/commercialScopedDatabase";
 import {costruisciVariabiliCommessa,scegliFatturaDaAllegare} from "../../../supabase/functions/_shared/variabiliCommessa";
 // Extract real worker functions without starting Deno. Every query uses memory;
@@ -48,6 +50,8 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     commercialRenderFence:async()=>({legacy_fixture:true}),assertCommercialRenderFence:async()=>{},
     commercialFlowPayload:async(_db:any,_company:any,_flow:any,_scope:any,payload:any)=>payload,
     commercialActionAllowed:async()=>true,commercialRecipientAllowed:async()=>true,
+    // Historical fixtures exercise legacy flows without OS policy. New governed tests below use the real fresh-read guard.
+    operationsTriggerDecision, readOperationsPolicy, prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval, checkOperationsExecution:async()=>({allowed:true,governed:false,reason:""}),
     commercialQueueGuard:async()=>({allowed:true,scope:null as null}),resolveCommercialEventScope:async()=>null as null,
     commercialCandidateFlows:async(_db:any,_company:any,ids:string[])=>new Set(ids),
     sameCommercialScope:(a:any,b:any)=>JSON.stringify(a)===JSON.stringify(b),
@@ -1349,4 +1353,33 @@ it('background recovery of a registered direct request preserves its target and 
  const mock={async rpc(name:string,args:Record<string,unknown>){if(name==='commercial_automation_wait_candidates')return {data:[],error:null as null};if(name==='commercial_automation_trigger_candidates')return {data:[event],error:null as null};if(name==='commercial_automation_trigger_is_direct')return {data:true,error:null as null};expect(args.p_event).toBe(event.id);return {data:true,error:null as null};}};
  await load('processTriggerEvents',{processWaitingTimeouts:async()=>{},resolveWaitingEnrollments:async()=>{waiting++;},handleTrigger:async(_db:unknown,body:any)=>{handled++;expect(body.payload._automation_flow_id).toBe(flow);expect(body.source_event_id).toBe(event.id);}})(mock);
  expect(waiting).toBe(0);expect(handled).toBe(1);
+});
+
+it.each(["off", "simulation", "approval", "stale", "locale", "automatic", "throttle_error", "throttle_invalid", "approval_granted", "approval_claim_lost"])("governed worker checks persisted policy before effects and ignores continue-on-error: %s", async mode => {
+  const policy={schema_version:1,mode:mode.startsWith("approval_")?"approval":["stale","locale","throttle_error","throttle_invalid"].includes(mode)?"automatic":mode,channel:"whatsapp_meta",allowed_actions:["crea_task","invia_whatsapp"]};
+  const item={id:"queue",current_node_id:"task",flow_id:"flow",enrollment_id:"enrollment",entity_id:id,entity_type:"contact",company_id:"company",context_json:{payload:{operations_policy:{mode:"automatic"}}}};
+  const mock=db(q=>{
+    if(q.table==="operations_approval_prepare")return {data:{state:mode.startsWith("approval_")?"approved":"pending",proposal_id:id,hash:"hash"}};
+    if(q.table==="operations_approval_claim")return {data:{claimed:mode!=="approval_claim_lost",snapshot:{source:{id},node_config:{item_id:"crea_task",titolo:"Frozen"}}}};
+    if(q.table==="operations_approval_finish")return {data:true};
+    if(q.table==="freno_invii_prenota")return {data:null,error:mode==="throttle_error"?new Error("quota offline"):null};
+    if(has(q,"update")||has(q,"insert"))return {data:[{id:"updated"}]};
+    if(q.table==="automation_queue")return {data:[item]};
+    if(q.table==="automation_flows")return {data:has(q,"in")?[{id:"flow",status:"published"}]:{status:"published",version:2,config_json:{operations_policy:policy}}};
+    if(q.table==="automation_enrollments")return {data:{status:"active",flow_version:mode==="stale"?1:2}};
+    if(q.table==="automation_nodes")return {data:{id:"task",node_type:"action",config_json:{item_id:mode==="locale"?"invia_whatsapp_locale_azienda":mode.startsWith("throttle_")?"invia_whatsapp":"crea_task",continua_se_fallisce:true}}};
+    return {data:null};
+  });
+  let effects=0,next=0;
+  await load("processQueue",{checkOperationsExecution,prendiInCarico:async()=>({presa:true}),dentroLaFinestra:(date:Date)=>date,
+    executeNode:async()=>{effects++;return {success:true};},markQueueItem:async()=>{},queueNextNodes:async()=>{next++;}})(mock);
+  expect(effects).toBe(["automatic","approval_granted"].includes(mode)?1:0);
+  expect(next).toBe(["automatic","approval_granted"].includes(mode)?1:0);
+  const pauses=mock.calls.filter(q=>q.table==="automation_enrollments"&&has(q,"update")).map(q=>q.steps.find(s=>s[0]==="update")![1]);
+  if(!["automatic","approval","approval_granted","approval_claim_lost"].includes(mode)&&!mode.startsWith("throttle_"))expect(pauses).toContainEqual(expect.objectContaining({status:"paused"}));
+  if(mode.startsWith("throttle_")){
+    const queued=mock.calls.filter(q=>q.table==="automation_queue"&&has(q,"update")).map(q=>q.steps.find(s=>s[0]==="update")![1]);
+    expect(queued).toContainEqual(expect.objectContaining({status:"pending",last_error:expect.stringContaining("Quota invii Operations OS non verificabile")}));
+    expect(pauses).toHaveLength(0);
+  }
 });

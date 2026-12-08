@@ -4,10 +4,14 @@ import type { ReactNode } from "react";
 import type { Giornata, Intervento } from "@/lib/programmazione/giornata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api=vi.hoisted(()=>({rpc:vi.fn(),erroreSalva:"" as ""|"risposta"|"trasporto",erroreLeggi:false,batchRispostaPersa:false,versioneServer:1,verificaVersione:false}));
+vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"admin"},effectiveCompany:{id:"azienda"},role:"company_admin"})}));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewOrders:true,canEditOrders:true,isLoading:false,loadError:null as Error | null,solaLettura:false})}));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"azienda"}));
 vi.mock("@/hooks/useOperai",()=>({oggiRoma:()=>"2026-12-02",useGiornataOperai:()=>({data:[] as unknown[],isLoading:false}),useOperai:()=>({data:[] as unknown[],isLoading:false}),useSquadre:()=>({data:[] as unknown[],isLoading:false}),chiaviOperai:{persone:(c:string)=>['persone',c]}}));
 vi.mock("@/hooks/useMezzi",()=>({useMezzi:()=>({data:[] as unknown[],isLoading:false})}));
-vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:api.rpc,from:()=>{
+vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:(...args:unknown[])=>{const promise=api.rpc(...args);const builder={
+ setHeader:()=>builder,abortSignal:()=>builder,then:(resolve:(value:unknown)=>unknown,reject:(reason:unknown)=>unknown)=>Promise.resolve(promise).then(resolve,reject),
+};return builder;},from:()=>{
  const q:Record<string,unknown>={};for(const k of ['select','eq','neq','is','in','gte','lte','order','limit','or','range']) q[k]=()=>q;
  q.then=(ok:(x:unknown)=>unknown)=>Promise.resolve({data:[],error:null}).then(ok);return q;
 }}}));
@@ -91,4 +95,14 @@ describe('persistenza della programmazione',()=>{
   expect(secondo.result.current.salvataggio).toBe('conflitto');expect(api.rpc.mock.calls.some(c=>c[0]==='programmazione_pubblica')).toBe(false);
   expect(api.rpc.mock.calls.filter(c=>c[0]==='programmazione_salva').at(-1)?.[1]).toMatchObject({p_versione:1});
  });
+});
+
+
+it("la settimana senza database non usa bozze locali senza identità del precedente autore",async()=>{
+ localStorage.setItem("programmazione:azienda:2026-12-07",JSON.stringify({giorno:"2026-12-07",interventi:[{...intervento,titolo:"Bozza di un precedente autore"}]}));
+ const {result}=renderHook(()=>useGiornatePreparate("azienda",["2026-12-07"],false),{wrapper});
+ await waitFor(()=>expect(result.current[0].caricamento).toBe(false));
+ expect(result.current[0].giornata).toBeNull();expect(result.current[0].versione).toBe(0);
+ expect(result.current[0].errore).toMatchObject({message:expect.stringContaining("database della programmazione")});
+ expect(api.rpc).not.toHaveBeenCalled();
 });
