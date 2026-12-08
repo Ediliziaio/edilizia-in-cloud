@@ -6,8 +6,8 @@
 -- titolari compresi, anche senza nessuna regola salvata. I test pglite usano tabelle
 -- ricostruite; qui si usano quelle vere.
 --
--- Per ogni tabella con un trigger zz_authorization_*: si lasciano accesi solo quei trigger (gli
--- altri trigger utente si spengono, i vincoli restano), e una dipendente senza regole, poi un
+-- Per ogni tabella con un trigger zz_authorization_*: si lasciano accesi solo i trigger del «nega»
+-- (zz_authorization_* e authorization_*; gli altri trigger utente si spengono, i vincoli restano), e una dipendente senza regole, poi un
 -- servizio senza utente, inseriscono una riga, cambiano ogni colonna una alla volta e la
 -- cancellano. Un errore d'integrità (classe 23: NOT NULL, CHECK, chiave esterna, unicità)
 -- arriva DOPO i trigger BEFORE ed è ammesso; qualunque altro errore è un difetto del trigger.
@@ -61,7 +61,10 @@ BEGIN
   JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND t.tgname LIKE 'zz\_authorization\_%' AND NOT t.tgisinternal ORDER BY c.relname LOOP
   EXECUTE format('ALTER TABLE public.%I DISABLE TRIGGER USER',tab.relname);
-  FOR col IN SELECT tgname FROM pg_trigger WHERE tgrelid=tab.oid AND tgname LIKE 'zz\_authorization\_%' LOOP
+  -- Restano accesi tutti i trigger del «nega»: quelli di riga zz_authorization_* e quelli che li
+  -- accompagnano (authorization_*, es. il contesto per istruzione dei QR).
+  FOR col IN SELECT tgname FROM pg_trigger WHERE tgrelid=tab.oid AND NOT tgisinternal
+   AND (tgname LIKE 'zz\_authorization\_%' OR tgname LIKE 'authorization\_%') LOOP
    EXECUTE format('ALTER TABLE public.%I ENABLE TRIGGER %I',tab.relname,col.tgname);END LOOP;
   -- Colonne scrivibili: niente generate, niente identity ALWAYS, niente sistema.
   cols:='{}';vals:='{}';
@@ -129,8 +132,8 @@ DECLARE tabelle int;difetti text;senza_scritture text;
 BEGIN
  SELECT count(DISTINCT c.relname) INTO tabelle FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
   WHERE t.tgname LIKE 'zz\_authorization\_%' AND c.relnamespace='public'::regnamespace;
- SELECT string_agg(format('%s/%s/%s: %s %s',tabella,attore,operazione,sqlstate,left(messaggio,160)),' | ' ORDER BY tabella,attore,operazione)
-  INTO difetti FROM nessuna_regola_esiti;
+ SELECT string_agg(format('%s(%s×%s) %s',tabella,n,sqlstate,left(messaggio,70)),' | ' ORDER BY tabella)
+  INTO difetti FROM(SELECT tabella,sqlstate,min(messaggio) messaggio,count(*) n FROM nessuna_regola_esiti GROUP BY 1,2)d;
  IF difetti IS NOT NULL THEN RAISE EXCEPTION 'EIC_NESSUNA_REGOLA_BLOCCA: %',left(difetti,1500);END IF;
  -- Ogni tabella deve aver fatto girare il trigger almeno sull'inserimento, per entrambi gli attori.
  SELECT string_agg(DISTINCT c.relname,',') INTO senza_scritture FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid

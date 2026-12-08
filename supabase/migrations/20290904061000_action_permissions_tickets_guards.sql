@@ -46,7 +46,7 @@ BEGIN
   IF TG_OP='DELETE' THEN PERFORM private.authorization_tickets_assert(OLD.company_id,'can_view_tickets.3');RETURN OLD;END IF;
   prima:=to_jsonb(OLD)-seguono;dopo:=to_jsonb(NEW)-seguono;
   IF prima=dopo THEN RETURN NEW;END IF;
-  IF prima->'status' IS DISTINCT FROM dopo->'status' AND (OLD.status=ANY(chiusi) OR NEW.status=ANY(chiusi)) THEN
+  IF prima->'status' IS DISTINCT FROM dopo->'status' AND (OLD.status::text=ANY(chiusi) OR NEW.status::text=ANY(chiusi)) THEN
    PERFORM private.authorization_tickets_assert(NEW.company_id,'can_view_tickets.5');
    prima:=prima-'status';dopo:=dopo-'status';END IF;
   IF EXISTS(SELECT 1 FROM unnest(assegnazione)k WHERE prima->k IS DISTINCT FROM dopo->k) THEN
