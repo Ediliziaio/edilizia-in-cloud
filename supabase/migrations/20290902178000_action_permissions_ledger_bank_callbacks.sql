@@ -127,7 +127,11 @@ BEGIN
  ) x(signature,fingerprint,new_name) LOOP
   target:=spec.signature::regprocedure;
   SELECT prosrc,proowner,proacl INTO body,owner,acl FROM pg_proc WHERE oid=target AND prosecdef;
-  IF md5(body) IS DISTINCT FROM spec.fingerprint OR has_function_privilege('authenticated',target,'EXECUTE') OR has_function_privilege('anon',target,'EXECUTE') THEN
+  -- 20290823151000 (main) concede di proposito EXECUTE ad authenticated sugli aiuti dello
+  -- schema private, che PostgREST non espone: i rami invoker li chiamano. Qui non si allarga
+  -- niente: l'originale resta com'è, la copia nasce chiusa (solo l'esecutore finito).
+  IF md5(body) IS DISTINCT FROM spec.fingerprint OR has_function_privilege('anon',target,'EXECUTE')
+   OR (SELECT pronamespace<>'private'::regnamespace FROM pg_proc WHERE oid=target) THEN
    RAISE EXCEPTION 'Ledger bank owner callback drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
   definition:=regexp_replace(pg_get_functiondef(target),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.'||spec.new_name);EXECUTE definition;
   EXECUTE format('ALTER FUNCTION private.%I(%s) OWNER TO %I',spec.new_name,pg_get_function_identity_arguments(target),pg_get_userbyid(owner));

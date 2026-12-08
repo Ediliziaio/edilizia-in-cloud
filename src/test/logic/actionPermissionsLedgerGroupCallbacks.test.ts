@@ -52,6 +52,14 @@ describe("PN group reversal keeps source financial callbacks", () => {
       expect(createHash("md5").update(body).digest("hex")).toBe(expected[name as keyof typeof expected]);
     }
   });
+  it("accepts main's private helper grant without widening the bounded copies", run(async () => {
+    // 20290823151000 (main) apre ad authenticated gli aiuti di private; le copie restano dell'esecutore.
+    expect(await value("SELECT has_function_privilege('authenticated','private.bank_operativa_access(uuid,boolean)','EXECUTE')")).toBe(true);
+    for (const copy of ["private.authorization_ledger_bank_access_native(uuid,boolean)", "private.authorization_ledger_bank_difference_native(uuid)", "private.authorization_ledger_bank_payment_native(uuid)", "private.authorization_ledger_bank_split_native(uuid)"]) {
+      expect(await value("SELECT has_function_privilege('authenticated',$1::regprocedure,'EXECUTE')", [copy])).toBe(false);
+      expect(await value("SELECT has_function_privilege('anon',$1::regprocedure,'EXECUTE')", [copy])).toBe(false);
+    }
+  }));
   it("loads the canonical deadline seed through native generated direction instead of writing it", run(async () => {
     const chain = readFileSync("scripts/fixtures/action-permissions-ledger-groups-chain.sql", "utf8");
     const start = chain.indexOf("INSERT INTO public.scadenze(");
@@ -112,7 +120,7 @@ describe("PN group reversal keeps source financial callbacks", () => {
     expect(await value("SELECT public.authorization_ledger_reverse_group($1,'Native finite bank closure')",[G])).toBe(1);
     expect(await value("SELECT unmatched_at IS NOT NULL FROM public.bank_reconciliations WHERE id=$1",[R])).toBe(true);
     expect(await value("SELECT has_function_privilege('authenticated','private.authorization_ledger_bank_split_native(uuid)','EXECUTE')")).toBe(false);
-    expect(await value("SELECT has_function_privilege('authenticated','private.bank_operativa_access(uuid,boolean)','EXECUTE')")).toBe(false);
+    expect(await value("SELECT has_function_privilege('authenticated','private.authorization_ledger_bank_access_native(uuid,boolean)','EXECUTE')")).toBe(false);
   }));
   it("requires every linked bank source to remain visible under actual executor RLS before any cancellation", run(async () => {
     await bankGroup();
