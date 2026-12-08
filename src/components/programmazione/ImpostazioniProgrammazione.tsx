@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { RegoleNotificheProgrammazione } from "@/components/programmazione/RegoleNotificheProgrammazione";
 import { Bell, BellRing, CalendarClock, Check, FlaskConical, Mail, MessageCircle, Monitor, Plus, Settings2, Smartphone, UserCog, UserRound } from "lucide-react";
@@ -89,21 +89,48 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
   const errore = (e: unknown) => toast.error(e instanceof Error ? e.message : "Non riesco a salvare le impostazioni.");
   const modifica = (id: string, patch: Partial<RuoloProgrammazione>) => setRuoli(rows => rows.map(r => r.id === id ? { ...r, ...patch } : r));
   const baseRuoli = cfg.ruoli.filter(x => !x.id.startsWith("azienda:"));
-  const vai = (id: string) => { setAttiva(id); corpo.current?.querySelector(`#imp-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const scelta = useRef<string | null>(null);
+  const vai = (id: string) => { scelta.current = id; setAttiva(id); corpo.current?.querySelector(`#imp-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const pillole = useRef<HTMLElement>(null);
+  // Da telefono la pillola attiva resta in vista nella striscia orizzontale.
+  useEffect(() => { pillole.current?.querySelector<HTMLElement>(`[data-sezione="${attiva}"]`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }, [attiva]);
+  /**
+   * L'indice segue lo scorrimento. La linea di riferimento scende con lo scorrimento (in cima
+   * a inizio pagina, in fondo a fine pagina): così anche le ultime sezioni, che non arrivano mai
+   * in cima, si accendono a turno. Dopo un clic sull'indice vale la sezione scelta finché si vede.
+   */
+  const seguiScorrimento = () => {
+    const box = corpo.current;
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    const corsa = Math.max(1, box.scrollHeight - box.clientHeight);
+    const linea = r.top + 48 + Math.min(1, box.scrollTop / corsa) * Math.max(0, box.clientHeight - 96);
+    let corrente: string = SEZIONI[0].id;
+    for (const sez of SEZIONI) {
+      const el = box.querySelector(`#imp-${sez.id}`);
+      if (el && el.getBoundingClientRect().top <= linea) corrente = sez.id;
+    }
+    const scelto = scelta.current ? box.querySelector(`#imp-${scelta.current}`) : null;
+    if (scelto) {
+      const t = scelto.getBoundingClientRect().top;
+      if (t >= r.top - 8 && t < r.bottom - 48) corrente = scelta.current!;
+    }
+    setAttiva(corrente);
+  };
   const toggleGiorno = (g: number) => setProm(p => ({ ...p, giorni: p.giorni.includes(g) ? p.giorni.filter(x => x !== g) : [...p.giorni, g].sort() }));
   const canaliScelti = prom.canali.map(c => ETICHETTE[c]).join(", ") || "nessun canale";
   const salva = () => dati.salva.mutate({ ruoli, promemoria: prom, ...(cfg.eventi_disponibili ? { eventi } : {}), versione: cfg.versione }, { onSuccess: () => toast.success("Impostazioni salvate"), onError: errore });
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <nav aria-label="Sezioni" className="flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden">
-      {SEZIONI.map(s => <button key={s.id} type="button" onClick={() => vai(s.id)} className={cn("shrink-0 rounded-full px-3 py-1 text-xs", attiva === s.id ? "bg-primary text-primary-foreground" : "bg-muted")}>{s.nome}</button>)}
+    <nav ref={pillole} aria-label="Sezioni" className="flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden">
+      {SEZIONI.map(s => <button key={s.id} type="button" data-sezione={s.id} onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("shrink-0 rounded-full px-3 py-1 text-xs", attiva === s.id ? "bg-primary text-primary-foreground" : "bg-muted")}>{s.nome}</button>)}
     </nav>
     <div className="grid min-h-0 flex-1 md:grid-cols-[190px_minmax(0,1fr)]">
       <nav aria-label="Sezioni" className="hidden space-y-1 border-r bg-muted/30 p-3 md:block">
-        {SEZIONI.map(s => <button key={s.id} type="button" onClick={() => vai(s.id)} className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm", attiva === s.id ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:bg-background/60")}><s.icona className="h-4 w-4" />{s.nome}</button>)}
+        {SEZIONI.map(s => <button key={s.id} type="button" onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm", attiva === s.id ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:bg-background/60")}><s.icona className="h-4 w-4" />{s.nome}</button>)}
         {ro && <p className="px-2.5 pt-3 text-xs text-muted-foreground">Sola lettura: le impostazioni aziendali le cambia chi gestisce la programmazione.</p>}
       </nav>
-      <div ref={corpo} className="min-h-0 space-y-4 overflow-y-auto p-4">
+      <div ref={corpo} onScroll={seguiScorrimento} onWheel={() => { scelta.current = null; }} onTouchMove={() => { scelta.current = null; }} className="min-h-0 space-y-4 overflow-y-auto p-4">
         <Sezione id="promemoria" titolo="Promemoria periodico" sottotitolo="Un messaggio a orario fisso a chi è nel programma." icona={CalendarClock}
           azione={<label className="flex items-center gap-2 text-sm"><span className="hidden sm:inline">{prom.attivo ? "Acceso" : "Spento"}</span><Switch aria-label="Prepara i promemoria della programmazione pubblicata" checked={prom.attivo} disabled={ro} onCheckedChange={v => setProm({ ...prom, attivo: v })} /></label>}>
           <div className={cn("space-y-4", !prom.attivo && "opacity-60")}>

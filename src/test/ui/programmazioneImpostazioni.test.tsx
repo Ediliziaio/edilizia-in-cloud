@@ -1,4 +1,4 @@
-import { render,screen,fireEvent,cleanup } from "@testing-library/react";
+import { render,screen,fireEvent,cleanup,within } from "@testing-library/react";
 import { afterEach,beforeEach,it,expect,vi } from "vitest";
 import { configurazioneProgrammazioneValida, eventiProgrammazioneDefault, type ConfigurazioneProgrammazione } from "@/hooks/useProgrammazioneImpostazioni";
 import { ImpostazioniProgrammazione } from "@/components/programmazione/ImpostazioniProgrammazione";
@@ -47,4 +47,17 @@ it("un canale evento scollegato può essere rimosso, senza modificare gli altri 
 it("ricevere email non richiede una casella personale per inviarle",()=>{
  const cfg:ConfigurazioneProgrammazione={...config,connettori:config.connettori.map(c=>c.id==="email"?{...c,ricezione_disponibile:true}:c)};
  h.hook.mockReturnValue({companyId:h.company,query:{data:cfg,isLoading:false,isError:false},salva:{mutate:h.salva},preferenze:{mutate:h.preferenze},simula:{mutate:h.simula}});render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));expect(screen.getByLabelText(/Email.*Collega una casella/)).toBeDisabled();expect(screen.getByLabelText("Email")).toBeEnabled();fireEvent.click(screen.getByLabelText("Email"));fireEvent.click(screen.getByRole("button",{name:"Salva le tue preferenze"}));expect(h.preferenze).toHaveBeenCalledWith(["in_app","email"],expect.any(Object));
+});
+it("l'indice segna la sezione in vista e segue lo scorrimento",()=>{
+ Element.prototype.scrollIntoView=Element.prototype.scrollIntoView??(()=>{});
+ render(<ImpostazioniProgrammazione/>);fireEvent.click(screen.getByRole("button",{name:"Impostazioni"}));
+ const nav=screen.getAllByRole("navigation",{name:"Sezioni"}).at(-1)!;
+ const bottoni=within(nav).getAllByRole("button");expect(bottoni[0]).toHaveAttribute("aria-current","true");
+ const corpo=document.getElementById("imp-ruoli")!.parentElement!;
+ const sezioni=["promemoria","avvisi","ruoli","per-me"];
+ sezioni.forEach((id,k)=>{document.getElementById(`imp-${id}`)!.getBoundingClientRect=()=>({top:k<3?-100+k*40:400,bottom:0,left:0,right:0,width:0,height:0,x:0,y:0,toJSON(){}}) as DOMRect;});
+ Object.defineProperty(corpo,"scrollHeight",{value:2000,configurable:true});Object.defineProperty(corpo,"clientHeight",{value:500,configurable:true});
+ fireEvent.scroll(corpo);
+ expect(within(nav).getAllByRole("button")[2]).toHaveAttribute("aria-current","true");
+ expect(within(nav).getAllByRole("button")[0]).not.toHaveAttribute("aria-current");
 });
