@@ -55,6 +55,8 @@ export function PrintPreviewModal({
 }: Props) {
   const t = useT();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const chiudiRef = useRef(onOpenChange);
+  chiudiRef.current = onOpenChange;
   // L'iframe nasce dentro il portale del Dialog DOPO il primo effetto: col solo
   // ref l'effetto trovava null, usciva e non ripartiva più (anteprima vuota e
   // rotella infinita quando la modale si monta già aperta). Con l'elemento nello
@@ -83,12 +85,23 @@ export function PrintPreviewModal({
     doc.write(htmlContent);
     doc.close();
 
+    // Esc dentro il documento (08/12/2026): col fuoco nell'iframe il tasto non arriva al
+    // Dialog, e la finestra si chiudeva solo con la X.
+    const chiudiConEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        chiudiRef.current(false);
+      }
+    };
+    doc.addEventListener("keydown", chiudiConEsc);
+
     const handleLoad = () => setReady(true);
     iframe.addEventListener("load", handleLoad);
     // Fallback: mark ready after 1.5 s even if load doesn't fire
     const timeout = setTimeout(() => setReady(true), 1500);
 
     return () => {
+      doc.removeEventListener("keydown", chiudiConEsc);
       iframe.removeEventListener("load", handleLoad);
       clearTimeout(timeout);
     };
