@@ -48,6 +48,7 @@ import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib
 import { useContactCustomFields } from "@/hooks/useOpportunityDetailData";
 import { ContactFiltersSheet, type ContactFilters, EMPTY_CONTACT_FILTERS, countActiveContactFilters } from "@/components/marketing/ContactFiltersSheet";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { queryKeys } from "@/lib/queryKeys";
 import { raccogliALotti, sommaALotti } from "@/lib/lottiDiId";
 import {
@@ -527,7 +528,8 @@ export default function MarketingContacts() {
   const canEditContacts = contactsAccess.modify;
   // «Esporta Clienti»: senza, niente bottoni di esportazione (gli
   // amministratori ce l'hanno sempre). Il database lo ricontrolla.
-  const canExportClients = permissions.canExportClients;
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = permissions.canExportClients && esporta.contatti;
   const columnsStorageKey = useMemo(() => getStorageKey(user?.id, companyId), [user?.id, companyId]);
   const queryClient = useQueryClient();
   const { data: contactCustomFields = [] } = useContactCustomFields();

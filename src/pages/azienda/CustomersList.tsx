@@ -26,6 +26,7 @@ import { queryKeys } from "@/lib/queryKeys";
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -187,7 +188,8 @@ function CustomersListInner() {
   const canEditCustomers = customerPermissions.isAdmin || customerPermissions.canEditCustomers;
   // «Esporta Clienti»: senza, nessuna delle voci di esportazione (gli
   // amministratori ce l'hanno sempre). Il database lo ricontrolla.
-  const canExportClients = customerPermissions.canExportClients;
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = customerPermissions.canExportClients && esporta.clienti;
 
   const portalEnabled = (effectiveCompany as { customer_portal_enabled?: boolean } | null)
     ?.customer_portal_enabled === true;

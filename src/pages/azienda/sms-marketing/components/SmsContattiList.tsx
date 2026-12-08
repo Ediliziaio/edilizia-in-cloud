@@ -9,6 +9,7 @@ import { escapeCsvCell } from "@/lib/csvExport";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,7 +46,9 @@ export function SmsContattiList() {
   const isMobile = useIsMobile();
   const { effectiveCompany } = useAuth();
   // Numeri e nomi dei contatti: si esportano solo con «Esporta Clienti».
-  const { canExportClients } = usePermissions();
+  const { canExportClients: nativoEsporta } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.contatti;
   const [esportando, setEsportando] = useState(false);
   const [search, setSearch] = useState("");
   const [optOutFiltro, setOptOutFiltro] = useState<OptOutFiltro>("tutti");

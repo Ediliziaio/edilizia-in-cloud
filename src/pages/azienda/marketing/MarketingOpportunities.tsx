@@ -48,6 +48,7 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { useIsAdminMarketing } from "@/hooks/useMarketingRoutePrefix";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { OpportunityStatsStrip, type FiltroStrip } from "@/components/opportunities/OpportunityStatsStrip";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
@@ -146,7 +147,8 @@ function MarketingOpportunitiesContent() {
   const commercialAccess = useCommercialCapabilities(companyId, 'pipeline', selectedPipelineId ? [selectedPipelineId] : []);
   const canEditOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
   const canCreateOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'create');
-  const canExportClients = permissions.canExportClients && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'export');
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = permissions.canExportClients && esporta.opportunita && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'export');
   const setSelectedPipelineId = useCallback((v: string | null) => {
     setURLParam("selectedPipelineId", v || "");
   }, [setURLParam]);

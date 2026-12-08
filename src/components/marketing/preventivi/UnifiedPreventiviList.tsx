@@ -29,6 +29,7 @@ import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { useModuliVendita } from "@/lib/moduli-vendita";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -206,7 +207,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   const companyId = useEffectiveCompanyId();
   // Numero, cliente e totale dei preventivi: si esportano solo con «Esporta
   // Clienti» (gli amministratori ce l'hanno sempre). Il database lo ricontrolla.
-  const { canExportClients, onlyAssigned, canEditPreventivi } = usePermissions();
+  const { canExportClients: nativoEsporta, onlyAssigned, canEditPreventivi } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.preventivi;
   const queryClient = useQueryClient();
   const sel = useTableSelection();
   const { moduli } = useModuliVendita();

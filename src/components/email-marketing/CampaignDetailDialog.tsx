@@ -39,6 +39,7 @@ import {
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -86,7 +87,9 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   // Email e nomi dei destinatari: si esportano solo con «Esporta Clienti».
-  const { canExportClients } = usePermissions();
+  const { canExportClients: nativoEsporta } = usePermissions();
+  const esporta = useEsportaClientiAuthorization();
+  const canExportClients = nativoEsporta && esporta.contatti;
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 350);
