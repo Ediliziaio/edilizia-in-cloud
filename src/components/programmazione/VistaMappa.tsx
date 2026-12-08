@@ -135,7 +135,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
     const controller = new AbortController();
     servizioMappa(companyId, "lavori", { azione: "vista", tile: fonteCartografica !== "leaflet", cartografia: fonteCartografica }, controller.signal)
       .then(() => { if (vivo && !controller.signal.aborted) setTileOk(actorScope); })
-      .catch((e) => { if (vivo && fonteCartografica !== "leaflet") setErroreTiles((e as Error).message); });
+      .catch((e) => { if (vivo) setErroreTiles(fonteCartografica !== "leaflet" ? (e as Error).message : "Sfondo della mappa non disponibile in questo momento."); });
     return () => { vivo = false; controller.abort(); };
   }, [companyId, scopeReady, actorScope]);
 
@@ -406,12 +406,40 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
 
       <aside className="space-y-3">
         <section className="rounded-xl border bg-background p-3 shadow-sm" aria-label="Cantieri e tappe della mappa">
-          <h3 className="text-sm font-semibold">Cantieri e tappe</h3><p className="mt-1 text-xs text-muted-foreground">Stessa selezione di pin e lista. I luoghi non localizzati restano qui.</p>
+          <h3 className="text-sm font-semibold">Cantieri e tappe</h3><p className="mt-1 text-xs text-muted-foreground">Tocca una tappa per vederla sulla mappa.</p>
           {interventi.length === 0 && <p className="mt-3 text-xs text-muted-foreground">Nessuna tappa nel filtro corrente. Questo non certifica la prontezza dei cantieri.</p>}
-          <ul className="mt-3 space-y-2">{interventi.slice(0, limiteElenco).map(i => <li key={i.id} className={cn("rounded-lg border p-2", selezionato === i.id && "border-primary bg-primary/5")}>
-            <button type="button" aria-pressed={selezionato === i.id} onClick={() => { setSelezionato(i.id); setFuocoTappa(i.punto ? i.id : null); }} className="min-h-10 w-full text-left text-xs font-medium"><span className="mr-1 text-muted-foreground">{numero.get(i.id) ?? "—"}.</span>{i.titolo}</button>
-            <div className="flex flex-wrap items-center justify-between gap-1"><ProntezzaBadge value={valoreDi(i)} pending={prontezza?.isPending} />{!i.punto && <span className="text-[11px] text-muted-foreground">Senza coordinate</span>}</div>
-          </li>)}</ul>
+          <ul className="mt-3 space-y-2">{interventi.slice(0, limiteElenco).map(i => {
+            const chi = i.persone.map(id => personaDi.get(id)).filter((x): x is NonNullable<typeof x> => !!x);
+            const capo = i.capoId ? personaDi.get(i.capoId) : null;
+            const quando = i.inizio ? `${i.inizio}${i.fine ? `–${i.fine}` : ""}` : i.momento === "dopo" ? "Dopo il cantiere" : i.momento === "prima" ? "Prima del cantiere" : "In giornata";
+            const mancano = i.servono != null && i.servono > i.persone.length + (i.esterni?.length ?? 0) ? i.servono - i.persone.length - (i.esterni?.length ?? 0) : 0;
+            const valore = valoreDi(i);
+            const colore = coloreIntervento(i);
+            return <li key={i.id} className={cn("overflow-hidden rounded-lg border", selezionato === i.id && "border-primary ring-1 ring-primary")}>
+              <button type="button" aria-pressed={selezionato === i.id} onClick={() => { setSelezionato(i.id); setFuocoTappa(i.punto ? i.id : null); }} className="flex w-full gap-2 p-2 text-left hover:bg-muted/40">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ backgroundColor: i.punto ? "#1f2937" : "#94a3b8" }}>{numero.get(i.id) ?? "—"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-semibold">{i.titolo}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-0.5"><Clock className="h-3 w-3" aria-hidden="true" />{quando}</span>{i.indirizzo && <span className="truncate">{i.indirizzo}</span>}</span>
+                  <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+                    {chi.length > 0 ? <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5"><Users className="h-3 w-3" aria-hidden="true" />{chi.length}{capo ? ` · capo ${capo.nome}` : ""}</span>
+                      : !i.esterni?.length && <span className="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Nessuno assegnato</span>}
+                    {(i.esterni?.length ?? 0) > 0 && <span className="rounded bg-muted px-1.5 py-0.5">{i.esterni!.length} esterni</span>}
+                    {i.mezzi.length > 0 && <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5"><Truck className="h-3 w-3" aria-hidden="true" />{i.mezzi.length}</span>}
+                    {mancano > 0 && <span className="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">mancano {mancano}</span>}
+                    {!i.punto && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">senza posizione</span>}
+                  </span>
+                </span>
+                <span className="w-1 shrink-0 self-stretch rounded-full" style={{ backgroundColor: colore }} aria-hidden="true" />
+              </button>
+              <div className="flex items-center gap-1 border-t bg-muted/20 px-2 py-1">
+                {valore && valore.stato !== "dati_insufficienti" && <ProntezzaBadge value={valore} pending={prontezza?.isPending} />}
+                <span className="ml-auto" />
+                {i.punto && <a href={`https://www.google.com/maps/dir/?api=1&destination=${i.punto.lat.toFixed(6)},${i.punto.lng.toFixed(6)}`} target="_blank" rel="noreferrer" className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] text-muted-foreground hover:bg-muted"><Navigation className="h-3 w-3" aria-hidden="true" />Naviga</a>}
+                <button type="button" onClick={() => onApri(i.id)} className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] font-medium text-primary hover:bg-primary/5"><ExternalLink className="h-3 w-3" aria-hidden="true" />Apri</button>
+              </div>
+            </li>;
+          })}</ul>
           {interventi.length > limiteElenco && <button type="button" onClick={() => setLimiteElenco(v => v + 24)} className="mt-3 min-h-10 w-full rounded-md border text-xs">Mostra altre tappe ({Math.min(limiteElenco,interventi.length)} di {interventi.length})</button>}
         </section>
         {scelto && valoreDi(scelto) && <ProntezzaDettaglio value={valoreDi(scelto)!} />}
