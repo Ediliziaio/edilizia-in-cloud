@@ -186,8 +186,12 @@ BEGIN
     is distinct from row(entrata.proowner,entrata.proargtypes,entrata.proallargtypes,entrata.proargmodes,entrata.proargnames,entrata.prorettype,entrata.proretset)then
     raise exception 'Firma fiscale incompatibile'using errcode='55000';end if;
   end loop;
+  -- Dopo 20290823151000 (main) l'ingresso può mandare anche i ristretti al corpo ufficiale, che
+  -- main apre ad authenticated/service_role: ammesso solo in quel caso. Mai PUBLIC né anon.
   if exists(select 1 from aclexplode(coalesce(nativo.proacl,acldefault('f',nativo.proowner)))a
-    where a.privilege_type='EXECUTE'and a.grantee<>nativo.proowner)then
+    where a.privilege_type='EXECUTE'and a.grantee<>nativo.proowner
+     and not(position(format('private.commercial_raw_rpc_%s(',suffisso)in entrata.prosrc)>0
+      and a.grantee in(select oid from pg_roles where rolname in('authenticated','service_role'))))then
    raise exception 'Predicato fiscale privato esposto'using errcode='55000';end if;
  end if;
  if not nativo.prosecdef or md5(nativo.prosrc)<>'e7d5793224f32c4f1ca6a923f89a531a'then

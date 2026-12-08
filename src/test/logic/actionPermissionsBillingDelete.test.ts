@@ -27,6 +27,28 @@ const nativeCreditReference=()=>{
 };
 beforeAll(async()=>{db=await ledgerTestDatabase(authorizationBillingDeleteFixture(),"groups");},30_000);
 afterAll(async()=>{await db?.close();});
+// 20290823151000 (main): l'ingresso manda anche i ristretti al corpo ufficiale e lo apre ad
+// authenticated. La migrazione lo accetta solo in quella forma; anon resta un'esposizione.
+describe("never-delivered predicate after main's restricted-office passage",()=>{
+ const forma=(grant:string)=>{
+  const fixture=authorizationBillingDeleteFixture();
+  const mig=readFileSync("supabase/migrations/20290903204000_action_permissions_billing_delete_commands.sql","utf8");
+  expect(fixture.endsWith(mig)).toBe(true);
+  return fixture.slice(0,fixture.length-mig.length)+`
+DO $main$ DECLARE e regprocedure:='public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure;
+BEGIN EXECUTE replace(pg_get_functiondef(e),'private.commercial_rls_rpc_1425278(','private.commercial_raw_rpc_1425278(');END $main$;
+GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_1425278(public.documenti_fiscali) TO ${grant};
+`+mig;
+ };
+ it("accepts the authenticated grant when the entry calls the official body",async()=>{
+  const prova=await ledgerTestDatabase(forma("authenticated"),"groups");
+  try{expect((await prova.query<{n:number}>("SELECT count(*)::int n FROM pg_proc WHERE proname='authorization_billing_never_delivered_native'")).rows[0].n).toBe(1);}
+  finally{await prova.close();}
+ },30_000);
+ it("still refuses an anon grant on the official body",async()=>{
+  await expect(ledgerTestDatabase(forma("anon"),"groups")).rejects.toThrow(/Predicato fiscale privato esposto/);
+ },30_000);
+});
 describe("finite fiscal deletion and native archival rules",()=>{
  it("deletes a numbered draft with8 without borrowing editing and preserves the highest hidden number",run(async()=>{
   await seed("bozza","3",3);
