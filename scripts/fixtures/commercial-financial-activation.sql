@@ -134,9 +134,11 @@ BEGIN
    AND proname='commercial_raw_rpc_'||public_reader.oid AND proargtypes=public_reader.proargtypes;
   IF NOT FOUND OR native_reader.prokind<>'f' OR NOT native_reader.prosecdef OR native_reader.proowner<>base_relation.relowner
   OR pg_get_function_result(native_reader.oid)<>binding.result_shape
-  OR has_function_privilege('authenticated',native_reader.oid,'EXECUTE') OR has_function_privilege('anon',native_reader.oid,'EXECUTE')
+  -- 20290823151000: il ramo ristretto d'ufficio chiama il corpo ufficiale, aperto ad authenticated
+  -- (schema private fuori dall'API); anon, service_role e altri ruoli restano esclusi.
+  OR has_function_privilege('anon',native_reader.oid,'EXECUTE')
   OR has_function_privilege('service_role',native_reader.oid,'EXECUTE')
-  OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_reader.proacl,acldefault('f',native_reader.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>native_reader.proowner) THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_RAW';END IF;
+  OR EXISTS(SELECT 1 FROM aclexplode(coalesce(native_reader.proacl,acldefault('f',native_reader.proowner))) a WHERE a.privilege_type='EXECUTE' AND a.grantee<>native_reader.proowner AND a.grantee<>'authenticated'::regrole) THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_RAW';END IF;
   marker:='public.'||public_reader.proname||'(o.id)';
   IF strpos(bound_sql,marker)=0 THEN RAISE EXCEPTION 'EIC_ARCORE_MARGIN_BASE_DRIFT_CALLSITE';END IF;
   bound_sql:=replace(bound_sql,marker,format('private.%I(o.id)',native_reader.proname));
@@ -185,7 +187,8 @@ BEGIN
   SELECT * INTO baseline_raw FROM pg_proc WHERE pronamespace='private'::regnamespace
    AND proname='commercial_raw_rpc_'||baseline_public.oid AND proargtypes=baseline_public.proargtypes;
   IF baseline_public.oid IS NULL OR baseline_raw.oid IS NULL OR NOT baseline_raw.prosecdef
-   OR has_function_privilege('authenticated',baseline_raw.oid,'EXECUTE') OR has_function_privilege('anon',baseline_raw.oid,'EXECUTE')
+   -- 20290823151000: corpo ufficiale aperto ad authenticated per il ramo ristretto d'ufficio (fuori dall'API).
+   OR has_function_privilege('anon',baseline_raw.oid,'EXECUTE')
    OR has_function_privilege('service_role',baseline_raw.oid,'EXECUTE') THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_BASE_HELPER';END IF;
   IF cardinality(string_to_array(baseline_sql,'public.'||baseline_public.proname||'(o.id)'))<>baseline_binding.call_count+1 THEN RAISE EXCEPTION 'EIC_ARCORE_ECONOMICS_BASE_CALLSITE';END IF;
   baseline_sql:=replace(baseline_sql,'public.'||baseline_public.proname||'(o.id)',format('private.%I(o.id)',baseline_raw.proname));
