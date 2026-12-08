@@ -17,7 +17,7 @@ export default function TerminiServizio() {
         agiscono nell'ambito della propria attività imprenditoriale o professionale.
       </p>
       <p>
-        <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026 · <strong>Versione:</strong> 1.1
+        <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026 · <strong>Versione:</strong> 1.2
       </p>
 
       <h2>Indice</h2>

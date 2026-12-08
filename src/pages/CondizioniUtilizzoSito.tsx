@@ -17,8 +17,8 @@ export default function CondizioniUtilizzoSito() {
       </p>
 
       <p>
-        <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026 &middot; <strong>Versione:</strong>{" "}
-        1.1
+        <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026 &middot; <strong>Versione:</strong>{" "}
+        1.2
       </p>
 
       <p>

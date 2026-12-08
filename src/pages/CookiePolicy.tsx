@@ -15,7 +15,7 @@ export default function CookiePolicy() {
         Privacy del 10 giugno 2021 ("Linee guida cookie e altri strumenti di tracciamento").
       </p>
       <p>
-        <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026 · <strong>Versione:</strong> 1.1
+        <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026 · <strong>Versione:</strong> 1.2
       </p>
 
       <h2>Indice</h2>

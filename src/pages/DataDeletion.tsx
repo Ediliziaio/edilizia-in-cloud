@@ -56,7 +56,7 @@ export default function DataDeletion() {
         del D.Lgs. 196/2003 ("Codice Privacy") e delle policy Meta Platform per
         gli sviluppatori di app.
         <br />
-        Ultimo aggiornamento: 27 maggio 2026
+        Ultimo aggiornamento: 8 dicembre 2026
       </p>
 
       <h2>1. Quali dati raccogliamo via Meta / Facebook / WhatsApp</h2>

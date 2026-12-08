@@ -15,7 +15,7 @@ export default function PrivacyPolicy() {
         Resa ai sensi degli artt. 13 e 14 del Regolamento (UE) 2016/679 ("GDPR") e del D.Lgs.
         196/2003 e ss.mm.ii. ("Codice Privacy").
         <br />
-        Ultimo aggiornamento: 30 ottobre 2026 · Versione: 1.4
+        Ultimo aggiornamento: 8 dicembre 2026 · Versione: 1.5
       </p>
 
       <h2>Indice</h2>

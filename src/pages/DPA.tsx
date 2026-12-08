@@ -16,7 +16,7 @@ export default function DPA() {
       </p>
 
       <p>
-        <strong>Versione:</strong> 1.2 — <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026.
+        <strong>Versione:</strong> 1.3 — <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026.
       </p>
 
       <blockquote>
