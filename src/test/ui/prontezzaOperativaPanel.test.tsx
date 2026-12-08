@@ -114,3 +114,17 @@ describe("Controlli della giornata: riepilogo compatto", () => {
   });
   it("mantiene invariato il pannello completo per gli altri consumer",()=>{panel();expect(screen.getByRole("heading",{name:"Prima di partire"})).toBeInTheDocument();expect(screen.getByText("Cantiere dimostrativo")).toBeInTheDocument();});
 });
+
+describe("Controlli della giornata: sistemare sul posto", () => {
+  it("un motivo risolvibile mostra il bottone dell'azione al posto del link, gli altri tengono il link",()=>{
+    const esegui=vi.fn();
+    const v=value({stato:"a_rischio",motivi:[{codice:"piano_vuoto",fonte:"risorse",livello:"verifica",testo:"Manca la squadra",azioneUrl:`/azienda/ordini?tab=programmazione&giorno=${DAY}`},{codice:"materiali_residuo",fonte:"materiali",livello:"rischio",testo:"Materiale da ordinare",azioneUrl:`/azienda/ordini/${O}`}]});
+    const azioneDi=vi.fn((id:string,m:{codice:string})=>m.codice==="piano_vuoto"?{etichetta:"Assegna squadra",esegui}:null);
+    panel({byOrder:{[O]:v},azioneDi});
+    fireEvent.click(screen.getByText("Cantiere dimostrativo"));
+    fireEvent.click(screen.getByRole("button",{name:"Assegna squadra"}));
+    expect(esegui).toHaveBeenCalledTimes(1);expect(azioneDi).toHaveBeenCalledWith(O,expect.objectContaining({codice:"piano_vuoto"}));
+    expect(screen.getAllByRole("link",{name:"Apri controllo"})).toHaveLength(1);
+    expect(screen.getByRole("link",{name:"Apri controllo"})).toHaveAttribute("href",`/azienda/ordini/${O}`);
+  });
+});

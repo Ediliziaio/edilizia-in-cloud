@@ -3,7 +3,10 @@ import { Link } from "react-router-dom";
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { FonteProntezza, ProntezzaCommessa } from "@/lib/operations/readiness";
+import type { FonteProntezza, MotivoProntezza, ProntezzaCommessa } from "@/lib/operations/readiness";
+
+/** Azione che risolve un motivo sul posto (es. apre la scheda del lavoro in Pianifica). */
+export interface AzioneMotivo { etichetta: string; esegui: () => void }
 
 export type StatoProntezzaUI = ProntezzaCommessa["stato"];
 export interface ProntezzaLettura {
@@ -51,16 +54,18 @@ export function ProntezzaBadge({ value, pending = false, className }: { value?: 
   </span>;
 }
 
-export function ProntezzaDettaglio({ value }: { value: ProntezzaCommessa }) {
+export function ProntezzaDettaglio({ value, azioneDi }: { value: ProntezzaCommessa; azioneDi?: (motivo: MotivoProntezza) => AzioneMotivo | null }) {
   // Never render text or links from a source that is not currently authorized and complete.
   const reasons = value.motivi.filter(reason => ["ready", "partial"].includes(value.fonti[reason.fonte]?.stato));
   const checkedAt = dataVerifica(value.evaluatedAt);
   return <div className="space-y-3 border-t bg-muted/20 px-4 py-3 text-xs">
     {reasons.length > 0 && <ul aria-label="Motivi della valutazione" className="space-y-2">
       {reasons.map((reason, index) => {
-        const url = actionUrl(reason.azioneUrl);
+        const azione = azioneDi?.(reason) ?? null;
+        const url = azione ? null : actionUrl(reason.azioneUrl);
         return <li key={`${reason.fonte}:${reason.codice}:${index}`} className="flex flex-wrap items-start justify-between gap-2">
           <span className={cn("min-w-0 flex-1", reason.livello === "blocco" ? "font-medium text-rose-800 dark:text-rose-200" : "text-foreground")}>{reason.testo}{value.fonti[reason.fonte]?.stato === "partial" && <span className="ml-1 font-normal text-muted-foreground">(verifica parziale)</span>}</span>
+          {azione && <Button size="sm" variant="outline" className="h-7 min-h-0 gap-1 px-2.5 text-xs" onClick={azione.esegui}>{azione.etichetta}<ArrowRight className="h-3 w-3" aria-hidden="true" /></Button>}
           {url && <Link to={url} className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline">Apri controllo<ArrowRight className="h-3 w-3" aria-hidden="true" /></Link>}
         </li>;
       })}
@@ -86,11 +91,13 @@ export interface ProntezzaPanelProps {
   scopeConfirmed?: boolean;
   onRefresh?: () => unknown;
   onApri?: (id: string) => void;
+  /** Se c'è, i motivi che si risolvono sul posto mostrano un bottone invece del link. */
+  azioneDi?: (orderId: string, motivo: MotivoProntezza) => AzioneMotivo | null;
   /** Compact workspace summary; defaults preserve the other consumers. */
   compact?: boolean;
 }
 /** Shared, read-only presentation. Every consumer passes the same batch evaluation. */
-export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, error, scopeConfirmed = true, onRefresh, onApri, compact = false }: ProntezzaPanelProps) {
+export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, error, scopeConfirmed = true, onRefresh, onApri, azioneDi, compact = false }: ProntezzaPanelProps) {
   const identity = `${companyId ?? ""}:${giorno}`;
   const contentId = useId();
   const [disclosure, setDisclosure] = useState({ identity, open: false });
@@ -149,7 +156,7 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
               <span className="min-w-0 flex-1 break-words text-sm font-medium">{row.label}</span><ProntezzaBadge value={row.value} />
             </summary>
-            {row.value ? <ProntezzaDettaglio value={row.value} /> : <p className="border-t px-4 py-3 text-xs text-muted-foreground">Le fonti non sono ancora sufficienti per valutare questa commessa.</p>}
+            {row.value ? <ProntezzaDettaglio value={row.value} azioneDi={azioneDi ? motivo => azioneDi(row.id, motivo) : undefined} /> : <p className="border-t px-4 py-3 text-xs text-muted-foreground">Le fonti non sono ancora sufficienti per valutare questa commessa.</p>}
           </details>
           {compact && onApri && <Button size="sm" variant="ghost" className="mr-2 mt-2.5 h-8 gap-1 text-xs" aria-label={`Apri commessa ${row.label}`} onClick={() => onApri(row.id)}>Apri<ArrowRight className="h-3 w-3" aria-hidden="true" /></Button>}
           </div>

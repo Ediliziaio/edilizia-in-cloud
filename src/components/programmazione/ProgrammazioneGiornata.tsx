@@ -66,7 +66,8 @@ import type { ComandoPeriodo } from "@/lib/programmazione/periodo";
 import { preparaCantieri } from "@/lib/programmazione/preparaCantieri";
 import { dataCivileValida } from "@/lib/programmazione/assegnazioni";
 import { useProntezzaOperativa } from "@/hooks/useProntezzaOperativa";
-import { ProntezzaPanel } from "@/components/operations/ProntezzaOperativa";
+import { ProntezzaPanel, type AzioneMotivo } from "@/components/operations/ProntezzaOperativa";
+import type { MotivoProntezza } from "@/lib/operations/readiness";
 import { Avatar, Trascinabile, Zona, ZONA_ELENCO, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazione/VistaLavagna";
 import { SchedaLavoro } from "@/components/programmazione/SchedaLavoro";
@@ -455,6 +456,18 @@ export default function ProgrammazioneGiornata() {
   /** La scheda di riepilogo del lavoro (Dettagli); da lì «Modifica intervento» apre la scheda di modifica. */
   const [schedaId, setSchedaId] = useState<string | null>(null);
   const apri = (id: string) => { setVista("lavagna"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); setSchedaId(id); };
+  /** Gli avvisi dei controlli che si sistemano qui stesso: un bottone invece del link alla stessa pagina. */
+  const azioneProntezza = (orderId: string, motivo: MotivoProntezza): AzioneMotivo | null => {
+    if (motivo.codice === "programma_cambiato") return { etichetta: "Rivaluta", esegui: () => void letturaProntezza.refetch() };
+    if (!modificabile) return null;
+    if (motivo.codice === "programma_da_confermare") return { etichetta: "Pubblica", esegui: () => void pubblica() };
+    if (motivo.codice === "programma_assente") return { etichetta: "Aggiungi", esegui: () => setNuovoAperto(true) };
+    if (!/^(piano|preflight)_/.test(motivo.codice)) return null;
+    const lavoro = giornata?.interventi.find(i => i.orderId === orderId);
+    if (!lavoro) return null;
+    const squadra = motivo.codice === "piano_vuoto" || motivo.codice === "piano_mancano";
+    return { etichetta: squadra ? "Assegna squadra" : "Sistema", esegui: () => { setVista("lavagna"); setSchedaId(lavoro.id); } };
+  };
   const meteoDi = (i: Intervento) => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; };
   const aggiungiCommessa = (c: Parameters<typeof interventoDaCommessa>[0], scelte?: ScelteIntervento) => {
     if (!modificabile) return;
@@ -778,7 +791,7 @@ export default function ProgrammazioneGiornata() {
 
         {vistaDellaGiornata && <ProntezzaPanel key={`${companyId ?? "nessuna"}:${giorno}`} companyId={companyId} giorno={giorno} compact
           orders={ordiniDaMostrare} byOrder={prontezza.byOrder} isPending={prontezza.isPending} error={prontezza.error} scopeConfirmed={ambitoProntezzaConfermato}
-          onRefresh={() => letturaProntezza.refetch()} onApri={id => naviga(`/azienda/ordini/${id}?giorno=${giorno}`)} />}
+          onRefresh={() => letturaProntezza.refetch()} onApri={id => naviga(`/azienda/ordini/${id}?giorno=${giorno}`)} azioneDi={azioneProntezza} />}
 
         {vista === "tutti_cantieri" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento cantieri…</p>}>
           <VistaCantieriAperti key={companyId ?? "nessuna"} giornoDaPreparare={giorno} apriAssegnazione={apriIncarichi} onFiltroAnomalia={filtro => { setFiltroAnomalia(filtro === "materiali_mancanti" ? "materiali" : filtro === "rapportino_mancante" ? "rapportino_atteso" : filtro); setVista("riepilogo"); }} onComandoPeriodo={comando => { setComandoPeriodo({ ...comando, id: crypto.randomUUID() }); setVista("periodo"); }} onProgramma={(cantieri, personeScelte) => {
