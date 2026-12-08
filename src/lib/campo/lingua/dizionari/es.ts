@@ -71934,19 +71934,20 @@ const dizionario: Dizionario = {
   "Bolla {numeri} dalla fattura": "Albarán {numeri} desde la factura",
   "La merce entra in magazzino quando confermi la consegna sulla bolla.": "La mercancía entra en almacén cuando confirmas la entrega en el albarán.",
   "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Crear también el albarán desde la factura: la mercancía entra en almacén cuando confirmas la entrega. Sin albarán, al almacén va solo el coste.",
-  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
-  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Quien trabaja en una obra en la que no está en la cuadrilla se añade solo para ese día; la oficina recibe un aviso.",
-  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Capataces y jefes de obra se añaden solos a las obras en las que no están en la cuadrilla; la oficina recibe un aviso. Los demás preguntan al jefe.",
+  // Cantieri non assegnati (07/12/2026), da far rivedere a un madrelingua.
+  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Quien trabaja en una obra donde no está en la cuadrilla se añade solo para ese día; la oficina recibe un aviso.",
+  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Capataces y jefes de obra se añaden solos a las obras donde no están en la cuadrilla; la oficina recibe un aviso. Los demás preguntan a su jefe.",
   "Si lavora solo sui cantieri assegnati dall’ufficio.": "Solo se trabaja en las obras asignadas por la oficina.",
-  "Chi lavora su un cantiere dove non è in squadra?": "¿Quién trabaja en una obra en la que no está en la cuadrilla?",
-  "Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.": "Pasa cuando nadie ha asignado a las personas al encargo. Vale para la app y para WhatsApp.",
+  "Chi lavora su un cantiere dove non è in squadra?": "¿Quién trabaja en una obra donde no está en la cuadrilla?",
+  "Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.": "Pasa cuando nadie ha asignado personas al encargo. Vale para la app y para WhatsApp.",
   "Lo assegna l’ufficio": "Lo asigna la oficina",
-  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Solo se pueden enviar partes, horas, albaranes y fotos de las obras a las que se está asignado.",
+  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Partes, horas, albaranes y fotos solo se pueden enviar de las obras asignadas.",
   "Si aggiunge da solo, l’ufficio viene avvisato": "Se añade solo, la oficina recibe aviso",
-  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Dice o escribe en qué obra ha trabajado y, con un Sí, se añade a la cuadrilla para ese día. La oficina recibe el aviso y puede quitar la asignación.",
+  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Dice o escribe en qué obra trabajó y, con un Sí, se une a la cuadrilla ese día. La oficina recibe el aviso y puede quitar la asignación.",
   "Chi può aggiungersi da solo": "Quién puede añadirse solo",
   "Solo capisquadra e capocantiere": "Solo capataces y jefes de obra",
   "Gli altri operai chiedono al capo o all’ufficio.": "Los demás operarios preguntan al jefe o a la oficina.",
-  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Cualquiera que trabaje para la empresa puede añadirse a la obra en la que ha estado.",
+  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Cualquiera que trabaje para la empresa puede añadirse a la obra donde ha estado.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;

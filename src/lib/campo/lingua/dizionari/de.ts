@@ -71935,19 +71935,20 @@ const dizionario: Dizionario = {
   "Bolla {numeri} dalla fattura": "Lieferschein {numeri} aus der Rechnung",
   "La merce entra in magazzino quando confermi la consegna sulla bolla.": "Die Ware geht ins Lager, wenn du die Lieferung auf dem Lieferschein bestätigst.",
   "Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.": "Auch den Lieferschein aus der Rechnung erstellen: die Ware geht bei Bestätigung der Lieferung ins Lager. Ohne Lieferschein geht nur der Kostenbetrag ins Lager.",
-  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
-  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Wer auf einer Baustelle arbeitet, auf der er nicht im Team ist, trägt sich für diesen Tag selbst ein; das Büro erhält eine Benachrichtigung.",
-  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Vorarbeiter und Bauleiter tragen sich selbst auf Baustellen ein, auf denen sie nicht im Team sind; das Büro erhält eine Benachrichtigung. Die anderen fragen ihren Vorgesetzten.",
-  "Si lavora solo sui cantieri assegnati dall’ufficio.": "Gearbeitet wird nur auf Baustellen, die das Büro zugewiesen hat.",
+  // Cantieri non assegnati (07/12/2026), da far rivedere a un madrelingua.
+  "Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.": "Wer auf einer Baustelle arbeitet, auf der er nicht im Team ist, trägt sich für diesen Tag selbst ein; das Büro erhält eine Meldung.",
+  "Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.": "Vorarbeiter und Bauleiter tragen sich selbst auf Baustellen ein, auf denen sie nicht im Team sind; das Büro erhält eine Meldung. Die anderen fragen ihren Vorgesetzten.",
+  "Si lavora solo sui cantieri assegnati dall’ufficio.": "Gearbeitet wird nur auf den vom Büro zugewiesenen Baustellen.",
   "Chi lavora su un cantiere dove non è in squadra?": "Wer arbeitet auf einer Baustelle, auf der er nicht im Team ist?",
   "Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.": "Das passiert, wenn niemand dem Auftrag Personen zugewiesen hat. Gilt für die App und für WhatsApp.",
   "Lo assegna l’ufficio": "Das Büro weist zu",
-  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Tagesberichte, Stunden, Lieferscheine und Fotos können nur für zugewiesene Baustellen gesendet werden.",
+  "Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.": "Berichte, Stunden, Lieferscheine und Fotos können nur für zugewiesene Baustellen gesendet werden.",
   "Si aggiunge da solo, l’ufficio viene avvisato": "Trägt sich selbst ein, das Büro wird benachrichtigt",
-  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Sagt oder schreibt, auf welcher Baustelle er gearbeitet hat, und tritt mit einem Ja für diesen Tag dem Team bei. Das Büro erhält die Benachrichtigung und kann die Zuweisung entfernen.",
+  "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Sagt oder schreibt, auf welcher Baustelle gearbeitet wurde, und tritt mit einem Ja für diesen Tag dem Team bei. Das Büro erhält die Meldung und kann die Zuweisung entfernen.",
   "Chi può aggiungersi da solo": "Wer sich selbst eintragen kann",
   "Solo capisquadra e capocantiere": "Nur Vorarbeiter und Bauleiter",
-  "Gli altri operai chiedono al capo o all’ufficio.": "Die anderen Arbeiter fragen ihren Vorgesetzten oder das Büro.",
-  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Jeder, der für das Unternehmen arbeitet, kann sich auf der Baustelle eintragen, auf der er war.",
+  "Gli altri operai chiedono al capo o all’ufficio.": "Die anderen Arbeiter fragen den Vorgesetzten oder das Büro.",
+  "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Alle, die für das Unternehmen arbeiten, können sich auf der Baustelle eintragen, auf der sie waren.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;
