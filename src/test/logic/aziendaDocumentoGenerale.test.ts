@@ -12,7 +12,7 @@ vi.mock("@/integrations/supabase/client", () => {
     const q = {
       select: (colonne: string) => { richieste.push({ tabella, colonne }); return q; },
       eq: () => q,
-      maybeSingle: async () => ({ data: righe[tabella] ?? null, error: null }),
+      maybeSingle: async () => ({ data: righe[tabella] ?? null, error: null as unknown }),
     };
     return q;
   };

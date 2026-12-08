@@ -564,11 +564,13 @@ async function resolveVariables(supabase: any, companyId: string, user: Recipien
   try {
     const { data: company } = await supabase
       .from("companies")
-      .select("latitude, longitude")
+      // Le coordinate stanno in operational_lat/lng: latitude/longitude non esistono, la lettura falliva
+      // (400) e il meteo era sempre «n.d.» (08/12/2026).
+      .select("operational_lat, operational_lng")
       .eq("id", companyId)
       .maybeSingle();
-    const lat = company?.latitude as number | undefined;
-    const lng = company?.longitude as number | undefined;
+    const lat = company?.operational_lat as number | undefined;
+    const lng = company?.operational_lng as number | undefined;
     if (lat && lng) {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&timezone=Europe%2FRome`;
       const resp = await fetch(url);

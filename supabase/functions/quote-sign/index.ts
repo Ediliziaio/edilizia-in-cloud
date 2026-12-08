@@ -1,6 +1,7 @@
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
+import { caricaIntestazioneAzienda } from "../_shared/datiSocietari.ts";
 import {
   CONSENSO,
   clausoleVessatorieAttive,
@@ -181,11 +182,12 @@ serveConMetriche("quote-sign", async (req) => {
           .order("sort_order");
 
         // Load company info
-        const { data: company } = await supabaseAdmin
-          .from("companies")
-          .select("name, email, phone, address, logo_url, vat_number")
-          .eq("id", quote.company_id)
-          .single();
+        // `companies` non ha `address`: chiederlo faceva fallire la lettura (400) e la pagina di firma
+        // arrivava al cliente senza il nome dell'impresa (08/12/2026).
+        const az = await caricaIntestazioneAzienda(supabaseAdmin, quote.company_id);
+        const company = {
+          name: az.nome, email: az.email, phone: az.telefono, address: az.sede, logo_url: az.logo, vat_number: az.partitaIva,
+        };
 
         // Check if signed PDF exists
         let pdfUrl: string | null = null;
