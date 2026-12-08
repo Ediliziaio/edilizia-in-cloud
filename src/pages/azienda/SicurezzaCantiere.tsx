@@ -2,6 +2,7 @@ import {PulsanteProfiliRequisiti} from "@/components/sicurezza/ProfiliRequisitiD
 import { BriefingSicurezzaUfficio } from "@/components/sicurezza/BriefingSicurezzaUfficio";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSicurezzaCantiereAuthorization } from "@/hooks/useSicurezzaCantiereAuthorization";
 import {
   SafetyWorkflow,
   type SafetyTransition,
@@ -130,6 +131,13 @@ export default function SicurezzaCantiere() {
   const canWrite =
     (permissions.canViewSicurezzaCantiere || permissions.isAdmin) &&
     !permissions.solaLettura;
+  // Le azioni di Sicurezza Cantiere (20290816091000): verbali e documenti
+  // «caricare», adempimenti «scadenze», DUVRI «POS/PSC». Senza regole esplicite
+  // valgono quanto canWrite.
+  const azioniSicurezza = useSicurezzaCantiereAuthorization();
+  const canCarica = canWrite && azioniSicurezza.carica;
+  const canScadenze = canWrite && azioniSicurezza.scadenze;
+  const canPsc = canWrite && azioniSicurezza.psc;
   const queryClient = useQueryClient();
   const { isScopriPlan } = useSubscriptionLimits();
 
@@ -364,7 +372,7 @@ export default function SicurezzaCantiere() {
   // M3 mutations
   const createVerbaleMutation = useMutation({
     mutationFn: async () => {
-      if (!canWrite)
+      if (!canCarica)
         throw new Error(
           t("Non hai il permesso di modificare la sicurezza cantiere"),
         );
@@ -468,7 +476,7 @@ export default function SicurezzaCantiere() {
 
   const createAdempimentoM = useMutation({
     mutationFn: async () => {
-      if (!canWrite)
+      if (!canScadenze)
         throw new Error(
           t("Non hai il permesso di modificare la sicurezza cantiere"),
         );
@@ -520,7 +528,7 @@ export default function SicurezzaCantiere() {
 
   const toggleAdempimentoStato = useMutation({
     mutationFn: async ({ id, stato }: { id: string; stato: string }) => {
-      if (!canWrite)
+      if (!canScadenze)
         throw new Error(
           t("Non hai il permesso di modificare la sicurezza cantiere"),
         );
@@ -569,7 +577,7 @@ export default function SicurezzaCantiere() {
   // Generate DUVRI
   const generateDuvri = useMutation({
     mutationFn: async () => {
-      if (!canWrite)
+      if (!canPsc)
         throw new Error(
           t("Non hai il permesso di modificare la sicurezza cantiere"),
         );
@@ -659,7 +667,7 @@ export default function SicurezzaCantiere() {
   /** Eliminazione di un verbale / subappaltatore / adempimento inserito per errore. */
   const eliminaRiga = useMutation({
     mutationFn: async (bersaglio: { tabella: string; id: string }) => {
-      if (!canWrite)
+      if (!(bersaglio.tabella === "verbali_sicurezza" ? canCarica : bersaglio.tabella === "adempimenti_sicurezza" ? canScadenze : canWrite))
         throw new Error(
           t("Non hai il permesso di modificare la sicurezza cantiere"),
         );
@@ -687,7 +695,7 @@ export default function SicurezzaCantiere() {
 
   const updateDuvriStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      if (!canWrite)
+      if (!canPsc)
         throw new Error(
           t("Non hai il permesso di modificare la sicurezza cantiere"),
         );
@@ -779,7 +787,7 @@ export default function SicurezzaCantiere() {
       <span className="text-muted-foreground">—</span>
     );
   const modificaVerbale = (v: VerbaleSicurezza) => {
-    if (!canWrite) return;
+    if (!canCarica) return;
     setVerbaleInModifica(v.id);
     setVerbaleForm({
       order_id: v.order_id ?? "",
@@ -807,7 +815,7 @@ export default function SicurezzaCantiere() {
     setSubappaltatoreDialogOpen(true);
   };
   const modificaAdempimento = (a: AdempimentoSicurezza) => {
-    if (!canWrite) return;
+    if (!canScadenze) return;
     setAdempimentoInModifica(a.id);
     setAdempimentoForm({
       order_id: a.order_id ?? "",
@@ -896,8 +904,8 @@ export default function SicurezzaCantiere() {
     </>
   );
   // Il «nuovo» di ogni scheda sta nella barra dei filtri, come «Nuovo POS» (25/11/2026).
-  const bottoneNuovo = (etichetta: string, onClick: () => void) => (
-    <Button size="sm" disabled={!canWrite} onClick={onClick} className={BOTTONE_NUOVO}>
+  const bottoneNuovo = (etichetta: string, onClick: () => void, consentito = canWrite) => (
+    <Button size="sm" disabled={!consentito} onClick={onClick} className={BOTTONE_NUOVO}>
       <Plus />
       {etichetta}
     </Button>
@@ -1025,7 +1033,7 @@ export default function SicurezzaCantiere() {
           {companyId && (
             <DocumentiSicurezza
               companyId={companyId}
-              sola={!canWrite}
+              sola={!canCarica}
               workflow
             />
           )}
@@ -1051,7 +1059,7 @@ export default function SicurezzaCantiere() {
 
         {/* ───── DUVRI TAB ───── */}
         <TabsContent value="duvri" className="mt-3 space-y-3">
-          {(duvriLoading || duvriError || ordersError) && <div className="flex justify-end">{bottoneNuovo(t("Genera DUVRI"), () => setDuvriDialogOpen(true))}</div>}
+          {(duvriLoading || duvriError || ordersError) && <div className="flex justify-end">{bottoneNuovo(t("Genera DUVRI"), () => setDuvriDialogOpen(true), canPsc)}</div>}
           {duvriLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : duvriError || ordersError ? (
@@ -1060,7 +1068,7 @@ export default function SicurezzaCantiere() {
             </p>
           ) : (
             <SafetyWorkflow<DuvriDocument>
-              toolbarAction={bottoneNuovo(t("Genera DUVRI"), () => setDuvriDialogOpen(true))}
+              toolbarAction={bottoneNuovo(t("Genera DUVRI"), () => setDuvriDialogOpen(true), canPsc)}
               namespace="duvri"
               onOpen={(d) => setExpandedDuvri(d.id)}
               label="DUVRI"
@@ -1078,7 +1086,7 @@ export default function SicurezzaCantiere() {
                   d.status,
                 ].join(" ")
               }
-              canWrite={canWrite}
+              canWrite={canPsc}
               onTransition={transitionDuvri}
               note={t("La firma va raccolta sul documento. Lo spostamento in Firmati ne registra soltanto l’avvenuta raccolta.")}
               renderActions={azioniDuvri}
@@ -1231,7 +1239,7 @@ export default function SicurezzaCantiere() {
 
         {/* ───── VERBALI TAB ───── */}
         <TabsContent value="verbali" className="mt-3 space-y-3">
-          {(verbaliLoading || verbaliError) && <div className="flex justify-end">{bottoneNuovo(t("Nuovo verbale"), nuovoVerbale)}</div>}
+          {(verbaliLoading || verbaliError) && <div className="flex justify-end">{bottoneNuovo(t("Nuovo verbale"), nuovoVerbale, canCarica)}</div>}
           {verbaliLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : verbaliError ? (
@@ -1240,7 +1248,7 @@ export default function SicurezzaCantiere() {
             </p>
           ) : (
             <SafetyWorkflow<VerbaleSicurezza>
-              toolbarAction={bottoneNuovo(t("Nuovo verbale"), nuovoVerbale)}
+              toolbarAction={bottoneNuovo(t("Nuovo verbale"), nuovoVerbale, canCarica)}
               namespace="verbali"
               label={t("Verbali")}
               items={verbali}
@@ -1259,7 +1267,7 @@ export default function SicurezzaCantiere() {
                   v.orders?.order_code,
                 ].join(" ")
               }
-              canWrite={canWrite}
+              canWrite={canCarica}
               note={t("Le colonne rappresentano l’esito registrato del verbale. Per modificarlo, rivedi il verbale e salva l’esito effettivo.")}
               onTransition={(v) => ({
                 title: t("Rivedi l’esito del verbale"),
@@ -1278,7 +1286,7 @@ export default function SicurezzaCantiere() {
                 </>
               )}
               renderActions={
-                canWrite
+                canCarica
                   ? (v) => (
                       <>
                         <Button
@@ -1459,7 +1467,7 @@ export default function SicurezzaCantiere() {
 
         {/* ───── SCADENZARIO TAB ───── */}
         <TabsContent value="scadenzario" className="mt-3 space-y-3">
-          {(adempimentiLoading || adempimentiError) && <div className="flex justify-end">{bottoneNuovo(t("Aggiungi adempimento"), nuovoAdempimento)}</div>}
+          {(adempimentiLoading || adempimentiError) && <div className="flex justify-end">{bottoneNuovo(t("Aggiungi adempimento"), nuovoAdempimento, canScadenze)}</div>}
           {adempimentiLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : adempimentiError ? (
@@ -1468,7 +1476,7 @@ export default function SicurezzaCantiere() {
             </p>
           ) : (
             <SafetyWorkflow<AdempimentoSicurezza>
-              toolbarAction={bottoneNuovo(t("Aggiungi adempimento"), nuovoAdempimento)}
+              toolbarAction={bottoneNuovo(t("Aggiungi adempimento"), nuovoAdempimento, canScadenze)}
               namespace="scadenze"
               defaultView="elenco"
               label={t("Adempimenti")}
@@ -1488,7 +1496,7 @@ export default function SicurezzaCantiere() {
               getSearch={(a) =>
                 [a.titolo, a.tipo, a.note, commessa(a.order_id)].join(" ")
               }
-              canWrite={canWrite}
+              canWrite={canScadenze}
               onTransition={transitionAdempimento}
               note={t("Sposta in Completati per registrare un’attività svolta. La colonna Scaduti dipende dalla data; per ripianificare modifica la scadenza.")}
               renderCard={(a) => (
@@ -1503,7 +1511,7 @@ export default function SicurezzaCantiere() {
                 </>
               )}
               renderActions={
-                canWrite
+                canScadenze
                   ? (a) => (
                       <>
                         <Button
@@ -1653,7 +1661,7 @@ export default function SicurezzaCantiere() {
             <Button
               onClick={() => generateDuvri.mutate()}
               disabled={
-                !canWrite || !selectedOrderId || generateDuvri.isPending
+                !canPsc || !selectedOrderId || generateDuvri.isPending
               }
             >
               {generateDuvri.isPending ? (
@@ -1798,7 +1806,7 @@ export default function SicurezzaCantiere() {
             </Button>
             <Button
               onClick={() => createVerbaleMutation.mutate()}
-              disabled={!canWrite || createVerbaleMutation.isPending || !verbaleForm.esito}
+              disabled={!canCarica || createVerbaleMutation.isPending || !verbaleForm.esito}
             >
               {createVerbaleMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -2088,7 +2096,7 @@ export default function SicurezzaCantiere() {
             </Button>
             <Button
               onClick={() => createAdempimentoM.mutate()}
-              disabled={!canWrite || createAdempimentoM.isPending}
+              disabled={!canScadenze || createAdempimentoM.isPending}
             >
               {createAdempimentoM.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

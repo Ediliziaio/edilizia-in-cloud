@@ -27,6 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSicurezzaCantiereAuthorization } from "@/hooks/useSicurezzaCantiereAuthorization";
 import { verificaIterNegativa } from "@/lib/sicurezza/posIter";
 import {
   useEliminaPos,
@@ -49,8 +50,10 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
   const t = useT();
   const navigate = useNavigate();
   const perms = usePermissions();
+  const azioniSicurezza = useSicurezzaCantiereAuthorization();
+  // POS: azione «gestire POS/PSC» (20290816091000).
   const puoScrivere =
-    (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura;
+    (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura && azioniSicurezza.psc;
   const { data: elenco = [], isLoading, isError, refetch } = usePosElenco();
   const [riuso,setRiuso]=useState<PosRiga|null>(null);
   const elimina = useEliminaPos();
