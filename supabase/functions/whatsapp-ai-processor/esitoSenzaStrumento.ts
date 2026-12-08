@@ -65,3 +65,30 @@ function pulisciPercorsiInventati(testo: string): string {
     // «Nell'app vai in *Commesse → …*» diventava «Nell'app vai nell'app» (08/12/2026, prova dal vivo).
     .replace(/\b(?:nell'app,?\s+)?(?:vai|entra|apri|clicca|cerca|naviga)\s+nell'app/giu, (m) => (/^[A-ZÀ-Ý]/.test(m) ? "Apri l'app" : "apri l'app"));
 }
+
+/**
+ * «Non è nei tuoi permessi» inventato (08/12/2026): a «Chi lavora oggi da Marchetti?» il bot ha
+ * scritto a Giulia «I dati della squadra non sono visibili con i tuoi permessi», ma nessuno
+ * strumento aveva rifiutato niente (e nell'app la squadra la vede). Se in questo messaggio nessuno
+ * strumento ha segnalato un dato nascosto o rifiutato, la frase sui permessi non si manda.
+ */
+const FRASE_PERMESSI = /\b(?:tuoi permessi|tuo ruolo non|non hai (?:il |i )?permess|fuori dai (?:tuoi )?permessi|non (?:è|sono) (?:visibil|accessibil)[a-z]* (?:con|per) (?:i tuoi|il tuo))/i;
+export const DATO_NON_LETTO = "Da WhatsApp questo dato non riesco a leggerlo.";
+
+/** Un esito di strumento che rifiuta o nasconde qualcosa per permessi. */
+export function esitoConPermessi(esito: unknown): boolean {
+  let testo = "";
+  try { testo = JSON.stringify(esito) ?? ""; } catch { return true; }
+  return /forbidden|permess|non (?:sono |è )?accessibil|riservat|session_required/i.test(testo);
+}
+
+export function senzaPermessiInventati(testo: string, permessiDavveroNegati: boolean): string {
+  if (permessiDavveroNegati || !FRASE_PERMESSI.test(testo)) return testo;
+  let messa = false;
+  return testo.split("\n").map((riga) => riga.split(/(?<=[.!?])\s+/).map((frase) => {
+    if (!FRASE_PERMESSI.test(frase)) return frase;
+    if (messa) return "";
+    messa = true;
+    return DATO_NON_LETTO;
+  }).filter(Boolean).join(" ")).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}

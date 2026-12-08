@@ -62,7 +62,7 @@ import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { sceltaDocumento } from "./sceltaDocumento.ts";
-import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, ESITO_NON_ESEGUITO, senzaPercorsiMenu } from "./esitoSenzaStrumento.ts";
+import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, senzaPercorsiMenu, senzaPermessiInventati } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -1532,6 +1532,8 @@ Deno.serve(async (req) => {
     let rispostaVuotaRiprovata = false;
     const strumentiDelTurno = new Set<string>();
     let strumentoRiuscito = false;
+    // Qualche strumento ha davvero rifiutato o nascosto un dato per permessi (08/12/2026).
+    let permessiNegati = false;
     let esitoFalsoRiprovato = false;
     let confermaFintaVista = false;
     let primoMotivoStrumento: string | null = null;
@@ -1590,7 +1592,7 @@ Deno.serve(async (req) => {
           break;
         }
         finalText = String(assistantMsg.content ?? "").trim()
-          ? (staffDove ? soloIlPercorso(testoDellaRisposta, senzaPercorsiMenu(assistantMsg.content!)) : senzaPercorsiMenu(assistantMsg.content!))
+          ? senzaPermessiInventati(staffDove ? soloIlPercorso(testoDellaRisposta, senzaPercorsiMenu(assistantMsg.content!)) : senzaPercorsiMenu(assistantMsg.content!), permessiNegati)
           : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
         break;
@@ -1819,6 +1821,7 @@ Deno.serve(async (req) => {
       );
 
       if (results.some((r) => (r.result as { ok?: boolean } | null)?.ok === true)) strumentoRiuscito = true;
+      if (results.some((r) => esitoConPermessi(r.result))) permessiNegati = true;
       // Il primo motivo scritto per la persona da uno strumento che non è riuscito (07/12/2026): se il
       // modello poi si perde, la persona riceve quello e non «Non ce l'ho fatta».
       for (const r of results) {

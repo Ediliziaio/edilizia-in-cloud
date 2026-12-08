@@ -52,6 +52,7 @@ import {
   listaApprovazioni,
   listaApprovazioniDef,
 } from "./titolare/lista_approvazioni.ts";
+import { squadraCantiere, squadraCantiereDef } from "./titolare/squadra_cantiere.ts";
 import {
   approvaRichiesta,
   approvaRichiestaDef,
@@ -112,6 +113,7 @@ export const TOOLS_REGISTRY: ToolDef[] = [
   { ...scadenzeFattureDef, handler: scadenzeFatture as ToolDef["handler"] },
   { ...costiMeseDef, handler: costiMese as ToolDef["handler"] },
   { ...listaApprovazioniDef, handler: listaApprovazioni as ToolDef["handler"] },
+  { ...squadraCantiereDef, handler: squadraCantiere as ToolDef["handler"] },
   { ...approvaRichiestaDef, handler: async (ctx, args) => {
     const esito = args.esito;
     if (typeof args.richiesta_id !== "string" || (esito !== "approvata" && esito !== "rifiutata")) return errResult("invalid_args", "Indica la richiesta e se approvarla o rifiutarla.");
