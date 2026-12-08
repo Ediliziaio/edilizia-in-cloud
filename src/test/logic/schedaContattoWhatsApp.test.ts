@@ -120,13 +120,16 @@ describe("send-contact-message: il ramo WhatsApp", () => {
   const src = leggi("supabase/functions/send-contact-message/index.ts");
   const ramo = src.slice(src.indexOf('if (channel === "whatsapp") {'), src.indexOf('let status = "sent";'));
 
-  it("non chiama più Meta: passa da whatsapp-send con la chiave di servizio", () => {
+  it("non chiama più Meta: passa da whatsapp-send col token di chi scrive", () => {
     expect(ramo.length).toBeGreaterThan(0);
     expect(src).not.toContain("graph.facebook.com");
     expect(src).not.toMatch(/import[^;]*resolveWhatsAppSender/);
     expect(src).not.toContain("resolveWhatsAppSender(");
     expect(ramo).toContain("/functions/v1/whatsapp-send");
-    expect(ramo).toContain('Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`');
+    // Permessi per azione: whatsapp-send riceve il token della persona, così decide sui suoi diritti
+    // (come quando scrive dall'app); la chiave di servizio non deve tornare qui.
+    expect(ramo).toContain("Authorization: authHeader,");
+    expect(ramo).not.toContain("SUPABASE_SERVICE_ROLE_KEY");
   });
 
   it("scrive al numero come lo vuole WhatsApp, e il messaggio resta sul contatto", () => {

@@ -38,6 +38,7 @@ function CompanyWhatsappLocaleWorkspace(
   const state = useCompanyWhatsappLocale(companyId, !p.isLoading);
   const restricted = state.data?.record_only === true;
   const inboxAllowed = !restricted && access.read;
+  // In sola lettura la coda si vede (annullare resta spento); la gestione dei numeri no.
   const queueAllowed = !restricted && access.queueRead;
   const numbersAllowed = access.configRead;
   // Schede come nella pagina WhatsApp Meta (07/12/2026): prima i numeri, poi
@@ -250,7 +251,7 @@ function CompanyWhatsappLocaleWorkspace(
           <CompanyWhatsappLocalePanel
             key={companyId}
             companyId={companyId}
-            canManage={access.configure}
+            canManage={!p.solaLettura && access.configure}
             onApriRegia={inboxAllowed ? () => setParams({ tab: "regia" }, { replace: true }) : undefined}
           />
         )

@@ -40,8 +40,10 @@ describe("Navigazione aziendale WhatsApp Locale", () => {
     expect(localRoutes).toHaveLength(1);
     const route = localRoutes[0].split("\n")[0];
     expect(route).toContain(
-      'withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />)',
+      // Il terzo argomento (canEnterLocale) aggiunge il controllo per azione, non lo sostituisce.
+      'withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />',
     );
+    expect(route).toMatch(/<CompanyWhatsappLocalePage \/>(\)|, canEnterLocale\))/);
     expect(route).not.toContain("FeatureRoute");
   });
 
