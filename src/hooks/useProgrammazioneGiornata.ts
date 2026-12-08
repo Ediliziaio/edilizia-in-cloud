@@ -815,6 +815,9 @@ export function useBozzaGiornata(giorno: string) {
       } catch { /* La copia di sicurezza rimane; il database è stato confermato. */ }
       qc.setQueryData<GiornataServer | null>(chiaveQ, (x) => x ? { ...x, esiste: true, completa: !g.parziale, versione: data as number, interventi: g.interventi, modificata_dopo: x.stato === "pubblicata" } : x);
       setSalvataggio("salvato");
+      // Il database ha confermato proprio la giornata a schermo: non è più una bozza da riconciliare
+      // (prima restava tale fino a ricaricare la pagina, e «Riepilogo e messaggio» restava spento).
+      setStato((st) => (st && st.g === g && st.daBozza ? { ...st, daBozza: false } : st));
       void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
       void qc.invalidateQueries({ queryKey: ["programmazione", "preparata", companyId, g.giorno] });
     }).catch((error: unknown) => {
