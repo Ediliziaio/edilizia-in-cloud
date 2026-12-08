@@ -1,4 +1,5 @@
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +29,10 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
   const { upsertTx, deleteTx } = useManualTreasury();
   const confirm = useConfirm();
   const [importOpen, setImportOpen] = useState(false);
-  const { canViewBankBalances, canReconcileBankTransactions } = usePermissions();
+  const permessi = usePermissions();
+  const { canViewBankBalances } = permessi;
+  // 20290904360000: registrare un movimento è tesoreria .3 (il database fa lo stesso).
+  const canReconcileBankTransactions = permessi.canReconcileBankTransactions && !azioneNegata(permessi, "can_view_tesoreria.3");
   const [adding, setAdding] = useState(false);
   const [erroreSalvataggio, setErroreSalvataggio] = useState<string | null>(null);
   const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), desc: "", amount: "", verso: "uscita" as "entrata" | "uscita" });

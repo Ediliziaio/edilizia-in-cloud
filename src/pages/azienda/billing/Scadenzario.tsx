@@ -59,6 +59,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { CercaConFiltri, DateFiltro, DettaglioFiltri, GruppoFiltri, PannelloFiltri, SceltaFiltro } from "@/components/mobile/FiltriMobile";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
 import { ModificaScadenzaDialog } from "@/components/scadenzario/ModificaScadenzaDialog";
@@ -156,6 +157,9 @@ function ScadenzarioContenuto() {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const permessi = usePermissions();
+  // 20290904360000: scadenze manuali, .2 crearle, .3 modificarle o annullarle (il database fa lo stesso).
+  const puoCreare = !permessi.solaLettura && !azioneNegata(permessi, "can_view_scadenzario.2");
+  const puoModificare = !permessi.solaLettura && !azioneNegata(permessi, "can_view_scadenzario.3");
   const { effectiveCompany, role } = useAuth();
   const companyId = effectiveCompany?.id;
   const vistaCompatta = useIsMobile(1024);
@@ -621,9 +625,9 @@ function ScadenzarioContenuto() {
               periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
               disabilitato={exportDisabilitato} />
           </div>
-          <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-lg:min-h-11 max-sm:px-3 max-sm:text-sm")}>
+          {puoCreare && <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-lg:min-h-11 max-sm:px-3 max-sm:text-sm")}>
             <Plus className="h-3.5 w-3.5" /> <span className="max-sm:hidden">{tr("Nuova Scadenza")}</span><span className="sm:hidden">{tr("Nuova")}</span>
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -779,7 +783,7 @@ function ScadenzarioContenuto() {
           </div>
         ) : (
           <>
-            {!permessi.solaLettura && selezione.selezionate.length > 0 && <BarraSelezioneRighe nome={tr("le scadenze")} selezionate={selezione.selezionate.length} consentite={annullabili.length}
+            {puoModificare && selezione.selezionate.length > 0 && <BarraSelezioneRighe nome={tr("le scadenze")} selezionate={selezione.selezionate.length} consentite={annullabili.length}
               tutte={selezione.tutte} parziale={selezione.parziale}
               entrate={annullabili.filter((s) => s.direction === "entrata").reduce((n, s) => n + Number(s.amount), 0)}
               uscite={annullabili.filter((s) => s.direction === "uscita").reduce((n, s) => n + Number(s.amount), 0)}
@@ -794,19 +798,19 @@ function ScadenzarioContenuto() {
               rimandoVuoto={rimandoVuoto}
               colonne={colonneScadenze.colonne}
               scadenze={filtered}
-              onNota={(s, nota) => updateNotes(s.id, nota)}
+              onNota={puoModificare ? (s, nota) => updateNotes(s.id, nota) : undefined}
               onMarkPaid={apriPagamento}
               pagaSulPosto={pagaSulPosto}
               onCancel={(id) => { const s = scadenze.find((x) => x.id === id); if (s) void annullaSingola(s); }}
-              onModifica={!permessi.solaLettura ? setDaModificare : undefined}
+              onModifica={puoModificare ? setDaModificare : undefined}
               selezionate={selezione.ids}
-              onSeleziona={!permessi.solaLettura ? selezione.alterna : undefined}
-              onSelezionaPagina={!permessi.solaLettura ? selezione.pagina : undefined}
+              onSeleziona={puoModificare ? selezione.alterna : undefined}
+              onSelezionaPagina={puoModificare ? selezione.pagina : undefined}
               tutteSelezionate={selezione.tutte}
               selezioneParziale={selezione.parziale}
               inCorso={cancelMany.isPending || cancel.isPending || update.isPending}
               onAnnullaIncasso={setDaAnnullare}
-              onAdd={() => setNewOpen(true)}
+              onAdd={puoCreare ? () => setNewOpen(true) : undefined}
               onRowClick={(s) => void apriDocumentoScadenza(s)}
             />
             </InviiEmailFatture>
@@ -929,9 +933,9 @@ function ScadenzarioContenuto() {
           onMarkPaid={(x) => { setDettaglio(null); apriPagamento(x); }}
           pagaSulPosto={pagaSulPosto}
           onAnnullaIncasso={(x) => { setDettaglio(null); setDaAnnullare(x); }}
-          onNota={(x, nota) => updateNotes(x.id, nota)}
-          onModifica={!permessi.solaLettura ? (s) => { setDettaglio(null); setDaModificare(s); } : undefined}
-          onAnnullaScadenza={!permessi.solaLettura ? (s) => void annullaSingola(s) : undefined}
+          onNota={puoModificare ? (x, nota) => updateNotes(x.id, nota) : undefined}
+          onModifica={puoModificare ? (s) => { setDettaglio(null); setDaModificare(s); } : undefined}
+          onAnnullaScadenza={puoModificare ? (s) => void annullaSingola(s) : undefined}
         />
       )}
       {pagaCosto && <ExpensePaymentDialog key={pagaCosto.costId} costId={pagaCosto.costId} importoProposto={pagaCosto.importo}

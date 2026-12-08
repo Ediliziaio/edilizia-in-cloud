@@ -29,6 +29,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDateIt } from "@/lib/formatters";
 import { formatTreasuryCurrency as money } from "@/lib/treasury";
@@ -128,6 +129,9 @@ export default function TransactionsFeed({
 }) {
   const tr = useT();
   const perms = usePermissions();
+  // 20290904360000: associare (riconciliazione .1, senza cascata) e la voce di cassa (tesoreria .4).
+  const puoAssociare = perms.canReconcileBankTransactions && !azioneNegata(perms, "can_reconcile_bank_transactions.1", false);
+  const puoClassificare = perms.canReconcileBankTransactions && !azioneNegata(perms, "can_view_tesoreria.4");
   const { user } = useAuth();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -453,7 +457,7 @@ export default function TransactionsFeed({
             revisione={m.links.revision}
             voce={vociPagina.data?.[m.id]}
             testoVecchio={m.category}
-            puoModificare={perms.canReconcileBankTransactions && m.status === "booked"}
+            puoModificare={puoClassificare && m.status === "booked"}
             compatta
           />
         );
@@ -490,7 +494,7 @@ export default function TransactionsFeed({
             {m.links.financial.length > 1 &&
               ` +${m.links.financial.length - 1}`}
           </button>
-        ) : perms.canReconcileBankTransactions ? (
+        ) : puoAssociare ? (
           <button
             className="text-primary hover:underline"
             onClick={() => openMovement(m.id, "documents")}
@@ -526,7 +530,7 @@ export default function TransactionsFeed({
             className="text-primary hover:underline"
             onClick={() => openMovement(m.id, "contexts")}
           >
-            {perms.canReconcileBankTransactions ? tr("Collega") : "—"}
+            {puoAssociare ? tr("Collega") : "—"}
           </button>
         );
       }
@@ -585,7 +589,7 @@ export default function TransactionsFeed({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {perms.canReconcileBankTransactions && <Button onClick={() => setReconciling(true)}>{tr("Riconcilia")}</Button>}
+          {puoAssociare && <Button onClick={() => setReconciling(true)}>{tr("Riconcilia")}</Button>}
           {perms.canReconcileBankTransactions && (
             <Button
               variant="outline"
@@ -600,7 +604,7 @@ export default function TransactionsFeed({
               {tr("Trova corrispondenze")}
             </Button>
           )}
-          {perms.canReconcileBankTransactions && (
+          {puoClassificare && (
             <Button variant="outline" onClick={() => setSpeseBancarie(true)}>
               {tr("Chiudi le spese bancarie")}
             </Button>

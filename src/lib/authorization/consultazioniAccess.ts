@@ -21,6 +21,8 @@ export const CONSULTAZIONI={
  canViewForecast:'can_view_forecast',canViewFormazione:'can_view_formazione',
  // 20290904350000: integrazioni e personale, dove la .1 è la consultazione
  canViewSettingsIntegrations:'can_view_settings_integrations',canViewPersone:'can_view_persone',
+ // 20290904360000: scadenzario e tesoreria (la riconciliazione no: la sua .1 è «Associare»)
+ canViewScadenzario:'can_view_scadenzario',canViewTesoreria:'can_view_tesoreria',
 }as const satisfies Partial<Record<keyof Permissions,string>>;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;
 /** Vero se l'azione (o la consultazione .1 del suo dominio) è negata. L'amministratore no. */
