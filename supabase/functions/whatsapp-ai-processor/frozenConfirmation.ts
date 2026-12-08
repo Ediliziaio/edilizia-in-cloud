@@ -8,6 +8,7 @@ import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRappor
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
 import { faseNominata } from "./tools/operaio/segna_fase.ts";
+import { resolveCantiere } from "./tools/shared/resolve_cantiere.ts";
 import { rigaMateriale } from "./tools/shared/quantitaMateriale.ts";
 import { giornalieroDelGiorno } from "../_shared/rapportoGiornaliero.ts";
 import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
@@ -482,6 +483,34 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     siteName = action === "crea_rapportino"
       ? (testo(data.order_code, 80) || testo(nome, 80)) + (autoassegna ? ` (${motivoCantiere})` : "")
       : [nome, data.indirizzo_lavori].filter(Boolean).join(" — ") + codice + (motivoCantiere ? ` (${motivoCantiere})` : "");
+  }
+  // Il rapportino a cui aggiungere si cerca PRIMA del Sì (08/12/2026: «ho preso dal magazzino 5 sacchi
+  // di cemento per Marchetti» → Sì → «Non c'è un rapportino», e il materiale non finiva da nessuna parte).
+  if (action === "aggiungi_attivita_rapportino" && ctx.user_id) {
+    let orderId = typeof args.order_id === "string" ? args.order_id : null;
+    if (!orderId && typeof args.cantiere_hint === "string" && args.cantiere_hint.trim()) {
+      orderId = (await resolveCantiere(ctx, args.cantiere_hint)).cantiere_id ?? null;
+    }
+    if (orderId) {
+      const giorno = typeof args.data_lavoro === "string" && args.data_lavoro
+        ? args.data_lavoro : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
+      const { data: righe, error } = await ctx.supabase.from("campo_rapportini")
+        .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
+        .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("data_lavoro", giorno).limit(5);
+      if (error) throw new Error("rapportino_non_letto");
+      const esistente = giornalieroDelGiorno(righe);
+      const quando = giorno === new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now)
+        ? "Oggi" : `Il ${giorno.split("-").reverse().join("/")}`;
+      if (!esistente) {
+        throw new ConfirmationReviewError("rapportino_non_trovato",
+          `${quando} non hai ancora un rapportino su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`);
+      }
+      if (esistente.stato !== "bozza" && esistente.stato !== "inviato") {
+        throw new ConfirmationReviewError("rapportino_chiuso", esistente.stato === "approvato"
+          ? "Il rapportino di quel giorno è già approvato dall’ufficio: non lo modifico. Scrivi all’ufficio cosa aggiungere."
+          : "Quel rapportino non si può più modificare da qui: scrivi all’ufficio cosa aggiungere.");
+      }
+    }
   }
   // La fase si controlla PRIMA del Sì e la scheda mostra il suo nome vero (08/12/2026: «rivestimento
   // del bagno» veniva confermato e solo dopo il Sì arrivava «Non trovo la fase»).

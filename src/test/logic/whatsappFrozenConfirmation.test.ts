@@ -152,3 +152,22 @@ describe("un ritardo o un'assenza non diventano una timbratura (07/12/2026)", as
     }
   });
 });
+
+describe("aggiunta al rapportino: il rapportino si cerca prima del Sì (08/12/2026)", () => {
+  const prepara = (rapportini: unknown[]) => {
+    const db = new DbMinimo();
+    db.tabelle.orders = [{ id: "o1", company_id: "company", order_code: "ORD-1", client_name: "Marchetti", description: "Cartongesso", deleted_at: null, status: "in_corso" }];
+    db.tabelle.campo_rapportini = rapportini as never[];
+    return { supabase: db, company_id: "company", user_id: "u1", kind: "admin", waNumberId: "number", mediaCorrente: null } as unknown as ToolCtx;
+  };
+  const args = { order_id: "o1", data_lavoro: "2026-12-08", materiali_usati: [{ descrizione: "cemento", quantita: 5, unita_misura: "sacchi" }] };
+  it("senza rapportino chiede le ore invece di proporre un'aggiunta impossibile", async () => {
+    await expect(freezeConfirmation(prepara([]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z")))
+      .rejects.toMatchObject({ code: "rapportino_non_trovato" });
+  });
+  it("con il rapportino in bozza prepara la conferma", async () => {
+    const r = { id: "r1", company_id: "company", user_id: "u1", order_id: "o1", data_lavoro: "2026-12-08", stato: "bozza", updated_at: null };
+    const frozen = await freezeConfirmation(prepara([r]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z"));
+    expect(frozen.interactive.body.text).toContain("5 sacchi cemento");
+  });
+});
