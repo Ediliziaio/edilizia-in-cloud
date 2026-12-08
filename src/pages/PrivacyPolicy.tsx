@@ -584,7 +584,7 @@ export default function PrivacyPolicy() {
       <p>
         Per esercitare i propri diritti il firmatario si rivolge all&apos;azienda che gli ha
         inviato il documento; può anche scrivere a{" "}
-        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>, e la
+        <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>, e il
         Titolare inoltrerà la richiesta all&apos;azienda interessata.
       </p>
 

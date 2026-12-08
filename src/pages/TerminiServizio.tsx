@@ -699,7 +699,7 @@ export default function TerminiServizio() {
         tramite le rispettive interfacce di programmazione (API) e seleziona, ove disponibili,
         impostazioni e fornitori le cui condizioni escludono l'utilizzo dei dati trasmessi per
         addestrare o migliorare i propri modelli. Resta inteso che il Fornitore non controlla direttamente i sistemi dei Fornitori AI
-        e che eventuali variazioni delle loro policy sono al di fuori della sfera di controllo della
+        e che eventuali variazioni delle loro policy sono al di fuori della sfera di controllo del
         Fornitore, che si impegna a selezionare fornitori che offrano garanzie adeguate. Per i dettagli
         si rinvia all'art. 6 della Privacy Policy.
       </p>
@@ -708,7 +708,7 @@ export default function TerminiServizio() {
         Funzionalità AI dipendono in misura significativa dalle tariffe applicate dai Fornitori AI,
         che sono soggetti del tutto autonomi rispetto al Fornitore. Qualora i Fornitori AI modifichino
         le proprie tariffe, introducano nuovi costi, modifichino i modelli di pricing (ad esempio per
-        token, per chiamata, per minuto, per generazione) o varino i tassi di cambio applicabili, la
+        token, per chiamata, per minuto, per generazione) o varino i tassi di cambio applicabili, il
         Fornitore si riserva il diritto di adeguare di conseguenza i corrispettivi, le soglie d'uso
         incluse e le tariffe a consumo relativi alle Funzionalità AI. Tali adeguamenti saranno
         comunicati al Cliente ai sensi dell'art. 7 (Modifiche unilaterali del Servizio e dei prezzi);
@@ -924,7 +924,7 @@ export default function TerminiServizio() {
         l'importo complessivo dei danni risarcibili al Cliente è espressamente limitato, a titolo di
         clausola di limitazione di responsabilità ai sensi dell'art. 1229 c.c., a un{" "}
         <strong>
-          ammontare massimo pari ai corrispettivi netti effettivamente pagati dal Cliente alla
+          ammontare massimo pari ai corrispettivi netti effettivamente pagati dal Cliente al
           Fornitore nei 12 (dodici) mesi precedenti l'evento
         </strong>{" "}
         da cui è scaturita la richiesta di risarcimento. Qualora il contratto abbia durata inferiore

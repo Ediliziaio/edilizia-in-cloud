@@ -213,7 +213,7 @@ export default function CondizioniUtilizzoSito() {
         <strong>6.1</strong> L&apos;accesso al Sito conferisce all&apos;Utente esclusivamente un
         diritto personale, non esclusivo, non trasferibile e revocabile di consultare i Contenuti
         per uso personale e non commerciale. Nessun ulteriore diritto (licenza, titolarità,
-        sfruttamento commerciale, ecc.) sui diritti di proprietà intellettuale e industriale della
+        sfruttamento commerciale, ecc.) sui diritti di proprietà intellettuale e industriale del
         Titolare è concesso all&apos;Utente, salvo espresso consenso scritto del Titolare o salvo
         quanto diversamente previsto dai Termini e Condizioni del Servizio (per i Clienti).
       </p>
@@ -228,7 +228,7 @@ export default function CondizioniUtilizzoSito() {
       </p>
       <p>
         <strong>6.3</strong> &laquo;Edilizia in Cloud&raquo;, &laquo;EiC&raquo;, &laquo;AEDIX&raquo;,
-        &laquo;Marketing Edile&raquo; e i relativi loghi sono marchi d&apos;uso di titolarità della
+        &laquo;Marketing Edile&raquo; e i relativi loghi sono marchi d&apos;uso di titolarità del
         Titolare. Per i dettagli sui marchi e segni distintivi si rinvia all&apos;Avviso Legale,
         paragrafo 4.
       </p>
@@ -341,7 +341,7 @@ export default function CondizioniUtilizzoSito() {
           fornitori terzi;
         </li>
         <li>
-          errori di trasmissione dei dati o problemi di sicurezza non imputabili a colpa della
+          errori di trasmissione dei dati o problemi di sicurezza non imputabili a colpa del
           Titolare;
         </li>
         <li>

@@ -450,7 +450,7 @@ export default function DPA() {
 
       <h2>11. Assistenza al Titolare</h2>
       <p>
-        <strong>11.1</strong> Tenendo conto della natura del trattamento e nella misura in cui ciò sia possibile, la
+        <strong>11.1</strong> Tenendo conto della natura del trattamento e nella misura in cui ciò sia possibile, il
         Fornitore assiste il Cliente con misure tecniche e organizzative adeguate per:
       </p>
       <ul>

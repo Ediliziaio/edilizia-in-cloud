@@ -103,6 +103,16 @@ for node in article.children:
                 ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
             ]))
             story.extend([table, Spacer(1, 10)])
+    elif node.name == "blockquote":
+        style = ParagraphStyle(name="QuoteLegal", parent=styles["BodyLegal"], leftIndent=14, rightIndent=8,
+                               borderWidth=0, textColor=colors.HexColor("#2d3748"))
+        figli = [c for c in node.children if getattr(c, "name", None) in ("p", "div")]
+        if figli:
+            for figlio in figli:
+                story.append(Paragraph(inline(figlio), style))
+        else:
+            story.append(Paragraph(inline(node), style))
+        story.append(Spacer(1, 6))
     else:
         raise ValueError(f"Blocco non gestito: {node.name}")
 
@@ -116,5 +126,5 @@ def page(canvas, doc):
 
 target = Path("public/legal") / nome_file
 SimpleDocTemplate(str(target), pagesize=A4, leftMargin=46, rightMargin=46, topMargin=42, bottomMargin=48,
-                  title=f"Edilizia in Cloud - {etichetta}", author="Domus Group S.r.l.").build(story, onFirstPage=page, onLaterPages=page)
+                  title=f"Edilizia in Cloud - {etichetta}", author="Andriciuc Florin Ovidiu").build(story, onFirstPage=page, onLaterPages=page)
 print(target)
