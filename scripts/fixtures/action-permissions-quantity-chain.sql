@@ -114,7 +114,10 @@ BEGIN
  BEGIN
   PERFORM public.avanzamento_del_giorno_salva('af260000-0000-4000-a000-000000000030','2026-12-04','rendiconto','af260000-0000-4000-a000-000000000090','[{"fase_id":"af260000-0000-4000-a000-000000000040","percentuale":25}]');
  EXCEPTION WHEN insufficient_privilege THEN
-  IF SQLERRM !~ 'permission denied for function avanzamento_apri_fase' THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_ORIGINAL_FAILURE_CLASS';END IF;
+  -- Dopo 20290823151000 (main) il ramo invoker può fermarsi prima, su una tabella o colonna che
+  -- authenticated non legge per scelta: conta che il ramo originale cada sui privilegi.
+  IF SQLERRM !~ '^permission denied for (function avanzamento_apri_fase|table [a-z_]+|column [a-z_]+)' THEN
+   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_ORIGINAL_FAILURE_CLASS: %',SQLERRM;END IF;
   rejected:=true;
  END;
  IF NOT rejected THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_ORIGINAL_NOT_REPRODUCED';END IF;

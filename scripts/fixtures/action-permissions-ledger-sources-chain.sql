@@ -40,7 +40,9 @@ BEGIN
  IF n<>2 OR amount<>130 THEN RAISE EXCEPTION 'Independent PN invoice source differs: %, %',n,amount;END IF;
  PERFORM * FROM public.authorization_ledger_open_documents(c,'uscita');
  PERFORM * FROM public.authorization_ledger_employees(c,2026,1);
- IF has_function_privilege('authenticated','private.fatture_ricevute_calcola_saldi(uuid,integer,uuid)','EXECUTE') THEN
+ -- 20290823151000 (main) concede di proposito EXECUTE ad authenticated agli aiuti dello schema
+ -- private che i rami ristretti chiamano: PostgREST non espone private. Resta vietato ad anon.
+ IF has_function_privilege('anon','private.fatture_ricevute_calcola_saldi(uuid,integer,uuid)','EXECUTE') THEN
   RAISE EXCEPTION 'PN selector exposed the private balance calculator';END IF;
  IF has_function_privilege('authenticated','public.documento_stornato_totale(uuid)','EXECUTE')
   OR has_function_privilege('authenticated','private.authorization_ledger_credit_native(uuid)','EXECUTE')
