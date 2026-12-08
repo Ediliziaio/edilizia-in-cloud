@@ -21,6 +21,8 @@ describe("quando il bot deve usare uno strumento prima di rispondere", () => {
   it("«procedi» e «applicalo»: c'è da fare qualcosa", () => {
     expect(serveLeggereIDati("ok procedi")).toBe(true);
     expect(serveLeggereIDati("applicalo")).toBe(true);
+    expect(serveLeggereIDati("Sì, mettile a 1 e salva")).toBe(true);
+    expect(serveLeggereIDati("confermalo")).toBe(true);
   });
   it("richieste di azione passano da uno strumento (Giulia risposta a memoria, 07/12)", () => {
     expect(serveLeggereIDati("Crea un'attività per Giulia: chiamare il fornitore delle piastrelle per ORD-2026-015, entro venerdì")).toBe(true);

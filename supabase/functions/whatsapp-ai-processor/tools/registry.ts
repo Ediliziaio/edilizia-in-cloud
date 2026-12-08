@@ -34,6 +34,7 @@ import {
 } from "./operaio/imposta_cantiere_corrente.ts";
 import { caricaScontrino, caricaScontrinoDef } from "./operaio/carica_scontrino.ts";
 import { segnalaMezzo, segnalaMezzoDef } from "./operaio/segnala_mezzo.ts";
+import { aggiungimiAlCantiere, aggiungimiAlCantiereDef } from "./operaio/aggiungimi_al_cantiere.ts";
 import { segnaFase, segnaFaseDef } from "./operaio/segna_fase.ts";
 
 // Titolare
@@ -51,6 +52,7 @@ import {
   listaApprovazioni,
   listaApprovazioniDef,
 } from "./titolare/lista_approvazioni.ts";
+import { squadraCantiere, squadraCantiereDef } from "./titolare/squadra_cantiere.ts";
 import {
   approvaRichiesta,
   approvaRichiestaDef,
@@ -102,6 +104,7 @@ export const TOOLS_REGISTRY: ToolDef[] = [
   { ...impostaCantiereCorrenteDef, handler: impostaCantiereCorrente as ToolDef["handler"] },
   { ...caricaScontrinoDef, handler: caricaScontrino as ToolDef["handler"] },
   { ...segnalaMezzoDef, handler: segnalaMezzo as ToolDef["handler"] },
+  { ...aggiungimiAlCantiereDef, handler: aggiungimiAlCantiere as ToolDef["handler"] },
   { ...segnaFaseDef, handler: segnaFase as ToolDef["handler"] },
 
   // Titolare (7)
@@ -110,6 +113,7 @@ export const TOOLS_REGISTRY: ToolDef[] = [
   { ...scadenzeFattureDef, handler: scadenzeFatture as ToolDef["handler"] },
   { ...costiMeseDef, handler: costiMese as ToolDef["handler"] },
   { ...listaApprovazioniDef, handler: listaApprovazioni as ToolDef["handler"] },
+  { ...squadraCantiereDef, handler: squadraCantiere as ToolDef["handler"] },
   { ...approvaRichiestaDef, handler: async (ctx, args) => {
     const esito = args.esito;
     if (typeof args.richiesta_id !== "string" || (esito !== "approvata" && esito !== "rifiutata")) return errResult("invalid_args", "Indica la richiesta e se approvarla o rifiutarla.");

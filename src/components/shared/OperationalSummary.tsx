@@ -39,7 +39,7 @@ export function OperationalSummary({ label, title, icon: Icon, children, columns
   if (fascia) return <section aria-label={label} className={cn("rounded-xl bg-eic-navy-deep px-3 py-2 text-white", embedded && "rounded-none")}>
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
       <h2 className="flex items-center gap-1.5 text-sm font-semibold" title={typeof note === "string" ? note : undefined}><Icon className="size-4" aria-hidden="true" />{title}</h2>
-      <RiepilogoFascia.Provider value><RiepilogoCompatto.Provider value>{error ? avviso : <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2">{children}</div>}</RiepilogoCompatto.Provider></RiepilogoFascia.Provider>
+      <RiepilogoFascia.Provider value><RiepilogoCompatto.Provider value>{error ? avviso : <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2 max-sm:basis-full">{children}</div>}</RiepilogoCompatto.Provider></RiepilogoFascia.Provider>
     </div>
     {note && <div className={typeof note === "string" ? "sr-only" : "mt-1 text-xs text-blue-100"}>{note}</div>}
   </section>;

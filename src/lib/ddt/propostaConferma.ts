@@ -15,6 +15,8 @@
  * - bancali e vuoti a rendere: «servizio», non sono merce (S14);
  * - articolo esistente con lo stesso codice, o stesso nome esatto e unico, e la stessa unità:
  *   quello. Se la riga ha un codice e l'articolo trovato per nome ne ha un altro, non è lui;
+ * - nessun articolo uguale ma uno dal nome quasi uguale e con la stessa unità (articoloSimile):
+ *   niente proposta, la riga lo indica e decide la persona con «Usa questo»;
  * - nessun articolo: «nuovo articolo dalla bolla», come oggi col tasto «Crea nuovi articoli»;
  * - articolo trovato ma unità diversa, o articolo senza unità: niente proposta, decide la persona
  *   (la funzione del database rifiuterebbe, e un articolo nuovo sarebbe un doppione);
@@ -71,12 +73,59 @@ export interface ArticoloProponibile {
   warehouse_id?: string | null;
 }
 
-export type MotivoProposta = "servizio" | "bancale" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo" | "nuovo_ripetuto";
+export type MotivoProposta = "servizio" | "bancale" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo" | "nuovo_ripetuto" | "simile";
 
 export interface Proposta {
   articolo?: string;
   tipo?: "servizio";
   motivo: MotivoProposta;
+  /** Con motivo «simile»: l'articolo dal nome quasi uguale, da far scegliere alla persona. */
+  simile?: string;
+}
+
+/** Le parole di un nome, come le confronta {@link articoloSimile}: «12 cm» e «12cm» sono la stessa. */
+const PAROLE_VUOTE = new Set(["sacco", "sacchi", "conf", "confezione", "confezioni", "pz", "da", "di", "x", "e", "per", "con", "in"]);
+export function paroleNome(nome: string | null | undefined): string[] {
+  return (nome ?? "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/(\d)[.,](\d)/g, "$1$2")
+    .replace(/(\d)\s+(?=(?:kg|gr|g|cm|mm|m|mq|mc|ml|lt|l|cl|w|kw|v|mt)\b)/g, "$1")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w && !PAROLE_VUOTE.has(w));
+}
+
+/**
+ * L'articolo con un nome QUASI uguale alla riga (07/12/2026): «Mattoni forati 12cm» sulla bolla,
+ * «Mattoni forati» in magazzino. articoloCerto vuole il nome esatto, e senza questo la proposta
+ * diceva «nuovo articolo»: un doppione a ogni bolla scritta un po' diversa (in un'azienda demo
+ * cinque coppie così, da unire a mano).
+ *
+ * Simile = stessa unità e le parole di uno dei due nomi (almeno due) stanno tutte nell'altro.
+ * Se i simili sono più d'uno vince quello che ha più parole in comune; a pari merito nessuno:
+ * scegliere a caso fra due articoli sarebbe peggio che chiedere.
+ */
+export function articoloSimile<T extends { id: string; name: string; unita_misura: string | null }>(
+  riga: { descrizione: string | null; unita_misura: string | null },
+  candidati: ReadonlyArray<T>,
+): T | null {
+  const pr = new Set(paroleNome(riga.descrizione));
+  if (pr.size < 2) return null;
+  const um = unitaConfronto(riga.unita_misura);
+  let migliore: T | null = null;
+  let punti = 0;
+  let pari = false;
+  for (const a of candidati) {
+    if (!a.unita_misura || unitaConfronto(a.unita_misura) !== um) continue;
+    const pa = new Set(paroleNome(a.name));
+    if (pa.size < 2) continue;
+    const comuni = [...pa].filter((w) => pr.has(w)).length;
+    const contenuto = comuni === pa.size || comuni === pr.size;
+    if (!contenuto) continue;
+    if (comuni > punti) { migliore = a; punti = comuni; pari = false; }
+    else if (comuni === punti) pari = true;
+  }
+  return pari ? null : migliore;
 }
 
 const pulito = (v: string | null | undefined) => (v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -107,6 +156,10 @@ export function propostaConferma(p: {
     const articolo = trovato ? candidati.find((a) => a.id === trovato.id) ?? null : null;
     const codice = pulito(r.codice_articolo);
     const stessoCodice = !codice || codice === pulito(articolo?.codice) || codice === pulito(articolo?.barcode);
+    if (!articolo) {
+      const simile = articoloSimile(r, candidati);
+      if (simile) { out[r.id] = { motivo: "simile", simile: simile.id }; continue; }
+    }
     if (!articolo || !stessoCodice) {
       const chiave = [dest, luogo ?? "", pulito(r.descrizione), codice, unitaConfronto(r.unita_misura)].join("|");
       out[r.id] = nuovi.has(chiave) ? { motivo: "nuovo_ripetuto" } : { articolo: "__nuovo__", motivo: "nuovo" };
@@ -125,7 +178,7 @@ export function propostaConferma(p: {
 
 /** Il riepilogo da mostrare sopra il tasto: quante abbinate, nuove, servizi, da guardare. */
 export function riepilogoProposta(proposte: Record<string, Proposta>): {
-  abbinate: number; nuove: number; servizi: number; daGuardare: number; ripetute: number;
+  abbinate: number; nuove: number; servizi: number; daGuardare: number; ripetute: number; simili: number;
 } {
   const v = Object.values(proposte);
   return {
@@ -133,6 +186,7 @@ export function riepilogoProposta(proposte: Record<string, Proposta>): {
     nuove: v.filter((x) => x.motivo === "nuovo").length,
     servizi: v.filter((x) => x.motivo === "servizio" || x.motivo === "bancale").length,
     daGuardare: v.filter((x) => x.motivo === "unita_diversa" || x.motivo === "unita_articolo").length,
+    simili: v.filter((x) => x.motivo === "simile").length,
     ripetute: v.filter((x) => x.motivo === "nuovo_ripetuto").length,
   };
 }

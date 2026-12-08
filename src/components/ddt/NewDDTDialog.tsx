@@ -383,6 +383,18 @@ export function NewDDTDialog({
     return stessoAnno && (esito === "uguale" || (esito === "compatibile" && giorni != null && Math.abs(giorni) <= 10));
   }) ?? null;
 
+  // Bolla senza numero (S12): «S/N gg/mm/aaaa», e «S/N gg/mm/aaaa (2)» per la seconda consegna dello
+  // stesso fornitore nello stesso giorno, che altrimenti sembrerebbe la stessa bolla.
+  const baseSenzaNumero = numero.trim().match(/^S\/N \d{2}\/\d{2}\/\d{4}/)?.[0] ?? null;
+  const senzaNumero = !!baseSenzaNumero;
+  const prossimoSenzaNumero = (() => {
+    if (!baseSenzaNumero) return "";
+    const presi = new Set((doppione.data ?? []).map((d) => d.numero_ddt.trim().toUpperCase()));
+    let n = 2;
+    while (presi.has(`${baseSenzaNumero} (${n})`.toUpperCase())) n++;
+    return `${baseSenzaNumero} (${n})`;
+  })();
+
   const supplierEffettivo = selectedPO?.supplier_id ?? fornitoreOrdine.data ?? supplierId ?? null;
   const citati = useMemo(() => ordiniCitatiNellaBolla(
     companyId ?? "", supplierEffettivo, data, riferimentiOrdini, note, righe, availablePOs,
@@ -719,11 +731,19 @@ export function NewDDTDialog({
               </Select>
             </div>
           )}
-          {bollaGiaRegistrata && (
+          {bollaGiaRegistrata && senzaNumero ? (
             <p role="alert" className="col-span-full rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              Questo fornitore ha già la bolla {bollaGiaRegistrata.numero_ddt} del {bollaGiaRegistrata.data_ricezione.split("-").reverse().join("/")}
-              {bollaGiaRegistrata.note?.startsWith("Registrata dalla fattura") ? ", registrata dalla fattura" : ""}.{" "}
-              <button type="button" className="font-medium underline" onClick={() => { onOpenChange(false); navigate(`/azienda/ddt/${bollaGiaRegistrata.id}`); }}>Aprila e allega lì l’originale</button> invece di registrarne una seconda.
+              {tr("Questo fornitore ha già una bolla senza numero del {data}.", { data: bollaGiaRegistrata.data_ricezione.split("-").reverse().join("/") })}{" "}
+              <button type="button" className="font-medium underline" onClick={() => { onOpenChange(false); navigate(`/azienda/ddt/${bollaGiaRegistrata.id}`); }}>{tr("Se è la stessa, aprila")}</button>
+              {"; "}
+              <button type="button" className="font-medium underline" onClick={() => setNumero(prossimoSenzaNumero)}>{tr("se è un'altra consegna, registrala come {numero}", { numero: prossimoSenzaNumero })}</button>.
+            </p>
+          ) : bollaGiaRegistrata && (
+            <p role="alert" className="col-span-full rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              {bollaGiaRegistrata.note?.startsWith("Registrata dalla fattura")
+                ? tr("Questo fornitore ha già la bolla {numero} del {data}, registrata dalla fattura.", { numero: bollaGiaRegistrata.numero_ddt, data: bollaGiaRegistrata.data_ricezione.split("-").reverse().join("/") })
+                : tr("Questo fornitore ha già la bolla {numero} del {data}.", { numero: bollaGiaRegistrata.numero_ddt, data: bollaGiaRegistrata.data_ricezione.split("-").reverse().join("/") })}{" "}
+              <button type="button" className="font-medium underline" onClick={() => { onOpenChange(false); navigate(`/azienda/ddt/${bollaGiaRegistrata.id}`); }}>{tr("Aprila e allega lì l’originale")}</button>{" "}{tr("invece di registrarne una seconda.")}
             </p>
           )}
           {propostaCommessa && orderId === propostaCommessa.id && !poId && (

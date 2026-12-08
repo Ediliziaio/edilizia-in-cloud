@@ -64,6 +64,11 @@ export async function traduciVocaleInItaliano(supabase: SupabaseClient, opts: {
         "Mantieni letteralmente nomi in alfabeto latino, codici, indirizzi, cifre e date. Traslittera i nomi in altri alfabeti. " +
         "Mantieni le sigle delle unità e traduci i nomi delle unità senza convertire misure. Traduci i numeri in lettere mantenendoli in lettere. " +
         "Conserva esattamente il legame tra ogni persona, le sue ore e le sue attività. Mantieni incertezza, negazioni e correzioni. " +
+        "Il testo è la trascrizione automatica di un vocale di cantiere: una parola che non ha senso in cantiere è quasi sempre " +
+        "una parola di cantiere sentita male. Traducila con il termine edile che suona simile e ha senso nella frase " +
+        "(rumeno: «făină/faină» in bagno o cucina = faianță = rivestimento/piastrelle a parete; gresie = piastrelle a pavimento; " +
+        "adeziv = colla per piastrelle; șapă = massetto; glet = rasatura; rigips = cartongesso; șlițuri = tracce; " +
+        "albanese: pllaka = piastrelle, llaç = malta). Usa i termini dei cantieri italiani: colla, collante, massetto, rivestimento. " +
         "Se il testo è già italiano restituiscilo invariato. Rispondi in JSON con testo_italiano. " +
         "Solo per un rapportino esplicito di oggi/ieri con più persone nominate e ore numeriche individuali, aggiungi rapportino " +
         "con data_lavoro (oggi o ieri), cantiere_hint se detto, persone [{nome,ore}], attivita e note se dette. " +

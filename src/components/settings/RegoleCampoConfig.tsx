@@ -29,7 +29,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import {
   GIORNI_INDIETRO_PROPOSTI, REGOLE_COME_OGGI, SCOSTAMENTI_PROPOSTI, SCOSTAMENTO_PREDEFINITO, oreInTesto,
-  scostamento, type ChiCompila, type OreDalle, type RegoleCampo,
+  scostamento, type AutoassegnazioneChi, type CantieriNonAssegnati, type ChiCompila, type OreDalle, type RegoleCampo,
 } from "@/lib/campo/regoleCampo";
 import { giorniIndietroValidi } from "@/lib/campo/workDay";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
@@ -56,7 +56,7 @@ const SCHEDE: Array<{ id: Scheda; etichetta: string; soloScrivania?: boolean }> 
   { id: "giornale", etichetta: "Giornale" },
 ];
 const SCHEDA_DI_ANCORA: Record<string, Scheda> = {
-  "chi-fa-cosa": "compila", "chi-scrive": "compila", "in-pratica": "compila", ore: "ore", avviso: "ore", giorni: "ore",
+  "chi-fa-cosa": "compila", "chi-scrive": "compila", "cantieri-non-assegnati": "compila", "in-pratica": "compila", ore: "ore", avviso: "ore", giorni: "ore",
   parti: "moduli", "campi-propri": "moduli", "voci-rapportino": "voci", verbali: "verbali", "bozza-giornale": "giornale", "avviso-domani": "giornale",
 };
 
@@ -114,6 +114,13 @@ function inPratica(r: RegoleCampo, t: (testo: string, valori?: Record<string, st
         ? t("Il rapportino si manda oggi o il giorno dopo; anche una timbratura dimenticata si chiede entro ieri.")
         : t("Il rapportino e le correzioni delle timbrature si mandano fino a {giorni} giorni dopo; l’ufficio approva.", { giorni }),
   );
+  righe.push(
+    r.cantieriNonAssegnati === "si_aggiunge"
+      ? r.autoassegnazioneChi === "tutti"
+        ? t("Chi lavora su un cantiere dove non è in squadra si aggiunge da solo per quel giorno; l’ufficio riceve un avviso.")
+        : t("Capisquadra e capocantiere si aggiungono da soli ai cantieri dove non sono in squadra; l’ufficio riceve un avviso. Gli altri chiedono al capo.")
+      : t("Si lavora solo sui cantieri assegnati dall’ufficio."),
+  );
   // Vale qualunque sia la scelta: una riga in più, non un riquadro a parte.
   righe.push(t("Se il capo ha già registrato le ore di una persona, il giornaliero personale non le ripropone. Eventuali ore aggiuntive devono essere indicate esplicitamente."));
   righe.push(t("Le ditte subappaltatrici rendicontano il proprio incarico; queste scelte organizzano il lavoro dei dipendenti. L’approvazione resta all’ufficio secondo i permessi Ordini, separata dalla firma del cliente."));
@@ -155,7 +162,9 @@ export default function RegoleCampoConfig() {
     bozza.chiCompila !== salvate.chiCompila ||
     bozza.oreDalle !== salvate.oreDalle ||
     bozza.avvisoScostamentoMinuti !== salvate.avvisoScostamentoMinuti ||
-    bozza.giorniIndietro !== salvate.giorniIndietro
+    bozza.giorniIndietro !== salvate.giorniIndietro ||
+    bozza.cantieriNonAssegnati !== salvate.cantieriNonAssegnati ||
+    bozza.autoassegnazioneChi !== salvate.autoassegnazioneChi
   );
   const cambia = (parte: Partial<RegoleCampo>) => {
     if (!puoModificare || !companyId || !data || salva.isPending) return;
@@ -280,6 +289,52 @@ export default function RegoleCampoConfig() {
                 scelta={regole.chiCompila === "ore_proprie"} disabilitata={bloccato}
               />
             </RadioGroup>
+          </div>
+        </SezioneImpostazione>
+
+        <SezioneImpostazione
+          id="cantieri-non-assegnati"
+          evidenziata={evidenziata === "cantieri-non-assegnati"}
+          titolo={t("Chi lavora su un cantiere dove non è in squadra?")}
+          descrizione={t("Capita quando nessuno ha assegnato le persone alla commessa. Vale per l’app e per WhatsApp.")}
+        >
+          <div className="space-y-4 px-4 py-4">
+            <RadioGroup
+              aria-labelledby="cantieri-non-assegnati-titolo"
+              value={regole.cantieriNonAssegnati ?? "solo_ufficio"}
+              onValueChange={(v) => cambia({ cantieriNonAssegnati: v as CantieriNonAssegnati })}
+              className="grid gap-3"
+            >
+              <Opzione
+                value="solo_ufficio" titolo={t("Lo assegna l’ufficio")}
+                descrizione={t("Si possono mandare rapportini, ore, bolle e foto solo dei cantieri a cui si è assegnati.")}
+                scelta={(regole.cantieriNonAssegnati ?? "solo_ufficio") === "solo_ufficio"} disabilitata={bloccato}
+              />
+              <Opzione
+                value="si_aggiunge" titolo={t("Si aggiunge da solo, l’ufficio viene avvisato")}
+                descrizione={t("Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.")}
+                scelta={regole.cantieriNonAssegnati === "si_aggiunge"} disabilitata={bloccato}
+              />
+            </RadioGroup>
+            {regole.cantieriNonAssegnati === "si_aggiunge" && (
+              <RadioGroup
+                aria-label={t("Chi può aggiungersi da solo")}
+                value={regole.autoassegnazioneChi ?? "capi"}
+                onValueChange={(v) => cambia({ autoassegnazioneChi: v as AutoassegnazioneChi })}
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                <Opzione
+                  value="capi" titolo={t("Solo capisquadra e capocantiere")}
+                  descrizione={t("Gli altri operai chiedono al capo o all’ufficio.")}
+                  scelta={(regole.autoassegnazioneChi ?? "capi") === "capi"} disabilitata={bloccato}
+                />
+                <Opzione
+                  value="tutti" titolo={t("Tutti gli operai")}
+                  descrizione={t("Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.")}
+                  scelta={regole.autoassegnazioneChi === "tutti"} disabilitata={bloccato}
+                />
+              </RadioGroup>
+            )}
           </div>
         </SezioneImpostazione>
 

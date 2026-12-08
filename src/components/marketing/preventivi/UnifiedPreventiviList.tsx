@@ -88,6 +88,7 @@ import { CercaConFiltri, DettaglioFiltri, GruppoFiltri, PannelloFiltri, RigaMobi
 import { eRigaDiModulo } from "@/lib/moduli/quoteBridge";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cloudComputo";
+import { preventiviConvertitiInModulo } from "@/lib/moduli/preventiviConvertiti";
 import { elencaComputiPreventivo } from "@/lib/computo/editorNativo";
 import { totaleElencoComputo } from "@/lib/computo/economiaComputo";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -361,6 +362,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     queryKey: ["unified-prev-quotes", companyId],
     enabled: !!companyId,
     queryFn: async () => {
+      const convertiti = preventiviConvertitiInModulo(companyId!);
       const { data, error } = await supabase
         .from("quotes")
         .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, status, total, salesperson_id, created_at, updated_at, revision_number, source")
@@ -369,6 +371,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         .order("updated_at", { ascending: false, nullsFirst: false })
         .limit(1000);
       if (error) throw error;
+      const nascosti = await convertiti;
       // Le righe «modulo:…» sono il documento di firma di un preventivo di
       // modulo, che l'elenco mostra già dalla sua tabella: contarle qui lo
       // faceva comparire due volte, una come «Classico» vuoto.
@@ -377,7 +380,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         status: string; total: number | null; salesperson_id: string | null;
         created_at: string; updated_at: string | null;
         revision_number: number | null; source: string | null;
-      }>).filter((q) => !eRigaDiModulo(q.source));
+      // La bozza classica diventata un progetto di modulo (Bagni da WhatsApp…) la mostra già
+      // il progetto: qui comparirebbe una seconda volta come «Classico» (07/12/2026).
+      }>).filter((q) => !eRigaDiModulo(q.source) && !nascosti.has(q.id));
     },
   });
 

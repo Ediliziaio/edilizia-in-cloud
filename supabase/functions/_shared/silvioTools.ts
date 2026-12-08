@@ -293,6 +293,31 @@ async function callRpc(supabase: SupabaseClient, fn: string, args: Record<string
   return data;
 }
 
+/**
+ * «Rossi via Manzoni» non trovava niente: la ricerca vuole la frase intera dentro un campo (08/12/2026,
+ * il titolare su WhatsApp). Se la frase è vuota, si cerca parola per parola e si tengono le commesse che
+ * le contengono tutte; se nessuna le ha tutte, quelle della parola più precisa.
+ */
+const PAROLE_GENERICHE = new Set(["via", "viale", "piazza", "corso", "vicolo", "strada", "cantiere", "commessa", "lavori", "lavoro", "della", "delle", "dello", "degli", "del", "dei", "per", "con", "signor", "signora", "famiglia"]);
+export async function cercaCommessePerParole(supabase: SupabaseClient, companyId: string, query: string) {
+  const intera = await callRpc(supabase, "silvio_tool_search_orders", { p_company_id: companyId, p_query: query });
+  const righe = (r: unknown) => (r && typeof r === "object" && Array.isArray((r as { risultati?: unknown }).risultati)
+    ? (r as { risultati: Array<{ order_id: string }> }).risultati : null);
+  if ((righe(intera)?.length ?? 1) > 0) return intera;
+  const parole = [...new Set(query.toLowerCase().split(/[\s,;.]+/).filter((p) => p.length >= 3 && !PAROLE_GENERICHE.has(p)))].slice(0, 4);
+  if (parole.length < 2) return intera;
+  const perParola: Array<Array<{ order_id: string }>> = [];
+  for (const parola of parole) {
+    const trovate = righe(await callRpc(supabase, "silvio_tool_search_orders", { p_company_id: companyId, p_query: parola }));
+    if (trovate?.length) perParola.push(trovate);
+  }
+  if (perParola.length === 0) return intera;
+  const comuni = perParola.reduce((acc, lista) => acc.filter((r) => lista.some((x) => x.order_id === r.order_id)));
+  const risultati = comuni.length > 0 ? comuni : perParola.reduce((a, b) => (b.length < a.length ? b : a));
+  return { ...(intera as Record<string, unknown>), risultati, totale_match: risultati.length,
+    ricerca_per_parole: comuni.length > 0 ? `commesse che contengono: ${parole.join(", ")}` : "nessuna commessa le contiene tutte: risultati della parola più precisa" };
+}
+
 // ─── TOOL DEFINITIONS ───────────────────────────────────────────────────────
 
 export const SILVIO_TOOLS: Record<string, SilvioTool> = {
@@ -352,7 +377,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "get_manutenzione_overview",
-        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (totali, in lavorazione, urgenti + lista con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
+        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (ticket.aperti = TUTTI i non chiusi; in_lavorazione e urgenti sono PARTE di aperti, non si sommano; lista dei primi 15 con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
         parameters: { type: "object", properties: {}, required: [] },
       },
     },
@@ -626,6 +651,63 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     resultContract: "Mostra calendario operativo per giorno: lavori/pose, merce in arrivo, sopralluoghi, blocchi e cosa preparare prima.",
   },
 
+  // L5/A6 (07/12/2026): i controlli fra bolle e fatture ricevute, per il brief del mattino e la chat.
+  // Le funzioni SQL rispondono al service role; il permesso dell'utente lo controlla l'executor:
+  // ci sono importi, quindi serve «Costi» o «Acquisti» (come nella pagina delle bolle).
+  controlli_bolle_fatture: {
+    schema: {
+      type: "function",
+      function: {
+        name: "controlli_bolle_fatture",
+        description: "Controlli fra bolle (DDT fornitori) e fatture ricevute: righe dove bolla e fattura non tornano (quantità fatturate in più o in meno, prezzi sopra l'ordine) con la differenza in euro, e bolle arrivate e mai fatturate oltre i giorni di attesa. Usa per 'cosa non torna con i fornitori', 'bolle non fatturate', 'rincari dei fornitori'.",
+        parameters: { type: "object", properties: {}, required: [] },
+      },
+    },
+    executor: async (_args, ctx) => {
+      const admin = ["super_admin", "company_admin"].includes(ctx.primaryRole);
+      const p = ctx.staffPermissions ?? {};
+      if (!admin && p.can_view_costs !== true && p.can_manage_purchasing !== true) {
+        return { error: "Servono i permessi Costi o Acquisti" };
+      }
+      const [disc, nonFatt] = await Promise.all([
+        ctx.supabase.rpc("ddt_discordanze", { p_company: ctx.companyId, p_ddt: null }),
+        ctx.supabase.rpc("ddt_arrivate_non_fatturate", { p_company: ctx.companyId }),
+      ]);
+      if (disc.error) return { error: disc.error.message };
+      if (nonFatt.error) return { error: nonFatt.error.message };
+      const d = (disc.data ?? []) as Array<Record<string, unknown>>;
+      const n = (nonFatt.data ?? []) as Array<Record<string, unknown>>;
+      const euro = (x: unknown) => Math.round(Number(x ?? 0) * 100) / 100;
+      return {
+        count: d.length + n.length,
+        non_tornano: {
+          righe: d.length,
+          totale_euro: euro(d.reduce((t, r) => t + Number(r.differenza_euro ?? 0), 0)),
+          principali: [...d].sort((a, b) => Math.abs(Number(b.differenza_euro)) - Math.abs(Number(a.differenza_euro))).slice(0, 8).map((r) => ({
+            fornitore: r.fornitore, fattura: r.numero_fattura, articolo: r.descrizione, tipo: r.tipo,
+            quantita_bolla: r.quantita_bolla, quantita_fattura: r.quantita_fattura,
+            prezzo_fattura: r.prezzo_fattura, prezzo_atteso: r.prezzo_riferimento, da: r.fonte_riferimento,
+            differenza_euro: euro(r.differenza_euro),
+          })),
+        },
+        mai_fatturate: {
+          bolle: n.length,
+          valore_euro: euro(n.reduce((t, r) => t + Number(r.valore ?? 0), 0)),
+          principali: [...n].sort((a, b) => Number(b.giorni) - Number(a.giorni)).slice(0, 8).map((r) => ({
+            fornitore: r.fornitore, bolla: r.numero_ddt, giorni: r.giorni, valore_euro: euro(r.valore),
+            fattura_che_la_cita_da_collegare: r.fattura_citata ?? null,
+          })),
+        },
+      };
+    },
+    allowedRoles: ["super_admin", "company_admin", "company_staff"],
+    allowedPersonas: ["silvio", "acquisti", "controller", "amministrazione", "assistente_imprenditore", "*"],
+    allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram"],
+    riskLevel: "safe",
+    domain: "filiera",
+    resultContract: "Per ogni bolla che non torna: fornitore, fattura, articolo e differenza in euro, con l'azione (nota di credito, correggere la bolla, aggiornare l'ordine). Per le bolle mai fatturate: giorni e valore; se una fattura la cita, va solo collegata.",
+  },
+
   get_revenue_forecast: {
     schema: {
       type: "function",
@@ -828,10 +910,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         },
       },
     },
-    executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_search_orders", {
-      p_company_id: ctx.companyId,
-      p_query: args?.query ?? "",
-    }),
+    executor: (args, ctx) => cercaCommessePerParole(ctx.supabase, ctx.companyId, String(args?.query ?? "")),
       allowedRoles: ["super_admin", "company_admin", "company_staff", "salesperson"],
       allowedPersonas: ["silvio", "pm_cantiere", "capocantiere", "assistente_imprenditore", "sales", "*"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram", "voice"],

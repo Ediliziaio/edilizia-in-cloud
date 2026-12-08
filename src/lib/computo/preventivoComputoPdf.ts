@@ -16,7 +16,10 @@ import { disegnaPlanimetriaComputo } from "./stampaPlanimetria";
 import { accorpaVociPerLavorazione, pianoDellaVoce } from "./accorpaVoci";
 
 function disegnaFotoInCopertina(doc: jsPDF, foto: NonNullable<IntestazioneComputo["immagineCopertina"]>, x: number, y: number, w: number, h: number, ritaglia: boolean) {
-  if (!ritaglia) {
+  // Una foto con proporzioni diverse dal riquadro si ritaglia al centro, non si deforma (07/12/2026):
+  // nel browser arriva già ritagliata e non cambia niente; la stampa lato server (WhatsApp) passa l'originale.
+  const proporzioniGiuste = foto.larghezza > 0 && foto.altezza > 0 && Math.abs(foto.larghezza / foto.altezza - w / h) / (w / h) < 0.01;
+  if (!ritaglia && proporzioniGiuste) {
     doc.addImage(foto.dati, "JPEG", x, y, w, h);
     return;
   }

@@ -628,6 +628,9 @@ jobs:
   typecheck:
     name: TypeScript check
     runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
+    # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
+    # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -673,7 +676,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [core, worksite, access, economics]
+        # 08/12/2026: i passi più lunghi (WhatsApp aziendale, preventivatore conversazionale e POS,
+        # fatture/computo/pagamenti) hanno un gruppo loro, così nessun gruppo supera ~6 minuti
+        # invece di 11-12. Il controllo obbligatorio resta «Critical tests», che li riassume tutti.
+        group: [core, whatsapp, worksite, wizard, access, economics, invoices]
     steps:
       - uses: actions/checkout@v4
 
@@ -695,7 +701,7 @@ jobs:
         run: node --test scripts/tests/ultimoDeployRiuscito.test.mjs
 
       - name: Install XML schema validator for cumulative DDT invoices
-        if: matrix.group == 'economics'
+        if: matrix.group == 'economics' || matrix.group == 'invoices'
         run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
 
       - name: Typecheck webhook and photovoltaic edge functions with frozen dependencies
@@ -717,7 +723,7 @@ jobs:
           node scripts/test-outreach-migration-recovery.mjs
 
       - name: Verify isolated company WhatsApp authorization, database and UI regressions
-        if: matrix.group == 'core'
+        if: matrix.group == 'whatsapp'
         run: |
           bun run test:build-memory
           bun run test:company-openwa
@@ -961,14 +967,14 @@ jobs:
           node scripts/test-banca-prove-quote-native.mjs
 
       - name: Run computo persistence, tenant isolation and PDF regressions
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/logic/computo*.test.ts
           src/test/ui/computo*.test.tsx
 
       - name: Verify computo import scope, popup closure and native accounting cron
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/security/computoVisibilitaPuntuale.test.ts
@@ -996,7 +1002,7 @@ jobs:
           src/test/ui/sceltaTavola.test.tsx
 
       - name: Run conversational quote and native wizard regressions
-        if: matrix.group == 'worksite'
+        if: matrix.group == 'wizard'
         run: |
           bun run test:preventivatore-ai
           bunx vitest run --config vitest.wizard-audit.config.ts
@@ -1230,7 +1236,7 @@ jobs:
           node scripts/test-impersonation-burst.mjs
 
       - name: Run company administration regression tests
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: |
           bunx vitest run --maxWorkers=1 --testTimeout=15000 src/test/ui/companyAdminReorganization.test.tsx src/test/ui/companyEffectiveFeatures.test.tsx src/test/ui/companyListQuickDetails.test.tsx src/test/ui/companyAIConsistency.test.tsx src/test/ui/companyWalletBalances.test.tsx src/test/ui/companyActivitySources.test.tsx src/test/ui/companyEmailQuotaDraft.test.tsx src/test/ui/adminWhiteLabel.test.tsx
           bunx vitest run --maxWorkers=2 src/test/logic/companyHealthConsistency.test.ts src/test/ui/companyLastAccessConsistency.test.tsx src/test/ui/companyKpiHealthState.test.tsx src/test/ui/companyHealthBadgeConsistency.test.tsx src/test/logic/adminRevenueHistory.test.ts src/test/logic/cockpitPortfolioRevenue.test.ts src/test/ui/adminUsersReadability.test.tsx
@@ -1328,7 +1334,7 @@ jobs:
           src/test/logic/strutturaCommessa.test.ts
 
       - name: Run POS generation, document exports and draft protection regressions
-        if: matrix.group == 'worksite'
+        if: matrix.group == 'wizard'
         run: TZ=Europe/Rome node scripts/test-pos.mjs
 
       - name: Run dashboard economics and operational UI regressions
@@ -1383,7 +1389,7 @@ jobs:
           node scripts/test-company-consumption.mjs
 
       - name: Run native invoice filters and atomic emission regressions
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: >-
           TZ=Europe/Rome bunx vitest run --maxWorkers=1 --testTimeout=15000
           src/test/logic/documentiFiltri.test.ts
@@ -1415,7 +1421,7 @@ jobs:
           src/test/security/fatturaScartataSiCorregge.test.ts
 
       - name: Verify invoice payments and procurement master contracts
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: >-
           bunx vitest run --maxWorkers=1 --testTimeout=20000
           src/test/ui/riepilogoConti.test.tsx src/test/logic/contiDocumenti.test.ts
@@ -1455,7 +1461,7 @@ jobs:
           src/test/logic/riconciliazioneRegole.test.ts
 
       - name: Verify atomic payments and supplier orders with PostgreSQL locks
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: |
           for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore test-commission-ledger-compatibility test-imported-view-acl-compatibility; do
             docker run --rm --network none --user postgres \

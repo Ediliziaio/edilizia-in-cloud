@@ -57,7 +57,18 @@ export function normalizzaPresenze(richieste: OrePersona[], persone: Membro[], i
     const idVerificato = identificativi?.[indice];
     const corrispondenze = trovaPersone(normalizza(richiesta.nome), persone, idVerificato);
     if (idVerificato && corrispondenze.length !== 1) throw new Error("La persona del riepilogo non è più disponibile per questa commessa. Riformula il rapportino.");
-    if (corrispondenze.length === 0) throw new Error("Non trovo " + richiesta.nome + " fra le persone che puoi registrare per questa commessa.");
+    if (corrispondenze.length === 0) {
+      // Chi non è nella squadra della commessa: si dice chi si può registrare e cosa fare (07/12/2026,
+      // «io 8 ore» del titolare diventava «Non trovo io fra le persone…»).
+      const io = ["io", "me", "me stesso"].includes(normalizza(richiesta.nome));
+      const elenco = persone.filter(p => p.employee_id).map(p => p.nome);
+      throw new Error(`${io ? "Tu non risulti" : richiesta.nome + " non risulta"} nella squadra di questa commessa.` +
+        (elenco.length ? ` Posso registrare: ${elenco.join(", ")}.` : "") +
+        // Per un collega non si propone di «aggiungerlo»: il bot aggiunge solo chi scrive, e la frase
+        // spingeva il modello ad aggiungimi_al_cantiere per il collega (07/12/2026, prova sq2).
+        (io ? " Aggiungi te alla squadra della commessa, oppure dimmi di salvare il rapportino solo per gli altri."
+          : ` In squadra lo mette l’ufficio: vuoi che salvi il rapportino solo per gli altri?`));
+    }
     if (corrispondenze.length > 1) {
       const opzioni = corrispondenze.map(p => ({ id: p.employee_id!, nome: p.nome, squadra: p.squadra?.trim() || null }));
       const etichette = new Set(opzioni.map(p => normalizza(p.nome) + "|" + normalizza(p.squadra ?? "")));
