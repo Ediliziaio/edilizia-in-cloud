@@ -698,7 +698,7 @@ jobs:
         run: node --test scripts/tests/ultimoDeployRiuscito.test.mjs
 
       - name: Install XML schema validator for cumulative DDT invoices
-        if: matrix.group == 'economics'
+        if: matrix.group == 'economics' || matrix.group == 'invoices'
         run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
 
       - name: Typecheck webhook and photovoltaic edge functions with frozen dependencies
