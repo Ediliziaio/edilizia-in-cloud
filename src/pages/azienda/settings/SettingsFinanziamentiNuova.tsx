@@ -210,7 +210,7 @@ function validaPdfFile(file: File, t: (testo: string, valori?: Record<string, st
 export default function SettingsFinanziamentiNuova() {
   const t = useT();
   const { effectiveCompany } = useAuth();
-  const { puoVedere, puoModificare } = useAccessoFinanziamenti();
+  const { puoVedere, puoModificare, puoGestireFinanziarie } = useAccessoFinanziamenti();
   const navigate = useNavigate();
   const csvInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
@@ -497,6 +497,7 @@ export default function SettingsFinanziamentiNuova() {
       // 1. Risolvi la finanziaria (nuova o già registrata)
       let finanziariaId = form.finanziaria_id;
       if (form.finanziaria_modalita === "nuova") {
+        if (!puoGestireFinanziarie) throw new Error(t("Non puoi registrare nuove finanziarie: scegline una già registrata."));
         const fin = await createFinanziaria.mutateAsync({
           nome: form.finanziaria_nome_nuova.trim(),
           ragione_sociale: form.finanziaria_ragione_sociale.trim() || undefined,
@@ -644,6 +645,7 @@ export default function SettingsFinanziamentiNuova() {
                     }
                     size="sm"
                     aria-pressed={form.finanziaria_modalita === "nuova"}
+                    disabled={!puoGestireFinanziarie}
                     onClick={() => update("finanziaria_modalita", "nuova")}
                   >
                     {t("Nuova finanziaria")}

@@ -6,6 +6,7 @@
  */
 import type { ButtonHTMLAttributes } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useFinanziamentiAuthorization } from "@/hooks/useFinanziamentiAuthorization";
 import { isNetworkError, isTransientTimeoutError, sembraErrorePostgresGrezzo, userErrorMessage } from "@/lib/userErrorMessage";
 
 // ─── Chi può cosa ─────────────────────────────────────────────────────────────
@@ -28,9 +29,14 @@ export const ID_AVVISO_SOLA_LETTURA = "finanziamenti-sola-lettura";
  */
 export function useAccessoFinanziamenti() {
   const permessi = usePermissions();
-  const puoModificare = permessi.canEditSettingsFinanziamenti;
-  const puoVedere = puoModificare || permessi.canViewSettingsFinanziamenti;
-  return { puoVedere, puoModificare };
+  // Sopra il permesso, i «nega» dei Finanziamenti (20290816190000): tassi e piani (.3),
+  // finanziarie (.2), consultazione (.1, che toglie tutto).
+  const azioni = useFinanziamentiAuthorization();
+  const nativoModifica = permessi.canEditSettingsFinanziamenti;
+  const puoModificare = nativoModifica && azioni.tassi;
+  const puoGestireFinanziarie = nativoModifica && azioni.finanziarie;
+  const puoVedere = (nativoModifica || permessi.canViewSettingsFinanziamenti) && azioni.read;
+  return { puoVedere, puoModificare, puoGestireFinanziarie };
 }
 
 type ProprietaSpento = Pick<ButtonHTMLAttributes<HTMLButtonElement>, "title" | "aria-describedby">;

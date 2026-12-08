@@ -71761,5 +71761,7 @@ const dizionario: Dizionario = {
   "La consultazione della reputazione non ti è consentita.": "La consultation de la réputation ne t’est pas autorisée.",
   "Questa operazione sulla scontistica non ti è consentita.": "Cette opération sur les remises ne t’est pas autorisée.",
   "La consultazione della scontistica non ti è consentita.": "La consultation des remises ne t’est pas autorisée.",
+  "La consultazione dei kit e dei pacchetti non ti è consentita.": "Vous n’êtes pas autorisé à consulter les kits et les forfaits.",
+  "Non puoi registrare nuove finanziarie: scegline una già registrata.": "Vous ne pouvez pas enregistrer de nouvelles sociétés de financement : choisissez-en une déjà enregistrée.",
 };
 export default dizionario;

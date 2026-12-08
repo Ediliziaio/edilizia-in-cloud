@@ -71762,5 +71762,7 @@ const dizionario: Dizionario = {
   "La consultazione della reputazione non ti è consentita.": "You are not allowed to view reputation.",
   "Questa operazione sulla scontistica non ti è consentita.": "You are not allowed to perform this discount settings operation.",
   "La consultazione della scontistica non ti è consentita.": "You are not allowed to view discount settings.",
+  "La consultazione dei kit e dei pacchetti non ti è consentita.": "You are not allowed to view kits and packages.",
+  "Non puoi registrare nuove finanziarie: scegline una già registrata.": "You cannot register new finance companies: choose one already registered.",
 };
 export default dizionario;

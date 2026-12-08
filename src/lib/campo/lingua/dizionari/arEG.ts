@@ -71760,5 +71760,7 @@ const dizionario: Dizionario = {
   "La consultazione della reputazione non ti è consentita.": "مش مسموح لك تشوف السمعة.",
   "Questa operazione sulla scontistica non ti è consentita.": "مش مسموح لك بالعملية دي على الخصومات.",
   "La consultazione della scontistica non ti è consentita.": "مش مسموح لك تشوف الخصومات.",
+  "La consultazione dei kit e dei pacchetti non ti è consentita.": "لا يُسمح لك بعرض الأطقم والحزم.",
+  "Non puoi registrare nuove finanziarie: scegline una già registrata.": "لا يمكنك تسجيل جهات تمويل جديدة: اختر واحدة مسجلة بالفعل.",
 };
 export default dizionario;
