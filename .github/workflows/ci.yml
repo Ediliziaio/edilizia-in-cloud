@@ -628,6 +628,9 @@ jobs:
   typecheck:
     name: TypeScript check
     runs-on: ubuntu-latest
+    # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
+    # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
