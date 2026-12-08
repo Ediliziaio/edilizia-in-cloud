@@ -7,8 +7,8 @@
 -- ricostruite; qui si usano quelle vere.
 --
 -- Per ogni tabella con un trigger zz_authorization_*: si lasciano accesi solo i trigger del «nega»
--- (zz_authorization_* e authorization_*; gli altri trigger utente si spengono, i vincoli restano), e una dipendente senza regole, poi un
--- servizio senza utente, inseriscono una riga, cambiano ogni colonna una alla volta e la
+-- (zz_authorization_* e authorization_*; gli altri trigger utente si spengono, i vincoli restano), e una dipendente con tutti i permessi nativi e
+-- nessuna regola, poi un servizio senza utente, inseriscono una riga, cambiano ogni colonna una alla volta e la
 -- cancellano. Un errore d'integrità (classe 23: NOT NULL, CHECK, chiave esterna, unicità)
 -- arriva DOPO i trigger BEFORE ed è ammesso; qualunque altro errore è un difetto del trigger.
 BEGIN;
@@ -22,6 +22,17 @@ INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
 INSERT INTO public.user_roles(user_id,role) VALUES('af390000-0000-4000-a000-000000000010','company_staff');
 INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,permessi_dettagliati)
  VALUES('af390000-0000-4000-a000-000000000010','af390000-0000-4000-a000-000000000001',false,true);
+-- La dipendente ha tutti i permessi nativi (ogni can_* acceso, non in sola lettura) e nessuna
+-- regola per azione: chi oggi è autorizzato deve poter fare esattamente quello che fa oggi.
+DO $permessi_nativi$
+DECLARE c text;
+BEGIN
+ FOR c IN SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='staff_permissions'
+  AND data_type='boolean' AND column_name LIKE 'can\_%' LOOP
+  EXECUTE format('UPDATE public.staff_permissions SET %I=true WHERE user_id=''af390000-0000-4000-a000-000000000010''',c);
+ END LOOP;
+ UPDATE public.staff_permissions SET sola_lettura=false WHERE user_id='af390000-0000-4000-a000-000000000010';
+END $permessi_nativi$;
 SET LOCAL session_replication_role=origin;
 
 CREATE TEMP TABLE nessuna_regola_esiti(tabella text,attore text,operazione text,sqlstate text,messaggio text) ON COMMIT DROP;
