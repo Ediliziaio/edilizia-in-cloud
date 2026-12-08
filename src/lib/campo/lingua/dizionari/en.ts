@@ -15465,6 +15465,8 @@ const dizionario: Dizionario = {
   "Mostra tutti i verbali": "Show all certificates",
   "Bozza del {data}": "Draft of {data}",
   "Emesso il {data}": "Issued on {data}",
+  "Firmato da {nome} il {data}": "Signed by {nome} on {data}",
+  "Firmato dal committente il {data}": "Signed by the client on {data}",
   "Emettere il SAL #{n}?": "Issue SAL #{n}?",
   "Registrare l'approvazione del SAL #{n}?": "Record the approval of SAL #{n}?",
   "Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.": "The certificate leaves draft. The instalment may fall due according to the company rule, but no invoice is created, no email is sent and no receipt is recorded.",

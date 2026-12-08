@@ -15465,6 +15465,8 @@ const dizionario: Dizionario = {
   "Mostra tutti i verbali": "Alle Protokolle anzeigen",
   "Bozza del {data}": "Entwurf vom {data}",
   "Emesso il {data}": "Ausgestellt am {data}",
+  "Firmato da {nome} il {data}": "Unterschrieben von {nome} am {data}",
+  "Firmato dal committente il {data}": "Vom Auftraggeber unterschrieben am {data}",
   "Emettere il SAL #{n}?": "SAL #{n} ausstellen?",
   "Registrare l'approvazione del SAL #{n}?": "Genehmigung des SAL #{n} erfassen?",
   "Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.": "Das Protokoll verlässt den Entwurf. Die Rate kann gemäß der Firmenregel fällig werden, aber es wird keine Rechnung erstellt, keine E-Mail gesendet und keine Einnahme erfasst.",

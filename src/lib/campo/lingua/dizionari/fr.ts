@@ -15465,6 +15465,8 @@ const dizionario: Dizionario = {
   "Mostra tutti i verbali": "Afficher tous les procès-verbaux",
   "Bozza del {data}": "Brouillon du {data}",
   "Emesso il {data}": "Émis le {data}",
+  "Firmato da {nome} il {data}": "Signé par {nome} le {data}",
+  "Firmato dal committente il {data}": "Signé par le maître d’ouvrage le {data}",
   "Emettere il SAL #{n}?": "Émettre le SAL n° {n} ?",
   "Registrare l'approvazione del SAL #{n}?": "Enregistrer l’approbation du SAL n° {n} ?",
   "Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.": "Le procès-verbal sort du brouillon. L’échéance peut devenir exigible selon la règle de l’entreprise, mais aucune facture n’est créée, aucun e-mail envoyé ni encaissement enregistré.",

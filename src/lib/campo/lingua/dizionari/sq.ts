@@ -16397,6 +16397,8 @@ const dizionario: Dizionario = {
   "Mostra tutti i verbali": "Shfaq të gjitha procesverbalet",
   "Bozza del {data}": "Draft i {data}",
   "Emesso il {data}": "Lëshuar më {data}",
+  "Firmato da {nome} il {data}": "Nënshkruar nga {nome} më {data}",
+  "Firmato dal committente il {data}": "Nënshkruar nga porositësi më {data}",
   "Emettere il SAL #{n}?": "Ta lëshosh SAL #{n}?",
   "Registrare l'approvazione del SAL #{n}?": "Ta regjistrosh miratimin e SAL #{n}?",
   "Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.": "Procesverbali del nga drafti. Kësti mund të maturohet sipas rregullit të firmës, por nuk krijohet faturë, nuk dërgohet email dhe nuk regjistrohet arkëtim.",

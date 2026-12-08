@@ -16397,6 +16397,8 @@ const dizionario: Dizionario = {
   "Mostra tutti i verbali": "Arată toate procesele-verbale",
   "Bozza del {data}": "Ciornă din {data}",
   "Emesso il {data}": "Emis pe {data}",
+  "Firmato da {nome} il {data}": "Semnat de {nome} pe {data}",
+  "Firmato dal committente il {data}": "Semnat de beneficiar pe {data}",
   "Emettere il SAL #{n}?": "Emiți SAL #{n}?",
   "Registrare l'approvazione del SAL #{n}?": "Înregistrezi aprobarea SAL #{n}?",
   "Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.": "Procesul-verbal iese din ciornă. Rata poate deveni exigibilă conform regulii firmei, dar nu se creează o factură, nu se trimite un email și nu se înregistrează o încasare.",

@@ -15464,6 +15464,8 @@ const dizionario: Dizionario = {
   "Mostra tutti i verbali": "بيّن كاع المحاضر",
   "Bozza del {data}": "مسودة ديال {data}",
   "Emesso il {data}": "خرج نهار {data}",
+  "Firmato da {nome} il {data}": "سنياه {nome} نهار {data}",
+  "Firmato dal committente il {data}": "سنياه الكليان نهار {data}",
   "Emettere il SAL #{n}?": "نخرجو SAL #{n}؟",
   "Registrare l'approvazione del SAL #{n}?": "نسجلو الموافقة على SAL #{n}؟",
   "Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.": "المحضر كيخرج من المسودة. القسط يقدر يستحق حسب قاعدة الشركة، ولكن ما كتتصاوبش فاتورة، ما كيتصيفطش إيميل وما كيتسجلش مدخول.",

@@ -192,6 +192,30 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     enabled: !!orderId && !!companyId,
   });
 
+  // Chi ha firmato dal link e quando (08/12/2026): il nome lo scrive il committente sulla pagina
+  // di firma, in sal_signature_tokens. La leggono solo gli amministratori (regola della tabella):
+  // per gli altri la riga resta senza firmatario, come prima.
+  const salFirmatiIds = salList.filter((sal) => sal.stato === "firmato").map((sal) => sal.id);
+  const { data: firmeSal = {} } = useQuery<Record<string, { nome: string | null; il: string }>>({
+    queryKey: ["sal-firme", orderId, companyId, salFirmatiIds.join(",")],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sal_signature_tokens")
+        .select("sal_id, signed_at, signed_by_name")
+        .eq("company_id", companyId)
+        .in("sal_id", salFirmatiIds)
+        .not("signed_at", "is", null)
+        .order("signed_at", { ascending: false });
+      if (error) throw error;
+      const perSal: Record<string, { nome: string | null; il: string }> = {};
+      for (const riga of data ?? []) {
+        if (riga.signed_at && !perSal[riga.sal_id]) perSal[riga.sal_id] = { nome: riga.signed_by_name, il: riga.signed_at };
+      }
+      return perSal;
+    },
+    enabled: !!companyId && salFirmatiIds.length > 0,
+  });
+
   const dettaglioSal = salList.find((sal) => sal.id === dettaglioSalId);
   const precedenteDettaglio = dettaglioSal ? maturatoPrecedente(dettaglioSal, salList) : 0;
   const salPrimaDelDettaglio = dettaglioSal && salList.find((sal) => sal.numero_sal < dettaglioSal.numero_sal && sal.stato !== "bozza");
@@ -821,6 +845,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {sal.stato==="bozza" ? tr("Bozza del {data}", { data: fmtDate(sal.data_emissione) }) : tr("Emesso il {data}", { data: fmtDate(sal.data_emissione) })} · {tr((sal.sal_voci?.length ?? 0) === 1 ? "{n} voce" : "{n} voci", { n: sal.sal_voci?.length ?? 0 })}
                     </p>
+                    {firmeSal[sal.id] && (
+                      <p className="text-xs text-emerald-700 mt-0.5">
+                        {firmeSal[sal.id].nome
+                          ? tr("Firmato da {nome} il {data}", { nome: firmeSal[sal.id].nome ?? "", data: fmtDate(giornoLocale(firmeSal[sal.id].il)) })
+                          : tr("Firmato dal committente il {data}", { data: fmtDate(giornoLocale(firmeSal[sal.id].il)) })}
+                      </p>
+                    )}
                     {salEmissionIssue(sal,salList) && <p className="text-xs text-amber-700 mt-1 max-w-xl">{salEmissionIssue(sal,salList)}</p>}
                   </div>
                   <div className="sal-record-actions flex flex-wrap items-center gap-1">

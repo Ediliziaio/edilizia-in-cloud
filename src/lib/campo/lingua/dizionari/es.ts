@@ -15465,6 +15465,8 @@ const dizionario: Dizionario = {
   "Mostra tutti i verbali": "Mostrar todas las actas",
   "Bozza del {data}": "Borrador del {data}",
   "Emesso il {data}": "Emitido el {data}",
+  "Firmato da {nome} il {data}": "Firmado por {nome} el {data}",
+  "Firmato dal committente il {data}": "Firmado por el cliente el {data}",
   "Emettere il SAL #{n}?": "¿Emitir el SAL #{n}?",
   "Registrare l'approvazione del SAL #{n}?": "¿Registrar la aprobación del SAL #{n}?",
   "Il verbale esce dalla bozza. La rata può maturare secondo la regola aziendale, ma non viene creata una fattura, inviata un'email o registrato un incasso.": "El acta sale del borrador. La cuota puede vencer según la regla de la empresa, pero no se crea ninguna factura, no se envía ningún email ni se registra ningún cobro.",
