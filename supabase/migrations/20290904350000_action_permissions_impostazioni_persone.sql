@@ -83,7 +83,7 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION private.authorization_impostazioni_guard() FROM PUBLIC,anon,authenticated,service_role;
 
-CREATE FUNCTION private.authorization_persone_guard()
+CREATE FUNCTION private.authorization_personale_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$
 DECLARE
@@ -123,7 +123,7 @@ BEGIN
   PERFORM private.authorization_impostazioni_persone_assert((prima->>'company_id')::uuid,D,azione);END IF;
  RETURN coalesce(NEW,OLD);
 END $fn$;
-REVOKE ALL ON FUNCTION private.authorization_persone_guard() FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_personale_guard() FROM PUBLIC,anon,authenticated,service_role;
 
 DO $trg$
 DECLARE r record;
@@ -156,9 +156,9 @@ BEGIN
   'hr_documenti','hr_profili','hr_festivita','hr_candidati','hr_candidati_colloqui','hr_candidatura_forms',
   'hr_selezione_fasi','hr_mansioni','company_uffici','ufficio_membri']) AS tabella LOOP
   IF to_regclass('public.'||r.tabella) IS NULL THEN RAISE EXCEPTION 'Tabella del personale assente: %',r.tabella;END IF;
-  EXECUTE format('DROP TRIGGER IF EXISTS zz_authorization_persone ON public.%I',r.tabella);
-  EXECUTE format('CREATE TRIGGER zz_authorization_persone BEFORE INSERT OR UPDATE OR DELETE ON public.%I
-   FOR EACH ROW EXECUTE FUNCTION private.authorization_persone_guard()',r.tabella);
+  EXECUTE format('DROP TRIGGER IF EXISTS zz_authorization_personale ON public.%I',r.tabella);
+  EXECUTE format('CREATE TRIGGER zz_authorization_personale BEFORE INSERT OR UPDATE OR DELETE ON public.%I
+   FOR EACH ROW EXECUTE FUNCTION private.authorization_personale_guard()',r.tabella);
  END LOOP;
 END $trg$;
 COMMIT;

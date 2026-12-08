@@ -100,6 +100,9 @@ beforeAll(async()=>{
   hr_timbrature:base+',profilo_id uuid',hr_personale_registro:base+',profilo_id uuid,tipo text',
   hr_richieste:base+',profilo_id uuid,user_id uuid,stato text,note text',hr_assenze:base+',employee_id uuid,status text',
   hr_assenze_eventi:base+',hr_profilo_id uuid',hr_documenti:base+',hr_profilo_id uuid',
+  // Impostazioni → Persone (20290904230000): ha già un authorization_persone_guard suo.
+  teams:base+',name text,round_robin_index int,updated_at timestamptz',team_members:base+',team_id uuid,user_id uuid',
+  user_notification_preferences:base+',user_id uuid',
  });
  for(const[t,c]of Object.entries(tabelle)){
   const azienda=c.includes('company_id')?'company_id=public.get_my_company_id()':'true';
@@ -107,7 +110,7 @@ beforeAll(async()=>{
  }
  // Una RPC definer che salva gli stati, come save_order_statuses / salva_modello_fasi.
  await db.exec(`CREATE FUNCTION public.salva_stati_prova(_company uuid) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path='' AS 'INSERT INTO public.order_statuses(company_id) VALUES(_company)';GRANT EXECUTE ON FUNCTION public.salva_stati_prova(uuid) TO authenticated`);
- for(const f of['20290904320000_action_permissions_chat_silvio_corsi','20290904330000_action_permissions_commerciali','20290904350000_action_permissions_impostazioni_persone'])
+ for(const f of['20290904230000_action_permissions_persone','20290904320000_action_permissions_chat_silvio_corsi','20290904330000_action_permissions_commerciali','20290904350000_action_permissions_impostazioni_persone'])
   await db.exec(readFileSync(`supabase/migrations/${f}.sql`,'utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
@@ -146,4 +149,9 @@ it('organigramma: solo le colonne dell’assegnazione sono .7',run(async()=>{awa
 it('l’amministratore e il database passano',run(async()=>{await semina();
  await save(Object.fromEntries(DOMINI.map(d=>[`${d}.1`,'deny'])));
  await actor(AUTH_ADMIN);await attese();await db.exec('RESET ROLE');await attese();
+}));
+it('le due guardie del personale convivono: impostazioni persone (230000) e personale (350000)',run(async()=>{await db.exec('RESET ROLE');
+ const r=(await q(`SELECT c.relname,p.proname FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_proc p ON p.oid=t.tgfoid
+  WHERE c.relname IN('teams','hr_profili') AND NOT t.tgisinternal AND p.proname LIKE 'authorization_person%' ORDER BY 1`)).rows;
+ expect(r).toEqual([{relname:'hr_profili',proname:'authorization_personale_guard'},{relname:'teams',proname:'authorization_persone_guard'}]);
 }));
