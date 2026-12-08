@@ -32,6 +32,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useConfigurazioneFornitoriAuthorization } from "@/hooks/useConfigurazioneFornitoriAuthorization";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import {
@@ -424,13 +425,16 @@ export default function SettingsSuppliers() {
   // (il database li rifiuterebbe: la policy di `suppliers` chiede can_edit_settings_suppliers).
   // Boolean(): i componenti sotto hanno `true` come valore di partenza, e un permesso mancante (undefined) non deve
   // diventare «sì».
+  // Sopra il permesso, i «nega» della Configurazione fornitori (20290816160000).
+  const configurazione = useConfigurazioneFornitoriAuthorization();
   const puoModificare = Boolean(
     role === "company_admin" ||
     role === "super_admin" ||
     permissions.canEditSettingsSuppliers,
-  );
+  ) && configurazione.modifica;
   const canView =
-    puoModificare || Boolean(permissions.canViewSettingsSuppliers);
+    (puoModificare || Boolean(role === "company_admin" || role === "super_admin" || permissions.canEditSettingsSuppliers || permissions.canViewSettingsSuppliers))
+    && configurazione.read;
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = ["anagrafica", "operativo", "report", "audit"].includes(
     searchParams.get("tab") ?? "",
@@ -484,9 +488,9 @@ export default function SettingsSuppliers() {
   });
 
   useEffect(() => {
-    if (!permissions.isLoading && !canView)
+    if (!permissions.isLoading && !configurazione.loading && !canView)
       navigate("/azienda", { replace: true });
-  }, [canView, navigate, permissions.isLoading]);
+  }, [canView, configurazione.loading, navigate, permissions.isLoading]);
 
   // Supplier list per l'export + KPI header (separata dal componente figlio
   // per evitare coupling con il suo stato interno di filtri).
