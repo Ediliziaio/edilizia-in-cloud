@@ -102,7 +102,10 @@ export async function scontrinoGiaRegistrato(ctx: ToolCtx, dati: ScontrinoLetto)
   let query = ctx.supabase.from("campo_acquisti").select("created_at, numero_documento")
     .eq("company_id", ctx.company_id).not("stato", "in", "(rifiutato,annullato)").ilike("fornitore", simile);
   if (dati.numero && dati.data) {
-    query = query.eq("numero_documento", dati.numero).eq("data_documento", dati.data.slice(0, 10));
+    // Gli scontrini registrati prima dell'08/12/2026 non hanno il numero: per quelli valgono totale e data.
+    const numero = `"${dati.numero.replace(/["\\]/g, "")}"`;
+    query = query.eq("data_documento", dati.data.slice(0, 10))
+      .or(`numero_documento.eq.${numero},and(numero_documento.is.null,totale.eq.${dati.importo})`);
   } else {
     if (!ctx.user_id && !ctx.employee_id) return null;
     query = query.eq("totale", dati.importo).gt("created_at", new Date(Date.now() - 6 * 3600_000).toISOString());

@@ -34,7 +34,7 @@ describe("scontrino già caricato (08/12/2026)", () => {
   const ctx = (righe: unknown[]) => {
     filtri.length = 0;
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "not", "ilike", "gt", "order"]) q[m] = (...a: unknown[]) => { filtri.push(`${m}:${a.join("=")}`); return q; };
+    for (const m of ["select", "eq", "not", "ilike", "gt", "order", "or"]) q[m] = (...a: unknown[]) => { filtri.push(`${m}:${a.join("=")}`); return q; };
     q.limit = async () => ({ data: righe, error: null });
     return { supabase: { from: () => q }, company_id: "c", user_id: "u", employee_id: null } as never;
   };
@@ -45,7 +45,7 @@ describe("scontrino già caricato (08/12/2026)", () => {
     const testo = await scontrinoGiaRegistrato(ctx([{ created_at: "2026-12-08T06:40:00Z" }]),
       { importo: 25, esercente: "FERRAMENTA ROSSI", data: "2026-12-07", numero: "0045-0123" });
     expect(testo).toMatch(/già caricato il 08\/12/);
-    expect(filtri).toContain("eq:numero_documento=0045-0123");
+    expect(filtri).toContain('or:numero_documento.eq."0045-0123",and(numero_documento.is.null,totale.eq.25)');
     expect(filtri.some((f) => f.startsWith("eq:user_id"))).toBe(false);
   });
   it("senza numero guarda solo la stessa persona nelle ultime 6 ore", async () => {
