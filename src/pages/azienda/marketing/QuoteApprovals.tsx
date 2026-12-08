@@ -58,6 +58,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useApprovaScontiAuthorization } from "@/hooks/useApprovaScontiAuthorization";
 import { usePermissions } from "@/hooks/usePermissions";
 import { formatCurrency } from "@/lib/formatters";
 import { format } from "date-fns";
@@ -98,7 +99,8 @@ export default function QuoteApprovals() {
   // Approvazione sconti = permesso PER-AZIENDA can_approve_discounts (gli admin
   // d'azienda ce l'hanno via bypass). Prima usava il ruolo GLOBALE → un admin
   // multi-azienda poteva approvare sconti anche dove è solo staff marketing.
-  const isAdmin = permissions.canApproveDiscounts;
+  const sconti = useApprovaScontiAuthorization();
+  const isAdmin = permissions.canApproveDiscounts && sconti.approva;
 
   const { data: approvals = [], isLoading } = useQuery({
     queryKey: ["quote-approvals", companyId],

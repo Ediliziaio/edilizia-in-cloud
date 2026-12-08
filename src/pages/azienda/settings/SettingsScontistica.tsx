@@ -27,6 +27,7 @@ import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useScontisticaAuthorization } from "@/hooks/useScontisticaAuthorization";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -153,6 +154,10 @@ export default function SettingsScontistica() {
   const { data: rules = [], isLoading } = useDiscountRules();
   const upsert = useUpsertDiscountRule();
   const del = useDeleteDiscountRule();
+  // I «nega» della Scontistica (20290816180000): fasce (.2) e limiti dei venditori (.3).
+  const scontistica = useScontisticaAuthorization();
+  const puoScrivere = (personale: boolean) => personale ? scontistica.limiti : scontistica.fasce;
+  const rifiuta = () => { toast.error(tr("Questa operazione sulla scontistica non ti è consentita.")); };
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<DiscountRule | null>(null);
@@ -216,6 +221,7 @@ export default function SettingsScontistica() {
 
   const onSubmit = (values: FormValues) => {
     const isEdit = !!editing?.id;
+    if (!puoScrivere(values.scope === "per_commerciale") || (editing && !puoScrivere(!!editing.salesperson_id))) return rifiuta();
     upsert.mutate(
       {
         id: editing?.id,
@@ -247,6 +253,7 @@ export default function SettingsScontistica() {
   // Toggle attiva/disattiva con UNDO 4s — niente dialog modale per non
   // rallentare power user, ma sicuro: click accidentale recuperabile.
   const handleToggleActive = (rule: DiscountRule, checked: boolean) => {
+    if (!puoScrivere(!!rule.salesperson_id)) return rifiuta();
     upsert.mutate(
       { id: rule.id, is_active: checked },
       {
@@ -282,6 +289,7 @@ export default function SettingsScontistica() {
   };
 
   const handleDelete = (rule: DiscountRule) => {
+    if (!puoScrivere(!!rule.salesperson_id)) return rifiuta();
     del.mutate(rule.id, {
       onSuccess: () => {
         toast.success(tr("Regola eliminata"), {
@@ -311,6 +319,10 @@ export default function SettingsScontistica() {
     [rules],
   );
 
+  if (!scontistica.loading && !scontistica.read) {
+    return <p className="p-4 text-sm text-muted-foreground">{tr("La consultazione della scontistica non ti è consentita.")}</p>;
+  }
+
   return (
     <TooltipProvider delayDuration={200}>
       <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
@@ -328,7 +340,7 @@ export default function SettingsScontistica() {
               </p>
             </div>
           </div>
-          <Button onClick={openNew} size="sm" className="w-full sm:w-auto">
+          <Button onClick={openNew} size="sm" className="w-full sm:w-auto" disabled={!scontistica.fasce && !scontistica.limiti}>
             <Plus className="h-4 w-4 mr-1.5" />
             {tr("Nuova regola")}
           </Button>
@@ -400,8 +412,8 @@ export default function SettingsScontistica() {
                           onToggle={(checked) => handleToggleActive(r, checked)}
                           onEdit={() => openEdit(r)}
                           onDelete={() => handleDelete(r)}
-                          toggleDisabled={upsert.isPending}
-                          deleteDisabled={del.isPending}
+                          toggleDisabled={upsert.isPending || !puoScrivere(!!r.salesperson_id)}
+                          deleteDisabled={del.isPending || !puoScrivere(!!r.salesperson_id)}
                         />
                       ))}
                     </TableBody>
@@ -418,8 +430,8 @@ export default function SettingsScontistica() {
                       onToggle={(checked) => handleToggleActive(r, checked)}
                       onEdit={() => openEdit(r)}
                       onDelete={() => handleDelete(r)}
-                      toggleDisabled={upsert.isPending}
-                      deleteDisabled={del.isPending}
+                      toggleDisabled={upsert.isPending || !puoScrivere(!!r.salesperson_id)}
+                      deleteDisabled={del.isPending || !puoScrivere(!!r.salesperson_id)}
                     />
                   ))}
                 </div>
