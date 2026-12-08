@@ -6,6 +6,7 @@
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { missingCampoDocument, CAMPO_DOCUMENT_REQUIRED } from "../_shared/campoDocumentGuard.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { firmaRifiutata } from "../_shared/authorizationFirma.ts";
 import { getBrandingForCompany } from "../_shared/getBranding.ts";
 import { normalizzaTelefonoE164 } from "../_shared/telefonoE164.ts";
 import { checkPaymentMethod, PAYMENT_METHOD_REQUIRED_MESSAGE } from "../_shared/requirePaymentMethod.ts";
@@ -147,6 +148,9 @@ Deno.serve(async (req: Request) => {
     }
     // Azienda principale, accesso multi-azienda o super admin; altrimenti 403.
     await requireCompanyAccess(supabaseAdmin, userId, company_id, corsH);
+    // Azioni della Firma elettronica: preparare e inviare la richiesta.
+    const firmaNegata = await firmaRifiutata(supabaseAdmin, company_id, userId, [2, 3], corsH);
+    if (firmaNegata) return firmaNegata;
     if (tipo_documento === "fv") {
       try {
         await verificaPermessoAzienda(supabaseAdmin, userId, company_id, ["can_edit_preventivi"], "inviare il preventivo fotovoltaico per la firma");

@@ -27,6 +27,7 @@ import {
 
 import { supabase } from '@/integrations/supabase/client';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
+import { useFirmaElettronicaAuthorization } from '@/hooks/useFirmaElettronicaAuthorization';
 import { FirmatariIdentificati } from '@/components/fea/FirmatariIdentificati';
 import { useDocumentoSessioni } from '@/hooks/useDocumentoSessioni';
 import { createTimeoutSignal, withClientTimeout } from '@/lib/query-timeout';
@@ -176,6 +177,9 @@ export default function FirmaElettronicaHub() {
   const location = useLocation();
   const companyId = useEffectiveCompanyId();
   const { user } = useAuth();
+  // Azioni della Firma elettronica (20290816111000): contano solo i «nega».
+  const azioniFirma = useFirmaElettronicaAuthorization();
+  const puoRichiedere = azioniFirma.prepara && azioniFirma.invia;
   const colonneFirme = useColonneFirme(`firma-colonne-v1:${user?.id}:${companyId}`);
   const { sessioni, isLoading: sessioniLoading } = useDocumentoSessioni();
   const isMarketingContext = location.pathname.startsWith("/azienda/marketing/");
@@ -544,7 +548,7 @@ export default function FirmaElettronicaHub() {
               <FileText />
               {isMarketingContext ? t("Apri preventivi") : t("Apri commesse")}
             </Button>
-            <Button size="sm" className={BOTTONE_NUOVO} onClick={() => setScegliDocumento(true)}><Send className="h-3.5 w-3.5" />{t("Richiedi firma")}</Button>
+            <Button size="sm" className={BOTTONE_NUOVO} disabled={!puoRichiedere} onClick={() => setScegliDocumento(true)}><Send className="h-3.5 w-3.5" />{t("Richiedi firma")}</Button>
           </div>
         </div>
       </div>
@@ -707,7 +711,7 @@ export default function FirmaElettronicaHub() {
               actions={r => {
                 const stato = statoArchivio(r);
                 return (stato === "signed" && r.source_kind === "fea"
-                        ? <Button size="sm" variant="outline" disabled={pdfFirmatoInCorso === r.id} onClick={() => void scaricaPdfFirmato(r.id)}>{t("Scarica PDF")}</Button>
+                        ? <Button size="sm" variant="outline" disabled={pdfFirmatoInCorso === r.id || !azioniFirma.esito} onClick={() => void scaricaPdfFirmato(r.id)}>{t("Scarica PDF")}</Button>
                         : <Button size="sm" variant="outline" onClick={() => setDettaglioId(r.id)}>
                             {corrispondeStato(r, "aperte") && r.signer_email && r.firma_url ? t("Sollecita") : stato === "expired" && (r.sessione_id || r.documento_url) ? t("Prepara nuova richiesta") : t("Dettagli")}
                           </Button>
@@ -738,7 +742,7 @@ export default function FirmaElettronicaHub() {
             <Card className="overflow-hidden rounded-xl border-slate-200"><Table aria-label={t("Moduli custom")} className="min-w-[850px] text-xs [&_th]:px-3 [&_td]:px-3 [&_td]:py-2 [&_td]:border-r [&_td]:border-slate-100">
               <TableHeader className="bg-slate-50"><TableRow><TableHead>{t("Documento")}</TableHead><TableHead>{t("Template")}</TableHead><TableHead>PDF</TableHead><TableHead>{t("Stato firma")}</TableHead><TableHead>{t("Creato il")}</TableHead><TableHead className="text-right">{t("Azioni")}</TableHead></TableRow></TableHeader>
               <TableBody>{sessioni.map(s => {
-                const canRequestSign = s.stato !== "firmato";
+                const canRequestSign = s.stato !== "firmato" && puoRichiedere;
                 const pdfMissing = !(s as unknown as {pdf_url?: string | null}).pdf_url;
                 return <TableRow key={s.id}>
                   <TableCell className="max-w-[320px] truncate font-medium" title={s.nome}>{s.nome}</TableCell>
@@ -836,7 +840,7 @@ export default function FirmaElettronicaHub() {
               <Button variant="outline" onClick={() => void copyLink(dettaglio.firma_url!)}>{t("Copia link firma")}</Button>
               <Button variant="outline" asChild><a href={dettaglio.firma_url} target="_blank" rel="noreferrer">{t("Apri link firma")}</a></Button>
             </>}
-            {statoArchivio(dettaglio) === "expired" && dettaglio.sessione_id && sessioni.some(s => s.id === dettaglio.sessione_id && s.stato !== "firmato") &&
+            {puoRichiedere && statoArchivio(dettaglio) === "expired" && dettaglio.sessione_id && sessioni.some(s => s.id === dettaglio.sessione_id && s.stato !== "firmato") &&
               <Button onClick={() => { const s = sessioni.find(s => s.id === dettaglio.sessione_id)!; setDettaglioId(null); setRichiediFirmaOpen({open:true, documento_id:s.id,titolo:s.nome,pdfMissing:!s.pdf_url}); }}>{t("Prepara nuova richiesta")}</Button>}
             {dettaglio.documento_url && <Button variant="outline" onClick={() => navigate(dettaglio.documento_url!)}>{statoArchivio(dettaglio) === "expired" ? t("Prepara nuova richiesta dal documento") : t("Apri documento")}</Button>}
           </div>

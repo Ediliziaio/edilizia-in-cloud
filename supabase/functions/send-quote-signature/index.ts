@@ -3,6 +3,7 @@ import { normalizzaTelefonoE164 } from "../_shared/telefonoE164.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { firmaRifiutata } from "../_shared/authorizationFirma.ts";
 import { preventivoModificabile, preventivoVisibile, type ClienteDiChiChiama, type ClienteRpcDiChiChiama } from "../_shared/preventivoVisibile.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { verificaCreditiEmail } from "../_shared/emailCredits.ts";
@@ -86,6 +87,11 @@ Deno.serve(async (req) => {
   };
   try { await authorizeDocumentSend(); }
   catch (error) { return emailAuthorizationResponse(error, corsH); }
+  // Azioni della Firma elettronica: preparare e inviare (solo PDF non è una firma).
+  if (mode !== "solo_pdf") {
+    const negata = await firmaRifiutata(supabaseAdmin, quote.company_id, userId, [2, 3], corsH);
+    if (negata) return negata;
+  }
 
     // Un'offerta già decisa non si rimanda «per la firma»: in questa modalità il
     // preventivo torna SEMPRE «inviata», le richieste di firma aperte si annullano
@@ -262,6 +268,18 @@ Deno.serve(async (req) => {
     // vecchie si annullano, e finché ce n'è una aperta il PDF non si rigenera),
     // e sul preventivo la scadenza e il link nuovi. Prima il PDF firmato
     // stampava la validità del salvataggio precedente e un QR col link vecchio.
+    // Chiudere richieste ancora aperte è «annullare» (azione .5 della Firma).
+    const { data: aperte } = await supabaseAdmin
+      .from("signature_requests")
+      .select("id")
+      .eq("company_id", quote.company_id)
+      .eq("quote_id", quote_id)
+      .in("status", ["pending", "otp_verified"])
+      .limit(1);
+    if (aperte?.length) {
+      const negata = await firmaRifiutata(supabaseAdmin, quote.company_id, userId, [5], corsH);
+      if (negata) return negata;
+    }
     const { error: cancelErr } = await supabaseAdmin
       .from("signature_requests")
       .update({ status: "cancelled", updated_at: nowIso })

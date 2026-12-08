@@ -10,6 +10,7 @@
  */
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { firmaRifiutata } from "../_shared/authorizationFirma.ts";
 import { assicuraPdfFirmato } from "../_shared/pdfFirmato.ts";
 import { conservaProveFirma } from "../_shared/proveFirma.ts";
 
@@ -33,6 +34,9 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (!r) return risposta(404, { error: "Richiesta di firma non trovata" });
     await requireCompanyAccess(supabaseAdmin, userId, r.company_id as string, corsH);
+    // Azione della Firma elettronica: esito e documento firmato.
+    const firmaNegata = await firmaRifiutata(supabaseAdmin, r.company_id as string, userId, [4], corsH);
+    if (firmaNegata) return firmaNegata;
     if (r.status !== "signed") return risposta(409, { error: "Il documento non è ancora firmato" });
 
     const esito = await assicuraPdfFirmato(supabaseAdmin, r.id as string);

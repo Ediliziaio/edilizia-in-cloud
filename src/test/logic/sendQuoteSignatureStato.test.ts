@@ -68,6 +68,8 @@ async function invia(corpo: Riga = {}) {
 beforeEach(() => {
   condiviso.db = new DbMinimo();
   condiviso.db.rpcs.authorization_email_document_needs_source = () => false;
+  // Firma elettronica: nessuna regola esplicita, decide la funzione (20290816111000).
+  condiviso.db.rpcs.authorization_firma_action_check = () => true;
   condiviso.db.rpcs.authorization_email_document_check = (args) => args._kind === "quote"
     && args._actor === "u-1" && ["email_documenti.1","email_documenti.2"].includes(String(args._action))
     && (condiviso.db.tabelle.quotes ?? []).some(q => q.id === args._document && q.company_id === args._company);
@@ -117,6 +119,20 @@ describe("send-quote-signature: lo stato del preventivo", () => {
     expect(http).toBe(200);
     expect(condiviso.db.tabelle.signature_requests.map((s) => s.status).sort()).toEqual(["cancelled", "pending"]);
     expect(condiviso.db.tabelle.quotes[0].status).toBe("inviata");
+  });
+
+  it("Firma elettronica: «inviare» negato ferma tutto; «annullare» negato ferma il reinvio, non il primo invio", async () => {
+    condiviso.db.tabelle.quotes = [preventivo({ status: "bozza" })];
+    condiviso.db.rpcs.authorization_firma_action_check = (args) => args._action !== 3;
+    expect((await invia()).stato).toBe(403);
+    expect(condiviso.db.tabelle.signature_requests).toHaveLength(0);
+    expect(condiviso.email).toHaveLength(0);
+    condiviso.db.rpcs.authorization_firma_action_check = (args) => args._action !== 5;
+    expect((await invia()).stato).toBe(200);
+    condiviso.db.tabelle.quotes = [preventivo({ status: "inviata", signature_token: "tok-vecchio", sent_at: "2026-09-20T10:00:00Z" })];
+    condiviso.db.tabelle.signature_requests = [{ id: "s-1", company_id: "c-1", quote_id: "q-1", status: "pending", token: "vecchio" }];
+    expect((await invia()).stato).toBe(403);
+    expect(condiviso.db.tabelle.signature_requests.map((s) => s.status)).toEqual(["pending"]);
   });
 
   it("«solo PDF» su un'offerta già accettata manda il PDF senza toccarne lo stato", async () => {
