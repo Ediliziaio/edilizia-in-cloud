@@ -222,7 +222,10 @@ Deno.serve(async (req) => {
     ...messaggio, indicatoreScrittura: undefined as AbortController | undefined,
     attivita: undefined as StatoAttivitaMessaggio | undefined,
   };
+  // Accessi aperti a nome della persona durante il messaggio (sessioneUtente.ts): si chiudono qui.
+  const daChiudere: Array<() => Promise<void>> = [];
   const termina = async (status: "processed" | "failed", error?: string) => {
+    await Promise.allSettled(daChiudere.splice(0).map((c) => c()));
     try {
       const esito = await markDone(supabase, msg.id, status, error);
       const monitor = msg.attivita;
@@ -731,7 +734,7 @@ Deno.serve(async (req) => {
         dominiSalvati: statoSessione.domini,
         nomiBot: availableTools.map((t) => t.name),
         vietati: vietatiOra,
-      });
+      }).then((p) => { daChiudere.push(() => p.chiudi()); return p; });
     };
     let ponte = statoSessione.conferma?.proposta_id && (userJustConfirmed || confirmIsNegative) ? await preparaPonte() : null;
     const strumentiBot = senzaVietati(availableTools, (t) => t.name, vietatiOra);
