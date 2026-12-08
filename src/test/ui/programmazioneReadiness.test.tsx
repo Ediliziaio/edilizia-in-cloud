@@ -19,7 +19,6 @@ vi.mock("@/components/programmazione/ImpostazioniProgrammazione",()=>({Impostazi
 vi.mock("@/components/programmazione/VistaMappa",()=>({default:(p:{giornata:Giornata})=>{mocks.map(p);return <section aria-label="Mappa verificata">{p.giornata.interventi.map(i=><p key={i.id}>{i.titolo}</p>)}</section>;}}));
 vi.mock("@/components/programmazione/VistaPersone",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/VistaGiorno",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/VistaSettimana",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/ProgrammazionePeriodo",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/CruscottoProgrammazione",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/VistaCantieriAperti",()=>({default:()=>null}));
@@ -39,7 +38,7 @@ beforeEach(()=>{localStorage.clear();sessionStorage.clear();mocks.company=C;mock
 afterEach(async()=>{await act(async()=>{});cleanup();client.clear();});
 describe("Programmazione consuma la prontezza condivisa senza pubblicare",()=>{
  it("legge un solo batch per il giorno e distingue la riserva dalla prontezza",()=>{render(<Shell/>);expect(mocks.hook).toHaveBeenLastCalledWith(expect.objectContaining({companyId:C,giorno:DAY,orderIds:[O],enabled:true,revisionKey:"1:bozza:false:"}));expect(screen.getByRole("region",{name:"Prontezza operativa"})).not.toHaveTextContent("Prima di partire");fireEvent.click(screen.getByRole("button",{name:"Dettagli"}));expect(screen.getByRole("region",{name:"Prontezza operativa"})).toHaveTextContent("Dati insufficienti");expect(mocks.publish).not.toHaveBeenCalled();});
- it.each(["settimana","periodo","tutti_cantieri","riepilogo"])("non attiva la nuova lettura nella vista %s",view=>{render(<Shell view={view}/>);expect(mocks.hook).toHaveBeenLastCalledWith(expect.objectContaining({enabled:false}));expect(screen.queryByRole("region",{name:"Prontezza operativa"})).not.toBeInTheDocument();});
+ it.each(["periodo","tutti_cantieri","riepilogo"])("non attiva la nuova lettura nella vista %s",view=>{render(<Shell view={view}/>);expect(mocks.hook).toHaveBeenLastCalledWith(expect.objectContaining({enabled:false}));expect(screen.queryByRole("region",{name:"Prontezza operativa"})).not.toBeInTheDocument();});
  it("nasconde valutazioni precedenti durante modifica locale non ancora salvata",()=>{mocks.local=[intervention("Bozza da salvare")];render(<Shell/>);expect(mocks.hook).toHaveBeenLastCalledWith(expect.objectContaining({enabled:false}));expect(screen.getByRole("region",{name:"Prontezza operativa"})).toHaveTextContent("Verifica in corso");expect(screen.queryByText("Dati insufficienti",{exact:true})).not.toBeInTheDocument();});
  it.each(["in_corso","errore","conflitto"])("non considera una giornata %s una valutazione autorevole",save=>{mocks.save=save;render(<Shell/>);expect(mocks.hook).toHaveBeenLastCalledWith(expect.objectContaining({enabled:false}));expect(screen.getByRole("region",{name:"Prontezza operativa"})).not.toHaveTextContent("0 pronti verificati");expect(mocks.publish).not.toHaveBeenCalled();});
  it("usa la nuova versione come chiave di rilettura dopo salvataggio",()=>{const app=render(<Shell/>);mocks.version=2;app.rerender(<Shell/>);expect(mocks.hook).toHaveBeenLastCalledWith(expect.objectContaining({revisionKey:"2:bozza:false:"}));});

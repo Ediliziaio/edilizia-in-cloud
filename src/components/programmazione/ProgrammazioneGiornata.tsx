@@ -18,7 +18,7 @@ import {
 import {
   AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, Copy, Crown, FileText, HardHat, LayoutGrid, Map as MapIcon, MapPin, MoreHorizontal, Plus,
   ShieldAlert, UserRound, Undo2, Redo2, Wand2, Printer, MessageCircle, Package, ShoppingCart, ArrowRight, Eye, CalendarClock,
-  Columns3, Building2, Award, Phone, ClipboardList, KanbanSquare,
+  Building2, Award, Phone, ClipboardList, KanbanSquare,
   RotateCcw, Ruler, Search, Send, Trash2, Truck, Users, Wrench, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,7 +49,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
-import VistaSettimana from "@/components/programmazione/VistaSettimana";
 import PreparaIntervento, { type ScelteIntervento } from "@/components/programmazione/PreparaIntervento";
 import { FoglioStampa, MessaggiSenzaApp, PortaADomani, RiepilogoGiornata, RiempiBuchi } from "@/components/programmazione/DialoghiProgrammazione";
 import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
@@ -75,7 +74,7 @@ import { ProntezzaPanel } from "@/components/operations/ProntezzaOperativa";
 import { Avatar, Trascinabile, Zona, ZONA_ELENCO, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazione/VistaLavagna";
 
-type Vista = "lavagna" | "cantieri" | "giorno" | "persone" | "settimana" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
+type Vista = "lavagna" | "cantieri" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
 function etichettaGiorno(giorno: string): string {
   const oggi = oggiRoma();
@@ -169,7 +168,7 @@ export default function ProgrammazioneGiornata() {
   const assenti = useMemo(() => new Set(persone.filter((p) => p.assenza).map((p) => p.id)), [persone]);
   const senzaDocumenti = useMemo(() => new Set(persone.filter((p) => documentiScaduti(p, giorno)).map((p) => p.id)), [persone, giorno]);
   const vistaRichiesta = parametri.get("vista_programmazione");
-  const vista: Vista = (["lavagna", "cantieri", "giorno", "persone", "settimana", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : "lavagna";
+  const vista: Vista = (["lavagna", "cantieri", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : "lavagna";
   const setVista = (nuova: Vista) => setParametri(prima => { const p = new URLSearchParams(prima); p.set("vista_programmazione", nuova); return p; });
   const vistaDellaGiornata = ["lavagna", "cantieri", "giorno", "persone", "mappa"].includes(vista);
   const ordiniProntezza = useMemo(() => [...new Map((giornata?.giorno === giorno ? giornata.interventi : [])
@@ -258,7 +257,7 @@ export default function ProgrammazioneGiornata() {
     tasti.current = {
       annulla: () => { if (modificabile && ["cantieri", "giorno"].includes(vista)) dati.annulla(); },
       rifai: () => { if (modificabile && ["cantieri", "giorno"].includes(vista)) dati.rifai(); },
-      giorno: (n: number) => setGiorno((g) => spostaGiorno(g, vista === "settimana" ? n * 7 : n)),
+      giorno: (n: number) => setGiorno((g) => spostaGiorno(g, n)),
       nuovo: () => { if (modificabile && ["cantieri", "giorno"].includes(vista)) setNuovoAperto(true); },
     };
   });
@@ -498,7 +497,7 @@ export default function ProgrammazioneGiornata() {
       await dati.salvaAltriGiorni(giornate);
       toast.success(`Fisso su ${giornate.length} giorni, fino al ${ultimo.slice(8, 10)}/${ultimo.slice(5, 7)}`, {
         description: "Negli altri giorni si somma a quello che c'è; chi è in ferie oggi è escluso. Ctrl+Z non lo toglie: si toglie giorno per giorno.",
-        action: { label: "Vedi la settimana", onClick: () => setVista("settimana") },
+        action: { label: "Vedi i giorni", onClick: () => setVista("lavagna") },
       });
     } catch (e) {
       toast.error("Non riuscito", { description: (e as Error).message });
@@ -619,7 +618,7 @@ export default function ProgrammazioneGiornata() {
           <div className="flex flex-wrap items-center gap-2 px-4 py-2">
             <h1 className="mr-4 text-lg font-semibold tracking-tight text-slate-950">Programmazione</h1>
             <div role="tablist" aria-label="Vista" className="flex flex-wrap items-center gap-1" onKeyDown={e => {
-              const viste = ["lavagna", "cantieri", "settimana", "mappa"] as const;
+              const viste = ["lavagna", "cantieri", "mappa"] as const;
               const pulsanti = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
               const corrente = pulsanti.indexOf(document.activeElement as HTMLButtonElement);
               if (corrente < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
@@ -627,8 +626,8 @@ export default function ProgrammazioneGiornata() {
               const prossimo = e.key === "Home" ? 0 : e.key === "End" ? viste.length - 1 : (corrente + (e.key === "ArrowRight" ? 1 : -1) + viste.length) % viste.length;
               setVista(viste[prossimo]); pulsanti[prossimo]?.focus();
             }}>
-              {([["lavagna", "Pianifica", KanbanSquare], ["cantieri", "Elenco", LayoutGrid], ["settimana", "Settimana", Columns3], ["mappa", "Mappa", MapIcon]] as const).map(([v, etichetta, Icona], indice) => (
-                <button key={v} type="button" role="tab" aria-selected={vista === v} tabIndex={vista === v || indice === 0 && !["lavagna", "cantieri", "settimana", "mappa"].includes(vista) ? 0 : -1} onClick={() => setVista(v)}
+              {([["lavagna", "Pianifica", KanbanSquare], ["cantieri", "Elenco", LayoutGrid], ["mappa", "Mappa", MapIcon]] as const).map(([v, etichetta, Icona], indice) => (
+                <button key={v} type="button" role="tab" aria-selected={vista === v} tabIndex={vista === v || indice === 0 && !["lavagna", "cantieri", "mappa"].includes(vista) ? 0 : -1} onClick={() => setVista(v)}
                   className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium", vista === v ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:bg-white hover:text-slate-800")}>
                   <Icona className="h-4 w-4" aria-hidden="true" />{etichetta}
                 </button>
@@ -652,12 +651,12 @@ export default function ProgrammazioneGiornata() {
             {vista === "tutti_cantieri" && <span className="mr-1 text-xs text-muted-foreground">Giorno da preparare:</span>}
             {vista === "periodo" && <span className="mr-1 text-xs text-muted-foreground">Periodo dalla data:</span>}
             {vista === "riepilogo" && <span className="mr-1 text-xs text-muted-foreground">Riferimento riepilogo:</span>}
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={vista === "settimana" ? "Settimana precedente" : "Giorno prima"} onClick={() => setGiorno((g) => spostaGiorno(g, vista === "settimana" ? -7 : -1))}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Giorno prima" onClick={() => setGiorno((g) => spostaGiorno(g, -1))}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <label className="relative flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-50">
               <CalendarDays className="h-4 w-4 text-orange-500" aria-hidden="true" />
-              <span className="text-sm font-semibold text-slate-900">{vista === "settimana" ? `${new Date(`${inizioSettimana}T12:00:00Z`).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" })} – ${new Date(`${spostaGiorno(inizioSettimana, 6)}T12:00:00Z`).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}` : etichettaGiorno(giorno)}</span>
+              <span className="text-sm font-semibold text-slate-900">{etichettaGiorno(giorno)}</span>
               <input
                 type="date"
                 aria-label="Scegli il giorno"
@@ -666,7 +665,7 @@ export default function ProgrammazioneGiornata() {
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
             </label>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={vista === "settimana" ? "Settimana successiva" : "Giorno dopo"} onClick={() => setGiorno((g) => spostaGiorno(g, vista === "settimana" ? 7 : 1))}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Giorno dopo" onClick={() => setGiorno((g) => spostaGiorno(g, 1))}>
               <ChevronRight className="h-4 w-4" />
             </Button>
             <div className="ml-1 hidden items-center gap-1 sm:flex">
@@ -843,10 +842,6 @@ export default function ProgrammazioneGiornata() {
             comando={comandoPeriodo} onComandoConsumato={() => setComandoPeriodo(attuale => attuale?.id === comandoPeriodo?.id ? undefined : attuale)}
             onApriGiorno={g => { setGiorno(g); setVista("lavagna"); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} />
         </Suspense>}
-        {vista === "settimana" && (
-          <VistaSettimana key={pickerScope} companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} mezzi={mezzi} squadraDellaPersona={squadraDellaPersona}
-            onApriGiorno={(g) => { setGiorno(g); setVista("lavagna"); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} />
-        )}
         {vista === "persone" && giornata && (
           <VistaPersone companyId={companyId} giornata={giornata} persone={persone} squadraDellaPersona={squadraDellaPersona} puntoDi={puntoDi} onApri={apri} />
         )}

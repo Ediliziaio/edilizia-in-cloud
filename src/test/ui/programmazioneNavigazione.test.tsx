@@ -37,7 +37,6 @@ function PeriodoFinto(p:PeriodoProps){
     <button onClick={()=>p.onApriGiorno('2026-12-14')}>Apri giorno dal periodo</button></section>;
 }
 vi.mock('@/components/programmazione/ProgrammazionePeriodo',()=>({default:(p:PeriodoProps)=><PeriodoFinto {...p}/>}));
-vi.mock('@/components/programmazione/VistaSettimana',()=>({default:(p:PeriodoProps)=><section aria-label="Settimana montata"><button onClick={()=>p.onVerificaGiorni([{giorno:p.giorno,interventi:[]}])}>Verifica settimana</button><button onClick={()=>p.onSalvaGiorni([{giorno:p.giorno,interventi:[]}])}>Salva settimana</button></section>}));
 interface RiepilogoProps {companyId:string;dal:string;al:string;filtroAnomalia?:string;onApriGiorno:(giorno:string)=>void;onApriCantiere:(id:string)=>void}
 vi.mock('@/components/programmazione/CruscottoProgrammazione',()=>({default:(p:RiepilogoProps)=><section aria-label="Riepilogo montato"><output data-testid="riepilogo-date">{`${p.dal} / ${p.al}`}</output><output data-testid="riepilogo-filtro">{p.filtroAnomalia}</output><span>Azienda riepilogo: {p.companyId}</span><button onClick={()=>p.onApriGiorno('2026-12-14')}>Apri giorno dal riepilogo</button><button onClick={()=>p.onApriCantiere('cantiere-demo')}>Apri cantiere dal riepilogo</button></section>}));
 interface CantieriProps {onComandoPeriodo:(c:Omit<ComandoPeriodo,'id'>)=>void;onFiltroAnomalia:(tipo:string)=>void}
@@ -69,11 +68,10 @@ beforeEach(()=>{localStorage.clear();sessionStorage.clear();state.company='azien
 afterEach(()=>{cleanup();client.clear();});
 
 describe('Navigazione reale del contenitore Programmazione',()=>{
- it('Periodo e Settimana ricevono le funzioni native di verifica e salvataggio; impostazioni visibili',async()=>{
+ it('Periodo riceve le funzioni native di verifica e salvataggio; impostazioni visibili',async()=>{
   app();await screen.findByRole('button',{name:'Impostazioni della programmazione'});await tab('Periodo');await screen.findByRole('region',{name:'Periodo montato'});
   fireEvent.click(screen.getByRole('button',{name:'Verifica periodo'}));fireEvent.click(screen.getByRole('button',{name:'Salva periodo'}));
   expect(state.verifica).toHaveBeenLastCalledWith([{giorno:'2026-12-02',interventi:[]}]);expect(state.salva).toHaveBeenLastCalledWith([{giorno:'2026-12-02',interventi:[]}]);
-  await tab('Settimana');await screen.findByRole('region',{name:'Settimana montata'});fireEvent.click(screen.getByRole('button',{name:'Verifica settimana'}));fireEvent.click(screen.getByRole('button',{name:'Salva settimana'}));expect(state.verifica).toHaveBeenCalledTimes(2);expect(state.salva).toHaveBeenCalledTimes(2);
   expect(state.rpc).not.toHaveBeenCalled();
  });
  it('il comando di Tutti i cantieri apre Periodo conservando parametri e aggiungendo identificativo univoco',async()=>{
@@ -104,7 +102,7 @@ describe('Navigazione reale del contenitore Programmazione',()=>{
 it('mantiene tre viste principali e la stessa testata negli incarichi continuativi', async()=>{
  app(); await screen.findByRole('region',{name:'Tutti i cantieri montato'});
  expect(screen.getByRole('heading',{level:1,name:'Programmazione'})).toBeVisible();
- expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['Pianifica','Elenco','Settimana','Mappa']);
+ expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['Pianifica','Elenco','Mappa']);
  expect(screen.getByRole('button',{name:'Cantieri e incarichi'})).toHaveAttribute('aria-pressed','true');
  expect(screen.getByText('Giorno da preparare:')).toBeVisible();
  expect(screen.queryByText('È sera e domani non è ancora preparato.')).toBeNull();

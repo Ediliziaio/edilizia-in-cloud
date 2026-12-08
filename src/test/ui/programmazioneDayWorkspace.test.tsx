@@ -19,7 +19,6 @@ vi.mock("@/components/programmazione/ImpostazioniProgrammazione",()=>({Impostazi
 vi.mock("@/components/programmazione/VistaMappa",()=>({default:(p:{giornata:Giornata})=>{mocks.map(p);return <section aria-label="Mappa verificata">{p.giornata.interventi.map(i=><p key={i.id}>{i.titolo}</p>)}</section>;}}));
 vi.mock("@/components/programmazione/VistaPersone",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/VistaGiorno",()=>({default:()=>null}));
-vi.mock("@/components/programmazione/VistaSettimana",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/ProgrammazionePeriodo",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/CruscottoProgrammazione",()=>({default:()=>null}));
 vi.mock("@/components/programmazione/VistaCantieriAperti",()=>({default:()=>null}));
@@ -88,8 +87,8 @@ describe("Workspace giornata: cantieri e risorse senza duplicare il planner",()=
   mocks.readonly=true;app.rerender(<Shell/>);
   expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
  });
- it("Settimana mostra il periodo intero e non offre pubblicazione o creazione di un singolo giorno",()=>{
-  render(<Shell view="settimana"/>);expect(screen.getByText(/30 nov.*6 dic 2026/)).toBeVisible();expect(screen.queryByRole("button",{name:"Pubblica"})).toBeNull();expect(screen.queryByRole("button",{name:"Aggiungi alla giornata",exact:true})).toBeNull();expect(screen.queryByRole("button",{name:"Riempi i buchi"})).toBeNull();
+ it("la vecchia vista Settimana non c'è più: un indirizzo salvato apre Pianifica",()=>{
+  render(<Shell view="settimana"/>);expect(screen.getByRole("tab",{name:"Pianifica"})).toHaveAttribute("aria-selected","true");expect(screen.queryByRole("tab",{name:"Settimana"})).toBeNull();
  });
  it("il titolo dell'intervento è completo e apre un controllo accessibile da tastiera",()=>{
   mocks.local=[intervention(cantiere.cliente!)];mocks.registered=mocks.local;render(<Shell/>);
