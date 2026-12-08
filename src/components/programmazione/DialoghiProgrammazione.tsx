@@ -3,7 +3,7 @@
  * «Messaggi per chi non ha l'app», «Porta a domani» e la stampa.
  */
 import { useState } from "react";
-import { Copy, Crown, Download, FileText, MessageCircle, Printer, Truck, Users } from "lucide-react";
+import { Copy, Crown, Download, FileText, MessageCircle, Printer, Send, Truck, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,9 @@ import { coloreIntervento } from "@/components/programmazione/aspetto";
 import {
   agendaPersone, ordina, testoProgramma, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Suggerimento,
 } from "@/lib/programmazione/giornata";
-import { conCoseDaFare, messaggiCapisquadra, righeRiepilogoGiornata, senzaCaposquadra, testoGruppoWhatsApp, testoRiepilogoGiornata, type CoseDaFareGiornata, type DatiRiepilogoGiornata } from "@/lib/programmazione/riepilogoGiornata";
+import { InvioWhatsApp } from "@/components/programmazione/InvioWhatsApp";
+import { numeroWhatsApp } from "@/lib/programmazione/invioWhatsApp";
+import { conCoseDaFare, messaggiCapisquadra, messaggiPersonali, righeRiepilogoGiornata, senzaCaposquadra, testoGruppoWhatsApp, testoRiepilogoGiornata, type CoseDaFareGiornata, type DatiRiepilogoGiornata } from "@/lib/programmazione/riepilogoGiornata";
 
 async function copiaTesto(testo: string) {
   try {
@@ -25,8 +27,11 @@ async function copiaTesto(testo: string) {
 }
 
 /** Preview of the current authorized day; sharing stays an explicit user action. */
-export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, ...dati }: DatiRiepilogoGiornata & {
+export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, companyId = null, puoInviare = false, ...dati }: DatiRiepilogoGiornata & {
   aperto: boolean;
+  /** Per mandare i messaggi dal numero WhatsApp dell'azienda. */
+  companyId?: string | null;
+  puoInviare?: boolean;
   onChiudi: () => void;
   onStampa: () => void;
   onMessaggi?: () => void;
@@ -37,6 +42,7 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, ...d
   const gruppo = testoGruppoWhatsApp(dati);
   const capi = messaggiCapisquadra(dati);
   const senzaCapo = senzaCaposquadra(dati.giornata);
+  const personali = messaggiPersonali(dati);
   const scarica = () => {
     let url: string | undefined;
     try {
@@ -72,10 +78,11 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, ...d
         {dati.avvisoFonti && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{dati.avvisoFonti}</p>}
       </DialogHeader>
       <Tabs defaultValue="anteprima" className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-6 mt-4 grid h-auto grid-cols-3 rounded-xl bg-slate-100 p-1">
+        <TabsList className="mx-6 mt-4 grid h-auto grid-cols-2 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
           <TabsTrigger value="anteprima" className="rounded-lg py-2"><FileText className="mr-1.5 h-4 w-4" aria-hidden="true" />Anteprima</TabsTrigger>
           <TabsTrigger value="gruppo" className="rounded-lg py-2"><Users className="mr-1.5 h-4 w-4" aria-hidden="true" />Gruppo WhatsApp</TabsTrigger>
           <TabsTrigger value="capi" className="rounded-lg py-2"><Crown className="mr-1.5 h-4 w-4" aria-hidden="true" />Capisquadra · {capi.length}</TabsTrigger>
+          <TabsTrigger value="persone" className="rounded-lg py-2"><Send className="mr-1.5 h-4 w-4" aria-hidden="true" />Tutti · {personali.length}</TabsTrigger>
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto">
         <TabsContent value="anteprima" className="mt-0 space-y-3 px-6 py-5">
@@ -122,28 +129,17 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, ...d
           </div>
         </TabsContent>
         <TabsContent value="capi" className="mt-0 space-y-3 px-6 py-5">
-          <p className="text-sm text-slate-600">Un messaggio per ogni caposquadra, con i suoi cantieri, chi ha con sé, mezzi e cose da fare. Lo mandi tu: nessun invio automatico.</p>
+          <p className="text-sm text-slate-600">Un messaggio per ogni caposquadra, con i suoi cantieri, chi ha con sé, mezzi e cose da fare.</p>
           {senzaCapo.length > 0 && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">Senza capo: {senzaCapo.map((i) => i.titolo).join(", ")}. Mettilo con la corona sulla carta per includerli qui.</p>}
-          {capi.length === 0 && <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nessun caposquadra nella giornata.</p>}
-          <div className="space-y-2">
-            {capi.map((c) => {
-              const wa = numeroWhatsApp(c.telefono);
-              return (
-                <div key={c.personaId} className="rounded-xl border border-slate-200 p-3">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-slate-900">{c.nome} <span className="font-normal text-slate-500">· {c.cantieri} {c.cantieri === 1 ? "cantiere" : "cantieri"}</span></span>
-                    <span className="flex gap-1.5">
-                      <Button variant="outline" size="sm" className="h-8 gap-1" onClick={() => void copiaTesto(c.testo)}><Copy className="h-3.5 w-3.5" aria-hidden="true" />Copia</Button>
-                      {wa
-                        ? <Button asChild size="sm" className="h-8 gap-1 bg-emerald-600 hover:bg-emerald-700"><a href={`https://wa.me/${wa}?text=${encodeURIComponent(c.testo)}`} target="_blank" rel="noreferrer"><MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />WhatsApp</a></Button>
-                        : <span className="self-center text-xs text-slate-400">nessun telefono</span>}
-                    </span>
-                  </div>
-                  <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 font-sans text-xs text-slate-700">{c.testo}</pre>
-                </div>
-              );
-            })}
-          </div>
+          {capi.length === 0 ? <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nessun caposquadra nella giornata.</p>
+            : <InvioWhatsApp companyId={companyId} giorno={dati.giornata.giorno} puoInviare={puoInviare} onCopia={(t) => void copiaTesto(t)}
+                destinatari={capi.map((c) => ({ personaId: `capo:${c.personaId}`, nome: `${c.nome} · ${c.cantieri} ${c.cantieri === 1 ? "cantiere" : "cantieri"}`, telefono: c.telefono, testo: c.testo }))} />}
+        </TabsContent>
+        <TabsContent value="persone" className="mt-0 space-y-3 px-6 py-5">
+          <p className="text-sm text-slate-600">A ciascuno il suo programma: dove va, a che ora, con chi e con quale mezzo.</p>
+          {personali.length === 0 ? <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nessuna persona nella giornata.</p>
+            : <InvioWhatsApp companyId={companyId} giorno={dati.giornata.giorno} puoInviare={puoInviare} onCopia={(t) => void copiaTesto(t)}
+                destinatari={personali.map((d) => ({ personaId: d.personaId, nome: `${d.nome}${d.haApp ? " · ha l'app" : ""}`, telefono: d.telefono, testo: d.testo }))} />}
         </TabsContent>
         </div>
       </Tabs>
@@ -236,11 +232,6 @@ export function RiempiBuchi({ aperto, onChiudi, suggerimenti, giornata, personaD
 
 // ── Messaggi per chi non ha l'app ───────────────────────────────────────────
 
-function numeroWhatsApp(tel: string | null | undefined): string | null {
-  const cifre = (tel ?? "").replace(/[^\d+]/g, "").replace(/^\+/, "").replace(/^00/, "");
-  if (cifre.length < 8) return null;
-  return cifre.length <= 10 && cifre.startsWith("3") ? `39${cifre}` : cifre;
-}
 
 export function MessaggiSenzaApp({ aperto, onChiudi, giornata, personaDi, mezzoDi, giornoTesto, tutti, coseDaFare, avvisoFonti, soloTesto = false }: {
   aperto: boolean;

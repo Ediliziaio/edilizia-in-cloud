@@ -1,4 +1,4 @@
-import { ordina, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
+import { agendaPersone, ordina, testoProgramma, type EsternoGiorno, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
 
 export type CoseDaFareGiornata = ReadonlyMap<string, readonly string[]>;
 export interface DatiRiepilogoGiornata {
@@ -131,4 +131,17 @@ export function messaggiCapisquadra(input: DatiRiepilogoGiornata): MessaggioCapo
 
 export function senzaCaposquadra(giornata: Giornata): Intervento[] {
   return ordina(giornata.interventi).filter((i) => !i.capoId && i.persone.length > 0);
+}
+
+/** Il programma di ciascuno (i suoi interventi, con chi e con quale mezzo), lo stesso testo di «Un messaggio a ciascuno». */
+export function messaggiPersonali(input: DatiRiepilogoGiornata): { personaId: string; nome: string; telefono: string | null; haApp: boolean; testo: string }[] {
+  const agenda = agendaPersone(input.giornata);
+  const nomeDi = (id: string) => { const p = input.personaDi.get(id); return p ? `${p.nome} ${p.cognome?.[0] ? `${p.cognome[0]}.` : ""}`.trim() : "?"; };
+  const mezzo = (id: string) => input.mezzoDi.get(id)?.nome ?? "mezzo";
+  return [...agenda.entries()].flatMap(([id, lista]) => {
+    const p = input.personaDi.get(id);
+    if (!p) return [];
+    const testo = [testoProgramma(p.nome, `${pulisci(input.titolo)} (${input.giornata.giorno})`, conCoseDaFare(lista, input.coseDaFare), nomeDi, mezzo), pulisci(input.avvisoFonti) || null].filter(Boolean).join("\n\n");
+    return [{ personaId: id, nome: pulisci(`${p.nome} ${p.cognome}`), telefono: p.telefono ?? null, haApp: !!p.haApp, testo }];
+  });
 }

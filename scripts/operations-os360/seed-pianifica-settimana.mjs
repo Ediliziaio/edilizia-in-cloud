@@ -16,6 +16,7 @@ const GIORNI=['2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','
 const pulisci=`BEGIN;SET LOCAL session_replication_role=replica;
 DELETE FROM public.programmazione_giornate WHERE company_id='${C}' AND giorno IN (${GIORNI.map(q).join(',')});
 DELETE FROM public.campo_rapportini WHERE id::text LIKE 'e5170000%';
+DELETE FROM public.ai_whatsapp_numbers WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.purchase_orders WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.suppliers WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.warehouses WHERE id::text LIKE 'e5170000%';
@@ -74,7 +75,8 @@ const assegnate=[[601,201,401,'2026-12-14','2026-12-24'],[602,202,402,'2026-12-1
 
 const sql=[`BEGIN;SET LOCAL session_replication_role=replica;`];
 for(const [n,nome,cognome,mansione,cantiere,colore] of persone)
- sql.push(`INSERT INTO public.hr_profili(id,company_id,nome,cognome,mansione,lavora_in_cantiere,colore_avatar,attivo) VALUES('${id(n)}','${C}',${q(nome)},${q(cognome)},${q(mansione)},${cantiere},${q(colore)},true);`);
+ // Telefoni finti (prefisso 333 0000…) per i capisquadra e alcuni operai: niente parte davvero dal laboratorio.
+ sql.push(`INSERT INTO public.hr_profili(id,company_id,nome,cognome,mansione,lavora_in_cantiere,colore_avatar,attivo,telefono) VALUES('${id(n)}','${C}',${q(nome)},${q(cognome)},${q(mansione)},${cantiere},${q(colore)},true,${[101,102,104,107,110,111,112].includes(n)?q('+39 333 0000'+String(n)):'null'});`);
 for(const [n,nome,colore,comp,capo] of squadre){
  sql.push(`INSERT INTO public.external_teams(id,company_id,name,color,kind,is_active) VALUES('${id(n)}','${C}',${q(nome)},${q(colore)},'interna',true);`);
  for(const p of comp)sql.push(`INSERT INTO public.squadre_componenti(company_id,squadra_id,hr_profilo_id) VALUES('${C}','${id(n)}','${id(p)}');`);
@@ -110,6 +112,8 @@ for(const [n,ord,data,ore,descr,perc,foto,stato] of [
  [953,401,'2026-12-12',7.5,'Passaggio cavi zona notte, in attesa del materiale per il quadro.',22,[],'inviato'],
  [954,403,'2026-12-12',8,'Montato ponteggio lato nord, prima fila pannelli incollata.',20,[percorsi[3]],'inviato'],
 ])sql.push(`INSERT INTO public.campo_rapportini(id,company_id,order_id,user_id,role_type,data_lavoro,ore_lavorate,descrizione_lavori,percentuale_avanzamento,foto_urls,stato,approvato,source,meteo) VALUES('${id(n)}','${C}','${id(ord)}','${ADMIN}','employee','${data}',${ore},${q(descr)},${perc},${arr(foto)},'${stato}',${stato==='approvato'},'campo','soleggiato');`);
+// Un numero WhatsApp Business di prova (senza credenziali vere): per provare «Invia» dal riepilogo.
+sql.push(`INSERT INTO public.ai_whatsapp_numbers(id,company_id,numero,display_name,purpose,stato,phone_number_id,webhook_verified) VALUES('${id(990)}','${C}','+390200000000','SIM Ufficio cantieri','bot_operativo','active','sim-phone-number-id',true);`);
 sql.push('COMMIT;');
 
 await eliminaFoto();
