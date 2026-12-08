@@ -51,7 +51,7 @@ import { FoglioStampa, MessaggiSenzaApp, PortaADomani, RiepilogoGiornata, Riempi
 import { TONO_SERA } from "@/components/programmazione/aspetto";
 import { ID_GRIGLIA, orarioDopoTrascinamento } from "@/lib/programmazione/calendarioGiorno";
 import {
-  aggiorna, aggiungiSquadra, aggiungiUsciteMancanti, fasiVisibiliPerIntervento, avvisi as calcolaAvvisi, conteggi, copiaGiornata, documentiScaduti, esitoSera,
+  aggiorna, aggiungiSquadra, aggiungiUsciteMancanti, fasiVisibiliPerIntervento, avvisi as calcolaAvvisi, conteggi, copiaGiornata, copiaSettimana, lunediDi, documentiScaduti, esitoSera,
   giorniLavorativiDopo, ripetiSuGiorni, proponiRiempimento, capoMancante, spostaGruppo, unisciIntervento, ABILITAZIONI, type EsternoGiorno, type MerceGiorno,
   type Suggerimento, type EsitoSera, type Giornata, type Punto, interventoDaCommessa, nuovoId, sposta,
   commissioniAgganciate, giornoDelCantiere, testoGiornoCantiere, type TipoIntervento, spostaGiorno, togliIntervento, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
@@ -217,6 +217,7 @@ export default function ProgrammazioneGiornata() {
     && snapshotCondivisione?.versione === dati.server?.versione ? snapshotCondivisione?.giornata : null;
   const [portaDomani, setPortaDomani] = useState(false);
   const [nuovoAperto, setNuovoAperto] = useState(false);
+  const [copiaSett, setCopiaSett] = useState(false);
   const [ambitoPicker, setAmbitoPicker] = useState(pickerScope);
   if (ambitoPicker !== pickerScope) { setAmbitoPicker(pickerScope); setNuovoAperto(false); setScelto(null); }
   const [salvaSquadra, setSalvaSquadra] = useState<Intervento | null>(null);
@@ -714,6 +715,9 @@ export default function ProgrammazioneGiornata() {
                 <DropdownMenuItem disabled={!giornata?.interventi.length} onSelect={() => setRipeti(true)}>
                   <CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei prossimi giorni…
                 </DropdownMenuItem>
+                <DropdownMenuItem disabled={!modificabile || !dati.nelDatabase} onSelect={() => setCopiaSett(true)}>
+                  <Copy className="mr-2 h-4 w-4" /> Copia la settimana…
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => dati.ricominciaDallaProposta()}>
                   <RotateCcw className="mr-2 h-4 w-4" /> Riparti dalle squadre
                 </DropdownMenuItem>
@@ -1023,6 +1027,12 @@ export default function ProgrammazioneGiornata() {
               onConferma={(lista) => void portaAlGiornoDopo(lista)} />
           )}
         </>
+      )}
+      {copiaSett && companyId && (
+        <CopiaSettimana key={`copia-settimana-${lunediDi(giorno)}`} onChiudi={() => setCopiaSett(false)} giorno={giorno} attuale={giornata} leggiGiorno={dati.leggiGiorno}
+          ancoraAperta={(orderId, g) => { const c = commessaDi.get(orderId); return !c || (!c.chiusa && !(c.al && c.al < g)); }}
+          salva={async giornate => { await dati.salvaAltriGiorni(giornate); }}
+          onFatto={(n, primo) => toast.success(`Settimana copiata: ${n} ${n === 1 ? "giorno" : "giorni"}`, { description: "Controlla assenze e orari giorno per giorno prima di pubblicare.", action: { label: "Vai", onClick: () => setGiorno(primo) } })} />
       )}
       {giornata && companyId && (
         <RipetiGiorni key={giorno} aperto={ripeti} onChiudi={() => setRipeti(false)} giornata={giornata} companyId={companyId} nelDatabase={dati.nelDatabase} salva={async giornate => { await dati.salvaAltriGiorni(giornate); }}
@@ -1399,6 +1409,91 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
   );
 }
 
+
+/** Copia la settimana del giorno aperto su una delle prossime: un giorno sull'altro, lunedì su lunedì. */
+function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, ancoraAperta, salva, onFatto }: {
+  onChiudi: () => void;
+  giorno: string;
+  attuale: Giornata | null;
+  leggiGiorno: (giorno: string) => Promise<Giornata | null>;
+  ancoraAperta: (orderId: string, giorno: string) => boolean;
+  salva: (g: Giornata[]) => Promise<void>;
+  onFatto: (n: number, primo: string) => void;
+}) {
+  const lunedi = lunediDi(giorno);
+  const [settimane, setSettimane] = useState(1);
+  const [sostituisci, setSostituisci] = useState(false);
+  const [inCorso, setInCorso] = useState(false);
+  const sorgenti = useMemo(() => Array.from({ length: 6 }, (_, k) => spostaGiorno(lunedi, k)), [lunedi]);
+  const arrivi = useMemo(() => sorgenti.map((g) => spostaGiorno(g, 7 * settimane)), [sorgenti, settimane]);
+  // Una lettura sola all'apertura: la settimana e le tre possibili di arrivo (18 giorni).
+  const [letti, setLetti] = useState<Map<string, Giornata | null> | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const tutti = [0, 1, 2, 3].flatMap((n) => sorgenti.map((g) => spostaGiorno(g, 7 * n)));
+    Promise.all(tutti.map(async (g) => [g, await leggiGiorno(g)] as const))
+      .then((coppie) => { if (vivo) setLetti(new Map(coppie)); }, (e: Error) => { if (vivo) { toast.error("Non riesco a leggere le giornate", { description: e.message }); onChiudi(); } });
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- si legge una volta per settimana aperta
+  }, [sorgenti]);
+  const caricamento = letti === null;
+  // Il giorno aperto conta con le modifiche non ancora salvate.
+  const giornate: Giornata[] = sorgenti.map((g) => g === attuale?.giorno ? attuale : letti?.get(g) ?? { giorno: g, interventi: [] });
+  const giaPronti = new Set(arrivi.filter((g) => (letti?.get(g)?.interventi.length ?? 0) > 0));
+  const copie = copiaSettimana(giornate, settimane, { salta: sostituisci ? undefined : giaPronti, ancoraAperta });
+  const breve = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const conferma = () => {
+    setInCorso(true);
+    salva(copie).then(() => { onFatto(copie.length, copie[0].giorno); onChiudi(); }, (e: Error) => { setInCorso(false); toast.error("Copia non riuscita", { description: e.message }); });
+  };
+  return (
+    <Dialog open onOpenChange={(v) => !v && onChiudi()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Copia la settimana</DialogTitle>
+          <DialogDescription>Interventi, persone, mezzi e orari da {breve(sorgenti[0])} a {breve(sorgenti[5])}, lunedì su lunedì. Si copiano i giorni salvati; le commesse chiuse o finite restano fuori.</DialogDescription>
+        </DialogHeader>
+        <div role="radiogroup" aria-label="Su quale settimana" className="flex gap-1.5">
+          {[1, 2, 3].map((n) => (
+            <button key={n} type="button" role="radio" aria-checked={settimane === n} onClick={() => setSettimane(n)}
+              className={cn("min-h-9 flex-1 rounded-md px-2 text-xs font-medium ring-1", settimane === n ? "bg-orange-50 text-orange-800 ring-orange-300" : "text-slate-600 ring-slate-200 hover:bg-slate-50")}>
+              {n === 1 ? "Settimana dopo" : `Fra ${n} settimane`}
+            </button>
+          ))}
+        </div>
+        <ul aria-label="Giorni da copiare" className="divide-y rounded-md border text-xs">
+          {sorgenti.map((g, k) => {
+            const n = giornate[k].interventi.length;
+            const arrivo = arrivi[k];
+            const copia = copie.find((c) => c.giorno === arrivo);
+            const fuori = copia ? n - copia.interventi.length : n;
+            const stato = n === 0 ? "non preparato" : giaPronti.has(arrivo) && !sostituisci ? "già preparato, resta com'è" : copia ? `${copia.interventi.length} ${copia.interventi.length === 1 ? "intervento" : "interventi"}${fuori ? ` · ${fuori} ${fuori === 1 ? "finito" : "finiti"}` : ""}${giaPronti.has(arrivo) ? " · sostituisce" : ""}` : `${n} ${n === 1 ? "finito" : "finiti"}, niente da copiare`;
+            return (
+              <li key={g} className="flex items-center gap-2 px-2.5 py-1.5">
+                <span className="w-24 capitalize">{breve(g)}</span>
+                <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                <span className="w-24 capitalize">{breve(arrivo)}</span>
+                <span className={cn("ml-auto text-right", copia ? (giaPronti.has(arrivo) ? "text-amber-700" : "text-slate-700") : "text-slate-400")}>{caricamento ? "…" : stato}</span>
+              </li>
+            );
+          })}
+        </ul>
+        {giaPronti.size > 0 && (
+          <label className="flex items-center gap-2 rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+            <input type="checkbox" className="accent-orange-500" checked={sostituisci} onChange={(e) => setSostituisci(e.target.checked)} />
+            Sostituisci {giaPronti.size === 1 ? "il giorno già preparato" : `i ${giaPronti.size} giorni già preparati`}
+          </label>
+        )}
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
+          <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={caricamento || inCorso || copie.length === 0} onClick={conferma}>
+            {inCorso ? "Copio…" : copie.length === 0 ? "Niente da copiare" : `Copia ${copie.length} ${copie.length === 1 ? "giorno" : "giorni"}`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 // ── Nuovo intervento ───────────────────────────────────────────────────────
 

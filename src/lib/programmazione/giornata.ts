@@ -574,6 +574,28 @@ export function ripetiSuGiorni(g: Giornata, giorni: string[], assentiDi: (giorno
   return giorni.filter((x) => x !== g.giorno).map((x) => copiaGiornata(g, x, assentiDi(x)));
 }
 
+/** Il lunedì della settimana del giorno dato (settimana lun–dom). */
+export function lunediDi(giorno: string): string {
+  const dow = new Date(`${giorno}T12:00:00Z`).getUTCDay();
+  return spostaGiorno(giorno, dow === 0 ? -6 : 1 - dow);
+}
+
+/**
+ * Copia una settimana di giornate su quella `settimane` settimane dopo, giorno per giorno.
+ * Le giornate vuote non si copiano; quelle in `salta` (destinazioni già preparate) nemmeno.
+ * `ancoraAperta` toglie gli interventi di commesse chiuse o finite nel giorno di arrivo.
+ */
+export function copiaSettimana(sorgenti: readonly Giornata[], settimane: number, opzioni: { salta?: ReadonlySet<string>; ancoraAperta?: (orderId: string, giorno: string) => boolean } = {}): Giornata[] {
+  const out: Giornata[] = [];
+  for (const g of sorgenti) {
+    const giorno = spostaGiorno(g.giorno, 7 * settimane);
+    if (opzioni.salta?.has(giorno)) continue;
+    const copia = copiaGiornata({ ...g, interventi: g.interventi.filter((i) => !i.orderId || !opzioni.ancoraAperta || opzioni.ancoraAperta(i.orderId, giorno)) }, giorno, new Set());
+    if (copia.interventi.length > 0) out.push(copia);
+  }
+  return out;
+}
+
 /** La giornata di ogni persona: i suoi interventi in ordine di ora (senza orario in fondo). */
 export function agendaPersone(g: Giornata): Map<string, Intervento[]> {
   const out = new Map<string, Intervento[]>();
