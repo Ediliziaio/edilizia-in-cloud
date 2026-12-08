@@ -105,18 +105,21 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
   const [aperto, setAperto] = useState(apertoDiPartenza);
   const [documento, setDocumento] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
-  const [inCorso, setInCorso] = useState<"documento" | "link" | null>(null);
+  // Ognuno il suo (08/12/2026): prima un «in corso» unico spegneva tutti e due i pulsanti mentre la
+  // funzione preparava il documento, e sembrava che il secondo non funzionasse.
+  const [inCorso, setInCorso] = useState<{ documento: boolean; link: boolean }>({ documento: false, link: false });
 
   const chiediDocumento = async (firma: boolean) => {
-    if (!effectiveCompany?.id || inCorso) return;
-    setInCorso(firma ? "link" : "documento");
+    const chiave = firma ? "link" : "documento";
+    if (!effectiveCompany?.id || inCorso[chiave]) return;
+    setInCorso((x) => ({ ...x, [chiave]: true }));
     try {
       const r = await documentoSal(s.id, effectiveCompany.id, firma);
       if (firma) setLink(r.link); else setDocumento(r.html);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("Il documento del SAL non è disponibile."));
     } finally {
-      setInCorso(null);
+      setInCorso((x) => ({ ...x, [chiave]: false }));
     }
   };
 
@@ -189,13 +192,13 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
             </Button>
           </>
         )}
-        <Button size="sm" variant="outline" onClick={() => void chiediDocumento(false)} disabled={inCorso !== null}>
-          {inCorso === "documento" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />} {t("Documento")}
+        <Button size="sm" variant="outline" onClick={() => void chiediDocumento(false)} disabled={inCorso.documento} aria-busy={inCorso.documento}>
+          {inCorso.documento ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />} {t("Documento")}
         </Button>
         {s.diContratto && <BottoneLettera generaleId={generaleId} sal={s} dati={dati} commessa={commessa} puoModificare={puoModificare} />}
         {puoModificare && ["emesso", "approvato"].includes(s.stato) && (
-          <Button size="sm" variant="outline" onClick={() => void chiediDocumento(true)} disabled={inCorso !== null}>
-            {inCorso === "link" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1.5 h-3.5 w-3.5" />} {t("Link per il committente")}
+          <Button size="sm" variant="outline" onClick={() => void chiediDocumento(true)} disabled={inCorso.link} aria-busy={inCorso.link}>
+            {inCorso.link ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1.5 h-3.5 w-3.5" />} {t("Link per il committente")}
           </Button>
         )}
         {s.diContratto && salEmesso(s) && <BottoneFattura generaleId={generaleId} origine="sal" id={s.id} crea={puoModificare} />}

@@ -173,7 +173,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const pulsanteDettaglioSal = useRef<HTMLButtonElement | null>(null);
   const [printTitle, setPrintTitle] = useState("");
   const [signatureUrl,setSignatureUrl]=useState<string|null>(null);
-  const [signatureBusy,setSignatureBusy]=useState(false);
+  // Il SAL di cui si sta preparando il link (08/12/2026): prima un «occupato» unico spegneva il pulsante su tutti i SAL.
+  const [signatureBusy,setSignatureBusy]=useState<string|null>(null);
 
   const { data: salList = [], isLoading, isError, isFetching, refetch } = useQuery<SalRecord[]>({
     queryKey: ["sal-records", orderId, companyId],
@@ -906,13 +907,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>}
-                    {puoFareSal && ["emesso","approvato"].includes(sal.stato) && <Button variant="outline" size="sm" disabled={signatureBusy || blocked} onClick={async()=>{
-                      if(signatureBusy)return;setSignatureBusy(true);
+                    {puoFareSal && ["emesso","approvato"].includes(sal.stato) && <Button variant="outline" size="sm" disabled={signatureBusy===sal.id || blocked} aria-busy={signatureBusy===sal.id} onClick={async()=>{
+                      if(signatureBusy===sal.id)return;setSignatureBusy(sal.id);
                       try{const {data,error}=await supabase.functions.invoke("generate-sal-pdf",{body:{sal_id:sal.id,company_id:companyId,prepare_signature:true}});
                         if(error || typeof data?.signature_url!=="string" || !/^https:\/\//.test(data.signature_url))throw new Error(tr("Link cliente non confermato."));
                         setSignatureUrl(data.signature_url);
-                      }catch(e){toast.error(e instanceof Error?e.message:tr("Link non disponibile"));}finally{setSignatureBusy(false);}
-                    }}>{tr("Prepara link cliente")}</Button>}
+                      }catch(e){toast.error(e instanceof Error?e.message:tr("Link non disponibile"));}finally{setSignatureBusy((x)=>x===sal.id ? null : x);}
+                    }}>{signatureBusy===sal.id && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}{tr("Prepara link cliente")}</Button>}
                   </div>
                 </div>
               </CardHeader>
