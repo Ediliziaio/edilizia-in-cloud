@@ -71765,5 +71765,6 @@ const dizionario: Dizionario = {
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "Vous ne pouvez pas enregistrer de nouvelles sociétés de financement : choisissez-en une déjà enregistrée.",
   "La consultazione delle condizioni contrattuali non ti è consentita.": "Vous n’êtes pas autorisé à consulter les conditions contractuelles.",
   "Le notifiche dei colleghi non le puoi cambiare.": "Vous ne pouvez pas modifier les notifications de vos collègues.",
+  "La consultazione del profilo aziendale non ti è consentita.": "Vous n’êtes pas autorisé à consulter le profil de l’entreprise.",
 };
 export default dizionario;

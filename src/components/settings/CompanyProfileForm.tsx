@@ -44,9 +44,10 @@ const BLOCCO = "space-y-4 px-4 py-4 max-sm:space-y-3 max-sm:px-3";
  */
 export function CompanyProfileForm({
   canEdit = true,
+  puoFiscali = true,
   azioniSlot,
   evidenziata = null,
-}: { canEdit?: boolean; azioniSlot?: HTMLElement | null; evidenziata?: string | null } = {}) {
+}: { canEdit?: boolean; puoFiscali?: boolean; azioniSlot?: HTMLElement | null; evidenziata?: string | null } = {}) {
   const t = useT();
   const { effectiveCompany, refreshAuth } = useAuth();
   const idModulo = useId();
@@ -273,19 +274,19 @@ export function CompanyProfileForm({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-3">
           <div className="space-y-2">
             <Label htmlFor="vatNumber">P.IVA</Label>
-            <Input id="vatNumber" value={vatNumber} onChange={(e) => setVatNumber(e.target.value)} placeholder="01234567890" maxLength={11} />
+            <Input id="vatNumber" disabled={!puoFiscali} value={vatNumber} onChange={(e) => setVatNumber(e.target.value)} placeholder="01234567890" maxLength={11} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="fiscalCode">{t("Codice fiscale")}</Label>
-            <Input id="fiscalCode" value={fiscalCode} onChange={(e) => setFiscalCode(e.target.value)} placeholder="01234567890" maxLength={16} />
+            <Input id="fiscalCode" disabled={!puoFiscali} value={fiscalCode} onChange={(e) => setFiscalCode(e.target.value)} placeholder="01234567890" maxLength={16} />
           </div>
           <div className="space-y-2 max-sm:col-span-2">
             <Label htmlFor="pec">PEC</Label>
-            <Input id="pec" type="email" value={pec} onChange={(e) => setPec(e.target.value)} placeholder="azienda@pec.it" maxLength={100} />
+            <Input id="pec" disabled={!puoFiscali} type="email" value={pec} onChange={(e) => setPec(e.target.value)} placeholder="azienda@pec.it" maxLength={100} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="sdiCode">{t("Codice SDI")}</Label>
-            <Input id="sdiCode" value={sdiCode} onChange={(e) => setSdiCode(e.target.value)} placeholder="A1B2C3D" maxLength={7} />
+            <Input id="sdiCode" disabled={!puoFiscali} value={sdiCode} onChange={(e) => setSdiCode(e.target.value)} placeholder="A1B2C3D" maxLength={7} />
           </div>
         </div>
       </div>

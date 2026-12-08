@@ -20,6 +20,8 @@ const stato = vi.hoisted(() => ({
     notes: "nota della piattaforma", logo_url: null as string | null, customer_portal_enabled: false,
   } as Record<string, unknown>,
   aggiornamenti: [] as Record<string, unknown>[],
+  // I «nega» del Profilo azienda (20290816250000): di base nessuno.
+  profilo: { read: true, anagrafica: true, branding: true, fiscali: true, portale: true, hasOverride: false, loading: false },
   successo: vi.fn(),
   errore: vi.fn(),
 }));
@@ -28,6 +30,7 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: stato.azienda, refreshAuth: async (): Promise<void> => {}, userRoles: ["company_admin"] }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessi }));
+vi.mock("@/hooks/useProfiloAuthorization", () => ({ useProfiloAuthorization: () => stato.profilo }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.telefono }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "az-1" }));
@@ -64,6 +67,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   stato.permessi = { isAdmin: true, canViewSettingsProfile: true, canEditSettingsProfile: true };
   stato.telefono = false;
+  stato.profilo = { read: true, anagrafica: true, branding: true, fiscali: true, portale: true, hasOverride: false, loading: false };
   stato.aggiornamenti.length = 0;
   stato.successo.mockClear();
   stato.errore.mockClear();
@@ -193,6 +197,23 @@ describe("Profilo aziendale: chi può cosa", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Dati dell'azienda", "Recensioni online"]);
     // il voto su Google si guarda ma non si cambia: niente «Aggiungi un voto» né «Salva» delle recensioni
     expect(screen.queryByRole("button", { name: /Aggiungi un voto/ })).toBeNull();
+  });
+
+  it("i «nega»: dati fiscali spenti da soli, anagrafica negata spegne il modulo, consultare negata lo dice", async () => {
+    stato.profilo = { ...stato.profilo, fiscali: false };
+    apri();
+    await caricata();
+    expect(screen.getByLabelText("Telefono")).not.toBeDisabled();
+    expect(document.getElementById("vatNumber")).toBeDisabled();
+    cleanup();
+    stato.profilo = { ...stato.profilo, fiscali: true, anagrafica: false };
+    apri();
+    await caricata();
+    expect(screen.getByLabelText("Telefono")).toBeDisabled();
+    cleanup();
+    stato.profilo = { ...stato.profilo, anagrafica: true, read: false };
+    apri();
+    expect(screen.getByText("La consultazione del profilo aziendale non ti è consentita.")).toBeInTheDocument();
   });
 
   it("senza il permesso di vista non si vede niente", () => {

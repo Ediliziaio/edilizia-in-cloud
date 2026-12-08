@@ -71764,5 +71764,6 @@ const dizionario: Dizionario = {
   "Non puoi registrare nuove finanziarie: scegline una già registrata.": "ما تقدرش تسجل شركات تمويل جديدة: ختار وحدة مسجلة من قبل.",
   "La consultazione delle condizioni contrattuali non ti è consentita.": "ما مسموحش ليك تشوف الشروط ديال العقد.",
   "Le notifiche dei colleghi non le puoi cambiare.": "ما تقدرش تبدل الإشعارات ديال الزملاء.",
+  "La consultazione del profilo aziendale non ti è consentita.": "ما مسموحش ليك تشوف الملف ديال الشركة.",
 };
 export default dizionario;

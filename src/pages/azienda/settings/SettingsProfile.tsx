@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useProfiloAuthorization } from "@/hooks/useProfiloAuthorization";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -49,9 +50,14 @@ export default function SettingsProfile() {
   // staff con "Profilo Aziendale" concesso passava il route-guard ma vedeva una
   // pagina VUOTA (permesso di fatto morto). Ora: view = mostra i dati,
   // edit = consenti la modifica.
-  const canView = permissions.isAdmin || permissions.canViewSettingsProfile;
+  // Sopra il permesso, i «nega» del Profilo azienda (20290816250000).
+  const profilo = useProfiloAuthorization();
+  const canView = (permissions.isAdmin || permissions.canViewSettingsProfile) && profilo.read;
   const canEdit = permissions.isAdmin || permissions.canEditSettingsProfile;
 
+  if (!profilo.loading && !profilo.read) {
+    return <p className="p-4 text-sm text-muted-foreground">{t("La consultazione del profilo aziendale non ti è consentita.")}</p>;
+  }
   // La route è già protetta da canViewSettingsProfile; guardia difensiva.
   if (!canView) return null;
 
@@ -94,7 +100,7 @@ export default function SettingsProfile() {
           ambito={<AmbitoImpostazione>{t("Tutta l'azienda")}</AmbitoImpostazione>}
           evidenziata={evidenziata === "dati-azienda"}
         >
-          <CompanyProfileForm canEdit={canEdit} azioniSlot={azioni} evidenziata={evidenziata} />
+          <CompanyProfileForm canEdit={canEdit && profilo.anagrafica} puoFiscali={profilo.fiscali} azioniSlot={azioni} evidenziata={evidenziata} />
         </SezioneImpostazione>
 
         </div>
