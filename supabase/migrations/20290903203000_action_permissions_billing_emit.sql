@@ -188,9 +188,14 @@ BEGIN
   ('public.documento_assegna_numero(uuid,integer)',ARRAY['744f5c6f7fa6c972e8a2cb2f7bfbd379','b497ab5cb73beb3d4514123f35a5cfe6'],'authorization_billing_assign_native','can_view_billing.3')
  ) x(signature,fingerprints,new_name,action) LOOP
   copied:=false;
+  -- Prima si verificano TUTTI i rami, poi si riscrivono: il ramo ristretto si confronta col corpo
+  -- ufficiale, che il giro sotto cambia (riscritto per primo, il ristretto non coinciderebbe più).
+  IF EXISTS(SELECT 1 FROM private.authorization_rpc_implementazioni(spec.signature::regprocedure) b
+   WHERE NOT private.authorization_native_branch_reviewed(b.funzione,spec.signature::regprocedure,spec.fingerprints)) THEN
+   RAISE EXCEPTION 'Fiscal emission native drift: %',spec.signature USING ERRCODE='55000';END IF;
   FOR target IN SELECT funzione FROM private.authorization_rpc_implementazioni(spec.signature::regprocedure) LOOP
    SELECT prosrc,proacl,proowner,prosecdef INTO body,acl,owner,mode FROM pg_proc WHERE oid=target;
-   IF NOT private.authorization_native_branch_reviewed(target,spec.signature::regprocedure,spec.fingerprints) OR body IS NULL OR strpos(body,old)=0 THEN
+   IF body IS NULL OR strpos(body,old)=0 THEN
     RAISE EXCEPTION 'Fiscal emission native drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
    definition:=replace(pg_get_functiondef(target),old,
     'if (v_doc.tipo<>''ddt'' AND NOT public.authorization_billing_write_check(v_doc.company_id,'||quote_literal(spec.action)||')) OR not public.puo_gestire_documento_fiscale(v_doc.company_id, v_doc.tipo) then');

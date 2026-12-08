@@ -213,10 +213,15 @@ BEGIN
   ('public.prima_nota_dipendenti(uuid,integer,integer)'::regprocedure,ARRAY['5ddbfdbcec31d454eba47671bfd447b8'],'authorization_ledger_employees')
  ) x(rpc,fingerprints,new_name) LOOP
   copied:=false;
+  -- Prima si verificano TUTTI i rami, poi si riscrivono: il ramo ristretto si confronta col corpo
+  -- ufficiale, che il giro sotto cambia (riscritto per primo, il ristretto non coinciderebbe più).
+  IF EXISTS(SELECT 1 FROM private.authorization_rpc_implementazioni(spec.rpc) b
+   WHERE NOT private.authorization_native_branch_reviewed(b.funzione,spec.rpc,spec.fingerprints)) THEN
+   RAISE EXCEPTION 'Ledger selector source drift: %',spec.rpc USING ERRCODE='55000';END IF;
   FOR branch IN SELECT * FROM private.authorization_rpc_implementazioni(spec.rpc) LOOP
    SELECT prosrc,proacl,prosecdef,proowner INTO body,acl,mode,owner FROM pg_proc WHERE oid=branch.funzione;
    -- The second document fingerprint retains its two canonical comments.
-   IF NOT private.authorization_native_branch_reviewed(branch.funzione,spec.rpc,spec.fingerprints) OR body IS NULL OR strpos(body,old)=0 THEN
+   IF body IS NULL OR strpos(body,old)=0 THEN
     RAISE EXCEPTION 'Ledger selector source drift: % (%)',branch.funzione,md5(body) USING ERRCODE='55000';END IF;
    definition:=replace(pg_get_functiondef(branch.funzione),old,
     'OR NOT public.authorization_ledger_overlay(public.authorization_ledger_context(),p_company,''can_view_prima_nota.1'') '||

@@ -289,12 +289,16 @@ BEGIN
   -- La rettifica rapida è una funzione diretta (invoker, fuori dalla fabbrica).
   IF bersaglio.diretta THEN impls:=ARRAY[bersaglio.sig::regprocedure::oid];
   ELSE SELECT array_agg(x.funzione::oid) INTO impls FROM private.authorization_rpc_implementazioni(bersaglio.sig::regprocedure) x;END IF;
+  -- Ramo ristretto riscritto da 20290823151000: vale se coincide col corpo ufficiale rivisto.
+  -- Prima si verificano TUTTI i rami, poi si riscrivono: il ramo ristretto si confronta col corpo
+  -- ufficiale, che il giro sotto cambia (riscritto per primo, il ristretto non coinciderebbe più).
+  FOREACH fid IN ARRAY coalesce(impls,'{}'::oid[]) LOOP
+   IF NOT private.authorization_native_branch_reviewed(fid,bersaglio.sig::regprocedure,bersaglio.impronte) THEN
+    RAISE EXCEPTION 'Magazzino: corpo inatteso per % (%)',fid::regprocedure,(SELECT md5(prosrc) FROM pg_proc WHERE oid=fid) USING ERRCODE='55000';END IF;
+  END LOOP;
   FOREACH fid IN ARRAY coalesce(impls,'{}'::oid[]) LOOP
    trovate:=trovate+1;
    SELECT md5(prosrc),proacl,proowner,prosecdef INTO h,acl,owner,mode FROM pg_proc WHERE oid=fid;
-   -- Ramo ristretto riscritto da 20290823151000: vale se coincide col corpo ufficiale rivisto.
-   IF NOT private.authorization_native_branch_reviewed(fid,bersaglio.sig::regprocedure,bersaglio.impronte) THEN
-    RAISE EXCEPTION 'Magazzino: corpo inatteso per % (%)',fid::regprocedure,h USING ERRCODE='55000';END IF;
    def:=pg_get_functiondef(fid);
    IF (length(def)-length(replace(def,bersaglio.ancora,'')))/length(bersaglio.ancora)<>1 THEN
     RAISE EXCEPTION 'Magazzino: punto di innesto non univoco in %',fid::regprocedure USING ERRCODE='55000';END IF;
