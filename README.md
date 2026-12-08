@@ -1,7 +1,6 @@
 # Edilizia in Cloud
 
-Gestionale cloud per imprese edili italiane. Parte di AEDIX, l'holding di
-verticali SaaS per le PMI italiane.
+Gestionale cloud per imprese edili italiane.
 
 **Stack:** React 18 · TypeScript · Vite · Supabase · Tailwind · shadcn/ui · Capacitor (iOS/Android)
 
@@ -81,4 +80,5 @@ npx cap open ios       # o android
 
 ## Licenza
 
-Proprietaria — AEDIX SRL. Tutti i diritti riservati.
+© 2026 Andriciuc Florin Ovidiu. Software proprietario, tutti i diritti
+riservati. Il testo della licenza è in [`LICENSE`](LICENSE).
