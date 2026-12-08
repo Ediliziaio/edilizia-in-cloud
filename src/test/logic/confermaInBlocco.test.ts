@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { confermaPiani, pianoBolla, type BollaDaConfermare, type RigaBolla, type RigaInvio } from "@/lib/ddt/confermaInBlocco";
+import { confermaPiani, pianoBolla, preparaPiani, type BollaDaConfermare, type RigaBolla, type RigaInvio } from "@/lib/ddt/confermaInBlocco";
 import type { ArticoloProponibile } from "@/lib/ddt/propostaConferma";
 
 const bolla = (extra: Partial<BollaDaConfermare> = {}): BollaDaConfermare => ({
@@ -59,6 +59,40 @@ describe("pianoBolla", () => {
     expect(p.ferma).toBe("nessuna riga confermabile senza scegliere");
   });
 
+  it("una nota senza quantità, unità né codice non è merce: non la segnala", () => {
+    const p = pianoBolla({
+      bolla: bolla(),
+      righe: [
+        riga("n1", "MATERIALE CARICATO DA SAURO", { quantita: 0, unita_misura: null, codice_articolo: null }),
+        riga("n2", ".", { quantita: null, unita_misura: null, codice_articolo: null }),
+        riga("m", "POROTON P800", { quantita: null, unita_misura: null, codice_articolo: "P800" }),
+      ],
+      gia: new Map(),
+      articoliCommessa: commessa, articoliStock: [],
+    });
+    expect(p.saltate.map((s) => [s.riga_id, s.motivo])).toEqual([["m", "manca la quantità"]]);
+  });
+
+  it("commessa nel cestino: la bolla si ferma prima, col motivo", () => {
+    const p = pianoBolla({
+      bolla: bolla(), righe: [riga("a", "POROTON P800")], gia: new Map(),
+      articoliCommessa: commessa, articoliStock: [], commesseNelCestino: new Set(["C1"]),
+    });
+    expect(p.invio).toEqual([]);
+    expect(p.ferma).toMatch(/nel cestino/);
+  });
+
+  it("bolla per il magazzino senza magazzino: se l'azienda ne ha uno solo, è quello", () => {
+    const senza = bolla({ destinazione: "magazzino", order_id: null, warehouse_id: null });
+    const righe = [riga("a", "Malta bastarda 25 kg", { unita_misura: "sc" })];
+    const uno = pianoBolla({ bolla: senza, righe, gia: new Map(), articoliCommessa: [], articoliStock: [], magazzini: ["W1"] });
+    expect(uno.invio.map((r) => [r.riga_id, r.warehouse_id, r.crea_articolo])).toEqual([["a", "W1", true]]);
+    const due = pianoBolla({ bolla: senza, righe, gia: new Map(), articoliCommessa: [], articoliStock: [], magazzini: ["W1", "W2"] });
+    expect(due.ferma).toBe("manca il magazzino: sceglilo sulla bolla");
+    const nessuno = pianoBolla({ bolla: senza, righe, gia: new Map(), articoliCommessa: [], articoliStock: [], magazzini: [] });
+    expect(nessuno.ferma).toMatch(/non ha un magazzino/);
+  });
+
   it("magazzino: va sull'articolo di magazzino, non della commessa", () => {
     const p = pianoBolla({
       bolla: bolla({ destinazione: "magazzino", order_id: null, warehouse_id: "W1" }),
@@ -72,7 +106,7 @@ describe("pianoBolla", () => {
   it.each([
     [{ purchase_order_id: "po" }, "legata a un ordine d'acquisto: si conferma dalla bolla"],
     [{ order_id: null }, "manca la commessa"],
-    [{ destinazione: "magazzino", order_id: null }, "manca il magazzino"],
+    [{ destinazione: "magazzino", order_id: null }, "manca il magazzino: sceglilo sulla bolla"],
     [{ destinazione: null }, "manca la destinazione"],
   ] as const)("bolla esclusa %#", (extra, motivo) => {
     const p = pianoBolla({ bolla: bolla(extra as Partial<BollaDaConfermare>), righe: [riga("a", "POROTON P800")], gia: new Map(), articoliCommessa: commessa, articoliStock: [] });
@@ -82,11 +116,13 @@ describe("pianoBolla", () => {
 });
 
 /** Un database finto che fa quello che fa ddt_conferma_consegna: crea l'articolo e chiude la riga. */
-function dbFinto(stato: { righe: RigaBolla[]; stock: ArticoloProponibile[]; consegne: { id: string; riga_id: string; ddt_id: string; quantita: number }[] }, fallisce = new Set<string>()) {
+function dbFinto(stato: { righe: RigaBolla[]; stock: ArticoloProponibile[]; consegne: { id: string; riga_id: string; ddt_id: string; quantita: number }[]; ordini?: { id: string; deleted_at: string | null }[]; magazzini?: { id: string }[] }, fallisce = new Set<string>()) {
   const tab = () => ({
     ddt_righe: stato.righe,
     ddt_consegne: stato.consegne,
     order_items: [],
+    orders: stato.ordini ?? [],
+    warehouses: stato.magazzini ?? [],
     warehouse_stock: stato.stock.map((a) => ({ ...a, internal_code: a.codice ?? null })),
   }) as unknown as Record<string, Record<string, unknown>[]>;
   const from = (t: string) => {
@@ -95,8 +131,10 @@ function dbFinto(stato: { righe: RigaBolla[]; stock: ArticoloProponibile[]; cons
       select: () => q,
       in: (c: string, v: string[]) => { if (!c.includes(".")) rows = rows.filter((r) => v.includes(r[c] as string)); return q; },
       eq: (c: string, v: string) => { if (!c.includes(".") && c !== "company_id") rows = rows.filter((r) => r[c] === v); return q; },
+      not: (c: string) => { rows = rows.filter((r) => r[c] != null); return q; },
       order: () => q,
       range: (a: number, b: number) => Promise.resolve({ data: rows.slice(a, b + 1), error: null }),
+      then: (ok: (v: { data: unknown[]; error: null }) => unknown) => Promise.resolve({ data: rows, error: null }).then(ok),
     };
     return q;
   };
@@ -129,6 +167,21 @@ describe("confermaPiani", () => {
       ["D1", ["nuovo"]], ["D1", ["ws-0"]], ["D2", ["ws-0"]],
     ]);
     expect(esiti).toEqual([{ ddt_id: "D1", numero: "D1", righe: 2 }, { ddt_id: "D2", numero: "D2", righe: 1 }]);
+  });
+
+  it("preparaPiani: commessa nel cestino ferma la bolla; magazzino unico usato quando manca", async () => {
+    const stato = {
+      righe: [rigaDi("D1", "a", "Sabbia"), rigaDi("D2", "c", "Ghiaia")],
+      stock: [] as ArticoloProponibile[], consegne: [] as { id: string; riga_id: string; ddt_id: string; quantita: number }[],
+      ordini: [{ id: "C1", deleted_at: "2026-12-01" }], magazzini: [{ id: "W1" }],
+    };
+    const { db } = dbFinto(stato);
+    const [cantiere, magazzino] = await preparaPiani([
+      bolla({ id: "D1" }),
+      bolla({ id: "D2", destinazione: "magazzino", order_id: null, warehouse_id: null }),
+    ], db);
+    expect(cantiere.ferma).toMatch(/nel cestino/);
+    expect(magazzino.invio.map((r) => [r.riga_id, r.warehouse_id])).toEqual([["c", "W1"]]);
   });
 
   it("l'errore di una bolla non ferma le altre; le bolle senza righe non si chiamano", async () => {

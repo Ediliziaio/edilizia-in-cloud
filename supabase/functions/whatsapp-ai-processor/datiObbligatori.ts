@@ -13,7 +13,9 @@
 const CODICE = /\b(?=[a-z0-9-]*\d)[a-z]{2,6}(?:-[a-z0-9]{1,6}){1,3}\b/i;
 const COMMESSA = new RegExp(`\\b(?:cantier[ei]|commess[ae]|lavori|fas[ei]|sottofas[ei]|cronoprogramma|piano)\\b|${CODICE.source}`, "i");
 const DOMANDA_SUI_DATI = /\b(?:piano|pianific\w*|finir\w*|stato|a che punto|come (?:va|vanno|siamo)|ritard\w*|fas[ei]|chi (?:c['’]?[eè]|lavora|ci lavora)|quando|scadenz\w*|margin\w*|avanzament\w*|date?|assegnat\w*)\b/i;
-const AZIONE = /\b(?:procedi|procediamo|applica(?:lo|la|li)?|esegui|confermo il piano|vai pure)\b/i;
+// «salva», «salvalo», «conferma» (07/12/2026): «Sì, mettile a 1 e salva» dopo l'anteprima del computo è
+// stato risposto a parole, con una voce in più inventata, invece di rifare l'anteprima e salvare.
+const AZIONE = /\b(?:procedi|procediamo|applica(?:lo|la|li)?|esegui|confermo il piano|vai pure|salva(?:lo|la|li|mi)?|conferma(?:lo|la)?)\b/i;
 // Richiesta di fare qualcosa (07/12/2026): «Crea un'attività per Giulia» ripetuto
 // dopo un primo tentativo è stato risposto a memoria dalla chat, senza strumenti,
 // con uffici inventati. Chi chiede un'azione deve passare da uno strumento.

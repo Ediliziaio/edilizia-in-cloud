@@ -41,6 +41,8 @@ export const STRUMENTI_DEL_BRIEF: readonly StrumentoDelBrief[] = [
   { nome: "get_overdue_payments", argomenti: { only_grave: true, limit: 10 }, etichetta: "Crediti scaduti gravi", maxCaratteri: 1500 },
   { nome: "get_cashflow_status", argomenti: {}, etichetta: "Cashflow", maxCaratteri: 1500 },
   { nome: "lista_lavori_pose_periodo", argomenti: { days: 2 }, etichetta: "Lavori prossime 48h", maxCaratteri: 1500 },
+  // A6 (07/12/2026): bolle che non tornano con la fattura e bolle arrivate e mai fatturate.
+  { nome: "controlli_bolle_fatture", argomenti: {}, etichetta: "Bolle e fatture fornitori", maxCaratteri: 1500 },
 ];
 
 const RUOLI_AMMINISTRATORE = ["super_admin", "company_admin"];
@@ -64,6 +66,8 @@ export function strumentoConcesso(nome: string, ruolo: string, permessi: Permess
   if (!ammessi.includes(ruolo) && !ammessi.includes("*")) return false;
   if (RUOLI_AMMINISTRATORE.includes(ruolo)) return true;
   if (["get_executive_snapshot", "get_cashflow_status"].includes(nome) && permessi?.can_view_bank_balances !== true) return false;
+  // Gli importi delle bolle: come nella pagina, servono «Costi» o «Acquisti».
+  if (nome === "controlli_bolle_fatture") return permessi?.can_view_costs === true || permessi?.can_manage_purchasing === true;
   // Il permesso principale dell'area o una sua alternativa (permessiDellArea),
   // come in chat: lì basta che non siano tutti spenti, qui ne serve uno acceso.
   return permessiDellArea(tool.domain).some((chiave) => permessi?.[chiave] === true);

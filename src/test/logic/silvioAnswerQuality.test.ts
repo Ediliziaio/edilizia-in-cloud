@@ -140,6 +140,10 @@ describe("An output limit cannot silently look like a completed analysis", () =>
     expect(result).toContain("interrotta");
     expect(result).not.toContain("l’elenco potrebbe essere incompleto");
   });
+  it("una risposta che chiede soltanto non porta la nota sull'elenco incompleto", () => {
+    const domanda = "Mario Bianchi ha due commesse: quale riguarda la doccia?";
+    expect(silvioCompletionNotice(domanda, "stop", true)).toBe(domanda);
+  });
   it.each(["length", "max_tokens"])("marks %s without changing already readable facts", finish => {
     const answer = "Registrati 3.000 €; manca il consuntivo.";
     expect(silvioAnswerWasInterrupted(finish)).toBe(true);

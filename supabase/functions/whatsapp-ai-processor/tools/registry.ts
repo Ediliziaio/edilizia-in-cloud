@@ -34,6 +34,7 @@ import {
 } from "./operaio/imposta_cantiere_corrente.ts";
 import { caricaScontrino, caricaScontrinoDef } from "./operaio/carica_scontrino.ts";
 import { segnalaMezzo, segnalaMezzoDef } from "./operaio/segnala_mezzo.ts";
+import { aggiungimiAlCantiere, aggiungimiAlCantiereDef } from "./operaio/aggiungimi_al_cantiere.ts";
 import { segnaFase, segnaFaseDef } from "./operaio/segna_fase.ts";
 
 // Titolare
@@ -102,6 +103,7 @@ export const TOOLS_REGISTRY: ToolDef[] = [
   { ...impostaCantiereCorrenteDef, handler: impostaCantiereCorrente as ToolDef["handler"] },
   { ...caricaScontrinoDef, handler: caricaScontrino as ToolDef["handler"] },
   { ...segnalaMezzoDef, handler: segnalaMezzo as ToolDef["handler"] },
+  { ...aggiungimiAlCantiereDef, handler: aggiungimiAlCantiere as ToolDef["handler"] },
   { ...segnaFaseDef, handler: segnaFase as ToolDef["handler"] },
 
   // Titolare (7)

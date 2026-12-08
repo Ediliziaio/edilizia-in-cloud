@@ -1,18 +1,8 @@
--- 20290820100000_unita_ordine_manuale.sql
---
--- L'ordine delle unità scelto a mano (07/12/2026). Nella scheda «Unità e vendite» le unità si
--- mettono in ordine per tipo (prima le abitative, poi box, posti moto, cantine) e per sigla;
--- dentro ogni tipo il titolare vuole poterle spostare (URBAN VISION, Via Callimaco 28).
---
--- · unita_immobiliari.posizione: null = nessun ordine scelto (si resta sull'ordine per sigla).
---   Il browser la legge come le altre colonne (GRANT per colonna a authenticated).
--- · generale_unita_ordina(generale, ordine): scrive le posizioni nell'ordine dato.
---   Stessa struttura di costo_previsto_commesse: ingresso invoker; con le regole commerciali
---   ristrette il riordino si rifiuta (non c'è un ramo per invoker che possa scrivere: la tabella
---   non ha GRANT di UPDATE); altrimenti commercial_rpc_assert_legacy e il ramo definer, che
---   controlla il permesso di modifica e scrive solo sulle unità di quella generale.
+-- Ordine delle unità immobiliari scelto a mano nella commessa generale (posizione 1, 2, 3…).
+-- Applicata in produzione il 20/08 (versione post-datata) senza che il file arrivasse su main:
+-- ricostruita il 07/12/2026 dall'SQL registrato in supabase_migrations.schema_migrations, identico.
 
-set local lock_timeout = '3s';  -- meglio fallire che bloccare la produzione
+set local lock_timeout = '3s';
 alter table public.unita_immobiliari add column if not exists posizione integer;
 grant select (posizione) on public.unita_immobiliari to authenticated;
 

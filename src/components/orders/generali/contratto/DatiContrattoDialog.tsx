@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useSalvaContratto } from "@/hooks/useGeneraleContratto";
 import {
-  CONTRATTO_VUOTO, anticipazioneProposta, erroriContratto, messaggioContratto, valoreContratto,
+  CONTRATTO_VUOTO, anticipazioneProposta, erroriContratto, messaggioContratto, prezzoAnalisi, valoreContratto,
   type AttoAggiuntivo, type ContrattoGenerale,
 } from "@/lib/orders/generali/contratto";
 import { Campo, CampoNumero } from "./campi";
@@ -110,6 +110,15 @@ function Modulo({ onOpenChange, generaleId, iniziale, atti, nuovo, avviaImportAi
                 <span className="text-muted-foreground"> {t("= lavori ribassati {lavori} + sicurezza {sicurezza}", { lavori: euro(valore.lavoriNetti), sicurezza: euro(valore.sicurezza) })}{valore.atti !== 0 ? ` ${valore.atti > 0 ? "+" : "−"} ${t("atti {importo}", { importo: euro(Math.abs(valore.atti)) })}` : ""}</span>
               </span>
             ) : <span className="text-muted-foreground">{t("Scrivi l'importo a base per vedere il valore aggiornato.")}</span>}
+          </div>
+        </Sezione>
+
+        <Sezione titolo={t("Prezzi di elenco e analisi prezzi")}>
+          <CampoNumero etichetta={t("Coefficiente sui prezzi di elenco")} valore={c.coefficientePrezzi} onChange={(v) => metti("coefficientePrezzi", v ?? 1)} errore={errori.coefficientePrezzi} decimali={6} aiuto={t("Moltiplica ogni prezzo dell'elenco prima del ribasso: 1 = prezzi così come sono, 0,9 = dal coefficiente 2,00 all'1,80. Dopo il primo SAL emesso non si cambia più.")} />
+          <CampoNumero etichetta={t("Spese generali in analisi prezzi")} valore={c.analisiSpeseGeneraliPct} onChange={(v) => metti("analisiSpeseGeneraliPct", v ?? 0)} errore={errori.analisiSpeseGeneraliPct} suffisso="%" aiuto={t("Per materiali e attrezzature senza voce in elenco, pagati al costo.")} />
+          <CampoNumero etichetta={t("Utile d'impresa in analisi prezzi")} valore={c.analisiUtilePct} onChange={(v) => metti("analisiUtilePct", v ?? 0)} errore={errori.analisiUtilePct} suffisso="%" />
+          <div className="rounded-md bg-muted/40 px-3 py-2 text-sm sm:col-span-2" aria-live="polite">
+            {t("Un euro di costo in analisi prezzi vale {prezzo} € prima del ribasso.", { prezzo: prezzoAnalisi(c).toLocaleString("it-IT", { minimumFractionDigits: 4, maximumFractionDigits: 4 }) })}
           </div>
         </Sezione>
 

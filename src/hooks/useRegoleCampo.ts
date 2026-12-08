@@ -59,6 +59,8 @@ export function useSalvaRegoleAzienda(companyId: string | undefined) {
         p_ore_dalle: regole.oreDalle,
         p_avviso_minuti: regole.avvisoScostamentoMinuti,
         p_giorni_indietro: regole.giorniIndietro,
+        p_cantieri_non_assegnati: regole.cantieriNonAssegnati ?? "solo_ufficio",
+        p_autoassegnazione_chi: regole.autoassegnazioneChi ?? "capi",
       });
       if (error) throw error;
       if (!data || typeof data !== "object") throw new Error("La conferma del salvataggio non è disponibile. Ricarica le impostazioni.");

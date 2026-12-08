@@ -30,7 +30,7 @@ import { useControlloOrdiniDDT, useResiduiDestinazioni } from "@/hooks/useContro
 import { quantitaResiduaDDT } from "@/lib/ddt/riepilogoConsegne";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useAuthUser } from "@/contexts/AuthContext";
-import { propostaConferma, riepilogoProposta } from "@/lib/ddt/propostaConferma";
+import { articoloSimile, propostaConferma, riepilogoProposta, rigaNonMerce } from "@/lib/ddt/propostaConferma";
 import { chiaveOperazioneConsegna, leggiOperazioneConsegna, rimuoviOperazioneConsegna, salvaOperazioneConsegna, type OperazioneConsegnaPendente } from "@/lib/ddt/operazioneConsegnaPersistente";
 
 interface Scelta {
@@ -62,7 +62,7 @@ const input = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 const SPIEGAZIONE =
   "Conferma ciò che è arrivato davvero. In cantiere aggiorna gli articoli della commessa; in magazzino aggiorna la giacenza. Ricevuto e consumato restano distinti. Per dividere una riga fra cantiere e magazzino, conferma la prima quota e poi assegna il resto. I prezzi mancanti restano da definire: la consegna non crea una nuova fattura o un secondo costo.";
 
-export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezione; proponiSubito?: boolean }) {
+export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezione & { orders?: { order_code: string; deleted_at?: string | null } | null }; proponiSubito?: boolean }) {
   const t = useT();
   const { user } = useAuthUser();
   const permessi = usePermissions();
@@ -109,16 +109,26 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
   const cambia = (id: string, patch: Scelta) => {
     setScelte((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
     setConfermo(false);
+    // Cambiato il luogo (destinazione, commessa, magazzino) l'articolo scelto non vale più: per la
+    // riga spuntata si ripropone quello del luogo nuovo.
+    if (patch.articolo === "" && ("destinazione" in patch || "orderId" in patch || "warehouseId" in patch) && selezione.has(id)) {
+      proponiRiga(id, { ...scelte[id], ...patch });
+    }
   };
   const consegne = useConsegneDDT(ddt.company_id, ddt.id);
   const quoteRicezioni = useQuoteRicezioniDDT(ddt.company_id, ddt.id);
+  // Un reso di merce già confermata sulla stessa riga (200 caricati, 20 resi) non chiude altra merce
+  // della bolla: la riga resta aperta per quello che manca, come nel server (20290820290000).
+  const resoDellaStessaRiga = (c: Consegna) =>
+    c.tipo === "reso" && !!c.consegna_origine_id &&
+    (consegne.data ?? []).some((o) => o.id === c.consegna_origine_id && o.riga_id === c.riga_id);
   const fatte = useMemo(
     () =>
       new Map(
         (righe.data ?? []).map((r) => [
           r.id,
           (consegne.data ?? [])
-            .filter((c) => c.riga_id === r.id)
+            .filter((c) => c.riga_id === r.id && !resoDellaStessaRiga(c))
             .reduce((s, c) => s + Number(c.quantita), 0) +
             (quoteRicezioni.data ?? []).filter((q) => q.riga_id === r.id).reduce((s, q) => s + Number(q.quantita), 0),
         ]),
@@ -133,9 +143,13 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       !r.movimento_id &&
       (residui.get(r.id) ?? 0) > 0,
   );
+  // La commessa della bolla nel cestino non si propone: il server la rifiuta («Scegli una commessa
+  // attiva»), e il selettore, che non la elenca, mostrava il campo vuoto tenendola come valore (07/12/2026).
+  const commessaNelCestino = !!(ddt.order_id && ddt.orders?.deleted_at);
+  const commessaBolla = commessaNelCestino ? null : ddt.order_id;
   const ordini = [
     ...new Set(
-      [ddt.order_id, ...Object.values(scelte).map((s) => s.orderId)].filter(
+      [commessaBolla, ...Object.values(scelte).map((s) => s.orderId)].filter(
         Boolean,
       ),
     ),
@@ -212,13 +226,21 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
       };
     },
   });
-  const origini = useQuery<Consegna[]>({
+  // Consegne da cui si può rendere: stesso fornitore, con bolla, articolo e luogo per riconoscerle, e
+  // quanto ne resta da rendere (la quantità meno i resi già fatti). Scelta una, destinazione e
+  // commessa/magazzino del reso diventano le sue: il server le pretende uguali (07/12/2026).
+  type Origine = Consegna & {
+    ddt_ricezione?: { numero_ddt: string | null } | null;
+    ddt_righe?: { descrizione: string | null } | null;
+    resi?: { quantita: number }[] | null;
+  };
+  const origini = useQuery<Origine[]>({
     queryKey: ["ddt-consegne-origini", ddt.company_id, ddt.supplier_id],
     enabled: Object.values(scelte).some((s) => s.tipo === "reso"),
     queryFn: async () => {
       const { data, error } = await db
         .from("ddt_consegne")
-        .select("*,ddt_ricezione!inner(supplier_id)")
+        .select("*,ddt_ricezione!inner(supplier_id,numero_ddt),ddt_righe(descrizione),orders(order_code),warehouses(name),resi:ddt_consegne!consegna_origine_id(quantita)")
         .eq("company_id", ddt.company_id)
         .eq("tipo", "ingresso")
         .eq("ddt_ricezione.supplier_id", ddt.supplier_id)
@@ -249,7 +271,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
         ),
         residuo_atteso: residui.get(r.id) ?? 0,
         destinazione: dest,
-        order_id: s.orderId ?? ddt.order_id,
+        order_id: s.orderId ?? commessaBolla,
         warehouse_id:
           dest === "magazzino" ? (s.warehouseId ?? ddt.warehouse_id) : null,
         tipo: s.tipo ?? "ingresso",
@@ -269,9 +291,11 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     });
   const erroriQuantita = new Map(righeDaInviare.flatMap((r) => {
     const residuo = residui.get(r.riga_id) ?? 0;
+    // Il reso di merce della stessa riga ha come tetto la consegna che rende (lo controlla il server).
+    const resoStessaRiga = r.tipo === "reso" && (consegne.data ?? []).some((o) => o.id === r.consegna_origine_id && o.riga_id === r.riga_id);
     const errore = !Number.isFinite(r.quantita) || r.quantita <= 0
       ? t("Inserisci una quantità valida, maggiore di zero.")
-      : r.quantita > residuo + 0.000001
+      : !resoStessaRiga && r.quantita > residuo + 0.000001
         ? t("Puoi confermare al massimo {residuo}: è la quantità ancora aperta sulla bolla.", { residuo: numero(residuo) })
         : null;
     return errore ? [[r.riga_id, errore] as const] : [];
@@ -356,27 +380,81 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
     onError: (e: Error) => { toast.error("Esito della consegna da verificare", { description: e.message }); void consegne.refetch(); },
   });
 
+  // Spuntando una riga sola si propone solo per lei (articolo, servizio o nuovo), come fa
+  // «Seleziona tutte e proponi»: prima la riga spuntata restava su «Scegli un articolo».
+  // Il resto di una riga già confermata in parte va, di norma, dove è andata la prima parte: stesso
+  // luogo e stesso articolo. Prima si ripartiva dalla destinazione della bolla, e i 100 mattoni rimasti
+  // di 300 (200 già caricati in magazzino) venivano proposti «in cantiere, articolo nuovo» (07/12/2026).
+  const sceltaPrecedente = (id: string): Scelta => {
+    const c = (consegne.data ?? [])
+      .filter((x) => x.riga_id === id && x.tipo === "ingresso")
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    if (!c || (c.destinazione === "cantiere" && !c.order_id)) return {};
+    return {
+      destinazione: c.destinazione,
+      ...(c.destinazione === "cantiere" ? { orderId: c.order_id ?? undefined } : { warehouseId: c.warehouse_id ?? undefined }),
+      ...((c.destinazione === "cantiere" ? c.order_item_id : c.stock_item_id) ? { articolo: (c.destinazione === "cantiere" ? c.order_item_id : c.stock_item_id) as string } : {}),
+    };
+  };
+  const conPrecedente = (id: string, s: Scelta | undefined): Scelta =>
+    s?.destinazione || s?.orderId || s?.warehouseId ? s : { ...sceltaPrecedente(id), ...s };
+
+  const proponiRiga = (id: string, scelta?: Scelta) => {
+    const riga = aperte.find((r) => r.id === id);
+    if (!riga || !catalogo.isSuccess) return;
+    const base = conPrecedente(id, scelta ?? scelte[id]);
+    const sceltaDi = (rid: string) => (rid === id ? base : scelte[rid] ?? {});
+    const x = propostaConferma({
+      righe: [riga],
+      destinazione: (rid) => destinazioneDi(sceltaDi(rid)),
+      luogo: (rid) => {
+        const s = sceltaDi(rid);
+        return destinazioneDi(s) === "cantiere" ? s.orderId ?? commessaBolla : s.warehouseId ?? ddt.warehouse_id;
+      },
+      articoliCommessa: (catalogo.data?.commessa ?? []).map((a) => ({ ...a, codice: a.product_code })),
+      articoliStock: (catalogo.data?.stock ?? []).map((a) => ({ ...a, codice: a.internal_code })),
+    })[id];
+    if (!x) return;
+    setScelte((p) => {
+      const prima = conPrecedente(id, p[id]);
+      return {
+        ...p,
+        [id]: {
+          ...prima,
+          ...(x.tipo && !prima.tipo ? { tipo: x.tipo } : {}),
+          ...(x.articolo && !prima.articolo ? { articolo: x.articolo } : {}),
+        },
+      };
+    });
+  };
+
   const proponiTutte = () => {
     // L1, 07/12/2026: selezionare tutte propone anche articolo, servizio o articolo
     // nuovo per ogni riga (src/lib/ddt/propostaConferma.ts). Le scelte già fatte a
     // mano restano: la proposta riempie solo quello che manca.
+    const base = Object.fromEntries(aperte.map((r) => [r.id, conPrecedente(r.id, scelte[r.id])]));
     const proposte = propostaConferma({
       righe: aperte,
-      destinazione: (id) => destinazioneDi(scelte[id] ?? {}),
+      destinazione: (id) => destinazioneDi(base[id] ?? {}),
       luogo: (id) => {
-        const s = scelte[id] ?? {};
-        return destinazioneDi(s) === "cantiere" ? s.orderId ?? ddt.order_id : s.warehouseId ?? ddt.warehouse_id;
+        const s = base[id] ?? {};
+        return destinazioneDi(s) === "cantiere" ? s.orderId ?? commessaBolla : s.warehouseId ?? ddt.warehouse_id;
       },
       articoliCommessa: (catalogo.data?.commessa ?? []).map((a) => ({ ...a, codice: a.product_code })),
       articoliStock: (catalogo.data?.stock ?? []).map((a) => ({ ...a, codice: a.internal_code })),
     });
     setScelte((p) => ({
       ...p,
-      ...Object.fromEntries(Object.entries(proposte).map(([id, x]) => [id, {
-        ...(x.tipo && !p[id]?.tipo ? { tipo: x.tipo } : {}),
-        ...(x.articolo && !p[id]?.articolo ? { articolo: x.articolo } : {}),
-        ...p[id],
-      }])),
+      ...Object.fromEntries(aperte.map((r) => {
+        const id = r.id;
+        const x: Partial<(typeof proposte)[string]> = proposte[id] ?? {};
+        const prima = conPrecedente(id, p[id]);
+        return [id, {
+          ...(x.tipo && !prima.tipo ? { tipo: x.tipo } : {}),
+          ...(x.articolo && !prima.articolo ? { articolo: x.articolo } : {}),
+          ...prima,
+        }];
+      })),
     }));
     setProposta(riepilogoProposta(proposte));
     setSelezione(new Set(aperte.map((r) => r.id)));
@@ -440,6 +518,11 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
             {t("Spunta le righe arrivate davvero per confermarle.")}
           </p>
         )}
+        {commessaNelCestino && aperte.length > 0 && (
+          <p role="status" className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">
+            {t("La commessa della bolla ({codice}) è nel cestino: ripristinala, oppure scegli un'altra commessa per ogni riga.", { codice: ddt.orders?.order_code ?? "" })}
+          </p>
+        )}
         {proposta && selezione.size > 0 && (
           <p className="text-xs">
             {t("Proposta: {abbinate} su articoli esistenti, {nuove} articoli nuovi, {servizi} servizi o bancali (senza giacenza).", {
@@ -448,6 +531,11 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
             {proposta.daGuardare > 0 && (
               <span className="text-amber-700">
                 {" "}{t("{n} da guardare: l’unità non coincide con l’articolo trovato.", { n: proposta.daGuardare })}
+              </span>
+            )}
+            {proposta.simili > 0 && (
+              <span className="text-amber-700">
+                {" "}{t("{n} con un articolo dal nome quasi uguale: scegli tu se è lo stesso.", { n: proposta.simili })}
               </span>
             )}
             {proposta.ripetute > 0 && (
@@ -494,9 +582,13 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {c.tipo === "reso"
-                          ? t("Reso")
+                          ? c.destinazione === "cantiere"
+                            ? t("Reso al fornitore dal cantiere")
+                            : t("Reso al fornitore da {magazzino}", { magazzino: c.warehouses?.name || t("magazzino") })
                           : c.tipo === "servizio"
-                            ? t("Servizio / noleggio, nessuna giacenza")
+                            ? rigaNonMerce(righe.data?.find((r) => r.id === c.riga_id)?.descrizione) === "bancale"
+                              ? t("Vuoto a rendere, nessuna giacenza")
+                              : t("Servizio / noleggio, nessuna giacenza")
                             : c.destinazione === "cantiere"
                               ? t("Consegnato in cantiere")
                               : t("Caricato in {magazzino}", { magazzino: c.warehouses?.name || t("magazzino") })}
@@ -508,7 +600,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                               className="underline"
                               to={`/azienda/ordini/${c.order_id}`}
                             >
-                              {t("Commessa")}
+                              {c.orders?.order_code || t("Commessa")}
                             </Link>
                           </>
                         )}
@@ -520,11 +612,14 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
             )}
             {puoConfermare && aperte.length > 0 && (
               <>
+                {[...selezione].some((id) => (scelte[id]?.tipo ?? "ingresso") === "ingresso") && (
+                  <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{t("Inserisci solo la merce accettata: quantità mancanti o danneggiate restano da gestire. I servizi e i resi si registrano con l’operazione dedicata.")}</p>
+                )}
                 <ul className="space-y-2">
                   {aperte.map((r) => {
                     const s = scelte[r.id] ?? {};
                     const dest = destinazioneDi(s);
-                    const oid = s.orderId ?? ddt.order_id;
+                    const oid = s.orderId ?? commessaBolla;
                     const wid = s.warehouseId ?? ddt.warehouse_id;
                     const tipo = s.tipo ?? "ingresso";
                     const poiScelto = s.ordineAcquisto === "__fuori__" ? null : s.ordineAcquisto ?? r.purchase_order_item_id;
@@ -546,6 +641,13 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                           : r.order_item_id
                         : null) ??
                       "";
+                    // Un articolo dal nome quasi uguale («Mattoni forati» per «Mattoni forati 12cm»): si
+                    // indica sotto la scelta e va in cima all'elenco, perché non nasca un doppione.
+                    const simile =
+                      tipo !== "servizio" && (valore === "" || valore === "__nuovo__")
+                        ? articoloSimile({ descrizione: r.descrizione, unita_misura: r.unita_misura }, articoli)
+                        : null;
+                    const articoliOrdinati = simile ? [simile, ...articoli.filter((a) => a.id !== simile.id)] : articoli;
                     return (
                       <li
                         className={`space-y-3 rounded-md border px-2.5 py-2 ${selezione.has(r.id) ? "border-primary/40 bg-primary/5" : ""}`}
@@ -565,6 +667,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                 else n.delete(r.id);
                                 return n;
                               });
+                              if (checked) proponiRiga(r.id);
                               setConfermo(false);
                             }}
                           />
@@ -587,7 +690,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                           >
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                               <label className="space-y-1 text-xs">
-                                {t("Quantità accettata")}
+                                {tipo === "reso" ? t("Quantità resa") : t("Quantità accettata")}
                                 <Input
                                   aria-label={t("Quantità consegnata {descrizione}", { descrizione: String(r.descrizione ?? "") })}
                                   aria-invalid={erroriQuantita.has(r.id) || undefined}
@@ -692,11 +795,12 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                 {residuiDestinazioni.isError && <p className="basis-full text-muted-foreground">{t("Residui per destinazione da verificare.")}</p>}
                               </div>
                             )}
-                            {tipo === "ingresso" && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{t("Inserisci solo la merce accettata: quantità mancanti o danneggiate restano da gestire. I servizi e i resi si registrano con l’operazione dedicata.")}</p>}
                             {dest === "cantiere" ? (
                               <OrderSelectCombobox
                                 companyId={ddt.company_id}
                                 value={oid ?? undefined}
+                                placeholder={t("Scegli una commessa")}
+                                ariaLabel={t("Commessa")}
                                 filtroIniziale="all"
                                 onChange={(id) =>
                                   cambia(r.id, { orderId: id, articolo: "" })
@@ -713,34 +817,57 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                 }
                               />
                             )}
+                            {(() => {
+                              // Senza commessa della bolla (o con quella nel cestino) la commessa va scelta riga
+                              // per riga: scelta una, si offre di usarla per le altre righe spuntate ancora senza.
+                              const altre = dest === "cantiere" && s.orderId && !commessaBolla
+                                ? [...selezione].filter((id) => id !== r.id && destinazioneDi(scelte[id] ?? {}) === "cantiere" && !scelte[id]?.orderId)
+                                : [];
+                              return altre.length > 0 ? (
+                                <button
+                                  type="button"
+                                  className="text-xs font-medium text-primary underline"
+                                  onClick={() => altre.forEach((id) => cambia(id, { orderId: s.orderId, articolo: "" }))}
+                                >
+                                  {altre.length === 1
+                                    ? t("Usa questa commessa anche per l'altra riga spuntata")
+                                    : t("Usa questa commessa anche per le altre {n} righe spuntate", { n: altre.length })}
+                                </button>
+                              ) : null;
+                            })()}
                             {tipo === "reso" ? (
                               <label className="block space-y-1 text-xs">
                                 {t("Consegna originale")}
                                 <UniformSelect
                                   className={input}
                                   value={s.origine ?? ""}
-                                  onChange={(e) =>
-                                    cambia(r.id, { origine: e.target.value })
-                                  }
+                                  onChange={(e) => {
+                                    const c = (origini.data ?? []).find((x) => x.id === e.target.value);
+                                    cambia(r.id, c
+                                      ? { origine: c.id, destinazione: c.destinazione, orderId: c.order_id ?? undefined, warehouseId: c.warehouse_id ?? undefined }
+                                      : { origine: "" });
+                                  }}
                                 >
                                   <option value="">
                                     {t("Scegli la consegna da rendere")}
                                   </option>
                                   {(origini.data ?? [])
-                                    .filter(
-                                      (c) =>
-                                        c.destinazione === dest &&
-                                        (dest === "cantiere"
-                                          ? c.order_id === oid
-                                          : c.warehouse_id === wid),
-                                    )
-                                    .map((c) => (
+                                    .map((c) => ({ c, rendibile: Number(c.quantita) - (c.resi ?? []).reduce((n, x) => n + Number(x.quantita), 0) }))
+                                    .filter(({ c, rendibile }) =>
+                                      (rendibile > 0 || c.id === s.origine) &&
+                                      String(c.unita_misura ?? "").trim().toLowerCase() === String(r.unita_misura ?? "").trim().toLowerCase())
+                                    // Prima le consegne dello stesso articolo della riga.
+                                    .sort((a, b) => Number(b.c.ddt_righe?.descrizione === r.descrizione) - Number(a.c.ddt_righe?.descrizione === r.descrizione))
+                                    .map(({ c, rendibile }) => (
                                       <option key={c.id} value={c.id}>
-                                        {new Date(
-                                          c.created_at,
-                                        ).toLocaleDateString(intlCampo())}{" "}
-                                        · {numero(Number(c.quantita))}{" "}
-                                        {c.unita_misura} · {c.id.slice(0, 8)}
+                                        {t("Bolla {numero} del {data} · {articolo} · {luogo} · si possono rendere {q} {um}", {
+                                          numero: c.ddt_ricezione?.numero_ddt || t("senza numero"),
+                                          data: new Date(c.created_at).toLocaleDateString(intlCampo()),
+                                          articolo: c.ddt_righe?.descrizione || t("Articolo"),
+                                          luogo: c.destinazione === "cantiere" ? c.orders?.order_code || t("Cantiere") : c.warehouses?.name || t("Magazzino"),
+                                          q: String(numero(rendibile) ?? ""),
+                                          um: c.unita_misura,
+                                        })}
                                       </option>
                                     ))}
                                 </UniformSelect>
@@ -765,7 +892,7 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                     <option value="__nuovo__">
                                       {t("+ Crea nuovo articolo dalla bolla")}
                                     </option>
-                                    {articoli.map((a) => (
+                                    {articoliOrdinati.map((a) => (
                                       <option value={a.id} key={a.id}>
                                         {a.name} ·{" "}
                                         {a.unita_misura ||
@@ -773,6 +900,18 @@ export function ConsegneDDTCard({ ddt, proponiSubito = false }: { ddt: DDTRicezi
                                       </option>
                                     ))}
                                   </UniformSelect>
+                                  {simile && (
+                                    <span className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-2 py-1 text-amber-900">
+                                      {t("C'è già «{nome}» ({um}): è lo stesso materiale?", { nome: simile.name, um: simile.unita_misura ?? "" })}
+                                      <button
+                                        type="button"
+                                        className="font-medium underline"
+                                        onClick={() => cambia(r.id, { articolo: simile.id })}
+                                      >
+                                        {t("Usa questo")}
+                                      </button>
+                                    </span>
+                                  )}
                                 </label>
                               )
                             )}

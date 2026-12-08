@@ -27,7 +27,8 @@ export const BOT_SUPERATI_DA_SILVIO = new Set([
   "scadenze_fatture",
   "costi_mese",
   "scostamenti_commesse",
-  "lista_approvazioni",
+  // lista_approvazioni resta del bot (08/12/2026): è l'unico che conta insieme rapportini, scontrini,
+  // spese, materiale, ferie e segnalazioni. Senza, il titolare riceveva risposte a memoria.
   "approva_richiesta",
 ]);
 

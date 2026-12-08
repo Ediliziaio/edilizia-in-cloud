@@ -21,10 +21,13 @@ import {
   type ToolDomain,
 } from "../_shared/silvioTools.ts";
 import { executeToolWithRouting } from "../_shared/silvioToolExecution.ts";
+import { SILVIO_TOOLS } from "../_shared/silvioTools.ts";
+import { datiCompatti } from "./datiCompatti.ts";
 import { frozenConfirmationValid, canonicalJson } from "./frozenConfirmation.ts";
 import type { ConfermaAttesa } from "../_shared/botOperativoConferme.ts";
 import { usaPermessiStaff } from "../_shared/ruoloSilvio.ts";
 import { unisciCatalogo } from "../_shared/botOperativoCatalogo.ts";
+import { apriSessioneUtente, type SessioneUtente } from "./sessioneUtente.ts";
 import type { ToolResult } from "./tools/shared/types.ts";
 
 /** Le aree che il bot operativo ha sempre a bordo: è un bot di cantiere. */
@@ -41,6 +44,9 @@ export interface PonteSilvio {
   ricostruisci(): void;
   /** Legenda dei contratti + aree che si possono ancora caricare. */
   promptExtra(): string;
+  /** Accesso della persona per le letture da staff: si apre al primo bisogno, si chiude a fine messaggio. */
+  sessione?: Promise<SessioneUtente | null>;
+  chiudi(): Promise<void>;
 }
 
 export interface PropostaDelGiro {
@@ -114,9 +120,44 @@ export async function apriPonteSilvio(
     promptExtra() {
       return TOOL_CONTRACT_LEGEND + indiceAreeCaricabili(aBordo());
     },
+    async chiudi() {
+      const s = await ponte.sessione?.catch((): null => null);
+      ponte.sessione = undefined;
+      ponte.ctx.authToken = undefined;
+      await s?.chiudi();
+    },
   };
   ponte.ricostruisci();
   return ponte;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * La commessa nel campo giusto (07/12/2026): il modello passava «ORD-2026-001» come
+ * order_id → execution_failed e un giro sprecato. Un codice nel campo dell'id va in
+ * commessa_codice se lo strumento lo prevede. Per applicare il piano si aggiunge
+ * anche il codice letto dal gestionale, perché la conferma lo mostri.
+ */
+export async function commessaNelCampoGiusto(
+  ponte: Pick<PonteSilvio, "ctx">,
+  nome: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const proprieta = (SILVIO_TOOLS[nome]?.schema as { function?: { parameters?: { properties?: Record<string, unknown> } } } | undefined)
+    ?.function?.parameters?.properties ?? {};
+  if (!("commessa_codice" in proprieta)) return args;
+  const id = typeof args.order_id === "string" ? args.order_id.trim() : "";
+  if (id && !UUID.test(id)) {
+    const { order_id: _scartato, ...resto } = args;
+    return { ...resto, commessa_codice: typeof args.commessa_codice === "string" && args.commessa_codice.trim() ? args.commessa_codice : id };
+  }
+  if (nome === "applica_piano_cantiere" && id && !args.commessa_codice) {
+    const { data } = await ponte.ctx.supabase.from("orders").select("order_code")
+      .eq("id", id).eq("company_id", ponte.ctx.companyId).maybeSingle();
+    if (data?.order_code) return { ...args, commessa_codice: data.order_code };
+  }
+  return args;
 }
 
 /** Esegue uno strumento di Silvio e lo traduce nel formato dei risultati del bot. */
@@ -128,14 +169,29 @@ export async function eseguiStrumentoSilvio(
 ): Promise<{ risultato: ToolResult; proposta: PropostaDelGiro | null }> {
   // giaConfermata: l'utente ha appena visto l'anteprima di QUESTA azione e ha detto
   // di procedere (vedi pianoGiaMostrato): niente seconda conferma. Non vale per le rosse.
-  const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
+  args = await commessaNelCampoGiusto(ponte, nome, args);
+  // Ufficio e altri ruoli da staff: Silvio legge con l'accesso della persona (vedi sessioneUtente.ts).
+  if (usaPermessiStaff(String(ponte.ctx.primaryRole ?? "")) && !ponte.ctx.authToken && ponte.ctx.userId && nome !== "carica_strumenti") {
+    ponte.sessione ??= apriSessioneUtente(ponte.ctx.supabase as SupabaseClient, ponte.ctx.userId);
+    const s = await ponte.sessione;
+    if (s) ponte.ctx.authToken = `Bearer ${s.token}`;
+  }
+  // Il solo conteggio non cambia niente (08/12/2026: «ci sono rapportini da approvare?» → bottoni
+  // «approva rapportini / solo conteggio: Sì — Confermi questi dati?»): si legge e basta.
+  const soloLettura = nome === "approva_rapportini" && args.solo_conteggio === true && args.rifiuta !== true;
+  const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata || soloLettura ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
   if (nome === "carica_strumenti" && r.success) {
     for (const d of dominiPerAree(args.aree)) ponte.domini.add(d);
     ponte.ricostruisci();
   }
   if (!r.success) {
+    // Un permesso che manca si dice com'è (08/12/2026: «Verifica nell'app» e il modello inventava
+    // «Economia → Incassi»). I messaggi dei permessi sono già scritti per la persona.
+    const permesso = /^forbidden/.test(String(r.error?.code ?? "")) && typeof r.error?.message === "string" && r.error.message.trim()
+      ? `${r.error.message.trim()} Non è un guasto: è un dato fuori dai tuoi permessi nell'app. Non rimandare a menu o percorsi dell'app.`
+      : null;
     return {
-      risultato: { ok: false, error: r.error?.code ?? "errore", user_message: "Operazione non confermata. Verifica nell’app prima di riprovare." },
+      risultato: { ok: false, error: r.error?.code ?? "errore", user_message: permesso ?? "Operazione non confermata. Verifica nell’app prima di riprovare." },
       proposta: null,
     };
   }
@@ -160,7 +216,7 @@ export async function eseguiStrumentoSilvio(
       proposta: null,
     };
   }
-  return { risultato: { ok: true, data: r.data }, proposta: null };
+  return { risultato: { ok: true, data: datiCompatti(nome, r.data) }, proposta: null };
 }
 
 /**

@@ -3,6 +3,7 @@
 
 import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
+import { rigaMateriale } from "../shared/quantitaMateriale.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
@@ -33,6 +34,7 @@ export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
         },
       },
       note: { type: "string" },
+      ore_in_piu: { type: "number", description: "Ore in più dette dalla persona per lo stesso cantiere e giorno. Non cambiano le ore del rapportino: le registra l'ufficio, che le trova nella nota." },
     },
     additionalProperties: false,
   },
@@ -47,6 +49,7 @@ interface Args {
   attivita?: string[];
   materiali_usati?: Array<{ descrizione: string; quantita?: number; unita_misura?: string }>;
   note?: string;
+  ore_in_piu?: number;
 }
 
 export async function aggiungiAttivitaRapportino(
@@ -62,7 +65,7 @@ export async function aggiungiAttivitaRapportino(
   if (
     (!args.attivita || args.attivita.length === 0) &&
     (!args.materiali_usati || args.materiali_usati.length === 0) &&
-    !args.note
+    !args.note && !(typeof args.ore_in_piu === "number" && args.ore_in_piu > 0)
   ) {
     return errResult(
       "insufficient_data",
@@ -98,10 +101,17 @@ export async function aggiungiAttivitaRapportino(
   if (!existing) {
     return errResult(
       "rapportino_not_found",
-      `Non c’è un rapportino del ${dataLavoro} su questo cantiere. Dimmi le ore o le attività per prepararne una bozza.`,
+      `Non c’è un rapportino del ${dataLavoro.split("-").reverse().join("/")} su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`,
     );
   }
-  if (existing.stato !== "bozza") return errResult("rapportino_locked", "Il rapportino è già inviato o approvato: la rettifica va gestita dall’ufficio.");
+  // Un rapportino inviato e non ancora approvato riceve le aggiunte (07/12/2026, «il rapportino segni tutto
+  // quello che uno chiede»), con una nota che l'ufficio vede; uno approvato o respinto no.
+  const dopoInvio = existing.stato === "inviato";
+  if (existing.stato !== "bozza" && !dopoInvio) {
+    return errResult("rapportino_locked", existing.stato === "approvato"
+      ? "Il rapportino di quel giorno è già approvato dall’ufficio: non lo modifico. Scrivi all’ufficio cosa aggiungere."
+      : "Il rapportino di quel giorno è stato respinto: correggilo e rimandalo dall’app.");
+  }
   if (existing.materiali_usati != null && !Array.isArray(existing.materiali_usati)) return errResult("invalid_existing_materials", "Elenco materiali esistente da verificare nell’app.");
 
   const newAttivita = args.attivita?.join(". ");
@@ -111,9 +121,16 @@ export async function aggiungiAttivitaRapportino(
     ...((existing.materiali_usati as unknown as Array<Record<string, unknown>>) ?? []),
     ...(args.materiali_usati ?? []),
   ];
-  const mergedNote = existing.note && args.note
-    ? `${existing.note}\n${args.note}`
-    : (existing.note ?? args.note ?? null);
+  const oreInPiu = typeof args.ore_in_piu === "number" && args.ore_in_piu > 0 && args.ore_in_piu <= 16 ? args.ore_in_piu : null;
+  const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }).format(new Date());
+  const cosaAggiunta = [
+    args.attivita?.length ? `lavori: ${args.attivita.join(", ")}` : "",
+    args.materiali_usati?.length ? `materiale: ${args.materiali_usati.map(rigaMateriale).join(", ")}` : "",
+    oreInPiu ? `ore in più dichiarate: ${String(oreInPiu).replace(".", ",")} h, da registrare dall’ufficio` : "",
+  ].filter(Boolean).join("; ");
+  const notaInvio = dopoInvio ? `Aggiunto dopo l’invio (WhatsApp, ${ora}): ${cosaAggiunta || "nota"}`
+    : oreInPiu ? `Ore in più dichiarate su WhatsApp (${ora}): ${String(oreInPiu).replace(".", ",")} h, da registrare dall’ufficio` : null;
+  const mergedNote = [existing.note, args.note, notaInvio].filter(Boolean).join("\n") || null;
 
   let update = ctx.supabase
     .from("campo_rapportini")
@@ -123,7 +140,7 @@ export async function aggiungiAttivitaRapportino(
       note: mergedNote,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", "bozza");
+    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
   update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
   const { data: updated, error } = await update.select("id").maybeSingle();
 
@@ -131,9 +148,16 @@ export async function aggiungiAttivitaRapportino(
 
   const parts = [];
   if (args.attivita?.length) parts.push(`${args.attivita.length} attività`);
-  if (args.materiali_usati?.length) parts.push(`${args.materiali_usati.length} materiali`);
+  if (args.materiali_usati?.length) parts.push(args.materiali_usati.length === 1 ? "1 materiale" : `${args.materiali_usati.length} materiali`);
   if (args.note) parts.push("nota");
+  if (oreInPiu) parts.push(`${String(oreInPiu).replace(".", ",")} ore in più da registrare`);
 
+  if (dopoInvio) {
+    return okResult({ id: existing.id },
+      `✅ Aggiunto al rapportino del ${dataLavoro.split("-").reverse().join("/")} (già inviato): ${parts.join(", ")}. L’ufficio lo vede nelle note prima di approvare.` +
+      (oreInPiu ? ` Le ${String(oreInPiu).replace(".", ",")} ore in più le registra l’ufficio: il rapportino per ora resta con le ore di prima.` : "") +
+      (args.materiali_usati?.length ? " Materiali annotati, nessuno scarico di magazzino." : ""));
+  }
   return okResult(
     { id: existing.id },
     `✅ Aggiunto alla bozza del ${dataLavoro}: ${parts.join(", ")}. Non ancora inviata all’ufficio. Materiali annotati, nessuno scarico di magazzino.`,

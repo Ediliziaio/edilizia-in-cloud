@@ -53,7 +53,7 @@ describe("la copia di firma di un preventivo di modulo", () => {
   });
 
   it("non compare nell'elenco dei preventivi, né nella vista unificata", () => {
-    expect(leggi("src/components/marketing/preventivi/UnifiedPreventiviList.tsx")).toContain(".filter((q) => !eRigaDiModulo(q.source))");
+    expect(leggi("src/components/marketing/preventivi/UnifiedPreventiviList.tsx")).toContain(".filter((q) => !eRigaDiModulo(q.source) && !nascosti.has(q.id))");
     const cartella = resolve(process.cwd(), "supabase/migrations");
     const migrazione = readdirSync(cartella).find((f) => f.endsWith("_moduli_permesso_ristrutturazione_e_righe_firma.sql"));
     expect(migrazione).toBeDefined();

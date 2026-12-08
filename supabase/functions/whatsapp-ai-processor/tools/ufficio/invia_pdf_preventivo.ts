@@ -38,7 +38,9 @@ export const inviaPdfPreventivoDef = {
     required: [] as string[],
   },
   requires_grants: ["preventivi.pdf"],
-  requires_confirmation: true,
+  // Va solo al telefono di chi lo chiede (ctx.phone): la conferma non proteggeva
+  // niente e aggiungeva un passaggio (07/12/2026).
+  requires_confirmation: false,
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
