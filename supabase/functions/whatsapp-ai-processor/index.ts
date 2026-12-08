@@ -61,7 +61,7 @@ import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { sceltaDocumento } from "./sceltaDocumento.ts";
-import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, ESITO_NON_ESEGUITO } from "./esitoSenzaStrumento.ts";
+import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, ESITO_NON_ESEGUITO, senzaPercorsiMenu } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -1586,7 +1586,7 @@ Deno.serve(async (req) => {
           answerFinishReason = choice.finish_reason;
           break;
         }
-        finalText = String(assistantMsg.content ?? "").trim() ? assistantMsg.content! : STR.shared.generic_error;
+        finalText = String(assistantMsg.content ?? "").trim() ? senzaPercorsiMenu(assistantMsg.content!) : STR.shared.generic_error;
         answerFinishReason = choice.finish_reason;
         break;
       }

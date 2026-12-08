@@ -21,3 +21,21 @@ describe("riepilogo scritto a mano dal modello", () => {
     expect(confermaScrittaAMano("Ho preparato il riepilogo: controllalo nei bottoni.")).toBe(false);
   });
 });
+
+describe("percorsi di menu inventati (08/12/2026)", async () => {
+  const { senzaPercorsiMenu } = await import("../../../supabase/functions/whatsapp-ai-processor/esitoSenzaStrumento");
+  it("un percorso con le frecce diventa «nell'app»", () => {
+    expect(senzaPercorsiMenu("Chiedi a chi gestisce la tesoreria di verificare in *Economia → Incassi* il totale da incassare."))
+      .toBe("Chiedi a chi gestisce la tesoreria di verificare nell'app il totale da incassare.");
+    expect(senzaPercorsiMenu("Prova a controllare direttamente in Economia → Incassi oppure chiedi al responsabile."))
+      .toBe("Prova a controllare direttamente nell'app oppure chiedi al responsabile.");
+    expect(senzaPercorsiMenu("Lo trovi nella sezione Commesse > Dettaglio > Documenti."))
+      .toBe("Lo trovi nell'app.");
+  });
+  it("non tocca il resto", () => {
+    const t = "Il cantiere Marchetti è al 45%. Fasi: posa → stuccatura completate? No, la posa manca.";
+    expect(senzaPercorsiMenu("Rapportino di 8 ore inviato all'ufficio.")).toBe("Rapportino di 8 ore inviato all'ufficio.");
+    expect(senzaPercorsiMenu("Margine € 4.700 (16,8%).")).toBe("Margine € 4.700 (16,8%).");
+    expect(senzaPercorsiMenu(t).startsWith("Il cantiere Marchetti è al 45%.")).toBe(true);
+  });
+});
