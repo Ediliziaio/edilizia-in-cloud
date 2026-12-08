@@ -15,12 +15,24 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ListinoImportWizard } from "@/components/listino-import/ListinoImportWizard";
 import { ListinoAIImport } from "@/components/listino-import/ListinoAIImport";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 
 export default function SettingsCatalogImport() {
   const t = useT();
   // ?tab=ai: dal listino, «Listino fornitore in PDF» apriva la scheda dell'Excel.
   const [parametri] = useSearchParams();
   const [tab, setTab] = useState<"manual" | "ai">(() => (parametri.get("tab") === "ai" ? "ai" : "manual"));
+  // «Importare listino» negata (o «Creare voce», che l'importazione usa): la pagina lo dice e non importa.
+  const listino = useListinoAuthorization();
+  if (!listino.loading && !(listino.importa && listino.crea)) {
+    return (
+      <div role="alert" className="max-w-xl rounded-md border p-4 text-sm">
+        <p className="font-medium">{t("Importazione del listino non consentita")}</p>
+        <p className="mt-1 text-muted-foreground">{t("Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.")}</p>
+        <Button asChild variant="ghost" className="mt-2"><Link to="/azienda/impostazioni/listino"><ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" /> {t("Torna al listino")}</Link></Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

@@ -72096,5 +72096,7 @@ const dizionario: Dizionario = {
   "Le notifiche dei colleghi non le puoi cambiare.": "Nu poți schimba notificările colegilor.",
   "La consultazione del profilo aziendale non ti è consentita.": "Nu ai voie să consulți profilul firmei.",
   "La consultazione della tua privacy non ti è consentita.": "Nu ai voie să consulți setările tale de confidențialitate.",
+  "Importazione del listino non consentita": "Importul listei de prețuri nu este permis",
+  "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "Titularul ți-a retras importul listei de prețuri. Cere-l dacă ai nevoie.",
 };
 export default dizionario;

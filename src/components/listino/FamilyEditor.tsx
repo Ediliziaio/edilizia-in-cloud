@@ -51,6 +51,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { useFamily } from "@/hooks/useFamilies";
 import { useFamilyMutations } from "@/hooks/useFamilyMutations";
 import { useArticleImageUpload } from "@/hooks/useArticleImageUpload";
@@ -222,7 +223,8 @@ export function FamilyEditor({ soloLettura = false }: { soloLettura?: boolean } 
   const permessiListino = usePermissions();
   // Le tipologie le crea e le cambia chi può modificare il listino, come i prodotti (25/11/2026,
   // stessa regola nel database): prima solo l'amministratore, e un collaboratore restava senza «Gestisci».
-  const gestoreTipologie = role === "company_admin" || role === "super_admin" || permessiListino.canEditSettingsPricing;
+  const azioniListino = useListinoAuthorization();
+  const gestoreTipologie = (role === "company_admin" || role === "super_admin" || permessiListino.canEditSettingsPricing) && azioniListino.modifica;
   const puoModificare = !soloLettura;
   // Il listino ci manda con l'indirizzo di partenza (area, tipologia, linea): «Torna al listino» ci riporta lì.
   const ritornoAlListino = (location.state as { ritorno?: string } | null)?.ritorno ?? "";

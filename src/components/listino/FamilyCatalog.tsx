@@ -28,6 +28,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { useOrganizzaListino } from "@/hooks/useOrganizzaListino";
 import { FamilyTemplatePicker } from "./FamilyTemplatePicker";
 import { ImpostaStandardSerramentiDialog } from "./ImpostaStandardSerramentiDialog";
@@ -124,7 +125,8 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
   // non solo l'amministratore (25/11/2026, stessa regola nel database). Restano all'amministratore
   // i disegni e i modelli dei serramenti, che installano listini interi.
   const gestore = role === "company_admin" || role === "super_admin";
-  const isAdmin = gestore || permessi.canEditSettingsPricing;
+  const azioniListino = useListinoAuthorization();
+  const isAdmin = (gestore || permessi.canEditSettingsPricing) && azioniListino.modifica;
   const gestoreTipologie = isAdmin;
   const companyId = effectiveCompany?.id ?? null;
 
@@ -898,8 +900,8 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
           }
           onCopiaTipologia={gestoreTipologie ? (area, tipologia) => setNuovaTipologia({ area, modo: "copia", origine: tipologia }) : undefined}
           onAttivaTipologia={gestoreTipologie ? (_area, tipologia) => void attivaTipologia(tipologia) : undefined}
-          onNuovaLinea={isAdmin ? (area, tipologia) => setNuovaLinea({ area, tipologia }) : undefined}
-          onNuovoProdotto={isAdmin ? nuovoProdotto : undefined}
+          onNuovaLinea={isAdmin && azioniListino.crea ? (area, tipologia) => setNuovaLinea({ area, tipologia }) : undefined}
+          onNuovoProdotto={isAdmin && azioniListino.crea ? nuovoProdotto : undefined}
           onPrezziLinee={isAdmin ? (tipologia) => setPrezziAperti(tipologia) : undefined}
           onVariantiTipologia={isAdmin ? (tipologia) => setVariantiAperte(tipologia) : undefined}
           onAllineaLinee={isAdmin ? (_area, tipologia) => setDaAllineare(tipologia) : undefined}

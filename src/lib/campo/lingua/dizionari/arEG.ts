@@ -71766,5 +71766,7 @@ const dizionario: Dizionario = {
   "Le notifiche dei colleghi non le puoi cambiare.": "لا يمكنك تغيير إشعارات زملائك.",
   "La consultazione del profilo aziendale non ti è consentita.": "لا يُسمح لك بعرض ملف الشركة.",
   "La consultazione della tua privacy non ti è consentita.": "لا يُسمح لك بعرض إعدادات خصوصيتك.",
+  "Importazione del listino non consentita": "استيراد قائمة الأسعار غير مسموح",
+  "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "صاحب الشركة شال منك استيراد قائمة الأسعار. اطلبه منه لو محتاجه.",
 };
 export default dizionario;

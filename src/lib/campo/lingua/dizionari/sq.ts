@@ -72076,5 +72076,7 @@ const dizionario: Dizionario = {
   "Le notifiche dei colleghi non le puoi cambiare.": "Nuk mund të ndryshosh njoftimet e kolegëve.",
   "La consultazione del profilo aziendale non ti è consentita.": "Nuk të lejohet të shohësh profilin e kompanisë.",
   "La consultazione della tua privacy non ti è consentita.": "Nuk të lejohet të shohësh privatësinë tënde.",
+  "Importazione del listino non consentita": "Importimi i listës së çmimeve nuk lejohet",
+  "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "Pronari ta ka hequr importimin e listës së çmimeve. Kërkoja nëse të duhet.",
 };
 export default dizionario;

@@ -39,6 +39,7 @@ import {
 import { useFamilies } from "@/hooks/useFamilies";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { MatriceEditor } from "../components/MatriceEditor";
 import { useListiniFeature } from "../hooks/useListiniFeature";
 import { useSupplierCatalogs } from "../hooks/useSupplierCatalogs";
@@ -52,7 +53,8 @@ export default function MatriceListiniPage() {
   const permessi = usePermissions();
   // La pagina si apre col permesso di vedere il listino; le celle le salva chi
   // può modificarlo, come nel resto del listino.
-  const puoModificare = role === "company_admin" || role === "super_admin" || permessi.canEditSettingsPricing;
+  const azioniListino = useListinoAuthorization();
+  const puoModificare = (role === "company_admin" || role === "super_admin" || permessi.canEditSettingsPricing) && azioniListino.modifica;
 
   // Caricamento dati in parallelo (TanStack gestisce dedup)
   const {

@@ -71767,5 +71767,7 @@ const dizionario: Dizionario = {
   "Le notifiche dei colleghi non le puoi cambiare.": "Vous ne pouvez pas modifier les notifications de vos collègues.",
   "La consultazione del profilo aziendale non ti è consentita.": "Vous n’êtes pas autorisé à consulter le profil de l’entreprise.",
   "La consultazione della tua privacy non ti è consentita.": "Vous n’êtes pas autorisé à consulter votre confidentialité.",
+  "Importazione del listino non consentita": "Importation de la liste de prix non autorisée",
+  "Il titolare ti ha tolto l'importazione del listino. Chiedila a lui se ti serve.": "Le titulaire t'a retiré l'importation de la liste de prix. Demande-la-lui si tu en as besoin.",
 };
 export default dizionario;

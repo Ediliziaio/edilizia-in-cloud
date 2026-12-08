@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useVertical, type Vertical } from "@/hooks/useVertical";
 import { toast } from "sonner";
@@ -1914,8 +1915,10 @@ export default function SettingsTariffe() {
   const permissions = usePermissions();
   // 13/7/2026: la pagina rispetta il permesso Impostazioni dedicato (prima solo ruolo admin,
   // e il toggle dato dall'admin non apriva nulla). Modifica ⇒ tutte le azioni; Visualizza ⇒ accesso.
-  const isAdmin = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing;
-  const canView = isAdmin || permissions.canViewSettingsPricing;
+  // Le azioni di «Listino e prezzi»: un «nega» toglie la pagina (consultare) o le modifiche.
+  const azioniListino = useListinoAuthorization();
+  const isAdmin = (role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing) && azioniListino.modifica;
+  const canView = (isAdmin || permissions.canViewSettingsPricing || role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing) && azioniListino.read;
   const companyId = effectiveCompany?.id as string | undefined;
   const queryClient = useQueryClient();
 

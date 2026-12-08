@@ -33,6 +33,7 @@ import {
 import { FolderTree, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function SettingsCatalog() {
@@ -43,8 +44,10 @@ export default function SettingsCatalog() {
   const permissions = usePermissions();
   // 13/7/2026: la pagina rispetta il permesso Impostazioni dedicato (prima solo ruolo admin,
   // e il toggle dato dall'admin non apriva nulla). Modifica ⇒ tutte le azioni; Visualizza ⇒ accesso.
-  const isAdmin = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing;
-  const canView = isAdmin || permissions.canViewSettingsPricing;
+  // Le azioni di «Listino e prezzi»: un «nega» toglie la pagina (consultare) o le modifiche.
+  const azioniListino = useListinoAuthorization();
+  const isAdmin = (role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing) && azioniListino.modifica;
+  const canView = (isAdmin || permissions.canViewSettingsPricing || role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing) && azioniListino.read;
   const materiali = useMaterialiListino(!!canView);
   const { families, isLoading: caricamentoProdotti } = useFamilies({ includeInactive: true });
   const tab = parametri.get("tab") === "materiali" ? "materiali"

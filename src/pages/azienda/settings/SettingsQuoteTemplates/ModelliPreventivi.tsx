@@ -4,6 +4,7 @@ import { FileSpreadsheet, FileText, Loader2, ShoppingBag } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useListinoAuthorization } from "@/hooks/useListinoAuthorization";
 import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
 import {
   buildQuoteTemplatesTabParams,
@@ -89,6 +90,7 @@ export function SchedeModelliPreventivi({ companyId, puoModificare, unificato, c
 export default function ModelliPreventivi() {
   const { role, effectiveCompany } = useAuth();
   const { canEditSettingsPricing } = usePermissions();
-  const puoModificare = role === "company_admin" || role === "super_admin" || canEditSettingsPricing;
+  const { modelli: puoGestireModelli } = useListinoAuthorization();
+  const puoModificare = (role === "company_admin" || role === "super_admin" || canEditSettingsPricing) && puoGestireModelli;
   return <SchedeModelliPreventivi companyId={effectiveCompany?.id} puoModificare={puoModificare} unificato />;
 }
