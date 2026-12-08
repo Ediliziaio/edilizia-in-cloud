@@ -108,7 +108,7 @@ begin
  end if;
  perform pg_advisory_xact_lock(hashtextextended('campo-materiali:'||p_company::text||':'||p_order::text||':'||p_giorno::text||':'||chiave,0));
  select * into r from private.campo_materiali_fine_giornata where company_id=p_company and order_id=p_order and giorno=p_giorno and scope_key=chiave for update;
- if coalesce(r.revision,0)<>p_expected_revision then raise exception 'Risposta modificata da un altro dispositivo: rileggi prima di salvare' using errcode='40001';end if;
+ if coalesce(r.revision,0)<>p_expected_revision then raise exception 'Risposta modificata da un altro dispositivo: rileggi prima di salvare' using errcode='PT409';end if;
  insert into private.campo_materiali_fine_giornata(company_id,order_id,giorno,scope_key,squadra_id,user_id,stato,revision)
  values(p_company,p_order,p_giorno,chiave,p_squadra,auth.uid(),p_stato,p_expected_revision+1)
  on conflict(company_id,order_id,giorno,scope_key) do update set stato=excluded.stato,user_id=excluded.user_id,revision=excluded.revision,updated_at=clock_timestamp()
@@ -196,7 +196,7 @@ begin
  perform private.campo_os_verifica(p_company,r.order_id,r.giorno,null,true,false);
  if r.claim_token is distinct from p_claim then raise exception 'Presa in carico non valida' using errcode='42501';end if;
  if r.stato='completed' then return r.result;end if;
- if r.stato<>'processing' then raise exception 'Esito incerto: nessun nuovo effetto autorizzato' using errcode='40001';end if;
+ if r.stato<>'processing' then raise exception 'Esito incerto: nessun nuovo effetto autorizzato' using errcode='PT409';end if;
  if p_result is null or coalesce(jsonb_typeof(p_result),'')<>'object' or length(coalesce(p_result->>'trascrizione',''))<1 or length(p_result->>'trascrizione')>50000
  or coalesce(jsonb_typeof(p_result->'dati_estratti'),'')<>'object' then raise exception 'Proposta vocale non valida' using errcode='22023';end if;
  dati:=p_result->'dati_estratti';
