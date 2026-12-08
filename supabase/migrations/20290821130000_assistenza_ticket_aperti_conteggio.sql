@@ -2,7 +2,21 @@
 -- e gli «urgenti» cercavano priority = 'urgente', che i ticket non usano. Stati chiusi come TICKET_STATI_CHIUSI
 -- (src/types/tickets.ts): preventivo_rifiutato, risolto, chiuso, annullato. Urgente = priorità alta.
 
-CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_164049(p_company_id uuid)
+-- Il nome dei due involucri è commercial_{rls,raw}_rpc_<OID di public.silvio_tool_manutenzione_overview(uuid)>:
+-- l'OID dipende dal database (in produzione 164049), quindi si calcola. Scritto a mano, su un database
+-- ricostruito dalle migrazioni creava due funzioni orfane e lasciava il conteggio vecchio.
+DO $migr$
+DECLARE
+  n oid := 'public.silvio_tool_manutenzione_overview(uuid)'::regprocedure::oid;
+  k text;
+BEGIN
+  FOREACH k IN ARRAY ARRAY['rls','raw'] LOOP
+    IF to_regprocedure(format('private.commercial_%s_rpc_%s(uuid)', k, n)) IS NULL THEN
+      RAISE EXCEPTION 'Involucro % di silvio_tool_manutenzione_overview mancante (OID %)', k, n USING ERRCODE = '55000';
+    END IF;
+  END LOOP;
+  EXECUTE replace($def$
+CREATE OR REPLACE FUNCTION private.commercial_rls_rpc_@ID@(p_company_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
@@ -74,8 +88,9 @@ BEGIN
 );
 END;
 $function$;
-
-CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_164049(p_company_id uuid)
+$def$, '@ID@', n::text);
+  EXECUTE replace($def$
+CREATE OR REPLACE FUNCTION private.commercial_raw_rpc_@ID@(p_company_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -147,3 +162,6 @@ BEGIN
 );
 END;
 $function$;
+$def$, '@ID@', n::text);
+END
+$migr$;
