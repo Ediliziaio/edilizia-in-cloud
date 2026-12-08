@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "Accrued in progress claims",
+  "SAL in bozza": "Progress claim in draft",
+  "Quota nuova, non ancora emessa": "New amount, not yet issued",
+  "Nessuna bozza aperta": "No open draft",
+  "I SAL non portano i costi: li trovi in Margini e costi": "Progress claims carry no costs: see Margins and costs",
+  "Nell'unico SAL emesso": "In the only progress claim issued",
+  "Nei {n} SAL emessi": "In the {n} progress claims issued",
   "Costi e incassi": "Costs and receipts",
   "Costi contabilizzati": "Posted costs",
   "Ricavi contabilizzati": "Posted revenue",

@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "Devengado en las certificaciones",
+  "SAL in bozza": "Certificación en borrador",
+  "Quota nuova, non ancora emessa": "Importe nuevo, aún no emitido",
+  "Nessuna bozza aperta": "Ningún borrador abierto",
+  "I SAL non portano i costi: li trovi in Margini e costi": "Las certificaciones no llevan costes: los encuentras en Márgenes y costes",
+  "Nell'unico SAL emesso": "En la única certificación emitida",
+  "Nei {n} SAL emessi": "En las {n} certificaciones emitidas",
   "Costi e incassi": "Costes y cobros",
   "Costi contabilizzati": "Costes contabilizados",
   "Ricavi contabilizzati": "Ingresos contabilizados",

@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "In den Abschlagsrechnungen erreicht",
+  "SAL in bozza": "Abschlag im Entwurf",
+  "Quota nuova, non ancora emessa": "Neuer Anteil, noch nicht ausgestellt",
+  "Nessuna bozza aperta": "Kein offener Entwurf",
+  "I SAL non portano i costi: li trovi in Margini e costi": "Abschläge enthalten keine Kosten: siehe Margen und Kosten",
+  "Nell'unico SAL emesso": "Im einzigen ausgestellten Abschlag",
+  "Nei {n} SAL emessi": "In den {n} ausgestellten Abschlägen",
   "Costi e incassi": "Kosten und Zahlungseingänge",
   "Costi contabilizzati": "Gebuchte Kosten",
   "Ricavi contabilizzati": "Gebuchte Erlöse",

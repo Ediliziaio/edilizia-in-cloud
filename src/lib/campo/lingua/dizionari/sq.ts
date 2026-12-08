@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "E maturuar në situacionet",
+  "SAL in bozza": "Situacion në draft",
+  "Quota nuova, non ancora emessa": "Pjesë e re, ende e palëshuar",
+  "Nessuna bozza aperta": "Asnjë draft i hapur",
+  "I SAL non portano i costi: li trovi in Margini e costi": "Situacionet nuk mbajnë kostot: i gjen te Marzhet dhe kostot",
+  "Nell'unico SAL emesso": "Në situacionin e vetëm të lëshuar",
+  "Nei {n} SAL emessi": "Në {n} situacionet e lëshuara",
   "Costi e incassi": "Kostot dhe arkëtimet",
   "Costi contabilizzati": "Kostot e kontabilizuara",
   "Ricavi contabilizzati": "Të ardhurat e kontabilizuara",

@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "Acquis dans les situations",
+  "SAL in bozza": "Situation en brouillon",
+  "Quota nuova, non ancora emessa": "Nouvelle part, pas encore émise",
+  "Nessuna bozza aperta": "Aucun brouillon ouvert",
+  "I SAL non portano i costi: li trovi in Margini e costi": "Les situations ne portent pas les coûts : voir Marges et coûts",
+  "Nell'unico SAL emesso": "Dans la seule situation émise",
+  "Nei {n} SAL emessi": "Dans les {n} situations émises",
   "Costi e incassi": "Coûts et encaissements",
   "Costi contabilizzati": "Coûts comptabilisés",
   "Ricavi contabilizzati": "Produits comptabilisés",

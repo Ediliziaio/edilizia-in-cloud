@@ -109,7 +109,7 @@ const vistaInCaricamento = (
 );
 import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOverview";
 import { RiepilogoAppaltoCommessa } from "@/components/orders/RiepilogoAppaltoCommessa";
-import { totaliCommessaAppalto, type RigaPerTotali } from "@/lib/appalto/rendiconto";
+import { totaliCommessaAppalto, totaliDaSalClassici, type RigaPerTotali, type SalPerTotali } from "@/lib/appalto/rendiconto";
 import { useConteggiCommessa } from "@/hooks/useConteggiCommessa";
 import { useAvanzamentoCommessa } from "@/hooks/useAvanzamentoCommessa";
 import { OrderDetailNavigation } from "@/components/orders/OrderDetailNavigation";
@@ -545,9 +545,25 @@ function OrderDetailInner() {
         .map((r) => ({ ...r, sal_stato: r.appalto_sal?.stato ?? null }));
     },
   });
+  /* Una commessa in appalto può andare avanti coi SAL classici invece che coi rendiconti
+     (08/12/2026): senza righe l'intestazione diceva «Rendicontato 0 €» con i SAL emessi. */
+  const salAppalto = useQuery({
+    queryKey: ["appalto-rendiconto", id, "sal-classici"],
+    enabled: !!id && inAppalto && permissions.canViewOrderAmounts && righeAppalto.isSuccess && righeAppalto.data.length === 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sal_records_visibili")
+        .select("stato, importo_totale, numero_sal")
+        .eq("order_id", id!);
+      if (error) throw error;
+      return (data ?? []) as SalPerTotali[];
+    },
+  });
   const totaliAppalto = useMemo(
-    () => totaliCommessaAppalto(righeAppalto.data ?? []),
-    [righeAppalto.data],
+    () => (righeAppalto.data?.length ?? 0) === 0 && (salAppalto.data?.length ?? 0) > 0
+      ? totaliDaSalClassici(salAppalto.data!)
+      : totaliCommessaAppalto(righeAppalto.data ?? []),
+    [righeAppalto.data, salAppalto.data],
   );
 
 
@@ -1640,8 +1656,8 @@ function OrderDetailInner() {
             committenteId={order.customer_id ?? null}
             canViewAmounts={permissions.canViewOrderAmounts}
             canViewMargins={permissions.canViewMargins}
-            caricamento={righeAppalto.isPending}
-            onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: "rendiconto" })}
+            caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
+            onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
           />
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
           orderId={id!}

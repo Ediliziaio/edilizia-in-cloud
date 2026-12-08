@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "المستحق في الوضعيات",
+  "SAL in bozza": "وضعية فمسودة",
+  "Quota nuova, non ancora emessa": "مبلغ جديد مازال ما تصدرش",
+  "Nessuna bozza aperta": "ما كاين حتى مسودة مفتوحة",
+  "I SAL non portano i costi: li trovi in Margini e costi": "الوضعيات ما فيهاش التكاليف: تلقاهم فالهوامش والتكاليف",
+  "Nell'unico SAL emesso": "فالوضعية الوحيدة اللي صدرات",
+  "Nei {n} SAL emessi": "فـ {n} وضعيات اللي صدرو",
   "Costi e incassi": "التكاليف والتحصيلات",
   "Costi contabilizzati": "التكاليف المرحلة",
   "Ricavi contabilizzati": "الإيرادات المرحلة",

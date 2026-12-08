@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "Acumulat în situațiile de lucrări",
+  "SAL in bozza": "Situație de lucrări în ciornă",
+  "Quota nuova, non ancora emessa": "Cotă nouă, încă neemisă",
+  "Nessuna bozza aperta": "Nicio ciornă deschisă",
+  "I SAL non portano i costi: li trovi in Margini e costi": "Situațiile nu conțin costuri: le găsești în Marje și costuri",
+  "Nell'unico SAL emesso": "În singura situație emisă",
+  "Nei {n} SAL emessi": "În cele {n} situații emise",
   "Costi e incassi": "Costuri și încasări",
   "Costi contabilizzati": "Costuri contabilizate",
   "Ricavi contabilizzati": "Venituri contabilizate",

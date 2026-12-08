@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Maturato nei SAL": "المستحق في المستخلصات",
+  "SAL in bozza": "مستخلص مسودة",
+  "Quota nuova, non ancora emessa": "مبلغ جديد لم يصدر بعد",
+  "Nessuna bozza aperta": "لا توجد مسودة مفتوحة",
+  "I SAL non portano i costi: li trovi in Margini e costi": "المستخلصات لا تحمل التكاليف: تجدها في الهوامش والتكاليف",
+  "Nell'unico SAL emesso": "في المستخلص الوحيد الصادر",
+  "Nei {n} SAL emessi": "في {n} مستخلصات صادرة",
   "Costi e incassi": "التكاليف والتحصيلات",
   "Costi contabilizzati": "التكاليف المرحلة",
   "Ricavi contabilizzati": "الإيرادات المرحلة",
