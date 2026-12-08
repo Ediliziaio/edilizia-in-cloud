@@ -5,7 +5,7 @@ import {nativeEdges} from './native-edges.mjs';
 import {createNativeParseHandler} from './native-parse.mjs';
 const port=8086,origin=`http://127.0.0.1:${port}`,runtime=loadNativeRuntime();assertNativeIsolation(runtime);
 const embed=value=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('>','\\u003e');
-const edges=await nativeEdges(runtime,origin,['process-automation','whatsapp-send','create-customer']);
+const edges=await nativeEdges(runtime,origin,['process-automation','whatsapp-send','create-customer','mappa-operativa']);
 const parse=createNativeParseHandler({origin:origin+'/__os360',anonKey:nativeToken(runtime,'anon'),serviceKey:nativeToken(runtime,'service_role')});
 const backend=nativeBridge(runtime,origin,{edge:(name,req)=>name==='parse-rapportino-ai'?parse(req):edges(name,req)});
 const isolation={name:'os360-isolated-native-backend',enforce:'pre',

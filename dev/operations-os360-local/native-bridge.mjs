@@ -13,7 +13,7 @@ export function nativeBridge(runtime,origin,{edge}={}){
    if(path==='/local/actors'&&req.method==='GET')return json(runtime.actors.map(({key,id,label,company_id,route})=>({key,id,label,company_id,route})));
    if(path==='/local/session'&&req.method==='POST'){const input=JSON.parse(body?.toString()??'{}');return json(await nativeSession(runtime,input.actor));}
    if(path.startsWith('/functions/v1/')){
-    const name=path.slice('/functions/v1/'.length);if(edge&&['process-automation','parse-rapportino-ai','whatsapp-send','create-customer'].includes(name)){const answer=await edge(name,new Request(origin+url.pathname,{method:req.method,headers:req.headers,body:!['GET','HEAD'].includes(req.method)?body:undefined}));res.statusCode=answer.status;answer.headers.forEach((v,k)=>{if(!['content-encoding','content-length','transfer-encoding'].includes(k))res.setHeader(k,v);});res.end(Buffer.from(await answer.arrayBuffer()));return;}
+    const name=path.slice('/functions/v1/'.length);if(edge&&['process-automation','parse-rapportino-ai','whatsapp-send','create-customer','mappa-operativa'].includes(name)){const answer=await edge(name,new Request(origin+url.pathname,{method:req.method,headers:req.headers,body:!['GET','HEAD'].includes(req.method)?body:undefined}));res.statusCode=answer.status;answer.headers.forEach((v,k)=>{if(!['content-encoding','content-length','transfer-encoding'].includes(k))res.setHeader(k,v);});res.end(Buffer.from(await answer.arrayBuffer()));return;}
     return json({message:'Servizio non collegato nel collaudo locale. Nessuna chiamata a provider esterni.'},501);
    }
    const match=/^\/(auth|rest|storage)\/v1(\/.*|$)/.exec(path);if(!match)return json({message:'Percorso locale non disponibile'},404);
