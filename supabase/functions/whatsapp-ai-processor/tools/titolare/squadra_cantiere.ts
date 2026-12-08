@@ -77,14 +77,21 @@ export async function squadraCantiere(ctx: ToolCtx, args: { query?: string; orde
     return errResult("forbidden", "Nell'app non hai il permesso di vedere commesse e operai, quindi non posso dirti chi lavora sul cantiere.");
   }
   const giorno = /^\d{4}-\d{2}-\d{2}$/.test(args.giorno ?? "") ? args.giorno! : oggi();
-  let orderId = args.order_id;
-  if (!orderId && args.query && args.query.trim().length >= 2) {
-    const r = await trovaCommessa(ctx, args.query);
+  // Il modello a volte passa il codice («ORD-2026-037») come order_id (prova dal vivo): si cerca come codice.
+  const idValido = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(args.order_id ?? "");
+  let orderId = idValido ? args.order_id : undefined;
+  const cerca = (args.query ?? "").trim() || (!idValido ? (args.order_id ?? "").trim() : "");
+  if (!orderId && cerca.length >= 2) {
+    const r = await trovaCommessa(ctx, cerca);
     if (r.risposta) return r.risposta;
     orderId = r.id;
   }
   if (!orderId) return errResult("no_id", "Dimmi il nome del cantiere o il codice della commessa.");
-  try { await requireSiteAccess(ctx, orderId); } catch { return errResult("forbidden", "Questo cantiere non rientra tra quelli che puoi vedere."); }
+  try { await requireSiteAccess(ctx, orderId); } catch (e) {
+    return /non assegnato/i.test(String((e as Error)?.message))
+      ? errResult("forbidden", "Questo cantiere non rientra tra quelli che puoi vedere.")
+      : errResult("not_found", "Cantiere non trovato.");
+  }
 
   const { data: o } = await ctx.supabase.from("orders")
     .select("id, order_code, description, client_name, status")

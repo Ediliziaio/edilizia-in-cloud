@@ -52,6 +52,12 @@ describe("chi lavora sul cantiere", () => {
     expect(r.data.commessa).toBe("ORD-2026-037");
   });
 
+  it("il codice passato al posto dell'id si cerca come codice (prova dal vivo)", async () => {
+    const r = await squadraCantiere(ctx, { order_id: "ORD-2026-037", giorno: "2026-12-09" }) as { ok: boolean; data: Record<string, unknown> };
+    expect(r.ok).toBe(true);
+    expect(r.data).toMatchObject({ commessa: "ORD-2026-037", giorno: "2026-12-09" });
+  });
+
   it("se non c'è nessuno lo dice, senza parlare di permessi", async () => {
     const r = await squadraCantiere(ctx, { query: "ORD-2026-037" });
     expect(JSON.stringify(r)).toContain("Non risulta nessuno assegnato");
@@ -68,7 +74,7 @@ describe("chi lavora sul cantiere", () => {
     db.tabelle.orders = [{ id: ORD, company_id: "altra", order_code: "ORD-2026-037", deleted_at: null }];
     db.rpcs.search_cantieri_by_trigram = () => [];
     const r = await squadraCantiere(ctx, { order_id: ORD });
-    expect(r).toMatchObject({ ok: false });
+    expect(r).toMatchObject({ ok: false, error: "not_found" });
   });
 });
 
