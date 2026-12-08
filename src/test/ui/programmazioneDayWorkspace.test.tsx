@@ -45,7 +45,7 @@ describe("Workspace giornata: cantieri e risorse senza duplicare il planner",()=
  it("mantiene risorse a sinistra e un solo punto di aggiunta anche con giornata vuota",()=>{
   mocks.local=[];mocks.registered=mocks.local;render(<Shell/>);
   expect(screen.getByRole("heading",{name:"Persone e mezzi"})).toBeVisible();
-  expect(screen.getByRole("heading",{name:"Interventi della giornata"})).toBeVisible();
+  expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
   expect(screen.getAllByRole("button",{name:"Aggiungi alla giornata",exact:true})).toHaveLength(1);
   expect(screen.getByRole("button",{name:"Aggiungi alla giornata",exact:true})).toBeEnabled();
   expect(screen.queryByRole("button",{name:"Nuovo intervento",exact:true})).toBeNull();
@@ -133,24 +133,20 @@ it("il riepilogo e gli strumenti sono progressivi ma gli avvisi restano visibili
  fireEvent.click(tools);expect(screen.getByRole("button",{name:"Riempi i buchi"})).toBeVisible();
  expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
 });
-it("aprire i dettagli secondari non apre la scheda intera né assegna una risorsa selezionata",()=>{
+it("la nota resta visibile sulla carta e «Dettagli» apre la scheda completa senza assegnare la risorsa scelta",()=>{
  mocks.local=[{...intervention(),note:"Nota operativa secondaria"}];mocks.registered=mocks.local;
  mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];render(<Shell/>);
- expect(screen.getAllByText("Nota operativa secondaria").some(node=>node.closest("details")===null)).toBe(true);
- fireEvent.keyDown(screen.getByRole("button",{name:/Luca Test/}),{key:"Enter"});
- fireEvent.click(screen.getByText("Dettagli intervento"));
- expect(screen.getAllByText("Nota operativa secondaria").some(node=>node.closest("details")===null)).toBe(true);
- expect(screen.queryByRole("dialog",{name:"Scheda intervento completa"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
- fireEvent.click(screen.getByRole("button",{name:"Apri intervento Cantiere locale"}));
- expect(screen.getByRole("dialog",{name:"Scheda intervento completa"})).toBeVisible();
+ expect(screen.getByDisplayValue("Nota operativa secondaria")).toBeVisible();
+ fireEvent.keyDown(screen.getAllByRole("button",{name:/Luca Test/}).at(-1)!,{key:"Enter"});
+ fireEvent.click(screen.getByRole("button",{name:"Dettagli Cantiere locale"}));
+ expect(screen.getByRole("dialog",{name:"Scheda intervento completa"})).toBeVisible();expect(mocks.change).not.toHaveBeenCalled();
 });
-it("i dettagli restano consultabili in sola lettura e i controlli avanzati non modificano il piano",()=>{
+it("in sola lettura i dettagli restano consultabili e gli strumenti non modificano il piano",()=>{
  mocks.readonly=true;mocks.local=[{...intervention(),note:"Nota consultabile"}];mocks.registered=mocks.local;render(<Shell/>);
- fireEvent.click(screen.getByText("Dettagli intervento"));expect(screen.getAllByText("Nota consultabile").some(node=>node.closest("details")===null)).toBe(true);
- expect(screen.getByRole("button",{name:"Abilitazioni che servono"})).toBeDisabled();
+ expect(screen.getByDisplayValue("Nota consultabile")).toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"Dettagli Cantiere locale"}));expect(screen.getByRole("dialog",{name:"Scheda intervento completa"})).toBeVisible();
  fireEvent.click(screen.getByText("Strumenti"));expect(screen.getByRole("button",{name:"Riempi i buchi"})).toBeDisabled();
  expect(screen.getByRole("button",{name:"Annulla (Ctrl+Z)"})).toBeDisabled();
- fireEvent.click(screen.getByRole("button",{name:"Abilitazioni che servono"}));
  expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
 });
 
@@ -377,7 +373,7 @@ describe("Pianifica: giorni a sinistra, lavagna dei cantieri, risorse a destra",
   expect(within(giorni).getByRole("button",{current:"date"})).toHaveAccessibleName(/Venerdì 4 dicembre: 1 cantiere/);
   const lavagna=screen.getByRole("region",{name:"Lavagna del giorno"});
   expect(within(lavagna).getByRole("article",{name:"Cantiere locale"})).toBeVisible();
-  expect(within(lavagna).getAllByRole("button",{name:/Aggiungi cantiere o lavoro/}).length).toBeGreaterThanOrEqual(2);
+  expect(within(lavagna).getByRole("button",{name:"Aggiungi alla giornata",exact:true})).toBeVisible();expect(within(lavagna).getByRole("button",{name:/^Aggiungi cantiere o lavoro/})).toBeVisible();
   expect(screen.getByRole("heading",{name:"Persone e mezzi"})).toBeInTheDocument();
  });
  it("un giorno mai preparato si legge «da preparare» con i cantieri proposti, non vuoto",()=>{

@@ -102,7 +102,7 @@ describe('Navigazione reale del contenitore Programmazione',()=>{
 it('mantiene tre viste principali e la stessa testata negli incarichi continuativi', async()=>{
  app(); await screen.findByRole('region',{name:'Tutti i cantieri montato'});
  expect(screen.getByRole('heading',{level:1,name:'Programmazione'})).toBeVisible();
- expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['Pianifica','Elenco','Mappa']);
+ expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(['Pianifica','Mappa']);
  expect(screen.getByRole('button',{name:'Cantieri e incarichi'})).toHaveAttribute('aria-pressed','true');
  expect(screen.getByText('Giorno da preparare:')).toBeVisible();
  expect(screen.queryByText('È sera e domani non è ancora preparato.')).toBeNull();
@@ -115,7 +115,7 @@ it('mantiene tre viste principali e la stessa testata negli incarichi continuati
 });
 it('la tastiera passa tra le viste principali senza modificare il giorno', async()=>{
  app('2026-12-02','cantieri');
- const first=screen.getByRole('tab',{name:'Elenco'});first.focus();
+ const first=screen.getByRole('tab',{name:'Pianifica'});first.focus();
  fireEvent.keyDown(first,{key:'End'});
  await waitFor(()=>expect(screen.getByRole('tab',{name:'Mappa'})).toHaveAttribute('aria-selected','true'));
  expect(screen.getByRole('tab',{name:'Mappa'})).toHaveFocus();

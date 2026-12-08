@@ -16,26 +16,23 @@ import {
   type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, Copy, Crown, FileText, HardHat, LayoutGrid, Map as MapIcon, MapPin, MoreHorizontal, Plus,
-  ShieldAlert, UserRound, Undo2, Redo2, Wand2, Printer, MessageCircle, Package, ShoppingCart, ArrowRight, Eye, CalendarClock,
+  AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Copy, FileText, HardHat, LayoutGrid, Map as MapIcon, MapPin, MoreHorizontal, Plus,
+  ShieldAlert, UserRound, Undo2, Redo2, Wand2, Printer, MessageCircle, Package, ShoppingCart, ArrowRight, CalendarClock,
   Building2, Award, Phone, ClipboardList, KanbanSquare,
-  RotateCcw, Ruler, Search, Send, Trash2, Truck, Users, Wrench, X,
+  RotateCcw, Ruler, Search, Send, Truck, Users, Wrench, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent,
-  DropdownMenuSubTrigger, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
-import { RiepilogoCommessa, RiepilogoFase } from "@/components/programmazione/RiepiloghiProgrammazione";
 import {
   chiaveMeteo, conflittoDiVersione, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useFasiAssistenze, useMeteoPunti, usePuntiCommesse, type FaseGiorno, type GiornataServer, type StatoSalvataggio,
 } from "@/hooks/useProgrammazioneGiornata";
-import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import VistaPersone from "@/components/programmazione/VistaPersone";
 import { NuovaCommessaVeloce } from "@/components/programmazione/NuovaCommessaVeloce";
@@ -51,14 +48,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import PreparaIntervento, { type ScelteIntervento } from "@/components/programmazione/PreparaIntervento";
 import { FoglioStampa, MessaggiSenzaApp, PortaADomani, RiepilogoGiornata, RiempiBuchi } from "@/components/programmazione/DialoghiProgrammazione";
-import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
-import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
+import { TONO_SERA } from "@/components/programmazione/aspetto";
 import { ID_GRIGLIA, orarioDopoTrascinamento } from "@/lib/programmazione/calendarioGiorno";
 import {
-  aggiorna, aggiungiMinuti, aggiungiSquadra, aggiungiUsciteMancanti, fasiVisibiliPerIntervento, leggiOrario, avvisi as calcolaAvvisi, conteggi, copiaGiornata, documentiScaduti, esitoSera,
+  aggiorna, aggiungiSquadra, aggiungiUsciteMancanti, fasiVisibiliPerIntervento, avvisi as calcolaAvvisi, conteggi, copiaGiornata, documentiScaduti, esitoSera,
   giorniLavorativiDopo, ripetiSuGiorni, proponiRiempimento, capoMancante, spostaGruppo, unisciIntervento, ABILITAZIONI, type EsternoGiorno, type MerceGiorno,
   type Suggerimento, type EsitoSera, type Giornata, type Punto, interventoDaCommessa, nuovoId, sposta,
-  commissioniAgganciate, giornoDelCantiere, type TipoIntervento, spostaGiorno, testoGiornoCantiere, togliIntervento, type Avviso, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
+  commissioniAgganciate, type TipoIntervento, spostaGiorno, togliIntervento, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
 const VistaMappa = lazy(() => import("@/components/programmazione/VistaMappa"));
@@ -74,7 +70,7 @@ import { ProntezzaPanel } from "@/components/operations/ProntezzaOperativa";
 import { Avatar, Trascinabile, Zona, ZONA_ELENCO, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazione/VistaLavagna";
 
-type Vista = "lavagna" | "cantieri" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
+type Vista = "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
 function etichettaGiorno(giorno: string): string {
   const oggi = oggiRoma();
@@ -168,9 +164,9 @@ export default function ProgrammazioneGiornata() {
   const assenti = useMemo(() => new Set(persone.filter((p) => p.assenza).map((p) => p.id)), [persone]);
   const senzaDocumenti = useMemo(() => new Set(persone.filter((p) => documentiScaduti(p, giorno)).map((p) => p.id)), [persone, giorno]);
   const vistaRichiesta = parametri.get("vista_programmazione");
-  const vista: Vista = (["lavagna", "cantieri", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : "lavagna";
+  const vista: Vista = (["lavagna", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : "lavagna";
   const setVista = (nuova: Vista) => setParametri(prima => { const p = new URLSearchParams(prima); p.set("vista_programmazione", nuova); return p; });
-  const vistaDellaGiornata = ["lavagna", "cantieri", "giorno", "persone", "mappa"].includes(vista);
+  const vistaDellaGiornata = ["lavagna", "giorno", "persone", "mappa"].includes(vista);
   const ordiniProntezza = useMemo(() => [...new Map((giornata?.giorno === giorno ? giornata.interventi : [])
     .filter((i): i is Intervento & { orderId: string } => !!i.orderId)
     .map(i => [i.orderId, { id: i.orderId, label: i.codice || i.titolo || "Commessa" }])).values()], [giornata, giorno]);
@@ -220,8 +216,6 @@ export default function ProgrammazioneGiornata() {
   const [ambitoPicker, setAmbitoPicker] = useState(pickerScope);
   if (ambitoPicker !== pickerScope) { setAmbitoPicker(pickerScope); setNuovoAperto(false); setScelto(null); }
   const [salvaSquadra, setSalvaSquadra] = useState<Intervento | null>(null);
-  /** Quali interventi mostrare: tutti, solo quelli senza nessuno, solo quelli coperti. */
-  const [copertura, setCopertura] = useState<"tutti" | "scoperti" | "coperti">("tutti");
   /** Su telefono l'elenco di chi c'è è chiuso: prima si vedono gli interventi da coprire. */
   const [elencoAperto, setElencoAperto] = useState(false);
   const [appenaAggiunto, setAppenaAggiunto] = useState<string | null>(null);
@@ -255,10 +249,10 @@ export default function ProgrammazioneGiornata() {
 
   useEffect(() => {
     tasti.current = {
-      annulla: () => { if (modificabile && ["cantieri", "giorno"].includes(vista)) dati.annulla(); },
-      rifai: () => { if (modificabile && ["cantieri", "giorno"].includes(vista)) dati.rifai(); },
+      annulla: () => { if (modificabile && ["lavagna", "giorno"].includes(vista)) dati.annulla(); },
+      rifai: () => { if (modificabile && ["lavagna", "giorno"].includes(vista)) dati.rifai(); },
       giorno: (n: number) => setGiorno((g) => spostaGiorno(g, n)),
-      nuovo: () => { if (modificabile && ["cantieri", "giorno"].includes(vista)) setNuovoAperto(true); },
+      nuovo: () => { if (modificabile && ["lavagna", "giorno"].includes(vista)) setNuovoAperto(true); },
     };
   });
 
@@ -448,7 +442,9 @@ export default function ProgrammazioneGiornata() {
 
   const allegatiDi = useMemo(() => commissioniAgganciate(giornata?.interventi ?? []), [giornata]);
   const agganciate = new Set([...allegatiDi.values()].flat().map((c) => c.id).filter((id) => !staccati.has(id)));
-  const apri = (id: string) => { setVista("cantieri"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); };
+  const [dettaglioId, setDettaglioId] = useState<string | null>(null);
+  const apri = (id: string) => { setVista("lavagna"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); setDettaglioId(id); };
+  const meteoDi = (i: Intervento) => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; };
   const aggiungiCommessa = (c: Parameters<typeof interventoDaCommessa>[0], scelte?: ScelteIntervento) => {
     if (!modificabile) return;
     const nuovo = interventoDaCommessa(c, scelte);
@@ -545,51 +541,6 @@ export default function ProgrammazioneGiornata() {
     }
   };
 
-  /** Un riquadro della giornata. Fuori dal JSX perché si disegna in più gruppi. */
-  const scheda = (i: Intervento) => (
-      <SchedaIntervento
-        key={i.id}
-        modificabile={modificabile}
-        i={i}
-        allegati={allegatiDi.get(i.id)?.filter((c) => !staccati.has(c.id)) ?? []}
-        onStacca={(id) => { setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); }}
-        giorno={giorno}
-        appenaAggiunto={appenaAggiunto === i.id}
-        commessa={i.orderId ? commessaDi.get(i.orderId) : undefined}
-        meteo={(() => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; })()}
-        senzaDocumenti={senzaDocumenti}
-        esternoDi={esternoDi}
-        merce={i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : []}
-        visti={visti}
-        conAbilitazioni={dati.conAbilitazioni}
-        onFisso={(quanti) => void fissaFinoAFine(i, quanti)}
-        capoCommessa={i.orderId ? dati.capi.get(i.orderId) ?? null : null}
-        squadre={squadre}
-        onRendiCapo={i.orderId ? (hr) => void rendiCapocantiere(i.orderId!, hr) : undefined}
-        puoRendereCapo={!!dati.nelDatabase}
-        onSalvaSquadra={() => setSalvaSquadra(i)}
-        fineLavori={i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null}
-        personaDi={personaDi}
-        mezzoDi={mezzoDi}
-        squadraDellaPersona={squadraDellaPersona}
-        fasi={fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
-        avvisi={elencoAvvisi}
-        quanti={quanti}
-        assenti={assenti}
-        scelto={scelto}
-        onScegli={scegli}
-        attiva={!!scelto}
-        onTocca={() => toccaIntervento(i.id)}
-        onCambia={(patch) => cambia((g) => aggiorna(g, i.id, patch))}
-        onTogli={() => cambia((g) => togliIntervento(g, i.id))}
-        onDuplica={() => cambia((g) => {
-          const pos = g.interventi.findIndex((x) => x.id === i.id);
-          const copia: Intervento = { ...i, id: nuovoId(), persone: [], capoId: null, mezzi: [], inizio: null, fine: null };
-          return { ...g, interventi: [...g.interventi.slice(0, pos + 1), copia, ...g.interventi.slice(pos + 1)] };
-        })}
-        onTogliRisorsa={(r) => cambia((g) => sposta(g, r, i.id, null))}
-      />
-  );
 
   if (errore) {
     return (
@@ -607,7 +558,6 @@ export default function ProgrammazioneGiornata() {
   const visibili = (giornata?.interventi ?? []).filter((i) => !agganciate.has(i.id));
   const senzaNessuno = (i: Intervento) => i.persone.length === 0 && !(i.esterni?.length);
   const scoperti = visibili.filter(senzaNessuno);
-  const coperti = visibili.filter((i) => !senzaNessuno(i));
   const vuoti = elencoAvvisi.filter((a) => a.tipo === "vuoto").length;
 
   return (
@@ -618,7 +568,7 @@ export default function ProgrammazioneGiornata() {
           <div className="flex flex-wrap items-center gap-2 px-4 py-2">
             <h1 className="mr-4 text-lg font-semibold tracking-tight text-slate-950">Programmazione</h1>
             <div role="tablist" aria-label="Vista" className="flex flex-wrap items-center gap-1" onKeyDown={e => {
-              const viste = ["lavagna", "cantieri", "mappa"] as const;
+              const viste = ["lavagna", "mappa"] as const;
               const pulsanti = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
               const corrente = pulsanti.indexOf(document.activeElement as HTMLButtonElement);
               if (corrente < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
@@ -626,8 +576,8 @@ export default function ProgrammazioneGiornata() {
               const prossimo = e.key === "Home" ? 0 : e.key === "End" ? viste.length - 1 : (corrente + (e.key === "ArrowRight" ? 1 : -1) + viste.length) % viste.length;
               setVista(viste[prossimo]); pulsanti[prossimo]?.focus();
             }}>
-              {([["lavagna", "Pianifica", KanbanSquare], ["cantieri", "Elenco", LayoutGrid], ["mappa", "Mappa", MapIcon]] as const).map(([v, etichetta, Icona], indice) => (
-                <button key={v} type="button" role="tab" aria-selected={vista === v} tabIndex={vista === v || indice === 0 && !["lavagna", "cantieri", "mappa"].includes(vista) ? 0 : -1} onClick={() => setVista(v)}
+              {([["lavagna", "Pianifica", KanbanSquare], ["mappa", "Mappa", MapIcon]] as const).map(([v, etichetta, Icona], indice) => (
+                <button key={v} type="button" role="tab" aria-selected={vista === v} tabIndex={vista === v || indice === 0 && !["lavagna", "mappa"].includes(vista) ? 0 : -1} onClick={() => setVista(v)}
                   className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium", vista === v ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:bg-white hover:text-slate-800")}>
                   <Icona className="h-4 w-4" aria-hidden="true" />{etichetta}
                 </button>
@@ -723,7 +673,7 @@ export default function ProgrammazioneGiornata() {
             }))}>
               <Wand2 className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Riempi i buchi</span>
             </Button>
-            {vista !== "cantieri" && vista !== "lavagna" && <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} presenti={giornata?.interventi ?? []} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
+            {vista !== "lavagna" && <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} presenti={giornata?.interventi ?? []} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
               giorno={giorno} puoCreareCommessa={modificabile} modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessaCreata={aggiungiCommessaCreata} />}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -855,6 +805,10 @@ export default function ProgrammazioneGiornata() {
           </Suspense>
         )}
 
+        {vistaDellaGiornata && usciteMancanti.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          <span>{usciteMancanti.length} {usciteMancanti.length === 1 ? "assistenza o sopralluogo non ancora nella giornata" : "assistenze o sopralluoghi non ancora nella giornata"}. Le assegnazioni già preparate restano conservate.</span>
+          <Button size="sm" variant="outline" disabled={!modificabile} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>Aggiungi alla giornata</Button>
+        </div>}
         {vista === "lavagna" && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem] 2xl:grid-cols-[10.5rem_minmax(0,1fr)_20rem]">
             <div className="order-1 min-w-0 md:order-none md:col-span-2 lg:col-span-1">
@@ -865,7 +819,7 @@ export default function ProgrammazioneGiornata() {
               interventi={visibili}
               caricamento={caricamento || !giornata}
               modificabile={modificabile && !!giornata && !caricamento}
-              aggiungi={<NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} triggerLabel="Aggiungi cantiere o lavoro" modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} giorno={giorno} puoCreareCommessa={modificabile} onCommessaCreata={aggiungiCommessaCreata} presenti={giornata?.interventi ?? []} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto} />}
+              aggiungi={<NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} triggerLabel="Aggiungi alla giornata" modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} giorno={giorno} puoCreareCommessa={modificabile} onCommessaCreata={aggiungiCommessaCreata} presenti={giornata?.interventi ?? []} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto} />}
               onAggiungi={() => setNuovoAperto(true)}
               partenze={<>
                 <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => void copiaIeri()}><Copy className="h-3.5 w-3.5" aria-hidden="true" />Copia il giorno prima</Button>
@@ -879,6 +833,21 @@ export default function ProgrammazioneGiornata() {
               avvisiDi={(id) => elencoAvvisi.filter((a) => "interventoId" in a ? a.interventoId === id : a.interventi.includes(id))}
               fasiDi={(i) => fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
               merceDi={(i) => (i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : [])}
+              infoDi={(i) => ({
+                commessa: i.orderId ? commessaDi.get(i.orderId) : undefined,
+                meteo: meteoDi(i),
+                capoCommessa: i.orderId ? dati.capi.get(i.orderId) ?? null : null,
+                fineLavori: i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null,
+                allegati: allegatiDi.get(i.id)?.filter((c) => !staccati.has(c.id)) ?? [],
+                capoProposto: capoMancante(i, i.orderId ? dati.capi.get(i.orderId) ?? null : null, squadre),
+              })}
+              extraDi={(i) => ({
+                onFisso: (quanti) => void fissaFinoAFine(i, quanti),
+                onSalvaSquadra: () => setSalvaSquadra(i),
+                onRendiCapo: i.orderId ? (hr) => void rendiCapocantiere(i.orderId!, hr) : undefined,
+                puoRendereCapo: !!dati.nelDatabase,
+                onStacca: (id) => { setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); },
+              })}
               appenaAggiunto={appenaAggiunto}
               personaDi={personaDi}
               mezzoDi={mezzoDi}
@@ -898,7 +867,7 @@ export default function ProgrammazioneGiornata() {
                   setAppenaAggiunto(copia.id);
                   return { ...g, interventi: [...g.interventi.slice(0, pos + 1), copia, ...g.interventi.slice(pos + 1)] };
                 }),
-                onDettagli: (id) => { setVista("cantieri"); setAppenaAggiunto(id); },
+                onDettagli: (id) => setDettaglioId(id),
                 onTogliRisorsa: (id, r) => cambia((g) => sposta(g, r, id, null)),
               }}
             />
@@ -927,7 +896,7 @@ export default function ProgrammazioneGiornata() {
           </div>
         )}
 
-        {vista !== "lavagna" && <div className={cn("grid items-start gap-6 md:grid-cols-[17.5rem_minmax(0,1fr)]", vista !== "cantieri" && vista !== "giorno" && "hidden")}>
+        {vista === "giorno" && <div className="grid items-start gap-6 md:grid-cols-[17.5rem_minmax(0,1fr)]">
           {/* Su telefono prima gli interventi: l'elenco di chi c'è è lungo una
               schermata intera e li spingeva tutti sotto la piega. Si apre quando
               serve, e si richiude da solo appena si sceglie qualcuno. */}
@@ -955,50 +924,41 @@ export default function ProgrammazioneGiornata() {
           </div>
 
           <div className="min-w-0 space-y-2">
-            {vista === "cantieri" && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-1">
-              <h2 className={cn("text-sm font-semibold text-slate-900", giornata && !caricamento && "sr-only")}>Interventi della giornata</h2>
-              {giornata && !caricamento && <FiltriCopertura scoperti={scoperti.length} coperti={coperti.length} scelta={copertura} onScegli={setCopertura} />}
-              <div className="flex flex-wrap gap-2">
-                <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} triggerLabel="Aggiungi alla giornata" modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} giorno={giorno} puoCreareCommessa={modificabile} onCommessaCreata={aggiungiCommessaCreata} presenti={giornata?.interventi ?? []} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto} />
-              </div>
-              {!modificabile && <p className="w-full text-xs text-slate-500">Consultazione: le modifiche alla giornata richiedono il permesso di modifica delle commesse.</p>}
-            </div>}
-            {vista === "giorno" && giornata ? (
+            {giornata && !caricamento ? (
               <VistaGiorno companyId={companyId} puntoDi={puntoDi} giornata={giornata} personaDi={personaDi} attiva={!!scelto} onTocca={toccaIntervento} onApri={apri}
                 onNodoGriglia={(n) => { grigliaGiorno.current = n; }}
                 onCambia={(id, patch) => cambia((g) => aggiorna(g, id, patch))} />
-            ) : caricamento || !giornata ? (
-              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr))]">
-                {[0, 1, 2, 3].map((n) => <div key={n} className="h-44 animate-pulse rounded-xl border border-slate-200 bg-slate-50" />)}
-              </div>
-            ) : giornata.interventi.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <HardHat className="h-8 w-8 text-slate-300" aria-hidden="true" />
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">Nessun cantiere in calendario per questo giorno</p>
-                  <p className="text-xs text-slate-500">Aggiungi una commessa, una manutenzione o un sopralluogo e trascinaci le persone.</p>
-                </div>
-                <p className="text-sm text-slate-500">Usa «Scegli un cantiere» o «Nuovo intervento» qui sopra per iniziare.</p>
-              </div>
             ) : (
-              <Copertura scoperti={scoperti} coperti={coperti} scelta={copertura} scheda={scheda} />
+              <div className="h-96 animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
             )}
-            {usciteMancanti.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-              <span>{usciteMancanti.length} {usciteMancanti.length === 1 ? "assistenza o sopralluogo disponibile" : "assistenze o sopralluoghi disponibili"} nella giornata salvata. Le assegnazioni già preparate restano conservate.</span>
-              <Button size="sm" variant="outline" disabled={!permessi.canEditOrders || permessi.solaLettura} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>Aggiungi alla giornata</Button>
-            </div>}
-            <details className="border-t border-slate-200 pt-3 text-xs leading-relaxed text-slate-500">
-            <summary className="cursor-pointer rounded-md py-1 font-medium hover:text-slate-800">Come assegnare le risorse</summary>
-            {dati.daBozza && <p className="mt-2">La giornata salvata è indipendente: controlla gli orari e gli interventi cambiati o chiusi nella scheda di origine.</p>}
-            <p className="mt-2">
-              Trascina o tocca una persona e poi l'intervento. Dall'elenco si aggiunge (anche a più interventi), da un intervento all'altro si sposta, con ⌥/Alt si copia, sull'elenco si toglie.
-              {!dati.daBozza ? " Proposta dalle squadre, dal calendario delle commesse, dai sopralluoghi e dalle assistenze." : ""}
-            </p>
-            </details>
           </div>
         </div>}
       </div>
 
+      {(() => {
+        const i = dettaglioId ? giornata?.interventi.find((x) => x.id === dettaglioId) : undefined;
+        if (!i) return null;
+        return (
+          <DettaglioIntervento
+            aperto onChiudi={() => setDettaglioId(null)}
+            i={i} giorno={giorno} commessa={i.orderId ? commessaDi.get(i.orderId) : undefined}
+            fasi={fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
+            meteo={meteoDi(i)} personaDi={personaDi} mezzoDi={mezzoDi} esternoDi={esternoDi} squadraDellaPersona={squadraDellaPersona}
+            squadre={squadre} assenti={assenti} senzaDocumenti={senzaDocumenti} visti={visti} merce={i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : []}
+            avvisi={elencoAvvisi} capoCommessa={i.orderId ? dati.capi.get(i.orderId) ?? null : null} fineLavori={i.orderId ? commessaDi.get(i.orderId)?.al ?? null : null}
+            onCambia={(patch) => cambia((g) => aggiorna(g, i.id, patch))}
+            onTogliRisorsa={(r) => cambia((g) => sposta(g, r, i.id, null))}
+            onTogli={() => { setDettaglioId(null); cambia((g) => togliIntervento(g, i.id)); }}
+            onDuplica={() => cambia((g) => {
+              const pos = g.interventi.findIndex((x) => x.id === i.id);
+              const copia: Intervento = { ...i, id: nuovoId(), persone: [], capoId: null, mezzi: [], esterni: [], faseId: null, note: null, inizio: null, fine: null };
+              return { ...g, interventi: [...g.interventi.slice(0, pos + 1), copia, ...g.interventi.slice(pos + 1)] };
+            })}
+            onFisso={(quanti) => void fissaFinoAFine(i, quanti)}
+            onSalvaSquadra={() => setSalvaSquadra(i)}
+          />
+        );
+      })()}
       {salvaSquadra && (
         <SalvaComeSquadra intervento={salvaSquadra} personaDi={personaDi} squadraDellaPersona={squadraDellaPersona} onChiudi={() => setSalvaSquadra(null)} />
       )}
@@ -1323,448 +1283,6 @@ function Sezione({ titolo, icona, children }: { titolo: string; icona?: ReactNod
   );
 }
 
-// ── Scheda di un intervento ────────────────────────────────────────────────
-
-function SchedaIntervento({
-  modificabile, i, allegati, onStacca, giorno, appenaAggiunto, commessa, meteo, senzaDocumenti, esternoDi, merce, visti, conAbilitazioni, onFisso, fineLavori,
-  capoCommessa, squadre, onRendiCapo, puoRendereCapo, onSalvaSquadra, personaDi, mezzoDi, squadraDellaPersona, fasi, avvisi, quanti, assenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onTogliRisorsa,
-}: {
-  modificabile: boolean;
-  i: Intervento;
-  /** Carico/scarico in magazzino della stessa squadra, mostrati qui dentro. */
-  allegati: Intervento[];
-  onStacca: (id: string) => void;
-  giorno: string;
-  appenaAggiunto: boolean;
-  commessa: CommessaGiorno | undefined;
-  meteo: WeatherDay | undefined;
-  senzaDocumenti: Set<string>;
-  esternoDi: Map<string, EsternoGiorno>;
-  merce: MerceGiorno[];
-  visti: Record<string, string>;
-  conAbilitazioni: boolean;
-  onFisso: (quanti: number | "fine") => void;
-  fineLavori: string | null;
-  capoCommessa: string | null;
-  squadre: SquadraGiorno[];
-  onRendiCapo?: (hrProfiloId: string) => void;
-  puoRendereCapo: boolean;
-  onSalvaSquadra: () => void;
-  personaDi: Map<string, PersonaGiorno>;
-  mezzoDi: Map<string, MezzoGiorno>;
-  squadraDellaPersona: Map<string, SquadraGiorno>;
-  fasi: FaseGiorno[];
-  avvisi: Avviso[];
-  quanti: { persone: Map<string, number>; mezzi: Map<string, number> };
-  assenti: Set<string>;
-  scelto: Trascinato | null;
-  onScegli: (d: Trascinato) => void;
-  attiva: boolean;
-  onTocca: () => void;
-  onCambia: (patch: Partial<Intervento>) => void;
-  onTogli: () => void;
-  onDuplica: () => void;
-  onTogliRisorsa: (r: { tipo: "persona" | "mezzo"; id: string }) => void;
-}) {
-  const colore = coloreIntervento(i);
-  // La riga mostra subito risorse, note e lavorazioni; la scheda completa
-  // conserva telefono e strumenti avanzati, senza interrompere le assegnazioni.
-  const [dettaglio, setDettaglio] = useState(false);
-  const doppi = new Set(avvisi.filter((a) => a.tipo === "doppio_persona" && a.interventi.includes(i.id)).map((a) => (a as { personaId: string }).personaId));
-  const mezziDoppi = new Set(avvisi.filter((a) => a.tipo === "doppio_mezzo" && a.interventi.includes(i.id)).map((a) => (a as { mezzoId: string }).mezzoId));
-  // Le squadre presenti, coi loro componenti qui: l'etichetta si trascina per spostarle tutte.
-  const squadreQui = squadre
-    .map((sq) => ({ sq, qui: i.persone.filter((p) => squadraDellaPersona.get(p)?.id === sq.id) }))
-    .filter((x) => x.qui.length > 0);
-  const capoProposto = capoMancante(i, capoCommessa, squadre);
-  const capoDiverso = !!i.capoId && !!i.orderId && i.tipo === "commessa" && i.capoId !== capoCommessa;
-  const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
-  const oggi = aperte.filter((f) => f.attivaOggi);
-  // Le lavorazioni da mostrare: quelle in calendario oggi, altrimenti le prime aperte; la scelta sempre.
-  const inVista = (() => {
-    const base = (oggi.length ? oggi : aperte).slice(0, 3);
-    const scelta = fasi.find((f) => f.id === i.faseId);
-    return scelta && !base.includes(scelta) ? [scelta, ...base.slice(0, 2)] : base;
-  })();
-  const restano = aperte.length - inVista.filter((f) => f.stato !== "completata").length;
-  const g = commessa ? giornoDelCantiere(giorno, commessa.dal ?? null, commessa.al ?? null) : null;
-  const scegliFase = (faseId: string | null) => onCambia({ faseId });
-  const nodo = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (appenaAggiunto) nodo.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [appenaAggiunto]);
-  const etichettaTipo = i.tipo === "sopralluogo" ? "Sopralluogo" : i.tipo === "manutenzione" ? (i.codice ?? "Assistenza") : i.tipo === "commissione" ? "Commissione" : null;
-  // Ore della giornata (persone × durata) e costo, se si può vedere.
-  const ore = (() => {
-    if (!i.inizio || !i.fine || i.persone.length === 0) return null;
-    const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
-    return ((m(i.fine) - m(i.inizio)) / 60) * i.persone.length;
-  })();
-  const costo = ore != null && i.persone.every((p) => personaDi.get(p)?.costoOrario != null)
-    ? i.persone.reduce((t, p) => t + (personaDi.get(p)!.costoOrario! * (ore / i.persone.length)), 0)
-    : null;
-  const mancaAbilitazione = avvisi.filter((a) => a.tipo === "abilitazione" && a.interventoId === i.id).map((a) => (a as { manca: string }).manca);
-
-  return (
-    <Zona id={i.id} className="rounded-xl transition-shadow">
-      <article
-        ref={nodo}
-        onClick={() => (attiva ? onTocca() : setDettaglio(true))}
-        title={attiva ? undefined : "Apri la scheda intera"}
-        className={cn("relative h-full rounded-lg bg-white transition-colors",
-          attiva ? "cursor-copy bg-orange-50/40 hover:bg-orange-50" : "cursor-pointer hover:bg-slate-50/40",
-          appenaAggiunto && "ring-2 ring-orange-300")}
-      >
-        <span className="absolute inset-y-3 left-0 w-0.5 rounded-full" style={{ backgroundColor: colore }} aria-hidden="true" />
-        <div className="grid gap-3 py-2.5 pl-3 pr-1 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,1.1fr)] xl:gap-5">
-          <div className="min-w-0 space-y-2">
-          <header className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-medium text-slate-400">
-                {etichettaTipo && (
-                  <span className={cn("inline-flex items-center gap-0.5 rounded px-1 font-semibold", i.tipo === "sopralluogo" ? "bg-violet-50 text-violet-700" : i.tipo === "commissione" ? "bg-amber-50 text-amber-800" : "bg-sky-50 text-sky-700")}>
-                    {i.tipo === "sopralluogo" ? <Ruler className="h-2.5 w-2.5" aria-hidden="true" /> : i.tipo === "commissione" ? <ShoppingCart className="h-2.5 w-2.5" aria-hidden="true" /> : <Wrench className="h-2.5 w-2.5" aria-hidden="true" />}{etichettaTipo}
-                  </span>
-                )}
-                <span className="truncate">{i.tipo === "sopralluogo" || i.tipo === "commissione" ? i.codice : i.tipo === "manutenzione" ? null : i.codice}</span>
-                {squadreQui.map(({ sq, qui }) => (
-                  <Trascinabile disabled={!modificabile} key={sq.id} dato={{ kind: "gruppo", id: sq.id, da: i.id, persone: qui }}
-                    scelto={scelto?.kind === "gruppo" && scelto.id === sq.id && scelto.da === i.id}
-                    onScegli={() => onScegli({ kind: "gruppo", id: sq.id, da: i.id, persone: qui })}
-                    className="inline-flex min-w-0 max-w-full items-center gap-1 rounded px-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:ring-slate-400">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: sq.colore || "#94A3B8" }} aria-hidden="true" />
-                    <span className="truncate" title={`${sq.nome}: trascina per spostare tutta la squadra`}>{sq.nome}</span>
-                  </Trascinabile>
-                ))}
-              </div>
-              {/* Il titolo apriva un suo riepilogo: ora tutto il riquadro apre la
-                  scheda intera, e due pannelli diversi sullo stesso clic confondevano. */}
-              <h3 className="mt-1 text-base font-semibold leading-snug text-slate-900"><button type="button" className="break-words text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400" onClick={(event) => { event.stopPropagation(); setDettaglio(true); }} aria-label={`Apri intervento ${i.titolo}`}>{i.titolo}</button></h3>
-              {i.indirizzo ? (
-                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.indirizzo)}`} target="_blank" rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 truncate text-sm text-slate-500 hover:text-slate-800">
-                  <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate">{i.indirizzo}</span>
-                </a>
-              ) : (
-                <p className="flex items-center gap-1 text-sm italic text-slate-400"><MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />Indirizzo da completare</p>
-              )}
-              {g && g.ritardo > 0 && <p className="mt-1 text-xs font-medium text-rose-700">{testoGiornoCantiere(g)}</p>}
-              {merce.length > 0 && (
-                <p className="flex items-start gap-1 text-xs font-medium text-amber-800" title={merce.map((m) => `${m.numero}${m.fornitore ? ` · ${m.fornitore}` : ""}${m.magazzino ? ` → ${m.magazzino}` : " → in cantiere"}`).join("\n")}>
-                  <Package className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
-                  Merce in arrivo: {merce.map((m) => `${m.fornitore ?? m.numero}${m.magazzino ? " (in magazzino)" : ""}`).join(", ")}
-                </p>
-              )}
-              {i.tipo === "commessa" && capoCommessa && (capoDiverso || !i.capoId || !i.persone.includes(capoCommessa) || !personaDi.has(capoCommessa)) && (
-                <p className="flex items-center gap-1 text-xs text-slate-400">
-                  <HardHat className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  Capocantiere: {personaDi.get(capoCommessa) ? `${personaDi.get(capoCommessa)!.nome} ${personaDi.get(capoCommessa)!.cognome}` : "—"}
-                  {capoDiverso && <span className="text-orange-600">· oggi capo {personaDi.get(i.capoId!)?.nome ?? ""}</span>}
-                </p>
-              )}
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                <button disabled={!modificabile} type="button" aria-label="Azioni intervento" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><MoreHorizontal className="h-4 w-4" /></button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                <DropdownMenuItem onSelect={onDuplica}><Plus className="mr-2 h-4 w-4" /> Un altro intervento qui</DropdownMenuItem>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei giorni dopo</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenuItem onSelect={() => onFisso(1)}>Anche domani</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onFisso(5)}>Per una settimana (5 giorni)</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onFisso(10)}>Per due settimane</DropdownMenuItem>
-                    {fineLavori && fineLavori > giorno && (
-                      <DropdownMenuItem onSelect={() => onFisso("fine")}>
-                        Fino a fine lavori ({fineLavori.slice(8, 10)}/{fineLavori.slice(5, 7)}{giorniLavorativiDopo(giorno, 40).filter((d) => d <= fineLavori).length >= 40 ? ", max 40 giorni" : ""})
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                {i.orderId && <DropdownMenuItem asChild><a href={`/azienda/ordini/${i.orderId}`} target="_blank" rel="noreferrer"><HardHat className="mr-2 h-4 w-4" /> Apri la commessa</a></DropdownMenuItem>}
-                {capoDiverso && onRendiCapo && (
-                  <DropdownMenuItem disabled={!puoRendereCapo} onSelect={() => onRendiCapo(i.capoId!)}>
-                    <Crown className="mr-2 h-4 w-4" />
-                    <span>Rendi {personaDi.get(i.capoId!)?.nome ?? ""} capocantiere della commessa{!puoRendereCapo && <span className="block text-xs text-slate-400">si attiva con la migrazione</span>}</span>
-                  </DropdownMenuItem>
-                )}
-                {i.persone.length >= 2 && (
-                  <DropdownMenuItem onSelect={onSalvaSquadra}><Users className="mr-2 h-4 w-4" /> Salva queste persone come squadra…</DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-rose-600" onSelect={onTogli}><Trash2 className="mr-2 h-4 w-4" /> Togli dalla giornata</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </header>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Orario disabled={!modificabile} inizio={i.inizio} fine={i.fine} momento={i.momento} onCambia={onCambia} />
-            <Servono disabled={!modificabile} messe={i.persone.length} servono={i.servono ?? null} onCambia={(n) => onCambia({ servono: n })} />
-            {meteo && (
-              <span title={`${weatherCodeToLabel(meteo.code)} · ${Math.round(meteo.minTemp)}–${Math.round(meteo.maxTemp)}°C · ${meteo.precip.toLocaleString("it-IT")} mm`}
-                className={cn("inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-sm tabular-nums", meteo.precip >= 5 ? "bg-sky-100 text-sky-800" : "text-slate-500")}>
-                <IconaMeteo codice={meteo.code} />{Math.round(meteo.maxTemp)}°
-                {meteo.precip >= 1 && <span>{Math.round(meteo.precip)} mm</span>}
-              </span>
-            )}
-          </div>
-
-
-          </div>
-          <div className="min-w-0 space-y-2">
-          <div>
-            <p className="mb-1 text-xs font-medium text-slate-500">Persone assegnate · {i.persone.length}</p>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-              {i.persone.map((id) => {
-                const p = personaDi.get(id);
-                if (!p) return null;
-                const capo = i.capoId === id;
-                const problema = assenti.has(id) ? "assente" : senzaDocumenti.has(id) ? "documenti" : doppi.has(id) ? "doppio" : null;
-                const esito = esitoSera(i, p.consuntivo);
-                const n = quanti.persone.get(id) ?? 0;
-                return (
-                  <Trascinabile disabled={!modificabile} key={id} dato={{ kind: "persona", id, da: i.id }}
-                    scelto={scelto?.kind === "persona" && scelto.id === id && scelto.da === i.id}
-                    onScegli={() => onScegli({ kind: "persona", id, da: i.id })}
-                    className={cn(
-                      "group flex min-h-10 min-w-0 basis-56 grow items-center gap-1.5 rounded-md py-0.5 text-sm font-medium",
-                      problema === "assente" || problema === "documenti" ? "bg-rose-50 text-rose-800" : problema === "doppio" ? "bg-amber-50 text-amber-800" : "text-slate-700 hover:bg-slate-50",
-                    )}>
-                    <span className="relative rounded-full" style={squadraDellaPersona.get(id)?.colore ? { boxShadow: `0 0 0 1.5px ${squadraDellaPersona.get(id)!.colore}` } : undefined}
-                      title={squadraDellaPersona.get(id)?.nome}>
-                      <Avatar p={p} piccolo />
-                      {esito && <span className={cn("absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-white", TONO_SERA[esito].classe)} title={TONO_SERA[esito].testo} aria-label={TONO_SERA[esito].testo} />}
-                    </span>
-                    {problema === "documenti" && <ShieldAlert className="h-3 w-3 text-rose-500" aria-label="Documenti scaduti" />}
-                    {p.consuntivo?.rapportino && <FileText className="h-3 w-3 text-emerald-600" aria-label="Rapportino arrivato" />}
-                    {visti[id] && !p.consuntivo && <Eye className="h-3 w-3 text-sky-600" aria-label="Ha visto il programma" />}
-                    <span className="min-w-0 flex-1 break-words">{p.nome} {p.cognome}</span>
-                    {capo && <span className="text-xs font-normal text-slate-500">Capo</span>}
-                    {n > 1 && !problema && <span className="text-[9px] text-sky-600" title={`In ${n} interventi`}>×{n}</span>}
-                    <button disabled={!modificabile} type="button" aria-label={capo ? "Togli capocantiere" : "Fai capocantiere"} title={capo ? "Togli capocantiere" : "Fai capocantiere"}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => { e.stopPropagation(); onCambia({ capoId: capo ? null : id }); }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-white hover:text-orange-600 ">
-                      <Crown className="h-3 w-3" />
-                    </button>
-                    <button disabled={!modificabile} type="button" aria-label="Togli" title="Togli"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => { e.stopPropagation(); onTogliRisorsa({ tipo: "persona", id }); }}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-white hover:text-rose-600 ">
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Trascinabile>
-                );
-              })}
-              {i.persone.length === 0 && !(i.esterni?.length) && (
-                <span className="w-full rounded-md border border-dashed border-amber-300 bg-amber-50/50 px-2 py-0.5 text-center text-xs text-amber-700">
-                  Trascina qui persone, una squadra o un mezzo
-                </span>
-              )}
-            </div>
-          </div>
-
-          {attiva && modificabile && <Button type="button" className="w-full min-h-10 bg-orange-500 hover:bg-orange-600" onClick={event => { event.stopPropagation(); onTocca(); }}>Assegna qui la risorsa selezionata</Button>}
-          {(i.esterni ?? []).length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {(i.esterni ?? []).map((id) => {
-                const e = esternoDi.get(id);
-                if (!e) return null;
-                return (
-                  <Trascinabile disabled={!modificabile} key={id} dato={{ kind: "esterno", id, da: i.id }} scelto={scelto?.kind === "esterno" && scelto.id === id && scelto.da === i.id}
-                    onScegli={() => onScegli({ kind: "esterno", id, da: i.id })}
-                    className="group inline-flex min-w-0 max-w-full items-center gap-1 rounded-md bg-violet-50 px-1.5 py-0.5 text-sm text-violet-800 ring-1 ring-violet-200">
-                    <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 break-words">{e.nome}</span>
-                    <button disabled={!modificabile} type="button" aria-label="Togli subappaltatore" onPointerDown={(ev) => ev.stopPropagation()}
-                      onClick={(ev) => { ev.stopPropagation(); onCambia({ esterni: (i.esterni ?? []).filter((x) => x !== id) }); }}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:text-rose-600 "><X className="h-3 w-3" /></button>
-                  </Trascinabile>
-                );
-              })}
-            </div>
-          )}
-
-          {i.mezzi.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1 border-t border-slate-100 pt-1">
-            {i.mezzi.map((id) => {
-              const m = mezzoDi.get(id);
-              if (!m) return null;
-              return (
-                <Trascinabile disabled={!modificabile} key={id} dato={{ kind: "mezzo", id, da: i.id }}
-                  scelto={scelto?.kind === "mezzo" && scelto.id === id && scelto.da === i.id}
-                  onScegli={() => onScegli({ kind: "mezzo", id, da: i.id })}
-                  className={cn("group inline-flex min-h-8 min-w-0 max-w-full items-center gap-1.5 py-0.5 text-sm", mezziDoppi.has(id) ? "bg-amber-100 text-amber-900" : "text-slate-700")}>
-                  <Truck className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 break-words">{m.nome}</span>
-                  <button disabled={!modificabile} type="button" aria-label="Togli mezzo" onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => { e.stopPropagation(); onTogliRisorsa({ tipo: "mezzo", id }); }}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:text-rose-600 "><X className="h-3 w-3" /></button>
-                </Trascinabile>
-              );
-            })}
-          </div>
-          )}
-
-          {allegati.length > 0 && (
-            <ul className="space-y-0.5 border-t border-slate-100 pt-1.5">
-              {allegati.map((c) => (
-                <li key={c.id}>
-                  <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onStacca(c.id); }}
-                    title="Apri come scheda per modificarla"
-                    className="flex w-full min-w-0 items-center gap-1.5 rounded-md bg-amber-50/70 px-1.5 py-1 text-left text-sm text-slate-700 ring-1 ring-amber-100 hover:bg-amber-50">
-                    <ShoppingCart className="h-3 w-3 shrink-0 text-amber-700" aria-hidden="true" />
-                    <span className="shrink-0 font-semibold text-amber-800">{c.momento === "prima" ? "Prima:" : "Dopo:"}</span>
-                    <span className="min-w-0 flex-1 truncate">{c.titolo}{c.indirizzo ? ` · ${c.indirizzo.split(",").at(-1)?.trim()}` : ""}</span>
-                    {c.mezzi.length > 0 && <Truck className="h-3 w-3 shrink-0 text-slate-400" aria-label="Con mezzo" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {capoProposto && modificabile && (
-            <p className="flex items-center gap-1.5 text-xs text-amber-700">
-              <Crown className="h-3 w-3 shrink-0" aria-hidden="true" /> Nessun capocantiere
-              <button type="button" onClick={(e) => { e.stopPropagation(); onCambia({ capoId: capoProposto }); }}
-                className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900 hover:bg-amber-200">
-                Metti {personaDi.get(capoProposto)?.nome ?? "lui"}
-              </button>
-            </p>
-          )}
-          {(() => {
-            const manca = avvisi.find((a) => a.tipo === "mancano" && a.interventoId === i.id) as { mancano: number } | undefined;
-            return manca ? <p className="text-xs font-medium text-amber-700">{manca.mancano === 1 ? "Manca 1 persona" : `Mancano ${manca.mancano} persone`}</p> : null;
-          })()}
-          {(doppi.size > 0 || mancaAbilitazione.length > 0 || i.persone.some((p) => assenti.has(p) || senzaDocumenti.has(p))) && (
-            <p className="flex items-start gap-1 text-xs leading-snug text-rose-700">
-              <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
-              {[
-                ...i.persone.filter((p) => assenti.has(p)).map((p) => `${personaDi.get(p)?.nome ?? "?"} è ${personaDi.get(p)?.assenza?.toLowerCase() ?? "assente"}`),
-                ...i.persone.filter((p) => senzaDocumenti.has(p) && !assenti.has(p)).map((p) => `${personaDi.get(p)?.nome ?? "?"} ha documenti scaduti`),
-                ...mancaAbilitazione.map((k) => `nessuno ha l'abilitazione «${ABILITAZIONI.find((a) => a.chiave === k)?.nome ?? k}»`),
-                // «Alla stessa ora» solo se un'ora c'è: senza orario l'intervento vale
-                // tutta la giornata e l'avviso affermava un'ora inesistente.
-                ...[...doppi].map((p) => `${personaDi.get(p)?.nome ?? "?"} è anche in un altro intervento${i.inizio ? " alla stessa ora" : ""}`),
-              ].join(" · ")}
-            </p>
-          )}
-
-          </div>
-          <div className="min-w-0 space-y-2">
-          {i.note && <p className="whitespace-pre-wrap break-words text-sm leading-snug text-slate-700"><span className="font-medium text-slate-500">Note</span><span aria-hidden="true"> · </span>{i.note}</p>}
-          {aperte.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="w-full text-xs font-medium text-slate-500">Cose da fare · lavorazioni</span>
-              {inVista.map((f) => {
-                const scelta = i.faseId === f.id;
-                return (
-                  <RiepilogoFase key={f.id} fase={f} giorno={giorno} scelta={scelta} onScegli={scegliFase} servizio={i.tipo === "manutenzione"}>
-                    <button type="button"
-                      className={cn("inline-flex max-w-full items-center gap-2 rounded-md px-1.5 py-1 text-sm",
-                        scelta ? "bg-orange-500 font-medium text-white" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300")}>
-                      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", scelta ? "bg-white" : f.attivaOggi ? "bg-orange-500" : "bg-slate-300")} aria-hidden="true" />
-                      <span className="min-w-0 whitespace-normal break-words text-left">{f.nome}</span>
-                      <span className={cn("shrink-0 tabular-nums", scelta ? "text-white/80" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
-                    </button>
-                  </RiepilogoFase>
-                );
-              })}
-              {restano > 0 && i.orderId && i.tipo !== "manutenzione" && (
-                <RiepilogoCommessa orderId={i.orderId} giorno={giorno} fasi={fasi} faseScelta={i.faseId} onScegliFase={scegliFase}>
-                  <button type="button" className="rounded-md px-1.5 py-0.5 text-sm text-slate-500 hover:bg-slate-100">+{restano} lavorazioni</button>
-                </RiepilogoCommessa>
-              )}
-            </div>
-          )}
-
-          <details onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()} className="border-t border-slate-100 pt-1.5 text-sm text-slate-600">
-            <summary className="cursor-pointer rounded-md py-0.5 font-medium hover:text-slate-900">Dettagli intervento</summary>
-            <div className="mt-2 space-y-2">
-              {g && <p className="text-xs">{testoGiornoCantiere(g)}</p>}
-              {commessa?.avanzamento != null && <p className="text-xs">Avanzamento commessa: {Math.round(commessa.avanzamento)}%</p>}
-              <div className="flex flex-wrap items-center gap-3">
-                <Abilitazioni disabled={!modificabile} scelte={i.richiede ?? []} mancano={mancaAbilitazione} attive={conAbilitazioni} onCambia={(richiede) => onCambia({ richiede })} />
-                {ore != null && <span className="text-xs tabular-nums" title={costo != null ? "Ore × costo orario di chi c'è" : "Ore della squadra (persone × durata)"}>{Math.round(ore * 10) / 10} h{costo != null ? ` · ${Math.round(costo).toLocaleString("it-IT")} €` : ""}</span>}
-              </div>
-            </div>
-          </details>
-          </div>
-        </div>
-      </article>
-      {dettaglio && (
-        <DettaglioIntervento
-          aperto onChiudi={() => setDettaglio(false)}
-          i={i} giorno={giorno} commessa={commessa} fasi={fasi} meteo={meteo}
-          personaDi={personaDi} mezzoDi={mezzoDi} esternoDi={esternoDi} squadraDellaPersona={squadraDellaPersona}
-          squadre={squadre} assenti={assenti} senzaDocumenti={senzaDocumenti} visti={visti} merce={merce}
-          avvisi={avvisi} capoCommessa={capoCommessa} fineLavori={fineLavori}
-          onCambia={onCambia} onTogliRisorsa={onTogliRisorsa} onTogli={onTogli} onDuplica={onDuplica}
-          onFisso={onFisso} onSalvaSquadra={onSalvaSquadra}
-        />
-      )}
-    </Zona>
-  );
-}
-
-// ── Persone che servono: «2/3» si capisce al volo ──────────────────────────
-
-function Servono({ messe, servono, onCambia, disabled = false }: { messe: number; servono: number | null; onCambia: (n: number | null) => void; disabled?: boolean }) {
-  const [aperto, setAperto] = useState(false);
-  const tono = servono == null ? "text-slate-400 border border-dashed border-slate-200" : messe < servono ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200" : messe > servono ? "bg-sky-50 text-sky-800 ring-1 ring-sky-200" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200";
-  return (
-    <Popover open={aperto} onOpenChange={setAperto}>
-      <PopoverTrigger asChild onClick={(e) => e.stopPropagation()}>
-        <button disabled={disabled} type="button" title="Persone messe / persone che servono" className={cn("inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-sm tabular-nums", tono)}>
-          <Users className="h-3 w-3" aria-hidden="true" />{messe}/{servono ?? "–"}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-56 p-2" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1.5 text-[10px] font-semibold text-slate-500">Quante persone servono?</p>
-        <div className="grid grid-cols-5 gap-1">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12].map((n) => (
-            <button key={n} type="button" onClick={() => { onCambia(n); setAperto(false); }}
-              className={cn("rounded py-1 text-xs tabular-nums", servono === n ? "bg-orange-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-orange-50")}>{n}</button>
-          ))}
-        </div>
-        {servono != null && <button type="button" onClick={() => { onCambia(null); setAperto(false); }} className="mt-1.5 w-full rounded py-1 text-sm text-slate-500 hover:bg-slate-50">Non lo dico</button>}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-// ── Abilitazioni che servono (gru, PLE…) ────────────────────────────────────
-
-function Abilitazioni({ scelte, mancano, attive, onCambia, disabled = false }: { scelte: string[]; mancano: string[]; attive: boolean; onCambia: (v: string[]) => void; disabled?: boolean }) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild onClick={(e) => e.stopPropagation()}>
-        <button disabled={disabled} type="button" title="Abilitazioni che servono"
-          className={cn("inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-sm",
-            mancano.length ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200" : scelte.length ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200" : "text-slate-300 hover:text-slate-600")}>
-          <Award className="h-3 w-3" aria-hidden="true" />
-          {scelte.length ? scelte.map((k) => ABILITAZIONI.find((a) => a.chiave === k)?.nome.split(" ")[0] ?? k).join(", ") : null}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-2" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1.5 text-[10px] font-semibold text-slate-500">Cosa serve saper usare qui?</p>
-        <div className="space-y-0.5">
-          {ABILITAZIONI.map((a) => (
-            <label key={a.chiave} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-xs hover:bg-slate-50">
-              <input type="checkbox" className="accent-violet-600" checked={scelte.includes(a.chiave)}
-                onChange={(e) => onCambia(e.target.checked ? [...scelte, a.chiave] : scelte.filter((x) => x !== a.chiave))} />
-              {a.nome}
-            </label>
-          ))}
-        </div>
-        <p className="mt-1.5 text-[10px] text-slate-400">
-          {attive ? "Si controlla sui corsi di sicurezza validi del Personale." : "Il controllo sui corsi del Personale si attiva con la migrazione: intanto resta come promemoria."}
-        </p>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 // ── Ripeti la giornata nei prossimi giorni ─────────────────────────────────
 
 function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salva, assentiOggi, onFatto }: {
@@ -1834,82 +1352,6 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
   );
 }
 
-// ── Orario: un tocco sull'inizio, uno sulla durata, oppure «8:30-12» ───────
-
-const ORE_INIZIO = Array.from({ length: 23 }, (_, n) => aggiungiMinuti("06:30", n * 30));
-const DURATE: { etichetta: string; minuti: number | null }[] = [
-  { etichetta: "1 h", minuti: 60 }, { etichetta: "2 h", minuti: 120 }, { etichetta: "3 h", minuti: 180 },
-  { etichetta: "4 h", minuti: 240 }, { etichetta: "8 h", minuti: 480 }, { etichetta: "Senza fine", minuti: null },
-];
-
-function Orario({ inizio, fine, momento, onCambia, disabled = false }: { inizio: string | null; fine: string | null; momento?: "prima" | "dopo" | null; onCambia: (p: Partial<Intervento>) => void; disabled?: boolean }) {
-  const [aperto, setAperto] = useState(false);
-  const [testo, setTesto] = useState("");
-  const scritto = testo.trim() ? leggiOrario(testo) : null;
-  const conferma = () => {
-    if (!scritto) return;
-    onCambia({ inizio: scritto.inizio, fine: scritto.fine, momento: null });
-    setTesto("");
-    setAperto(false);
-  };
-  return (
-    <Popover open={aperto} onOpenChange={(v) => { setAperto(v); if (!v) setTesto(""); }}>
-      <PopoverTrigger asChild>
-        <button disabled={disabled} type="button" onClick={(e) => e.stopPropagation()}
-          className={cn("inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-sm tabular-nums",
-            inizio ? "bg-slate-900 font-semibold text-white" : momento ? "bg-amber-100 font-semibold text-amber-900" : "border border-dashed border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-700")}>
-          <Clock className="h-3 w-3" aria-hidden="true" />
-          {inizio ? `${inizio}${fine ? `–${fine}` : ""}` : momento === "prima" ? "Prima del cantiere" : momento === "dopo" ? "Dopo il cantiere" : "In giornata"}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 space-y-2 p-2.5" onClick={(e) => e.stopPropagation()}>
-        <Input autoFocus value={testo} onChange={(e) => setTesto(e.target.value)} onKeyDown={(e) => e.key === "Enter" && conferma()}
-          placeholder="Scrivi: 8, 8:30, 8-12" aria-label="Orario" className={cn("h-8 text-xs", testo.trim() && !scritto && "ring-1 ring-rose-300")} />
-        {testo.trim() && (
-          <p className={cn("text-sm", scritto ? "text-slate-600" : "text-rose-600")}>
-            {scritto ? <>Invio per <strong>{scritto.inizio}{scritto.fine ? `–${scritto.fine}` : ""}</strong></> : "Non capisco l'orario: prova «8:30» o «8-12»."}
-          </p>
-        )}
-        <div>
-          <p className="mb-1 text-[10px] font-semibold text-slate-500">Inizio</p>
-          <div className="grid grid-cols-6 gap-1">
-            {ORE_INIZIO.map((h) => (
-              <button key={h} type="button"
-                onClick={() => onCambia({ inizio: h, fine: fine && fine > h ? fine : null, momento: null })}
-                className={cn("rounded px-1 py-1 text-sm tabular-nums", inizio === h ? "bg-orange-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-orange-50")}>
-                {h}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="mb-1 text-[10px] font-semibold text-slate-500">Durata</p>
-          <div className="flex flex-wrap gap-1">
-            {DURATE.map((d) => (
-              <button key={d.etichetta} type="button" disabled={!inizio}
-                onClick={() => { if (!inizio) return; onCambia({ fine: d.minuti ? aggiungiMinuti(inizio, d.minuti) : null }); setAperto(false); }}
-                className="rounded bg-slate-50 px-2 py-1 text-sm text-slate-700 hover:bg-orange-50 disabled:opacity-40">
-                {d.etichetta}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="mb-1 text-[10px] font-semibold text-slate-500">Senza orario preciso</p>
-          <div className="grid grid-cols-3 gap-1">
-            {([["prima", "Prima del cantiere"], [null, "In giornata"], ["dopo", "Dopo il cantiere"]] as const).map(([m, etichetta]) => (
-              <button key={etichetta} type="button" onClick={() => { onCambia({ inizio: null, fine: null, momento: m }); setAperto(false); }}
-                className={cn("rounded px-1 py-1 text-sm leading-tight", !inizio && (momento ?? null) === m ? "bg-amber-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
-                {etichetta}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1 text-[10px] text-slate-400">«Dopo il cantiere»: per esempio passare in magazzino stasera. Non si scontra con la giornata in cantiere.</p>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 // ── Nuovo intervento ───────────────────────────────────────────────────────
 
@@ -2166,68 +1608,3 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
   );
 }
 
-
-// ── Scoperti e coperti: dove si deve ancora mettere qualcuno ───────────────
-
-function Copertura({ scoperti, coperti, scelta, scheda }: {
-  scoperti: Intervento[];
-  coperti: Intervento[];
-  scelta: "tutti" | "scoperti" | "coperti";
-  scheda: (i: Intervento) => ReactNode;
-}) {
-  const griglia = (lista: Intervento[]) => (
-    <div className="flex flex-col divide-y divide-slate-200">
-      {/* La chiave è già sulla scheda: niente contenitore in più, altrimenti
-          la griglia misura il div e non il riquadro. */}
-      {lista.map((i) => scheda(i))}
-    </div>
-  );
-  return (
-    <div className="space-y-3">
-      {scelta === "scoperti" && (scoperti.length ? griglia(scoperti) : <p className="px-1 text-xs text-slate-400">Tutti gli interventi hanno qualcuno.</p>)}
-      {scelta === "coperti" && (coperti.length ? griglia(coperti) : <p className="px-1 text-xs text-slate-400">Nessun intervento ha ancora qualcuno.</p>)}
-      {scelta === "tutti" && (
-        <>
-          {/* Prima quelli da coprire: è lì che si deve ancora decidere chi va dove. */}
-          {scoperti.length > 0 && (
-            <section className="space-y-1.5">
-              {coperti.length > 0 && (
-                <h3 className="flex items-center gap-1.5 px-1 text-[11px] font-semibold text-amber-700">
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" /> Senza nessuno ({scoperti.length})
-                </h3>
-              )}
-              {griglia(scoperti)}
-            </section>
-          )}
-          {coperti.length > 0 && (
-            <section className="space-y-1.5">
-              {scoperti.length > 0 && (
-                <h3 className="flex items-center gap-1.5 px-1 pt-1 text-[11px] font-semibold text-emerald-700">
-                  <Users className="h-3 w-3" aria-hidden="true" /> Con le persone ({coperti.length})
-                </h3>
-              )}
-              {griglia(coperti)}
-            </section>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-function FiltriCopertura({ scoperti, coperti, scelta, onScegli }: {
-  scoperti: number; coperti: number; scelta: "tutti" | "scoperti" | "coperti";
-  onScegli: (v: "tutti" | "scoperti" | "coperti") => void;
-}) {
-  const voci = [
-    { chiave: "tutti" as const, nome: "Tutti", n: scoperti + coperti },
-    { chiave: "scoperti" as const, nome: "Senza nessuno", n: scoperti },
-    { chiave: "coperti" as const, nome: "Con le persone", n: coperti },
-  ];
-  return <div role="tablist" aria-label="Quali interventi vedere" className="flex flex-wrap items-center gap-1">
-    {voci.map(v => <button key={v.chiave} type="button" role="tab" aria-selected={scelta === v.chiave} onClick={() => onScegli(v.chiave)}
-      className={cn("inline-flex min-h-10 items-center gap-2 border-b-2 px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", scelta === v.chiave ? "border-orange-500 text-slate-900" : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900")}>
-      {v.nome}<span className="tabular-nums text-slate-500">{v.n}</span>
-    </button>)}
-  </div>;
-}

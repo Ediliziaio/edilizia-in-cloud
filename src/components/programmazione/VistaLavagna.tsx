@@ -8,13 +8,16 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, MapPin, Package, Plus, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
+import { AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, MapPin, MoreHorizontal, Package, Plus, ShoppingCart, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
+import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
 import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
 import { Avatar, Trascinabile, Zona, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
-import { spostaGiorno, type Avviso, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
+import { giornoDelCantiere, giorniLavorativiDopo, spostaGiorno, testoGiornoCantiere, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
 
 const GIORNI_VISIBILI = 14;
 
@@ -125,8 +128,32 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
   );
 }
 
+/** Quello che la carta sa del cantiere oltre all'intervento: lo calcola la pagina. */
+export interface InfoCarta {
+  commessa?: CommessaGiorno;
+  meteo?: WeatherDay;
+  /** Capocantiere della commessa (hr_profili.id). */
+  capoCommessa: string | null;
+  fineLavori: string | null;
+  /** Commissioni «prima/dopo» della stessa squadra, mostrate dentro la carta. */
+  allegati: Intervento[];
+  /** Capo da proporre quando manca (squadra o capocantiere). */
+  capoProposto: string | null;
+}
+
+export interface AzioniCarta {
+  onFisso: (quanti: number | "fine") => void;
+  onSalvaSquadra: () => void;
+  onRendiCapo?: (hr: string) => void;
+  puoRendereCapo: boolean;
+  onStacca: (id: string) => void;
+}
+
 interface PropsCarta {
   i: Intervento;
+  giorno: string;
+  info: InfoCarta;
+  extra: AzioniCarta;
   modificabile: boolean;
   personaDi: Map<string, PersonaGiorno>;
   mezzoDi: Map<string, MezzoGiorno>;
@@ -152,7 +179,7 @@ interface PropsCarta {
 function testoAvviso(a: Avviso, personaDi: Map<string, PersonaGiorno>): string {
   const nome = (id: string) => personaDi.get(id)?.nome ?? "Una persona";
   switch (a.tipo) {
-    case "assente": return `${nome(a.personaId)} è assente`;
+    case "assente": return `${nome(a.personaId)} è ${personaDi.get(a.personaId)?.assenza?.toLowerCase() ?? "assente"}`;
     case "documenti": return `${nome(a.personaId)} ha documenti scaduti`;
     case "mancano": return `Mancano ${a.mancano} ${a.mancano === 1 ? "persona" : "persone"}`;
     case "abilitazione": return `Serve un'abilitazione: ${a.manca}`;
@@ -177,8 +204,10 @@ function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode
   );
 }
 
-function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
+function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
   const colore = coloreIntervento(i);
+  const giornoCantiere = info.commessa ? giornoDelCantiere(giorno, info.commessa.dal ?? null, info.commessa.al ?? null) : null;
+  const capoDiverso = !!i.capoId && !!i.orderId && i.tipo === "commessa" && i.capoId !== info.capoCommessa;
   const [nota, setNota] = useState(i.note ?? "");
   const [scriviNota, setScriviNota] = useState(false);
   useEffect(() => { setNota(i.note ?? ""); }, [i.note]);
@@ -213,14 +242,51 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
             {i.codice && <span className="font-mono normal-case tracking-normal text-slate-500">{i.codice}</span>}
             {tipo && <span className="rounded px-1.5 py-px text-white" style={{ backgroundColor: colore }}>{tipo}</span>}
           </div>
-          <h3 className="mt-0.5 break-words text-[15px] font-semibold leading-snug text-slate-900">{i.titolo}</h3>
+          <h3 className="mt-0.5 text-[15px] font-semibold leading-snug text-slate-900"><button type="button" onClick={onDettagli} aria-label={`Apri intervento ${i.titolo}`} className="break-words text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{i.titolo}</button></h3>
           {i.indirizzo && <p className="mt-0.5 flex items-start gap-1 text-xs text-slate-500"><MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{i.indirizzo}</span></p>}
+          {(giornoCantiere || info.commessa?.avanzamento != null) && (
+            <p className={cn("mt-0.5 text-[11px]", giornoCantiere && giornoCantiere.ritardo > 0 ? "font-medium text-rose-700" : "text-slate-400")}>
+              {[testoGiornoCantiere(giornoCantiere), info.commessa?.avanzamento != null ? `commessa al ${Math.round(info.commessa.avanzamento)}%` : null].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
         {seri.length > 0 && (
           <span title={seri.map((a) => testoAvviso(a, personaDi)).join("\n")} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />{seri.length}
             <span className="sr-only">da controllare: {seri.map((a) => testoAvviso(a, personaDi)).join("; ")}</span>
           </span>
+        )}
+        {modificabile && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label={`Azioni ${i.titolo}`} className="-mr-2 shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><MoreHorizontal className="h-4 w-4" /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onDuplica}><Plus className="mr-2 h-4 w-4" /> Un altro lavoro qui</DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger><CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei giorni dopo</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuItem onSelect={() => extra.onFisso(1)}>Anche domani</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => extra.onFisso(5)}>Per una settimana (5 giorni)</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => extra.onFisso(10)}>Per due settimane</DropdownMenuItem>
+                  {info.fineLavori && info.fineLavori > giorno && (
+                    <DropdownMenuItem onSelect={() => extra.onFisso("fine")}>
+                      Fino a fine lavori ({info.fineLavori.slice(8, 10)}/{info.fineLavori.slice(5, 7)}{giorniLavorativiDopo(giorno, 40).filter((d) => d <= info.fineLavori!).length >= 40 ? ", max 40 giorni" : ""})
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              {i.orderId && <DropdownMenuItem asChild><a href={`/azienda/ordini/${i.orderId}`} target="_blank" rel="noreferrer"><HardHat className="mr-2 h-4 w-4" /> Apri la commessa</a></DropdownMenuItem>}
+              {capoDiverso && extra.onRendiCapo && (
+                <DropdownMenuItem disabled={!extra.puoRendereCapo} onSelect={() => extra.onRendiCapo!(i.capoId!)}>
+                  <Crown className="mr-2 h-4 w-4" /> Rendi {personaDi.get(i.capoId!)?.nome ?? ""} capocantiere della commessa
+                </DropdownMenuItem>
+              )}
+              {i.persone.length >= 2 && <DropdownMenuItem onSelect={extra.onSalvaSquadra}><Users className="mr-2 h-4 w-4" /> Salva queste persone come squadra…</DropdownMenuItem>}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-rose-600" onSelect={onTogli}><Trash2 className="mr-2 h-4 w-4" /> Togli dalla giornata</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </header>
 
@@ -233,6 +299,12 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
         <span aria-hidden="true">–</span>
         <input type="time" aria-label={`Fine ${i.titolo}`} value={i.fine ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ fine: e.target.value || null })}
           className="w-[4.6rem] rounded border-0 bg-transparent p-0 text-xs tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden" />
+        {info.meteo && (
+          <span title={`${weatherCodeToLabel(info.meteo.code)} · ${Math.round(info.meteo.minTemp)}–${Math.round(info.meteo.maxTemp)}°C · ${info.meteo.precip.toLocaleString("it-IT")} mm`}
+            className={cn("inline-flex items-center gap-1 rounded px-1 tabular-nums", info.meteo.precip >= 5 ? "bg-sky-100 text-sky-800" : "text-slate-500")}>
+            <IconaMeteo codice={info.meteo.code} className="h-3.5 w-3.5" />{Math.round(info.meteo.maxTemp)}°{info.meteo.precip >= 1 ? ` · ${Math.round(info.meteo.precip)} mm` : ""}
+          </span>
+        )}
         {i.momento && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{i.momento === "prima" ? "Prima del cantiere" : "Dopo il cantiere"}</span>}
         {i.servono ? <span className={cn("ml-auto inline-flex items-center gap-1 font-medium", i.persone.length < i.servono ? "text-amber-700" : "text-emerald-700")}><Users className="h-3.5 w-3.5" aria-hidden="true" />{i.persone.length}/{i.servono}</span> : null}
       </div>
@@ -279,7 +351,13 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
                         <Chip modificabile={modificabile} titolo={nome} onTogli={() => onTogliRisorsa({ tipo: "persona", id })}>
                           <Avatar p={p} piccolo />
                           <span className={cn("truncate", assenti.has(id) && "text-rose-700 line-through", senzaDocumenti.has(id) && "text-rose-700")}>{p.nome} {p.cognome}</span>
-                          {i.capoId === id && <Crown className="h-3 w-3 shrink-0 text-amber-500" aria-label="Capo squadra" />}
+                          {modificabile ? (
+                            <button type="button" aria-label={i.capoId === id ? `Togli ${nome} da capo` : `Fai capo ${nome}`} title={i.capoId === id ? "Capo: tocca per toglierlo" : "Fai capo"}
+                              onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onCambia({ capoId: i.capoId === id ? null : id }); }}
+                              className={cn("rounded-full p-0.5", i.capoId === id ? "text-amber-500" : "text-slate-200 hover:text-amber-500")}>
+                              <Crown className="h-3 w-3" />
+                            </button>
+                          ) : i.capoId === id && <Crown className="h-3 w-3 shrink-0 text-amber-500" aria-label="Capo squadra" />}
                         </Chip>
                       </Trascinabile>
                     );
@@ -322,6 +400,37 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
           )}
         </div>
       </Zona>
+      {attiva && modificabile && (
+        <button type="button" onClick={onTocca} className="mx-3 mt-2 min-h-9 rounded-lg bg-orange-500 px-3 text-sm font-semibold text-white hover:bg-orange-600">Assegna qui la risorsa selezionata</button>
+      )}
+      {seri.length > 0 && (
+        <ul aria-label="Da controllare" className="mx-4 mt-2 space-y-0.5 text-xs text-rose-700">
+          {seri.map((a, n) => <li key={n} className="flex items-start gap-1"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span>{testoAvviso(a, personaDi)}</span></li>)}
+        </ul>
+      )}
+
+      {info.capoProposto && modificabile && (
+        <p className="mx-4 mt-2 flex items-center gap-1.5 text-xs text-amber-700">
+          <Crown className="h-3 w-3 shrink-0" aria-hidden="true" /> Nessun capo
+          <button type="button" onClick={() => onCambia({ capoId: info.capoProposto })} className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900 hover:bg-amber-200">
+            Metti {personaDi.get(info.capoProposto)?.nome ?? "lui"}
+          </button>
+        </p>
+      )}
+      {info.allegati.length > 0 && (
+        <ul aria-label="Giri della stessa squadra" className="mx-4 mt-2 space-y-1">
+          {info.allegati.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => extra.onStacca(c.id)} title="Apri come carta separata"
+                className="flex w-full min-w-0 items-center gap-1.5 rounded-lg bg-amber-50/70 px-2 py-1 text-left text-xs text-slate-700 ring-1 ring-amber-100 hover:bg-amber-50">
+                <ShoppingCart className="h-3 w-3 shrink-0 text-amber-700" aria-hidden="true" />
+                <span className="shrink-0 font-semibold text-amber-800">{c.momento === "prima" ? "Prima:" : "Dopo:"}</span>
+                <span className="min-w-0 flex-1 truncate">{c.titolo}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {aperte.length > 0 && (
         <div className="mt-3 px-4">
@@ -360,15 +469,12 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
       </div>
 
       <footer className="mt-auto flex items-center gap-1 border-t border-slate-100 px-2 py-1.5 pt-1.5">
-        <button type="button" onClick={onDettagli} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
+        <button type="button" onClick={onDettagli} aria-label={`Dettagli ${i.titolo}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
           <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Dettagli
         </button>
         {modificabile && <>
           <button type="button" onClick={onDuplica} title="Un altro lavoro sullo stesso cantiere" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
             <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Altro lavoro qui
-          </button>
-          <button type="button" onClick={onTogli} aria-label={`Togli ${i.titolo} dal giorno`} title="Togli dal giorno" className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600">
-            <Trash2 className="h-3.5 w-3.5" />
           </button>
         </>}
       </footer>
@@ -376,7 +482,7 @@ function CartaCantiere({ i, modificabile, personaDi, mezzoDi, esternoDi, fasi, a
   );
 }
 
-export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
+export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, infoDi, extraDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "giorno" | "info" | "extra" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
   giorno: string;
   interventi: Intervento[];
   caricamento: boolean;
@@ -386,6 +492,8 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
   avvisiDi: (id: string) => Avviso[];
   fasiDi: (i: Intervento) => FaseGiorno[];
   merceDi: (i: Intervento) => MerceGiorno[];
+  infoDi: (i: Intervento) => InfoCarta;
+  extraDi: (i: Intervento) => AzioniCarta;
   appenaAggiunto: string | null;
   riepilogo: ReactNode;
   /** Scorciatoie per un giorno vuoto (copia il giorno prima, riparti dalle squadre). */
@@ -400,6 +508,9 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
   };
 }) {
   const { azioni, ...carta } = resto;
+  const [soloScoperti, setSoloScoperti] = useState(false);
+  const scoperti = interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length));
+  const mostrati = soloScoperti ? scoperti : interventi;
   return (
     <section aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -407,7 +518,15 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
           <h2 className="text-xl font-semibold tracking-tight text-slate-950">{titoloGiorno(giorno)}</h2>
           <div className="mt-0.5 text-sm text-slate-500">{riepilogo}</div>
         </div>
-        {aggiungi}
+        <div className="flex flex-wrap items-center gap-2">
+          {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
+            <button type="button" aria-pressed={soloScoperti} onClick={() => setSoloScoperti((v) => !v)}
+              className={cn("min-h-9 rounded-lg px-3 text-sm font-medium ring-1", soloScoperti ? "bg-amber-500 text-white ring-amber-500" : "bg-amber-50 text-amber-800 ring-amber-200 hover:bg-amber-100")}>
+              {soloScoperti ? "Mostra tutti" : `Solo senza nessuno · ${scoperti.length}`}
+            </button>
+          )}
+          {aggiungi}
+        </div>
       </div>
       {caricamento ? (
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
@@ -415,8 +534,8 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
         </div>
       ) : (
         <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
-          {interventi.map((i) => (
-            <CartaCantiere key={i.id} i={i} modificabile={modificabile} fasi={fasiDi(i)} avvisi={avvisiDi(i.id)} merce={merceDi(i)} appenaAggiunto={appenaAggiunto === i.id} {...carta}
+          {mostrati.map((i) => (
+            <CartaCantiere key={i.id} i={i} giorno={giorno} info={infoDi(i)} extra={extraDi(i)} modificabile={modificabile} fasi={fasiDi(i)} avvisi={avvisiDi(i.id)} merce={merceDi(i)} appenaAggiunto={appenaAggiunto === i.id} {...carta}
               onTocca={() => azioni.onTocca(i.id)} onCambia={(patch) => azioni.onCambia(i.id, patch)} onTogli={() => azioni.onTogli(i.id)}
               onDuplica={() => azioni.onDuplica(i)} onDettagli={() => azioni.onDettagli(i.id)} onTogliRisorsa={(r) => azioni.onTogliRisorsa(i.id, r)} />
           ))}
