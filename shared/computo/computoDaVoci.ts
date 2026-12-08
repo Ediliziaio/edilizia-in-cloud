@@ -112,7 +112,7 @@ export function computoDaVoci(
     return {
       id: nuovoId(), capitolo: "Opere edili", categoria: "", sottocategoria: "", tariffa: "",
       descrizione: descrizione.slice(0, 3000), unita, quantita: italiano(q), prezzo: italiano(p),
-      sicurezza: false, detrazione: false, corpo, misure: [],
+      sicurezza: false, detrazione: false, corpo, misure: [] as never[],
     };
   });
   imponibile = arrotonda(imponibile);

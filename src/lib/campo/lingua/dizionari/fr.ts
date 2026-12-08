@@ -71948,5 +71948,6 @@ const dizionario: Dizionario = {
   "Solo capisquadra e capocantiere": "Seulement chefs d’équipe et chefs de chantier",
   "Gli altri operai chiedono al capo o all’ufficio.": "Les autres ouvriers demandent à leur chef ou au bureau.",
   "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Toute personne travaillant pour l’entreprise peut s’ajouter au chantier où elle a été.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;

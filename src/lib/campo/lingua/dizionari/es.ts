@@ -71948,5 +71948,6 @@ const dizionario: Dizionario = {
   "Solo capisquadra e capocantiere": "Solo capataces y jefes de obra",
   "Gli altri operai chiedono al capo o all’ufficio.": "Los demás operarios preguntan al jefe o a la oficina.",
   "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Cualquiera que trabaje para la empresa puede añadirse a la obra donde ha estado.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;

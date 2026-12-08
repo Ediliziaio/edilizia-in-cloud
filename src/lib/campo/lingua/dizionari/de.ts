@@ -71949,5 +71949,6 @@ const dizionario: Dizionario = {
   "Solo capisquadra e capocantiere": "Nur Vorarbeiter und Bauleiter",
   "Gli altri operai chiedono al capo o all’ufficio.": "Die anderen Arbeiter fragen den Vorgesetzten oder das Büro.",
   "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Alle, die für das Unternehmen arbeiten, können sich auf der Baustelle eintragen, auf der sie waren.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;

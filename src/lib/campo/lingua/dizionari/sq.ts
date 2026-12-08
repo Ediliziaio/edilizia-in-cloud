@@ -72255,6 +72255,7 @@ const dizionario: Dizionario = {
   "Dice o scrive in quale cantiere ha lavorato e, con un Sì, si aggiunge alla squadra per quel giorno. L’ufficio riceve l’avviso e può togliere l’assegnazione.": "Thotë ose shkruan në cilin kantier ka punuar dhe, me një Po, hyn në ekip për atë ditë. Zyra merr njoftimin dhe mund ta heqë caktimin.",
   "Chi può aggiungersi da solo": "Kush mund të shtohet vetë",
   "Solo capisquadra e capocantiere": "Vetëm përgjegjësit e ekipit dhe të kantierit",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
   "Gli altri operai chiedono al capo o all’ufficio.": "Punëtorët e tjerë pyesin shefin ose zyrën.",
   "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Kushdo që punon për kompaninë mund të shtohet në kantierin ku ka qenë.",
 };

@@ -354,6 +354,9 @@ describe("rapportino operativo", () => {
   it("segnala gli omonimi da distinguere e usa l'istante del messaggio in ora italiana", () => {
     expect(() => normalizzaPresenze([{ nome: "Marco", ore: 8 }], [...persone, { employee_id: "e4", nome: "Marco Rossi" }])).toThrow("Quale Marco");
     expect(() => normalizzaPresenze([{ nome: "Luca", ore: 4 }], [{ ...persone[2], gia_registrato_da_altri: true }])).toThrow("già registrato");
+    // Un collega fuori squadra: niente invito ad «aggiungerlo», lo fa l'ufficio (07/12/2026).
+    expect(() => normalizzaPresenze([{ nome: "Giacomo", ore: 8 }], persone)).toThrow("In squadra lo mette l’ufficio");
+    expect(() => normalizzaPresenze([{ nome: "Giacomo", ore: 8 }], persone)).not.toThrow("Aggiungi la persona");
     expect(giornoRapportinoWhatsapp("oggi", new Date("2026-11-19T23:40Z"))).toBe("2026-11-20");
     expect(giornoRapportinoWhatsapp("ieri", new Date("2026-11-19T23:40Z"))).toBe("2026-11-19");
     expect(() => giornoRapportinoWhatsapp("2026-02-31", new Date())).toThrow("data di lavoro valida");

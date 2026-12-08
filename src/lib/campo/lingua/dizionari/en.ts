@@ -71949,5 +71949,6 @@ const dizionario: Dizionario = {
   "Solo capisquadra e capocantiere": "Only crew leaders and site managers",
   "Gli altri operai chiedono al capo o all’ufficio.": "Other workers ask their leader or the office.",
   "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Anyone working for the company can add themselves to the site where they worked.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;

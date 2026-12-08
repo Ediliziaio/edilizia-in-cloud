@@ -293,6 +293,31 @@ async function callRpc(supabase: SupabaseClient, fn: string, args: Record<string
   return data;
 }
 
+/**
+ * «Rossi via Manzoni» non trovava niente: la ricerca vuole la frase intera dentro un campo (08/12/2026,
+ * il titolare su WhatsApp). Se la frase è vuota, si cerca parola per parola e si tengono le commesse che
+ * le contengono tutte; se nessuna le ha tutte, quelle della parola più precisa.
+ */
+const PAROLE_GENERICHE = new Set(["via", "viale", "piazza", "corso", "vicolo", "strada", "cantiere", "commessa", "lavori", "lavoro", "della", "delle", "dello", "degli", "del", "dei", "per", "con", "signor", "signora", "famiglia"]);
+export async function cercaCommessePerParole(supabase: SupabaseClient, companyId: string, query: string) {
+  const intera = await callRpc(supabase, "silvio_tool_search_orders", { p_company_id: companyId, p_query: query });
+  const righe = (r: unknown) => (r && typeof r === "object" && Array.isArray((r as { risultati?: unknown }).risultati)
+    ? (r as { risultati: Array<{ order_id: string }> }).risultati : null);
+  if ((righe(intera)?.length ?? 1) > 0) return intera;
+  const parole = [...new Set(query.toLowerCase().split(/[\s,;.]+/).filter((p) => p.length >= 3 && !PAROLE_GENERICHE.has(p)))].slice(0, 4);
+  if (parole.length < 2) return intera;
+  const perParola: Array<Array<{ order_id: string }>> = [];
+  for (const parola of parole) {
+    const trovate = righe(await callRpc(supabase, "silvio_tool_search_orders", { p_company_id: companyId, p_query: parola }));
+    if (trovate?.length) perParola.push(trovate);
+  }
+  if (perParola.length === 0) return intera;
+  const comuni = perParola.reduce((acc, lista) => acc.filter((r) => lista.some((x) => x.order_id === r.order_id)));
+  const risultati = comuni.length > 0 ? comuni : perParola.reduce((a, b) => (b.length < a.length ? b : a));
+  return { ...(intera as Record<string, unknown>), risultati, totale_match: risultati.length,
+    ricerca_per_parole: comuni.length > 0 ? `commesse che contengono: ${parole.join(", ")}` : "nessuna commessa le contiene tutte: risultati della parola più precisa" };
+}
+
 // ─── TOOL DEFINITIONS ───────────────────────────────────────────────────────
 
 export const SILVIO_TOOLS: Record<string, SilvioTool> = {
@@ -885,10 +910,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         },
       },
     },
-    executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_search_orders", {
-      p_company_id: ctx.companyId,
-      p_query: args?.query ?? "",
-    }),
+    executor: (args, ctx) => cercaCommessePerParole(ctx.supabase, ctx.companyId, String(args?.query ?? "")),
       allowedRoles: ["super_admin", "company_admin", "company_staff", "salesperson"],
       allowedPersonas: ["silvio", "pm_cantiere", "capocantiere", "assistente_imprenditore", "sales", "*"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram", "voice"],

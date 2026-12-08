@@ -72277,5 +72277,6 @@ const dizionario: Dizionario = {
   "Solo capisquadra e capocantiere": "Doar șefii de echipă și șefii de șantier",
   "Gli altri operai chiedono al capo o all’ufficio.": "Ceilalți muncitori îl întreabă pe șef sau biroul.",
   "Chiunque lavori per l’azienda può aggiungersi al cantiere in cui è stato.": "Oricine lucrează pentru firmă se poate adăuga la șantierul unde a fost.",
+  // Cantieri non assegnati: chi si aggiunge da solo (Impostazioni → Regole del campo, 08/12/2026).
 };
 export default dizionario;

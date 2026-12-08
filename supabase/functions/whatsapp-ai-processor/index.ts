@@ -91,7 +91,7 @@ import {
 } from "./invioBolle.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
 import { cantiereNellaRichiesta, nuovaRichiestaPreventivo, rifiutaPdf, segnalazioneEsplicita, sostituzionePdfPreventivo, tipoAllegatoDetto, vuolePreventivoInChat } from "./intentiRapidi.ts";
-import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, type ScontrinoLetto } from "./scontriniInConversazione.ts";
+import { cercaScontriniInAttesa, datiScontrino, domandaScontrino, importoScontrinoDetto, paganteScontrino, parlaDiSpesa, dettoScontrino, scontrinoGiaRegistrato, type ScontrinoLetto } from "./scontriniInConversazione.ts";
 import { gestisciMessaggioCliente } from "./cliente.ts";
 import { leggiDocumentoOperativo, leggiFotoOperativa, scaricaMediaDelMessaggio, transcribeAudio, CreditoTrascrizioneEsaurito } from "./media.ts";
 import { callOpenAI, type ChatMessage } from "./openai.ts";
@@ -105,6 +105,7 @@ import { freezeConfirmation, confirmationReplyMatches, frozenConfirmationValid, 
 import { validateToolArguments } from "./toolArguments.ts";
 import { assignedSiteIds, requireSiteAccess } from "./tools/shared/siteAccess.ts";
 import { cantiereFuoriSquadraUnico } from "./tools/shared/cantiereFuoriSquadra.ts";
+import { nomiCantieriPerTrascrizione } from "./tools/shared/cantieriAperti.ts";
 import { runWhatsAppTool } from "../_shared/whatsappOperations.ts";
 import { AiTurnControl, AiTurnLimitError } from "../_shared/aiTurnControl.ts";
 import { whatsappPromptContext, whatsappAiSessionKey } from "../_shared/whatsappPromptContext.ts";
@@ -515,10 +516,14 @@ Deno.serve(async (req) => {
       userContent = precedenteLettura;
     } else if (msg.message_type === "audio" && msg.media_storage_path) {
       let originaleSalvato = false;
+      // I nomi dei clienti aiutano a trascrivere i cantieri (08/12/2026: «Marchetti» sentito «Market»).
+      const lessicoVocale = ["DDT, POS, mq, ml, mc, mm, km", await nomiCantieriPerTrascrizione(supabase, msg.company_id)]
+        .filter(Boolean).join(". Cantieri: ");
       try {
         const audio = await runWhatsAppTool(supabase, msg.company_id, `trascrivi:${msg.id}`, "trascrivi_vocale",
           { path: msg.media_storage_path }, () => attivita.misura("trascrizione", () =>
-            transcribeAudio(supabase, msg.media_storage_path!, "DDT, POS, mq, ml, mc, mm, km",
+            transcribeAudio(supabase, msg.media_storage_path!,
+              lessicoVocale,
               { companyId: msg.company_id, messageId: msg.id }, mediaOriginale)));
         // Vocale vuoto/incomprensibile: rispondo subito invece di passare testo vuoto all'AI.
         if (audio.testo.length < 2) {
@@ -782,6 +787,7 @@ Deno.serve(async (req) => {
       sourceMessageId: msg.id,
       sentAt: isPlainRecord(msg.metadata) && typeof msg.metadata.sent_at === "string" ? msg.metadata.sent_at : msg.created_at ?? undefined,
       transcript: msg.message_type === "audio" ? testoDellaRisposta : undefined,
+      testoUtente: msg.message_type === "audio" ? testoDellaRisposta : msg.message_type === "text" ? msg.content_text ?? "" : undefined,
       mediaCorrente,
     };
 
@@ -963,6 +969,15 @@ Deno.serve(async (req) => {
         }).eq("id", scontrino.id).eq("company_id", msg.company_id).eq("wa_number_id", msg.wa_number_id)
           .eq("from_phone", msg.from_phone);
         if (error) throw new Error("scontrino_non_aggiornato");
+        // Prima di chiedere altro o di mostrare la conferma: lo stesso scontrino già in «Merce presa».
+        const giaCaricato = identity.kind === "operaio" ? await scontrinoGiaRegistrato(toolCtx, dati) : null;
+        if (giaCaricato) {
+          const { scontrino_wa: _giaInCoda, ...resto } = isPlainRecord(scontrino.estrazione) ? scontrino.estrazione : {};
+          await supabase.from("whatsapp_messages").update({ ai_extracted_data: { ...resto, scontrino_doppione: dati, operational_triage: triage } })
+            .eq("id", scontrino.id).eq("company_id", msg.company_id).eq("wa_number_id", msg.wa_number_id);
+          await sendReply(msg, giaCaricato);
+          return termina("processed");
+        }
         if (dati.importo == null || (identity.kind === "operaio" && !dati.pagato_da)) {
           await sendReply(msg, domandaScontrino(dati));
         } else {
@@ -971,6 +986,7 @@ Deno.serve(async (req) => {
             const pronto = await preparaConferma("carica_scontrino", {
               importo: dati.importo, ...(dati.esercente ? { esercente: dati.esercente } : {}),
               ...(dati.data ? { data: dati.data } : {}), ...(dati.pagato_da ? { pagato_da: dati.pagato_da } : {}),
+              ...(dati.numero ? { numero_documento: dati.numero } : {}),
               ...(cantiere ? { cantiere } : {}),
             }, scontrino);
             await sessionState.save({ conferma: pronto.pending });
@@ -1449,7 +1465,7 @@ Deno.serve(async (req) => {
       const { data: giaInviati } = await supabase.from("campo_rapportini")
         .select("order_id, stato, orders(order_code, client_name)")
         .eq("company_id", msg.company_id).eq("user_id", toolCtx.user_id).eq("data_lavoro", oggi)
-        .in("stato", ["inviato", "approvato"]).limit(5);
+        .eq("stato", "inviato").limit(5);
       const righe = ((giaInviati ?? []) as unknown as Array<{ order_id: string; orders: { order_code?: string; client_name?: string } | null }>)
         .map((r) => `${r.orders?.order_code ?? "cantiere"}${r.orders?.client_name ? ` · ${r.orders.client_name}` : ""} (order_id ${r.order_id})`);
       if (righe.length) {
@@ -1507,6 +1523,10 @@ Deno.serve(async (req) => {
     let strumentoRiuscito = false;
     let esitoFalsoRiprovato = false;
     let confermaFintaVista = false;
+    let primoMotivoStrumento: string | null = null;
+    // Colleghi esclusi dal rapportino perché fuori squadra: il modello salva «solo per gli altri»
+    // senza dirlo, e chi preme Sì non vede che mancano ore (08/12/2026, prova sq3 con Giacomo).
+    const esclusiDallaSquadra = new Set<string>();
     for (let iter = 0; !finalText && iter < giriMassimi; iter++) {
       const spec = specDelGiro();
       const aiInput = {
@@ -1710,6 +1730,10 @@ Deno.serve(async (req) => {
               throw new ConfirmationReviewError("non_e_uno_scontrino",
                 "Questo messaggio non parla di una spesa: non è uno scontrino. Se descrive lavoro e ore usa crea_rapportino; se chiede materiale, una segnalazione o un'attività all'ufficio.");
             }
+            if (azioneVoluta === "carica_ddt" && dettoScontrino(testoDellaRisposta)) {
+              throw new ConfirmationReviewError("e_uno_scontrino",
+                "La persona ha detto che è uno scontrino (o che l'ha pagato lei): è una spesa, non una bolla. Usa carica_scontrino con chi l'ha pagato, non carica_ddt.");
+            }
             if (tool.name === "chiedi_conferma" && typeof args.azione === "string" && args.azione.trim()) {
               const action = args.azione.trim();
               const target = nomiBot.has(action) ? findTool(action) : undefined;
@@ -1722,6 +1746,15 @@ Deno.serve(async (req) => {
               const input = candidati.find((c) => { try { validateToolArguments(target.parameters, c); return true; } catch { return false; } })
                 ?? candidati[0];
               validateToolArguments(target.parameters, input);
+              if (action === "crea_rapportino" && esclusiDallaSquadra.size && isPlainRecord(input)) {
+                const presenti = (Array.isArray(input.persone) ? input.persone : [])
+                  .map((p) => String((p as { nome?: unknown })?.nome ?? "").toLowerCase());
+                const mancanti = [...esclusiDallaSquadra].filter((n) => !presenti.some((p) => p.includes(n.toLowerCase())));
+                if (mancanti.length) {
+                  const avviso = `${mancanti.join(", ")} non ${mancanti.length > 1 ? "sono" : "è"} in squadra: ore non registrate, le segna l’ufficio.`;
+                  (input as Record<string, unknown>).note = [typeof input.note === "string" ? input.note.trim() : "", avviso].filter(Boolean).join(" ");
+                }
+              }
               const frozen = await preparaConferma(action, input as Record<string, unknown>);
               result = { ok: true, data: { __interactive: frozen.interactive, __pending: frozen.pending, __preambolo: frozen.preambolo ?? [] }, user_message: "" };
             } else {
@@ -1773,6 +1806,20 @@ Deno.serve(async (req) => {
       );
 
       if (results.some((r) => (r.result as { ok?: boolean } | null)?.ok === true)) strumentoRiuscito = true;
+      // Il primo motivo scritto per la persona da uno strumento che non è riuscito (07/12/2026): se il
+      // modello poi si perde, la persona riceve quello e non «Non ce l'ho fatta».
+      for (const r of results) {
+        const esito = r.result as { ok?: boolean; error?: string; user_message?: string } | null;
+        const fuori = esito?.ok === false && typeof esito.user_message === "string"
+          ? /^(.{1,60}?) non risulta nella squadra di questa commessa\..*In squadra lo mette/.exec(esito.user_message) : null;
+        if (fuori) esclusiDallaSquadra.add(fuori[1].trim());
+        if (!primoMotivoStrumento && esito?.ok === false && typeof esito.user_message === "string" &&
+          esito.user_message.trim() && !/^NON_IN_SQUADRA:/.test(esito.user_message) && esito.user_message !== STR.shared.generic_error &&
+          // Istruzioni per il modello, non per la persona (08/12/2026: «Usa carica_scontrino…» arrivava a Marco).
+          !["e_uno_scontrino", "non_e_uno_scontrino"].includes(String(esito.error ?? ""))) {
+          primoMotivoStrumento = esito.user_message.trim();
+        }
+      }
       conv.push(assistantMsg);
       for (const r of results) {
         const promptResult = silvioToolResultForPrompt(r.result);
@@ -1865,7 +1912,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (!finalText) finalText = STR.operaio.max_iterations;
+    if (!finalText) finalText = primoMotivoStrumento ?? STR.operaio.max_iterations;
 
     // 🛡️ Sanitize: strip tool names ("send_attendance ritorna..."), opener
     // narrativi ("Ho i dati dai tool. Analizzo:") prima dell'invio WhatsApp.
