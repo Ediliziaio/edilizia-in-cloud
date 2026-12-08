@@ -39,7 +39,9 @@ it.each(Object.values(CONSULTAZIONI).filter(d=>!['can_view_operai','can_view_emp
  // provate in actionPermissionsImpostazioniPersone (20290904350000)
  'can_view_settings_integrations','can_view_persone',
  // provate in actionPermissionsScadenzarioTesoreria (20290904360000)
- 'can_view_scadenzario','can_view_tesoreria'].includes(d)))('%s.1 si nega e si salva nel profilo',dominio=>run(async()=>{
+ 'can_view_scadenzario','can_view_tesoreria',
+ // provate in actionPermissionsVendite (20290904370000)
+ 'can_view_customers','can_view_preventivi','can_view_marketing_opportunities','can_view_marketing_activities'].includes(d)))('%s.1 si nega e si salva nel profilo',dominio=>run(async()=>{
  await db.exec('RESET ROLE');await db.exec(`UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE '${dominio}.%'`);
  await actor(AUTH_ADMIN);const revision=await val('SELECT action_permissions_revision::int FROM staff_permissions WHERE user_id=$1',[U]);
  await q("SELECT public.authorization_save_user($1,$2,$3,'{}',$4)",[A,U,revision,JSON.stringify({[`${dominio}.1`]:{decision:'deny',scope:'company'}})]);
@@ -63,6 +65,10 @@ it('il «nega» non accende chi non aveva il permesso, e .1 negata nega anche .2
  expect(p.canViewUsers).toBe(false);
  expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'can_view_bank_balances.1':'deny'})},'can_view_bank_balances.2')).toBe(true);
  expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'can_view_bank_balances.2':'deny'})},'can_view_bank_balances.1')).toBe(false);
+ // Id a tre livelli (trasversale.6.3): la consultazione è trasversale.6.1, non trasversale.1.
+ expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'trasversale.6.1':'deny'})},'trasversale.6.3')).toBe(true);
+ expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'trasversale.1.1':'deny'})},'trasversale.6.3')).toBe(false);
+ expect(consultazioneNegata({isAdmin:false,isLoading:false,actionPolicy:policy({'trasversale.9.1':'deny'})},'trasversale.6.3')).toBe(false);
 });
 it('consultazioni economiche e formazione: 17 azioni conferibili solo in azienda, non delegabili',run(async()=>{
  await db.exec('RESET ROLE');

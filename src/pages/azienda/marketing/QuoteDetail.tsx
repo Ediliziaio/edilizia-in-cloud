@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -74,7 +75,7 @@ export default function QuoteDetail() {
   // Mandare il preventivo al cliente (PDF, firma, link) lo cambia: serve poterlo
   // modificare, non solo vederlo. Chi lo vede dalle Commesse o in sola lettura non ha
   // questi pulsanti, e send-quote-signature lo rifiuta comunque (26/09/2026).
-  const puoInviare = permessi.canEditPreventivi;
+  const puoInviare = permessi.canEditPreventivi && !azioneNegata(permessi, "can_view_preventivi.4");
   const queryClient = useQueryClient();
   const [generating, setGenerating] = useState(false);
   const [sendDialogOpen, setSendDialogOpen] = useState(() => state?.apriInvioFirma === true);

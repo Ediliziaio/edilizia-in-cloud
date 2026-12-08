@@ -3,6 +3,7 @@ import { normalizzaTelefonoE164 } from "../_shared/telefonoE164.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { venditeNegata } from "../_shared/venditeNegata.ts";
 import { firmaRifiutata } from "../_shared/authorizationFirma.ts";
 import { preventivoModificabile, preventivoVisibile, type ClienteDiChiChiama, type ClienteRpcDiChiChiama } from "../_shared/preventivoVisibile.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
@@ -75,6 +76,10 @@ Deno.serve(async (req) => {
     // tecniche). Risponde la policy di modifica di quotes, coi permessi di chi chiama.
     if (!(await preventivoModificabile(comeChiChiama as unknown as ClienteRpcDiChiChiama, quote.id))) {
       return errorResponse("Per mandare il preventivo al cliente serve il permesso di modificare i preventivi.", 403, corsH);
+    }
+    // Permessi dettagliati (20290904370000): «Inviare» (.4) e, per la firma, «Richiedere firma» (.5).
+    if (await venditeNegata(supabaseAdmin, userId, quote.company_id, "can_view_preventivi", mode === "solo_pdf" ? [4] : [4, 5])) {
+      return errorResponse("L'invio di questo preventivo non ti è consentito.", 403, corsH);
     }
 
   const authorizeDocumentSend = async () => {

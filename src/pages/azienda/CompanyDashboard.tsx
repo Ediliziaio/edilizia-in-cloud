@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { cn } from "@/lib/utils";
@@ -167,8 +168,8 @@ function RegiaOperativa() {
   const fontiConProblemi = [...Object.values(r.fonti ?? {}), ...Object.values(r.fontiAgenda ?? {})].some(f => f.status === "error");
   const crea = [
     { label: "Nuova commessa", href: "/azienda/ordini/nuovo", allowed: permissions.isAdmin || permissions.canEditOrders },
-    { label: "Nuovo cliente", href: "/azienda/clienti/nuovo", allowed: permissions.isAdmin || permissions.canEditCustomers },
-    { label: "Nuovo preventivo", href: "/azienda/marketing/preventivi/nuovo", allowed: permissions.isAdmin || permissions.canEditPreventivi },
+    { label: "Nuovo cliente", href: "/azienda/clienti/nuovo", allowed: permissions.isAdmin || (permissions.canEditCustomers && !azioneNegata(permissions, "can_view_customers.2")) },
+    { label: "Nuovo preventivo", href: "/azienda/marketing/preventivi/nuovo", allowed: permissions.isAdmin || (permissions.canEditPreventivi && !azioneNegata(permissions, "can_view_preventivi.2")) },
   ].filter(item => item.allowed && !permissions.solaLettura && !permissions.isLoading && !permissions.loadError);
   const oggi = new Date().toLocaleDateString(intlCampo(), {
     weekday: "long",

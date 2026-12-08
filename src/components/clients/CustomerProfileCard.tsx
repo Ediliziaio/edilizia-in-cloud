@@ -24,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -125,7 +126,7 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
   // can_edit_customers): gli altri vedevano i campi modificabili e scoprivano
   // il divieto solo al salvataggio. Ora li vedono in sola lettura.
   const permessi = usePermissions();
-  const puoModificare = !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || permessi.canEditCustomers);
+  const puoModificare = !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || permessi.canEditCustomers) && !azioneNegata(permessi, "can_view_customers.3");
   const solaLettura = !puoModificare;
 
   // Titolare = agente/venditore dell'azienda (tabella salespeople), collegato

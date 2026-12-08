@@ -25,6 +25,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { supabase } from "@/integrations/supabase/client";
 
 import { Button } from "@/components/ui/button";
@@ -115,7 +116,7 @@ export default function Preventivi() {
   const [cestinoOpen, setCestinoOpen] = useState(false);
   const [showAiQuote, setShowAiQuote] = useState(false);
   const localAiEnabled = consentiPreventivoConversazionale(companyId) && permissions.canEditPreventivi;
-  const puoCreare = permissions.canEditPreventivi || permissions.canEditMarketingOpportunities;
+  const puoCreare = (permissions.canEditPreventivi || permissions.canEditMarketingOpportunities) && !azioneNegata(permissions, "can_view_preventivi.2");
   // Old selector links now open the popup above the same unified list.
   const quoteDialogOpen = showNewQuote || searchParams.get("tab") === "moduli";
   const handleQuoteDialog = (open: boolean) => {

@@ -72,7 +72,8 @@ describe("dettaglio del preventivo: i pulsanti per mandarlo li vede chi può mod
   const dettaglio = leggi("src/pages/azienda/marketing/QuoteDetail.tsx");
 
   it("un solo permesso, quello di modificare i preventivi", () => {
-    expect(dettaglio).toContain("const puoInviare = permessi.canEditPreventivi;");
+    // Con «Inviare preventivo» (can_view_preventivi.4) negato nei permessi dettagliati, niente pulsanti.
+    expect(dettaglio).toContain(`const puoInviare = permessi.canEditPreventivi && !azioneNegata(permessi, "can_view_preventivi.4");`);
   });
 
   it("invio in firma, reinvio, PDF via email, WhatsApp e copia del link", () => {

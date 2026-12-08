@@ -33,6 +33,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/utils/logger";
 import { parseDecimalIT, formatDecimalIT } from "@/lib/parseDecimalIT";
@@ -194,7 +195,7 @@ export default function CommittenteDetail() {
   const permessi = usePermissions();
 
   const companyId = effectiveCompany?.id ?? null;
-  const puoModificare = permessi.isAdmin || permessi.canEditCustomers;
+  const puoModificare = permessi.isAdmin || (permessi.canEditCustomers && !azioneNegata(permessi, "can_view_customers.3"));
   const vedeImporti = permessi.canViewOrderAmounts;
 
   const condizioniAzienda = useCondizioniDocumento("appalto");

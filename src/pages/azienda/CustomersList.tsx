@@ -26,6 +26,7 @@ import { queryKeys } from "@/lib/queryKeys";
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useEsportaClientiAuthorization } from "@/hooks/useEsportaClientiAuthorization";
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
 import { useToast } from "@/hooks/use-toast";
@@ -186,6 +187,10 @@ function CustomersListInner() {
   // 403 al click. Adesso nascosti del tutto se non hai i permessi.
   const customerPermissions = usePermissions();
   const canEditCustomers = customerPermissions.isAdmin || customerPermissions.canEditCustomers;
+  // 20290904370000: .2 creare, .3 modificare (venditore), .4 archiviare/eliminare.
+  const puoCreareClienti = canEditCustomers && !azioneNegata(customerPermissions, "can_view_customers.2");
+  const puoModificareClienti = canEditCustomers && !azioneNegata(customerPermissions, "can_view_customers.3");
+  const puoEliminareClienti = canEditCustomers && !azioneNegata(customerPermissions, "can_view_customers.4");
   // «Esporta Clienti»: senza, nessuna delle voci di esportazione (gli
   // amministratori ce l'hanno sempre). Il database lo ricontrolla.
   const esporta = useEsportaClientiAuthorization();
@@ -989,7 +994,7 @@ function CustomersListInner() {
 
           {/* New customer — la rotta chiede canEditCustomers: senza, il bottone
               portava a una pagina «Accesso negato». */}
-          {canEditCustomers ? (
+          {puoCreareClienti ? (
             <Button asChild size="sm" variant="brand" className="h-8 px-3 text-xs">
               <Link to={sonoCommittenti ? "/azienda/clienti/nuovo?tipo=committente" : "/azienda/clienti/nuovo"}>
                 <Plus className="mr-1.5 h-4 w-4" />
@@ -1331,7 +1336,7 @@ function CustomersListInner() {
               </Button>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              {canEditCustomers && (
+              {puoModificareClienti && (
                 <Button size="sm" variant="outline" onClick={() => setBulkAssignOpen(true)}>
                   <UserCheck className="h-4 w-4 mr-1.5" />
                   {t("Assegna venditore")}
@@ -1344,7 +1349,7 @@ function CustomersListInner() {
                   {t("Esporta Excel")}
                 </Button>
               )}
-              {canEditCustomers && (
+              {puoEliminareClienti && (
                 <Button size="sm" variant="destructive" onClick={() => setBulkDeleteOpen(true)}>
                   <Trash2 className="h-4 w-4 mr-1.5" />
                   {t("Elimina selezionati")}
@@ -1816,8 +1821,8 @@ function CustomersListInner() {
                               </AlertDialog>
                             </>
                           )}
-                          {canEditCustomers && <DropdownMenuSeparator />}
-                          {canEditCustomers && (
+                          {puoEliminareClienti && <DropdownMenuSeparator />}
+                          {puoEliminareClienti && (
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
                               <DropdownMenuItem

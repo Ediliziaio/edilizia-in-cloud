@@ -7,6 +7,7 @@ import { generateSecurePassword } from "../_shared/securePassword.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { sanitizeCustomerInput } from "../_shared/customerDataSanitizer.ts";
 import { messaggioErroreAuth } from "../_shared/authErrorMessage.ts";
+import { venditeNegata } from "../_shared/venditeNegata.ts";
 import { stessaIdentitaFattura, emailTecnicaClienteImportato } from "../_shared/clienteDaEmessaImportata.ts";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -75,6 +76,11 @@ async function autorizzaCreazioneCliente(
     .eq("company_id", companyId)
     .maybeSingle();
   if (permessi?.can_edit_customers === true || permessi?.can_edit_orders === true) {
+    // «Creare cliente» (can_view_customers.2, o la .1 a cascata) negato nei permessi
+    // dettagliati (20290904370000): il database non lo vede, perché qui scrive il service role.
+    if (await venditeNegata(supabaseAdmin, userId, companyId, "can_view_customers", [2])) {
+      return { ok: false, motivo: "La creazione dei clienti non ti è consentita.", stato: 403 };
+    }
     return { ok: true, ruolo: "company_staff" };
   }
 

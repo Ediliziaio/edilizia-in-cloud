@@ -23,13 +23,23 @@ export const CONSULTAZIONI={
  canViewSettingsIntegrations:'can_view_settings_integrations',canViewPersone:'can_view_persone',
  // 20290904360000: scadenzario e tesoreria (la riconciliazione no: la sua .1 è «Associare»)
  canViewScadenzario:'can_view_scadenzario',canViewTesoreria:'can_view_tesoreria',
+ // 20290904370000: vendite
+ canViewCustomers:'can_view_customers',canViewPreventivi:'can_view_preventivi',
+ canViewMarketingOpportunities:'can_view_marketing_opportunities',canViewMarketingActivities:'can_view_marketing_activities',
 }as const satisfies Partial<Record<keyof Permissions,string>>;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;
+/** Permessi di modifica delle vendite e le loro azioni di modifica nel catalogo (20290904370000). */
+const MODIFICHE_VENDITE:readonly (readonly [keyof Permissions,string,readonly number[]])[]=[
+ ['canEditCustomers','can_view_customers',[2,3,4]],
+ ['canEditPreventivi','can_view_preventivi',[2,3,4,5,6,7,8]],
+ ['canEditMarketingOpportunities','can_view_marketing_opportunities',[2,3,4,5,6,7]],
+];
 /** Vero se l'azione (o la consultazione .1 del suo dominio) è negata. L'amministratore no. */
 export function consultazioneNegata(p:Source,actionId:string){
  if(p.isAdmin||p.isLoading)return false;
  const d=(id:string)=>p.actionPolicy?.actions[id]?.decision==='deny';
- return d(`${actionId.split('.')[0]}.1`)||d(actionId);
+ // La .1 del dominio: «can_view_x.3» → «can_view_x.1», «trasversale.6.3» → «trasversale.6.1».
+ return d(`${actionId.slice(0,actionId.lastIndexOf('.'))}.1`)||d(actionId);
 }
 /** Come nel database (authorization_azione_negata): un'azione di modifica è negata se è negata
  * lei o, con la cascata, la .1 del dominio. Senza cascata dove la .1 non è la consultazione
@@ -44,6 +54,9 @@ export function conConsultazioniNegate<T extends Permissions>(p:T):T{
  const spenti:(keyof Permissions)[]=(Object.keys(CONSULTAZIONI)as(keyof typeof CONSULTAZIONI)[]).filter(k=>p[k]===true&&consultazioneNegata(p,`${CONSULTAZIONI[k]}.1`));
  // Operai .3 «Gestire dati operativi» (o la rubrica negata) spegne la modifica.
  if(p.canEditOperai===true&&consultazioneNegata(p,'can_view_operai.3'))spenti.push('canEditOperai');
+ // Vendite: la modifica si spegne con la .1 negata o con tutte le azioni di modifica negate.
+ for(const[k,d,azioni]of MODIFICHE_VENDITE)
+  if(p[k]===true&&azioni.every(n=>consultazioneNegata(p,`${d}.${n}`)))spenti.push(k);
  if(!spenti.length)return p;
  return{...p,...Object.fromEntries(spenti.map(k=>[k,false]))};
 }
