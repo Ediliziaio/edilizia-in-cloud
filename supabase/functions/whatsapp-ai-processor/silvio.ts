@@ -160,7 +160,10 @@ export async function eseguiStrumentoSilvio(
   // giaConfermata: l'utente ha appena visto l'anteprima di QUESTA azione e ha detto
   // di procedere (vedi pianoGiaMostrato): niente seconda conferma. Non vale per le rosse.
   args = await commessaNelCampoGiusto(ponte, nome, args);
-  const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
+  // Il solo conteggio non cambia niente (08/12/2026: «ci sono rapportini da approvare?» → bottoni
+  // «approva rapportini / solo conteggio: Sì — Confermi questi dati?»): si legge e basta.
+  const soloLettura = nome === "approva_rapportini" && args.solo_conteggio === true && args.rifiuta !== true;
+  const r = await executeToolWithRouting(nome, args, opzioni.giaConfermata || soloLettura ? { ...ponte.ctx, preApproved: true } : ponte.ctx);
   if (nome === "carica_strumenti" && r.success) {
     for (const d of dominiPerAree(args.aree)) ponte.domini.add(d);
     ponte.ricostruisci();

@@ -243,10 +243,16 @@ export function hintNelMessaggio(hint: string | null, testoUtente: string | unde
   // cantieri: il nome sta nella domanda, non nella risposta (07/12/2026). Il controllo vale per il
   // messaggio che racconta il lavoro, dove un cantiere mai nominato è inventato.
   if (testoUtente.trim().split(/\s+/).filter(Boolean).length <= 3) return true;
+  return hintNelTesto(hint, testoUtente);
+}
+
+/** Il nome del cantiere compare davvero in questo testo della persona. */
+export function hintNelTesto(hint: string, testo: string | undefined): boolean {
+  if (!testo?.trim()) return false;
   const norm = (v: string) => v.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
-  const testo = " " + norm(testoUtente) + " ";
+  const t = " " + norm(testo) + " ";
   const parole = norm(hint).split(" ").filter((p) => p.length >= 3 || /\d/.test(p));
-  return parole.length === 0 || parole.some((p) => testo.includes(" " + p) || (p.length >= 5 && testo.includes(p.slice(0, -1))));
+  return parole.length === 0 || parole.some((p) => t.includes(" " + p) || (p.length >= 5 && t.includes(p.slice(0, -1))));
 }
 
 /** Il modello ha messo il codice (ORD-…) del cantiere che la persona ha descritto a parole: vale. */
@@ -361,7 +367,12 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
     const nonRicorda = ctx.kind === "operaio" && !!ctx.testoUtente && NON_RICORDA_CANTIERE.test(ctx.testoUtente);
     const hintModello = str(args.cantiere_hint ?? args.cantiere);
     const hint = nonRicorda ? null
-      : hintNelMessaggio(hintModello, ctx.testoUtente) || await hintDelCantiereDescritto(ctx, hintModello!) ? hintModello : null;
+      : hintNelMessaggio(hintModello, ctx.testoUtente) ||
+          // Detto in un messaggio di poco prima della stessa conversazione (08/12/2026: «ho preso dal
+          // magazzino 4 sacchi per Marchetti», poi «6 ore, stuccatura»: il nome cadeva e le ore
+          // andavano sul cantiere dove era stato oggi).
+          (!!hintModello && hintNelTesto(hintModello, ctx.testoUtentePrecedente)) ||
+          await hintDelCantiereDescritto(ctx, hintModello!) ? hintModello : null;
     const scelta = await sceltaCantiere(ctx, {
       hint: str(hint),
       signals: action === "carica_ddt"

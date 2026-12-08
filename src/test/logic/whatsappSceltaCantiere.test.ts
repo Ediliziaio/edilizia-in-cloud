@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DbMinimo } from "../helpers/edgeFinto";
 import { commessaAperta } from "../../../supabase/functions/whatsapp-ai-processor/tools/shared/cantieriAperti";
-import { sceltaCantiere, cantiereDalTesto } from "../../../supabase/functions/whatsapp-ai-processor/tools/shared/sceltaCantiere";
+import { sceltaCantiere, cantiereDalTesto, suonaComeNome } from "../../../supabase/functions/whatsapp-ai-processor/tools/shared/sceltaCantiere";
 import {
   freezeConfirmation, frozenConfirmationValid, rispostaCantiere, confirmationReplyMatches, ConfirmationReviewError,
 } from "../../../supabase/functions/whatsapp-ai-processor/frozenConfirmation";
@@ -173,5 +173,17 @@ describe("le risposte dell'operaio", () => {
     expect(cantiereDalTesto("via po", elenco)).toBe("b");
     expect(cantiereDalTesto("rossi", elenco)).toBeNull();
     expect(cantiereDalTesto("7", elenco)).toBeNull();
+  });
+});
+
+describe("il nome del cantiere detto a voce", () => {
+  it("«Market» trascritto da un vocale suona come Marchetti", () => {
+    expect(suonaComeNome("market", "Nicola Marchetti")).toBe(true);
+    expect(suonaComeNome("Markeți", "Nicola Marchetti")).toBe(true);
+  });
+  it("non confonde nomi diversi", () => {
+    expect(suonaComeNome("market", "Costruzioni Rossi Srl")).toBe(false);
+    expect(suonaComeNome("marco", "Nicola Marchetti")).toBe(false);
+    expect(suonaComeNome("rossi", "Nicola Marchetti")).toBe(false);
   });
 });

@@ -101,7 +101,7 @@ export async function aggiungiAttivitaRapportino(
   if (!existing) {
     return errResult(
       "rapportino_not_found",
-      `Non c’è un rapportino del ${dataLavoro} su questo cantiere. Dimmi le ore o le attività per prepararne una bozza.`,
+      `Non c’è un rapportino del ${dataLavoro.split("-").reverse().join("/")} su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`,
     );
   }
   // Un rapportino inviato e non ancora approvato riceve le aggiunte (07/12/2026, «il rapportino segni tutto
