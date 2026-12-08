@@ -70,6 +70,7 @@ import { ProntezzaPanel } from "@/components/operations/ProntezzaOperativa";
 import { Avatar, Trascinabile, Zona, ZONA_ELENCO, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazione/VistaLavagna";
 import { SchedaLavoro } from "@/components/programmazione/SchedaLavoro";
+import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVeloce";
 
 type Vista = "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
@@ -282,7 +283,8 @@ export default function ProgrammazioneGiornata() {
   ])), [giornataCondivisione, fasiPerCommessa, fasiAssistenze.data]);
 
   const abilitazioniDi = useMemo(() => (dati.conAbilitazioni ? new Map(persone.map((p) => [p.id, p.abilitazioni ?? []])) : undefined), [persone, dati.conAbilitazioni]);
-  const elencoAvvisi = useMemo(() => (giornata ? calcolaAvvisi(giornata, assenti, senzaDocumenti, abilitazioniDi) : []), [giornata, assenti, senzaDocumenti, abilitazioniDi]);
+  const daCompletare = useMemo(() => new Set(persone.filter((p) => p.daCompletare).map((p) => p.id)), [persone]);
+  const elencoAvvisi = useMemo(() => (giornata ? calcolaAvvisi(giornata, assenti, senzaDocumenti, abilitazioniDi, daCompletare) : []), [giornata, assenti, senzaDocumenti, abilitazioniDi, daCompletare]);
   const esternoDi = useMemo(() => new Map(dati.esterni.map((e) => [e.id, e])), [dati.esterni]);
   const risorseCondivisione = useMemo(() => {
     const interventi = giornataCondivisione?.interventi ?? [];
@@ -444,6 +446,7 @@ export default function ProgrammazioneGiornata() {
   const allegatiDi = useMemo(() => commissioniAgganciate(giornata?.interventi ?? []), [giornata]);
   const agganciate = new Set([...allegatiDi.values()].flat().map((c) => c.id).filter((id) => !staccati.has(id)));
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
+  const [nuovaPersona, setNuovaPersona] = useState(false);
   /** La scheda di riepilogo del lavoro (Dettagli); da lì «Modifica intervento» apre la scheda di modifica. */
   const [schedaId, setSchedaId] = useState<string | null>(null);
   const apri = (id: string) => { setVista("lavagna"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); setSchedaId(id); };
@@ -893,6 +896,7 @@ export default function ProgrammazioneGiornata() {
                 trascinando={!!trascinato && trascinato.da !== null}
                 senzaDocumenti={senzaDocumenti}
                 esterni={dati.esterni}
+                onNuovaPersona={modificabile && permessi.canEditOperai ? () => setNuovaPersona(true) : undefined}
               />
               </div>
             </div>
@@ -922,6 +926,7 @@ export default function ProgrammazioneGiornata() {
                 trascinando={!!trascinato && trascinato.da !== null}
                 senzaDocumenti={senzaDocumenti}
                 esterni={dati.esterni}
+                onNuovaPersona={modificabile && permessi.canEditOperai ? () => setNuovaPersona(true) : undefined}
               />
             </div>
           </div>
@@ -973,6 +978,10 @@ export default function ProgrammazioneGiornata() {
           />
         );
       })()}
+      {nuovaPersona && giornata && (
+        <NuovaPersonaVeloce aperto onChiudi={() => setNuovaPersona(false)} persone={persone} interventi={visibili}
+          onMetti={(id, interventoId) => { if (interventoId) cambia((g) => sposta(g, { tipo: "persona", id }, null, interventoId)); }} />
+      )}
       {salvaSquadra && (
         <SalvaComeSquadra intervento={salvaSquadra} personaDi={personaDi} squadraDellaPersona={squadraDellaPersona} onChiudi={() => setSalvaSquadra(null)} />
       )}
@@ -1085,7 +1094,7 @@ function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicar
 
 // ── Elenco delle risorse (colonna di sinistra) ─────────────────────────────
 
-export function Elenco({ modificabile, persone, squadre, mezzi, quanti, squadraDellaPersona, scelto, onScegli, trascinando, senzaDocumenti, esterni }: {
+export function Elenco({ modificabile, persone, squadre, mezzi, quanti, squadraDellaPersona, scelto, onScegli, trascinando, senzaDocumenti, esterni, onNuovaPersona }: {
   modificabile: boolean;
   persone: PersonaGiorno[];
   squadre: SquadraGiorno[];
@@ -1097,6 +1106,8 @@ export function Elenco({ modificabile, persone, squadre, mezzi, quanti, squadraD
   trascinando: boolean;
   senzaDocumenti: Set<string>;
   esterni: EsternoGiorno[];
+  /** «Persona non in elenco»: c'è solo per chi può creare operai. */
+  onNuovaPersona?: () => void;
 }) {
   const [mostraAttrezzi, setMostraAttrezzi] = useState(false);
   const [cerca, setCerca] = useState("");
@@ -1144,6 +1155,7 @@ export function Elenco({ modificabile, persone, squadre, mezzi, quanti, squadraD
             <span className="flex items-center gap-1 text-sm font-medium leading-snug text-slate-800">
               <span className="break-words">{p.nome} {p.cognome}</span>
               {senzaDocumenti.has(p.id) && <ShieldAlert className="h-3 w-3 shrink-0 text-rose-500" aria-label="Documenti scaduti" />}
+              {p.daCompletare && !senzaDocumenti.has(p.id) && <ShieldAlert className="h-3 w-3 shrink-0 text-amber-500" aria-label="Scheda da completare" />}
               {p.haApp === false && <Phone className="h-2.5 w-2.5 shrink-0 text-slate-300" aria-label="Senza app: avvisalo con un messaggio" />}
               {!!p.abilitazioni?.length && (
                 <span title={p.abilitazioni.map((k) => ABILITAZIONI.find((a) => a.chiave === k)?.nome ?? k).join(", ")}>
@@ -1162,7 +1174,9 @@ export function Elenco({ modificabile, persone, squadre, mezzi, quanti, squadraD
   return (
     <Zona id={ZONA_ELENCO} attiva={trascinando}
       className="h-fit max-h-64 overflow-y-auto bg-white py-2 md:sticky md:top-2 md:max-h-[calc(100vh-7rem)] md:border-r md:border-slate-200 md:pr-5">
-      <div className="mb-2"><h2 className="text-sm font-semibold text-slate-900">Persone e mezzi</h2><p className="sr-only">{modificabile ? "Tocca una risorsa, poi scegli l’intervento." : "Risorse previste nella giornata."}</p></div>
+      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold text-slate-900">Persone e mezzi</h2>
+        {onNuovaPersona && <button type="button" onClick={onNuovaPersona} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-orange-700 hover:bg-orange-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />Persona non in elenco</button>}</div>
+      <div className="mb-2"><p className="sr-only">{modificabile ? "Tocca una risorsa, poi scegli l’intervento." : "Risorse previste nella giornata."}</p></div>
       <div role="group" aria-label="Tipo di risorsa" className="mb-3 grid grid-cols-2 border-b border-slate-200">
         {(["persone", "mezzi"] as const).map(tipo => <button key={tipo} type="button" aria-pressed={categoria === tipo} onClick={() => setCategoria(tipo)} className={cn("inline-flex min-h-10 items-center justify-center gap-2 border-b-2 px-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", categoria === tipo ? "border-orange-500 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900")}>
           {tipo === "persone" ? <Users className="h-4 w-4" aria-hidden="true" /> : <Truck className="h-4 w-4" aria-hidden="true" />}{tipo === "persone" ? "Persone" : "Mezzi"}

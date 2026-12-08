@@ -18,7 +18,7 @@ export function motiviRisorseNative(orderId: string, giornata: Giornata, problem
   for (const warning of avvisi(giornata, new Set())) {
     const applies = "interventoId" in warning ? ownIds.has(warning.interventoId)
       : "interventi" in warning && warning.interventi.some(id => ownIds.has(id));
-    if (!applies || warning.tipo === "assente" || warning.tipo === "documenti") continue;
+    if (!applies || warning.tipo === "assente" || warning.tipo === "documenti" || warning.tipo === "da_completare") continue;
     out.push({ codice: `piano_${warning.tipo}`, fonte: "risorse", livello: warning.tipo === "doppio_mezzo" || warning.tipo === "doppio_persona" ? "blocco" : "verifica",
       testo: warning.tipo === "vuoto" ? "Il programma non indica ancora la squadra per questo intervento."
         : warning.tipo === "mancano" ? "La squadra non copre ancora il fabbisogno dichiarato."

@@ -41,6 +41,11 @@ export function righeRiepilogoGiornata({ giornata, personaDi, mezzoDi, esternoDi
     esterni: [...new Set(i.esterni ?? [])].map(id => pulisci(esternoDi?.get(id)?.nome) || "Squadra esterna non disponibile"),
     note: pulisci(i.note),
     coseDaFare: coseDaFareIntervento(i.id, coseDaFare),
+    /** Per la sicurezza: chi ha la scheda da completare (non va nei messaggi agli operai). */
+    daVerificare: [...new Set(i.persone)].filter(id => personaDi.get(id)?.daCompletare).map(id => {
+      const p = personaDi.get(id)!;
+      return pulisci(`${p.nome} ${p.cognome}`);
+    }),
   }));
 }
 

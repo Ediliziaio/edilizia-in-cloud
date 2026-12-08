@@ -652,6 +652,10 @@ export function useDatiGiornata(giorno: string) {
           haApp: extra?.get(p.id)?.haApp ?? ("ha_accesso_app" in p ? !!p.ha_accesso_app : schedaOperaio.get(p.id)?.ha_accesso_app ?? false),
           telefono: extra?.get(p.id)?.telefono ?? schedaOperaio.get(p.id)?.telefono ?? null,
           costoOrario: extra?.get(p.id)?.costoOrario ?? null,
+          daCompletare: (() => {
+            const o = schedaOperaio.get(p.id);
+            return !!o && operaio && !o.tipo_contratto && !o.data_assunzione && !(o.documenti_scaduti ?? 0) && !(o.documenti_in_scadenza ?? 0) && !o.prossima_scadenza;
+          })(),
           consuntivo: conConsuntivo && g ? { stato: g.stato, cantiereId: g.cantiere_id ?? null, ore: g.ore_lavorate ?? null, rapportino: !!g.rapportino } : null,
         };
       })

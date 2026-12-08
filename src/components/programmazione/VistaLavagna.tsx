@@ -181,6 +181,7 @@ function testoAvviso(a: Avviso, personaDi: Map<string, PersonaGiorno>): string {
   switch (a.tipo) {
     case "assente": return `${nome(a.personaId)} è ${personaDi.get(a.personaId)?.assenza?.toLowerCase() ?? "assente"}`;
     case "documenti": return `${nome(a.personaId)} ha documenti scaduti`;
+    case "da_completare": return `${nome(a.personaId)}: scheda da completare (contratto, documenti di sicurezza, idoneità e formazione da verificare)`;
     case "mancano": return `Mancano ${a.mancano} ${a.mancano === 1 ? "persona" : "persone"}`;
     case "abilitazione": return `Serve un'abilitazione: ${a.manca}`;
     case "senza_capo": return "Manca chi comanda la squadra";

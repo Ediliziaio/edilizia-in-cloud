@@ -112,6 +112,7 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, comp
                       {r.mezzi.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600"><Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{r.mezzi.join(", ")}</p>}
                       {r.coseDaFare.length > 0 && <p className="mt-2 text-sm text-slate-700"><span className="font-medium">Da fare: </span>{r.coseDaFare.join(" · ")}</p>}
                       {r.note && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-amber-50/80 px-3 py-2 text-sm text-slate-800">{r.note}</p>}
+                      {r.daVerificare.length > 0 && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-100">Sicurezza: {r.daVerificare.join(", ")} con scheda da completare (contratto, documenti, idoneità, formazione).</p>}
                     </div>
                   </div>
                 </li>
@@ -394,6 +395,7 @@ export function FoglioStampa({ giornata, titolo, personaDi, mezzoDi, coseDaFare,
                       {r.coseDaFare.length > 0 && <p className="col-span-2"><span className="font-semibold">Da fare: </span>{r.coseDaFare.join(" · ")}</p>}
                     </div>
                     {r.note && <p className="mt-2 rounded bg-amber-50 p-2 text-[9.5pt]"><span className="font-semibold">Note: </span>{r.note}</p>}
+                    {r.daVerificare.length > 0 && <p className="mt-2 rounded border border-rose-300 p-2 text-[9.5pt]"><span className="font-semibold">Sicurezza da verificare: </span>{r.daVerificare.join(", ")} (scheda incompleta)</p>}
                   </div>
                 </div>
               </section>

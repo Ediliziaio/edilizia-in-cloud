@@ -116,6 +116,11 @@ export interface PersonaGiorno {
   telefono?: string | null;
   /** €/ora, solo per chi può vedere i costi. */
   costoOrario?: number | null;
+  /**
+   * Scheda da completare: nessun contratto, nessuna data di assunzione e nessun documento registrato
+   * (di solito una persona aggiunta al volo dalla programmazione). Per la sicurezza va verificata.
+   */
+  daCompletare?: boolean;
 }
 
 export interface Consuntivo {
@@ -427,6 +432,7 @@ export function siSovrappongono(a: Intervento, b: Intervento): boolean {
 export type Avviso =
   | { tipo: "assente"; personaId: string; interventoId: string }
   | { tipo: "documenti"; personaId: string; interventoId: string }
+  | { tipo: "da_completare"; personaId: string; interventoId: string }
   | { tipo: "mancano"; interventoId: string; mancano: number }
   | { tipo: "abilitazione"; interventoId: string; manca: string }
   | { tipo: "senza_capo"; interventoId: string; proposto: string | null }
@@ -434,7 +440,7 @@ export type Avviso =
   | { tipo: "doppio_mezzo"; mezzoId: string; interventi: [string, string] }
   | { tipo: "vuoto"; interventoId: string };
 
-export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<string> = new Set(), abilitazioniDi?: Map<string, string[]>): Avviso[] {
+export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<string> = new Set(), abilitazioniDi?: Map<string, string[]>, daCompletare: Set<string> = new Set()): Avviso[] {
   const out: Avviso[] = [];
   if (abilitazioniDi) {
     for (const i of g.interventi) {
@@ -460,6 +466,7 @@ export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<st
     if (i.persone.length === 0 && !(i.esterni?.length)) out.push({ tipo: "vuoto", interventoId: i.id });
     for (const p of i.persone) if (assenti.has(p)) out.push({ tipo: "assente", personaId: p, interventoId: i.id });
     for (const p of i.persone) if (senzaDocumenti.has(p)) out.push({ tipo: "documenti", personaId: p, interventoId: i.id });
+    for (const p of i.persone) if (daCompletare.has(p) && !senzaDocumenti.has(p)) out.push({ tipo: "da_completare", personaId: p, interventoId: i.id });
     if (i.servono && i.persone.length > 0 && i.persone.length < i.servono) out.push({ tipo: "mancano", interventoId: i.id, mancano: i.servono - i.persone.length });
   }
   doppi("persone");

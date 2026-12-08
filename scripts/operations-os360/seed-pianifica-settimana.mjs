@@ -30,6 +30,8 @@ DELETE FROM public.mezzi WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.external_teams WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.orders WHERE id::text LIKE 'e5170000%';
 DELETE FROM public.hr_profili WHERE id::text LIKE 'e5170000%';
+-- Le persone aggiunte al volo dalla lavagna nelle prove (nome «SIM …»).
+DELETE FROM public.hr_profili WHERE company_id='${C}' AND nome LIKE 'SIM %';
 COMMIT;`;
 
 // Le foto si tolgono dall'API dello storage: il database rifiuta le cancellazioni dirette.
