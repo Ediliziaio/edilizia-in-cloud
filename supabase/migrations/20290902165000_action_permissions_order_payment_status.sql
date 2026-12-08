@@ -1,6 +1,33 @@
 -- Status is the existing four-valued installment aggregate. No amounts,
 -- dates, documents or new accounting calculations are exposed by this grant.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Corpo: le chiamate senza prefisso di schema (public.x( / private.x( / x( sono la stessa forma).
+CREATE OR REPLACE FUNCTION private.authorization_native_unqualified(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(_source,'(public|private)\.([a-z_][a-z0-9_]*)\(','\2(','g')
+$function$;
+-- Un ramo della funzione _entry vale come verificato se ha una delle impronte riviste, oppure
+-- se è il ramo ristretto e coincide, a meno del prefisso delle chiamate, con il corpo ufficiale
+-- della stessa funzione che ha una delle impronte riviste. Nient'altro passa.
+CREATE OR REPLACE FUNCTION private.authorization_native_branch_reviewed(_routine oid,_entry oid,_hashes text[])
+RETURNS boolean LANGUAGE sql STABLE STRICT SET search_path=''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_proc r WHERE r.oid=_routine AND md5(r.prosrc)=ANY(_hashes))
+  OR EXISTS(SELECT 1 FROM pg_catalog.pg_proc i
+   JOIN pg_catalog.pg_proc w ON w.pronamespace='private'::regnamespace AND w.proname='commercial_raw_rpc_'||_entry::text
+    AND w.proargtypes=i.proargtypes AND w.prosecdef AND md5(w.prosrc)=ANY(_hashes)
+   WHERE i.oid=_routine AND i.pronamespace='private'::regnamespace AND i.proname='commercial_rls_rpc_'||_entry::text AND NOT i.prosecdef
+    AND private.authorization_native_unqualified(i.prosrc)=private.authorization_native_unqualified(w.prosrc))
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_unqualified(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_branch_reviewed(oid,oid,text[]) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION private.authorization_order_payment_status_allowed(_order uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$
@@ -34,9 +61,11 @@ BEGIN
  IF clones NOT IN(0,2) THEN RAISE EXCEPTION 'Rami dello stato incassi commessa incompleti.';END IF;
  FOR item IN SELECT p.oid,p.proname,p.prosecdef,p.prosrc,pg_get_functiondef(p.oid) AS definition FROM pg_proc p
   WHERE(p.oid=entry_oid AND clones=0) OR(p.pronamespace='private'::regnamespace
-   AND p.proname=ANY(ARRAY['commercial_raw_rpc_'||entry_oid::text,'commercial_rls_rpc_'||entry_oid::text])) LOOP
+   AND p.proname=ANY(ARRAY['commercial_raw_rpc_'||entry_oid::text,'commercial_rls_rpc_'||entry_oid::text]))
+  -- Prima il ramo ristretto: si confronta col corpo ufficiale ancora intatto.
+  ORDER BY p.proname DESC LOOP
   IF item.prosecdef IS DISTINCT FROM(item.proname<>'commercial_rls_rpc_'||entry_oid::text)
-   OR md5(item.prosrc)<>'fe5ac280449f8bc0b1e7b13f33fb5e77'
+   OR NOT private.authorization_native_branch_reviewed(item.oid,entry_oid,ARRAY['fe5ac280449f8bc0b1e7b13f33fb5e77'])
    OR(length(item.prosrc)-length(replace(item.prosrc,anchor,'')))/length(anchor)<>1 THEN
    RAISE EXCEPTION 'Sorgente dello stato incassi commessa cambiata.';END IF;
   changed:=replace(item.prosrc,anchor,'private.authorization_order_payment_status_allowed(p_order_id)');

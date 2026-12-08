@@ -31,7 +31,8 @@ BEGIN
   IF position(call_sql in body)>0 THEN CONTINUE;END IF;
   IF position('commercial_rpc_restricted(' in body)=0
    OR position('public.commercial_guard_rpc_'||entry_oid::text||'(' in body)=0
-   OR position('private.commercial_rls_rpc_'||entry_oid::text||'(' in body)=0
+   -- 20290823151000 può mandare i ristretti al corpo ufficiale: lo smistamento ha una delle due forme.
+   OR position('private.commercial_rls_rpc_'||entry_oid::text||'(' in body)=0 AND position('private.commercial_raw_rpc_'||entry_oid::text||'(' in body)=0
    OR body !~* '^[[:space:]]*BEGIN[[:space:]]' THEN
    RAISE EXCEPTION 'Dispatcher commessa cambiato: %',spec.signature;END IF;
   patched:=regexp_replace(body,'^[[:space:]]*BEGIN[[:space:]]','BEGIN '||call_sql||' ','i');

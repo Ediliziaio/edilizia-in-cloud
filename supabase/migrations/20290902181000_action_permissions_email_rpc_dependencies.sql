@@ -1,6 +1,33 @@
 -- Preserve every native company/document/ownership predicate and original ACL.
 -- Both commercial factory paths need the same additional action filter.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Corpo: le chiamate senza prefisso di schema (public.x( / private.x( / x( sono la stessa forma).
+CREATE OR REPLACE FUNCTION private.authorization_native_unqualified(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(_source,'(public|private)\.([a-z_][a-z0-9_]*)\(','\2(','g')
+$function$;
+-- Un ramo della funzione _entry vale come verificato se ha una delle impronte riviste, oppure
+-- se è il ramo ristretto e coincide, a meno del prefisso delle chiamate, con il corpo ufficiale
+-- della stessa funzione che ha una delle impronte riviste. Nient'altro passa.
+CREATE OR REPLACE FUNCTION private.authorization_native_branch_reviewed(_routine oid,_entry oid,_hashes text[])
+RETURNS boolean LANGUAGE sql STABLE STRICT SET search_path=''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_proc r WHERE r.oid=_routine AND md5(r.prosrc)=ANY(_hashes))
+  OR EXISTS(SELECT 1 FROM pg_catalog.pg_proc i
+   JOIN pg_catalog.pg_proc w ON w.pronamespace='private'::regnamespace AND w.proname='commercial_raw_rpc_'||_entry::text
+    AND w.proargtypes=i.proargtypes AND w.prosecdef AND md5(w.prosrc)=ANY(_hashes)
+   WHERE i.oid=_routine AND i.pronamespace='private'::regnamespace AND i.proname='commercial_rls_rpc_'||_entry::text AND NOT i.prosecdef
+    AND private.authorization_native_unqualified(i.prosrc)=private.authorization_native_unqualified(w.prosrc))
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_unqualified(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_branch_reviewed(oid,oid,text[]) FROM PUBLIC,anon,authenticated,service_role;
 CREATE VIEW private.authorization_email_search WITH(security_invoker=true,security_barrier=true) AS
  SELECT * FROM private.authorization_email_inbox WHERE
  public.authorization_email_overlay((SELECT public.authorization_email_read_context()),company_id,'email_operativa.3');
@@ -76,8 +103,9 @@ BEGIN
   -- public body when a function was created after the factory in fresh replay.
   FOR native IN SELECT p.oid,p.prosrc,p.prosecdef,p.proacl,pg_get_functiondef(p.oid) AS definition
    FROM pg_proc p WHERE(p.oid=entry AND md5(p.prosrc)=target.hash)
-    OR(p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||entry::text,'commercial_rls_rpc_'||entry::text)) LOOP
-   IF md5(native.prosrc)<>target.hash THEN RAISE EXCEPTION 'Native email dependency drift: % (%)',target.name,md5(native.prosrc) USING ERRCODE='55000';END IF;
+    OR(p.pronamespace='private'::regnamespace AND p.proname IN('commercial_raw_rpc_'||entry::text,'commercial_rls_rpc_'||entry::text))
+   ORDER BY p.proname DESC LOOP -- prima il ramo ristretto, confrontato col corpo ufficiale intatto
+   IF NOT private.authorization_native_branch_reviewed(native.oid,entry,ARRAY[target.hash]) THEN RAISE EXCEPTION 'Native email dependency drift: % (%)',target.name,md5(native.prosrc) USING ERRCODE='55000';END IF;
    IF target.mode='search' THEN
     body:=replace(native.prosrc,'public.email_inbox','private.authorization_email_search');
    ELSIF target.mode='document' THEN
@@ -92,7 +120,7 @@ BEGIN
     RAISE EXCEPTION 'Native email dependency privileges changed: %',target.name USING ERRCODE='55000';END IF;
    found:=found+1;
   END LOOP;
-  IF found NOT IN(1,2) THEN RAISE EXCEPTION 'Native email dependency route missing: %',target.name USING ERRCODE='55000';END IF;
+  IF found NOT IN(1,2) OR found<>(SELECT CASE WHEN count(*)=2 THEN 2 ELSE 1 END FROM pg_proc x WHERE x.pronamespace='private'::regnamespace AND x.proname IN('commercial_raw_rpc_'||entry::text,'commercial_rls_rpc_'||entry::text)) THEN RAISE EXCEPTION 'Native email dependency route missing: %',target.name USING ERRCODE='55000';END IF;
  END LOOP;
 END $native$;
 COMMIT;

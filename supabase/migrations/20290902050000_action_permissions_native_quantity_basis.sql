@@ -2,6 +2,28 @@
 -- without granting cost-row access. Native entry/raw/ACL and source privacy
 -- remain unchanged; one bounded projection per displayed phase/child.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Ingresso: le due forme dello smistamento (ramo ristretto o corpo ufficiale) e gli OID.
+CREATE OR REPLACE FUNCTION private.authorization_native_dispatch_shape(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(
+  regexp_replace(_source,'private\.commercial_raw_rpc_([0-9]+)\(','private.commercial_rls_rpc_\1(','g'),
+  '(commercial_(guard|rls)_rpc_)[0-9]+','\1OID','g')
+$function$;
+-- Corpo: le chiamate senza prefisso di schema (public.x( / private.x( / x( sono la stessa forma).
+CREATE OR REPLACE FUNCTION private.authorization_native_unqualified(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(_source,'(public|private)\.([a-z_][a-z0-9_]*)\(','\2(','g')
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_dispatch_shape(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_unqualified(text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION private.authorization_native_quantity_basis(_phase uuid,_child uuid)
 RETURNS TABLE(quantita numeric,unita text,voce_computo_id uuid,voci_disponibili integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
@@ -48,9 +70,9 @@ BEGIN
  SELECT * INTO inv FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_rls_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
  SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
  IF entry.oid IS NULL OR inv.oid IS NULL OR raw.oid IS NULL OR entry.prosecdef OR inv.prosecdef OR NOT raw.prosecdef
-  OR md5(regexp_replace(entry.prosrc,'(commercial_(guard|rls)_rpc_)[0-9]+','\1OID','g'))<>'52dcf66ce1eb2ec5f2c706b01f3d6d39'
+  OR md5(private.authorization_native_dispatch_shape(entry.prosrc))<>'52dcf66ce1eb2ec5f2c706b01f3d6d39'
   OR md5(raw.prosrc) NOT IN('5a73075ada9beb1465a27238c2082977','43e6bcb8ee55054e557de7cb0c079f74')
-  OR inv.prosrc IS DISTINCT FROM replace(raw.prosrc,'public.sottofase_quantita_totale(s.id)','private.authorization_native_quantity_total(s.id)')
+  OR private.authorization_native_unqualified(inv.prosrc) IS DISTINCT FROM private.authorization_native_unqualified(replace(raw.prosrc,'public.sottofase_quantita_totale(s.id)','private.authorization_native_quantity_total(s.id)'))
   OR has_function_privilege('authenticated','public.sottofase_quantita_totale(uuid)','EXECUTE')
   OR md5((SELECT p.prosrc FROM pg_proc p WHERE p.oid='public.sottofase_quantita_totale(uuid)'::regprocedure))<>'a41862b82f9742200ad93df4edc835d2' THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_BASIS_SOURCE_DRIFT';END IF;

@@ -4,6 +4,28 @@
 -- A dedicated writer checks verified identity, native office authority and the
 -- same commercial ancestor predicates before invoking the exact native body.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Ingresso: le due forme dello smistamento (ramo ristretto o corpo ufficiale) e gli OID.
+CREATE OR REPLACE FUNCTION private.authorization_native_dispatch_shape(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(
+  regexp_replace(_source,'private\.commercial_raw_rpc_([0-9]+)\(','private.commercial_rls_rpc_\1(','g'),
+  '(commercial_(guard|rls)_rpc_)[0-9]+','\1OID','g')
+$function$;
+-- Corpo: le chiamate senza prefisso di schema (public.x( / private.x( / x( sono la stessa forma).
+CREATE OR REPLACE FUNCTION private.authorization_native_unqualified(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(_source,'(public|private)\.([a-z_][a-z0-9_]*)\(','\2(','g')
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_dispatch_shape(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_unqualified(text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION private.authorization_native_quantity_write(
  p_order uuid,p_data date,p_origine text,p_documento uuid,p_righe jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
@@ -93,19 +115,25 @@ DECLARE entry record;inv record;raw record;definition text;normalized text;entry
 BEGIN
  SELECT * INTO entry FROM pg_proc WHERE oid=to_regprocedure('public.avanzamento_del_giorno_salva(uuid,date,text,uuid,jsonb)');
  IF NOT FOUND OR entry.prosecdef OR entry.prorettype<>'jsonb'::regtype OR entry.provolatile<>'v'
-  OR md5(regexp_replace(entry.prosrc,'(commercial_(guard|rls)_rpc_)[0-9]+','\1OID','g'))<>'f87890a5f98846d6ed70972eee6ed625' THEN
+  OR md5(private.authorization_native_dispatch_shape(entry.prosrc))<>'f87890a5f98846d6ed70972eee6ed625' THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_DISPATCH_DRIFT';END IF;
  SELECT * INTO inv FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_rls_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
  SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
- IF inv.oid IS NULL OR raw.oid IS NULL OR inv.prosecdef OR NOT raw.prosecdef OR inv.prosrc IS DISTINCT FROM raw.prosrc
+ IF inv.oid IS NULL OR raw.oid IS NULL OR inv.prosecdef OR NOT raw.prosecdef
+  -- 20290823151000: il ramo ristretto chiama gli aiuti come private.<aiuto>(; per il resto è il corpo ufficiale.
+  OR private.authorization_native_unqualified(inv.prosrc) IS DISTINCT FROM private.authorization_native_unqualified(raw.prosrc)
   OR inv.prolang<>(SELECT oid FROM pg_language WHERE lanname='plpgsql') OR raw.prolang<>inv.prolang THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_NATIVE_PAIR';END IF;
  -- Reviewed canonical/live variants differ only in two editorial comments.
- normalized:=regexp_replace(inv.prosrc,'^ {4}-- ── Riga di (fase|sottofase):[^\n]*\n','','gn');
+ normalized:=regexp_replace(raw.prosrc,'^ {4}-- ── Riga di (fase|sottofase):[^\n]*\n','','gn');
  IF md5(normalized)<>'04aca11e1feb6c2dc743ec218d555d23' THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_NATIVE_SOURCE_DRIFT';END IF;
- IF has_function_privilege('authenticated',raw.oid,'EXECUTE') OR has_function_privilege('anon',raw.oid,'EXECUTE')
-  OR has_function_privilege('authenticated','private.avanzamento_apri_fase(uuid)','EXECUTE')
-  OR has_function_privilege('authenticated','private.avanzamento_registra(uuid,uuid,date,text,numeric,numeric,text,uuid,text,boolean,text)','EXECUTE') THEN
+ -- Il corpo ufficiale è eseguibile da authenticated solo se 20290823151000 vi ha già mandato
+ -- l'ingresso dei ristretti; i passaggi interni private.<aiuto> sono di authenticated per main.
+ -- anon mai: né il corpo né gli aiuti.
+ IF has_function_privilege('anon',raw.oid,'EXECUTE')
+  OR has_function_privilege('authenticated',raw.oid,'EXECUTE') AND position('private.commercial_raw_rpc_'||entry.oid::text||'(' in entry.prosrc)=0
+  OR has_function_privilege('anon','private.avanzamento_apri_fase(uuid)','EXECUTE')
+  OR has_function_privilege('anon','private.avanzamento_registra(uuid,uuid,date,text,numeric,numeric,text,uuid,text,boolean,text)','EXECUTE') THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_HELPER_ACL';END IF;
  entry_hash:=md5(entry.prosrc);raw_hash:=md5(raw.prosrc);raw_acl:=raw.proacl;
  definition:=pg_get_functiondef(raw.oid);

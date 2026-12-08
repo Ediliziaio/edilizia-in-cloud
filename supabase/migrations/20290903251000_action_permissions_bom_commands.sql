@@ -1,6 +1,49 @@
 -- Finite BOM commands reuse the reviewed native bodies. No role, global
 -- permission predicate, commercial factory or purchasing workflow is changed.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Corpo: le chiamate senza prefisso di schema (public.x( / private.x( / x( sono la stessa forma).
+CREATE OR REPLACE FUNCTION private.authorization_native_unqualified(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(_source,'(public|private)\.([a-z_][a-z0-9_]*)\(','\2(','g')
+$function$;
+-- Un ramo della funzione _entry vale come verificato se ha una delle impronte riviste, oppure
+-- se è il ramo ristretto e coincide, a meno del prefisso delle chiamate, con il corpo ufficiale
+-- della stessa funzione che ha una delle impronte riviste. Nient'altro passa.
+CREATE OR REPLACE FUNCTION private.authorization_native_branch_reviewed(_routine oid,_entry oid,_hashes text[])
+RETURNS boolean LANGUAGE sql STABLE STRICT SET search_path=''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_proc r WHERE r.oid=_routine AND md5(r.prosrc)=ANY(_hashes))
+  OR EXISTS(SELECT 1 FROM pg_catalog.pg_proc i
+   JOIN pg_catalog.pg_proc w ON w.pronamespace='private'::regnamespace AND w.proname='commercial_raw_rpc_'||_entry::text
+    AND w.proargtypes=i.proargtypes AND w.prosecdef AND md5(w.prosrc)=ANY(_hashes)
+   WHERE i.oid=_routine AND i.pronamespace='private'::regnamespace AND i.proname='commercial_rls_rpc_'||_entry::text AND NOT i.prosecdef
+    AND private.authorization_native_unqualified(i.prosrc)=private.authorization_native_unqualified(w.prosrc))
+$function$;
+-- Quando un testo costruito dal corpo ufficiale va scritto nel ramo ristretto: le chiamate che
+-- nel ramo ristretto erano già passaggi interni private.<aiuto>( restano tali, con la stessa
+-- regola di 20290823151000 (qualificate public. o senza schema). Il resto del testo non cambia.
+CREATE OR REPLACE FUNCTION private.authorization_native_requalify(_source text,_restricted text)
+RETURNS text LANGUAGE plpgsql IMMUTABLE STRICT SET search_path=''
+AS $function$
+DECLARE helper text;result text:=_source;
+BEGIN
+ FOR helper IN SELECT DISTINCT m[1] FROM regexp_matches(_restricted,'private\.([a-z_][a-z0-9_]*)\(','g') m
+  WHERE m[1] !~ '^(commercial_|authorization_)' LOOP
+  result:=regexp_replace(result,'(^|[^[:alnum:]_.])(public\.)?'||helper||'\(','\1private.'||helper||'(','g');
+ END LOOP;
+ RETURN result;
+END;
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_unqualified(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_branch_reviewed(oid,oid,text[]) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_requalify(text,text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE UNLOGGED TABLE private.authorization_bom_commands(
  backend integer NOT NULL,transaction_id bigint NOT NULL,actor uuid NOT NULL,company uuid NOT NULL,
  kind text NOT NULL,target uuid NOT NULL,action text NOT NULL,version timestamptz,order_id uuid,
@@ -126,9 +169,11 @@ BEGIN
   EXECUTE clone_definition;
   FOR routine IN SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid) definition FROM pg_proc p
    WHERE p.oid=raw_oid OR(suffix IS NOT NULL AND p.pronamespace='private'::regnamespace
-    AND p.proname='commercial_rls_rpc_'||suffix AND p.proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=raw_oid)) LOOP
-   IF md5(routine.prosrc)<>item.hash THEN RAISE EXCEPTION 'Ramo nativo materiali cambiato.';END IF;
-   EXECUTE replace(routine.definition,routine.prosrc,changed);
+    AND p.proname='commercial_rls_rpc_'||suffix AND p.proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=raw_oid))
+   ORDER BY p.oid=raw_oid LOOP -- prima il ramo ristretto, confrontato col corpo ufficiale intatto
+   IF NOT private.authorization_native_branch_reviewed(routine.oid,coalesce(suffix::oid,raw_oid),ARRAY[item.hash]) THEN RAISE EXCEPTION 'Ramo nativo materiali cambiato.';END IF;
+   -- Nel ramo ristretto restano i passaggi interni private.<aiuto> di 20290823151000.
+   EXECUTE replace(routine.definition,routine.prosrc,CASE WHEN routine.oid=raw_oid THEN changed ELSE private.authorization_native_requalify(changed,routine.prosrc) END);
   END LOOP;
  END LOOP;
 END $technical_cores$;

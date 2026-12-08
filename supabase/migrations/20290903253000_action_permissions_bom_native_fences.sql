@@ -2,6 +2,33 @@
 -- prerequisites. An individual material denial also applies at their real
 -- server entrypoints, before any quantity, status or history mutation.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Corpo: le chiamate senza prefisso di schema (public.x( / private.x( / x( sono la stessa forma).
+CREATE OR REPLACE FUNCTION private.authorization_native_unqualified(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(_source,'(public|private)\.([a-z_][a-z0-9_]*)\(','\2(','g')
+$function$;
+-- Un ramo della funzione _entry vale come verificato se ha una delle impronte riviste, oppure
+-- se è il ramo ristretto e coincide, a meno del prefisso delle chiamate, con il corpo ufficiale
+-- della stessa funzione che ha una delle impronte riviste. Nient'altro passa.
+CREATE OR REPLACE FUNCTION private.authorization_native_branch_reviewed(_routine oid,_entry oid,_hashes text[])
+RETURNS boolean LANGUAGE sql STABLE STRICT SET search_path=''
+AS $function$
+ SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_proc r WHERE r.oid=_routine AND md5(r.prosrc)=ANY(_hashes))
+  OR EXISTS(SELECT 1 FROM pg_catalog.pg_proc i
+   JOIN pg_catalog.pg_proc w ON w.pronamespace='private'::regnamespace AND w.proname='commercial_raw_rpc_'||_entry::text
+    AND w.proargtypes=i.proargtypes AND w.prosecdef AND md5(w.prosrc)=ANY(_hashes)
+   WHERE i.oid=_routine AND i.pronamespace='private'::regnamespace AND i.proname='commercial_rls_rpc_'||_entry::text AND NOT i.prosecdef
+    AND private.authorization_native_unqualified(i.prosrc)=private.authorization_native_unqualified(w.prosrc))
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_unqualified(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.authorization_native_branch_reviewed(oid,oid,text[]) FROM PUBLIC,anon,authenticated,service_role;
 -- Only the reviewed native confirmation body calls this owner-only helper.
 -- It records actual persisted parent/split rows, never IDs or amounts supplied
 -- as an unverified client payload. Ordinary inheritance creates no frame.
@@ -67,8 +94,9 @@ BEGIN
   IF raw_oid IS NULL THEN RAISE EXCEPTION 'Core composto materiali non riconosciuto.';END IF;
   FOR routine IN SELECT p.oid,p.prosrc,pg_get_functiondef(p.oid) definition FROM pg_proc p
    WHERE p.oid=raw_oid OR(suffix IS NOT NULL AND p.pronamespace='private'::regnamespace
-    AND p.proname='commercial_rls_rpc_'||suffix AND p.proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=raw_oid)) LOOP
-   IF md5(routine.prosrc)<>item.hash OR(length(routine.prosrc)-length(replace(routine.prosrc,item.anchor,'')))/length(item.anchor)<>1 THEN
+    AND p.proname='commercial_rls_rpc_'||suffix AND p.proargtypes=(SELECT proargtypes FROM pg_proc WHERE oid=raw_oid))
+   ORDER BY p.oid=raw_oid LOOP -- prima il ramo ristretto, confrontato col corpo ufficiale intatto
+   IF NOT private.authorization_native_branch_reviewed(routine.oid,coalesce(suffix::oid,raw_oid),ARRAY[item.hash]) OR(length(routine.prosrc)-length(replace(routine.prosrc,item.anchor,'')))/length(item.anchor)<>1 THEN
     RAISE EXCEPTION 'Sorgente composta materiali cambiata.';END IF;
    changed:=replace(routine.prosrc,item.anchor,item.fence||item.anchor);
    IF item.signature='public.misure_conferma(uuid,uuid[])' AND routine.oid=raw_oid THEN

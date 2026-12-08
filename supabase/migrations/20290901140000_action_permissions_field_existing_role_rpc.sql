@@ -1,6 +1,21 @@
 -- Site responsibilities are operational facts. The explicit read path must
 -- not infer that a site has no coordinator merely because CRM is hidden.
 BEGIN;
+-- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
+-- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
+-- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
+-- ufficiale. Queste funzioni riportano un sorgente alla forma già verificata: le impronte restano
+-- quelle riviste e un cambiamento vero ferma ancora la migrazione. Solo proprietario, nessun GRANT;
+-- identiche in ogni migrazione che le usa (CREATE OR REPLACE).
+-- Ingresso: le due forme dello smistamento (ramo ristretto o corpo ufficiale) e gli OID.
+CREATE OR REPLACE FUNCTION private.authorization_native_dispatch_shape(_source text)
+RETURNS text LANGUAGE sql IMMUTABLE STRICT SET search_path=''
+AS $function$
+ SELECT regexp_replace(
+  regexp_replace(_source,'private\.commercial_raw_rpc_([0-9]+)\(','private.commercial_rls_rpc_\1(','g'),
+  '(commercial_(guard|rls)_rpc_)[0-9]+','\1OID','g')
+$function$;
+REVOKE ALL ON FUNCTION private.authorization_native_dispatch_shape(text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION private.authorization_field_has_coordinator(_company uuid,_order uuid,_day date)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $function$
@@ -49,7 +64,7 @@ BEGIN
  SELECT p.prosrc,p.proacl INTO body,before_acl FROM pg_proc p WHERE p.oid=reader AND NOT p.prosecdef
  AND p.prorettype='jsonb'::regtype AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql');
  IF body IS NULL THEN RAISE EXCEPTION 'Unexpected role reader execution mode';END IF;
- normalized:=regexp_replace(body,'(commercial_(guard|rls)_rpc_)[0-9]+','\1OID','g');
+ normalized:=private.authorization_native_dispatch_shape(body);
  IF md5(normalized)<>'2458df6c486bc1875d2e19493be4b9a5' THEN
   RAISE EXCEPTION 'Role reader source changed; review the finite adapter before applying';END IF;
  patched:=regexp_replace(body,'^[[:space:]]*BEGIN',prefix,'i');
