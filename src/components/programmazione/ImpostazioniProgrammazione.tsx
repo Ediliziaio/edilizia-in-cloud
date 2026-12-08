@@ -30,7 +30,7 @@ function ImpostazioniPerAzienda() {
   const dati = useProgrammazioneImpostazioni(open);
   const cfg = dati.query.data;
   return <>
-    <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Settings2 className="mr-2 h-4 w-4" />Impostazioni</Button>
+    <Button variant="outline" size="sm" aria-label="Impostazioni" className="max-sm:px-2" onClick={() => setOpen(true)}><Settings2 className="h-4 w-4 sm:mr-2" /><span className="max-sm:hidden">Impostazioni</span></Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="flex max-h-[92vh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="border-b px-5 py-4 text-left">

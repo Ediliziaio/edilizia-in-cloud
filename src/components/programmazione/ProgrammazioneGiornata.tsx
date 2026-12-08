@@ -576,8 +576,8 @@ export default function ProgrammazioneGiornata() {
       <div className="space-y-2">
         {fasiAssistenze.isError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Non riesco a caricare le lavorazioni delle assistenze. La giornata resta disponibile. <button type="button" className="underline" onClick={() => void fasiAssistenze.refetch()}>Riprova</button></div>}
         <section aria-label="Programmazione" className="relative rounded-2xl border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2">
-            <h1 className="mr-4 text-lg font-semibold tracking-tight text-slate-950">Programmazione</h1>
+          <div className="flex flex-wrap items-center gap-1 px-2 py-2 sm:gap-2 sm:px-4">
+            <h1 className="mr-4 text-lg font-semibold tracking-tight text-slate-950 max-sm:sr-only">Programmazione</h1>
             <div role="tablist" aria-label="Vista" className="flex flex-wrap items-center gap-1" onKeyDown={e => {
               const viste = ["lavagna", "mappa"] as const;
               const pulsanti = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -594,7 +594,7 @@ export default function ProgrammazioneGiornata() {
                 </button>
               ))}
             </div>
-            <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" className="h-9 text-sm" aria-label="Altre viste">{vista === "giorno" ? "Orari" : vista === "persone" ? "Persone" : vista === "periodo" ? "Periodo" : vista === "riepilogo" ? "Riepilogo" : "Altre viste"}<MoreHorizontal className="ml-1.5 h-4 w-4" aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent>
+            <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" className="h-9 text-sm" aria-label="Altre viste"><span className={cn(["lavagna", "mappa", "tutti_cantieri"].includes(vista) && "max-sm:sr-only")}>{vista === "giorno" ? "Orari" : vista === "persone" ? "Persone" : vista === "periodo" ? "Periodo" : vista === "riepilogo" ? "Riepilogo" : "Altre viste"}</span><MoreHorizontal className="ml-1.5 h-4 w-4" aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent>
               <DropdownMenuItem onSelect={() => setVista("giorno")}><CalendarClock className="mr-2 h-4 w-4"/>Orari</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setVista("persone")}><UserRound className="mr-2 h-4 w-4"/>Persone nella giornata</DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -602,12 +602,12 @@ export default function ProgrammazioneGiornata() {
               <DropdownMenuItem onSelect={() => setVista("riepilogo")}><LayoutGrid className="mr-2 h-4 w-4"/>Riepilogo</DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu>
             <Button type="button" size="sm" variant="ghost" aria-pressed={vista === "tutti_cantieri"} onClick={() => setVista("tutti_cantieri")}
-              className={cn("min-h-9 gap-1.5 sm:ml-auto", vista === "tutti_cantieri" && "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200")}>
-              <Building2 className="h-4 w-4" aria-hidden="true" />Cantieri e incarichi
+              aria-label="Cantieri e incarichi" className={cn("ml-auto min-h-9 gap-1.5 max-sm:px-2", vista === "tutti_cantieri" && "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200")}>
+              <Building2 className="h-4 w-4" aria-hidden="true" /><span className="max-sm:hidden">Cantieri e incarichi</span>
             </Button>
             <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>
           </div>
-          <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-2 py-2 sm:gap-3 sm:px-4">
           <div className="flex flex-wrap items-center gap-1">
             {vista === "tutti_cantieri" && <span className="mr-1 text-xs text-muted-foreground">Giorno da preparare:</span>}
             {vista === "periodo" && <span className="mr-1 text-xs text-muted-foreground">Periodo dalla data:</span>}
@@ -643,7 +643,7 @@ export default function ProgrammazioneGiornata() {
           </div>
 
           {vistaDellaGiornata && avvisiSeri > 0 && <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />{avvisiSeri} da controllare</span>}
-          {vistaDellaGiornata && <details className="relative text-sm text-slate-600">
+          {vistaDellaGiornata && <details className="relative text-sm text-slate-600 max-sm:hidden">
           <summary className="cursor-pointer rounded-lg px-3 py-2 hover:bg-slate-50">Riepilogo giornata</summary>
           <div className="absolute left-0 top-full z-30 mt-2 flex w-72 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg">
             <span><strong className="tabular-nums text-slate-900">{giornata?.interventi.length ?? "…"}</strong> interventi</span>
@@ -669,11 +669,11 @@ export default function ProgrammazioneGiornata() {
           </div></details>}
 
           {vista === "tutti_cantieri" && <p className="text-xs text-muted-foreground sm:ml-auto">Usato solo per preparare interventi giornalieri.</p>}
-          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+          <div className="flex items-center gap-1.5 max-sm:w-full sm:ml-auto sm:flex-wrap">
             {vistaDellaGiornata && <>
             <details className="relative">
-            <summary className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">Strumenti</summary>
-            <div className="absolute right-0 top-full z-30 mt-2 flex w-72 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+            <summary aria-label="Strumenti" className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm text-slate-600 hover:bg-slate-50 [&::-webkit-details-marker]:hidden"><Wrench className="h-4 w-4" aria-hidden="true" /><span className="max-sm:hidden">Strumenti</span></summary>
+            <div className="absolute top-full z-30 mt-2 flex w-72 flex-wrap max-sm:left-0 sm:right-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
             <span className="flex items-center">
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Annulla (Ctrl+Z)" title="Annulla (Ctrl+Z)" disabled={!modificabile || !dati.puoAnnullare} onClick={dati.annulla}><Undo2 className="h-4 w-4" /></Button>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Rifai (Ctrl+Shift+Z)" title="Rifai (Ctrl+Shift+Z)" disabled={!modificabile || !dati.puoRifare} onClick={dati.rifai}><Redo2 className="h-4 w-4" /></Button>
@@ -728,8 +728,8 @@ export default function ProgrammazioneGiornata() {
               </DropdownMenuContent>
             </DropdownMenu>
             </div></details>
-            <Button variant="outline" size="sm" className="min-h-10 gap-2" disabled={!puoCondividere || !giornata?.interventi.length} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle className="h-4 w-4" aria-hidden="true" />Riepilogo e messaggio</Button>
-            <Button size="sm" className="h-10 gap-2 px-4 bg-orange-500 hover:bg-orange-600" disabled={!modificabile || dati.pubblicando} onClick={() => void pubblica()}>
+            <Button variant="outline" size="sm" aria-label="Riepilogo e messaggio" className="min-h-10 gap-2" disabled={!puoCondividere || !giornata?.interventi.length} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Messaggio</span><span className="max-sm:hidden">Riepilogo e messaggio</span></Button>
+            <Button size="sm" className="h-10 gap-2 px-4 bg-orange-500 hover:bg-orange-600 max-sm:flex-1" disabled={!modificabile || dati.pubblicando} onClick={() => void pubblica()}>
               <Send className="h-3.5 w-3.5" /> {dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : "Pubblica"}
             </Button>
             </>}
@@ -1086,13 +1086,13 @@ function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicar
       ) : (
         <span className="inline-flex items-center gap-1.5 text-slate-500">
           <span className={cn("h-1.5 w-1.5 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-amber-400" : "bg-emerald-500")} aria-hidden="true" />
-          {salvataggio === "in_corso" ? "Salvo…" : "Salvata per tutto l'ufficio"}
+          {salvataggio === "in_corso" ? "Salvo…" : <>Salvata<span className="max-sm:hidden"> per tutto l'ufficio</span></>}
         </span>
       )}
       {server?.stato === "pubblicata" && (
         server.modificata_dopo
           ? <span className="font-medium text-amber-700">Cambiata dopo la pubblicazione{ora ? ` (${ora})` : ""}: ripubblica per avvisare chi è toccato</span>
-          : <span className="text-emerald-700">Pubblicata{ora ? ` il ${ora}` : ""}: gli operai la vedono nell'app</span>
+          : <span className="text-emerald-700">Pubblicata{ora ? ` il ${ora}` : ""}<span className="max-sm:hidden">: gli operai la vedono nell'app</span></span>
       )}
     </div>
   );
@@ -1446,6 +1446,16 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
   );
   const [preparazione, setPreparazione] = useState<Preparazione | null>(null);
   const contenutoPopover = useRef<HTMLDivElement | null>(null);
+  const bottone = useRef<HTMLButtonElement | null>(null);
+  // Da telefono il popover si apre sotto il bottone: appena aperto si porta il bottone in
+  // cima, così il modulo ha tutto lo schermo invece di finire fuori. Si scorre DOPO
+  // l'apertura: scorrere durante il clic spostava il bottone e il clic andava perso.
+  useEffect(() => {
+    const b = bottone.current;
+    if (!aperto || !b || window.innerWidth >= 640) return;
+    if (b.getBoundingClientRect().top > 120) b.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+  }, [aperto]);
+  const apri = () => setAperto(true);
   const sceltaPrecedente = useRef<HTMLDivElement | null>(null);
   const titoloCatalogo = useRef<HTMLHeadingElement | null>(null);
   const ripristinaScelta = useRef(false);
@@ -1532,13 +1542,13 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
   };
   const apriLibero = (g: GenereLibero) => { setGenere(g); setModo("libero"); };
   return (
-    <Popover open={modificabile && aperto} onOpenChange={v => { if (!modificabile) return; if (v) setAperto(true); else chiudi(); }}>
+    <Popover open={modificabile && aperto} onOpenChange={v => { if (!modificabile) return; if (v) apri(); else chiudi(); }}>
       <PopoverTrigger asChild>
-        <Button disabled={!modificabile} variant="outline" size="sm" className={cn("min-h-10 gap-2 text-sm", (soloCantieri || triggerLabel === "Aggiungi alla giornata") && "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-300 hover:bg-orange-100")} title={triggerLabel === "Nuovo intervento" ? "Nuovo intervento (N)" : triggerLabel} aria-label={triggerLabel}>{soloCantieri ? <Building2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{triggerLabel}</Button>
+        <Button ref={bottone} disabled={!modificabile} variant="outline" size="sm" className={cn("min-h-10 scroll-mt-20 gap-2 text-sm", (soloCantieri || triggerLabel === "Aggiungi alla giornata") && "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-300 hover:bg-orange-100")} title={triggerLabel === "Nuovo intervento" ? "Nuovo intervento (N)" : triggerLabel} aria-label={triggerLabel}>{soloCantieri ? <Building2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{triggerLabel}</Button>
       </PopoverTrigger>
       {/* Su uno schermo basso il modulo è più alto del popover: senza lo
           scorrimento il pulsante finisce fuori e non si riesce a premerlo. */}
-      <PopoverContent ref={contenutoPopover} align="end" className="max-h-[var(--radix-popover-content-available-height)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto p-3">
+      <PopoverContent ref={contenutoPopover} align="end" collisionPadding={8} className="max-h-[var(--radix-popover-content-available-height)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto p-3">
         {preparazione && <>
           {preparazione.tipo === "commessa" && preparazione.creata && <p role="status" className="mb-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-900">Cantiere creato. Ora prepara l’intervento. Tornare indietro o chiudere non elimina la commessa creata.</p>}
           <PreparaIntervento key={preparazione.intervento.id} intervento={preparazione.intervento} giorno={giorno} persone={persone} mezzi={mezzi} presenti={presenti} onConferma={confermaPreparazione} onIndietro={() => { ripristinaScelta.current = true; setPreparazione(null); }} />

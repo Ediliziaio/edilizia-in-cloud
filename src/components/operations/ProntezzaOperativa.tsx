@@ -118,9 +118,9 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
     ready ? `${ready} ${ready === 1 ? "pronto verificato" : "pronti verificati"}` : null,
   ].filter(Boolean).join(" · ") : null;
   return <section aria-label="Prontezza operativa" className={cn("overflow-hidden rounded-xl border bg-background", compact ? "border-slate-200 bg-slate-50/50" : "shadow-sm")}>
-    {compact ? <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-1">
+    {compact ? <div className="flex min-h-10 items-center justify-between gap-x-2 px-3 py-1 sm:gap-x-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-sm font-medium text-slate-700">Controlli della giornata</h2>
+        <h2 aria-label="Controlli della giornata" className="text-sm font-medium text-slate-700">Controlli<span className="max-sm:hidden"> della giornata</span></h2>
         {isPending ? <span role={open ? undefined : "status"} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />Verifica in corso…</span>
           : error ? <span role={open ? undefined : "alert"} className="text-xs text-destructive">Controlli non disponibili</span>
             : !scopeConfirmed ? <span className="text-xs text-muted-foreground">Fonti da verificare</span>

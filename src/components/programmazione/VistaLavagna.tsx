@@ -215,11 +215,11 @@ function Avanzamento({ fatto, giorno }: { fatto: number | null; giorno: ReturnTy
 
 function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode; onTogli: () => void; modificabile: boolean; titolo: string }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-1 text-[13px] text-slate-800 shadow-sm ring-1 ring-slate-200">
+    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white py-0.5 pl-0.5 pr-0.5 text-[13px] sm:gap-1.5 sm:pr-1 text-slate-800 shadow-sm ring-1 ring-slate-200">
       {children}
       {modificabile && (
         <button type="button" aria-label={`Togli ${titolo}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onTogli(); }}
-          className="rounded-full p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
+          className="flex h-6 min-h-0 w-5 min-w-0 items-center justify-center rounded-full p-0 text-slate-300 sm:w-6 hover:bg-slate-100 hover:text-slate-600">
           <X className="h-3 w-3" />
         </button>
       )}
@@ -258,9 +258,9 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   return (
     <article ref={nodo} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
       <div className="h-1.5" style={{ backgroundColor: colore }} aria-hidden="true" />
-      <header className="flex items-start gap-2 px-4 pt-3">
+      <header className="flex items-start gap-2 px-3 pt-3 sm:px-4">
         {modificabile && (
-          <Trascinabile dato={{ kind: "carta", id: i.id, da: null }} className="-ml-2 mt-0.5 rounded-md p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
+          <Trascinabile dato={{ kind: "carta", id: i.id, da: null }} className="-ml-2 mt-0.5 min-h-0 min-w-0 rounded-md p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
             <span title="Trascina su un giorno a sinistra per spostare il cantiere"><GripVertical className="h-4 w-4" aria-label={`Sposta ${i.titolo} in un altro giorno`} /></span>
           </Trascinabile>
         )}
@@ -381,7 +381,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
                           {modificabile ? (
                             <button type="button" aria-label={i.capoId === id ? `Togli ${nome} da capo` : `Fai capo ${nome}`} title={i.capoId === id ? "Capo: tocca per toglierlo" : "Fai capo"}
                               onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onCambia({ capoId: i.capoId === id ? null : id }); }}
-                              className={cn("rounded-full p-0.5", i.capoId === id ? "text-amber-500" : "text-slate-200 hover:text-amber-500")}>
+                              className={cn("flex h-6 min-h-0 w-6 min-w-0 items-center justify-center rounded-full p-0", i.capoId === id ? "text-amber-500" : "text-slate-200 hover:text-amber-500 max-sm:hidden")}>
                               <Crown className="h-3 w-3" />
                             </button>
                           ) : i.capoId === id && <Crown className="h-3 w-3 shrink-0 text-amber-500" aria-label="Capo squadra" />}
@@ -539,11 +539,11 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
   const scoperti = interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length));
   const mostrati = soloScoperti ? scoperti : interventi;
   return (
-    <section aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <section aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-2.5 sm:p-5">
+      <div className="mb-3 flex sm:mb-4 flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight text-slate-950">{titoloGiorno(giorno)}</h2>
-          <div className="mt-0.5 text-sm text-slate-500">{riepilogo}</div>
+          <h2 className="text-xl font-semibold tracking-tight text-slate-950 max-sm:sr-only">{titoloGiorno(giorno)}</h2>
+          <div className="mt-0.5 text-sm text-slate-500 max-sm:mt-0 max-sm:text-xs">{riepilogo}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
