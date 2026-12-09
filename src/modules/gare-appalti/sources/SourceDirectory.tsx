@@ -51,6 +51,7 @@ export function SourceDirectory({ tedEnabled }: { tedEnabled: boolean }) {
    <div className="ga-catalog-inputs">
     <label><span><FileSpreadsheet size={15}/>File CSV ANAC</span>
      <Input type="file" accept=".csv,text/csv" aria-label="File CSV ANAC" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void load(file);e.target.value='';}}/>
+     <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Intestazioni richieste: CIG e OGGETTO_GARA (o OGGETTO_LOTTO/OGGETTO), come scaricato dagli Open Data ANAC. Riconosciute anche ente, regione, numero gara, importo e scadenza, se presenti. File fino a 18 MB.</p>
     </label>
     {catalog && <label><span>Cerca nel file</span><Input aria-label="Cerca nel catalogo per CIG o oggetto" value={query} placeholder="CIG, oggetto, ente o territorio" onChange={e=>{setQuery(e.target.value);setPage(0);}}/></label>}
    </div>

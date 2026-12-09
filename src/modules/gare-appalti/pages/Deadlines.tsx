@@ -92,7 +92,7 @@ export function DeadlinesPage() {
  const kinds=[...new Set(allRows.map(r=>r.kind))].sort();
 
  return <Panel className="ga-deadlines-page" title="Agenda gare"
-  action={<span className="ga-agenda-zone" title="Fuso di riferimento dell’agenda">Europe/Rome</span>}>
+  action={<span className="ga-agenda-zone" title="Fuso di riferimento dell’agenda">Fuso orario: Europe/Rome</span>}>
   <div className="ga-filter-pills" role="group" aria-label="Periodo delle scadenze">{periods.map(p=><button type="button" key={p.id}
    aria-pressed={activePeriod.id===p.id} onClick={()=>set('periodo',p.id)}>
    {p.label} <strong>{available.filter(p.matches).length}</strong>

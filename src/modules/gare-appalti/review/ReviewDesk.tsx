@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Building2, CheckCircle2, FileCode2, FileText, Search, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useWorkspace } from '../WorkspaceContext';
-import { Status } from '../components';
+import { Notice, Status } from '../components';
 import { activeTenderDocuments } from '../tender-ux';
 import { canonicalField } from '../dossier/field-key';
 import { CompanyFactsPanel } from '../journey/JourneyData';
@@ -72,7 +72,7 @@ export function ReviewDesk({ participation: p, onPrepare }: { participation: Par
         <label><span className="sr-only">Filtra bozze da revisionare</span><select aria-label="Filtra bozze da revisionare" value={filter} onChange={e => setFilter(e.target.value as ReviewFilter)}><option value="tutti">Tutti i documenti</option><option value="aperti">Con punti da completare</option><option value="inviati">Consegnati al revisore</option><option value="approvati">Approvati</option></select></label>
         {(search || filter !== 'tutti') && <button className="ga-review-reset" onClick={() => { setSearch(''); setFilter('tutti'); }}>Azzera filtri</button>}
       </div>
-      {checks.error && <p role="alert" className="ga-review-message text-red-700">{checks.error.message}</p>}
+      {checks.error && <Notice>{checks.error.message} <button type="button" className="underline" onClick={() => void checks.refetch()}>Riprova</button></Notice>}
       {checks.isPending && <p role="status" className="ga-review-message">Caricamento dei controlli…</p>}
       <div className="ga-review-results" aria-live="polite">{rows.length} {rows.length === 1 ? 'documento' : 'documenti'}{search || filter !== 'tutti' ? ` su ${docs.length}` : ''} · raggruppati per operatore</div>
       {groups.map(({ operator, documents }) => <section key={operator.key} className="ga-review-group" aria-label={operator.name}>
@@ -97,7 +97,7 @@ export function ReviewDesk({ participation: p, onPrepare }: { participation: Par
       <footer className="ga-review-footer"><span>Controlli e consegna interni. Firma e presentazione si gestiscono separatamente.</span><Link to={`/azienda/gare/partecipazioni/${p.id}?tab=panoramica&fase_lavoro=presenta`}>Checklist per lotto e invio<ArrowRight aria-hidden="true" /></Link></footer>
     </section>
 
-    <details className="ga-review-tools"><summary>Strumenti e dati del fascicolo</summary><div className="ga-review-tool-links"><Button size="sm" variant="outline" asChild><Link to="/azienda/gare?sezione=fascicolo">Fascicoli aziendali{subjects.length ? ` · ${subjects.filter(s => s.current).length}/${subjects.length} identità riscontrate` : ''}</Link></Button><Button size="sm" variant="outline" onClick={() => go('modelli')}>Modelli ufficiali · {currentContracts.length}</Button><Button size="sm" variant="outline" onClick={() => go('dgue')}>DGUE XML · {sources.length} {sources.length === 1 ? 'fonte' : 'fonti'}</Button></div>{dossiers.error && <p role="alert">{dossiers.error.message}</p>}{contracts.error && <p role="alert">{contracts.error.message}</p>}
+    <details className="ga-review-tools"><summary>Strumenti e dati del fascicolo</summary><div className="ga-review-tool-links"><Button size="sm" variant="outline" asChild><Link to="/azienda/gare?sezione=fascicolo">Fascicoli aziendali{subjects.length ? ` · ${subjects.filter(s => s.current).length}/${subjects.length} identità riscontrate` : ''}</Link></Button><Button size="sm" variant="outline" onClick={() => go('modelli')}>Modelli ufficiali · {currentContracts.length}</Button><Button size="sm" variant="outline" onClick={() => go('dgue')}>DGUE XML · {sources.length} {sources.length === 1 ? 'fonte' : 'fonti'}</Button></div>{dossiers.error && <Notice>{dossiers.error.message} <button type="button" className="underline" onClick={() => void dossiers.refetch()}>Riprova</button></Notice>}{contracts.error && <Notice>{contracts.error.message} <button type="button" className="underline" onClick={() => void contracts.refetch()}>Riprova</button></Notice>}
       <details id="gare-review-dossier" className="ga-review-support"><summary>Anagrafica generale riutilizzabile · {missing.length} {missing.length === 1 ? 'dato da verificare' : 'dati da verificare'}</summary><p>Questi sono i dati generali dell’impresa. I moduli legati a un operatore conservano il suo fascicolo e la relativa revisione.</p>{!!needs.length && <div className="mb-3 flex flex-wrap gap-2">{needs.map(n => <Status key={n.key} tone={missing.some(m => m.key === n.key) ? 'warning' : 'success'}>{n.label} · {missing.some(m => m.key === n.key) ? 'da verificare' : 'dato disponibile'}</Status>)}</div>}<CompanyFactsPanel /></details>
       {!!sources.length && <details className="ga-review-support"><summary>Valida le Request XML originali · {sources.length}</summary>{sources.map(d => <div key={d.id} className="ga-review-source"><span>{d.name}</span><Button size="sm" variant="outline" onClick={() => setSelected(d)}>Controlla XML</Button></div>)}</details>}
     </details>
