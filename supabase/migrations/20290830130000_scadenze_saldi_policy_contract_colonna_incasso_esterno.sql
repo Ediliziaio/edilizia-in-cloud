@@ -36,6 +36,15 @@
 -- Nota prestazioni (non oggetto di questa correzione): private.scadenze_saldi_core_scoped lavora
 -- a blocchi di 200 scadenze dentro scadenze_saldi_autorizzati; su aziende con molte scadenze è
 -- un costo noto e separato, segnalato ma non toccato qui.
+--
+-- Correzione del 09/12/2026 (non tocca la produzione, dove questa migrazione era già passata):
+-- known_before/known_after e il qual di scadenze_super_admin erano presi dalla produzione, che
+-- in quel momento aveva una versione "pre-InitPlan" (con lo SELECT di cache intorno a has_role)
+-- diversa da quella che un ambiente ricostruito da zero ottiene da 20290811220000 (senza quel
+-- wrap): il controllo "Complete offline database reconstruction" falliva per questo, da quando
+-- questa migrazione è entrata in main. 20290811220000 si adatta già a entrambe le forme (vedi il
+-- suo replace() su scadenze_super_admin); qui si usano gli stessi tre valori che un replay da
+-- zero produce davvero, verificati rieseguendo l'intera storia delle migrazioni offline.
 
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '30s';
@@ -43,8 +52,8 @@ SET LOCAL statement_timeout = '30s';
 DO $fix$
 declare
   current_hash text;
-  known_before text := '0ab8719f2d63a47efd094984ac34ea83'; -- impronta originale (34 colonne attese)
-  known_after text := '735e2713f05c08b153e668569fd9dc7d';  -- impronta dopo questa correzione (35 colonne attese)
+  known_before text := '06e20b028605d91fbe0923c1bb394acf'; -- impronta originale (34 colonne attese): quella che produce un replay da zero di 20290811220000, non quella letta allora dalla produzione già derivata (vedi commento in fondo al file)
+  known_after text := 'c72ecdf2d96cf91affcb0216a0a7ca95';  -- impronta dopo questa correzione (35 colonne attese)
 begin
   select md5(prosrc) into current_hash from pg_proc where oid = 'private.scadenze_saldi_policy_contract()'::regprocedure;
 
@@ -71,7 +80,7 @@ begin
 ('scadenze','blocco_utente_bloccato','*',false,'{authenticated}'::text[],'(NOT ( SELECT utente_bloccato() AS utente_bloccato))'),
 ('scadenze','commercial_ancestor_select','r',false,'{authenticated}'::text[],'commercial_ancestor_access(company_id, to_jsonb(scadenze.*))'),
 ('scadenze','scadenze_lettura','r',true,'{authenticated}'::text[],'(user_can_read_accountant_company(company_id) OR ((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND (company_id IN ( SELECT unnest(aziende_con_uno_dei_permessi(ARRAY[''can_view_billing''::text, ''can_view_scadenzario''::text, ''can_view_tesoreria''::text, ''can_view_prima_nota''::text, ''can_view_forecast''::text, ''can_view_cruscotto''::text, ''can_view_controllo_gestione''::text, ''can_manage_payments''::text, ''can_view_costs''::text, ''can_view_financial_reports''::text, ''can_view_tickets''::text, ''can_manage_suppliers''::text, ''can_edit_settings_suppliers''::text])) AS unnest))))'),
-('scadenze','scadenze_super_admin','*',true,'{authenticated}'::text[],'( SELECT has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role) AS has_role)'))v(relation,policy,command,perm_flag,role_names,qual)loop
+('scadenze','scadenze_super_admin','*',true,'{authenticated}'::text[],'has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role)'))v(relation,policy,command,perm_flag,role_names,qual)loop
  select *into t from pg_class where oid=to_regclass('public.'||e.relation);
  if t.relrowsecurity is not true or t.relforcerowsecurity is not false then raise exception 'EIC_SCADENZE_FINITE_POLICY rls';end if;
  select *into p from pg_policy where polrelid=t.oid and polname=e.policy;
