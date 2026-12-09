@@ -72299,5 +72299,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "Impossible de lire l'écriture comptable.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Le paiement n'est pas encore en comptabilité : il s'enregistre tout seul sous 15 minutes.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Écriture n° {numero}/{esercizio} du {data} · {causale}",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "L'ouverture de l'exercice manque : il n'y a pas d'écritures de l'année précédente, donc les soldes initiaux de banque, créances et dettes ne sont pas en comptabilité. Le bilan ne montre que les mouvements de {anno}. Enregistrez les soldes au 1er janvier avec une écriture manuelle.",
 };
 export default dizionario;

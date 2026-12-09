@@ -72596,5 +72596,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "Nuk mund ta lexoj regjistrimin kontabël.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Pagesa nuk është ende në kontabilitet: regjistrohet vetë brenda 15 minutash.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Regjistrimi nr. {numero}/{esercizio} i datës {data} · {causale}",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Mungon hapja e ushtrimit: nuk ka regjistrime të vitit të kaluar, ndaj gjendjet fillestare të bankës, kërkesave dhe detyrimeve nuk janë në kontabilitet. Bilanci tregon vetëm lëvizjet e {anno}. Regjistro gjendjet më 1 janar me një regjistrim manual.",
 };
 export default dizionario;

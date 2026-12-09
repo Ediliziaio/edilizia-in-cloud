@@ -72299,5 +72299,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "No puedo leer el asiento contable.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "El pago aún no está en contabilidad: se registra solo en un plazo de 15 minutos.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Asiento n.º {numero}/{esercizio} del {data} · {causale}",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Falta la apertura del ejercicio: no hay asientos del año anterior, por lo que los saldos iniciales de banco, cobros y pagos no están en contabilidad. El balance solo muestra los movimientos de {anno}. Registra los saldos al 1 de enero con un asiento manual.",
 };
 export default dizionario;

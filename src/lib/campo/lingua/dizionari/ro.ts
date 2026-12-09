@@ -72616,5 +72616,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "Nu pot citi înregistrarea contabilă.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Plata nu este încă în contabilitate: se înregistrează automat în 15 minute.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Înregistrarea nr. {numero}/{esercizio} din {data} · {causale}",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Lipsește deschiderea exercițiului: nu există înregistrări din anul anterior, deci soldurile inițiale de bancă, creanțe și datorii nu sunt în contabilitate. Bilanțul arată doar mișcările din {anno}. Înregistrează soldurile la 1 ianuarie cu o notă manuală.",
 };
 export default dizionario;

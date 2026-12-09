@@ -72298,5 +72298,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "مقدرتش أقرا القيد المحاسبي.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "الدفع لسه مدخلش المحاسبة: بيتسجل لوحده خلال 15 دقيقة.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "القيد رقم {numero}/{esercizio} بتاريخ {data} · {causale}",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "افتتاح السنة المحاسبية ناقص: مفيش قيود للسنة اللي فاتت، يعني الأرصدة الافتتاحية للبنك والمديونيات مش في الدفاتر. الميزانية بتعرض حركات {anno} بس. سجّل الأرصدة في أول يناير بقيد يدوي.",
 };
 export default dizionario;

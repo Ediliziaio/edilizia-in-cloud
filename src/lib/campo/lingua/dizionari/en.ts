@@ -72300,5 +72300,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "I can't read the accounting entry.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "The payment is not in the accounts yet: it is recorded automatically within 15 minutes.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Entry no. {numero}/{esercizio} of {data} · {causale}",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "The opening of the year is missing: there are no entries for the previous year, so the opening balances of bank, receivables and payables are not in the books. The balance sheet only shows {anno} movements. Record the balances at 1 January with a manual entry.",
 };
 export default dizionario;

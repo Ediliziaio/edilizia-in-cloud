@@ -72300,5 +72300,6 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "Die Buchung lässt sich nicht lesen.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Die Zahlung ist noch nicht in der Buchhaltung: sie wird automatisch innerhalb von 15 Minuten erfasst.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Buchung Nr. {numero}/{esercizio} vom {data} · {causale}",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Die Eröffnung des Geschäftsjahres fehlt: Es gibt keine Buchungen des Vorjahres, daher fehlen die Anfangssalden von Bank, Forderungen und Verbindlichkeiten. Die Bilanz zeigt nur die Bewegungen von {anno}. Erfasse die Salden zum 1. Januar mit einer manuellen Buchung.",
 };
 export default dizionario;
