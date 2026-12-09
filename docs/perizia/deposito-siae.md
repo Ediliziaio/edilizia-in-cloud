@@ -254,6 +254,25 @@ niente, si fa in dieci minuti, e **non sostituisce** la SIAE: è una rete di
 sicurezza mentre la registrazione cammina. Gli hash esatti li trovi in
 `DEPOSITO.md` appena lanci lo script.
 
+## 8-bis. Fatto il 09/12/2026: la versione depositata esiste
+
+| | |
+|---|---|
+| Versione | **2026.1.0** |
+| Commit | `0d3b7051bf7d68957c08d69e3070cca32c6168f1`, etichetta `deposito-2026.1.0` |
+| File versionati | **27.976** |
+| Archivio | `edilizia-in-cloud-2026.1.0-0d3b7051b.tar.gz` — 513 MB |
+| SHA-256 dell'archivio | `db991ff60700601583eaabb289848746eca1f73f39d791e373eb9abadc3cf5cd` |
+| SHA-256 del manifesto | `2d99e47c134970c05cc39238d3c765b9f2b5b0068ee42c186b522d05a7b98768` |
+
+Prodotto da `main` dopo l'unione delle due richieste di modifica, con tutti e
+nove i documenti di accompagnamento dentro l'archivio e nessun segreto fra i
+file versionati. Build e prove su quel commit: `prove-sul-commit-depositato.md`.
+
+**Questi sono i numeri che vanno sul Mod. 349, nella PEC e nelle
+dichiarazioni.** Se un documento ne riporta altri, è quel documento a essere
+vecchio.
+
 ## 9. La lista, in ordine
 
 1. Lancia `bash scripts/deposito/prepara-deposito.sh` → tre file e gli hash.
