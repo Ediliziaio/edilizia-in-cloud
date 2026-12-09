@@ -528,18 +528,6 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
     </div>
   </div>
 
-  <!-- Numeri chiave -->
-  <div style="display:flex;gap:8pt;margin-bottom:6pt;">
-    ${soloPeriodo ? `<div class="doc-riquadro" style="flex:1;">${etichetta("Lavori di questo SAL")}<div class="numero">${fmtEur(economic.daFatturare)}</div></div>` : `
-    <div class="doc-riquadro" style="flex:1;">${etichetta("Lavori a tutto il presente SAL")}<div class="numero">${fmtEur(economic.totale)}</div><div class="nota">${pct(percMedia)} delle voci</div></div>
-    <div class="doc-riquadro" style="flex:1;">${etichetta("SAL precedenti")}<div class="numero">${fmtEur(economic.precedente)}</div></div>`}
-    ${contratto
-      ? `<div class="doc-riquadro" style="flex:1;">${etichetta("Netto da liquidare")}<div class="numero conta" style="font-weight:700;">${fmtEur(Number(contratto.netto))}</div><div class="nota">IVA esclusa · lavori del periodo ${fmtEur(economic.daFatturare)}</div></div>`
-      : certificato
-      ? `<div class="doc-riquadro" style="flex:1;">${etichetta("Netto da pagare con questo SAL")}<div class="numero conta" style="font-weight:700;">${fmtEur(Number(certificato.netto))}</div><div class="nota">IVA esclusa · dopo ritenuta${Number(certificato.recupero_anticipazione) ? " e acconto" : ""}</div></div>`
-      : soloPeriodo ? "" : `<div class="doc-riquadro" style="flex:1;">${etichetta(economic.daFatturare<0 ? "Rettifica da verificare" : "Importo di questo SAL")}<div class="numero conta" style="font-weight:700;">${fmtEur(economic.daFatturare)}</div><div class="nota">IVA esclusa</div></div>`}
-  </div>
-
   <!-- Voci -->
   ${soloPeriodo ? tabellaDelPeriodo(voci, previous, economic.daFatturare, extra) : `
   <table class="doc-tabella sal-lavorazioni${perVoceAffidabile ? " con-confronto" : ""}" style="margin-top:12pt;margin-bottom:6pt;">
