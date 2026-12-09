@@ -74,6 +74,7 @@ const ROUTE_MAP: Record<string, string> = {
   "/admin/impostazioni/super-admin": "Gestione Team",
   "/admin/impostazioni/piattaforma": "Info Piattaforma",
   "/admin/impostazioni/campi-personalizzati": "Campi personalizzati",
+  "/admin/impostazioni/modelli-cantiere": "Modelli di cantiere",
   "/admin/impostazioni/prodotti-servizi": "Prodotti & Servizi",
   "/admin/impostazioni/integrazioni": "Integrazioni",
   "/admin/impostazioni/calendari": "Calendari marketing",

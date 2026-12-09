@@ -160,3 +160,75 @@ describe("economia di ogni fase", () => {
     expect(perFase.get("f1")!.previsto.ditte).toBe(7500);
   });
 });
+
+/**
+ * Materiale usato in cantiere che nessuna riga di contratto prevedeva: l'operaio lo scrive a mano
+ * sul rapportino, dice in che fase, e l'ufficio lo scarica dal magazzino. Il costo arrivava alla
+ * commessa ma a nessuna lavorazione, e nemmeno a «senza fase» (09/12/2026).
+ */
+describe("il materiale che nessuna riga prevedeva", () => {
+  const fasi = [{ id: "f1" }, { id: "f2" }];
+  const base = { fasi, righe: [] as never[], assegnazioni: [] as never[], acquisti: [] as never[] };
+
+  it("va alla fase dichiarata sul rapportino", () => {
+    const { perFase, senzaFase } = economiaFasi({
+      ...base,
+      movimenti: [{ order_item_id: null, phase_id: "f2", movement_type: "scarico", quantity: 10, unit_cost: 7.5 }],
+    });
+    expect(perFase.get("f2")!.consuntivo.materiali).toBe(75);
+    expect(perFase.get("f1")!.consuntivo.materiali).toBe(0);
+    expect(senzaFase.consuntivo.materiali).toBe(0);
+  });
+
+  it("senza fase non si perde: finisce in «senza fase»", () => {
+    const { senzaFase } = economiaFasi({
+      ...base,
+      movimenti: [{ order_item_id: null, phase_id: null, movement_type: "scarico", quantity: 4, unit_cost: 12 }],
+    });
+    expect(senzaFase.consuntivo.materiali).toBe(48);
+  });
+
+  it("una fase che non c'è più non manda il costo a una fase a caso", () => {
+    const { perFase, senzaFase } = economiaFasi({
+      ...base,
+      movimenti: [{ order_item_id: null, phase_id: "fase-cancellata", movement_type: "scarico", quantity: 2, unit_cost: 50 }],
+    });
+    expect(senzaFase.consuntivo.materiali).toBe(100);
+    expect(perFase.get("f1")!.consuntivo.materiali).toBe(0);
+  });
+
+  it("quello che rientra si toglie, ma non diventa un ricavo", () => {
+    const { perFase } = economiaFasi({
+      ...base,
+      movimenti: [
+        { order_item_id: null, phase_id: "f1", movement_type: "scarico", quantity: 10, unit_cost: 10 },
+        { order_item_id: null, phase_id: "f1", movement_type: "carico", quantity: 3, unit_cost: 10 },
+      ],
+    });
+    expect(perFase.get("f1")!.consuntivo.materiali).toBe(70);
+  });
+
+  it("rientra più di quanto è uscito: zero, non un negativo", () => {
+    const { perFase } = economiaFasi({
+      ...base,
+      movimenti: [
+        { order_item_id: null, phase_id: "f1", movement_type: "scarico", quantity: 1, unit_cost: 10 },
+        { order_item_id: null, phase_id: "f1", movement_type: "carico", quantity: 5, unit_cost: 10 },
+      ],
+    });
+    expect(perFase.get("f1")!.consuntivo.materiali).toBe(0);
+  });
+
+  // La riga di contratto resta la chiave anti-duplicazione: con quella, vale la regola di sempre
+  // (lo scarico coperto da un ordine d'acquisto non si somma all'ordine).
+  it("con la riga di contratto non si conta due volte", () => {
+    const { perFase } = economiaFasi({
+      fasi,
+      righe: [riga({ id: "r1", phase_id: "f1", quantity: 10, unit_price: 100 })],
+      assegnazioni: [],
+      acquisti: [{ order_item_id: "r1", quantity: 10, line_total: 400 }],
+      movimenti: [{ order_item_id: "r1", phase_id: "f1", movement_type: "scarico", quantity: 10, unit_cost: 40 }],
+    });
+    expect(perFase.get("f1")!.consuntivo.materiali).toBe(400);
+  });
+});

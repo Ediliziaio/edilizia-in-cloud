@@ -9,8 +9,22 @@ export const TIPI_MODELLI_PDF = [
   "economia",
   "rapportino",
   "fine_lavori",
+  // I rendiconti al committente (08/12/2026, lotto 2 del piano personalizzazione): prima riusavano
+  // il modello «Lavori in economia» e il rendiconto d'appalto non passava affatto da qui.
+  "rendiconto_giorno",
+  "rendiconto_periodo",
+  "rendiconto_appalto",
 ] as const;
 export type TipoModelloPdf = (typeof TIPI_MODELLI_PDF)[number];
+/**
+ * Come si raggruppano le righe del rendiconto di periodo (M7): `giorno` è il comportamento di
+ * sempre — un blocco per giornata, col numero del rendiconto —, `persona` mette insieme le righe
+ * della stessa persona (le altre categorie restano sotto il loro titolo) e `voce` le righe con la
+ * stessa descrizione. Senza il raggruppamento per giorno la data passa in testa alla nota della
+ * riga: la tabella dell'economia non ha una colonna «Data».
+ */
+export const RAGGRUPPAMENTI_PERIODO = ["giorno", "persona", "voce"] as const;
+export type RaggruppamentoPeriodo = (typeof RAGGRUPPAMENTI_PERIODO)[number];
 /**
  * Una clausola standard del documento, come l'azienda l'ha scelta nei Modelli PDF:
  * `attiva: false` la toglie dal PDF e dall'email, `testo` la riscrive. Gli identificativi
@@ -43,6 +57,8 @@ export interface ModelloPdf {
   mostraDaIndicare: boolean;
   mostraFirma: boolean;
   etichettaFirma: string;
+  /** Solo `rendiconto_periodo`: come si raggruppano le righe. Gli altri tipi lo ignorano. */
+  raggruppamentoPeriodo: RaggruppamentoPeriodo;
 }
 export const NOMI_MODELLI_PDF: Record<TipoModelloPdf, string> = {
   materiali: "Ordini d’acquisto",
@@ -52,6 +68,9 @@ export const NOMI_MODELLI_PDF: Record<TipoModelloPdf, string> = {
   economia: "Lavori in economia",
   rapportino: "Rapportino giornaliero",
   fine_lavori: "Rapporto di fine lavori",
+  rendiconto_giorno: "Rendiconto giornaliero",
+  rendiconto_periodo: "Rendiconto di periodo",
+  rendiconto_appalto: "Rendiconto d’appalto / SAL",
 };
 export function modelloPdfStandard(tipo: TipoModelloPdf): ModelloPdf {
   return {
@@ -75,6 +94,7 @@ export function modelloPdfStandard(tipo: TipoModelloPdf): ModelloPdf {
     mostraDaIndicare: true,
     mostraFirma: true,
     etichettaFirma: "",
+    raggruppamentoPeriodo: "giorno",
   };
 }
 /** Whitelist delle scelte sulle clausole: identificativi brevi, testi corti, niente altro. */
@@ -145,6 +165,11 @@ export function normalizzaModelloPdf(
       typeof v.mostraDaIndicare === "boolean" ? v.mostraDaIndicare : true,
     mostraFirma: typeof v.mostraFirma === "boolean" ? v.mostraFirma : true,
     etichettaFirma: testo("etichettaFirma", 90),
+    raggruppamentoPeriodo: RAGGRUPPAMENTI_PERIODO.includes(
+      v.raggruppamentoPeriodo as RaggruppamentoPeriodo,
+    )
+      ? (v.raggruppamentoPeriodo as RaggruppamentoPeriodo)
+      : "giorno",
   };
 }
 export function rgbModello(colore: string): [number, number, number] {

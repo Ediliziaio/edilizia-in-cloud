@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -40,6 +41,7 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
   const [search, setSearch] = useState("");
   const [expandAll, setExpandAll] = useState(lines.length <= 3);
   const [expansion, setExpansion] = useState<Record<string, boolean>>({});
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const confronto = previous.numero !== null;
   const selected = lines.some((v, i) => keyOf(v, i) === selection) ? selection : null;
   const isUnchanged = (v: SalDraftLine) => !!v.fase_id && unchanged.has(v.fase_id);
@@ -75,7 +77,8 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
         }}>{expandAll ? t("Chiudi le voci") : t("Apri le voci")}</Button>}
       </div>
       {search.trim() && <p className="text-xs text-muted-foreground">{t("{visibili} di {totale} fasi", { visibili: visible.length, totale: lines.length })}</p>}
-      <div className="sal-phase-table-scroll" role="region" aria-label={t("Tabella delle lavorazioni, scorribile orizzontalmente")} tabIndex={0}>
+      <BarraScorrimentoOrizzontale contenitore={scrollEl} className="px-0 pt-0 pb-1" />
+      <div ref={setScrollEl} className="sal-phase-table-scroll" role="region" aria-label={t("Tabella delle lavorazioni, scorribile orizzontalmente")} tabIndex={0}>
         <table className="sal-phase-table" data-confronto={confronto}>
           <caption className="sr-only">{t("Lavorazioni del verbale SAL: importi netti e avanzamento cumulativo")}</caption>
           <colgroup><col className="sal-col-name" /><col className="sal-col-quantity" />{confronto && <col className="sal-col-previous" />}<col className="sal-col-progress" /><col className="sal-col-money" /><col className="sal-col-money" /><col className="sal-col-action" /></colgroup>

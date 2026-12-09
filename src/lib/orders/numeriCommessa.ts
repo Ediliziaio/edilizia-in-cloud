@@ -47,7 +47,10 @@ export interface NumeriCommessa {
 }
 
 const centesimi = (n: number) => Math.round(n * 100) / 100;
-const pct = (margine: number, ricavo: number) => (ricavo > 0 ? Math.round((margine / ricavo) * 1000) / 10 : null);
+// Niente arrotondamento qui (09/12/2026): arrotondare a un decimale PRIMA di mostrare il numero
+// trasformava 99,9645 in 100, e nessun formattatore poteva più accorgersene. La percentuale esce
+// com'è e la arrotonda chi la scrive (percentualeSincera), che sa non spacciare un 99,96 per «100 %».
+const pct = (margine: number, ricavo: number) => (ricavo > 0 ? (margine / ricavo) * 100 : null);
 
 export function numeriCommessa(input: {
   ricavo: number;

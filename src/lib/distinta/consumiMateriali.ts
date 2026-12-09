@@ -61,9 +61,21 @@ export interface ArticoloPerConsumi {
   stock?: string | null;
 }
 
+/**
+ * Quali rapportini contano. L'ufficio conta solo gli APPROVATI, ed è giusto: su quel numero si
+ * calcola un costo. Il cantiere, che sta dichiarando adesso, deve vedere anche quello che la
+ * squadra ha già scritto e che l'ufficio non ha ancora guardato — in molte imprese si approva una
+ * volta a settimana, e fino ad allora il capo leggerebbe zero. Lì si dice «dichiarati», non
+ * «approvati», così i due numeri non si spacciano per lo stesso.
+ */
+export const STATI_APPROVATI = ["approvato"] as const;
+// Gli stati vivi sono questi due: «rifiutato» va rifatto, e quello che dichiarava non conta.
+export const STATI_DICHIARATI = ["approvato", "inviato"] as const;
+
 export function consumiPerArticolo(
   rapportini: RapportinoConMateriali[],
   articoli: Map<string, string | null | undefined | ArticoloPerConsumi>,
+  stati: ReadonlyArray<string> = STATI_APPROVATI,
 ): Map<string, ConsumoArticolo> {
   const art = (id: string): ArticoloPerConsumi => {
     const a = articoli.get(id);
@@ -71,7 +83,7 @@ export function consumiPerArticolo(
   };
   const out = new Map<string, ConsumoArticolo>();
   for (const r of rapportini) {
-    if (r.stato !== "approvato" || !Array.isArray(r.materiali_usati)) continue;
+    if (!r.stato || !stati.includes(r.stato) || !Array.isArray(r.materiali_usati)) continue;
     const citati = new Set<string>();
     for (const e of r.materiali_usati as Record<string, unknown>[]) {
       const id = typeof e?.order_item_id === "string" ? e.order_item_id : null;

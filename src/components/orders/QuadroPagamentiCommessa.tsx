@@ -221,7 +221,10 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi }: {
       >
         <div className="space-y-3">
           {uscite.length === 0 ? (
-            <p className="commessa-empty text-sm text-muted-foreground">{t("Nessun costo, ordine d’acquisto, subappalto o ditta su questa commessa.")}</p>
+            <div className="commessa-empty space-y-1 text-sm text-muted-foreground">
+              <p>{t("Niente da pagare qui: nessuna fattura di fornitore, ordine d’acquisto, subappalto o ditta su questa commessa.")}</p>
+              <p className="text-xs">{t("I costi interni — manodopera, mezzi, rimborsi — non sono pagamenti a terzi: si vedono in Economia → Margini e costi.")}</p>
+            </div>
           ) : righe.length === 0 ? (
             <p className="commessa-empty commessa-empty-success rounded-md bg-green-50 p-3 text-sm text-green-800">{t("Niente da pagare qui: tutto saldato.")}</p>
           ) : (

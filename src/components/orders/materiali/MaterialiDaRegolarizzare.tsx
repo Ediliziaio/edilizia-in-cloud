@@ -15,10 +15,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Badge } from "@/components/ui/badge";
 import { ScegliInElenco } from "@/components/orders/ScegliInElenco";
 import { useAuth } from "@/contexts/AuthContext";
+import { rigaDiContrattoSimile, type RigaContratto } from "@/lib/orders/rigaDiContrattoSimile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Riga { rapportino_id: string; chiave: string; data_lavoro: string; nome: string; quantita: number | null; unita: string | null; fornitore: string | null; provenienza?: string | null }
+interface InAttesa { rapportino_id: string; data_lavoro: string; nome: string; quantita: number | null; unita: string | null }
 const db = supabase as unknown as { rpc: (f: string, a: object) => Promise<{ data: unknown; error: Error | null }> };
 const id = (r: Riga) => `${r.rapportino_id}/${r.chiave}`;
 
@@ -30,6 +32,10 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
   const [numero, setNumero] = useState("");
   const [fornitore, setFornitore] = useState("");
   const [scarica, setScarica] = useState(false);
+  /** Il prezzo che l'ufficio legge sulla bolla del fornitore. Senza, la bolla si fa lo stesso. */
+  const [prezzi, setPrezzi] = useState<Record<string, string>>({});
+  /** L'aggancio alla riga di contratto si propone, non si impone. */
+  const [scollegati, setScollegati] = useState<ReadonlySet<string>>(new Set());
   const { canEditWarehouse } = usePermissions();
   const chiave = ["materiali-da-regolarizzare", orderId];
   const { data: righe = [] } = useQuery({
@@ -39,6 +45,33 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
       const { data, error } = await db.rpc("materiali_da_regolarizzare", { p_order_id: orderId });
       if (error) throw error;
       return (data ?? []) as Riga[];
+    },
+  });
+  /**
+   * Il materiale dichiarato in un rapportino INVIATO e non ancora approvato. Di sopra non ci può
+   * stare: da lì si crea una bolla di entrata, e una bolla per merce che l'ufficio può ancora
+   * rimandare indietro è peggio della riga mancante. Ma finché nessuno approva, di quel materiale
+   * non sa niente nessuno — e il pannello non compariva nemmeno. Qui si vede, e si legge soltanto.
+   */
+  const { data: inAttesa = [] } = useQuery({
+    queryKey: ["materiali-dichiarati-non-approvati", orderId],
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("materiali_dichiarati_non_approvati", { p_order_id: orderId });
+      if (error) throw error;
+      return (data ?? []) as InAttesa[];
+    },
+  });
+  const daFare = Array.isArray(righe) ? righe : [];
+  const attesa = Array.isArray(inAttesa) ? inAttesa : [];
+  // Le righe di contratto della commessa: servono a riconoscere il materiale che era già previsto,
+  // sia quando si fa la bolla sia quando si scarica dal magazzino.
+  const { data: contratto = [] } = useQuery({
+    queryKey: ["righe-contratto-regolarizza", orderId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("order_items").select("id, name, description").eq("order_id", orderId).limit(1000);
+      if (error) throw error;
+      return (data ?? []) as RigaContratto[];
     },
   });
   const { data: fornitori = [] } = useQuery({
@@ -52,7 +85,11 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
   });
   const fai = useMutation({
     mutationFn: async (azione: "bolla" | "ignora") => {
-      const selezione = righe.filter((r) => scelti.has(id(r))).map((r) => ({ rapportino_id: r.rapportino_id, chiave: r.chiave }));
+      const selezione = daFare.filter((r) => scelti.has(id(r))).map((r) => ({
+        rapportino_id: r.rapportino_id, chiave: r.chiave,
+        ...(azione === "bolla" && /^[0-9]+([.,][0-9]+)?$/.test(prezzi[id(r)] ?? "") ? { prezzo_unitario: (prezzi[id(r)] ?? "").replace(",", ".") } : {}),
+        ...(azione === "bolla" && agganci.get(id(r)) ? { order_item_id: agganci.get(id(r))!.id } : {}),
+      }));
       const { error } = await db.rpc("materiali_regolarizza", {
         p_order_id: orderId, p_righe: selezione, p_azione: azione, p_supplier_id: azione === "bolla" && fornitore ? fornitore : null, p_numero: numero || null, p_data: null,
       });
@@ -61,25 +98,59 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
     },
     onSuccess: (azione) => {
       toast.success(azione === "bolla" ? t("Bolla di entrata creata") : t("Tolti dall'elenco"));
-      setScelti(new Set()); setNumero(""); setFornitore("");
+      setScelti(new Set()); setNumero(""); setFornitore(""); setPrezzi({}); setScollegati(new Set());
       void qc.invalidateQueries({ queryKey: chiave });
       void qc.invalidateQueries({ predicate: ({ queryKey }) => typeof queryKey[0] === "string" && /ddt/i.test(queryKey[0]) });
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("Operazione non riuscita")),
   });
-  if (!Array.isArray(righe) || !righe.length) return null;
+  if (!daFare.length && !attesa.length) return null;
+  // Il materiale che il contratto già prevedeva: agganciato alla sua riga non si paga due volte.
+  const giaAContratto = new Map(daFare.map((r) => [id(r), rigaDiContrattoSimile(r.nome, contratto)] as const));
+  /** La decisione presa nell'elenco, già netta dei «è un'altra cosa»: vale per la bolla e per lo scarico. */
+  const agganci = new Map(daFare.map((r) => [id(r), scollegati.has(id(r)) ? null : giaAContratto.get(id(r)) ?? null] as const));
   const inverti = (k: string) => setScelti((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   return (
     <section aria-label={t("Materiali da regolarizzare")} className="rounded-lg border border-amber-200 bg-amber-50/40 p-3 text-[13px]">
-      <h3 className="font-semibold text-slate-900">{t("Materiali da regolarizzare ({n})", { n: righe.length })}</h3>
-      <p className="text-xs text-muted-foreground">{t("Usati in cantiere ma non previsti in commessa. Scegli se metterli in una bolla di entrata o scaricarli dal magazzino.")}</p>
+      {daFare.length > 0 && <>
+        <h3 className="font-semibold text-slate-900">{t("Materiali da regolarizzare ({n})", { n: daFare.length })}</h3>
+        <p className="text-xs text-muted-foreground">{t("Usati in cantiere ma non previsti in commessa. Scegli se metterli in una bolla di entrata o scaricarli dal magazzino.")}</p>
+      </>}
       <ul className="mt-2 divide-y">
-        {righe.map((r) => (
+        {daFare.map((r) => (
           <li key={id(r)} className="flex items-center gap-2 py-1.5">
             <Checkbox checked={scelti.has(id(r))} onCheckedChange={() => inverti(id(r))} aria-label={t("Scegli {nome}", { nome: r.nome })} />
             <span className="min-w-0 flex-1 truncate" dir="auto">{r.nome}{r.provenienza === "magazzino" && <Badge variant="outline" className="ml-1.5 py-0 text-[10px]">{t("dal magazzino")}</Badge>}{r.fornitore ? <span className="text-muted-foreground"> · {r.fornitore}</span> : null}</span>
             <span className="shrink-0 text-xs text-muted-foreground">{format(parseISO(r.data_lavoro), "d MMM", { locale: dateFnsCampo() })}</span>
             <span className="shrink-0 font-semibold tabular-nums">{r.quantita?.toLocaleString(intlCampo()) ?? "—"} {r.unita ?? ""}</span>
+            {scelti.has(id(r)) && (
+              <Input
+                className="h-7 w-24 shrink-0 text-right text-xs tabular-nums"
+                inputMode="decimal"
+                placeholder={t("€/unità")}
+                aria-label={t("Prezzo al {unita} di {nome}", { unita: r.unita || t("pezzo"), nome: r.nome })}
+                value={prezzi[id(r)] ?? ""}
+                onChange={(e) => setPrezzi((p) => ({ ...p, [id(r)]: e.target.value }))}
+              />
+            )}
+          </li>
+        ))}
+        {/* L'avviso sta sotto la riga a cui appartiene, non in fondo all'elenco. */}
+        {daFare.filter((r) => scelti.has(id(r)) && giaAContratto.get(id(r))).map((r) => (
+          <li key={`avviso-${id(r)}`} className="py-1 text-xs">
+            {scollegati.has(id(r)) ? (
+              <span className="text-muted-foreground">
+                <span className="font-medium">{r.nome}</span>{" — "}{t("Costo a parte, non sulla riga del contratto.")}{" "}
+                <button type="button" className="font-medium text-foreground underline underline-offset-2"
+                  onClick={() => setScollegati((v) => { const n = new Set(v); n.delete(id(r)); return n; })}>{t("Rimettilo sulla riga")}</button>
+              </span>
+            ) : (
+              <span className="text-amber-700 dark:text-amber-400">
+                <span className="font-medium">{r.nome}</span>{" — "}{t("Il contratto lo prevedeva già: «{riga}». Lo mettiamo su quella riga, così non si paga due volte.", { riga: giaAContratto.get(id(r))!.name ?? giaAContratto.get(id(r))!.description ?? "" })}{" "}
+                <button type="button" className="font-medium text-foreground underline underline-offset-2"
+                  onClick={() => setScollegati((v) => new Set(v).add(id(r)))}>{t("È un'altra cosa")}</button>
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -95,8 +166,27 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
           <Button size="sm" variant="outline" disabled={fai.isPending} onClick={() => fai.mutate("ignora")}>{t("Non serve")}</Button>
         </div>
       )}
+      {attesa.length > 0 && (
+        <div className={daFare.length ? "mt-3 border-t pt-2" : ""}>
+          <h3 className={daFare.length ? "text-xs font-semibold text-slate-900" : "font-semibold text-slate-900"}>
+            {t("In attesa di approvazione ({n})", { n: attesa.length })}
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            {t("Dichiarati in cantiere, in rapportini non ancora approvati. Approva il rapportino e compaiono qui sopra.")}
+          </p>
+          <ul className="mt-1 divide-y opacity-70">
+            {attesa.map((r, i) => (
+              <li key={`${r.rapportino_id}/${r.nome}/${i}`} className="flex items-center gap-2 py-1">
+                <span className="min-w-0 flex-1 truncate" dir="auto">{r.nome}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{format(parseISO(r.data_lavoro), "d MMM", { locale: dateFnsCampo() })}</span>
+                <span className="shrink-0 tabular-nums">{r.quantita?.toLocaleString(intlCampo()) ?? "—"} {r.unita ?? ""}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {scarica && (
-        <ScaricaDalMagazzino orderId={orderId} righe={righe.filter((r) => scelti.has(id(r)))} onChiudi={(fatto) => {
+        <ScaricaDalMagazzino orderId={orderId} agganci={agganci} righe={daFare.filter((r) => scelti.has(id(r)))} onChiudi={(fatto) => {
           setScarica(false);
           if (!fatto) return;
           setScelti(new Set());
@@ -110,7 +200,7 @@ export function MaterialiDaRegolarizzare({ orderId }: { orderId: string }) {
 interface Prodotto { id: string; name: string; quantity: number | null }
 
 /** Per ogni materiale, il prodotto vero del magazzino e quanti pezzi. Il costo è quello del magazzino. */
-function ScaricaDalMagazzino({ orderId, righe, onChiudi }: { orderId: string; righe: Riga[]; onChiudi: (fatto: boolean) => void }) {
+function ScaricaDalMagazzino({ orderId, righe, agganci, onChiudi }: { orderId: string; righe: Riga[]; agganci: ReadonlyMap<string, RigaContratto | null>; onChiudi: (fatto: boolean) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
@@ -126,13 +216,25 @@ function ScaricaDalMagazzino({ orderId, righe, onChiudi }: { orderId: string; ri
     },
   });
   const opzioni = magazzino.map((p) => ({ id: p.id, name: `${p.name} · ${t("{n} disponibili", { n: (p.quantity ?? 0).toLocaleString(intlCampo()) })}` }));
-  const prodottoDi = (r: Riga): string => (prodotti[id(r)] ?? magazzino.find((p) => p.name.trim().toLowerCase() === r.nome.trim().toLowerCase())?.id ?? "").trim();
+  // Prima il nome identico, poi la somiglianza per parole — la stessa della riga di contratto.
+  // Col solo nome identico «pannelli in polistirene» non trovava «Pannello polistirene EPS 100»
+  // e l'ufficio doveva cercarlo a mano fra centinaia di prodotti (visto su Demo 2, 09/12/2026).
+  const prodottoDi = (r: Riga): string => {
+    const scelto = prodotti[id(r)];
+    if (scelto !== undefined) return scelto.trim();
+    const identico = magazzino.find((p) => p.name.trim().toLowerCase() === r.nome.trim().toLowerCase());
+    if (identico) return identico.id;
+    return rigaDiContrattoSimile(r.nome, magazzino.map((p): RigaContratto => ({ id: p.id, name: p.name, description: null })))?.id ?? "";
+  };
   const pronto = righe.every((r) => prodottoDi(r) && /^[1-9][0-9]*$/.test(pezzi[id(r)] ?? ""));
   const conferma = useMutation({
     mutationFn: async () => {
       const { error } = await db.rpc("materiali_scarica_magazzino", {
         p_order_id: orderId,
-        p_righe: righe.map((r) => ({ rapportino_id: r.rapportino_id, chiave: r.chiave, stock_item_id: prodottoDi(r), quantita: Number(pezzi[id(r)]) })),
+        p_righe: righe.map((r) => ({
+          rapportino_id: r.rapportino_id, chiave: r.chiave, stock_item_id: prodottoDi(r), quantita: Number(pezzi[id(r)]),
+          ...(agganci.get(id(r)) ? { order_item_id: agganci.get(id(r))!.id } : {}),
+        })),
       });
       if (error) throw error;
     },
@@ -156,6 +258,11 @@ function ScaricaDalMagazzino({ orderId, righe, onChiudi }: { orderId: string; ri
               <p className="text-[13px] font-medium sm:col-span-2">{r.nome} <span className="font-normal text-muted-foreground">· {r.quantita?.toLocaleString(intlCampo()) ?? "—"} {r.unita ?? ""}</span></p>
               <ScegliInElenco valore={prodottoDi(r)} opzioni={opzioni} etichetta={t("Cerca il prodotto per {nome}", { nome: r.nome })} onScegli={(v) => setProdotti((p) => ({ ...p, [id(r)]: v || " " }))} />
               <Input className="h-9" inputMode="numeric" aria-label={t("Pezzi di {nome}", { nome: r.nome })} value={pezzi[id(r)] ?? ""} onChange={(e) => setPezzi((p) => ({ ...p, [id(r)]: e.target.value }))} />
+              {agganci.get(id(r)) && (
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  {t("Va sulla riga del contratto «{riga}».", { riga: agganci.get(id(r))!.name ?? agganci.get(id(r))!.description ?? "" })}
+                </p>
+              )}
             </li>
           ))}
         </ul>

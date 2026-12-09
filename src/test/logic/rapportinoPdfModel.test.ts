@@ -54,6 +54,37 @@ describe("rapportino a blocchi: materiali e foto per fase", () => {
     expect(bloccoFasi(report, nomi).fasi[1].foto).toEqual(["f2"]);
   });
 
+  // Nel PDF il materiale si legge come sul verbale SAL: «20 di 300», non «20».
+  it("il materiale porta il previsto del computo, trovato per id, magazzino o nome", () => {
+    const previsti = new Map([
+      ["voce:v1", { nome: "Pannello", quantita: 300, unita: "pz" }],
+      ["magazzino:s9", { nome: "Vite", quantita: 500, unita: "pz" }],
+      ["nome:cemento", { nome: "Cemento", quantita: 50, unita: "sacchi" }],
+    ]);
+    const r = { materiali_usati: [
+      { order_item_id: "v1", nome: "Pannello", quantita: 20, unita: "pz" },
+      { stock_item_id: "s9", nome: "Vite", quantita: 40, unita: "pz" },
+      { nome: "Cemento", quantita: 3, unita: "sacchi" },
+      { nome: "Collante", quantita: 2, unita: "kg" },
+    ] };
+    const m = bloccoFasi(r, new Map(), new Map(), previsti).altriMateriali;
+    expect(m.map(x => `${x.quantita} ${x.su}`.trim())).toEqual(["20 di 300", "40 di 500", "3 di 50", "2"]);
+  });
+
+  // «17 pezzi di 1 a corpo» non è un confronto: è un numero accanto a un altro.
+  it("unità diverse: il previsto non si scrive", () => {
+    const previsti = new Map([["voce:v1", { nome: "Lastra", quantita: 1, unita: "a corpo" }]]);
+    const m = bloccoFasi({ materiali_usati: [{ order_item_id: "v1", nome: "Lastra", quantita: 17, unita: "pz" }] }, new Map(), new Map(), previsti).altriMateriali;
+    expect(m[0].su).toBe("");
+    expect(m[0].quantita).toBe("17");
+  });
+
+  it("senza previsto il materiale resta com'era: nessun confronto inventato", () => {
+    const m = bloccoFasi({ materiali_usati: [{ nome: "Colla", quantita: 2, unita: "kg" }] }, new Map()).altriMateriali;
+    expect(m[0].su).toBe("");
+    expect(m[0].quantita).toBe("2");
+  });
+
   it("quello che non è di una fase resta tra gli altri, compreso il materiale di una fase che non c'è più", () => {
     const b = bloccoFasi(report, nomi);
     expect(b.altriMateriali.map(m => m.nome)).toEqual(["Viti", "Nastro"]);
@@ -103,9 +134,11 @@ describe("rapportino a blocchi: materiali e foto per fase", () => {
 
   it("quantità mancante o testo vuoto non rompono nulla", () => {
     const b = bloccoFasi({ materiali_usati: [{}, { nome: "  ", quantita: "boh" }], foto_urls: [null, "", 3, "ok"] }, new Map());
+    // `campi` è un campo dichiarato di MaterialeBlocco dal 08/12/2026: una riga senza campi propri porta [].
+    // `su` è il previsto del computo accanto al dichiarato (09/12/2026): vuoto quando non c'è nulla con cui confrontarsi.
     expect(b.altriMateriali).toEqual([
-      { nome: "Non specificato", quantita: "-", unita: "-", origine: "Dichiarato" },
-      { nome: "Non specificato", quantita: "-", unita: "-", origine: "Dichiarato" },
+      { nome: "Non specificato", quantita: "-", su: "", unita: "-", origine: "Dichiarato", campi: [] },
+      { nome: "Non specificato", quantita: "-", su: "", unita: "-", origine: "Dichiarato", campi: [] },
     ]);
     expect(b.totaleFoto).toBe(1);
   });
@@ -161,13 +194,19 @@ describe("sottofasi della voce (15/11/2026)", () => {
     const { sottofasiDellaVoce } = await import(/* @vite-ignore */ "../../../supabase/functions/genera-pdf-rapportino/model");
     const nomi = new Map([["a", { nome: "Scavo", unita: "m", position: 1 }], ["b", { nome: "Posa tubo", unita: "m", position: 2 }], ["c", { nome: "Rinterro", position: 3 }]]);
     const r = sottofasiDellaVoce({ sottofasi_fatte: ["a"], sottofasi_avanzate: [{ id: "b", quantita: 18 }, { id: "a", quantita: 5 }], sottofasi_lavorate: ["c", "b", "zz"] }, nomi);
+    // Dal 09/12/2026 la lingua è quella del verbale SAL: la quantità secca, e «finita» invece di
+    // «completata». Con la quantità a contratto nota diventa «5 di 26 m» (vedi il caso qui sotto).
     expect(r).toEqual([
-      { nome: "Scavo", esito: "+5 m · completata", fatta: true },
-      { nome: "Posa tubo", esito: "avanzata +18 m", fatta: false },
+      { nome: "Scavo", esito: "5 m · finita", fatta: true },
+      { nome: "Posa tubo", esito: "18 m", fatta: false },
       { nome: "Rinterro", esito: "lavorata", fatta: false },
       { nome: "Sottofase non più presente", esito: "lavorata", fatta: false },
     ]);
     expect(sottofasiDellaVoce({ phase_id: "x", ore: 3 }, nomi)).toEqual([]);
+    // Con la quantità a contratto: «5 di 26 m», come sul SAL.
+    const conContratto = new Map([["a", { nome: "Scavo", unita: "m", position: 1, quantita: 26 }]]);
+    expect(sottofasiDellaVoce({ sottofasi_avanzate: [{ id: "a", quantita: 5 }] }, conContratto))
+      .toEqual([{ nome: "Scavo", esito: "5 di 26 m", fatta: false }]);
   });
 });
 

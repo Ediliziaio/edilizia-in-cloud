@@ -309,15 +309,10 @@ export function MarketingDocumentsPanel({ contactId, opportunityId, companyId, l
       {isLoading ? (
         <p className={`${textSize} text-muted-foreground text-center py-4`}>{t("Caricamento...")}</p>
       ) : documents.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="flex w-full flex-col items-center gap-1 rounded-lg border-2 border-dashed py-8 text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5"
-        >
-          <Upload className="h-6 w-6 opacity-60" />
-          <span className={`${textSize} font-medium`}>{t("Trascina qui i file o clicca per caricarli")}</span>
-          <span className="text-[11px]">{t("PDF, immagini, Word, Excel · max 20 MB")}</span>
-        </button>
+        <p className={`${textSize} text-muted-foreground text-center py-6`}>
+          {t("Nessun documento. Premi «Carica» o trascina qui i file.")}
+          <span className="block text-[11px]">{t("PDF, immagini, Word, Excel · max 20 MB")}</span>
+        </p>
       ) : documentiVisibili.length === 0 ? (
         <p className={`${textSize} text-muted-foreground text-center py-6`}>{t("Nessun documento in questa categoria")}</p>
       ) : (

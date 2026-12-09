@@ -3,7 +3,7 @@ import type {
   DocumentoOperativo,
   TipoDocumentoOperativo,
 } from "@/lib/documentiOperativi/modello";
-import type { ModelloPdf, TipoModelloPdf } from "./catalogo";
+import type { ModelloPdf, RaggruppamentoPeriodo, TipoModelloPdf } from "./catalogo";
 export function documentoEsempio(
   tipo: TipoDocumentoOperativo,
 ): DocumentoOperativo {
@@ -61,11 +61,136 @@ export function documentoEsempio(
     ],
   };
 }
+/** I tre tipi di rendiconto nati col lotto 2 (08/12/2026). */
+const RENDICONTI = ["rendiconto_giorno", "rendiconto_periodo", "rendiconto_appalto"] as const;
+export const eModelloRendiconto = (tipo: TipoModelloPdf): tipo is (typeof RENDICONTI)[number] =>
+  (RENDICONTI as readonly string[]).includes(tipo);
+
+/**
+ * Il rendiconto di esempio: un documento di tipo `economia` — titolo, tabella e totali sono quelli —
+ * che punta al modello del rendiconto. Il periodo mostra due giornate, così il raggruppamento
+ * scelto si vede nell'anteprima mentre si sceglie.
+ */
+export function rendicontoEsempio(
+  tipo: "rendiconto_giorno" | "rendiconto_periodo",
+  raggruppamento: RaggruppamentoPeriodo = "giorno",
+): DocumentoOperativo {
+  const voci = [
+    { giorno: "2026-11-06", numero: 12, persona: "Mario Rossi", descrizione: "Mario Rossi", unita: "ora", quantita: 8, prezzo: 34 },
+    { giorno: "2026-11-06", numero: 12, persona: "Luca Bianchi", descrizione: "Luca Bianchi", unita: "ora", quantita: 6, prezzo: 31 },
+    { giorno: "2026-11-06", numero: 12, persona: null, descrizione: "Miniescavatore", unita: "ora", quantita: 4, prezzo: 45 },
+    { giorno: "2026-11-07", numero: 13, persona: "Mario Rossi", descrizione: "Mario Rossi", unita: "ora", quantita: 8, prezzo: 34 },
+    { giorno: "2026-11-07", numero: 13, persona: null, descrizione: "Miniescavatore", unita: "ora", quantita: 2, prezzo: 45 },
+  ];
+  const giorni = tipo === "rendiconto_giorno" ? voci.filter((v) => v.giorno === "2026-11-06") : voci;
+  const perGiorno = tipo === "rendiconto_giorno" || raggruppamento === "giorno";
+  const giornoIt = (d: string) => d.split("-").reverse().join("/");
+  const righe = giorni.map((v) => ({
+    descrizione: v.descrizione,
+    unita: v.unita,
+    quantita: v.quantita,
+    prezzo: v.prezzo,
+    gruppo: perGiorno
+      ? `${giornoIt(v.giorno)} · n. ${v.numero}`
+      : raggruppamento === "voce" || v.persona
+        ? v.descrizione
+        : "Mezzi",
+    data: v.giorno,
+    nota: perGiorno ? null : giornoIt(v.giorno),
+  }));
+  if (!perGiorno) righe.sort((a, b) => (a.gruppo ?? "").localeCompare(b.gruppo ?? "", "it") || (a.data ?? "").localeCompare(b.data ?? ""));
+  return {
+    tipo: "economia",
+    modelloPdf: tipo,
+    rendicontoGiornaliero: true,
+    numero: tipo === "rendiconto_giorno" ? "12" : "12-13",
+    data: giorni[giorni.length - 1].giorno,
+    destinatario: {
+      nome: "Committente di esempio S.r.l.",
+      indirizzo: "Via dei Tigli 24, 20100 Milano MI",
+      partitaIva: "00000000000",
+    },
+    commessa: "C-001 · Ristrutturazione appartamento",
+    periodo: tipo === "rendiconto_giorno" ? "06/11/2026" : "dal 06/11/2026 al 07/11/2026",
+    note: "Rendiconto di esempio per controllare l’impaginazione del modello.",
+    righe,
+  };
+}
+
+/** Il rendiconto d'appalto di esempio: due cantieri, ritenuta del 4%, come lo riceve il committente. */
+async function anteprimaRendicontoAppalto(config: ModelloPdf, company: AziendaDocumento): Promise<Blob> {
+  const [{ pdf }, { RendicontoAppaltoPDF }, { raggruppaPerCantiere }, { supabase }, societari] = await Promise.all([
+    import("@react-pdf/renderer"),
+    import("@/components/orders/RendicontoAppaltoPDF"),
+    import("@/lib/appalto/fattura"),
+    import("@/integrations/supabase/client"),
+    import("../../../supabase/functions/_shared/datiSocietari"),
+  ]);
+  // Il piè di pagina vero dell'azienda, come nel rendiconto reale.
+  const righePiede = await societari
+    .caricaDatiSocietari(supabase, company.id)
+    .then((d) => societari.righeSocietarie(d))
+    .catch((): string[] => []);
+  const riga = (order_id: string, data: string, descrizione: string, unita_misura: string, prezzo_unitario: number, quantita: number): import("@/lib/appalto/fattura").RigaDaStampare => ({
+    id: `${order_id}-${data}-${descrizione}`,
+    order_id, data, descrizione, unita_misura, prezzo_unitario, quantita,
+    maggiorazione_pct: 0, importo: prezzo_unitario * quantita, extra_contratto: false, note: null,
+  });
+  const righe = [
+    riga("o1", "2026-11-03", "Operaio specializzato", "uomo_giorno", 290, 3),
+    riga("o1", "2026-11-10", "Posa cappotto a parete", "mq", 24.5, 120),
+    riga("o2", "2026-11-12", "Operaio comune", "uomo_giorno", 230, 4),
+  ];
+  const totale = righe.reduce((s, r) => s + r.importo, 0);
+  const ritenuta = Math.round(totale * 4) / 100;
+  const blob = await pdf(
+    RendicontoAppaltoPDF({
+      numero: 1,
+      periodoDal: "2026-11-01",
+      periodoAl: "2026-11-30",
+      statoEtichetta: "Bozza",
+      azienda: {
+        name: company.business_name || company.name,
+        logo_url: company.logo_url ?? null,
+        colore: company.brand_primary_color ?? null,
+      },
+      committente: {
+        ragione_sociale: "Committente di esempio S.r.l.",
+        vat_number: "00000000000",
+        address: "Via Manzoni 45",
+        city: "Milano",
+        postal_code: "20121",
+        province: "MI",
+      },
+      contrattoNome: "Appalto lavori edili 2026",
+      riferimentoCommittente: "ODA-2026-118",
+      cantieri: raggruppaPerCantiere(righe, [
+        { id: "o1", order_code: "AP-2026-001", description: "Cappotto palazzina Via Tiraboschi 9" },
+        { id: "o2", order_code: "AP-2026-002", description: "Ristrutturazione uffici Via Padova 12" },
+      ]),
+      totale,
+      ritenutaPct: 4,
+      ritenuta,
+      netto: totale - ritenuta,
+      note: "Rendiconto di esempio per controllare l’impaginazione del modello.",
+      societarie: righePiede.length ? righePiede : [company.business_name || company.name],
+      companyId: company.id,
+      modello: config,
+    }),
+  ).toBlob();
+  return blob;
+}
+
 export async function anteprimaModello(
   tipo: TipoModelloPdf,
   config: ModelloPdf,
   company: AziendaDocumento,
 ): Promise<Blob> {
+  if (tipo === "rendiconto_appalto") return anteprimaRendicontoAppalto(config, company);
+  if (tipo === "rendiconto_giorno" || tipo === "rendiconto_periodo") {
+    const { generaPdfOperativo } = await import("@/lib/documentiOperativi/pdf");
+    return generaPdfOperativo(rendicontoEsempio(tipo, config.raggruppamentoPeriodo), company, config);
+  }
   if (tipo !== "rapportino" && tipo !== "fine_lavori") {
     const { generaPdfOperativo } = await import("@/lib/documentiOperativi/pdf");
     return generaPdfOperativo(documentoEsempio(tipo), company, config);

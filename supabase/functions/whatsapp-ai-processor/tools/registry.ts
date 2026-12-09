@@ -5,6 +5,7 @@ import { errResult, type ToolDef } from "./shared/types.ts";
 
 // Operaio
 import { creaRapportino, creaRapportinoDef } from "./operaio/crea_rapportino.ts";
+import { campiRapportino, campiRapportinoDef } from "./operaio/campi_rapportino.ts";
 import { creaAttivitaUfficio, creaAttivitaUfficioDef } from "./operaio/crea_attivita_ufficio.ts";
 import {
   aggiungiAttivitaRapportino,
@@ -36,7 +37,6 @@ import { caricaScontrino, caricaScontrinoDef } from "./operaio/carica_scontrino.
 import { segnalaMezzo, segnalaMezzoDef } from "./operaio/segnala_mezzo.ts";
 import { aggiungimiAlCantiere, aggiungimiAlCantiereDef } from "./operaio/aggiungimi_al_cantiere.ts";
 import { segnaFase, segnaFaseDef } from "./operaio/segna_fase.ts";
-import { leggiMiaGiornata, leggiMiaGiornataDef } from "./operaio/leggi_mia_giornata.ts";
 
 // Titolare
 import { statoCantiere, statoCantiereDef } from "./titolare/stato_cantiere.ts";
@@ -84,6 +84,7 @@ export const TOOLS_REGISTRY: ToolDef[] = [
 
   // Operaio (8)
   { ...creaRapportinoDef, handler: creaRapportino as ToolDef["handler"] },
+  { ...campiRapportinoDef, handler: campiRapportino as ToolDef["handler"] },
   { ...creaAttivitaUfficioDef, handler: creaAttivitaUfficio },
   { ...aggiungiAttivitaRapportinoDef, handler: aggiungiAttivitaRapportino as ToolDef["handler"] },
   { ...caricaDDTDef, handler: async (ctx, args) => {
@@ -107,7 +108,6 @@ export const TOOLS_REGISTRY: ToolDef[] = [
   { ...segnalaMezzoDef, handler: segnalaMezzo as ToolDef["handler"] },
   { ...aggiungimiAlCantiereDef, handler: aggiungimiAlCantiere as ToolDef["handler"] },
   { ...segnaFaseDef, handler: segnaFase as ToolDef["handler"] },
-  { ...leggiMiaGiornataDef, handler: leggiMiaGiornata as ToolDef["handler"] },
 
   // Titolare (7)
   { ...statoCantiereDef, handler: statoCantiere as ToolDef["handler"] },

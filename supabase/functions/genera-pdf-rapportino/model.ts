@@ -57,6 +57,8 @@ export interface PdfContext {
   modelloPdf?: import("../_shared/modelliPdfOperativi.ts").ModelloPdf;
   /** Sottofasi della commessa (id → nome e unità), per dire cosa è avanzato quel giorno. */
   subphases?: ReadonlyMap<string, SottofaseNota>;
+  /** Quanto prevede il computo di ogni materiale della commessa, per chiaveMateriale(). */
+  materiali?: ReadonlyMap<string, MaterialeNota>;
   /** Voci del viaggio (24/11/2026): solo luoghi, mezzo, DDT, km e ore — i prezzi non vanno nel PDF. */
   viaggi?: RecordData[];
 }
@@ -137,7 +139,13 @@ export function reportAsset(value: string, companyId: string, supabaseUrl: strin
 
 // ── Blocchi del documento ──────────────────────────────────────────────────────────────────────
 
-export interface MaterialeBlocco { nome: string; quantita: string; unita: string; origine: string }
+export interface MaterialeBlocco {
+  nome: string; quantita: string; unita: string; origine: string;
+  /** «di 300» quando il computo prevede una quantità: vuoto se non c'è niente con cui confrontarsi. */
+  su: string;
+  /** I campi propri che l'azienda chiede su ogni riga di materiale: escono secondo il loro `stampa`. */
+  campi: ValoreCampo[];
+}
 export interface FaseBlocco {
   id: string;
   nome: string;
@@ -152,10 +160,28 @@ export interface FaseBlocco {
   sottofasi: { nome: string; esito: string; fatta: boolean }[];
 }
 
-/** Nome e unità di una sottofase, letti dalla commessa. */
-export interface SottofaseNota { nome: string; unita?: string | null; position?: number | null }
+/** Nome, unità e quantità a contratto di una sottofase, letti dalla commessa. */
+export interface SottofaseNota { nome: string; unita?: string | null; position?: number | null; quantita?: number | null }
 
 const quantitaIt = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
+
+/** Quanto ne prevede il computo di un materiale, letto dalla commessa (`order_items`). */
+export interface MaterialeNota { nome?: string; quantita?: number | null; unita?: string | null }
+
+/**
+ * L'identità di un materiale dichiarato in un rapportino. Vale sia per sommare quanto se n'è usato
+ * sia per ritrovare il previsto: le due parti devono incontrarsi sulla STESSA chiave, o il conto non
+ * si fa. L'id della riga di computo vince sull'articolo di magazzino, che vince sul nome; il
+ * materiale libero, che identità non ha, resta identificato dal nome normalizzato.
+ */
+export function chiaveMateriale(m: { order_item_id?: unknown; stock_item_id?: unknown; id?: unknown; name?: unknown; nome?: unknown; descrizione?: unknown }): string | null {
+  const voce = text(m.order_item_id) || text(m.id);
+  if (voce) return `voce:${voce}`;
+  const magazzino = text(m.stock_item_id);
+  if (magazzino) return `magazzino:${magazzino}`;
+  const nome = (text(m.name) || text(m.nome) || text(m.descrizione)).toLowerCase();
+  return nome ? `nome:${nome}` : null;
+}
 /** `sottofasi_fatte`, `sottofasi_avanzate` [{id, quantita?, percentuale?}] e `sottofasi_lavorate` di una voce del rapportino. */
 export function sottofasiDellaVoce(v: RecordData, nomi: ReadonlyMap<string, SottofaseNota>): FaseBlocco["sottofasi"] {
   const ids = (x: unknown) => (Array.isArray(x) ? x : []).map(i => text(i)).filter(Boolean);
@@ -167,8 +193,12 @@ export function sottofasiDellaVoce(v: RecordData, nomi: ReadonlyMap<string, Sott
       const n = nomi.get(id);
       const a = avanzate.get(id);
       const q = a ? number(a.quantita) : null, pct = a ? number(a.percentuale) : null;
-      const avanzo = q != null && q > 0 ? `+${quantitaIt(q)}${n?.unita ? ` ${n.unita}` : ""}` : pct != null && pct > 0 ? `${quantitaIt(pct)}%` : "";
-      const esito = fatte.has(id) ? (avanzo ? `${avanzo} · completata` : "completata") : avanzo ? `avanzata ${avanzo}` : "lavorata";
+      // La stessa lingua del verbale SAL: «6 di 26 cad», non «+6 cad». Il numero da solo non dice se si sta
+      // sforando; con la quantità a contratto accanto sì, e chi legge il rapportino vede quello che vede sul SAL.
+      const su = n?.quantita != null && n.quantita > 0 ? ` di ${quantitaIt(n.quantita)}` : "";
+      const unita = n?.unita ? ` ${n.unita}` : "";
+      const avanzo = q != null && q > 0 ? `${quantitaIt(q)}${su}${unita}` : pct != null && pct > 0 ? `${quantitaIt(pct)}%` : "";
+      const esito = fatte.has(id) ? (avanzo ? `${avanzo} · finita` : "finita") : avanzo ? avanzo : "lavorata";
       return { nome: n?.nome || "Sottofase non più presente", esito, fatta: fatte.has(id), ordine: n?.position ?? 9999 };
     })
     .sort((x, y) => x.ordine - y.ordine)
@@ -176,13 +206,27 @@ export function sottofasiDellaVoce(v: RecordData, nomi: ReadonlyMap<string, Sott
 }
 
 const originiMateriale = (m: RecordData) => m.da_furgone === true ? "Dal furgone" : m.order_item_id ? "Articolo commessa" : "Dichiarato";
-function materiale(m: RecordData): MaterialeBlocco {
+function materiale(m: RecordData, previsti: ReadonlyMap<string, MaterialeNota>): MaterialeBlocco {
+  const nota = previsti.get(chiaveMateriale(m) ?? "");
+  // La stessa lingua delle lavorazioni e del verbale SAL: «20 di 300 sacchi», non «20 sacchi». Il numero
+  // da solo non dice se si è a metà o se si è già sforato. Dove il previsto non c'è — materiale libero,
+  // consegna senza riga di computo — resta il dichiarato, com'era.
+  //
+  // E si confronta solo ciò che è misurato nella STESSA unità: «17 pezzi di 1 a corpo» non è un
+  // confronto, è un numero accanto a un altro. Dove le unità divergono il previsto non si scrive:
+  // meglio il dichiarato nudo che un paragone che non vuol dire niente.
+  const unitaDichiarata = (text(m.unita) || text(m.unita_misura)).trim().toLowerCase();
+  const unitaPrevista = text(nota?.unita).trim().toLowerCase();
+  const confrontabili = !unitaDichiarata || !unitaPrevista || unitaDichiarata === unitaPrevista;
+  const previsto = confrontabili ? nota?.quantita : null;
   return {
     // I rapportini da WhatsApp salvano `descrizione` e `unita_misura`.
     nome: text(m.nome) || text(m.descrizione) || "Non specificato",
     quantita: number(m.quantita)?.toLocaleString("it-IT") ?? "-",
-    unita: text(m.unita) || text(m.unita_misura) || "-",
+    su: previsto != null && previsto > 0 ? `di ${quantitaIt(previsto)}` : "",
+    unita: text(m.unita) || text(m.unita_misura) || text(nota?.unita) || "-",
     origine: originiMateriale(m),
+    campi: leggiValori(m.campi),
   };
 }
 
@@ -194,7 +238,7 @@ function materiale(m: RecordData): MaterialeBlocco {
  * `foto_urls`) e `materiali_usati[].fase_id`. Un rapportino senza collegamenti (vocale, WhatsApp,
  * storico) ha le fasi senza materiali né foto, e tutto il resto nelle liste generali: com'era.
  */
-export function bloccoFasi(report: RecordData, nomiFasi: ReadonlyMap<string, string>, nomiSottofasi: ReadonlyMap<string, SottofaseNota> = new Map()) {
+export function bloccoFasi(report: RecordData, nomiFasi: ReadonlyMap<string, string>, nomiSottofasi: ReadonlyMap<string, SottofaseNota> = new Map(), previstiMateriali: ReadonlyMap<string, MaterialeNota> = new Map()) {
   const voci = rows(report.fasi_lavorate);
   const idsFasi = new Set(voci.map(v => text(v.phase_id)).filter(Boolean));
   const tutteLeFoto = Array.isArray(report.foto_urls) ? report.foto_urls.filter((u): u is string => typeof u === "string" && !!u) : [];
@@ -210,7 +254,7 @@ export function bloccoFasi(report: RecordData, nomiFasi: ReadonlyMap<string, str
     foto.forEach(u => usate.add(u));
     const materiali: MaterialeBlocco[] = [];
     materialiTutti.forEach((m, i) => {
-      if (text(m.fase_id) && text(m.fase_id) === text(v.phase_id) && !assegnati.has(i)) { assegnati.add(i); materiali.push(materiale(m)); }
+      if (text(m.fase_id) && text(m.fase_id) === text(v.phase_id) && !assegnati.has(i)) { assegnati.add(i); materiali.push(materiale(m, previstiMateriali)); }
     });
     return {
       id,
@@ -226,7 +270,7 @@ export function bloccoFasi(report: RecordData, nomiFasi: ReadonlyMap<string, str
     };
   });
   // Un materiale legato a una fase che il rapportino non elenca (fase cancellata o non dichiarata) resta tra gli altri.
-  const altriMateriali = materialiTutti.filter((m, i) => !assegnati.has(i) && !(text(m.fase_id) && idsFasi.has(text(m.fase_id)))).map(materiale);
+  const altriMateriali = materialiTutti.filter((m, i) => !assegnati.has(i) && !(text(m.fase_id) && idsFasi.has(text(m.fase_id)))).map(m => materiale(m, previstiMateriali));
   return {
     fasi,
     altriMateriali,

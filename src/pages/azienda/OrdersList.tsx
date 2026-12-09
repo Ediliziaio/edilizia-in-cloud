@@ -100,6 +100,7 @@ import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
 import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
 import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
 import {
@@ -1922,7 +1923,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 const aliquoteMancanti = riepilogoPeriodo?.vat.missing ?? 0;
                 const euro0 = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
                 const avvisoAliquote = aliquoteMancanti ? " " + t("{n} commesse senza aliquota IVA: l'imponibile è da verificare.", { n: String(aliquoteMancanti) }) : "";
-                const pct1 = (n: number | null) => n == null ? "—" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`;
+                const pct1 = (n: number | null) => n == null ? "—" : `${percentualeSincera(n)}%`;
                 const info = id === "venduto"
                   ? t("Valore dei contratti, IVA inclusa. Senza IVA: {importo}.", { importo: euro0(riepilogoPeriodo?.vat.sold) }) + avvisoAliquote
                     + (orderPerms.canViewMargins && margineAFine?.percentage != null ? " " + t("Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € venduti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.", { m: String(Math.round(margineAFine.percentage)), n: String(margineAFine.count) })
