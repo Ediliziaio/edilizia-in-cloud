@@ -162,6 +162,8 @@ function dataOraFirma(iso: string): string {
 export interface SalExtra {
   /** La firma online del committente, se c'è: chi, e quando. */
   firma?: { nome: string | null; il: string } | null;
+  /** Il verbale va in firma elettronica avanzata (codice di verifica): il riquadro del committente lo dice al posto della riga per la penna. */
+  firmaElettronica?: boolean;
   vociPrecedenti?: Record<string, number> | null;
   fasiPrecedenti?: Record<string, number> | null;
   misurePrecedenti?: Record<string, { quantita: number | null; unita: string | null; importo: number | null }>;
@@ -583,11 +585,12 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
   <div class="doc-sezione">Note</div>
   <div style="white-space:pre-wrap;margin-bottom:14pt;">${escHtml(sal.note)}</div>` : ""}
 
-  <p style="margin-bottom:22pt;">
+  <!-- Sottoscrizioni: il testo e i riquadri restano sullo stesso foglio -->
+  <div style="break-inside:avoid;">
+  <div class="doc-sezione">Sottoscrizioni</div>
+  <p style="margin-bottom:14pt;">
     Il presente stato di avanzamento è redatto sulla base dei lavori eseguiti e verificati in cantiere alla data di emissione. Le parti, sottoscrivendolo, ne riconoscono le quantità e gli importi.
   </p>
-
-  <!-- Firme -->
   <div style="display:flex;gap:16pt;break-inside:avoid;">
     ${["Direttore dei lavori", "L'impresa", "Il committente"].map((ruolo, i) => `
     <div style="flex:1;">
@@ -596,12 +599,17 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
       <div style="margin-top:8px;border:.75pt solid var(--ok);border-radius:4pt;padding:6pt 8pt;color:var(--ok);">
         <div style="font-weight:700;">&#10003; Firmato online${extra.firma.nome ? ` da ${escHtml(extra.firma.nome)}` : ""}</div>
         <div class="nota" style="margin-top:2px;color:var(--ok);">${escHtml(dataOraFirma(extra.firma.il))}</div>
+      </div>` : i === 2 && extra.firmaElettronica ? `
+      <div style="margin-top:8px;min-height:42px;border:.75pt dashed var(--accento-scuro, var(--ink));border-radius:4pt;padding:6pt 8pt;">
+        <div style="font-weight:700;">Firma elettronica avanzata</div>
+        <div class="nota" style="margin-top:2px;">Il committente firma dopo la lettura, con il codice di verifica ricevuto via email. In fondo a questo documento si aggiunge il certificato di firma: nome, data, ora e codice di verifica.</div>
       </div>` : i === 2 && signatureUrl ? `
       <div class="nota" style="margin-top:8px;color:var(--accent);">Approvazione online: <a href="${escHtml(signatureUrl)}" style="color:var(--accent);overflow-wrap:anywhere;">${escHtml(signatureUrl)}</a></div>
       <div class="nota" style="margin-top:3px;">Valido 7 giorni dalla generazione</div>` : `
       <div style="height:42px;border-bottom:.5pt solid var(--ink);"></div>
       <div class="nota" style="margin-top:4px;">Firma e timbro · luogo e data ____________</div>`}
     </div>`).join("")}
+  </div>
   </div>
 
   ${buildFotoEAllegatiHtml(extra.foto ?? [], extra.allegati ?? [], colore)}

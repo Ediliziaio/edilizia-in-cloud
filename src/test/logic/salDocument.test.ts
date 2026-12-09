@@ -27,6 +27,16 @@ describe("Documento SAL progressivo",()=>{
     expect(html).toContain("Netto da liquidare");expect(html).not.toContain("Quota nuova di questo SAL");expect(html).not.toContain("Totale della quota, IVA inclusa");
     expect(html).not.toContain("Contratto Contratto");
   });
+  it("per la firma con codice il committente ha il riquadro «Firma elettronica avanzata»; firmato, il riquadro verde (09/12/2026)",()=>{
+    const o={description:"Lavori",order_code:"DEMO",total_amount:40000};
+    const inFirma=buildSalHtml(record(),o,company,null,undefined,20000,null,{firmaElettronica:true});
+    if(process.env.SAL_HTML_PROOF)writeFileSync(process.env.SAL_HTML_PROOF,inFirma);
+    expect(inFirma).toContain("Sottoscrizioni");expect(inFirma).toContain("Firma elettronica avanzata");expect(inFirma).toContain("codice di verifica");
+    expect(inFirma).not.toContain("Firmato online");
+    const firmato=buildSalHtml(record("firmato"),o,company,null,undefined,20000,null,{firmaElettronica:true,firma:{nome:"Mario Rossi",il:"2026-12-09T09:30:00Z"}});
+    expect(firmato).toContain("Firmato online da Mario Rossi");expect(firmato).not.toContain("Il committente firma dopo la lettura");
+    expect(buildSalHtml(record(),o,company,null,undefined,20000,null,{})).not.toContain("Firma elettronica avanzata");
+  });
   it("blocca voci assenti o incoerenti prima di produrre un documento",()=>{
     expect(()=>buildSalHtml({...record(),sal_voci:[]},null,company)).toThrow();expect(()=>buildSalHtml({...record(),importo_totale:29999},null,company)).toThrow();
     expect(()=>buildSalHtml({...record(),sal_voci:[{...record().sal_voci[0],percentuale_avanzamento:50}]},null,company)).toThrow();

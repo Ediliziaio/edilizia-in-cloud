@@ -1,3 +1,4 @@
+// 09/12/2026: riquadro «Firma elettronica avanzata» e sezione Sottoscrizioni nel verbale mandato in firma con codice.
 // 09/12/2026: il verbale dice lo stato (emesso = in attesa di approvazione) e, a firma avvenuta, chi ha firmato online e quando.
 // 08/12/2026: ripubblicata a mano col commit che toglie esm.sh dal controllo dei PDF: il deploy del commit della lettera SAL (#323) era stato saltato.
 // 10/11/2026: le sottofasi sotto ogni fase (sal_voci_sottofasi), con la % del SAL precedente per sottofase; «dettaglio_sottofasi: false» per il verbale breve.
@@ -284,6 +285,7 @@ Deno.serve(async (req) => {
       ? `${branding.siteUrl}/firma-sal/${signToken.token}`
       : null;
 
+    if(congela_fea===true)extra.firmaElettronica=true;
     const html = buildSalHtml(salWithVoci, orderForPrint, azienda, signatureUrl, brandFooter,previous,contratto,extra);
     // Firma elettronica avanzata (09/12/2026): il verbale si congela in PDF e la richiesta di firma lo punta.
     if(congela_fea===true){
