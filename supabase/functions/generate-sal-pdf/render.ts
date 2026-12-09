@@ -425,6 +425,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
   const restaDaEseguire = Math.max(0, residuoGrezzo);
   const oltreContratto = valoreContratto !== null && residuoGrezzo < 0 ? -residuoGrezzo : 0;
   const etichetta = (t: string) => `<div class="etichetta">${t}</div>`;
+  const campoSal = (t: string, v: string | null | undefined) => v ? `<div class="campo"><div class="etichetta">${t}</div><div class="valore">${v}</div></div>` : "";
   const campo = (t: string, v: string | null | undefined) => v ? `<div style="margin-bottom:6pt;">${etichetta(t)}<div class="valore">${v}</div></div>` : "";
   // La veste propria (Vulcano): logo grande, piè in EB Garamond su ogni foglio. Larghezza utile: A4 meno i margini laterali.
   const veste = vesteHtml(sal.company_id, 210 - 2 * MARGINE_LATERALE_MM);
@@ -464,7 +465,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
       --sal-accento-scuro: #243c63;
       --sal-accento-scuro: color-mix(in srgb, var(--accent) 38%, var(--ink));
     }
-    table.sal-lavorazioni thead th { background: var(--sal-accento-scuro); color: white; }
+    table.sal-lavorazioni thead th { background: transparent; color: var(--sal-accento-scuro); border-top: .75pt solid var(--sal-accento-scuro); border-bottom: 1.5pt solid var(--accent); font-size: 6.8pt; letter-spacing: .7pt; padding-top: 6pt; padding-bottom: 6pt; }
     table.sal-lavorazioni tr.riga-fase td {
       background: var(--sal-tinta);
       color: var(--sal-accento-scuro);
@@ -495,7 +496,30 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
       font-variant-numeric: tabular-nums;
     }
     table.sal-lavorazioni tr.riga-sottofase.muove td.quota { font-weight: 700; color: var(--sal-accento-scuro); }
-    table.sal-lavorazioni tfoot tr.totale td { background: var(--sal-tinta); color: var(--sal-accento-scuro); }
+    table.sal-lavorazioni tfoot tr.totale td { background: transparent; color: var(--ink); border-top: 1.5pt solid var(--accent); border-bottom: 0; font-size: ${pagina.corpo + 1}pt; padding-top: 7pt; }
+    .page { --sal-tinta: #e8eef7; --sal-tinta: color-mix(in srgb, var(--accent) 12%, white); --sal-accento-scuro: #243c63; --sal-accento-scuro: color-mix(in srgb, var(--accent) 38%, var(--ink)); }
+    .sal-testa { display:flex; justify-content:space-between; align-items:flex-start; gap:16pt; padding-bottom:11pt; margin-bottom:12pt; border-bottom:2.25pt solid var(--accent); }
+    .sal-testa .logo img { display:block; object-fit:contain; object-position:left center; }
+    .sal-testa .ragione { font-size:15pt; font-weight:700; letter-spacing:-.2pt; color:var(--ink); }
+    .sal-testa-dx { text-align:right; }
+    .sal-kicker { font-size:7.2pt; text-transform:uppercase; letter-spacing:1.3pt; color:var(--muted); font-weight:700; }
+    .sal-numero { font-size:27pt; font-weight:700; line-height:1.05; color:var(--accent); margin-top:2pt; letter-spacing:-.6pt; }
+    .sal-data { font-size:8.5pt; color:var(--muted); margin:3pt 0 5pt; }
+    .sal-parti { display:grid; grid-template-columns:1fr 1fr; column-gap:26pt; margin-bottom:10pt; }
+    .sal-parti .campo { padding:6pt 0 5pt; border-bottom:.5pt solid var(--line); break-inside:avoid; }
+    .sal-parti .etichetta { font-size:6.6pt; text-transform:uppercase; letter-spacing:1pt; color:var(--muted); font-weight:700; }
+    .sal-parti .valore { font-size:9.5pt; margin-top:2pt; color:var(--ink); }
+    .sal-riepilogo table.doc-tabella tr.totale td { background:var(--sal-tinta); color:var(--sal-accento-scuro); border-top:1.5pt solid var(--accent); font-size:10.5pt; padding:7pt 8pt; }
+    .sal-avanz { flex:1; border:.75pt solid var(--line); border-radius:4pt; padding:10pt 12pt; }
+    .sal-avanz .t { font-size:6.6pt; text-transform:uppercase; letter-spacing:1pt; color:var(--muted); font-weight:700; }
+    .sal-avanz .p { font-size:22pt; font-weight:700; color:var(--accent); line-height:1.1; margin-top:3pt; }
+    .sal-avanz .p small { font-size:8pt; font-weight:400; color:var(--muted); margin-left:3pt; }
+    .sal-barra { display:flex; height:7pt; border-radius:4pt; overflow:hidden; background:var(--line); margin:8pt 0 7pt; }
+    .sal-legenda { font-size:7.5pt; color:var(--muted); line-height:1.7; }
+    .sal-legenda b { color:var(--ink); font-weight:600; }
+    .sal-legenda i { display:inline-block; width:6pt; height:6pt; border-radius:2pt; margin-right:4pt; vertical-align:baseline; }
+    .sal-note { border-left:2pt solid var(--accent); padding:2pt 0 2pt 9pt; white-space:pre-wrap; margin-bottom:14pt; color:var(--ink); }
+    .sal-firma { flex:1; min-width:0; border:.75pt solid var(--line); border-radius:4pt; padding:8pt 10pt 9pt; min-height:84pt; }
     .sal-sintetico table.sal-lavorazioni tr.riga-fase td { padding-top: 3pt; padding-bottom: 3pt; }
     .sal-sintetico .riferimenti { margin-top: 8pt; }
     @media print { table.sal-lavorazioni tfoot { display: table-row-group; } }
@@ -506,26 +530,23 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
 <body>
 ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" : ""}">
 
-  <!-- Testata dello stile unico: logo a sinistra su bianco, titolo a destra, filetto d'accento -->
-  <div class="doc-testata">
+  <!-- Testata: marchio a sinistra, numero del SAL in grande a destra, filetto d'accento -->
+  <div class="sal-testa">
     <div class="logo">${logo}</div>
-    <div class="titolo">
-      <h1>Verbale di stato avanzamento lavori</h1>
-      <div class="sotto">SAL n. ${sal.numero_sal} · ${sal.stato === "bozza" ? "Bozza del" : "Emesso il"} ${fmtDate(sal.data_emissione)}${periodo ? ` · ${periodo}` : ""}${soloPeriodo ? ` · ${formatoTitolo}` : ""}</div>
-      <div style="margin-top:4pt;"><span class="doc-etichetta${statoOk ? " ok" : sal.stato === "emesso" ? " attesa" : ""}">${statoLabel}${STATO_NOTE[sal.stato] && sal.stato !== "firmato" ? ` · ${STATO_NOTE[sal.stato]}` : ""}</span></div>
+    <div class="sal-testa-dx">
+      <div class="sal-kicker">Verbale di stato avanzamento lavori</div>
+      <div class="sal-numero">SAL n. ${sal.numero_sal}</div>
+      <div class="sal-data">${sal.stato === "bozza" ? "Bozza del" : "Emesso il"} ${fmtDate(sal.data_emissione)}${periodo ? ` · ${periodo}` : ""}${soloPeriodo ? ` · ${formatoTitolo}` : ""}</div>
+      <span class="doc-etichetta${statoOk ? " ok" : sal.stato === "emesso" ? " attesa" : ""}">${statoLabel}${STATO_NOTE[sal.stato] && sal.stato !== "firmato" ? ` · ${STATO_NOTE[sal.stato]}` : ""}</span>
     </div>
   </div>
 
   <!-- Dati della commessa -->
-  <div class="doc-riquadro" style="display:flex;gap:18pt;margin-bottom:10pt;">
-    <div style="flex:1;min-width:0;">
-      ${campo("Committente", cliente ? `${escHtml(cliente)}${recapitoCliente ? `<div class="nota">${escHtml(recapitoCliente)}</div>` : ""}` : null)}
-      ${campo("Cantiere", indirizzoCantiere ? escHtml(indirizzoCantiere) : null)}
-    </div>
-    <div style="flex:1;min-width:0;">
-      ${campo("Commessa", order ? `${order.order_code ? `${escHtml(order.order_code)} — ` : ""}${escHtml(order.description)}` : null)}
-      ${campo("Contratto", datiContratto ? escHtml(datiContratto) : contrattoTot != null ? `Importo dei lavori ${fmtEur(contrattoTot)}${extra.importoVariantiApprovate ? ` · incluse varianti approvate ${fmtEur(extra.importoVariantiApprovate)}` : ""}` : null)}
-    </div>
+  <div class="sal-parti">
+    ${campoSal("Committente", cliente ? `${escHtml(cliente)}${recapitoCliente ? `<div class="nota">${escHtml(recapitoCliente)}</div>` : ""}` : null)}
+    ${campoSal("Commessa", order ? `${order.order_code ? `${escHtml(order.order_code)} — ` : ""}${escHtml(order.description)}` : null)}
+    ${campoSal("Cantiere", indirizzoCantiere ? escHtml(indirizzoCantiere) : null)}
+    ${campoSal("Contratto", datiContratto ? escHtml(datiContratto) : contrattoTot != null ? `Importo dei lavori ${fmtEur(contrattoTot)}${extra.importoVariantiApprovate ? ` · incluse varianti approvate ${fmtEur(extra.importoVariantiApprovate)}` : ""}` : null)}
   </div>
 
   <!-- Voci -->
@@ -553,7 +574,7 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
   ${perVoceAffidabile ? `<p class="nota" style="margin-bottom:14pt;">Barra: in grigio l'avanzamento dei SAL precedenti, a colore quello maturato con questo SAL.</p>` : `<div style="height:8px;"></div>`}`}
 
   <!-- Riepilogo economico -->
-  <div style="display:flex;gap:14pt;align-items:flex-start;margin-bottom:10pt;">
+  <div class="sal-riepilogo" style="display:flex;gap:14pt;align-items:flex-start;margin-bottom:10pt;">
     ${contratto ? `<div style="flex:1.3;">${contrattoHtml}</div>` : certificato ? certificatoHtml : `<table class="doc-tabella" style="flex:1.3;">
       <tbody>
         ${soloPeriodo ? "" : rigaRiep("Lavori eseguiti a tutto il presente SAL", economic.totale) + rigaRiep("A dedurre: SAL precedenti", -economic.precedente)}
@@ -561,17 +582,31 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
         ${ivaQuota != null ? rigaRiep(`IVA ${aliquota!.toLocaleString("it-IT")}%`, ivaQuota) + rigaRiep("Totale della quota, IVA inclusa", Math.round((economic.daFatturare + ivaQuota) * 100) / 100, "totale") : ""}
       </tbody>
     </table>`}
-    ${soloPeriodo || (conMisure && valoreContratto === null) ? "" : `<div class="doc-riquadro" style="flex:1;">
-      ${etichetta(oltreContratto > 0 ? "Oltre il valore del contratto" : "Resta da eseguire")}
-      <div class="numero">${fmtEur(oltreContratto > 0 ? oltreContratto : restaDaEseguire)}</div>
-      <div class="nota" style="margin-top:2px;">${valoreContratto !== null ? `su ${fmtEur(valoreContratto)} di valore aggiornato del contratto` : `su ${fmtEur(totaleContrattuale)} di voci del contratto`}</div>
-    </div>`}
+    ${soloPeriodo || (conMisure && valoreContratto === null) ? "" : (oltreContratto > 0 || baseResiduo <= 0) ? `<div class="sal-avanz">
+      <div class="t">${oltreContratto > 0 ? "Oltre il valore del contratto" : "Resta da eseguire"}</div>
+      <div class="p">${fmtEur(oltreContratto > 0 ? oltreContratto : restaDaEseguire)}</div>
+      <div class="nota" style="margin-top:3pt;">${valoreContratto !== null ? `su ${fmtEur(valoreContratto)} di valore aggiornato del contratto` : `su ${fmtEur(totaleContrattuale)} di voci del contratto`}</div>
+    </div>` : (() => {
+      const quota = (v: number) => Math.min(100, Math.max(0, (v / baseResiduo) * 100));
+      const pPrec = quota(economic.precedente), pNuova = Math.min(100 - pPrec, quota(Math.max(0, economic.daFatturare)));
+      return `<div class="sal-avanz">
+      <div class="t">Avanzamento del contratto</div>
+      <div class="p">${pct(quota(economic.totale))}<small>eseguito a tutto il presente SAL</small></div>
+      <div class="sal-barra"><span style="width:${pPrec}%;background:var(--muted);"></span><span style="width:${pNuova}%;background:var(--accent);"></span></div>
+      <div class="sal-legenda">
+        <div><i style="background:var(--muted);"></i>SAL precedenti <b>${fmtEur(economic.precedente)}</b> · ${pct(pPrec)}</div>
+        <div><i style="background:var(--accent);"></i>Questo SAL <b>${fmtEur(economic.daFatturare)}</b> · ${pct(quota(economic.daFatturare))}</div>
+        <div><i style="background:var(--line);"></i>Resta da eseguire <b>${fmtEur(restaDaEseguire)}</b></div>
+      </div>
+      <div class="nota" style="margin-top:4pt;">${valoreContratto !== null ? `su ${fmtEur(valoreContratto)} di valore aggiornato del contratto` : `su ${fmtEur(totaleContrattuale)} di voci del contratto`}</div>
+    </div>`;
+    })()}
   </div>
   <p class="nota" style="margin:0 0 14pt;">Importi IVA esclusa salvo dove indicato. Questo documento non è una fattura e non attesta un pagamento.${certificato || contratto ? " La ritenuta di garanzia si restituisce allo svincolo, come da contratto." : " Acconti e fatture già emesse si verificano prima della fatturazione."}</p>
   ${sal.stato === "bozza" ? '<p style="margin:0 0 14pt;color:var(--warn);font-weight:bold;">BOZZA - Non emessa. Nessun link di approvazione attivo.</p>' : ""}
   ${sal.note ? `
   <div class="doc-sezione">Note</div>
-  <div style="white-space:pre-wrap;margin-bottom:14pt;">${escHtml(sal.note)}</div>` : ""}
+  <div class="sal-note">${escHtml(sal.note)}</div>` : ""}
 
   <!-- Sottoscrizioni: il testo e i riquadri restano sullo stesso foglio -->
   <div style="break-inside:avoid;">
@@ -581,21 +616,23 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
   </p>
   <div style="display:flex;gap:16pt;break-inside:avoid;">
     ${["Direttore dei lavori", "L'impresa", "Il committente"].map((ruolo, i) => `
-    <div style="flex:1;">
-      <div class="nota" style="text-transform:uppercase;letter-spacing:.4px;">${ruolo}</div>
+    <div class="sal-firma">
+      <div class="nota" style="text-transform:uppercase;letter-spacing:1pt;font-weight:700;font-size:6.6pt;">${ruolo}</div>
       ${i === 2 && extra.firma?.il ? `
       <div style="margin-top:8px;border:.75pt solid var(--ok);border-radius:4pt;padding:6pt 8pt;color:var(--ok);">
         <div style="font-weight:700;">&#10003; Firmato online${extra.firma.nome ? ` da ${escHtml(extra.firma.nome)}` : ""}</div>
         <div class="nota" style="margin-top:2px;color:var(--ok);">${escHtml(dataOraFirma(extra.firma.il))}</div>
       </div>` : i === 2 && extra.firmaElettronica ? `
-      <div style="margin-top:8px;min-height:42px;border:.75pt dashed var(--accento-scuro, var(--ink));border-radius:4pt;padding:6pt 8pt;">
+      <div style="margin-top:8px;border:.75pt dashed var(--accent);border-radius:4pt;padding:6pt 8pt;background:var(--sal-tinta);">
         <div style="font-weight:700;">Firma elettronica avanzata</div>
         <div class="nota" style="margin-top:2px;">Il committente firma dopo la lettura, con il codice di verifica ricevuto via email. In fondo a questo documento si aggiunge il certificato di firma: nome, data, ora e codice di verifica.</div>
       </div>` : i === 2 && signatureUrl ? `
       <div class="nota" style="margin-top:8px;color:var(--accent);">Approvazione online: <a href="${escHtml(signatureUrl)}" style="color:var(--accent);overflow-wrap:anywhere;">${escHtml(signatureUrl)}</a></div>
       <div class="nota" style="margin-top:3px;">Valido 7 giorni dalla generazione</div>` : `
-      <div style="height:42px;border-bottom:.5pt solid var(--ink);"></div>
-      <div class="nota" style="margin-top:4px;">Firma e timbro · luogo e data ____________</div>`}
+      <div style="height:34px;border-bottom:.5pt solid var(--ink);"></div>
+      <div class="nota" style="margin-top:3px;">Firma e timbro</div>
+      <div style="height:16px;border-bottom:.5pt solid var(--line);"></div>
+      <div class="nota" style="margin-top:3px;">Luogo e data</div>`}
     </div>`).join("")}
   </div>
   </div>
