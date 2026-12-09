@@ -72597,5 +72597,18 @@ const dizionario: Dizionario = {
   "Link per firmare il SAL": "Link pentru semnarea SAL-ului",
   "Vale 14 giorni. Il committente non deve registrarsi: firma con il codice che riceve via email.": "Valabil 14 zile. Clientul nu trebuie să se înregistreze: semnează cu codul primit prin e-mail.",
   "Email di chi firma: {email}": "E-mailul semnatarului: {email}",
+  "Non tutti i cedolini si sono potuti rileggere": "Nu toate fluturașii de salariu au putut fi recitiți",
+  "Alcune buste non riportano la quota TFR in modo leggibile": "Unele fluturași nu arată cota de TFR într-un mod lizibil",
+  "Cedolini riletti": "Fluturași recitiți",
+  "Quote TFR registrate; nessun pagamento eseguito": "Cotele de TFR au fost înregistrate; nu s-a făcut nicio plată",
+  "TFR e ratei dai cedolini del mese": "TFR și drepturi acumulate din fluturașii lunii",
+  "Valori stampati sulla busta, non calcolati. La quota TFR si registra come «quota maturata» collegata al cedolino.": "Valori tipărite pe fluturaș, nu calculate. Cota de TFR se înregistrează ca „cotă acumulată” legată de fluturaș.",
+  "Leggi dai cedolini": "Citește din fluturași",
+  "Registra le quote TFR": "Înregistrează cotele de TFR",
+  "TFR del mese": "TFR-ul lunii",
+  "Ferie residue (ore)": "Concediu rămas (ore)",
+  "Permessi residui (ore)": "Permisii rămase (ore)",
+  "Fondo": "Fond",
+  "Quota non leggibile": "Cotă ilizibilă",
 };
 export default dizionario;

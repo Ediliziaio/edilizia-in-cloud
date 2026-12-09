@@ -72279,5 +72279,18 @@ const dizionario: Dizionario = {
   "Link per firmare il SAL": "رابط توقيع SAL",
   "Vale 14 giorni. Il committente non deve registrarsi: firma con il codice che riceve via email.": "صالح لمدة 14 يومًا. لا يحتاج العميل إلى التسجيل: يوقّع بالرمز الذي يتلقاه عبر البريد الإلكتروني.",
   "Email di chi firma: {email}": "البريد الإلكتروني للموقّع: {email}",
+  "Non tutti i cedolini si sono potuti rileggere": "ماقدرناش نعاودو نقراو جميع بيانات الأجرة",
+  "Alcune buste non riportano la quota TFR in modo leggibile": "شي بيانات أجرة ما كاتبينش حصة TFR بشكل مقروء",
+  "Cedolini riletti": "تعاودات قراءة بيانات الأجرة",
+  "Quote TFR registrate; nessun pagamento eseguito": "تسجلات حصص TFR؛ ما تدفع حتى شي حاجة",
+  "TFR e ratei dai cedolini del mese": "TFR والمستحقات من بيانات أجرة الشهر",
+  "Valori stampati sulla busta, non calcolati. La quota TFR si registra come «quota maturata» collegata al cedolino.": "قيم مطبوعة فبيان الأجرة، ماشي محسوبة. حصة TFR كتتسجل بحال «حصة مستحقة» مربوطة بالبيان.",
+  "Leggi dai cedolini": "قرا من بيانات الأجرة",
+  "Registra le quote TFR": "سجل حصص TFR",
+  "TFR del mese": "TFR ديال الشهر",
+  "Ferie residue (ore)": "العطلة لي بقات (ساعات)",
+  "Permessi residui (ore)": "الرخص لي بقات (ساعات)",
+  "Fondo": "الصندوق",
+  "Quota non leggibile": "الحصة ماشي مقروءة",
 };
 export default dizionario;

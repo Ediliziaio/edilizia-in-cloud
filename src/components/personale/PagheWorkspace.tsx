@@ -2,6 +2,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { Gift, PiggyBank } from "lucide-react";
 import { IntestazionePaghe } from "@/components/personale/PeriodoPaghe";
+import { TfrDaCedolini } from "@/components/personale/TfrDaCedolini";
 import { usePayrollWorkspace } from "@/hooks/usePayrollWorkspace";
 import {
   PAYROLL_TYPES,
@@ -425,6 +426,16 @@ function WorkspaceBody({
         </>
       ) : (
         <>
+          {w.company && (
+            <TfrDaCedolini
+              company={w.company}
+              month={month}
+              names={new Map((w.people.data || []).map((p) => [p.id, `${p.cognome} ${p.nome}`]))}
+              links={w.links.data || []}
+              editable={editable}
+              closed={w.closed}
+            />
+          )}
           <div className="grid gap-3 md:grid-cols-3">
             {[
               [

@@ -170,6 +170,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
           codice_fiscale_letto: r.codiceFiscale,
           f24: r.tipo === "f24" ? r.f24 ?? null : null,
           cassaEdile: r.tipo === "cedolino" ? r.cassaEdile ?? null : null,
+          accantonamenti: r.tipo === "cedolino" ? r.accantonamenti ?? null : null,
           cedolino: r.tipo === "cedolino"
             ? { lordo: r.lordo, netto: r.netto, contributi_dipendente: r.contributi_dipendente, ritenute_irpef: r.ritenute_irpef, cassaEdile: r.cassaEdile ?? null }
             : null,
@@ -189,10 +190,11 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
       const f24Registrati: { saldo: number; duplicato: boolean; quadra: boolean }[] = [];
       let f24Falliti = 0;
       // La quota Cassa Edile di ogni busta: serve al controllo del versamento mensile. Se non riesce, non ferma niente.
+      // Con la quota Cassa Edile viaggiano TFR del mese, ratei e fondo di previdenza letti dalla stessa busta.
       for (const d of documenti) {
-        if (d.tipo !== "cedolino" || !d.cassaEdile) continue;
-        const { error: errCE } = await supabase.rpc("paghe_registra_dati_documento" as never, { p_company: companyId, p_file_path: d.file_path, p_dati: { cassaEdile: d.cassaEdile } } as never);
-        if (errCE) logger.warn("[buste-paga] quota Cassa Edile non registrata", errCE);
+        if (d.tipo !== "cedolino" || !(d.cassaEdile || d.accantonamenti)) continue;
+        const { error: errCE } = await supabase.rpc("paghe_registra_dati_documento" as never, { p_company: companyId, p_file_path: d.file_path, p_dati: { ...(d.cassaEdile ? { cassaEdile: d.cassaEdile } : {}), ...(d.accantonamenti ? { accantonamenti: d.accantonamenti } : {}) } } as never);
+        if (errCE) logger.warn("[buste-paga] dati della busta non registrati", errCE);
       }
       for (const d of documenti) {
         if (d.tipo !== "f24" || !d.f24) continue;

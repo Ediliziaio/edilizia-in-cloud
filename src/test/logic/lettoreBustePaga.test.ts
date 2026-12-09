@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abbinaProfilo, completaNomi, leggiF24, type ProfiloPerAbbinamento, leggiPagina, leggiPagine, numeroIT, periodoPrevalente, raggruppaPagine, riconosciProgramma } from "@/lib/paghe/lettoreBustePaga";
+import { abbinaProfilo, completaNomi, leggiAccantonamenti, leggiF24, type ProfiloPerAbbinamento, leggiPagina, leggiPagine, numeroIT, periodoPrevalente, raggruppaPagine, riconosciProgramma } from "@/lib/paghe/lettoreBustePaga";
 
 // Righe come le estrae pdfjs da un Libro Unico Zucchetti (dati inventati).
 const busta = (cf: string, nome: string, mese: string, conNetto = true) => [
@@ -391,5 +391,64 @@ describe("F24: righe di versamento (layout reale, dati di fantasia)", () => {
     const l = leggiF24([{ righe: rotta, indice: 0 }, { righe: facciata2, indice: 1 }]);
     expect(l.quadra).toBe(false);
     expect(l.avvisi.length).toBeGreaterThan(0);
+  });
+});
+
+describe("accantonamenti in busta: TFR del mese, ratei e fondo", () => {
+  // Righe come le estrae il lettore da una busta Ranocchi vera (nessun dato personale).
+  const righeBusta = [
+    "MANSIONE | MANOVALE EDILE | SINDACATO | RATEI | ANNI PREC. | MATURATI | GODUTI | RESIDUI",
+    "APPREND | % P.TIME | FERIE | 7,99 | 119,97 | 120,00 | 7,96",
+    "SIT. ANF | SCATTI ANZ. | PERMESSI",
+    "n. / tab / redd. | num./ scad. | 5,99 | 65,97 | 62,00 | 9,96",
+    "C/COSTO | RAGGR. 1 | ROL",
+    "REPARTO | RAGGR. 2 | EX FESTIVITA’",
+    "SCADENZE | BANCA ORE",
+    "MINIMO | CONTINGENZA | EDR",
+    "PREV | . | COMPL | . | AZ | . | PREV | . | COMPL | . | DIP | . | TFR | A | PREV | . | COMPL | . | RESID | . | PRESTITO | – | 1/5 | STIP | . | ACCONTO | ARROTOND | . | ATT | . | NETTO",
+    "12,00 | 0,95 | 1.485,00",
+    "Fdo Prevedi | 12,00 | Z | GIORNO NON LAVORATIVO",
+    "FONDO | TFR | IN | AZIENDA | TFR | MESE | / 0,50% | TFR | SPETTANTE | ORE | INPS | ORE | LAV | . | IMPONIBILE | INAIL | MESE | DATA | VALUTA",
+    "144,15 | 176,00 | 176,00",
+  ];
+
+  it("legge la quota di TFR del mese, i ratei e il fondo di previdenza", () => {
+    expect(leggiAccantonamenti(righeBusta)).toEqual({
+      tfrMese: 144.15,
+      ratei: {
+        ferie: { anniPrecedenti: 7.99, maturati: 119.97, goduti: 120, residui: 7.96 },
+        permessi: { anniPrecedenti: 5.99, maturati: 65.97, goduti: 62, residui: 9.96 },
+      },
+      fondo: { nome: "Prevedi", importo: 12 },
+    });
+  });
+
+  it("i ratei negativi (ferie godute oltre il maturato) si leggono col segno", () => {
+    const r = leggiAccantonamenti(righeBusta.map((x) => x.replace("7,99 | 119,97 | 120,00 | 7,96", "-93,67 | 119,97 | 152,00 | -125,70")));
+    expect(r?.ratei.ferie).toEqual({ anniPrecedenti: -93.67, maturati: 119.97, goduti: 152, residui: -125.7 });
+  });
+
+  it("un rateo che non quadra, o con una cella vuota ambigua, non si legge", () => {
+    // precedenti + maturati − goduti ≠ residui: una colonna è stata presa per un'altra.
+    expect(leggiAccantonamenti(righeBusta.map((x) => x.replace("7,99 | 119,97 | 120,00 | 7,96", "7,99 | 119,97 | 120,00 | 9,96")))?.ratei.ferie).toBeUndefined();
+    // Tre valori e due posizioni vuote possibili (goduti o residui a zero): non si sceglie.
+    expect(leggiAccantonamenti(righeBusta.map((x) => x.replace("5,99 | 65,97 | 62,00 | 9,96", "-114,67 | 65,97 | -48,70")))?.ratei.permessi).toBeUndefined();
+  });
+
+  it("il TFR si prende solo se la riga ha tre valori: con altri numeri non si sa di quale colonna siano", () => {
+    expect(leggiAccantonamenti(righeBusta.map((x) => (x === "144,15 | 176,00 | 176,00" ? "2.000,00 | 144,15 | 176,00 | 176,00" : x)))?.tfrMese).toBeNull();
+    expect(leggiAccantonamenti(righeBusta.map((x) => (x === "144,15 | 176,00 | 176,00" ? "176,00 | 176,00" : x)))?.tfrMese).toBeNull();
+  });
+
+  it("una pagina senza questi box non dà niente", () => {
+    expect(leggiAccantonamenti(["VOCE | DESCRIZIONE", "1010 LAVORO ORDINARIO EDILI | 11.499,74"])).toBeNull();
+  });
+
+  it("una busta su due pagine tiene i ratei della prima e il TFR dell'ultima", () => {
+    const prima = leggiPagina([...righeBusta.slice(0, 7), "COD. FISC. | CMUFBA01E31F839W | DATA NASC. | 01/01/1980", "NETTO DEL MESE"], 0);
+    const seconda = leggiPagina([righeBusta[11]!, righeBusta[12]!, righeBusta[10]!, "COD. FISC. | CMUFBA01E31F839W", "NETTO DEL MESE"], 1);
+    const [doc] = raggruppaPagine([{ ...prima, tipo: "cedolino", mese: 9, anno: 2026 }, { ...seconda, tipo: "cedolino", mese: 9, anno: 2026 }]);
+    expect(doc?.accantonamenti?.tfrMese).toBe(144.15);
+    expect(doc?.accantonamenti?.ratei.ferie?.residui).toBe(7.96);
   });
 });

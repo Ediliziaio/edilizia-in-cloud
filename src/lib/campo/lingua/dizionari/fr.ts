@@ -72280,5 +72280,18 @@ const dizionario: Dizionario = {
   "Link per firmare il SAL": "Lien pour signer le SAL",
   "Vale 14 giorni. Il committente non deve registrarsi: firma con il codice che riceve via email.": "Valable 14 jours. Le client n'a pas besoin de s'inscrire : il signe avec le code reçu par e-mail.",
   "Email di chi firma: {email}": "E-mail du signataire : {email}",
+  "Non tutti i cedolini si sono potuti rileggere": "Tous les bulletins de paie n'ont pas pu être relus",
+  "Alcune buste non riportano la quota TFR in modo leggibile": "Certains bulletins n'indiquent pas la part de TFR de façon lisible",
+  "Cedolini riletti": "Bulletins de paie relus",
+  "Quote TFR registrate; nessun pagamento eseguito": "Parts de TFR enregistrées ; aucun paiement effectué",
+  "TFR e ratei dai cedolini del mese": "TFR et droits acquis des bulletins de paie du mois",
+  "Valori stampati sulla busta, non calcolati. La quota TFR si registra come «quota maturata» collegata al cedolino.": "Valeurs imprimées sur le bulletin, non calculées. La part de TFR est enregistrée comme « part acquise » liée au bulletin.",
+  "Leggi dai cedolini": "Lire depuis les bulletins",
+  "Registra le quote TFR": "Enregistrer les parts de TFR",
+  "TFR del mese": "TFR du mois",
+  "Ferie residue (ore)": "Congés restants (heures)",
+  "Permessi residui (ore)": "Permissions restantes (heures)",
+  "Fondo": "Fonds",
+  "Quota non leggibile": "Part illisible",
 };
 export default dizionario;

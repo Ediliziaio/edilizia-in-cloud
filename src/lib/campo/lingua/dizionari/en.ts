@@ -72281,5 +72281,18 @@ const dizionario: Dizionario = {
   "Link per firmare il SAL": "Link to sign the SAL",
   "Vale 14 giorni. Il committente non deve registrarsi: firma con il codice che riceve via email.": "Valid for 14 days. The client does not need to sign up: they sign with the code received by email.",
   "Email di chi firma: {email}": "Signer's email: {email}",
+  "Non tutti i cedolini si sono potuti rileggere": "Not all payslips could be re-read",
+  "Alcune buste non riportano la quota TFR in modo leggibile": "Some payslips do not show the severance (TFR) share in a readable way",
+  "Cedolini riletti": "Payslips re-read",
+  "Quote TFR registrate; nessun pagamento eseguito": "TFR shares recorded; no payment made",
+  "TFR e ratei dai cedolini del mese": "TFR and accruals from the month's payslips",
+  "Valori stampati sulla busta, non calcolati. La quota TFR si registra come «quota maturata» collegata al cedolino.": "Values printed on the payslip, not calculated. The TFR share is recorded as an “accrued share” linked to the payslip.",
+  "Leggi dai cedolini": "Read from payslips",
+  "Registra le quote TFR": "Record TFR shares",
+  "TFR del mese": "TFR for the month",
+  "Ferie residue (ore)": "Remaining holiday (hours)",
+  "Permessi residui (ore)": "Remaining leave (hours)",
+  "Fondo": "Fund",
+  "Quota non leggibile": "Share not readable",
 };
 export default dizionario;

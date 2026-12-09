@@ -72577,5 +72577,18 @@ const dizionario: Dizionario = {
   "Link per firmare il SAL": "Lidhja për të nënshkruar SAL-in",
   "Vale 14 giorni. Il committente non deve registrarsi: firma con il codice che riceve via email.": "Vlen 14 ditë. Klienti nuk ka nevojë të regjistrohet: nënshkruan me kodin që merr me email.",
   "Email di chi firma: {email}": "Emaili i nënshkruesit: {email}",
+  "Non tutti i cedolini si sono potuti rileggere": "Jo të gjitha fletëpagesat u lexuan përsëri",
+  "Alcune buste non riportano la quota TFR in modo leggibile": "Disa fletëpagesa nuk e tregojnë kuotën e TFR-së në mënyrë të lexueshme",
+  "Cedolini riletti": "Fletëpagesat u lexuan përsëri",
+  "Quote TFR registrate; nessun pagamento eseguito": "Kuotat e TFR-së u regjistruan; nuk u krye asnjë pagesë",
+  "TFR e ratei dai cedolini del mese": "TFR dhe të drejtat e grumbulluara nga fletëpagesat e muajit",
+  "Valori stampati sulla busta, non calcolati. La quota TFR si registra come «quota maturata» collegata al cedolino.": "Vlera të shtypura në fletëpagesë, jo të llogaritura. Kuota e TFR-së regjistrohet si «kuotë e akumuluar» e lidhur me fletëpagesën.",
+  "Leggi dai cedolini": "Lexo nga fletëpagesat",
+  "Registra le quote TFR": "Regjistro kuotat e TFR-së",
+  "TFR del mese": "TFR e muajit",
+  "Ferie residue (ore)": "Pushime të mbetura (orë)",
+  "Permessi residui (ore)": "Leje të mbetura (orë)",
+  "Fondo": "Fondi",
+  "Quota non leggibile": "Kuotë e palexueshme",
 };
 export default dizionario;

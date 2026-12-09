@@ -39,10 +39,31 @@ export interface QuotaCassaEdile {
   contributo: number;
 }
 
+/** Un rateo come lo stampa il box «RATEI»: precedenti + maturati − goduti = residui (ore o giorni, come sulla busta). */
+export interface RateoLetto {
+  anniPrecedenti: number;
+  maturati: number;
+  goduti: number;
+  residui: number;
+}
+export type NomeRateo = "ferie" | "permessi" | "rol" | "exFestivita" | "bancaOre";
+
+/**
+ * Ciò che la busta dice di accantonato: la quota di TFR del mese, i ratei (ferie, permessi, ROL…) e il
+ * contributo al fondo di previdenza complementare. Valori stampati, mai calcolati: un campo che non si
+ * legge con certezza resta fuori.
+ */
+export interface Accantonamenti {
+  tfrMese: number | null;
+  ratei: Partial<Record<NomeRateo, RateoLetto>>;
+  fondo: { nome: string; importo: number } | null;
+}
+
 export interface PaginaLetta extends ImportiBusta {
   /** 0-based, nel file d'origine. */
   indice: number;
   cassaEdile?: QuotaCassaEdile | null;
+  accantonamenti?: Accantonamenti | null;
   tipo: TipoDocumentoPaghe;
   codiceFiscale: string | null;
   nome: string | null;
@@ -53,6 +74,7 @@ export interface PaginaLetta extends ImportiBusta {
 export interface DocumentoLetto extends ImportiBusta {
   tipo: TipoDocumentoPaghe;
   cassaEdile?: QuotaCassaEdile | null;
+  accantonamenti?: Accantonamenti | null;
   /** Pagine (0-based) del file d'origine che compongono il documento. */
   pagine: number[];
   codiceFiscale: string | null;
@@ -349,6 +371,79 @@ export function leggiCassaEdile(righe: string[]): QuotaCassaEdile | null {
   return null;
 }
 
+const RATEI_ETICHETTE: [RegExp, NomeRateo][] = [
+  [/\bFERIE\b/i, "ferie"],
+  [/\bPERMESSI\b/i, "permessi"],
+  [/\bROL\b/i, "rol"],
+  [/EX\s*FESTIVIT/i, "exFestivita"],
+  [/BANCA\s*ORE/i, "bancaOre"],
+];
+const SOLO_IMPORTI = /^(?:\s*(?:-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}-?)\s*\|?)+$/;
+
+/**
+ * La quota di TFR del mese, i ratei e il fondo di previdenza, dai box della busta Zucchetti/Ranocchi.
+ *
+ * - **TFR del mese**: la riga di valori sotto «FONDO TFR IN AZIENDA | TFR MESE / 0,50% | TFR SPETTANTE | ORE INPS |
+ *   ORE LAV. | …». Le celle vuote non si stampano, quindi la posizione si riconosce dal numero di valori: con
+ *   tre (TFR mese, ore INPS, ore lavorate) il primo è il TFR del mese; con qualunque altro numero non si sa quale
+ *   colonna sia, e non si indovina.
+ * - **Ratei**: «FERIE | anni prec. | maturati | goduti | residui», con l'etichetta e i valori anche su righe diverse.
+ *   Un rateo si tiene solo se i conti tornano (precedenti + maturati − goduti = residui): altrimenti una colonna è
+ *   stata letta al posto di un'altra.
+ * - **Fondo**: «Fdo Prevedi | 12,00».
+ */
+export function leggiAccantonamenti(righe: string[]): Accantonamenti | null {
+  let tfrMese: number | null = null;
+  const iTfr = righe.findIndex((r) => /FONDO\s*\|?\s*TFR\s*\|?\s*IN\s*\|?\s*AZIENDA/i.test(r));
+  if (iTfr >= 0) {
+    const valori = righe[iTfr + 1]?.match(RE_IMPORTO) ?? [];
+    if (valori.length === 3 && SOLO_IMPORTI.test(righe[iTfr + 1]!)) {
+      const v = numeroIT(valori[0]!);
+      if (v > 0 && v < 5000) tfrMese = v;
+    }
+  }
+
+  const ratei: Accantonamenti["ratei"] = {};
+  const iRatei = righe.findIndex((r) => /RATEI\s*\|\s*ANNI\s*PREC/i.test(r));
+  if (iRatei >= 0) {
+    let inAttesa: NomeRateo | null = null;
+    for (const r of righe.slice(iRatei, iRatei + 14)) {
+      if (/^(MINIMO|TRATT|TFR\b|ENTE)/i.test(r)) break;
+      const etichetta = RATEI_ETICHETTE.find(([re]) => re.test(r))?.[1] ?? null;
+      const celle = r.split("|").map((c) => c.trim());
+      const isImporto = (c: string) => /^-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}$/.test(c);
+      let coda = celle.slice(-4);
+      while (coda.length && !isImporto(coda[0]!)) coda = coda.slice(1);
+      const letti = coda.length && coda.every(isImporto) ? coda.map(numeroIT) : null;
+      // Le celle a zero non si stampano: con tre valori si accetta solo l'unica posizione vuota per cui i conti tornano.
+      const quadra = (v: number[]) => Math.abs(v[0]! + v[1]! - v[2]! - v[3]!) <= 0.02;
+      let quattro: number[] | null = null;
+      if (letti?.length === 4 && quadra(letti)) quattro = letti;
+      else if (letti?.length === 3) {
+        const ipotesi = [0, 1, 2, 3].map((k) => [...letti.slice(0, k), 0, ...letti.slice(k)]).filter(quadra);
+        if (ipotesi.length === 1) quattro = ipotesi[0]!;
+      }
+      const nome = etichetta ?? (quattro ? inAttesa : null);
+      if (quattro && nome) {
+        const [anniPrecedenti, maturati, goduti, residui] = quattro as [number, number, number, number];
+        if (!ratei[nome]) ratei[nome] = { anniPrecedenti, maturati, goduti, residui };
+        inAttesa = null;
+      } else {
+        inAttesa = etichetta;
+      }
+    }
+  }
+
+  let fondo: Accantonamenti["fondo"] = null;
+  for (const r of righe) {
+    const m = r.match(/(?:^|\|)\s*Fdo\s+([^|]+?)\s*\|\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})(?!\d)/i);
+    if (m) { fondo = { nome: m[1]!.trim(), importo: numeroIT(m[2]!) }; break; }
+  }
+
+  if (tfrMese == null && !Object.keys(ratei).length && !fondo) return null;
+  return { tfrMese, ratei, fondo };
+}
+
 export function leggiPagina(righe: string[], indice: number): PaginaLetta {
   const testo = righe.join("\n");
   const tipo = classifica(testo);
@@ -364,7 +459,7 @@ export function leggiPagina(righe: string[], indice: number): PaginaLetta {
     nome: cf ? (nomeVicinoAlCf(righe, cf) ?? (tipo === "unilav" ? nomeEtichettato(righe, intestatario!.riga) : null)) : null,
     mese: quando?.mese ?? null,
     anno: quando?.anno ?? null,
-    ...(tipo === "cedolino" ? { cassaEdile: leggiCassaEdile(righe) } : {}),
+    ...(tipo === "cedolino" ? { cassaEdile: leggiCassaEdile(righe), accantonamenti: leggiAccantonamenti(righe) } : {}),
     ...(tipo === "cedolino" ? leggiImporti(righe) : { netto: null, lordo: null, trattenute: null, ritenute_irpef: null, contributi_dipendente: null }),
   };
 }
@@ -412,6 +507,13 @@ export function raggruppaPagine(pagine: PaginaLetta[]): DocumentoLetto[] {
         ultimo.cassaEdile = ultimo.cassaEdile
           ? { ...ultimo.cassaEdile, imponibile: Math.round((ultimo.cassaEdile.imponibile + p.cassaEdile.imponibile) * 100) / 100, contributo: Math.round((ultimo.cassaEdile.contributo + p.cassaEdile.contributo) * 100) / 100 }
           : p.cassaEdile;
+      }
+      if (p.accantonamenti) {
+        // Una busta su due pagine: i ratei stanno sulla prima, il TFR sull'ultima. Si tiene ciò che ogni pagina ha letto.
+        const a = ultimo.accantonamenti;
+        ultimo.accantonamenti = a
+          ? { tfrMese: a.tfrMese ?? p.accantonamenti.tfrMese, ratei: { ...p.accantonamenti.ratei, ...a.ratei }, fondo: a.fondo ?? p.accantonamenti.fondo }
+          : p.accantonamenti;
       }
       for (const k of ["netto", "lordo", "trattenute", "ritenute_irpef", "contributi_dipendente"] as const) {
         if (p[k] != null) ultimo[k] = k === "contributi_dipendente" ? Math.round(((ultimo[k] ?? 0) + p[k]!) * 100) / 100 : p[k];
