@@ -195,6 +195,25 @@ describe("Nuova uscita senza fattura", () => {
     expect(popup.getByRole("row", { name: /Costo generale.*25%.*25,00/ })).toBeVisible();
   });
 
+  it("un conto di costo che non c'è si scrive qui, come nella scheda della fattura", async () => {
+    const finestra = apri();
+    fireEvent.change(within(finestra).getByLabelText("Cos'è"), { target: { value: "Canone leasing gru" } });
+    fireEvent.change(within(finestra).getByLabelText("Importo €"), { target: { value: "500" } });
+    fireEvent.click(within(finestra).getByRole("combobox", { name: "Conto di costo" }));
+    fireEvent.click(await screen.findByRole("option", { name: "+ Nuovo conto di costo…" }));
+    fireEvent.change(within(finestra).getByRole("textbox", { name: "Nome del conto di costo nuovo" }), { target: { value: "Leasing gru" } });
+    fireEvent.click(within(finestra).getByRole("button", { name: "Aggiungi" }));
+    await waitFor(() => expect(stato.inseriti.some((i) => i.tabella === "cost_categories")).toBe(true));
+    const righeConto = stato.inseriti.find((i) => i.tabella === "cost_categories")!.riga as unknown as Array<{ company_id: string; name: string }>;
+    expect(righeConto.every((r) => r.company_id === "c1")).toBe(true);
+    expect(righeConto[righeConto.length - 1].name).toBe("Leasing gru");
+    // Appena creato, si mette sull'uscita senza un secondo passaggio.
+    expect(within(finestra).getByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("Leasing gru");
+    fireEvent.click(within(finestra).getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(stato.inseriti.some((i) => i.tabella === "company_costs")).toBe(true));
+    expect(stato.inseriti.find((i) => i.tabella === "company_costs")!.riga).toMatchObject({ category: "Leasing gru" });
+  });
+
   it("un'uscita registrata si riapre compilata, si corregge e si elimina", async () => {
     stato.uscite = [{ id: "u1", name: "Bollo furgone", amount: 16, vat_rate: 0, documento_data: "2026-11-10", due_date: "2026-11-10", paid_date: "2026-11-12",
       documento_riferimento: null, mese_competenza: "2026-11-01", is_paid: true, notes: "contanti", allocations: null,
