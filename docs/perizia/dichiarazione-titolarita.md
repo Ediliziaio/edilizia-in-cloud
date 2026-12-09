@@ -15,19 +15,29 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 ## A. Dichiarazione di paternità e titolarità
 
 > Il sottoscritto **Andriciuc Florin Ovidiu**, nato a ⟨luogo⟩ il ⟨data⟩, codice fiscale
-> ⟨CF⟩, residente in ⟨indirizzo⟩, consapevole delle responsabilità penali per le
-> dichiarazioni mendaci,
+> **NDRFRN97D10Z129M**, residente in ⟨indirizzo⟩, consapevole delle responsabilità
+> penali per le dichiarazioni mendaci,
 >
 > **dichiara**
 >
 > 1. di essere l'**unico autore** del programma per elaboratore denominato
 >    **«Edilizia in Cloud»**, applicazione gestionale in cloud per imprese
->    edili, nella versione **⟨2026.1.0⟩** identificata dal commit Git
->    `⟨sha completo⟩` del repository `edilizia-in-cloud`, il cui contenuto è
->    attestato dall'archivio e dal manifesto di hash SHA-256 allegati;
-> 2. che lo sviluppo si è svolto dal **6 febbraio 2026** al ⟨data⟩, con
->    **16.647 revisioni** registrate nel sistema di controllo di versione Git,
->    distribuite su **278 giornate di lavoro**;
+>    edili, nella versione **2026.1.0** identificata dal commit Git
+>    `0d3b7051bf7d68957c08d69e3070cca32c6168f1` del repository
+>    `edilizia-in-cloud`, contrassegnata dall'etichetta `deposito-2026.1.0`, il
+>    cui contenuto è attestato dall'archivio e dal manifesto di hash SHA-256
+>    allegati e identificato dalle seguenti impronte informatiche:
+>    archivio `edilizia-in-cloud-2026.1.0-0d3b7051b.tar.gz`, 27.976 file,
+>    SHA-256 `db991ff60700601583eaabb289848746eca1f73f39d791e373eb9abadc3cf5cd`;
+>    manifesto `MANIFEST-SHA256.txt`, SHA-256
+>    `2d99e47c134970c05cc39238d3c765b9f2b5b0068ee42c186b522d05a7b98768`;
+> 2. che lo sviluppo si è svolto dal **6 febbraio 2026** al **9 dicembre 2026**,
+>    con **16.947 revisioni** registrate nel sistema di controllo di versione
+>    Git, distribuite su **281 giornate di lavoro**; la cronologia riporta
+>    un'unica revisione anteriore a tale periodo, recante la data del
+>    1° gennaio 2025, che corrisponde al **modello iniziale della piattaforma di
+>    sviluppo** utilizzata per creare il repository e non a un'opera del
+>    sottoscritto né di terzi;
 > 3. che il programma è stato concepito, diretto, verificato e integrato dal
 >    sottoscritto in ogni sua parte, **senza alcun apporto creativo di terzi**;
 > 4. che la cronologia Git del repository riporta **diciotto identità di

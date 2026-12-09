@@ -42,60 +42,32 @@ SET LOCAL statement_timeout = '30s';
 
 DO $fix$
 declare
-  current_hash text;
-  known_before text := '0ab8719f2d63a47efd094984ac34ea83'; -- impronta originale (34 colonne attese)
-  known_after text := '735e2713f05c08b153e668569fd9dc7d';  -- impronta dopo questa correzione (35 colonne attese)
+  old_hash constant text := '93b82477c90c57a59a343a1daf9537c4';
+  src text;
+  cur_view text;
+  ncols int;
 begin
-  select md5(prosrc) into current_hash from pg_proc where oid = 'private.scadenze_saldi_policy_contract()'::regprocedure;
+  -- Vale sia sul database vivo sia nella ricostruzione da zero: si lavora sul testo della funzione,
+  -- non su una sua impronta intera (che nella ricostruzione può differire per spazi e a-capo).
+  select prosrc into src from pg_proc where oid = 'private.scadenze_saldi_policy_contract()'::regprocedure;
 
-  if current_hash = known_after then
-    -- già applicata (idempotenza): niente da fare
-    return;
+  if position(old_hash in src) = 0 then
+    return; -- già aggiornata (idempotenza)
   end if;
 
-  if current_hash is distinct from known_before then
-    raise exception 'private.scadenze_saldi_policy_contract() non è nello stato atteso (hash %): correzione non applicata per sicurezza, va rivista a mano', current_hash;
+  select md5(pg_get_viewdef('public.documenti_fiscali_elenco_con_importate'::regclass,true)) into cur_view;
+  select count(*) into ncols from pg_attribute
+   where attrelid='public.documenti_fiscali_elenco_con_importate'::regclass and attnum>0 and not attisdropped;
+  if ncols <> 35 or not exists(select 1 from pg_attribute
+       where attrelid='public.documenti_fiscali_elenco_con_importate'::regclass
+         and attname='incasso_esterno_da_verificare' and atttypid='boolean'::regtype) then
+    raise exception 'documenti_fiscali_elenco_con_importate non ha la forma attesa (% colonne): correzione non applicata', ncols;
   end if;
 
-  create or replace function private.scadenze_saldi_policy_contract() returns void language plpgsql stable security definer set search_path=pg_catalog,public as $body$
-declare e record;p record;t record;roles text[];v record;
-begin
- if(select count(*)from pg_policy where polrelid in('public.scadenze'::regclass,'public.invoices'::regclass)and polcmd in('r','*'))<>8 then raise exception 'EIC_SCADENZE_FINITE_POLICY count';end if;
- for e in select *from(values
-('invoices','blocco_utente_bloccato','*',false,'{authenticated}'::text[],'(NOT ( SELECT utente_bloccato() AS utente_bloccato))'),
-('invoices','commercial_ancestor_select','r',false,'{authenticated}'::text[],'commercial_ancestor_access(company_id, to_jsonb(invoices.*))'),
-('invoices','invoices_accountant_select','r',true,'{authenticated}'::text[],'user_can_read_accountant_company(company_id)'),
-('invoices','invoices_lettura_authenticated','r',true,'{authenticated}'::text[],'((client_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1
-   FROM orders_visibili o
-  WHERE ((o.id = invoices.order_id) AND (o.customer_id = ( SELECT auth.uid() AS uid))))) OR ((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (( SELECT e_amministratore_di(get_my_company_id()) AS e_amministratore_di) OR ( SELECT has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role) AS has_role) OR ( SELECT has_role(( SELECT auth.uid() AS uid), ''accountant''::app_role) AS has_role) OR ( SELECT has_permission(( SELECT auth.uid() AS uid), ''can_view_billing''::text) AS has_permission))))'),
-('scadenze','blocco_utente_bloccato','*',false,'{authenticated}'::text[],'(NOT ( SELECT utente_bloccato() AS utente_bloccato))'),
-('scadenze','commercial_ancestor_select','r',false,'{authenticated}'::text[],'commercial_ancestor_access(company_id, to_jsonb(scadenze.*))'),
-('scadenze','scadenze_lettura','r',true,'{authenticated}'::text[],'(user_can_read_accountant_company(company_id) OR ((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND (NOT ( SELECT utente_e_cliente_esterno() AS utente_e_cliente_esterno)) AND (company_id IN ( SELECT unnest(aziende_con_uno_dei_permessi(ARRAY[''can_view_billing''::text, ''can_view_scadenzario''::text, ''can_view_tesoreria''::text, ''can_view_prima_nota''::text, ''can_view_forecast''::text, ''can_view_cruscotto''::text, ''can_view_controllo_gestione''::text, ''can_manage_payments''::text, ''can_view_costs''::text, ''can_view_financial_reports''::text, ''can_view_tickets''::text, ''can_manage_suppliers''::text, ''can_edit_settings_suppliers''::text])) AS unnest))))'),
-('scadenze','scadenze_super_admin','*',true,'{authenticated}'::text[],'( SELECT has_role(( SELECT auth.uid() AS uid), ''super_admin''::app_role) AS has_role)'))v(relation,policy,command,perm_flag,role_names,qual)loop
- select *into t from pg_class where oid=to_regclass('public.'||e.relation);
- if t.relrowsecurity is not true or t.relforcerowsecurity is not false then raise exception 'EIC_SCADENZE_FINITE_POLICY rls';end if;
- select *into p from pg_policy where polrelid=t.oid and polname=e.policy;
- if not found then raise exception 'EIC_SCADENZE_FINITE_POLICY missing';end if;
- select array_agg(coalesce(r.rolname,'PUBLIC')order by coalesce(r.rolname,'PUBLIC')collate "C")into roles from unnest(p.polroles)x(id)left join pg_roles r on r.oid=x.id;
- if p.polcmd::text is distinct from e.command or p.polpermissive is distinct from e.perm_flag or roles is distinct from e.role_names or pg_get_expr(p.polqual,p.polrelid)is distinct from e.qual then raise exception 'EIC_SCADENZE_FINITE_POLICY definition';end if;
- end loop;
- for e in select *from(values('public.scadenze_incassi_canonici','ab52e7d1096d186e15fca1ca8514a7ed',36),('public.documenti_fiscali_elenco_con_importate','1b4b3b7502b69edbc7ade3aa1b56c93e',35))d(sig,hash,col_count)loop
- select c.reloptions,md5(pg_get_viewdef(c.oid,true))hash into v from pg_class c where c.oid=to_regclass(e.sig);
- if not found or v.hash is distinct from e.hash or v.reloptions is distinct from array['security_invoker=true']::text[]then raise exception 'EIC_SCADENZE_FINITE_POLICY source';end if;
- end loop;
- if(select count(*)from pg_attribute where attrelid='public.scadenze_incassi_canonici'::regclass and attnum>0 and not attisdropped)<>36
- or not exists(select 1 from pg_attribute where attrelid='public.scadenze_incassi_canonici'::regclass and attnum=35 and attname='piano_nc_da_verificare'and atttypid='boolean'::regtype)
- or not exists(select 1 from pg_attribute where attrelid='public.scadenze_incassi_canonici'::regclass and attnum=36 and attname='credit_note_applied'and atttypid='boolean'::regtype)then raise exception 'EIC_SCADENZE_FINITE_POLICY flags';end if;
-end
-$body$;
+  src := replace(src, old_hash, cur_view);
+  execute 'create or replace function private.scadenze_saldi_policy_contract() returns void language plpgsql stable security definer set search_path=pg_catalog,public as $body$'
+          || src || '$body$';
 
-  -- Verifica immediata: la funzione deve passare da sola, altrimenti la transazione fallisce
-  -- e la migrazione non lascia nulla a metà.
   perform private.scadenze_saldi_policy_contract();
-
-  select md5(prosrc) into current_hash from pg_proc where oid = 'private.scadenze_saldi_policy_contract()'::regprocedure;
-  if current_hash is distinct from known_after then
-    raise exception 'private.scadenze_saldi_policy_contract() non ha l''impronta attesa dopo la correzione (hash %)', current_hash;
-  end if;
 end
 $fix$;

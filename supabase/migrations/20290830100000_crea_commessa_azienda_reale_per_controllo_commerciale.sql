@@ -21,6 +21,11 @@
 --
 -- Idempotente (CREATE OR REPLACE sulla stessa firma: stesso oid, GRANT invariati).
 
+do $fix$
+declare n oid := 'public.create_order_atomic(jsonb,jsonb,jsonb,uuid,jsonb)'::regprocedure::oid;
+begin
+  -- l'oid cambia da un database all'altro: si calcola, non si scrive a mano
+  execute format($f$
 create or replace function public.create_order_atomic(
   p_order_data jsonb,
   p_items jsonb default '[]'::jsonb,
@@ -33,7 +38,7 @@ set search_path to ''
 as $wrapper$
 BEGIN
   IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN
-    RETURN public.commercial_guard_rpc_20739($1,$2,$3,$4,$5);
+    RETURN public.commercial_guard_rpc_%1$s($1,$2,$3,$4,$5);
   END IF;
   IF private.commercial_rpc_restricted(
        nullif($1->>'company_id','')::uuid,
@@ -42,9 +47,12 @@ BEGIN
     IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN
       RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';
     END IF;
-    RETURN private.commercial_rls_rpc_20739($1,$2,$3,$4,$5);
+    RETURN private.commercial_rls_rpc_%1$s($1,$2,$3,$4,$5);
   ELSE
-    RETURN public.commercial_guard_rpc_20739($1,$2,$3,$4,$5);
+    RETURN public.commercial_guard_rpc_%1$s($1,$2,$3,$4,$5);
   END IF;
 END
-$wrapper$;
+$wrapper$
+$f$, n);
+end
+$fix$;
