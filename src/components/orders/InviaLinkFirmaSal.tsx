@@ -2,7 +2,7 @@
 // Prima si scrivono nome ed email di chi firma (il codice parte lì), poi si crea il link.
 // Un'unica finestra per i SAL di commessa e per quelli di contratto. L'email si scrive nel
 // compositore dell'app (lo stesso degli ordini d'acquisto): oggetto, corpo con il riepilogo e il
-// pulsante «Leggi e approva» arrivano già pronti, ma si possono cambiare, scegliere un modello,
+// pulsante «Leggi e firma» arrivano già pronti, ma si possono cambiare, scegliere un modello,
 // la casella mittente, allegare altro. Niente parte da solo: l'email parte solo da lì, e finisce nel
 // diario della commessa. WhatsApp si apre col testo pronto e il messaggio lo manda la persona.
 import { useMemo, useState } from "react";

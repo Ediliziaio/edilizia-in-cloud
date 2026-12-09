@@ -28,7 +28,7 @@ export interface SalEmailDati {
   anticipazione?: number | null;
   /** Netto da liquidare, IVA esclusa. */
   netto?: number | null;
-  /** Giorni di validità del link (7). */
+  /** Giorni di validità del link (14). */
   giorniValidita?: number;
 }
 
