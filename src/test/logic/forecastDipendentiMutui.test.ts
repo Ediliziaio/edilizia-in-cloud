@@ -67,3 +67,25 @@ describe("previsionale: niente doppioni dopo la revisione (01/11/2026)", () => {
     expect(ids(s).filter((x) => x.id.startsWith("garanzia:"))).toHaveLength(0);
   });
 });
+
+describe("previsionale: lo stipendio con la sua scadenza non si conta due volte (09/12/2026)", () => {
+  const scadenza = (patch: Record<string, unknown> = {}) => ({
+    id: "sc1", tipo: "costo_aziendale", direction: "uscita", description: "Stipendio ottobre 2026", amount: 1500, paid_amount: 0,
+    due_date: "2026-11-10", status: "da_pagare", is_previsionale: false, ...patch,
+  }) as never;
+
+  it("scadenza aperta: l'uscita è quella dello Scadenzario, non anche il cedolino", () => {
+    const s = emptyForecastSources();
+    s.payroll = [cedolino({ scadenza_id: "sc1" })];
+    s.deadlines = [scadenza()];
+    const m = ids(s);
+    expect(m.filter((x) => x.id === "scadenza:sc1")).toHaveLength(1);
+    expect(m.find((x) => x.id === "cedolino:c1")).toBeUndefined();
+  });
+
+  it("senza scadenza collegata il cedolino emesso resta nel previsionale", () => {
+    const s = emptyForecastSources();
+    s.payroll = [cedolino()];
+    expect(ids(s).find((x) => x.id === "cedolino:c1")).toBeDefined();
+  });
+});

@@ -39989,6 +39989,7 @@ const dizionario: Dizionario = {
   "Carica prima il PDF originale del consulente": "Sube primero el PDF original del asesor laboral",
   "Apri PDF originale": "Abrir PDF original",
   "PDF originale non disponibile": "PDF original no disponible",
+  "Documenti dell'azienda": "Documentos de la empresa",
   "Altri documenti del consulente": "Otros documentos del asesor laboral",
   "riepiloghi, presenze, F24, Cassa Edile, CU": "resúmenes, asistencias, F24, Cassa Edile, CU",
   "Solo ufficio": "Solo oficina",

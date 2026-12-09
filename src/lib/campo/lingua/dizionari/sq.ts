@@ -40086,6 +40086,7 @@ const dizionario: Dizionario = {
   "Carica prima il PDF originale del consulente": "Ngarko fillimisht PDF-në origjinale të konsulentit",
   "Apri PDF originale": "Hap PDF-në origjinale",
   "PDF originale non disponibile": "PDF origjinale nuk është e disponueshme",
+  "Documenti dell'azienda": "Dokumentet e kompanisë",
   "Altri documenti del consulente": "Dokumente të tjera të konsulentit",
   "riepiloghi, presenze, F24, Cassa Edile, CU": "përmbledhje, prezenca, F24, Cassa Edile, CU",
   "Solo ufficio": "Vetëm zyra",

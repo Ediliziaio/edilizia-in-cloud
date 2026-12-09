@@ -39989,6 +39989,7 @@ const dizionario: Dizionario = {
   "Carica prima il PDF originale del consulente": "Upload the payroll consultant's original PDF first",
   "Apri PDF originale": "Open original PDF",
   "PDF originale non disponibile": "Original PDF not available",
+  "Documenti dell'azienda": "Company documents",
   "Altri documenti del consulente": "Other documents from the payroll consultant",
   "riepiloghi, presenze, F24, Cassa Edile, CU": "summaries, attendance, F24, Cassa Edile, CU",
   "Solo ufficio": "Office only",

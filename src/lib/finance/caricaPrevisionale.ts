@@ -327,7 +327,7 @@ export async function loadForecastDataset(
       build: () =>
         scoped(
           "hr_cedolini",
-          "id,employee_id,anno,mese,netto,stato,data_pagamento,ritenute_irpef,contributi_dipendente,contributi_datore",
+          "id,employee_id,anno,mese,netto,stato,data_pagamento,ritenute_irpef,contributi_dipendente,contributi_datore,scadenza_id",
         )
           .neq("stato", "bozza")
           // I cedolini pagati servono solo per i periodi recenti e per il giorno di paga.

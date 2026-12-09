@@ -40086,6 +40086,7 @@ const dizionario: Dizionario = {
   "Carica prima il PDF originale del consulente": "Încarcă mai întâi PDF-ul original al consultantului",
   "Apri PDF originale": "Deschide PDF-ul original",
   "PDF originale non disponibile": "PDF original indisponibil",
+  "Documenti dell'azienda": "Documentele companiei",
   "Altri documenti del consulente": "Alte documente ale consultantului",
   "riepiloghi, presenze, F24, Cassa Edile, CU": "rezumate, prezențe, F24, Cassa Edile, CU",
   "Solo ufficio": "Doar birou",

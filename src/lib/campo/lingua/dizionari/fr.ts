@@ -39989,6 +39989,7 @@ const dizionario: Dizionario = {
   "Carica prima il PDF originale del consulente": "Charge d’abord le PDF original du gestionnaire de paie",
   "Apri PDF originale": "Ouvrir le PDF original",
   "PDF originale non disponibile": "PDF original indisponible",
+  "Documenti dell'azienda": "Documents de l'entreprise",
   "Altri documenti del consulente": "Autres documents du gestionnaire de paie",
   "riepiloghi, presenze, F24, Cassa Edile, CU": "récapitulatifs, présences, F24, Cassa Edile, CU",
   "Solo ufficio": "Bureau uniquement",

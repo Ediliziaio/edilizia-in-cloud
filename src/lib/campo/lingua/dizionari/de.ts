@@ -39989,6 +39989,7 @@ const dizionario: Dizionario = {
   "Carica prima il PDF originale del consulente": "Lade zuerst das Original-PDF des Lohnbuchhalters hoch",
   "Apri PDF originale": "Original-PDF öffnen",
   "PDF originale non disponibile": "Original-PDF nicht verfügbar",
+  "Documenti dell'azienda": "Dokumente des Unternehmens",
   "Altri documenti del consulente": "Weitere Dokumente des Lohnbuchhalters",
   "riepiloghi, presenze, F24, Cassa Edile, CU": "Übersichten, Anwesenheiten, F24, Cassa Edile, CU",
   "Solo ufficio": "Nur Büro",

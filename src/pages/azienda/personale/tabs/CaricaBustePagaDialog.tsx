@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { abbinaProfilo, NOMI_MESI, periodoPrevalente, TIPI_DOCUMENTO, type ProfiloPerAbbinamento, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
 import { espandiFile, leggiFile, ritagliaPdf, type DocumentoDaFile } from "@/lib/paghe/pdfBustePaga";
+import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { apriDocumentoDaRichiesta } from "@/lib/campo/apriDocumento";
 import { createPdfPreviewUrl, revokePdfPreviewUrl } from "@/lib/pdfPreviewSource";
@@ -35,7 +36,7 @@ interface Profilo extends ProfiloPerAbbinamento { attivo: boolean | null }
 
 const NESSUNO = "__nessuno__";
 // Come nel database (paghe_salva_caricamento): il resto resta sempre all'ufficio.
-const PUO_ANDARE_AL_DIPENDENTE: TipoDocumentoPaghe[] = ["cedolino", "cu", "presenze"];
+const PUO_ANDARE_AL_DIPENDENTE: TipoDocumentoPaghe[] = ["cedolino", "cu", "presenze", "unilav"];
 const SENZA_PERSONA: TipoDocumentoPaghe[] = ["riepilogo", "f24"];
 const periodoTesto = (anno: number | null, mese: number | null) => (anno && mese ? `${NOMI_MESI[mese - 1]} ${anno}` : "—");
 
@@ -167,8 +168,10 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
           pagine: r.pagine.length,
           nome_letto: r.nome,
           codice_fiscale_letto: r.codiceFiscale,
+          f24: r.tipo === "f24" ? r.f24 ?? null : null,
+          cassaEdile: r.tipo === "cedolino" ? r.cassaEdile ?? null : null,
           cedolino: r.tipo === "cedolino"
-            ? { lordo: r.lordo, netto: r.netto, contributi_dipendente: r.contributi_dipendente, ritenute_irpef: r.ritenute_irpef }
+            ? { lordo: r.lordo, netto: r.netto, contributi_dipendente: r.contributi_dipendente, ritenute_irpef: r.ritenute_irpef, cassaEdile: r.cassaEdile ?? null }
             : null,
         });
       }
@@ -181,14 +184,36 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         throw new Error(error.code === "P0001" ? error.message : "Salvataggio non riuscito. Riprova tra poco: niente è stato pubblicato.");
       }
       const esito = data as unknown as { cedolini: number; documenti_azienda: number; codici_fiscali_imparati: number; senza_anagrafica: string[] };
+      // Gli F24 letti diventano versamento + scadenza fiscale (Scadenzario, abbinamento in banca).
+      // Il PDF è già salvato: se questo passo fallisce l'F24 resta archiviato e si riprova dalla scheda.
+      const f24Registrati: { saldo: number; duplicato: boolean; quadra: boolean }[] = [];
+      let f24Falliti = 0;
+      // La quota Cassa Edile di ogni busta: serve al controllo del versamento mensile. Se non riesce, non ferma niente.
+      for (const d of documenti) {
+        if (d.tipo !== "cedolino" || !d.cassaEdile) continue;
+        const { error: errCE } = await supabase.rpc("paghe_registra_dati_documento" as never, { p_company: companyId, p_file_path: d.file_path, p_dati: { cassaEdile: d.cassaEdile } } as never);
+        if (errCE) logger.warn("[buste-paga] quota Cassa Edile non registrata", errCE);
+      }
+      for (const d of documenti) {
+        if (d.tipo !== "f24" || !d.f24) continue;
+        const { data: ris, error: errF24 } = await supabase.rpc("paghe_registra_f24" as never, { p_company: companyId, p_file_path: d.file_path, p_f24: d.f24 } as never);
+        if (errF24) { logger.warn("[buste-paga] registrazione F24 non riuscita", errF24); f24Falliti += 1; continue; }
+        const r = ris as unknown as { saldo?: number; duplicato: boolean; quadra_letto?: boolean };
+        f24Registrati.push({ saldo: r.saldo ?? 0, duplicato: r.duplicato, quadra: r.quadra_letto ?? false });
+      }
       toast.success(pubblica ? tTesto("Pubblicate {cedolini} buste paga", { cedolini: String(esito.cedolini ?? "") }) : tTesto("Salvate {cedolini} buste paga, non ancora pubblicate", { cedolini: String(esito.cedolini ?? "") }), {
         description: [
           esito.documenti_azienda ? `${esito.documenti_azienda} documenti restano all'azienda.` : "",
           esito.codici_fiscali_imparati ? `Codice fiscale aggiunto a ${esito.codici_fiscali_imparati} profili: dal prossimo mese l'aggancio è automatico.` : "",
           esito.senza_anagrafica?.length ? `Non arrivano nell'area personale di: ${esito.senza_anagrafica.join(", ")} (scheda dipendente da completare).` : "",
+          ...f24Registrati.map((f) => f.duplicato ? "F24 già presente: non l'ho registrato due volte."
+            : `F24 registrato: ${formatCurrency(f.saldo)} nello Scadenzario${f.quadra ? "" : " (le righe lette non quadrano coi totali del modello: controllale)"}.`),
+          f24Falliti ? `${f24Falliti} F24 archiviati ma non registrati nello Scadenzario: riprova dalla scheda.` : "",
         ].filter(Boolean).join(" "),
       });
-      for (const k of ["cedolini", "paghe-documenti", "my-cedolini", "my-documenti-paghe", "paghe-profili"]) queryClient.invalidateQueries({ queryKey: [k] });
+      for (const k of ["cedolini", "f24-versamenti", "paghe-documenti", "my-cedolini", "my-documenti-paghe", "paghe-profili"]) queryClient.invalidateQueries({ queryKey: [k] });
+      queryClient.invalidateQueries({ queryKey: ["cassa-edile-versamenti"] });
+      if (f24Registrati.length) queryClient.invalidateQueries({ queryKey: queryKeys.scadenzario.all });
       azzera();
       onOpenChange(false);
     } catch (e) {

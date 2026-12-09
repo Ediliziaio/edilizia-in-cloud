@@ -39988,6 +39988,7 @@ const dizionario: Dizionario = {
   "Carica prima il PDF originale del consulente": "ارفع الأول PDF المستشار الأصلي",
   "Apri PDF originale": "افتح الـ PDF الأصلي",
   "PDF originale non disponibile": "الـ PDF الأصلي مش متاح",
+  "Documenti dell'azienda": "مستندات الشركة",
   "Altri documenti del consulente": "مستندات تانية من المستشار",
   "riepiloghi, presenze, F24, Cassa Edile, CU": "ملخصات، حضور، F24، Cassa Edile، CU",
   "Solo ufficio": "المكتب بس",
