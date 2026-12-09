@@ -72590,5 +72590,11 @@ const dizionario: Dizionario = {
   "Permessi residui (ore)": "Leje të mbetura (orë)",
   "Fondo": "Fondi",
   "Quota non leggibile": "Kuotë e palexueshme",
+  "Registrazione contabile": "Regjistrim kontabël",
+  "Apri l'F24 (PDF)": "Hap F24 (PDF)",
+  "Non riesco ad aprire l'F24. Riprova tra poco.": "Nuk mund ta hap F24. Provo përsëri pas pak.",
+  "Non riesco a leggere la registrazione contabile.": "Nuk mund ta lexoj regjistrimin kontabël.",
+  "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Pagesa nuk është ende në kontabilitet: regjistrohet vetë brenda 15 minutash.",
+  "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Regjistrimi nr. {numero}/{esercizio} i datës {data} · {causale}",
 };
 export default dizionario;

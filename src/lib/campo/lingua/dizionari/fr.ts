@@ -72293,5 +72293,11 @@ const dizionario: Dizionario = {
   "Permessi residui (ore)": "Permissions restantes (heures)",
   "Fondo": "Fonds",
   "Quota non leggibile": "Part illisible",
+  "Registrazione contabile": "Écriture comptable",
+  "Apri l'F24 (PDF)": "Ouvrir le F24 (PDF)",
+  "Non riesco ad aprire l'F24. Riprova tra poco.": "Impossible d'ouvrir le F24. Réessayez dans un instant.",
+  "Non riesco a leggere la registrazione contabile.": "Impossible de lire l'écriture comptable.",
+  "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Le paiement n'est pas encore en comptabilité : il s'enregistre tout seul sous 15 minutes.",
+  "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Écriture n° {numero}/{esercizio} du {data} · {causale}",
 };
 export default dizionario;

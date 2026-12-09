@@ -72610,5 +72610,11 @@ const dizionario: Dizionario = {
   "Permessi residui (ore)": "Permisii rămase (ore)",
   "Fondo": "Fond",
   "Quota non leggibile": "Cotă ilizibilă",
+  "Registrazione contabile": "Înregistrare contabilă",
+  "Apri l'F24 (PDF)": "Deschide F24 (PDF)",
+  "Non riesco ad aprire l'F24. Riprova tra poco.": "Nu pot deschide F24. Încearcă din nou în scurt timp.",
+  "Non riesco a leggere la registrazione contabile.": "Nu pot citi înregistrarea contabilă.",
+  "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Plata nu este încă în contabilitate: se înregistrează automat în 15 minute.",
+  "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Înregistrarea nr. {numero}/{esercizio} din {data} · {causale}",
 };
 export default dizionario;

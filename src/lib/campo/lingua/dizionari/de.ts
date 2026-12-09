@@ -72294,5 +72294,11 @@ const dizionario: Dizionario = {
   "Permessi residui (ore)": "Resturlaub für Freistellungen (Stunden)",
   "Fondo": "Fonds",
   "Quota non leggibile": "Anteil nicht lesbar",
+  "Registrazione contabile": "Buchung",
+  "Apri l'F24 (PDF)": "F24 öffnen (PDF)",
+  "Non riesco ad aprire l'F24. Riprova tra poco.": "Der F24 lässt sich nicht öffnen. Versuche es gleich noch einmal.",
+  "Non riesco a leggere la registrazione contabile.": "Die Buchung lässt sich nicht lesen.",
+  "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Die Zahlung ist noch nicht in der Buchhaltung: sie wird automatisch innerhalb von 15 Minuten erfasst.",
+  "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Buchung Nr. {numero}/{esercizio} vom {data} · {causale}",
 };
 export default dizionario;

@@ -72292,5 +72292,11 @@ const dizionario: Dizionario = {
   "Permessi residui (ore)": "الرخص لي بقات (ساعات)",
   "Fondo": "الصندوق",
   "Quota non leggibile": "الحصة ماشي مقروءة",
+  "Registrazione contabile": "القيد المحاسبي",
+  "Apri l'F24 (PDF)": "افتح F24 (PDF)",
+  "Non riesco ad aprire l'F24. Riprova tra poco.": "ما قدرتش نفتح F24. عاود حاول من بعد شوية.",
+  "Non riesco a leggere la registrazione contabile.": "ما قدرتش نقرا القيد المحاسبي.",
+  "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "الأداء مازال ماداخلش فالمحاسبة: كيتسجل وحدو فظرف 15 دقيقة.",
+  "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "القيد رقم {numero}/{esercizio} ديال {data} · {causale}",
 };
 export default dizionario;
