@@ -619,6 +619,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
           title={tTesto("Libro giornale — anteprima di stampa")} fileName={`libro-giornale-${anno}`} soloPdf />
       )}
       <DaGuardare esito={esercizio?.generato_esito} />
+      <AperturaMancante companyId={companyId} anno={anno} scritture={elenco} />
       {/* 14/11/2026: i numeri dell'esercizio in riquadri, con le scritture mese per mese. */}
       {!giornale && elenco.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -633,9 +634,9 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
           <RiquadroNumero etichetta={tTesto("Da fatture emesse")} valore={quante("emesse").toLocaleString(intlCampo())} periodo={tTesto("Ricavi")} />
           <RiquadroNumero
             etichetta={tTesto("Da guardare")}
-            valore={String((esercizio?.generato_esito?.avvisi?.length ?? 0) + (esercizio?.generato_esito?.errori?.length ?? 0) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0))}
+            valore={String((esercizio?.generato_esito?.avvisi?.length ?? 0) + ((esercizio?.generato_esito?.errori?.length ?? 0) + (esercizio?.generato_esito?.errore ? 1 : 0)) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0))}
             periodo={tTesto("Dall'ultimo aggiornamento")}
-            tono={(esercizio?.generato_esito?.errori?.length ?? 0) > 0 ? "male" : ((esercizio?.generato_esito?.avvisi?.length ?? 0) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0)) > 0 ? "attenzione" : "buono"}
+            tono={((esercizio?.generato_esito?.errori?.length ?? 0) + (esercizio?.generato_esito?.errore ? 1 : 0)) > 0 ? "male" : ((esercizio?.generato_esito?.avvisi?.length ?? 0) + (esercizio?.generato_esito?.saltate_solo_testata ?? 0)) > 0 ? "attenzione" : "buono"}
           />
         </div>
       )}
@@ -1989,7 +1990,9 @@ function aggiornataAlle(iso: string, t: (testo: string, valori?: Record<string, 
 function DaGuardare({ esito }: { esito: StatoEsercizioRiga["generato_esito"] }) {
   const tr = useT();
   const avvisi = esito?.avvisi ?? [];
-  const errori = esito?.errori ?? [];
+  // Un giro fallito per intero scrive `errore` (al singolare), non `errori[]`: senza questa riga la schermata
+  // diceva «aggiornata» su una generazione ferma.
+  const errori = [...(esito?.errori ?? []), ...(esito?.errore ? [String(esito.errore)] : [])];
   const incompleti = esito?.saltate_solo_testata ?? 0;
   if (avvisi.length + errori.length + incompleti === 0) return null;
   return (
@@ -2007,6 +2010,31 @@ function DaGuardare({ esito }: { esito: StatoEsercizioRiga["generato_esito"] }) 
         {avvisi.map((t, i) => <li key={`a${i}`}>{t}</li>)}
       </ul>
     </details>
+  );
+}
+
+/**
+ * Un'azienda che inizia la partita doppia a metà vita non ha l'apertura: i saldi di banca, crediti e debiti
+ * dell'anno prima non ci sono, e il bilancio mostra solo i flussi dell'anno senza dirlo.
+ */
+function AperturaMancante({ companyId, anno, scritture }: { companyId: string | undefined; anno: number; scritture: readonly Scrittura[] }) {
+  const tr = useT();
+  const annoPrima = useQuery({
+    queryKey: chiave(companyId, "scritture-anno-prima", anno),
+    enabled: !!companyId && scritture.length > 0,
+    queryFn: async () => {
+      const { count, error } = await db.from("contabilita_scritture").select("id", { count: "exact", head: true })
+        .eq("company_id", companyId).eq("esercizio", anno - 1);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+  if (scritture.length === 0 || annoPrima.data !== 0) return null;
+  if (scritture.some((s) => s.origine === "apertura")) return null;
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
+      {tr("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno })}
+    </div>
   );
 }
 
