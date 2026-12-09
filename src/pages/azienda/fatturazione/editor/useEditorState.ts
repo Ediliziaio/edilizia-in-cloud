@@ -13,7 +13,7 @@ import { ConflittoDocumento, eConflittoDocumento } from "@/lib/fatturazione/salv
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
-import { primaScadenzaPiano } from "@/lib/fatturazione/scadenzeFattura";
+import { primaScadenzaPiano, riallineaScadenzeAlTotale } from "@/lib/fatturazione/scadenzeFattura";
 import type { UfficioPaFattura } from "@/types/fatturazione";
 import {
   allineaRighe, cigValido, colonneCompatibili, cupValido, normalizzaRiferimenti, proponiDallaCommessa,
@@ -220,9 +220,20 @@ function recalculate(state: EditorState): EditorState {
     splitPayment: splitPayment,
   });
 
+  // Le scadenze erano scelte su un totale che può essere cambiato dopo (un articolo
+  // aggiunto o modificato dopo aver premuto un preset, o scelto prima che ci fosse un
+  // totale): si riallineano da sole, a meno che l'utente non le abbia già scostate a mano.
+  const scadenze_pagamento = riallineaScadenzeAlTotale(
+    state.scadenze_pagamento ?? [],
+    state.totale_da_pagare ?? 0,
+    totali.totale_da_pagare,
+  );
+
   return {
     ...state,
     righe,
+    scadenze_pagamento,
+    data_scadenza: scadenze_pagamento.length ? primaScadenzaPiano(scadenze_pagamento) : state.data_scadenza,
     subtotale: totali.subtotale,
     sconto_globale_valore: totali.scontoGlobaleValore,
     imponibile_totale: totali.imponibile_totale,
