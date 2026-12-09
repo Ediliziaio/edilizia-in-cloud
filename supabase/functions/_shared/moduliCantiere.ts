@@ -193,6 +193,7 @@ export const SCHEMA_COME_OGGI: ModuloSchema = {
   blocchi: { fasi: true, materiali: true, mezzi: true, foto: true, straordinario: true, avanzamento: true },
   campi: [],
   materiali: MATERIALI_COME_OGGI,
+  avanzamento: AVANZAMENTO_COME_OGGI,
 };
 
 type Grezzo = Record<string, unknown>;
