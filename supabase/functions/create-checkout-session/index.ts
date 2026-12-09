@@ -138,6 +138,17 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
     // ─── SETUP CARD (aggiungi carta senza addebito: sblocca gli strumenti a costo) ───
     // Funziona anche per aziende FREE senza stripe_customer_id: lo crea al volo.
     if (type === "setup_card") {
+      // La carta salvata qui diventa il metodo di pagamento di default dell'azienda
+      // (stripe-webhook: rinnovi e ricariche fuori sessione). Prima bastava essere
+      // loggati, anche in un'ALTRA azienda: ora serve appartenere a questa (o essere
+      // super admin), come per i pacchetti SMS. Il pagamento a blocco (PaymentGateDialog,
+      // BillingActivationGuard) resta aperto ai dipendenti della stessa azienda.
+      try {
+        await requireCompanyAccess(supabaseAdmin, userId, company_id, getCorsHeaders(req));
+      } catch (err) {
+        if (err instanceof Response) return err;
+        throw err;
+      }
       const { data: company } = await supabaseAdmin
         .from("companies")
         .select("id, name, email, stripe_customer_id")

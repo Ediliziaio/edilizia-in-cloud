@@ -985,7 +985,7 @@ export default function CommittenteDetail() {
       </div>
 
       <div className="flex flex-col gap-3 lg:h-[calc(100dvh-14rem)] lg:flex-row lg:gap-4">
-        <ColonnaAnagrafica chiusa={anagraficaChiusa} onApri={() => setAnagraficaChiusa(false)}>
+        <ColonnaAnagrafica chiusa={anagraficaChiusa} cediSpazio={!!sezione} onApri={() => { setAnagraficaChiusa(false); if (window.innerWidth < 1536) setSezione(null); }}>
           <CustomerProfileCard customer={c} linkedContact={contattoCollegato} onSaved={() => committente.refetch()} perCommittente onChiudi={() => setAnagraficaChiusa(true)} />
           <ContactCallHistory contactId={c.marketing_contact_id ?? undefined} phone={c.phone} name={nome} showActions={false} />
         </ColonnaAnagrafica>

@@ -1,3 +1,4 @@
+// 08/12/2026: ripubblicata a mano col commit che toglie esm.sh dal controllo dei PDF: il deploy del commit della lettera SAL (#323) era stato saltato.
 // 10/11/2026: le sottofasi sotto ogni fase (sal_voci_sottofasi), con la % del SAL precedente per sottofase; «dettaglio_sottofasi: false» per il verbale breve.
 // 10/11/2026: stile unico dei documenti (_shared/stileDocumenti.ts): testata col logo a sinistra e il titolo a destra, filetto d'accento, tabelle e riquadri tenui, dati societari nel piè; accento dal colore della veste o del marchio (_shared/coloreMarchioAzienda.ts).
 // 10/11/2026: veste propria dell'azienda nel verbale (logo grande, piè proprio: _shared/vesteHtml.ts) e colonna «Voce» che non spezza le parole (render.ts).
@@ -123,7 +124,7 @@ Deno.serve(async (req) => {
     // Fetch order
     const { data: order } = await supabase
       .from("orders")
-      .select("description, order_code, total_amount, vat_rate, company_id, indirizzo_lavori, work_address, customer:profiles!orders_customer_id_fkey(first_name,last_name,address)")
+      .select("description, order_code, total_amount, vat_rate, company_id, indirizzo_lavori, work_address, client_name, customer:profiles!orders_customer_id_fkey(first_name,last_name,business_name,address,postal_code,city,province,vat_number)")
       .eq("id", sal.order_id)
       .eq("company_id",company_id)
       .single();
@@ -203,6 +204,17 @@ Deno.serve(async (req) => {
     // Tabella non ancora creata (funzione pubblicata prima della migrazione): come un SAL di commessa.
     if(contrattoError && !["42P01","PGRST205"].includes(contrattoError.code ?? ""))throw new Error("Dati del contratto del SAL non verificabili");
     const contratto=(contrattoSal ?? null) as ContrattoSal|null;
+    // Il valore aggiornato del contratto (stessa formula della scheda): senza, il residuo si misurerebbe
+    // sulle sole voci del SAL e direbbe 0. Se non si legge, il riquadro torna sulle voci.
+    if(contratto){
+      const {data:valore,error:valoreError}=await supabase.rpc("generale_contratto_valore",{p_generale_id:sal.order_id});
+      contratto.valore_contratto=!valoreError && valore!=null && Number.isFinite(Number(valore)) ? Number(valore) : null;
+      // Le voci a misura (08/12/2026): quantità × prezzo, sempre al 100%. Senza questo dato il documento
+      // scriveva «importo contratto» = «a tutto il SAL» e «100%», numeri che non dicono niente.
+      const {data:tipi,error:tipiError}=await supabase.from("generale_sal_voci").select("sal_voce_id,tipo,quantita,unita_misura").eq("sal_id",sal_id).eq("company_id",company_id);
+      if(!tipiError)extra.vociAMisura=Object.fromEntries((tipi ?? []).filter((t:{tipo:string})=>t.tipo==="misure")
+        .map((t:{sal_voce_id:string;quantita:number|null;unita_misura:string|null})=>[t.sal_voce_id,{quantita:t.quantita==null ? null : Number(t.quantita),unita:t.unita_misura}]));
+    }
 
     // Fetch azienda (e il colore del marchio, per l'accento se l'anagrafica non ne ha uno)
     const [anagrafica, coloreMarchio] = await Promise.all([leggiAziendaDocumento(supabase, company_id), leggiColoreMarchio(supabase, company_id)]);
