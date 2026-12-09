@@ -257,7 +257,7 @@ export default function Prezzi() {
         "name": "Edilizia in Cloud",
         "description": "Software gestionale completo per imprese edili italiane",
         "image": [
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/7a5d2f3f-4a52-4b31-81c9-fc593d582ee7/id-preview-b70db1cf--c34c07f6-5aea-4505-b4c7-9b00cd75679c.lovable.app-1771279786357.png",
+          "https://www.ediliziaincloud.com/og/eic-prezzi.png",
           "https://www.ediliziaincloud.com/icons/icon-512.png"
         ],
         "brand": { "@type": "Brand", "name": "Edilizia in Cloud" },

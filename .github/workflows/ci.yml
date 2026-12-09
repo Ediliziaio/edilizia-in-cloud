@@ -91,7 +91,7 @@ jobs:
           retention-days: 7
   programmazione:
     name: Scheduling, Campo and notification authorization regression
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -124,7 +124,7 @@ jobs:
 
   ocr-documents:
     name: OCR quantities, isolation and Haiku routing
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -136,7 +136,7 @@ jobs:
 
   mobile-documents:
     name: Mobile document upload, preview and permissions
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -148,7 +148,7 @@ jobs:
 
   chat-health:
     name: Chat delivery and health retry regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -197,7 +197,7 @@ jobs:
 
   treasury-personnel:
     name: Treasury privacy and personnel account regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -427,7 +427,7 @@ jobs:
 
   commercial-access:
     name: Commercial privacy and booking / PostgreSQL17
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
       # Match the hosted project's verified OLTP configuration. Every fixture
@@ -495,7 +495,7 @@ jobs:
 
   migration-history:
     name: Complete offline database reconstruction
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -506,7 +506,7 @@ jobs:
 
   integrations:
     name: Bank pagination and calendar/email authorization regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -534,7 +534,7 @@ jobs:
 
   lint-regressions:
     name: No new lint errors
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -636,7 +636,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   typecheck:
     name: TypeScript check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
     # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
     timeout-minutes: 20
@@ -681,7 +681,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   critical-tests:
     name: Critical tests / ${{ matrix.group }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -1609,7 +1609,7 @@ jobs:
 
   document-search:
     name: Document search and invoice index regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     env:
       SEARCH_TEST_PARTIAL: "1"
     timeout-minutes: 15
@@ -1634,7 +1634,7 @@ jobs:
 
   test:
     name: Critical tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     needs: [critical-tests, document-search]
     if: always()
     steps:
@@ -1650,7 +1650,7 @@ jobs:
 
   cad-container:
     name: CAD container validation (no hosting)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Build isolated CAD image
@@ -1715,7 +1715,7 @@ jobs:
 
   deploy-functions:
     name: Deploy edge functions
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
     needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, programmazione, edge-pdf-packages]

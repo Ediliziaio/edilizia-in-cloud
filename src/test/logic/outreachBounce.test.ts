@@ -12,7 +12,7 @@ describe("parseBounce", () => {
       from: "Mail Delivery Subsystem <mailer-daemon@googlemail.com>",
       subject: "Delivery Status Notification (Failure)",
       text: "The response was: 550 5.1.1 The email account that you tried to reach does not exist.\nFinal-Recipient: rfc822; luca@impresaverdi.it\nAction: failed",
-      ignoreEmails: ["marco@overthemol.com"],
+      ignoreEmails: ["marco@impresa-bianchi.com"],
     });
     expect(b.isBounce).toBe(true);
     expect(b.hard).toBe(true);

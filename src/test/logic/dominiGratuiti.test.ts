@@ -9,7 +9,7 @@ describe("domini delle caselle gratuite", () => {
   });
 
   it("i domini aziendali sì, anche se la posta è su Google o Microsoft", () => {
-    for (const d of ["overthemol.com", "impresa-rossi.it", "mail.gmail.com.example.it", "", null]) {
+    for (const d of ["impresa-bianchi.com", "impresa-rossi.it", "mail.gmail.com.example.it", "", null]) {
       expect(eDominioGratuito(d), String(d)).toBe(false);
     }
   });

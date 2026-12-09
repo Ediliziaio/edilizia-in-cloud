@@ -100,3 +100,7 @@ tsconfig.tmp-*.json
 /work/build-memory/
 /work/conversazioni-locali/
 /work/local-build-dist/
+
+# Pacchetto del deposito: lo produce scripts/deposito/prepara-deposito.sh e
+# pesa mezzo giga. Si rifà con un comando, non si versiona.
+/deposito/

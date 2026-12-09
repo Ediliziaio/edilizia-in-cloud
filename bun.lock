@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "vite_react_shadcn_ts",
+      "name": "edilizia-in-cloud",
       "dependencies": {
         "@capacitor/android": "8.5.1",
         "@capacitor/app": "^8.1.0",
