@@ -27,11 +27,19 @@ describe("leggi_mia_giornata", () => {
   });
 
   it("legge la timbratura vera, non una a caso", async () => {
-    db.tabelle.hr_giornate = [{ company_id: C, profilo_id: "h1", data: oggi, ore_lavorate: "4.00", ore_straordinario: "0.00", ore_pausa: "0.00", prima_entrata: `${oggi}T08:00:00Z`, ultima_uscita: `${oggi}T12:00:00Z`, anomalia: false, anomalia_motivo: null }];
+    // prima_entrata/ultima_uscita sono `time without time zone` nel vero database: «08:00:00», non un timestamp.
+    db.tabelle.hr_giornate = [{ company_id: C, profilo_id: "h1", data: oggi, ore_lavorate: "4.00", ore_straordinario: "0.00", ore_pausa: "0.00", prima_entrata: "08:00:00", ultima_uscita: "12:00:00", anomalia: false, anomalia_motivo: null }];
     const r = await leggiMiaGiornata(ctx, {}) as { ok: boolean; user_message?: string };
     expect(r.ok).toBe(true);
     expect(r.user_message).toContain("4h lavorate");
     expect(r.user_message).not.toContain("8h");
+  });
+
+  it("entrata senza uscita non esplode (prova dal vivo: appena entrato, RangeError Invalid time value)", async () => {
+    db.tabelle.hr_giornate = [{ company_id: C, profilo_id: "h1", data: oggi, ore_lavorate: "0.00", ore_straordinario: "0.00", ore_pausa: "0.00", prima_entrata: "21:00:00", ultima_uscita: null, anomalia: false, anomalia_motivo: null }];
+    const r = await leggiMiaGiornata(ctx, {}) as { ok: boolean; user_message?: string };
+    expect(r.ok).toBe(true);
+    expect(r.user_message).toContain("entrato alle 21:00, non ancora uscito");
   });
 
   it("legge lo stato vero del rapportino (respinto), non 'inviato' a caso", async () => {

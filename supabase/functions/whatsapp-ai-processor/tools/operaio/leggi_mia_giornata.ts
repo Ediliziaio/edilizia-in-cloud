@@ -34,9 +34,12 @@ interface RigaRapportino {
   firma_cliente_url: string | null;
 }
 
-function oraLocale(timestamp: string | null): string | null {
-  if (!timestamp) return null;
-  return new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" }).format(new Date(timestamp));
+// hr_giornate.prima_entrata/ultima_uscita sono `time without time zone` (già ora di Roma,
+// «21:00:00»): un new Date("21:00:00") non è una data valida e faceva esplodere lo strumento
+// con «Problema tecnico» (09/12/2026, provato dal vivo con Marco subito dopo un'entrata).
+function oraLocale(valore: string | null): string | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(valore ?? ""));
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null;
 }
 
 function numeroItaliano(n: number | string | null): string {
