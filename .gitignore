@@ -67,3 +67,6 @@ __pycache__/
 
 # File temporaneo delle verifiche di tipo (tsconfig.tmp-*.json): si crea e si cancella da sé.
 tsconfig.tmp-*.json
+
+# cache analisi (graphify)
+graphify-out/

@@ -6,6 +6,7 @@ import { dateLabel } from '../domain';
 import { calendarDate } from '../operations';
 import { upcomingDate,afterDays } from '../portfolio';
 import { requestComplete } from '../tender-ux';
+import { tenderFollowUpHref } from '../navigation';
 
 interface AgendaEntry {
  id:string;
@@ -40,7 +41,7 @@ export function DeadlinesPage() {
  const allRows:AgendaEntry[]=[
   ...(data.communications||[]).filter(c=>c.due_date).map(c=>({
    id:c.id,title:c.title,date:c.due_date!,time:c.due_time,kind:`Comunicazione · ${c.kind}`,
-   owner:c.responsible,done:c.status==='chiusa',url:`/azienda/gare/partecipazioni/${c.participation_id}/prepara?vista=comunicazioni`,
+   owner:c.responsible,done:c.status==='chiusa',url:tenderFollowUpHref(c.participation_id,c.id),
   })),
   ...(data.journeys||[]).flatMap(j=>j.extras.filter(e=>e.due_date).map<AgendaEntry>(e=>({
    id:`${j.id}:${e.id}`,title:e.title,date:e.due_date!,time:null,kind:'Passaggio guidato',

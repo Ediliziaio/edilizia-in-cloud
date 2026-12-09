@@ -1,4 +1,6 @@
 import { localWarehousePlugin } from "./dev/magazzino-local/plugin.mts";
+import { gareLocalProxy } from "./dev/gare-local/proxy.mts";
+import { gareLocalSandbox } from "./dev/gare-local/sandbox.mts";
 import { pipelineCommesseDev } from "./dev/pipeline-commesse/plugin.mts";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
@@ -68,14 +70,17 @@ const DATA_BUILD = (() => {
   }
 })();
 let buildFailed = false;
-export default defineConfig(({ command, mode }) => ({
+export default defineConfig(({ command, mode }) => {
+ const gareSandbox=gareLocalSandbox(command);
+ return ({
   // Multiple local terminals/previews otherwise delete chunks still used by
   // another Vite server, producing 504 Outdated Optimize Dep and reload loops.
-  cacheDir: path.resolve(__dirname, "node_modules", `.vite-${viteLocalCacheKey(command, mode, process.argv, process.env)}`),
+  cacheDir: path.resolve(__dirname, "node_modules", `.vite-${viteLocalCacheKey(command, mode, process.argv, process.env)}${command==='serve'&&process.env.GARE_LOCAL_SANDBOX_CONFIG?'-gare-local':''}`),
   server: {
     host: "::",
     port: process.env.PORT ? parseInt(process.env.PORT) : 8080,
     proxy: {
+      ...gareLocalProxy(command),
       "/__local-assistance": { target: "http://127.0.0.1:8798", changeOrigin: true },
     },
     hmr: {
@@ -93,6 +98,7 @@ export default defineConfig(({ command, mode }) => ({
     __EIC_BUILD__: JSON.stringify(DATA_BUILD),
   },
   plugins: [
+    ...gareSandbox.plugins,
     dizionariComeJson(),
     localWarehousePlugin(),
     react(),
@@ -401,6 +407,7 @@ export default defineConfig(({ command, mode }) => ({
   ],
   resolve: {
     alias: [
+      ...gareSandbox.aliases,
       { find: "https://esm.sh/pdf-lib@1.17.1", replacement: "pdf-lib" },
       { find: "https://esm.sh/fontkit@2.0.4", replacement: "fontkit" },
       { find: "@", replacement: path.resolve(__dirname, "./src") },
@@ -683,4 +690,4 @@ export default defineConfig(({ command, mode }) => ({
       },
     },
   },
-}));
+}); });

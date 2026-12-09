@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { useWorkspace } from '../WorkspaceContext';
 import { TemplatePdfPreview } from '../pages/TemplatePdfPreview';
 import type { GareDocument } from '../types';
-import { xmlSections } from './xml-content';
+import { xmlSections,xmlGroups } from './xml-content';
 
 export function ReviewContent({ document: doc, focus = '' }: { document: GareDocument; focus?: string }) {
   const { api } = useWorkspace();
@@ -30,7 +30,7 @@ export function ReviewContent({ document: doc, focus = '' }: { document: GareDoc
   }, [focus, parsed.sections, raw]);
   if (doc.preview_path) return <TemplatePdfPreview key={doc.id} document={doc} />;
   if (!xml) return <div className="ga-review-no-preview"><p>Anteprima non disponibile per questo formato.</p><p>Usa «Scarica il documento» per leggerlo nel programma dedicato.</p></div>;
-  const rows = parsed.sections.filter(s => !query || `${s.title} ${s.text} ${s.references.join(' ')}`.toLocaleLowerCase('it').includes(query.toLocaleLowerCase('it')));
+  const rows = xmlGroups(parsed.sections).filter(s => !query || `${s.title} ${s.text} ${s.answers.map(a=>a.title+' '+a.text).join(' ')} ${s.references.join(' ')}`.toLocaleLowerCase('it').includes(query.toLocaleLowerCase('it')));
   return <div className="ga-xml-content" ref={area}>
     <div className="ga-xml-toolbar"><strong>Contenuto del file XML</strong><Button size="sm" variant="outline" onClick={() => setRaw(v => !v)}>{raw ? 'Dati e risposte' : 'XML integrale'}</Button></div>
     {loading && <p role="status">Lettura del file…</p>}{(error || parsed.error) && <p role="alert">{error || parsed.error}</p>}
@@ -38,7 +38,7 @@ export function ReviewContent({ document: doc, focus = '' }: { document: GareDoc
       <input aria-label="Cerca nel contenuto XML" placeholder="Cerca testo, criterio o domanda…" value={query} onChange={e => setQuery(e.target.value)} />
       <p className="ga-xml-count">{rows.length} sezioni · lettura dal file originale</p>
       {focus && !parsed.sections.some(s => s.references.includes(focus)) && <p role="status">Riferimento non trovato nel contenuto leggibile. Consulta l’XML integrale.</p>}
-      {rows.map(s => <section key={s.key} tabIndex={-1} data-xml-refs={s.references.join('|')} className={focus && s.references.includes(focus) ? 'is-focused' : ''}><h3>{s.title}</h3><p>{s.text}</p></section>)}
+      {rows.map((s,i) => <details key={s.key} tabIndex={-1} data-xml-refs={s.references.join('|')} open={i===0&&s.key==='identity'||!!query||!!focus&&s.references.includes(focus)} className={`ga-xml-section ${focus&&s.references.includes(focus)?'is-focused':''}`}><summary>{s.title}{' '}{s.answers.length>0&&<small>{s.answers.length} {s.answers.length===1?'risposta salvata':'risposte salvate'}</small>}</summary>{s.answers.length>0&&<div className="ga-xml-answers"><h4>Risposte nel documento</h4>{s.answers.map(answer=><p key={answer.key}><strong>{answer.title}</strong><span>{answer.text.replace(/^ResponseIndicator: (true|false)$/gm,(_,value)=>`Risposta: ${value==='true'?'Sì':'No'}`)}</span></p>)}</div>}<div className="ga-xml-criterion"><h4>{s.key==='identity'?'Dati riportati nel file':'Testo del criterio e domande della Request'}</h4><p>{s.text}</p></div></details>)}
       {!rows.length && <p>Nessuna sezione con questa ricerca.</p>}
     </>)}
   </div>;

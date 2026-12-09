@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link,useParams,useSearchParams,useNavigate } from 'react-router-dom';
+import { Link,Navigate,useParams,useSearchParams,useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft,ArrowRight,CheckCircle2,ClipboardList,FileCheck2,Plus,Settings2,Sparkles,Users,MessageSquare,ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { ActionForm,Check,EditorDialog,Empty,Field,Notice,Panel,SelectField,Stat
 import type { AiJob,GuidedJourney,JourneyConfig,JourneyExtra,Participation,Tender } from '../types';
 import { categoryLabels } from '../types';
 import { activeTenderDocuments } from '../tender-ux';
+import { tenderFollowUpHref } from '../navigation';
 import { defaultConfig,expectedCategories,initialPortalExtras,participationFormExtras,journeyItems,nextJourneyItem,platformNames,sourceSnapshot,stageNames,validateConfirmation,type JourneyItem,type JourneyStage } from './model';
 import{DecisionForm}from'../pages/DetailForms';
 import{PreparationPanel}from'../dossier/PreparationPanel';
@@ -19,8 +20,10 @@ import { JourneyCommunications } from './JourneyCommunications';
 
 export function GuidedJourneyPage(){
  const{participationId}=useParams();const{data}=useWorkspace();
+ const[params]=useSearchParams();
  const p=data.participations.find(p=>p.id===participationId);const t=data.tenders.find(t=>t.id===p?.tender_id);
  if(!p||!t)return <Empty title="Fascicolo non disponibile">La partecipazione non è disponibile per l’azienda selezionata.</Empty>;
+ if(params.get('vista')==='comunicazioni'&&!data.journeys?.some(j=>j.participation_id===p.id))return <Navigate to={tenderFollowUpHref(p.id)} replace/>;
  return <JourneyWorkspace participation={p} tender={t}/>;
 }
 function JourneyWorkspace({participation:p,tender:t}:{participation:Participation;tender:Tender}){

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useWorkspace } from '../WorkspaceContext';
 import { Panel, Status } from '../components';
+import { FoldPanel } from '../ui/FoldPanel';
 import { dateLabel, money } from '../domain';
 import { matchingCatalogLots, portals, readAnacCatalog, tenderForCig } from './catalog';
 
@@ -30,22 +31,22 @@ export function SourceDirectory({ tedEnabled }: { tedEnabled: boolean }) {
  }
 
  return <>
-  <Panel className="mb-4" title="Cerca sulle fonti ufficiali" description="Apri la fonte, verifica l’avviso e acquisisci la procedura.">
+  <Panel className="mb-4 ga-discovery-portals" title="Cerca sulle fonti ufficiali" description="Apri il portale, verifica la gara e importa gli atti nel tuo fascicolo.">
    <div className="ga-discovery-sources">
-    {portals.map(portal => <article key={portal.key}>
-     <h3>{portal.label}</h3><p>{portal.description}</p>
+    {portals.map(portal => <article key={portal.key} className={`ga-discovery-portal ga-discovery-portal-${portal.key}`}>
+     <span className="ga-portal-mark" aria-hidden="true">{portal.key==='ANAC_PVL'?'A':portal.key==='SINTEL'?'S':portal.key==='ACQUISTI'?'M':'ER'}</span><h3>{portal.label}</h3><p>{portal.description}</p>
      <div><a href={portal.url} target="_blank" rel="noopener noreferrer">Cerca sul portale <ArrowUpRight size={13}/></a>
       {canEdit && <Link to={`/azienda/gare/nuova?fonte=${portal.key}`}>Acquisisci gara</Link>}
      </div>
     </article>)}
-    <article><h3>TED · Avvisi europei</h3><p>Avvisi pubblicati su TED, consultabili anche dal portale ufficiale.</p>
+    <article className="ga-discovery-portal ga-discovery-portal-TED"><span className="ga-portal-mark" aria-hidden="true">EU</span><h3>TED · Avvisi europei</h3><p>Avvisi pubblicati su TED, consultabili anche dal portale ufficiale.</p>
      <div><a href="https://ted.europa.eu/it/search/result" target="_blank" rel="noopener noreferrer">Cerca su TED <ArrowUpRight size={13}/></a>
       {tedEnabled && <a href="#gare-ted-search">Consulta API <Radar size={13}/></a>}
      </div>
     </article>
    </div>
   </Panel>
-  <Panel className="mb-4" title="Cerca nel catalogo ANAC" description="Leggi un CSV scaricato dagli Open Data e scegli la gara da acquisire."
+  <FoldPanel title="Importa un catalogo ANAC" hint="File CSV e ricerca per CIG"><Panel title="Cerca nel catalogo ANAC" description="Leggi un CSV scaricato dagli Open Data e scegli la gara da acquisire."
    action={<Button size="sm" variant="outline" asChild><a href="https://dati.anticorruzione.it/opendata" target="_blank" rel="noopener noreferrer">Apri Open Data <ArrowUpRight size={13}/></a></Button>}>
    <div className="ga-catalog-inputs">
     <label><span><FileSpreadsheet size={15}/>File CSV ANAC</span>
@@ -73,6 +74,6 @@ export function SourceDirectory({ tedEnabled }: { tedEnabled: boolean }) {
      <Button variant="outline" size="sm" disabled={(page+1)*10>=rows.length} onClick={()=>setPage(page+1)}>Successiva</Button>
     </div>}
    </>}
-  </Panel>
+  </Panel></FoldPanel>
  </>;
 }

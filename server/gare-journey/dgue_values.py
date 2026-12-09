@@ -65,7 +65,7 @@ def append_value(response,q,value,evidences):
  if kind=='EVIDENCE_IDENTIFIER':
   eid=str(uuid.uuid4());evidences.append({'id':eid,**value});supplied=E.SubElement(response,'{'+CAC+'}EvidenceSupplied');add(supplied,CBC,'ID',eid);return
  if kind=='LOT_IDENTIFIER':
-  for val in value['values']:add(E.SubElement(response,'{'+CAC+'}ResponseValue'),CBC,'ResponseID',val)
+  for val in value['values']:add(E.SubElement(response,'{'+CAC+'}ResponseValue'),CBC,'ResponseID',val,**q.get('lot_attributes',{}).get(val,{}))
   return
  rv=E.SubElement(response,'{'+CAC+'}ResponseValue');attrs={}
  tag={'INDICATOR':'ResponseIndicator','DESCRIPTION':'Description','DATE':'ResponseDate','IDENTIFIER':'ResponseID','ECONOMIC_OPERATOR_IDENTIFIER':'ResponseID','URL':'ResponseURI','NUMERIC':'ResponseNumeric','PERCENTAGE':'ResponseNumeric','QUANTITY':'ResponseQuantity','QUANTITY_INTEGER':'ResponseQuantity','QUANTITY_YEAR':'ResponseQuantity','AMOUNT':'ResponseAmount','CODE':'ResponseCode','CODE_COUNTRY':'ResponseCode'}[kind]

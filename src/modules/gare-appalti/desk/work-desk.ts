@@ -1,5 +1,6 @@
 import { activeTenderDocuments, requirementOpen, requestComplete, tenderParams } from '../tender-ux';
 import { deadlineState } from '../operations';
+import { tenderFollowUpHref } from '../navigation';
 import { blockerTarget, type BlockerTarget } from '../pages/blocker-target';
 import { reviewOperator, reviewTitle } from '../review/review-list';
 import type { ReviewEntry } from '../review/types';
@@ -20,6 +21,7 @@ export function deskPhase(value: string | null, fallback: DeskPhase): DeskPhase 
 export function workDeskParams(current: URLSearchParams, phase?: DeskPhase, view?: string) {
  const next = tenderParams(current, { tab: 'panoramica', ...(phase ? { fase_lavoro: phase } : {}), ...(view ? { prepara_vista: view } : {}) });
  ['correggi_documento', 'campo', 'revisiona', 'request', 'caso', 'domanda'].forEach(key => next.delete(key));
+ if(phase)next.delete('comunicazione');
  return next;
 }
 const closed = (p: Participation) => ['esito', 'ritirata', 'non_partecipare'].includes(p.stage);
@@ -43,13 +45,13 @@ export function buildWorkDesk(data: Workspace, p: Participation, tender: Tender,
   if (old) { old.reasons = [...new Set([...old.reasons, ...(item.reasons || []), item.detail].filter(Boolean))]; old.blocking ||= item.blocking; old.priority = Math.min(old.priority, item.priority); return; }
   items.set(item.id, { owner: p.responsible || 'Da assegnare', due: null, reasons: [], ...item });
  };
- const aiTarget: DeskTarget = { phase: 'prepara', view: 'ai', label: canEdit ? 'Analizza e prepara' : 'Consulta preparazione', ...(canEdit && !plan?.latest_run ? { action: 'ai-start' as const } : {}) };
  const aiActive = !!plan?.latest_run && ['queued', 'running'].includes(plan.latest_run.status);
+ const aiTarget: DeskTarget = { phase: 'prepara', view: 'ai', label: canEdit ? aiActive ? 'Segui analisi' : 'Analizza e prepara' : 'Consulta preparazione', ...(canEdit && !plan?.latest_run ? { action: 'ai-start' as const } : {}) };
  if (!submitted) {
   const due = deadlineState(tender, now);
   if (due.unknown || due.expired) add({ id: 'deadline', title: due.expired ? 'Verifica il termine trascorso' : 'Conferma data e ora di presentazione', detail: 'Confronta l’ultimo avviso ufficiale.', phase: 'valuta', area: 'Scadenza', blocking: true, priority: 0, due: tender.deadline_date, target: canEdit ? { url: `/azienda/gare/procedure/${tender.id}/modifica`, label: 'Verifica termine' } : { tab: 'panoramica', label: 'Consulta termine' } });
   if (!sources.length) add({ id: 'sources', title: 'Acquisisci disciplinare e allegati', detail: 'Parti dagli originali della procedura.', phase: 'valuta', area: 'Originali', blocking: true, priority: 1, target: canEdit ? { modal: 'document:fonte', label: 'Carica originali' } : { tab: 'documenti:archivio', label: 'Consulta originali' } });
-  else if (plan && plan.source_coverage.some(s => !s.complete)) add({ id: 'source-reading', title: aiActive ? 'Segui la lettura degli originali' : 'Completa l’analisi degli originali', detail: `${plan.source_coverage.filter(s => s.complete).length}/${plan.source_coverage.length} letture complete · confronto visivo da verificare`, phase: 'valuta', area: 'Originali', blocking: true, priority: 2, target: aiTarget });
+  else if (plan && plan.source_coverage.some(s => !s.complete)) add({ id: 'source-reading', title: aiActive ? 'Segui la lettura degli originali' : 'Completa l’analisi degli originali', detail: `${plan.source_coverage.filter(s => s.complete).length}/${plan.source_coverage.length} originali trattati · confronto visivo da verificare`, phase: 'valuta', area: 'Originali', blocking: true, priority: 2, target: aiTarget });
   if (!requirements.length) add({ id: 'requirements', title: 'Definisci i requisiti da verificare', detail: 'Rivedi le proposte AI e collegale alle prove dell’impresa.', phase: 'valuta', area: 'Requisiti', blocking: true, priority: 3, target: sources.length ? { ...aiTarget, label: plan?.latest_run ? 'Rivedi requisiti proposti' : aiTarget.label } : { tab: 'requisiti', label: 'Apri requisiti' } });
   for (const r of requirements.filter(requirementOpen)) add({ id: `requirement:${r.id}`, title: r.description, detail: r.status === 'incompatibilita' ? 'Possibile incompatibilità da risolvere con la fonte e la prova.' : 'Confronta condizione, fonte e prova aziendale.', phase: 'valuta', area: 'Requisiti', blocking: r.mandatory, priority: r.status === 'incompatibilita' ? 2 : 4, target: { url: `${base}?tab=requisiti&requisito=${encodeURIComponent(r.id)}`, label: canEdit ? 'Verifica requisito' : 'Consulta requisito' } });
   if (p.decision === 'approfondisci') add({ id: 'decision', title: 'Conferma la decisione di partecipare', detail: 'Valuta prima originali, requisiti e prove disponibili.', phase: 'valuta', area: 'Decisione', blocking: true, priority: 8, target: canEdit ? { modal: 'decision', label: 'Registra decisione' } : { tab: 'requisiti', label: 'Consulta valutazione' } });
@@ -85,7 +87,7 @@ export function buildWorkDesk(data: Workspace, p: Participation, tender: Tender,
  const submissions = data.submissions.filter(s => s.participation_id === p.id);
  const missingReceipts = submissions.filter(s => !s.receipt_id);
  for (const s of missingReceipts) add({ id: `receipt:${s.id}`, title: 'Collega la ricevuta della presentazione', detail: `Protocollo ${s.protocol || 'da registrare'} · controlla l’esito effettivo sul portale`, phase: 'presenta', area: 'Ricevute', blocking: false, priority: 1, target: { phase: 'presenta', label: 'Apri presentazione' } });
- for (const c of (data.communications || []).filter(c => c.participation_id === p.id && c.status !== 'chiusa')) add({ id: `communication:${c.id}`, title: c.title, detail: c.status === 'in_attesa' ? 'In attesa di risposta o terzi' : 'Comunicazione da gestire', phase: 'esito', area: 'Comunicazioni', blocking: c.blocking, priority: c.blocking ? 0 : 8, owner: c.responsible || p.responsible || 'Da assegnare', due: c.due_date, target: { phase: 'esito', label: 'Gestisci comunicazione' } });
+ for (const c of (data.communications || []).filter(c => c.participation_id === p.id && c.status !== 'chiusa')) add({ id: `communication:${c.id}`, title: c.title, detail: c.status === 'in_attesa' ? 'In attesa di risposta o terzi' : 'Comunicazione da gestire', phase: 'esito', area: 'Comunicazioni', blocking: c.blocking, priority: c.blocking ? 0 : 8, owner: c.responsible || p.responsible || 'Da assegnare', due: c.due_date, target: { url: tenderFollowUpHref(p.id,c.id), label: 'Gestisci comunicazione' } });
  const list = [...items.values()].sort((a, b) => a.priority - b.priority || (a.due || '9999').localeCompare(b.due || '9999') || a.id.localeCompare(b.id));
  const next = list.find(i => i.blocking) || (submitted ? list[0] : undefined);
  const recommended: DeskPhase = closed(p) ? 'esito' : p.stage === 'presentata' ? missingReceipts.length ? 'presenta' : 'esito' : next?.phase || 'presenta';

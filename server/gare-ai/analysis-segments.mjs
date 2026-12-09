@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { contextText } from './inference.mjs';
+import { ANALYSIS_REVISION, contextText } from './inference.mjs';
 
 export const INTEGRAL_SEGMENT_CHARS = 9000;
 
@@ -60,13 +60,15 @@ function pagesAt(segments, target) {
 }
 
 export async function analyzeSegments({ segments, checkpoint, signal, analyze, onSegment, onSplit, save, accountFailed }) {
- const fingerprint = createHash('sha256').update(JSON.stringify(segments.map(contextText))).digest('hex');
- const resumable = checkpoint?.fingerprint === fingerprint && Number.isInteger(checkpoint.completed)
-  && checkpoint.completed >= 0 && Array.isArray(checkpoint.pending);
+ const fingerprint = createHash('sha256')
+  .update(JSON.stringify({ analysis_revision: ANALYSIS_REVISION, segments: segments.map(contextText) }))
+  .digest('hex');
+ const resumable = checkpoint?.analysis_revision === ANALYSIS_REVISION && checkpoint.fingerprint === fingerprint
+  && Number.isInteger(checkpoint.completed) && checkpoint.completed >= 0 && Array.isArray(checkpoint.pending);
  const result = resumable ? structuredClone(checkpoint.result) : empty();
  let completed = resumable ? checkpoint.completed : 0;
  const pending = resumable ? structuredClone(checkpoint.pending) : segments.map((_,index)=>({index,path:[]}));
- const persist = () => save?.({ fingerprint, completed, pending, result });
+ const persist = () => save?.({ analysis_revision: ANALYSIS_REVISION, fingerprint, completed, pending, result });
 
  while (pending.length) {
   signal?.throwIfAborted();
