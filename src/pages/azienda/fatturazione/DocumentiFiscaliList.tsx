@@ -27,6 +27,7 @@ import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
 import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { siPuoRipristinare } from "@/lib/fatturazione/cestino";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
+import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImportata";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { documentoEliminabile, emessaMaiUscita } from "@/lib/fatturazione/correggibile";
@@ -81,7 +82,7 @@ import RegistroIncassi from "./RegistroIncassi";
 import CassettoSDI from "./CassettoSDI";
 import FiscalWorkspace from "@/components/fatturazione/FiscalWorkspace";
 import { useBillingMode } from "@/contexts/BillingModeContext";
-import { GestionaleEsternoAzioni, ImportInCorsoBanner, SegnaIncassateImportateDialog, SegnaPagataImportataDialog, importataPagabile } from "@/components/fatturazione/GestionaleEsterno";
+import { GestionaleEsternoAzioni, ImportInCorsoBanner, SegnaIncassateImportateDialog, SegnaPagataImportataDialog, importataPagabile, ncImportataDisponibile } from "@/components/fatturazione/GestionaleEsterno";
 import { RiportaDaIncassareDialog, siRiportaDaIncassare } from "@/components/fatturazione/RiportaDaIncassare";
 import { CassettoSdiEsterno, RegistroIncassiImportate } from "@/components/fatturazione/HubEsterno";
 
@@ -682,6 +683,14 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       case "nc":
         try {
           const prefilled = await creaNotaCredito(doc.id, "totale");
+          navigate("/azienda/documenti/nuovo?tipo=nota_credito", { state: { prefilled } });
+        } catch (e: unknown) {
+          toast.error(tr(getErrorMessage(e)));
+        }
+        break;
+      case "nc_importata":
+        try {
+          const prefilled = await creaNotaCreditoDaImportata(doc.id, "totale");
           navigate("/azienda/documenti/nuovo?tipo=nota_credito", { state: { prefilled } });
         } catch (e: unknown) {
           toast.error(tr(getErrorMessage(e)));
@@ -1374,6 +1383,14 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                   <DropdownMenuItem onClick={() => setDaRiaprire(doc)}>
                                     <RotateCcw className="h-4 w-4 mr-2" /> {tr("Riporta da incassare")}
                                   </DropdownMenuItem>
+                                )}
+                                {puoCreare && ncImportataDisponibile(doc) && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={() => handleAction("nc_importata", doc)}>
+                                      <FileWarning className="h-4 w-4 mr-2" /> {tr("Crea nota di credito")}
+                                    </DropdownMenuItem>
+                                  </>
                                 )}
                               </>
                             ) : isTrash && esterna ? (
