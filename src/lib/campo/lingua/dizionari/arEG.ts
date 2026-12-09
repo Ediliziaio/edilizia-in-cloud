@@ -72299,5 +72299,13 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "الدفع لسه مدخلش المحاسبة: بيتسجل لوحده خلال 15 دقيقة.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "القيد رقم {numero}/{esercizio} بتاريخ {data} · {causale}",
   "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "افتتاح السنة المحاسبية ناقص: مفيش قيود للسنة اللي فاتت، يعني الأرصدة الافتتاحية للبنك والمديونيات مش في الدفاتر. الميزانية بتعرض حركات {anno} بس. سجّل الأرصدة في أول يناير بقيد يدوي.",
+  "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "البنك: المحاسبة متطابقة مع الكشف، بس فيه حاجات لازم تتصلح",
+  "Banca: la contabilità non quadra con l'estratto di {differenza}": "البنك: المحاسبة مختلفة عن الكشف بمقدار {differenza}",
+  "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "الحساب البنكي في المحاسبة: {contabile}. رصيد الحسابات في البنك: {banca}.",
+  "La contabilità registra incassi e pagamenti collegati a fatture e prima nota: i movimenti dell'estratto che non sono stati abbinati non ci sono, e viceversa.": "المحاسبة بتسجل التحصيلات والمدفوعات المرتبطة بالفواتير ودفتر الخزينة: حركات الكشف اللي ما اتطابقتش مش موجودة فيها، والعكس.",
+  "{conto}: l'ultimo movimento è del {data} ({giorni} giorni fa). Importa l'estratto aggiornato (PDF, CSV o Excel) o collega la banca.": "{conto}: آخر حركة كانت في {data} (من {giorni} يوم). استورد الكشف المحدّث (PDF أو CSV أو Excel) أو اربط البنك.",
+  "{conto}: nessun movimento importato.": "{conto}: مفيش حركات مستوردة.",
+  "{conto}: {n} movimenti da riconciliare ({importo}).": "{conto}: {n} حركات محتاجة مطابقة ({importo}).",
+  "Vai alla Tesoreria": "روح للخزينة",
 };
 export default dizionario;

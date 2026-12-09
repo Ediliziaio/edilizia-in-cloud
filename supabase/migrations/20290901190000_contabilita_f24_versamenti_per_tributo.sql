@@ -32,6 +32,8 @@ DECLARE
 ' || v_ancora;
 BEGIN
   FOREACH v_firma IN ARRAY ARRAY['private.commercial_rls_rpc_1159044(uuid,integer,uuid)', 'private.commercial_raw_rpc_1159044(uuid,integer,uuid)'] LOOP
+    -- Le copie raw/rls nascono nel database di produzione, non dalle migrazioni: su un database nuovo non ci sono.
+    IF to_regprocedure(v_firma) IS NULL THEN RAISE NOTICE '% non esiste: niente da correggere', v_firma; CONTINUE; END IF;
     SELECT pg_get_functiondef(v_firma::regprocedure) INTO v_def;
     IF position('public.f24_versamenti_righe' in v_def) > 0 THEN
       RAISE NOTICE '% già aggiornata', v_firma;

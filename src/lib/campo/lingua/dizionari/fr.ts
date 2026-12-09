@@ -72300,5 +72300,13 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Le paiement n'est pas encore en comptabilité : il s'enregistre tout seul sous 15 minutes.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Écriture n° {numero}/{esercizio} du {data} · {causale}",
   "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "L'ouverture de l'exercice manque : il n'y a pas d'écritures de l'année précédente, donc les soldes initiaux de banque, créances et dettes ne sont pas en comptabilité. Le bilan ne montre que les mouvements de {anno}. Enregistrez les soldes au 1er janvier avec une écriture manuelle.",
+  "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banque : la comptabilité correspond au relevé, mais il y a des points à corriger",
+  "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banque : la comptabilité diffère du relevé de {differenza}",
+  "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Compte bancaire en comptabilité : {contabile}. Solde des comptes en banque : {banca}.",
+  "La contabilità registra incassi e pagamenti collegati a fatture e prima nota: i movimenti dell'estratto che non sono stati abbinati non ci sono, e viceversa.": "La comptabilité enregistre les encaissements et paiements liés aux factures et à la caisse : les mouvements du relevé non rapprochés n'y sont pas, et inversement.",
+  "{conto}: l'ultimo movimento è del {data} ({giorni} giorni fa). Importa l'estratto aggiornato (PDF, CSV o Excel) o collega la banca.": "{conto} : le dernier mouvement date du {data} (il y a {giorni} jours). Importez le relevé à jour (PDF, CSV ou Excel) ou connectez la banque.",
+  "{conto}: nessun movimento importato.": "{conto} : aucun mouvement importé.",
+  "{conto}: {n} movimenti da riconciliare ({importo}).": "{conto} : {n} mouvements à rapprocher ({importo}).",
+  "Vai alla Tesoreria": "Aller à la Trésorerie",
 };
 export default dizionario;

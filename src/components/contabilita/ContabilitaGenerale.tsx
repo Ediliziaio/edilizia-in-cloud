@@ -1,3 +1,4 @@
+import { QuadraturaBanca } from "./QuadraturaBanca";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { TabellaContabile } from "./TabellaContabile";
@@ -620,6 +621,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       )}
       <DaGuardare esito={esercizio?.generato_esito} />
       <AperturaMancante companyId={companyId} anno={anno} scritture={elenco} />
+      <QuadraturaBanca companyId={companyId} />
       {/* 14/11/2026: i numeri dell'esercizio in riquadri, con le scritture mese per mese. */}
       {!giornale && elenco.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

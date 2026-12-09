@@ -72617,5 +72617,13 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Plata nu este încă în contabilitate: se înregistrează automat în 15 minute.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Înregistrarea nr. {numero}/{esercizio} din {data} · {causale}",
   "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Lipsește deschiderea exercițiului: nu există înregistrări din anul anterior, deci soldurile inițiale de bancă, creanțe și datorii nu sunt în contabilitate. Bilanțul arată doar mișcările din {anno}. Înregistrează soldurile la 1 ianuarie cu o notă manuală.",
+  "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banca: contabilitatea corespunde cu extrasul, dar mai sunt lucruri de corectat",
+  "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banca: contabilitatea diferă de extras cu {differenza}",
+  "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Cont bancar în contabilitate: {contabile}. Soldul conturilor din bancă: {banca}.",
+  "La contabilità registra incassi e pagamenti collegati a fatture e prima nota: i movimenti dell'estratto che non sono stati abbinati non ci sono, e viceversa.": "Contabilitatea înregistrează încasări și plăți legate de facturi și registrul de casă: mișcările din extras nepotrivite nu sunt acolo, și invers.",
+  "{conto}: l'ultimo movimento è del {data} ({giorni} giorni fa). Importa l'estratto aggiornato (PDF, CSV o Excel) o collega la banca.": "{conto}: ultima mișcare este din {data} (acum {giorni} zile). Importă extrasul actualizat (PDF, CSV sau Excel) sau conectează banca.",
+  "{conto}: nessun movimento importato.": "{conto}: nicio mișcare importată.",
+  "{conto}: {n} movimenti da riconciliare ({importo}).": "{conto}: {n} mișcări de reconciliat ({importo}).",
+  "Vai alla Tesoreria": "Mergi la Trezorerie",
 };
 export default dizionario;

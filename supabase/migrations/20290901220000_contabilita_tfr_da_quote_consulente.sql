@@ -7,6 +7,8 @@ DECLARE
   v_nuovo constant text := 'v_tfr := coalesce(nullif((SELECT sum(m.importo) FROM public.hr_paghe_movimenti m WHERE m.company_id = p_company AND m.tipo = ''tfr_quota'' AND m.storno_di IS NULL AND extract(year FROM m.data) = p_anno AND NOT EXISTS (SELECT 1 FROM public.hr_paghe_movimenti s WHERE s.storno_di = m.id)), 0), round(v_lordo / 13.5, 2));';
 BEGIN
   FOREACH v_firma IN ARRAY ARRAY['private.commercial_rls_rpc_1159841(uuid,integer,boolean)', 'private.commercial_raw_rpc_1159841(uuid,integer,boolean)'] LOOP
+    -- Le copie raw/rls nascono nel database di produzione, non dalle migrazioni: su un database nuovo non ci sono.
+    IF to_regprocedure(v_firma) IS NULL THEN RAISE NOTICE '% non esiste: niente da correggere', v_firma; CONTINUE; END IF;
     SELECT pg_get_functiondef(v_firma::regprocedure) INTO v_def;
     IF position(v_nuovo in v_def) > 0 THEN CONTINUE; END IF;
     IF (length(v_def) - length(replace(v_def, v_vecchio, ''))) / length(v_vecchio) <> 1 THEN

@@ -72597,5 +72597,13 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Pagesa nuk është ende në kontabilitet: regjistrohet vetë brenda 15 minutash.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Regjistrimi nr. {numero}/{esercizio} i datës {data} · {causale}",
   "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Mungon hapja e ushtrimit: nuk ka regjistrime të vitit të kaluar, ndaj gjendjet fillestare të bankës, kërkesave dhe detyrimeve nuk janë në kontabilitet. Bilanci tregon vetëm lëvizjet e {anno}. Regjistro gjendjet më 1 janar me një regjistrim manual.",
+  "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banka: kontabiliteti përputhet me ekstraktin, por ka gjëra për t'u rregulluar",
+  "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banka: kontabiliteti ndryshon nga ekstrakti me {differenza}",
+  "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Llogaria bankare në kontabilitet: {contabile}. Gjendja e llogarive në bankë: {banca}.",
+  "La contabilità registra incassi e pagamenti collegati a fatture e prima nota: i movimenti dell'estratto che non sono stati abbinati non ci sono, e viceversa.": "Kontabiliteti regjistron arkëtimet dhe pagesat e lidhura me faturat dhe librin e arkës: lëvizjet e ekstraktit që nuk janë përputhur nuk janë aty, dhe anasjelltas.",
+  "{conto}: l'ultimo movimento è del {data} ({giorni} giorni fa). Importa l'estratto aggiornato (PDF, CSV o Excel) o collega la banca.": "{conto}: lëvizja e fundit është e {data} ({giorni} ditë më parë). Importo ekstraktin e përditësuar (PDF, CSV ose Excel) ose lidh bankën.",
+  "{conto}: nessun movimento importato.": "{conto}: asnjë lëvizje e importuar.",
+  "{conto}: {n} movimenti da riconciliare ({importo}).": "{conto}: {n} lëvizje për t'u përputhur ({importo}).",
+  "Vai alla Tesoreria": "Shko te Thesari",
 };
 export default dizionario;

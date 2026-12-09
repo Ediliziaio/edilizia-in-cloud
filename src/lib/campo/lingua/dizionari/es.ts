@@ -72300,5 +72300,13 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "El pago aún no está en contabilidad: se registra solo en un plazo de 15 minutos.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Asiento n.º {numero}/{esercizio} del {data} · {causale}",
   "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Falta la apertura del ejercicio: no hay asientos del año anterior, por lo que los saldos iniciales de banco, cobros y pagos no están en contabilidad. El balance solo muestra los movimientos de {anno}. Registra los saldos al 1 de enero con un asiento manual.",
+  "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banco: la contabilidad coincide con el extracto, pero hay cosas que corregir",
+  "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banco: la contabilidad difiere del extracto en {differenza}",
+  "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Cuenta bancaria en contabilidad: {contabile}. Saldo de las cuentas en el banco: {banca}.",
+  "La contabilità registra incassi e pagamenti collegati a fatture e prima nota: i movimenti dell'estratto che non sono stati abbinati non ci sono, e viceversa.": "La contabilidad registra cobros y pagos vinculados a facturas y libro de caja: los movimientos del extracto sin conciliar no están, y viceversa.",
+  "{conto}: l'ultimo movimento è del {data} ({giorni} giorni fa). Importa l'estratto aggiornato (PDF, CSV o Excel) o collega la banca.": "{conto}: el último movimiento es del {data} (hace {giorni} días). Importa el extracto actualizado (PDF, CSV o Excel) o conecta el banco.",
+  "{conto}: nessun movimento importato.": "{conto}: ningún movimiento importado.",
+  "{conto}: {n} movimenti da riconciliare ({importo}).": "{conto}: {n} movimientos por conciliar ({importo}).",
+  "Vai alla Tesoreria": "Ir a Tesorería",
 };
 export default dizionario;

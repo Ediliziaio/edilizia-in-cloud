@@ -72301,5 +72301,13 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Die Zahlung ist noch nicht in der Buchhaltung: sie wird automatisch innerhalb von 15 Minuten erfasst.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Buchung Nr. {numero}/{esercizio} vom {data} · {causale}",
   "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Die Eröffnung des Geschäftsjahres fehlt: Es gibt keine Buchungen des Vorjahres, daher fehlen die Anfangssalden von Bank, Forderungen und Verbindlichkeiten. Die Bilanz zeigt nur die Bewegungen von {anno}. Erfasse die Salden zum 1. Januar mit einer manuellen Buchung.",
+  "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Bank: Die Buchhaltung stimmt mit dem Kontoauszug überein, aber es gibt etwas zu korrigieren",
+  "Banca: la contabilità non quadra con l'estratto di {differenza}": "Bank: Die Buchhaltung weicht vom Kontoauszug um {differenza} ab",
+  "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Bankkonto in der Buchhaltung: {contabile}. Saldo der Bankkonten: {banca}.",
+  "La contabilità registra incassi e pagamenti collegati a fatture e prima nota: i movimenti dell'estratto che non sono stati abbinati non ci sono, e viceversa.": "Die Buchhaltung erfasst Ein- und Zahlungen, die mit Rechnungen und Kassenbuch verknüpft sind: nicht zugeordnete Kontoauszugsbewegungen fehlen dort, und umgekehrt.",
+  "{conto}: l'ultimo movimento è del {data} ({giorni} giorni fa). Importa l'estratto aggiornato (PDF, CSV o Excel) o collega la banca.": "{conto}: Die letzte Bewegung ist vom {data} (vor {giorni} Tagen). Importiere den aktuellen Kontoauszug (PDF, CSV oder Excel) oder verbinde die Bank.",
+  "{conto}: nessun movimento importato.": "{conto}: keine Bewegungen importiert.",
+  "{conto}: {n} movimenti da riconciliare ({importo}).": "{conto}: {n} Bewegungen abzugleichen ({importo}).",
+  "Vai alla Tesoreria": "Zur Finanzverwaltung",
 };
 export default dizionario;
