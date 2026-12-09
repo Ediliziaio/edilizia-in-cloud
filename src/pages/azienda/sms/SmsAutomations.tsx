@@ -1,7 +1,6 @@
 /**
  * @file SmsAutomations.tsx
  * @description Lista automazioni SMS con toggle attiva/disattiva e CRUD.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

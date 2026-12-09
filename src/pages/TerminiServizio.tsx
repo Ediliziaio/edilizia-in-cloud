@@ -4,8 +4,8 @@ export default function TerminiServizio() {
   return (
     <LegalLayout
       title="Termini e Condizioni del Servizio"
-      metaDescription="Termini e condizioni del servizio Edilizia in Cloud (Domus Group S.r.l.): contratto SaaS B2B, durata, corrispettivi, disponibilità, recesso, garanzie, foro competente."
-      lastUpdate="7 dicembre 2026"
+      metaDescription="Termini e condizioni del servizio Edilizia in Cloud (Andriciuc Florin Ovidiu): contratto SaaS B2B, durata, corrispettivi, disponibilità, recesso, garanzie, foro competente."
+      lastUpdate="8 dicembre 2026"
       downloadHref="/legal/Edilizia-in-Cloud_Termini-e-Condizioni.pdf"
       currentPath="/termini-e-condizioni"
     >
@@ -17,7 +17,7 @@ export default function TerminiServizio() {
         agiscono nell'ambito della propria attività imprenditoriale o professionale.
       </p>
       <p>
-        <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026 · <strong>Versione:</strong> 1.1
+        <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026 · <strong>Versione:</strong> 1.2
       </p>
 
       <h2>Indice</h2>
@@ -53,14 +53,13 @@ export default function TerminiServizio() {
       <h2>1. Premesse e definizioni</h2>
       <p>
         <strong>1.1</strong> Le presenti condizioni generali (le "Condizioni") disciplinano la fornitura
-        del software-as-a-service denominato "Edilizia in Cloud" da parte di Domus Group S.r.l., con
-        sede legale in Via Aurelio Saffi 29, 20123 Milano (MI), P.IVA e C.F. 13132010961, iscritta al
-        Registro delle Imprese di Milano Monza Brianza Lodi al n. 13132010961, REA n. [DA COMPLETARE:
-        numero REA], capitale sociale € 20.000,00 i.v., PEC
-        domusgroupsrl@legalmail.it, codice destinatario SDI USAL8PV, email{" "}
-        <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a> (di seguito la "Società"
-        o "EiC"), nei confronti del cliente che ne sottoscrive l'utilizzo (il "Cliente" e,
-        congiuntamente alla Società, le "Parti").
+        del software-as-a-service denominato "Edilizia in Cloud" da parte di Andriciuc Florin
+        Ovidiu, titolare dell&apos;omonima impresa individuale, con sede dell&apos;attività in Via
+        1° Maggio 7F, 20097 San Donato Milanese (MI), P.IVA 02010390439, C.F. NDRFRN97D10Z129M,
+        email{" "}
+        <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a> (di seguito il
+        "Fornitore" o "EiC"), nei confronti del cliente che ne sottoscrive l'utilizzo (il "Cliente"
+        e, congiuntamente al Fornitore, le "Parti").
       </p>
       <p>
         <strong>1.2</strong> Ai fini delle presenti Condizioni si intende per:
@@ -113,14 +112,14 @@ export default function TerminiServizio() {
 
       <h2>2. Oggetto e accettazione</h2>
       <p>
-        <strong>2.1</strong> La Società concede al Cliente il diritto non esclusivo, non trasferibile e
+        <strong>2.1</strong> Il Fornitore concede al Cliente il diritto non esclusivo, non trasferibile e
         revocabile di accedere e utilizzare il Servizio per la durata e secondo i limiti del Piano
         prescelto, dietro pagamento del corrispettivo previsto.
       </p>
       <p>
         <strong>2.2</strong> Il contratto si perfeziona quando il Cliente accetta l'Offerta e
         dichiara espressamente di accettare le presenti Condizioni, il DPA e di aver preso visione
-        della Privacy Policy, mediante sottoscrizione o apposita spunta, e la Società conferma
+        della Privacy Policy, mediante sottoscrizione o apposita spunta, e il Fornitore conferma
         l'attivazione dell'Account (la "Data di Efficacia"). In caso di contrasto, le condizioni
         particolari dell'Offerta prevalgono sulle presenti Condizioni.
       </p>
@@ -137,13 +136,13 @@ export default function TerminiServizio() {
         <strong>2.4</strong> Sono espressamente escluse dall'applicazione le condizioni generali o
         particolari eventualmente utilizzate dal Cliente nelle proprie operazioni commerciali, anche se
         richiamate in ordini, conferme d'ordine o altri documenti, salvo espressa accettazione scritta
-        della Società.
+        del Fornitore.
       </p>
 
       <h2>3. Registrazione e attivazione dell'account</h2>
       <p>
         <strong>3.1</strong> Per accedere al Servizio il Cliente è tenuto a fornire, in fase di
-        ordine o di attivazione, i dati richiesti, tutti veritieri, completi e aggiornati. La Società si riserva la facoltà di
+        ordine o di attivazione, i dati richiesti, tutti veritieri, completi e aggiornati. Il Fornitore si riserva la facoltà di
         rifiutare la registrazione a propria insindacabile discrezione.
       </p>
       <p>
@@ -153,7 +152,7 @@ export default function TerminiServizio() {
         tali poteri e ne risponde personalmente.
       </p>
       <p>
-        <strong>3.3</strong> A seguito della registrazione, la Società trasmette al Cliente,
+        <strong>3.3</strong> A seguito della registrazione, il Fornitore trasmette al Cliente,
         all'indirizzo email indicato, le istruzioni per impostare le credenziali di accesso. L'Account
         si intende attivato dal momento della prima autenticazione riuscita.
       </p>
@@ -172,13 +171,13 @@ export default function TerminiServizio() {
         <strong>4.2</strong> Le credenziali di accesso sono strettamente personali e non possono
         essere cedute, condivise o utilizzate da soggetti diversi dal titolare. Il Cliente è tenuto a
         custodire le credenziali con la diligenza richiesta dalla natura del Servizio e a comunicare
-        immediatamente alla Società qualsiasi sospetto utilizzo non autorizzato, a mezzo email a{" "}
+        immediatamente al Fornitore qualsiasi sospetto utilizzo non autorizzato, a mezzo email a{" "}
         <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a>.
       </p>
       <p>
         <strong>4.3</strong> Tutte le operazioni effettuate tramite le credenziali del Cliente o degli
         Utenti Autorizzati si presumono compiute da questi ultimi e producono i loro effetti nei
-        confronti del Cliente. La Società non risponde in alcun caso di accessi o operazioni non
+        confronti del Cliente. Il Fornitore non risponde in alcun caso di accessi o operazioni non
         autorizzate riconducibili a una mancata o difettosa custodia delle credenziali.
       </p>
 
@@ -218,7 +217,7 @@ export default function TerminiServizio() {
         </li>
         <li>
           rivendere, sub-licenziare o concedere a terzi l'accesso al Servizio, salvo autorizzazione
-          scritta della Società;
+          scritta del Fornitore;
         </li>
         <li>
           utilizzare il Servizio per costruire un prodotto o servizio concorrente o per estrarne
@@ -226,17 +225,17 @@ export default function TerminiServizio() {
         </li>
         <li>
           effettuare attività automatizzate (scraping, crawling, bot) non autorizzate, salvo
-          l'utilizzo delle API ufficiali messe a disposizione dalla Società.
+          l'utilizzo delle API ufficiali messe a disposizione dal Fornitore.
         </li>
       </ul>
       <p>
-        <strong>5.3</strong> In caso di violazione del presente articolo, la Società ha facoltà di
+        <strong>5.3</strong> In caso di violazione del presente articolo, il Fornitore ha facoltà di
         sospendere o disabilitare l'Account con effetto immediato, fatto salvo il diritto al
         risarcimento del danno e quello di risolvere il contratto ai sensi dell'art. 1456 c.c. La
         sospensione non comporta alcun rimborso del corrispettivo.
       </p>
       <p>
-        <strong>5.4</strong> Fermo quanto precede, la Società può sospendere in via cautelativa e
+        <strong>5.4</strong> Fermo quanto precede, il Fornitore può sospendere in via cautelativa e
         immediata, in tutto o in parte, l'accesso al Servizio — senza che ciò costituisca
         inadempimento né dia diritto a indennizzi o rimborsi — qualora ricorra anche solo uno dei
         seguenti presupposti: (i) ragionevole sospetto di un rischio per la sicurezza, l'integrità o
@@ -244,7 +243,7 @@ export default function TerminiServizio() {
         i limiti del Piano, anche in via automatica; (iii) ordine, richiesta o provvedimento
         dell'autorità competente; (iv) mancato pagamento dei corrispettivi nei termini; (v)
         ragionevole sospetto che l'attivazione di moduli di controllo a distanza dei lavoratori
-        avvenga in assenza degli adempimenti di cui all'art. 13.3. La Società informerà il Cliente
+        avvenga in assenza degli adempimenti di cui all'art. 13.3. Il Fornitore informerà il Cliente
         della sospensione e, ove possibile e lecito, delle relative motivazioni, ripristinando il
         Servizio una volta cessata la causa.
       </p>
@@ -254,7 +253,7 @@ export default function TerminiServizio() {
         <strong>6.1</strong> Il Servizio è offerto secondo Piani di abbonamento che si differenziano
         per durata, corrispettivo, limiti d'uso e funzionalità incluse. Il Piano, i corrispettivi e
         gli eventuali limiti d'uso applicabili al Cliente sono quelli indicati nell'Offerta. Possono
-        essere offerti, a discrezione della Società, Piani personalizzati o tariffe negoziate.
+        essere offerti, a discrezione del Fornitore, Piani personalizzati o tariffe negoziate.
       </p>
       <p>
         <strong>6.2</strong> I corrispettivi sono espressi in Euro, IVA esclusa, salvo diversa
@@ -264,11 +263,11 @@ export default function TerminiServizio() {
       </p>
       <p>
         <strong>6.3</strong> I pagamenti ricorrenti sono gestiti tramite il prestatore di servizi di
-        pagamento Stripe. Il Cliente autorizza la Società ad addebitare automaticamente il
+        pagamento Stripe. Il Cliente autorizza il Fornitore ad addebitare automaticamente il
         corrispettivo sul metodo di pagamento prescelto (carta di pagamento, addebito diretto SEPA o
         altro metodo accettato), per tutta la durata del contratto, senza necessità di autorizzazione
         preventiva per ciascun addebito. I dati completi delle carte sono trattati direttamente da
-        Stripe e non sono conservati dalla Società.
+        Stripe e non sono conservati dal Fornitore.
       </p>
       <p>
         <strong>6.4</strong> Gli Add-on attivati dal Cliente sono fatturati in aggiunta al
@@ -281,7 +280,7 @@ export default function TerminiServizio() {
         dall'art. 13.5.7.
       </p>
       <p>
-        <strong>6.5</strong> In caso di mancato o ritardato pagamento del corrispettivo, la Società
+        <strong>6.5</strong> In caso di mancato o ritardato pagamento del corrispettivo, il Fornitore
         potrà:
       </p>
       <ul>
@@ -301,7 +300,7 @@ export default function TerminiServizio() {
       <p>
         <strong>6.6</strong> Il Cliente non è autorizzato a sospendere pagamenti, operare deduzioni,
         riduzioni o compensazioni, neppure in caso di reclami o contestazioni, salvo previo accordo
-        scritto con la Società.
+        scritto con il Fornitore.
       </p>
       <p>
         <strong>6.7</strong> Le fatture saranno emesse in formato elettronico e trasmesse tramite
@@ -311,7 +310,7 @@ export default function TerminiServizio() {
 
       <h2>7. Modifiche unilaterali del Servizio e dei prezzi</h2>
       <p>
-        <strong>7.1</strong> La Società si riserva il diritto di modificare unilateralmente, in
+        <strong>7.1</strong> Il Fornitore si riserva il diritto di modificare unilateralmente, in
         qualsiasi momento, le caratteristiche tecniche e funzionali del Servizio, i Piani, gli Add-on,
         i corrispettivi e le presenti Condizioni, in particolare per esigenze tecniche, evolutive, di
         sicurezza o di adeguamento normativo.
@@ -328,7 +327,7 @@ export default function TerminiServizio() {
         superiore al 10% rispetto a quello vigente, una riduzione sostanziale delle prestazioni
         essenziali ovvero una modifica sostanzialmente peggiorativa delle presenti Condizioni, il
         Cliente potrà recedere senza costi entro la Data di Efficacia delle Modifiche,
-        mediante comunicazione scritta a mezzo PEC. In tal caso, la Società rimborserà al Cliente le
+        mediante comunicazione scritta a mezzo PEC. In tal caso, il Fornitore rimborserà al Cliente le
         mensilità eventualmente prepagate e non usufruite.
       </p>
       <p>
@@ -338,7 +337,7 @@ export default function TerminiServizio() {
 
       <h2>8. Periodo di prova gratuita</h2>
       <p>
-        <strong>8.1</strong> La Società può offrire al Cliente, a propria discrezione, un periodo di
+        <strong>8.1</strong> Il Fornitore può offrire al Cliente, a propria discrezione, un periodo di
         prova gratuita del Servizio per la durata indicata al momento dell'attivazione (la "Prova
         Gratuita"). Durante la Prova Gratuita non è dovuto alcun corrispettivo, salvo eventuali
         consumi a metrica.
@@ -351,7 +350,7 @@ export default function TerminiServizio() {
         Servizio viene limitato o sospeso e ai Contenuti del Cliente si applica l'art. 11.
       </p>
       <p>
-        <strong>8.3</strong> La Società può modificare o interrompere la Prova Gratuita in qualsiasi
+        <strong>8.3</strong> Il Fornitore può modificare o interrompere la Prova Gratuita in qualsiasi
         momento, senza preavviso, qualora rilevi un utilizzo anomalo, in mala fede o in violazione
         delle presenti Condizioni.
       </p>
@@ -382,7 +381,7 @@ export default function TerminiServizio() {
 
       <h2>10. Recesso e risoluzione</h2>
       <p>
-        <strong>10.1</strong> La Società può risolvere il contratto, ai sensi dell'art. 1456 c.c., con
+        <strong>10.1</strong> Il Fornitore può risolvere il contratto, ai sensi dell'art. 1456 c.c., con
         effetto immediato e mediante semplice comunicazione scritta al Cliente, in caso di:
       </p>
       <ul>
@@ -402,25 +401,25 @@ export default function TerminiServizio() {
       </p>
       <p>
         <strong>10.3</strong> In caso di risoluzione, il corrispettivo già fatturato resta
-        integralmente dovuto e la Società potrà disabilitare immediatamente l'accesso al Servizio.
+        integralmente dovuto e il Fornitore potrà disabilitare immediatamente l'accesso al Servizio.
       </p>
 
       <h2>11. Effetti della cessazione e portabilità dei dati</h2>
       <p>
         <strong>11.1</strong> Per tutta la durata del contratto il Cliente può esportare i propri
         dati tramite le funzioni di esportazione della Piattaforma. A seguito della cessazione del
-        contratto, per qualunque causa, il Cliente non potrà più utilizzare il Servizio. La Società
+        contratto, per qualunque causa, il Cliente non potrà più utilizzare il Servizio. Il Fornitore
         conserverà i Contenuti del Cliente per 30 giorni dalla data di cessazione, durante i quali il
         Cliente potrà richiederne l'esportazione o la restituzione nei formati standard messi a
         disposizione (es. CSV, JSON, XML, PDF).
       </p>
       <p>
-        <strong>11.2</strong> Decorsi i 30 giorni, la Società procederà alla cancellazione dei
+        <strong>11.2</strong> Decorsi i 30 giorni, il Fornitore procederà alla cancellazione dei
         Contenuti del Cliente dai sistemi di produzione, fatti salvi:
       </p>
       <ul>
         <li>
-          i dati che la Società è tenuta a conservare per obblighi di legge (in particolare ai fini
+          i dati che il Fornitore è tenuto a conservare per obblighi di legge (in particolare ai fini
           fiscali, contabili e antiriciclaggio);
         </li>
         <li>
@@ -434,23 +433,23 @@ export default function TerminiServizio() {
         </li>
       </ul>
       <p>
-        <strong>11.3</strong> La Società potrà fornire, a richiesta del Cliente e contro pagamento di
+        <strong>11.3</strong> Il Fornitore potrà fornire, a richiesta del Cliente e contro pagamento di
         un corrispettivo a tariffa oraria, servizi professionali di assistenza all'esportazione o
         migrazione di dati.
       </p>
 
       <h2>12. Disponibilità del Servizio e manutenzione</h2>
       <p>
-        <strong>12.1</strong> La Società si impegna a fornire il Servizio in modalità professionale,
+        <strong>12.1</strong> Il Fornitore si impegna a fornire il Servizio in modalità professionale,
         secondo gli standard di settore, adoperandosi con la massima diligenza (best effort) per
         assicurarne la continuità. Il Servizio è erogato su infrastruttura cloud di fornitori terzi:
         il database, l'autenticazione, l'archiviazione dei file e le funzioni server sono ospitati
         da Supabase in data center situati nell'Unione Europea (Irlanda); l'applicazione e il Sito
         sono distribuiti tramite Cloudflare Pages. Lo stato del database è controllato
         automaticamente a intervalli regolari. Salvo che l'Offerta preveda espressamente livelli di
-        servizio specifici (l'"SLA"), la Società non garantisce una percentuale minima di
+        servizio specifici (l'"SLA"), il Fornitore non garantisce una percentuale minima di
         disponibilità; restano in ogni caso esclusi dal calcolo di qualsiasi SLA le interruzioni
-        programmate, le cause di forza maggiore, gli eventi non imputabili alla Società e i
+        programmate, le cause di forza maggiore, gli eventi non imputabili al Fornitore e i
         malfunzionamenti dovuti a fattori esterni (connessione Internet del Cliente, dispositivi del
         Cliente, servizi di terzi).
       </p>
@@ -460,9 +459,9 @@ export default function TerminiServizio() {
         manutenzioni urgenti potranno essere eseguite senza preavviso.
       </p>
       <p>
-        <strong>12.3</strong> La Società può adottare interventi tecnici, evolutivi e di sicurezza
+        <strong>12.3</strong> Il Fornitore può adottare interventi tecnici, evolutivi e di sicurezza
         che possono comportare temporanee indisponibilità o limitazioni del Servizio, senza che ciò
-        comporti responsabilità della Società.
+        comporti responsabilità del Fornitore.
       </p>
       <p>
         <strong>12.4</strong> Ove uno SLA sia stato concordato nell'Offerta, salvo diversa previsione
@@ -473,7 +472,7 @@ export default function TerminiServizio() {
         l'unico ed esclusivo rimedio del Cliente per la mancata disponibilità del Servizio.
       </p>
       <p>
-        <strong>12.5</strong> La Società esegue copie di sicurezza periodiche dei dati di ciascun
+        <strong>12.5</strong> Il Fornitore esegue copie di sicurezza periodiche dei dati di ciascun
         Cliente (attualmente con cadenza settimanale, oltre ai backup dell'infrastruttura) e verifica
         periodicamente la procedura di ripristino. Tali copie servono al ripristino del Servizio e
         non sostituiscono le copie che il Cliente è tenuto a conservare autonomamente ai sensi
@@ -483,7 +482,7 @@ export default function TerminiServizio() {
       <h2>13. Moduli specifici: SDI, banca, GPS/timbrature, firma elettronica, AI, documenti di sicurezza</h2>
       <p>
         Alcuni moduli del Servizio richiedono adempimenti, autorizzazioni o procedure di competenza
-        esclusiva del Cliente. La Società mette a disposizione la tecnologia, ma non si sostituisce
+        esclusiva del Cliente. Il Fornitore mette a disposizione la tecnologia, ma non si sostituisce
         al Cliente né ai suoi consulenti professionali nelle valutazioni e negli adempimenti di
         legge.
       </p>
@@ -504,13 +503,13 @@ export default function TerminiServizio() {
         <li>
           provvedere alla conservazione digitale a norma delle fatture elettroniche, direttamente
           (ad esempio tramite il servizio gratuito dell'Agenzia delle Entrate) o tramite un
-          conservatore di propria scelta. La Società non svolge il servizio di conservazione a
+          conservatore di propria scelta. Il Fornitore non svolge il servizio di conservazione a
           norma: l'archivio delle fatture presente nella Piattaforma è una copia di consultazione e
           non sostituisce la conservazione prevista dalla legge.
         </li>
       </ul>
       <p>
-        La Società non risponde di errori di trasmissione, ritardi o sanzioni imputabili a dati non
+        Il Fornitore non risponde di errori di trasmissione, ritardi o sanzioni imputabili a dati non
         corretti forniti dal Cliente, a malfunzionamenti dello SDI o del Provider SDI o a omissioni
         di adempimenti di competenza del Cliente o del suo intermediario fiscale.
       </p>
@@ -534,10 +533,10 @@ export default function TerminiServizio() {
         <li>
           riconosce che la disponibilità, la frequenza di aggiornamento e la completezza dei dati
           bancari dipendono esclusivamente dalla banca del Cliente e dal fornitore PSD2, e non sono
-          garantiti dalla Società;
+          garantiti dal Fornitore;
         </li>
         <li>
-          solleva la Società da ogni responsabilità per dati mancanti, errati o non aggiornati
+          solleva il Fornitore da ogni responsabilità per dati mancanti, errati o non aggiornati
           provenienti dai sistemi bancari.
         </li>
       </ul>
@@ -570,7 +569,7 @@ export default function TerminiServizio() {
       </ul>
       <p>
         Il Cliente, attivando tali moduli, dichiara espressamente di aver completato gli adempimenti
-        sopra indicati. <strong>La Società non assume alcuna responsabilità per l'attivazione di
+        sopra indicati. <strong>Il Fornitore non assume alcuna responsabilità per l'attivazione di
         moduli di controllo a distanza in assenza dei suddetti adempimenti</strong> e si riserva la
         facoltà di sospendere il Servizio qualora abbia ragionevole motivo di ritenere che gli stessi
         non siano stati assolti.
@@ -591,12 +590,12 @@ export default function TerminiServizio() {
       <p>
         <strong>13.4.2</strong> Nei confronti dei propri firmatari, il Cliente è il soggetto che
         eroga la soluzione di FEA ai sensi dell'art. 55, comma 2, lett. a), del D.P.C.M. 22 febbraio
-        2013, mentre la Società fornisce esclusivamente la soluzione tecnologica. Restano pertanto a
+        2013, mentre il Fornitore fornisce esclusivamente la soluzione tecnologica. Restano pertanto a
         carico del Cliente gli obblighi che la normativa pone in capo al soggetto erogatore, tra cui:
         l'identificazione certa del firmatario, l'informativa preventiva e l'acquisizione della
         dichiarazione di accettazione delle condizioni del servizio, la messa a disposizione delle
         informazioni previste dall'art. 57 e, ove applicabile, la copertura assicurativa di cui
-        all'art. 57, comma 2, del medesimo decreto. La Società non fornisce tale copertura
+        all'art. 57, comma 2, del medesimo decreto. Il Fornitore non fornisce tale copertura
         assicurativa, salvo diverso accordo scritto.
       </p>
       <p>
@@ -621,7 +620,7 @@ export default function TerminiServizio() {
         generazione di contenuti per campagne pubblicitarie.
       </p>
       <p>
-        <strong>13.5.2 — Fornitori AI esterni.</strong> Per erogare le Funzionalità AI, la Società si
+        <strong>13.5.2 — Fornitori AI esterni.</strong> Per erogare le Funzionalità AI, il Fornitore si
         avvale di modelli e servizi di intelligenza artificiale di fornitori terzi (i "Fornitori
         AI"), in parte tramite l'aggregatore OpenRouter e in parte tramite integrazione diretta. I
         principali Fornitori AI utilizzati includono, a titolo esemplificativo e non esaustivo:
@@ -638,7 +637,7 @@ export default function TerminiServizio() {
         informazioni non aggiornate o non veritiere (cosiddette "allucinazioni"). Gli output non
         costituiscono e non sostituiscono in alcun modo la valutazione, la consulenza o la decisione
         del Cliente né dei suoi professionisti di fiducia (commercialista, consulente del lavoro,
-        tecnico abilitato, legale). La Società non garantisce la correttezza, la completezza o
+        tecnico abilitato, legale). Il Fornitore non garantisce la correttezza, la completezza o
         l'idoneità degli output.
       </p>
       <p>
@@ -647,7 +646,7 @@ export default function TerminiServizio() {
         nella Piattaforma) e possono risultare temporaneamente non disponibili o funzionare con
         modelli alternativi per cause dipendenti dai Fornitori AI (ad esempio indisponibilità del
         servizio o esaurimento del credito presso il fornitore). Tali circostanze non costituiscono
-        inadempimento della Società, che si adopera per ripristinare il funzionamento nel più breve
+        inadempimento del Fornitore, che si adopera per ripristinare il funzionamento nel più breve
         tempo possibile.
       </p>
       <p>
@@ -682,35 +681,35 @@ export default function TerminiServizio() {
         </li>
       </ul>
       <p>
-        La Società non assume alcuna responsabilità per le conseguenze, dirette o indirette, derivanti
+        Il Fornitore non assume alcuna responsabilità per le conseguenze, dirette o indirette, derivanti
         dall'utilizzo degli output delle Funzionalità AI da parte del Cliente, ivi incluse decisioni
         assunte, comunicazioni inviate o contenuti pubblicati sulla base di tali output. Il Cliente
-        tiene indenne la Società da ogni pretesa di terzi connessa all'uso che il Cliente fa delle
+        tiene indenne il Fornitore da ogni pretesa di terzi connessa all'uso che il Cliente fa delle
         Funzionalità AI.
       </p>
       <p>
-        <strong>13.5.5 — AI Act.</strong> La Società si impegna a rispettare gli obblighi del
+        <strong>13.5.5 — AI Act.</strong> Il Fornitore si impegna a rispettare gli obblighi del
         Regolamento (UE) 2024/1689 ("AI Act") applicabili al proprio ruolo in relazione ai sistemi AI
         integrati, secondo le scadenze di applicazione previste dal Regolamento. Il Cliente, qualora utilizzi le Funzionalità AI
         nell'ambito di processi che ricadano nell'AI Act, è a sua volta tenuto al rispetto degli
         obblighi che la normativa pone a suo carico in qualità di deployer/utilizzatore.
       </p>
       <p>
-        <strong>13.5.6 — Tutela dei dati e addestramento.</strong> La Società utilizza i Fornitori AI
+        <strong>13.5.6 — Tutela dei dati e addestramento.</strong> Il Fornitore utilizza i Fornitori AI
         tramite le rispettive interfacce di programmazione (API) e seleziona, ove disponibili,
         impostazioni e fornitori le cui condizioni escludono l'utilizzo dei dati trasmessi per
-        addestrare o migliorare i propri modelli. Resta inteso che la Società non controlla direttamente i sistemi dei Fornitori AI
-        e che eventuali variazioni delle loro policy sono al di fuori della sfera di controllo della
-        Società, che si impegna a selezionare fornitori che offrano garanzie adeguate. Per i dettagli
+        addestrare o migliorare i propri modelli. Resta inteso che il Fornitore non controlla direttamente i sistemi dei Fornitori AI
+        e che eventuali variazioni delle loro policy sono al di fuori della sfera di controllo del
+        Fornitore, che si impegna a selezionare fornitori che offrano garanzie adeguate. Per i dettagli
         si rinvia all'art. 6 della Privacy Policy.
       </p>
       <p>
         <strong>13.5.7 — Adeguamento dei costi delle Funzionalità AI.</strong> I costi delle
         Funzionalità AI dipendono in misura significativa dalle tariffe applicate dai Fornitori AI,
-        che sono soggetti del tutto autonomi rispetto alla Società. Qualora i Fornitori AI modifichino
+        che sono soggetti del tutto autonomi rispetto al Fornitore. Qualora i Fornitori AI modifichino
         le proprie tariffe, introducano nuovi costi, modifichino i modelli di pricing (ad esempio per
-        token, per chiamata, per minuto, per generazione) o varino i tassi di cambio applicabili, la
-        Società si riserva il diritto di adeguare di conseguenza i corrispettivi, le soglie d'uso
+        token, per chiamata, per minuto, per generazione) o varino i tassi di cambio applicabili, il
+        Fornitore si riserva il diritto di adeguare di conseguenza i corrispettivi, le soglie d'uso
         incluse e le tariffe a consumo relativi alle Funzionalità AI. Tali adeguamenti saranno
         comunicati al Cliente ai sensi dell'art. 7 (Modifiche unilaterali del Servizio e dei prezzi);
         qualora l'adeguamento del corrispettivo del Piano ecceda la soglia ivi prevista, il Cliente
@@ -733,13 +732,13 @@ export default function TerminiServizio() {
         dei termini d'uso e delle policy pubblicitarie delle piattaforme terze; (ii) della liceità,
         veridicità e conformità dei contenuti pubblicitari pubblicati (anche ove generati con il
         supporto delle Funzionalità AI); (iii) dei budget pubblicitari, che sono addebitati
-        direttamente dalle piattaforme al Cliente e sono estranei ai corrispettivi della Società; (iv)
+        direttamente dalle piattaforme al Cliente e sono estranei ai corrispettivi del Fornitore; (iv)
         degli adempimenti privacy verso i destinatari delle campagne e i contatti raccolti
         (informative, consensi, banner cookie sui propri siti), in qualità di Titolare del trattamento
         di tali dati.
       </p>
       <p>
-        <strong>13.6.3</strong> La Società non risponde di sospensioni, blocchi o limitazioni degli
+        <strong>13.6.3</strong> Il Fornitore non risponde di sospensioni, blocchi o limitazioni degli
         account pubblicitari del Cliente decisi dalle piattaforme terze, né delle variazioni di costi,
         algoritmi, formati o policy di tali piattaforme. Resta fermo quanto previsto dall'art. 15.2 in
         materia di esclusione di garanzia sui risultati commerciali.
@@ -770,12 +769,12 @@ export default function TerminiServizio() {
         un sistema automatizzato di intelligenza artificiale, in conformità agli obblighi di
         trasparenza dell'art. 50 del Regolamento (UE) 2024/1689 (AI Act); (ii) dell'eventuale
         registrazione e/o trascrizione della conversazione e delle relative finalità, prima che essa
-        abbia inizio. La Società mette a disposizione strumenti tecnici di configurazione dei messaggi
+        abbia inizio. Il Fornitore mette a disposizione strumenti tecnici di configurazione dei messaggi
         di cortesia; la relativa attivazione e i contenuti restano responsabilità del Cliente.
       </p>
       <p>
         <strong>13.7.4</strong> In caso di violazione del presente articolo, ferma la manleva di cui
-        all'art. 17, la Società potrà sospendere in via cautelativa le funzionalità di comunicazione
+        all'art. 17, il Fornitore potrà sospendere in via cautelativa le funzionalità di comunicazione
         interessate ai sensi dell'art. 5.4, anche a tutela della deliverability e della reputazione
         dell'infrastruttura di invio condivisa.
       </p>
@@ -786,7 +785,7 @@ export default function TerminiServizio() {
         materia di salute e sicurezza sul lavoro (ad esempio Piano Operativo di Sicurezza – POS e
         Documento Unico di Valutazione dei Rischi da Interferenze – DUVRI), nonché preventivi,
         computi e altri documenti tecnici, anche con l'ausilio delle Funzionalità AI. Si tratta di
-        uno strumento di supporto alla redazione: la Società non svolge attività di consulenza in
+        uno strumento di supporto alla redazione: il Fornitore non svolge attività di consulenza in
         materia di sicurezza né funzioni di RSPP, coordinatore per la sicurezza o tecnico.
       </p>
       <p>
@@ -843,7 +842,7 @@ export default function TerminiServizio() {
       <h2>15. Esclusione di garanzie</h2>
       <p>
         <strong>15.1</strong> Il Servizio è fornito "as is" e "as available". Salvo le garanzie
-        inderogabili previste dalla legge applicabile, la Società non rilascia alcuna garanzia,
+        inderogabili previste dalla legge applicabile, il Fornitore non rilascia alcuna garanzia,
         espressa o implicita, relativamente al Servizio, e in particolare non garantisce che:
       </p>
       <ul>
@@ -867,35 +866,35 @@ export default function TerminiServizio() {
         </li>
       </ul>
       <p>
-        <strong>15.2</strong> In particolare, la Società <strong>non garantisce alcun risultato
+        <strong>15.2</strong> In particolare, il Fornitore <strong>non garantisce alcun risultato
         economico, commerciale o operativo</strong> derivante dall'utilizzo del Servizio. A titolo
         esemplificativo e non esaustivo, in relazione ai moduli di marketing, generazione di annunci
-        pubblicitari, gestione campagne e lead, la Società <strong>non garantisce</strong> il
+        pubblicitari, gestione campagne e lead, il Fornitore <strong>non garantisce</strong> il
         conseguimento di un determinato numero di contatti, lead, commesse, vendite, fatturato,
         ritorno sull'investimento (ROI), copertura, posizionamento o qualsiasi altro risultato
         commerciale; l'esito di tali attività dipende da molteplici fattori esterni non controllabili
-        dalla Società (mercato, concorrenza, qualità dell'offerta del Cliente, piattaforme
+        dal Fornitore (mercato, concorrenza, qualità dell'offerta del Cliente, piattaforme
         pubblicitarie di terzi, comportamento degli utenti finali).
       </p>
       <p>
-        <strong>15.3</strong> La Società non garantisce la continuità, la disponibilità, l'accuratezza
+        <strong>15.3</strong> Il Fornitore non garantisce la continuità, la disponibilità, l'accuratezza
         o le condizioni economiche dei servizi di terzi integrati nella Piattaforma (a titolo
         esemplificativo: banche e provider PSD2, Sistema di Interscambio e provider SDI, operatori di
         telecomunicazione, fornitori AI, provider di pagamento, servizi di mappe e geolocalizzazione,
-        provider di posta elettronica), il cui funzionamento esula dal controllo della Società.
+        provider di posta elettronica), il cui funzionamento esula dal controllo del Fornitore.
       </p>
       <p>
         <strong>15.4</strong> Il Cliente, operatore professionale esperto del proprio settore di
         attività, riconosce di aver autonomamente valutato l'idoneità del Servizio alle proprie
         esigenze — anche, ove disponibile, mediante l'utilizzo del periodo di prova gratuita — e di
-        averlo ritenuto adeguato, esonerando la Società da ogni responsabilità in ordine all'idoneità
+        averlo ritenuto adeguato, esonerando il Fornitore da ogni responsabilità in ordine all'idoneità
         del Servizio a finalità specifiche non espressamente concordate per iscritto.
       </p>
 
       <h2>16. Limitazione di responsabilità</h2>
       <p>
         <strong>16.1</strong> Salvo i casi di dolo o colpa grave e fatte salve le responsabilità non
-        escludibili per legge, la responsabilità della Società è espressamente esclusa per:
+        escludibili per legge, la responsabilità del Fornitore è espressamente esclusa per:
       </p>
       <ul>
         <li>
@@ -921,12 +920,12 @@ export default function TerminiServizio() {
         </li>
       </ul>
       <p>
-        <strong>16.2</strong> In ogni caso in cui sia accertata la responsabilità della Società,
+        <strong>16.2</strong> In ogni caso in cui sia accertata la responsabilità del Fornitore,
         l'importo complessivo dei danni risarcibili al Cliente è espressamente limitato, a titolo di
         clausola di limitazione di responsabilità ai sensi dell'art. 1229 c.c., a un{" "}
         <strong>
-          ammontare massimo pari ai corrispettivi netti effettivamente pagati dal Cliente alla
-          Società nei 12 (dodici) mesi precedenti l'evento
+          ammontare massimo pari ai corrispettivi netti effettivamente pagati dal Cliente al
+          Fornitore nei 12 (dodici) mesi precedenti l'evento
         </strong>{" "}
         da cui è scaturita la richiesta di risarcimento. Qualora il contratto abbia durata inferiore
         a 12 mesi, il limite è pari ai corrispettivi netti complessivamente pagati fino a tale
@@ -937,12 +936,12 @@ export default function TerminiServizio() {
         <strong>massimale aggregato e complessivo</strong> per l'intera durata del rapporto
         contrattuale, applicabile alla somma di tutti gli eventi, le pretese e le richieste di
         risarcimento, e non per singolo evento. Una volta raggiunto tale massimale, nessun ulteriore
-        importo sarà dovuto dalla Società a qualsiasi titolo.
+        importo sarà dovuto dal Fornitore a qualsiasi titolo.
       </p>
       <p>
         <strong>16.4</strong> In relazione ai <strong>Contenuti del Cliente e ai dati</strong>, il
         Cliente è esclusivo responsabile della conservazione di copie e backup autonomi dei propri
-        dati. La Società non risponde della perdita, alterazione, distruzione o indisponibilità dei
+        dati. Il Fornitore non risponde della perdita, alterazione, distruzione o indisponibilità dei
         Contenuti del Cliente, fermo restando l'adempimento diligente delle proprie politiche di
         backup; il Cliente rinuncia espressamente a qualsiasi pretesa eccedente il ripristino
         dell'ultimo backup disponibile.
@@ -953,10 +952,10 @@ export default function TerminiServizio() {
         titolo di franchigia.
       </p>
       <p>
-        <strong>16.6</strong> Eventuali reclami del Cliente devono essere comunicati alla Società per
+        <strong>16.6</strong> Eventuali reclami del Cliente devono essere comunicati al Fornitore per
         iscritto, a pena di decadenza, entro <strong>15 (quindici) giorni</strong> dal verificarsi
         dell'evento o dal momento in cui il Cliente avrebbe dovuto averne conoscenza usando l'ordinaria
-        diligenza. In ogni caso, qualsiasi azione legale nei confronti della Società in relazione al
+        diligenza. In ogni caso, qualsiasi azione legale nei confronti del Fornitore in relazione al
         Servizio dovrà essere promossa, a pena di decadenza, entro <strong>12 (dodici) mesi</strong>{" "}
         dal fatto che ha originato la pretesa.
       </p>
@@ -969,13 +968,13 @@ export default function TerminiServizio() {
       <p>
         <strong>16.8</strong> Ai sensi dell'art. 1229 c.c., nessuna delle limitazioni ed esclusioni
         di responsabilità previste dalle presenti Condizioni si applica in caso di dolo o colpa
-        grave della Società, né alle responsabilità che non possono essere escluse o limitate per
+        grave del Fornitore, né alle responsabilità che non possono essere escluse o limitate per
         legge.
       </p>
 
       <h2>17. Manleva</h2>
       <p>
-        <strong>17.1</strong> Il Cliente si impegna a tenere indenne e manlevare la Società, le
+        <strong>17.1</strong> Il Cliente si impegna a tenere indenne e manlevare il Fornitore, le
         società del suo gruppo, i suoi amministratori, dipendenti, collaboratori e partner, da
         qualsiasi pretesa, azione, contestazione, richiesta di risarcimento, sanzione, onere o costo
         (incluse le spese legali e di assistenza ragionevoli) derivanti da:
@@ -1004,10 +1003,10 @@ export default function TerminiServizio() {
         </li>
       </ul>
       <p>
-        <strong>17.2</strong> Su richiesta della Società, il Cliente assumerà a proprie spese la
+        <strong>17.2</strong> Su richiesta del Fornitore, il Cliente assumerà a proprie spese la
         difesa nei procedimenti promossi da terzi che ricadano nelle ipotesi di cui al punto 17.1,
-        fermo restando il diritto della Società di partecipare alla difesa con propri legali; il
-        Cliente non potrà transigere alcuna controversia in modo che pregiudichi la Società senza il
+        fermo restando il diritto del Fornitore di partecipare alla difesa con propri legali; il
+        Cliente non potrà transigere alcuna controversia in modo che pregiudichi il Fornitore senza il
         suo previo consenso scritto.
       </p>
       <p>
@@ -1044,9 +1043,9 @@ export default function TerminiServizio() {
       <p>
         <strong>19.1-bis</strong> Il programma per elaboratore denominato &laquo;Edilizia in
         Cloud&raquo; e il relativo codice sorgente sono di titolarità esclusiva del loro autore,{" "}
-        <strong>Andriciuc Florin Ovidiu</strong>, che ne ha concesso alla Società una licenza non
+        <strong>Andriciuc Florin Ovidiu</strong>, che ne ha concesso al Fornitore una licenza non
         esclusiva per l'erogazione del Servizio. Ogni altro elemento del Servizio è di titolarità
-        della Società o dei suoi licenzianti.
+        del Fornitore o dei suoi licenzianti.
       </p>
       <p>
         <strong>19.2</strong> Le presenti Condizioni concedono al Cliente esclusivamente il diritto
@@ -1056,24 +1055,24 @@ export default function TerminiServizio() {
       </p>
       <p>
         <strong>19.3</strong> I Contenuti del Cliente restano di esclusiva proprietà del Cliente. Il
-        Cliente concede alla Società una licenza limitata, non esclusiva, gratuita, mondiale, per
+        Cliente concede al Fornitore una licenza limitata, non esclusiva, gratuita, mondiale, per
         l'utilizzo dei Contenuti del Cliente nei limiti strettamente necessari all'erogazione del
         Servizio (ivi inclusi backup, replicazione, indicizzazione, elaborazione, supporto tecnico).
       </p>
       <p>
-        <strong>19.4</strong> Il Cliente concede alla Società il diritto di utilizzare dati
+        <strong>19.4</strong> Il Cliente concede al Fornitore il diritto di utilizzare dati
         aggregati, statistici e anonimizzati derivanti dall'utilizzo della Piattaforma, in forma tale
         da non rendere identificabile alcun soggetto, per finalità di analisi, miglioramento del
         Servizio e benchmarking di settore.
       </p>
       <p>
         <strong>19.5</strong> Eventuali suggerimenti, feedback, idee o proposte di miglioramento
-        forniti dal Cliente potranno essere liberamente utilizzati dalla Società senza alcun obbligo
+        forniti dal Cliente potranno essere liberamente utilizzati dal Fornitore senza alcun obbligo
         di compenso o riconoscimento.
       </p>
       <p>
         <strong>19.6</strong> Il Cliente acconsente all'inserimento del proprio nome e logo aziendale
-        nell'elenco dei clienti della Società, a fini di referenza commerciale, salvo richiesta
+        nell'elenco dei clienti del Fornitore, a fini di referenza commerciale, salvo richiesta
         scritta di diversa pattuizione.
       </p>
 
@@ -1107,7 +1106,7 @@ export default function TerminiServizio() {
       <p>
         <strong>21.2</strong> Per i Contenuti del Cliente che includano dati personali di interessati
         diversi dal Cliente stesso (in particolare: dipendenti, clienti finali, fornitori,
-        professionisti del Cliente), il Cliente agisce come Titolare del trattamento e la Società
+        professionisti del Cliente), il Cliente agisce come Titolare del trattamento e il Fornitore
         come Responsabile del trattamento ai sensi dell'art. 28 GDPR. Le condizioni di tale
         trattamento sono disciplinate dal Data Processing Agreement (DPA), accessibile all'indirizzo{" "}
         <a href="/dpa/">/dpa/</a>, che costituisce parte integrante delle presenti Condizioni e si
@@ -1124,10 +1123,10 @@ export default function TerminiServizio() {
       <h2>22. Cessione del contratto</h2>
       <p>
         <strong>22.1</strong> Il Cliente non può cedere il contratto, in tutto o in parte, a terzi
-        senza il previo consenso scritto della Società.
+        senza il previo consenso scritto del Fornitore.
       </p>
       <p>
-        <strong>22.2</strong> La Società è autorizzata a cedere il contratto, in tutto o in parte, a
+        <strong>22.2</strong> Il Fornitore è autorizzato a cedere il contratto, in tutto o in parte, a
         soggetti del proprio gruppo societario o nell'ambito di operazioni straordinarie (fusione,
         acquisizione, scissione, cessione di ramo d'azienda), dandone comunicazione al Cliente.
       </p>
@@ -1137,13 +1136,13 @@ export default function TerminiServizio() {
         <strong>23.1</strong> Tutte le comunicazioni inerenti al contratto avverranno per iscritto
         all'indirizzo email indicato dal Cliente in fase di registrazione (e mantenuto aggiornato) e
         all'indirizzo email{" "}
-        <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a> della Società.
+        <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a> del Fornitore.
       </p>
       <p>
         <strong>23.2</strong> Le comunicazioni a valore legale (disdetta, recesso, contestazioni,
-        diffide) devono essere inviate a mezzo PEC all'indirizzo della Società indicato all'art. 1.1
-        (domusgroupsrl@legalmail.it) e all'indirizzo PEC del Cliente comunicato in fase di
-        registrazione.
+        diffide) devono essere inviate al Fornitore per raccomandata A/R all&apos;indirizzo indicato
+        all&apos;art. 1.1, o a mezzo PEC se il Fornitore ne avrà comunicato una; e al Cliente
+        all&apos;indirizzo PEC comunicato in fase di registrazione.
       </p>
 
       <h2>23-bis. Divieto di sviamento e non sollecitazione</h2>
@@ -1151,8 +1150,8 @@ export default function TerminiServizio() {
         <strong>23-bis.1</strong> Per tutta la durata del contratto e per i <strong>12 (dodici)
         mesi</strong> successivi alla sua cessazione, il Cliente si impegna a non sollecitare,
         assumere o instaurare rapporti di collaborazione, direttamente o tramite soggetti interposti,
-        con dipendenti o collaboratori chiave della Società con cui sia entrato in contatto in ragione
-        del rapporto contrattuale, salvo previo consenso scritto della Società.
+        con dipendenti o collaboratori chiave del Fornitore con cui sia entrato in contatto in ragione
+        del rapporto contrattuale, salvo previo consenso scritto del Fornitore.
       </p>
       <p>
         <strong>23-bis.2</strong> Il Cliente si impegna inoltre a non utilizzare il Servizio, né le
@@ -1255,22 +1254,19 @@ export default function TerminiServizio() {
         distinta da quella di accettazione generale delle Condizioni.
       </p>
 
-      <h2>Contatti e anagrafica della Società</h2>
+      <h2>Contatti e anagrafica del Fornitore</h2>
       <p>
-        <strong>Domus Group S.r.l.</strong>
+        <strong>Andriciuc Florin Ovidiu</strong>
         <br />
-        Via Aurelio Saffi 29, 20123 Milano (MI)
+        Via 1° Maggio 7F, 20097 San Donato Milanese (MI)
         <br />
-        P.IVA e C.F. 13132010961 — REA n. [DA COMPLETARE: numero REA] — Capitale sociale €
-        20.000,00 i.v.
-        <br />
-        PEC: domusgroupsrl@legalmail.it — SDI: USAL8PV
+        P.IVA 02010390439 — C.F. NDRFRN97D10Z129M
         <br />
         Email generali: <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a>
         <br />
         Privacy: <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>
       </p>
-      <p>© 2026 Domus Group S.r.l. — Tutti i diritti riservati.</p>
+      <p>© 2026 Andriciuc Florin Ovidiu — Tutti i diritti riservati.</p>
     </LegalLayout>
   );
 }

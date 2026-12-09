@@ -1,7 +1,6 @@
 # Edilizia in Cloud
 
-Gestionale cloud per imprese edili italiane. Parte di AEDIX, l'holding di
-verticali SaaS per le PMI italiane.
+Gestionale cloud per imprese edili italiane.
 
 **Stack:** React 18 · TypeScript · Vite · Supabase · Tailwind · shadcn/ui · Capacitor (iOS/Android)
 
@@ -19,9 +18,6 @@ verticali SaaS per le PMI italiane.
 | `docs/integrazioni-esterne.md` | i ventidue servizi esterni e quanto pesano |
 | `docs/provenienza-del-codice.md` | storia, autori, strumenti usati e dismessi |
 | `.mailmap` | le quattordici identità Git dell'autore ricondotte a una, senza riscrivere la storia |
-| `docs/distacco-overthemol.md` | l'indirizzo della vecchia società: dov'è attaccato, cosa si rompe, in che ordine staccarlo |
-| `docs/perizia/dichiarazione-domus-group.md` | la dichiarazione della società che non ha diritti sul software, in bozza |
-| `docs/riferimenti-domus-group.md` | Domus Group S.r.l. nei documenti pubblici: dove compare, cosa dichiara, cosa comporta per il deposito |
 | `docs/runner-self-hosted.md` | il runner CI proprio: cosa pretende, cosa non ci gira, in che ordine si accende |
 | `docs/perizia-documenti-richiesti.md` | i documenti per la perizia di conferimento, punto per punto, con gli allegati misurati in `docs/perizia/` |
 | `CLAUDE.md` | note operative: le trappole già pagate una volta |
@@ -81,4 +77,5 @@ npx cap open ios       # o android
 
 ## Licenza
 
-Proprietaria — AEDIX SRL. Tutti i diritti riservati.
+© 2026 Andriciuc Florin Ovidiu. Software proprietario, tutti i diritti
+riservati. Il testo della licenza è in [`LICENSE`](LICENSE).

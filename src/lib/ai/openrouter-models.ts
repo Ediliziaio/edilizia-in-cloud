@@ -156,7 +156,7 @@ function sortModels(models: AIModelMeta[]): AIModelMeta[] {
  * Storia bug:
  *   - Pre 8/5: DB primario → solo 5-6 modelli WHITELIST hardcoded visibili
  *   - 8/5:     API OpenRouter primario → ma fetch browser fallisce silenzioso
- *              per CORS preflight bloccato (Lovable preview / ad-blocker) →
+ *              per CORS preflight bloccato (ambiente di anteprima / ad-blocker) →
  *              cade nel DB fallback povero → UI mostra di nuovo solo 6 modelli
  *   - 9/5:     edge proxy primario → niente CORS, cache CDN 30min, ~300 modelli
  */

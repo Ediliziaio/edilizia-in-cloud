@@ -1,7 +1,6 @@
 /**
  * @file useSendSms.ts
  * @description Hook per l'invio di un singolo SMS transazionale via Telnyx.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

@@ -411,7 +411,7 @@ function PieDiPagina({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati }
           {modello.testoPiePagina ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 7.5, color: tema.grigioChiaro, marginTop: 1.5 }}>{modello.testoPiePagina}</Text> : null}
           {modello.mostraPieVersione ? (
             <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 7.5, color: tema.grigioChiaro, marginTop: 1.5 }}>
-              {dati.bozzaLocale ? `Bozza locale · ${oggi()} · generata con EdiliziaInCloud · nessuna emissione` : `Documento ${codice ?? ""} · ${oggi()} · emesso tramite EdiliziaInCloud · Domus Group S.r.l.`}
+              {dati.bozzaLocale ? `Bozza locale · ${oggi()} · generata con EdiliziaInCloud · nessuna emissione` : `Documento ${codice ?? ""} · ${oggi()} · emesso tramite EdiliziaInCloud · Andriciuc Florin Ovidiu`}
             </Text>
           ) : null}
         </View>

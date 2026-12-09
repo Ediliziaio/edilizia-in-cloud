@@ -2,6 +2,8 @@
   "name": "edilizia-in-cloud",
   "private": true,
   "version": "2026.1.0",
+  "author": "Andriciuc Florin Ovidiu",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "centralino:assistenza-local": "node --env-file-if-exists=.env.fish.local dev/fish-assistance/server.mjs",

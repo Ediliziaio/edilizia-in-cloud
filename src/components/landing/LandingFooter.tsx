@@ -132,18 +132,16 @@ export default function LandingFooter() {
             <ul className="space-y-2 text-sm text-[#111111]/60">
               <li><a href="tel:+393501780908" className="hover:text-eic-orange transition-colors">+39 350 178 0908</a></li>
               <li><a href="mailto:info@ediliziaincloud.com" className="hover:text-eic-orange transition-colors break-all">info@ediliziaincloud.com</a></li>
-              <li className="break-all text-xs">PEC: domusgroupsrl@legalmail.it</li>
-            </ul>
+                          </ul>
           </div>
 
           <div>
-            <p className="text-[#111111] font-semibold mb-4 text-sm uppercase tracking-wider">Dati societari</p>
+            <p className="text-[#111111] font-semibold mb-4 text-sm uppercase tracking-wider">Dati del titolare</p>
             <ul className="space-y-2 text-sm text-[#111111]/60">
-              <li className="font-medium text-[#111111]/80">Domus Group S.r.l.</li>
-              <li>Via Aurelio Saffi 29 — 20123 Milano</li>
-              <li>P.IVA: 13132010961</li>
-              <li>Capitale sociale: 20.000,00€</li>
-              <li>SDI: USAL8PV</li>
+              <li className="font-medium text-[#111111]/80">Andriciuc Florin Ovidiu</li>
+              <li>Via 1° Maggio 7F — 20097 San Donato Milanese (MI)</li>
+              <li>P.IVA: 02010390439</li>
+              <li>C.F.: NDRFRN97D10Z129M</li>
             </ul>
           </div>
         </div>
@@ -151,7 +149,7 @@ export default function LandingFooter() {
         {/* Bottom bar */}
         <div className="border-t border-gray-200 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-[#111111]/65 text-sm">
-            © 2026 Domus Group S.r.l. — Tutti i diritti riservati.
+            © 2026 Andriciuc Florin Ovidiu — Tutti i diritti riservati.
           </p>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#111111]/65 justify-center md:justify-end">
             <Link to="/privacy-policy/" className="hover:text-eic-orange transition-colors">Privacy Policy</Link>

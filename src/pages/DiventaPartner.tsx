@@ -1066,7 +1066,7 @@ export default function DiventaPartner() {
               <div>
                 <p className="font-bold mb-1">Con P.IVA</p>
                 <p className="text-white/70 leading-relaxed">
-                  Fattura elettronica verso Domus Group + bonifico a 30 giorni. IVA
+                  Fattura elettronica al titolare + bonifico a 30 giorni. IVA
                   standard 22%.
                 </p>
               </div>
@@ -1449,8 +1449,8 @@ export default function DiventaPartner() {
             </button>
 
             <p className="text-center text-xs text-gray-500">
-              Risposta entro 48 ore · Niente fee di ingresso · Domus Group S.r.l. P.IVA
-              IT13132010961
+              Risposta entro 48 ore · Niente fee di ingresso · Andriciuc Florin Ovidiu · P.IVA
+              IT02010390439
             </p>
           </form>
         </div>
