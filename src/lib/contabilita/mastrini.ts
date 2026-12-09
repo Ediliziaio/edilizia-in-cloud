@@ -61,11 +61,17 @@ export function mastrino(scritture: readonly Scrittura[], contoId: string, sogge
  * singoli, senza il «Pagamento …»/«Incasso …» che la prima nota mette davanti al nome.
  */
 export function chiaveSoggetto(descrizione: string | null | undefined): string {
-  const pulita = (descrizione ?? "")
-    .replace(/^\s*(pagamento|incasso|bonifico|saldo|acconto)\s+(a\s+|da\s+|fattura\s+)?/i, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toUpperCase();
+  let t = (descrizione ?? "").replace(/\s+/g, " ").trim();
+  // Le diciture della banca e della prima nota che precedono il nome: «BONIFICO A DEBITO a favore di»,
+  // «PAGAMENTO EFFETTO SU FT 450000817», «Incasso da»… Si tolgono finché ce ne sono.
+  const PREFISSI = /^\s*(pagamento effetto( su (ft|fattura)\.?\s*(n\.?\s*)?\d+\S*)?|bonifico( a)?( (credito|debito))?( a favore di| da| a)?|pagamento|incasso|saldo|acconto|credito|debito( a favore di)?|a favore di|da|a|fattura)\b[\s.:,-]*/i;
+  for (let i = 0; i < 6 && PREFISSI.test(t); i++) t = t.replace(PREFISSI, "");
+  // Il riferimento al documento in coda («… ft. n. 13 del …», «sal 1», «acc.») non fa parte del nome.
+  t = t.replace(/\s+(ft|fatt|fattura|sal|acc|acconto|saldo|rif)\b.*$/i, "");
+  // «S.R.L.», «s r l», «srl» sono la stessa ditta.
+  const FORME: [RegExp, string][] = [[/\bs\.?\s?r\.?\s?l\.?(?=\s|$)/gi, "SRL"], [/\bs\.?\s?p\.?\s?a\.?(?=\s|$)/gi, "SPA"], [/\bs\.?\s?n\.?\s?c\.?(?=\s|$)/gi, "SNC"], [/\bs\.?\s?a\.?\s?s\.?(?=\s|$)/gi, "SAS"]];
+  for (const [re, forma] of FORME) t = t.replace(re, forma);
+  const pulita = t.replace(/[.,;:]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
   return pulita || "SENZA NOME";
 }
 
