@@ -1,7 +1,7 @@
 /**
- * Il link di firma del SAL arriva al committente (08/12/2026): destinatario e testo proposti dalla
- * commessa, l'email parte solo con «Invia email» e finisce nel diario (send-order-message),
- * WhatsApp si apre col testo pronto. Senza link nel testo, o senza indirizzo, non parte niente.
+ * Il link di firma del SAL arriva al committente: la finestra propone telefono e testo, l'email si
+ * scrive nel compositore dell'app (oggetto e corpo HTML già pronti, modificabili) e non parte mai da
+ * sola; WhatsApp si apre col testo pronto.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -29,10 +29,22 @@ const finto = vi.hoisted(() => {
     c.maybeSingle = async () => ({ data: righe[tabella] ?? null, error: null as null });
     return c;
   };
-  const invoke = vi.fn(async () => ({ data: { ok: true }, error: null as null }));
-  return { da, invoke };
+  const invoke = vi.fn(async (nome: string) => ({ data: nome === "fea-richiedi-firma" ? { firmatari: [{ link: "https://app.esempio.it/firma-fea/abc" }] } : { ok: true }, error: null as null }));
+  const contesto: { current: Record<string, unknown> | null } = { current: null };
+  return { da, invoke, contesto };
 });
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => finto.da(t), functions: { invoke: finto.invoke } } }));
+vi.mock("@/pages/azienda/email/components/EmailComposeDialog", () => ({
+  EmailComposeDialog: ({ context, onSent }: { context: { initialTo?: string[]; initialSubject?: string; initialBodyHtml?: string; mode: string }; onSent?: () => void }) => {
+    finto.contesto.current = context;
+    return (
+      <div data-testid="compositore">
+        A: {(context.initialTo ?? []).join(", ")} Oggetto: {context.initialSubject}
+        <button type="button" onClick={onSent}>invia-finto</button>
+      </div>
+    );
+  },
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 afterEach(() => {
@@ -40,13 +52,13 @@ afterEach(() => {
   finto.invoke.mockClear();
 });
 
-const LINK = "https://app.esempio.it/firma-sal/abc";
+const LINK = "https://app.esempio.it/firma-fea/abc";
 
 function apri() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <InviaLinkFirmaSal link={{ url: LINK, numeroSal: 3 }} onClose={() => {}} orderId="ord-1" companyId="az-1" />
+      <InviaLinkFirmaSal richiesta={{ salId: "sal-1", numeroSal: 3, riepilogo: { lavoriDelSal: 288840, netto: 230627.8 } }} onClose={() => {}} orderId="ord-1" companyId="az-1" />
     </QueryClientProvider>,
   );
 }
@@ -62,7 +74,7 @@ describe("testo e contatti proposti", () => {
 
   it("il testo contiene numero del SAL, commessa e link", () => {
     const { oggetto, testo } = testoInvitoFirma({ nome: "Rossi", commessa: "C-12 — Facciata", azienda: "Impresa" }, 3, LINK);
-    expect(oggetto).toBe("SAL n. 3 da approvare — C-12 — Facciata");
+    expect(oggetto).toBe("SAL n. 3 da firmare — C-12 — Facciata");
     expect(testo).toContain("Gentile Rossi,");
     expect(testo).toContain(LINK);
     expect(testo.trim().endsWith("Impresa")).toBe(true);
@@ -74,45 +86,72 @@ describe("testo e contatti proposti", () => {
   });
 });
 
+/** Apre la finestra e crea il link di firma (nome ed email arrivano dalla scheda del cliente). */
+async function apriECrea() {
+  apri();
+  const crea = await screen.findByRole("button", { name: /Crea il link di firma/ });
+  await waitFor(() => expect(crea).toBeEnabled());
+  fireEvent.click(crea);
+  await screen.findByLabelText("Link per firmare il SAL");
+}
+
 describe("il dialogo del link", () => {
-  it("propone email, telefono e testo; «Invia email» manda al diario della commessa", async () => {
+  it("prima chiede chi firma, poi congela il verbale e crea la richiesta senza mandare l'email", async () => {
     apri();
-    const email = (await screen.findByLabelText("Email del committente")) as HTMLInputElement;
-    expect(email.value).toBe("ufficio@rossi.it");
-    expect((screen.getByLabelText("Cellulare per WhatsApp") as HTMLInputElement).value).toBe("333 1234567");
-    const testo = screen.getByLabelText("Testo") as HTMLTextAreaElement;
-    expect(testo.value).toContain(LINK);
-    expect(testo.value).toContain("Impresa Prova srl");
+    const email = (await screen.findByLabelText("Email di chi firma")) as HTMLInputElement;
+    await waitFor(() => expect(email.value).toBe("ufficio@rossi.it"));
+    expect((screen.getByLabelText("Nome di chi firma") as HTMLInputElement).value).toBe("Rossi Costruzioni");
+    expect(screen.queryByLabelText("Link per firmare il SAL")).toBeNull();
+    await apriECrea();
+    expect(finto.invoke).toHaveBeenNthCalledWith(1, "generate-sal-pdf", { body: { sal_id: "sal-1", company_id: "az-1", congela_fea: true } });
+    expect(finto.invoke).toHaveBeenNthCalledWith(2, "fea-richiedi-firma", expect.objectContaining({
+      body: expect.objectContaining({ tipo_documento: "sal", documento_id: "sal-1", signer_email: "ufficio@rossi.it", senza_email: true }),
+    }));
+  });
+
+  it("un'email non valida tiene spento il pulsante", async () => {
+    apri();
+    fireEvent.change(await screen.findByLabelText("Email di chi firma"), { target: { value: "non-valida" } });
+    expect(screen.getByRole("button", { name: /Crea il link di firma/ })).toBeDisabled();
+  });
+
+  it("propone il telefono e apre il compositore con oggetto e corpo pronti; niente parte da solo", async () => {
+    await apriECrea();
+    expect(((await screen.findByLabelText("Cellulare per WhatsApp")) as HTMLInputElement).value).toBe("333 1234567");
+    expect((screen.getByLabelText("Link per firmare il SAL") as HTMLInputElement).value).toBe(LINK);
 
     const wa = screen.getByRole("link", { name: /Apri WhatsApp/ }) as HTMLAnchorElement;
     expect(wa.href).toMatch(/^https:\/\/wa\.me\/393331234567\?text=/);
     expect(decodeURIComponent(wa.href.split("text=")[1])).toContain(LINK);
 
-    expect(finto.invoke).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /Invia email/ }));
-    await waitFor(() => expect(finto.invoke).toHaveBeenCalledTimes(1));
-    expect(finto.invoke).toHaveBeenCalledWith("send-order-message", {
-      body: expect.objectContaining({
-        order_id: "ord-1",
-        channel: "email",
-        to_email: "ufficio@rossi.it",
-        subject: "SAL n. 3 da approvare — C-12 — Rifacimento facciata",
-        body: expect.stringContaining(LINK),
-      }),
-    });
-    expect(await screen.findByRole("status")).toHaveTextContent("Email inviata a ufficio@rossi.it");
+    expect(screen.queryByTestId("compositore")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Scrivi l'email/ }));
+    const compositore = await screen.findByTestId("compositore");
+    expect(compositore).toHaveTextContent("A: ufficio@rossi.it");
+    expect(compositore).toHaveTextContent("Oggetto: SAL n. 3 da firmare — C-12 — Rifacimento facciata | Impresa Prova srl");
+    const corpo = finto.contesto.current?.initialBodyHtml ?? "";
+    expect(corpo).toContain(`href="${LINK}"`);
+    expect(corpo).toContain("Leggi e firma il SAL n. 3");
+    expect(corpo).toContain("Netto da liquidare");
+    expect(finto.contesto.current?.mode).toBe("new");
+    // Dopo la creazione del link, nessun'altra chiamata: l'email parte solo dal compositore.
+    expect(finto.invoke).toHaveBeenCalledTimes(2);
   });
 
-  it("senza link nel testo, o con un indirizzo sbagliato, l'email non parte", async () => {
-    apri();
-    const email = await screen.findByLabelText("Email del committente");
-    fireEvent.change(screen.getByLabelText("Testo"), { target: { value: "Firmi per favore" } });
-    expect(screen.getByText(/Nel testo manca il link/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Invia email/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Apri WhatsApp/ })).toBeDisabled();
+  it("a email inviata dal compositore lo dice e torna alla finestra del link", async () => {
+    await apriECrea();
+    fireEvent.click(await screen.findByRole("button", { name: /Scrivi l'email/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "invia-finto" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Email inviata");
+    expect(screen.queryByTestId("compositore")).toBeNull();
+    expect(screen.getByRole("button", { name: /Scrivi un'altra email/ })).toBeInTheDocument();
+  });
 
-    fireEvent.change(screen.getByLabelText("Testo"), { target: { value: `Firmi qui ${LINK}` } });
-    fireEvent.change(email, { target: { value: "ufficio@" } });
-    expect(screen.getByRole("button", { name: /Invia email/ })).toBeDisabled();
+  it("senza telefono WhatsApp è spento, l'email resta possibile", async () => {
+    await apriECrea();
+    const tel = (await screen.findByLabelText("Cellulare per WhatsApp")) as HTMLInputElement;
+    fireEvent.change(tel, { target: { value: "" } });
+    expect(screen.getByRole("button", { name: /Apri WhatsApp/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Scrivi l'email/ })).toBeEnabled();
   });
 });

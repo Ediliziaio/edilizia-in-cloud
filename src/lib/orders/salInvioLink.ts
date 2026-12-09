@@ -70,12 +70,12 @@ export async function leggiContattoSal(companyId: string, orderId: string): Prom
 export function testoInvitoFirma(c: Pick<ContattoSal, "nome" | "commessa" | "azienda">, numeroSal: number, link: string) {
   const lavori = c.commessa ? ` relativo a ${c.commessa}` : "";
   return {
-    oggetto: `SAL n. ${numeroSal} da approvare${c.commessa ? ` — ${c.commessa}` : ""}`,
+    oggetto: `SAL n. ${numeroSal} da firmare${c.commessa ? ` — ${c.commessa}` : ""}`,
     testo: [
       c.nome ? `Gentile ${c.nome},` : "Buongiorno,",
       "",
       `le inviamo lo stato di avanzamento lavori n. ${numeroSal}${lavori}.`,
-      "Può leggerlo e approvarlo da questo link:",
+      "Può leggerlo e firmarlo da questo link (riceverà un codice di verifica via email):",
       link,
       "",
       "Per qualsiasi chiarimento siamo a disposizione.",

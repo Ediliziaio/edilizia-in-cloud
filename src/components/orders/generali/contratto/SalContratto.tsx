@@ -10,9 +10,6 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DialogContentGenerale as DialogContent } from "@/components/orders/generali/design/DialogGenerale";
-import { Input } from "@/components/ui/input";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { BottoneFattura } from "@/components/orders/generali/fatture/BottoneFattura";
 import { useAuth } from "@/contexts/AuthContext";
@@ -22,6 +19,7 @@ import { STATI_SAL, messaggioContratto, salEmesso, totaliSal, type DatiContratto
 import { cn } from "@/lib/utils";
 import { NuovoSalDialog } from "./NuovoSalDialog";
 import { BottoneLettera, LetteraSalContratto } from "./LetteraTrasmissione";
+import { InviaLinkFirmaSal } from "@/components/orders/InviaLinkFirmaSal";
 import type { CommessaLettera } from "@/lib/orders/generali/letteraTrasmissione";
 import { ProssimoPasso } from "./campi";
 import { dataIt, euro, numeroIt, percentoIt } from "./formato";
@@ -115,22 +113,22 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
     { chiave: "importo", titolo: t("Importo"), destra: true, classe: "px-4", valore: (v) => v.importo },
   ]);
   const [documento, setDocumento] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [inFirma, setInFirma] = useState(false);
+  const periodoLink = s.dal && s.al ? `dal ${dataIt(s.dal)} al ${dataIt(s.al)}` : null;
   // Ognuno il suo (08/12/2026): prima un «in corso» unico spegneva tutti e due i pulsanti mentre la
   // funzione preparava il documento, e sembrava che il secondo non funzionasse.
-  const [inCorso, setInCorso] = useState<{ documento: boolean; link: boolean }>({ documento: false, link: false });
+  const [inCorso, setInCorso] = useState(false);
 
-  const chiediDocumento = async (firma: boolean) => {
-    const chiave = firma ? "link" : "documento";
-    if (!effectiveCompany?.id || inCorso[chiave]) return;
-    setInCorso((x) => ({ ...x, [chiave]: true }));
+  const chiediDocumento = async () => {
+    if (!effectiveCompany?.id || inCorso) return;
+    setInCorso(true);
     try {
-      const r = await documentoSal(s.id, effectiveCompany.id, firma);
-      if (firma) setLink(r.link); else setDocumento(r.html);
+      const r = await documentoSal(s.id, effectiveCompany.id, false);
+      setDocumento(r.html);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("Il documento del SAL non è disponibile."));
     } finally {
-      setInCorso((x) => ({ ...x, [chiave]: false }));
+      setInCorso(false);
     }
   };
 
@@ -203,13 +201,13 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
             </Button>
           </>
         )}
-        <Button size="sm" variant="outline" onClick={() => void chiediDocumento(false)} disabled={inCorso.documento} aria-busy={inCorso.documento}>
-          {inCorso.documento ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />} {t("Documento")}
+        <Button size="sm" variant="outline" onClick={() => void chiediDocumento()} disabled={inCorso} aria-busy={inCorso}>
+          {inCorso ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />} {t("Documento")}
         </Button>
         {s.diContratto && <BottoneLettera generaleId={generaleId} sal={s} dati={dati} commessa={commessa} puoModificare={puoModificare} />}
         {puoModificare && ["emesso", "approvato"].includes(s.stato) && (
-          <Button size="sm" variant="outline" onClick={() => void chiediDocumento(true)} disabled={inCorso.link} aria-busy={inCorso.link}>
-            {inCorso.link ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1.5 h-3.5 w-3.5" />} {t("Link per il committente")}
+          <Button size="sm" variant="outline" onClick={() => setInFirma(true)}>
+            <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("Manda in firma")}
           </Button>
         )}
         {s.diContratto && salEmesso(s) && <BottoneFattura generaleId={generaleId} origine="sal" id={s.id} crea={puoModificare} />}
@@ -285,19 +283,14 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
           onOpenChange={(o) => { if (!o) setDocumento(null); }}
         />
       )}
-      <Dialog open={!!link} onOpenChange={(o) => { if (!o) setLink(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("Link per il committente")}</DialogTitle>
-            <DialogDescription>{t("Con questo link il committente legge e approva il SAL n. {numero}. Vale 7 giorni; non è stata mandata nessuna email.", { numero: s.numero })}</DialogDescription>
-          </DialogHeader>
-          <Input readOnly aria-label={t("Link per approvare il SAL")} value={link ?? ""} onFocus={(e) => e.currentTarget.select()} />
-          <Button onClick={async () => {
-            try { await navigator.clipboard.writeText(link!); toast.success(t("Link copiato")); }
-            catch { toast.error(t("Copia non riuscita: seleziona e copia il link dal campo.")); }
-          }}>{t("Copia il link")}</Button>
-        </DialogContent>
-      </Dialog>
+      <InviaLinkFirmaSal
+        richiesta={inFirma ? { salId: s.id, numeroSal: s.numero, riepilogo: {
+          periodo: periodoLink, aTuttoIlSal: s.cumulativo, lavoriDelSal: s.lordo, ritenuta: s.ritenuta, ritenutaPct: s.ritenutaPct, anticipazione: s.recupero, netto: s.netto,
+        } } : null}
+        onClose={() => setInFirma(false)}
+        orderId={generaleId}
+        companyId={effectiveCompany?.id ?? ""}
+      />
     </li>
   );
 }

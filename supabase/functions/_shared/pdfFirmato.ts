@@ -272,7 +272,7 @@ async function scaricaOriginale(sb: any, r: { tipo_documento: string | null; quo
 }
 
 // deno-lint-ignore no-explicit-any
-export async function titoloDelDocumento(sb: any, r: { tipo_documento: string | null; quote_id: string | null; fv_progetto_id: string | null; sessione_id: string | null; contratto_subappalto_id?: string | null; order_id?: string | null; odv_id?: string | null; categoria?: string | null }): Promise<string> {
+export async function titoloDelDocumento(sb: any, r: { tipo_documento: string | null; quote_id: string | null; fv_progetto_id: string | null; sessione_id: string | null; appalto_sal_id?: string | null; sal_id?: string | null; contratto_subappalto_id?: string | null; order_id?: string | null; odv_id?: string | null; categoria?: string | null }): Promise<string> {
   if (r.tipo_documento === "quote" && r.quote_id) {
     const { data } = await sb.from("quotes").select("quote_number").eq("id", r.quote_id).maybeSingle();
     return data?.quote_number ? `Preventivo ${data.quote_number}` : "Preventivo";
@@ -284,6 +284,10 @@ export async function titoloDelDocumento(sb: any, r: { tipo_documento: string | 
   if (r.tipo_documento === "rendiconto" && (r as { appalto_sal_id?: string | null }).appalto_sal_id) {
     const { data } = await sb.from("appalto_sal").select("numero").eq("id", (r as { appalto_sal_id?: string | null }).appalto_sal_id).maybeSingle();
     return data?.numero ? `Rendiconto n. ${data.numero}` : "Rendiconto";
+  }
+  if (r.tipo_documento === "sal" && (r as { sal_id?: string | null }).sal_id) {
+    const { data } = await sb.from("sal_records").select("numero_sal").eq("id", (r as { sal_id?: string | null }).sal_id).maybeSingle();
+    return data?.numero_sal ? `Verbale SAL n. ${data.numero_sal}` : "Verbale SAL";
   }
   if (r.tipo_documento === "fv" && r.fv_progetto_id) {
     const { data } = await sb.from("fv_progetti").select("numero").eq("id", r.fv_progetto_id).maybeSingle();
@@ -312,7 +316,7 @@ const eUnPdf = (b: Uint8Array) => b.length > 5 && b[0] === 0x25 && b[1] === 0x50
  * quando la richiesta è `signed`. Se il file c'è già, lo restituisce.
  */
 // deno-lint-ignore no-explicit-any
-const COLONNE_RICHIESTA = "id, company_id, status, tipo_documento, appalto_sal_id, tipo_firmatario, signer_name, signer_email, signed_at, firma_ip, firma_user_agent, documento_hash, quote_id, fv_progetto_id, sessione_id, contratto_subappalto_id, odv_id, order_id, categoria, documento_path, livello_firma, firmatario_id, b2c_recesso, clausole_approvate, signer_phone, otp_canale, signed_pdf_path, signed_pdf_hash, codice_verifica, gruppo_firma_id, ordine_firmatario, firmatari_richiesti";
+const COLONNE_RICHIESTA = "id, company_id, status, tipo_documento, appalto_sal_id, sal_id, tipo_firmatario, signer_name, signer_email, signed_at, firma_ip, firma_user_agent, documento_hash, quote_id, fv_progetto_id, sessione_id, contratto_subappalto_id, odv_id, order_id, categoria, documento_path, livello_firma, firmatario_id, b2c_recesso, clausole_approvate, signer_phone, otp_canale, signed_pdf_path, signed_pdf_hash, codice_verifica, gruppo_firma_id, ordine_firmatario, firmatari_richiesti";
 
 /** I dati del certificato di UNA firma (firmatario, codice, clausole, identificazione). */
 // deno-lint-ignore no-explicit-any

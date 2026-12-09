@@ -134,6 +134,21 @@ const STATO_LABELS: Record<string, string> = {
   firmato: "FIRMATO DAL CLIENTE",
 };
 
+/** Cosa dice il verbale di sé accanto allo stato: un verbale emesso aspetta ancora l'approvazione del committente. */
+const STATO_NOTE: Record<string, string> = {
+  emesso: "in attesa di approvazione",
+  approvato: "approvato",
+  firmato: "firmato online",
+};
+
+/** Il «21/12/2026 alle 10:32» della firma online, nel fuso italiano. */
+function dataOraFirma(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return "";
+  const parti = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
+  return parti.replace(", ", " alle ");
+}
+
 /**
  * Dati in più per il verbale, tutti facoltativi: senza, il documento resta completo.
  * - vociPrecedenti: importo cumulativo di ogni voce nell'ultimo SAL emesso, per
@@ -145,6 +160,8 @@ const STATO_LABELS: Record<string, string> = {
  * - allegati: i documenti che accompagnano il verbale, per nome.
  */
 export interface SalExtra {
+  /** La firma online del committente, se c'è: chi, e quando. */
+  firma?: { nome: string | null; il: string } | null;
   vociPrecedenti?: Record<string, number> | null;
   fasiPrecedenti?: Record<string, number> | null;
   misurePrecedenti?: Record<string, { quantita: number | null; unita: string | null; importo: number | null }>;
@@ -480,6 +497,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
     .sal-sintetico table.sal-lavorazioni tr.riga-fase td { padding-top: 3pt; padding-bottom: 3pt; }
     .sal-sintetico .riferimenti { margin-top: 8pt; }
     @media print { table.sal-lavorazioni tfoot { display: table-row-group; } }
+    .doc-etichetta.attesa { color: var(--accent); border-color: var(--accent); }
     .doc-testata .logo { flex-shrink: 0; }${piede}${veste.css}
   </style>
 </head>
@@ -492,7 +510,7 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
     <div class="titolo">
       <h1>Verbale di stato avanzamento lavori</h1>
       <div class="sotto">SAL n. ${sal.numero_sal} · ${sal.stato === "bozza" ? "Bozza del" : "Emesso il"} ${fmtDate(sal.data_emissione)}${periodo ? ` · ${periodo}` : ""}${soloPeriodo ? ` · ${formatoTitolo}` : ""}</div>
-      <div style="margin-top:4pt;"><span class="doc-etichetta${statoOk ? " ok" : ""}">${statoLabel}</span></div>
+      <div style="margin-top:4pt;"><span class="doc-etichetta${statoOk ? " ok" : sal.stato === "emesso" ? " attesa" : ""}">${statoLabel}${STATO_NOTE[sal.stato] && sal.stato !== "firmato" ? ` · ${STATO_NOTE[sal.stato]}` : ""}</span></div>
     </div>
   </div>
 
@@ -574,7 +592,11 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
     ${["Direttore dei lavori", "L'impresa", "Il committente"].map((ruolo, i) => `
     <div style="flex:1;">
       <div class="nota" style="text-transform:uppercase;letter-spacing:.4px;">${ruolo}</div>
-      ${i === 2 && signatureUrl ? `
+      ${i === 2 && extra.firma?.il ? `
+      <div style="margin-top:8px;border:.75pt solid var(--ok);border-radius:4pt;padding:6pt 8pt;color:var(--ok);">
+        <div style="font-weight:700;">&#10003; Firmato online${extra.firma.nome ? ` da ${escHtml(extra.firma.nome)}` : ""}</div>
+        <div class="nota" style="margin-top:2px;color:var(--ok);">${escHtml(dataOraFirma(extra.firma.il))}</div>
+      </div>` : i === 2 && signatureUrl ? `
       <div class="nota" style="margin-top:8px;color:var(--accent);">Approvazione online: <a href="${escHtml(signatureUrl)}" style="color:var(--accent);overflow-wrap:anywhere;">${escHtml(signatureUrl)}</a></div>
       <div class="nota" style="margin-top:3px;">Valido 7 giorni dalla generazione</div>` : `
       <div style="height:42px;border-bottom:.5pt solid var(--ink);"></div>
