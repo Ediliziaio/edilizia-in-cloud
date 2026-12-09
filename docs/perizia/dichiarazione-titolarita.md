@@ -40,9 +40,9 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    sottoscritto né di terzi;
 > 3. che il programma è stato concepito, diretto, verificato e integrato dal
 >    sottoscritto in ogni sua parte, **senza alcun apporto creativo di terzi**;
-> 4. che la cronologia Git del repository riporta **diciotto identità di
->    autore**, delle quali **quattordici appartengono al sottoscritto** e quattro
->    corrispondono a strumenti di generazione del codice (punto B). Le quattordici
+> 4. che la cronologia Git del repository riporta **diciannove identità di
+>    autore**, delle quali **quindici appartengono al sottoscritto** e quattro
+>    corrispondono a strumenti di generazione del codice (punto B). Le quindici
 >    identità sono elencate nell'allegato ⟨n⟩ e derivano dall'uso di indirizzi
 >    di posta elettronica propri (`flo.andriciuc@gmail.com`,
 >    `f.andriciuc@overthemol.com`, `info@edilizia.io`) e di indirizzi generati
@@ -55,8 +55,11 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    repository è presente il file `.mailmap`, con il quale il sottoscritto
 >    dichiara nel repository stesso la corrispondenza fra le quattordici
 >    identità e la propria: per effetto di tale file i comandi di consultazione
->    della cronologia attribuiscono al sottoscritto **9.950 revisioni sotto
->    un'unica identità**, senza che la cronologia sia stata modificata;
+>    della cronologia attribuiscono al sottoscritto **10.252 revisioni sotto
+>    un'unica identità**, senza che la cronologia sia stata modificata; alla
+>    versione depositata il comando `git shortlog -sne deposito-2026.1.0`
+>    restituisce **cinque soli autori**: il sottoscritto con 10.252 revisioni e
+>    i tre strumenti con 6.346, 252 e 98;
 > 5. che nel repository, negli indirizzi di posta elettronica, nel profilo della
 >    piattaforma GitHub e nelle firme degli articoli pubblicati sul sito del
 >    programma il sottoscritto compare come **«Florin Andriciuc»**, ossia col
@@ -67,7 +70,7 @@ Dove nascono i numeri: `docs/provenienza-del-codice.md` (identità e storia),
 >    d'opera o di appalto** conferito da terzi, e che pertanto non si applica
 >    l'articolo 12-bis della legge 22 aprile 1941 n. 633; in particolare
 >    l'indirizzo di posta elettronica `f.andriciuc@overthemol.com`, che compare
->    in 3.493 revisioni della cronologia Git, era unicamente l'indirizzo con cui
+>    in 3.566 revisioni della cronologia Git, era unicamente l'indirizzo con cui
 >    risultavano configurati il programma Git e l'account della piattaforma
 >    GitHub utilizzati dal sottoscritto, e **non indica che l'opera sia stata
 >    realizzata nell'ambito dell'attività di ⟨denominazione esatta⟩ né per conto

@@ -169,9 +169,9 @@ il modulo ha poco spazio):
 > controllo di gestione, personale e sicurezza, più assistenti basati su
 > intelligenza artificiale per preventivazione, lettura dei documenti e
 > comunicazione coi clienti. Architettura: interfaccia React/TypeScript,
-> database PostgreSQL con regole di accesso per riga, 535 funzioni di backend
-> serverless in Deno. Alla versione depositata: 27.673 file, 6.821 migrazioni
-> del database (circa 607.600 righe di SQL).
+> database PostgreSQL con regole di accesso per riga, 533 funzioni di backend
+> serverless in Deno. Alla versione depositata: 27.976 file, 6.847 migrazioni
+> del database (circa 610.700 righe di SQL).
 
 I numeri cambiano a ogni commit: **la copia da trascrivere, coi numeri riletti
 dal pacchetto, è in `mod-349-compilato.md`, § 4**, che è anche l'unico posto
