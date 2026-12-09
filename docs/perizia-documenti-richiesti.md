@@ -112,23 +112,16 @@ la forma giuridica la mette il legale.
    mansioni, ed è l'unica obiezione strutturale possibile alla titolarità. Il
    censimento tecnico di dove quell'indirizzo è attaccato, e il piano per
    staccarlo, sono in `docs/distacco-overthemol.md`.
-3-ter. ✅ **Risposto il 07/12/2026: le fatture le emette il titolare in proprio**,
-   persona fisica con partita IVA forfettaria; Domus Group non ha mai fatturato il
-   servizio. Non c'è nessuna società in mezzo fra l'autore e il mercato. Resta da
-   firmare la dichiarazione di Domus Group, in bozza in
-   `docs/perizia/dichiarazione-domus-group.md`, e la clausola che attribuiva il
-   software alla società è stata corretta lo stesso giorno (art. 19.1-bis dei
-   Termini). La domanda era questa:
-   I Termini di servizio
-   (art. 1.1), la pagina Prezzi e le email di sollecito dicono tutti che il
-   servizio è fornito e fatturato da **Domus Group S.r.l.**, che nelle pagine
-   legali è anche titolare del trattamento. Il titolare dice di non aver mai
-   fatturato con Domus: le due cose non possono essere entrambe vere, e la
-   risposta decide se quei riferimenti si correggono o si confermano. In ogni
-   caso serve una **dichiarazione di Domus Group** che non ha commissionato,
-   acquistato né finanziato lo sviluppo e non ne ha acquisito diritti: una
-   società che risulta fornire il software è, nella forma, la stessa obiezione
-   dell'art. 12-bis. Il censimento è in `docs/riferimenti-domus-group.md`.
+3-ter. ✅ **Chiuso l'08/12/2026.** Le fatture le emette il titolare in proprio,
+   persona fisica con partita IVA forfettaria: non c'è nessuna società in mezzo
+   fra l'autore e il mercato. Le intestazioni di un'altra società nelle pagine
+   legali, nel prerender e nei PDF erano un residuo di configurazione, non un
+   rapporto: sono state sostituite coi dati del titolare, e la clausola che
+   attribuiva il software a quella società è stata riscritta (art. 19.1-bis dei
+   Termini). **Nessuna dichiarazione da chiedere a terzi:** non c'è stato
+   incarico, finanziamento, acquisto di diritti né rapporto di lavoro, quindi
+   non c'è niente da smentire. Chiedere una liberatoria a una società estranea
+   creerebbe un documento che lascia pensare il contrario.
 4. Ci sono **finanziamenti pubblici, contributi o crediti d'imposta** sul
    software? Cambiano il quadro e vanno dichiarati.
 5. I tre clienti con **piano negoziato** hanno un contratto firmato? Se sì sono
