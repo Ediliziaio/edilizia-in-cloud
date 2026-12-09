@@ -1,6 +1,6 @@
 // «✅ Rapportino registrato per Via Manzoni.» scritto dal modello senza strumenti (07/12/2026).
 import { describe, expect, it } from "vitest";
-import { dichiaraFatto } from "../../../supabase/functions/whatsapp-ai-processor/esitoSenzaStrumento";
+import { dichiaraFatto, oreInventate } from "../../../supabase/functions/whatsapp-ai-processor/esitoSenzaStrumento";
 
 describe("risposta che dichiara un esito", () => {
   it("i casi veri", () => {
@@ -10,6 +10,23 @@ describe("risposta che dichiara un esito", () => {
   it("domande, negazioni e risposte normali no", () => {
     for (const t of ["Lo registro per via Manzoni?", "Non ho registrato niente: mi manca il cantiere.", "Per il gasolio del furgone, chi ha pagato?",
       "Il cantiere ORD-2026-001 è al 60%.", "Ciao Marco! Dimmi pure.", "Non l'ho ancora segnalato: dimmi il cantiere.", ""]) expect(dichiaraFatto(t)).toBe(false);
+  });
+});
+
+describe("ore e orario inventati senza aver letto niente (09/12/2026)", () => {
+  it("i casi veri, come visti dal vivo con Marco Verdi", () => {
+    for (const t of ["Hai lavorato solo al cantiere Marchetti (ORD-2026-037) con 8 ore ordinarie.",
+      "Oggi hai lavorato 8 ore ordinarie dalle 8:00 alle 17:00 con 1 ora di pausa.",
+      "Sei entrato alle 8:00 e hai fatto 6,5 ore totali.",
+      "Hai timbrato alle 7:30 stamattina."]) expect(oreInventate(t)).toBe(true);
+  });
+  it("domande, negazioni e risposte normali no", () => {
+    for (const t of ["Quante ore hai fatto ieri?", "Non risulta nessuna timbratura né rapportino per oggi.",
+      "Non hai ancora timbrato oggi.", "Il cantiere ORD-2026-001 è al 60%.", ""]) expect(oreInventate(t)).toBe(false);
+  });
+  it("il testo che scrive leggi_mia_giornata (un tool è riuscito: la guardia non si applica comunque)", () => {
+    // Pura: qui torna true perché il testo somiglia; in index.ts non scatta perché strumentoRiuscito è vero.
+    expect(oreInventate("Timbratura: dalle 08:00 alle 17:00, 8h lavorate.")).toBe(true);
   });
 });
 

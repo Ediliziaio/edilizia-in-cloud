@@ -27,6 +27,30 @@ export const ESITO_NON_ESEGUITO =
   "Non ho registrato niente. Riscrivimi cosa devo segnare (per esempio «7 ore in via Manzoni») e te lo preparo da confermare.";
 
 /**
+ * Ore e orario inventati senza aver letto niente (09/12/2026).
+ *
+ * Prova simulata: «quante ore ho lavorato oggi?» → il modello risponde «Oggi hai lavorato 8 ore
+ * ordinarie dalle 8:00 alle 17:00 con 1 ora di pausa» senza chiamare leggi_mia_giornata: il
+ * rapportino vero di quel giorno era di 4 ore e respinto dall'ufficio. Diverso da «fatto senza
+ * fare»: qui non dichiara un'azione, dichiara un dato che non ha letto.
+ * Funzione pura.
+ */
+const DICHIARA_ORE =
+  /\bhai lavorato\s+\d|\bdalle\s+\d{1,2}[:.]\d{2}\s+alle\s+\d{1,2}[:.]\d{2}\b|\b(?:sei entrato|sei uscito|hai timbrato)\b[^.!?\n]{0,20}\d{1,2}[:.]\d{2}|\b\d+(?:[.,]\d+)?\s*ore?\s+(?:ordinari[ae]|di straordinario|lavorate|totali)\b/iu;
+const NEGATO_ORE = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,60}\b(?:timbrat|lavorat|rapportino)/iu;
+
+export function oreInventate(testo: string | null | undefined): boolean {
+  const t = String(testo ?? "");
+  if (!t.trim() || NEGATO_ORE.test(t)) return false;
+  const primaFrase = t.trim().split(/(?<=[.!?\n])\s/)[0] ?? "";
+  if (/\?\s*$/.test(primaFrase)) return false;
+  return DICHIARA_ORE.test(t);
+}
+
+export const ORE_NON_LETTE =
+  "Non ho ancora letto la tua giornata di oggi: non so dirti ore o orario a memoria. Chiedimelo di nuovo e provo a controllarla.";
+
+/**
  * Il riepilogo da confermare scritto a mano dal modello (07/12/2026, correzione «3 secchi, non
  * setti»): a video sembrava aggiornato, ma la conferma congelata nel sistema restava la vecchia o
  * non c'era più. Un riepilogo con «Rispondi SÌ» esiste solo se l'ha costruito chiedi_conferma.

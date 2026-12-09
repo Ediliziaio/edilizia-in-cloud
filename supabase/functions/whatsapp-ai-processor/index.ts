@@ -62,7 +62,7 @@ import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { sceltaDocumento } from "./sceltaDocumento.ts";
-import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, senzaPercorsiMenu, senzaPermessiInventati } from "./esitoSenzaStrumento.ts";
+import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, oreInventate, ORE_NON_LETTE, senzaPercorsiMenu, senzaPermessiInventati } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -1641,12 +1641,13 @@ Deno.serve(async (req) => {
         // si riprova obbligando uno strumento; se non basta, lo si dice.
         const confermaFinta = confermaScrittaAMano(assistantMsg.content);
         if (confermaFinta) confermaFintaVista = true;
-        if ((!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) || confermaFinta) {
+        const oreFinte = !strumentoRiuscito && oreInventate(assistantMsg.content);
+        if ((!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) || confermaFinta || oreFinte) {
           if (!esitoFalsoRiprovato && iter + 1 < giriMassimi) {
             esitoFalsoRiprovato = true;
             continue;
           }
-          finalText = confermaFinta ? CONFERMA_NON_PREPARATA : ESITO_NON_ESEGUITO;
+          finalText = confermaFinta ? CONFERMA_NON_PREPARATA : oreFinte ? ORE_NON_LETTE : ESITO_NON_ESEGUITO;
           answerFinishReason = choice.finish_reason;
           break;
         }

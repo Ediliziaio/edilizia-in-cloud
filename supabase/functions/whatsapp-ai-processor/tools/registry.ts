@@ -36,6 +36,7 @@ import { caricaScontrino, caricaScontrinoDef } from "./operaio/carica_scontrino.
 import { segnalaMezzo, segnalaMezzoDef } from "./operaio/segnala_mezzo.ts";
 import { aggiungimiAlCantiere, aggiungimiAlCantiereDef } from "./operaio/aggiungimi_al_cantiere.ts";
 import { segnaFase, segnaFaseDef } from "./operaio/segna_fase.ts";
+import { leggiMiaGiornata, leggiMiaGiornataDef } from "./operaio/leggi_mia_giornata.ts";
 
 // Titolare
 import { statoCantiere, statoCantiereDef } from "./titolare/stato_cantiere.ts";
@@ -106,6 +107,7 @@ export const TOOLS_REGISTRY: ToolDef[] = [
   { ...segnalaMezzoDef, handler: segnalaMezzo as ToolDef["handler"] },
   { ...aggiungimiAlCantiereDef, handler: aggiungimiAlCantiere as ToolDef["handler"] },
   { ...segnaFaseDef, handler: segnaFase as ToolDef["handler"] },
+  { ...leggiMiaGiornataDef, handler: leggiMiaGiornata as ToolDef["handler"] },
 
   // Titolare (7)
   { ...statoCantiereDef, handler: statoCantiere as ToolDef["handler"] },
