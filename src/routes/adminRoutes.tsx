@@ -44,6 +44,7 @@ const ConnessioniPage = lazy(() => import("@/pages/admin/ConnessioniPage"));
 // profilo redirige a /mio-profilo per back-compat.
 const AdminSettingsPlatform = lazy(() => import("@/pages/admin/settings/AdminSettingsPlatform"));
 const AdminSettingsCustomFields = lazy(() => import("@/pages/admin/settings/AdminSettingsCustomFields"));
+const AdminSettingsModuliCantiere = lazy(() => import("@/pages/admin/settings/AdminSettingsModuliCantiere"));
 const AdminSettingsProductLines = lazy(() => import("@/pages/admin/settings/AdminSettingsProductLines"));
 const AdminSettingsNotifications = lazy(() => import("@/pages/admin/settings/AdminSettingsNotifications"));
 const AdminSettingsSuperAdmins = lazy(() => import("@/pages/admin/settings/AdminSettingsSuperAdmins"));
@@ -254,6 +255,7 @@ export default function AdminRoutesContainer() {
         <Route path="impostazioni/piattaforma" element={<RequireSuperAdmin><AdminSettingsPlatform /></RequireSuperAdmin>} />
         <Route path="impostazioni/campi-personalizzati" element={<RequireSuperAdmin><AdminSettingsCustomFields /></RequireSuperAdmin>} />
         <Route path="impostazioni/prodotti-servizi" element={<RequireSuperAdmin><AdminSettingsProductLines /></RequireSuperAdmin>} />
+        <Route path="impostazioni/modelli-cantiere" element={<RequireSuperAdmin><AdminSettingsModuliCantiere /></RequireSuperAdmin>} />
         {/* solo super admin: la tabella delle preferenze accetta scritture solo da loro */}
         <Route path="impostazioni/notifiche" element={<RequireSuperAdmin><AdminSettingsNotifications /></RequireSuperAdmin>} />
         <Route path="impostazioni/super-admin" element={<RequireSuperAdmin><AdminSettingsSuperAdmins /></RequireSuperAdmin>} />

@@ -10,7 +10,13 @@ export const descrizioneRiga = (r: Pick<RigaRendiconto, "descrizione" | "maggior
 /**
  * Un rendiconto di soli trasporti usa il modello PDF dei trasporti (28/11/2026): data, carico →
  * scarico, km, quantità e tariffa, mezzo, DDT, importo. Un giorno misto (manodopera e un viaggio)
- * resta sul modello dell'economia: lì il viaggio si legge nella nota della riga.
+ * usa il modello «Rendiconto giornaliero».
+ *
+ * Il giorno di soli viaggi resta sul modello «Rapporti trasporti» anche dopo il lotto 2
+ * (08/12/2026) e NON passa a «Rendiconto giornaliero»: la tabella che stampa è quella dei
+ * trasporti (carico, scarico, km, mezzo, DDT), non quella dell'economia, e chi personalizza i
+ * rapporti trasporti si aspetta che valga per tutti i rapporti di viaggi, rendiconti compresi.
+ * Un rendiconto di soli viaggi, del resto, è un rapporto trasporti di un giorno solo.
  */
 export const soloTrasporti = (righe: Array<Pick<RigaRendiconto, "categoria" | "viaggio">>) =>
   righe.length > 0 && righe.every((r) => r.categoria === "trasporto") && righe.some((r) => !!r.viaggio);
@@ -79,6 +85,9 @@ export function documentoDaRendiconto(
   }
   return {
     tipo: "economia",
+    // Il documento resta un'economia (titolo, tabella, totali), ma l'azienda lo personalizza
+    // sotto «Rendiconto giornaliero»: prima doveva indovinare «Lavori in economia» (M3).
+    modelloPdf: "rendiconto_giorno",
     rendicontoGiornaliero: true,
     numero: String(testata.numero),
     data: testata.data,

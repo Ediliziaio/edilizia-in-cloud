@@ -21,7 +21,8 @@ import type { TotalePrevistoSalvato } from "./previsionaleSalvato";
  *   (total_cost, la fonte del conto economico) più acquisti e scarichi di
  *   magazzino delle righe della fase, con la regola di v_ordine_marginalita:
  *   lo scarico di una riga già coperta da un ordine d'acquisto non si conta
- *   due volte.
+ *   due volte. Il materiale che nessuna riga prevedeva (scritto a mano sul
+ *   rapportino) va alla fase dichiarata sul movimento, o a `senzaFase`.
  *   Con `costiDiretti` anche fatture e spese della commessa, ripartite da
  *   costiDirettiFasi: il consuntivo delle ditte arriva dalle loro fatture.
  * Quello che non sta in una fase (righe e persone senza fase) va in
@@ -71,6 +72,8 @@ export interface RigaAcquisto {
 /** Movimento di magazzino della commessa, col suo costo unitario. */
 export interface MovimentoMagazzino {
   order_item_id: string | null;
+  /** La lavorazione dichiarata sul rapportino, per il materiale che non ha una riga di contratto. */
+  phase_id?: string | null;
   movement_type: string;
   quantity: number;
   unit_cost: number | null;
@@ -322,6 +325,23 @@ export function economiaFasi(input: {
   for (const a of input.acquisti ?? []) {
     if (a.order_item_id) ordinati.set(a.order_item_id, (ordinati.get(a.order_item_id) ?? 0) + numero(a.quantity));
   }
+  // Materiale usato in cantiere che nessuna riga di contratto prevedeva: scritto a mano sul
+  // rapportino e poi scaricato dal magazzino. Il costo c'è — alla commessa arrivava già — ma non
+  // appartiene a nessuna riga, e per riga è attribuito tutto il resto. Senza questo giro restava
+  // sulla commessa e su NESSUNA lavorazione, nemmeno «senza fase»: il totale e la somma delle fasi
+  // non tornavano, e niente lo diceva (09/12/2026). La fase è quella che l'operaio ha dichiarato.
+  const liberi = new Map<string, number>();
+  for (const m of input.movimenti ?? []) {
+    if (m.order_item_id) continue;
+    const valore = numero(m.quantity) * numero(m.unit_cost);
+    const delta = m.movement_type === "scarico" ? valore : m.movement_type === "carico" ? -valore : 0;
+    if (delta === 0) continue;
+    const chiave = m.phase_id ?? "";
+    liberi.set(chiave, (liberi.get(chiave) ?? 0) + delta);
+  }
+  // Mai sotto zero, come per le righe: un rientro più grande dell'uscita non diventa un ricavo.
+  for (const [chiave, valore] of liberi) di(chiave || null).consuntivo.materiali += Math.max(0, valore);
+
   for (const r of input.righe) {
     const s = di(r.phase_id);
     const prezzo = vendutoRiga(r);

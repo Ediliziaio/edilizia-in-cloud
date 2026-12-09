@@ -7,7 +7,12 @@
  * rapportino del cantiere (fasiLavorateDelRapportino), così l'approvazione le
  * tratta allo stesso modo.
  */
-import { componiValori, mancanti, type BloccoStandard, type CampoModulo, type FaseScelta } from "../../../supabase/functions/_shared/moduliCantiere";
+import {
+  componiValori, componiValoriRiga, mancanti,
+  type BloccoStandard, type CampoModulo, type ConfigMateriali, type FaseScelta,
+} from "../../../supabase/functions/_shared/moduliCantiere";
+import { mancanzaMaterialeInItaliano, mancantiMateriali, rapportinoMaterialUnit } from "./rapportinoMaterials";
+import { faseDiAppartenenza } from "./rapportinoFasi";
 import { fasiLavorateDelRapportino, type Sottofase } from "@/lib/orders/sottofasi";
 import { dettagliViaggio, misureViaggioValide, unitaChilometro, voceTrasporto, type BozzaViaggio } from "./viaggiRapportino";
 import { campoArrivo, erroreArrivi, type ArrivoRapportino } from "./arrivoRapportino";
@@ -45,6 +50,12 @@ export interface GiornoUfficio {
   sottofasi: Record<string, StatoSottofaseGiorno>;
   /** Avanzamento dichiarato per fase, 0-100: se manca resta quello di adesso. */
   percentuali?: Record<string, number>;
+  /**
+   * Quanto si è fatto oggi di una sottofase col computo (quantità) o senza (percentuale a scatti):
+   * stessa griglia del rapportino di cantiere (`SottofasiRapportino`), stesso formato di
+   * `fasiLavorateDelRapportino`. Tiene il posto di «Lavorata» quando la sottofase ha una quantità.
+   */
+  sottofasiAvanzate?: Record<string, { quantita?: number; percentuale?: number }>;
   /** Chiave della persona → ore scritte («7,5»). */
   presenze?: Record<string, string>;
   /**
@@ -60,6 +71,10 @@ export interface GiornoUfficio {
   arrivo?: ArrivoRapportino[];
   /** Articolo della commessa → quantità scritta. */
   materiali?: Record<string, string>;
+  /** Articolo della commessa → i campi propri di livello `riga_materiale` di quella riga. */
+  materiali_campi?: Record<string, Record<string, unknown>>;
+  /** Articolo della commessa → la fase a cui appartiene (serve solo con più fasi scelte). */
+  materiali_fase?: Record<string, string>;
   foto?: string[];
   meteo?: string;
   /** I campi propri dell'azienda, per chiave. */
@@ -120,7 +135,7 @@ export function giornoVuoto(oggi: string, chiave: string, dopo?: GiornoUfficio):
     chiave, data, autore: dopo?.autore ?? "", descrizione: "", note: "", fasi: dopo ? [...dopo.fasi] : [], sottofasi: {},
     presenze: dopo?.presenze ? { ...dopo.presenze } : {}, mezzi: dopo?.mezzi ? { ...dopo.mezzi } : {},
     persone_a_mano: dopo?.persone_a_mano ? { ...dopo.persone_a_mano } : {},
-    materiali: {}, foto: [], meteo: dopo?.meteo ?? "", percentuali: {},
+    materiali: {}, foto: [], meteo: dopo?.meteo ?? "", percentuali: {}, sottofasiAvanzate: {},
   };
 }
 
@@ -128,9 +143,9 @@ export function giornoVuoto(oggi: string, chiave: string, dopo?: GiornoUfficio):
 export function applicaParti(g: GiornoUfficio, parti: Record<BloccoStandard, boolean>): GiornoUfficio {
   return {
     ...g,
-    ...(parti.fasi ? {} : { fasi: [], sottofasi: {}, percentuali: {} }),
+    ...(parti.fasi ? {} : { fasi: [], sottofasi: {}, percentuali: {}, sottofasiAvanzate: {} }),
     ...(parti.mezzi ? {} : { mezzi: {}, arrivo: undefined }),
-    ...(parti.materiali ? {} : { materiali: {} }),
+    ...(parti.materiali ? {} : { materiali: {}, materiali_campi: undefined, materiali_fase: undefined }),
     ...(parti.foto ? {} : { foto: [] }),
   };
 }
@@ -140,8 +155,27 @@ export function fasiDelGiorno(g: GiornoUfficio, nomi: ReadonlyMap<string, string
   return g.fasi.map((id) => ({ id, nome: nomi.get(id) ?? "" }));
 }
 
+/**
+ * Le righe di materiale di una giornata dell'ufficio nella forma del cantiere: dall'ufficio sono sempre articoli del
+ * computo (`order_item_id`), con l'unità dell'articolo e i campi propri della riga.
+ */
+export function righeMateriali(g: GiornoUfficio, articoli: ReadonlyArray<{ id: string; nome: string; unita: string | null }> = []) {
+  return Object.fromEntries(Object.entries(g.materiali ?? {}).map(([id, q]) => {
+    const a = articoli.find((x) => x.id === id);
+    return [id, {
+      nome: a?.nome || id, quantita: oreLette(q) ?? 0,
+      unita: rapportinoMaterialUnit(a?.unita ?? undefined) || undefined,
+      orderItemId: id, campi: g.materiali_campi?.[id] ?? {},
+      ...(g.materiali_fase?.[id] ? { faseId: g.materiali_fase[id] } : {}),
+    }];
+  }));
+}
+
 /** Cosa manca prima di salvare; vuoto se si può. */
-export function erroriGiorni(giorni: ReadonlyArray<GiornoUfficio>, oggi: string, campi: CampoModulo[] = [], nomiFasi: ReadonlyMap<string, string> = new Map()): string[] {
+export function erroriGiorni(
+  giorni: ReadonlyArray<GiornoUfficio>, oggi: string, campi: CampoModulo[] = [], nomiFasi: ReadonlyMap<string, string> = new Map(),
+  materiali: { config?: ConfigMateriali; articoli?: ReadonlyArray<{ id: string; nome: string; unita: string | null }> } = {},
+): string[] {
   const errori: string[] = [];
   giorni.forEach((g, i) => {
     const n = giorni.length > 1 ? ` (giorno ${i + 1})` : "";
@@ -179,6 +213,11 @@ export function erroriGiorni(giorni: ReadonlyArray<GiornoUfficio>, oggi: string,
     for (const [, q] of Object.entries(g.materiali ?? {})) {
       const n2 = oreLette(q);
       if (n2 == null || n2 <= 0) { errori.push(`Quantità dei materiali maggiore di zero${n}.`); break; }
+    }
+    // Le stesse regole del telefono: unità ammesse, quantità e campi propri della riga (la fase di una riga
+    // dell'ufficio la decide la sola fase scelta, come in cantiere: faseDiAppartenenza).
+    for (const m of mancantiMateriali(righeMateriali(g, materiali.articoli), materiali.config, campi, g.fasi)) {
+      errori.push(`Materiali: manca ${mancanzaMaterialeInItaliano(m)}${n}.`);
     }
     if (g.voci?.some((v) => v.viaggio && !misureViaggioValide(v.viaggio))) {
       errori.push(`Controlla i chilometri e le ore dei viaggi${n}.`);
@@ -219,7 +258,7 @@ export function caricoRapportini(
       autore: g.autore || null,
       descrizione: g.descrizione.trim(),
       note: g.note.trim() || null,
-      fasi_lavorate: fasiLavorateDelRapportino(dichiarate, sottofasiDi, finite, lavorate),
+      fasi_lavorate: fasiLavorateDelRapportino(dichiarate, sottofasiDi, finite, lavorate, g.sottofasiAvanzate ?? {}),
       presenze: [...Object.entries(g.presenze ?? {}).flatMap(([chiave, ore]) => {
         const p = cataloghi.persone?.find((x) => x.chiave === chiave);
         // Chi non è a registro: resta solo il nome scritto a mano (29/11/2026).
@@ -239,7 +278,12 @@ export function caricoRapportini(
       })),
       materiali_usati: Object.entries(g.materiali ?? {}).flatMap(([id, q]) => {
         const m = cataloghi.materiali?.find((x) => x.id === id);
-        return m ? [{ nome: m.nome, quantita: oreLette(q) ?? 0, ...(m.unita ? { unita: m.unita } : {}), order_item_id: id }] : [];
+        if (!m) return [];
+        const valoriRiga = componiValoriRiga(cataloghi.campi ?? [], g.materiali_campi?.[id] ?? {});
+        const fase = faseDiAppartenenza(g.materiali_fase?.[id], g.fasi);
+        return [{ nome: m.nome, quantita: oreLette(q) ?? 0, ...(m.unita ? { unita: m.unita } : {}), order_item_id: id,
+          ...(fase ? { fase_id: fase } : {}),
+          ...(valoriRiga.length ? { campi: valoriRiga } : {}) }];
       }),
       foto_urls: g.foto ?? [],
       ...((g.voci ?? []).some((v) => v.descrizione.trim()) ? { voci_libere: (g.voci ?? []).filter((v) => v.descrizione.trim()).map((v) => ({

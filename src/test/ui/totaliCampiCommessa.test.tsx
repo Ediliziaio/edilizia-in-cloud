@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EsportaRapportiniExcel, TotaliCampiCommessa } from "@/components/orders/TotaliCampiCommessa";
+import { TotaliCampiCommessa } from "@/components/orders/TotaliCampiCommessa";
+import { EsportaRapportiniExcel } from "@/components/orders/EsportaRapportiniExcel";
 
 const stato = vi.hoisted(() => ({ risposta: { data: [] as unknown[], error: null as unknown }, mobile: false }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: async () => stato.risposta } }));

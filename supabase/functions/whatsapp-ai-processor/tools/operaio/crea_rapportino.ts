@@ -11,6 +11,8 @@ import { rapportiniWhatsAppDelDipendente } from "../shared/cantieriAperti.ts";
 import { giornoRapportinoWhatsapp, verificaContestoRapportino, type OrePersona } from "./rapportinoSquadra.ts";
 import { oggiARoma } from "../shared/cantieriAperti.ts";
 import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
+import { componiValori, leggiValori } from "../../../_shared/moduliCantiere.ts";
 
 export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "crea_rapportino",
@@ -18,7 +20,8 @@ export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
     "Registra il rapportino giornaliero dell'operaio per un cantiere e lo INVIA all'ufficio, come dall'app Campo. " +
     "Un solo rapportino per persona, cantiere e giorno. Chiama SOLO quando l'operaio " +
     "ha dato le ore proprie, le ore distinte per persona o almeno 1 attività. Se non hai order_id, " +
-    "passa cantiere_hint con il nome parziale.",
+    "passa cantiere_hint con il nome parziale. Se la commessa e' nota, chiama prima campi_rapportino: " +
+    "se l'azienda chiede altre informazioni, chiedile all'operaio e passale in campi_extra.",
   parameters: {
     type: "object",
     properties: {
@@ -53,6 +56,16 @@ export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
         type: "string",
         enum: ["soleggiato", "nuvoloso", "pioggia", "neve", "vento", "non_specificato"],
       },
+      campi_extra: {
+        type: "array", maxItems: 30,
+        description: "Le risposte ai campi che l'azienda chiede su questa commessa, come li ha elencati campi_rapportino. " +
+          "Usa la chiave esatta che ti ha dato quel tool. Quello che l'operaio non sa si lascia fuori: lo completa l'ufficio.",
+        items: {
+          type: "object",
+          properties: { chiave: { type: "string" }, valore: { type: "string" } },
+          required: ["chiave", "valore"], additionalProperties: false,
+        },
+      },
       note: { type: "string" },
     },
     additionalProperties: false,
@@ -72,6 +85,7 @@ interface Args {
   materiali_usati?: Array<{ descrizione: string; quantita?: number; unita_misura?: string }>;
   meteo?: string;
   note?: string;
+  campi_extra?: Array<{ chiave?: string; valore?: unknown }>;
 }
 
 export async function creaRapportino(
@@ -167,9 +181,15 @@ export async function creaRapportino(
     nomeDipendente = [dip?.first_name, dip?.last_name].filter(Boolean).join(" ") || null;
   }
 
+  // Quello che l'azienda chiede su questa commessa oltre a ore e lavori. Se l'operaio
+  // non l'ha detto, il rapportino parte lo stesso: i campi mancanti li vede l'ufficio
+  // sulla scheda di approvazione, e un vocale non si butta via per un campo vuoto.
+  const campiModulo = await campiDelRapportino(ctx, orderId, { soloOre: contesto.soloOre });
+  const risposteModulo = valoriDaRisposte(campiModulo, args.campi_extra);
+
   // Cerca esistente: nello stesso giorno può esserci anche il collaudo col
   // cliente, che non va toccato da qui. Si lavora solo sul giornaliero.
-  const colonne = "id, stato, updated_at, ore_lavorate, descrizione_lavori, materiali_usati, note, ore_straordinario, lavoro_completato, firma_cliente_url, presenze, whatsapp_message_id";
+  const colonne = "id, stato, updated_at, ore_lavorate, descrizione_lavori, materiali_usati, note, ore_straordinario, lavoro_completato, firma_cliente_url, presenze, whatsapp_message_id, campi_extra";
   const nonVerificabile = errResult("rapportino_lookup_failed", "Non posso verificare il rapportino esistente. Nessun nuovo rapportino creato: verifica prima di riprovare.");
   let existing: Record<string, unknown> | null = null;
   if (ctx.user_id) {
@@ -260,6 +280,9 @@ export async function creaRapportino(
           ...(meteo ? { meteo } : {}),
           ...(pres ? { presenze: pres } : {}),
           note: mergedNote,
+          ...(campiModulo.length
+            ? { campi_extra: componiValori(campiModulo, risposteModulo, leggiValori(existing.campi_extra)) }
+            : {}),
         } : {}),
         ...(presenzeCorrette ? { presenze: presenzeCorrette } : {}),
         source: "whatsapp",
@@ -302,6 +325,7 @@ export async function creaRapportino(
       ...(ctx.sourceMessageId ? { whatsapp_message_id: ctx.sourceMessageId } : {}),
       // La colonna ammette solo employee / subcontractor: con «operaio»
       // (com'era fino al 25/09/2026) ogni rapportino nuovo da WhatsApp falliva.
+      ...(campiModulo.length ? { campi_extra: componiValori(campiModulo, risposteModulo) } : {}),
       role_type: "employee",
       // Come dall'app Campo: dopo il Sì dell'operaio il rapportino è all'ufficio.
       stato,

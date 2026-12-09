@@ -20,7 +20,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DDTFileRiga } from "@/components/ddt/DDTFilePreview";
 import { DDTOriginaliCard } from "@/components/ddt/DDTOriginaliCard";
 import type { DDTAttachment, DDTAttachmentKind, DDTRicezione } from "@/hooks/useDDTRicezione";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const MAX_MB = 20;
@@ -103,7 +102,26 @@ export function DocumentiBollaCard({
   const suDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setTrascinando(false);
+    if (inCaricamento) return;
     invia(e.dataTransfer.files);
+  };
+  // Trascinamento su tutta la scheda (non solo sulla striscia, che per questo
+  // non serve più a segnare "dove" si può trascinare, solo a confermarlo mentre
+  // avviene: niente più inviti permanenti identici al pulsante «Aggiungi file»).
+  const suDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types?.includes("Files") || inCaricamento) return;
+    e.preventDefault();
+    setTrascinando(true);
+  };
+  const suDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types?.includes("Files") || inCaricamento) return;
+    e.preventDefault();
+    setTrascinando(true);
+  };
+  const suDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const dentro = e.relatedTarget instanceof Node && (e.currentTarget as Node).contains(e.relatedTarget);
+    if (!dentro) setTrascinando(false);
   };
 
   const quanti = allegati.length + (senzaOriginale ? 0 : 1);
@@ -160,7 +178,13 @@ export function DocumentiBollaCard({
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-2 pt-0">
+      <CardContent
+        className="space-y-2 pt-0"
+        onDragEnter={suDragEnter}
+        onDragOver={suDragOver}
+        onDragLeave={suDragLeave}
+        onDrop={suDrop}
+      >
         <input
           ref={fileRef}
           type="file"
@@ -236,32 +260,16 @@ export function DocumentiBollaCard({
           </ul>
         )}
 
-        <div
-          onDrop={suDrop}
-          onDragOver={(e) => {
-            e.preventDefault();
-            if (!trascinando) setTrascinando(true);
-          }}
-          onDragLeave={() => setTrascinando(false)}
-          className={cn(
-            "hidden items-center justify-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground transition-colors sm:flex",
-            trascinando ? "border-primary bg-primary/5 text-primary" : "border-muted-foreground/25",
-            inCaricamento && "pointer-events-none opacity-60",
-          )}
-        >
-          <Upload className="h-3.5 w-3.5" />
-          {inCaricamento
-            ? tr("Caricamento in corso…")
-            : senzaOriginale && tipo === "ddt"
-              ? tr("Trascina qui la bolla: foto o PDF, max {MAX_MB} MB", { MAX_MB: String(MAX_MB ?? "") })
-              : tr("Trascina qui i file: foto o PDF, max {MAX_MB} MB", { MAX_MB: String(MAX_MB ?? "") })}
-        </div>
-        {inCaricamento && (
-          <p className="text-xs text-primary sm:hidden">{tr("Caricamento in corso…")}</p>
+        {trascinando && (
+          <div className="flex items-center justify-center gap-2 rounded-md border border-dashed border-primary bg-primary/5 px-3 py-2 text-xs text-primary">
+            <Upload className="h-3.5 w-3.5" />
+            {senzaOriginale && tipo === "ddt" ? tr("Rilascia la bolla qui") : tr("Rilascia i file qui")}
+          </div>
         )}
-        {senzaOriginale && allegati.length === 0 && (
-          <p className="text-xs text-muted-foreground sm:hidden">
-            {tr("Nessun documento: fotografa la bolla o carica il PDF.")}
+        {inCaricamento && <p className="text-xs text-primary">{tr("Caricamento in corso…")}</p>}
+        {!trascinando && !inCaricamento && senzaOriginale && allegati.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            {tr("Nessun documento: fotografa la bolla, carica il PDF con «Aggiungi file» o trascinalo qui.")}
           </p>
         )}
 

@@ -16,10 +16,10 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("@/components/orders/TotaliCampiCommessa", () => ({
+vi.mock("@/components/orders/TotaliCampiCommessa", () => ({ TotaliCampiCommessa: (): null => null }));
+vi.mock("@/components/orders/EsportaRapportiniExcel", () => ({
   EsportaRapportiniExcel: ({ rapportini }: { rapportini: { id: string }[] }) =>
     <button onClick={() => state.esporta(rapportini.map(r => r.id))}>Esporta Excel</button>,
-  TotaliCampiCommessa: (): null => null,
 }));
 
 afterEach(cleanup);

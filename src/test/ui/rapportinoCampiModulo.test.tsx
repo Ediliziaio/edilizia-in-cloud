@@ -82,9 +82,15 @@ describe("CampiDaCompletare", () => {
     expect(screen.getByText("Da completare: Pezzi posati")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Completa" })).toBeNull();
   });
-  it("un rapportino approvato non si completa", () => {
+  // Dall'08/12/2026 si completa anche dopo l'approvazione, ma senza accusare un lavoro chiuso: solo il gesto.
+  it("un rapportino approvato offre il gesto, non l'avviso", () => {
     avvolgi(<CampiDaCompletare report={report({ approvato: true, stato: "approvato" })} schema={schema} puoModificare onSalvato={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Completa" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Compila i campi del modulo" })).toBeInTheDocument();
+    expect(screen.queryByText(/Da completare/)).toBeNull();
+  });
+  it("su un rapportino approvato chi guarda e basta non vede niente", () => {
+    const { container } = avvolgi(<CampiDaCompletare report={report({ approvato: true, stato: "approvato" })} schema={schema} puoModificare={false} onSalvato={vi.fn()} />);
+    expect(container).toBeEmptyDOMElement();
   });
   it("l'ufficio completa e salva senza toccare i valori già scritti", async () => {
     const onSalvato = vi.fn();
@@ -98,10 +104,11 @@ describe("CampiDaCompletare", () => {
     expect(db.update).toHaveBeenCalledWith({ pdf_url: null, campi_extra: [
       { chiave: "pezzi", etichetta: "Pezzi posati", tipo: "number", valore: 7, stampa: "interno" }, altro,
     ] });
-    expect(db.condizioni).toContainEqual(["approvato", false]);
+    // Nessun filtro su `approvato`: la regola `cr_update` lo permette all'ufficio anche dopo.
+    expect(db.condizioni).toEqual([["id", "r1"]]);
     await waitFor(() => expect(onSalvato).toHaveBeenCalled());
   });
-  it("se il rapportino è stato approvato nel frattempo lo dice", async () => {
+  it("se la riga non torna indietro lo dice invece di far credere che sia salvata", async () => {
     const { toast } = await import("sonner");
     db.risposta = { data: null, error: null };
     avvolgi(<CampiDaCompletare report={report()} schema={schema} puoModificare onSalvato={vi.fn()} />);
@@ -109,6 +116,15 @@ describe("CampiDaCompletare", () => {
     fireEvent.change(screen.getByLabelText("Pezzi posati"), { target: { value: "7" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Il rapportino è cambiato nel frattempo: ricarica e riprova."));
+  });
+
+  // Un campo della riga di materiale non è del rapportino: offerto qui, chi lo riempiva scriveva a vuoto.
+  it("il dialogo non chiede i campi della riga di materiale", () => {
+    const diRiga = { ...campo, chiave: "lotto", etichetta: "Lotto / partita", tipo: "text" as const, livello: "riga_materiale" as const };
+    avvolgi(<CampiDaCompletare report={report()} schema={{ ...SCHEMA_COME_OGGI, campi: [campo, diRiga] }} puoModificare onSalvato={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Completa" }));
+    expect(screen.getByLabelText("Pezzi posati")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Lotto / partita")).toBeNull();
   });
 
   it("con i valori per fase scritti non segnala nulla", () => {
@@ -136,6 +152,30 @@ describe("CampiDaCompletare", () => {
     fireEvent.change(screen.getByLabelText("Pezzi posati"), { target: { value: "7" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(db.update).toHaveBeenCalled());
+  });
+  // L'asterisco prometteva un obbligo che il Salva non pretendeva: il campo del capo si segnava in rosso e il
+  // salvataggio passava lo stesso.
+  it("nel dialogo il campo del capo è offerto ma non marcato obbligatorio", () => {
+    const delCapo = { ...campo, chiave: "c", etichetta: "Del capo", chi: "capo" as const };
+    avvolgi(<CampiDaCompletare report={report()} schema={{ ...SCHEMA_COME_OGGI, campi: [campo, delCapo] }} puoModificare onSalvato={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Completa" }));
+    const etichette = [...document.querySelectorAll("label")].map(l => l.textContent);
+    expect(etichette).toContain("Pezzi posati*");
+    expect(etichette).toContain("Del capo");
+  });
+  // Un rifiutato lo rifà chi l'ha mandato, e il modulo glielo richiede lì: dall'elenco e dal popup l'ufficio non
+  // viene più accusato di un campo vuoto. Un annullato non è più un documento.
+  it("un rapportino rifiutato o annullato offre il gesto, non l'avviso", () => {
+    for (const p of [{ stato: "rifiutato" }, { annullato_at: "2026-12-09T10:00:00Z" }]) {
+      avvolgi(<CampiDaCompletare report={report(p)} schema={schema} puoModificare onSalvato={vi.fn()} />);
+      expect(screen.getByRole("button", { name: "Compila i campi del modulo" })).toBeInTheDocument();
+      expect(screen.queryByText(/Da completare/)).toBeNull();
+      cleanup();
+    }
+  });
+  it("su un rifiutato chi guarda e basta non vede niente", () => {
+    const { container } = avvolgi(<CampiDaCompletare report={report({ stato: "rifiutato" })} schema={schema} puoModificare={false} onSalvato={vi.fn()} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
