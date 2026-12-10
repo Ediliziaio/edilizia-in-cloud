@@ -1,4 +1,4 @@
-import type { AffidamentoChiFaCosa } from "./affidamentiCommessa";
+import { quantitaCoperta, type AffidamentoChiFaCosa } from "./affidamentiCommessa";
 import type { RigaElencoLavori } from "./contrattoSubappaltoHtml";
 
 export type RigaRichiesta = Pick<RigaElencoLavori, "fase" | "sottofase" | "descrizione" | "quantita" | "unita" | "comprende"> & {
@@ -9,6 +9,7 @@ export type RigaRichiesta = Pick<RigaElencoLavori, "fase" | "sottofase" | "descr
 };
 
 export interface RichiestaDaLavorazioni {
+  attivita?: string;
   id: string;
   dittaId: string;
   ditta: string;
@@ -55,12 +56,9 @@ export function situazioneSubappalto(
   const misura = (n: number) => Math.round(n * 1000) / 1000;
   const contratti = affidamenti.filter((a) => a.stato === "a_contratto" || a.contratto_id);
   const eBozza = (id?: string | null) => !!id && collegamenti.bozze.has(id);
-  const contrattata = misura(collegamenti.aCorpo + contratti
-    .filter((a) => !eBozza(a.contratto_id)).reduce((n, a) => n + Number(a.quantita), 0));
-  const inContrattoBozza = misura(collegamenti.aCorpoInBozza + contratti
-    .filter((a) => eBozza(a.contratto_id)).reduce((n, a) => n + Number(a.quantita), 0));
-  const inAffidamentoBozza = misura(affidamenti.filter((a) => a.stato === "bozza" && !a.contratto_id)
-    .reduce((n, a) => n + Number(a.quantita), 0));
+  const contrattata = misura(collegamenti.aCorpo + quantitaCoperta(contratti.filter((a) => !eBozza(a.contratto_id))));
+  const inContrattoBozza = misura(collegamenti.aCorpoInBozza + quantitaCoperta(contratti.filter((a) => eBozza(a.contratto_id))));
+  const inAffidamentoBozza = misura(quantitaCoperta(affidamenti.filter((a) => a.stato === "bozza" && !a.contratto_id)));
   const residua = Math.max(0, misura(quantita - contrattata - inContrattoBozza - inAffidamentoBozza));
   const richieste = registro.richieste.filter((r) => r.righe.some((v) =>
     v.ambito === chiave && !r.contrattoId && !(r.offerta?.contrattoId && r.offerta.prezzi[v.id] != null)));
@@ -69,7 +67,8 @@ export function situazioneSubappalto(
   // Il prezzo si mette quando arriva, e fino ad allora la voce resta da affidare (29/11/2026).
   const senzaPrezzo = richieste.some((r) => r.offerta && r.righe.some((v) => v.ambito === chiave && r.offerta?.prezzi[v.id] == null));
   const interna = registro.interne.includes(chiave);
-  const stato = contrattata > 0 && contrattata >= quantita ? "A contratto"
+  const attivita = [...new Set(affidamenti.map(a => a.attivita).filter(Boolean))];
+  const stato = attivita.length ? "Attività affidate" : contrattata > 0 && contrattata >= quantita ? "A contratto"
     : inContrattoBozza > 0 && contrattata + inContrattoBozza >= quantita ? "Contratto in bozza"
     : interna ? "Lavoro interno"
     : offerta ? "Offerta ricevuta"
@@ -78,5 +77,5 @@ export function situazioneSubappalto(
     : inAffidamentoBozza > 0 ? "Affidamento in bozza"
     : richieste.length ? "Richiesta in bozza"
     : "Da quotare";
-  return { stato, contrattata, inContrattoBozza, inAffidamentoBozza, residua, interna };
+  return { attivita, stato, contrattata, inContrattoBozza, inAffidamentoBozza, residua, interna };
 }

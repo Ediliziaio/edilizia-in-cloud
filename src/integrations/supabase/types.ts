@@ -131553,6 +131553,7 @@ export type Database = {
       }
       subappalto_affidamenti: {
         Row: {
+          attivita: string
           aggiornato_il: string
           company_id: string
           comprende: string
@@ -131571,6 +131572,7 @@ export type Database = {
           voce_id: string
         }
         Insert: {
+          attivita?: string
           aggiornato_il?: string
           company_id: string
           comprende?: string
@@ -131589,6 +131591,7 @@ export type Database = {
           voce_id: string
         }
         Update: {
+          attivita?: string
           aggiornato_il?: string
           company_id?: string
           comprende?: string

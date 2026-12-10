@@ -1,3 +1,4 @@
+import { chiaveAttivita, descrizioneAttivita } from "./affidamentiCommessa";
 /**
  * «Affida e manda il contratto» (11/11/2026): un solo percorso al posto di cinque passaggi.
  *
@@ -15,6 +16,7 @@ const cent = (n: number) => Math.round(n * 100) / 100;
 
 export interface RigaTabella {
   voceId: string;
+  attivita?: string;
   quantita: number | null;
   prezzo: number | null;
   /** Il testo della riga nel contratto, se cambiato rispetto alla voce della commessa. */
@@ -68,14 +70,16 @@ export function righeContratto(
   righe: ReadonlyArray<RigaTabella>,
   sottofasi: ReadonlyArray<SottofaseLavoro> = [],
 ): RigaElencoLavori[] {
-  const prezzo = new Map(righe.map((r) => [r.voceId, r.prezzo]));
-  const testo = new Map(righe.filter((r) => r.descrizione?.trim()).map((r) => [r.voceId, r.descrizione!.trim()]));
-  const elenco = elencoDaAffidamenti(fasi, voci, quote.filter((a) => a.stato === "bozza" && prezzo.has(a.voce_id)), anagraficaId, null);
-  const nomiSottofasi = new Map(sottofasi.map((sottofase) => [sottofase.id, sottofase.name]));
-  return elencoDaSalvare(elenco.map((r) => {
-    const p = cent(Number(prezzo.get(r.voce_id ?? "")) || 0);
-    return { ...r, descrizione: testo.get(r.voce_id ?? "") ?? r.descrizione, prezzo: p, importo: cent(r.quantita * p),
-      sottofase: nomiSottofasi.get(r.sottofase_id ?? "") };
+  const chiave = (voce: string, attivita?: string) => JSON.stringify([voce, chiaveAttivita(attivita)]);
+  const scelte = new Map(righe.map(r => [chiave(r.voceId, r.attivita), r]));
+  const perQuota = new Map(quote.map(a => [a.id, scelte.get(chiave(a.voce_id, a.attivita))]));
+  const elenco = elencoDaAffidamenti(fasi, voci, quote.filter(a => a.stato === "bozza" && perQuota.get(a.id)), anagraficaId, null);
+  const nomiSottofasi = new Map(sottofasi.map(sottofase => [sottofase.id, sottofase.name]));
+  return elencoDaSalvare(elenco.map(r => {
+    const scelta = perQuota.get(r.affidamento_id!)!;
+    const p = cent(Number(scelta.prezzo) || 0);
+    return { ...r, descrizione: scelta.descrizione?.trim() ? descrizioneAttivita(scelta.descrizione.trim(), scelta.attivita) : r.descrizione,
+      prezzo: p, importo: cent(r.quantita * p), sottofase: nomiSottofasi.get(r.sottofase_id ?? "") };
   }));
 }
 
