@@ -449,6 +449,36 @@ export async function leggiDocumentoOperativo(
       if (error || !file) throw new Error("PDF non disponibile");
       if (file.size > limite) return troppoGrande;
       const bytes = new Uint8Array(await file.arrayBuffer());
+      // Prima un controllo rapido: un rapportino scansionato (foto salvata come PDF) non è un
+      // DDT solo perché ha una riga Fornitore/Materiale/DDT N. compilata (10/12/2026, stessa
+      // falla già corretta sul percorso foto — qui il lettore DDT lo classificava "altro").
+      const classificazione = await aiRouterComplete({
+        supabase, taskKey: "pdf_tipo_rapportino", companyId: opts.companyId, userId: opts.userId,
+        idempotencyKey: `wa_rapportino_pdf_tipo_${opts.companyId}_${opts.messageId}`,
+        messages: [{ role: "user", content: [
+          { type: "text", text: PROMPT_FOTO },
+          parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
+        ] }],
+        params: { temperature: 0.1, max_tokens: 50 },
+      }).catch((): null => null);
+      if (/^RAPPORTINO\b/i.test((classificazione?.content ?? "").trim())) {
+        const trascritto = await aiRouterComplete({
+          supabase, taskKey: "rapportino_ocr_pdf", companyId: opts.companyId, userId: opts.userId,
+          idempotencyKey: `wa_rapportino_ocr_pdf_${opts.companyId}_${opts.messageId}`,
+          messages: [
+            { role: "system", content: PROMPT_LETTORE_RAPPORTINO },
+            { role: "user", content: [
+              { type: "text", text: "Trascrivi fedelmente questo rapportino cartaceo in una frase naturale in italiano." },
+              parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
+            ] },
+          ],
+          params: { temperature: 0.05, max_tokens: 1200 },
+        }).catch((): null => null);
+        const trascrizione = (trascritto?.content ?? "").trim();
+        if (trascrizione) {
+          return `[Rapportino cartaceo — trascritto dal PDF]: ${trascrizione}\n\nTesto dell'utente: ${opts.didascalia ?? "(nessuno)"}`;
+        }
+      }
       const letto = await aiRouterComplete({
         supabase, taskKey: "pdf_vision_extract", companyId: opts.companyId, userId: opts.userId,
         idempotencyKey: `wa_ddt_pdf_${opts.companyId}_${opts.messageId}`,
