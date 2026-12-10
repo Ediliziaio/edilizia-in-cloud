@@ -353,6 +353,7 @@ try:
             print(check.stderr.strip(),flush=True)
             raise RuntimeError('Active cron endpoint has no checked-in function')
         sql((ROOT/'scripts/fixtures/permessi-retribuzioni-backend.sql').read_text())
+        sql((ROOT/'scripts/fixtures/employee-block-check-once.sql').read_text())
         sql((ROOT/'scripts/fixtures/office-area-tasks.sql').read_text())
         # Controllo di gestione: numeri fissi di CE e Stato patrimoniale (TFR, patrimonio, crediti, debiti).
         # Le prove usano solo dati inventati: il messaggio d'errore si può stampare (le migrazioni no).
