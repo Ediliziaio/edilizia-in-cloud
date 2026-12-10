@@ -1314,6 +1314,18 @@ jobs:
           src/test/ui/addressAutocompleteCommessa.test.tsx
           src/test/logic/smartDocumentImport.test.ts
 
+      - name: Run certificate and invoice collection regressions
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/incassiFattureImportateRate.test.ts
+          src/test/logic/quoteFatturaRate.test.ts
+          src/test/logic/orderActualCollections.test.ts
+          src/test/ui/fattureIncassiCommessa.test.tsx
+          src/test/ui/tabellaIncassi.test.tsx
+          src/test/ui/financialSummaryEventi.test.tsx
+          src/test/ui/financialSummarySalIntermedi.test.tsx
+
       - name: Run commesse scope and filter regressions
         if: matrix.group == 'economics'
         run: >-

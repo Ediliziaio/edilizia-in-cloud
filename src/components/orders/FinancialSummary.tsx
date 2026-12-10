@@ -1084,6 +1084,7 @@ export function FinancialSummaryReadOnly({
     const amount = displayAmount ?? inst.amount;
     const partialPaid = Number(inst.fattura?.importo_pagato ?? 0);
     const quotaRipartita = inst.documento_quota_lorda != null;
+    const fatturaImportata = !!inst.invoice_id;
     const incassoRegistrato = inst.id ? incassiRegistrati[inst.id] : undefined;
     const isPartial = !inst.is_paid && partialPaid > 0 && partialPaid < amount;
     if (amount <= 0 && inst.type !== 'balance') return null;
@@ -1106,7 +1107,7 @@ export function FinancialSummaryReadOnly({
     // Sparisce solo per questi due stati: «Scaduta» e «Incassata in parte» il selettore non
     // li sa dire, quindi lì resta. Sul telefono il selettore non c'è e la pastiglia è l'unico stato.
     const statoNelSelettore = (stato === "incassata" || stato === "da_incassare")
-      && amount > 0 && !!onInstallmentPaidToggle && !quotaRipartita;
+      && amount > 0 && !!onInstallmentPaidToggle && !quotaRipartita && !fatturaImportata;
     // La data si legge nel selettore accanto quando c'è: qui non si ripete. Resta per le scadute (con i giorni).
     const quando = inst.is_paid
       ? (inst.paid_date && (!canEditDate || incassoRegistrato) ? t("il {data}", { data: formatPaymentDate(inst.paid_date) ?? "" }) : null)
@@ -1151,7 +1152,7 @@ export function FinancialSummaryReadOnly({
                 {isPartial && <span>{t("entrati {entrati}, restano {restano}", { entrati: formatCurrency(partialPaid), restano: formatCurrency(inst.quota_fattura_residua ?? Math.max(0, amount - partialPaid)) })}</span>}
                 {/* La fattura interna che incassa la rata (25/09/2026): pagata l'una, pagata l'altra. */}
                 {inst.fattura && !dettaglioDocumento && (
-                  <Link to={invoiceUrl?.(inst.fattura.id) ?? `/azienda/documenti/${inst.fattura.id}/dettaglio`} className="tap-compact inline-flex items-center gap-1 font-normal text-primary hover:underline">
+                  <Link to={fatturaImportata ? `/azienda/documenti/importata/${inst.invoice_id}` : invoiceUrl?.(inst.fattura.id) ?? `/azienda/documenti/${inst.fattura.id}/dettaglio`} className="tap-compact inline-flex items-center gap-1 font-normal text-primary hover:underline">
                     <FileText className="h-3 w-3" />
                     {inst.fattura.stato === "bozza" ? t("Fattura in bozza") : t("Fattura n. {numero}", { numero: inst.fattura.numero ?? "" })}
                   </Link>
@@ -1168,13 +1169,13 @@ export function FinancialSummaryReadOnly({
           {!dettaglioDocumento && <span className={cn("text-base font-semibold tabular-nums max-sm:hidden", stato === "incassata" ? "text-emerald-700" : "text-foreground")}>{formatCurrency(amount)}</span>}
           {/* Telefono: lo stato è già la pillola accanto al nome; qui solo l'azione che serve. Prima
               c'era anche l'interruttore «Da incassare / Incassata», un secondo selettore dello stesso stato. */}
-          {amount > 0 && onInstallmentPaidToggle && !quotaRipartita && !inst.is_paid && (
+          {amount > 0 && onInstallmentPaidToggle && !quotaRipartita && !fatturaImportata && !inst.is_paid && (
             <button type="button" onClick={() => onInstallmentPaidToggle(inst, true)}
               className="inline-flex min-h-8 items-center gap-1 rounded-md border bg-background px-2.5 text-xs font-medium text-emerald-800 hover:bg-emerald-50 sm:hidden">
               <Check className="h-3.5 w-3.5" aria-hidden />{t("Segna incassata")}
             </button>
           )}
-          {amount > 0 && onInstallmentPaidToggle && !quotaRipartita && (
+          {amount > 0 && onInstallmentPaidToggle && !quotaRipartita && !fatturaImportata && (
             <div className="inline-flex rounded-lg border bg-background p-0.5 max-sm:hidden" role="radiogroup" aria-label={t("Stato incasso {nome}", { nome: inst.label })}>
               <button
                 type="button" role="radio" aria-checked={!inst.is_paid}
@@ -1197,7 +1198,7 @@ export function FinancialSummaryReadOnly({
             </div>
           )}
           {/* Data: si corregge da qui. Incassata → data dell'incasso; da incassare → data prevista. */}
-          {amount > 0 && (inst.is_paid ? canEditDate && !quotaRipartita && !incassoRegistrato : canEditExpected) && (
+          {amount > 0 && !fatturaImportata && (inst.is_paid ? canEditDate && !quotaRipartita && !incassoRegistrato : canEditExpected) && (
             <span className="max-sm:hidden"><DatePickerField
               label={inst.is_paid ? t("Data incasso") : t("Data prevista")}
               date={inst.is_paid ? (inst.paid_date ? new Date(inst.paid_date) : undefined) : (inst.expected_date ? new Date(inst.expected_date) : undefined)}
@@ -1207,7 +1208,7 @@ export function FinancialSummaryReadOnly({
           {/* Rata incassata → un tap e la registrazione nasce in Prima Nota (solo rate su DB: senza id non
               c'e' aggancio idempotente). Con una fattura interna l'incasso lo scrive la fattura: un secondo
               sarebbe un doppione (e il database lo rifiuta). */}
-          {conPrimaNota && orderId && inst.is_paid && !!inst.id && amount > 0 && !inst.documento_fiscale_id && (
+          {conPrimaNota && orderId && inst.is_paid && !!inst.id && amount > 0 && !inst.documento_fiscale_id && !fatturaImportata && (
             <RegistraIncassoPrimaNota inst={inst} amount={amount} orderId={orderId} orderCode={orderCode} entryId={incassoRegistrato} />
           )}
         </div>
@@ -1221,7 +1222,7 @@ export function FinancialSummaryReadOnly({
   // Rate ancora da incassare, con l'importo MOSTRATO (per il saldo quello calcolato): sono i candidati della
   // riconciliazione banca. Senza le rate con una fattura interna: il bonifico va sulla fattura, e la rata la segue.
   const daIncassare: RataDaIncassare[] = installments
-    .filter(i => !i.is_paid && !!i.id && !i.documento_fiscale_id)
+    .filter(i => !i.is_paid && !!i.id && !i.documento_fiscale_id && !i.invoice_id)
     .map(i => ({ id: i.id!, label: i.label, amount: importoRata(i), expected_date: i.expected_date ?? null }))
     .filter(r => r.amount > 0);
   const prossima = installments

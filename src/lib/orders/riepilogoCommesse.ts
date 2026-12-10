@@ -38,10 +38,10 @@ export const CATALOGO_RIQUADRI: readonly VoceCatalogo[] = [
   { id: "assistenza", nome: "In assistenza", spiegazione: "Commesse nella fase di assistenza.", permesso: "nessuno", gruppo: "commesse" },
   { id: "completate", nome: "Completate", spiegazione: "Commesse arrivate all'ultima fase.", permesso: "nessuno", gruppo: "commesse" },
   { id: "pregresso", nome: "Pregresso da gestire", spiegazione: "Commesse degli anni prima ancora aperte, in assistenza o con saldo.", permesso: "nessuno", gruppo: "commesse" },
-  { id: "venduto", nome: "Venduto", spiegazione: "Totale venduto sulle commesse del periodo, IVA inclusa.", permesso: "importi", gruppo: "commesse" },
+  { id: "venduto", nome: "Totale acquisito", spiegazione: "Totale acquisito sulle commesse del periodo, IVA inclusa.", permesso: "importi", gruppo: "commesse" },
   { id: "incassato", nome: "Incassato", spiegazione: "Quanto riscosso su quelle commesse.", permesso: "importi", gruppo: "commesse" },
-  { id: "da_incassare", nome: "Da incassare", spiegazione: "Quanto manca da incassare, con la quota sul venduto.", permesso: "importi", gruppo: "commesse" },
-  { id: "ticket_medio", nome: "Valore medio commessa", spiegazione: "Venduto diviso per il numero di commesse.", permesso: "importi", gruppo: "commesse" },
+  { id: "da_incassare", nome: "Da incassare", spiegazione: "Quanto manca da incassare, con la quota sul totale acquisito.", permesso: "importi", gruppo: "commesse" },
+  { id: "ticket_medio", nome: "Valore medio commessa", spiegazione: "Totale acquisito diviso per il numero di commesse.", permesso: "importi", gruppo: "commesse" },
   { id: "fatturato", nome: "Fatturato dell'anno", spiegazione: "Registro vendite dell'anno, imponibile, tutta l'azienda.", permesso: "fatturazione", gruppo: "commesse" },
   { id: "costi", nome: "Costi delle commesse", spiegazione: "Costi registrati sulle commesse del periodo; non include i costi fissi aziendali non attribuiti alle commesse.", permesso: "costi", gruppo: "commesse" },
   { id: "margine", nome: "Margine", spiegazione: "Margine sulle commesse che hanno costi registrati.", permesso: "margini", gruppo: "commesse" },
@@ -69,7 +69,7 @@ const RIQUADRI_DI_RISERVA: RiquadroRiepilogo[] = ["commesse", "aperte", "in_rita
 
 export type SerieGrafico = "venduto" | "incassato" | "da_incassare";
 export const CATALOGO_SERIE: readonly { id: SerieGrafico; nome: string; colore: string }[] = [
-  { id: "venduto", nome: "Venduto", colore: "#2563eb" },
+  { id: "venduto", nome: "Acquisito", colore: "#2563eb" },
   { id: "incassato", nome: "Incassato", colore: "#f97316" },
   { id: "da_incassare", nome: "Da incassare", colore: "#64748b" },
 ];
