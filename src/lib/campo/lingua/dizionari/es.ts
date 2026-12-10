@@ -9921,6 +9921,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Puedes comparar los importes aquí. Si quieres añadir una segunda partida, selecciónala.",
   "Mese previsto": "Mes previsto",
   "Importa riga {riga}": "Importar línea {riga}",
+  "Importa {n} foto": "Importar {n} fotos",
   "Già in bozza · {importo}": "Ya en borrador · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Ya en borrador · {n} partidas con el mismo nombre",
   "Categoria riga {riga}": "Categoría de la línea {riga}",

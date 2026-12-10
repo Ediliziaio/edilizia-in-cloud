@@ -9920,6 +9920,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "ممكن تقارن المبالغ هنا. لو عايز تضيف بند تاني، اختاره.",
   "Mese previsto": "الشهر المتوقع",
   "Importa riga {riga}": "استورد البند {riga}",
+  "Importa {n} foto": "استورد {n} صورة",
   "Già in bozza · {importo}": "موجود في المسودة · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "موجود في المسودة · {n} بنود بنفس الاسم",
   "Categoria riga {riga}": "فئة البند {riga}",

@@ -9920,6 +9920,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "تقدر تقارن المبالغ هنا. إلا بغيتي تزيد عنصر تاني، ختارو.",
   "Mese previsto": "الشهر المتوقع",
   "Importa riga {riga}": "دخّل السطر {riga}",
+  "Importa {n} foto": "دخّل {n} تصاور",
   "Già in bozza · {importo}": "ديجا فالمسودة · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "ديجا فالمسودة · {n} عناصر بنفس السمية",
   "Categoria riga {riga}": "الفئة ديال السطر {riga}",

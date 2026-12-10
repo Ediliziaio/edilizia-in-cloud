@@ -10874,6 +10874,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Poți compara sumele aici. Dacă vrei să adaugi o a doua poziție, selecteaz-o.",
   "Mese previsto": "Luna prevăzută",
   "Importa riga {riga}": "Importă rândul {riga}",
+  "Importa {n} foto": "Importă {n} fotografii",
   "Già in bozza · {importo}": "Deja în ciornă · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Deja în ciornă · {n} poziții cu același nume",
   "Categoria riga {riga}": "Categoria rândului {riga}",

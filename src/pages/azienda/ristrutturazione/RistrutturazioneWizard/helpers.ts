@@ -25,8 +25,8 @@ export interface RstWizardStepDef {
 export const RST_WIZARD_STEPS: readonly RstWizardStepDef[] = [
   { key: "cliente", label: "Cliente" },
   { key: "immobile", label: "Immobile" },
-  { key: "computo", label: "Computo" },
   { key: "media", label: "Foto" },
+  { key: "computo", label: "Computo" },
   { key: "economia", label: "Economia" },
   { key: "pdf", label: "PDF" },
 ];

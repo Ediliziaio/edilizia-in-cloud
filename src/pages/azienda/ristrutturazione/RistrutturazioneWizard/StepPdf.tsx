@@ -243,7 +243,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
             {/* Titolo cover + destinatario */}
             <div className="px-4 py-3">
               <p className="text-sm font-semibold text-slate-900">
-                {titoloModello || t("Preventivo di ristrutturazione")}
+                {titoloModello || t("Preventivo lavori")}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("Preparato per")} <span className="font-medium text-slate-700">{clienteLabel}</span>

@@ -9921,6 +9921,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Du kannst die Beträge hier vergleichen. Wenn du eine zweite Position hinzufügen willst, wähl sie aus.",
   "Mese previsto": "Geplanter Monat",
   "Importa riga {riga}": "Zeile {riga} importieren",
+  "Importa {n} foto": "{n} Fotos importieren",
   "Già in bozza · {importo}": "Bereits im Entwurf · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Bereits im Entwurf · {n} Positionen mit demselben Namen",
   "Categoria riga {riga}": "Kategorie Zeile {riga}",

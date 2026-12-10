@@ -145,7 +145,7 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
                 label="IVA"
                 value={form.iva_pct ?? IVA_PREDEFINITA_PCT}
                 onCommit={(v) => onChange("iva_pct", v)}
-                hint={t("In edilizia spesso 10% (pavimenti) o 4% (prima casa).")}
+                hint={t("In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).")}
               />
             </div>
             {/* Rata nel PDF: compare solo se la promo è configurata nel template,

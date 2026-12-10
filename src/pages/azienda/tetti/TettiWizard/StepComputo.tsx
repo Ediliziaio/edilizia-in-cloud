@@ -27,7 +27,7 @@ import { versoVoceLocale } from "@/lib/computo/importaVoci";
 import { VoiceComputoDialog } from "@/components/computo/VoiceComputoDialog";
 import { useSaveComputo, useEffectiveCompanyId } from "@/hooks/useTettiProgetto";
 import { useListinoVociSearch } from "@/hooks/useTettiListino";
-import type { TetComputoVoce, TetUnitaMisura } from "@/types/tetti";
+import type { TetComputoVoce, TetProgettoMedia, TetUnitaMisura } from "@/types/tetti";
 import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/tetti/ComputoEditor/ComputoEditor";
 import type { TETTI_TEMPLATE_MODULES } from "@/lib/moduli-vendita/tettiTemplateModules";
@@ -46,12 +46,14 @@ interface Props {
   /** Il computo che arriva ha modifiche che il server non ha (il salvataggio all'uscita dal passo non è riuscito): si risalvano. */
   initialDirty?: boolean;
   model?: typeof TETTI_TEMPLATE_MODULES[number];
+  /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
+  media?: TetProgettoMedia[];
 }
 
 const LISTINO_SETTINGS_HREF =
   "/azienda/tetti/listino";
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -255,41 +257,23 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         </div>
       )}
 
-      {/* Import computo da PDF con AI */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setImportOpen(true)}
-        >
-          <FileUp className="h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setVoiceOpen(true)}
-        >
-          <Mic className="h-3.5 w-3.5 text-violet-500" /> <span className="max-sm:hidden">{nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}</span><span className="sm:hidden">{nativeAi ? t("Silvio AI") : t("Detta a voce")}</span>
-        </Button>
-        {/* Telefono: due bottoni affiancati, senza la frase di spiegazione. */}
-        <span className="text-[11px] text-muted-foreground max-sm:hidden">
-          {t("Da PriMus, PDF, Excel, CSV, Word o una foto: rivedi le voci prima di aggiungerle.")}
-        </span>
-      </div>
-
-      {/* Editor */}
+      {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
         <ComputoEditor
           value={computo}
           onChange={handleChange}
           progettoId={progettoId}
           companyId={companyId}
+          azioniExtra={
+            <>
+              <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setImportOpen(true)}>
+                <FileUp className="mr-1 h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
+              </Button>
+              <Button type="button" size="sm" className="bg-blue-950 text-white hover:bg-blue-900" onClick={() => setVoiceOpen(true)}>
+                <Mic className="mr-1 h-3.5 w-3.5 text-orange-300" /> {nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}
+              </Button>
+            </>
+          }
         />
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
@@ -312,6 +296,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         vociPresenti={computo.length}
         consentiAi
         onAggiungi={voci => handleImportVoci(voci.map(versoVoceLocale))}
+        mediaGalleria={media?.map(m => ({ id: m.id, url: m.url, tipo: m.tipo, caption: m.caption }))}
       />
     </div>
   );

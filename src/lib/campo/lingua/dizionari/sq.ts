@@ -10874,6 +10874,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Mund t'i krahasosh shumat këtu. Nëse do të shtosh një zë të dytë, zgjidhe.",
   "Mese previsto": "Muaji i parashikuar",
   "Importa riga {riga}": "Importo rreshtin {riga}",
+  "Importa {n} foto": "Importo {n} foto",
   "Già in bozza · {importo}": "Tashmë në draft · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Tashmë në draft · {n} zëra me të njëjtin emër",
   "Categoria riga {riga}": "Kategoria e rreshtit {riga}",

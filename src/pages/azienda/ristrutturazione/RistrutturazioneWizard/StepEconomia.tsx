@@ -166,7 +166,7 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
                 label="IVA"
                 value={form.iva_pct ?? IVA_PREDEFINITA_PCT}
                 onCommit={(v) => onChange("iva_pct", v)}
-                hint={t("In edilizia spesso 10% (ristrutturazione) o 4% (prima casa).")}
+                hint={t("In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).")}
               />
             </div>
             {/* Beni significativi (DM 29/12/1999): solo con l'IVA al 10% della manutenzione. */}

@@ -34898,6 +34898,7 @@ export type Database = {
           ribasso_percentuale: number | null
           ripartito: boolean
           ripartizione_origine_id: string | null
+          source_bucket: string
           stato: string
           stazione_appaltante: string | null
           storage_path: string
@@ -34939,6 +34940,7 @@ export type Database = {
           ribasso_percentuale?: number | null
           ripartito?: boolean
           ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path: string
@@ -34980,6 +34982,7 @@ export type Database = {
           ribasso_percentuale?: number | null
           ripartito?: boolean
           ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path?: string
