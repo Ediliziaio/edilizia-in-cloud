@@ -356,7 +356,7 @@ try:
         sql((ROOT/'scripts/fixtures/office-area-tasks.sql').read_text())
         # Controllo di gestione: numeri fissi di CE e Stato patrimoniale (TFR, patrimonio, crediti, debiti).
         # Le prove usano solo dati inventati: il messaggio d'errore si può stampare (le migrazioni no).
-        for prova in ('controllo-gestione-tfr-patrimonio.sql', 'controllo-gestione-crediti-debiti.sql', 'commesse-rate-puntuali.sql', 'commesse-costi-isolati.sql', 'commesse-caricamento-rapportini.sql', 'commesse-storage-piani-statici.sql', 'commesse-figlie-catena-verificata.sql', 'public-qr-compatibility.sql'):
+        for prova in ('controllo-gestione-tfr-patrimonio.sql', 'controllo-gestione-crediti-debiti.sql', 'commesse-rate-puntuali.sql', 'commesse-costi-isolati.sql', 'commesse-caricamento-rapportini.sql', 'commesse-storage-piani-statici.sql', 'commesse-figlie-catena-verificata.sql', 'public-qr-compatibility.sql', 'automation-read-context.sql'):
             esito=subprocess.run(['docker','exec','-i',name,'psql','-X','-U','supabase_admin','-d','postgres','-v','ON_ERROR_STOP=1','-q'],
                                  input=(ROOT/'scripts/fixtures'/prova).read_text(),text=True,capture_output=True)
             if esito.returncode:
