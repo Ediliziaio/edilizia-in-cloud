@@ -649,6 +649,7 @@ export default function SubappaltatoreDetail() {
         (supabase as any).from('subappaltatori_assegnazioni').select('order_id').eq('subappaltatore_id', id),
       ]);
       if (ordini.error) throw ordini.error;
+      if (assegnate.error) throw assegnate.error;
       const suoi = new Set(((assegnate.data ?? []) as Array<{ order_id: string | null }>).map((a) => a.order_id));
       const tutte = (ordini.data ?? []) as Array<{ id: string; order_code: string | null; description: string | null }>;
       // Prima le commesse su cui la ditta è assegnata: di solito il SAL è lì.
@@ -663,12 +664,18 @@ export default function SubappaltatoreDetail() {
       const { data: ultimo, error: errUltimo } = await (supabase as any).from('sal_subappaltatori').select('numero_sal')
         .eq('company_id', companyId).eq('contratto_id', contrattoId).order('numero_sal', { ascending: false }).limit(1);
       if (errUltimo) throw new Error(errUltimo.message);
-      await ricaricaContratti();
-      return { contrattoId, prossimo: Number(ultimo?.[0]?.numero_sal ?? 0) + 1 };
+      // Un contratto scritto con la base lavori si fattura dai lavori misurati, come da «Nuovo SAL».
+      const { data: base, error: errBase } = await supabase.from('subappalto_quadri_lavori' as never).select('id')
+        .eq('company_id', companyId).eq('contratto_id', contrattoId).limit(1);
+      if (errBase) throw new Error(t("Non è stato possibile verificare la base lavori. Riprova prima di registrare il SAL."));
+      const { data: aggiornati } = await ricaricaContratti();
+      return { contrattoId, prossimo: Number(ultimo?.[0]?.numero_sal ?? 0) + 1, conLavori: (base as unknown[] | null)?.length
+        ? ((aggiornati ?? []) as ContrattoCompleto[]).find((c) => c.id === contrattoId) ?? null : null };
     },
-    onSuccess: ({ contrattoId, prossimo }) => {
+    onSuccess: ({ contrattoId, prossimo, conLavori }) => {
       setContrattoSelId(contrattoId);
       setSenzaContratto(null);
+      if (conLavori) { setSalLavori(conLavori); return; }
       setSalRichiestaId(crypto.randomUUID());
       const scelto = contratti.find((c) => c.id === contrattoId);
       setSalForm((f) => ({ ...f, numero_sal: String(prossimo), importo_lordo: '', note: '',
