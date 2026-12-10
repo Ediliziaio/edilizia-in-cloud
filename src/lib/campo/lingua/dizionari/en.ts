@@ -72464,5 +72464,12 @@ const dizionario: Dizionario = {
   "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Choose the job. If the firm already has an active contract there, the progress report goes on it; otherwise a «no document» contract is created, with no amount and no signature, which collects progress reports, payments and retentions.",
   "assegnata alla ditta": "assigned to the firm",
   "Continua col SAL": "Continue with the progress report",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.": "You can still build the bill of quantities with free items or products/labour. To speed things up, fill in the works price list in settings.",
+  "Vai al listino lavorazioni": "Go to the works price list",
+  "Preventivo lavori": "Works quote",
+  "Preventivo di bagni": "Bathroom quote",
+  "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "In construction often 10% (building renovation) or 4% (first home).",
+  "Oneri sicurezza": "Safety costs",
+  "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "cost of a safe site, recognisable at a glance.",
 };
 export default dizionario;

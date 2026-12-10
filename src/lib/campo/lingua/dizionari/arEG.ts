@@ -72464,5 +72464,12 @@ const dizionario: Dizionario = {
   "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "اختار المشروع. لو الشركة عندها عقد شغال هناك، المستخلص يروح عليه؛ غير كده يتعمل عقد «من غير مستند»، من غير مبلغ ومن غير توقيع، بيجمع المستخلصات والمدفوعات والاستقطاعات.",
   "assegnata alla ditta": "متعينة للشركة",
   "Continua col SAL": "كمّل مع المستخلص",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.": "تقدر برضه تعمل الحصر ببنود حرة أو منتجات/عمالة. عشان تسرّع، املا قايمة أسعار الشغل في الإعدادات.",
+  "Vai al listino lavorazioni": "روح لقايمة أسعار الشغل",
+  "Preventivo lavori": "عرض سعر الشغل",
+  "Preventivo di bagni": "عرض سعر الحمامات",
+  "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "في المقاولات غالبًا 10% (ترميم المبنى) أو 4% (السكن الأول).",
+  "Oneri sicurezza": "تكاليف السلامة",
+  "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "تكلفة الموقع الآمن، بتتعرف من أول نظرة.",
 };
 export default dizionario;

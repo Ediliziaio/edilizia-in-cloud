@@ -72464,5 +72464,12 @@ const dizionario: Dizionario = {
   "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Choisis le chantier. Si l'entreprise y a déjà un contrat actif, la situation y est rattachée ; sinon un contrat « sans document » est créé, sans montant ni signature, qui regroupe situations, paiements et retenues.",
   "assegnata alla ditta": "attribuée à l'entreprise",
   "Continua col SAL": "Continuer avec la situation",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.": "Vous pouvez quand même composer le métré avec des postes libres ou des produits/main-d'œuvre. Pour aller plus vite, renseignez le bordereau de prix dans les paramètres.",
+  "Vai al listino lavorazioni": "Aller au bordereau de prix",
+  "Preventivo lavori": "Devis travaux",
+  "Preventivo di bagni": "Devis salle de bains",
+  "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "Dans le bâtiment, souvent 10 % (rénovation) ou 4 % (première résidence).",
+  "Oneri sicurezza": "Charges de sécurité",
+  "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "coût du chantier sécurisé, reconnaissable d'un coup d'œil.",
 };
 export default dizionario;
