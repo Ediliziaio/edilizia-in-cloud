@@ -12,7 +12,7 @@ import { giornoRapportinoWhatsapp, verificaContestoRapportino, type OrePersona }
 import { oggiARoma } from "../shared/cantieriAperti.ts";
 import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
 import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
-import { componiValori, leggiValori } from "../../../_shared/moduliCantiere.ts";
+import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
 export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "crea_rapportino",
@@ -21,7 +21,9 @@ export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
     "Un solo rapportino per persona, cantiere e giorno. Chiama SOLO quando l'operaio " +
     "ha dato le ore proprie, le ore distinte per persona o almeno 1 attività. Se non hai order_id, " +
     "passa cantiere_hint con il nome parziale. Se la commessa e' nota, chiama prima campi_rapportino: " +
-    "se l'azienda chiede altre informazioni, chiedile all'operaio e passale in campi_extra.",
+    "se l'azienda chiede altre informazioni, chiedile all'operaio e passale in campi_extra. " +
+    "Se un campo obbligatorio dell'azienda manca, lo strumento NON invia: risponde con l'errore campi_obbligatori_mancanti " +
+    "e dice cosa chiedere. Chiedilo e richiama lo strumento (o metti la chiave in campi_extra_non_risposti se l'operaio non sa rispondere).",
   parameters: {
     type: "object",
     properties: {
@@ -67,6 +69,11 @@ export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
         },
       },
       note: { type: "string" },
+      campi_extra_non_risposti: {
+        type: "array", items: { type: "string" }, maxItems: 30,
+        description: "Chiavi degli obbligatori di campi_rapportino che hai CHIESTO all'operaio ma lui non ha saputo o voluto rispondere. " +
+          "Solo per quelli: lo strumento manda comunque il rapportino e lo segnala all'ufficio. Un campo mai chiesto va chiesto, non messo qui.",
+      },
     },
     additionalProperties: false,
   },
@@ -86,6 +93,7 @@ interface Args {
   meteo?: string;
   note?: string;
   campi_extra?: Array<{ chiave?: string; valore?: unknown }>;
+  campi_extra_non_risposti?: string[];
 }
 
 export async function creaRapportino(
@@ -215,6 +223,30 @@ export async function creaRapportino(
     }
   }
 
+  // Il bot dovrebbe chiamare campi_rapportino prima e passare le risposte qui:
+  // ma non lo fa sempre (provato dal vivo il 10/12/2026, un campo obbligatorio
+  // «metri quadri lavorati oggi» rimasto vuoto senza che nessuno lo chiedesse).
+  // Non basta scriverlo nelle istruzioni: lo strumento stesso blocca l'invio se
+  // manca un obbligatorio, così il bot È COSTRETTO a chiederlo, come già succede
+  // per chiedi_conferma. Il rapportino non parte più incompleto in silenzio.
+  let noteCampiSaltati: string | null = null;
+  if (campiModulo.length) {
+    const chiaviSaltate = new Set(args.campi_extra_non_risposti ?? []);
+    const valoriUniti = { ...valoriInBozza(existing ? leggiValori(existing.campi_extra) : []), ...risposteModulo };
+    const daControllare = campiModulo.filter((c) => !chiaviSaltate.has(c.chiave));
+    const campiMancanti = mancanti(daControllare, valoriUniti);
+    if (campiMancanti.length) {
+      return errResult(
+        "campi_obbligatori_mancanti",
+        `Prima di confermare l'invio, chiedi all'operaio con parole tue: ${campiMancanti.join(", ")}. ` +
+          "Poi richiama questo strumento passando le risposte in campi_extra (le chiavi esatte le dà campi_rapportino). " +
+          "Se dopo averglielo chiesto l'operaio non sa o non vuole rispondere, richiama lo strumento con quella chiave in campi_extra_non_risposti: a quel punto il rapportino parte e lo completa l'ufficio.",
+      );
+    }
+    const saltatiConEtichetta = campiModulo.filter((c) => chiaviSaltate.has(c.chiave)).map((c) => c.etichetta);
+    if (saltatiConEtichetta.length) noteCampiSaltati = `Campo non risposto dall'operaio, da completare: ${saltatiConEtichetta.join(", ")}.`;
+  }
+
   const oreTotali = (ordinarie: unknown, straordinario: unknown) => Number(ordinarie ?? 0) + Number(straordinario ?? 0);
   const presenze = (ordinarie: unknown, straordinario: unknown) => ctx.user_id ? contesto.presenze
     : [{ employee_id: ctx.employee_id, nome: nomeDipendente ?? "Operaio", ore: oreTotali(ordinarie, straordinario) }];
@@ -255,9 +287,10 @@ export async function creaRapportino(
       ...((existing.materiali_usati as unknown as Array<Record<string, unknown>>) ?? []),
       ...(args.materiali_usati ?? []),
     ];
-    const mergedNote = existing.note && args.note
-      ? `${existing.note}\n${args.note}`
-      : (existing.note ?? args.note ?? null);
+    const noteConCampiSaltati = [args.note ?? null, noteCampiSaltati].filter(Boolean).join("\n") || null;
+    const mergedNote = existing.note && noteConCampiSaltati
+      ? `${existing.note}\n${noteConCampiSaltati}`
+      : (existing.note ?? noteConCampiSaltati ?? null);
 
     let pres = presenze(ore, straordinario);
     if (contesto.presenze && Array.isArray(existing.presenze)) {
@@ -320,7 +353,7 @@ export async function creaRapportino(
       descrizione_lavori: descriptionFromAttivita,
       materiali_usati: args.materiali_usati ?? [],
       meteo,
-      note: [ctx.user_id ? null : `Mandato su WhatsApp da ${nomeDipendente ?? "un operaio senza account"}`, args.note ?? null].filter(Boolean).join("\n") || null,
+      note: [ctx.user_id ? null : `Mandato su WhatsApp da ${nomeDipendente ?? "un operaio senza account"}`, args.note ?? null, noteCampiSaltati].filter(Boolean).join("\n") || null,
       source: "whatsapp",
       ...(ctx.sourceMessageId ? { whatsapp_message_id: ctx.sourceMessageId } : {}),
       // La colonna ammette solo employee / subcontractor: con «operaio»

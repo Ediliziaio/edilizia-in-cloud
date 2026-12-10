@@ -9,13 +9,16 @@ import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
 import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
-import { componiValori, leggiValori } from "../../../_shared/moduliCantiere.ts";
+import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
 export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "aggiungi_attivita_rapportino",
   description:
     "Aggiunge attività e/o materiali a un rapportino ESISTENTE (stesso giorno, stesso cantiere, stesso operaio). " +
-    "Se non esiste, restituisce errore invitando l'operaio a usare crea_rapportino.",
+    "Se non esiste, restituisce errore invitando l'operaio a usare crea_rapportino. " +
+    "Se la commessa ha campi obbligatori (campi_rapportino) non ancora compilati, lo strumento NON scrive: risponde con " +
+    "l'errore campi_obbligatori_mancanti e dice cosa chiedere. Chiedilo e richiama lo strumento (o metti la chiave in " +
+    "campi_extra_non_risposti se l'operaio non sa rispondere).",
   parameters: {
     type: "object",
     properties: {
@@ -47,6 +50,11 @@ export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
           required: ["chiave", "valore"], additionalProperties: false,
         },
       },
+      campi_extra_non_risposti: {
+        type: "array", items: { type: "string" }, maxItems: 30,
+        description: "Chiavi degli obbligatori di campi_rapportino che hai CHIESTO all'operaio ma lui non ha saputo o voluto rispondere. " +
+          "Solo per quelli: lo strumento aggiorna comunque il rapportino e lo segnala all'ufficio. Un campo mai chiesto va chiesto, non messo qui.",
+      },
     },
     additionalProperties: false,
   },
@@ -63,6 +71,7 @@ interface Args {
   note?: string;
   ore_in_piu?: number;
   campi_extra?: Array<{ chiave?: string; valore?: unknown }>;
+  campi_extra_non_risposti?: string[];
 }
 
 export async function aggiungiAttivitaRapportino(
@@ -137,6 +146,28 @@ export async function aggiungiAttivitaRapportino(
     ? componiValori(campiModulo, risposteModulo, leggiValori(existing.campi_extra))
     : undefined;
 
+  // Come in crea_rapportino: se un obbligatorio resta senza valore, lo strumento non
+  // scrive e dice cosa chiedere. Provato dal vivo il 10/12/2026: il bot non chiamava
+  // mai campi_rapportino da solo, e «15 metri quadri» finiva come materiale generico
+  // invece che nel campo giusto. Scriverlo nelle istruzioni non bastava.
+  let noteCampiSaltati: string | null = null;
+  if (campiModulo.length) {
+    const chiaviSaltate = new Set(args.campi_extra_non_risposti ?? []);
+    const valoriUniti = { ...valoriInBozza(leggiValori(existing.campi_extra)), ...risposteModulo };
+    const daControllare = campiModulo.filter((c) => !chiaviSaltate.has(c.chiave));
+    const campiMancanti = mancanti(daControllare, valoriUniti);
+    if (campiMancanti.length) {
+      return errResult(
+        "campi_obbligatori_mancanti",
+        `Prima di confermare, chiedi all'operaio con parole tue: ${campiMancanti.join(", ")}. ` +
+          "Poi richiama questo strumento passando le risposte in campi_extra (le chiavi esatte le dà campi_rapportino). " +
+          "Se dopo averglielo chiesto l'operaio non sa o non vuole rispondere, richiama lo strumento con quella chiave in campi_extra_non_risposti: a quel punto si aggiorna comunque e lo completa l'ufficio.",
+      );
+    }
+    const saltatiConEtichetta = campiModulo.filter((c) => chiaviSaltate.has(c.chiave)).map((c) => c.etichetta);
+    if (saltatiConEtichetta.length) noteCampiSaltati = `Campo non risposto dall'operaio, da completare: ${saltatiConEtichetta.join(", ")}.`;
+  }
+
   const newAttivita = args.attivita?.join(". ");
   const mergedDescrizione = [existing.descrizione_lavori, newAttivita]
     .filter(Boolean).join(". ");
@@ -153,7 +184,7 @@ export async function aggiungiAttivitaRapportino(
   ].filter(Boolean).join("; ");
   const notaInvio = dopoInvio ? `Aggiunto dopo l’invio (WhatsApp, ${ora}): ${cosaAggiunta || "nota"}`
     : oreInPiu ? `Ore in più dichiarate su WhatsApp (${ora}): ${String(oreInPiu).replace(".", ",")} h, da registrare dall’ufficio` : null;
-  const mergedNote = [existing.note, args.note, notaInvio].filter(Boolean).join("\n") || null;
+  const mergedNote = [existing.note, args.note, notaInvio, noteCampiSaltati].filter(Boolean).join("\n") || null;
 
   let update = ctx.supabase
     .from("campo_rapportini")
