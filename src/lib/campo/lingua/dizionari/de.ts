@@ -72488,5 +72488,14 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Gesamter Auftragswert {periodo}",
   "Variazione acquisito": "Änderung des Auftragswerts",
   "il {n}% del totale acquisito": "{n} % des Auftragswerts",
+  // Rapporti di lavoro, orari e saldi.
+  "Dati precedenti e ROL": "Bisherige Daten und ROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "Bisherige Urlaubs- und Freistellungssalden werden nur verwendet, bis ein Anfangssaldo im Stundenregister eingerichtet ist. Das neue Register addiert diese Werte nicht. ROL-Salden bleiben getrennt.",
+  "Salva rapporto e orario": "Arbeitsverhältnis und Arbeitszeit speichern",
+  "Crea profilo": "Profil erstellen",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "Erstelle das Profil, um den Tarifvertrag (CCNL), sein Gültigkeitsdatum und die Stundensalden einzurichten.",
+  "Gestisci contratto, orario e saldi": "Vertrag, Arbeitszeit und Salden verwalten",
+  "Giornate lavorative del periodo selezionato": "Arbeitstage im ausgewählten Zeitraum",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "Saldo und Kalender werden bei der Genehmigung geprüft. Die verfügbaren Stunden findest du unter Vertrag und Salden.",
 };
 export default dizionario;

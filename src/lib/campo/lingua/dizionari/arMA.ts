@@ -72488,5 +72488,14 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "إجمالي قيمة العقود {periodo}",
   "Variazione acquisito": "التغير في قيمة العقود",
   "il {n}% del totale acquisito": "{n}% من قيمة العقود",
+  // Rapporti di lavoro, orari e saldi.
+  "Dati precedenti e ROL": "البيانات السابقة وROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "أرصدة العطلة والرخص السابقة كتستعمل غير حتى كتحدد الرصيد الأولي فالسجل بالساعات. السجل الجديد ما كيجمعش هاد القيم. أرصدة ROL كتبقى منفصلة.",
+  "Salva rapporto e orario": "حفظ علاقة الشغل والتوقيت",
+  "Crea profilo": "إنشاء الملف الشخصي",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "أنشئ الملف الشخصي باش تحدد الاتفاقية الجماعية (CCNL) وتاريخ سريانها والأرصدة بالساعات.",
+  "Gestisci contratto, orario e saldi": "تدبير العقد والتوقيت والأرصدة",
+  "Giornate lavorative del periodo selezionato": "أيام العمل فالفترة المختارة",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "الرصيد والتقويم غادي يتراجعو وقت الموافقة. شوف العقد والأرصدة لمعرفة الساعات المتاحة.",
 };
 export default dizionario;

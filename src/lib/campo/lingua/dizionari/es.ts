@@ -72488,5 +72488,14 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Total contratado {periodo}",
   "Variazione acquisito": "Variación del importe contratado",
   "il {n}% del totale acquisito": "el {n}% del importe contratado",
+  // Rapporti di lavoro, orari e saldi.
+  "Dati precedenti e ROL": "Datos anteriores y ROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "Los saldos anteriores de vacaciones y permisos se usan solo hasta configurar un saldo inicial en el registro en horas. El nuevo registro no suma estos valores. Los saldos ROL se mantienen separados.",
+  "Salva rapporto e orario": "Guardar relación laboral y horario",
+  "Crea profilo": "Crear perfil",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "Crea el perfil para configurar el convenio colectivo (CCNL), su fecha de entrada en vigor y los saldos en horas.",
+  "Gestisci contratto, orario e saldi": "Gestionar contrato, horario y saldos",
+  "Giornate lavorative del periodo selezionato": "Días laborables del período seleccionado",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "El saldo y el calendario se verificarán al aprobar la solicitud. Consulta Contrato y saldos para ver las horas disponibles.",
 };
 export default dizionario;

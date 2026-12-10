@@ -72488,5 +72488,14 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Total contract value {periodo}",
   "Variazione acquisito": "Change in contract value",
   "il {n}% del totale acquisito": "{n}% of contract value",
+  // Rapporti di lavoro, orari e saldi.
+  "Dati precedenti e ROL": "Previous data and ROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "Previous holiday and leave balances are used only until you configure an opening balance in the hourly register. The new register does not add these values. ROL balances remain separate.",
+  "Salva rapporto e orario": "Save employment details and schedule",
+  "Crea profilo": "Create profile",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "Create the profile to configure the collective agreement (CCNL), its effective date and balances in hours.",
+  "Gestisci contratto, orario e saldi": "Manage contract, schedule and balances",
+  "Giornate lavorative del periodo selezionato": "Working days in the selected period",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "The balance and calendar will be checked upon approval. See Contract and balances for available hours.",
 };
 export default dizionario;

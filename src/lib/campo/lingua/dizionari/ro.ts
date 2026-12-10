@@ -72800,5 +72800,14 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Valoare totală contractată {periodo}",
   "Variazione acquisito": "Variația valorii contractate",
   "il {n}% del totale acquisito": "{n}% din contracte",
+  // Rapporti di lavoro, orari e saldi.
+  "Dati precedenti e ROL": "Date anterioare și ROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "Soldurile anterioare de concediu și învoiri sunt folosite doar până când configurezi un sold inițial în registrul în ore. Noul registru nu adună aceste valori. Soldurile ROL rămân separate.",
+  "Salva rapporto e orario": "Salvează raportul de muncă și programul",
+  "Crea profilo": "Creează profilul",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "Creează profilul pentru a configura contractul colectiv (CCNL), data intrării în vigoare și soldurile în ore.",
+  "Gestisci contratto, orario e saldi": "Gestionează contractul, programul și soldurile",
+  "Giornate lavorative del periodo selezionato": "Zile lucrătoare în perioada selectată",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "Soldul și calendarul vor fi verificate la aprobare. Consultă Contract și solduri pentru orele disponibile.",
 };
 export default dizionario;
