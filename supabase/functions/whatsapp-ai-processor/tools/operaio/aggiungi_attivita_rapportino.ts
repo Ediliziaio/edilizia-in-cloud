@@ -8,6 +8,8 @@ import { resolveCantiere } from "../shared/resolve_cantiere.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
+import { componiValori, leggiValori } from "../../../_shared/moduliCantiere.ts";
 
 export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "aggiungi_attivita_rapportino",
@@ -35,6 +37,16 @@ export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
       },
       note: { type: "string" },
       ore_in_piu: { type: "number", description: "Ore in più dette dalla persona per lo stesso cantiere e giorno. Non cambiano le ore del rapportino: le registra l'ufficio, che le trova nella nota." },
+      campi_extra: {
+        type: "array", maxItems: 30,
+        description: "Le risposte ai campi che l'azienda chiede su questa commessa, come li ha elencati campi_rapportino. " +
+          "Usa la chiave esatta che ti ha dato quel tool.",
+        items: {
+          type: "object",
+          properties: { chiave: { type: "string" }, valore: { type: "string" } },
+          required: ["chiave", "valore"], additionalProperties: false,
+        },
+      },
     },
     additionalProperties: false,
   },
@@ -50,6 +62,7 @@ interface Args {
   materiali_usati?: Array<{ descrizione: string; quantita?: number; unita_misura?: string }>;
   note?: string;
   ore_in_piu?: number;
+  campi_extra?: Array<{ chiave?: string; valore?: unknown }>;
 }
 
 export async function aggiungiAttivitaRapportino(
@@ -65,7 +78,8 @@ export async function aggiungiAttivitaRapportino(
   if (
     (!args.attivita || args.attivita.length === 0) &&
     (!args.materiali_usati || args.materiali_usati.length === 0) &&
-    !args.note && !(typeof args.ore_in_piu === "number" && args.ore_in_piu > 0)
+    !args.note && !(typeof args.ore_in_piu === "number" && args.ore_in_piu > 0) &&
+    (!args.campi_extra || args.campi_extra.length === 0)
   ) {
     return errResult(
       "insufficient_data",
@@ -89,7 +103,7 @@ export async function aggiungiAttivitaRapportino(
   // Il collaudo col cliente dello stesso giorno non si tocca da qui: solo il giornaliero.
   const { data: righeGiorno, error: readError } = await ctx.supabase
     .from("campo_rapportini")
-    .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
+    .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra")
     .eq("company_id", ctx.company_id)
     .eq("user_id", ctx.user_id)
     .eq("order_id", orderId)
@@ -113,6 +127,15 @@ export async function aggiungiAttivitaRapportino(
       : "Il rapportino di quel giorno è stato respinto: correggilo e rimandalo dall’app.");
   }
   if (existing.materiali_usati != null && !Array.isArray(existing.materiali_usati)) return errResult("invalid_existing_materials", "Elenco materiali esistente da verificare nell’app.");
+
+  // Quello che l'azienda chiede su questa commessa (es. metri quadri del giorno): come
+  // in crea_rapportino, si somma a quello che c'era già sulla riga (10/12/2026, provato
+  // dal vivo con un campo obbligatorio «metri quadri lavorati oggi» rimasto senza strumento).
+  const campiModulo = await campiDelRapportino(ctx, orderId);
+  const risposteModulo = valoriDaRisposte(campiModulo, args.campi_extra);
+  const mergedCampiExtra = campiModulo.length
+    ? componiValori(campiModulo, risposteModulo, leggiValori(existing.campi_extra))
+    : undefined;
 
   const newAttivita = args.attivita?.join(". ");
   const mergedDescrizione = [existing.descrizione_lavori, newAttivita]
@@ -138,6 +161,7 @@ export async function aggiungiAttivitaRapportino(
       descrizione_lavori: mergedDescrizione || existing.descrizione_lavori,
       materiali_usati: mergedMateriali,
       note: mergedNote,
+      ...(mergedCampiExtra ? { campi_extra: mergedCampiExtra } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
@@ -151,6 +175,7 @@ export async function aggiungiAttivitaRapportino(
   if (args.materiali_usati?.length) parts.push(args.materiali_usati.length === 1 ? "1 materiale" : `${args.materiali_usati.length} materiali`);
   if (args.note) parts.push("nota");
   if (oreInPiu) parts.push(`${String(oreInPiu).replace(".", ",")} ore in più da registrare`);
+  if (args.campi_extra?.length) parts.push(args.campi_extra.length === 1 ? "1 campo" : `${args.campi_extra.length} campi`);
 
   if (dopoInvio) {
     return okResult({ id: existing.id },
