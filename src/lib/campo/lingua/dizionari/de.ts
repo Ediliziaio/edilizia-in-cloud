@@ -72451,5 +72451,9 @@ const dizionario: Dizionario = {
   "ins. n. {numero}": "Erf.-Nr. {numero}",
   "Nascondi le scritture rifatte": "Neu erstellte Buchungen ausblenden",
   "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "Eine neu erstellte Buchung bleibt mit ihrer Stornierung im Journal: hier ausgeblendet ändert sich der Saldo nicht.",
+  "Voci non collegate al listino generale: {n}": "Nicht mit der allgemeinen Preisliste verknüpfte Positionen: {n}",
+  "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Fahrzeuge, Materialien und Positionen aus der allgemeinen Preisliste verwenden ihren Preis nicht in Abrechnungen und Tagesberichten. Verknüpfe sie unter «Position der allgemeinen Preisliste».",
+  "vale per «{voce}», stesso nome": "gilt für «{voce}», gleicher Name",
+  "non collegata": "nicht verknüpft",
 };
 export default dizionario;

@@ -72451,5 +72451,9 @@ const dizionario: Dizionario = {
   "ins. n. {numero}": "n° de saisie {numero}",
   "Nascondi le scritture rifatte": "Masquer les écritures refaites",
   "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "Une écriture refaite reste au journal avec sa contre-passation : masquées ici, le solde ne change pas.",
+  "Voci non collegate al listino generale: {n}": "Postes non liés au tarif général : {n}",
+  "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Les engins, matériaux et postes pris dans le tarif général n'utiliseront pas leur prix dans les décomptes et les rapports journaliers. Liez-les dans « Poste du tarif général ».",
+  "vale per «{voce}», stesso nome": "vaut pour « {voce} », même nom",
+  "non collegata": "non liée",
 };
 export default dizionario;

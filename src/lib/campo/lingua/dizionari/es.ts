@@ -72451,5 +72451,9 @@ const dizionario: Dizionario = {
   "ins. n. {numero}": "n.º de alta {numero}",
   "Nascondi le scritture rifatte": "Ocultar los asientos rehechos",
   "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "Un asiento rehecho queda en el diario con su anulación: ocultos aquí, el saldo no cambia.",
+  "Voci non collegate al listino generale: {n}": "Partidas no vinculadas a la tarifa general: {n}",
+  "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Los vehículos, materiales y partidas tomados de la tarifa general no usarán su precio en las liquidaciones ni en los partes diarios. Vincúlalas en «Partida de la tarifa general».",
+  "vale per «{voce}», stesso nome": "vale para «{voce}», mismo nombre",
+  "non collegata": "no vinculada",
 };
 export default dizionario;

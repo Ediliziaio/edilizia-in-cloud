@@ -72763,5 +72763,9 @@ const dizionario: Dizionario = {
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} înregistrări active ({totale} cu stornări și anulate)",
   "Nascondi le scritture rifatte": "Ascunde înregistrările refăcute",
   "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "O înregistrare refăcută rămâne în jurnal cu stornarea ei: ascunse aici, soldul nu se schimbă.",
+  "Voci non collegate al listino generale: {n}": "Poziții neconectate la lista generală de prețuri: {n}",
+  "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Utilajele, materialele și pozițiile luate din lista generală nu vor folosi prețul lor în decontări și rapoarte zilnice. Conectează-le la «Poziție din lista generală de prețuri».",
+  "vale per «{voce}», stesso nome": "se aplică la «{voce}», același nume",
+  "non collegata": "neconectată",
 };
 export default dizionario;

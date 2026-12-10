@@ -72451,5 +72451,9 @@ const dizionario: Dizionario = {
   "ins. n. {numero}": "رقم الإدخال {numero}",
   "Nascondi le scritture rifatte": "أخفي القيود اللي اتعملت من جديد",
   "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "القيد اللي اتعمل من جديد بيفضل في اليومية مع القيد العكسي بتاعه: لو اتخفى هنا الرصيد مش بيتغير.",
+  "Voci non collegate al listino generale: {n}": "بنود غير مربوطة بقائمة الأسعار العامة: {n}",
+  "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "المعدات والخامات والبنود اللي من قائمة الأسعار العامة مش هتستخدم سعرها في الكشوفات والتقارير اليومية. اربطها في «بند قائمة الأسعار العامة».",
+  "vale per «{voce}», stesso nome": "صالحة لـ «{voce}»، نفس الاسم",
+  "non collegata": "مش مربوطة",
 };
 export default dizionario;

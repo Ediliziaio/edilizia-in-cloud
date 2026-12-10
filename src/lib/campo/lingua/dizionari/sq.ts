@@ -72743,5 +72743,9 @@ const dizionario: Dizionario = {
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} regjistrime aktive ({totale} me anulime dhe të anuluara)",
   "Nascondi le scritture rifatte": "Fshih regjistrimet e rifreskuara",
   "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "Një regjistrim i rifreskuar mbetet në ditar me anulimin e tij: i fshehur këtu, gjendja nuk ndryshon.",
+  "Voci non collegate al listino generale: {n}": "Zëra të palidhur me listën e përgjithshme të çmimeve: {n}",
+  "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Mjetet, materialet dhe zërat e marrë nga lista e përgjithshme nuk do të përdorin çmimin e tyre në raportet ditore dhe llogaritjet. Lidhi te «Zëri i listës së përgjithshme të çmimeve».",
+  "vale per «{voce}», stesso nome": "vlen për «{voce}», i njëjti emër",
+  "non collegata": "e palidhur",
 };
 export default dizionario;

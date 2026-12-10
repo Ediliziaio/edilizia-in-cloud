@@ -72451,5 +72451,9 @@ const dizionario: Dizionario = {
   "ins. n. {numero}": "ins. no. {numero}",
   "Nascondi le scritture rifatte": "Hide re-made entries",
   "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "A re-made entry stays in the journal with its reversal: hidden here, the balance does not change.",
+  "Voci non collegate al listino generale: {n}": "Items not linked to the general price list: {n}",
+  "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Vehicles, materials and items taken from the general price list will not use their price in reports and daily logs. Link them under «General price list item».",
+  "vale per «{voce}», stesso nome": "applies to «{voce}», same name",
+  "non collegata": "not linked",
 };
 export default dizionario;
