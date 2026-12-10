@@ -34,6 +34,7 @@ describe("ore e orario inventati senza aver letto niente (09/12/2026)", () => {
 describe("stato del rapportino inventato senza aver letto niente (10/12/2026)", () => {
   it("il caso vero visto dal vivo: negato che fosse già stato mandato, un minuto dopo averlo mandato", () => {
     expect(statoRapportinoInventato("No, non hai ancora mandato il rapportino di oggi. Vuoi che lo prepari?")).toBe(true);
+    expect(statoRapportinoInventato("Non vedo rapportini inviati oggi. Vuoi che prepari quello per Costruzioni Rossi Srl?")).toBe(true);
   });
   it("altri casi veri", () => {
     for (const t of ["Hai già mandato il rapportino di oggi, tranquillo.",

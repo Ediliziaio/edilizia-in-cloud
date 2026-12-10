@@ -55,14 +55,15 @@ export const ORE_NON_LETTE =
 /**
  * Stato del rapportino inventato senza aver letto niente (10/12/2026, provato dal vivo subito
  * dopo un invio vero: «Ho mandato il rapportino di oggi?» → «No, non hai ancora mandato il
- * rapportino di oggi», senza chiamare leggi_mia_giornata — falso, era già stato inviato un
- * minuto prima nella stessa conversazione. A differenza di oreInventate, qui il «non» fa parte
+ * rapportino di oggi» e poi, riprovato dopo la prima correzione, «Non vedo rapportini inviati
+ * oggi» — entrambe false, senza chiamare leggi_mia_giornata: era già stato inviato un minuto
+ * prima nella stessa conversazione. A differenza di oreInventate, qui il «non» fa parte
  * proprio della dichiarazione falsa: non va escluso.
  * Funzione pura.
  */
 // \b non riconosce le lettere accentate come «è»: niente \b appena prima o dopo.
 const DICHIARA_STATO_RAPPORTINO =
-  /\b(?:non\s+)?hai\s+(?:ancora\s+|gi[àa]\s+)?(?:mandato|inviato)\s+(?:il\s+)?rapportino\b|\brapportino\b[^.!?\n]{0,30}(?:è stato|risulta)\s+(?:mandato|inviato|approvato|respinto|rifiutato|accettato)\b|\bnon\s+(?:risulta|c['’]è)\s+(?:nessun|alcun)[oa]?\s+rapportino\b/iu;
+  /\b(?:non\s+)?hai\s+(?:ancora\s+|gi[àa]\s+)?(?:mandato|inviato)\s+(?:il\s+)?rapportino\b|\brapportino\b[^.!?\n]{0,30}(?:è stato|risulta)\s+(?:mandato|inviato|approvato|respinto|rifiutato|accettato)\b|\bnon\s+(?:risulta|c['’]è|vedo|trovo)\b[^.!?\n]{0,30}\brapportin[oi]\b/iu;
 
 export function statoRapportinoInventato(testo: string | null | undefined): boolean {
   const t = String(testo ?? "");
