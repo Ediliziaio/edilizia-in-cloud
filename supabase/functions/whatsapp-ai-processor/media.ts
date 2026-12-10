@@ -292,7 +292,10 @@ export async function leggiFotoOperativa(
         // deno-lint-ignore no-explicit-any
         content: [
           { type: "text", text: PROMPT_FOTO },
-          { type: "image_url", image_url: { url: immagine, detail: "low" } },
+          // "low" bastava per bolle e scontrini (poco testo, grande), ma un modulo di rapportino
+          // scritto a mano, fitto di caselle piccole, a bassa risoluzione diventa illeggibile e il
+          // classificatore risponde INCERTO invece di RAPPORTINO (10/12/2026, provato dal vivo).
+          { type: "image_url", image_url: { url: immagine, detail: "high" } },
         ] as any,
       }],
     });
