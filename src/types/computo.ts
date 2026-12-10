@@ -10,6 +10,8 @@ export interface ComputoUpload {
   file_type: "pdf" | "xlsx" | "xls" | "xpwe" | "dcf" | "image";
   file_size: number;
   storage_path: string;
+  /** Bucket di origine del file: "computi" (upload diretto) o "progetti-media" (dalla galleria del progetto). */
+  source_bucket: string;
   extraction_status: ComputoExtractionStatus;
   extraction_method: "pdf_text" | "pdf_vision" | "xlsx_parse" | "xpwe_parse" | null;
   extraction_confidence: number | null;

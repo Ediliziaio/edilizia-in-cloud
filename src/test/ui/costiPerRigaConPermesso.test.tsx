@@ -15,6 +15,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/formatters";
 
 const { stato } = vi.hoisted(() => ({ stato: { costi: false, margini: false } }));
@@ -68,11 +69,15 @@ const BADGE_MARGINE = `${normale(formatCurrency(400))} · 40%`;
 async function monta(slug: string, voci: unknown[] = [VOCE]) {
   const modulo = MODULI.find((m) => m.slug === slug)!;
   const Editor = (await modulo.editor()).default as Editor;
+  // Bagni interroga i prezzari (AbbinaPrezziBagni/react-query): serve un client, anche se qui non c'entra.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // Un elemento nuovo a ogni giro: con lo stesso elemento React salterebbe il ridisegno e il permesso nuovo non si leggerebbe.
   const albero = () => (
-    <TooltipProvider>
-      <Editor value={voci} onChange={() => {}} progettoId="p1" companyId="c1" />
-    </TooltipProvider>
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <Editor value={voci} onChange={() => {}} progettoId="p1" companyId="c1" />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
   const vista = render(albero());
   return { ...vista, ririenderizza: () => vista.rerender(albero()) };
@@ -156,8 +161,9 @@ describe.each(MODULI)("computo di $slug: costi e margine per riga", ({ slug }) =
 
 describe("Ristrutturazione: l'ambiente della voce non è un costo e resta per tutti", () => {
   // Dal 26/10/2026 (789cda2de) l'ambiente si scrive nel pannello «Dettagli» comune agli otto preventivatori
-  // (VoceDettagli); il riquadro dei costi lo ricorda solo nella riga di sintesi.
-  const apriDettagli = () => fireEvent.click(screen.getByText("Dettagli", { selector: "span" }));
+  // (VoceDettagli); il riquadro dei costi lo ricorda solo nella riga di sintesi. Dopo la riscrittura della
+  // tabella unificata il pannello si apre dal bottone riga «Apri dettagli» (icona), non da un testo cliccabile.
+  const apriDettagli = () => fireEvent.click(screen.getByTitle("Apri dettagli"));
 
   it("senza permesso il riquadro «Dettagli voce» c'è, con l'ambiente e senza costi", async () => {
     await monta("ristrutturazione");

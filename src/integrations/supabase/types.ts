@@ -18921,6 +18921,8 @@ export type Database = {
           perimetro_ml: number | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -18987,6 +18989,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -19053,6 +19057,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -27175,6 +27181,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -27241,6 +27249,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -27307,6 +27317,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -34898,6 +34910,7 @@ export type Database = {
           ribasso_percentuale: number | null
           ripartito: boolean
           ripartizione_origine_id: string | null
+          source_bucket: string
           stato: string
           stazione_appaltante: string | null
           storage_path: string
@@ -34939,6 +34952,7 @@ export type Database = {
           ribasso_percentuale?: number | null
           ripartito?: boolean
           ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path: string
@@ -34980,6 +34994,7 @@ export type Database = {
           ribasso_percentuale?: number | null
           ripartito?: boolean
           ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path?: string
@@ -44663,6 +44678,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -44729,6 +44746,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -44795,6 +44814,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -69147,6 +69168,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -69215,6 +69238,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -69283,6 +69308,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -96417,6 +96444,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -96483,6 +96512,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -96549,6 +96580,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -97975,6 +98008,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -98041,6 +98076,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -98107,6 +98144,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -113770,6 +113809,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -113838,6 +113879,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -113906,6 +113949,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -138214,6 +138259,8 @@ export type Database = {
           perimetro_ml: number | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           superficie_pianta_mq: number | null
@@ -138279,6 +138326,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           superficie_pianta_mq?: number | null
@@ -138344,6 +138393,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           superficie_pianta_mq?: number | null

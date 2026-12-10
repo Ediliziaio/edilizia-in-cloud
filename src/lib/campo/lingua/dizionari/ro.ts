@@ -10849,6 +10849,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Poți compara sumele aici. Dacă vrei să adaugi o a doua poziție, selecteaz-o.",
   "Mese previsto": "Luna prevăzută",
   "Importa riga {riga}": "Importă rândul {riga}",
+  "Importa {n} foto": "Importă {n} fotografii",
   "Già in bozza · {importo}": "Deja în ciornă · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Deja în ciornă · {n} poziții cu același nume",
   "Categoria riga {riga}": "Categoria rândului {riga}",
@@ -72775,5 +72776,12 @@ const dizionario: Dizionario = {
   "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Alege comanda. Dacă firma are deja un contract activ acolo, situația merge pe acela; altfel se creează un contract «fără document», fără sumă și fără semnătură, care adună situațiile, plățile și reținerile.",
   "assegnata alla ditta": "atribuită firmei",
   "Continua col SAL": "Continuă cu situația",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.": "Poți totuși întocmi devizul cu rânduri libere sau produse/manoperă. Pentru a fi mai rapid, completează lista de lucrări din setări.",
+  "Vai al listino lavorazioni": "Mergi la lista de lucrări",
+  "Preventivo lavori": "Ofertă lucrări",
+  "Preventivo di bagni": "Ofertă băi",
+  "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "În construcții, deseori 10% (renovare clădire) sau 4% (prima locuință).",
+  "Oneri sicurezza": "Costuri de securitate",
+  "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "costul șantierului sigur, recunoscut dintr-o privire.",
 };
 export default dizionario;

@@ -1,5 +1,5 @@
 import type { EsitoImportComputo } from "./importaComputo";
-import type { StatoServer } from "./estrazioneServer";
+import type { MediaGalleria, StatoServer } from "./estrazioneServer";
 import { daComputoStrutturato, daEstrazioneServer, instrada, type Fase, type VoceImportata } from "./importaVoci";
 import type { ComputoVoceEstratta } from "@/types/computo";
 
@@ -114,4 +114,17 @@ export async function leggiVociDaFile(file: File, o: OpzioniLettura): Promise<Es
     if (e instanceof PdfDaLeggereConAi) return sulServer(file, strada.formato, o);
     throw e;
   }
+}
+
+export interface OpzioniLetturaGalleria {
+  onAvanzamento: (a: Avanzamento) => void;
+  server: (media: MediaGalleria, onStato: (s: StatoServer) => void) => Promise<ComputoVoceEstratta[]>;
+}
+
+/** Una foto già caricata nella galleria del progetto (StepMedia): sempre letta sul server, come una scansione. */
+export async function leggiFotoGalleria(media: MediaGalleria, nome: string, o: OpzioniLetturaGalleria): Promise<EsitoFile> {
+  const estratte = await o.server(media, s => o.onAvanzamento(faseServer(s)));
+  const { esito, voci } = daEstrazioneServer(estratte, nome);
+  if (!voci.length) throw new Error("Nella foto non ho trovato voci di computo: righe con descrizione, unità, quantità e prezzo.");
+  return { formato: "Foto", via: "server", esito, voci };
 }

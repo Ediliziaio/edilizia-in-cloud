@@ -25,8 +25,8 @@ export interface EleWizardStepDef {
 export const ELE_WIZARD_STEPS: readonly EleWizardStepDef[] = [
   { key: "cliente", label: "Cliente" },
   { key: "immobile", label: "Dati impianto" },
-  { key: "computo", label: "Computo" },
   { key: "media", label: "Foto" },
+  { key: "computo", label: "Computo" },
   { key: "economia", label: "Economia" },
   { key: "pdf", label: "PDF" },
 ];

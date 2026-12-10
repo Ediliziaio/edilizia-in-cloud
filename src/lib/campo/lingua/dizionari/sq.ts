@@ -10849,6 +10849,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Mund t'i krahasosh shumat këtu. Nëse do të shtosh një zë të dytë, zgjidhe.",
   "Mese previsto": "Muaji i parashikuar",
   "Importa riga {riga}": "Importo rreshtin {riga}",
+  "Importa {n} foto": "Importo {n} foto",
   "Già in bozza · {importo}": "Tashmë në draft · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Tashmë në draft · {n} zëra me të njëjtin emër",
   "Categoria riga {riga}": "Kategoria e rreshtit {riga}",
@@ -72755,5 +72756,12 @@ const dizionario: Dizionario = {
   "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Zgjidh porosinë. Nëse firma ka tashmë një kontratë aktive aty, situacioni shkon aty; përndryshe krijohet një kontratë «pa dokument», pa shumë dhe pa firmë, që mbledh situacionet, pagesat dhe mbajtjet.",
   "assegnata alla ditta": "e caktuar firmës",
   "Continua col SAL": "Vazhdo me situacionin",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.": "Mund ta hartosh gjithsesi preventivin me zëra të lirë ose produkte/dorë pune. Për ta shpejtuar, plotëso listëçmimin e punimeve te cilësimet.",
+  "Vai al listino lavorazioni": "Shko te listëçmimi i punimeve",
+  "Preventivo lavori": "Preventiv punimesh",
+  "Preventivo di bagni": "Preventiv banjosh",
+  "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "Në ndërtim, shpesh 10% (rinovim ndërtese) ose 4% (banesa e parë).",
+  "Oneri sicurezza": "Kosto sigurie",
+  "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "kostoja e kantierit të sigurt, e njohshme me një shikim.",
 };
 export default dizionario;

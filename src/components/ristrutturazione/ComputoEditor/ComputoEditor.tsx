@@ -17,8 +17,8 @@ import { identitaVoceProgressiva, riepilogoProgressivo } from "@/lib/preventivi/
  * Purezza React: il modello a capitoli è un `useMemo`; nessun setState
  * in effect/render; gli id draft (nuove voci/capitoli) nascono solo da handler.
  */
-import { useMemo, useState, useCallback } from "react";
-import { Plus, Calculator, Sparkles, Eye, EyeOff } from "lucide-react";
+import { useMemo, useState, useCallback, useRef, type ReactNode } from "react";
+import { Plus, Calculator, Sparkles, Undo2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { RstComputoVoce } from "@/types/ristrutturazione";
@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { chiaviCapitoli, esitoRinomina, passaChiave } from "@/lib/moduli/capitoliComputo";
 import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import CapitoloSection from "./CapitoloSection";
+import AbbinaPrezziRst from "./AbbinaPrezziRst";
 import { usePrezzoDiZona } from "@/hooks/usePrezzoDiZona";
 import { useCodiciPrezzarioListino } from "@/hooks/useCodiciPrezzarioListino";
 import { PrezzoDiZonaRiepilogo } from "@/components/prezzario/PrezzoDiZonaRiepilogo";
@@ -38,6 +39,8 @@ interface Props {
   onChange: (voci: RstComputoVoce[]) => void;
   progettoId: string;
   companyId: string;
+  /** Azioni extra da mostrare nella stessa riga del Prezzario (Silvio AI/Importa voci dallo step). */
+  azioniExtra?: ReactNode;
 }
 
 /** Capitolo derivato (raggruppamento per nome, ordine preservato). */
@@ -49,13 +52,28 @@ interface CapitoloGroup {
 const DEFAULT_CAPITOLO = "Generale";
 
 export default function ComputoEditor({
-  value, onChange, progettoId, companyId,
+  value, onChange, progettoId, companyId, azioniExtra,
 }: Props) {
   const t = useT();
   const { richiestaDato, richiediDato, datoPuntato } = useCompletamentoProgressivo();
   const [showMargine, setShowMargine] = useState(false);
   // Costi e margine (per riga) li vede solo chi ha il permesso, come la vista «Impresa» dell'anteprima.
   const puoVedereImpresa = usePuoVedereImpresa();
+
+  // ─── Annulla ultima modifica: cronologia leggera, solo in memoria ──────────
+  const [storico, setStorico] = useState<RstComputoVoce[][]>([]);
+  const ultimoValue = useRef(value);
+  ultimoValue.current = value;
+  const onChangeConStorico = useCallback((next: RstComputoVoce[]) => {
+    setStorico((h) => [...h.slice(-19), ultimoValue.current]);
+    onChange(next);
+  }, [onChange]);
+  const annullaUltimaModifica = useCallback(() => {
+    const precedente = storico.at(-1);
+    if (!precedente) return;
+    setStorico((h) => h.slice(0, -1));
+    onChange(precedente);
+  }, [onChange, storico]);
   // ── Prezzo di zona ────────────────────────────────────────────────────────
   // I 363.000 prezzi regionali servivano solo a copiare voci nel listino.
   // Qui diventano il metro accanto al prezzo che si sta proponendo.
@@ -138,9 +156,9 @@ export default function ComputoEditor({
         if (hasVoci) return prev.filter((n) => n !== nome);
         return prev.includes(nome) ? prev : [...prev, nome];
       });
-      onChange(out.map((v, i) => ({ ...v, ordine: i })));
+      onChangeConStorico(out.map((v, i) => ({ ...v, ordine: i })));
     },
-    [value, onChange],
+    [value, onChangeConStorico],
   );
 
   const addCapitolo = useCallback(() => {
@@ -171,7 +189,7 @@ export default function ComputoEditor({
       const target = esito.nome;
       const chiave = chiavi[capitoli.findIndex((c) => c.nome === oldName)];
       // Aggiorna le voci del capitolo.
-      onChange(
+      onChangeConStorico(
         value.map((v) =>
           (v.capitolo_nome || DEFAULT_CAPITOLO) === oldName
             ? { ...v, capitolo_nome: target }
@@ -182,19 +200,19 @@ export default function ComputoEditor({
       setEmptyCapitoli((prev) => prev.map((n) => (n === oldName ? target : n)));
       if (chiave) setChiaviEreditate((prev) => passaChiave(prev, oldName, target, chiave));
     },
-    [value, onChange, capitoli, chiavi, t],
+    [value, onChangeConStorico, capitoli, chiavi, t],
   );
 
   const deleteCapitolo = useCallback(
     (nome: string) => {
       setEmptyCapitoli((prev) => prev.filter((n) => n !== nome));
-      onChange(
+      onChangeConStorico(
         value
           .filter((v) => (v.capitolo_nome || DEFAULT_CAPITOLO) !== nome)
           .map((v, i) => ({ ...v, ordine: i })),
       );
     },
-    [value, onChange],
+    [value, onChangeConStorico],
   );
 
   // Picker globale: aggiunge la voce nel suo capitolo suggerito (o "Generale").
@@ -206,7 +224,7 @@ export default function ComputoEditor({
           const messaggio=result.errore==='selezione'?t("Scegli una voce"):result.errore==='unita'?t("Unità di misura"):result.errore==='prezzo'?t("Prezzo non valido"):t("Voce non disponibile.");
           toast.error(messaggio);return false;
         }
-        onChange(result.voci);setTargetPrezzo(null);return;
+        onChangeConStorico(result.voci);setTargetPrezzo(null);return;
       }
       const capitoliUsati = new Set<string>();
       const nuove = scelte.map((picked, n) => {
@@ -220,9 +238,9 @@ export default function ComputoEditor({
         });
       });
       setEmptyCapitoli((prev) => prev.filter((n) => !capitoliUsati.has(n)));
-      onChange([...value, ...nuove].map((v, i) => ({ ...v, ordine: i })));
+      onChangeConStorico([...value, ...nuove].map((v, i) => ({ ...v, ordine: i })));
     },
-    [value, onChange, progettoId, companyId, targetPrezzo, t],
+    [value, onChangeConStorico, progettoId, companyId, targetPrezzo, t],
   );
 
   const isEmpty = capitoli.length === 0;
@@ -264,16 +282,29 @@ export default function ComputoEditor({
               {t("Margini")}
             </button>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}}
-            className="tap-compact h-8 gap-1.5"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-orange-500" /> {t("Cerca voce")}
-          </Button>
         </div>
       </div>
+
+      {companyId && (
+        <AbbinaPrezziRst
+          companyId={companyId}
+          voci={value}
+          onChange={onChangeConStorico}
+          azioni={
+            <>
+              {azioniExtra}
+              <Button size="sm" variant="outline" className="bg-white" onClick={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}}>
+                <Sparkles className="mr-1 h-3.5 w-3.5 text-orange-500" />{t("Cerca nei listini")}
+              </Button>
+              <span className="ml-auto flex items-center gap-2">
+                <Button variant="outline" size="icon" className="h-9 w-9" title={t("Annulla ultima modifica")} aria-label={t("Annulla ultima modifica")} disabled={!storico.length} onClick={annullaUltimaModifica}>
+                  <Undo2 className="h-4 w-4" />
+                </Button>
+              </span>
+            </>
+          }
+        />
+      )}
 
       {isEmpty ? (
         <EmptyState onAddCapitolo={addCapitolo} onSearch={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}} />

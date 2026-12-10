@@ -9898,6 +9898,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Du kannst die Beträge hier vergleichen. Wenn du eine zweite Position hinzufügen willst, wähl sie aus.",
   "Mese previsto": "Geplanter Monat",
   "Importa riga {riga}": "Zeile {riga} importieren",
+  "Importa {n} foto": "{n} Fotos importieren",
   "Già in bozza · {importo}": "Bereits im Entwurf · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Bereits im Entwurf · {n} Positionen mit demselben Namen",
   "Categoria riga {riga}": "Kategorie Zeile {riga}",
@@ -72463,5 +72464,12 @@ const dizionario: Dizionario = {
   "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Wähle den Auftrag. Hat die Firma dort schon einen aktiven Vertrag, kommt der Baufortschritt darauf; sonst wird ein Vertrag «ohne Dokument» angelegt, ohne Betrag und ohne Unterschrift, der Baufortschritte, Zahlungen und Einbehalte sammelt.",
   "assegnata alla ditta": "der Firma zugewiesen",
   "Continua col SAL": "Weiter zum Baufortschritt",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.": "Du kannst das Aufmaß trotzdem mit freien Posten oder Produkten/Arbeitszeit erstellen. Um schneller zu sein, fülle das Leistungsverzeichnis in den Einstellungen aus.",
+  "Vai al listino lavorazioni": "Zum Leistungsverzeichnis",
+  "Preventivo lavori": "Angebot Arbeiten",
+  "Preventivo di bagni": "Angebot Badsanierung",
+  "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "Im Bauwesen oft 10% (Gebäudesanierung) oder 4% (Erstwohnsitz).",
+  "Oneri sicurezza": "Sicherheitskosten",
+  "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "Kosten für eine sichere Baustelle, auf einen Blick erkennbar.",
 };
 export default dizionario;

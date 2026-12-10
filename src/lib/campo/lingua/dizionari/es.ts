@@ -9898,6 +9898,7 @@ const dizionario: Dizionario = {
   "Puoi confrontare gli importi qui. Se vuoi aggiungere una seconda voce, selezionala.": "Puedes comparar los importes aquí. Si quieres añadir una segunda partida, selecciónala.",
   "Mese previsto": "Mes previsto",
   "Importa riga {riga}": "Importar línea {riga}",
+  "Importa {n} foto": "Importar {n} fotos",
   "Già in bozza · {importo}": "Ya en borrador · {importo}",
   "Già in bozza · {n} voci con lo stesso nome": "Ya en borrador · {n} partidas con el mismo nombre",
   "Categoria riga {riga}": "Categoría de la línea {riga}",
@@ -72463,5 +72464,12 @@ const dizionario: Dizionario = {
   "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Elige la obra. Si la empresa ya tiene un contrato activo allí, la certificación va en ese; si no, se crea un contrato «sin documento», sin importe y sin firma, que reúne certificaciones, pagos y retenciones.",
   "assegnata alla ditta": "asignada a la empresa",
   "Continua col SAL": "Continuar con la certificación",
+  "Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.": "Igualmente puedes componer el cómputo con partidas libres o productos/mano de obra. Para ir más rápido, completa el listado de trabajos en ajustes.",
+  "Vai al listino lavorazioni": "Ir al listado de trabajos",
+  "Preventivo lavori": "Presupuesto de obras",
+  "Preventivo di bagni": "Presupuesto de baños",
+  "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "En construcción, a menudo 10% (reforma de edificios) o 4% (primera vivienda).",
+  "Oneri sicurezza": "Costes de seguridad",
+  "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "coste de la obra segura, reconocible de un vistazo.",
 };
 export default dizionario;
