@@ -288,6 +288,7 @@
 .gare-app .ga-desk-next h3 { margin: 4px 0; font-size: 16px; font-weight: 750; color: #2c4669; line-height: 1.5; }
 .gare-app .ga-desk-next small { font-size: 11.5px; color: #6d8099; line-height: 1.5; }
 .gare-app .ga-desk-next>button { flex-shrink: 0; max-width: 100%; }
+.gare-app .ga-desk-error-detail { margin-top: 4px; font-size: 11px; color: #a53d3d; line-height: 1.5; }
 .gare-app .ga-desk-layout { display: grid; grid-template-columns: minmax(0,1fr) 310px; align-items: start; gap: 14px; }
 .gare-app .ga-desk-work,.gare-app .ga-desk-sidebar { min-width: 0; }
 .gare-app .ga-desk-work>.ga-panel { margin-bottom: 12px; }
