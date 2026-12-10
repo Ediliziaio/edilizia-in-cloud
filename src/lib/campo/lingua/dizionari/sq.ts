@@ -35773,6 +35773,7 @@ const dizionario: Dizionario = {
   "Interna": "E brendshme",
   "Tutte le pose dell'azienda, di qualunque squadra.": "Të gjitha montimet e kompanisë, nga çdo ekip.",
   "Nessun account calendario collegato. Collegane uno da": "Asnjë llogari kalendari e lidhur. Lidh një nga",
+  "L'account collegato non è disponibile nel tuo profilo; il collegamento resta attivo e può essere gestito dal profilo di chi l'ha configurato.": "Llogaria e lidhur nuk është e disponueshme në profilin tënd; lidhja mbetet aktive dhe mund të menaxhohet nga profili i personit që e ka konfiguruar.",
   "Il mio profilo → Calendari": "Profili im → Kalendarët",
   "(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.": "(Google, Outlook ose Apple), pastaj kthehu këtu të zgjedhësh në cilin kalendar përfundojnë takimet.",
   "Account": "Llogaria",

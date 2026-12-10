@@ -35678,6 +35678,7 @@ const dizionario: Dizionario = {
   "Interna": "داخلي",
   "Tutte le pose dell'azienda, di qualunque squadra.": "جميع التركيبات ديال الشركة، من أي إيكيپ.",
   "Nessun account calendario collegato. Collegane uno da": "حتى حساب كاليندري ماشي مربوط. ربط واحد من",
+  "L'account collegato non è disponibile nel tuo profilo; il collegamento resta attivo e può essere gestito dal profilo di chi l'ha configurato.": "الحساب المربوط ما متاحش فالبروفيل ديالك؛ الربط باقي خدام ويمكن تدبيرو من بروفيل الشخص اللي ربطو.",
   "Il mio profilo → Calendari": "البروفايل ديالي ← الكاليندريات",
   "(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.": "(Google، Outlook ولا Apple)، من بعد رجع لهنا باش تختار فأي كاليندري غادي يمشيو المواعد.",
   "Account": "الحساب",

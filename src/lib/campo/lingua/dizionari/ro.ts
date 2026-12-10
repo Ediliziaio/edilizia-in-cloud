@@ -35773,6 +35773,7 @@ const dizionario: Dizionario = {
   "Interna": "Internă",
   "Tutte le pose dell'azienda, di qualunque squadra.": "Toate montajele firmei, de la orice echipă.",
   "Nessun account calendario collegato. Collegane uno da": "Niciun cont de calendar conectat. Conectează unul din",
+  "L'account collegato non è disponibile nel tuo profilo; il collegamento resta attivo e può essere gestito dal profilo di chi l'ha configurato.": "Contul conectat nu este disponibil în profilul tău; conexiunea rămâne activă și poate fi gestionată din profilul persoanei care a configurat-o.",
   "Il mio profilo → Calendari": "Profilul meu → Calendare",
   "(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.": "(Google, Outlook sau Apple), apoi revino aici să alegi în ce calendar ajung programările.",
   "Account": "Cont",

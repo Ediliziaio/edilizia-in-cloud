@@ -35678,6 +35678,7 @@ const dizionario: Dizionario = {
   "Interna": "Propia",
   "Tutte le pose dell'azienda, di qualunque squadra.": "Todas las colocaciones de la empresa, de cualquier cuadrilla.",
   "Nessun account calendario collegato. Collegane uno da": "Ninguna cuenta de calendario conectada. Conecta una desde",
+  "L'account collegato non è disponibile nel tuo profilo; il collegamento resta attivo e può essere gestito dal profilo di chi l'ha configurato.": "La cuenta conectada no está disponible en tu perfil; la conexión sigue activa y puede gestionarse desde el perfil de quien la configuró.",
   "Il mio profilo → Calendari": "Mi perfil → Calendarios",
   "(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.": "(Google, Outlook o Apple), y luego vuelve aquí para elegir en qué calendario acaban las citas.",
   "Account": "Cuenta",

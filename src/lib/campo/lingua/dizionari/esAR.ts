@@ -7733,6 +7733,7 @@ const dizionario: Dizionario = {
   "collegalo da «Google Calendar»": "conectala desde «Google Calendar»",
   "Se la squadra ha assegnazioni o uno storico delle composizioni, non si può eliminare: disattivala per non proporla nei nuovi incarichi.": "Si la cuadrilla tiene asignaciones o un historial de composiciones, no se puede eliminar: desactivala para que no se proponga en las nuevas asignaciones.",
   "Nessun account calendario collegato. Collegane uno da": "Ninguna cuenta de calendario conectada. Conectá una desde",
+  "L'account collegato non è disponibile nel tuo profilo; il collegamento resta attivo e può essere gestito dal profilo di chi l'ha configurato.": "La cuenta conectada no está disponible en tu perfil; la conexión sigue activa y puede gestionarse desde el perfil de quien la configuró.",
   "(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.": "(Google, Outlook o Apple), y luego volvé acá para elegir en qué calendario acaban las citas.",
   "Scegli il calendario": "Elegí el calendario",
   "Con le scelte non ancora salvate: diventa vero quando salvi.": "Con las opciones todavía sin guardar: será real cuando guardes.",
