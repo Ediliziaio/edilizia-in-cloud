@@ -8,11 +8,13 @@
  * esito ma in questo turno nessuno strumento è riuscito, non si manda.
  * Il 07/12 sera anche «Perfetto, segnalato il problema del flessibile» senza strumenti: aggiunti
  * segnalato, annotato, avvisato, ordinato, prenotato.
+ * Il 10/12 dal vivo anche «Perfetto, massetto fatto. Quante ore hai lavorato oggi?»: zero
+ * strumenti, niente salvato, ma «fatto» non c'era nell'elenco. Aggiunto fatt[oaie].
  * Funzione pura.
  */
 import { percorsiVeriNelTesto } from "./doveNellApp.ts";
-const ESITO = /^\s*(?:✅|💶|✔️?)|\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)[oaie]\b/iu;
-const NEGATO = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,40}\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)/iu;
+const ESITO = /^\s*(?:✅|💶|✔️?)|\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat|fatt)[oaie]\b/iu;
+const NEGATO = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,40}\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat|fatt)/iu;
 
 export function dichiaraFatto(testo: string | null | undefined): boolean {
   const t = String(testo ?? "");
