@@ -236,11 +236,12 @@ export async function creaRapportino(
     const daControllare = campiModulo.filter((c) => !chiaviSaltate.has(c.chiave));
     const campiMancanti = mancanti(daControllare, valoriUniti);
     if (campiMancanti.length) {
+      // user_message qui arriva all'operaio quasi parola per parola (come gli altri
+      // errResult di questo file): deve essere una domanda vera, non un'istruzione
+      // per il modello. Il codice campi_obbligatori_mancanti porta il resto.
       return errResult(
         "campi_obbligatori_mancanti",
-        `Prima di confermare l'invio, chiedi all'operaio con parole tue: ${campiMancanti.join(", ")}. ` +
-          "Poi richiama questo strumento passando le risposte in campi_extra (le chiavi esatte le dà campi_rapportino). " +
-          "Se dopo averglielo chiesto l'operaio non sa o non vuole rispondere, richiama lo strumento con quella chiave in campi_extra_non_risposti: a quel punto il rapportino parte e lo completa l'ufficio.",
+        `${campiMancanti.join(", ")}?`,
       );
     }
     const saltatiConEtichetta = campiModulo.filter((c) => chiaviSaltate.has(c.chiave)).map((c) => c.etichetta);

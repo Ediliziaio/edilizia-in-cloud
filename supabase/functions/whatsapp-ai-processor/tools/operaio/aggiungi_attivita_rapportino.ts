@@ -157,11 +157,11 @@ export async function aggiungiAttivitaRapportino(
     const daControllare = campiModulo.filter((c) => !chiaviSaltate.has(c.chiave));
     const campiMancanti = mancanti(daControllare, valoriUniti);
     if (campiMancanti.length) {
+      // user_message qui arriva all'operaio quasi parola per parola: deve essere
+      // una domanda vera, non un'istruzione per il modello (vedi crea_rapportino).
       return errResult(
         "campi_obbligatori_mancanti",
-        `Prima di confermare, chiedi all'operaio con parole tue: ${campiMancanti.join(", ")}. ` +
-          "Poi richiama questo strumento passando le risposte in campi_extra (le chiavi esatte le dà campi_rapportino). " +
-          "Se dopo averglielo chiesto l'operaio non sa o non vuole rispondere, richiama lo strumento con quella chiave in campi_extra_non_risposti: a quel punto si aggiorna comunque e lo completa l'ufficio.",
+        `${campiMancanti.join(", ")}?`,
       );
     }
     const saltatiConEtichetta = campiModulo.filter((c) => chiaviSaltate.has(c.chiave)).map((c) => c.etichetta);
