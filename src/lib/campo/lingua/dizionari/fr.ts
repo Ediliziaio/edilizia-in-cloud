@@ -72471,5 +72471,13 @@ const dizionario: Dizionario = {
   "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "Dans le bâtiment, souvent 10 % (rénovation) ou 4 % (première résidence).",
   "Oneri sicurezza": "Charges de sécurité",
   "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "coût du chantier sécurisé, reconnaissable d'un coup d'œil.",
+  "Dati precedenti e ROL": "Données antérieures et ROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "Les anciens soldes de congés sont utilisés uniquement jusqu’à la configuration d’un solde initial dans le registre en heures. Le nouveau registre n’additionne pas ces valeurs. Les ROL restent séparés.",
+  "Salva rapporto e orario": "Enregistrer la relation de travail et les horaires",
+  "Crea profilo": "Créer un profil",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "Créez le profil pour configurer la convention collective avec sa date d’effet et les soldes en heures.",
+  "Gestisci contratto, orario e saldi": "Gérer le contrat, les horaires et les soldes",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "Le solde et le calendrier seront vérifiés lors de l’approbation. Consultez Contrat et soldes pour les heures disponibles.",
+  "Giornate lavorative del periodo selezionato": "Jours ouvrés de la période sélectionnée",
 };
 export default dizionario;

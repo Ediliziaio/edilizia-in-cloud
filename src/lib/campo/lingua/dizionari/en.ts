@@ -72471,5 +72471,13 @@ const dizionario: Dizionario = {
   "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "In construction often 10% (building renovation) or 4% (first home).",
   "Oneri sicurezza": "Safety costs",
   "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "cost of a safe site, recognisable at a glance.",
+  "Dati precedenti e ROL": "Previous data and ROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "Previous holiday and leave balances apply only until you set an opening balance in the hourly ledger. The new ledger does not add these values. ROL remains separate.",
+  "Salva rapporto e orario": "Save employment and schedule",
+  "Crea profilo": "Create profile",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "Create the profile to configure the collective agreement with its effective date and balances in hours.",
+  "Gestisci contratto, orario e saldi": "Manage contract, schedule and balances",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "The balance and calendar will be checked upon approval. See Contract and balances for available hours.",
+  "Giornate lavorative del periodo selezionato": "Working days in the selected period",
 };
 export default dizionario;

@@ -72763,5 +72763,13 @@ const dizionario: Dizionario = {
   "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "Në ndërtim, shpesh 10% (rinovim ndërtese) ose 4% (banesa e parë).",
   "Oneri sicurezza": "Kosto sigurie",
   "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "kostoja e kantierit të sigurt, e njohshme me një shikim.",
+  "Dati precedenti e ROL": "Të dhënat e mëparshme dhe ROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "Gjendjet e mëparshme të pushimeve dhe lejeve përdoren vetëm derisa të caktoni një gjendje fillestare në regjistrin me orë. Regjistri i ri nuk i mbledh këto vlera. ROL mbeten të ndara.",
+  "Salva rapporto e orario": "Ruaj marrëdhënien e punës dhe orarin",
+  "Crea profilo": "Krijo profil",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "Krijoni profilin për të caktuar kontratën kolektive me datën e fillimit dhe gjendjet në orë.",
+  "Gestisci contratto, orario e saldi": "Menaxho kontratën, orarin dhe gjendjet",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "Gjendja dhe kalendari do të kontrollohen gjatë miratimit. Shihni Kontrata dhe gjendjet për orët e disponueshme.",
+  "Giornate lavorative del periodo selezionato": "Ditët e punës në periudhën e zgjedhur",
 };
 export default dizionario;

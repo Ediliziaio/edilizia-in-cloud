@@ -72471,5 +72471,13 @@ const dizionario: Dizionario = {
   "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "في المقاولات غالبًا 10% (ترميم المبنى) أو 4% (السكن الأول).",
   "Oneri sicurezza": "تكاليف السلامة",
   "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "تكلفة الموقع الآمن، بتتعرف من أول نظرة.",
+  "Dati precedenti e ROL": "البيانات السابقة وROL",
+  "Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.": "أرصدة الإجازات والأذونات السابقة بتتستخدم بس لحد ما تحدد رصيد افتتاحي في سجل الساعات. السجل الجديد مش بيجمع القيم دي. رصيد ROL بيفضل منفصل.",
+  "Salva rapporto e orario": "حفظ علاقة العمل والمواعيد",
+  "Crea profilo": "إنشاء ملف",
+  "Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.": "أنشئ الملف علشان تحدد الاتفاقية الجماعية وتاريخ سريانها والأرصدة بالساعات.",
+  "Gestisci contratto, orario e saldi": "إدارة العقد والمواعيد والأرصدة",
+  "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "الرصيد وجدول العمل هيتراجعوا وقت الموافقة. راجع العقد والأرصدة علشان تعرف الساعات المتاحة.",
+  "Giornate lavorative del periodo selezionato": "أيام العمل في الفترة المختارة",
 };
 export default dizionario;
