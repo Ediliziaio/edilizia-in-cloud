@@ -68,10 +68,10 @@ export function rigaTrovata(riga: { descrizione: string; unita_misura?: string }
 
 /**
  * Il nome di una voce senza maiuscole, spazi e punteggiatura: come `private.nome_voce_normale` nel
- * database (10/12/2026). «ESCAVATORE 16 QLI - A FREDDO» e «Escavatore 16qli - a freddo» sono la stessa voce.
+ * database (10/12/2026): lettere e cifre restano, «²» e «½» cadono come lì. «ESCAVATORE 16 QLI - A FREDDO» e «Escavatore 16qli - a freddo» sono la stessa voce.
  */
 export const nomeVoceNormale = (s: string | null | undefined): string =>
-  (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  (s ?? "").toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, "");
 
 /**
  * La voce del listino generale a cui una riga del committente dà il prezzo: quella collegata, altrimenti

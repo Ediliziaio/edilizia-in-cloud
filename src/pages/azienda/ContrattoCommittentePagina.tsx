@@ -188,8 +188,10 @@ export default function ContrattoCommittentePagina() {
   // Le righe che non danno il prezzo a nessuna voce del listino generale (10/12/2026): a Techbau erano
   // 19 noli su 20, e i mezzi prendevano il prezzo generale senza che niente lo dicesse.
   const scollegate = useMemo(() => new Set(righeScollegate(visibili, vociGenerali).map((r) => r.chiave)), [visibili, vociGenerali]);
-  const [soloScollegate, setSoloScollegate] = useState(false);
-  const mostra = (r: RigaTariffa) => rigaTrovata(r, cerca) && (!soloScollegate || scollegate.size === 0 || scollegate.has(r.chiave));
+  // «Mostra solo queste» fissa l'elenco al momento del clic: una riga che si sistema mentre la si scrive
+  // non sparisce sotto il cursore, e una riga aggiunta dopo si vede.
+  const [filtro, setFiltro] = useState<{ solo: Set<string>; tutte: Set<string> } | null>(null);
+  const mostra = (r: RigaTariffa) => rigaTrovata(r, cerca) && (!filtro || filtro.solo.has(r.chiave) || !filtro.tutte.has(r.chiave));
   const cambiaRiga = (chiave: string, p: Partial<RigaTariffa>): void => setRighe(righe.map((r) => (r.chiave === chiave ? { ...r, ...p } : r)));
   // Una voce nuova nasce nella sezione da cui l'hanno chiesta, con l'unità che quel tipo usa.
   const aggiungi = (sezione?: SezioneListino): void => setRighe([...righe, rigaVuota(sezione)]);
@@ -353,14 +355,15 @@ export default function ContrattoCommittentePagina() {
                   {cerca.trim() && gruppi.every(({ righe: d }) => !d.some(mostra)) && (
                     <p className="rounded-md border px-2 py-1.5 text-xs text-muted-foreground">{tr("Nessuna voce con «{testo}».", { testo: cerca.trim() })}</p>
                   )}
-                  {vociGenerali.length > 0 && scollegate.size > 0 && (
+                  {vociGenerali.length > 0 && (scollegate.size > 0 || filtro) && (
                     <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
                       <p>
                         <span className="font-medium">{tr("Voci non collegate al listino generale: {n}", { n: scollegate.size })}</span>{" "}
                         {tr("Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».")}
                       </p>
-                      <Button size="sm" variant="outline" className="h-7 bg-background text-xs" onClick={() => setSoloScollegate((v) => !v)}>
-                        {soloScollegate ? tr("Mostra tutte") : tr("Mostra solo queste")}
+                      <Button size="sm" variant="outline" className="h-7 bg-background text-xs"
+                        onClick={() => setFiltro((f) => (f ? null : { solo: new Set(scollegate), tutte: new Set(visibili.map((r) => r.chiave)) }))}>
+                        {filtro ? tr("Mostra tutte") : tr("Mostra solo queste")}
                       </Button>
                     </div>
                   )}

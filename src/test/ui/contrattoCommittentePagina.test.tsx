@@ -95,6 +95,9 @@ describe("nuovo contratto col committente", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mostra solo queste" }));
     expect(screen.queryByLabelText("Descrizione tariffa 2")).toBeNull();
     expect(screen.getByLabelText("Descrizione tariffa 1")).toBeTruthy();
+    // La riga che si sistema mentre è filtrata resta lì, e l'avviso resta finché il filtro è acceso.
+    fireEvent.change(screen.getByLabelText("Descrizione tariffa 1"), { target: { value: "Escavatore 16 qli a freddo" } });
+    expect(screen.getByLabelText("Descrizione tariffa 1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Mostra tutte" }));
     expect(screen.getByLabelText("Descrizione tariffa 2")).toBeTruthy();
   });

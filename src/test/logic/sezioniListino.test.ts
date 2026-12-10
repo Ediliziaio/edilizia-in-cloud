@@ -52,13 +52,14 @@ describe("righe del committente scollegate dal listino generale (10/12/2026)", (
   it("il nome uguale, a meno di maiuscole, spazi e trattini, basta: come nel database", () => {
     expect(nomeVoceNormale("ESCAVATORE 16 QLI - A FREDDO")).toBe(nomeVoceNormale("Escavatore 16qli - a freddo"));
     expect(voceGeneraleDellaRiga({ descrizione: "ESCAVATORE 16 QLI - A FREDDO" }, voci)).toMatchObject({ voce: { id: "g1" }, per: "nome" });
-    expect(voceGeneraleDellaRiga({ descrizione: "CEKAJ PETRIT", tariffa_id: "g2" }, voci)).toMatchObject({ voce: { id: "g2" }, per: "collegamento" });
+    expect(voceGeneraleDellaRiga({ descrizione: "OPERAIO COMUNE", tariffa_id: "g2" }, voci)).toMatchObject({ voce: { id: "g2" }, per: "collegamento" });
   });
   it("scollegata è la riga scritta senza collegamento e senza un nome uguale; le tolte e le vuote no", () => {
     const righe = [
       { descrizione: "ESCAVATORE 16 QLI - A FREDDO" },
       { descrizione: "RENAULT MIDLUM GRU - A FREDDO" },
-      { descrizione: "CEKAJ PETRIT", tariffa_id: "g2" },
+      { descrizione: "OPERAIO COMUNE", tariffa_id: "g2" },
+      { descrizione: "ESCAVATORE 16 QLI A FREDDO ²" },
       { descrizione: "TRAKKER", tolta: true },
       { descrizione: "  " },
     ];
