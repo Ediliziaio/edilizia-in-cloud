@@ -61,8 +61,13 @@ export default function AbbinaPrezziBagni({ companyId, voci, onChange, azioni }:
   useEffect(() => {
     request.current?.abort();
     generation.current++;
-    setResults([]); setSelected({}); setError(""); setBusy(false);
   }, [companyId, mode, region, source]);
+  const contesto = JSON.stringify([companyId, mode, region, source]);
+  const [contestoPrecedente, setContestoPrecedente] = useState(contesto);
+  if (contestoPrecedente !== contesto) {
+    setContestoPrecedente(contesto);
+    setResults([]); setSelected({}); setError(""); setBusy(false);
+  }
 
   const run = async () => {
     const ctrl = new AbortController();

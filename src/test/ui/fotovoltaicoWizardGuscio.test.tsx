@@ -104,7 +104,7 @@ const barra = () => tab("Configurazione").closest(".sticky") as HTMLElement;
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 const arrivaAllaFase5 = async () => { await screen.findByText("Prezzo di vendita e IVA"); };
 
-beforeEach(() => { stato.margini = true; stato.id = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); });
+beforeEach(() => { stato.margini = true; stato.id = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); });
 afterEach(() => cleanup());
 
 describe("Fotovoltaico nel guscio comune", () => {

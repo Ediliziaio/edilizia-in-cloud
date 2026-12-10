@@ -163,7 +163,7 @@ describe("Ristrutturazione: l'ambiente della voce non è un costo e resta per tu
   // Dal 26/10/2026 (789cda2de) l'ambiente si scrive nel pannello «Dettagli» comune agli otto preventivatori
   // (VoceDettagli); il riquadro dei costi lo ricorda solo nella riga di sintesi. Dopo la riscrittura della
   // tabella unificata il pannello si apre dal bottone riga «Apri dettagli» (icona), non da un testo cliccabile.
-  const apriDettagli = () => fireEvent.click(screen.getByTitle("Apri dettagli"));
+  const apriDettagli = () => fireEvent.click(screen.getByText("Dettagli", { exact: true }));
 
   it("senza permesso il riquadro «Dettagli voce» c'è, con l'ambiente e senza costi", async () => {
     await monta("ristrutturazione");
