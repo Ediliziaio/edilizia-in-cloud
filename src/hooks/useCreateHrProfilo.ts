@@ -40,6 +40,8 @@ export function useCreateHrProfilo() {
           livello_ccnl: data.livello_ccnl,
           matricola: data.matricola,
           colore_avatar: data.colore_avatar || "#0EA5E9",
+          pausa_pranzo_inizio: data.pausa_pranzo_inizio || null,
+          pausa_pranzo_fine: data.pausa_pranzo_fine || null,
           pausa_pranzo_minuti: data.pausa_pranzo_minuti ?? null,
           ferie_anno_giorni: data.ferie_anno_giorni ?? null,
           ferie_residue: data.ferie_residue ?? null,

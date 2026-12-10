@@ -296,6 +296,14 @@ jobs:
           src/test/logic/hrRegistroBatch.test.ts
           src/test/logic/hrRegistroDatabase.test.ts
           src/test/logic/hrRequestCalendarDatabase.test.ts
+          src/test/logic/hrPausaDatabase.test.ts
+          src/test/logic/hrSaldoUnicoDatabase.test.ts
+          src/test/logic/orarioLavoro.test.ts
+          src/test/logic/statoContratto.test.ts
+          src/test/logic/registroEdileSimulazioni.test.ts
+          src/test/ui/hrProfiloOrario.test.tsx
+          src/test/ui/saldiCassaConfigurazione.test.tsx
+          src/test/ui/contrattoPersonaConfigurazione.test.tsx
           src/test/logic/hrRuoloTaskKpi.test.ts
           src/test/logic/laborCostReview.test.ts
           src/test/logic/rendicontiGiornalieri.test.ts

@@ -1,3 +1,4 @@
+import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { Loader2, ScanLine, X } from "lucide-react";
@@ -184,7 +185,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
     return cerca ? categorieAttrezzi.find((c) => cerca.test(c.nome))?.id ?? null : null;
   };
 
-  const persone = profili.filter((p) => p.attivo !== false && !p.data_cessazione);
+  const persone = profili.filter((p) => profiloAttivoAllaData(p));
   const totale = numeroLetto(totaleTesto);
   const nomeValido = form.nome.trim().length > 0;
   const quantitaValida = !aQuantita || (!!form.unita_misura && totale != null && totale > 0);

@@ -73,6 +73,8 @@ export interface HrProfilo {
   orario_inizio: string | null;
   orario_fine: string | null;
   pausa_pranzo_minuti: number;
+  pausa_pranzo_inizio?: string | null;
+  pausa_pranzo_fine?: string | null;
   giorni_lavorativi: string[];
   ferie_anno_giorni: number;
   permessi_anno_ore: number;
