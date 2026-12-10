@@ -323,7 +323,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
     confermato.current = true;
     setImporta(false);
     salvaComputo.mutate(
-      { voci: vociLette, file, totaleDocumento: esito?.totaleDocumento ?? null, sostituisce: importa && scelto ? structuredClone(scelto) : null },
+      { voci: vociLette, file: file.flatMap(({ file, formato, via }) => file ? [{ file, formato, via }] : []), totaleDocumento: esito?.totaleDocumento ?? null, sostituisce: importa && scelto ? structuredClone(scelto) : null },
       {
         onSuccess: ({ id, riusato, nonArchiviati }) => {
           setComputoId(id);

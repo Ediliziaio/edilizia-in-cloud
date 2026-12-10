@@ -770,6 +770,14 @@ jobs:
         if: matrix.group == 'access'
         run: bun run test:fotovoltaico
 
+      - name: Verify native estimate editing and deletion confirmations
+        if: matrix.group == 'wizard'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/ui/edili/duplicaVoceDelComputo.test.tsx
+          src/test/ui/edili/eliminaCapitoloDelComputo.test.tsx
+          src/test/ui/costiPerRigaConPermesso.test.tsx
+
       - name: Run catalogue and selected-company regressions
         if: matrix.group == 'economics'
         run: >-

@@ -9,14 +9,14 @@
  * Il pannello "Dettagli" per voce è quello già comune agli otto preventivatori
  * edili (`VoceDettagli`): non si duplica, si richiama così com'è.
  */
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Copy, HardHat, Package, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -74,10 +74,11 @@ const parseNumero = (raw: string): number | null => {
  */
 function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
   const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
-  useEffect(() => {
+  const [valorePrecedente, setValorePrecedente] = useState(valore);
+  if (valore !== valorePrecedente) {
+    setValorePrecedente(valore);
     if (parseNumero(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- risincronizza solo quando il valore arriva da fuori
-  }, [valore]);
+  }
   return <Input {...props} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(parseNumero(e.target.value)); }} />;
 }
 
@@ -109,7 +110,6 @@ export default function ComputoCapitoliPavimenti({ value, onChange, emptyCapitol
   const [chiusi, setChiusi] = useState<Set<string>>(() => new Set(value.length > 60 ? [...value.map((v) => v.capitolo_nome?.trim() || DEFAULT_CAPITOLO), ...emptyCapitoli] : []));
   const conteggioPrecedente = useRef(value.length);
   const [dialog, setDialog] = useState<{ originale?: string } | null>(null);
-  const [daEliminare, setDaEliminare] = useState<{ nome: string; voci: number } | null>(null);
   const [nome, setNome] = useState("");
   const [errore, setErrore] = useState("");
   const [pickerCapitolo, setPickerCapitolo] = useState<string | null>(null);
@@ -153,10 +153,6 @@ export default function ComputoCapitoliPavimenti({ value, onChange, emptyCapitol
     if (dialog?.originale) onRename(dialog.originale, prossimo);
     else onCapitoli([...emptyCapitoli, prossimo]);
     setCapitoloScelto(null); setDialog(null);
-  };
-  const elimina = (nomeCapitolo: string, quante: number) => {
-    if (quante) setDaEliminare({ nome: nomeCapitolo, voci: quante });
-    else onEliminaCapitolo(nomeCapitolo);
   };
 
   const daPrezzare = (v: PavComputoVoce) => !v.prezzo_unitario || v.prezzo_unitario <= 0;
@@ -321,7 +317,7 @@ export default function ComputoCapitoliPavimenti({ value, onChange, emptyCapitol
                               <AlertDialogContent>
                                 <AlertDialogHeader><AlertDialogTitle>{t("Elimina il capitolo «{nome}»", { nome: c.nome })}</AlertDialogTitle>
                                   <AlertDialogDescription>{c.righe.length ? t("Verranno rimosse anche le {n} voci.", { n: String(c.righe.length) }) : t("Il capitolo è vuoto.")}</AlertDialogDescription></AlertDialogHeader>
-                                <AlertDialogFooter><AlertDialogCancel>{t("Annulla")}</AlertDialogCancel><AlertDialogAction onClick={() => elimina(c.nome, c.righe.length)} className="bg-rose-600 hover:bg-rose-700">{t("Elimina")}</AlertDialogAction></AlertDialogFooter>
+                                <AlertDialogFooter><AlertDialogCancel>{t("Annulla")}</AlertDialogCancel><AlertDialogAction onClick={() => onEliminaCapitolo(c.nome)} className="bg-rose-600 hover:bg-rose-700">{t("Elimina")}</AlertDialogAction></AlertDialogFooter>
                               </AlertDialogContent>
                             </AlertDialog>
                           </div>

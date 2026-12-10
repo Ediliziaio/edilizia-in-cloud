@@ -27,7 +27,7 @@ describe('misure della voce', () => {
 describe('dettagli per il salvataggio', () => {
   it('pulisce i testi e i valori, e dà sempre un opzionale booleano', () => {
     expect(dettagliPerSalvataggio({ ambiente: '  Bagno  ', marca: ' ', modello: 'X1', note_interne: '', ore_previste: 12.345, opzionale: undefined }))
-      .toEqual({ ambiente: 'Bagno', misure: null, ore_previste: 12.35, note_interne: null, marca: null, modello: 'X1', opzionale: false });
+      .toEqual({ ambiente: 'Bagno', misure: null, ore_previste: 12.35, note_interne: null, marca: null, modello: 'X1', opzionale: false, oneri_sicurezza: false });
   });
   it('ore negative o assurde diventano null, non un errore del database', () => {
     expect(dettagliPerSalvataggio({ ore_previste: -3 }).ore_previste).toBeNull();

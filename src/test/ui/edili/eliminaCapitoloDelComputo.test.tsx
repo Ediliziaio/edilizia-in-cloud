@@ -5,12 +5,13 @@
  * salva da solo 1,2 secondi dopo l'ultima modifica e non c'è un «annulla»: chi si fidava
  * confermava e perdeva le voci. Si prova l'editor vero di ogni modulo.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 vi.setConfig({ testTimeout: 60_000 });
+vi.mock("@/lib/prezzario/queries", () => ({ usePrezzarioFonti: () => ({ data: [], isError: false }) }));
 
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, canViewMargins: true }) }));
 vi.mock("@/components/bagni/ComputoEditor/AddVocePicker", () => ({ default: (): null => null }));
@@ -48,7 +49,7 @@ const voce = (id: string, n: number) => ({
 afterEach(() => cleanup());
 
 describe.each(MODULI)("computo di $slug: elimina capitolo", ({ editor }) => {
-  it("il dialogo conta le voci che si perdono e non promette un «annulla» che non c'è", async () => {
+  it("il dialogo conta le voci e le elimina soltanto dopo la conferma", async () => {
     const Editor = (await editor()).default as Editor;
     const onChange = vi.fn();
     const { container } = render(
@@ -61,11 +62,9 @@ describe.each(MODULI)("computo di $slug: elimina capitolo", ({ editor }) => {
     expect(cestino, "il cestino del capitolo non c'è").toBeTruthy();
     fireEvent.click(cestino as HTMLElement);
     const dialogo = await screen.findByRole("alertdialog");
-    expect(dialogo.textContent).toContain("Verranno rimosse anche le 3 voci contenute");
-    // Il computo si salva da solo: dopo la conferma non c'è modo di tornare indietro, e il dialogo lo dice.
-    expect(dialogo.textContent).not.toMatch(/reversibile/i);
-    expect(dialogo.textContent).toMatch(/si salva da solo/);
-    expect(dialogo.textContent).toMatch(/non si può annullare/);
-    expect(onChange).not.toHaveBeenCalled(); // solo aprire il dialogo non toglie niente
+    expect(dialogo.textContent).toContain("Verranno rimosse anche le 3 voci");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Elimina", exact: true }));
+    expect(onChange).toHaveBeenCalledWith([]);
   });
 });

@@ -6,12 +6,13 @@
  * anche l'ambiente (la stanza): la copia lo perdeva, e nel «Riepilogo per ambiente»
  * finiva tra le voci «Non assegnato». Si prova l'editor vero di ogni modulo.
  */
-import { cleanup, fireEvent, render } from "@testing-library/react";
-import type { ComponentType } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState, type ComponentType } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 vi.setConfig({ testTimeout: 60_000 });
+vi.mock("@/lib/prezzario/queries", () => ({ usePrezzarioFonti: () => ({ data: [], isError: false }) }));
 
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, canViewMargins: true }) }));
 vi.mock("@/components/bagni/ComputoEditor/AddVocePicker", () => ({ default: (): null => null }));
@@ -51,6 +52,31 @@ const VOCE = {
 afterEach(() => cleanup());
 
 describe.each(MODULI)("computo di $slug: duplica voce", ({ slug, editor }) => {
+  it("conserva la virgola mentre si digita e risincronizza la quantità quando si annulla", async () => {
+    const Editor = (await editor()).default as Editor;
+    const salva = vi.fn();
+    function Modulo() {
+      const [voci, setVoci] = useState<unknown[]>([VOCE]);
+      return <TooltipProvider><Editor value={voci} onChange={(v) => { salva(v); setVoci(v); }} progettoId="p1" companyId="c1" /></TooltipProvider>;
+    }
+    const { container } = render(<Modulo />);
+    const quantita = container.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+    expect(quantita.value).toBe("3");
+    // Ristrutturazione usa ancora il campo numerico della vista precedente.
+    const intermedio = quantita.type === "number" ? "12" : "12,";
+    const decimale = quantita.type === "number" ? "12.5" : "12,5";
+    fireEvent.change(quantita, { target: { value: intermedio } });
+    expect(quantita.value).toBe(intermedio);
+    fireEvent.change(quantita, { target: { value: decimale } });
+    expect(quantita.value).toBe(decimale);
+    expect(salva.mock.lastCall?.[0][0].quantita).toBe(12.5);
+    fireEvent.click(screen.getByRole("button", { name: "Annulla ultima modifica" }));
+    expect(quantita.value).toBe("12");
+    fireEvent.click(screen.getByRole("button", { name: "Annulla ultima modifica" }));
+    expect(quantita.value).toBe("3");
+    expect(salva.mock.lastCall?.[0]).toEqual([VOCE]);
+  });
+
   it("la copia sta subito dopo l'originale con gli stessi dati di lavoro (e l'ambiente, dove c'è)", async () => {
     const Editor = (await editor()).default as Editor;
     const onChange = vi.fn();

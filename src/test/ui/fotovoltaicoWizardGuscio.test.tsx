@@ -104,10 +104,21 @@ const barra = () => tab("Configurazione").closest(".sticky") as HTMLElement;
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 const arrivaAllaFase5 = async () => { await screen.findByText("Prezzo di vendita e IVA"); };
 
-beforeEach(() => { stato.margini = true; stato.id = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); });
+beforeEach(() => { stato.margini = true; stato.id = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); });
 afterEach(() => cleanup());
 
 describe("Fotovoltaico nel guscio comune", () => {
+  it("senza preferenze l'anteprima parte chiusa e si apre dalla barra", async () => {
+    localStorage.removeItem("preventivatore_anteprima_nascosta");
+    seminaBozza(5);
+    monta();
+    await arrivaAllaFase5();
+    expect(screen.queryByRole("complementary", { name: "Anteprima del preventivo", hidden: true })).toBeNull();
+    fireEvent.click(within(barra()).getByRole("button", { name: /Mostra anteprima/ }));
+    expect(anteprima()).toBeInTheDocument();
+    expect(localStorage.getItem("preventivatore_anteprima_nascosta")).toBe("0");
+  });
+
   it("nella Fase 1 il tipo Azienda mostra anagrafica senza anticipare la scelta di pagamento",async()=>{
     seminaBozza(1,{cliente_tipo:"azienda",archetipo:"pmi"});monta();await screen.findByRole("heading",{name:/Dati del cliente/});
     expect(screen.getByRole("radio",{name:"Azienda"})).toHaveAttribute("aria-checked","true");
