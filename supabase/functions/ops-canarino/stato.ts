@@ -18,6 +18,7 @@ const SEZIONI: Array<{ key: string; titolo: string }> = [
   { key: "backup_mancanti", titolo: "Aziende senza un backup da più di 8 giorni" },
   { key: "quadratura_aziende", titolo: "Scadenzario che non torna con la banca (Ri.Ba.)" },
   { key: "completezza_aziende", titolo: "Completezza degli acquisti: cosa manca, e se sta crescendo" },
+  { key: "contabilita_salute", titolo: "Contabilità generale ferma, in errore o bloccata" },
   { key: "dunning_fermo", titolo: "Aziende in mancato pagamento SENZA solleciti" },
   { key: "cron_silenti", titolo: "Cron giornalieri che non girano da 26 ore" },
   { key: "http_errori_24h", titolo: "Errori HTTP dei cron (ultime 24h)" },
@@ -224,6 +225,24 @@ export async function statoPiattaforma(
   } catch (errCompletezza) {
     (vitali as Record<string, unknown>)["completezza_aziende"] = [
       { problema: "impossibile misurare la completezza degli acquisti", dettaglio: (errCompletezza as Error).message },
+    ];
+  }
+
+  // La contabilità generale (09/12/2026): su Impresa Vulcano due fatture con lo stesso numero hanno fermato la
+  // generazione delle scritture di TUTTA l'azienda, e la schermata scriveva «aggiornata» con l'ora di adesso.
+  // `ops_contabilita_salute` dice quali aziende hanno la generazione ferma, in errore, senza piano dei conti o
+  // con fatture sovrapposte da riconciliare: una riga per problema, alle 06:00, senza aspettare che qualcuno guardi.
+  try {
+    const { data: contabilita, error: errContabilita } = await supabase.rpc("ops_contabilita_salute");
+    if (errContabilita) throw new Error(errContabilita.message);
+    const daSegnalare = (Array.isArray(contabilita) ? contabilita : [])
+      .filter((r: { problema?: string }) => r.problema !== "scritture congelate con la partita doppia spenta");
+    if (daSegnalare.length > 0) {
+      (vitali as Record<string, unknown>)["contabilita_salute"] = daSegnalare;
+    }
+  } catch (errContabilita) {
+    (vitali as Record<string, unknown>)["contabilita_salute"] = [
+      { problema: "impossibile controllare la contabilità generale", dettaglio: (errContabilita as Error).message },
     ];
   }
 

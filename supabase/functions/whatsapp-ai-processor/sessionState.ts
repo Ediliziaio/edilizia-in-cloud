@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { statoDaSalvare, type ConfermaAttesa } from "../_shared/botOperativoConferme.ts";
+import type { CampoAtteso } from "../_shared/botCampoAtteso.ts";
 
 import { batchMenu, consumeBatch, createBatch, finishBatch, readBatch, reviseBatch, selectBatch, type FrozenBatchItem, type ConfirmationBatch } from "./confirmationBatch.ts";
 
@@ -120,6 +121,13 @@ export class BotSessionState {
       const active = batch.items.find(i => i.action_id === batch.active_id)!;
       next = { ...next, bot_batch: consumeBatch(batch, active.pending.id!, true) };
     }
+    await this.write(next);
+  }
+
+  /** Isolato apposta da save()/statoDaSalvare: non tocca bot_conferma né il batch. */
+  async saveCampoAtteso(campo: CampoAtteso | null): Promise<void> {
+    const next = { ...(this.previous && typeof this.previous === "object" ? this.previous as Record<string, unknown> : {}) };
+    if (campo) next.bot_campo_atteso = campo; else delete next.bot_campo_atteso;
     await this.write(next);
   }
 

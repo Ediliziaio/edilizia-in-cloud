@@ -168,7 +168,7 @@ afterEach(() => cleanup());
 describe("la finestra «Nuovo campo»", () => {
   it("non ha più «Sezione», «Campo obbligatorio» né «Testo di aiuto», e la pagina non ha la scheda «Cartelle»", async () => {
     monta();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Campi dell’azienda", "Variabili di sistema", "Campi eliminati", "Modelli e schede tecniche"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Campi dell’azienda", "Variabili di sistema", "Campi eliminati", "Rapportini e verbali", "Modelli e schede tecniche"]);
     expect(screen.queryByRole("tab", { name: "Cartelle" })).toBeNull();
 
     const finestra = await apriNuovoCampo();

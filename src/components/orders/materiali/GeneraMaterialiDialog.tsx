@@ -38,6 +38,7 @@ import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
 import { chiaviMateriali } from "@/hooks/useMaterialiPerFase";
 import { generaDistinta, type ConteggioConfermato, type Scomposizione } from "@/lib/distinta/generaDistinta";
 import { catalogoComeScomposizioni } from "@/lib/distinta/scomposizioniStandard";
+import { proposteAiUnaPerCodice } from "@/lib/distinta/proposteAiUnaPerCodice";
 import {
   aliasDaRicordare, articoloDaMateriale, collegaMateriali, prezzoRiga, rigaDaSalvare,
   type AliasMateriale, type ArticoloCatalogo, type DatiCatalogo, type MaterialeCollegato, type MaterialeGiaUsato, type SceltaArticolo, type VoceMagazzino,
@@ -73,7 +74,7 @@ const SENZA = VALORE_SENZA;
 async function caricaScomposizioni(companyId: string): Promise<{ attive: Scomposizione[]; proposteAI: Scomposizione[] }> {
   const { data, error } = await supabase
     .from("scomposizioni_voce")
-    .select("id, nome, codice_prezzario, codice_standard, parole_chiave, unita_misura, categoria, attiva, origine, componenti:scomposizioni_voce_componenti(descrizione, specifiche, unita_misura, quantita_per_unita, sfrido_percentuale, categoria, article_template_id, supplier_id, ordine)")
+    .select("id, created_at, nome, codice_prezzario, codice_standard, parole_chiave, unita_misura, categoria, attiva, origine, componenti:scomposizioni_voce_componenti(descrizione, specifiche, unita_misura, quantita_per_unita, sfrido_percentuale, categoria, article_template_id, supplier_id, ordine)")
     .eq("company_id", companyId)
     .or("attiva.eq.true,origine.eq.ai");
   if (error) throw error;
@@ -81,7 +82,8 @@ async function caricaScomposizioni(companyId: string): Promise<{ attive: Scompos
     ...s,
     componenti: [...((s as { componenti?: { ordine: number }[] }).componenti ?? [])].sort((a, b) => a.ordine - b.ordine),
   })) as unknown as (Scomposizione & { origine?: string | null })[];
-  return { attive: tutte.filter((s) => s.attiva), proposteAI: tutte.filter((s) => !s.attiva && s.origine === "ai") };
+  const spente = tutte.filter((s) => !s.attiva && s.origine === "ai");
+  return { attive: tutte.filter((s) => s.attiva), proposteAI: proposteAiUnaPerCodice(spente) };
 }
 
 /**

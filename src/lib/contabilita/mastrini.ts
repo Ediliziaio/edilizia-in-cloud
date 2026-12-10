@@ -9,7 +9,7 @@
  */
 import { htmlDocumentoContabile, type AziendaIntestazione } from "./documentoContabile";
 import { periodoInLettere } from "./registroPrimaNota";
-import { PIEDE_LIBRO, type ContoContabile, type Scrittura } from "./libroGiornale";
+import { numeriGiornale, PIEDE_LIBRO, type ContoContabile, type Scrittura } from "./libroGiornale";
 
 const cent = (n: number) => Math.round((Number(n) || 0) * 100);
 
@@ -30,10 +30,12 @@ const ordina = (scritture: readonly Scrittura[]) =>
     a.data_registrazione.localeCompare(b.data_registrazione) || a.esercizio - b.esercizio || a.numero - b.numero);
 
 /** I movimenti di un conto (di un solo soggetto, se indicato) con il saldo progressivo. */
-export function mastrino(scritture: readonly Scrittura[], contoId: string, soggetto?: string) {
+export function mastrino(scritture: readonly Scrittura[], contoId: string, soggetto?: string, numeri?: ReadonlyMap<string, number>) {
   const movimenti: MovimentoMastrino[] = [];
   let dare = 0;
   let avere = 0;
+  // Lo stesso numero della lista e del libro giornale (ordine di data), non quello d'inserimento.
+  const giornale = numeri ?? numeriGiornale(scritture);
   for (const s of ordina(scritture)) {
     for (const r of [...(s.contabilita_righe ?? [])].sort((a, b) => a.riga - b.riga)) {
       if (r.conto_id !== contoId) continue;
@@ -44,7 +46,7 @@ export function mastrino(scritture: readonly Scrittura[], contoId: string, sogge
       movimenti.push({
         scritturaId: s.id,
         data: s.data_registrazione,
-        numero: `${s.numero}/${s.esercizio}`,
+        numero: `${giornale.get(s.id) ?? s.numero}/${s.esercizio}`,
         causale: [s.causale, s.documento_numero ? `doc. ${s.documento_numero}` : ""].filter(Boolean).join(" · "),
         descrizione,
         dare: cent(r.dare) / 100,
@@ -61,11 +63,17 @@ export function mastrino(scritture: readonly Scrittura[], contoId: string, sogge
  * singoli, senza il «Pagamento …»/«Incasso …» che la prima nota mette davanti al nome.
  */
 export function chiaveSoggetto(descrizione: string | null | undefined): string {
-  const pulita = (descrizione ?? "")
-    .replace(/^\s*(pagamento|incasso|bonifico|saldo|acconto)\s+(a\s+|da\s+|fattura\s+)?/i, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toUpperCase();
+  let t = (descrizione ?? "").replace(/\s+/g, " ").trim();
+  // Le diciture della banca e della prima nota che precedono il nome: «BONIFICO A DEBITO a favore di»,
+  // «PAGAMENTO EFFETTO SU FT 450000817», «Incasso da»… Si tolgono finché ce ne sono.
+  const PREFISSI = /^\s*(pagamento effetto( su (ft|fattura)\.?\s*(n\.?\s*)?\d+\S*)?|bonifico( a)?( (credito|debito))?( a favore di| da| a)?|pagamento|incasso|saldo|acconto|credito|debito( a favore di)?|a favore di|da|a|fattura)\b[\s.:,-]*/i;
+  for (let i = 0; i < 6 && PREFISSI.test(t); i++) t = t.replace(PREFISSI, "");
+  // Il riferimento al documento in coda («… ft. n. 13 del …», «sal 1», «acc.») non fa parte del nome.
+  t = t.replace(/\s+(ft|fatt|fattura|sal|acc|acconto|saldo|rif)\b.*$/i, "");
+  // «S.R.L.», «s r l», «srl» sono la stessa ditta.
+  const FORME: [RegExp, string][] = [[/\bs\.?\s?r\.?\s?l\.?(?=\s|$)/gi, "SRL"], [/\bs\.?\s?p\.?\s?a\.?(?=\s|$)/gi, "SPA"], [/\bs\.?\s?n\.?\s?c\.?(?=\s|$)/gi, "SNC"], [/\bs\.?\s?a\.?\s?s\.?(?=\s|$)/gi, "SAS"]];
+  for (const [re, forma] of FORME) t = t.replace(re, forma);
+  const pulita = t.replace(/[.,;:]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
   return pulita || "SENZA NOME";
 }
 
@@ -115,12 +123,14 @@ const saldoInLettere = (n: number) => (n === 0 ? euro(0) : `${euro(Math.abs(n))}
 export function htmlMastrino(d: {
   azienda: AziendaIntestazione;
   scritture: readonly Scrittura[];
+  /** Numeri del libro giornale calcolati su tutte le scritture (se la vista ne nasconde alcune). */
+  numeri?: ReadonlyMap<string, number>;
   conto: ContoContabile;
   soggetto?: string;
   dal: string;
   al: string;
 }): string {
-  const m = mastrino(d.scritture, d.conto.id, d.soggetto);
+  const m = mastrino(d.scritture, d.conto.id, d.soggetto, d.numeri);
   return htmlDocumentoContabile<MovimentoMastrino>({
     titolo: d.soggetto ? `Scheda ${d.soggetto}` : `Mastrino ${d.conto.codice}`,
     periodo: periodoInLettere(d.dal, d.al),

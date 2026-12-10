@@ -62,7 +62,7 @@ import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { sceltaDocumento } from "./sceltaDocumento.ts";
-import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, senzaPercorsiMenu, senzaPermessiInventati } from "./esitoSenzaStrumento.ts";
+import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, oreInventate, ORE_NON_LETTE, RAPPORTINO_NON_LETTO, senzaPercorsiMenu, senzaPermessiInventati, statoRapportinoInventato } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -115,6 +115,9 @@ import { handoffAccepted } from "../_shared/silvioHandoff.ts";
 import { avviaIndicatoreScrittura, deliverWhatsAppReply, WhatsAppDeliveryError } from "./delivery.ts";
 import type { ToolCtx } from "./tools/shared/types.ts";
 import { creaRapportino } from "./tools/operaio/crea_rapportino.ts";
+import { aggiungiAttivitaRapportino } from "./tools/operaio/aggiungi_attivita_rapportino.ts";
+import { campiRapportino } from "./tools/operaio/campi_rapportino.ts";
+import { leggiCampoAtteso, valoreDaCampoAtteso, type CampoAtteso } from "../_shared/botCampoAtteso.ts";
 import { inviaPdfPreventivo } from "./tools/ufficio/invia_pdf_preventivo.ts";
 import { vocalePermetteBozza } from "./tools/operaio/rapportinoSquadra.ts";
 import {
@@ -709,6 +712,10 @@ Deno.serve(async (req) => {
     const invalidBatch = !!(isPlainRecord(sessionData) && sessionData.bot_batch && !sessionState.batch);
     await sessionState.invalidateBatch();
     const statoSessione = leggiStatoSessione(sessionData, new Date());
+    // Domanda su un campo obbligatorio dell'azienda (campi_obbligatori_mancanti, 10/12/2026),
+    // ancora senza risposta. Separato da statoSessione.conferma apposta: vedi botCampoAtteso.ts.
+    const campoAttesoGrezzo = leggiCampoAtteso(sessionData, new Date());
+    const campoAtteso = campoAttesoGrezzo && campoAttesoGrezzo.numero_id === msg.wa_number_id ? campoAttesoGrezzo : null;
     if (invalidBatch) statoSessione.conferma = null;
     const sendRemaining = async () => {
       const batch = sessionState.batch;
@@ -752,6 +759,9 @@ Deno.serve(async (req) => {
     }
     // undefined = domanda in attesa invariata; null = da togliere; oggetto = nuova domanda.
     let confermaDopo: ConfermaAttesa | null | undefined = undefined;
+    // undefined = non toccato in questo turno (il vecchio campo in attesa, se c'era, resta);
+    // null = da togliere; oggetto = nuova domanda su un campo obbligatorio (vedi sopra).
+    let campoAttesoDopo: CampoAtteso | null | undefined = undefined;
 
     // Che modello e quanti token per questo turno (28/09/2026): economico e
     // stringato per le azioni operative (rapportino, DDT, conferme), forte e
@@ -844,6 +854,48 @@ Deno.serve(async (req) => {
       testoUtente: msg.message_type === "audio" ? testoDellaRisposta : msg.message_type === "text" ? msg.content_text ?? "" : undefined,
       mediaCorrente,
     };
+
+    // Risposta a un campo obbligatorio appena chiesto (campi_obbligatori_mancanti, 10/12/2026):
+    // si richiama lo stesso strumento con la risposta, senza lasciarlo decidere al modello —
+    // è lui che, lasciato libero, la rimetteva nel testo libero invece che nel campo giusto,
+    // facendo ripetere la stessa domanda all'infinito. Vedi botCampoAtteso.ts.
+    if (campoAtteso) {
+      const valore = ["text", "audio"].includes(msg.message_type)
+        ? valoreDaCampoAtteso(testoDellaRisposta, campoAtteso.tipo, campoAtteso.opzioni)
+        : undefined;
+      if (valore === undefined) {
+        // Non sembra una risposta a questa domanda (o è un annullo): si lascia decidere al modello.
+        await sessionState.saveCampoAtteso(null);
+      } else {
+        const campiExtraEsistenti = Array.isArray(campoAtteso.parametri.campi_extra)
+          ? (campoAtteso.parametri.campi_extra as Array<{ chiave?: string }>).filter((r) => r?.chiave !== campoAtteso.chiave)
+          : [];
+        const params: Record<string, unknown> = { ...campoAtteso.parametri,
+          campi_extra: [...campiExtraEsistenti, { chiave: campoAtteso.chiave, valore }] };
+        const handler = campoAtteso.azione === "crea_rapportino" ? creaRapportino : aggiungiAttivitaRapportino;
+        const inizio = Date.now();
+        const result = await runWhatsAppTool(supabase, msg.company_id, `campo-atteso:${msg.id}`, campoAtteso.azione, params,
+          (actionId) => handler({ ...toolCtx, actionId }, params), { source_message_id: msg.id, actor_id: toolCtx.user_id });
+        await logToolCall(supabase, {
+          company_id: msg.company_id, wa_message_id: msg.id, tool_name: campoAtteso.azione, role_kind: identity.kind,
+          args: params, result, duration_ms: Date.now() - inizio, model_used: "campo_atteso_diretto",
+        });
+        let prossimo: CampoAtteso | null = null;
+        if (!result.ok && result.error === "campi_obbligatori_mancanti" && typeof params.order_id === "string") {
+          const campi = await campiRapportino(toolCtx, { order_id: params.order_id }).catch(() => null);
+          if (campi?.ok && Array.isArray((campi.data as { da_chiedere?: unknown[] }).da_chiedere) &&
+            (campi.data as { da_chiedere: unknown[] }).da_chiedere.length === 1) {
+            const c = (campi.data as { da_chiedere: Array<{ chiave: string; tipo: string; opzioni?: string[] }> }).da_chiedere[0];
+            prossimo = { azione: campoAtteso.azione, chiave: c.chiave, tipo: c.tipo, parametri: params,
+              chiesta_il: new Date().toISOString(), ...(msg.wa_number_id ? { numero_id: msg.wa_number_id } : {}),
+              ...(c.opzioni ? { opzioni: c.opzioni } : {}) };
+          }
+        }
+        await sessionState.saveCampoAtteso(prossimo);
+        await sendReply(msg, formatoWhatsApp(result.user_message || STR.shared.generic_error));
+        return termina("processed");
+      }
+    }
 
     // Risposta (scritta o a voce) alla scelta della destinazione di una bolla, senza citare la foto.
     const relazione = citazioneRicevuta ?? (["text", "audio"].includes(msg.message_type) && !statoSessione.conferma
@@ -1641,12 +1693,14 @@ Deno.serve(async (req) => {
         // si riprova obbligando uno strumento; se non basta, lo si dice.
         const confermaFinta = confermaScrittaAMano(assistantMsg.content);
         if (confermaFinta) confermaFintaVista = true;
-        if ((!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) || confermaFinta) {
+        const oreFinte = !strumentoRiuscito && oreInventate(assistantMsg.content);
+        const statoRapportinoFinto = !strumentoRiuscito && statoRapportinoInventato(assistantMsg.content);
+        if ((!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) || confermaFinta || oreFinte || statoRapportinoFinto) {
           if (!esitoFalsoRiprovato && iter + 1 < giriMassimi) {
             esitoFalsoRiprovato = true;
             continue;
           }
-          finalText = confermaFinta ? CONFERMA_NON_PREPARATA : ESITO_NON_ESEGUITO;
+          finalText = confermaFinta ? CONFERMA_NON_PREPARATA : oreFinte ? ORE_NON_LETTE : statoRapportinoFinto ? RAPPORTINO_NON_LETTO : ESITO_NON_ESEGUITO;
           answerFinishReason = choice.finish_reason;
           break;
         }
@@ -1866,6 +1920,25 @@ Deno.serve(async (req) => {
           const dur = Date.now() - t0;
           // Il Sì è stato usato: la domanda in attesa si chiude.
           if (serveConferma && (result as { ok?: boolean })?.ok) confermaDopo = null;
+          // Un solo obbligatorio mancante (10/12/2026): si ricorda la domanda per rispondere
+          // deterministico al prossimo messaggio, invece di lasciare che il modello la perda.
+          // Con più di uno manca un modo sicuro per smistare le risposte: resta la domanda sola.
+          const esitoCampo = result as { ok?: boolean; error?: string };
+          if (esitoCampo.ok === false && esitoCampo.error === "campi_obbligatori_mancanti" &&
+            (tool.name === "crea_rapportino" || tool.name === "aggiungi_attivita_rapportino") &&
+            typeof args.order_id === "string") {
+            const campi = await campiRapportino(toolCtx, { order_id: args.order_id }).catch(() => null);
+            const daChiedere = campi?.ok && Array.isArray((campi.data as { da_chiedere?: unknown[] }).da_chiedere)
+              ? (campi.data as { da_chiedere: Array<{ chiave: string; tipo: string; opzioni?: string[] }> }).da_chiedere : [];
+            if (daChiedere.length === 1) {
+              const c = daChiedere[0];
+              campoAttesoDopo = {
+                azione: tool.name as "crea_rapportino" | "aggiungi_attivita_rapportino",
+                chiave: c.chiave, tipo: c.tipo, parametri: args, chiesta_il: new Date().toISOString(),
+                ...(msg.wa_number_id ? { numero_id: msg.wa_number_id } : {}), ...(c.opzioni ? { opzioni: c.opzioni } : {}),
+              };
+            }
+          }
 
           await logToolCall(supabase, {
             company_id: msg.company_id,
@@ -2036,6 +2109,7 @@ Deno.serve(async (req) => {
     if (!replyHandled && sessionId && (confermaDopo !== undefined || ponte)) {
       await sessionState.save({ conferma: confermaDopo, domini: ponte ? [...ponte.domini] : undefined });
     }
+    if (!replyHandled && sessionId && campoAttesoDopo !== undefined) await sessionState.saveCampoAtteso(campoAttesoDopo);
 
     // WhatsApp rifiuta oltre 4096 caratteri: un testo più lungo non arriverebbe mai.
     if (finalText.length > 3500) {

@@ -67,7 +67,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 function SceltaContratto({ contratti, valore, onCambia }: { contratti: ContrattoCompleto[]; valore: string; onCambia: (id: string) => void }) {
   const t = useT();
   // Con un contratto solo non c'è niente da scegliere.
-  const nome = (c: ContrattoCompleto) => [c.commessa?.order_code, c.numero_contratto, c.commessa?.description].filter(Boolean).join(' · ') || t("Contratto");
+  const nome = (c: ContrattoCompleto) => [c.commessa?.order_code, c.numero_contratto, c.senza_documento ? t("senza contratto scritto") : null, c.commessa?.description].filter(Boolean).join(' · ') || t("Contratto");
   if (contratti.length === 1) return <p className="min-w-0 truncate text-sm"><span className="text-muted-foreground">{t("Contratto:")} </span><span className="font-medium">{nome(contratti[0])}</span></p>;
   return (
     <div className="flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
@@ -634,6 +634,56 @@ export default function SubappaltatoreDetail() {
   };
 
   const [salRichiestaId, setSalRichiestaId] = useState(() => crypto.randomUUID());
+
+  // ── SAL senza contratto (10/12/2026) ─────────────────────────────────────
+  // Una ditta che lavora senza contratto scritto ha comunque i suoi SAL: il database crea (o ritrova) un
+  // contratto «senza documento» sulla commessa scelta, senza importo, e il SAL si registra lì come gli altri.
+  const [senzaContratto, setSenzaContratto] = useState<{ orderId: string } | null>(null);
+  const commesseSenzaContratto = useQuery({
+    queryKey: ['sal-senza-contratto-commesse', companyId, id],
+    enabled: !!senzaContratto && !!companyId && !!id,
+    queryFn: async () => {
+      const [ordini, assegnate] = await Promise.all([
+        supabase.from('orders').select('id, order_code, description').eq('company_id', companyId)
+          .is('deleted_at', null).order('created_at', { ascending: false }).limit(500),
+        (supabase as any).from('subappaltatori_assegnazioni').select('order_id').eq('subappaltatore_id', id),
+      ]);
+      if (ordini.error) throw ordini.error;
+      if (assegnate.error) throw assegnate.error;
+      const suoi = new Set(((assegnate.data ?? []) as Array<{ order_id: string | null }>).map((a) => a.order_id));
+      const tutte = (ordini.data ?? []) as Array<{ id: string; order_code: string | null; description: string | null }>;
+      // Prima le commesse su cui la ditta è assegnata: di solito il SAL è lì.
+      return [...tutte.filter((o) => suoi.has(o.id)), ...tutte.filter((o) => !suoi.has(o.id))].map((o) => ({ ...o, assegnata: suoi.has(o.id) }));
+    },
+  });
+  const senzaContrattoMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const { data, error } = await supabase.rpc('subappalto_lavori_senza_contratto' as never, { p_subappaltatore: id, p_order: orderId } as never);
+      if (error) throw new Error(error.message);
+      const contrattoId = data as unknown as string;
+      const { data: ultimo, error: errUltimo } = await (supabase as any).from('sal_subappaltatori').select('numero_sal')
+        .eq('company_id', companyId).eq('contratto_id', contrattoId).order('numero_sal', { ascending: false }).limit(1);
+      if (errUltimo) throw new Error(errUltimo.message);
+      // Un contratto scritto con la base lavori si fattura dai lavori misurati, come da «Nuovo SAL».
+      const { data: base, error: errBase } = await supabase.from('subappalto_quadri_lavori' as never).select('id')
+        .eq('company_id', companyId).eq('contratto_id', contrattoId).limit(1);
+      if (errBase) throw new Error(t("Non è stato possibile verificare la base lavori. Riprova prima di registrare il SAL."));
+      const { data: aggiornati } = await ricaricaContratti();
+      return { contrattoId, prossimo: Number(ultimo?.[0]?.numero_sal ?? 0) + 1, conLavori: (base as unknown[] | null)?.length
+        ? ((aggiornati ?? []) as ContrattoCompleto[]).find((c) => c.id === contrattoId) ?? null : null };
+    },
+    onSuccess: ({ contrattoId, prossimo, conLavori }) => {
+      setContrattoSelId(contrattoId);
+      setSenzaContratto(null);
+      if (conLavori) { setSalLavori(conLavori); return; }
+      setSalRichiestaId(crypto.randomUUID());
+      const scelto = contratti.find((c) => c.id === contrattoId);
+      setSalForm((f) => ({ ...f, numero_sal: String(prossimo), importo_lordo: '', note: '',
+        ritenuta_pct: scelto?.ritenuta_garanzia_pct != null ? String(scelto.ritenuta_garanzia_pct) : '0' }));
+      setSalDialog(true);
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
   const saveSalMutation = useMutation({
     mutationFn: async () => {
       if (!contratto?.id) throw new Error(t("Contratto non trovato"));
@@ -1119,12 +1169,20 @@ export default function SubappaltatoreDetail() {
               {salControlloBase ? t("Apertura…") : t("Nuovo SAL")}
             </Button>
           </div>
+          {permessi.canEditOrders && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts && !permessi.solaLettura && (
+            <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
+              <span>{t("La ditta lavora senza contratto scritto?")}</span>
+              <Button size="sm" variant="outline" className="h-8" onClick={() => setSenzaContratto({ orderId: '' })}>
+                <Plus className="h-4 w-4 mr-1" />{t("SAL senza contratto")}
+              </Button>
+            </div>
+          )}
 
           {!contratto && (
             <Alert className="border-amber-500/40 bg-amber-50/50 dark:bg-amber-900/10">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
               <AlertDescription className="text-amber-800 dark:text-amber-200 max-sm:text-xs">
-                {t("Vai prima nel tab Contratti per creare il contratto di subappalto.")}
+                {t("Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».")}
               </AlertDescription>
             </Alert>
           )}
@@ -1336,6 +1394,40 @@ export default function SubappaltatoreDetail() {
               disabled={!contestaNote.trim() || contestaSALMutation.isPending}
             >
               {t("Conferma contestazione")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Dialog SAL senza contratto: si sceglie la commessa ────────────────── */}
+      <Dialog open={!!senzaContratto} onOpenChange={(o) => { if (!o) setSenzaContratto(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("SAL senza contratto")}</DialogTitle>
+            <DialogDescription>
+              {t("Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1">
+            <Label htmlFor="sal-senza-contratto-commessa">{t("Commessa")}</Label>
+            {commesseSenzaContratto.isLoading ? <p role="status" className="text-sm text-muted-foreground">{t("Caricamento commesse…")}</p>
+              : commesseSenzaContratto.isError ? <p role="alert" className="text-sm text-destructive">{t("Commesse non disponibili.")}</p>
+              : (
+                <UniformSelect id="sal-senza-contratto-commessa" className="h-10 w-full rounded-md border bg-background px-2 text-sm"
+                  value={senzaContratto?.orderId ?? ''} onChange={(e) => setSenzaContratto({ orderId: e.target.value })}>
+                  <option value="">{t("Scegli la commessa")}</option>
+                  {(commesseSenzaContratto.data ?? []).map((o) => (
+                    <option key={o.id} value={o.id}>{[o.order_code, o.description].filter(Boolean).join(' · ')}{o.assegnata ? ` — ${t("assegnata alla ditta")}` : ''}</option>
+                  ))}
+                </UniformSelect>
+              )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="max-sm:hidden" onClick={() => setSenzaContratto(null)} disabled={senzaContrattoMutation.isPending}>{t("Annulla")}</Button>
+            <Button onClick={() => senzaContratto?.orderId && senzaContrattoMutation.mutate(senzaContratto.orderId)}
+              disabled={!senzaContratto?.orderId || senzaContrattoMutation.isPending}>
+              {senzaContrattoMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {t("Continua col SAL")}
             </Button>
           </DialogFooter>
         </DialogContent>

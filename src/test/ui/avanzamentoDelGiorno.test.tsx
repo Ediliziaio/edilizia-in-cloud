@@ -44,13 +44,13 @@ const fase = (p: Partial<LavorazioneDelGiorno> = {}): LavorazioneDelGiorno => ({
   voci_disponibili: 0, altrove_quantita: null, altrove_percentuale: null, altrove_da: null, ...p,
 });
 
-const disegna = (righe: LavorazioneDelGiorno[], importi = new Map<string, number>()) => {
+const disegna = (righe: LavorazioneDelGiorno[], importi = new Map<string, number>(), origine: "rendiconto" | "rapportino" = "rendiconto") => {
   m.lavorazioni = righe;
   m.importi = importi;
   m.salvate = [];
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AvanzamentoDelGiorno orderId="o1" documentoId="g1" data="2026-11-29" origine="rendiconto" puoModificare />
+      <AvanzamentoDelGiorno orderId="o1" documentoId="g1" data="2026-11-29" origine={origine} puoModificare />
     </QueryClientProvider>,
   );
 };
@@ -64,6 +64,20 @@ describe("le quantità si vedono", () => {
     for (const colonna of ["Oggi", "Quantità a oggi", "% a oggi", "Residuo", "Contrattuale €", "Eseguito €"]) {
       expect(screen.getByRole("columnheader", { name: colonna })).toBeInTheDocument();
     }
+  });
+
+  // I soldi stanno dove si parla col committente. Sul rapportino di cantiere il lavoro si misura in quantità:
+  // Contrattuale ed Eseguito lì non compaiono, e la fase a sinistra conta le lavorazioni invece degli euro.
+  it("sul rapportino di cantiere le colonne degli importi non ci sono", async () => {
+    disegna([sottofase()], new Map([["sottofase:s2", 2480]]), "rapportino");
+    await screen.findByText("Posa pavimento gres 60x60");
+    for (const colonna of ["Oggi", "Quantità a oggi", "% a oggi", "Residuo"]) {
+      expect(screen.getByRole("columnheader", { name: colonna })).toBeInTheDocument();
+    }
+    for (const soldi of ["Contrattuale €", "Eseguito €"]) {
+      expect(screen.queryByRole("columnheader", { name: soldi })).toBeNull();
+    }
+    expect(screen.queryByText("2.480,00 €")).toBeNull();
   });
 
   it("dice su quanto si sta lavorando accanto al campo: «su 40 m²»", async () => {

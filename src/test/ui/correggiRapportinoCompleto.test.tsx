@@ -5,7 +5,7 @@ import { changeFormControl } from '@/test/helpers/changeFormControl';
 const m=vi.hoisted(()=>({rpc:vi.fn(),error:vi.fn(),readError:false,role:'company_staff',report:{} as Record<string,unknown>,from:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:m.from,rpc:m.rpc}}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'c'},user:{id:'u'},role:m.role})}));
-vi.mock('@/hooks/useRapportiniMese',()=>({useNomiFasiCommessa:()=>({data:new Map()})}));
+vi.mock('@/hooks/useRapportiniMese',()=>({useNomiFasiCommessa:()=>({data:new Map()}),useNomiVociCommessa:()=>({data:new Map()}),usePrevistoMateriali:()=>({data:new Map()})}));
 vi.mock('@/lib/orders/refreshWorkQueries',()=>({refreshWorkQueries:vi.fn()}));
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:m.error}}));
 import { CorreggiRapportino } from '@/components/orders/CorreggiRapportino';

@@ -43,6 +43,8 @@ vi.mock("@/hooks/useRapportiniMese", () => ({
     return { data: stato.righe, isLoading: stato.isLoading, isError: stato.isError, isFetching: false, refetch: stato.refetch };
   },
   useNomiFasiCommessa: () => ({ data: new Map() }),
+  useNomiVociCommessa: () => ({ data: new Map() }),
+  usePrevistoMateriali: () => ({ data: new Map() }),
 }));
 vi.mock("@/lib/campo/rapportinoPdf", () => ({ openRapportinoPdf: stato.pdf }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: stato.esporta }));

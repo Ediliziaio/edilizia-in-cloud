@@ -50,10 +50,13 @@ import { chiParlaCera, presenzeDaVoce } from "@/lib/campo/presenzeDaVoce";
 import { daRicopiare, type UltimoRapportino } from "@/lib/campo/comeIeri";
 import { collegaMateriali, trovaNelleFrasi } from "@/lib/campo/voceCose";
 import { MAX_FASI_IN_VISTA, corrisponde, fasiInVista } from "@/lib/campo/sceltaRapida";
+import { chiaveArticolo, restaDelMateriale } from "@/lib/campo/materialiGiaUsati";
+import { useMaterialiGiaUsati } from "@/hooks/campo/useMaterialiGiaUsati";
+import type { GiaUsato } from "@/lib/campo/materialiGiaUsati";
 import type { RapportinoVocaleDraft } from "@/hooks/campo/useRapportinoVocale";
 import { useRilevazioniMezziRapportino } from "@/hooks/campo/useRilevazioniMezziRapportino";
 import { useModuloRapportino } from "@/hooks/useModuliCantiere";
-import { campiPerContesto, chiaveValore, componiValori, fasiDelRapportino, leggiValori, mancanti, valoreInTesto, valoriInBozza } from "../../../supabase/functions/_shared/moduliCantiere";
+import { avanzamentoMancante, campiDelLivello, campiPerContesto, chiaveValore, componiValori, fasiDelRapportino, leggiValori, mancanti, valoreInTesto, valoriInBozza } from "../../../supabase/functions/_shared/moduliCantiere";
 import { useWeatherForecast } from "@/hooks/useWeatherForecast";
 import { TOAST_INVIO_RAPPORTINO, testoRapportinoAccodato } from "@/lib/campo/avvisoInvio";
 import { oreBrevi } from "@/lib/campo/numeriItaliani";
@@ -61,7 +64,7 @@ import { chiaveFasiCommessa, leggiFasiCommessa, type FaseCommessaCampo } from "@
 import { inviaRapportoInCoda, rapportoGiaRicevuto, riferimentoAllegatoRapportino, type AllegatoRapportino, type RapportoInCoda } from "@/lib/campo/rapportoInCoda";
 import { syncOperationId, syncQueue, type SyncItem } from "@/lib/campo/sync-queue";
 import { useCodaCampo } from "@/hooks/campo/useCodaCampo";
-import { buildRapportinoMaterials, restoreRapportinoMaterials, rapportinoStockSelectionKey, rapportinoArticleKind, rapportinoMaterialUnit, rapportinoUnitOptions, type RapportinoArticle, type RapportinoMaterialDraft } from "@/lib/campo/rapportinoMaterials";
+import { buildRapportinoMaterials, restoreRapportinoMaterials, rapportinoStockSelectionKey, rapportinoArticleKind, rapportinoMaterialUnit, mancantiMateriali, sorgenteAmmessa, unitaDelModulo, type RapportinoArticle, type RapportinoMaterialDraft } from "@/lib/campo/rapportinoMaterials";
 import { loadRapportinoArticles } from "@/lib/campo/loadRapportinoArticles";
 import { loadRapportinoDeliveredStock } from "@/lib/campo/loadRapportinoDeliveredStock";
 import { costruisciFasiLavorate, faseDiAppartenenza } from "@/lib/campo/rapportinoFasi";
@@ -106,6 +109,9 @@ function BloccoRiepilogo({ titolo, dettaglio, children }: { titolo: string; dett
     </section>
   );
 }
+
+/** Nessun conto: in cantiere si dichiara come prima, senza i numeri di contorno. */
+const NESSUN_USATO: ReadonlyMap<string, GiaUsato> = new Map();
 
 export default function CampoRapportino({ tipo = "daily" }: { tipo?: "daily" | "client" }) {
   const { orderId } = useParams<{ orderId: string }>();
@@ -311,6 +317,13 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   // Le parti che questa azienda usa e i suoi campi. Spegnere nasconde solo l'inserimento: quello che è già scritto resta.
   const { schema: moduloCantiere, isLoading: moduloInCaricamento } = useModuloRapportino(orderId);
   const parti = moduloCantiere.blocchi;
+  // Le scelte dell'azienda sul blocco materiali: senza configurazione sono tutte le sorgenti, le unità di sempre e
+  // nessun obbligo, cioè esattamente come si lavorava prima (MATERIALI_COME_OGGI).
+  const configMateriali = moduloCantiere.materiali;
+  const configAvanzamento = moduloCantiere.avanzamento;
+  const daComputo = sorgenteAmmessa(configMateriali, "computo");
+  const dalMagazzino = sorgenteAmmessa(configMateriali, "magazzino");
+  const materialeLiberoAmmesso = sorgenteAmmessa(configMateriali, "libero");
   // Con "lavoro completato" attivo si aggiunge lo step Firma cliente;
   // sul giornaliero normale sono 2 step.
 
@@ -603,6 +616,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   // Solo le fasi non completate sono dichiarabili
   const fasiDichiarabili = fasiCommessa.filter(f => f.status !== "completata");
   const [cercaFase, setCercaFase] = useState("");
+  const [cercaMateriale, setCercaMateriale] = useState("");
   // La lavorazione che l'ufficio ha programmato per oggi (Commesse → Programmazione): si segna con un tocco.
   const programmaOggi = useMioProgramma(workDay);
   const faseProgrammata = (programmaOggi.data ?? []).map(u => (u.orderId === orderId ? u.faseId : null)).find((id): id is string => !!id && fasiDichiarabili.some(f => f.id === id) && !(id in fasiDichiarate));
@@ -662,8 +676,10 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     // Si guarda solo quando cambiano le fasi: scrivere in un campo non deve spostare nulla.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parti.fasi, fasiPerCampi, campiModulo]);
-  const campiSulRapportino = campiModulo.filter(c => c.livello !== "fase" || fasiPerCampi.length === 0);
-  const campiDiFase = parti.fasi && fasiPerCampi.length > 0 ? campiModulo.filter(c => c.livello === "fase") : [];
+  // I campi della riga di materiale stanno dentro la riga, non sul rapportino né sulla fase.
+  const campiDiRigaMateriale = parti.materiali ? campiDelLivello(campiModulo, "riga_materiale") : [];
+  const campiSulRapportino = campiModulo.filter(c => c.livello === "rapportino" || (c.livello === "fase" && fasiPerCampi.length === 0));
+  const campiDiFase = parti.fasi && fasiPerCampi.length > 0 ? campiDelLivello(campiModulo, "fase") : [];
   const mancantiRapportino = mancanti(campiSulRapportino, campiValori);
   const mancantiFase = mancanti(campiDiFase, campiValori, fasiPerCampi);
   const campiMancanti = [...mancantiRapportino, ...mancantiFase];
@@ -679,22 +695,39 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   // commessa non ha articoli resta solo l'aggiunta libera.
   const { data: articoliCommessa = [], isLoading: articoliLoading, isError: articoliError, refetch: refetchArticoli } = useQuery({
     queryKey: ["campo-articoli-commessa-rapportino", orderId, companyId],
-    enabled: !!orderId && !!companyId,
+    enabled: !!orderId && !!companyId && daComputo,
     staleTime: 60_000,
     queryFn: () => loadRapportinoArticles(orderId!, companyId!),
   });
-  const materialiCommessa = articoliCommessa.filter(item => rapportinoArticleKind(item) === "material");
+  const materialiCommessa = daComputo ? articoliCommessa.filter(item => rapportinoArticleKind(item) === "material") : [];
   const articoliPerVoce = materialiCommessa.map(a => ({ id: a.id, name: a.name, order_item_id: a.order_item_id ?? null,
     stock_item_id: a.stock_item_id ?? null, unita: a.template?.unit_of_measure ?? null }));
-  const articoliDaVerificare = articoliCommessa.filter(item => rapportinoArticleKind(item) === "unknown");
-  const prestazioniCommessa = articoliCommessa.filter(item => rapportinoArticleKind(item) === "service");
+  const articoliDaVerificare = daComputo ? articoliCommessa.filter(item => rapportinoArticleKind(item) === "unknown") : [];
+  const prestazioniCommessa = daComputo ? articoliCommessa.filter(item => rapportinoArticleKind(item) === "service") : [];
+  // Quanto si è già usato di ogni materiale nelle altre giornate: il numero che mancava accanto al
+  // dichiarato. Gli articoli servono al conto per sapere in che unità è misurata ogni riga.
+  const articoliPerConsumi = useMemo(
+    () => new Map(articoliCommessa.map(a => [a.id, { unita: a.unita_misura ?? a.template?.unit_of_measure, stock: a.stock_item_id }])),
+    [articoliCommessa],
+  );
+  const { data: giaUsati = NESSUN_USATO } = useMaterialiGiaUsati(orderId, companyId, rapportinoGiaOggi?.id, articoliPerConsumi);
   const delivered = useQuery({
     queryKey: ['campo-materiali-consegnati-rapportino', companyId, orderId, workDay],
-    enabled: !!companyId && !!orderId && validWorkDay(workDay), staleTime: 60_000,
+    enabled: !!companyId && !!orderId && validWorkDay(workDay) && dalMagazzino, staleTime: 60_000,
     queryFn: () => loadRapportinoDeliveredStock(orderId!, companyId!, workDay),
   });
   const materialiConsegnati = (delivered.data ?? []).filter(item =>
     !materialiCommessa.some(article => article.stock_item_id === item.stock_item_id));
+  // La ricerca vale su tutte e due le liste: un materiale non si cerca sapendo da dove arriva.
+  // Quelli già scelti non spariscono mai, o si perderebbe di vista cosa si sta dichiarando.
+  const inVistaMateriali = (elenco: RapportinoArticle[]) => {
+    const testo = cercaMateriale.trim();
+    if (!testo) return elenco;
+    return elenco.filter(a => corrisponde(a.name, testo)
+      || (a.stock_item_id ? rapportinoStockSelectionKey(a.stock_item_id) : a.id) in materialiSel);
+  };
+  const materialiCommessaInVista = inVistaMateriali(materialiCommessa);
+  const materialiConsegnatiInVista = inVistaMateriali(materialiConsegnati);
 
   const toggleMateriale = (item: RapportinoArticle) => {
     setMaterialiSel(prev => {
@@ -708,15 +741,55 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     });
   };
 
+  /**
+   * I tre numeri di contorno di un materiale: quanto ne prevede il computo, quanto se n'è già usato
+   * nelle altre giornate, quanto ne resta con quello che si sta scrivendo adesso. Dove il previsto non
+   * c'è (materiale libero, consegna senza riga di computo) restano il nome e la quantità, come prima.
+   */
+  const contoMateriale = (item: RapportinoArticle, oggi = 0) => {
+    const gia = giaUsati.get(chiaveArticolo(item));
+    const previsto = typeof item.quantity === "number" && item.quantity > 0 ? item.quantity : null;
+    const unita = rapportinoMaterialUnit(item.unita_misura ?? item.template?.unit_of_measure ?? gia?.unita ?? "");
+    return { gia, previsto, unita, resta: restaDelMateriale(previsto, gia, oggi) };
+  };
+  const numeroCampo = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
+  /**
+   * Il saldo di un materiale, in una frase: quello che il capo guarda stando davanti al pallet.
+   * Sforato compreso — un «restano 0» su 40 sacchi di troppo direbbe il falso.
+   */
+  const saldoMateriale = (resta: number | null, unita: string) => {
+    if (resta == null) return null;
+    const q = `${numeroCampo(Math.abs(resta))}${unita ? ` ${unita}` : ""}`;
+    if (resta < 0) return { testo: t("sforato di {n}", { n: q }), tono: "text-destructive" as const };
+    if (resta === 0) return { testo: t("tutto usato"), tono: "text-amber-700" as const };
+    return { testo: t("restano {n}", { n: q }), tono: "text-foreground" as const };
+  };
+
   const renderMateriale = (item: RapportinoArticle) => {
     const key = item.stock_item_id ? rapportinoStockSelectionKey(item.stock_item_id) : item.id;
-    return <button key={key} type="button" aria-pressed={key in materialiSel}
-      onClick={() => toggleMateriale(item)}
-      className={`max-w-full min-h-11 rounded-xl border px-3 py-2 text-left text-sm break-words transition-colors ${
-        key in materialiSel ? "border-primary bg-primary/10 font-semibold text-primary" : "border-border bg-muted text-muted-foreground"
-      }`}>
-      {item.name}
-    </button>;
+    const scelto = key in materialiSel;
+    const { gia, unita, resta } = contoMateriale(item, materialiSel[key]?.quantita ?? 0);
+    const saldo = saldoMateriale(resta, unita);
+    return (
+      <li key={key}>
+        {/* Il nome del materiale è il nome del comando: previsto e già usato sono un contorno, e chi legge
+            con la voce non deve sentirseli leggere come fossero parte del nome. */}
+        <button type="button" aria-pressed={scelto} aria-label={item.name}
+          aria-describedby={saldo || gia?.quantita ? `${key}-saldo` : undefined} onClick={() => toggleMateriale(item)}
+          className={`flex min-h-12 w-full items-start gap-2 px-3 py-2 text-start text-sm transition-colors ${
+            scelto ? "bg-primary/10 font-semibold text-primary" : "text-foreground"}`}>
+          {scelto
+            ? <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            : <span className="mt-0.5 size-4 shrink-0 rounded border border-border" aria-hidden="true" />}
+          <span className="min-w-0 flex-1 break-words">{item.name}</span>
+          {(saldo || gia?.quantita) && (
+            <span id={`${key}-saldo`} className={`mt-0.5 shrink-0 text-xs tabular-nums ${saldo && resta != null && resta <= 0 ? saldo.tono : "text-muted-foreground"}`}>
+              {saldo ? saldo.testo : t("usati {n}", { n: `${numeroCampo(gia!.quantita!)}${unita ? ` ${unita}` : ""}` })}
+            </span>
+          )}
+        </button>
+      </li>
+    );
   };
 
   // Prodotti del listino prodotti, proposti scrivendo «Altro materiale…» (25/11/2026: la guaina di
@@ -738,12 +811,15 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
   const aggiungiMaterialeLibero = () => {
     const nome = materialeLibero.trim();
-    if (!nome) return;
+    if (!nome || !materialeLiberoAmmesso) return;
     const prodotto = prodottiListino.find(p => p.nome.trim().toLowerCase() === nome.toLowerCase());
     const unita = prodotto?.unit_of_measure ? rapportinoMaterialUnit(prodotto.unit_of_measure) : undefined;
     setMaterialiSel(prev => ({ ...prev, [`libero_${Date.now()}`]: { nome: prodotto?.nome ?? nome, quantita: 1, ...(unita ? { unita } : {}) } }));
     setMaterialeLibero("");
   };
+
+  const cambiaCampoRiga = (key: string, chiave: string, valore: unknown) =>
+    setMaterialiSel(prev => (key in prev ? { ...prev, [key]: { ...prev[key], campi: { ...prev[key].campi, [chiave]: valore } } } : prev));
 
   const toggleFase = (fase: FaseCommessa) => {
     setFasiDichiarate(prev => {
@@ -921,6 +997,29 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       if (lavoro_completato && !descrizione.trim()) throw new Error(t("Descrivi i lavori che il cliente deve confermare prima di raccogliere la firma."));
       if (lavoro_completato && (!firmaCliente || !firmaClienteNome.trim())) throw new Error(t("Per il collaudo servono nome e cognome del cliente e la sua firma."));
       if (campiMancanti.length > 0) throw new Error(t("Compila: {campi}", { campi: campiMancanti.join(", ") }));
+      // L'azienda può pretendere che chi dice di aver lavorato su una lavorazione dica anche quanto.
+      // Non è il caso normale: di suo resta facoltativo, c'è chi segna una volta a settimana.
+      if (!confermaCliente && parti.avanzamento) {
+        const senzaQuanto = avanzamentoMancante(configAvanzamento,
+          Object.keys(fasiDichiarate).map(id => ({
+            id, nome: fasiCommessa.find(f => f.id === id)?.name ?? id,
+            vociIds: (sottofasiDi.get(id) ?? []).map(v => v.id),
+          })),
+          { fatte: sottofasiSpunte, avanzate: sottofasiAvanzate });
+        if (senzaQuanto.length > 0) {
+          throw new Error(t("Dichiara quanto hai fatto di: {fasi}", { fasi: senzaQuanto.join(", ") }));
+        }
+      }
+      if (!confermaCliente && parti.materiali) {
+        const manca = mancantiMateriali(materialiSel, configMateriali, campiDiRigaMateriale, Object.keys(fasiDichiarate));
+        if (manca.length > 0) throw new Error(t("Materiali: manca {campi}", { campi: manca.map(m => {
+          if (m.motivo === "quantita") return t("la quantità di {nome}", { nome: m.nome });
+          if (m.motivo === "fase") return t("la fase di {nome}", { nome: m.nome });
+          if (m.motivo === "unita") return t("l’unità di {nome}", { nome: m.nome });
+          if (m.motivo === "unita_non_ammessa") return t("un’unità ammessa per {nome}", { nome: m.nome });
+          return t("{campo} di {nome}", { campo: m.etichetta ?? "", nome: m.nome });
+        }).join(", ") }));
+      }
       controllaGiorno();
       if (!companyId || !orderId || !user?.id) throw new Error(t("Sessione non pronta, ricarica la pagina"));
 
@@ -929,7 +1028,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       const idFirma = modificaCoda ? crypto.randomUUID() : operationId;
       const quando = new Date().toISOString();
       const arrivoDaSalvare = !lavoro_completato && (parti.mezzi || daRifare) ? campoArrivo(arrivo) : [];
-      const materialiPayload = confermaCliente || !parti.materiali ? [] : buildRapportinoMaterials(materialiSel, Object.keys(fasiDichiarate));
+      const materialiPayload = confermaCliente || !parti.materiali ? [] : buildRapportinoMaterials(materialiSel, Object.keys(fasiDichiarate), campiDiRigaMateriale);
       const orePayload = oreDaInviare();
       const locali = fotoPronte ? fotoLocali
         : await Promise.resolve().then(() => get<FotoLocali>(chiaveBozza, fotoBozze)).catch((): undefined => undefined) ?? {};
@@ -1411,28 +1510,36 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                       className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm" />
                   </label>
                 )}
-                <div className="flex flex-wrap gap-2">
-                  {sceltaFasi.inVista.length === 0 && <p className="text-sm text-muted-foreground">{t("Nessuna fase con questo nome.")}</p>}
+                {/* Una colonna di fasi, come il verbale SAL e l'elenco delle lavorazioni: nome a sinistra, a che punto è
+                    a destra. Le pastiglie a capo erano un muro: con venti fasi non si trovava più niente. */}
+                <ul className="divide-y overflow-hidden rounded-xl border bg-background">
+                  {sceltaFasi.inVista.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{t("Nessuna fase con questo nome.")}</li>}
                   {sceltaFasi.inVista.map(fase => {
                     const selected = fase.id in fasiDichiarate;
+                    const punto = selected ? fasiDichiarate[fase.id] : fase.percentuale;
                     return (
-                      <button
-                        key={fase.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => toggleFase(fase)}
-                        className={`min-h-11 rounded-full border px-3 py-2 text-sm transition-colors ${
-                          selected
-                            ? "border-primary bg-primary/10 font-semibold text-primary"
-                            : "border-border bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {selected && <Check className="me-1 inline size-3.5 align-[-2px]" aria-hidden="true" />}
-                        {fase.name}
-                      </button>
+                      <li key={fase.id}>
+                        <button
+                          type="button"
+                          aria-pressed={selected}
+                          // Il nome della fase è il nome del comando: la percentuale accanto è un contorno,
+                          // non fa parte di come si chiama (chi legge con la voce sentirebbe «Posa infissi 0%»).
+                          aria-label={fase.name}
+                          onClick={() => toggleFase(fase)}
+                          className={`flex min-h-12 w-full items-center gap-2 px-3 py-2 text-start text-sm transition-colors ${
+                            selected ? "bg-primary/10 font-semibold text-primary" : "text-foreground"
+                          }`}
+                        >
+                          {selected
+                            ? <Check className="size-4 shrink-0" aria-hidden="true" />
+                            : <span className="size-4 shrink-0 rounded border border-border" aria-hidden="true" />}
+                          <span className="min-w-0 flex-1 break-words">{fase.name}</span>
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{punto}%</span>
+                        </button>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
                 {sceltaFasi.altre > 0 && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     {cercaFase.trim()
@@ -1544,16 +1651,38 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               <p className="mb-3 text-xs text-muted-foreground">
                 {t("Tocca i materiali usati e verifica quantità e unità (facoltativo). La dichiarazione non scarica automaticamente il magazzino.")}
               </p>
+              {!materialeLiberoAmmesso && <p className="mb-3 text-xs text-muted-foreground">
+                {t(daComputo && dalMagazzino ? "La tua azienda accetta solo i materiali della commessa e quelli consegnati dal magazzino."
+                  : dalMagazzino ? "La tua azienda accetta solo i materiali consegnati dal magazzino."
+                  : "La tua azienda accetta solo i materiali della commessa.")}
+              </p>}
               {articoliLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento materiali…")}</p>}
               {articoliError && <div role="alert" className="mb-3 rounded-xl border border-amber-200 p-3 text-sm">
                 {t("Non riesco a caricare gli articoli. I materiali già scelti restano nel rapportino.")}
                 <button type="button" className="block min-h-11 text-primary underline" onClick={() => refetchArticoli()}>{t("Riprova materiali")}</button>
               </div>}
-              {materialiCommessa.length > 0 && <div className="flex flex-wrap gap-2">{materialiCommessa.map(renderMateriale)}</div>}
-              {materialiConsegnati.length > 0 && <details className="mt-3 rounded-xl border px-3 py-1 [&[open]]:pb-3">
-                <summary className="cursor-pointer py-2.5 text-sm font-semibold">{t("Dal magazzino al cantiere ({n})", { n: materialiConsegnati.length })}</summary>
+              {/* Una colonna, come le fasi: con un computo vero i materiali sono decine, e il muro di
+                  pastiglie a capo non si leggeva. Accanto a ogni nome, quanto ne prevede il computo e
+                  quanto se n'è già usato nelle altre giornate. */}
+              {materialiCommessa.length + materialiConsegnati.length > MAX_FASI_IN_VISTA && (
+                <label className="mb-3 flex min-h-11 items-center gap-2 rounded-full border bg-background px-4">
+                  <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <input type="search" value={cercaMateriale} onChange={e => setCercaMateriale(e.target.value)}
+                    placeholder={t("Cerca fra i {n} materiali", { n: materialiCommessa.length + materialiConsegnati.length })}
+                    aria-label={t("Cerca un materiale")}
+                    className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm" />
+                </label>
+              )}
+              {materialiCommessaInVista.length > 0 && (
+                <ul className="divide-y overflow-hidden rounded-xl border bg-background">{materialiCommessaInVista.map(renderMateriale)}</ul>
+              )}
+              {cercaMateriale.trim() && materialiCommessaInVista.length === 0 && materialiConsegnatiInVista.length === 0 && (
+                <p className="text-sm text-muted-foreground">{t("Nessun materiale con questo nome.")}</p>
+              )}
+              {materialiConsegnatiInVista.length > 0 && <details className="mt-3 rounded-xl border px-3 py-1 [&[open]]:pb-3" open={!!cercaMateriale.trim()}>
+                <summary className="cursor-pointer py-2.5 text-sm font-semibold">{t("Dal magazzino al cantiere ({n})", { n: materialiConsegnatiInVista.length })}</summary>
                 <p className="mb-3 text-xs text-muted-foreground">{t("Materiali consegnati entro questa giornata. Scegli quelli usati e indica quantità e unità: il rapportino non crea un altro prelievo.")}</p>
-                <div className="flex flex-wrap gap-2">{materialiConsegnati.map(renderMateriale)}</div>
+                <ul className="divide-y overflow-hidden rounded-xl border bg-background">{materialiConsegnatiInVista.map(renderMateriale)}</ul>
               </details>}
               {delivered.isError && <div role="alert" className="mt-3 rounded-xl border border-amber-200 p-3 text-sm">
                 {t("Materiali consegnati non disponibili. Puoi usare gli articoli o aggiungere una voce libera; le scelte già fatte restano salvate nel modulo.")}
@@ -1562,7 +1691,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               {articoliDaVerificare.length > 0 && <details className="mt-3 rounded-xl border px-3 py-1 [&[open]]:pb-3">
                 <summary className="cursor-pointer py-2.5 text-sm font-semibold">{t("Articoli da verificare ({n})", { n: articoliDaVerificare.length })}</summary>
                 <p className="mb-3 text-xs text-muted-foreground">{t("Queste voci non sono classificate. Seleziona solo materiali effettivamente usati; descrivi manodopera e servizi nelle lavorazioni.")}</p>
-                <div className="flex flex-wrap gap-2">{articoliDaVerificare.map(renderMateriale)}</div>
+                <ul className="divide-y overflow-hidden rounded-xl border bg-background">{articoliDaVerificare.map(renderMateriale)}</ul>
               </details>}
               {prestazioniCommessa.length > 0 && <p className="mt-3 text-xs text-muted-foreground">
                 {t("{n} voci di manodopera o servizi escluse dai materiali: descrivile nelle lavorazioni.", { n: prestazioniCommessa.length })}
@@ -1571,6 +1700,26 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               {Object.entries(materialiSel).map(([key, m]) => (
                 <div key={key} className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/40 p-3">
                   <p className="w-full text-sm font-medium leading-tight text-foreground">{m.nome}</p>
+                  {/* La stessa grammatica delle lavorazioni: previsto, già usato, e quanto resta con quello che
+                      si sta scrivendo adesso. Dove il previsto non c'è (materiale libero) resta solo il dichiarato. */}
+                  {(() => {
+                    const articolo = articoliCommessa.find(a => a.id === m.orderItemId)
+                      ?? materialiConsegnati.find(a => a.stock_item_id === m.stockItemId);
+                    if (!articolo) return null;
+                    const { gia, previsto, unita, resta } = contoMateriale(articolo, m.quantita);
+                    if (previsto == null && !gia?.quantita) return null;
+                    return (
+                      <p className="w-full text-xs tabular-nums text-muted-foreground">
+                        {previsto != null && t("Previsto {n}", { n: `${numeroCampo(previsto)}${unita ? ` ${unita}` : ""}` })}
+                        {gia?.quantita ? `${previsto != null ? " · " : ""}${t("già usati {n}", { n: numeroCampo(gia.quantita) })}` : ""}
+                        {gia?.unitaDiscordi ? ` · ${t("usato con unità diverse: il totale non si somma")}` : ""}
+                        {(() => {
+                          const saldo = saldoMateriale(resta, unita);
+                          return saldo ? <b className={cn("ms-1", saldo.tono)}>{`· ${saldo.testo}`}</b> : null;
+                        })()}
+                      </p>
+                    );
+                  })()}
                   {sceltaFasePerOgniCosa && (
                     <label className="flex w-full items-center gap-2 text-xs text-muted-foreground">
                       <span className="shrink-0">{t("Fase")}</span>
@@ -1604,9 +1753,15 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                     onChange={e => setMaterialiSel(prev => ({ ...prev, [key]: { ...m, unita: e.target.value } }))}
                     className="h-11 min-w-0 max-w-full rounded-lg border bg-background px-2 text-base">
                     <option value="" disabled>{t("Scegli unità")}</option>
-                    {rapportinoUnitOptions(m.unita).map(unit => <option key={unit} value={unit}>{unit}</option>)}
+                    {unitaDelModulo(configMateriali, m.unita).map(unit => <option key={unit} value={unit}>{unit}</option>)}
                   </UniformSelect>
                   {!m.unita && <p className="w-full text-xs text-amber-700">{t("Unità non disponibile: scegli come hai misurato il materiale.")}</p>}
+                  {campiDiRigaMateriale.length > 0 && (
+                    <div className="w-full">
+                      <CampiModulo campi={campiDiRigaMateriale} valori={m.campi ?? {}} mostraErrori={erroriCampi}
+                        onChange={(chiave, valore) => cambiaCampoRiga(key, chiave, valore)} />
+                    </div>
+                  )}
                   <button
                     type="button"
                     aria-label={t("Aumenta quantità {nome}", { nome: m.nome })}
@@ -1637,7 +1792,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 </div>
               ))}
 
-              <div className="mt-3 flex items-center gap-2">
+              {materialeLiberoAmmesso && <div className="mt-3 flex items-center gap-2">
                 <input
                   type="text"
                   className="min-w-0 flex-1 rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -1655,8 +1810,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 >
                   {t("Aggiungi")}
                 </button>
-              </div>
-              {prodottiListino.length > 0 && (
+              </div>}
+              {materialeLiberoAmmesso && prodottiListino.length > 0 && (
                 <datalist id={listaProdottiId}>
                   {prodottiListino.map(p => <option key={p.id} value={p.nome} />)}
                 </datalist>

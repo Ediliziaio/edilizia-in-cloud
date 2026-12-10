@@ -85,7 +85,7 @@ describe("PDF scansionato ricevuto su WhatsApp", () => {
         disableModelFallback: true,
       }),
     );
-    const call = m.ai.mock.calls[0][0];
+    const call = m.ai.mock.calls.find((c) => c[0].taskKey === "pdf_vision_extract")![0];
     expect(call.messages[1].content[1]).toMatchObject({
       type: "file",
       file: {

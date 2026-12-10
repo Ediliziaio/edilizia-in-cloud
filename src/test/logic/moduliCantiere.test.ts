@@ -249,13 +249,15 @@ describe("modelli pronti", () => {
     for (const p of [...PRESET_RAPPORTINO, ...PRESET_VERBALE]) expect(validaSchema(p.schema), p.nome).toEqual([]);
   });
   it("il verbale generico ha le 4 voci di oggi e i verbali si compilano dal cantiere", () => {
-    const generico = PRESET_VERBALE.find(p => p.id === "generico")!;
+    const generico = PRESET_VERBALE.find(p => p.id === "verbale_generico")!;
     expect(generico.schema.voci).toEqual(["Lavorazioni previste e finiture", "Funzionamento delle parti installate", "Pulizia e ripristino degli ambienti", "Documenti e istruzioni consegnati"]);
     expect(PRESET_VERBALE.every(p => p.schema.dal_cantiere === true)).toBe(true);
   });
-  it("offre rapportino Edile, Serramenti, Impianti e verbale Generico, Serramenti, Fotovoltaico, Impianti", () => {
-    expect(PRESET_RAPPORTINO.map(p => p.nome)).toEqual(["Edile", "Serramenti", "Impianti"]);
-    expect(PRESET_VERBALE.map(p => p.nome)).toEqual(["Generico", "Serramenti", "Fotovoltaico", "Impianti"]);
+  it("la copia di scorta copre gli otto mestieri e i quattro collaudi", () => {
+    expect(PRESET_RAPPORTINO.map(p => p.id)).toEqual(
+      ["edile", "serramenti", "impianti", "fotovoltaico", "bagni", "tetti", "pittura", "movimento_terra"]);
+    expect(PRESET_VERBALE.map(p => p.id)).toEqual(
+      ["verbale_generico", "verbale_serramenti", "verbale_fotovoltaico", "verbale_impianti"]);
   });
 });
 

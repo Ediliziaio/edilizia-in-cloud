@@ -10,6 +10,7 @@ import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import {
   CLASSE_TONO, giorniDaOggi, linkCommessa, linkFattura, linkFornitore, linkTesoreriaMovimento, statoScadenza,
 } from "@/lib/finance/collegamentiFinanza";
+import { ImputazioneContabile } from "@/components/scadenzario/ImputazioneContabile";
 import { NotaRiga } from "@/components/shared/NotaRiga";
 import { notaLeggibile, tempoScadenza } from "@/lib/finance/dettaglioScadenza";
 import { etichettaMetodo } from "@/lib/finance/metodoScadenza";
@@ -215,6 +216,9 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
               </div>
             ))}
           </dl>
+          {!daFonte && !s.invoice_id && (
+            <ImputazioneContabile companyId={s.company_id} scadenzaId={s.id} pagamentiIds={(pagamenti.data ?? []).map((p) => p.id)} pagata={s.status === "pagata" || s.status === "parziale"} aperto={!pagamenti.isPending} />
+          )}
           {(nota || (onNota && !daFonte && !solaLettura)) && (
             <div className="flex items-start gap-2 rounded-lg border p-3 text-sm">
               <p className="min-w-0 flex-1 whitespace-pre-wrap">

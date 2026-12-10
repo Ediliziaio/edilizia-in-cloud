@@ -168077,6 +168077,16 @@ export type Database = {
           totale: number
         }[]
       }
+      marketing_contatti_contattabilita: {
+        Args: { p_company_id: string; p_assigned_user_id?: string }
+        Returns: {
+          total: number
+          withEmail: number
+          withPhone: number
+          reachable: number
+          unreachable: number
+        }[]
+      }
       marketing_contatti_dei_gruppi: {
         Args: { p_company: string; p_gruppi: Json }
         Returns: {

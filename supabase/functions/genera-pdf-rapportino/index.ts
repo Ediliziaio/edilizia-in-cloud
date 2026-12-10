@@ -63,17 +63,38 @@ Deno.serve(async (req: Request) => {
       else phases = data ?? [];
     }
     // Sottofasi: nome e unità (dalle voci della sottofase) di quelle che il rapportino tocca.
-    const subphases = new Map<string, { nome: string; unita: string | null; position: number | null }>();
+    const subphases = new Map<string, { nome: string; unita: string | null; position: number | null; quantita: number | null }>();
     // Solo le fasi già verificate su questa commessa (`phases`), mai gli id scritti nel rapportino.
     const fasiVerificate = phases.map(p => text(p.id)).filter(Boolean);
     if (fasiVerificate.length && rows(rap.fasi_lavorate).some(p => p.sottofasi_fatte || p.sottofasi_avanzate || p.sottofasi_lavorate)) {
-      const { data: sotto, error } = await admin.from("order_work_subphases").select("id, name, position").in("phase_id", fasiVerificate);
+      // `quantita_contratto` serve a scrivere «6 di 26 cad» invece di «6 cad»: senza, il numero del
+      // rapportino non si confronta con niente, e il PDF dice meno di quello che si legge a schermo.
+      const { data: sotto, error } = await admin.from("order_work_subphases").select("id, name, position, quantita_contratto, unita_contratto").in("phase_id", fasiVerificate);
       if (error) warnings.push("Nomi delle sottofasi non disponibili.");
-      const elenco = (sotto ?? []) as { id: string; name: string; position: number | null }[];
+      const elenco = (sotto ?? []) as { id: string; name: string; position: number | null; quantita_contratto: number | null; unita_contratto: string | null }[];
       const ids = elenco.map(s => s.id);
       const { data: voci } = ids.length ? await admin.from("order_work_phase_voci").select("subphase_id, unita").in("subphase_id", ids) : { data: [] };
       const unita = new Map(((voci ?? []) as { subphase_id: string; unita: string | null }[]).filter(v => v.unita).map(v => [v.subphase_id, v.unita as string]));
-      for (const s of elenco) subphases.set(s.id, { nome: s.name, unita: unita.get(s.id) ?? null, position: s.position });
+      for (const s of elenco) subphases.set(s.id, {
+        nome: s.name, unita: unita.get(s.id) ?? s.unita_contratto ?? null, position: s.position,
+        quantita: s.quantita_contratto == null ? null : Number(s.quantita_contratto),
+      });
+    }
+    // Il previsto del computo per ogni materiale citato: serve a scrivere «20 di 300 sacchi».
+    // Si chiedono solo le righe materiale della commessa, con colonne esplicite e nessun prezzo.
+    const materiali = new Map<string, { nome: string; quantita: number | null; unita: string | null }>();
+    if (rap.order_id && rows(rap.materiali_usati).length) {
+      const { data: righe, error } = await admin.from("order_items")
+        .select("id, name, quantity, unita_misura, stock_item_id").eq("order_id", rap.order_id);
+      if (error) warnings.push("Quantità previste dei materiali non disponibili: restano quelle dichiarate.");
+      for (const r of (righe ?? []) as { id: string; name: string | null; quantity: number | null; unita_misura: string | null; stock_item_id: string | null }[]) {
+        const nota = { nome: r.name ?? "", quantita: r.quantity == null ? null : Number(r.quantity), unita: r.unita_misura };
+        // La riga si ritrova per id, per articolo di magazzino e per nome: il rapportino può averla
+        // citata in uno qualunque dei tre modi (vedi chiaveMateriale).
+        for (const k of [`voce:${r.id}`, r.stock_item_id ? `magazzino:${r.stock_item_id}` : "", r.name ? `nome:${r.name.toLowerCase()}` : ""]) {
+          if (k && !materiali.has(k)) materiali.set(k, nota);
+        }
+      }
     }
     let punches: RecordData[] = [];
     const bounds = dayBounds(text(rap.data_lavoro));
@@ -113,7 +134,7 @@ Deno.serve(async (req: Request) => {
     if (modelloError) return errorResponse("Modello PDF non disponibile: riprova la generazione.", 500, cors);
     const generatedAt = new Date().toISOString();
     const revision = Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
-    const result = await renderRapportino({ report: rap, company: { ...company, name: company.business_name || company.name }, branding: { ...branding, logoUrl: company.logo_url || undefined, primaryColor: company.brand_primary_color || branding.primaryColor }, phases, punches, warnings, revision, generatedAt, modelloPdf: normalizzaModelloPdf(tipoModello, modello?.config), subphases, viaggi: viaggi ?? [] }, loadImage);
+    const result = await renderRapportino({ report: rap, company: { ...company, name: company.business_name || company.name }, branding: { ...branding, logoUrl: company.logo_url || undefined, primaryColor: company.brand_primary_color || branding.primaryColor }, phases, punches, warnings, revision, generatedAt, modelloPdf: normalizzaModelloPdf(tipoModello, modello?.config), subphases, materiali, viaggi: viaggi ?? [] }, loadImage);
     // Every edition has its own object; previous exports are never overwritten.
     // v4 = documento a blocchi (schede per fase). Cambiare il numero fa rigenerare, alla prima apertura, i PDF già fatti.
     const path = rap.company_id + "/" + id + "/rapportino-v4-" + revision + ".pdf";

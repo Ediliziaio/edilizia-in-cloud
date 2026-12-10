@@ -53,6 +53,14 @@ export function SottofasiRapportino({ nomeFase, sottofasi, spunte, onSpunta, lav
     return Math.max(prima, dato.percentuale ?? 0);
   };
   const anteprima = avanzamentoDaSottofasi(sottofasi.map((s) => ({ peso: s.peso, fatta: fatta(s), percentuale: puntoDi(s) }))) ?? 0;
+  const num = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
+  /** Quanto risulta già fatto di una voce: la quantità registrata, o quella che la sua percentuale rappresenta. */
+  const gia = (s: Sottofase, totale: number) => Number(s.quantita_fatta) || (totale * (Number(s.percentuale) || 0)) / 100;
+  /** Quanto resterebbe da fare con quello che si sta dichiarando adesso. */
+  const resta = (s: Sottofase, q?: { quantita: number; unita: string | null }) => {
+    if (!q) return 0;
+    return Math.max(0, q.quantita - gia(s, q.quantita) - (spunte.includes(s.id) ? q.quantita : (avanzate[s.id]?.quantita ?? 0)));
+  };
   const oggi = giornoLocale(new Date().toISOString());
   const inRitardo = (s: Sottofase) => { const i = intervalloSottofase(s); return !fatta(s) && !!i && i[1] < oggi; };
   const scegli = (s: Sottofase, cosa: "lavorata" | "finita") => {
@@ -128,44 +136,70 @@ export function SottofasiRapportino({ nomeFase, sottofasi, spunte, onSpunta, lav
                 <p className="mt-1 text-xs text-muted-foreground">{t("Già fatta")}</p>
               ) : (
                 <>
-                  <div className="mt-1.5 grid grid-cols-2 gap-2">
-                    {onLavorata && (
-                      <button type="button" aria-pressed={lavorate.includes(s.id)} aria-label={t("{nome}: ci ho lavorato oggi", { nome: s.name })}
-                        onClick={() => scegli(s, "lavorata")}
-                        className={cn("flex min-h-11 items-center justify-center gap-1.5 rounded-lg border text-sm",
-                          lavorate.includes(s.id) ? "border-sky-600 bg-sky-50 font-medium text-sky-900" : "border-border text-muted-foreground")}>
-                        <Hammer className="h-4 w-4" aria-hidden="true" />{t("Ci ho lavorato")}
-                      </button>
-                    )}
-                    <button type="button" aria-pressed={spunte.includes(s.id)} aria-label={t("{nome}: finita", { nome: s.name })}
-                      onClick={() => scegli(s, "finita")}
-                      className={cn("flex min-h-11 items-center justify-center gap-1.5 rounded-lg border text-sm", !onLavorata && "col-span-2",
-                        spunte.includes(s.id) ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-900" : "border-border text-muted-foreground")}>
-                      <Check className="h-4 w-4" aria-hidden="true" />{t("Finita")}
-                    </button>
+                  {/* La stessa lingua del verbale SAL: obiettivo, già fatto, oggi, resta. Il numero da solo non dice
+                      se si sta sforando; con l'obiettivo accanto sì. «Finita» resta la scorciatoia: porta il resto a zero. */}
+                  <div className="mt-2 grid grid-cols-4 items-end gap-2">
+                    <div>
+                      <p className="text-[11px] text-muted-foreground">{t("Obiettivo")}</p>
+                      <p className="text-sm font-medium tabular-nums text-foreground">
+                        {q ? `${num(q.quantita)}${q.unita ? ` ${q.unita}` : ""}` : "100%"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-muted-foreground">{t("Già fatto")}</p>
+                      <p className="text-sm tabular-nums text-foreground">{q ? num(gia(s, q.quantita)) : `${Number(s.percentuale) || 0}%`}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-sky-900">{t("Oggi")}</p>
+                      {q ? (
+                        <input type="number" inputMode="decimal" min={0} step="any" placeholder="0"
+                          aria-label={t("{nome}: quantità fatta oggi", { nome: s.name })} value={dato?.quantita ?? ""}
+                          onChange={(e) => {
+                            const n = Number(e.target.value);
+                            const vale = e.target.value !== "" && Number.isFinite(n) && n > 0;
+                            onAvanzata?.(s.id, vale ? { quantita: n } : null);
+                            // Un numero scritto È aver lavorato: il pulsante «Ci ho lavorato» non serve più.
+                            onLavorata?.(s.id, vale);
+                          }}
+                          className="h-11 w-full rounded-lg border border-sky-300 bg-background px-2 text-base tabular-nums text-foreground" />
+                      ) : (
+                        <p className="text-sm tabular-nums text-sky-900">{dato?.percentuale ? `${dato.percentuale}%` : "—"}</p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-muted-foreground">{t("Resta")}</p>
+                      <p className={cn("text-sm font-medium tabular-nums", resta(s, q) <= 0 ? "text-emerald-700" : "text-foreground")}>
+                        {q ? `${num(resta(s, q))}${q.unita ? ` ${q.unita}` : ""}` : `${Math.max(0, 100 - punto)}%`}
+                      </p>
+                    </div>
                   </div>
-                  {aperta && (q ? (
-                    <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="shrink-0">{t("Fatti oggi")}</span>
-                      <input type="number" inputMode="decimal" min={0} step="any" aria-label={t("{nome}: quantità fatta oggi", { nome: s.name })} value={dato?.quantita ?? ""}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          onAvanzata!(s.id, e.target.value !== "" && Number.isFinite(n) && n > 0 ? { quantita: n } : null);
-                        }}
-                        className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-2 text-base text-foreground" />
-                      <span className="shrink-0 tabular-nums">{t("su {n}", { n: q.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) })}{q.unita ? ` ${q.unita}` : ""}</span>
-                    </label>
-                  ) : (
+                  {/* Senza una quantità da scrivere, «ci ho lavorato» è l'unica cosa onesta che si può dire:
+                      dove si misura lo sostituisce il numero, qui no. */}
+                  {!q && onLavorata && (
+                    <button type="button" aria-pressed={lavorate.includes(s.id)} aria-label={t("{nome}: ci ho lavorato oggi", { nome: s.name })}
+                      onClick={() => scegli(s, "lavorata")}
+                      className={cn("mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border text-sm",
+                        lavorate.includes(s.id) ? "border-sky-600 bg-sky-50 font-medium text-sky-900" : "border-border text-muted-foreground")}>
+                      <Hammer className="h-4 w-4" aria-hidden="true" />{t("Ci ho lavorato")}
+                    </button>
+                  )}
+                  {!q && (
                     <div className="mt-2 flex items-center gap-1.5" role="group" aria-label={t("{nome}: a che punto è", { nome: s.name })}>
                       <span className="shrink-0 text-xs text-muted-foreground">{t("Arrivati a")}</span>
-                      {PASSI.map((p) => (
-                        <button key={p} type="button" aria-pressed={dato?.percentuale === p} disabled={p <= (Number(s.percentuale) || 0)}
-                          onClick={() => onAvanzata!(s.id, dato?.percentuale === p ? null : { percentuale: p })}
+                      {PASSI.map((pa) => (
+                        <button key={pa} type="button" aria-pressed={dato?.percentuale === pa} disabled={pa <= (Number(s.percentuale) || 0)}
+                          onClick={() => { const via = dato?.percentuale === pa; onAvanzata?.(s.id, via ? null : { percentuale: pa }); onLavorata?.(s.id, !via); }}
                           className={cn("min-h-11 flex-1 rounded-lg border text-sm tabular-nums disabled:opacity-40",
-                            dato?.percentuale === p ? "border-sky-600 bg-sky-50 font-medium text-sky-900" : "border-border text-muted-foreground")}>{p}%</button>
+                            dato?.percentuale === pa ? "border-sky-600 bg-sky-50 font-medium text-sky-900" : "border-border text-muted-foreground")}>{pa}%</button>
                       ))}
                     </div>
-                  ))}
+                  )}
+                  <button type="button" aria-pressed={spunte.includes(s.id)} aria-label={t("{nome}: finita", { nome: s.name })}
+                    onClick={() => scegli(s, "finita")}
+                    className={cn("mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border text-sm",
+                      spunte.includes(s.id) ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-900" : "border-border text-muted-foreground")}>
+                    <Check className="h-4 w-4" aria-hidden="true" />{t("Finita")}
+                  </button>
                 </>
               )}
             </li>

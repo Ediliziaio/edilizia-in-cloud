@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   articles: [] as RapportinoArticle[], articlesError: false, articlesRefetch: vi.fn(),
   deliveries: [] as RapportinoArticle[], deliveriesError: false,
   prodotti: [] as Array<{ id: string; nome: string; unit_of_measure: string | null }>,
+  giaUsati: new Map<string, { quantita: number | null; unita: string | null; giornate: number; unitaDiscordi: boolean }>(),
   reportDate: null as string | null, existing: null as ({ id: string; created_at: string; stato?: string; invio_operazione_id?: string; descrizione_lavori?: string; ore_lavorate?: number } & Record<string, unknown>) | null,
   dayArgs: vi.fn(), setParams: vi.fn(),
 }));
@@ -48,6 +49,7 @@ vi.mock("@tanstack/react-query", () => ({
     queryKey[0] === "campo-articoli-commessa-rapportino" ? state.articles :
     queryKey[0] === "campo-materiali-consegnati-rapportino" ? state.deliveries :
     queryKey[0] === "campo-prodotti-listino-rapportino" ? state.prodotti :
+    queryKey[0] === "campo-materiali-gia-usati" ? state.giaUsati :
     queryKey[0] === "campo-rapportino-cantiere" ? { order_code: "C-123", description: "Ristrutturazione Via Roma" } :
     queryKey[0] === "campo-fasi-commessa" ? state.phases :
     queryKey[0] === "campo-ruolo" ? state.role :
@@ -252,6 +254,48 @@ describe("Rapportino mobile, interazione con API simulate", () => {
     expect(screen.getByText("Articoli da verificare (1)")).toBeInTheDocument();
     expect(screen.getByText("Impianto").closest("details")).not.toHaveAttribute("open");
   });
+  // Il numero da solo non dice niente: «30 pannelli» non spiega se sei a metà o se hai già sforato.
+  // Nella riga ci va il saldo — quello che chi è davanti al pallet deve sapere.
+  it("nella riga dice quanto ne resta", () => {
+    state.articles.push({ id: "v1", name: "Pannello", categoria: "Materiale", quantity: 300, unita_misura: "pz" });
+    state.giaUsati = new Map([["voce:v1", { quantita: 120, unita: "pz", giornate: 4, unitaDiscordi: false }]]);
+    openMaterials();
+    expect(screen.getByText("restano 180 pz")).toBeInTheDocument();
+    // Il saldo non è parte del nome del comando, ma chi legge con la voce lo deve sentire.
+    expect(screen.getByRole("button", { name: "Pannello" }))
+      .toHaveAccessibleDescription("restano 180 pz");
+  });
+
+  // Un «restano 0» su 20 pezzi di troppo direbbe il falso: fino al 09/12/2026 era così.
+  it("sforato lo dice, e lo dice in rosso", () => {
+    state.articles.push({ id: "v1", name: "Pannello", categoria: "Materiale", quantity: 300, unita_misura: "pz" });
+    state.giaUsati = new Map([["voce:v1", { quantita: 320, unita: "pz", giornate: 9, unitaDiscordi: false }]]);
+    openMaterials();
+    const saldo = screen.getByText("sforato di 20 pz");
+    expect(saldo).toBeInTheDocument();
+    expect(saldo.className).toContain("text-destructive");
+  });
+
+  // Materiale libero: previsto non ce n'è, quindi nessun confronto, solo quello che si è usato.
+  it("senza previsto resta il solo dichiarato", () => {
+    state.articles.push({ id: "v1", name: "Pannello", categoria: "Materiale" });
+    state.giaUsati = new Map([["voce:v1", { quantita: 7, unita: "pz", giornate: 2, unitaDiscordi: false }]]);
+    openMaterials();
+    expect(screen.getByRole("button", { name: "Pannello" }).textContent).toContain("usati 7");
+    expect(screen.getByRole("button", { name: "Pannello" }).textContent).not.toMatch(/restano|sforato|tutto usato/);
+  });
+
+  it("dichiarare 30 scala il saldo, e lo scala nella riga come nella scheda", () => {
+    state.articles.push({ id: "v1", name: "Pannello", categoria: "Materiale", quantity: 300, unita_misura: "pz" });
+    state.giaUsati = new Map([["voce:v1", { quantita: 120, unita: "pz", giornate: 4, unitaDiscordi: false }]]);
+    openMaterials();
+    fireEvent.click(screen.getByRole("button", { name: "Pannello" }));
+    fireEvent.change(screen.getByLabelText("Quantità Pannello"), { target: { value: "30" } });
+    expect(screen.getByText(/Previsto 300 pz/)).toBeInTheDocument();
+    expect(screen.getAllByText(/restano 150 pz/)).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Pannello" }).textContent).toContain("restano 150 pz");
+  });
+
   it("distingue errore caricamento articoli dalla lista vuota", () => {
     state.articlesError = true; state.articles = []; render(<CampoRapportino />);
     fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
@@ -385,4 +429,5 @@ describe("Ore del rapportino: interazione e arrivo asincrono dei dati", () => {
     expect(screen.getByText("Presenze squadra")).toBeInTheDocument();
     expect(screen.getByText("4 h")).toBeInTheDocument();
   });
+
 });

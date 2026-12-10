@@ -4,7 +4,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  * fa firmare sullo schermo. Se il cliente non c'è, resta la bozza e la chiude l'ufficio.
  * Lo vede solo il capocantiere interno della commessa, se il modello lo permette (verbale_capo_autorizzato).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, FileText, Loader2, Plus } from "lucide-react";
@@ -17,10 +17,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useModelliCapo, type ModelloCapo } from "@/components/campo/BottoneCollaudo";
+import { soloModelloScelto, useModuloVerbale } from "@/hooks/useModuliCantiere";
 import { CampiModulo } from "@/components/campo/CampiModulo";
 import { FirmaVerbaleDialog, type FirmaVerbale } from "@/components/orders/FirmaVerbaleDialog";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTestiDaSchemi } from "@/lib/campo/lingua/TestiModulo";
 import { useNetworkStatus } from "@/hooks/campo/useNetworkStatus";
 import { apriDocumentoDaRichiesta } from "@/lib/campo/apriDocumento";
 import { DocumentFileLink } from "@/components/shared/DocumentFileLink";
@@ -63,7 +65,17 @@ export default function CampoVerbale() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- rilettura dalla memoria del telefono quando arriva l'utente
   useEffect(() => { setSulTelefono(leggiVerbaleSulTelefono(user?.id, orderId)); }, [user?.id, orderId]);
   const modelliQuery = useModelliCapo(orderId);
-  const modelli = modelliQuery.data ?? [];
+  // Il modello che l'azienda ha scelto per questa commessa (predefinito o assegnazione): se c'è, ed è fra quelli che il
+  // capo può usare, in cantiere si compila solo quello. Senza scelta restano tutti, come prima del 08/12/2026.
+  const { data: moduloScelto } = useModuloVerbale(orderId);
+  const modelliCapo = modelliQuery.data ?? [];
+  const modelli = useMemo(() => soloModelloScelto(modelliCapo, moduloScelto), [modelliCapo, moduloScelto]);
+  /**
+   * Titolo e voci del verbale nella lingua del capocantiere. Il documento resta scritto in italiano: è quello che
+   * il cliente firma e che va nel PDF; qui si traduce solo ciò che si legge sullo schermo.
+   * Si traducono i modelli che restano dopo la scelta per commessa: sono gli unici compilabili.
+   */
+  const testoModulo = useTestiDaSchemi(useMemo(() => modelli.map(m => leggiSchema(m.schema)), [modelli]));
   const elenco = useQuery<Verbale[]>({
     queryKey: ["verbali-capo", orderId],
     enabled: !!orderId,
@@ -182,7 +194,7 @@ export default function CampoVerbale() {
     <div className="mx-auto w-full max-w-2xl space-y-3 md:p-3 md:pb-24">
       <div className="flex items-center gap-2">
         <Button type="button" variant="ghost" size="icon" className="h-10 w-10" aria-label={t("Indietro")} onClick={() => void indietro()}><ArrowLeft className="h-5 w-5" /></Button>
-        <h1 className="min-w-0 truncate text-[17px] font-black md:text-lg">{content ? content.title : t("Collaudo")}</h1>
+        <h1 className="min-w-0 truncate text-[17px] font-black md:text-lg">{content ? testoModulo(content.title) : t("Collaudo")}</h1>
         {occupato && <Loader2 className="ml-auto h-4 w-4 animate-spin" aria-label={t("Operazione in corso")} />}
       </div>
 
@@ -193,7 +205,7 @@ export default function CampoVerbale() {
       {!content && sulTelefono && (
         <div role="status" className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
           <p className="font-semibold">{t("Hai un verbale non ancora salvato")}</p>
-          <p>{t("«{titolo}», compilato senza rete. Riprendilo: si salva appena c'è segnale.", { titolo: sulTelefono.content.title || t("Verbale") })}</p>
+          <p>{t("«{titolo}», compilato senza rete. Riprendilo: si salva appena c'è segnale.", { titolo: sulTelefono.content.title ? testoModulo(sulTelefono.content.title) : t("Verbale") })}</p>
           <div className="flex gap-2">
             <Button type="button" className="h-10" onClick={() => riprendiDalTelefono(sulTelefono)}>{t("Riprendi")}</Button>
             <Button type="button" variant="ghost" className="h-10" onClick={() => void (async () => {
@@ -214,7 +226,7 @@ export default function CampoVerbale() {
           {(elenco.data ?? []).map(r => (
             <button key={r.id} type="button" disabled={r.status !== "finalized" && r.modificabile === false} onClick={() => r.status === "finalized" ? apriChiuso(r) : riprendi(r)}
               className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border bg-background px-3 py-2 text-left text-sm disabled:opacity-60">
-              <span className="min-w-0 truncate font-medium">{r.content?.title ?? t("Verbale")}</span>
+              <span className="min-w-0 truncate font-medium">{r.content?.title ? testoModulo(r.content.title) : t("Verbale")}</span>
               <span className="shrink-0 text-xs text-muted-foreground">
                 {r.status !== "finalized" ? (r.modificabile === false ? t("La chiude l'ufficio") : t("Bozza")) : r.firma_cliente_nome ? t("Firmato da {nome}", { nome: r.firma_cliente_nome }) : t("Non firmato")}
               </span>
@@ -264,10 +276,10 @@ export default function CampoVerbale() {
           <div className="divide-y rounded-2xl border bg-background">
             {content.checks.map((v, i) => (
               <div key={i} className="space-y-1.5 p-3">
-                <p className="text-sm font-semibold">{v.label}</p>
+                <p className="text-sm font-semibold">{testoModulo(v.label)}</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {ETICHETTE.map(([valore, etichetta]) => (
-                    <button key={valore} type="button" aria-pressed={v.result === valore} aria-label={t("{esito}: {voce}", { esito: t(etichetta), voce: v.label })}
+                    <button key={valore} type="button" aria-pressed={v.result === valore} aria-label={t("{esito}: {voce}", { esito: t(etichetta), voce: testoModulo(v.label) })}
                       onClick={() => cambia({ checks: content.checks.map((x, k) => k === i ? { ...x, result: valore } : x) })}
                       className={cn("min-h-10 rounded-lg border px-2 text-xs font-medium", v.result === valore ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground")}>
                       {t(etichetta)}
@@ -275,7 +287,7 @@ export default function CampoVerbale() {
                   ))}
                 </div>
                 {(v.result === "reserve" || v.result === "na") && (
-                  <Input aria-label={t("Motivo: {voce}", { voce: v.label })} placeholder={t("Motivo")} value={v.note} maxLength={2000}
+                  <Input aria-label={t("Motivo: {voce}", { voce: testoModulo(v.label) })} placeholder={t("Motivo")} value={v.note} maxLength={2000}
                     onChange={e => cambia({ checks: content.checks.map((x, k) => k === i ? { ...x, note: e.target.value } : x) })} />
                 )}
               </div>

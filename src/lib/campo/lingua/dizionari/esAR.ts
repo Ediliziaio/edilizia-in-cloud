@@ -3,6 +3,20 @@ import es from "./es";
 
 /** Spagnolo argentino (voseo): lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} previsti": "{n} previstos",
+  "Dichiara quanto hai fatto di: {fasi}": "Indicá cuánto hiciste de: {fasi}",
+  "usati {n}": "usados {n}",
+  "Cerca fra i {n} materiali": "Busca entre los {n} materiales",
+  "Cerca un materiale": "Busca un material",
+  "Nessun materiale con questo nome.": "Ningún material con ese nombre.",
+  "Previsto {n}": "Previsto {n}",
+  "già usati {n}": "ya usados {n}",
+  "usato con unità diverse: il totale non si somma": "usado con unidades distintas: el total no se suma",
+  "restano {n}": "quedan {n}",
+  "sforato di {n}": "excedido en {n}",
+  "tutto usato": "todo usado",
+  "· restano {n}": "· quedan {n}",
+  "Già fatto": "Ya hecho",
   "Costi e incassi": "Costos y cobros",
   "Costi contabilizzati": "Costos contabilizados",
   "Ricavi contabilizzati": "Ingresos contabilizados",

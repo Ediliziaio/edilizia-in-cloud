@@ -27,7 +27,7 @@ vi.mock("sonner", () => ({ toast: { success: state.success, warning: state.warni
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     // «Costi da completare» legge un oggetto, non un elenco: senza dati il riquadro non compare.
-    data: queryKey[0] === "commessa-costi-da-completare" ? undefined : queryKey[0] === "order-campo-assignments" ? state.assignments : queryKey[0] === "order-campo-rapportini" ? state.reports : queryKey[0] === "order-campo-fasi-nomi" ? state.fasiNomi : [],
+    data: queryKey[0] === "commessa-costi-da-completare" ? undefined : queryKey[0] === "order-campo-assignments" ? state.assignments : queryKey[0] === "order-campo-rapportini" ? state.reports : queryKey[0] === "order-campo-fasi-nomi" ? state.fasiNomi : queryKey[0] === "commesse-rapportini-voci" || queryKey[0] === "commesse-rapportini-materiali-previsti" ? new Map() : [],
     isError: queryKey[0] === "order-campo-assignments" ? state.assignmentsError : state.subError,
     isLoading: false, refetch: vi.fn(),
   }),

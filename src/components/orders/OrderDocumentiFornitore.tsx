@@ -91,7 +91,7 @@ export interface RigaBolla {
   materiali?: MaterialeBolla[];
 }
 
-export interface MaterialeBolla { nome: string; quantita: number | null; unita: string | null }
+export interface MaterialeBolla { nome: string; quantita: number | null; unita: string | null; valore?: number | null }
 
 export function statoVerificaBolla(origine: "fornitore" | "cantiere", d: { stato: string | null; has_damages?: boolean | null }): RigaBolla["verifica"] {
   if (d.stato === "non_conforme" || d.stato === "rifiutato" && origine === "fornitore" || d.has_damages) return "non_conforme";
@@ -100,6 +100,14 @@ export function statoVerificaBolla(origine: "fornitore" | "cantiere", d: { stato
   if (d.stato === "atteso" || d.stato === "attesa") return "attesa";
   return "da_verificare";
 }
+
+/** Quanto vale una riga: l'importo se c'è, altrimenti quantità per prezzo. Niente di inventato. */
+const valoreRiga = (importo: unknown, prezzo: unknown, quantita: number | null): number | null => {
+  const i = Number(importo);
+  if (Number.isFinite(i) && i !== 0) return i;
+  const p = Number(prezzo);
+  return Number.isFinite(p) && p > 0 && quantita != null ? Math.round(quantita * p * 100) / 100 : null;
+};
 
 /** Righe scritte nel documento (bolla dal cantiere o DDT al cliente): i nomi cambiano secondo chi le ha scritte. */
 export function materialiDaRighe(righe: unknown): MaterialeBolla[] {
@@ -110,7 +118,8 @@ export function materialiDaRighe(righe: unknown): MaterialeBolla[] {
     if (!nome) return [];
     const q = Number(x.quantita ?? x.quantity);
     const unita = [x.unita_misura, x.unita, x.um].find((v) => typeof v === "string" && v.trim());
-    return [{ nome: String(nome).trim(), quantita: Number.isFinite(q) && q > 0 ? q : null, unita: unita ? String(unita) : null }];
+    const quantita = Number.isFinite(q) && q > 0 ? q : null;
+    return [{ nome: String(nome).trim(), quantita, unita: unita ? String(unita) : null, valore: valoreRiga(x.importo ?? x.totale, x.prezzo_unitario ?? x.prezzo, quantita) }];
   });
 }
 
@@ -167,15 +176,16 @@ export function useBolleCommessa(orderId: string, abilitato = true) {
       const idBolle = [...new Set([...ddtLotti.flat(), ...ddtDiretti].map((d) => (d as { id: string }).id))];
       // Sono un dettaglio: se non si leggono, l'elenco delle bolle resta.
       const [righeBolla, arrivi] = await Promise.all([
-        Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("ddt_righe").select("id, ddt_ricezione_id, descrizione, quantita, unita_misura")
+        Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("ddt_righe").select("id, ddt_ricezione_id, descrizione, quantita, unita_misura, prezzo_unitario, importo")
           .eq("company_id", companyId).in("ddt_ricezione_id", ids).order("id").range(da, a)))).catch(() => [] as unknown[][]),
         Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("goods_receipts").select("id, ddt_ricezione_id, quantity_received, order_items!goods_receipts_order_item_id_fkey(name, unita_misura)")
           .eq("company_id", companyId).in("ddt_ricezione_id", ids).order("id").range(da, a)))).catch(() => [] as unknown[][]),
       ]);
       const materialiBolla = new Map<string, MaterialeBolla[]>();
       const aggiungiMateriale = (id: string, m: MaterialeBolla) => materialiBolla.set(id, [...(materialiBolla.get(id) ?? []), m]);
-      for (const r of righeBolla.flat() as Array<{ ddt_ricezione_id: string; descrizione: string | null; quantita: number | null; unita_misura: string | null }>) {
-        if (r.descrizione) aggiungiMateriale(r.ddt_ricezione_id, { nome: r.descrizione, quantita: r.quantita == null ? null : Number(r.quantita), unita: r.unita_misura });
+      for (const r of righeBolla.flat() as Array<{ ddt_ricezione_id: string; descrizione: string | null; quantita: number | null; unita_misura: string | null; prezzo_unitario: number | null; importo: number | null }>) {
+        const quantita = r.quantita == null ? null : Number(r.quantita);
+        if (r.descrizione) aggiungiMateriale(r.ddt_ricezione_id, { nome: r.descrizione, quantita, unita: r.unita_misura, valore: valoreRiga(r.importo, r.prezzo_unitario, quantita) });
       }
       for (const r of arrivi.flat() as Array<{ ddt_ricezione_id: string; quantity_received: number | null; order_items: { name: string | null; unita_misura: string | null } | null }>) {
         if (r.order_items?.name && !righeBolla.flat().some((x) => (x as { ddt_ricezione_id: string }).ddt_ricezione_id === r.ddt_ricezione_id)) {
@@ -239,6 +249,20 @@ const VERIFICA: Record<NonNullable<RigaBolla["verifica"]>, { testo: string; tono
 };
 
 const quantitaMateriale = (m: MaterialeBolla) => (m.quantita == null ? "" : ` · ${m.quantita.toLocaleString(intlCampo())}${m.unita ? ` ${m.unita}` : ""}`);
+
+/** Quanto vale la bolla: la somma delle righe che un valore ce l'hanno, e quante non ce l'hanno. */
+function CellaValore({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
+  const t = useT();
+  const conValore = materiali.filter((m) => m.valore != null);
+  if (!conValore.length) return <span className="text-muted-foreground">—</span>;
+  const mancanti = materiali.length - conValore.length;
+  return (
+    <span className="whitespace-nowrap">
+      {formatCurrency(conValore.reduce((s, m) => s + (m.valore ?? 0), 0))}
+      {mancanti > 0 && <span className="block text-xs text-amber-700">{t("{n} righe senza prezzo", { n: mancanti })}</span>}
+    </span>
+  );
+}
 
 /** I materiali: il primo si legge subito, gli altri si aprono. */
 function CellaMateriali({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
@@ -315,6 +339,9 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true }: { orde
     { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte ?? "—" },
     { titolo: t("Provenienza"), cella: (r) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ORIGINE[r.origine].classe}`}>{t(ORIGINE[r.origine].testo)}</span> },
     { titolo: t("Materiali"), cella: (r) => <CellaMateriali materiali={r.materiali} /> },
+    // Da quando la bolla nasce col prezzo (09/12/2026), il valore c'è: non mostrarlo
+    // voleva dire guardare una consegna da 89 € e non sapere che valesse qualcosa.
+    { titolo: t("Valore"), soloComputer: true, cella: (r) => <CellaValore materiali={r.materiali} /> },
     { titolo: t("Stato"), cella: (r) => r.verifica ? (
       <div className="space-y-0.5">
         <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
