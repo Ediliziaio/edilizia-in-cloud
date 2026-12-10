@@ -72447,5 +72447,6 @@ const dizionario: Dizionario = {
   "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "This entry was cancelled by a reversal: it no longer affects the balance.",
   "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "TFR is the sum of the portions calculated by the payroll consultant in the payslips. With the formula of one thirteenth and a half of gross pay ({retribuzioni}) it would be {formula}.",
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "The payslips for {anno} cover only {n} of {attesi} months: personnel cost, contributions and TFR are partial. Import the payslips of the missing months before closing.",
+  "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} active entries ({totale} including reversals and cancelled)",
 };
 export default dizionario;

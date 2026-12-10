@@ -567,6 +567,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const filtroGiornale = conFiltri ? new Set(filtrate.map(s => s.id)) : undefined;
   const g = costruisciGiornale(elenco, conti, 0, filtroGiornale);
   const nGiornale = useMemo(() => numeriGiornale(scritture.data ?? []), [scritture.data]);
+  const etichetta = (x: Pick<Scrittura, "id" | "numero" | "esercizio">) => `${nGiornale.get(x.id) ?? x.numero}/${x.esercizio}`;
   // Una scrittura rifatta (es. F24 ripartito per tributo) resta nel giornale con il suo storno e la nuova:
   // chi la apre deve vedere che non pesa più sul saldo e dov'è quella buona.
   const notaStorico = useMemo(() => {
@@ -593,7 +594,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const stornabili = selezione.selezionate.filter((s) => !percheScritturaNonRettificabile(s, stornate));
   const escluse = selezione.selezionate.flatMap((s) => {
     const motivo = percheScritturaNonRettificabile(s, stornate);
-    return motivo ? [{ nome: `${s.numero}/${s.esercizio}`, motivo }] : [];
+    return motivo ? [{ nome: etichetta(s), motivo }] : [];
   });
   const stornaSelezionate = useMutation({
     mutationFn: () => eseguiPerRiga([...stornabili], async (s) => {
@@ -603,7 +604,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
     onSuccess: ({ completate, errori }) => {
       void qc.invalidateQueries({ queryKey: chiave(companyId) });
       selezione.mantieni(errori.map((e) => e.riga.id));
-      setErroriStorni(errori.map((e) => ({ nome: `${e.riga.numero}/${e.riga.esercizio}`, motivo: e.motivo })));
+      setErroriStorni(errori.map((e) => ({ nome: etichetta(e.riga), motivo: e.motivo })));
       setStorniAperti(false);
       if (completate.length) toast.success(tTesto("{n} scritture stornate", { n: completate.length }));
       else toast.error(tTesto("Nessuna scrittura stornata"));
@@ -644,7 +645,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <RiquadroNumero
             etichetta={tTesto("Scritture dell'esercizio")}
-            valore={elenco.length.toLocaleString(intlCampo())}
+            valore={elencoVisibile.length.toLocaleString(intlCampo())}
             periodo={ultima ? tTesto("Ultima del {data}", { data: new Date(`${ultima}T12:00:00`).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" }) }) : tTesto("Esercizio {a}", { a: anno })}
             tendenza={perMese}
             etichettaTendenza={tTesto("Scritture registrate mese per mese")}
@@ -677,7 +678,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground">
-          {conFiltri ? tTesto("{anno}: {n} scritture su {totale}", { anno, n: g.scritture, totale: elenco.length }) : tTesto("{anno}: {n} scritture", { anno, n: g.scritture })} · {tTesto("dare {importo}", { importo: euro(g.totaleDare) })} · {tTesto("avere {importo}", { importo: euro(g.totaleAvere) })}
+          {conFiltri ? tTesto("{anno}: {n} scritture su {totale}", { anno, n: g.scritture, totale: elenco.length }) : !giornale && !mostraStorico && elencoVisibile.length !== elenco.length ? tTesto("{anno}: {n} scritture attive ({totale} con storni e annullate)", { anno, n: elencoVisibile.length, totale: elenco.length }) : tTesto("{anno}: {n} scritture", { anno, n: g.scritture })} · {tTesto("dare {importo}", { importo: euro(g.totaleDare) })} · {tTesto("avere {importo}", { importo: euro(g.totaleAvere) })}
           {esercizio?.generato_il && !esercizio.generato_esito?.errore ? <> · {aggiornataAlle(esercizio.generato_il, tTesto)}</> : null}
         </span>
         <div className="flex flex-wrap gap-2">
@@ -838,10 +839,10 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
         onStampa={(dal, al) => setStampa(htmlLibroGiornale({ azienda: intestazioneDa(anagrafica.data), scritture: elenco, conti, dal, al, definitiva: true }))} />
       <NuovaScrittura key={rettifica?.id ?? "nuova"} open={nuova || !!rettifica} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
-      <StornaScrittura scrittura={storno} onClose={() => setStorno(null)}
+      <StornaScrittura scrittura={storno} etichetta={storno ? etichetta(storno) : undefined} onClose={() => setStorno(null)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
       <Dialog open={!!daEliminare} onOpenChange={(v) => { if (!v && !elimina.isPending) { setDaEliminare(null); setMotivoEliminazione(""); } }}><DialogContent>
-        <DialogHeader><DialogTitle>{tTesto("Elimina scrittura provvisoria")}</DialogTitle><DialogDescription>{tTesto("La scrittura {numero}/{esercizio} verrà rimossa e i saldi seguiranno le registrazioni rimaste. Il motivo e la copia precedente restano nello storico delle revisioni.", { numero: String(daEliminare?.numero ?? ""), esercizio: String(daEliminare?.esercizio ?? "") })}{daEliminare && daEliminare.origine !== "manuale" ? ` ${tTesto("Nasce da un documento: quel documento resta fuori dal giornale finché non lo riprendi da «Documenti tenuti fuori».")}` : ""}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{tTesto("Elimina scrittura provvisoria")}</DialogTitle><DialogDescription>{tTesto("La scrittura {numero}/{esercizio} verrà rimossa e i saldi seguiranno le registrazioni rimaste. Il motivo e la copia precedente restano nello storico delle revisioni.", { numero: String(daEliminare ? (nGiornale.get(daEliminare.id) ?? daEliminare.numero) : ""), esercizio: String(daEliminare?.esercizio ?? "") })}{daEliminare && daEliminare.origine !== "manuale" ? ` ${tTesto("Nasce da un documento: quel documento resta fuori dal giornale finché non lo riprendi da «Documenti tenuti fuori».")}` : ""}</DialogDescription></DialogHeader>
         <Label htmlFor="motivo-eliminazione-scrittura">{tTesto("Motivo dell’eliminazione")}</Label><Input id="motivo-eliminazione-scrittura" value={motivoEliminazione} disabled={elimina.isPending} onChange={e => setMotivoEliminazione(e.target.value)} />
         <DialogFooter><Button variant="outline" disabled={elimina.isPending} onClick={() => { setDaEliminare(null); setMotivoEliminazione(""); }}>{tTesto("Annulla")}</Button><Button variant="destructive" disabled={elimina.isPending || !motivoEliminazione.trim()} onClick={() => elimina.mutate()}>{elimina.isPending ? tTesto("Eliminazione…") : tTesto("Elimina scrittura")}</Button></DialogFooter>
       </DialogContent></Dialog>
@@ -876,10 +877,10 @@ function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, 
     <Dialog open={!!dettaglio} onOpenChange={open => { if (!open) onClose(); }}>
         {dettaglio && <DialogContent className="max-h-[88dvh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>{tTesto("Scrittura {numero}/{esercizio}", { numero: dettaglio.numero, esercizio: dettaglio.esercizio })}{riferimentoDocumento(dettaglio) ? ` · ${riferimentoDocumento(dettaglio)}` : ""}</DialogTitle>
+            <DialogTitle>{tTesto("Scrittura {numero}/{esercizio}", { numero: numeroGiornale ?? dettaglio.numero, esercizio: dettaglio.esercizio })}{riferimentoDocumento(dettaglio) ? ` · ${riferimentoDocumento(dettaglio)}` : ""}</DialogTitle>
             <p className="text-sm text-muted-foreground">
               {dataIt(dettaglio.data_registrazione)} · {dettaglio.causale}
-              {numeroGiornale && numeroGiornale !== dettaglio.numero ? ` · ${tTesto("n. {numeroGiornale}/{esercizio} nel libro giornale", { numeroGiornale, esercizio: dettaglio.esercizio })}` : ""}
+              {numeroGiornale && numeroGiornale !== dettaglio.numero ? ` · ${tTesto("ins. n. {numero}", { numero: String(dettaglio.numero) })}` : ""}
             </p>
           </DialogHeader>
           {nota && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">{nota}</p>}
@@ -1218,7 +1219,7 @@ function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRetti
   );
 }
 
-function StornaScrittura({ scrittura, onClose, onFatto }: { scrittura: Scrittura | null; onClose: () => void; onFatto: () => void }) {
+function StornaScrittura({ scrittura, etichetta, onClose, onFatto }: { scrittura: Scrittura | null; etichetta?: string; onClose: () => void; onFatto: () => void }) {
   const t = useT();
   const [data, setData] = useState(oggi());
   const [motivo, setMotivo] = useState("");
@@ -1233,7 +1234,7 @@ function StornaScrittura({ scrittura, onClose, onFatto }: { scrittura: Scrittura
   return (
     <Dialog open={!!scrittura} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>{t("Storna la scrittura {numero}", { numero: scrittura ? `${scrittura.numero}/${scrittura.esercizio}` : "" })}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{t("Storna la scrittura {numero}", { numero: scrittura ? (etichetta ?? `${scrittura.numero}/${scrittura.esercizio}`) : "" })}</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
           {t("Una scrittura registrata non si cancella: si registra quella inversa, con la data dello storno. Poi, se serve, si registra quella giusta.")}
         </p>

@@ -72447,5 +72447,6 @@ const dizionario: Dizionario = {
   "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "القيد ده اتلغى بقيد عكسي: مبقاش بيأثر على الرصيد.",
   "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "التي إف آر هو مجموع الحصص اللي حسبها المستشار في كشوف المرتبات. بصيغة جزء من تلاتاشر ونص من المرتبات الإجمالية ({retribuzioni}) هيبقى {formula}.",
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "كشوف المرتبات بتاعة {anno} بتغطي بس {n} من {attesi} شهور: تكلفة الموظفين والاشتراكات و TFR ناقصين. استورد كشوف الشهور الناقصة قبل الإقفال.",
+  "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} قيود نشطة ({totale} مع القيود العكسية والملغاة)",
 };
 export default dizionario;

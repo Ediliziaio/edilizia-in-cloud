@@ -72740,5 +72740,6 @@ const dizionario: Dizionario = {
   "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "Ky regjistrim u anulua nga një anulim: nuk ndikon më në gjendje.",
   "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "TFR është shuma e kuotave të llogaritura nga konsulenti në fletëpagesa. Me formulën e një trembëdhjetë e gjysmës së pagave bruto ({retribuzioni}) do të ishte {formula}.",
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Fletëpagesat e {anno} mbulojnë vetëm {n} nga {attesi} muaj: kostoja e personelit, kontributet dhe TFR janë të pjesshme. Importo fletëpagesat e muajve që mungojnë para mbylljes.",
+  "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} regjistrime aktive ({totale} me anulime dhe të anuluara)",
 };
 export default dizionario;

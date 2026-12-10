@@ -9,7 +9,7 @@
  */
 import { htmlDocumentoContabile, type AziendaIntestazione } from "./documentoContabile";
 import { periodoInLettere } from "./registroPrimaNota";
-import { PIEDE_LIBRO, type ContoContabile, type Scrittura } from "./libroGiornale";
+import { numeriGiornale, PIEDE_LIBRO, type ContoContabile, type Scrittura } from "./libroGiornale";
 
 const cent = (n: number) => Math.round((Number(n) || 0) * 100);
 
@@ -34,6 +34,8 @@ export function mastrino(scritture: readonly Scrittura[], contoId: string, sogge
   const movimenti: MovimentoMastrino[] = [];
   let dare = 0;
   let avere = 0;
+  // Lo stesso numero della lista e del libro giornale (ordine di data), non quello d'inserimento.
+  const giornale = numeriGiornale(scritture);
   for (const s of ordina(scritture)) {
     for (const r of [...(s.contabilita_righe ?? [])].sort((a, b) => a.riga - b.riga)) {
       if (r.conto_id !== contoId) continue;
@@ -44,7 +46,7 @@ export function mastrino(scritture: readonly Scrittura[], contoId: string, sogge
       movimenti.push({
         scritturaId: s.id,
         data: s.data_registrazione,
-        numero: `${s.numero}/${s.esercizio}`,
+        numero: `${giornale.get(s.id) ?? s.numero}/${s.esercizio}`,
         causale: [s.causale, s.documento_numero ? `doc. ${s.documento_numero}` : ""].filter(Boolean).join(" · "),
         descrizione,
         dare: cent(r.dare) / 100,
