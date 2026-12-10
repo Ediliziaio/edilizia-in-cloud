@@ -85,7 +85,7 @@ describe("Termoidraulico nel guscio comune", () => {
     monta();
     const nav = await barra();
     expect(within(nav).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Cliente", "Dati impianto", "Computo", "Foto", "Economia", "PDF",
+      "Cliente", "Dati impianto", "Foto", "Computo", "Economia", "PDF",
     ]);
     // 2.400 + 6 × 120 = 3.120; sconto 5% → 2.964; IVA 10% → 3.260,40
     expect(within(nav.parentElement as HTMLElement).getByText("€ 3.260,40")).toBeTruthy();
