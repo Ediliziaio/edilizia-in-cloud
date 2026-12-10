@@ -72455,5 +72455,13 @@ const dizionario: Dizionario = {
   "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "الآليات والمواد والبنود المأخوذة من قائمة الأسعار العامة لن تستعمل ثمنها في الكشوفات والتقارير اليومية. اربطها في «بند قائمة الأسعار العامة».",
   "vale per «{voce}», stesso nome": "صالحة لـ «{voce}»، نفس الاسم",
   "non collegata": "غير مربوطة",
+  "senza contratto scritto": "بلا عقد مكتوب",
+  "Senza contratto scritto": "بلا عقد مكتوب",
+  "La ditta lavora senza contratto scritto?": "الشركة خدامة بلا عقد مكتوب؟",
+  "SAL senza contratto": "كشف الأشغال بلا عقد",
+  "Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».": "ماكاينش عقد المناولة: صاوبو فخانة العقد، ولا سجل الكشف بـ «كشف الأشغال بلا عقد».",
+  "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "ختار الورش. إلا كان عند الشركة عقد خدام تما، الكشف كيمشي ليه؛ وإلا كيتصاوب عقد «بلا وثيقة»، بلا مبلغ وبلا توقيع، كيجمع الكشوفات والخلاصات والاقتطاعات.",
+  "assegnata alla ditta": "معطية للشركة",
+  "Continua col SAL": "كمل مع الكشف",
 };
 export default dizionario;

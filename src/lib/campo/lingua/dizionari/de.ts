@@ -72455,5 +72455,13 @@ const dizionario: Dizionario = {
   "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Fahrzeuge, Materialien und Positionen aus der allgemeinen Preisliste verwenden ihren Preis nicht in Abrechnungen und Tagesberichten. Verknüpfe sie unter «Position der allgemeinen Preisliste».",
   "vale per «{voce}», stesso nome": "gilt für «{voce}», gleicher Name",
   "non collegata": "nicht verknüpft",
+  "senza contratto scritto": "ohne schriftlichen Vertrag",
+  "Senza contratto scritto": "Ohne schriftlichen Vertrag",
+  "La ditta lavora senza contratto scritto?": "Arbeitet die Firma ohne schriftlichen Vertrag?",
+  "SAL senza contratto": "Baufortschritt ohne Vertrag",
+  "Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».": "Es gibt keinen Subunternehmervertrag: Lege ihn im Reiter Vertrag an oder erfasse den Baufortschritt mit «Baufortschritt ohne Vertrag».",
+  "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Wähle den Auftrag. Hat die Firma dort schon einen aktiven Vertrag, kommt der Baufortschritt darauf; sonst wird ein Vertrag «ohne Dokument» angelegt, ohne Betrag und ohne Unterschrift, der Baufortschritte, Zahlungen und Einbehalte sammelt.",
+  "assegnata alla ditta": "der Firma zugewiesen",
+  "Continua col SAL": "Weiter zum Baufortschritt",
 };
 export default dizionario;

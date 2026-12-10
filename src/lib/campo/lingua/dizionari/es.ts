@@ -72455,5 +72455,13 @@ const dizionario: Dizionario = {
   "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Los vehículos, materiales y partidas tomados de la tarifa general no usarán su precio en las liquidaciones ni en los partes diarios. Vincúlalas en «Partida de la tarifa general».",
   "vale per «{voce}», stesso nome": "vale para «{voce}», mismo nombre",
   "non collegata": "no vinculada",
+  "senza contratto scritto": "sin contrato escrito",
+  "Senza contratto scritto": "Sin contrato escrito",
+  "La ditta lavora senza contratto scritto?": "¿La empresa trabaja sin contrato escrito?",
+  "SAL senza contratto": "Certificación sin contrato",
+  "Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».": "No hay contrato de subcontratación: créalo en la pestaña Contrato, o registra la certificación con «Certificación sin contrato».",
+  "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Elige la obra. Si la empresa ya tiene un contrato activo allí, la certificación va en ese; si no, se crea un contrato «sin documento», sin importe y sin firma, que reúne certificaciones, pagos y retenciones.",
+  "assegnata alla ditta": "asignada a la empresa",
+  "Continua col SAL": "Continuar con la certificación",
 };
 export default dizionario;

@@ -72767,5 +72767,13 @@ const dizionario: Dizionario = {
   "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Utilajele, materialele și pozițiile luate din lista generală nu vor folosi prețul lor în decontări și rapoarte zilnice. Conectează-le la «Poziție din lista generală de prețuri».",
   "vale per «{voce}», stesso nome": "se aplică la «{voce}», același nume",
   "non collegata": "neconectată",
+  "senza contratto scritto": "fără contract scris",
+  "Senza contratto scritto": "Fără contract scris",
+  "La ditta lavora senza contratto scritto?": "Firma lucrează fără contract scris?",
+  "SAL senza contratto": "Situație de lucrări fără contract",
+  "Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».": "Nu există contract de subcontractare: creează-l în fila Contract sau înregistrează situația cu «Situație de lucrări fără contract».",
+  "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Alege comanda. Dacă firma are deja un contract activ acolo, situația merge pe acela; altfel se creează un contract «fără document», fără sumă și fără semnătură, care adună situațiile, plățile și reținerile.",
+  "assegnata alla ditta": "atribuită firmei",
+  "Continua col SAL": "Continuă cu situația",
 };
 export default dizionario;

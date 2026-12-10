@@ -72747,5 +72747,13 @@ const dizionario: Dizionario = {
   "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Mjetet, materialet dhe zërat e marrë nga lista e përgjithshme nuk do të përdorin çmimin e tyre në raportet ditore dhe llogaritjet. Lidhi te «Zëri i listës së përgjithshme të çmimeve».",
   "vale per «{voce}», stesso nome": "vlen për «{voce}», i njëjti emër",
   "non collegata": "e palidhur",
+  "senza contratto scritto": "pa kontratë të shkruar",
+  "Senza contratto scritto": "Pa kontratë të shkruar",
+  "La ditta lavora senza contratto scritto?": "Firma punon pa kontratë të shkruar?",
+  "SAL senza contratto": "Situacion pa kontratë",
+  "Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».": "Nuk ka kontratë nënkontraktimi: krijoje te skeda Kontrata, ose regjistro situacionin me «Situacion pa kontratë».",
+  "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Zgjidh porosinë. Nëse firma ka tashmë një kontratë aktive aty, situacioni shkon aty; përndryshe krijohet një kontratë «pa dokument», pa shumë dhe pa firmë, që mbledh situacionet, pagesat dhe mbajtjet.",
+  "assegnata alla ditta": "e caktuar firmës",
+  "Continua col SAL": "Vazhdo me situacionin",
 };
 export default dizionario;

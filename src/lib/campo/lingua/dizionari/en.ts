@@ -72455,5 +72455,13 @@ const dizionario: Dizionario = {
   "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Vehicles, materials and items taken from the general price list will not use their price in reports and daily logs. Link them under «General price list item».",
   "vale per «{voce}», stesso nome": "applies to «{voce}», same name",
   "non collegata": "not linked",
+  "senza contratto scritto": "no written contract",
+  "Senza contratto scritto": "No written contract",
+  "La ditta lavora senza contratto scritto?": "Does the firm work without a written contract?",
+  "SAL senza contratto": "Progress report without contract",
+  "Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».": "There is no subcontract: create it in the Contract tab, or record the progress report with «Progress report without contract».",
+  "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Choose the job. If the firm already has an active contract there, the progress report goes on it; otherwise a «no document» contract is created, with no amount and no signature, which collects progress reports, payments and retentions.",
+  "assegnata alla ditta": "assigned to the firm",
+  "Continua col SAL": "Continue with the progress report",
 };
 export default dizionario;

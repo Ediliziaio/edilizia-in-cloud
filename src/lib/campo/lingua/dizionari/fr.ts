@@ -72455,5 +72455,13 @@ const dizionario: Dizionario = {
   "Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».": "Les engins, matériaux et postes pris dans le tarif général n'utiliseront pas leur prix dans les décomptes et les rapports journaliers. Liez-les dans « Poste du tarif général ».",
   "vale per «{voce}», stesso nome": "vaut pour « {voce} », même nom",
   "non collegata": "non liée",
+  "senza contratto scritto": "sans contrat écrit",
+  "Senza contratto scritto": "Sans contrat écrit",
+  "La ditta lavora senza contratto scritto?": "L'entreprise travaille sans contrat écrit ?",
+  "SAL senza contratto": "Situation sans contrat",
+  "Non c'è un contratto di subappalto: crealo nella scheda Contratto, oppure registra il SAL con «SAL senza contratto».": "Il n'y a pas de contrat de sous-traitance : crée-le dans l'onglet Contrat, ou enregistre la situation avec « Situation sans contrat ».",
+  "Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.": "Choisis le chantier. Si l'entreprise y a déjà un contrat actif, la situation y est rattachée ; sinon un contrat « sans document » est créé, sans montant ni signature, qui regroupe situations, paiements et retenues.",
+  "assegnata alla ditta": "attribuée à l'entreprise",
+  "Continua col SAL": "Continuer avec la situation",
 };
 export default dizionario;
