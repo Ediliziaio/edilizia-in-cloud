@@ -1,0 +1,21 @@
+# Riduzione della memoria dei controlli sulle fatture — 10 dicembre 2026
+
+Le query che includono fatture importate espandevano dentro i propri piani il controllo della commessa visibile al cliente. Con viste e policy annidate il costo di pianificazione e la memoria trattenuta dalla connessione diventavano elevati anche senza molti risultati.
+
+La migrazione 20290901400000 sposta la stessa sottoquery EXISTS in una funzione privata STABLE SECURITY INVOKER, con search_path vuoto. Un ordine nullo produce false; il ramo aziendale della policy precede quelli per cliente/commessa. Ruoli, RLS sottostanti e condizioni di accesso rimangono invariati. Nessuna nuova RPC pubblica, modifica dei dati o configurazione del pool. Le policy native rimangono invariate.
+
+## Verifiche
+
+- PostgreSQL Supabase 17.6.1.084 in Docker, rete isolata, schema ricostruito e soli dati inventati; oltre 2.000 commesse, 550 documenti di prova e fatture ricevute indicizzate.
+- 18 confronti esatti delle letture con amministratore e staff; 11 casi di revoca/cambio ruolo sulla stessa connessione preparata, incluse altre aziende e service_role; 31 casi della ricerca, comprese fatture native/importate, clienti, paginazione ed errori attesi. Accesso anonimo negato. Totale 60 confronti.
+- Memoria anonima finale di una connessione nel carico misto: 458,668 → 155,527 MiB. Sono 23 forme di query riuscite, ripetute 7 volte ciascuna; due chiamate scadenzario restituiscono P0001 in entrambe le versioni e sono escluse dalle ripetizioni. Questo non è un test di capacità della produzione.
+- Con 2.000 commesse, pagina staff di 50 fatture circa 3,76 → 3,74 secondi. Nessuna promessa di miglioramento per tutte le query: la pagina amministratore nel test completo varia 218 → 257 ms.
+- SQL finale applicato due volte e ripristinato due volte. Protezioni su impronte e metadati, lock_timeout 1 secondo, esecuzione transazionale.
+
+Impronta della policy (pg_get_expr pretty, search_path vuoto): originale `19f12092dcc55a48f7c1d970445a31e7`, nuova `aef570d23cba0975a33c710a4bb6468c`. Corpo helper MD5 `0bce1112fdac53effacacad94261e046`. SQL applicato SHA-256 `7854dc5ab0f3fae30179d760496871f9b05a8f1ce0a09e352102f7581d018c68`.
+
+Il calo della RAM immediatamente dopo il DDL non prova la soluzione: il rinnovo delle connessioni libera memoria. Occorre osservare il successivo accumulo sotto carico reale. I timeout su Contatti e punto di pareggio sono ulteriori problemi ancora in analisi.
+
+## Allineamento del registro
+
+Il file 20290901360000 è recuperato dal testo esatto della migrazione già applicata e registrata, mancante su main. Non è stato rieseguito. Il registro 20290901400000 è stato allineato subito dopo apply_migration secondo CLAUDE.md.
