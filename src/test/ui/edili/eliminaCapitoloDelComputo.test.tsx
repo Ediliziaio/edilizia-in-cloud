@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 vi.setConfig({ testTimeout: 60_000 });
-vi.mock("@/lib/prezzario/queries", () => ({ usePrezzarioFonti: () => ({ data: [], isError: false }) }));
+vi.mock("@/lib/prezzario/queries", () => ({ usePrezzarioFonti: () => ({ data: [] as never[], isError: false }) }));
 
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, canViewMargins: true }) }));
 vi.mock("@/components/bagni/ComputoEditor/AddVocePicker", () => ({ default: (): null => null }));
@@ -64,7 +64,7 @@ describe.each(MODULI)("computo di $slug: elimina capitolo", ({ editor }) => {
     const dialogo = await screen.findByRole("alertdialog");
     expect(dialogo.textContent).toContain("Verranno rimosse anche le 3 voci");
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Elimina", exact: true }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: /^Elimina$/ }));
     expect(onChange).toHaveBeenCalledWith([]);
   });
 });

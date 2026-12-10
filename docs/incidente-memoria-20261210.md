@@ -75,3 +75,19 @@ Corpo MD5 `8e7c1c061770fb0720d999e394fe1519`; SQL SHA-256 `27a79db5ca4042a531b0b
 ## Rilascio delle 19:01
 
 Entrambe le correzioni applicate tramite apply_migration; impronte e ACL verificate in produzione alle 19:02, API 200 in 168 ms. Il numero 146000, libero al primo controllo, era stato occupato nel frattempo da una migrazione HR concorrente: le due nuove righe sono state allineate a 148000 e 149000, senza modificare le migrazioni HR. Pool, piano, durata connessioni e ultimo riavvio 15:40:27 invariati. Prima del rilascio, 19:00:11, memoria disponibile 4,995 GiB e anonima 0,712 GiB.
+
+## Contatti: causa dei timeout riprodotta e corretta alle 19:25
+
+Tra le 19:02:10 e le 19:09:30: 3.282 richieste, 21 chiamate alle automazioni tutte 200, ma 16 risposte 500 sui Contatti. I timeout attraversano `commercial_row_access`, `commercial_actor_scope_allowed` e `commercial_uuid`. Dodici sono conteggi HEAD, quattro letture GET con conteggio esatto. La nuova RPC aggregata non è stata chiamata in questa finestra. Questo distingue il costo residuo sul server dall'adozione del frontend pubblicato.
+
+In produzione tutti i 149.473 contatti censiti alle 19:23 non hanno riferimenti commerciali a pipeline, calendario o opportunità. La policy generica trasformava comunque ogni intera riga in JSON e risolveva i possibili riferimenti. Su 101.000 contatti inventati il singolo conteggio impiega 31.671 ms e l'aggregato 10.460 ms; le due query sommano 202.000 controlli riga e 2.020.000 conversioni di identificativi.
+
+La migrazione **20290901520000** calcola una volta per interrogazione le aziende riconosciute dalla funzione di appartenenza esistente. Per i soli contatti senza riferimenti usa tale insieme; le righe con riferimenti mantengono il resolver completo. WITH CHECK, policy DELETE e tutte le altre policy restano invariate. L'helper privato è accessibile solo al proprietario e ad authenticated, non è un endpoint REST pubblico. Non aggiunge cache persistenti: usa il controllo di appartenenza già esistente, incluso il suo comportamento transazionale.
+
+Il percorso veloce verifica le impronte e il proprietario dei resolver esistenti e rifiuta futuri campi che introdurrebbero altri riferimenti commerciali. Un cambiamento delle regole richiede revisione esplicita, senza mantenere silenziosamente un bypass obsoleto. La variante finale misura 83,765 ms per il conteggio e 151,034 ms per l'aggregato, con gli stessi risultati. La prima variante senza controlli di deriva misurava 33,655 e 64,561 ms; non confondere queste misure con latenze di produzione.
+
+Verifiche: 41 confronti esatti prima/dopo su sei attori, aziende diverse, permessi, blocco account, accessi multipli attivi/scaduti/revocati, letture e scritture con RETURNING. Fixture completa `contact-membership-once.sql`, inserita nella CI: equivalenza RLS tra ruoli, INSERT/UPDATE RETURNING, rifiuto inserimento esterno e rifiuto di futuri campi di ambito. Doppia applicazione e doppio ripristino riusciti; resolver alterato e accessi anon/service agli helper rifiutati.
+
+Applicata alle 19:25, registro allineato e impronte verificate: policy USING `3daec3e2f4d6115407701c850f4e66a2`, WITH CHECK originale `a5b5597687fca16e1af90bf4abaa0936`, helper `ab7f9aa3f72ea1f2361c2c3fb9e9dfc6`. SQL SHA-256 `b8098127a36dfb43f0678b55b36e38446ec9c9150b63768c799c886a8c282523`. API 200 in 167 ms, memoria disponibile 4,783 GiB, anonima 0,829 GiB. Nessun riavvio, cambio pool o aumento di piano.
+
+Il costo per riga è coerente con le [indicazioni Supabase sulle prestazioni RLS](https://supabase.com/kb/troubleshooting/rls-performance-and-best-practices-Z5Jjwv); la diagnosi qui si fonda sullo stack degli errori reali e sulla riproduzione locale. Il miglioramento dei conteggi non dimostra da solo che ogni causa della crescita di memoria sia eliminata.

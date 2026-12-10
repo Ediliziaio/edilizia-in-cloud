@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 vi.setConfig({ testTimeout: 60_000 });
-vi.mock("@/lib/prezzario/queries", () => ({ usePrezzarioFonti: () => ({ data: [], isError: false }) }));
+vi.mock("@/lib/prezzario/queries", () => ({ usePrezzarioFonti: () => ({ data: [] as never[], isError: false }) }));
 
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, canViewMargins: true }) }));
 vi.mock("@/components/bagni/ComputoEditor/AddVocePicker", () => ({ default: (): null => null }));

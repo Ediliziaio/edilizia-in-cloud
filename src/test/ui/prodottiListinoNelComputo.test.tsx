@@ -90,7 +90,7 @@ async function monta(slug: string): Promise<Montato> {
 }
 
 const apriSelettore = async () => {
-  fireEvent.click(screen.getByRole("button", { name: "Cerca nei listini", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Cerca nei listini$/ }));
   return screen.findByRole("dialog");
 };
 const riga = (dialogo: HTMLElement, nome: string) => within(dialogo).getByText(nome).closest("li") as HTMLElement;
