@@ -139,3 +139,17 @@ La nuova fixture `employee-block-check-once.sql`, inclusa nella ricostruzione in
 SQL SHA-256 `26101ff79611dc36f8edc15b22377c549909b6584e7dff8eea4bf9da5ddd013d`. Applicazione tramite l'API ufficiale delle migrazioni già usata per aggirare il malfunzionamento della conferma MCP, con riallineamento immediato del registro; nessun cambio al pool o al piano.
 
 Alle **21:30:33**, memoria disponibile **4,796 GiB**, anonima **0,740 GiB**, swap usato **0,164 GiB**. Alle 21:23:35 erano 4,381 e 1,159 GiB rispettivamente: la memoria è scesa senza un nuovo riavvio. Nella finestra 21:22:53–21:35 i log contengono traffico generale, ma nessuna nuova chiamata alle due RPC WhatsApp/BEP esaminate; l'assenza di timeout lì non equivale ancora a verifica del percorso reale dopo la correzione.
+
+## Memoria con molte forme di query
+
+Un ulteriore confronto PG17.6 usa 180 forme diverse di query parametrizzate su dieci tabelle, sette esecuzioni per forma in transazioni separate (1.260 richieste per variante). Si cambiano solo le due policy fatture della prova causale, con una nuova connessione per variante e identica fixture. Zero errori SQL. Dopo 36 forme: memoria anonima **263,430 MiB con le vecchie policy, 43,430 MiB con le attuali**. Dopo tutte le 180 forme e un passaggio aggiuntivo: **272,371 contro 55,027 MiB**. Dopo DEALLOCATE e DISCARD ALL: contesti PostgreSQL quasi uguali (**11,348 contro 11,302 MiB**), ma anonima ancora **272,371 contro 55,031 MiB**. Il salto principale segue le letture di `documenti_fiscali_elenco_operativo`.
+
+Questo rafforza l'attribuzione dell'accumulo alle espansioni autorizzative già corrette. Le forme sono sintetiche e non sono una cattura esatta dei piani reali: non si moltiplicano queste misure per il numero di connessioni per dichiarare spiegati tutti i GB degli incidenti. Le policy originali del laboratorio sono ripristinate al termine, il processo chiuso; nessuna modifica al pool di produzione.
+
+Alle **21:42:48**, memoria disponibile **4,859 GiB**, anonima **0,626 GiB**, swap usato **0,164 GiB**. La CI WhatsApp 48639589485 è riuscita; dopo le 21:40 risultano cinque chiamate a `commercial_automation_database` tutte HTTP 200. La RPC serve più operazioni: il solo esito 200 non prova che si trattasse proprio della conferma WhatsApp.
+
+## Recupero dello storico delle migrazioni
+
+Il controllo separato **Supabase Preview** dei commit 431b83ffe8 e c539fcb8d8 segnalava `Remote migration versions not found in local migrations directory`. Il confronto completo contava 6.934 righe remote e 6.929 versioni locali: la correzione dipendenti risultava registrata correttamente, ma c'erano una versione calendario non riallineata e cinque file Gare mancanti.
+
+La riga `20261210180915 / calendari_condivisi_solo_assegnati` è stata riallineata a `20290901500000` dopo il confronto esatto dello statement con il file esistente. Per le versioni `20290609100001`–`20290609100005` sono stati recuperati nel repository gli statement già presenti nel registro (controlli DGUE, pubblicazione modulo, consegna revisore, lease job AI e preparazione). Nessuna riscrittura del loro contenuto, nessuna cancellazione dello storico e nessuna nuova applicazione di quei cinque DDL in produzione. Nel laboratorio isolato tutti e cinque si applicano in ordine e vengono annullati insieme; il confronto testo file/statement remoto coincide. La ricostruzione integrale della CI resta il controllo sull'ordine completo delle migrazioni.
