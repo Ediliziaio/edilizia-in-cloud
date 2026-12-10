@@ -8,7 +8,7 @@
  * I totali si ricalcolano con `useMemo` (nessun setState-in-effect, nessun
  * `Date.now()`/`Math.random()` in render).
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,9 +23,14 @@ import type { RstFormPatch } from "./types";
 import { FinanziamentoQuoteToggle } from "@/components/moduli/FinanziamentoQuoteToggle";
 import { PianoPagamentoCard } from "@/components/moduli/PianoPagamentoCard";
 import { ObiettivoETempiCard } from "@/components/moduli/ObiettivoETempiCard";
+import { MargineComputo } from "@/components/computo/MargineComputo";
+import { useBonusFiscaliFlags } from "@/hooks/useBonusFiscaliFlags";
+import { BonusLinesCard } from "@/components/orders/BonusLinesCard";
+import { parseBonusLines, serializeBonusLines } from "@/lib/orders/bonusFiscali";
 import { CronoprogrammaCard } from "@/components/moduli/CronoprogrammaCard";
 import { ScontoGlobaleField } from "@/components/preventivi/ScontoGlobaleField";
 import { PrezzoPreventivoAMano } from "@/components/preventivi/PrezzoPreventivoAMano";
+import { IvaMistaPrezzoManuale } from "@/components/computo/IvaMistaPrezzoManuale";
 import { useRstTemplatePdf } from "@/hooks/useRistrutturazioneProgetto";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -74,10 +79,13 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
           iva_pct: ivaPct,
           prezzo_manuale: form.prezzo_manuale ?? null,
           iva_beni_significativi: form.iva_beni_significativi === true,
+          prezzo_manuale_iva_mista: form.prezzo_manuale_iva_mista ?? null,
         },
       ),
-    [computo, scontoPct, ivaPct, form.prezzo_manuale, form.iva_beni_significativi],
+    [computo, scontoPct, ivaPct, form.prezzo_manuale, form.iva_beni_significativi, form.prezzo_manuale_iva_mista],
   );
+  const { bonusMultipli } = useBonusFiscaliFlags();
+  const bonusLines = useMemo(() => parseBonusLines(form.bonus_lines), [form.bonus_lines]);
   const vociBeniSignificativi = computo.filter((v) => v.bene_significativo).length;
 
   // Prezzo pieno prima dello sconto globale: la somma delle righe o il prezzo scritto.
@@ -150,6 +158,12 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
               sommaVoci={totali.sommaVoci}
               onCommit={(v) => onChange("prezzo_manuale", v)}
             />
+            {!!form.prezzo_manuale && (
+              <IvaMistaPrezzoManuale
+                value={form.prezzo_manuale_iva_mista}
+                onChange={(v) => onChange("prezzo_manuale_iva_mista", v)}
+              />
+            )}
             {/* Prezzo: sconto (con i tasti veloci) e IVA, le due leve che cambiano il totale. */}
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] items-start gap-3">
               <ScontoGlobaleField
@@ -280,6 +294,16 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
             </div>
           </CardContent>
         </Card>
+        <MargineComputo totali={totali} />
+        {bonusMultipli && (
+          <BonusLinesCard
+            lines={bonusLines}
+            onChange={(lines) => onChange("bonus_lines", lines.length ? serializeBonusLines(lines) : null)}
+            totaleCommessa={totali.imponibile}
+            vatRate={ivaPct}
+            datiCausale={{ cfBeneficiario: form.cliente_codice_fiscale ?? null }}
+          />
+        )}
         <ObiettivoETempiCard righe={computo} base={totali} />
       </div>
 
@@ -324,6 +348,11 @@ interface PctFieldProps {
 }
 
 function PctField({ id, label, value, onCommit, hint, icon: Icon }: PctFieldProps) {
+  // Mentre si scrive si mostra il testo digitato così com'è: il valore arrotondato
+  // rientra solo quando si esce dal campo. Senza, scrivere "10,5" un carattere alla
+  // volta cancellava la virgola appena battuta e il "5" si attaccava al "10" (→ 105%).
+  const [bozza, setBozza] = useState<string | null>(null);
+  const mostrato = bozza ?? (Number.isFinite(value) ? String(value) : "0");
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className="flex items-center gap-1 text-xs">
@@ -333,13 +362,17 @@ function PctField({ id, label, value, onCommit, hint, icon: Icon }: PctFieldProp
       <div className="relative">
         <Input
           id={id}
-          type="number"
+          // Testo, non number: un <input type="number"> cancella da solo un valore
+          // a metà come "10." (non è un numero valido per il browser) prima ancora
+          // che il nostro codice lo veda — la cifra dopo il punto si perdeva sempre.
+          type="text"
           inputMode="decimal"
-          min={0}
-          max={100}
-          step="0.5"
-          value={Number.isFinite(value) ? String(value) : "0"}
-          onChange={(e) => onCommit(toPct(e.target.value))}
+          value={mostrato}
+          onChange={(e) => {
+            setBozza(e.target.value);
+            onCommit(toPct(e.target.value));
+          }}
+          onBlur={() => setBozza(null)}
           className="h-9 pr-7 text-sm tabular-nums"
         />
         <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">

@@ -1,4 +1,6 @@
 import { moltiplicatoreProgressivo, importoProgressivo, voceProgressivaInclusa, riepilogoProgressivo, type ProgressioneVoce } from "./progressioneVoce";
+import { calcolaQuoteIva, type IvaMistaSalvata, type QuoteIvaMista } from "@/lib/orders/ivaMista";
+import { formatDecimalIT } from "@/lib/parseDecimalIT";
 /**
  * Il calcolo del computo, UNO per tutti i preventivatori edili (27/10/2026).
  *
@@ -96,9 +98,14 @@ export function calcMargineRiga(r: Omit<ComputoRigaInput, "capitolo_nome">): {
  * serramenti. Prima quella riga contava a costo zero e il margine saliva fino
  * al 100%. `righeSenzaCosto` dice quante sono; null anche senza costi del tutto.
  */
+/** Legge una quota IVA mista salvata (numeri) come il draft di `calcolaQuoteIva` (stringhe). */
+function draftDaIvaMistaSalvata(v: IvaMistaSalvata): QuoteIvaMista {
+  return { mode: v.input_mode, amount10: formatDecimalIT(v.quota_10), amount22: formatDecimalIT(v.quota_22) };
+}
+
 export function calcTotaliComputo(
   righe: ComputoRigaInput[],
-  opts: { sconto_pct: number; iva_pct: number; prezzo_manuale?: number | null; iva_beni_significativi?: boolean | null },
+  opts: { sconto_pct: number; iva_pct: number; prezzo_manuale?: number | null; iva_beni_significativi?: boolean | null; prezzo_manuale_iva_mista?: IvaMistaSalvata | null },
 ) {
   // I conti sono in centesimi interi (06/10/2026): ogni riga arrotondata, poi somme e differenze.
   // Prima restavano in virgola mobile e i numeri stampati nel PDF non tornavano di un centesimo.
@@ -131,8 +138,25 @@ export function calcTotaliComputo(
   // Beni significativi: solo con l'IVA al 10%, l'opzione accesa e almeno una riga segnata.
   // La quota dei beni sul netto è quella che hanno nella somma delle righe (anche col prezzo a mano).
   let ivaRipartita: IvaRipartita | null = null;
+  let ivaMista: { imponibile10: number; imponibile22: number; iva10: number; iva22: number } | null = null;
   let totaleC = centesimi(nettoEsatto * (1 + Math.max(0, n(opts.iva_pct)) / 100));
-  if (opts.iva_beni_significativi && n(opts.iva_pct) === 10 && beniC > 0 && sommaC > 0) {
+  // IVA mista 10%/22% scritta a mano sul prezzo manuale (come la commessa): le quote sono
+  // l'imponibile per aliquota prima dello sconto globale, che scala solo l'IVA finale — lo
+  // sconto non cambia come il titolare ha diviso il prezzo tra le due aliquote.
+  if (prezzoManuale && opts.prezzo_manuale_iva_mista) {
+    const mista = calcolaQuoteIva(draftDaIvaMistaSalvata(opts.prezzo_manuale_iva_mista));
+    if (!mista.error && mista.net > 0) {
+      const imp10C = centesimi(mista.rows[0].net);
+      const imp22C = centesimi(mista.rows[1].net);
+      const iva10C = centesimi(mista.rows[0].net * mista.rows[0].rate / 100 * (1 - scontoGlobale));
+      const iva22C = centesimi(mista.rows[1].net * mista.rows[1].rate / 100 * (1 - scontoGlobale));
+      totaleC = nettoC + iva10C + iva22C;
+      ivaMista = {
+        imponibile10: euroDaCentesimi(imp10C), imponibile22: euroDaCentesimi(imp22C),
+        iva10: euroDaCentesimi(iva10C), iva22: euroDaCentesimi(iva22C),
+      };
+    }
+  } else if (opts.iva_beni_significativi && n(opts.iva_pct) === 10 && beniC > 0 && sommaC > 0) {
     const beni = nettoEsatto * (beniC / sommaC);
     const altre = nettoEsatto - beni;
     const eccedenza = Math.max(0, beni - altre);
@@ -166,6 +190,7 @@ export function calcTotaliComputo(
     imponibileLordo, sommaVoci, prezzoManuale, costiCompleti, righeSenzaCosto,
     // Solo quando l'IVA è davvero divisa: gli altri moduli danno gli stessi campi, campo per campo.
     ...(ivaRipartita ? { ivaRipartita } : {}),
+    ...(ivaMista ? { ivaMista } : {}),
   } as {
     imponibile: number; iva: number; totale: number; costoTot: number;
     margineEur: number | null; marginePct: number | null;
@@ -173,5 +198,6 @@ export function calcTotaliComputo(
     imponibileLordo: number; sommaVoci: number; prezzoManuale: boolean; costiCompleti: boolean;
     progressivo: ReturnType<typeof riepilogoProgressivo>;
     righeSenzaCosto: number; ivaRipartita?: IvaRipartita;
+    ivaMista?: { imponibile10: number; imponibile22: number; iva10: number; iva22: number };
   };
 }

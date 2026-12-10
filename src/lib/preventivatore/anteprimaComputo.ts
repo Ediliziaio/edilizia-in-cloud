@@ -74,7 +74,7 @@ export interface CalcoliComputo {
   calcRigaImporto: (r: { quantita: number; prezzo_unitario: number; sconto_pct: number }) => number;
   calcTotaliComputo: (
     righe: RigaCalcolo[],
-    opts: { sconto_pct: number; iva_pct: number; prezzo_manuale?: number | null },
+    opts: { sconto_pct: number; iva_pct: number; prezzo_manuale?: number | null; prezzo_manuale_iva_mista?: unknown },
   ) => TotaliComputo;
 }
 
@@ -94,6 +94,8 @@ export interface ProgettoAnteprimaComputo {
   detrazione_pct?: number | null;
   massimale_detrazione?: number | null;
   prezzo_manuale?: number | null;
+  /** IVA mista 10%/22% scritta a mano sul prezzo manuale (jsonb, vedi lib/orders/ivaMista.ts). */
+  prezzo_manuale_iva_mista?: unknown;
   /** Le esigenze del cliente scelte per questo preventivo (jsonb [{titolo, descrizione}]). */
   esigenze?: unknown;
 }
@@ -150,7 +152,7 @@ export function anteprimaComputo(
       costo_manodopera: v.costo_manodopera,
       opzionale: v.opzionale,
     })),
-    { sconto_pct: scontoPct, iva_pct: ivaPct, prezzo_manuale: prezzoManuale },
+    { sconto_pct: scontoPct, iva_pct: ivaPct, prezzo_manuale: prezzoManuale, prezzo_manuale_iva_mista: progetto.prezzo_manuale_iva_mista ?? null },
   );
 
   // I capitoli come li mostra l'editor: nell'ordine in cui compaiono.

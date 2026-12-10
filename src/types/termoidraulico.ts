@@ -1,5 +1,6 @@
 import type { GalleryLavoroItem } from "./gallery";
 import type { DettagliVoce } from "@/lib/computo/vociDettagli";
+import type { IvaMistaSalvata } from "@/lib/orders/ivaMista";
 
 export type IdrUnitaMisura = "mq" | "ml" | "cad" | "corpo" | "kg" | "h" | "a corpo";
 export type IdrStato = "bozza" | "da_consegnare" | "consegnato" | "in_valutazione" | "accettato" | "rifiutato" | "scaduto" | "archiviato";
@@ -69,6 +70,10 @@ export interface IdrProgetto {
    * scrive solo se l'azienda l'ha acceso (preventivo_impostazioni.prezzo_finale_a_mano).
    */
   prezzo_manuale?: number | null;
+  /** IVA mista 10%/22% scritta a mano sul prezzo manuale (come la commessa); null = aliquota unica (iva_pct). */
+  prezzo_manuale_iva_mista?: IvaMistaSalvata | null;
+  /** Ripartizione su più agevolazioni fiscali (jsonb, come quotes.bonus_lines); vedi lib/orders/bonusFiscali.ts. */
+  bonus_lines?: unknown[] | null;
   /** Dati del Conto Termico 3.0 (modello «conto-termico»): si leggono con leggiDatiContoTermico. */
   conto_termico?: Partial<import("@/lib/contoTermico/dati").DatiContoTermico> | null;
   /** Dati del modello Casa Full Electric (idr_progetti.full_electric); null per gli altri. */
