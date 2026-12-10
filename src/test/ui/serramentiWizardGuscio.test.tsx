@@ -97,7 +97,7 @@ import { RISERVA_BARRA_INVIO_TELEFONO } from "@/components/preventivatore";
 const monta = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SerramentiWizard /></QueryClientProvider>);
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 
-beforeEach(() => { stato.id = "p1"; stato.margini = true; localStorage.clear(); });
+beforeEach(() => { stato.id = "p1"; stato.margini = true; localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); });
 afterEach(() => cleanup());
 
 describe("Serramenti nel guscio comune", () => {

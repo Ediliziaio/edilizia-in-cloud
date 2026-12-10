@@ -1,4 +1,4 @@
-import { useEffect, type ComponentType } from 'react';
+import { useEffect, type ComponentType, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -24,7 +24,7 @@ beforeAll(async () => {
   for (const [module, name] of families) {
     vi.doMock(`/src/hooks/use${name}Progetto`, () => ({ useEffectiveCompanyId: () => state.company, useSaveComputo: () => ({ mutateAsync: state.save, isPending: false }) }));
     vi.doMock(`/src/hooks/use${name}Listino`, () => ({ useListinoVociSearch: () => ({ data: [] as never[], isLoading: false }) }));
-    vi.doMock(`/src/components/${module}/ComputoEditor/ComputoEditor`, () => ({ default: () => <p>Editor nativo simulato</p> }));
+    vi.doMock(`/src/components/${module}/ComputoEditor/ComputoEditor`, () => ({ default: ({ azioniExtra }: { azioniExtra?: ReactNode }) => <><p>Editor nativo simulato</p>{azioniExtra}</> }));
     steps.set(module, (await import(/* @vite-ignore */ `/src/pages/azienda/${module}/${name}Wizard/StepComputo.tsx`)).default);
   }
 }, 60_000);
