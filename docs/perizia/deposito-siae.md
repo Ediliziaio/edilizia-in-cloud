@@ -230,29 +230,54 @@ caricamento online: si spedisce. Conserva la ricevuta della raccomandata, perch�
 
 ## 8. Il ponte, da fare oggi: deposito con data certa via PEC
 
-Finché la pratica SIAE è in viaggio, la data certa te la dai subito: ti mandi via
-PEC — o la mandi al tuo indirizzo — un messaggio con **gli hash**, non il mezzo
-giga di archivio:
+Finché la pratica SIAE è in viaggio, la data certa te la dai subito: **una PEC
+dal tuo indirizzo al tuo indirizzo** (in copia al consulente, se vuoi), con
+dentro **gli hash** e non il mezzo giga di archivio. La marca temporale della
+PEC fa la data; gli hash fanno il contenuto.
+
+Testo definitivo, coi valori del pacchetto depositato. Da copiare così.
 
 ```
-Oggetto: Deposito con data certa — Edilizia in Cloud <versione>
-
-Il sottoscritto Andriciuc Florin Ovidiu dichiara di essere autore del programma
-"Edilizia in Cloud", versione <versione>, identificato dal commit Git
-<sha completo> e dai seguenti impronte informatiche:
-
-  archivio   edilizia-in-cloud-<versione>-<breve>.tar.gz
-             SHA-256 <hash archivio>
-  manifesto  MANIFEST-SHA256.txt  (un file per riga)
-             SHA-256 <hash manifesto>
-
-Il contenuto corrispondente a tali impronte è conservato dal sottoscritto.
+Oggetto: Deposito con data certa — Edilizia in Cloud 2026.1.0
 ```
 
-La marca temporale della PEC fa la data; gli hash fanno il contenuto. Costa
-niente, si fa in dieci minuti, e **non sostituisce** la SIAE: è una rete di
-sicurezza mentre la registrazione cammina. Gli hash esatti li trovi in
-`DEPOSITO.md` appena lanci lo script.
+```
+Il sottoscritto Andriciuc Florin Ovidiu, codice fiscale NDRFRN97D10Z129M,
+partita IVA 02010390439, dichiara di essere autore del programma per
+elaboratore "Edilizia in Cloud", versione 2026.1.0, identificato dal commit Git
+0d3b7051bf7d68957c08d69e3070cca32c6168f1 e dalle seguenti impronte
+informatiche:
+
+  archivio   edilizia-in-cloud-2026.1.0-0d3b7051b.tar.gz
+             27.976 file
+             SHA-256 db991ff60700601583eaabb289848746eca1f73f39d791e373eb9abadc3cf5cd
+
+  manifesto  MANIFEST-SHA256.txt (un file per riga, con la sua impronta)
+             SHA-256 2d99e47c134970c05cc39238d3c765b9f2b5b0068ee42c186b522d05a7b98768
+
+Il contenuto corrispondente a tali impronte è conservato dal sottoscritto su
+supporto ottico non riscrivibile, in duplice copia, e costituisce l'opera di
+cui si chiede la registrazione presso il Registro pubblico speciale per i
+programmi per elaboratore.
+
+Andriciuc Florin Ovidiu
+```
+
+**Allega `MANIFEST-SHA256.txt`** (3,4 MB: sta in qualunque limite di PEC). Così
+il messaggio non porta solo l'impronta complessiva, ma le impronte dei singoli
+27.976 file: da quella PEC si dimostra l'integrità anche di **un solo file**,
+senza esibire l'archivio.
+
+**Quello che devi conservare non è il messaggio inviato: sono le due ricevute**
+che il gestore ti rimanda, la *ricevuta di accettazione* e la *ricevuta di
+avvenuta consegna*. Sono loro a portare la marca temporale, e sono loro la
+prova. Salvale come file `.eml` fuori dalla casella, insieme al disco.
+
+Non sostituisce la SIAE: è la rete di sicurezza mentre la registrazione
+cammina. Se non hai una PEC attiva, l'alternativa equivalente è una **marca
+temporale** su un file di testo con lo stesso contenuto, acquistata da un
+certificatore accreditato: costa pochi euro e produce lo stesso effetto di data
+certa.
 
 ## 8-bis. Fatto il 09/12/2026: la versione depositata esiste
 
