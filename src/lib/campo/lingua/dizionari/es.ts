@@ -72441,5 +72441,11 @@ const dizionario: Dizionario = {
   "Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.": "Ningún documento de obra (POS, PSC, planos, actas). Pulsa «Subir archivo» o arrastra aquí los archivos.",
   "Nessun documento di cantiere. Premi «Carica file».": "Ningún documento de obra. Pulsa «Subir archivo».",
   "Nessun documento di cantiere.": "Ningún documento de obra.",
+  "Questo storno annulla la scrittura {n}.": "Este asiento de anulación cancela el asiento {n}.",
+  "Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.": "Este asiento fue anulado por la anulación {storno} y sustituido por el {nuova}: en el saldo solo cuenta el {nuova}.",
+  "Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.": "Este asiento fue anulado por la anulación {storno}: ya no pesa en el saldo.",
+  "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "Este asiento fue anulado por una anulación: ya no pesa en el saldo.",
+  "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "El TFR es la suma de las cuotas calculadas por el asesor en las nóminas. Con la fórmula de un trece y medio avo de las retribuciones brutas ({retribuzioni}) sería {formula}.",
+  "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Las nóminas de {anno} cubren solo {n} de {attesi} meses: el coste de personal, las cuotas y el TFR son parciales. Importa las nóminas de los meses que faltan antes de cerrar.",
 };
 export default dizionario;

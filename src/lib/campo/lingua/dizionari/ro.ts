@@ -72754,5 +72754,11 @@ const dizionario: Dizionario = {
   "Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.": "Niciun document de șantier (POS, PSC, planșe, procese-verbale). Apasă «Încarcă fișiere» sau trage fișierele aici.",
   "Nessun documento di cantiere. Premi «Carica file».": "Niciun document de șantier. Apasă «Încarcă fișiere».",
   "Nessun documento di cantiere.": "Niciun document de șantier.",
+  "Questo storno annulla la scrittura {n}.": "Această stornare anulează înregistrarea {n}.",
+  "Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.": "Această înregistrare a fost anulată prin stornarea {storno} și înlocuită cu {nuova}: în sold contează doar {nuova}.",
+  "Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.": "Această înregistrare a fost anulată prin stornarea {storno}: nu mai influențează soldul.",
+  "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "Această înregistrare a fost anulată printr-o stornare: nu mai influențează soldul.",
+  "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "TFR este suma cotelor calculate de consultant în fluturașii de salariu. Cu formula unui treisprezece și jumătate din salariile brute ({retribuzioni}) ar fi {formula}.",
+  "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Fluturașii de salariu din {anno} acoperă doar {n} din {attesi} luni: costul cu personalul, contribuțiile și TFR sunt parțiale. Importă fluturașii lunilor lipsă înainte de închidere.",
 };
 export default dizionario;

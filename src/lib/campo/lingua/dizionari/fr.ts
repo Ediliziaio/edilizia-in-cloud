@@ -72441,5 +72441,11 @@ const dizionario: Dizionario = {
   "Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.": "Aucun document de chantier (POS, PSC, plans, procès-verbaux). Appuie sur « Charger un fichier » ou fais glisser les fichiers ici.",
   "Nessun documento di cantiere. Premi «Carica file».": "Aucun document de chantier. Appuie sur « Charger un fichier ».",
   "Nessun documento di cantiere.": "Aucun document de chantier.",
+  "Questo storno annulla la scrittura {n}.": "Cette contre-passation annule l'écriture {n}.",
+  "Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.": "Cette écriture a été annulée par la contre-passation {storno} et remplacée par la {nuova} : seule la {nuova} compte dans le solde.",
+  "Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.": "Cette écriture a été annulée par la contre-passation {storno} : elle n'a plus d'effet sur le solde.",
+  "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "Cette écriture a été annulée par une contre-passation : elle n'a plus d'effet sur le solde.",
+  "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "Le TFR est la somme des quotes calculées par le conseiller dans les bulletins de paie. Avec la formule d'un treizième et demi des rémunérations brutes ({retribuzioni}), il serait de {formula}.",
+  "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Les bulletins de paie {anno} ne couvrent que {n} mois sur {attesi} : coût du personnel, cotisations et TFR sont partiels. Importez les bulletins des mois manquants avant de clôturer.",
 };
 export default dizionario;

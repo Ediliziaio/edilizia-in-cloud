@@ -567,6 +567,23 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const filtroGiornale = conFiltri ? new Set(filtrate.map(s => s.id)) : undefined;
   const g = costruisciGiornale(elenco, conti, 0, filtroGiornale);
   const nGiornale = useMemo(() => numeriGiornale(scritture.data ?? []), [scritture.data]);
+  // Una scrittura rifatta (es. F24 ripartito per tributo) resta nel giornale con il suo storno e la nuova:
+  // chi la apre deve vedere che non pesa più sul saldo e dov'è quella buona.
+  const notaStorico = useMemo(() => {
+    const d = dettaglio;
+    // Gli stessi numeri della lista (libro giornale), non quelli d'inserimento.
+    const num = (x: Scrittura) => nGiornale.get(x.id) ?? x.numero;
+    if (!d) return null;
+    if (d.storno_di) {
+      const originale = elenco.find(x => x.id === d.storno_di);
+      return originale ? tTesto("Questo storno annulla la scrittura {n}.", { n: num(originale) }) : null;
+    }
+    if (!stornate.has(d.id)) return null;
+    const storno = elenco.find(x => x.storno_di === d.id);
+    const nuova = d.origine_id ? elenco.find(x => x.id !== d.id && x.origine === d.origine && x.origine_id === d.origine_id && !x.storno_di && !stornate.has(x.id) && x.numero > d.numero) : undefined;
+    if (storno && nuova) return tTesto("Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.", { storno: num(storno), nuova: num(nuova) });
+    return storno ? tTesto("Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.", { storno: num(storno) }) : tTesto("Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.");
+  }, [dettaglio, elenco, stornate, nGiornale, tTesto]);
   // Il filtro dell'origine vale per l'elenco delle scritture; ricerca e mese valgono anche nel libro giornale.
   // In ordine di data (la più recente in alto), poi di numero: per numero le date saltavano avanti e indietro
   // perché le fatture importate si registrano dopo, non nell'ordine in cui sono arrivate.
@@ -809,7 +826,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
         </div>
       ) : null}
 
-      <DettaglioScrittura dettaglio={dettaglio} companyId={companyId} nomi={nomi} numeroGiornale={dettaglio ? nGiornale.get(dettaglio.id) : undefined}
+      <DettaglioScrittura dettaglio={dettaglio} nota={notaStorico} companyId={companyId} nomi={nomi} numeroGiornale={dettaglio ? nGiornale.get(dettaglio.id) : undefined}
         onClose={() => setDettaglioId(null)}
         onConto={conto => periodo.set({ vista: "mastrini", conto, anno: String(anno) })}
         onStorno={dettaglio && !dettaglio.storno_di && !stornate.has(dettaglio.id) ? setStorno : undefined}
@@ -838,7 +855,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   );
 }
 
-function DettaglioScrittura({ dettaglio, companyId, nomi, numeroGiornale, onClose, onConto, onStorno, onRettifica, onElimina, onRiallinea, modificabile }: {
+function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, onClose, onConto, onStorno, onRettifica, onElimina, onRiallinea, modificabile }: {
   dettaglio: Scrittura | undefined;
   /** Il numero nel libro giornale (ordine di data): può differire da quello di registrazione. */
   numeroGiornale?: number;
@@ -852,6 +869,7 @@ function DettaglioScrittura({ dettaglio, companyId, nomi, numeroGiornale, onClos
   /** Solo per una scrittura corretta a mano: la rimette sotto la generazione automatica. */
   onRiallinea?: () => void;
   modificabile?: boolean;
+  nota?: string | null;
 }) {
   const tTesto = useT();
   return (
@@ -864,6 +882,7 @@ function DettaglioScrittura({ dettaglio, companyId, nomi, numeroGiornale, onClos
               {numeroGiornale && numeroGiornale !== dettaglio.numero ? ` · ${tTesto("n. {numeroGiornale}/{esercizio} nel libro giornale", { numeroGiornale, esercizio: dettaglio.esercizio })}` : ""}
             </p>
           </DialogHeader>
+          {nota && <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">{nota}</p>}
           {dettaglio.descrizione && <p className="break-words text-sm">{dettaglio.descrizione}</p>}
           <div className="flex flex-wrap items-baseline gap-2 border-y py-3 text-sm">
             <span className="text-muted-foreground">{tTesto("Documento collegato")}</span>
@@ -2166,6 +2185,15 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
       return data as EsitoFineAnno;
     },
   });
+  // Quanti mesi di cedolini ci sono: con un solo mese il costo del personale e il TFR sono parziali.
+  const mesiCedolini = useQuery({
+    queryKey: chiave(companyId, "cedolini-mesi", anno),
+    queryFn: async () => {
+      const { data, error } = await db.from("hr_cedolini").select("mese").eq("company_id", companyId).eq("anno", anno);
+      if (error) throw error;
+      return new Set((data ?? []).map((r: { mese: number }) => r.mese)).size;
+    },
+  });
   const chiusura = useQuery({
     queryKey: chiave(companyId, "chiusura", anno),
     enabled: !chiuso,
@@ -2254,8 +2282,18 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
           <span>{t("Accantonamento TFR")} {f.tfr_da_aggiornare ? <span className="text-amber-700">· {t("da aggiornare: i cedolini sono cambiati")}</span> : f.tfr_registrato ? `· ${t("registrato")}` : ""}</span>
           <span className="tabular-nums">{euro(f.tfr)}</span>
         </div>
+        {(() => {
+          const n = mesiCedolini.data ?? 0;
+          const oggi = new Date();
+          const attesi = anno < oggi.getFullYear() ? 12 : anno === oggi.getFullYear() ? oggi.getMonth() : 0;
+          return n > 0 && n < attesi ? (
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">{t("I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.", { anno, n, attesi })}</p>
+          ) : null;
+        })()}
         <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={chiuso} />
-        <p className="text-xs text-muted-foreground">{t("Il TFR è un tredicesimo e mezzo delle retribuzioni lorde dei cedolini ({retribuzioni}), senza rivalutazione.", { retribuzioni: euro(f.retribuzioni) })}</p>
+        <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) - Number(f.retribuzioni) / 13.5) > 0.02
+          ? t("Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
+          : t("Il TFR è un tredicesimo e mezzo delle retribuzioni lorde dei cedolini ({retribuzioni}), senza rivalutazione.", { retribuzioni: euro(f.retribuzioni) })}</p>
       </section>
 
       <section id="fine-2" className="scroll-mt-20 space-y-2 border-t pt-3">

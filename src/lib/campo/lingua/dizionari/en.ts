@@ -72441,5 +72441,11 @@ const dizionario: Dizionario = {
   "Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.": "No site documents (POS, PSC, drawings, records). Press «Upload file» or drag files here.",
   "Nessun documento di cantiere. Premi «Carica file».": "No site documents. Press «Upload file».",
   "Nessun documento di cantiere.": "No site documents.",
+  "Questo storno annulla la scrittura {n}.": "This reversal cancels entry {n}.",
+  "Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.": "This entry was cancelled by reversal {storno} and replaced by {nuova}: only {nuova} counts in the balance.",
+  "Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.": "This entry was cancelled by reversal {storno}: it no longer affects the balance.",
+  "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "This entry was cancelled by a reversal: it no longer affects the balance.",
+  "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "TFR is the sum of the portions calculated by the payroll consultant in the payslips. With the formula of one thirteenth and a half of gross pay ({retribuzioni}) it would be {formula}.",
+  "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "The payslips for {anno} cover only {n} of {attesi} months: personnel cost, contributions and TFR are partial. Import the payslips of the missing months before closing.",
 };
 export default dizionario;

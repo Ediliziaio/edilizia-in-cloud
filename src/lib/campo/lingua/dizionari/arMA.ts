@@ -72441,5 +72441,11 @@ const dizionario: Dizionario = {
   "Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.": "حتى وثيقة ديال الشانطي (POS، PSC، اللوحات، المحاضر). ضغط على «طلّع فيشي» ولا جرّ الفيشيات لهنا.",
   "Nessun documento di cantiere. Premi «Carica file».": "حتى وثيقة ديال الشانطي. ضغط على «طلّع فيشي».",
   "Nessun documento di cantiere.": "حتى وثيقة ديال الشانطي.",
+  "Questo storno annulla la scrittura {n}.": "هاد العكس كيلغي القيد {n}.",
+  "Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.": "هاد القيد تلغى بالعكس {storno} وتبدل بالقيد {nuova}: فالرصيد غير القيد {nuova} هو اللي محسوب.",
+  "Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.": "هاد القيد تلغى بالعكس {storno}: ما بقاش كيأثر على الرصيد.",
+  "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "هاد القيد تلغى بعكس: ما بقاش كيأثر على الرصيد.",
+  "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "التي إف آر هو مجموع الحصص اللي حسبها المستشار فـ بطاقات الأجر. بالصيغة ديال جزء من ثلاطاش ونص من الأجور الإجمالية ({retribuzioni}) غادي يكون {formula}.",
+  "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "بطاقات الأجر ديال {anno} كتغطي غير {n} من {attesi} شهور: تكلفة الموظفين والاشتراكات و TFR ناقصين. استورد بطاقات الشهور اللي ناقصة قبل الإغلاق.",
 };
 export default dizionario;

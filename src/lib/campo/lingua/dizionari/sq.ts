@@ -72734,5 +72734,11 @@ const dizionario: Dizionario = {
   "Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.": "Asnjë dokument kantieri (POS, PSC, fletët e vizatimit, procesverbalet). Shtyp «Ngarko skedarë» ose tërhiq skedarët këtu.",
   "Nessun documento di cantiere. Premi «Carica file».": "Asnjë dokument kantieri. Shtyp «Ngarko skedarë».",
   "Nessun documento di cantiere.": "Asnjë dokument kantieri.",
+  "Questo storno annulla la scrittura {n}.": "Ky anulim anulon regjistrimin {n}.",
+  "Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.": "Ky regjistrim u anulua nga anulimi {storno} dhe u zëvendësua nga {nuova}: në gjendje llogaritet vetëm {nuova}.",
+  "Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.": "Ky regjistrim u anulua nga anulimi {storno}: nuk ndikon më në gjendje.",
+  "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "Ky regjistrim u anulua nga një anulim: nuk ndikon më në gjendje.",
+  "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "TFR është shuma e kuotave të llogaritura nga konsulenti në fletëpagesa. Me formulën e një trembëdhjetë e gjysmës së pagave bruto ({retribuzioni}) do të ishte {formula}.",
+  "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Fletëpagesat e {anno} mbulojnë vetëm {n} nga {attesi} muaj: kostoja e personelit, kontributet dhe TFR janë të pjesshme. Importo fletëpagesat e muajve që mungojnë para mbylljes.",
 };
 export default dizionario;

@@ -72441,5 +72441,11 @@ const dizionario: Dizionario = {
   "Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.": "Kein Baustellendokument (POS, PSC, Pläne, Protokolle). Drücke «Datei hochladen» oder zieh die Dateien hierher.",
   "Nessun documento di cantiere. Premi «Carica file».": "Kein Baustellendokument. Drücke «Datei hochladen».",
   "Nessun documento di cantiere.": "Kein Baustellendokument.",
+  "Questo storno annulla la scrittura {n}.": "Diese Stornierung hebt die Buchung {n} auf.",
+  "Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.": "Diese Buchung wurde durch die Stornierung {storno} aufgehoben und durch {nuova} ersetzt: Im Saldo zählt nur {nuova}.",
+  "Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.": "Diese Buchung wurde durch die Stornierung {storno} aufgehoben: Sie wirkt sich nicht mehr auf den Saldo aus.",
+  "Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.": "Diese Buchung wurde durch eine Stornierung aufgehoben: Sie wirkt sich nicht mehr auf den Saldo aus.",
+  "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "Das TFR ist die Summe der vom Berater in den Gehaltsabrechnungen berechneten Anteile. Mit der Formel eines Dreizehneinhalbtels der Bruttovergütungen ({retribuzioni}) wären es {formula}.",
+  "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Die Gehaltsabrechnungen {anno} decken nur {n} von {attesi} Monaten ab: Personalkosten, Beiträge und TFR sind unvollständig. Importiere die fehlenden Monate vor dem Abschluss.",
 };
 export default dizionario;
