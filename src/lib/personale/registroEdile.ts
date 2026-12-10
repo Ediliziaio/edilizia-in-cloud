@@ -298,7 +298,7 @@ export function preparaExportEdile(snapshot: SnapshotEdile) {
       const aziende = new Set(configurazioni.map(r => r.company_id));
       if (aziende.size > 1) throw new Error("Contratti di aziende diverse nella copia storica");
       const company = configurazioni[0]?.company_id;
-      if (company) contratto = contrattoAllaData(configurazioni.map(r => ({
+      if (company) contratto = contrattoAllaData(configurazioni.map((r): ContrattoApplicabile => ({
         ...r.dati, id: r.id, companyId: r.company_id, profiloId: r.profilo_id,
         dal: r.valido_dal, al: null, revisione: r.revisione,
       })), company, snapshot.persona, data);
