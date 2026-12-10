@@ -74,11 +74,11 @@ const parseNumero = (raw: string): number | null => {
  */
 function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
   const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
-  const [precedente, setPrecedente] = useState(valore);
-  if (!Object.is(precedente, valore)) {
-    setPrecedente(valore);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- risincronizza il testo quando il valore arriva da fuori (non dal render)
     if (parseNumero(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- risincronizza solo quando il valore arriva da fuori
+  }, [valore]);
   return <Input {...props} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(parseNumero(e.target.value)); }} />;
 }
 

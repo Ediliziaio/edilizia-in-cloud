@@ -17,7 +17,7 @@ import { identitaVoceProgressiva, riepilogoProgressivo } from "@/lib/preventivi/
  * Purezza React: il modello a capitoli è un `useMemo`; nessun setState
  * in effect/render; gli id draft (nuove voci/capitoli) nascono solo da handler.
  */
-import { useMemo, useState, useCallback, useRef, useLayoutEffect, type ReactNode } from "react";
+import { useMemo, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
 import { Calculator, Search, Undo2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -66,7 +66,7 @@ export default function ComputoEditor({
   // ─── Annulla ultima modifica: cronologia leggera, solo in memoria ──────────
   const [storico, setStorico] = useState<IdrComputoVoce[][]>([]);
   const ultimoValue = useRef(value);
-  useLayoutEffect(() => { ultimoValue.current = value; }, [value]);
+  useEffect(() => { ultimoValue.current = value; }, [value]);
   const onChangeConStorico = useCallback((next: IdrComputoVoce[]) => {
     setStorico((h) => [...h.slice(-19), ultimoValue.current]);
     onChange(next);

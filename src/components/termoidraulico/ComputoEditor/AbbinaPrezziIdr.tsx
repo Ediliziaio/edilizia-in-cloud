@@ -61,13 +61,9 @@ export default function AbbinaPrezziIdr({ companyId, voci, onChange, azioni }: {
   useEffect(() => {
     request.current?.abort();
     generation.current++;
-  }, [companyId, mode, region, source]);
-  const contesto = JSON.stringify([companyId, mode, region, source]);
-  const [contestoPrecedente, setContestoPrecedente] = useState(contesto);
-  if (contestoPrecedente !== contesto) {
-    setContestoPrecedente(contesto);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- azzera la ricerca precedente quando cambia fonte/azienda, non deriva dal render
     setResults([]); setSelected({}); setError(""); setBusy(false);
-  }
+  }, [companyId, mode, region, source]);
 
   const run = async () => {
     const ctrl = new AbortController();

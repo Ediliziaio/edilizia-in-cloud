@@ -9,7 +9,7 @@ import { progressioneIniziale, identitaVoceProgressiva, voceProgressivaInclusa }
  * è dichiarata «solo per te»: non esce mai nel PDF del cliente. Le misure non cambiano la quantità da sole: si
  * applicano con un pulsante, e se la quantità della voce è diversa lo dicono.
  */
-import { useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { ChevronDown, Plus, Ruler, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,11 +53,11 @@ const GRIGLIA_MISURA = "md:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4.5rem_4.5rem_4.
  */
 function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
   const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
-  const [precedente, setPrecedente] = useState(valore);
-  if (!Object.is(precedente, valore)) {
-    setPrecedente(valore);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- risincronizza il testo quando il valore arriva da fuori (non dal render)
     if (num(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- risincronizza solo quando il valore arriva da fuori
+  }, [valore]);
   return <Input {...props} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(num(e.target.value)); }} />;
 }
 
