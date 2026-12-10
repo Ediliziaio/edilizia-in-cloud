@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Registra presenza": "Anwesenheit erfassen",
+  "Nessuna presenza HR registrata in questo giorno.": "Für diesen Tag wurden keine HR-Anwesenheiten erfasst.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "Abrechnung Nr. {numero} als an den Auftraggeber gesendet markieren?",
   "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "Die {righe} Zeilen bleiben an diese Abrechnung gebunden und können nicht mehr geändert oder storniert werden. Es wird keine E-Mail versendet: Das Dokument schickst du selbst, über «Drucken». Danach kannst du sie als angenommen markieren oder zur Unterschrift senden.",
   "Segna mandato": "Als gesendet markieren",

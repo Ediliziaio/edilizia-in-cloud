@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Registra presenza": "تسجيل الحضور",
+  "Nessuna presenza HR registrata in questo giorno.": "لا توجد سجلات حضور للموارد البشرية لهذا اليوم.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "واش تعلم الكشف رقم {numero} بلي تصيفط للزبون؟",
   "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "السطور {righe} غادي يبقاو مربوطين بهاد الكشف وما يمكنش يتبدلو ولا يتلغاو. ما كيتصيفط حتى إيميل: نتا لي كتصيفط الوثيقة من «طباعة». من بعد تقدر تعلمو مقبول ولا تصيفطو للتوقيع.",
   "Segna mandato": "علّم بلي تصيفط",

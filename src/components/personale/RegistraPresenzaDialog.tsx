@@ -1,0 +1,64 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { UniformSelect } from "@/components/ui/uniform-select";
+import { HrMensileRettifica } from "./HrMensileRettifica";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useGiornate } from "@/hooks/useGiornate";
+import { supabase } from "@/integrations/supabase/client";
+import { readAllPages } from "@/lib/personale/readAllPages";
+import { giornoPresenzeValido } from "@/lib/personale/presenze";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+type Persona = { id: string; nome: string; cognome: string; reparto: string | null; attivo: boolean | null; data_assunzione: string | null; data_cessazione: string | null };
+export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved }: {
+  dataIniziale: string; oggi: string; onClose: () => void; onSaved: (giorno: string) => void;
+}) {
+  const t = useT();
+  const companyId = useEffectiveCompanyId();
+  const permissions = usePermissions();
+  const allowed = !!companyId && !permissions.isLoading && !permissions.solaLettura && permissions.canEditPersone;
+  const [giorno, setGiorno] = useState(dataIniziale > oggi ? oggi : dataIniziale);
+  const [persona, setPersona] = useState("");
+  const [pending, setPending] = useState(false);
+  const valida = giornoPresenzeValido(giorno) && giorno <= oggi;
+  const profili = useQuery({
+    queryKey: ["hr-profili-all", companyId, "registrazione-manuale"], enabled: allowed,
+    queryFn: ({ signal }) => readAllPages<Persona>((from, to) => supabase.from("hr_profili")
+      .select("id,nome,cognome,reparto,attivo,data_assunzione,data_cessazione")
+      .eq("company_id", companyId!).order("cognome").order("nome").order("id").range(from, to).abortSignal(signal)),
+  });
+  const giornate = useGiornate(valida ? giorno : oggi, valida ? giorno : oggi, { enabled: allowed && valida, refetchOnMount: "always" });
+  const esistente = giornate.data?.find(g => g.profilo_id === persona);
+  const disponibili = (profili.data ?? []).filter(p => giornate.data?.some(g => g.profilo_id === p.id) ||
+    ((p.attivo || !!p.data_cessazione) && (!p.data_assunzione || p.data_assunzione <= giorno) && (!p.data_cessazione || p.data_cessazione >= giorno)));
+  const selezionata = disponibili.some(p => p.id === persona);
+  if (!allowed) return null;
+  return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogHeader><DialogTitle>{t("Registra presenza")}</DialogTitle>
+        <DialogDescription>{t("Ore per persona e giorno")}</DialogDescription>
+      </DialogHeader>
+      <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1"><Label htmlFor="presenza-data">{t("Data")}</Label>
+          <Input id="presenza-data" type="date" min="1900-01-01" max={oggi} value={giorno} onChange={e => setGiorno(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="presenza-persona">{t("Persona")}</Label>
+          <UniformSelect id="presenza-persona" value={selezionata ? persona : ""} onChange={e => setPersona(e.target.value)} disabled={!valida || profili.isPending || giornate.isPending}>
+            <option value="">{t("Seleziona persona")}</option>
+            {disponibili.map(p => <option key={p.id} value={p.id}>{p.nome} {p.cognome}{p.reparto ? ` · ${p.reparto}` : ""}</option>)}
+          </UniformSelect></div>
+      </fieldset>
+      {!valida && <p role="alert">{t("Data non valida")}</p>}
+      {profili.isError || giornate.isError ? <div role="alert"><p>{t("Impossibile caricare le presenze")}</p>
+        <Button variant="outline" onClick={() => { void profili.refetch(); void giornate.refetch(); }}>{t("Riprova")}</Button></div>
+        : profili.isPending || giornate.isPending ? <p role="status">{t("Caricamento delle presenze…")}</p>
+        : valida && selezionata && <HrMensileRettifica key={`${companyId}:${persona}:${giorno}:${esistente?.updated_at ?? "nuova"}`}
+          profiloId={persona} giorno={giorno} cella={{ giornata: esistente, timbrature: [], richieste: [], oreCantiere: [] }}
+          inizialmenteAperto onPendingChange={setPending} onCancel={onClose} onSaved={() => onSaved(giorno)} />}
+    </DialogContent>
+  </Dialog>;
+}

@@ -1,18 +1,19 @@
 import { lazy, Suspense, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, HardHat, Table2, UsersRound, MoreHorizontal, Clock3 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Download, HardHat, Table2, UsersRound, MoreHorizontal, Clock3, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DailyHoursPanel } from "@/components/personale/DailyHoursPanel";
 import { PresenzeHrCalendar } from "@/components/personale/PresenzeHrCalendar";
 import { oggiRoma } from "@/hooks/useOperai";
-import { meseValido, spostaMese } from "@/lib/personale/presenze";
+import { meseValido, spostaMese, giornoPresenzeValido, spostaGiornoPresenze } from "@/lib/personale/presenze";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PresenzeDownloadContext } from "@/components/personale/PresenzeDownloadContext";
 
+const RegistraPresenzaDialog = lazy(() => import("@/components/personale/RegistraPresenzaDialog").then(module => ({ default: module.RegistraPresenzaDialog })));
 const HrMensileWorkspace = lazy(() => import("@/components/personale/HrMensileWorkspace").then(module => ({
   default: module.HrMensileWorkspace,
 })));
@@ -22,6 +23,7 @@ const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagr
 export function TabPresenze() {
   const t = useT();
   const permissions = usePermissions();
+  const [registrazioneOpen, setRegistrazioneOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [controlloOpen, setControlloOpen] = useState(false);
   const [downloadTarget, setDownloadTarget] = useState<HTMLDivElement | null>(null);
@@ -31,6 +33,21 @@ export function TabPresenze() {
   const mese = meseValido(meseUrl) ? meseUrl : oggi.slice(0, 7);
   const richiesta = params.get("vista_presenze");
   const vista = richiesta === "cantieri" || richiesta === "mensile" ? richiesta : "hr";
+  const giornaliera = vista === "hr" && params.get("periodo_presenze") === "giorno";
+  const giornoUrl = params.get("presenze_giorno") ?? "";
+  const giorno = giornoPresenzeValido(giornoUrl) && giornoUrl.startsWith(mese) ? giornoUrl : (oggi.startsWith(mese) ? oggi : `${mese}-01`);
+  const cambiaGiorno = (value: string) => {
+    if (!giornoPresenzeValido(value)) return;
+    const next = new URLSearchParams(params);
+    next.set("presenze_giorno", value); next.set("mese", value.slice(0, 7));
+    setParams(next, { replace: true });
+  };
+  const cambiaPeriodo = (value: string) => {
+    const next = new URLSearchParams(params);
+    next.set("periodo_presenze", value); next.set("vista_presenze", "hr");
+    next.set("presenze_giorno", giorno);
+    setParams(next, { replace: true });
+  };
   const giornoOre = params.get("ore_giorno");
   const personaOre = params.get("ore_persona");
   const commessaOre = params.get("ore_commessa");
@@ -46,13 +63,14 @@ export function TabPresenze() {
   return (
     <PresenzeDownloadContext.Provider value={vista === "hr" ? null : downloadTarget}>
     <div className="space-y-3 pt-2">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold tracking-tight sm:text-xl">{t("Presenze")}</h2>
           <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{vista === "hr" ? t("Presenze e assenze consolidate") : vista === "cantieri" ? t("Ore attribuite alle commesse") : t("Ore per persona e giorno")}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {vista === "hr" && <Button className="min-h-11 gap-2" onClick={() => setExportOpen(true)}><Download aria-hidden="true" className="size-4" />{t("Scarica")}</Button>}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {!permissions.isLoading && permissions.canEditPersone && !permissions.solaLettura && <Button className="min-h-11 gap-2" onClick={() => setRegistrazioneOpen(true)}><Plus aria-hidden="true" className="size-4" />{t("Registra presenza")}</Button>}
+          {vista === "hr" && <Button variant="outline" className="min-h-11 gap-2" onClick={() => setExportOpen(true)}><Download aria-hidden="true" className="size-4" />{t("Scarica")}</Button>}
           <div ref={setDownloadTarget} />
           <DropdownMenu><DropdownMenuTrigger asChild><Button aria-label={t("Altro")} variant="ghost" className="min-h-11 gap-1.5"><MoreHorizontal aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("Altro")}</span></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -64,34 +82,39 @@ export function TabPresenze() {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-        <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto sm:gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-1 sm:w-auto sm:gap-2">
+          <div className="flex rounded-lg bg-slate-100 p-1" role="group" aria-label={t("Periodo")}>
+            <Button size="sm" variant={giornaliera ? "secondary" : "ghost"} aria-pressed={giornaliera} onClick={() => cambiaPeriodo("giorno")}>{t("Giorno")}</Button>
+            <Button size="sm" variant={!giornaliera ? "secondary" : "ghost"} aria-pressed={!giornaliera} onClick={() => cambiaPeriodo("mese")}>{t("Mese")}</Button>
+          </div>
           <Button
             size="icon"
             variant="ghost"
             className="h-11 w-11 shrink-0"
-            aria-label={t("Mese precedente")}
-            onClick={() => aggiorna("mese", spostaMese(mese, -1))}
+            aria-label={t(giornaliera ? "Giorno precedente" : "Mese precedente")}
+            onClick={() => giornaliera ? cambiaGiorno(spostaGiornoPresenze(giorno, -1)) : aggiorna("mese", spostaMese(mese, -1))}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <label className="sr-only" htmlFor="presenze-month">
-            {t("Mese delle presenze")}
+            {t(giornaliera ? "Giorno delle presenze" : "Mese delle presenze")}
           </label>
           <Input
             id="presenze-month"
-            type="month"
-            value={mese}
+            type={giornaliera ? "date" : "month"}
+            value={giornaliera ? giorno : mese}
             className="h-11 min-w-0 flex-1 border-0 bg-slate-50 font-medium sm:w-44 sm:flex-none"
             onChange={(e) => {
-              if (meseValido(e.target.value)) aggiorna("mese", e.target.value);
+              if (giornaliera) cambiaGiorno(e.target.value);
+              else if (meseValido(e.target.value)) aggiorna("mese", e.target.value);
             }}
           />
           <Button
             size="icon"
             variant="ghost"
             className="h-11 w-11 shrink-0"
-            aria-label={t("Mese successivo")}
-            onClick={() => aggiorna("mese", spostaMese(mese, 1))}
+            aria-label={t(giornaliera ? "Giorno successivo" : "Mese successivo")}
+            onClick={() => giornaliera ? cambiaGiorno(spostaGiornoPresenze(giorno, 1)) : aggiorna("mese", spostaMese(mese, 1))}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -99,15 +122,15 @@ export function TabPresenze() {
             size="sm"
             className="h-11 shrink-0"
             variant="ghost"
-            onClick={() => aggiorna("mese", oggi.slice(0, 7))}
+            onClick={() => giornaliera ? cambiaGiorno(oggi) : aggiorna("mese", oggi.slice(0, 7))}
           >
-            {t("Questo mese")}
+            {t(giornaliera ? "Oggi" : "Questo mese")}
           </Button>
         </div>
         <PresenzeViews vista={vista} onChange={value => aggiorna("vista_presenze", value)} />
       </div>
       {vista === "hr" ? (
-        <PresenzeHrCalendar key={mese} mese={mese} oggi={oggi} />
+        <PresenzeHrCalendar key={giornaliera ? giorno : mese} mese={mese} oggi={oggi} giornoSelezionato={giornaliera ? giorno : undefined} />
       ) : vista === "mensile" ? <Suspense fallback={<p role="status">{t("Caricamento prospetto mensile…")}</p>}>
         <HrMensileWorkspace key={mese} mese={mese} oggi={oggi} />
       </Suspense> : (
@@ -118,6 +141,13 @@ export function TabPresenze() {
           embedded
         />
       )}
+      {registrazioneOpen && <Suspense fallback={<p role="status">{t("Caricamento delle presenze…")}</p>}>
+        <RegistraPresenzaDialog dataIniziale={giorno} oggi={oggi} onClose={() => setRegistrazioneOpen(false)} onSaved={data => {
+          setRegistrazioneOpen(false);
+          const next = new URLSearchParams(params); next.set("vista_presenze", "hr"); next.set("periodo_presenze", "giorno"); next.set("presenze_giorno", data); next.set("mese", data.slice(0, 7));
+          setParams(next, { replace: true });
+        }} />
+      </Suspense>}
       {exportOpen && <Suspense fallback={<p role="status">{t("Preparazione esportazione…")}</p>}>
         <HrExportDialog mese={mese} initialDestination={vista === "cantieri" ? "cantiere" : "consulente"} onClose={() => setExportOpen(false)}
           onControllaAnagrafiche={() => { setExportOpen(false); setControlloOpen(true); }} />

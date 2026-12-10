@@ -11,7 +11,7 @@ export interface GiornataWithProfilo extends HrGiornata {
   profilo_reparto: string | null;
 }
 
-export function useGiornate(dateFrom: string, dateTo: string, options?: { enabled?: boolean }) {
+export function useGiornate(dateFrom: string, dateTo: string, options?: { enabled?: boolean; refetchOnMount?: "always" }) {
   const companyId = useEffectiveCompanyId();
 
   return useQuery({
@@ -52,6 +52,7 @@ export function useGiornate(dateFrom: string, dateTo: string, options?: { enable
       }
     },
     enabled: !!companyId && options?.enabled !== false,
+    refetchOnMount: options?.refetchOnMount,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });

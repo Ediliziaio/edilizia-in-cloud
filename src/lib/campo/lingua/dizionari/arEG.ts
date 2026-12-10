@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Registra presenza": "تسجيل الحضور",
+  "Nessuna presenza HR registrata in questo giorno.": "لا توجد سجلات حضور للموارد البشرية لهذا اليوم.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "تعليم الكشف رقم {numero} إنه اتبعت للعميل؟",
   "Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.": "السطور الـ {righe} هتفضل مربوطة بالكشف ده ومش هينفع تتعدل أو تتلغي تاني. مفيش إيميل هيتبعت: إنت اللي بتبعت المستند من «طباعة». بعد كده تقدر تعلّمه مقبول أو تبعته للتوقيع.",
   "Segna mandato": "علّم إنه اتبعت",
