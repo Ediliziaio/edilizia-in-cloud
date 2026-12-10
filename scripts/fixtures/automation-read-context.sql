@@ -1,6 +1,7 @@
 -- Full-schema regression. Invented data only; all mutations roll back.
 BEGIN;
 SET LOCAL statement_timeout='30s';
+SET LOCAL track_functions='all';
 SET LOCAL session_replication_role=replica;
 INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode) VALUES
 ('ac960000-0000-4000-a000-000000000001','Automation read test','read-context@example.invalid','active','comped','native'),
@@ -26,6 +27,14 @@ INSERT INTO public.automation_enrollments(id,company_id,flow_id,entity_type,enti
 ('ac960000-0000-4000-a000-000000000042','ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000040','contact','ac960000-0000-4000-a000-000000000031','active');
 INSERT INTO public.automation_queue(id,enrollment_id,flow_id,company_id,current_node_id,entity_id,entity_type,status,context_json) VALUES
 ('ac960000-0000-4000-a000-000000000043','ac960000-0000-4000-a000-000000000042','ac960000-0000-4000-a000-000000000040','ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000041','ac960000-0000-4000-a000-000000000031','contact','processing','{}');
+INSERT INTO public.automation_flows(id,company_id,name,status,created_by,commercial_actor_id,config_json) VALUES
+('ac960000-0000-4000-a000-000000000050','ac960000-0000-4000-a000-000000000001','Other synthetic flow','published','ac960000-0000-4000-a000-000000000010','ac960000-0000-4000-a000-000000000010','{}');
+INSERT INTO public.automation_execution_log(id,company_id,flow_id,node_id,status,created_at)
+SELECT ('ac960000-0000-4000-a000-'||lpad((1000+i)::text,12,'0'))::uuid,'ac960000-0000-4000-a000-000000000001',
+ CASE WHEN i<=100 THEN 'ac960000-0000-4000-a000-000000000040'::uuid ELSE 'ac960000-0000-4000-a000-000000000050'::uuid END,
+ 'ac960000-0000-4000-a000-000000000041','success',
+ CASE WHEN i<=4 OR i>100 THEN '2026-12-10T10:00:00Z'::timestamptz ELSE '2026-12-01T10:00:00Z'::timestamptz END
+FROM generate_series(1,200)i;
 SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claims='{"role":"service_role"}';
 SET LOCAL ROLE service_role;
@@ -38,6 +47,16 @@ DO $test$ DECLARE r jsonb;BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $test$;
 RESET ROLE;
+DO $test$ DECLARE r jsonb;before_calls bigint;after_calls bigint;BEGIN
+ SELECT coalesce(sum(calls),0) INTO before_calls FROM pg_stat_xact_user_functions WHERE funcid='private.commercial_database_project_read(uuid,text,jsonb,public.automation_queue,jsonb,uuid)'::regprocedure;
+ SET LOCAL ROLE service_role;
+ r:=public.commercial_automation_database('ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000043','automation_execution_log','select',
+  '{"select":"id","count":"exact","filters":[{"field":"node_id","op":"eq","value":"ac960000-0000-4000-a000-000000000041"},{"field":"status","op":"eq","value":"success"},{"field":"created_at","op":"gte","value":"2026-12-10T00:00:00Z"}]}');
+ RESET ROLE;
+ IF r->>'count'<>'4' OR jsonb_array_length(r->'data')<>4 THEN RAISE EXCEPTION 'Execution history returned old or foreign-flow rows';END IF;
+ SELECT coalesce(sum(calls),0) INTO after_calls FROM pg_stat_xact_user_functions WHERE funcid='private.commercial_database_project_read(uuid,text,jsonb,public.automation_queue,jsonb,uuid)'::regprocedure;
+ IF after_calls-before_calls<>4 THEN RAISE EXCEPTION 'Execution history projected % rows for four matches',after_calls-before_calls;END IF;
+END $test$;
 SET LOCAL session_replication_role=replica;
 UPDATE public.profiles SET company_id='ac960000-0000-4000-a000-000000000002' WHERE id='ac960000-0000-4000-a000-000000000010';
 SET LOCAL session_replication_role=origin;
