@@ -1,6 +1,14 @@
 -- Real RLS and INSERT/UPDATE RETURNING on invented data; all changes roll back.
 BEGIN;
 SET LOCAL statement_timeout='30s';
+SET LOCAL track_functions='all';
+DO $test$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_policy WHERE polrelid='public.marketing_contacts'::regclass AND polname='commercial_child_scope'
+   AND md5(pg_get_expr(polqual,polrelid))='3daec3e2f4d6115407701c850f4e66a2'
+   AND md5(pg_get_expr(polwithcheck,polrelid))='a5b5597687fca16e1af90bf4abaa0936') THEN
+  RAISE EXCEPTION 'Installed contact policy differs from the optimized policy under test';
+ END IF;
+END $test$;
 SET LOCAL session_replication_role=replica;
 INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode) VALUES
 ('ac990000-0000-4000-a000-000000000001','Contact policy test','contact-policy@example.invalid','active','comped','native'),
@@ -28,7 +36,7 @@ INSERT INTO public.marketing_contacts(id,company_id,first_name,commercial_pipeli
 ('ac990000-0000-4000-a000-000000000035','ac990000-0000-4000-a000-000000000001','Missing resource','ac990000-0000-4000-a000-000000000099');
 SET LOCAL session_replication_role=origin;
 DO $test$
-DECLARE phase text;actor uuid;baseline jsonb:='{}';optimized jsonb:='{}';actual jsonb;n uuid;
+DECLARE phase text;actor uuid;baseline jsonb:='{}';optimized jsonb:='{}';actual jsonb;n uuid;before_calls bigint;after_calls bigint;visible_count bigint;
 BEGIN
  FOREACH phase IN ARRAY ARRAY['baseline','optimized'] LOOP
   IF phase='baseline' THEN
@@ -63,6 +71,13 @@ BEGIN
   RAISE EXCEPTION 'Foreign contact insertion allowed';
  EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  RESET ROLE;
+ SELECT coalesce(sum(calls),0) INTO before_calls FROM pg_stat_xact_user_functions WHERE funcid='private.commercial_contact_member_companies()'::regprocedure;
+ SET LOCAL ROLE authenticated;
+ SELECT count(*) INTO visible_count FROM public.marketing_contacts WHERE company_id='ac990000-0000-4000-a000-000000000001'
+  AND commercial_pipeline_id IS NULL AND commercial_calendar_id IS NULL AND commercial_opportunity_id IS NULL;
+ RESET ROLE;
+ SELECT coalesce(sum(calls),0) INTO after_calls FROM pg_stat_xact_user_functions WHERE funcid='private.commercial_contact_member_companies()'::regprocedure;
+ IF visible_count<>3 OR after_calls-before_calls<>1 THEN RAISE EXCEPTION 'Contact count did not evaluate membership exactly once';END IF;
  IF has_function_privilege('anon','private.commercial_contact_member_companies()','EXECUTE') OR has_function_privilege('service_role','private.commercial_contact_member_companies()','EXECUTE') THEN RAISE EXCEPTION 'Unexpected helper privilege';END IF;
 END $test$;
 -- Future resource-bearing columns must not silently bypass resource controls.
