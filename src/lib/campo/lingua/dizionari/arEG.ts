@@ -72449,5 +72449,7 @@ const dizionario: Dizionario = {
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "كشوف المرتبات بتاعة {anno} بتغطي بس {n} من {attesi} شهور: تكلفة الموظفين والاشتراكات و TFR ناقصين. استورد كشوف الشهور الناقصة قبل الإقفال.",
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} قيود نشطة ({totale} مع القيود العكسية والملغاة)",
   "ins. n. {numero}": "رقم الإدخال {numero}",
+  "Nascondi le scritture rifatte": "أخفي القيود اللي اتعملت من جديد",
+  "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "القيد اللي اتعمل من جديد بيفضل في اليومية مع القيد العكسي بتاعه: لو اتخفى هنا الرصيد مش بيتغير.",
 };
 export default dizionario;

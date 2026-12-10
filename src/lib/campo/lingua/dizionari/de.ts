@@ -72449,5 +72449,7 @@ const dizionario: Dizionario = {
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Die Gehaltsabrechnungen {anno} decken nur {n} von {attesi} Monaten ab: Personalkosten, Beiträge und TFR sind unvollständig. Importiere die fehlenden Monate vor dem Abschluss.",
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} aktive Buchungen ({totale} mit Stornos und aufgehobenen)",
   "ins. n. {numero}": "Erf.-Nr. {numero}",
+  "Nascondi le scritture rifatte": "Neu erstellte Buchungen ausblenden",
+  "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "Eine neu erstellte Buchung bleibt mit ihrer Stornierung im Journal: hier ausgeblendet ändert sich der Saldo nicht.",
 };
 export default dizionario;

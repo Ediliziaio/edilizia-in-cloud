@@ -568,23 +568,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const g = costruisciGiornale(elenco, conti, 0, filtroGiornale);
   const nGiornale = useMemo(() => numeriGiornale(scritture.data ?? []), [scritture.data]);
   const etichetta = (x: Pick<Scrittura, "id" | "numero" | "esercizio">) => `${nGiornale.get(x.id) ?? x.numero}/${x.esercizio}`;
-  // Una scrittura rifatta (es. F24 ripartito per tributo) resta nel giornale con il suo storno e la nuova:
-  // chi la apre deve vedere che non pesa più sul saldo e dov'è quella buona.
-  const notaStorico = useMemo(() => {
-    const d = dettaglio;
-    // Gli stessi numeri della lista (libro giornale), non quelli d'inserimento.
-    const num = (x: Scrittura) => nGiornale.get(x.id) ?? x.numero;
-    if (!d) return null;
-    if (d.storno_di) {
-      const originale = elenco.find(x => x.id === d.storno_di);
-      return originale ? tTesto("Questo storno annulla la scrittura {n}.", { n: num(originale) }) : null;
-    }
-    if (!stornate.has(d.id)) return null;
-    const storno = elenco.find(x => x.storno_di === d.id);
-    const nuova = d.origine_id ? elenco.find(x => x.id !== d.id && x.origine === d.origine && x.origine_id === d.origine_id && !x.storno_di && !stornate.has(x.id) && x.numero > d.numero) : undefined;
-    if (storno && nuova) return tTesto("Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.", { storno: num(storno), nuova: num(nuova) });
-    return storno ? tTesto("Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.", { storno: num(storno) }) : tTesto("Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.");
-  }, [dettaglio, elenco, stornate, nGiornale, tTesto]);
+  const notaStorico = useMemo(() => notaStoricoScrittura(dettaglio, elenco, stornate, nGiornale, tTesto), [dettaglio, elenco, stornate, nGiornale, tTesto]);
   // Il filtro dell'origine vale per l'elenco delle scritture; ricerca e mese valgono anche nel libro giornale.
   // In ordine di data (la più recente in alto), poi di numero: per numero le date saltavano avanti e indietro
   // perché le fatture importate si registrano dopo, non nell'ordine in cui sono arrivate.
@@ -1547,6 +1531,34 @@ function ModificaConto({ conto, onClose, onFatto }: { conto: ContoContabile | nu
 }
 
 /** Mastrino di un conto e, per clienti e fornitori, il partitario: quanto deve o avanza ognuno. */
+/**
+ * Una scrittura rifatta (es. F24 ripartito per tributo) resta nel giornale con il suo storno e la nuova:
+ * chi la apre deve vedere che non pesa più sul saldo e dov'è quella buona. I numeri sono quelli del libro giornale.
+ */
+function notaStoricoScrittura(d: Scrittura | undefined, elenco: readonly Scrittura[], stornate: ReadonlySet<string>, nGiornale: ReadonlyMap<string, number>, tTesto: ReturnType<typeof useT>): string | null {
+  if (!d) return null;
+  const num = (x: Scrittura) => nGiornale.get(x.id) ?? x.numero;
+  if (d.storno_di) {
+    const originale = elenco.find(x => x.id === d.storno_di);
+    return originale ? tTesto("Questo storno annulla la scrittura {n}.", { n: num(originale) }) : null;
+  }
+  if (!stornate.has(d.id)) return null;
+  const storno = elenco.find(x => x.storno_di === d.id);
+  const nuova = d.origine_id ? elenco.find(x => x.id !== d.id && x.origine === d.origine && x.origine_id === d.origine_id && !x.storno_di && !stornate.has(x.id) && x.numero > d.numero) : undefined;
+  if (storno && nuova) return tTesto("Questa scrittura è stata annullata dallo storno {storno} e sostituita dalla {nuova}: nel saldo conta solo la {nuova}.", { storno: num(storno), nuova: num(nuova) });
+  return storno ? tTesto("Questa scrittura è stata annullata dallo storno {storno}: non pesa più sul saldo.", { storno: num(storno) }) : tTesto("Questa scrittura è stata annullata da uno storno: non pesa più sul saldo.");
+}
+
+/** Scritture annullate e il loro storno, presenti entrambe: tolte dalla vista il saldo non cambia (si compensano). */
+function senzaRifatte(elenco: readonly Scrittura[]): Scrittura[] {
+  const ids = new Set(elenco.map(x => x.id));
+  const daNascondere = new Set<string>();
+  for (const x of elenco) {
+    if (x.storno_di && ids.has(x.storno_di)) { daNascondere.add(x.id); daNascondere.add(x.storno_di); }
+  }
+  return elenco.filter(x => !daNascondere.has(x.id));
+}
+
 function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number; conti: ContoContabile[] }) {
   const tTesto = useT();
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -1560,6 +1572,12 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   const [mostra, setMostra] = useState(500);
   // Cerca un cliente/fornitore nel partitario o un movimento nel mastrino (16/11/2026).
   const [cercaM, setCercaM] = useState("");
+  // Scritture rifatte (annullata + storno): nascoste di default, il saldo non cambia.
+  const [nascondiRifatte, setNascondiRifatte] = useState(true);
+  const tutte = scritture.data ?? [];
+  const nGiornaleM = useMemo(() => numeriGiornale(tutte), [tutte]);
+  const stornateM = useMemo(() => new Set(tutte.flatMap((s) => [...(s.storno_di ? [s.storno_di] : []), ...(s.stornata ? [s.id] : [])])), [tutte]);
+  const conRifatte = useMemo(() => senzaRifatte(tutte).length !== tutte.length, [tutte]);
   const movimentati = useMemo(() => {
     const usati = new Set((scritture.data ?? []).flatMap((s) => s.contabilita_righe.map((r) => r.conto_id)));
     return conti.filter((c) => c.movimentabile && usati.has(c.id));
@@ -1567,7 +1585,8 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   if (scritture.isLoading || scritture.isError) {
     return <FiscalQueryState loading={scritture.isLoading} error={scritture.isError} onRetry={() => void scritture.refetch()} />;
   }
-  const elenco = scritture.data ?? [];
+  const elencoCompleto = tutte;
+  const elenco = nascondiRifatte ? senzaRifatte(tutte) : tutte;
   const conto = movimentati.find((c) => c.id === contoId) ?? movimentati.find((c) => contoAPartite(c)) ?? movimentati[0];
   if (!conto) return <p className="rounded-xl border p-4 text-sm text-muted-foreground">{tTesto("Nessun conto movimentato nel {anno}.", { anno })}</p>;
   const aPartite = contoAPartite(conto) && soggetto === null;
@@ -1575,7 +1594,7 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   const partiteTutte = aPartite ? partitario(elenco, conto.id) : [];
   const partite = qm ? partiteTutte.filter((x) => x.soggetto.toLowerCase().includes(qm)) : partiteTutte;
   const totPartite = partite.reduce((t, x) => ({ dare: t.dare + x.dare, avere: t.avere + x.avere, saldo: t.saldo + x.saldo, movimenti: t.movimenti + x.movimenti }), { dare: 0, avere: 0, saldo: 0, movimenti: 0 });
-  const mTutto = aPartite ? null : mastrino(elenco, conto.id, soggetto ?? undefined);
+  const mTutto = aPartite ? null : mastrino(elenco, conto.id, soggetto ?? undefined, nGiornaleM);
   const m = mTutto && qm
     ? { ...mTutto, movimenti: mTutto.movimenti.filter((x) => `${x.causale} ${x.descrizione ?? ""} ${x.numero}`.toLowerCase().includes(qm)) }
     : mTutto;
@@ -1588,7 +1607,9 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   }
   return (
     <div className="space-y-3">
-      <DettaglioScrittura dettaglio={elenco.find(s => s.id === dettaglioId)} companyId={companyId} nomi={nomi}
+      <DettaglioScrittura dettaglio={elencoCompleto.find(s => s.id === dettaglioId)} companyId={companyId} nomi={nomi}
+        numeroGiornale={dettaglioId ? nGiornaleM.get(dettaglioId) : undefined}
+        nota={notaStoricoScrittura(elencoCompleto.find(s => s.id === dettaglioId), elencoCompleto, stornateM, nGiornaleM, tTesto)}
         onClose={() => setDettaglioId(null)}
         onConto={id => { setDettaglioId(null); if (id !== conto.id) cambiaConto(id); }} />
       {stampa && (
@@ -1610,9 +1631,15 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
           <Input type="search" value={cercaM} onChange={(e) => { setCercaM(e.target.value); setMostra(500); }}
             placeholder={aPartite ? tTesto("Cerca cliente o fornitore…") : tTesto("Cerca nei movimenti…")} aria-label={tTesto("Cerca nel mastrino")} className="h-8 pl-8" />
         </div>
+        {conRifatte ? (
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={tTesto("Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.")}>
+            <input type="checkbox" checked={nascondiRifatte} onChange={(e) => setNascondiRifatte(e.target.checked)} />
+            {tTesto("Nascondi le scritture rifatte")}
+          </label>
+        ) : null}
         {!aPartite ? (
           <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStampa(htmlMastrino({
-            azienda: intestazioneDa(anagrafica.data), scritture: elenco, conto, soggetto: soggetto ?? undefined,
+            azienda: intestazioneDa(anagrafica.data), scritture: elenco, numeri: nGiornaleM, conto, soggetto: soggetto ?? undefined,
             dal: `${anno}-01-01`, al: `${anno}-12-31`,
           }))}><Printer className="mr-1 h-4 w-4" />{soggetto ? tTesto("Stampa scheda") : tTesto("Stampa mastrino")}</Button>
         ) : null}

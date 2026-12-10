@@ -72761,5 +72761,7 @@ const dizionario: Dizionario = {
   "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "TFR este suma cotelor calculate de consultant în fluturașii de salariu. Cu formula unui treisprezece și jumătate din salariile brute ({retribuzioni}) ar fi {formula}.",
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Fluturașii de salariu din {anno} acoperă doar {n} din {attesi} luni: costul cu personalul, contribuțiile și TFR sunt parțiale. Importă fluturașii lunilor lipsă înainte de închidere.",
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} înregistrări active ({totale} cu stornări și anulate)",
+  "Nascondi le scritture rifatte": "Ascunde înregistrările refăcute",
+  "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "O înregistrare refăcută rămâne în jurnal cu stornarea ei: ascunse aici, soldul nu se schimbă.",
 };
 export default dizionario;

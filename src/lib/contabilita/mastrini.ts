@@ -30,12 +30,12 @@ const ordina = (scritture: readonly Scrittura[]) =>
     a.data_registrazione.localeCompare(b.data_registrazione) || a.esercizio - b.esercizio || a.numero - b.numero);
 
 /** I movimenti di un conto (di un solo soggetto, se indicato) con il saldo progressivo. */
-export function mastrino(scritture: readonly Scrittura[], contoId: string, soggetto?: string) {
+export function mastrino(scritture: readonly Scrittura[], contoId: string, soggetto?: string, numeri?: ReadonlyMap<string, number>) {
   const movimenti: MovimentoMastrino[] = [];
   let dare = 0;
   let avere = 0;
   // Lo stesso numero della lista e del libro giornale (ordine di data), non quello d'inserimento.
-  const giornale = numeriGiornale(scritture);
+  const giornale = numeri ?? numeriGiornale(scritture);
   for (const s of ordina(scritture)) {
     for (const r of [...(s.contabilita_righe ?? [])].sort((a, b) => a.riga - b.riga)) {
       if (r.conto_id !== contoId) continue;
@@ -123,12 +123,14 @@ const saldoInLettere = (n: number) => (n === 0 ? euro(0) : `${euro(Math.abs(n))}
 export function htmlMastrino(d: {
   azienda: AziendaIntestazione;
   scritture: readonly Scrittura[];
+  /** Numeri del libro giornale calcolati su tutte le scritture (se la vista ne nasconde alcune). */
+  numeri?: ReadonlyMap<string, number>;
   conto: ContoContabile;
   soggetto?: string;
   dal: string;
   al: string;
 }): string {
-  const m = mastrino(d.scritture, d.conto.id, d.soggetto);
+  const m = mastrino(d.scritture, d.conto.id, d.soggetto, d.numeri);
   return htmlDocumentoContabile<MovimentoMastrino>({
     titolo: d.soggetto ? `Scheda ${d.soggetto}` : `Mastrino ${d.conto.codice}`,
     periodo: periodoInLettere(d.dal, d.al),

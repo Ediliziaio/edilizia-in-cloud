@@ -72449,5 +72449,7 @@ const dizionario: Dizionario = {
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "The payslips for {anno} cover only {n} of {attesi} months: personnel cost, contributions and TFR are partial. Import the payslips of the missing months before closing.",
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} active entries ({totale} including reversals and cancelled)",
   "ins. n. {numero}": "ins. no. {numero}",
+  "Nascondi le scritture rifatte": "Hide re-made entries",
+  "Una scrittura rifatta resta nel giornale con il suo storno: qui, nascosti, il saldo non cambia.": "A re-made entry stays in the journal with its reversal: hidden here, the balance does not change.",
 };
 export default dizionario;
