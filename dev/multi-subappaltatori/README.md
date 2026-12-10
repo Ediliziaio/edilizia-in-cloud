@@ -10,7 +10,7 @@ Aprire http://127.0.0.1:5188/dev/multi-subappaltatori/index.html.
 
 La pagina usa i componenti effettivi `AffidaVociDialog` e `LavorazioniAffidateDialog`. Le chiamate sono indirizzate solo al PostgreSQL locale (PGlite), persistito in `.database/`. Nessun dato aziendale e nessun invio di documenti. Le tre ditte e la voce Ponteggi sono inventate.
 
-La fixture SQL riproduce le funzioni di affidamento, modifica, contratto e variante lette dallo schema corrente, con dati e autorizzazioni locali. Il test non sostituisce la verifica dei wrapper commerciali e dell'intero schema in staging prima di pubblicare. La bozza `schema.sql` modifica i corpi interni conservando firme, autorizzazioni e security mode; non sostituisce i wrapper pubblici. Non va eseguita direttamente in produzione: alla pubblicazione occorre seguire `CLAUDE.md` per applicazione e allineamento della migrazione.
+La fixture SQL riproduce le funzioni di affidamento, modifica, contratto e variante lette dallo schema corrente, con dati e autorizzazioni locali. Il test non sostituisce la verifica dei wrapper commerciali e dell'intero schema in staging prima di pubblicare. La bozza `schema.sql` modifica i corpi interni conservando firme, autorizzazioni e security mode; non sostituisce i wrapper pubblici. La versione idempotente è stata applicata con MCP e allineata al file `supabase/migrations/20290901560000_subappalto_attivita_distinte.sql`, seguendo `CLAUDE.md`.
 
 ```sh
 node dev/multi-subappaltatori/database.test.mjs

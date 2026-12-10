@@ -28,3 +28,9 @@ Nel percorso Cantiere → Lavorazioni → Ditte e contratti il selettore della f
 La ricerca del listino per `ponteggio` e `ponte` non restituisce voci: la fase di prova resta senza voci del computo. La scheda Subappalto della fase mostra il lavoro a corpo e i comandi Chiedi preventivo / Prepara contratto. Questa verifica riproduce il limite del selettore della fase, ma NON costituisce collaudo degli affidamenti multipli per voce né dei nuovi salvataggi SQL, ancora solo locali.
 
 Il codice `DitteContrattiCommessa.tsx` dispone già del percorso `Chi fa cosa` verso `AffidaVociDialog`, visibile solo in presenza di voci. Prima del rilascio va verificato anche questo ingresso con una voce di computo e resa chiara la distinzione tra ditta dell'intera fase e attività della singola voce. Il collaudo completo della nuova funzione nell'azienda online resta da eseguire dopo disponibilità del relativo schema e frontend.
+
+## Aggiornamento del percorso e preparazione del collaudo online
+
+Aggiunto «Più ditte e attività» su ogni fase in Ditte e contratti; il dialogo si apre sulle sole voci della fase. Il comando generale «Ripartisci tra più ditte» riapre tutte le voci. Il selettore singolo è esplicitamente «Ditta per l’intera fase».
+
+64 test UI/logica e 21 verifiche PostgreSQL (compresa la riapplicazione idempotente) superati. TypeScript circoscritto, incluso DitteContrattiCommessa, superato. Migrazione applicata con MCP e registrata come `20290901560000_subappalto_attivita_distinte`; wrapper e permessi conservati. Le indicazioni “solo locale” nelle sezioni precedenti descrivono le verifiche iniziali.
