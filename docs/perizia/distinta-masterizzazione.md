@@ -74,7 +74,25 @@ EDILIZIA IN CLOUD — versione 2026.1.0
 Codice sorgente — deposito Registro pubblico speciale programmi per elaboratore
 Andriciuc Florin Ovidiu
 <firma>
+Copia 1 di 2
 ```
+
+Le due copie sono identiche nel contenuto — escono dalla stessa immagine, bit
+per bit — ma non hanno lo stesso destino: una si spedisce e non torna, l'altra
+resta all'autore. Quindi sulla seconda, dopo la firma:
+
+```
+Copia 2 di 2 — copia dell'autore
+10/12/2026   commit 0d3b7051b   SHA-256 db991ff6…
+```
+
+Data, commit e inizio dell'impronta servono a riconoscere il disco giusto fra
+due anni senza infilarlo nel lettore, e a legarlo alla PEC, dove quell'impronta
+è scritta per intero. Alla SIAE quei dati non servono e sul suo disco non vanno:
+meno roba c'è sul supporto che legge un esaminatore, meno cose può contestare.
+
+Pennarello a punta fine ad alcol, solo sul lato stampato. Una penna a sfera
+incide lo strato e un disco inciso non si legge più.
 
 La firma del richiedente sul supporto è richiesta: un disco senza titolo e senza
 firma fa partire una richiesta di integrazione, e l'integrazione corre contro i

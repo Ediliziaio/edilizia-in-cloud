@@ -298,6 +298,41 @@ file versionati. Build e prove su quel commit: `prove-sul-commit-depositato.md`.
 dichiarazioni.** Se un documento ne riporta altri, è quel documento a essere
 vecchio.
 
+## 8-ter. Fatto il 10/12/2026 alle 17:01: la data certa c'è
+
+PEC spedita e consegnata. Dati di certificazione del gestore (Postel S.p.A.),
+dal file `daticert.xml` dentro la ricevuta:
+
+| | |
+|---|---|
+| Oggetto | Deposito con data certa — Edilizia in Cloud 2026.1.0 |
+| Mittente e destinatario | la casella PEC del titolare (invio a sé stesso) |
+| Accettazione | **10/12/2026 17:01:01** (zona +0100) |
+| Avvenuta consegna | **10/12/2026 17:01:02** (zona +0100) |
+| Identificativo | `F4F33FC1.0005F925.60AFC308.01F2ABB8.posta-certificata@postecertifica.it` |
+| Tipo di ricevuta | **completa** (contiene il messaggio originale e l'allegato) |
+| Errori | nessuno |
+
+Verificato sul contenuto delle ricevute, non sulla parola del gestore:
+
+- nel corpo del messaggio ci sono **entrambe** le impronte (`db991ff6…`
+  dell'archivio, `2d99e47c…` del manifesto) e il commit per intero;
+- l'allegato `MANIFEST-SHA256.txt` arrivato dentro la ricevuta ha impronta
+  `2d99e47c…`, **identica a quella dichiarata nel corpo**: l'allegato è quel
+  file, non una versione ritoccata;
+- l'allegato contiene **27.976 righe**, una per file versionato.
+
+La ricevuta è di tipo *completa*: porta dentro di sé il messaggio e l'allegato.
+Vale da sola, senza bisogno della casella da cui è partita.
+
+**Dove stanno.** `Deposito EIC 2026.1.0/ricevute-pec/` sul Desktop del
+titolare, accanto ai tre file del pacchetto, insieme ai due DVD. Non vanno
+lasciate solo nella casella PEC: il giorno che quella casella si chiude, il suo
+contenuto se ne va.
+
+Da qui in avanti l'opera ha una data opponibile ai terzi, indipendente dai tempi
+della SIAE.
+
 ## 9. La lista, in ordine
 
 1. Lancia `bash scripts/deposito/prepara-deposito.sh` → tre file e gli hash.
