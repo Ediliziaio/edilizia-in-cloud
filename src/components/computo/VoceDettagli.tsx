@@ -54,6 +54,7 @@ const GRIGLIA_MISURA = "md:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4.5rem_4.5rem_4.
 function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
   const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- risincronizza il testo quando il valore arriva da fuori (non dal render)
     if (num(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- risincronizza solo quando il valore arriva da fuori
   }, [valore]);

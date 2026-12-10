@@ -61,6 +61,7 @@ export default function AbbinaPrezziEle({ companyId, voci, onChange, azioni }: {
   useEffect(() => {
     request.current?.abort();
     generation.current++;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- azzera la ricerca precedente quando cambia fonte/azienda, non deriva dal render
     setResults([]); setSelected({}); setError(""); setBusy(false);
   }, [companyId, mode, region, source]);
 
