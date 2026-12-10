@@ -475,7 +475,7 @@ export async function leggiDocumentoOperativo(
               parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
             ] },
           ],
-          params: { temperature: 0.05, max_tokens: 2000 },
+          params: { temperature: 0.05, max_tokens: 6000 },
         }).catch((): null => null);
         const trascrizione = (trascritto?.content ?? "").trim();
         if (trascrizione) {
