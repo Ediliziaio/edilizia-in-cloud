@@ -35,3 +35,15 @@ La verifica completa del commit 711025d16 ha rilevato che il contratto di sicure
 Le fixture reali `imported-invoice-deadline-projection.sql` e `master-scadenze-saldi-operativi-contracts.sql` ora passano nel laboratorio completo, con soli dati inventati e rollback. Verificati anche rifiuto di helper alterato, rifiuto di policy ampliata e doppia applicazione. Le due chiamate P0001 escluse dai precedenti benchmark non vanno considerate funzionalità già verificate: questo intervento completa quel controllo.
 
 SQL SHA-256 `0f0465d0d2b4c6f1c937b3d292cb444cc2d8b30ba0b838180204fd0f7225fc43`; corpo del contratto in produzione MD5 `336b25fc0751386e47126d7a046166b5`. Il rollback delle policy fatture richiede anche il ripristino coordinato di questo contratto.
+
+## Contattabilità Contatti
+
+La pagina avviava cinque conteggi esatti in parallelo sulle stesse righe. La migrazione 20290901430000 introduce `marketing_contatti_contattabilita`, una sola scansione SECURITY INVOKER con le RLS esistenti, azienda richiesta, filtro assegnatario facoltativo e esclusione degli eliminati. Il frontend usa la stessa chiave di cache e invalidazione, con una sola chiamata.
+
+15 confronti SQL su dati inventati verificano gli stessi numeri, inclusi NULL, stringhe vuote/spazi, esclusioni, revoche sulla stessa connessione preparata, account bloccati, altre aziende e solo assegnati. Accesso anonimo negato. Doppia applicazione e doppio rollback collaudati. Nel caso amministratore il lavoro SQL dei cinque aggregati passa da circa 205 a 49 ms su 1.000 contatti; non è una misura del tempo browser in parallelo.
+
+49 test UI/cache passano, compreso il cambio di perimetro dei contatori dopo una modifica dei permessi. Lint dei file interessati: stessi due errori e 19 avvisi già presenti in MarketingContacts, zero nuovi; nessun errore nel test aggiornato. SQL SHA-256 `c402f9651700d3ae25945cc55267db34b6b930b7eae58935c74353d5aadf06a7`.
+
+## Blocco del rilascio frontend
+
+La CI segnalava un errore `preserve-manual-memoization` in ContabilitaGenerale, già presente prima degli interventi. La nota sullo storico ora viene calcolata direttamente, senza una memoizzazione non preservabile dal compilatore React. Lint del componente passa; 27 test esistenti di Contabilità passano. Il controllo TypeScript completo e la nuova CI sono seguiti separatamente prima di dichiarare concluso il rilascio.

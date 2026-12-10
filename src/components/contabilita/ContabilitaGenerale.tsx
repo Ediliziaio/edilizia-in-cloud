@@ -568,7 +568,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const g = costruisciGiornale(elenco, conti, 0, filtroGiornale);
   const nGiornale = useMemo(() => numeriGiornale(scritture.data ?? []), [scritture.data]);
   const etichetta = (x: Pick<Scrittura, "id" | "numero" | "esercizio">) => `${nGiornale.get(x.id) ?? x.numero}/${x.esercizio}`;
-  const notaStorico = useMemo(() => notaStoricoScrittura(dettaglio, elenco, stornate, nGiornale, tTesto), [dettaglio, elenco, stornate, nGiornale, tTesto]);
+  const notaStorico = notaStoricoScrittura(dettaglio, elenco, stornate, nGiornale, tTesto);
   // Il filtro dell'origine vale per l'elenco delle scritture; ricerca e mese valgono anche nel libro giornale.
   // In ordine di data (la più recente in alto), poi di numero: per numero le date saltavano avanti e indietro
   // perché le fatture importate si registrano dopo, non nell'ordine in cui sono arrivate.
