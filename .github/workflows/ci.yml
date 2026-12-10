@@ -1282,6 +1282,8 @@ jobs:
           src/test/logic/duplicaLavorazioniStoriche.test.ts
           src/test/ui/phaseNotesMaterials.test.tsx
           src/test/ui/orderWorkPlanning.test.tsx
+          src/test/ui/distintaLavorazioni.test.tsx
+          src/test/ui/sottofasiFase.test.tsx
           src/test/ui/economiaFasi.test.tsx
           src/test/ui/squadreReadOnlyQuery.test.tsx
           src/test/ui/orderSerialsDisclosure.test.tsx
