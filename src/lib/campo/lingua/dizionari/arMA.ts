@@ -72471,5 +72471,22 @@ const dizionario: Dizionario = {
   "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "فالبناء غالبا 10% (ترميم البناية) ولا 4% (الدار لوولانية).",
   "Oneri sicurezza": "مصاريف السلامة",
   "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "تكلفة الورش الآمنة، كتبان بزربة.",
+
+  // Terminologia del valore delle commesse: acquisito.
+  "Acquisito": "قيمة العقود",
+  "Costi sul totale acquisito": "التكاليف من قيمة العقود",
+  "Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.": "الدائرة هي الجزء من قيمة العقود اللي كيمشي فالتكاليف المباشرة فآخر الخدمة، على {n} خدمات؛ الباقي هو هامش الأوراش اللي كاين فقيمة العقود. فالخدمات اللي سالات الهامش {margine} · {percentuale}.",
+  "Incassato sul totale acquisito": "المحصّل من قيمة العقود",
+  "Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.": "هامش الأوراش فآخر الخدمة (الهامش الأول): المداخيل ناقص التكاليف المباشرة، قبل التكاليف الثابتة؛ ماشي EBITDA. من كل 100 € متعاقد عليها (بدون ضريبة) كيبقاو {m}. للأوراش المفتوحة كتحسب التكلفة المتوقعة فالمراحل (ولا المسجلة إلا كانت كثر)؛ واللي سالات بالتكاليف الحقيقية. محسوب على {n} خدمات.",
+  "Quanto manca da incassare, con la quota sul totale acquisito.": "شحال باقي ما تقبضش، مع النسبة من المتعاقد عليه.",
+  "Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.": "الفلوس اللي توصلنا بها من الزبناء، بما فيها الضريبة. الدائرة هي الجزء المحصّل من قيمة العقود. بدون ضريبة: المحصّل {incassato}، الباقي {residuo}.",
+  "Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.": "من كل 100 € متعاقد عليها (بالضريبة) تحصّلتي {n}.",
+  "Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.": "من كل 100 € متعاقد عليها (بدون ضريبة) {n} كيمشيو فالتكاليف المباشرة فآخر الخدمة: السلعة، الشركات، الخدامة. للأوراش المفتوحة كتحسب التكلفة المتوقعة. محسوب على {commesse} خدمات.",
+  "Totale acquisito": "إجمالي قيمة العقود",
+  "Totale acquisito diviso per il numero di commesse.": "المتعاقد عليه مقسوم على العدد ديال الكوميسات.",
+  "Totale acquisito sulle commesse del periodo, IVA inclusa.": "مجموع المتعاقد عليه فالكوميسات ديال هاد المدة، مع IVA.",
+  "Totale acquisito {periodo}": "إجمالي قيمة العقود {periodo}",
+  "Variazione acquisito": "التغير في قيمة العقود",
+  "il {n}% del totale acquisito": "{n}% من قيمة العقود",
 };
 export default dizionario;

@@ -72783,5 +72783,22 @@ const dizionario: Dizionario = {
   "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "În construcții, deseori 10% (renovare clădire) sau 4% (prima locuință).",
   "Oneri sicurezza": "Costuri de securitate",
   "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "costul șantierului sigur, recunoscut dintr-o privire.",
+
+  // Terminologia del valore delle commesse: acquisito.
+  "Acquisito": "Valoare contractată",
+  "Costi sul totale acquisito": "Costuri din contracte",
+  "Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.": "Cercul e partea din contracte care merge în costuri directe la finalizare, pe {n} lucrări; restul e marja șantiere, de pe Valoare contractată. Pe lucrările finalizate marja e {margine} · {percentuale}.",
+  "Incassato sul totale acquisito": "Încasat din contractat",
+  "Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.": "Marjă șantiere la finalizare (prima marjă): venituri minus costuri directe, înainte de costurile fixe; nu e EBITDA. Din 100 € contractați (fără TVA) rămân {m}. Pentru șantierele deschise contează costul prevăzut în faze (sau cel înregistrat, dacă e mai mare); pentru cele finalizate, costurile reale. Calculat pe {n} lucrări.",
+  "Quanto manca da incassare, con la quota sul totale acquisito.": "Cât mai rămâne de încasat, cu ponderea din contractat.",
+  "Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.": "Bani primiți de la clienți, cu TVA. Cercul e partea încasată din contractat. Fără TVA: încasat {incassato}, de încasat {residuo}.",
+  "Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.": "Din 100 € contractați (cu TVA) ai încasat deja {n}.",
+  "Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.": "Din 100 € contractați (fără TVA) {n} merg în costuri directe la finalizare: materiale, firme, personal. Pentru șantierele deschise contează costul prevăzut. Calculat pe {commesse} lucrări.",
+  "Totale acquisito": "Valoare totală contractată",
+  "Totale acquisito diviso per il numero di commesse.": "Valoare contractată împărțit la numărul de lucrări.",
+  "Totale acquisito sulle commesse del periodo, IVA inclusa.": "Total contractat pe lucrările din perioadă, cu TVA inclus.",
+  "Totale acquisito {periodo}": "Valoare totală contractată {periodo}",
+  "Variazione acquisito": "Variația valorii contractate",
+  "il {n}% del totale acquisito": "{n}% din contracte",
 };
 export default dizionario;

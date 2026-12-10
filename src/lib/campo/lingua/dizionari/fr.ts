@@ -72471,5 +72471,22 @@ const dizionario: Dizionario = {
   "In edilizia spesso 10% (ristrutturazione edilizia) o 4% (prima casa).": "Dans le bâtiment, souvent 10 % (rénovation) ou 4 % (première résidence).",
   "Oneri sicurezza": "Charges de sécurité",
   "costo del cantiere sicuro, da riconoscere a colpo d'occhio.": "coût du chantier sécurisé, reconnaissable d'un coup d'œil.",
+
+  // Terminologia del valore delle commesse: acquisito.
+  "Acquisito": "Montant acquis",
+  "Costi sul totale acquisito": "Coûts sur le montant acquis",
+  "Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.": "Le cercle est la part du montant acquis qui part en coûts directs en fin de travaux, sur {n} chantiers ; le reste est la marge chantiers, affichée sur Montant acquis. Sur les chantiers terminés la marge est {margine} · {percentuale}.",
+  "Incassato sul totale acquisito": "Encaissé sur le montant acquis",
+  "Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.": "Marge chantiers en fin de travaux (première marge) : recettes moins coûts directs, avant les coûts fixes ; ce n'est pas l'EBITDA. Sur 100 € acquis (HT) il en reste {m}. Pour les chantiers ouverts compte le coût prévu dans les phases (ou l'enregistré, s'il est plus élevé) ; pour les terminés, les coûts réels. Calculé sur {n} chantiers.",
+  "Quanto manca da incassare, con la quota sul totale acquisito.": "Combien reste à encaisser, avec la part sur le montant acquis.",
+  "Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.": "Argent reçu des clients, TVA comprise. Le cercle est la part encaissée du montant acquis. HT : encaissé {incassato}, à encaisser {residuo}.",
+  "Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.": "Sur 100 € acquis (TVA comprise) vous en avez déjà encaissé {n}.",
+  "Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.": "Sur 100 € acquis (HT) {n} partent en coûts directs en fin de travaux : matériaux, entreprises, personnel. Pour les chantiers ouverts compte le coût prévu. Calculé sur {commesse} chantiers.",
+  "Totale acquisito": "Total des contrats acquis",
+  "Totale acquisito diviso per il numero di commesse.": "Montant acquis divisé par le nombre d’affaires.",
+  "Totale acquisito sulle commesse del periodo, IVA inclusa.": "Total acquis sur les affaires de la période, IVA incluse.",
+  "Totale acquisito {periodo}": "Total des contrats acquis {periodo}",
+  "Variazione acquisito": "Variation du montant acquis",
+  "il {n}% del totale acquisito": "{n} % du montant acquis",
 };
 export default dizionario;
