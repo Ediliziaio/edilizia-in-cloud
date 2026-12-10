@@ -196,9 +196,13 @@ export async function analyzeImage(
 
 const PROMPT_FOTO = conRegoleDocumento(
   "Guarda l'immagine. Nella PRIMA riga scrivi solo DDT per una bolla di trasporto, SCONTRINO per una ricevuta o uno scontrino fiscale, " +
-  "RAPPORTINO per un modulo cartaceo di rapportino giornaliero di cantiere — riconoscibile da intestazioni come " +
-  "«Rapportino giornaliero di cantiere», «Descrizione lavori», «Macchine operatrici / Autocarri», «Dipendenti / Ore lavorate» — " +
-  "ANCHE se il modulo ha una colonna «DDT N.» per i materiali ricevuti (quella colonna da sola non lo rende un DDT), " +
+  "RAPPORTINO per un modulo cartaceo di rapportino giornaliero di cantiere — riconoscibile dal titolo in alto " +
+  "«Rapportino giornaliero di cantiere» (o simile) e da intestazioni come «Descrizione lavori», «Macchine operatrici / " +
+  "Autocarri», «Dipendenti / Ore lavorate». Se vedi quel titolo è SEMPRE RAPPORTINO, anche se: ha una colonna " +
+  "«DDT N.» per segnare i materiali ricevuti in cantiere quel giorno, oppure quella riga ha un fornitore scritto " +
+  "(es. «PISTILLI»): sono solo materiali ricevuti annotati sul rapportino, non fanno di tutta la pagina un DDT. " +
+  "Un vero DDT è un documento a sé, intestato a un'azienda fornitrice, SENZA il titolo «Rapportino» né le tabelle " +
+  "orari/dipendenti/mezzi. " +
   "DOCUMENTO per altri documenti scritti, FOTO per una scena riconoscibile, INCERTO se il contenuto non è leggibile. " +
   "Dalla seconda riga descrivi brevemente in italiano quello che vedi.",
 );
