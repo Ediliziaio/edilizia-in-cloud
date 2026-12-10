@@ -2,7 +2,7 @@
 
 Le query che includono fatture importate espandevano dentro i propri piani il controllo della commessa visibile al cliente. Con viste e policy annidate il costo di pianificazione e la memoria trattenuta dalla connessione diventavano elevati anche senza molti risultati.
 
-La migrazione 20290901400000 sposta la stessa sottoquery EXISTS in una funzione privata STABLE SECURITY INVOKER, con search_path vuoto. Un ordine nullo produce false; il ramo aziendale della policy precede quelli per cliente/commessa. Ruoli, RLS sottostanti e condizioni di accesso rimangono invariati. Nessuna nuova RPC pubblica, modifica dei dati o configurazione del pool. Le policy native rimangono invariate.
+La migrazione 20290901400000 sposta la stessa sottoquery EXISTS in una funzione privata STABLE SECURITY INVOKER, con search_path vuoto. Un ordine nullo produce false; il ramo aziendale della policy precede quelli per cliente/commessa. Ruoli, RLS sottostanti e condizioni di accesso rimangono invariati. Nessuna nuova RPC pubblica, modifica dei dati o configurazione del pool.
 
 ## Verifiche
 
@@ -19,3 +19,11 @@ Il calo della RAM immediatamente dopo il DDL non prova la soluzione: il rinnovo 
 ## Allineamento del registro
 
 Il file 20290901360000 è recuperato dal testo esatto della migrazione già applicata e registrata, mancante su main. Non è stato rieseguito. Il registro 20290901400000 è stato allineato subito dopo apply_migration secondo CLAUDE.md.
+
+## Fatture emesse: secondo intervento
+
+La migrazione 20290901410000 sposta i due EXISTS sulle commesse delle fatture emesse in una singola funzione privata STABLE SECURITY INVOKER. Controlla prima il collegamento diretto e poi quello tramite fattura_ordine. Tutti gli altri rami della policy restano identici. Applicata il 10 dicembre alle 17:01, registro allineato e API verificata (200, 142 ms).
+
+La combinazione dei due interventi supera gli stessi 60 confronti esatti (18 letture scalate, 11 revoche/cambi ruolo, 31 ricerche). Nel carico misto locale la memoria anonima finale passa da 458,668 a 136,152 MiB, circa il 70% in meno; pagina staff con 2.000 commesse da 3.640 a 412 ms. Sono risultati del laboratorio, non una garanzia sulla RAM globale in produzione. Applicazione e ripristino finali verificati due volte, con la prima correzione già installata.
+
+Policy nativa originale MD5 `325ebf070db4beb4152c7644a6e397af`, nuova `1ea1d553530e43506fea7cbb2672d178`; helper MD5 `79770ef1be85e9a14162596aaec5ba6e`. SQL SHA-256 `dd472d0159134a5f64e2e44e8a6283ff032ccb7490bda782bf99a03446e0dad6`. Rollback separato preparato, nessun cambio al pool o alle risorse.
