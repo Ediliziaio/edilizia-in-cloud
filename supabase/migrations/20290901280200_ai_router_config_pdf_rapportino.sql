@@ -3,8 +3,8 @@ insert into public.ai_router_config
 values
   ('pdf_tipo_rapportino', 'Classifica rapportino su PDF scansionato', 'google/gemini-2.5-flash',
    '["anthropic/claude-haiku-4.5", "openai/gpt-4o-mini"]'::jsonb,
-   '{"max_tokens": 50, "temperature": 0.1}'::jsonb, 'extraction', 0.4000, 't2_vision', true),
+   '{"max_tokens": 300, "temperature": 0.1}'::jsonb, 'extraction', 0.4000, 't2_vision', true),
   ('rapportino_ocr_pdf', 'Trascrizione rapportino da PDF scansionato', 'google/gemini-2.5-flash',
    '["anthropic/claude-haiku-4.5", "openai/gpt-4o-mini"]'::jsonb,
-   '{"max_tokens": 1200, "temperature": 0.05}'::jsonb, 'extraction', 0.4000, 't2_vision', true)
+   '{"max_tokens": 2000, "temperature": 0.05}'::jsonb, 'extraction', 0.4000, 't2_vision', true)
 on conflict (task_key) do nothing;

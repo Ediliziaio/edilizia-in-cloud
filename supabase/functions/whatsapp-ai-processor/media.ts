@@ -459,7 +459,10 @@ export async function leggiDocumentoOperativo(
           { type: "text", text: PROMPT_FOTO },
           parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
         ] }],
-        params: { temperature: 0.1, max_tokens: 50 },
+        // 300 non 50 (10/12/2026): su Claude Haiku 5.5, scelto per l'azienda demo,
+        // i token di ragionamento contano nel tetto — con 50 il modello finiva il
+        // tetto "pensando" e tornava contenuto vuoto (finish_reason=length).
+        params: { temperature: 0.1, max_tokens: 300 },
       }).catch((): null => null);
       if (/^RAPPORTINO\b/i.test((classificazione?.content ?? "").trim())) {
         const trascritto = await aiRouterComplete({
@@ -472,7 +475,7 @@ export async function leggiDocumentoOperativo(
               parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
             ] },
           ],
-          params: { temperature: 0.05, max_tokens: 1200 },
+          params: { temperature: 0.05, max_tokens: 2000 },
         }).catch((): null => null);
         const trascrizione = (trascritto?.content ?? "").trim();
         if (trascrizione) {
