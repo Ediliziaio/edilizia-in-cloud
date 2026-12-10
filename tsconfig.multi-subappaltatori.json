@@ -16,6 +16,7 @@
     "src/lib/subappaltatori/richiesteDaLavorazioni.ts",
     "src/test/logic/multiSubappaltatori.test.ts",
     "src/test/ui/affidaVociDialog.test.tsx",
+    "src/test/ui/ditteAttivitaPercorso.test.tsx",
     "src/test/ui/multiSubappaltatoriContratto.test.tsx",
     "src/vite-env.d.ts",
     "src/types/pdfmake.d.ts",

@@ -8,7 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az" }, user: { id: "utente" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewCosts: true, canViewSubappaltatoriAmministrazione: true, solaLettura: false }) }));
 vi.mock("@/hooks/useAssegnaAlleFasi", () => ({ useAssegnaAlleFasi: () => ({ mutateAsync: vi.fn() }) }));
-vi.mock("@/hooks/useRegistroSubappaltoLocale", () => ({ useRegistroSubappaltoLocale: () => ({ registro: { richieste: [] }, aggiorna: vi.fn(), disponibile: true }) }));
+vi.mock("@/hooks/useRegistroSubappaltoLocale", () => ({ useRegistroSubappaltoLocale: () => ({ registro: { richieste: [] as never[] }, aggiorna: vi.fn(), disponibile: true }) }));
 vi.mock("@/hooks/useVociPrevisteFasi", () => ({
   chiaveVociPreviste: () => ["voci"],
   useVociPrevisteFasi: () => ({ data: [
@@ -21,11 +21,11 @@ vi.mock("@tanstack/react-query", () => ({
   useMutation: () => ({ mutate: vi.fn() }),
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === "ditte-contratti-commessa" ? {
     fasi: [{ id: "f1", name: "Ponteggi", position: 1 }, { id: "f2", name: "Tetto", position: 2 }, { id: "f3", name: "Senza voci", position: 3 }],
-    assegnazioni: [], ditte: [], storico: [], varianti: [], contratti: [], schede: [], sottofasi: [], senzaSquadra: [],
-  } : [] }),
+    assegnazioni: [] as never[], ditte: [] as never[], storico: [] as never[], varianti: [] as never[], contratti: [] as never[], schede: [] as never[], sottofasi: [] as never[], senzaSquadra: [] as never[],
+  } : [] as never[] }),
 }));
 vi.mock("@/components/orders/AffidaVociDialog", () => ({
-  useAffidamentiCommessa: () => ({ data: [] }),
+  useAffidamentiCommessa: () => ({ data: [] as never[] }),
   AffidaVociDialog: ({ voci, onChiudi }: { voci: { descrizione: string }[]; onChiudi: () => void }) => (
     <div role="dialog" aria-label="Affidamenti attività">
       {voci.map((v) => <p key={v.descrizione}>{v.descrizione}</p>)}
