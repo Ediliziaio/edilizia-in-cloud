@@ -28,7 +28,7 @@ function scenario(name: string, succeeds = false) {
       } }; return query;
   } };
   const context = vm.createContext({
-    console, appointments: initial, companyId: "company-a", permissions: { onlyAssigned: false }, user: { id: "u1" }, showOperativi: false, dateRange: { start: "2026-11-01", end: "2026-11-30" },
+    console, appointments: initial, companyId: "company-a", permissions: { onlyAssigned: false }, user: { id: "u1" }, showOperativi: false, sharedCalendarIds: [], dateRange: { start: "2026-11-01", end: "2026-11-30" },
     queryClient: { getQueryData: () => cache, setQueryData: (_key: unknown, update: unknown): void => { cache = typeof update === "function" ? update(cache) : update as Row[]; }, invalidateQueries: (): void => {} },
     supabase: db, toast, rollbackAppointmentTiming, addMinutesToTimeStr, timeToMin, refetchAppointments: refetch, onRefresh: refresh,
     syncExternalCalendarsForAppointment: sync, syncExternalCalendarsForStatus: sync, useCallback: (fn: unknown) => fn,
