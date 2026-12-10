@@ -483,6 +483,7 @@ export async function leggiDocumentoOperativo(
     fattura: "fattura del fornitore",
     computo: "computo metrico",
     scontrino: "scontrino/ricevuta",
+    rapportino: "rapportino di cantiere",
     altro: "documento",
   };
   const tipo = tipoDocumento(testo, opts.didascalia);
