@@ -174,6 +174,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
   const [vociAperte, setVociAperte] = useState<string | null>(null);
   const [abbinaAperto, setAbbinaAperto] = useState(false);
   const [affidaAperto, setAffidaAperto] = useState(false);
+  const [faseAffidamento, setFaseAffidamento] = useState<string | null>(null);
   /** Aperto, ed eventualmente già pieno delle voci di un'offerta ricevuta («Usa offerta»). */
   const [affidaContratto, setAffidaContratto] = useState<null | { partenza?: ComputoDaLavorazioni }>(null);
   // Le richieste d'offerta della commessa stanno in UN registro solo (29/11/2026): quelle salvate
@@ -295,7 +296,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
               ].filter(Boolean).join(" · ")}
           </span>
           {onVaiAlSubappalto && <Button size="sm" variant="ghost" onClick={onVaiAlSubappalto}>{tr("Vedi richieste")}</Button>}
-          {listaVoci.length > 0 && <Button size="sm" variant="outline" onClick={() => setAffidaAperto(true)} title={tr("Quote divise fra più ditte, prezzi delle quote già affidate")}>{tr("Chi fa cosa")}</Button>}
+          {listaVoci.length > 0 && <Button size="sm" variant="outline" onClick={() => { setFaseAffidamento(null); setAffidaAperto(true); }} title={tr("Attività e prezzi distinti sulla stessa voce del computo")}>{tr("Ripartisci tra più ditte")}</Button>}
           {canViewSubappaltatoriAmministrazione && !solaLettura && <Button size="sm" onClick={() => setAffidaContratto({})}>{tr("Prezzi e contratto")}</Button>}
         </div>
       )}
@@ -322,7 +323,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
       )}
       {affidaAperto && (
         <AffidaVociDialog orderId={orderId} companyId={companyId} fasi={d.fasi}
-          voci={listaVoci.map((v) => ({ id: v.id, phase_id: v.phase_id, descrizione: v.descrizione, unita: v.unita, quantita: v.quantita, importo: v.importo, costo_materiali: v.costo_materiali }))}
+          voci={listaVoci.filter((v) => !faseAffidamento || v.phase_id === faseAffidamento).map((v) => ({ id: v.id, phase_id: v.phase_id, descrizione: v.descrizione, unita: v.unita, quantita: v.quantita, importo: v.importo, costo_materiali: v.costo_materiali }))}
           onChiudi={() => setAffidaAperto(false)} onCambio={invalida} />
       )}
       {tariffe.isError && (
@@ -347,6 +348,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
           onChiudi={() => setAbbinaAperto(false)} onFatto={() => { setAbbinaAperto(false); invalida(); }} />
       )}
       <section aria-label={tr("Fasi, voci e ditte")} className="space-y-2">
+        <p className="text-sm text-muted-foreground">{tr("Per più subappaltatori sulla stessa voce usa «Più ditte e attività»: ognuno avrà la propria attività, quantità e prezzo. La scelta della ditta per l’intera fase resta singola.")}</p>
         <ul className="divide-y rounded-lg border">
           {righe.map((r) => (
             <li key={r.f.id} className="space-y-2 p-3">
@@ -358,6 +360,12 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
                   </button>
                 </div>
                 <div className="flex min-w-[16rem] flex-wrap items-center justify-end gap-2">
+                  <Button size="sm" variant="outline" disabled={!r.nVoci}
+                    aria-label={tr("Più ditte per {fase}", { fase: r.f.name })}
+                    title={tr(r.nVoci ? "Assegna attività e prezzi distinti sulle voci della fase" : "Aggiungi prima una voce dal computo o dal listino")}
+                    onClick={() => { setFaseAffidamento(r.f.id); setAffidaAperto(true); }}>
+                    {tr("Più ditte e attività")}
+                  </Button>
                   {r.assegnate.length ? (
                     <div className="text-right text-xs">
                       {r.assegnate.map((a) => {
@@ -385,7 +393,7 @@ function Contenuto({ orderId, companyId, onVaiAlSubappalto }: { orderId: string;
                   ) : (
                     <>
                       <OfficeSelect
-                        label={tr("Ditta per {fase}", { fase: r.f.name })}
+                        label={tr("Ditta per l’intera fase {fase}", { fase: r.f.name })}
                         className="h-9 max-w-[14rem]"
                         value={r.dittaId}
                         onValueChange={(v) => setScelte((s) => ({ ...s, [r.f.id]: v }))}

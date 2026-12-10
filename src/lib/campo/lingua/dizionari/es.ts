@@ -72496,5 +72496,22 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Total contratado {periodo}",
   "Variazione acquisito": "Variación del importe contratado",
   "il {n}% del totale acquisito": "el {n}% del importe contratado",
+  // Attività distinte e più subappaltatori sulla stessa voce.
+  "Inserisci il prezzo della singola attività. L’importo acquisito resta quello della voce originale; il margine si verifica sulla lavorazione complessiva.": "Introduce el precio de esta actividad. El importe contratado sigue siendo el de la partida original; el margen se comprueba sobre el trabajo completo.",
+  "Affidamento rimosso. Le altre ditte restano assegnate.": "Asignación eliminada. Las demás empresas siguen asignadas.",
+  "Scegli l’attività, le voci e la ditta. Puoi affidare la stessa voce a più ditte per attività diverse, oppure ripartire la quantità della stessa attività.": "Elige la actividad, las partidas y la empresa. Puedes asignar la misma partida a varias empresas para actividades diferentes, o repartir la cantidad de una misma actividad.",
+  "L’importo acquisito resta unico. I costi delle attività si sommano; il ricavo e i materiali non vengono ripartiti automaticamente tra le ditte.": "El importe contratado se cuenta una sola vez. Los costes de las actividades se suman; los ingresos y materiales no se reparten automáticamente entre las empresas.",
+  "acquisito {importo}": "importe contratado {importo}",
+  "Attività da affidare": "Actividad que se asignará",
+  "Es. montaggio, noleggio, smontaggio": "Ej. montaje, alquiler, desmontaje",
+  "Lascia vuoto per ripartire la lavorazione per quantità. Per attività diverse sulla stessa voce, indica cosa farà la ditta: ogni attività ha le proprie quantità e i propri prezzi.": "Deja vacío para repartir el trabajo por cantidades. Para distintas actividades sobre la misma partida, indica qué hará la empresa: cada actividad tiene sus propias cantidades y precios.",
+  "Attività e prezzi distinti sulla stessa voce del computo": "Actividades y precios separados en la misma partida de mediciones",
+  "Ripartisci tra più ditte": "Repartir entre varias empresas",
+  "Per più subappaltatori sulla stessa voce usa «Più ditte e attività»: ognuno avrà la propria attività, quantità e prezzo. La scelta della ditta per l’intera fase resta singola.": "Para varios subcontratistas en una partida, utiliza «Varias empresas y actividades»: cada uno tendrá su actividad, cantidad y precio. La elección de empresa para toda la fase sigue siendo única.",
+  "Più ditte per {fase}": "Varias empresas para {fase}",
+  "Più ditte e attività": "Varias empresas y actividades",
+  "Ditta per l’intera fase {fase}": "Empresa para toda la fase {fase}",
+  "Assegna attività e prezzi distinti sulle voci della fase": "Asignar actividades y precios separados a las partidas de la fase",
+  "Aggiungi prima una voce dal computo o dal listino": "Añade primero una partida de las mediciones o de la tarifa",
 };
 export default dizionario;
