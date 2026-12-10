@@ -72808,5 +72808,22 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Valoare totală contractată {periodo}",
   "Variazione acquisito": "Variația valorii contractate",
   "il {n}% del totale acquisito": "{n}% din contracte",
+  // Attività distinte e più subappaltatori sulla stessa voce.
+  "Inserisci il prezzo della singola attività. L’importo acquisito resta quello della voce originale; il margine si verifica sulla lavorazione complessiva.": "Introdu prețul activității individuale. Valoarea contractată rămâne cea a poziției inițiale; marja se verifică pentru lucrarea în ansamblu.",
+  "Affidamento rimosso. Le altre ditte restano assegnate.": "Alocare eliminată. Celelalte firme rămân alocate.",
+  "Scegli l’attività, le voci e la ditta. Puoi affidare la stessa voce a più ditte per attività diverse, oppure ripartire la quantità della stessa attività.": "Alege activitatea, pozițiile și firma. Poți atribui aceeași poziție mai multor firme pentru activități diferite sau poți împărți cantitatea aceleiași activități.",
+  "L’importo acquisito resta unico. I costi delle attività si sommano; il ricavo e i materiali non vengono ripartiti automaticamente tra le ditte.": "Valoarea contractată se numără o singură dată. Costurile activităților se adună; veniturile și materialele nu se împart automat între firme.",
+  "acquisito {importo}": "valoare contractată {importo}",
+  "Attività da affidare": "Activitate de atribuit",
+  "Es. montaggio, noleggio, smontaggio": "Ex. montare, închiriere, demontare",
+  "Lascia vuoto per ripartire la lavorazione per quantità. Per attività diverse sulla stessa voce, indica cosa farà la ditta: ogni attività ha le proprie quantità e i propri prezzi.": "Lasă necompletat pentru a împărți lucrarea pe cantități. Pentru activități diferite pe aceeași poziție, precizează ce va face firma: fiecare activitate are propriile cantități și prețuri.",
+  "Attività e prezzi distinti sulla stessa voce del computo": "Activități și prețuri distincte pe aceeași poziție din deviz",
+  "Ripartisci tra più ditte": "Împarte între mai multe firme",
+  "Per più subappaltatori sulla stessa voce usa «Più ditte e attività»: ognuno avrà la propria attività, quantità e prezzo. La scelta della ditta per l’intera fase resta singola.": "Pentru mai mulți subcontractanți pe aceeași poziție, folosește „Mai multe firme și activități”: fiecare va avea propria activitate, cantitate și preț. Pentru întreaga fază se alege în continuare o singură firmă.",
+  "Più ditte per {fase}": "Mai multe firme pentru {fase}",
+  "Più ditte e attività": "Mai multe firme și activități",
+  "Ditta per l’intera fase {fase}": "Firma pentru întreaga fază {fase}",
+  "Assegna attività e prezzi distinti sulle voci della fase": "Atribuie activități și prețuri distincte pozițiilor fazei",
+  "Aggiungi prima una voce dal computo o dal listino": "Adaugă mai întâi o poziție din deviz sau din lista de prețuri",
 };
 export default dizionario;

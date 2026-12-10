@@ -72496,5 +72496,22 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Total contract value {periodo}",
   "Variazione acquisito": "Change in contract value",
   "il {n}% del totale acquisito": "{n}% of contract value",
+  // Attività distinte e più subappaltatori sulla stessa voce.
+  "Inserisci il prezzo della singola attività. L’importo acquisito resta quello della voce originale; il margine si verifica sulla lavorazione complessiva.": "Enter the price for this activity. The contract value stays on the original item; check the margin for the work as a whole.",
+  "Affidamento rimosso. Le altre ditte restano assegnate.": "Allocation removed. The other contractors remain assigned.",
+  "Scegli l’attività, le voci e la ditta. Puoi affidare la stessa voce a più ditte per attività diverse, oppure ripartire la quantità della stessa attività.": "Choose the activity, items and contractor. You can assign the same item to several contractors for different activities, or split the quantity of one activity.",
+  "L’importo acquisito resta unico. I costi delle attività si sommano; il ricavo e i materiali non vengono ripartiti automaticamente tra le ditte.": "The contract value is counted once. Activity costs are added together; revenue and materials are not automatically split between contractors.",
+  "acquisito {importo}": "contract value {importo}",
+  "Attività da affidare": "Activity to assign",
+  "Es. montaggio, noleggio, smontaggio": "E.g. assembly, rental, dismantling",
+  "Lascia vuoto per ripartire la lavorazione per quantità. Per attività diverse sulla stessa voce, indica cosa farà la ditta: ogni attività ha le proprie quantità e i propri prezzi.": "Leave blank to split the work by quantity. For different activities on the same item, specify what the contractor will do: each activity has its own quantities and prices.",
+  "Attività e prezzi distinti sulla stessa voce del computo": "Separate activities and prices on the same bill of quantities item",
+  "Ripartisci tra più ditte": "Split between contractors",
+  "Per più subappaltatori sulla stessa voce usa «Più ditte e attività»: ognuno avrà la propria attività, quantità e prezzo. La scelta della ditta per l’intera fase resta singola.": "For several subcontractors on one item, use “Multiple contractors and activities”: each has its own activity, quantity and price. Only one contractor can be selected for the entire phase.",
+  "Più ditte per {fase}": "Multiple contractors for {fase}",
+  "Più ditte e attività": "Multiple contractors and activities",
+  "Ditta per l’intera fase {fase}": "Contractor for the entire phase {fase}",
+  "Assegna attività e prezzi distinti sulle voci della fase": "Assign separate activities and prices to phase items",
+  "Aggiungi prima una voce dal computo o dal listino": "First add an item from the bill of quantities or price list",
 };
 export default dizionario;

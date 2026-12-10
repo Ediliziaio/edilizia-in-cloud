@@ -72496,5 +72496,22 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Gesamter Auftragswert {periodo}",
   "Variazione acquisito": "Änderung des Auftragswerts",
   "il {n}% del totale acquisito": "{n} % des Auftragswerts",
+  // Attività distinte e più subappaltatori sulla stessa voce.
+  "Inserisci il prezzo della singola attività. L’importo acquisito resta quello della voce originale; il margine si verifica sulla lavorazione complessiva.": "Geben Sie den Preis für diese Tätigkeit ein. Der Auftragswert bleibt bei der ursprünglichen Position; die Marge wird für die gesamte Leistung geprüft.",
+  "Affidamento rimosso. Le altre ditte restano assegnate.": "Zuweisung entfernt. Die anderen Firmen bleiben zugewiesen.",
+  "Scegli l’attività, le voci e la ditta. Puoi affidare la stessa voce a più ditte per attività diverse, oppure ripartire la quantità della stessa attività.": "Wählen Sie Tätigkeit, Positionen und Firma. Sie können dieselbe Position für verschiedene Tätigkeiten mehreren Firmen zuweisen oder die Menge derselben Tätigkeit aufteilen.",
+  "L’importo acquisito resta unico. I costi delle attività si sommano; il ricavo e i materiali non vengono ripartiti automaticamente tra le ditte.": "Der Auftragswert wird nur einmal gezählt. Die Kosten der Tätigkeiten werden addiert; Erlös und Material werden nicht automatisch auf die Firmen verteilt.",
+  "acquisito {importo}": "Auftragswert {importo}",
+  "Attività da affidare": "Zuzuweisende Tätigkeit",
+  "Es. montaggio, noleggio, smontaggio": "Z. B. Montage, Miete, Demontage",
+  "Lascia vuoto per ripartire la lavorazione per quantità. Per attività diverse sulla stessa voce, indica cosa farà la ditta: ogni attività ha le proprie quantità e i propri prezzi.": "Leer lassen, um die Leistung nach Mengen aufzuteilen. Bei verschiedenen Tätigkeiten an derselben Position geben Sie an, was die Firma ausführt: jede Tätigkeit hat eigene Mengen und Preise.",
+  "Attività e prezzi distinti sulla stessa voce del computo": "Getrennte Tätigkeiten und Preise für dieselbe Leistungsverzeichnisposition",
+  "Ripartisci tra più ditte": "Auf mehrere Firmen verteilen",
+  "Per più subappaltatori sulla stessa voce usa «Più ditte e attività»: ognuno avrà la propria attività, quantità e prezzo. La scelta della ditta per l’intera fase resta singola.": "Für mehrere Nachunternehmer an einer Position nutzen Sie „Mehrere Firmen und Tätigkeiten“: jeder erhält eine eigene Tätigkeit, Menge und einen Preis. Für die gesamte Phase bleibt die Auswahl auf eine Firma beschränkt.",
+  "Più ditte per {fase}": "Mehrere Firmen für {fase}",
+  "Più ditte e attività": "Mehrere Firmen und Tätigkeiten",
+  "Ditta per l’intera fase {fase}": "Firma für die gesamte Phase {fase}",
+  "Assegna attività e prezzi distinti sulle voci della fase": "Getrennte Tätigkeiten und Preise für Positionen der Phase zuweisen",
+  "Aggiungi prima una voce dal computo o dal listino": "Fügen Sie zuerst eine Position aus dem Leistungsverzeichnis oder der Preisliste hinzu",
 };
 export default dizionario;

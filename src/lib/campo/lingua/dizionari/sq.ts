@@ -72788,5 +72788,22 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "Vlera totale e kontraktuar {periodo}",
   "Variazione acquisito": "Ndryshimi i vlerës së kontraktuar",
   "il {n}% del totale acquisito": "{n}% e kontratave",
+  // Attività distinte e più subappaltatori sulla stessa voce.
+  "Inserisci il prezzo della singola attività. L’importo acquisito resta quello della voce originale; il margine si verifica sulla lavorazione complessiva.": "Vendos çmimin e aktivitetit të veçantë. Vlera e kontraktuar mbetet ajo e zërit fillestar; marzhi kontrollohet për punën në tërësi.",
+  "Affidamento rimosso. Le altre ditte restano assegnate.": "Caktimi u hoq. Firmat e tjera mbeten të caktuara.",
+  "Scegli l’attività, le voci e la ditta. Puoi affidare la stessa voce a più ditte per attività diverse, oppure ripartire la quantità della stessa attività.": "Zgjidh aktivitetin, zërat dhe firmën. Mund t’ua caktosh të njëjtin zë disa firmave për aktivitete të ndryshme, ose të ndash sasinë e të njëjtit aktivitet.",
+  "L’importo acquisito resta unico. I costi delle attività si sommano; il ricavo e i materiali non vengono ripartiti automaticamente tra le ditte.": "Vlera e kontraktuar numërohet vetëm një herë. Kostot e aktiviteteve mblidhen; të ardhurat dhe materialet nuk ndahen automatikisht mes firmave.",
+  "acquisito {importo}": "vlerë e kontraktuar {importo}",
+  "Attività da affidare": "Aktiviteti për t’u caktuar",
+  "Es. montaggio, noleggio, smontaggio": "P.sh. montim, qira, çmontim",
+  "Lascia vuoto per ripartire la lavorazione per quantità. Per attività diverse sulla stessa voce, indica cosa farà la ditta: ogni attività ha le proprie quantità e i propri prezzi.": "Lëre bosh për ta ndarë punën sipas sasisë. Për aktivitete të ndryshme në të njëjtin zë, përcakto çfarë do të bëjë firma: çdo aktivitet ka sasitë dhe çmimet e veta.",
+  "Attività e prezzi distinti sulla stessa voce del computo": "Aktivitete dhe çmime të veçanta në të njëjtin zë të preventivit",
+  "Ripartisci tra più ditte": "Ndaj mes disa firmave",
+  "Per più subappaltatori sulla stessa voce usa «Più ditte e attività»: ognuno avrà la propria attività, quantità e prezzo. La scelta della ditta per l’intera fase resta singola.": "Për disa nënkontraktorë në një zë, përdor «Disa firma dhe aktivitete»: secili do të ketë aktivitetin, sasinë dhe çmimin e vet. Për të gjithë fazën vazhdon të zgjidhet vetëm një firmë.",
+  "Più ditte per {fase}": "Disa firma për {fase}",
+  "Più ditte e attività": "Disa firma dhe aktivitete",
+  "Ditta per l’intera fase {fase}": "Firma për të gjithë fazën {fase}",
+  "Assegna attività e prezzi distinti sulle voci della fase": "Cakto aktivitete dhe çmime të veçanta për zërat e fazës",
+  "Aggiungi prima una voce dal computo o dal listino": "Shto fillimisht një zë nga preventivi ose lista e çmimeve",
 };
 export default dizionario;

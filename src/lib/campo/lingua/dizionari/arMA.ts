@@ -72496,5 +72496,22 @@ const dizionario: Dizionario = {
   "Totale acquisito {periodo}": "إجمالي قيمة العقود {periodo}",
   "Variazione acquisito": "التغير في قيمة العقود",
   "il {n}% del totale acquisito": "{n}% من قيمة العقود",
+  // Attività distinte e più subappaltatori sulla stessa voce.
+  "Inserisci il prezzo della singola attività. L’importo acquisito resta quello della voce originale; il margine si verifica sulla lavorazione complessiva.": "دخل ثمن النشاط بوحدو. قيمة العقد كتبقى ديال البند الأصلي؛ هامش الربح كيتراجع على الخدمة كاملة.",
+  "Affidamento rimosso. Le altre ditte restano assegnate.": "تحيد الإسناد. الشركات الأخرى باقين مسندة ليهم الخدمة.",
+  "Scegli l’attività, le voci e la ditta. Puoi affidare la stessa voce a più ditte per attività diverse, oppure ripartire la quantità della stessa attività.": "ختار النشاط والبنود والشركة. تقدر تسند نفس البند لعدة شركات لأنشطة مختلفة، أو تقسّم كمية نفس النشاط.",
+  "L’importo acquisito resta unico. I costi delle attività si sommano; il ricavo e i materiali non vengono ripartiti automaticamente tra le ditte.": "قيمة العقد كتتحسب مرة وحدة. تكاليف الأنشطة كتتجمع؛ المداخيل والمواد ما كيتقسموش تلقائياً بين الشركات.",
+  "acquisito {importo}": "قيمة العقد {importo}",
+  "Attività da affidare": "النشاط اللي غادي يتسند",
+  "Es. montaggio, noleggio, smontaggio": "مثلاً: تركيب، كراء، تفكيك",
+  "Lascia vuoto per ripartire la lavorazione per quantità. Per attività diverse sulla stessa voce, indica cosa farà la ditta: ogni attività ha le proprie quantità e i propri prezzi.": "خليها خاوية باش تقسّم الخدمة حسب الكمية. لأنشطة مختلفة فنفس البند، وضّح شنو غادي تدير الشركة: كل نشاط عندو الكميات والأثمنة ديالو.",
+  "Attività e prezzi distinti sulla stessa voce del computo": "أنشطة وأثمنة منفصلة فنفس بند جدول الكميات",
+  "Ripartisci tra più ditte": "قسّم بين عدة شركات",
+  "Per più subappaltatori sulla stessa voce usa «Più ditte e attività»: ognuno avrà la propria attività, quantità e prezzo. La scelta della ditta per l’intera fase resta singola.": "لعدة مقاولين من الباطن فنفس البند، استعمل «شركات وأنشطة متعددة»: كل واحد عندو النشاط والكمية والثمن ديالو. اختيار الشركة للمرحلة كاملة كيبقى شركة وحدة.",
+  "Più ditte per {fase}": "عدة شركات للمرحلة {fase}",
+  "Più ditte e attività": "شركات وأنشطة متعددة",
+  "Ditta per l’intera fase {fase}": "الشركة للمرحلة كاملة {fase}",
+  "Assegna attività e prezzi distinti sulle voci della fase": "سند أنشطة وأثمنة منفصلة لبنود المرحلة",
+  "Aggiungi prima una voce dal computo o dal listino": "زيد أولاً بند من جدول الكميات أو لائحة الأثمنة",
 };
 export default dizionario;
