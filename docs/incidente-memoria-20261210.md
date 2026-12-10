@@ -27,3 +27,11 @@ La migrazione 20290901410000 sposta i due EXISTS sulle commesse delle fatture em
 La combinazione dei due interventi supera gli stessi 60 confronti esatti (18 letture scalate, 11 revoche/cambi ruolo, 31 ricerche). Nel carico misto locale la memoria anonima finale passa da 458,668 a 136,152 MiB, circa il 70% in meno; pagina staff con 2.000 commesse da 3.640 a 412 ms. Sono risultati del laboratorio, non una garanzia sulla RAM globale in produzione. Applicazione e ripristino finali verificati due volte, con la prima correzione già installata.
 
 Policy nativa originale MD5 `325ebf070db4beb4152c7644a6e397af`, nuova `1ea1d553530e43506fea7cbb2672d178`; helper MD5 `79770ef1be85e9a14162596aaec5ba6e`. SQL SHA-256 `dd472d0159134a5f64e2e44e8a6283ff032ccb7490bda782bf99a03446e0dad6`. Rollback separato preparato, nessun cambio al pool o alle risorse.
+
+## Compatibilità dello Scadenzario
+
+La verifica completa del commit 711025d16 ha rilevato che il contratto di sicurezza dello Scadenzario confrontava il testo precedente della policy invoices. La migrazione 20290901420000 aggiorna esclusivamente quella voce e aggiunge una verifica del corpo e dei privilegi del nuovo helper; gli altri controlli su policy, viste e colonne restano invariati. Sono ammesse solo le due impronte iniziali note (produzione e ricostruzione integrale).
+
+Le fixture reali `imported-invoice-deadline-projection.sql` e `master-scadenze-saldi-operativi-contracts.sql` ora passano nel laboratorio completo, con soli dati inventati e rollback. Verificati anche rifiuto di helper alterato, rifiuto di policy ampliata e doppia applicazione. Le due chiamate P0001 escluse dai precedenti benchmark non vanno considerate funzionalità già verificate: questo intervento completa quel controllo.
+
+SQL SHA-256 `0f0465d0d2b4c6f1c937b3d292cb444cc2d8b30ba0b838180204fd0f7225fc43`; corpo del contratto in produzione MD5 `336b25fc0751386e47126d7a046166b5`. Il rollback delle policy fatture richiede anche il ripristino coordinato di questo contratto.
