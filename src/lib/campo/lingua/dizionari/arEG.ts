@@ -2,6 +2,19 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Tipo di registrazione": "نوع التسجيل",
+  "Ore di assenza": "ساعات الغياب",
+  "Ore ancora da coprire": "الساعات المتبقية للتغطية",
+  "Saldo dopo il salvataggio": "الرصيد بعد الحفظ",
+  "Annulla assenza": "إلغاء الغياب",
+  "Salva assenza e giornata": "حفظ الغياب واليوم",
+  "Il saldo della precedente assenza viene ripristinato.": "يتم استرجاع رصيد الغياب السابق.",
+  "L’assenza viene approvata e aggiorna il saldo. Le ore lavorate restano separate.": "تتم الموافقة على الغياب وتحديث الرصيد. تبقى ساعات العمل منفصلة.",
+  "Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.": "يوجد طلب معلق أو لعدة أيام: أدِره من طلبات الموارد البشرية.",
+  "Mese HR chiuso: serve una riapertura autorizzata": "شهر الموارد البشرية مغلق: يلزم إعادة فتح معتمدة",
+  "Nessuna ora prevista: verifica calendario e contratto": "لا توجد ساعات مقررة: راجع التقويم والعقد",
+  "Ore ordinarie e assenza superano le ore previste": "ساعات العمل العادية والغياب تتجاوز الساعات المقررة",
+  "Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.": "يتم حفظ السبب والقيم السابقة في السجل. للإجازات والأذونات استخدم القسم المخصص في الحضور.",
   "Registra presenza": "تسجيل الحضور",
   "Nessuna presenza HR registrata in questo giorno.": "لا توجد سجلات حضور للموارد البشرية لهذا اليوم.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "تعليم الكشف رقم {numero} إنه اتبعت للعميل؟",

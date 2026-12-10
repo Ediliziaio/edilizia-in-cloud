@@ -2,6 +2,19 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Tipo di registrazione": "Art der Erfassung",
+  "Ore di assenza": "Abwesenheitsstunden",
+  "Ore ancora da coprire": "Noch zu klärende Stunden",
+  "Saldo dopo il salvataggio": "Saldo nach dem Speichern",
+  "Annulla assenza": "Abwesenheit stornieren",
+  "Salva assenza e giornata": "Abwesenheit und Tag speichern",
+  "Il saldo della precedente assenza viene ripristinato.": "Der Saldo der vorherigen Abwesenheit wird erstattet.",
+  "L’assenza viene approvata e aggiorna il saldo. Le ore lavorate restano separate.": "Die Abwesenheit wird genehmigt und der Saldo aktualisiert. Arbeitsstunden bleiben getrennt.",
+  "Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.": "Es gibt einen offenen oder mehrtägigen Antrag: Bearbeite ihn unter HR-Anträge.",
+  "Mese HR chiuso: serve una riapertura autorizzata": "HR-Monat geschlossen: autorisierte Wiedereröffnung erforderlich",
+  "Nessuna ora prevista: verifica calendario e contratto": "Keine Sollstunden: Kalender und Vertrag prüfen",
+  "Ore ordinarie e assenza superano le ore previste": "Reguläre Arbeit und Abwesenheit überschreiten die Sollstunden",
+  "Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.": "Grund und frühere Werte werden protokolliert. Nutze für Urlaub und Freistellungen den Bereich Anwesenheit.",
   "Registra presenza": "Anwesenheit erfassen",
   "Nessuna presenza HR registrata in questo giorno.": "Für diesen Tag wurden keine HR-Anwesenheiten erfasst.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "Abrechnung Nr. {numero} als an den Auftraggeber gesendet markieren?",

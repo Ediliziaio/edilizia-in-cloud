@@ -2,6 +2,19 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Tipo di registrazione": "Tipo de registro",
+  "Ore di assenza": "Horas de ausencia",
+  "Ore ancora da coprire": "Horas pendientes de cubrir",
+  "Saldo dopo il salvataggio": "Saldo después de guardar",
+  "Annulla assenza": "Anular ausencia",
+  "Salva assenza e giornata": "Guardar ausencia y jornada",
+  "Il saldo della precedente assenza viene ripristinato.": "Se restituye el saldo de la ausencia anterior.",
+  "L’assenza viene approvata e aggiorna il saldo. Le ore lavorate restano separate.": "La ausencia se aprueba y actualiza el saldo. Las horas trabajadas se mantienen separadas.",
+  "Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.": "Existe una solicitud pendiente o de varios días: gestiónala en Solicitudes de RR. HH.",
+  "Mese HR chiuso: serve una riapertura autorizzata": "Mes de RR. HH. cerrado: requiere reapertura autorizada",
+  "Nessuna ora prevista: verifica calendario e contratto": "No hay horas previstas: revisa el calendario y el contrato",
+  "Ore ordinarie e assenza superano le ore previste": "Las horas ordinarias y de ausencia superan las previstas",
+  "Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.": "El motivo y los valores anteriores quedan en el historial. Para vacaciones y permisos, usa la sección de Asistencia.",
   "Registra presenza": "Registrar asistencia",
   "Nessuna presenza HR registrata in questo giorno.": "No hay asistencias de RR. HH. registradas para este día.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "¿Marcar la liquidación n.º {numero} como enviada al cliente?",

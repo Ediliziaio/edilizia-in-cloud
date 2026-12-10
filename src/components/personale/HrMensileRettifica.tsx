@@ -62,7 +62,7 @@ export function HrMensileRettifica({ profiloId, giorno, cella, inizialmenteApert
   const stati = [...new Set([g?.stato ?? "presente", "presente", "assente"])];
   return <form className="space-y-3 rounded-lg border p-3" onSubmit={registra}>
     <h4 className="font-medium">{t("Aggiorna giornata HR")}</h4>
-    <p className="text-muted-foreground">{t("Il motivo e i valori precedenti sono registrati nello storico. Ferie, permessi e altre richieste si gestiscono da Richieste HR.")}</p>
+    <p className="text-muted-foreground">{t("Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.")}</p>
     <fieldset className="grid gap-3 sm:grid-cols-2" disabled={azione.isPending}>
       <div className="space-y-1">
         <Label htmlFor={`${id}-stato`}>{t("Stato della giornata")}</Label>

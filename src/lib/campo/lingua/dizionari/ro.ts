@@ -2,6 +2,19 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Tipo di registrazione": "Tip de înregistrare",
+  "Ore di assenza": "Ore de absență",
+  "Ore ancora da coprire": "Ore rămase de acoperit",
+  "Saldo dopo il salvataggio": "Sold după salvare",
+  "Annulla assenza": "Anulează absența",
+  "Salva assenza e giornata": "Salvează absența și ziua",
+  "Il saldo della precedente assenza viene ripristinato.": "Soldul absenței anterioare este restituit.",
+  "L’assenza viene approvata e aggiorna il saldo. Le ore lavorate restano separate.": "Absența este aprobată și actualizează soldul. Orele lucrate rămân separate.",
+  "Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.": "Există o cerere în așteptare sau pe mai multe zile: gestioneaz-o din Cereri HR.",
+  "Mese HR chiuso: serve una riapertura autorizzata": "Lună HR închisă: este necesară o redeschidere autorizată",
+  "Nessuna ora prevista: verifica calendario e contratto": "Nu sunt ore prevăzute: verifică programul și contractul",
+  "Ore ordinarie e assenza superano le ore previste": "Orele ordinare și absența depășesc orele prevăzute",
+  "Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.": "Motivul și valorile anterioare sunt păstrate în istoric. Pentru concedii și învoiri folosește secțiunea din Prezențe.",
   "Registra presenza": "Înregistrează prezența",
   "Nessuna presenza HR registrata in questo giorno.": "Nu există prezențe HR înregistrate pentru această zi.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "Marchezi decontul nr. {numero} ca trimis beneficiarului?",

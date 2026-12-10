@@ -2,6 +2,19 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Tipo di registrazione": "Lloji i regjistrimit",
+  "Ore di assenza": "Orët e mungesës",
+  "Ore ancora da coprire": "Orët ende për t’u mbuluar",
+  "Saldo dopo il salvataggio": "Gjendja pas ruajtjes",
+  "Annulla assenza": "Anulo mungesën",
+  "Salva assenza e giornata": "Ruaj mungesën dhe ditën",
+  "Il saldo della precedente assenza viene ripristinato.": "Gjendja e mungesës së mëparshme rikthehet.",
+  "L’assenza viene approvata e aggiorna il saldo. Le ore lavorate restano separate.": "Mungesa miratohet dhe përditëson gjendjen. Orët e punës mbeten të ndara.",
+  "Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.": "Ekziston një kërkesë në pritje ose për disa ditë: menaxhoje te Kërkesat HR.",
+  "Mese HR chiuso: serve una riapertura autorizzata": "Muaji HR është mbyllur: nevojitet rihapje e autorizuar",
+  "Nessuna ora prevista: verifica calendario e contratto": "Nuk ka orë të planifikuara: kontrollo kalendarin dhe kontratën",
+  "Ore ordinarie e assenza superano le ore previste": "Orët e zakonshme dhe mungesa tejkalojnë orët e planifikuara",
+  "Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.": "Arsyeja dhe vlerat e mëparshme ruhen në historik. Për pushime dhe leje përdor seksionin te Prania.",
   "Registra presenza": "Regjistro praninë",
   "Nessuna presenza HR registrata in questo giorno.": "Nuk ka prani të regjistruara për këtë ditë.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "Ta shënosh raportin nr. {numero} si të dërguar te porositësi?",

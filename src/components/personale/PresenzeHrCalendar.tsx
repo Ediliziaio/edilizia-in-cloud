@@ -18,6 +18,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
+import { coperturaGiornata } from "@/lib/personale/assenzePresenze";
+
 type Giornata = GiornataWithProfilo & { source?: string | null };
 const EMPTY_ROWS: Giornata[] = [];
 const PAGE_SIZE = 15;
@@ -158,6 +160,8 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
             {([
               [t("Giornate"), filtered.length],
               [t("Ore HR"), orePresenze(summary.ore)],
+              [t("Ore di assenza"), filtered.some(g => g.ore_assenza == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (g.ore_assenza??0),0))],
+              [t("Da coprire"), filtered.some(g => mancanti(g) == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (mancanti(g)??0),0))],
               [t("Da verificare"), summary.anomalie],
             ] as const).map(([label, value]) => (
               <div key={label} className="flex items-baseline gap-1.5">
@@ -182,6 +186,8 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
                       <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Causale")}</th>
                       <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Fonte")}</th>
                       <th scope="col" className="w-16 whitespace-nowrap px-2 py-2 text-right sm:w-24">{t("Ore HR")}</th>
+                      <th scope="col" className="hidden px-2 py-2 text-right lg:table-cell">{t("Ore di assenza")}</th>
+                      <th scope="col" className="hidden px-2 py-2 text-right lg:table-cell">{t("Da coprire")}</th>
                       <th scope="col" className="w-14 px-1 py-2 text-right sm:pr-3"><span className="sr-only">{t("Dettaglio")}</span></th>
                     </tr>
                   </thead>
@@ -205,6 +211,8 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
                           </td>
                           <td className="hidden px-3 py-2 text-xs text-slate-600 lg:table-cell">{t(fonte(row))}</td>
                           <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums">{ore(row.ore_lavorate)}</td>
+                          <td className="hidden px-2 py-2 text-right tabular-nums lg:table-cell">{ore(row.ore_assenza)}</td>
+                          <td className="hidden px-2 py-2 text-right tabular-nums lg:table-cell">{ore(mancanti(row))}</td>
                           <td className="px-1 text-right sm:pr-3">
                             <Button size="icon" variant="ghost" className="h-11 w-11 lg:h-9 lg:w-9"
                               aria-label={t(verifica ? "Verifica {nome}, {giorno}" : "Apri {nome}, {giorno}", {
@@ -258,6 +266,9 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
   );
 }
 
+function mancanti(row: Giornata) {
+  return row.ore_assenza == null || row.ore_lavorate == null ? null : coperturaGiornata(row.ore_previste,row.ore_lavorate,row.ore_assenza,row.ore_straordinario??0).mancanti;
+}
 function DettaglioGiornata({ row, oggi }: { row: Giornata; oggi: string }) {
   const t = useT();
   const info = statoPresenzaHr(row.stato);
@@ -266,6 +277,8 @@ function DettaglioGiornata({ row, oggi }: { row: Giornata; oggi: string }) {
     [t("Ultima uscita"), row.ultima_uscita?.slice(0, 5) || "—"],
     [t("Ore registrate"), ore(row.ore_lavorate)],
     [t("Ore previste"), ore(row.ore_previste)],
+    [t("Ore di assenza"), ore(row.ore_assenza)],
+    [t("Ore ancora da coprire"), ore(mancanti(row))],
     [t("Straordinario"), ore(row.ore_straordinario)],
   ];
   return (

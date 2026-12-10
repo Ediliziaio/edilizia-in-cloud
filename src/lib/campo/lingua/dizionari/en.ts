@@ -2,6 +2,19 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Tipo di registrazione": "Entry type",
+  "Ore di assenza": "Absence hours",
+  "Ore ancora da coprire": "Hours still to account for",
+  "Saldo dopo il salvataggio": "Balance after saving",
+  "Annulla assenza": "Cancel absence",
+  "Salva assenza e giornata": "Save absence and day",
+  "Il saldo della precedente assenza viene ripristinato.": "The previous absence balance is refunded.",
+  "L’assenza viene approvata e aggiorna il saldo. Le ore lavorate restano separate.": "The absence is approved and updates the balance. Worked hours remain separate.",
+  "Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.": "A pending or multi-day request exists: manage it in HR Requests.",
+  "Mese HR chiuso: serve una riapertura autorizzata": "HR month closed: an authorized reopening is required",
+  "Nessuna ora prevista: verifica calendario e contratto": "No scheduled hours: check the calendar and contract",
+  "Ore ordinarie e assenza superano le ore previste": "Regular work and absence exceed scheduled hours",
+  "Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.": "The reason and previous values are recorded in history. For leave, use the relevant section in Attendance.",
   "Registra presenza": "Record attendance",
   "Nessuna presenza HR registrata in questo giorno.": "No HR attendance recorded for this day.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "Mark statement no. {numero} as sent to the client?",

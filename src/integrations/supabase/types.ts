@@ -67622,6 +67622,8 @@ export type Database = {
           approvata_il: string | null
           company_id: string
           consumo_calendario: string[] | null
+          consumo_minuti: Json | null
+          consumo_registro: boolean
           consumo_ferie: number | null
           consumo_permessi: number | null
           consumo_rol: number | null
@@ -67644,6 +67646,8 @@ export type Database = {
           approvata_il?: string | null
           company_id: string
           consumo_calendario?: string[] | null
+          consumo_minuti?: Json | null
+          consumo_registro?: boolean
           consumo_ferie?: number | null
           consumo_permessi?: number | null
           consumo_rol?: number | null
@@ -67666,6 +67670,8 @@ export type Database = {
           approvata_il?: string | null
           company_id?: string
           consumo_calendario?: string[] | null
+          consumo_minuti?: Json | null
+          consumo_registro?: boolean
           consumo_ferie?: number | null
           consumo_permessi?: number | null
           consumo_rol?: number | null

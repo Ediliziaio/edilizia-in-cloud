@@ -24,6 +24,7 @@ export function TabPresenze() {
   const t = useT();
   const permissions = usePermissions();
   const [registrazioneOpen, setRegistrazioneOpen] = useState(false);
+  const [modoRegistrazione, setModoRegistrazione] = useState<"presenza" | "assenza">("presenza");
   const [exportOpen, setExportOpen] = useState(false);
   const [controlloOpen, setControlloOpen] = useState(false);
   const [downloadTarget, setDownloadTarget] = useState<HTMLDivElement | null>(null);
@@ -69,7 +70,8 @@ export function TabPresenze() {
           <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{vista === "hr" ? t("Presenze e assenze consolidate") : vista === "cantieri" ? t("Ore attribuite alle commesse") : t("Ore per persona e giorno")}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-          {!permissions.isLoading && permissions.canEditPersone && !permissions.solaLettura && <Button className="min-h-11 gap-2" onClick={() => setRegistrazioneOpen(true)}><Plus aria-hidden="true" className="size-4" />{t("Registra presenza")}</Button>}
+          {!permissions.isLoading && permissions.canEditPersone && !permissions.solaLettura && <Button className="min-h-11 gap-2" onClick={() => {setModoRegistrazione("presenza");setRegistrazioneOpen(true);}}><Plus aria-hidden="true" className="size-4" />{t("Registra presenza")}</Button>}
+          {!permissions.isLoading && permissions.canEditPersone && !permissions.solaLettura && <Button variant="outline" className="min-h-11" onClick={() => {setModoRegistrazione("assenza");setRegistrazioneOpen(true);}}>{t("Ferie e permessi")}</Button>}
           {vista === "hr" && <Button variant="outline" className="min-h-11 gap-2" onClick={() => setExportOpen(true)}><Download aria-hidden="true" className="size-4" />{t("Scarica")}</Button>}
           <div ref={setDownloadTarget} />
           <DropdownMenu><DropdownMenuTrigger asChild><Button aria-label={t("Altro")} variant="ghost" className="min-h-11 gap-1.5"><MoreHorizontal aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("Altro")}</span></Button></DropdownMenuTrigger>
@@ -142,7 +144,7 @@ export function TabPresenze() {
         />
       )}
       {registrazioneOpen && <Suspense fallback={<p role="status">{t("Caricamento delle presenze…")}</p>}>
-        <RegistraPresenzaDialog dataIniziale={giorno} oggi={oggi} onClose={() => setRegistrazioneOpen(false)} onSaved={data => {
+        <RegistraPresenzaDialog modoIniziale={modoRegistrazione} dataIniziale={giorno} oggi={oggi} onClose={() => setRegistrazioneOpen(false)} onSaved={data => {
           setRegistrazioneOpen(false);
           const next = new URLSearchParams(params); next.set("vista_presenze", "hr"); next.set("periodo_presenze", "giorno"); next.set("presenze_giorno", data); next.set("mese", data.slice(0, 7));
           setParams(next, { replace: true });

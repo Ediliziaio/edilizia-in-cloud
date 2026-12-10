@@ -14,8 +14,11 @@ import { readAllPages } from "@/lib/personale/readAllPages";
 import { giornoPresenzeValido } from "@/lib/personale/presenze";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+import { RegistraAssenzaPresenze } from "./RegistraAssenzaPresenze";
+
 type Persona = { id: string; nome: string; cognome: string; reparto: string | null; attivo: boolean | null; data_assunzione: string | null; data_cessazione: string | null };
-export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved }: {
+export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, modoIniziale = "presenza" }: {
+  modoIniziale?: "presenza" | "assenza";
   dataIniziale: string; oggi: string; onClose: () => void; onSaved: (giorno: string) => void;
 }) {
   const t = useT();
@@ -24,6 +27,7 @@ export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved }:
   const allowed = !!companyId && !permissions.isLoading && !permissions.solaLettura && permissions.canEditPersone;
   const [giorno, setGiorno] = useState(dataIniziale > oggi ? oggi : dataIniziale);
   const [persona, setPersona] = useState("");
+  const [modo, setModo] = useState(modoIniziale);
   const [pending, setPending] = useState(false);
   const valida = giornoPresenzeValido(giorno) && giorno <= oggi;
   const profili = useQuery({
@@ -40,9 +44,13 @@ export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved }:
   if (!allowed) return null;
   return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-      <DialogHeader><DialogTitle>{t("Registra presenza")}</DialogTitle>
+      <DialogHeader><DialogTitle>{t(modo === "assenza" ? "Ferie e permessi" : "Registra presenza")}</DialogTitle>
         <DialogDescription>{t("Ore per persona e giorno")}</DialogDescription>
       </DialogHeader>
+      <div className="flex gap-2" role="group" aria-label={t("Tipo di registrazione")}>
+        <Button variant={modo === "presenza" ? "secondary" : "ghost"} disabled={pending} onClick={() => setModo("presenza")}>{t("Presenza")}</Button>
+        <Button variant={modo === "assenza" ? "secondary" : "ghost"} disabled={pending} onClick={() => setModo("assenza")}>{t("Ferie e permessi")}</Button>
+      </div>
       <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="presenza-data">{t("Data")}</Label>
           <Input id="presenza-data" type="date" min="1900-01-01" max={oggi} value={giorno} onChange={e => setGiorno(e.target.value)} /></div>
@@ -56,9 +64,9 @@ export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved }:
       {profili.isError || giornate.isError ? <div role="alert"><p>{t("Impossibile caricare le presenze")}</p>
         <Button variant="outline" onClick={() => { void profili.refetch(); void giornate.refetch(); }}>{t("Riprova")}</Button></div>
         : profili.isPending || giornate.isPending ? <p role="status">{t("Caricamento delle presenze…")}</p>
-        : valida && selezionata && <HrMensileRettifica key={`${companyId}:${persona}:${giorno}:${esistente?.updated_at ?? "nuova"}`}
+        : valida && selezionata && (modo === "assenza" ? <RegistraAssenzaPresenze key={`${companyId}:${persona}:${giorno}`} company={companyId!} persona={persona} giorno={giorno} oggi={oggi} onPendingChange={setPending} onSaved={() => onSaved(giorno)} /> : <HrMensileRettifica key={`${companyId}:${persona}:${giorno}:${esistente?.updated_at ?? "nuova"}`}
           profiloId={persona} giorno={giorno} cella={{ giornata: esistente, timbrature: [], richieste: [], oreCantiere: [] }}
-          inizialmenteAperto onPendingChange={setPending} onCancel={onClose} onSaved={() => onSaved(giorno)} />}
+          inizialmenteAperto onPendingChange={setPending} onCancel={onClose} onSaved={() => onSaved(giorno)} />)}
     </DialogContent>
   </Dialog>;
 }

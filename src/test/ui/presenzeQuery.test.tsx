@@ -5,6 +5,8 @@ const memory = vi.hoisted(() => ({
   companyId: "demo",
   rows: [] as Array<Record<string, unknown>>,
   calls: [] as Array<{ table: string; steps: unknown[][] }>,
+  requests: [] as Array<Record<string, unknown>>,
+  failRequests: false,
   failFrom: -1,
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({
@@ -25,14 +27,15 @@ vi.mock("@/integrations/supabase/client", () => ({
                 const from = Number(range[1]);
                 const to = Number(range[2]);
                 return Promise.resolve(
-                  from === memory.failFrom
+                  (table === "hr_richieste" ? memory.failRequests : from === memory.failFrom)
                     ? { data: null, error: new Error("Pagina non disponibile") }
-                    : { data: memory.rows.slice(from, to + 1), error: null },
+                    : { data: (table === "hr_richieste" ? memory.requests : memory.rows).slice(from, to + 1), error: null },
                 ).then(ok);
               };
             if (
               ![
                 "select",
+                "overrideTypes",
                 "eq",
                 "gte",
                 "lte",
@@ -68,6 +71,8 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 beforeEach(() => {
   memory.companyId = "demo";
   memory.rows = [];
+  memory.requests = [];
+  memory.failRequests = false;
   memory.calls = [];
   memory.failFrom = -1;
 });
@@ -129,4 +134,18 @@ describe("lettura completa delle presenze senza scritture", () => {
     expect(result.current.fetchStatus).toBe("idle");
     expect(memory.calls).toHaveLength(0);
   });
+});
+
+it("joins approved leave hours and computes the remaining hours without duplicating work", async () => {
+  memory.rows=[{id:"day",profilo_id:"person",data:"2026-12-10",stato:"permesso",ore_lavorate:6,ore_previste:8,ore_straordinario:0,ore_mancanti:2,hr_profili:null}];
+  memory.requests=[{id:"request",profilo_id:"person",tipo:"permesso",stato:"approvata",data_inizio:"2026-12-10",data_fine:"2026-12-10",ore_richieste:2,consumo_minuti:[{data:"2026-12-10",minuti:120}]}];
+  const {result}=renderHook(()=>useGiornate("2026-12-10","2026-12-10"),{wrapper});
+  await waitFor(()=>expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data?.[0]).toMatchObject({ore_lavorate:6,ore_assenza:2,ore_mancanti:0});
+  expect(memory.calls.find(c=>c.table==="hr_richieste")?.steps).toContainEqual(["eq","company_id","demo"]);
+});
+it("does not show a fabricated absence total when reading approved requests fails", async () => {
+  memory.rows=[{id:"day",profilo_id:"person",data:"2026-12-10",stato:"ferie",hr_profili:null}];memory.failRequests=true;
+  const {result}=renderHook(()=>useGiornate("2026-12-10","2026-12-10"),{wrapper});
+  await waitFor(()=>expect(result.current.isError).toBe(true));expect(result.current.data).toBeUndefined();
 });

@@ -2,6 +2,19 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Tipo di registrazione": "Type de saisie",
+  "Ore di assenza": "Heures d’absence",
+  "Ore ancora da coprire": "Heures restant à justifier",
+  "Saldo dopo il salvataggio": "Solde après enregistrement",
+  "Annulla assenza": "Annuler l’absence",
+  "Salva assenza e giornata": "Enregistrer l’absence et la journée",
+  "Il saldo della precedente assenza viene ripristinato.": "Le solde de l’absence précédente est restitué.",
+  "L’assenza viene approvata e aggiorna il saldo. Le ore lavorate restano separate.": "L’absence est approuvée et met à jour le solde. Les heures travaillées restent distinctes.",
+  "Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.": "Une demande en attente ou sur plusieurs jours existe : gérez-la dans Demandes RH.",
+  "Mese HR chiuso: serve una riapertura autorizzata": "Mois RH clôturé : une réouverture autorisée est nécessaire",
+  "Nessuna ora prevista: verifica calendario e contratto": "Aucune heure prévue : vérifiez le calendrier et le contrat",
+  "Ore ordinarie e assenza superano le ore previste": "Le travail normal et l’absence dépassent les heures prévues",
+  "Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.": "Le motif et les anciennes valeurs sont conservés dans l’historique. Pour les congés, utilisez la section correspondante dans Présences.",
   "Registra presenza": "Enregistrer une présence",
   "Nessuna presenza HR registrata in questo giorno.": "Aucune présence RH enregistrée pour cette journée.",
   "Segnare il rendiconto n. {numero} come mandato al committente?": "Marquer le décompte n° {numero} comme envoyé au client ?",
