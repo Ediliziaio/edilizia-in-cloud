@@ -67,6 +67,7 @@ export async function fileRegistroEdile(
       "codiceDestinazione",
       "fonte",
       "straordinarioMinuti",
+      "qualifica", "ccnl", "versioneCcnl", "livello", "integrativoTerritoriale", "motivoNonApplicabile",
     ] as const;
     details.columns = keys.map((key) => ({
       header: key,
@@ -75,7 +76,7 @@ export async function fileRegistroEdile(
     }));
     for (const r of report.righe) details.addRow({ ...r, ore: r.minuti===null?null:r.minuti / 60 });
     details.views = [{ state: "frozen", ySplit: 1 }];
-    details.autoFilter = { from: "A1", to: "O1" };
+    details.autoFilter = { from: "A1", to: "U1" };
     for (const sheet of [summary, details]) {
       sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
       sheet.getRow(1).fill = {
@@ -126,7 +127,7 @@ export async function fileRegistroEdile(
   if (!report.righe.length) line("Nessuna assenza registrata per il periodo.");
   for (const r of report.righe)
     line(
-      `${r.data} | ${r.causale} | ${r.minuti??"da verificare"} min | ${r.stato}\nCassa: ${r.cassa || "da configurare"} | codice ${r.codiceCassa || "-"} | causale destinataria ${r.codiceDestinazione || "-"}`,
+      `${r.data} | ${r.causale} | ${r.minuti??"da verificare"} min | ${r.stato}\nCassa: ${r.cassa || "da configurare"} | codice ${r.codiceCassa || "-"} | causale destinataria ${r.codiceDestinazione || "-"}\nQualifica: ${r.qualifica || "da configurare"} | CCNL: ${r.ccnl} ${r.versioneCcnl} | livello: ${r.livello} | integrativo: ${r.integrativoTerritoriale || "-"}\nMatricola azienda: ${r.matricolaAzienda || "-"} | lavoratore: ${r.matricolaLavoratore || "-"}${r.motivoNonApplicabile ? " | Motivo: " + r.motivoNonApplicabile : ""}`,
     );
   for (let n = 1; n <= doc.getNumberOfPages(); n++) {
     doc.setPage(n);

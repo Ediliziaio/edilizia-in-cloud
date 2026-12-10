@@ -1,3 +1,6 @@
+import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
+import { OrarioPersonaFields } from "./OrarioPersonaFields";
+import { normalizzaOrario } from "@/lib/personale/orarioLavoro";
 import { ContrattoPersonaSection } from "./ContrattoPersonaSection";
 import { NUOVO_PROFILO_CONTRATTO } from "@/lib/personale/nuovoProfilo";
 import { AccessoAppInScheda } from "@/components/manodopera/AccessoAppOperaio";
@@ -57,15 +60,6 @@ const TIPO_CONTRATTO_OPTIONS = [
   { value: "collaborazione", label: "Collaborazione" },
   { value: "partita_iva", label: "Partita IVA" },
   { value: "stagionale", label: "Stagionale" },
-];
-
-const ORARIO_TIPO_OPTIONS = [
-  { value: "standard", label: "Standard" },
-  { value: "fisso", label: "Fisso" },
-  { value: "flessibile", label: "Flessibile" },
-  { value: "turni", label: "Turni" },
-  { value: "turnista", label: "Turnista" },
-  { value: "part_time", label: "Part Time" },
 ];
 
 export function HrProfiloSheet(props: Props) {
@@ -180,7 +174,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
       "indirizzo", "iban", "foto_url", "matricola", "livello_ccnl", "note", "note_interne",
       "badge_id", "pin_timbratura", "luogo_nascita", "citta_residenza", "cap_residenza",
       "contatto_emergenza_nome", "contatto_emergenza_telefono", "stato_civile",
-      "orario_inizio", "orario_fine", "mansione", "reparto", "sesso",
+      "orario_inizio", "orario_fine", "pausa_pranzo_inizio", "pausa_pranzo_fine", "mansione", "reparto", "sesso",
     ];
     for (const field of NULLABLE_FIELDS) {
       if (field in sanitized && sanitized[field] === "") {
@@ -215,9 +209,9 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     try { Object.assign(sanitized, normalizeHrNumbers(sanitized)); }
     catch (error) { toast.error(error instanceof Error ? error.message : t("Controlla orario e saldi")); return; }
 
-    if (sanitized.data_cessazione && sanitized.attivo !== false) {
-      sanitized.attivo = false;
-    }
+    sanitized.attivo = profiloAttivoAllaData(sanitized);
+    try { Object.assign(sanitized, normalizzaOrario(sanitized)); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Controlla l’orario"); return; }
 
     if (isEditing && profilo) {
       await updateMutation.mutateAsync({ id: profilo.id, ...sanitized });
@@ -290,10 +284,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
         {/* Le sezioni del fascicolo restano raggiungibili anche dal cantiere. */}
         <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className={cn("mx-6 mt-3 flex h-auto w-auto justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2 max-sm:justify-start", !isEditing && "max-sm:hidden")}>
+          <TabsList className={cn("mx-6 mt-3 flex h-auto w-auto justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2 max-sm:justify-start")}>
             {[
               { value: "anagrafica", label: t("Anagrafica"), icon: User, disabled: false },
-              { value: "contratto", label: t("Contratto e saldi"), icon: Briefcase, disabled: !isEditing },
+              { value: "contratto", label: t("Contratto e saldi"), icon: Briefcase, disabled: false },
               { value: "ruolo", label: t("Ruolo"), icon: Target, disabled: !isEditing },
               { value: "documenti", label: t("Documenti"), icon: FileText, disabled: !isEditing },
               { value: "assenze", label: t("Assenze"), icon: CalendarDays, disabled: !isEditing },
@@ -313,7 +307,65 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
             ))}
           </TabsList>
 
-          <TabsContent value="contratto" className="flex-1 min-h-0 m-0"><ScrollArea className="h-full px-6 max-sm:px-4"><div className="py-4">{profilo && companyIdAttiva && <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id}/>}</div></ScrollArea></TabsContent>
+          <TabsContent value="contratto" className="flex-1 min-h-0 m-0">
+            <ScrollArea className="h-full px-6 max-sm:px-4"><div className="space-y-6 py-4">
+              <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+                  {/* Contratto */}
+                  <div>
+                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("CONTRATTO")}</h4>
+                    <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
+                      <div>
+                        <Label>{t("Tipo Contratto")}</Label>
+                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("tipo_contratto")}>
+                          {TIPO_CONTRATTO_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{t(o.label)}</option>))}
+                        </UniformSelect>
+                      </div>
+                      {!isEditing && <div><Label>CCNL iniziale (facoltativo)</Label><Input {...register("ccnl")} /></div>}
+                      {!isEditing && <div><Label>Livello iniziale (facoltativo)</Label><Input {...register("livello_ccnl")} /></div>}
+                      <div><Label>{t("Matricola")}</Label><Input {...register("matricola")} /></div>
+                      <div><Label>{t("Data Assunzione")}</Label><Input type="date" {...register("data_assunzione")} /></div>
+                      <div><Label>{t("Data Cessazione")}</Label><Input type="date" {...register("data_cessazione")} /></div>
+                      <div className="col-span-2 max-sm:hidden"><Label>IBAN</Label><Input {...register("iban")} /></div>
+                    </div>
+                    {isEditing && (
+                      <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1 max-sm:hidden">
+                        <Info className="h-3 w-3" /> {t("Carica il contratto firmato nella scheda")} <b>{t("Documenti & Scadenze")}</b>.
+                      </p>
+                    )}
+                    {isEditing && profilo && (
+                      <details className="mt-3 rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Costo per le commesse")}</summary>
+                        <CostoPersonaHr key={profilo.id} profiloId={profilo.id} />
+                      </details>
+                    )}
+                  </div>
+
+                  <Separator />
+
+                  <OrarioPersonaFields register={register} watch={watch} />
+
+                  {/* Ferie */}
+                  <details className="rounded-lg border p-3">
+                    <summary className="cursor-pointer text-sm font-medium">{t("Dati precedenti e ROL")}</summary>
+                    {isEditing && <p className="mt-2 text-xs text-muted-foreground">CCNL precedente: {profilo?.ccnl || "—"} · Livello: {profilo?.livello_ccnl || "—"}. Il contratto con decorrenza si configura qui sotto.</p>}
+                    <p className="my-2 text-xs text-muted-foreground">{t("Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.")}</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><Label htmlFor="ore_settimanali">Ore settimanali precedenti</Label><Input id="ore_settimanali" type="number" min="0" step="0.25" {...register("ore_settimanali", { valueAsNumber: true })} /></div>
+                      <div><Label>{t("Ferie Annuali (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_anno_giorni", { valueAsNumber: true })} /></div>
+                      <div><Label>{t("Ferie Residue (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_residue", { valueAsNumber: true })} /></div>
+                      <div><Label>{t("Permessi Annuali (ore)")}</Label><Input type="number" step="0.5" {...register("permessi_anno_ore", { valueAsNumber: true })} /></div>
+                      <div><Label>{t("Permessi Residui (ore)")}</Label><Input type="number" step="0.5" {...register("permessi_residui_ore", { valueAsNumber: true })} /></div>
+                      <div><Label>{t("ROL Annuali (ore)")}</Label><Input type="number" step="0.5" {...register("rol_anno_ore", { valueAsNumber: true })} /></div>
+                      <div><Label>{t("ROL Residui (ore)")}</Label><Input type="number" step="0.5" {...register("rol_residuo_ore", { valueAsNumber: true })} /></div>
+                    </div>
+                  </details>
+
+                  <Separator />
+
+                <Button type="submit" disabled={isPending}>{isEditing ? t("Salva rapporto e orario") : t("Crea profilo")}</Button>
+              </form>
+              {profilo && companyIdAttiva ? <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id}/> : <p className="text-sm text-muted-foreground">{t("Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.")}</p>}
+            </div></ScrollArea>
+          </TabsContent>
 
           {/* ── ANAGRAFICA ──────────────────────────────────────────────── */}
           <TabsContent value="anagrafica" className="flex-1 min-h-0 m-0">
@@ -466,71 +518,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
                   <Separator className="max-sm:hidden" />
 
-                  {/* Contratto */}
-                  <div>
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("CONTRATTO")}</h4>
-                    <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
-                      <div>
-                        <Label>{t("Tipo Contratto")}</Label>
-                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("tipo_contratto")}>
-                          {TIPO_CONTRATTO_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{t(o.label)}</option>))}
-                        </UniformSelect>
-                      </div>
-                      <div className="max-sm:hidden"><Label>CCNL</Label><Input {...register("ccnl")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Livello")}</Label><Input {...register("livello_ccnl")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Matricola")}</Label><Input {...register("matricola")} /></div>
-                      <div><Label>{t("Data Assunzione")}</Label><Input type="date" {...register("data_assunzione")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Data Cessazione")}</Label><Input type="date" {...register("data_cessazione")} /></div>
-                      <div className="col-span-2 max-sm:hidden"><Label>IBAN</Label><Input {...register("iban")} /></div>
-                    </div>
-                    {isEditing && (
-                      <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1 max-sm:hidden">
-                        <Info className="h-3 w-3" /> {t("Carica il contratto firmato nella scheda")} <b>{t("Documenti & Scadenze")}</b>.
-                      </p>
-                    )}
-                    {isEditing && profilo && (
-                      <div className="mt-3">
-                        <CostoPersonaHr key={profilo.id} profiloId={profilo.id} />
-                      </div>
-                    )}
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
-
-                  {/* Orario */}
-                  <div className="max-sm:hidden">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("ORARIO DI LAVORO")}</h4>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <Label>{t("Tipo Orario")}</Label>
-                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("orario_tipo")}>
-                          {ORARIO_TIPO_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{t(o.label)}</option>))}
-                        </UniformSelect>
-                      </div>
-                      <div><Label>{t("Ore Settimanali")}</Label><Input type="number" step="0.5" {...register("ore_settimanali", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Ore Giornaliere")}</Label><Input type="number" step="0.5" {...register("ore_giornaliere", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Pausa Pranzo (min)")}</Label><Input type="number" {...register("pausa_pranzo_minuti", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Orario Inizio")}</Label><Input type="time" {...register("orario_inizio")} /></div>
-                      <div><Label>{t("Orario Fine")}</Label><Input type="time" {...register("orario_fine")} /></div>
-                    </div>
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
-
-                  {/* Ferie */}
-                  <div className="max-sm:hidden">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("FERIE & PERMESSI · PARAMETRI STORICI")}</h4>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div><Label>{t("Ferie Annuali (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_anno_giorni", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Ferie Residue (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_residue", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Permessi Annuali (ore)")}</Label><Input type="number" step="0.5" {...register("permessi_anno_ore", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Permessi Residui (ore)")}</Label><Input type="number" step="0.5" {...register("permessi_residui_ore", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("ROL Annuali (ore)")}</Label><Input type="number" step="0.5" {...register("rol_anno_ore", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("ROL Residui (ore)")}</Label><Input type="number" step="0.5" {...register("rol_residuo_ore", { valueAsNumber: true })} /></div>
-                    </div>
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
+                  <Button type="button" variant="outline" onClick={() => setTab("contratto")}>{t("Gestisci contratto, orario e saldi")}</Button>
 
                   {/* Contatto Emergenza */}
                   <div className="max-sm:hidden">

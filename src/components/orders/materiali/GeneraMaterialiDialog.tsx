@@ -322,8 +322,10 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   const daImporta: Parameters<typeof ImportaVociDialog>[0]["onAggiungi"] = (vociLette, esito, file) => {
     confermato.current = true;
     setImporta(false);
+    // Questo dialogo non offre la galleria del progetto: ogni file letto ha un File vero.
+    const fileConOriginale = file.filter((f): f is { file: File; formato: string; via: "browser" | "server" } => !!f.file);
     salvaComputo.mutate(
-      { voci: vociLette, file: file.flatMap(({ file, formato, via }) => file ? [{ file, formato, via }] : []), totaleDocumento: esito?.totaleDocumento ?? null, sostituisce: importa && scelto ? structuredClone(scelto) : null },
+      { voci: vociLette, file: fileConOriginale, totaleDocumento: esito?.totaleDocumento ?? null, sostituisce: importa && scelto ? structuredClone(scelto) : null },
       {
         onSuccess: ({ id, riusato, nonArchiviati }) => {
           setComputoId(id);

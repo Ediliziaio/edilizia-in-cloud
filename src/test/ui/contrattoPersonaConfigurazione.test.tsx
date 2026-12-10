@@ -17,7 +17,7 @@ it('saves the individual calendar with its explicit date and keeps zero non-work
  for(const [label,value] of [['CCNL applicato','Metalmeccanici'],['Versione / riferimento contrattuale','Scelta aziendale'],['Livello','L2']])fireEvent.change(screen.getByLabelText(label),{target:{value}});
  await scegliNelMenu('Qualifica','Operaio');
  fireEvent.input(screen.getByLabelText('Decorrenza'),{target:{value:'2027-01-01'}});
- fireEvent.change(screen.getByLabelText('Lunedì'),{target:{value:'240'}});
+ fireEvent.change(screen.getByLabelText('Lunedì'),{target:{value:'4'}});
  fireEvent.click(screen.getByRole('button',{name:'Salva nuova versione'}));
  await waitFor(()=>expect(state.save).toHaveBeenCalledOnce());
  expect(state.save.mock.calls[0][0]).toMatchObject({dal:'2027-01-01',attesa:0,dati:{ccnl:'Metalmeccanici',minutiSettimana:[0,240,0,0,0,0,0]}});
