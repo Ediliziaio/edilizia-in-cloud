@@ -62,7 +62,7 @@ import { cronologiaUtile } from "./cronologiaUtile.ts";
 import { commessaPerLoStrumento } from "./argomentiCommessa.ts";
 import { inviaPdfComputo } from "./tools/ufficio/computo_whatsapp.ts";
 import { sceltaDocumento } from "./sceltaDocumento.ts";
-import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, oreInventate, ORE_NON_LETTE, senzaPercorsiMenu, senzaPermessiInventati } from "./esitoSenzaStrumento.ts";
+import { CONFERMA_NON_PREPARATA, confermaScrittaAMano, dichiaraFatto, esitoConPermessi, ESITO_NON_ESEGUITO, oreInventate, ORE_NON_LETTE, RAPPORTINO_NON_LETTO, senzaPercorsiMenu, senzaPermessiInventati, statoRapportinoInventato } from "./esitoSenzaStrumento.ts";
 import { confermaVersoSilvio, eViaLibera, eViaLiberaBreve, pianoDaApplicareSubito, pianoGiaMostrato } from "./pianoGiaMostrato.ts";
 // 🛡️ Anti chain-of-thought leak — strip tool names + opener narrativi prima
 // di rispondere su WhatsApp (operai, titolari).
@@ -1642,12 +1642,13 @@ Deno.serve(async (req) => {
         const confermaFinta = confermaScrittaAMano(assistantMsg.content);
         if (confermaFinta) confermaFintaVista = true;
         const oreFinte = !strumentoRiuscito && oreInventate(assistantMsg.content);
-        if ((!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) || confermaFinta || oreFinte) {
+        const statoRapportinoFinto = !strumentoRiuscito && statoRapportinoInventato(assistantMsg.content);
+        if ((!strumentoRiuscito && dichiaraFatto(assistantMsg.content)) || confermaFinta || oreFinte || statoRapportinoFinto) {
           if (!esitoFalsoRiprovato && iter + 1 < giriMassimi) {
             esitoFalsoRiprovato = true;
             continue;
           }
-          finalText = confermaFinta ? CONFERMA_NON_PREPARATA : oreFinte ? ORE_NON_LETTE : ESITO_NON_ESEGUITO;
+          finalText = confermaFinta ? CONFERMA_NON_PREPARATA : oreFinte ? ORE_NON_LETTE : statoRapportinoFinto ? RAPPORTINO_NON_LETTO : ESITO_NON_ESEGUITO;
           answerFinishReason = choice.finish_reason;
           break;
         }

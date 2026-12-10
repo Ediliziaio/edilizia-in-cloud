@@ -1,6 +1,6 @@
 // «✅ Rapportino registrato per Via Manzoni.» scritto dal modello senza strumenti (07/12/2026).
 import { describe, expect, it } from "vitest";
-import { dichiaraFatto, oreInventate } from "../../../supabase/functions/whatsapp-ai-processor/esitoSenzaStrumento";
+import { dichiaraFatto, oreInventate, statoRapportinoInventato } from "../../../supabase/functions/whatsapp-ai-processor/esitoSenzaStrumento";
 
 describe("risposta che dichiara un esito", () => {
   it("i casi veri", () => {
@@ -27,6 +27,20 @@ describe("ore e orario inventati senza aver letto niente (09/12/2026)", () => {
   it("il testo che scrive leggi_mia_giornata (un tool è riuscito: la guardia non si applica comunque)", () => {
     // Pura: qui torna true perché il testo somiglia; in index.ts non scatta perché strumentoRiuscito è vero.
     expect(oreInventate("Timbratura: dalle 08:00 alle 17:00, 8h lavorate.")).toBe(true);
+  });
+});
+
+describe("stato del rapportino inventato senza aver letto niente (10/12/2026)", () => {
+  it("il caso vero visto dal vivo: negato che fosse già stato mandato, un minuto dopo averlo mandato", () => {
+    expect(statoRapportinoInventato("No, non hai ancora mandato il rapportino di oggi. Vuoi che lo prepari?")).toBe(true);
+  });
+  it("altri casi veri", () => {
+    for (const t of ["Hai già mandato il rapportino di oggi, tranquillo.",
+      "Il rapportino di ieri è stato respinto dall'ufficio."]) expect(statoRapportinoInventato(t)).toBe(true);
+  });
+  it("domande e risposte normali no", () => {
+    for (const t of ["Vuoi che prepari il rapportino?", "Confermi l'invio?", "Il cantiere ORD-2026-001 è al 60%.", ""])
+      expect(statoRapportinoInventato(t)).toBe(false);
   });
 });
 

@@ -51,6 +51,29 @@ export const ORE_NON_LETTE =
   "Non ho ancora letto la tua giornata di oggi: non so dirti ore o orario a memoria. Chiedimelo di nuovo e provo a controllarla.";
 
 /**
+ * Stato del rapportino inventato senza aver letto niente (10/12/2026, provato dal vivo subito
+ * dopo un invio vero: «Ho mandato il rapportino di oggi?» → «No, non hai ancora mandato il
+ * rapportino di oggi», senza chiamare leggi_mia_giornata — falso, era già stato inviato un
+ * minuto prima nella stessa conversazione. A differenza di oreInventate, qui il «non» fa parte
+ * proprio della dichiarazione falsa: non va escluso.
+ * Funzione pura.
+ */
+// \b non riconosce le lettere accentate come «è»: niente \b appena prima o dopo.
+const DICHIARA_STATO_RAPPORTINO =
+  /\b(?:non\s+)?hai\s+(?:ancora\s+|gi[àa]\s+)?(?:mandato|inviato)\s+(?:il\s+)?rapportino\b|\brapportino\b[^.!?\n]{0,30}(?:è stato|risulta)\s+(?:mandato|inviato|approvato|respinto|rifiutato|accettato)\b|\bnon\s+(?:risulta|c['’]è)\s+(?:nessun|alcun)[oa]?\s+rapportino\b/iu;
+
+export function statoRapportinoInventato(testo: string | null | undefined): boolean {
+  const t = String(testo ?? "");
+  if (!t.trim()) return false;
+  const primaFrase = t.trim().split(/(?<=[.!?\n])\s/)[0] ?? "";
+  if (/\?\s*$/.test(primaFrase)) return false;
+  return DICHIARA_STATO_RAPPORTINO.test(t);
+}
+
+export const RAPPORTINO_NON_LETTO =
+  "Non ho ancora controllato il rapportino di oggi: non so dirtelo a memoria. Chiedimelo di nuovo e provo a leggerlo.";
+
+/**
  * Il riepilogo da confermare scritto a mano dal modello (07/12/2026, correzione «3 secchi, non
  * setti»): a video sembrava aggiornato, ma la conferma congelata nel sistema restava la vecchia o
  * non c'era più. Un riepilogo con «Rispondi SÌ» esiste solo se l'ha costruito chiedi_conferma.
