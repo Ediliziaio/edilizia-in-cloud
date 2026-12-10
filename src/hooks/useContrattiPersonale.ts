@@ -11,13 +11,13 @@ async function richiesta(company:string,profile:string|null,body?:object){
 export function useContrattiPersonale(company:string,profile:string|null){
  const client=useQueryClient(),key=['hr-contratti-configurati',company,profile];
  const query=useQuery({queryKey:key,enabled:!!company,queryFn:async()=>{
-  if(import.meta.env.DEV)return await richiesta(company,profile) as ConfigurazioneContratto[];
+  if((import.meta.env.DEV && import.meta.env.VITE_PERSONALE_LOCALE === "true"))return await richiesta(company,profile) as ConfigurazioneContratto[];
   let q=supabase.from('hr_contratti_configurati' as never).select('*').eq('company_id',company).order('revisione',{ascending:false});
   q=profile?q.or(`profilo_id.is.null,profilo_id.eq.${profile}`):q.is('profilo_id',null);
   const {data,error}=await withClientTimeout(Promise.resolve(q),'Configurazioni contrattuali',12000);if(error)throw error;return data as unknown as ConfigurazioneContratto[];
  },retry:false,staleTime:30000});
  const salva=useMutation({mutationFn:async(input:{dal:string;dati:ConfigurazioneContratto['dati'];attesa:number;richiesta:string})=>{
-  if(import.meta.env.DEV)return richiesta(company,profile,input);
+  if((import.meta.env.DEV && import.meta.env.VITE_PERSONALE_LOCALE === "true"))return richiesta(company,profile,input);
   const rpc=supabase.rpc.bind(supabase) as unknown as (name:string,body:object)=>PromiseLike<{data:unknown;error:{message:string}|null}>;
   const {data,error}=await rpc('hr_salva_configurazione_contratto',{p_company:company,p_profilo:profile,p_dal:input.dal,p_dati:input.dati,p_attesa:input.attesa,p_richiesta:input.richiesta});if(error)throw new Error(error.message);return data;
  },onSuccess:async()=>{await Promise.all([client.invalidateQueries({queryKey:['hr-contratti-configurati',company]}),client.invalidateQueries({queryKey:['hr-registro-personale',company]})]);}});

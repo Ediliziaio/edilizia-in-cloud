@@ -34,4 +34,13 @@ Applicare prima del frontend:
 1. `20290901460000_hr_orario_pausa.sql`
 2. `20290901461000_hr_approvazioni_saldo_unico.sql`
 
-Nessuna migrazione riscrive le presenze storiche o converte i saldi precedenti. I profili erroneamente cessati dal vecchio salvataggio richiedono la riattivazione esplicita, per distinguere il difetto dalle disattivazioni deliberate. Non sono state eseguite migrazioni o modifiche ai dati di produzione durante questo intervento.
+Nessuna migrazione riscrive le presenze storiche o converte i saldi precedenti. I profili erroneamente cessati dal vecchio salvataggio richiedono la riattivazione esplicita, per distinguere il difetto dalle disattivazioni deliberate. Le due migrazioni sono state applicate il 10 dicembre 2026; versioni della cronologia allineate ai nomi sopra. Nessun saldo o profilo reale è stato modificato manualmente.
+
+
+## Verifica Cassa Edile e anteprima
+
+Le copie storiche esportano qualifica, CCNL/versione, livello e integrativo validi per ciascuna giornata, oltre alle due matricole. Una configurazione contrattuale soltanto futura viene segnalata come mancante per le giornate precedenti. Sono segnalati anche codici destinatari vuoti e motivazioni mancanti di non applicabilità. Il riepilogo resta destinato al consulente e non è una denuncia MUT/DUE.
+
+Il localhost utilizza di default lo stesso backend configurato per contratti, documenti, saldi e richieste. Il vecchio archivio SQLite sperimentale richiede ora `VITE_PERSONALE_LOCALE=true`: non si mescolano più saldi locali e approvazioni remote involontariamente.
+
+90 verifiche HR superate, incluse quattro simulazioni aggiuntive per qualifica storica, contratto futuro, modello aziendale e destinazione Cassa. Nessun errore ESLint nei file HR modificati.
