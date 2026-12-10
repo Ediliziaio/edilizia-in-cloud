@@ -13,17 +13,26 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { ImgRiservata } from "@/components/common/ImgRiservata";
 import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
-import { CampiDaCompletare } from "@/components/orders/CampiDaCompletare";
+import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
+import { useNomiVociCommessa, usePrevistoMateriali } from "@/hooks/useRapportiniMese";
+import { CampiDaCompletare, campiMancanti, rapportinoSenzaAvviso, type Rapportino } from "@/components/orders/CampiDaCompletare";
+import { ProponiModulo } from "@/components/orders/ProponiModulo";
 import { compilatoDa } from "../../../supabase/functions/genera-pdf-rapportino/model";
 import { TotaliCampiCommessa } from "@/components/orders/TotaliCampiCommessa";
+import { EsportaRapportiniExcel } from "@/components/orders/EsportaRapportiniExcel";
+import { FiltriCampiRapportini } from "@/components/orders/FiltriCampiRapportini";
+import { campiDellElenco, colonnaDelCampo, ordinabileCampo, testoCampo, valoriDelCampo } from "@/lib/campo/campiElenco";
 import { useModuloRapportino } from "@/hooks/useModuliCantiere";
+import { ModuloRapportinoCommessa } from "@/components/orders/ModuloRapportinoCommessa";
 import { linkFileRiservato } from "@/lib/storage/fileRiservati";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
-import { format, parseISO } from "date-fns";
-import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { fmtSafeDate } from "@/components/orders/TesseraGiorno";
 import {
   ClipboardList, Check, ChevronDown, Image as ImageIcon, PenLine,
   Loader2, X, Clock, Search, Truck,
@@ -45,6 +54,9 @@ import { QuadroEconomicoRapportino } from "@/components/orders/QuadroEconomicoRa
 import { CostiDaCompletareCommessa } from "@/components/orders/CostiDaCompletareCommessa";
 import { RifiutaRapportinoDialog, useDecisioneRapportino } from "@/components/orders/DecisioneRapportino";
 import { orePersoneRapportino } from "@/lib/campo/orePersone";
+import { rendicontoDaRapportino } from "@/lib/rendiconti/rendicontiGiornalieri";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { toast } from "sonner";
 
 const NESSUN_VIAGGIO: ReadonlySet<string> = new Set();
 
@@ -55,14 +67,12 @@ interface Props {
   soloDaApprovare?: boolean;
   rapportinoIniziale?: string | null;
   onChiudiRapportinoIniziale?: () => void;
+  /** Dopo «Crea il rendiconto di questo giorno»: porta alla vista Rendiconti e lo apre. */
+  onApriRendiconto?: (rendicontoId: string) => void;
 }
 
-const fmtSafeDate = (value: string | null | undefined, pattern: string) => {
-  if (!value) return "—";
-  const parsed = parseISO(value);
-  if (Number.isNaN(parsed.getTime())) return "—";
-  return format(parsed, pattern, { locale: dateFnsCampo() });
-};
+/* La tessera del giorno e il formato della data stanno in TesseraGiorno: li usa anche l'elenco dei
+   rendiconti al committente, così le due schede della commessa si leggono uguali. */
 
 // ── Badge stato ────────────────────────────────────────────────────────────────
 function StatoBadge({ stato }: { stato: RapportinoStato }) {
@@ -101,17 +111,6 @@ const TESSERA_STATO: Record<RapportinoStato, string> = {
   bozza: "bg-slate-100 text-slate-700 ring-slate-200",
 };
 
-/** Il giorno come una tessera di calendario: il colore dice a che punto è il rapportino. */
-function TesseraGiorno({ data, stato }: { data: string | null | undefined; stato: RapportinoStato }) {
-  return (
-    <div className={cn("flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-lg ring-1", TESSERA_STATO[stato])}>
-      <span className="text-lg font-bold leading-none tabular-nums">{fmtSafeDate(data, "d")}</span>
-      <span className="mt-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide">{fmtSafeDate(data, "MMM")}</span>
-      <span className="mt-0.5 text-[9px] leading-none opacity-70">{fmtSafeDate(data, "yyyy")}</span>
-    </div>
-  );
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 type RigaOre = { presenze?: unknown; ore_lavorate?: unknown; ore_straordinario?: unknown };
@@ -119,13 +118,27 @@ const presenzeDi = (r: RigaOre) => (Array.isArray(r.presenze) ? (r.presenze as A
 const haPresenze = (r: RigaOre) => presenzeDi(r).length > 0;
 export { orePersoneRapportino };
 
-export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApprovare = false, rapportinoIniziale = null, onChiudiRapportinoIniziale }: Props) {
+export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApprovare = false, rapportinoIniziale = null, onChiudiRapportinoIniziale, onApriRendiconto }: Props) {
   const qc = useQueryClient();
   const t = useT();
   const { schema: moduloCantiere } = useModuloRapportino(orderId);
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const { canEditOrders, canViewCosts } = usePermissions();
+  const { canEditOrders, canViewCosts, canViewOrderAmounts } = usePermissions();
+  const [creandoRendiconto, setCreandoRendiconto] = useState<string | null>(null);
+  // Il rapportino è il diario interno: il foglio per il committente è un documento suo, che nasce in bozza.
+  const creaRendiconto = async (rapportinoId: string) => {
+    setCreandoRendiconto(rapportinoId);
+    try {
+      const nuovo = await rendicontoDaRapportino(rapportinoId);
+      toast.success(t("Rendiconto del giorno aperto: controlla i prezzi e conferma"));
+      if (onApriRendiconto) onApriRendiconto(nuovo);
+    } catch (e) {
+      toast.error(messaggioErrore(e, t("Rendiconto non creato")));
+    } finally {
+      setCreandoRendiconto(null);
+    }
+  };
 
   // Stato della vista legato alla commessa: nessun frame con la pagina o il
   // rapporto espanso della commessa precedente, né reset asincrono delle scelte.
@@ -172,6 +185,14 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
   const [mostraAnnullati, setMostraAnnullati] = useState(false);
   const quantiAnnullati = useMemo(() => tuttiRapportini.filter((r) => r.annullato_at).length, [tuttiRapportini]);
   const rapportini = useMemo(() => (mostraAnnullati ? tuttiRapportini : tuttiRapportini.filter((r) => !r.annullato_at)), [mostraAnnullati, tuttiRapportini]);
+  /* I campi propri dell'azienda (08/12/2026, Lotto 6): dal modulo che vale su questa commessa e
+     dai rapportini già scritti, così resta la colonna anche di un campo archiviato o toltovia.
+     Le colonne nascono spente: senza scelte l'elenco è quello di prima. */
+  const campiPropri = useMemo(() => campiDellElenco(moduloCantiere, rapportini), [moduloCantiere, rapportini]);
+  const tipoDelCampo = useMemo(() => {
+    const per = new Map(campiPropri.map((c) => [c.chiave, c.tipo]));
+    return (chiave: string) => per.get(chiave);
+  }, [campiPropri]);
 
   // Filtri dell'elenco (25/11/2026), legati alla commessa come le altre scelte della vista.
   const conFiltri = !azioniInRiga && !soloDaApprovare;
@@ -193,7 +214,8 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
     },
   });
   const conViaggi = useMemo(() => (Array.isArray(viaggiLetti) ? new Set(viaggiLetti) : NESSUN_VIAGGIO), [viaggiLetti]);
-  const filtrati = useMemo(() => (conFiltri ? filtraRapportini<(typeof rapportini)[number]>(rapportini, filtri, statoDi, conViaggi) : rapportini), [conFiltri, rapportini, filtri, conViaggi]);
+  const filtrati = useMemo(() => (conFiltri ? filtraRapportini<(typeof rapportini)[number]>(rapportini, filtri, statoDi, conViaggi, tipoDelCampo) : rapportini), [conFiltri, rapportini, filtri, conViaggi, tipoDelCampo]);
+  const conFiltriAttivi = filtriAttivi(filtri, tipoDelCampo);
   const conteggi = useMemo(() => {
     const c = { inviato: 0, approvato: 0, rifiutato: 0, trasporti: 0 };
     for (const r of rapportini) {
@@ -205,6 +227,9 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
   }, [rapportini, conViaggi]);
   const mesi = useMemo(() => [...new Set(rapportini.map((r) => (r.data_lavoro ?? "").slice(0, 7)).filter(Boolean))], [rapportini]);
 
+
+  const { data: nomiVoci } = useNomiVociCommessa(orderId);
+  const { data: previstiMateriali } = usePrevistoMateriali(orderId);
   // phase_id → nome della fase: i rapportini scritti prima che il nome entrasse nella voce hanno solo l'id.
   const { data: nomiFasi } = useQuery({
     queryKey: ["order-campo-fasi-nomi", orderId, companyId],
@@ -270,6 +295,38 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
     return { riepilogo: { ore, daApprovare, avanzamento }, gruppi };
   }, [rapportini, filtrati, visibleCount, expandedId]);
 
+  type RigaRapportino = (typeof rapportini)[number];
+  const ORDINE_STATO: Record<RapportinoStato, number> = { inviato: 0, bozza: 1, rifiutato: 2, approvato: 3 };
+  const tab = useTabellaAScelta<RigaRapportino>("commessa_rapportini", [
+    { chiave: "giorno", titolo: t("Giorno"), prima: true, classe: "w-28 px-3", valore: (r) => r.data_lavoro },
+    { chiave: "chi", titolo: t("Chi"), classe: "w-40", valore: (r) => [r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ") || null },
+    { chiave: "lavori", titolo: t("Lavori"), valore: (r) => r.descrizione_lavori?.trim() || null },
+    { chiave: "ore", titolo: t("Ore"), destra: true, classe: "w-20", valore: (r) => (haPresenze(r) ? orePersoneRapportino(r) : r.ore_lavorate ?? null) },
+    { chiave: "avanzamento", titolo: t("Avanzamento"), classe: "w-28 max-lg:hidden", valore: (r) => (r.percentuale_avanzamento == null ? null : Number(r.percentuale_avanzamento)) },
+    { chiave: "allegati", titolo: t("Allegati"), classe: "w-16 max-md:hidden", valore: (r) => (Array.isArray(r.foto_urls) ? r.foto_urls.length : 0) },
+    { chiave: "stato", titolo: t("Stato"), classe: "w-28", valore: (r) => (r.annullato_at ? 9 : ORDINE_STATO[statoDi(r)]) },
+    /* Un campo di fase è UNA colonna, coi valori delle fasi uno dopo l'altro: le fasi cambiano
+       da un rapportino all'altro, e una colonna per fase ne farebbe decine quasi sempre vuote.
+       Nell'export restano una per campo e per fase, dov'erano. */
+    ...campiPropri.map((c) => ({
+      chiave: colonnaDelCampo(c.chiave),
+      titolo: c.etichetta || c.chiave,
+      spenta: true,
+      destra: c.tipo === "number",
+      classe: "w-32",
+      ...(c.unita ? { aiuto: t("Campo del modulo di cantiere · {unita}", { unita: c.unita }) } : {}),
+      valore: (r: RigaRapportino) => ordinabileCampo(valoriDelCampo(r, c.chiave), c.tipo),
+    })),
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, nascosta: true, classe: "w-10" },
+  ]);
+  /* Le colonne dell'elenco con le chiavi che usa l'export: «Come l'elenco» del pannellino. */
+  const colonneComeElenco = useMemo(() => tab.scelta.colonne.flatMap((c) => {
+    const fisse: Record<string, string> = { giorno: "data", chi: "autore", lavori: "descrizione", ore: "ore", avanzamento: "avanzamento", allegati: "allegati", stato: "stato" };
+    if (fisse[c.chiave]) return [fisse[c.chiave]];
+    // Un campo di fase ha una colonna sola qui e una per fase nel foglio: le prende tutte.
+    return c.chiave.startsWith("campo:") ? [c.chiave] : [];
+  }), [tab.scelta.colonne]);
+
   return (
     <Card>
       <CardHeader className="gap-4 pb-3 max-sm:p-3 max-sm:pb-2">
@@ -281,7 +338,10 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
         {!azioniInRiga && (
           <div className="flex flex-wrap items-center gap-2">
             {!soloDaApprovare && canEditOrders && <NuoviRapportiniUfficio orderId={orderId} />}
-            {!isLoading && !isError && <RapportiPeriodoDialog companyId={companyId} orderId={orderId} mese="Rapportini della commessa" righe={rapportini.filter((r) => !r.annullato_at)} conDatiEconomici={canViewCosts} />}
+            {!isLoading && !isError && <RapportiPeriodoDialog nascondiSeVuoto compatto classeBottone="h-9" companyId={companyId} orderId={orderId} mese="Rapportini della commessa" righe={rapportini.filter((r) => !r.annullato_at)} conDatiEconomici={canViewCosts} />}
+            {!soloDaApprovare && !isLoading && !isError && <EsportaRapportiniExcel orderId={orderId} rapportini={filtrati} comeElenco={colonneComeElenco} />}
+            {/* Quale modulo vale su questo cantiere: c'è solo se l'azienda ne ha più d'uno (08/12/2026). */}
+            {!soloDaApprovare && <ModuloRapportinoCommessa orderId={orderId} companyId={companyId} puoModificare={canEditOrders} />}
           </div>
         )}
         {/* Colpo d'occhio: quante ore, cosa aspetta l'ufficio, a che punto sono i lavori.
@@ -322,11 +382,21 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
         ) : isError ? (
           <div role="alert" className="space-y-2 text-sm"><p>{t("Rapportini non disponibili. Non è possibile verificare il consuntivo.")}</p><Button variant="outline" onClick={() => refetch()}>{t("Riprova")}</Button></div>
         ) : rapportini.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{soloDaApprovare ? t("Nessun rapportino da approvare") : t("Nessun rapportino caricato dagli operai")}</p>
+          <p className="-mt-2 text-xs text-muted-foreground">{soloDaApprovare ? t("Nessun rapportino da approvare") : t("Nessun rapportino caricato dagli operai")}</p>
         ) : (
           <div className="space-y-4">
             {!soloDaApprovare && canViewCosts && <CostiDaCompletareCommessa orderId={orderId} />}
-            {!soloDaApprovare && <TotaliCampiCommessa orderId={orderId} rapportini={rapportini} />}
+            {/* Una volta sola, dove i rapportini si leggono: il modulo di cantiere esiste (lotto 7). */}
+            {!soloDaApprovare && <ProponiModulo />}
+            {!soloDaApprovare && (
+              <TotaliCampiCommessa
+                orderId={orderId}
+                righe={filtrati}
+                campi={campiPropri}
+                filtrato={conFiltri && conFiltriAttivi}
+                periodo={filtri.mese ? fmtSafeDate(`${filtri.mese}-01`, "LLLL yyyy") : undefined}
+              />
+            )}
             {conFiltri && (
               <div role="search" aria-label={t("Filtra i rapportini")} className="space-y-2 rounded-lg border bg-slate-50/60 p-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -369,17 +439,22 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                       {mesi.map((m) => <option key={m} value={m}>{fmtSafeDate(`${m}-01`, "LLLL yyyy")}</option>)}
                     </select>
                   )}
-                  {filtriAttivi(filtri) && (
+                  <FiltriCampiRapportini campi={campiPropri} regole={filtri.campi} onCambia={(campi) => cambiaFiltri({ campi })} />
+                  {conFiltriAttivi && (
                     <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => cambiaFiltri(FILTRI_VUOTI)}>
                       <X className="mr-1 h-3.5 w-3.5" />{t("Togli i filtri")}
                     </Button>
                   )}
+                  {/* La scelta delle colonne sta qui con ricerca e filtri: da sola si prendeva una riga per un'icona. */}
+                  {gruppi.length > 0 && <SceltaColonne colonne={tab.scelta} compatto />}
                 </div>
-                {filtriAttivi(filtri) && (
+                {conFiltriAttivi && (
                   <p className="text-xs text-muted-foreground" aria-live="polite">{t("{n} di {totale} rapportini con questi filtri", { n: filtrati.length, totale: rapportini.length })}</p>
                 )}
               </div>
             )}
+            {/* Senza la barra dei filtri (pochi rapportini) la scelta delle colonne non ha una riga dove stare. */}
+            {gruppi.length > 0 && !conFiltri && <div className="flex justify-end"><SceltaColonne colonne={tab.scelta} compatto /></div>}
             {conFiltri && filtrati.length === 0 && (
               <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">{t("Nessun rapportino con questi filtri.")}</p>
             )}
@@ -392,99 +467,124 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                     {t(gruppo.totale === 1 ? "{n} rapportino" : "{n} rapportini", { n: gruppo.totale })} · {formatOre(gruppo.ore)}
                   </span>
                 </div>
-                <div className="divide-y overflow-hidden rounded-lg border bg-card">
-                  {gruppo.righe.map((r) => {
+                {/* Stessa veste dei rendiconti al committente (28/11/2026): una riga per
+                    rapportino, colonne fisse, così in una schermata ce ne stanno il triplo e si
+                    scorre l'elenco invece di leggere schede. Il dettaglio resta il popup. */}
+                <div className="overflow-x-auto rounded-lg border bg-card">
+                <table className="w-full table-fixed border-collapse text-sm">
+                  <caption className="sr-only">{t("Rapportini del cantiere")}</caption>
+                  <thead>
+                    <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">{tab.teste("px-2 py-1.5 font-medium")}</tr>
+                  </thead>
+                  <tbody>
+                  {tab.ordina(gruppo.righe).map((r) => {
                     const stato = statoDi(r);
                     const aperto = expandedId === r.id;
                     const pct = r.percentuale_avanzamento == null ? null : Math.min(100, Math.max(0, Number(r.percentuale_avanzamento) || 0));
                     const autore = [r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ") || t("Registrazione manuale");
                     const nFoto = Array.isArray(r.foto_urls) ? r.foto_urls.length : 0;
+                    const apri = () => {
+                      // Da approvare: il popup con i dettagli e la decisione. Altrimenti quello di lettura.
+                      if (stato === "inviato" && puoDecidereSu(r.user_id)) setApprovalId(r.id);
+                      else setExpandedId(aperto ? null : r.id);
+                    };
                     return (
-                      <div key={r.id} className={cn(aperto && "bg-slate-50/60")}>
-                        {/* Riga del rapportino */}
-                        <div className="flex items-center">
-                        <button
-                          type="button"
-                          aria-expanded={aperto}
-                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-3 text-left transition-colors max-sm:gap-2.5 max-sm:p-2.5 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                          onClick={() => {
-                            // Da approvare: il popup con i dettagli e la decisione. Altrimenti il popup di lettura.
-                            if (stato === "inviato" && puoDecidereSu(r.user_id)) setApprovalId(r.id);
-                            else setExpandedId(aperto ? null : r.id);
-                          }}
-                        >
-                          <TesseraGiorno data={r.data_lavoro} stato={stato} />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <span dir="auto" className="text-sm font-semibold text-slate-900">{autore}</span>
-                              {/* sul telefono lo stato sta accanto al nome: la colonna di destra si libera */}
-                              <span className="sm:hidden">{r.annullato_at ? <BadgeAnnullato /> : <StatoBadge stato={stato} />}</span>
-                              {r.lavoro_completato && (
-                                <Badge variant="outline" className="border-emerald-600 bg-emerald-600 py-0 text-[10px] text-white">
-                                  {t("Fine lavori")}
-                                </Badge>
+                      <tr key={r.id}
+                        className={cn("cursor-pointer border-b align-middle last:border-b-0 hover:bg-slate-50 focus-within:bg-slate-50",
+                          r.annullato_at && "opacity-60")}>{tab.celle({
+                        /* I campi propri dell'azienda: il valore come era allora, con la fase
+                           quando il campo si compila per fase (08/12/2026, Lotto 6). */
+                        ...Object.fromEntries(campiPropri.map((c) => {
+                          const valori = valoriDelCampo(r, c.chiave);
+                          return [colonnaDelCampo(c.chiave), (
+                            <td className={cn("overflow-hidden px-2 py-1.5 text-xs text-slate-700", c.tipo === "number" && "text-right tabular-nums")}>
+                              {valori.length === 0 ? <span className="text-slate-400">—</span> : (
+                                <span dir="auto" className="block truncate" title={testoCampo(valori)}>{testoCampo(valori)}</span>
                               )}
-                              {r.lavoro_completato && r.firma_cliente_url && (
-                                <Badge variant="outline" className="border-emerald-300 bg-emerald-50 py-0 text-[10px] text-emerald-700">
-                                  <PenLine className="mr-0.5 h-2.5 w-2.5" />
-                                  {t("Firmato dal cliente")}
-                                </Badge>
-                              )}
-                              <SourceBadge source={r.source} />
-                            </div>
-                            {/* Una riga di cosa si è fatto: con la sola data i rapportini sembrano tutti uguali. */}
-                            {r.descrizione_lavori && !aperto && (
-                              <p dir="auto" className="mt-0.5 truncate text-xs text-slate-600">{r.descrizione_lavori}</p>
+                            </td>
+                          )];
+                        })),
+                        giorno: <td className="whitespace-nowrap px-3 py-1.5">
+                          <button type="button" onClick={apri} aria-expanded={aperto}
+                            className="text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                            <span className={cn("inline-block rounded px-1.5 py-0.5 font-medium ring-1", TESSERA_STATO[stato])}>
+                              {fmtSafeDate(r.data_lavoro, "dd/MM/yyyy")}
+                            </span>
+                          </button>
+                        </td>,
+                        chi: <td className="overflow-hidden px-2 py-1.5">
+                          <button type="button" onClick={apri} className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                            <span dir="auto" className="truncate font-medium text-slate-900">{autore}</span>
+                            <SourceBadge source={r.source} />
+                          </button>
+                        </td>,
+                        lavori: <td className="overflow-hidden px-2 py-1.5">
+                          <button type="button" onClick={apri} className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                            <span dir="auto" className="truncate text-slate-700">{r.descrizione_lavori?.trim() || t("Senza descrizione")}</span>
+                            {r.lavoro_completato && (
+                              <Badge variant="outline" className="shrink-0 border-emerald-600 bg-emerald-600 py-0 text-[10px] text-white">{t("Fine lavori")}</Badge>
                             )}
-                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                              {haPresenze(r) ? (
-                                <span className="inline-flex items-center gap-1 font-medium text-slate-800" title={t("Ore delle persone della squadra, senza le ditte")}>
-                                  <Clock className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                                  {t("{ore}h di squadra", { ore: orePersoneRapportino(r).toLocaleString(intlCampo()) })}
-                                </span>
-                              ) : r.ore_lavorate != null && (
-                                <span className="inline-flex items-center gap-1 font-medium text-slate-800" title={t("Ore lavorate")}>
-                                  <Clock className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                                  {r.ore_lavorate}h
-                                </span>
-                              )}
-                              {!haPresenze(r) && r.ore_straordinario > 0 && (
-                                <span className="font-medium text-amber-700" title={t("Ore di straordinario")}>{t("+{ore}h str.", { ore: r.ore_straordinario })}</span>
-                              )}
-                              {pct != null && (
-                                <span className="inline-flex items-center gap-1.5" title={t("Avanzamento dichiarato nel rapportino")}>
-                                  <span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
-                                    <span className="block h-full rounded-full bg-orange-500" style={{ width: `${pct}%` }} />
-                                  </span>
-                                  <span className="tabular-nums">{t("{pct}% avanz.", { pct })}</span>
-                                </span>
-                              )}
-                              {nFoto > 0 && (
-                                <span className="inline-flex items-center gap-1" title={t("{n} foto allegate", { n: nFoto })}>
-                                  <ImageIcon className="h-3 w-3 text-slate-400" aria-hidden="true" />{nFoto}
-                                </span>
-                              )}
-                              {r.firma_cliente_url && <span title={t("Firma del cliente")}><PenLine className="h-3 w-3 text-blue-500" aria-label={t("Firma del cliente")} /></span>}
-                              {r.firma_operaio_url && <span title={t("Firma dell'operaio")}><PenLine className="h-3 w-3 text-amber-500" aria-label={t("Firma dell'operaio")} /></span>}
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 flex-col items-end gap-2">
-                            <span className="max-sm:hidden">{r.annullato_at ? <BadgeAnnullato /> : <StatoBadge stato={stato} />}</span>
+                          </button>
+                        </td>,
+                        ore: <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums" title={haPresenze(r) ? t("Ore delle persone della squadra, senza le ditte") : t("Ore lavorate")}>
+                          {haPresenze(r)
+                            ? t("{ore}h", { ore: orePersoneRapportino(r).toLocaleString(intlCampo()) })
+                            : r.ore_lavorate != null ? `${r.ore_lavorate}h` : "—"}
+                          {!haPresenze(r) && r.ore_straordinario > 0 && (
+                            <span className="ml-1 text-xs font-medium text-amber-700" title={t("Ore di straordinario")}>{t("+{ore}h", { ore: r.ore_straordinario })}</span>
+                          )}
+                        </td>,
+                        avanzamento: <td className="whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
+                          {pct == null ? "—" : (
+                            <span className="inline-flex items-center gap-1.5" title={t("Avanzamento dichiarato nel rapportino")}>
+                              <span className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-200">
+                                <span className="block h-full rounded-full bg-orange-500" style={{ width: `${pct}%` }} />
+                              </span>
+                              <span className="tabular-nums">{t("{pct}%", { pct })}</span>
+                            </span>
+                          )}
+                        </td>,
+                        allegati: <td className="whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-md:hidden">
+                          <span className="inline-flex items-center gap-1.5">
+                            {nFoto > 0 && (
+                              <span className="inline-flex items-center gap-0.5" title={t("{n} foto allegate", { n: nFoto })}>
+                                <ImageIcon className="h-3 w-3 text-slate-400" aria-hidden="true" />{nFoto}
+                              </span>
+                            )}
+                            {r.firma_cliente_url && <span title={t("Firma del cliente")}><PenLine className="h-3 w-3 text-blue-500" aria-label={t("Firma del cliente")} /></span>}
+                            {r.firma_operaio_url && <span title={t("Firma dell'operaio")}><PenLine className="h-3 w-3 text-amber-500" aria-label={t("Firma dell'operaio")} /></span>}
+                            {nFoto === 0 && !r.firma_cliente_url && !r.firma_operaio_url && "—"}
+                          </span>
+                        </td>,
+                        stato: <td className="whitespace-nowrap px-2 py-1.5">
+                          {r.annullato_at ? <BadgeAnnullato /> : <StatoBadge stato={stato} />}
+                          {/* Si vede dall'elenco che manca qualcosa, senza aprire la riga. Solo sui rapportini
+                              ancora da approvare: su un approvato è un modulo deciso dopo, su un rifiutato o
+                              annullato non c'è niente da completare dall'ufficio (`rapportinoSenzaAvviso`). */}
+                          {(() => {
+                            const riga = r as unknown as Rapportino;
+                            if (rapportinoSenzaAvviso(riga)) return null;
+                            const manca = campiMancanti(riga, moduloCantiere);
+                            if (!manca.length) return null;
+                            // A finestra stretta va sotto lo stato invece di tagliarsi a metà («Da co…»).
+                            return <Badge variant="outline" title={t("Da completare: {campi}", { campi: manca.join(", ") })}
+                              className="ml-1.5 inline-block shrink-0 border-amber-300 bg-amber-50 py-0 text-[10px] text-amber-800 max-sm:ml-0 max-sm:mt-1 max-sm:block max-sm:w-fit">{t("Da completare")}</Badge>;
+                          })()}
+                          {azioniInRiga && puoDecidereSu(r.user_id) && stato === "inviato" && (
+                            <span className="ml-1.5 inline-flex items-center gap-1">
+                              <Button size="sm" className="h-6 px-1.5" onClick={() => setApprovalId(r.id)} disabled={approvaMutation.isPending}>
+                                <Check className="h-3 w-3" /><span className="sr-only">{t("Approva")}</span>
+                              </Button>
+                              <Button size="sm" variant="destructive" className="h-6 px-1.5" onClick={() => { setRifiutaId(r.id); setMotivoRifiuto(""); }}>
+                                <X className="h-3 w-3" /><span className="sr-only">{t("Rifiuta")}</span>
+                              </Button>
+                            </span>
+                          )}
+                        </td>,
+                        azioni: <td className="px-2 py-1.5 text-right">
+                          <button type="button" onClick={apri} aria-label={aperto ? t("Chiudi il rapportino") : t("Apri il rapportino")}>
                             <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", aperto && "rotate-180")} aria-hidden="true" />
-                          </div>
-                        </button>
-                        {/* Azioni rapide sulla riga (popup di Attività): approva/rifiuta senza aprire il dettaglio. */}
-                        {azioniInRiga && puoDecidereSu(r.user_id) && stato === "inviato" && (
-                          <div className="flex shrink-0 items-center gap-1.5 pl-1 pr-3 max-sm:pr-2.5">
-                            <Button size="sm" onClick={() => setApprovalId(r.id)} disabled={approvaMutation.isPending}>
-                              <Check className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:hidden">{t("Approva")}</span>
-                            </Button>
-                            <Button size="sm" variant="destructive" onClick={() => { setRifiutaId(r.id); setMotivoRifiuto(""); }}>
-                              <X className="h-3.5 w-3.5 sm:mr-1" /><span className="max-sm:hidden">{t("Rifiuta")}</span>
-                            </Button>
-                          </div>
-                        )}
-                        </div>
+                          </button>
 
                         {/* Dettaglio espandibile: allineato al testo della riga, a sezioni con etichetta */}
                         {aperto && (
@@ -550,7 +650,19 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                             {compilatoDa(r as unknown as Record<string, unknown>) && <p className="text-xs text-muted-foreground">{compilatoDa(r as unknown as Record<string, unknown>)}</p>}
                             <CampiDaCompletare report={r} schema={moduloCantiere} puoModificare={canEditOrders}
                               onSalvato={() => void qc.invalidateQueries({ queryKey: ["order-campo-rapportini", orderId] })} />
-                            <RapportinoBlocchi report={r} nomiFasi={nomiFasi} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFotoModal(u)); }} />
+                            <RapportinoBlocchi report={r} nomiFasi={nomiFasi} nomiSottofasi={nomiVoci} previstiMateriali={previstiMateriali} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFotoModal(u)); }} />
+
+                            {/* La stessa griglia del verbale SAL, qui sul rapportino: obiettivo, quanto è fatto a oggi,
+                                residuo e importi, voce per voce. Scrive nel registro dei movimenti (`origine =
+                                'rapportino'`, documento questo rapportino), lo stesso del rendiconto e del verbale,
+                                così il cantiere e il committente contano sulla stessa riga. */}
+                            {r.data_lavoro && (
+                              <section className="rounded-xl border p-3">
+                                <h4 className="mb-2 text-sm font-semibold">{t("Avanzamento del giorno")}</h4>
+                                <AvanzamentoDelGiorno orderId={orderId} documentoId={r.id} data={String(r.data_lavoro)}
+                                  origine="rapportino" puoModificare={canEditOrders} chiuso={!!r.annullato_at} />
+                              </section>
+                            )}
 
                             {/* Firme */}
                             {(r.firma_cliente_url || r.firma_operaio_url) && (
@@ -589,6 +701,11 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                               <StoricoSpazio rapportinoId={r.id} />
                               <AzioniRapportino report={r} orderId={orderId} onFatto={() => setExpandedId(null)} />
                               <PulsantePdfRapportino report={r} orderId={orderId} />
+                              {canEditOrders && canViewOrderAmounts && stato !== "rifiutato" && !r.annullato_at && (
+                                <Button size="sm" variant="outline" disabled={creandoRendiconto === r.id} onClick={() => void creaRendiconto(r.id)}>
+                                  {t("Crea il rendiconto di questo giorno")}
+                                </Button>
+                              )}
                               {puoDecidereSu(r.user_id) && stato === "rifiutato" && !r.annullato_at && !(r as { ufficio_employee_id?: string | null }).ufficio_employee_id && (
                                 <Button
                                   size="sm"
@@ -610,9 +727,12 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                           </DialogContent>
                           </Dialog>
                         )}
-                      </div>
+                        </td>,
+                      })}</tr>
                     );
                   })}
+                  </tbody>
+                </table>
                 </div>
               </section>
             ))}

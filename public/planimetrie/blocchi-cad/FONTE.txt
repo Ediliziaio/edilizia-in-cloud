@@ -1,0 +1,6 @@
+Floor Planner furnishing symbol library — pjm4github, CC0 1.0 Universal.
+https://github.com/pjm4github/FloorPlanner/tree/bb63f658867fbe039cca49ee62696acf7831d319/assets/furnishings
+Le dimensioni nominali provengono dal manifest della stessa revisione.
+SVG: vettori originali con dimensioni fisiche espresse in millimetri.
+DXF R12: contorni vettoriali sul layer ARREDI_MM, con origine al centro
+del simbolo. All'importazione scegliere il millimetro come unità.

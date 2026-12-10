@@ -1,3 +1,4 @@
+import { moltiplicatoreProgressivo, statoCostoProgressivoSchema } from "./progressioneVoce";
 import { z } from "zod";
 
 export const categorieCosto = {
@@ -45,6 +46,7 @@ export type StimaTempiSalvata = z.infer<typeof stimaTempiSalvataSchema>;
 
 const costiScope = z.array(risorsaSchema).max(120);
 export const analisiCostiSchema = z.object({
+  progressioneCosti:z.record(z.string(),statoCostoProgressivoSchema).optional(),
   versione: z.literal(1), voci: z.record(z.string(), costiScope), fasi: z.record(z.string(), costiScope),
   generali: costiScope, alternative: z.record(z.string(), z.string().max(120)),
   tempistiche: z.record(z.string(), stimaTempiSalvataSchema).optional(),
@@ -71,6 +73,9 @@ export const centesimiCosto = (euro: number) => Math.sign(euro) * Math.round((Ma
 export const soldi = (centesimi: number) => centesimi / 100;
 
 export interface VoceAnalisi {
+  basePrezzo?: "misura" | "corpo";
+  detrazione?: boolean;
+  costoIndicativo?: boolean;
   id: string;
   codice?: string;
   tariffaId?: string | null;
@@ -110,8 +115,9 @@ export function analizzaPreventivo(analisi: AnalisiCosti, voci: readonly VoceAna
   const righe = voci.map(voce => {
     const risorse = analisi.voci[voce.id] ?? [];
     const dettaglio = dettaglioRisorse(risorse, voce.quantita);
-    const costoLegacy = voce.costoUnitario === null || voce.quantita === null
-      ? null : centesimiCosto(voce.costoUnitario * voce.quantita);
+    const quantitaCosto = moltiplicatoreProgressivo(voce.quantita, voce.basePrezzo, voce.detrazione);
+    const costoLegacy = voce.costoUnitario === null || quantitaCosto === null
+      ? null : centesimiCosto(voce.costoUnitario * quantitaCosto);
     const costo = risorse.length ? dettaglio.costo : costoLegacy;
     const diretto = risorse.length ? dettaglio.diretto : costoLegacy ?? 0;
     const margine = costo === null || voce.vendita === null ? null : centesimiCosto(voce.vendita) - costo;
@@ -129,20 +135,24 @@ export function analizzaPreventivo(analisi: AnalisiCosti, voci: readonly VoceAna
     fasiIncluse.reduce((sum, f) => sum + f.diretto, 0));
   const comuni = fasiIncluse.reduce((sum, f) => sum + f.costo, generali.costo);
   const costo = incluse.reduce((sum, r) => sum + (r.costo ?? 0), comuni);
-  const mancanti = incluse.filter(r => r.incompleto).length;
-  const margine = centesimiCosto(imponibile) - costo;
+  const mancanti = incluse.filter(r => r.incompleto || r.voce.vendita === null).length;
+  const costiIncompleti = incluse.some(r => r.incompleto) || generali.incompleto || fasiIncluse.some(f => f.incompleto);
+  // Lo stato indicativo riguarda il costo unitario legacy. Una composizione presente lo sostituisce;
+  // le risorse con valori mancanti restano comunque bloccate da costiIncompleti.
+  const incompleto = costiIncompleti || mancanti > 0 || incluse.some(r => r.voce.costoIndicativo && !r.dettaglio.righe.length) || !Number.isFinite(imponibile);
+  const margine = incompleto ? null : centesimiCosto(imponibile) - costo;
   return {
     righe, fasi: fasiConCosti, generali, costo, comuni, imponibile, mancanti, margine,
-    incompleto: mancanti > 0 || generali.incompleto || fasiIncluse.some(f => f.incompleto),
-    percentuale: imponibile > 0 ? soldi(margine) / imponibile * 100 : null,
-    ricarico: costo > 0 ? margine / costo * 100 : null,
+    incompleto, costiIncompleti,
+    percentuale: margine !== null && imponibile > 0 ? soldi(margine) / imponibile * 100 : null,
+    ricarico: margine !== null && costo > 0 ? margine / costo * 100 : null,
   };
 }
 
 export function prezzoDaCosto(costo: number, percentuale: number | null, metodo: "margine" | "ricarico"): number | null {
-  if (percentuale === null || percentuale < 0 || (metodo === "margine" && percentuale >= 100)) return null;
+  if (!Number.isFinite(costo) || costo < 0 || percentuale === null || !Number.isFinite(percentuale) || percentuale < 0 || (metodo === "margine" && percentuale >= 100)) return null;
   const prezzo = metodo === "margine" ? costo / (1 - percentuale / 100) : costo * (1 + percentuale / 100);
-  return soldi(centesimiCosto(prezzo));
+  return Number.isFinite(prezzo) ? soldi(centesimiCosto(prezzo)) : null;
 }
 
 export function ripartisciCosto(totale: number, pesi: readonly number[]): number[] {
@@ -186,7 +196,7 @@ export function quoteCostiComuni(calcolo: ReturnType<typeof analizzaPreventivo>,
 
 /** Proietta i costi completi sulle sole lavorazioni vendute per il budget esistente. */
 export function budgetAnalisi(calcolo: ReturnType<typeof analizzaPreventivo>) {
-  if (calcolo.incompleto) return {};
+  if (calcolo.costiIncompleti) return {};
   const quote = quoteCostiComuni(calcolo);
   return Object.fromEntries(calcolo.righe.flatMap(r => {
     const q = r.voce.quantita;

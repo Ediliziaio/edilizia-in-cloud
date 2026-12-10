@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import {render,screen,cleanup} from "@testing-library/react";
 import {afterEach,expect,it,vi} from "vitest";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
-vi.mock("@/integrations/supabase/client",()=>({supabase:{from:()=>({select:()=>({eq:async()=>({data:null as unknown,error:new Error("Offline")})})})}}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:async()=>({data:[] as unknown[],error:null as null}),from:()=>({select:()=>({eq:async()=>({data:null as unknown,error:new Error("Offline")})})})}}));
 vi.mock("@/components/orders/ExpensePaymentDialog",()=>({ExpensePaymentDialog:(): null=>null}));
 import {OdaAccountingCard} from "@/components/orders/OdaAccountingCard";
 afterEach(cleanup);

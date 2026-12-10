@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Printer, Download } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { salvaDocumento } from "@/lib/mobile/salvaDocumento";
 
 interface Props {
   /** HTML completo della pagina da stampare (incluso <html>, <head> e <body>). */
@@ -54,6 +55,8 @@ export function PrintPreviewModal({
 }: Props) {
   const t = useT();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const chiudiRef = useRef(onOpenChange);
+  useEffect(() => { chiudiRef.current = onOpenChange; }, [onOpenChange]);
   // L'iframe nasce dentro il portale del Dialog DOPO il primo effetto: col solo
   // ref l'effetto trovava null, usciva e non ripartiva più (anteprima vuota e
   // rotella infinita quando la modale si monta già aperta). Con l'elemento nello
@@ -82,12 +85,23 @@ export function PrintPreviewModal({
     doc.write(htmlContent);
     doc.close();
 
+    // Esc dentro il documento (08/12/2026): col fuoco nell'iframe il tasto non arriva al
+    // Dialog, e la finestra si chiudeva solo con la X.
+    const chiudiConEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        chiudiRef.current(false);
+      }
+    };
+    doc.addEventListener("keydown", chiudiConEsc);
+
     const handleLoad = () => setReady(true);
     iframe.addEventListener("load", handleLoad);
     // Fallback: mark ready after 1.5 s even if load doesn't fire
     const timeout = setTimeout(() => setReady(true), 1500);
 
     return () => {
+      doc.removeEventListener("keydown", chiudiConEsc);
       iframe.removeEventListener("load", handleLoad);
       clearTimeout(timeout);
     };
@@ -108,24 +122,15 @@ export function PrintPreviewModal({
     if (onDownloadPdf) {
       try {
         const pdf = await onDownloadPdf();
-        const url = URL.createObjectURL(pdf);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${fileName}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        await salvaDocumento(pdf, `${fileName}.pdf`.replace(/[\\/:*?"<>|]/g, "-"));
       } catch (e) {
         toast.error(t("PDF non generato: {motivo}", { motivo: e instanceof Error ? e.message : t("errore") }));
       }
       return;
     }
     const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${fileName}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try { await salvaDocumento(blob, `${fileName}.html`); }
+    catch { toast.error(t("Impossibile salvare il documento. Riprova.")); }
   };
 
   return (

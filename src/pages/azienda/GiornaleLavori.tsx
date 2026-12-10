@@ -4,6 +4,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,6 +52,7 @@ import {
 } from "../../../supabase/functions/_shared/eventiGiornale";
 import { EventiGiornale, chiaveEventi } from "@/components/giornale/EventiGiornale";
 import { InviaDirezioneLavori } from "@/components/giornale/InviaDirezioneLavori";
+import { RapportiniUfficio } from "@/components/orders/RapportiniUfficio";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Tabelle e RPC nuove (giornale_annotazioni, giornale_firma) non ancora nei tipi generati. */
@@ -130,9 +132,16 @@ interface EsitoBozza {
 
 /**
  * Il giornale: dal menu su tutte le commesse, dentro la commessa (`orderIdFisso`)
- * solo sulle sue pagine e senza i selettori della commessa.
+ * solo sulle sue pagine e senza i selettori della commessa, e come terza sezione di
+ * Commesse → Rapportini (`incorporata`), dove il titolo lo dà già la pillola: lì la
+ * testata grande sparisce e i suoi due pulsanti scendono nella riga dei filtri.
  */
-export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: string }) {
+function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelectedOrderId }: {
+  orderIdFisso?: string;
+  incorporata?: boolean;
+  selectedOrderId: string;
+  setSelectedOrderId: (valore: string) => void;
+}) {
   const tr = useT();
   const formId = useId();
   const { effectiveCompany } = useAuth();
@@ -148,8 +157,11 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
   const paginaDaAprire = searchParams.get("pagina");
   const { lat: gpsLat, lng: gpsLng, status: gpsStatus, requestPosition } = useGPS(companyId || null);
 
-  const [selectedOrderId, setSelectedOrderId] = useState(orderIdFisso || searchParams.get("ordine") || "");
   const [isExporting, setIsExporting] = useState(false);
+  /* L'esportazione mandava fuori sempre tutte le pagine, bozze comprese: chi la girava al
+     committente gli dava anche quello che non era stato verificato. Ora si sceglie, e la scelta
+     predefinita resta quella di prima per non cambiare le carte in tavola a chi la usa già. */
+  const [esporta, setEsporta] = useState<{ dal: string; al: string; soloFirmate: boolean } | null>(null);
   const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<any | null>(null);
@@ -816,10 +828,18 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
 
   const handleExportPdf = async () => {
     if (!companyId) return;
+    const scelte = esporta;
+    setEsporta(null);
     setIsExporting(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-giornale-pdf", {
-        body: { company_id: companyId, ...(selectedOrderId ? { order_id: selectedOrderId } : {}) },
+        body: {
+          company_id: companyId,
+          ...(selectedOrderId ? { order_id: selectedOrderId } : {}),
+          ...(scelte?.dal ? { dal: scelte.dal } : {}),
+          ...(scelte?.al ? { al: scelte.al } : {}),
+          ...(scelte?.soloFirmate ? { solo_firmate: true } : {}),
+        },
       });
       if (error) {
         const detail = error.context ? await error.context.json?.().catch((): null => null) : null;
@@ -838,10 +858,29 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
 
   const Titolo = orderIdFisso ? "h2" : "h1";
 
+  const azioni = (
+    <div className="flex shrink-0 items-center gap-2">
+      {/* Su telefono niente export: qui era icon-only, ma un pulsante che
+          scarica un PDF resta un download anche senza etichetta. */}
+      {!isMobile && (
+        <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
+          {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+          <span className="ml-1">{isExporting ? tr("Generazione...") : tr("Esporta PDF")}</span>
+        </Button>
+      )}
+      {canEditGiornale && (
+        <Button size="sm" className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600" onClick={openNew}>
+          <Plus className="h-4 w-4" />
+          <span className="hidden sm:inline ml-1">{tr("Report")}</span>
+        </Button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
+    <div className={incorporata ? "space-y-3" : "space-y-6"}>
       {/* Header */}
-      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-4 shadow-sm sm:p-5">
+      {!incorporata && <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-4 shadow-sm sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
@@ -852,31 +891,12 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
               <p className="text-xs text-slate-600 sm:text-sm">{orderIdFisso ? tr("Una pagina per ogni giorno di questa commessa") : tr("Diario ufficiale del cantiere")}</p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Su telefono niente export: qui era icon-only, ma un pulsante che
-                scarica un PDF resta un download anche senza etichetta. */}
-            {!isMobile && (
-              <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={handleExportPdf} disabled={isExporting}>
-                {isExporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4" />
-                )}
-                <span className="ml-1">{isExporting ? tr("Generazione...") : tr("Esporta PDF")}</span>
-              </Button>
-            )}
-            {canEditGiornale && (
-              <Button size="sm" className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600" onClick={openNew}>
-                <Plus className="h-4 w-4" />
-                <span className="hidden sm:inline ml-1">{tr("Report")}</span>
-              </Button>
-            )}
-          </div>
+          {azioni}
         </div>
-      </div>
+      </div>}
 
       {/* Order selector */}
-      {(!orderIdFisso || gpsStatus === "success") && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row">
+      {(!orderIdFisso || gpsStatus === "success" || incorporata) && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
         {!orderIdFisso && <Select
           value={selectedOrderId || "__all__"}
           onValueChange={(v) => setSelectedOrderId(v === "__all__" ? "" : v)}
@@ -899,6 +919,7 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
             <span>{tr("GPS attivo")}</span>
           </div>
         )}
+        {incorporata && <div className="sm:ml-auto">{azioni}</div>}
       </div>}
 
       {/* Errore di caricamento — non mascherare con l'empty-state "Nessun report" */}
@@ -1002,7 +1023,14 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
                   )}
                 </div>
                 {personeGiorno.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{tr("Nessun rapportino per questo giorno su questo cantiere.")}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs text-muted-foreground">{tr("Nessun rapportino per questo giorno su questo cantiere.")}</p>
+                    {/* Senza rapportino il giorno restava vuoto e non c'era modo di dire chi c'era
+                        (29/11/2026): da qui si scrive il rapportino di questo giorno, già datato. */}
+                    {regole.puoModificare && (
+                      <RapportiniUfficio orderId={orderDelGiorno} giornoIniziale={formData.data_lavori} className="h-7 px-2 text-xs" />
+                    )}
+                  </div>
                 ) : (
                   <ul className="flex flex-wrap gap-1.5" aria-label={tr("Persone presenti")}>
                     {personeGiorno.map((p) => (
@@ -1593,7 +1621,71 @@ export function GiornaleLavoriContenuto({ orderIdFisso }: { orderIdFisso?: strin
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Che cosa esportare: niente di obbligatorio, ma la scelta è lì prima di generare. */}
+      <AlertDialog open={!!esporta} onOpenChange={(o) => { if (!o) setEsporta(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Esporta il giornale")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("Senza un periodo esce tutto il giornale della commessa. Le bozze non sono ancora verificate: se il documento va al committente, lascia solo le pagine firmate.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-xs text-muted-foreground">{tr("Dal")}
+                <Input type="date" className="h-9 w-40" value={esporta?.dal ?? ""}
+                  onChange={(e) => setEsporta((v) => (v ? { ...v, dal: e.target.value } : v))} />
+              </label>
+              <label className="grid gap-1 text-xs text-muted-foreground">{tr("Al")}
+                <Input type="date" className="h-9 w-40" value={esporta?.al ?? ""}
+                  onChange={(e) => setEsporta((v) => (v ? { ...v, al: e.target.value } : v))} />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={esporta?.soloFirmate ?? false}
+                onChange={(e) => setEsporta((v) => (v ? { ...v, soloFirmate: e.target.checked } : v))} />
+              {tr("Solo le pagine firmate")}
+            </label>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleExportPdf(); }}>{tr("Esporta")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+/**
+ * Il cantiere scelto: nell'indirizzo e ricordato (01/12/2026). Prima stava in `useState`,
+ * letto dall'indirizzo una volta sola: si apriva una pagina del giornale, si tornava, e il
+ * cantiere era da scegliere di nuovo. Dentro una commessa non c'è scelta da ricordare — il
+ * cantiere è quello — e lì l'indirizzo non si tocca.
+ */
+export function GiornaleLavoriContenuto({ orderIdFisso, incorporata }: { orderIdFisso?: string; incorporata?: boolean }) {
+  if (orderIdFisso) {
+    return (
+      <GiornaleCorpo
+        orderIdFisso={orderIdFisso}
+        incorporata={incorporata}
+        selectedOrderId={orderIdFisso}
+        setSelectedOrderId={() => {}}
+      />
+    );
+  }
+  return <GiornaleSuTutteLeCommesse incorporata={incorporata} />;
+}
+
+function GiornaleSuTutteLeCommesse({ incorporata }: { incorporata?: boolean }) {
+  const filtri = useFiltriUrl("giornale", { ordine: "" });
+  return (
+    <GiornaleCorpo
+      incorporata={incorporata}
+      selectedOrderId={filtri.valori.ordine}
+      setSelectedOrderId={(valore) => filtri.imposta("ordine", valore)}
+    />
   );
 }
 

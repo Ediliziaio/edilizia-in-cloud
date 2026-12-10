@@ -5,25 +5,47 @@
  * quello generico, lavoratori senza doppioni e senza i subappaltatori,
  * formazione controllata esplicitamente, avvisi per quello che manca.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { preparaPosDaApp } from "../../../supabase/functions/_shared/posDatiApp";
 
 type Riga = Record<string, unknown>;
 
 /** Un finto client Supabase: filtri eq/in/is sulle righe, select ignorata. */
-function dbFinto(tabelle: Record<string, Riga[]>) {
+function dbFinto(tabelle: Record<string, Riga[]>, opzioni: {
+  pagina?: (tabella: string, da: number, a: number, ordini: string[]) => { data: Riga[] | null; error: { message: string } | null } | undefined;
+  filtroIds?: (tabella: string, colonna: string, ids: unknown[]) => void;
+} = {}) {
   return {
     from(nome: string) {
-      let righe = [...(tabelle[nome] ?? [])];
+      let righe: Riga[] = (tabelle[nome] ?? []).map(r=>nome === "hr_documenti" ? {archiviato:false,...r} : r);
+      let intervallo: [number, number] | undefined;
+      const ordini: Array<{ campo: string; asc: boolean }> = [];
+      const risultato = () => {
+        if (intervallo) {
+          const forzato = opzioni.pagina?.(nome, ...intervallo, ordini.map(o => o.campo));
+          if (forzato) return forzato;
+        }
+        const ordinate = [...righe].sort((a, b) => {
+          for (const o of ordini) {
+            const av = a[o.campo], bv = b[o.campo];
+            if (av === bv || av == null || bv == null) continue;
+            const cmp = av < bv ? -1 : 1;
+            return o.asc ? cmp : -cmp;
+          }
+          return 0;
+        });
+        return { data: intervallo ? ordinate.slice(intervallo[0], intervallo[1] + 1) : ordinate.slice(0, 1000), error: null };
+      };
       const q = {
         select: () => q,
-        order: () => q,
+        order: (campo: string, opzioni?: { ascending?: boolean }) => { ordini.push({ campo, asc: opzioni?.ascending !== false }); return q; },
+        range: (da: number, a: number) => { intervallo = [da, a]; return q; },
         limit: () => q,
         eq: (k: string, v: unknown) => { righe = righe.filter((r) => r[k] === v); return q; },
-        in: (k: string, vs: unknown[]) => { righe = righe.filter((r) => vs.includes(r[k])); return q; },
+        in: (k: string, vs: unknown[]) => { opzioni.filtroIds?.(nome, k, vs); righe = righe.filter((r) => vs.includes(r[k])); return q; },
         is: (k: string, v: unknown) => { righe = righe.filter((r) => (r[k] ?? null) === v); return q; },
         maybeSingle: () => Promise.resolve({ data: righe[0] ?? null, error: null }),
-        then: (ok: (r: { data: Riga[]; error: null }) => unknown) => Promise.resolve({ data: righe, error: null }).then(ok),
+        then: (ok: (r: { data: Riga[] | null; error: { message: string } | null }) => unknown) => Promise.resolve(risultato()).then(ok),
       };
       return q;
     },
@@ -139,7 +161,7 @@ describe("POS preparato dai dati dell'app", () => {
     const { contenuto, contesto } = await preparaPosDaApp(dbFinto(t), AZ, ORD);
     expect(contenuto.opera.descrizione_attivita).toContain("Fasi di lavoro: Montaggio ponteggio, Posa cappotto.");
     expect(contesto.fasi).toEqual(["Montaggio ponteggio", "Posa cappotto"]);
-    expect(contenuto.opera.turni_lavoro).toBe("Turno unico diurno dalle 08:00 alle 17:00 con pausa di 60 minuti, dal lunedì al venerdì.");
+    expect(contenuto.opera.turni_lavoro).toBe("Orario anagrafico da confermare per questo cantiere: dalle 08:00 alle 17:00 con pausa di 60 minuti, dal lunedì al venerdì.");
     expect(contenuto.emergenze.addetti).toEqual([]);
     expect(contesto.avvisi.join(" ")).toMatch(/Gli attestati non costituiscono una nomina/);
   });
@@ -168,8 +190,8 @@ describe("POS preparato dai dati dell'app", () => {
     expect(contenuto.formazione[1].attestati).toBe('');
   });
   it("un errore in una fonte obbligatoria interrompe la preparazione",async()=>{
-    const db=dbFinto(base());
-    const guasto={from:(tab:string)=>tab==='sicurezza_incarichi'?{select:()=>({eq:()=>({eq:()=>({order:async()=>({data:null as null,error:{message:'fonte indisponibile'}})})})})}:db.from(tab)};
+    const guasto = dbFinto(base(), { pagina: tabella => tabella === "sicurezza_incarichi"
+      ? { data: null, error: { message: "fonte indisponibile" } } : undefined });
     await expect(preparaPosDaApp(guasto,AZ,ORD)).rejects.toThrow(/Fonte POS non disponibile/);
   });
   it("non tratta una prenotazione futura di ponteggio come presenza in cantiere",async()=>{
@@ -254,3 +276,105 @@ it("include gli operai pianificati nel periodo, deduplica e scarta i periodi fuo
   expect(pos.contenuto.lavoratori).toContainEqual({ qualifica: "Posatrice", numero: 1, note: "" });
   expect(pos.fonti.periodi_operai).toMatchObject([{ id: "periodo-1" }, { id: "periodo-2" }]);
 });
+
+
+describe("POS: fonti complete oltre il limite API e orari del cantiere", () => {
+  it("legge tutte le 1.203 fasi con ordine stabile, preservando filtri e nessuna chiamata AI", async () => {
+    const t = base();
+    t.order_work_phases = Array.from({ length: 1203 }, (_, i) => ({
+      id: `fase-${String(i).padStart(4, "0")}`, company_id: AZ, order_id: ORD, name: `Fase ${i}`, position: Math.floor(i / 2),
+    })).reverse();
+    t.order_work_phases.push({ id: "altra", company_id: "altra", order_id: ORD, name: "Da non importare", position: 0 });
+    const pagine: number[] = [];
+    const db = dbFinto(t, { pagina: (tabella, da, _a, ordini) => {
+      if (tabella === "order_work_phases") { pagine.push(da); expect(ordini).toEqual(["position", "id"]); }
+      return undefined;
+    } });
+    const reteAi = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Servizi AI bloccati"));
+    let preparato;
+    try {
+      preparato = await preparaPosDaApp(db, AZ, ORD);
+      expect(reteAi).not.toHaveBeenCalled();
+    } finally { reteAi.mockRestore(); }
+    const { contenuto, contesto } = preparato;
+    expect(pagine).toEqual([0, 500, 1000]);
+    expect(contesto.fasi).toHaveLength(1203);
+    expect(contesto.fasi?.[1202]).toBe("Fase 1202");
+    expect(contenuto.opera.descrizione_attivita).toContain("Fase 1202");
+    expect(contenuto.opera.descrizione_attivita).not.toContain("Da non importare");
+  });
+
+  it("non restituisce una precompilazione parziale se una pagina successiva fallisce", async () => {
+    const t = base();
+    t.order_work_phases = Array.from({ length: 501 }, (_, i) => ({ id: `f-${i}`, company_id: AZ, order_id: ORD, name: `Fase ${i}` }));
+    const db = dbFinto(t, { pagina: (tabella, da) => tabella === "order_work_phases" && da === 500
+      ? { data: null, error: { message: "seconda pagina non disponibile" } } : undefined });
+    await expect(preparaPosDaApp(db, AZ, ORD)).rejects.toThrow("Fonte POS non disponibile (fasi): seconda pagina non disponibile");
+  });
+
+  it("rifiuta una risposta nulla senza errore invece di presentarla come fonte vuota", async () => {
+    const db = dbFinto(base(), { pagina: tabella => tabella === "mezzi" ? { data: null, error: null } : undefined });
+    await expect(preparaPosDaApp(db, AZ, ORD)).rejects.toThrow("Fonte POS non disponibile (mezzi): Risposta della fonte incompleta");
+  });
+
+  it("recupera gli attestati oltre pagina 1 senza considerarli formazione già verificata", async () => {
+    const t = base();
+    t.hr_documenti = Array.from({ length: 1201 }, (_, i) => ({ id: `att-${String(i).padStart(4, "0")}`, company_id: AZ,
+      categoria: "corso_sicurezza", hr_profilo_id: "hr-luca", titolo: `Attestato ${i}`, data_scadenza: null as string | null }));
+    const { contenuto } = await preparaPosDaApp(dbFinto(t), AZ, ORD);
+    expect(contenuto.formazione[0].attestati).toContain("Attestato 1200");
+    expect(contenuto.formazione[0].verificata).toBe(false);
+  });
+
+  it("divide i filtri di 205 dipendenti in gruppi e non perde persone", async () => {
+    const t = base();
+    t.order_campo_assignments = [];
+    t.order_employees = Array.from({ length: 205 }, (_, i) => ({ id: `oe-${i}`, order_id: ORD, employee_id: `emp-${i}` }));
+    t.employees = t.order_employees.map((r, i) => ({ id: r.employee_id, company_id: AZ, first_name: `Nome${i}`, last_name: "Demo", qualifica: "Operaio" }));
+    t.hr_profili = [];
+    const filtri: number[] = [];
+    const db = dbFinto(t, { filtroIds: (tabella, colonna, ids) => {
+      if (tabella === "employees" && colonna === "id") filtri.push(ids.length);
+      expect(ids.length).toBeLessThanOrEqual(100);
+    } });
+    const { contenuto } = await preparaPosDaApp(db, AZ, ORD);
+    expect(filtri).toEqual([100, 100, 5]);
+    expect(contenuto.lavoratori.reduce((n, r) => n + r.numero, 0)).toBe(205);
+  });
+
+  it("riporta tutti gli orari assegnati senza ridurre il cantiere al turno più frequente", async () => {
+    const t = base();
+    t.order_campo_assignments = [];
+    t.order_employees.push({ id: "oe-2", order_id: ORD, employee_id: "emp-2" });
+    t.employees.push({ id: "emp-2", company_id: AZ, first_name: "Anna", last_name: "Demo", qualifica: "Operaio" });
+    t.hr_profili[0] = { ...t.hr_profili[0], orario_inizio: "08:00:00", orario_fine: "17:00:00", giorni_lavorativi: ["Lun", "Mar", "Mer", "Gio", "Ven"] };
+    t.hr_profili.push({ id: "hr-anna", employee_id: "emp-2", company_id: AZ, nome: "Anna", cognome: "Demo", orario_inizio: "09:00:00", orario_fine: "18:00:00" });
+    const { contenuto, contesto } = await preparaPosDaApp(dbFinto(t), AZ, ORD);
+    expect(contenuto.opera.turni_lavoro).toContain("08:00");
+    expect(contenuto.opera.turni_lavoro).toContain("09:00");
+    expect(contenuto.opera.turni_lavoro).not.toContain("Turno unico");
+    expect(contesto.avvisi.join(" ")).toContain("orari differenti o incompleti");
+  });
+
+  it("un orario notturno 21–05 resta un dato anagrafico da confermare senza inventare un turno diurno", async () => {
+    const t = base();
+    t.hr_profili[0] = { ...t.hr_profili[0], orario_inizio: "21:00:00", orario_fine: "05:00:00" };
+    const { contenuto } = await preparaPosDaApp(dbFinto(t), AZ, ORD);
+    expect(contenuto.opera.turni_lavoro).toBe("Orario anagrafico da confermare per questo cantiere: dalle 21:00 alle 05:00.");
+    expect(contenuto.opera.turni_lavoro).not.toMatch(/unico|diurno/i);
+  });
+
+  it("non presenta come completo un orario quando un lavoratore ha orari mancanti", async () => {
+    const t = base();
+    t.order_employees.push({ order_id: ORD, employee_id: "emp-2" });
+    t.employees.push({ id: "emp-2", company_id: AZ, first_name: "Anna", last_name: "Demo", qualifica: "Operaio" });
+    t.hr_profili[0] = { ...t.hr_profili[0], orario_inizio: "08:00:00", orario_fine: "17:00:00" };
+    t.hr_profili.push({ id: "hr-anna", employee_id: "emp-2", company_id: AZ, nome: "Anna", cognome: "Demo" });
+    const { contenuto, contesto } = await preparaPosDaApp(dbFinto(t), AZ, ORD);
+    expect(contenuto.opera.turni_lavoro).toContain("da confermare");
+    expect(contenuto.opera.turni_lavoro).not.toContain("Turno unico");
+    expect(contesto.avvisi.join(" ")).toContain("orari differenti o incompleti");
+  });
+});
+
+it("il POS esclude gli attestati archiviati e conserva le evidenze correnti dello stesso lavoratore",async()=>{const t=base();t.hr_documenti[0].archiviato=true;const {contenuto}=await preparaPosDaApp(dbFinto(t),AZ,ORD);expect(contenuto.formazione[0].attestati).not.toContain('Formazione generale');expect(contenuto.formazione[0].attestati).toContain('Lavori in quota');});

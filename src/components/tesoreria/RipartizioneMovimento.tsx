@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Search, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CandidatoRipartizione {
   key: string;
-  tipo: "documento" | "invoice" | "scadenza" | "rata_fornitore" | "ricevuta";
+  tipo: "documento" | "invoice" | "scadenza" | "rata_fornitore" | "ricevuta" | "prova_fattura";
   id: string;
   titolo: string;
   sottotitolo?: string;
@@ -44,6 +44,7 @@ export function RipartizioneMovimento({
   onConferma,
   onSearch,
   caricando = false,
+  onModificata,
 }: {
   /** Quanto del movimento è ancora da abbinare. */
   resto: number;
@@ -53,6 +54,8 @@ export function RipartizioneMovimento({
   onConferma: (righe: RigaRipartizione[], nota: string) => void;
   onSearch?: (value: string) => void;
   caricando?: boolean;
+  /** Dice a chi sta sopra se c'è una bozza (scelte o nota) che si perderebbe chiudendo. */
+  onModificata?: (modificata: boolean) => void;
 }) {
   const tr = useT();
   const [importi, setImporti] = useState<Record<string, string>>({});
@@ -71,6 +74,9 @@ export function RipartizioneMovimento({
   const erroreRiga = righe.find((r) => r.valore === null || r.valore <= 0 || r.valore > r.candidato.residuo + 0.004);
   const troppo = avanza < 0;
   const valido = righe.length > 0 && !erroreRiga && !troppo;
+  const modificata = scelti.length > 0 || nota.trim() !== "";
+  useEffect(() => { onModificata?.(modificata); }, [modificata, onModificata]);
+  useEffect(() => () => onModificata?.(false), [onModificata]);
 
   const combinazione = useMemo(
     () => combinazioneEsatta(resto, candidati.map((c) => ({ key: c.key, residuo: c.residuo, affine: c.affine }))),
@@ -157,6 +163,7 @@ export function RipartizioneMovimento({
                 </button>
                 <div className="shrink-0 text-right">
                   <p className="text-sm font-semibold tabular-nums">{fmtEur(c.residuo)}</p>
+                  {c.tipo === "prova_fattura" && <p className="text-[10px] text-muted-foreground">{tr("Importo ancora da documentare in banca")}</p>}
                   {scelto && (
                     <Input
                       value={importi[c.key]}
@@ -182,7 +189,9 @@ export function RipartizioneMovimento({
       <div className="flex items-center justify-between gap-3 border-t pt-3">
         <p className={cn("text-xs", troppo || erroreRiga ? "text-destructive" : "text-muted-foreground")}>
           {erroreRiga
-            ? tr("Importo non valido su {valore}: al massimo {residuo}.", { valore: String(erroreRiga.candidato.titolo.split(" — ")[0] ?? ""), residuo: fmtEur(erroreRiga.candidato.residuo) })
+            ? erroreRiga.valore === null
+              ? tr("Scrivi un importo valido, per esempio 1.234,50.")
+              : tr("Importo non valido su {valore}: al massimo {residuo}.", { valore: String(erroreRiga.candidato.titolo.split(" — ")[0] ?? ""), residuo: fmtEur(erroreRiga.candidato.residuo) })
             : troppo
               ? tr("Stai abbinando {valore} più del movimento.", { valore: fmtEur(-avanza) })
               : righe.length === 0

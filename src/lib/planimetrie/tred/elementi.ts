@@ -1,3 +1,10 @@
+import { DISPOSITIVI_ENERGIA, eCamino } from "../../../../shared/planimetrie/energiaVilla";
+import { ACCESSORI_PARETE, DISPOSITIVI_SICUREZZA, eDispositivoSicurezza, eAccessorioParete, FINITURE_ELEMENTI, eFinituraElemento } from "../../../../shared/planimetrie/accessoriParete";
+import { costruisciAccessorio } from "./accessoriParete";
+import { partiPranzo } from "../../../../shared/planimetrie/geometriaPranzo";
+import { costruisciModelloPranzo } from "./modelliPranzo";
+import { varianteNotteLiving } from "../../../../shared/planimetrie/collezioneNotteLiving";
+import { costruisciNotteLiving } from "./notteLiving";
 /**
  * Sanitari e arredi dimensionati dai simboli della pianta.
  *
@@ -9,13 +16,22 @@ import { costruisciLavabo, costruisciSanitario, costruisciVasca } from "./sanita
 import { CAMPI, definizioneCampo, disegnoCampo, eCampo } from "../campiSport";
 import { areaConSegno, pedateCad } from "../../../../shared/planimetrie/geometria.ts";
 import type { AlzataCad } from "../../../../shared/planimetrie/modello.ts";
-import { altezzaPensiliCucina, altezzaTestieraLetto, disposizioneIsola, PROFONDITA_PISCINA_CM, quoteDivanoAngolare, rettangoliIngombroArredo } from "../../../../shared/planimetrie/modelliArredo.ts";
+import { MODELLO_AUTO_DA_TAVOLA, altezzaPensiliCucina, altezzaTestieraLetto, disposizioneIsola, PROFONDITA_PISCINA_CM, quoteDivanoAngolare, rettangoliIngombroArredo } from "../../../../shared/planimetrie/modelliArredo.ts";
 import { costruisciPiscina } from "./piscina";
-import type { V3 } from "./tipi";
+import type { Punto2, V3 } from "./tipi";
+import { autoDaSagoma, haProfiloAuto3D } from "./autoDaSagoma";
 import type { AttaccoDoccia3D } from "./doccia";
-import { costruisciDivanoLino } from "./divanoLino";
+import { costruisciDivanoLino, cuscinoImbottito } from "./divanoLino";
+import { costruisciTavoloOvale, costruisciSediaGuscio } from "./arrediPranzo";
+import { costruisciTavoloLineare, costruisciSediaLineare } from "./pranzoLineare";
+import { costruisciScrivaniaStudio, costruisciSediaOperativa } from "./postazioneStudio";
 import { costruisciOlivo } from "./olivo";
 import { costruisciAiuola, costruisciAlbero, costruisciCancello, costruisciLampione, costruisciSiepe } from "./verde";
+import { costruisciPouf, costruisciTappetoOvale, costruisciTavolinoOrganico } from "./complementiLiving";
+import { costruisciCassettiera, costruisciComodino } from "./mobiliCamera";
+import { composizioneCucinaBagno } from "../../../../shared/planimetrie/composizioniCucinaBagno";
+import { costruisciComposizione } from "./composizioniCucinaBagno";
+import { costruisciPiantana } from "./piantane";
 import { costruisciQuadro, costruisciScaldasalviette, costruisciTenda } from "./decorazioni";
 
 export interface Blocco {
@@ -30,6 +46,7 @@ export interface Blocco {
   p: number;
   h: number;
   raggio?: number;
+  imbottito?: boolean;
 }
 
 interface ModelloElemento {
@@ -39,6 +56,15 @@ interface ModelloElemento {
 }
 
 const b = (materiale: string, x: number, z: number, y: number, l: number, p: number, h: number, raggio?: number): Blocco => ({ materiale, x, z, y, l, p, h, raggio });
+const cuscino = (materiale: string, x: number, z: number, y: number, l: number, p: number, h: number, girata = 0): Blocco =>
+  ({ materiale, x, z, y, l, p, h, girata, imbottito: true });
+
+function disegnaCuscino(mesh: CostruttoreMesh, bl: Blocco, centro: { x: number; z: number }, r: number) {
+  const c = Math.cos(r), s = Math.sin(r);
+  cuscinoImbottito(mesh, [centro.x + bl.x * c - bl.z * s, bl.y + bl.h / 2, centro.z + bl.x * s + bl.z * c],
+    r + (bl.girata ?? 0), [bl.l, bl.h, bl.p]);
+}
+
 const bordoVasca = (l: number, p: number, y: number, h: number, z = 0): Blocco[] => {
   const s = Math.min(.055, l / 6, p / 6);
   return [b("ceramica", -l / 2 + s / 2, z, y, s, p, h), b("ceramica", l / 2 - s / 2, z, y, s, p, h), b("ceramica", 0, z - p / 2 + s / 2, y, l - 2 * s, s, h), b("ceramica", 0, z + p / 2 - s / 2, y, l - 2 * s, s, h)];
@@ -180,8 +206,8 @@ function blocchiDivanoAngolare(l: number, p: number, h: number, lino = false): B
   const retro = -p / 2, fronte = retro + corpo, giunto = l / 2 - penisola;
   const piedino = Math.min(.085, h * .105);
   const seduta = Math.min(.47, h * .53);
-  const cuscino = Math.min(.16, seduta * .34);
-  const baseSeduta = seduta - cuscino;
+  const spessoreImbottitura = Math.min(.16, seduta * .34);
+  const baseSeduta = seduta - spessoreImbottitura;
   const tessuto = lino ? "tessuto" : "tessuto_divano";
   const passo = (giunto - (-l / 2 + bracciolo)) / posti;
   const cucitura = Math.min(.018, passo * .09, penisola * .07);
@@ -208,14 +234,12 @@ function blocchiDivanoAngolare(l: number, p: number, h: number, lino = false): B
     b(tessuto, -l / 2 + bracciolo / 2, centroBracciolo, baseSeduta, bracciolo, profonditaBracciolo, h * .68 - baseSeduta, .047),
     b(tessuto, l / 2 - braccioloDestro / 2, centroBracciolo, baseSeduta, braccioloDestro, profonditaBracciolo, h * .68 - baseSeduta, .047),
     ...moduli.flatMap(m => [
-      b(tessuto, m.x, (zSeduta + m.fronte - cucitura) / 2, baseSeduta, m.l - cucitura, m.fronte - zSeduta - cucitura, cuscino, .045),
-      b(tessuto, m.x, retro + schienale * .78, seduta, m.l - cucitura, schienale * .6, (h - seduta) * .91, .065),
+      cuscino(tessuto, m.x, (zSeduta + m.fronte - cucitura) / 2, baseSeduta, m.l - cucitura, m.fronte - zSeduta - cucitura, spessoreImbottitura),
+      cuscino(tessuto, m.x, retro + schienale * .78, seduta, m.l - cucitura, schienale * .6, (h - seduta) * .91),
     ]),
-    ...[moduli[0], moduli[moduli.length - 1]].map((m, i) => ({
-      ...b(i === 0 ? "lino_avorio" : "tessuto_cuscino", m.x, zSeduta + (corpo - schienale) * .19,
-        seduta, Math.min(.35, m.l * .68), Math.min(.16, (corpo - schienale) * .25), (h - seduta) * .74, .053),
-      girata: i === 0 ? -.15 : .13,
-    })),
+    ...[moduli[0], moduli[moduli.length - 1]].map((m, i) =>
+      cuscino(i === 0 ? "lino_avorio" : "tessuto_cuscino", m.x, zSeduta + (corpo - schienale) * .19,
+        seduta, Math.min(.35, m.l * .68), Math.min(.16, (corpo - schienale) * .25), (h - seduta) * .74, i === 0 ? -.15 : .13)),
   ];
 }
 
@@ -278,63 +302,125 @@ function dettagliCucina(l: number, p: number, h: number, z: number, centro: { x:
   }
 }
 
-function dettagliDoccia(l: number, p: number, h: number, centro: { x: number; z: number }, r: number, attacco: AttaccoDoccia3D,
-  fabbrica: (materiale: string) => CostruttoreMesh): void {
+/** Piatto con invaso reale: la ceramica superiore scende verso la griglia, senza un blocco che riempia il vuoto. */
+function dettagliDoccia(l: number, p: number, h: number, centro: { x: number; z: number }, r: number, attacco: AttaccoDoccia3D | undefined,
+  fabbrica: (materiale: string) => CostruttoreMesh, variante?: string): void {
   if (l < .31 || p < .31 || h < .42) return;
-  const c = Math.cos(r), s = Math.sin(r);
+  const c = Math.cos(r), s = Math.sin(r), aperta = variante === "walk_in" || variante === "spa";
+  const quota = aperta ? Math.min(.038, h * .05) : Math.min(.065, h * .08);
+  const bordoPiatto = Math.min(.022, l * .035, p * .035), fondo = quota * .53;
+  const mondo = (x: number, y: number, z: number): V3 => [centro.x + x * c - z * s, y, centro.z + x * s + z * c];
+  const metallo = fabbrica("metallo"), ceramica = fabbrica("ceramica"), gomma = fabbrica("guarnizione");
+  // La canalina segue il lato lungo del piatto; nel box compatto la piletta resta centrale.
+  const lungaX = l >= p, scaricoL = aperta ? (lungaX ? l * .66 : .052) : Math.min(.094, l * .2);
+  const scaricoP = aperta ? (lungaX ? .052 : p * .66) : Math.min(.094, p * .2);
+  const dx = aperta && !lungaX ? -l * .32 : 0, dz = aperta && lungaX ? -p * .32 : 0;
+  const esterno = [[-l / 2 + bordoPiatto, -p / 2 + bordoPiatto], [l / 2 - bordoPiatto, -p / 2 + bordoPiatto],
+    [l / 2 - bordoPiatto, p / 2 - bordoPiatto], [-l / 2 + bordoPiatto, p / 2 - bordoPiatto]];
+  const interno = [[dx - scaricoL / 2, dz - scaricoP / 2], [dx + scaricoL / 2, dz - scaricoP / 2],
+    [dx + scaricoL / 2, dz + scaricoP / 2], [dx - scaricoL / 2, dz + scaricoP / 2]];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    const a = mondo(esterno[i][0], quota - .006, esterno[i][1]), b = mondo(esterno[j][0], quota - .006, esterno[j][1]);
+    const d = mondo(interno[i][0], fondo, interno[i][1]), q = mondo(interno[j][0], fondo, interno[j][1]);
+    const u = b.map((v, k) => v - a[k]), v = d.map((v, k) => v - a[k]);
+    let n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (n[1] < 0) n = n.map(x => -x) as V3;
+    ceramica.quad(a, b, q, d, n);
+  }
+  gomma.scatola(centro.x, centro.z, fondo - .003, scaricoL, scaricoP, .002, r, dx, dz);
+  const traverso = aperta ? 7 : 5, lungo = lungaX || !aperta;
+  const lunghezza = lungo ? scaricoL : scaricoP, larghezza = lungo ? scaricoP : scaricoL;
+  for (let i = 0; i < traverso; i++) {
+    const u = (i - (traverso - 1) / 2) * lunghezza / traverso;
+    metallo.scatola(centro.x, centro.z, fondo + .001, lungo ? lunghezza / traverso * .70 : larghezza * .91,
+      lungo ? larghezza * .91 : lunghezza / traverso * .70, .003, r, dx + (lungo ? u : 0), dz + (lungo ? 0 : u), 0, .001);
+  }
+  // Ferramenta del box, distinta dai vetri; tutti i pezzi restano nel perimetro del piatto.
+  if (!aperta) {
+    const segnoX = attacco?.lato === "destra" ? -1 : 1, segnoZ = attacco?.lato === "fronte" ? -1 : 1;
+    const vetroZ = segnoZ * (p / 2 - .012), cernieraX = -segnoX * (l / 2 - .018);
+    for (const y of [h * .23, h * .78]) {
+      metallo.scatola(centro.x, centro.z, y - .023, .036, .022, .046, r, cernieraX, vetroZ, 0, .003);
+      metallo.tubo([mondo(cernieraX, y - .03, vetroZ), mondo(cernieraX, y + .03, vetroZ)], .005, 10);
+    }
+    const manigliaX = segnoX * l * .08, presaZ = vetroZ - segnoZ * .027;
+    const baseManiglia = Math.max(quota + .12, h * .45), altezzaManiglia = Math.min(.24, h * .18);
+    for (const y of [baseManiglia, baseManiglia + altezzaManiglia])
+      metallo.tubo([mondo(manigliaX, y, vetroZ), mondo(manigliaX, y, presaZ)], .005, 10);
+    metallo.tubo([mondo(manigliaX, baseManiglia, presaZ), mondo(manigliaX, baseManiglia + altezzaManiglia, presaZ)], .006, 12);
+  }
+  if (!attacco) return; // Rubinetteria e staffe richiedono una parete piena rilevata.
   const laterale = attacco.lato === "sinistra" || attacco.lato === "destra";
   const segno = attacco.lato === "fronte" || attacco.lato === "destra" ? -1 : 1;
   const ampiezza = laterale ? p : l, profondita = laterale ? l : p;
-  const punto = (u: number, y: number, d: number): V3 => {
-    const x = laterale ? d * segno : u + attacco.scarto;
-    const z = laterale ? u + attacco.scarto : d * segno;
-    return [centro.x + x * c - z * s, y, centro.z + x * s + z * c];
-  };
-  const inox = fabbrica("inox");
-  const bordo = -profondita / 2;
+  const punto = (u: number, y: number, d: number): V3 => mondo(laterale ? d * segno : u + attacco.scarto, y, laterale ? u + attacco.scarto : d * segno);
+  const inox = fabbrica("inox"), bordo = -profondita / 2;
   const parete = (u: number) => bordo - attacco.distanza + attacco.pendenza * u;
-  const dz = Math.max(bordo, parete(0)) + Math.min(.033, profondita * .088);
-  const y = h * .945, miscelatore = h * .487, getto = -profondita * .10;
-  const raccordo = Math.min(.051, profondita * .13);
-  inox.tubo([punto(0, miscelatore, dz), punto(0, y - raccordo, dz), punto(0, y - raccordo * .27, dz + raccordo * .27),
-    punto(0, y, dz + raccordo), punto(0, y, getto)], .011);
-  inox.tubo([punto(0, y - .021, getto), punto(0, y + .004, getto)], Math.min(.104, profondita * .16, ampiezza * .16), 24);
-  const raccordi = ampiezza * .13;
-  inox.tubo([punto(-raccordi, miscelatore, dz + .012), punto(raccordi, miscelatore, dz + .012)], .018, 18);
+  const dzColonna = Math.max(bordo, parete(0)) + Math.min(.033, profondita * .088);
+  const ySoffione = h * .945, miscelatore = h * .487, getto = -profondita * .10;
+  const raccordo = Math.min(.051, profondita * .13), raccordi = ampiezza * .13;
+  inox.tubo([punto(0, miscelatore, dzColonna), punto(0, ySoffione - raccordo, dzColonna), punto(0, ySoffione - raccordo * .27, dzColonna + raccordo * .27),
+    punto(0, ySoffione, dzColonna + raccordo), punto(0, ySoffione, getto)], .0095, 16);
+  const raggio = Math.min(.112, profondita * .16, ampiezza * .16);
+  inox.tubo([punto(0, ySoffione - .014, getto), punto(0, ySoffione, getto)], raggio, 32);
+  // Faccia scura e ugelli fisici rivolti verso il piatto, sotto la piastra cromata.
+  gomma.tubo([punto(0, ySoffione - .015, getto), punto(0, ySoffione - .014, getto)], raggio * .92, 32);
+  for (let anello = 1; anello <= 3; anello++) {
+    const n = anello * 8, rr = raggio * anello / 3.65;
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n, u = Math.cos(a) * rr, d = getto + Math.sin(a) * rr;
+      metallo.tubo([punto(u, ySoffione - .018, d), punto(u, ySoffione - .015, d)], .0018, 6);
+    }
+  }
+  inox.tubo([punto(-raccordi - .013, miscelatore, dzColonna + .012), punto(raccordi + .013, miscelatore, dzColonna + .012)], .021, 24);
+  for (const u of [-raccordi, raccordi]) {
+    inox.tubo([punto(u, miscelatore, dzColonna + .012), punto(u, miscelatore + .043, dzColonna + .012)], .0045, 10);
+  }
   for (const [u, quota] of [[-raccordi, miscelatore], [raccordi, miscelatore], [0, h * .80]]) {
     const filo = parete(u);
-    inox.tubo([punto(u, quota, filo - .002), punto(u, quota, filo + .009)], .029, 18);
-    inox.tubo([punto(u, quota, filo + .005), punto(u, quota, dz + .016)], .013, 16);
+    inox.tubo([punto(u, quota, filo - .002), punto(u, quota, filo + .009)], .029, 24);
+    inox.tubo([punto(u, quota, filo + .005), punto(u, quota, dzColonna + .016)], .012, 16);
   }
+  // Supporto della doccetta fissato alla colonna e flessibile continuo al raccordo inferiore.
+  const latoDoccetta = Math.abs(attacco.scarto + .11) + .035 < ampiezza / 2 ? 1 : -1;
+  const docU = latoDoccetta * Math.min(.11, ampiezza * .20), docD = dzColonna + .025, docY = h * .69;
+  inox.tubo([punto(0, docY, dzColonna), punto(docU, docY, docD)], .007, 12);
+  inox.tubo([punto(docU, docY - .075, docD), punto(docU, docY + .055, docD + .018)], .012, 16);
+  inox.tubo([punto(docU, docY + .055, docD + .018), punto(docU, docY + .098, docD + .034)], .027, 20);
+  gomma.tubo([punto(docU, docY + .064, docD + .041), punto(docU, docY + .095, docD + .053)], .020, 20);
+  const yBasso = Math.max(quota + .14, miscelatore - .34), uRaccordo = raccordi * .40;
+  const percorso: V3[] = [];
+  // Bézier cubica: raccordi verticali senza spigoli e anello del tubo sopra il piatto.
+  const a = [uRaccordo, miscelatore - .018, dzColonna + .018], b = [uRaccordo + .07, yBasso - .14, dzColonna + .065];
+  const q = [docU + .075, yBasso - .14, docD + .085], d = [docU, docY - .075, docD];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24, nt = 1 - t;
+    const v = a.map((_, k) => nt ** 3 * a[k] + 3 * nt ** 2 * t * b[k] + 3 * nt * t ** 2 * q[k] + t ** 3 * d[k]);
+    percorso.push(punto(v[0], v[1], v[2]));
+  }
+  inox.tubo(percorso, .0045, 10);
 }
 
 function blocchiDoccia(l: number, p: number, h: number, lato?: AttaccoDoccia3D["lato"], variante?: string): Blocco[] {
-  const s = Math.min(.025, l / 10, p / 10);
-  const x = (l / 2 - s / 2) * (lato === "destra" ? -1 : 1);
-  const z = (p / 2 - s / 2) * (lato === "fronte" ? -1 : 1);
-  if (variante === "walk_in" || variante === "spa") {
-    const quota = Math.min(.038, h * .05);
-    const cristallo = Math.min(.009, s * .55);
-    const latoLungo = p >= l;
-    const ampiezza = latoLungo ? p : l;
-    const varco = Math.min(.78, ampiezza * .55);
-    const pannello = ampiezza - varco - s;
-    const w = latoLungo ? cristallo : pannello, d = latoLungo ? pannello : cristallo;
-    const cx = latoLungo ? x : varco / 2;
-    const cz = latoLungo ? -varco / 2 * Math.sign(z) : z;
-    const scaricoL = latoLungo ? l * .69 : l * .085;
-    const scaricoP = latoLungo ? p * .052 : p * .63;
-    const scaricoX = latoLungo ? 0 : -x * .82;
-    const scaricoZ = latoLungo ? -z * .79 : 0;
-    return [
-      b("ceramica", 0, 0, 0, l, p, quota, .005),
-      b("vetro", cx, cz, quota, w, d, h - quota),
+  const aperta = variante === "walk_in" || variante === "spa", quota = aperta ? Math.min(.038, h * .05) : Math.min(.065, h * .08);
+  const s = Math.min(.022, l * .035, p * .035), vetro = Math.min(.008, l * .012, p * .012);
+  const x = (l / 2 - .012) * (lato === "destra" ? -1 : 1), z = (p / 2 - .012) * (lato === "fronte" ? -1 : 1);
+  const base = [b("ceramica", 0, 0, 0, l, p, quota * .43, .004),
+    b("ceramica", -l / 2 + s / 2, 0, quota * .42, s, p, quota * .58, .004),
+    b("ceramica", l / 2 - s / 2, 0, quota * .42, s, p, quota * .58, .004),
+    ...[-1, 1].map(v => b("ceramica", 0, v * (p / 2 - s / 2), quota * .42, l - 2 * s, s, quota * .58, .004))];
+  if (aperta) {
+    const latoLungo = p >= l, ampiezza = latoLungo ? p : l;
+    const varco = Math.min(.78, ampiezza * .55), pannello = ampiezza - varco - s;
+    const w = latoLungo ? vetro : pannello, d = latoLungo ? pannello : vetro;
+    const cx = latoLungo ? x : varco / 2, cz = latoLungo ? -varco / 2 * Math.sign(z) : z;
+    return [...base,
+      b("vetro", cx, cz, quota + .005, w, d, h - quota - .01),
+      b("grafite", cx, cz, quota, latoLungo ? .019 : w + .006, latoLungo ? d + .006 : .019, .014, .002),
       ...[-1, 1].map(f => b("grafite", cx + (latoLungo ? 0 : f * (w - s) / 2), cz + (latoLungo ? f * (d - s) / 2 : 0),
-        quota, s, s, h - quota, .002)),
-      b("grafite", cx, cz, h - s, w, d, s),
-      b("inox", scaricoX, scaricoZ, quota + .0005, scaricoL, scaricoP, .003, .001),
-      ...[-.24, 0, .24].map(f => b("guarnizione", scaricoX + (latoLungo ? 0 : f * scaricoL), scaricoZ + (latoLungo ? f * scaricoP : 0),
-        quota + .0035, scaricoL * (latoLungo ? .93 : .12), scaricoP * (latoLungo ? .12 : .93), .001)),
+        quota + .012, .014, .014, h - quota - .012, .002)),
+      b("grafite", cx, cz, h - .009, w, d, .009, .002),
       ...(variante === "spa" && l > 1 && p > .80 ? [
         b("piano_travertino", l * .265, -p * .27, quota, l * .34, p * .25, .33, .008),
         b("piano_travertino", l * .265, -p * .255, quota + .33, l * .39, p * .31, .082, .012),
@@ -342,12 +428,17 @@ function blocchiDoccia(l: number, p: number, h: number, lato?: AttaccoDoccia3D["
       ] : []),
     ];
   }
-  return [b("ceramica", 0, 0, 0, l, p, .04), ...bordoVasca(l, p, .04, .025),
-    b("metallo", 0, 0, .041, Math.min(.09, l / 4), Math.min(.09, p / 4), .006),
-    b("vetro", x, 0, .065, s, p, h - .065), b("vetro", 0, z, .065, l, s, h - .065),
-    ...[-1, 1].map(latoZ => b("metallo", x, latoZ * (p / 2 - s / 2), .065, s, s, h - .065)),
-    b("metallo", -x, z, .065, s, s, h - .065),
-    b("metallo", x, 0, h - s, s, p, s), b("metallo", 0, z, h - s, l, s, s)];
+  const direzione = Math.sign(x), larghezzaFissa = l * .28, larghezzaPorta = l - larghezzaFissa - .028;
+  return [...base,
+    b("vetro", x, 0, quota + .006, vetro, p - .026, h - quota - .018),
+    b("vetro", direzione * (l / 2 - larghezzaFissa / 2 - .012), z, quota + .006, larghezzaFissa, vetro, h - quota - .018),
+    b("vetro", -direzione * (larghezzaFissa / 2 + .002), z, quota + .008, larghezzaPorta, vetro, h - quota - .022),
+    ...[-1, 1].map(latoZ => b("metallo", x, latoZ * (p / 2 - .014), quota, .016, .018, h - quota, .002)),
+    b("metallo", -x, z, quota, .016, .018, h - quota, .002),
+    b("metallo", x, 0, h - .012, .014, p - .025, .012, .002),
+    b("metallo", 0, z, h - .012, l - .014, .014, .012, .002),
+    b("guarnizione", 0, z, quota + .002, l - .026, .006, .004),
+  ];
 }
 
 function frigoInox(l: number, p: number, h: number): Blocco[] {
@@ -438,7 +529,14 @@ function costruisciLettino(l: number, p: number, h: number, centro: { x: number;
   }
 }
 
+const grigliaVmc: ModelloElemento["blocchi"] = (l,p,h) => [b("ceramica",0,0,h-.04,l,p,.04),
+  ...[-.6,-.2,.2,.6].map(t=>b("piano_cucina",0,t*p/2,h+.001,l*.8,.008,.004))];
+
 export const MODELLI: Record<string, ModelloElemento> = {
+  bocchetta_vmc_mandata:{nome:"Aria nuova VMC",misure:{l:.2,p:.2,h:2.4},blocchi:grigliaVmc},
+  bocchetta_vmc_estrazione:{nome:"Estrazione VMC",misure:{l:.2,p:.2,h:2.4},blocchi:grigliaVmc},
+  presa_aria_esterna:{nome:"Presa esterna VMC",misure:{l:.25,p:.15,h:2.2},blocchi:grigliaVmc},
+  espulsione_aria:{nome:"Espulsione VMC",misure:{l:.25,p:.15,h:2.2},blocchi:grigliaVmc},
   wc: {
     nome: "WC",
     misure: { l: 0.38, p: 0.55, h: 0.4 },
@@ -479,11 +577,14 @@ export const MODELLI: Record<string, ModelloElemento> = {
       return [b("legno", 0, 0, base, l, p, piano * .56 - base, .017), b("lenzuola", 0, .02 * p, piano * .56, l * .956, p * .94, piano * .44, .042),
         b("copriletto", 0, p * .165, piano * .91, l * .983, p * .624, piano * .13, .027),
         b("copriletto", 0, p * .33, piano * 1.03, l * .978, p * .22, .017, .006),
-        ...Array.from({ length: cuscini }, (_, i) => b("lenzuola", (i - (cuscini - 1) / 2) * l / cuscini, -p * .32, piano * .995,
-          l * .84 / cuscini, p * .205, Math.min(.12, piano * .225), .049)),
+        ...Array.from({ length: cuscini }, (_, i) => cuscino("lenzuola", (i - (cuscini - 1) / 2) * l / cuscini, -p * .32, piano * .995,
+          l * .84 / cuscini, p * .205, Math.min(.12, piano * .225))),
         b("tessuto", 0, -p / 2 + testiera / 2, base, l, testiera, altezzaTestieraLetto(piano * 100) / 100 - base, .033),
         ...[-1, 1].flatMap((x) => [-1, 1].map((z) => b("legno", x * l * .42, z * p * .42, 0, piedi, piedi, base)))];
     },
+  },
+  cassettiera: {
+    nome: "Cassettiera", misure: { l: 1.10, p: .45, h: .78 }, blocchi: () => [],
   },
   comodino: {
     nome: "Comodino",
@@ -512,13 +613,13 @@ export const MODELLI: Record<string, ModelloElemento> = {
         ...Array.from({ length: posti }, (_, i) => {
           const x = (i + .5 - posti / 2) * larghezzaSeduta;
           return [
-            b("tessuto", x, p * .102, seduta * .65, larghezzaSeduta - .012, p * .775, seduta * .35, .044),
-            b("tessuto", x, -p * .245, seduta, larghezzaSeduta - .014, p * .23, h - seduta - .035, .063),
+            cuscino("tessuto", x, p * .102, seduta * .65, larghezzaSeduta - .012, p * .775, seduta * .35),
+            cuscino("tessuto", x, -p * .245, seduta, larghezzaSeduta - .014, p * .23, h - seduta - .035),
           ];
         }).flat(),
         ...[-1, 1].map((x) => b("tessuto", x * (l / 2 - braccio / 2), 0, .08, braccio, p, Math.min(h * .7, h - .08), .052)),
-        ...[-1, 1].map(x => ({ ...b(x < 0 ? "tessuto_cuscino" : "lino_avorio", x * l * .27, -p * .086, seduta,
-          Math.min(.35, l * .2), p * .185, h * .34, .057), girata: x * .12 })),
+        ...[-1, 1].map(x => cuscino(x < 0 ? "tessuto_cuscino" : "lino_avorio", x * l * .27, -p * .086, seduta,
+          Math.min(.35, l * .2), p * .185, h * .34, x * .12)),
         ...[-1, 1].flatMap((x) => [-1, 1].map((z) => b("legno", x * l * .42, z * p * .38, 0, .06, .06, .08)))];
     },
   },
@@ -613,6 +714,7 @@ export const MODELLI: Record<string, ModelloElemento> = {
     misure: { l: 2.8, p: 1.7, h: 0.85 },
     blocchi: (l, p, h) => blocchiDivanoAngolare(l, p, h),
   },
+  pouf: { nome: "Pouf poggiapiedi", misure: { l: .56, p: .56, h: .41 }, blocchi: () => [] },
   poltrona: {
     nome: "Poltrona",
     misure: { l: 0.85, p: 0.85, h: 0.9 },
@@ -863,6 +965,30 @@ const GENERICO: ModelloElemento = {
 
 /** Il modello del tipo; per i tipi composti («letto_matrimoniale», «piatto_doccia») vale la prima parola che si conosce. */
 // I campi sportivi: misure di partenza dal regolamento; il 3D lo fa costruisciCampo.
+for (const a of DISPOSITIVI_ENERGIA) MODELLI[a.tipo] = {
+  nome:a.nome, misure:{l:a.larghezza/100,p:a.profondita/100,h:a.altezza/100},
+  blocchi:(l,p,h) => {
+    if (eCamino(a.tipo)) {
+      const scocca = a.tipo==="camino_pellet" || a.tipo==="camino_elettrico" ? "grafite" : "piano_travertino";
+      return [b(scocca,0,-p*.18,0,l,p*.64,h,.012),
+        ...[-1,1].map(s=>b(scocca,s*l*.45,p*.29,0,l*.10,p*.42,h,.009)),
+        b(scocca,0,p*.29,0,l*.82,p*.42,h*.19),b(scocca,0,p*.29,h*.82,l*.82,p*.42,h*.18),
+        b("grafite",0,p*.15,h*.18,l*.80,p*.05,h*.66),
+        ...(a.tipo==="camino_legna" ? [-.22,.16].map(x=>b("legno",x*l,p*.28,h*.19,l*.29,p*.18,h*.11,.025)) :
+          [b("inox",0,p*.28,h*.19,l*.68,p*.20,h*.04),b("luce_calda",0,p*.28,h*.23,l*.59,p*.06,h*.025)]),
+        b("vetro_fume",0,p*.487,h*.21,l*.805,p*.02,h*.59)];
+    }
+    if (a.tipo==="terminale_fumi") return [b("inox",0,0,h-.22,l*.75,p*.75,.13),b("grafite",0,0,h-.09,l*.58,p*.58,.06),b("inox",0,0,h-.03,l,p,.03)];
+    if (a.tipo==="campo_fotovoltaico") return [b("metallo",0,0,h,l,p,.06),b("grafite",0,0,h+.06,l*.80,p*.87,.01)];
+    const alt = Math.min(h,a.tipo==="unita_canalizzata" ? .25 : .045);
+    return [b("metallo",0,0,h-alt,l,p,alt,.004),b("grafite",0,p*.495,h-alt*.84,l*.88,p*.008,alt*.65),
+      ...Array.from({length:8},(_,i)=>b("inox",-l*.37+i*l*.105,0,h-alt-.002,l*.036,p*.78,.004)),
+      ...(a.tipo==="bocchetta_ripresa" ? [-.25,0,.25].map(z=>b("inox",0,p*z,h-alt-.004,l*.85,p*.04,.004)):[])];
+  }
+};
+for (const a of [...ACCESSORI_PARETE, ...FINITURE_ELEMENTI, ...DISPOSITIVI_SICUREZZA]) MODELLI[a.tipo] = {
+  nome: a.nome, misure: { l: a.larghezza / 100, p: a.profondita / 100, h: a.altezza / 100 }, blocchi: () => [],
+};
 for (const c of CAMPI) MODELLI[c.tipo] = { nome: c.nome, misure: { l: c.ingombro[0] / 100, p: c.ingombro[1] / 100, h: 0 }, blocchi: () => [] };
 
 /** Altezza della rete (cm): dal suolo fino a… (pallavolo: rete alta, staccata da terra). */
@@ -1148,13 +1274,20 @@ function pergolaLuce(l: number, p: number, h: number): Blocco[] {
   ];
 }
 
-function lettoInLino(l: number, p: number, h: number, centro: { x: number; z: number }, r: number,
-  fabbrica: (materiale: string) => CostruttoreMesh, cassetti = false) {
-  const quota = h > .12 ? h : .5;
-  const struttura = MODELLI.letto.blocchi(l, p, quota).filter(bl => bl.materiale !== "copriletto" && bl.materiale !== "tessuto");
+function costruisciLetto(l: number, p: number, h: number, centro: { x: number; z: number }, r: number,
+  fabbrica: (materiale: string) => CostruttoreMesh, variante?: string) {
+  const cassetti = variante === "cassettoni";
+  const fasce = cassetti || variante === "lino_trapuntato";
+  const quota = h > 0 ? h : .5;
+  const struttura = MODELLI.letto.blocchi(l, p, quota).filter(bl => bl.materiale !== "copriletto" && (!fasce || bl.materiale !== "tessuto"));
   for (const bl of struttura) {
+    if (bl.imbottito) {
+      disegnaCuscino(fabbrica(bl.materiale), bl, centro, r);
+      continue;
+    }
     const contenitore = cassetti && bl.materiale === "legno" && bl.l === l;
-    fabbrica(contenitore ? "rovere_chiaro" : bl.materiale).scatola(centro.x, centro.z, bl.y,
+    const materiale = bl.materiale === "tessuto" && variante === "testiera_rovere" ? "legno" : bl.materiale;
+    fabbrica(contenitore ? "rovere_chiaro" : materiale).scatola(centro.x, centro.z, bl.y,
       contenitore ? l * .94 : bl.l, bl.p, bl.h, r, bl.x, bl.z, 0, bl.raggio);
   }
   if (cassetti) {
@@ -1164,34 +1297,60 @@ function lettoInLino(l: number, p: number, h: number, centro: { x: number; z: nu
       fabbrica("grafite").scatola(centro.x, centro.z, quota * .41, .004, p * .079, .012, r, lato * (l / 2 - .002), z, 0, .002);
     }
   }
-  const tessuto = fabbrica("tessuto");
-  const testiera = altezzaTestieraLetto(quota * 100) / 100, moduli = Math.max(3, Math.min(12, Math.round(l / .23)));
-  const sp = Math.min(.095, p * .085), base = Math.min(.067, quota * .15), intervallo = l / moduli;
-  for (let i = 0; i < moduli; i++) tessuto.scatola(centro.x, centro.z, base, intervallo * .99, sp, testiera - base,
-    r, (i + .5 - moduli / 2) * intervallo, -(p - sp) / 2, 0, Math.min(.035, sp * .38));
+  if (fasce) {
+    const tessuto = fabbrica("tessuto");
+    const testiera = altezzaTestieraLetto(quota * 100) / 100, moduli = Math.max(3, Math.min(12, Math.round(l / .23)));
+    const sp = Math.min(.095, p * .085), base = Math.min(.067, quota * .15), intervallo = l / moduli;
+    for (let i = 0; i < moduli; i++) tessuto.scatola(centro.x, centro.z, base, intervallo * .99, sp, testiera - base,
+      r, (i + .5 - moduli / 2) * intervallo, -(p - sp) / 2, 0, Math.min(.035, sp * .38));
+  }
 
   // Il copriletto segue il materasso e scende sui lati con pieghe.
-  const coperta = fabbrica("copriletto"), c = Math.cos(r), s = Math.sin(r);
+  const coperta = fabbrica("copriletto"), risvolto = fabbrica("lino_avorio"), c = Math.cos(r), s = Math.sin(r);
   const abbassamento = Math.min(.18, quota * .37);
-  const avvolgi = (u: number, v: number) => abbassamento * Math.max(Math.abs(u) ** 16, Math.max(0, v) ** 22);
-  const y = (u: number, v: number) => quota + .03 - avvolgi(u, v)
-    + Math.sin(u * 18 + v * 4) * Math.cos(v * 8 + u * 2) * (.006 + .009 * Math.abs(u) ** 4);
+  // La caduta inizia oltre i fianchi del materasso (.478 l) e il piede (.49 p).
+  const caduta = (t: number) => Math.max(0, (t - .8) / .2);
+  const curva = (t: number) => Math.sin(Math.min(1, t) * Math.PI / 2);
   const punto = (u: number, v: number): V3 => {
-    const x = u * l / 2, z = p * (.177 + .322 * v);
-    return [centro.x + x * c - z * s, y(u, v), centro.z + x * s + z * c];
+    const a = Math.abs(u), lato = caduta(a), piede = caduta(v);
+    // Le pieghe si raccolgono lungo l'orlo: la stoffa sfiora i fianchi e si accorcia alle estremità.
+    const ondaLato = Math.sin(15 * v + 3 * Math.sin(4 * v) + 2 * v * Math.sign(u));
+    const ondaPiede = Math.cos(16 * u + 1.8 * Math.sin(5 * u));
+    const rientroX = Math.min(.009, l * .008) * curva(lato) * ondaLato ** 2 * (1 - piede);
+    const rientroZ = Math.min(.005, p * .003) * curva(piede) * ondaPiede ** 2 * (1 - lato);
+    const x = Math.sign(u) * (l * (.482 * Math.min(1, a / .8) + .018 * curva(lato)) - rientroX);
+    const z = p * (-.145 + .636 * Math.min(1, (v + 1) / 1.8) + .008 * curva(piede)) - rientroZ;
+
+    const piegaRisvolto = .018 * Math.exp(-(((v + .8) / .085) ** 2)) * (1 - lato);
+    const costaSinistra = Math.exp(-(((u + .58 + v * .27) / .12) ** 2) - ((v - .29) / .68) ** 2);
+    const costaDestra = Math.exp(-(((u - .57 + v * .21) / .14) ** 2) - ((v + .08) / .7) ** 2);
+    const pieghe = piegaRisvolto + .029 * costaSinistra + .023 * costaDestra +
+      .007 * Math.sin(u * 18 + v * 4) * Math.cos(v * 8 + u * 2);
+    const cadutaOrlo = (1 - (1 - lato * lato) * (1 - piede * piede)) *
+      (1 - .12 * (1 - piede) * lato * ondaLato ** 2 - .08 * (1 - lato) * piede * ondaPiede ** 2);
+    const y = quota + .024 + pieghe - abbassamento * cadutaOrlo;
+    return [centro.x + x * c - z * s, y, centro.z + x * s + z * c];
   };
-  const normale = (u: number, v: number): V3 => {
-    const dx = -(y(u + .001, v) - y(u - .001, v)) / (.001 * l);
-    const dz = -(y(u, v + .001) - y(u, v - .001)) / (.000644 * p);
-    const k = Math.hypot(dx, 1, dz);
-    return [(dx * c - dz * s) / k, 1 / k, (dx * s + dz * c) / k];
-  };
-  for (let i = 0; i < 40; i++) for (let j = 0; j < 36; j++) {
-    const u = i / 20 - 1, v = j / 18 - 1, du = .05, dv = 1 / 18;
-    coperta.quadLiscio([punto(u, v), punto(u + du, v), punto(u + du, v + dv), punto(u, v + dv)],
-      [normale(u, v), normale(u + du, v), normale(u + du, v + dv), normale(u, v + dv)]);
+  const colonne = 40, righe = 30;
+  const punti = Array.from({ length: colonne + 1 }, (_, i) => Array.from({ length: righe + 1 }, (_, j) =>
+    punto(2 * i / colonne - 1, 2 * j / righe - 1)));
+  const normali = punti.map((colonna, i) => colonna.map((_, j): V3 => {
+    const a = punti[Math.max(0, i - 1)][j], b = punti[Math.min(colonne, i + 1)][j];
+    const da = colonna[Math.max(0, j - 1)], fino = colonna[Math.min(righe, j + 1)];
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = fino[0] - da[0], vy = fino[1] - da[1], vz = fino[2] - da[2];
+    const nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux;
+    const lunghezza = Math.hypot(nx, ny, nz) || 1;
+    return [nx / lunghezza, ny / lunghezza, nz / lunghezza];
+  }));
+  for (let i = 0; i < colonne; i++) for (let j = 0; j < righe; j++) {
+    const stoffa = j < 3 ? risvolto : coperta;
+    stoffa.quadLiscio([punti[i][j], punti[i + 1][j], punti[i + 1][j + 1], punti[i][j + 1]],
+      [normali[i][j], normali[i + 1][j], normali[i + 1][j + 1], normali[i][j + 1]]);
   }
-  coperta.tubo(Array.from({ length: 45 }, (_, i) => punto(i / 22 - 1, -1)), .004, 7);
+  const raggioOrlo = Math.min(.004, l * .009, p * .006);
+  const fineOrlo = .8 + .2 * Math.asin(1 - raggioOrlo / (.018 * l)) * 2 / Math.PI;
+  risvolto.tubo(Array.from({ length: 45 }, (_, i) => punto((i / 22 - 1) * fineOrlo, -1)), raggioOrlo, 7);
 }
 
 function pareteTv(l: number, p: number, h: number, led: boolean): Blocco[] {
@@ -1307,7 +1466,7 @@ export function costruisciElemento(
   tipo: string,
   centro: { x: number; z: number },
   rotazione: number,
-  misure: { l?: number; p?: number; h?: number; quota?: number; senzaCabina?: boolean; interpiano?: number; alzateCad?: AlzataCad[]; modello?: string; attaccoDoccia?: AttaccoDoccia3D },
+  misure: { l?: number; p?: number; h?: number; quota?: number; senzaCabina?: boolean; interpiano?: number; alzateCad?: AlzataCad[]; trattiSimbolo?: Punto2[][]; modello?: string; attaccoDoccia?: AttaccoDoccia3D },
   costruttore: (materiale: string) => CostruttoreMesh,
 ): void {
   const modello = modelloElemento(tipo);
@@ -1315,8 +1474,28 @@ export function costruisciElemento(
   const l = misure.l ?? modello.misure.l;
   const p = misure.p ?? modello.misure.p;
   const h = misure.h ?? modello.misure.h;
+  if (eAccessorioParete(tipo) || eFinituraElemento(tipo) || eDispositivoSicurezza(tipo)) return costruisciAccessorio(tipo, centro, rotazione, l, p, h, costruttore);
   if (tipo === "scala" && misure.alzateCad) return costruisciScalaCad(misure.alzateCad, l, p, h, centro, rotazione, costruttore("legno"));
   const variante = misure.modello;
+  const interno = varianteNotteLiving(tipo, variante);
+  if (interno) return costruisciNotteLiving(tipo, interno.id, centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  const composizione = composizioneCucinaBagno(tipo, variante);
+  if (composizione) return costruisciComposizione(composizione, centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (tipo === "cassettiera") return costruisciCassettiera(centro, rotazione, l, p, h || modello.misure.h, variante === "settimino_cannettato", costruttore);
+  if (tipo === "comodino" && (variante === "tondo_travertino" || variante === "quercia_globo")) {
+    return costruisciComodino(centro, rotazione, l, p, h || modello.misure.h, variante, costruttore);
+  }
+  if (tipo === "pouf") return costruisciPouf(centro, rotazione, l, p, h || modello.misure.h, variante === "rettangolare_imbottito", costruttore);
+  const pranzo = partiPranzo(tipo, variante);
+  if (pranzo) return costruisciModelloPranzo(pranzo, centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (modello === MODELLI.tavolo && (!variante || variante === "kenney-table-glass")) return costruisciTavoloLineare(centro, rotazione, l, p, h || modello.misure.h, variante === "kenney-table-glass", costruttore);
+  if (modello === MODELLI.sedia && (!variante || variante === "kenney-chair-modern-cushion")) return costruisciSediaLineare(centro, rotazione, l, p, h || modello.misure.h, variante === "kenney-chair-modern-cushion", costruttore);
+  if (modello === MODELLI.tavolo && variante === "ovale_rovere") return costruisciTavoloOvale(centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (modello === MODELLI.scrivania && (variante === "rovere_monitor" || variante === "scrittoio_cannettato")) return costruisciScrivaniaStudio(variante, centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (modello === MODELLI.sedia && variante === "operativa_rete") return costruisciSediaOperativa(centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (modello === MODELLI.sedia && variante === "guscio_curvo") return costruisciSediaGuscio(centro, rotazione, l, p, h || modello.misure.h, costruttore);
+  if (tipo === "tavolino" && variante === "pietra_organico") return costruisciTavolinoOrganico(centro, rotazione, l, p, h, costruttore);
+  if (tipo === "tappeto" && variante === "ovale_tessuto") return costruisciTappetoOvale(centro, rotazione, l, p, h, costruttore);
   if (tipo === "tenda") return costruisciTenda(centro, rotazione, l, p, h, variante === "lino_chiusa", costruttore);
   if (tipo === "quadro") return costruisciQuadro(centro, rotazione, l, p, h, variante === "salvia", costruttore);
   if (tipo === "scaldasalviette") return costruisciScaldasalviette(centro, rotazione, l, p, h, costruttore);
@@ -1341,17 +1520,20 @@ export function costruisciElemento(
   if (modello === MODELLI.cancello_pedonale || modello === MODELLI.cancello_carrabile) return costruisciCancello(l, p, h, centro, rotazione, costruttore, modello === MODELLI.cancello_carrabile);
   if (modello === MODELLI.lampione) return costruisciLampione(l, h, centro, costruttore);
   if (modello === MODELLI.divano && variante === "lino_base_rovere") return costruisciDivanoLino(l, p, h, centro, rotazione, costruttore);
-  if (modello === MODELLI.letto && (variante === "lino_trapuntato" || variante === "cassettoni") && l > .4 && p > .8) {
-    return lettoInLino(l, p, h, centro, rotazione, costruttore, variante === "cassettoni");
+  if (modello === MODELLI.letto && l > .4 && p > .8) {
+    return costruisciLetto(l, p, h, centro, rotazione, costruttore, variante);
   }
   if (tipo === "scala" && variante === "alzatine_legno") return scalaConRinghiera(modello.blocchi(l, p, h), centro, rotazione, costruttore);
   if (modello === MODELLI.piscina) return costruisciPiscina(l, p, h, centro, rotazione, variante, misure.quota ?? 0, costruttore);
   if (modello === MODELLI.lettino) return costruisciLettino(l, p, h, centro, rotazione, costruttore);
+  if (modello === MODELLI.auto && haProfiloAuto3D(variante)) return autoDaSagoma(l, p, h, centro, rotazione, [], costruttore, variante);
+  if (modello === MODELLI.auto && variante === MODELLO_AUTO_DA_TAVOLA && misure.trattiSimbolo?.length) return autoDaSagoma(l, p, h, centro, rotazione, misure.trattiSimbolo, costruttore);
   if (modello === MODELLI.auto) return costruisciAuto(l, p, h, centro, rotazione, variante === "suv", costruttore);
   if (modello === MODELLI.wc || modello === MODELLI.bidet) return costruisciSanitario(modello === MODELLI.wc ? "wc" : "bidet", centro, rotazione, l, p, h, costruttore, variante);
   if (modello === MODELLI.lavabo) return costruisciLavabo(centro, rotazione, l, p, h, costruttore, variante ?? "incasso");
   if (modello === MODELLI.vasca) return costruisciVasca(centro, rotazione, l, p, h, costruttore, variante ?? "incasso");
   if (modello === MODELLI.lampada_piantana) {
+    if (variante === "arco_metallo" || variante === "stelo_paralume") return costruisciPiantana(variante, centro, rotazione, l, p, h, costruttore);
     const r = Math.min(l, p) / 2, { x, z } = centro, base = Math.min(.034, h * .07);
     profiloTondo(costruttore("grafite"), x, z, [[0, .001], [0, r * .83], [base, r * .77], [base, .001]]);
     costruttore("ottone").tubo([[x, base, z], [x, h * .88, z]], Math.min(.011, r * .12));
@@ -1408,6 +1590,10 @@ export function costruisciElemento(
     : modello === MODELLI.mobile_tv && variante ? mobileTv(l, p, h, variante === "sospeso")
     : modello.blocchi(l, p, h, { senzaCabina: misure.senzaCabina, interpiano: misure.interpiano });
   for (const bl of blocchi) {
+    if (bl.imbottito && bl.h > .01 && bl.l > .01 && bl.p > .01) {
+      disegnaCuscino(costruttore(bl.materiale), bl, centro, rotazione);
+      continue;
+    }
     const frontaliLegno = variante === "pensili_led" && (modello === MODELLI.cucina || modello === MODELLI.cucina_angolare) && bl.materiale === "laccato";
     const testieraLegno = modello === MODELLI.letto && variante === "testiera_rovere" && bl.materiale === "tessuto";
     const materiale = frontaliLegno || testieraLegno ? "legno" : bl.materiale;
@@ -1417,7 +1603,7 @@ export function costruisciElemento(
     const [banco] = rettangoliIngombroArredo(tipo, l * 100, p * 100);
     dettagliCucina(l, banco.profondita / 100, h > 0 ? h : .9, banco.y / 100, centro, rotazione, costruttore);
   }
-  if (modello === MODELLI.doccia && misure.attaccoDoccia) dettagliDoccia(l, p, h, centro, rotazione, misure.attaccoDoccia, costruttore);
+  if (modello === MODELLI.doccia) dettagliDoccia(l, p, h, centro, rotazione, misure.attaccoDoccia, costruttore, variante);
   if (modello === MODELLI.tavolo && variante === "apparecchiato") dettagliTavolo(l, p, h, centro, rotazione, costruttore);
   if (modello === MODELLI.vetrinetta && h > .05) ceramicheNellaVetrina(l, p, h, centro, rotazione, costruttore);
 }

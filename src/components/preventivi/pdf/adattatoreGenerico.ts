@@ -1,3 +1,4 @@
+import { leggiProgressione, numeroProgressivo } from "@/lib/preventivi/progressioneVoce";
 import { costruisciDatiEdile, type ProgettoComune } from "./adattatoreEdile";
 import type { DocEdileDati } from "./documentoEdileTipi";
 import { righeRiepilogoIva } from "../../../../supabase/functions/_shared/riepilogoIvaPreventivo";
@@ -7,6 +8,7 @@ import { coloreDelBlocco } from "../../../../supabase/functions/_shared/blocchiM
 import { nomeLeggibile } from "../../../../supabase/functions/_shared/impaginaPreventivo";
 import { formatCurrency } from "@/lib/formatters";
 import { CAPITOLI_EDILI } from "./ordineCapitoli";
+import { leggiIvaMista, calcolaQuoteIva } from "@/lib/orders/ivaMista";
 
 /** I soli capitoli del preventivo classico: la tabella e il prezzo con le modalità di pagamento. */
 export const ORDINE_PREVENTIVO_CLASSICO = CAPITOLI_EDILI.map((c) => ({ chiave: c.chiave, visibile: c.chiave === "piano" || c.chiave === "investimento" }));
@@ -36,9 +38,17 @@ export function datiGenerici(input: { quote: Riga; items: Riga[]; righePerIva?: 
   const conNomeLeggibile = (testo: unknown) => nomeCliente.length > 2 && typeof testo === "string"
     ? testo.split(nomeCliente).join(nomeLeggibile(nomeCliente)) : testo;
   const prezzoManuale = num(q.prezzo_manuale) > 0;
+  // IVA mista a mano sul prezzo dell'offerta: le quote 10%/22% salvate danno
+  // l'imponibile per aliquota; altrimenti un'unica aliquota (prezzo_manuale_iva_pct).
+  const mistaManuale = prezzoManuale ? leggiIvaMista(q.prezzo_manuale_iva_mista) : null;
+  const baseManuale = mistaManuale ? (() => {
+    const s = calcolaQuoteIva(mistaManuale);
+    return s.error ? undefined : { "10": s.rows[0].net, "22": s.rows[1].net };
+  })() : undefined;
   const iva = righeRiepilogoIva({ righe: input.righePerIva ?? items,
     subtotal: q.subtotal, discount_amount: q.discount_amount, total: q.total, discount_percent: q.discount_percent,
-    aliquotaManuale: prezzoManuale ? num(q.prezzo_manuale_iva_pct) : undefined,
+    aliquotaManuale: prezzoManuale && !baseManuale ? num(q.prezzo_manuale_iva_pct) : undefined,
+    baseManuale,
   });
   const imponibile = iva.subTotShown - iva.scontoShown;
   const totale = iva.totShown;
@@ -57,9 +67,17 @@ export function datiGenerici(input: { quote: Riga; items: Riga[]; righePerIva?: 
       payment_terms_text: t.show_payment_terms === false ? null : q.payment_terms || t.payment_terms_text,
       condizioni_legali_attivo: q.pdf_mostra_condizioni !== false && (t.show_contractual_terms !== false || t.show_legal_terms !== false),
       condizioni_legali_testo: [t.show_contractual_terms !== false ? t.contractual_terms_text : null, t.show_legal_terms !== false ? t.legal_terms_text : null].filter(Boolean).join("\n\n"),
-      default_validita_giorni: q.expires_at && q.created_at ? Math.max(0, Math.round((Date.parse(str(q.expires_at)) - Date.parse(str(q.created_at))) / 86400000)) : null,
+      // «Offerta valida N giorni» sotto il totale: N è quello scelto sul preventivo
+      // (`validity_days`), non la distanza fra creazione e scadenza (30/11/2026). La scadenza
+      // viene riscritta a ogni invio e a ogni rinnovo, così il documento prometteva al cliente
+      // validità che nessuno aveva deciso: su 1.105 preventivi, 192 ne stampavano una diversa
+      // da quella impostata, in media 428 giorni invece di 30. La differenza fra le due date
+      // resta solo per i preventivi vecchi, che il campo non ce l'hanno.
+      default_validita_giorni: num(q.validity_days) > 0
+        ? num(q.validity_days)
+        : q.expires_at && q.created_at ? Math.max(0, Math.round((Date.parse(str(q.expires_at)) - Date.parse(str(q.created_at))) / 86400000)) : null,
     },
-    capitoli: [...capitoli].map(([nome, righe]) => ({ nome, fuoriTotale: righe.every(r => r.is_optional === true), subtotale: righe.reduce((s, r) => s + num(r.line_total), 0), voci: righe.map((r, i) => ({ id: str(r.id) || `riga-${i}`, descrizione: str(r.name), descrizione_estesa: str(r.description), descrizione_scritta: true, quantita: num(r.quantity), unita_misura: str(r.unit_of_measure), prezzo_unitario: num(r.unit_price), sconto_pct: num(r.discount_percent), importo: num(r.line_total), immagine_url: str(r.image_url) })) })),
+    capitoli: [...capitoli].map(([nome, righe]) => ({ nome, fuoriTotale: righe.every(r => r.is_optional === true), subtotale: righe.reduce((s, r) => s + num(r.line_total), 0), voci: righe.map((r, i) => ({ id: str(r.id) || `riga-${i}`, progressione_dati:leggiProgressione(r.progressione_dati), descrizione: str(r.name), descrizione_estesa: str(r.description), descrizione_scritta: true, quantita: r.progressione_dati ? numeroProgressivo(r.quantity) : num(r.quantity), unita_misura: str(r.unit_of_measure), prezzo_unitario: r.progressione_dati ? numeroProgressivo(r.unit_price) : num(r.unit_price), sconto_pct: num(r.discount_percent), importo: num(r.line_total), immagine_url: str(r.image_url) })) })),
     totali: { imponibileLordo: iva.subTotShown, scontoEur: iva.scontoShown, scontoPct: num(q.discount_percent), imponibile, iva: iva.ivaToShow, ivaPct: iva.righeIva[0]?.aliquota ?? 0, aliquoteIva: iva.righeIva, totale, detrazionePct: 0, detrazioneEur: 0, costoTot: 0, margineEur: null, marginePct: null, prezzoManuale },
     // «Solo il totale» (sul preventivo o nelle impostazioni dell'azienda): il computo a corpo, senza le righe.
     media: [], opzioniComputo: { livello: q.pdf_mostra_solo_totale === true ? "corpo" : "dettagliato", mostraPrezzi: q.pdf_mostra_prezzi_per_riga !== false, mostraQta: q.pdf_mostra_quantita !== false },

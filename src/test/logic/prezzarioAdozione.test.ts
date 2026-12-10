@@ -54,7 +54,9 @@ afterEach(() => vi.unstubAllGlobals());
 describe("Prezziario regionale: adozione corretta", () => {
   it("salva gli stessi quattro decimali consentiti dal database", async () => {
     const row = await payloadTariffaRegionale(voce("mq", 250.123456), opzioni);
-    expect(row.costo_interno).toBe(250.1235);
+    expect(row.costo_interno).toBeNull();
+    expect(row.prezzo_costo).toBeNull();
+    expect(row.custom_field_values._prezzario.prezzo_originale).toBe(250.123456);
     expect(row.prezzo_vendita).toBe(300.1481);
   });
   it.each([0.04, 17.43])(
@@ -88,8 +90,8 @@ describe("Prezziario regionale: adozione corretta", () => {
       const row = await payloadTariffaRegionale(voce(String(um)), opzioni);
       expect(row).toMatchObject({
         unita_fatturazione: unita,
-        costo_interno: costo,
-        prezzo_costo: costo,
+        costo_interno: null,
+        prezzo_costo: null,
         prezzo_vendita: Number(costo) * 1.2,
       });
     },

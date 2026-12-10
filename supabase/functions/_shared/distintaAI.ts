@@ -40,7 +40,7 @@ REGOLE
 - Riconosci l'intervento: sbruffare murature non costruisce blocchi; consolidare un solaio o fare antisfondellamento non fornisce un solaio nuovo. Non trasformare il supporto esistente in un materiale da comprare.
 - Quantità sempre per UNA unità della voce, non per tutta la lavorazione. Accessori "compresi" senza resa o quantità propria non ereditano la quantità e l'unità del materiale principale.
 - Specifiche tecniche concrete quando la voce le dà (sezione cavo, diametro tubo, portata, potenza, norma). Non inventare marche.
-- sfrido_percentuale: 0 per i pezzi, 5-10 per cavi, tubi e materiali a metro o a superficie.
+- sfrido_percentuale: usa solo uno sfrido documentato nella voce, in una scheda tecnica o in una regola aziendale fornita. Non applicare percentuali universali. Se manca, non introdurre maggiorazioni (0 significa sfrido non applicato) e segnalalo nelle note per la verifica umana.
 - unita_misura dei materiali: pz, m, mq, mc, kg, l, conf.
 - parole_chiave: 1-3 parole che compaiono nella descrizione della voce e la riconoscono (es. "punto presa", "16a").
 - Se una voce non richiede materiali (è solo lavoro) usa stato "senza_materiali", componenti vuoti e spiega in note. È diverso da "dati_mancanti".
@@ -117,12 +117,13 @@ export function pulisciScomposizioni(risposta: unknown, idAmmessi: string[]): Sc
       const um = unitaComponente(c?.unita_misura);
       if (!descrizione || !(q > 0) || q > 10000 || !UNITA_COMPONENTI.has(um)) { invalidi = true; continue; }
       const sfrido = num(c?.sfrido_percentuale);
+      if (c?.sfrido_percentuale != null && (!Number.isFinite(sfrido) || sfrido < 0 || sfrido > 50)) { invalidi = true; continue; }
       componenti.push({
         descrizione,
         specifiche: testo(c?.specifiche),
         unita_misura: um,
         quantita_per_unita: Math.round(q * 10000) / 10000,
-        sfrido_percentuale: Number.isFinite(sfrido) ? Math.min(Math.max(sfrido, 0), 50) : 0,
+        sfrido_percentuale: Number.isFinite(sfrido) ? sfrido : 0,
         categoria: testo(c?.categoria, 80),
       });
     }

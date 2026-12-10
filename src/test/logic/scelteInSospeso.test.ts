@@ -5,7 +5,7 @@ const deposito = () => {
   const m = new Map<string, string>();
   return { m, getItem: (k: string): string | null => m.get(k) ?? null, setItem: (k: string, v: string): void => { m.set(k, v); }, removeItem: (k: string): void => { m.delete(k); } };
 };
-const K = chiaveSospeso("o1", "c1");
+const K = chiaveSospeso("azienda", "utente", "o1", "c1");
 const ADESSO = new Date("2026-11-23T10:00:00Z");
 const scelte = { scelte: { Pavimenti: "f1" }, accese: { "mat-1": false }, sceltaArticolo: { "mat-2": { tipo: "articolo" as const, id: "a1" } } };
 
@@ -14,7 +14,7 @@ describe("scelte lasciate a metà in «Genera dal computo»", () => {
     const d = deposito();
     scriviSospeso(d, K, scelte, ADESSO);
     expect(leggiSospeso(d, K, new Date("2026-11-25T10:00:00Z"))).toMatchObject(scelte);
-    expect(leggiSospeso(d, chiaveSospeso("o1", "altro-computo"), ADESSO)).toBeNull();
+    expect(leggiSospeso(d, chiaveSospeso("azienda", "utente", "o1", "altro-computo"), ADESSO)).toBeNull();
   });
   it("dopo due settimane non si ripropongono; dopo il salvataggio spariscono", () => {
     const d = deposito();
@@ -41,4 +41,20 @@ describe("scelte lasciate a metà in «Genera dal computo»", () => {
     expect(() => cancellaSospeso(rotto, K)).not.toThrow();
     expect(leggiSospeso(null, K, ADESSO)).toBeNull();
   });
+});
+
+it("isola anche azienda e utente senza leggere le vecchie bozze non contestualizzate", () => {
+  const d = deposito(); scriviSospeso(d, K, scelte, ADESSO);
+  expect(leggiSospeso(d, chiaveSospeso("altra", "utente", "o1", "c1"), ADESSO)).toBeNull();
+  expect(leggiSospeso(d, chiaveSospeso("azienda", "altro", "o1", "c1"), ADESSO)).toBeNull();
+  expect(K).not.toBe("eic-genera-materiali:v1:o1:c1");
+});
+
+it("conserva rettifiche valide e scarta quantità o autori non validi senza eseguirli", () => {
+  const d = deposito();
+  const c = { chiave: "m", impronta_origini: "fonte", quantita_netta: 42, sfrido_percentuale: 10, motivazione: "Rilievo", utente: "utente", data: ADESSO.toISOString() };
+  scriviSospeso(d, K, { scelte: {}, accese: {}, sceltaArticolo: {}, correzioni: { m: c } }, ADESSO);
+  expect(leggiSospeso(d, K, ADESSO)?.correzioni).toEqual({ m: c });
+  d.m.set(K, JSON.stringify({ scelte: { capitolo: "fase" }, accese: {}, sceltaArticolo: {}, correzioni: { m: { ...c, quantita_netta: "42" }, b: { ...c, chiave: "b", utente: "" } }, salvato_il: ADESSO.toISOString() }));
+  expect(leggiSospeso(d, K, ADESSO)?.correzioni).toEqual({});
 });

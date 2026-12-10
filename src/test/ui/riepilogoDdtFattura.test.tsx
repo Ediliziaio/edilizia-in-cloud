@@ -42,13 +42,14 @@ describe('Avvisi DDT della fattura',()=>{
     expect(stato.chiamate).not.toContain('fattura_ddt_applica_bolle');
     conferma.mockRestore();
   });
-  it('«Conferma le consegne» conferma le bolle collegate, dopo la domanda (23/11/2026)',async()=>{
-    const domanda=vi.spyOn(window,'confirm').mockReturnValue(true);
-    consegne.conferma.mockReset().mockResolvedValue({confermate:2,righe:5,saltate:[]});
+  it('porta alle singole bolle per verificare le righe senza registrare la ricezione dalla fattura',async()=>{
+    consegne.conferma.mockReset();
     monta({ddt:[bolla(1),bolla(2),bolla(3,'mancante')]});
-    fireEvent.click(await screen.findByRole('button',{name:'Conferma le consegne'}));
-    await vi.waitFor(()=>expect(consegne.conferma).toHaveBeenCalledWith(['d1','d2']));
-    domanda.mockRestore();
+    expect(await screen.findByRole('link',{name:'Apri DDT DDT-1'})).toHaveAttribute('href','/azienda/ddt/d1');
+    expect(screen.queryByText('Spunta le righe arrivate davvero per confermarle.')).toBeNull();
+    expect(screen.getByRole('link',{name:'Apri DDT DDT-2'})).toHaveAttribute('href','/azienda/ddt/d2');
+    expect(screen.queryByRole('button',{name:'Conferma le consegne'})).not.toBeInTheDocument();
+    expect(consegne.conferma).not.toHaveBeenCalled();
   });
   it('non presenta il magazzino come un cantiere mancante né una ripartizione ambigua come completata',async()=>{
     monta({ddt:[{...bolla(1),destinazioni:[{tipo:'magazzino',id:'m',codice:'Magazzino',valida:true}]}],motivo:'Più commesse: mancano le quote delle righe.'});
@@ -69,7 +70,7 @@ describe('Avvisi DDT della fattura',()=>{
   it('mostra il DDT mancante anche quando la fattura non ha ancora collegamenti',async()=>{
     const collega=vi.fn();
     monta({prezzi:{stato:"da_verificare",motivo:"ddt_mancante",riferimento:"107/A"}},collega);
-    expect(await screen.findByText(/Il DDT citato va registrato o collegato/)).toHaveTextContent("DDT 107/A");
+    expect(await screen.findByText(/Il DDT citato non è in casa/)).toHaveTextContent("DDT 107/A");
     fireEvent.click(screen.getByRole("button",{name:"Collega DDT"}));
     expect(collega).toHaveBeenCalledOnce();
   });
@@ -90,6 +91,34 @@ describe('Avvisi DDT della fattura',()=>{
     expect(screen.getByText("DDT DDT-10")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Collega DDT" }));
     expect(collega).toHaveBeenCalledOnce();
+  });
+  it('DDT citato e mai caricato: «Crea la bolla dalla fattura», solo dopo la conferma (L4b, 07/12/2026)',async()=>{
+    const conferma=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    monta({prezzi:{stato:"da_verificare",motivo:"ddt_mancante",riferimento:"107/A"}});
+    const crea=await screen.findByRole("button",{name:"Crea la bolla dalla fattura"});
+    stato.chiamate=[];
+    fireEvent.click(crea);
+    expect(conferma).toHaveBeenCalledWith(expect.stringContaining("La merce entra solo quando confermi la consegna"));
+    expect(stato.chiamate).not.toContain("fattura_crea_bolle");
+    fireEvent.click(crea);
+    await vi.waitFor(()=>expect(stato.chiamate).toContain("fattura_crea_bolle"));
+    conferma.mockRestore();
+  });
+  it('con la bolla già in casa e i prezzi da confermare non propone di crearla',async()=>{
+    monta({ddt:[bolla(1)],prezzi:{stato:"da_verificare",motivo:"articolo",ddt_id:"d1",riga:2}});
+    expect(await screen.findByText(/Conferma quale articolo/)).toBeVisible();
+    expect(screen.queryByRole("button",{name:"Crea la bolla dalla fattura"})).toBeNull();
+  });
+  it('DDT da confermare fra cui uno mancante: la creazione sta accanto a «Collega DDT»',async()=>{
+    monta({ddt:[bolla(1),bolla(2,'mancante')],prezzi:{stato:"parziale",ddt_totali:2,ddt_valorizzati:1,
+      ddt_pendenti:[{posizione:2,numero:"DDT-2",motivo:"ddt_mancante"}]}},vi.fn());
+    expect(await screen.findByRole("button",{name:"Collega DDT"})).toBeVisible();
+    expect(screen.getByRole("button",{name:"Crea la bolla dalla fattura"})).toBeVisible();
+  });
+  it('bolla mai confermata: dice di confermarla e porta alla bolla, non al confronto prezzi',async()=>{
+    monta({ddt:[bolla(1)],prezzi:{stato:"da_verificare",motivo:"consegna_da_confermare",ddt_id:"d1",riga:3}});
+    expect(await screen.findByText(/La bolla non è ancora confermata/)).toBeVisible();
+    expect(screen.getByRole("link",{name:"Apri DDT"})).toHaveAttribute("href","/azienda/ddt/d1");
   });
   it('porta alla conferma del prezzo sulla bolla della riga ambigua',async()=>{
     monta({ddt:[bolla(1),bolla(2)],prezzi:{stato:"da_verificare",motivo:"articolo",ddt_id:"d2",riga:5}});

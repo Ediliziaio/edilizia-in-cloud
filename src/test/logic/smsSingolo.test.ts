@@ -26,7 +26,7 @@ function finto(tabelle: Tabelle) {
       q.update = (dati: Record<string, unknown>) => { scritture.push({ tabella: t, tipo: "update", dati }); return q; };
       return q;
     },
-    rpc: async (nome: string, args: Record<string, unknown>) => { rpcChiamate.push({ nome, args }); return { data: [{ ok: true }] }; },
+    rpc: async (nome: string, args: Record<string, unknown>) => { if(nome==='commercial_message_send_context')return {data:{allowed:true,scope:null as null,contact_id:null as null}};rpcChiamate.push({ nome, args }); return { data: [{ ok: true }] }; },
   };
   return { admin, scritture, rpcChiamate };
 }
@@ -95,11 +95,11 @@ describe("SMS singolo", () => {
 describe("valori di tracciamento ammessi dal registro", () => {
   it("«contact» (quello che mandano schede cliente e invio rapido) non è ammesso: diventa null, il riferimento resta", () => {
     const ref = "0afd020b-0f5e-3fff-84f0-4f51a853acd4";
-    expect(valoriTracciamento("manual", "contact", ref)).toEqual({ trigger_type: "manual", trigger_entity: null, trigger_ref: ref });
+    expect(valoriTracciamento("manual", "contact", ref)).toEqual({ trigger_type: "manual", trigger_entity:null as null, trigger_ref: ref });
   });
   it("tipo sconosciuto → manual; riferimento non uuid → null", () => {
     expect(valoriTracciamento("boh", "fattura", "123")).toEqual({ trigger_type: "manual", trigger_entity: "fattura", trigger_ref: null });
-    expect(valoriTracciamento(undefined, null, null)).toEqual({ trigger_type: "manual", trigger_entity: null, trigger_ref: null });
+    expect(valoriTracciamento(undefined, null, null)).toEqual({ trigger_type: "manual", trigger_entity:null as null, trigger_ref: null });
   });
 });
 

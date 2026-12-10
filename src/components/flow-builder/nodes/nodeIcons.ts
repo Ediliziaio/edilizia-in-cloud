@@ -51,6 +51,8 @@ const TRIGGER_ICON_MAP: Record<string, LucideIcon> = {
   email_cliccata: Mail,
   email_ricevuta: Mail,
   risposta_sms: MessageSquare,
+  whatsapp_locale_azienda_ricevuto: MessageSquare,
+  whatsapp_meta_ricevuto: MessageSquare,
   chiamata_completata: Phone,
 };
 
@@ -59,6 +61,7 @@ const ACTION_ICON_MAP: Record<string, LucideIcon> = {
   invia_email: Mail,
   invia_sms: MessageSquare,
   invia_whatsapp: MessageSquare,
+  invia_whatsapp_locale_azienda: MessageSquare,
   invia_notifica_push: Bell,
   notifica_interna: BellRing,
   aggiorna_punteggio: TrendingUp,

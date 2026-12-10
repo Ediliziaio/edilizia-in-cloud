@@ -2,13 +2,15 @@ import type { QueryClient } from '@tanstack/react-query';
 
 // Un commit finanziario aggiorna tutti i lettori dello stesso fatto economico.
 const prefixes = new Set([
+  'dashboard-billing-kpi', 'top-clienti-fatturato', 'documenti-report-all',
   'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
-  'rate-fatture-disponibili', 'rate-fattura-quote', 'ritenute-attive-commessa', 'ritenute-garanzia', 'commessa-iva', 'ordine-fatture', 'fattura-ordini', 'order-ritenute-for-invoice', 'order-documenti-for-invoice', 'order-sal-for-invoice',
+  'rate-fatture-disponibili', 'rate-fattura-quote', 'rate-piano-da-verificare', 'ritenute-attive-commessa', 'ritenute-garanzia', 'commessa-iva', 'ordine-fatture', 'fattura-ordini', 'order-ritenute-for-invoice', 'order-documenti-for-invoice', 'order-sal-for-invoice',
   'incassi-fattura', 'incassi-importate', 'movimenti-cassa', 'ritenute-bonifici',
   'fatture-emesse-importate', 'emessa-importata-dettaglio', 'fatture-ricevute-pagamento', 'fatture-costi-commesse',
   'billing-doc-counts', 'billing-monthly-timeline', 'riba-fornitori', 'sal-matura', 'uscite-senza-fattura', 'distinte-pagamenti',
-  'costs', 'company-costs', 'costo-annullo-anteprima', 'cashflow', 'prima-nota', 'primaNota', 'scadenzario',
+  'costs', 'company-costs', 'costo-annullo-anteprima', 'cashflow', 'prima-nota', 'primaNota', 'scadenzario', 'scadenza-dettaglio', 'fattura-conto-generale',
   'orders', 'ordini-variazione', 'order-supplier-payments', 'order-economics-canonical', 'order-subcontract-statistics',
+  'orders-registered-payables', 'orders-margin-scope', 'orders-margin-fuori-pagina', 'elenco-commesse-dettagli',
   'oda-contabilita', 'purchase-orders', 'fatture-ricevute', 'fattura-ricevuta-riepilogo', 'sal-sub', 'sal-sub-tutti',
   'contratti-sub', 'ritenute-sub', 'ritenute-sub-tutte', 'subappaltatori-page', 'subappalto-contratti',
   'mezzi-piano-fonti', 'fattura-collegamenti-pagamenti', 'pagamento-costo', 'pagamento-costo-banca', 'pagamento-costo-sal', 'pagamenti-sal-candidati', 'bank-transactions',
@@ -16,6 +18,7 @@ const prefixes = new Set([
   'generale-fatture-fornitori', 'generale-controllo-forniture', 'generale-cassa-effettiva', 'generale-piano-reale', 'generale-piano-unita',
   'generale-piano-scadenze-incasso', 'commessa-generale-riepilogo',
   'incassi-registrati', 'incassi-unita', 'generale-unita',
+  'customer-installments', 'customer-installments-due', 'customer-order-installments',
   'commessa-importi-finanziari', 'orders-global-stats', 'orders-monthly-chart', 'orders-monthly-sales-chart', 'mappa-commesse-generali',
 ]);
 // Gli acquisti cambiano insieme documento, quantità, prezzi e conto economico.

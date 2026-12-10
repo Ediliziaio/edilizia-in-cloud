@@ -1,0 +1,45 @@
+{
+  "checks": 115,
+  "queries": 22,
+  "seededReceipts": 139,
+  "repeatedSameConnection": [
+    {
+      "run": 1,
+      "clientLoopbackMs": 15.463,
+      "count": 92,
+      "hasMore": false
+    },
+    {
+      "run": 2,
+      "clientLoopbackMs": 16.804,
+      "count": 92,
+      "hasMore": false
+    },
+    {
+      "run": 3,
+      "clientLoopbackMs": 15.23,
+      "count": 92,
+      "hasMore": false
+    },
+    {
+      "run": 4,
+      "clientLoopbackMs": 18.052,
+      "count": 92,
+      "hasMore": false
+    },
+    {
+      "run": 5,
+      "clientLoopbackMs": 16.464,
+      "count": 92,
+      "hasMore": false
+    },
+    {
+      "run": 6,
+      "clientLoopbackMs": 16.998,
+      "count": 92,
+      "hasMore": false
+    }
+  ],
+  "environment": "PGlite synthetic RLS matrix, IDs versus full legacy response",
+  "performancePatchSha256": "a5c75d42d59d930a63664917fa94c60b85f8de3784864cb3eed2c0bc3bd207a0"
+}

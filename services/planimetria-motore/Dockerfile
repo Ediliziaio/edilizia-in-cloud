@@ -5,9 +5,10 @@
 
 # --- LibreDWG 0.14, come services/cad (checksum verificato) -------------------
 FROM debian:bookworm-slim AS libredwg
-RUN apt-get update && apt-get install -y --no-install-recommends build-essential autoconf automake libtool pkg-config texinfo curl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential autoconf automake libtool pkg-config texinfo python3 curl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-RUN curl --fail --location --proto '=https' --tlsv1.2 https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.gz -o source.tar.gz \
+RUN (curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 --retry 1 --retry-delay 2 --retry-all-errors https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.gz -o source.tar.gz \
+    || curl --fail --location --proto '=https' --proto-redir '=https' --tlsv1.2 --connect-timeout 10 --max-time 120 --retry 1 --retry-delay 2 --retry-all-errors https://ftpmirror.gnu.org/libredwg/libredwg-0.14.tar.gz -o source.tar.gz) \
     && echo 'cb6ee0b078c6d9e0f09d66f1feac33ba6342df88ae544e9f9335fab475218351  source.tar.gz' | sha256sum --check \
     && tar -xzf source.tar.gz \
     && cd libredwg-0.14 && ./configure --prefix=/opt/cad --disable-shared --disable-bindings && make -j4 && make install
@@ -37,7 +38,7 @@ RUN python3 -m venv /opt/dwg && /opt/dwg/bin/pip install --no-cache-dir -r /tmp/
 WORKDIR /app
 RUN npm init -y >/dev/null && npm install --omit=dev --no-audit --no-fund sharp@0.35.5 && rm -rf /root/.npm
 # Solo i file che il motore usa davvero.
-COPY services/planimetria-motore/server.mts services/planimetria-motore/server.mts
+COPY services/planimetria-motore/server.mts services/planimetria-motore/rimborso.mts services/planimetria-motore/
 COPY shared/planimetrie/bigliettoMotore.ts shared/planimetrie/renderLocale.ts shared/planimetrie/
 COPY dev/planimetria-editor/renderParametri.mts dev/planimetria-editor/cadPreviewPlugin.mts \
      dev/planimetria-editor/renderFotorealistico.py dev/planimetria-editor/ambiente-cortile.exr \

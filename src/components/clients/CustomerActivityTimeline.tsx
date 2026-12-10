@@ -11,14 +11,14 @@
  * `customer_activities` dedicata, quindi aggrego client-side.
  */
 import { etichettaStatoDocumento, etichettaTipoDocumento } from "@/lib/fatturazione/etichetteDocumento";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format, isToday, isYesterday } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Activity, Mail, CalendarDays, StickyNote, ClipboardList,
-  Ticket as TicketIcon, FileText, ExternalLink, MessageCircle, MessageSquare, FileSignature, Receipt,
+  Ticket as TicketIcon, FileText, ExternalLink, MessageCircle, MessageSquare, FileSignature, Receipt, Phone,
 } from "lucide-react";
 import type {
   OrderRow, TicketRow, AppuntamentoRow, FatturaRow,
@@ -27,7 +27,11 @@ import { euro } from "@/lib/clienti/schedaCliente";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 // ── Types ──
-type FilterCategory = "all" | "email" | "messaggio" | "appointment" | "note" | "activity";
+import type { InvioEmailScheda } from "@/hooks/useInviiEmailScheda";
+import { esitoInvio, etichettaInvio } from "@/lib/email/etichettaInvio";
+import { DettaglioInvioEmail } from "@/components/comunicazioni/DettaglioInvioEmail";
+
+type FilterCategory = "all" | "email" | "messaggio" | "call" | "appointment" | "note" | "activity";
 
 interface TimelineEvent {
   id: string;
@@ -80,6 +84,12 @@ interface ConversazioneMessaggioLite {
 }
 
 interface CustomerActivityTimelineProps {
+  /** Le email partite dal gestionale: area, allegati e il documento che aprono. */
+  invii?: InvioEmailScheda[];
+  /** I preventivi del cliente: stanno nella scheda, devono stare anche nel filo. */
+  preventivi?: Array<{ id: string; quote_number?: string | null; status?: string | null; total_amount?: number | null; created_at?: string | null; sent_at?: string | null }>;
+  /** Le chiamate registrate sul contatto da cui viene questa anagrafica. */
+  chiamate?: Array<{ id: string; outcome?: string | null; notes?: string | null; started_at?: string | null; duration_seconds?: number | null }>;
   customerId: string;
   orders: OrderRow[];
   tickets: TicketRow[];
@@ -101,6 +111,7 @@ const FILTER_OPTIONS: { key: FilterCategory; label: string; icon: React.ReactNod
   { key: "all",         label: "Tutti",        icon: <Activity className="h-3 w-3" /> },
   { key: "email",       label: "Email",        icon: <Mail className="h-3 w-3" /> },
   { key: "messaggio",   label: "Messaggi",     icon: <MessageCircle className="h-3 w-3" /> },
+  { key: "call",        label: "Chiamate",     icon: <Phone className="h-3 w-3" /> },
   { key: "appointment", label: "Appuntamenti", icon: <CalendarDays className="h-3 w-3" /> },
   { key: "note",        label: "Note",         icon: <StickyNote className="h-3 w-3" /> },
   { key: "activity",    label: "Attività",     icon: <ClipboardList className="h-3 w-3" /> },
@@ -149,6 +160,9 @@ export function CustomerActivityTimeline({
   emailConversations = [],
   diaryMessages = [],
   messaggi = [],
+  invii = [],
+  preventivi = [],
+  chiamate = [],
   customerCreatedAt,
   perCommittente = false,
   nascondiImporti = false,
@@ -157,6 +171,14 @@ export function CustomerActivityTimeline({
   const tr = useT();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<FilterCategory>("all");
+  // Filtri compatti quando non ci stanno (08/12/2026): con Anagrafica e un pannello aperti le
+  // etichette si tagliavano («Chiamat…»). Se la barra trabocca resta il nome del filtro scelto; gli
+  // altri sono icona e numero, col nome al passaggio del mouse e per i lettori di schermo. Si
+  // misura il traboccare, non una larghezza fissa: le etichette cambiano con la lingua.
+  const barraFiltri = useRef<HTMLDivElement | null>(null);
+  const larghezzaPiena = useRef(0);
+  const [filtriCompatti, setFiltriCompatti] = useState(false);
+  const [invioAperto, setInvioAperto] = useState<InvioEmailScheda | null>(null);
 
   // Aggrega tutti gli eventi in un unico stream
   const events: TimelineEvent[] = useMemo(() => {
@@ -255,6 +277,68 @@ export function CustomerActivityTimeline({
     });
 
     // Diary messages (note interne)
+    // I preventivi: nella scheda ci sono già, nel filo mancavano.
+    preventivi.forEach((p) => {
+      const quando = p.sent_at || p.created_at;
+      if (!quando) return;
+      list.push({
+        id: `prev-${p.id}`,
+        category: "activity",
+        icon: <FileSignature className="h-3.5 w-3.5" />,
+        iconBg: "bg-indigo-100 text-indigo-600",
+        title: tr("Preventivo {numero}", { numero: p.quote_number ?? "—" }),
+        description: [
+          p.status ? maiuscola(String(p.status).replace(/_/g, " ")) : null,
+          p.total_amount != null && !nascondiImporti ? euro(p.total_amount, true) : null,
+        ].filter(Boolean).join(" · ") || undefined,
+        timestamp: quando,
+        href: `/azienda/marketing/preventivi/${p.id}`,
+      });
+    });
+
+    // Le chiamate registrate sul contatto da cui viene questa anagrafica.
+    chiamate.forEach((c) => {
+      if (!c.started_at) return;
+      const minuti = c.duration_seconds ? Math.round(c.duration_seconds / 60) : null;
+      list.push({
+        id: `call-${c.id}`,
+        category: "call",
+        icon: <Phone className="h-3.5 w-3.5" />,
+        iconBg: "bg-sky-100 text-sky-600",
+        title: tr("Chiamata"),
+        description: [
+          c.outcome ? maiuscola(String(c.outcome).replace(/_/g, " ")) : null,
+          minuti ? `${minuti} min` : null,
+          c.notes || null,
+        ].filter(Boolean).join(" · ") || undefined,
+        timestamp: c.started_at,
+      });
+    });
+
+    // Le email partite dal gestionale: una riga che dice che cosa abbiamo mandato,
+    // che cosa c'era attaccato, com'è finita e dove si apre il documento.
+    invii.forEach((invio) => {
+      const esito = esitoInvio(invio);
+      const allegati = (invio.allegati ?? []).filter(Boolean);
+      list.push({
+        id: `invio-${invio.id}`,
+        category: "email",
+        icon: <Mail className="h-3.5 w-3.5" />,
+        iconBg: esito.grave ? "bg-red-100 text-red-600" : "bg-blue-100 text-blue-600",
+        title: `${tr(etichettaInvio(invio.tipo_invio))}${invio.oggetto ? ` · ${invio.oggetto}` : ""}`,
+        description: [
+          tr(esito.testo),
+          // Da quale casella è uscita: con più mittenti in azienda cambia la lettura.
+          invio.mittente ? tr("Da: {nome}", { nome: invio.mittente }) : null,
+          allegati.length ? `📎 ${allegati.join(", ")}` : null,
+          esito.grave && invio.errore ? invio.errore : null,
+        ].filter(Boolean).join(" — "),
+        timestamp: invio.inviata_il,
+        // Un clic apre l'email: da, a, orari, allegati e il PDF del documento.
+        onClick: () => setInvioAperto(invio),
+      });
+    });
+
     diaryMessages.forEach((m) => {
       list.push({
         id: `diary-${m.id}`,
@@ -315,7 +399,7 @@ export function CustomerActivityTimeline({
     // Sort by timestamp desc
     list.sort((a, b) => dataEvento(b.timestamp).getTime() - dataEvento(a.timestamp).getTime());
     return list;
-  }, [customerId, customerCreatedAt, orders, tickets, appuntamenti, fatture, emailConversations, diaryMessages, messaggi, perCommittente, nascondiImporti, eventiExtra, tr]);
+  }, [customerId, customerCreatedAt, orders, tickets, appuntamenti, fatture, emailConversations, diaryMessages, messaggi, invii, preventivi, chiamate, perCommittente, nascondiImporti, eventiExtra, tr]);
 
   // Filtra in base a tab attivo
   const filteredEvents = useMemo(() => {
@@ -332,12 +416,36 @@ export function CustomerActivityTimeline({
       note: 0,
       activity: 0,
       messaggio: 0,
+      call: 0,
     };
     events.forEach((e) => {
       acc[e.category] = (acc[e.category] ?? 0) + 1;
     });
     return acc;
   }, [events]);
+  const countsChiave = FILTER_OPTIONS.map((o) => counts[o.key] ?? 0).join(",");
+  useEffect(() => {
+    const el = barraFiltri.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const misura = () => {
+      if (el.clientWidth === 0) return;
+      setFiltriCompatti((compatti) => {
+        if (!compatti) {
+          if (el.scrollWidth > el.clientWidth + 1) {
+            larghezzaPiena.current = el.scrollWidth;
+            return true;
+          }
+          return false;
+        }
+        return el.clientWidth < larghezzaPiena.current;
+      });
+    };
+    misura();
+    const osservatore = new ResizeObserver(misura);
+    osservatore.observe(el);
+    return () => osservatore.disconnect();
+    // i numeri cambiano la larghezza senza ridimensionare la barra: si rimisura quando arrivano
+  }, [countsChiave]);
 
   // Raggruppa per data (label "Oggi", "Ieri", "15 maggio 2026"...)
   const groupedEvents = useMemo(() => {
@@ -353,28 +461,35 @@ export function CustomerActivityTimeline({
   return (
     <div className="flex flex-col h-full">
       {/* Tabs filtro */}
-      <div className="flex items-center gap-1 px-3 py-2 border-b bg-card overflow-x-auto shrink-0">
-        {FILTER_OPTIONS.map((opt) => (
+      <div ref={barraFiltri} className="flex items-center gap-1 px-3 py-2 border-b bg-card overflow-x-auto shrink-0" data-compatti={filtriCompatti || undefined}>
+        {FILTER_OPTIONS.map((opt) => {
+          const soloIcona = filtriCompatti && filter !== opt.key;
+          return (
           <Button
             key={opt.key}
             variant={filter === opt.key ? "default" : "ghost"}
             size="sm"
             className={cn(
-              "h-7 px-2.5 text-xs gap-1.5 shrink-0",
+              "h-7 text-xs shrink-0",
+              soloIcona ? "px-1.5 gap-1" : "px-2.5 gap-1.5",
               filter === opt.key && opt.key === "all" && "bg-blue-600 text-white hover:bg-blue-700",
             )}
+            title={soloIcona ? tr(opt.label) : undefined}
+            aria-label={soloIcona ? `${tr(opt.label)} (${counts[opt.key] ?? 0})` : undefined}
+            aria-pressed={filter === opt.key}
             onClick={() => setFilter(opt.key)}
           >
             {opt.icon}
-            {tr(opt.label)}
+            {!soloIcona && tr(opt.label)}
             <span className={cn(
               "ml-0.5 text-[10px] tabular-nums",
               filter === opt.key ? "opacity-90" : "opacity-60"
             )}>
-              ({counts[opt.key] ?? 0})
+              {soloIcona ? counts[opt.key] ?? 0 : `(${counts[opt.key] ?? 0})`}
             </span>
           </Button>
-        ))}
+          );
+        })}
       </div>
 
       {/* Timeline scrollabile */}
@@ -434,6 +549,7 @@ export function CustomerActivityTimeline({
           </div>
         )}
       </div>
+      <DettaglioInvioEmail invio={invioAperto} onChiudi={() => setInvioAperto(null)} />
     </div>
   );
 }

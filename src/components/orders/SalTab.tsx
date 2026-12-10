@@ -5,6 +5,7 @@ import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, FileBarChart2, ChevronRight, Loader2, Download, Trash2, Wand2, Banknote, Check, Clock, ListChecks, Receipt, Search, X } from "lucide-react";
+import { Plus, FileBarChart2, ChevronRight, Loader2, Download, Trash2, Wand2, Banknote, Check, Clock, ListChecks, Receipt, Search, X, Mail, Pencil } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -33,12 +34,15 @@ import { salMaturato } from "@/lib/orders/salMaturazione";
 import { numeroNuovoSal, prossimoStatoSal, rataDaAllineareAlSal, rataDaSal, rateSalDaEmettere } from "@/lib/orders/salRate";
 import {usePermissions} from "@/hooks/usePermissions";
 import {prepareSalLines,salNumber,salLineAmount,salListIssues,salEmissionIssue} from "@/lib/orders/salDraft";
+import { leggiPeriodoDaiMovimenti } from "@/lib/orders/salPeriodoDaiMovimenti";
 import {saveSalDraft,SalSaveError} from "@/lib/orders/saveSalDraft";
 import {SalPlanInfo} from "./SalPlanInfo";
 import { FORMATI_VERBALE_SAL, type FormatoVerbaleSal } from "@/lib/orders/formatiVerbaleSal";
 import { VerbaleSalDialog } from "./VerbaleSalDialog";
+import { InviaLinkFirmaSal, type RichiestaFirmaSal } from "./InviaLinkFirmaSal";
+import { LetteraSalCommessa } from "./LetteraSalCommessa";
 import {CertificatoSal} from "./CertificatoSal";
-import {anticipazioneDalPiano,certificatoDelSal,certificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto} from "@/lib/orders/salCertificato";
+import {anticipazioneDalPiano,lordoCertificato,nettoCertificato,certificatoDelSal,certificatoBloccato, certificatoPrecedente, leggiImportoItaliano, percentualeRitenutaContratto} from "@/lib/orders/salCertificato";
 import {giornoLocale} from "@/lib/orders/cronoprogramma";
 import {leggiFasiPerSal} from "@/lib/orders/leggiFasiPerSal";
 import {arrotondamentoAbituale, certificatoNelModulo, detrazioniDelPeriodo, rataProposta, rataSaldoPerSalFinale, vociCheCambiano, type Arrotondamento} from "@/lib/orders/salNuovoVerbale";
@@ -48,7 +52,9 @@ import type { SalVoce } from "@/lib/orders/salPeriodo";
 import { OfficeSelect } from "./OfficeSelect";
 import { ApriComputoCommessa } from "@/components/computo/commessa/ApriComputoCommessa";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import {conPercentuale, conQuantita, percentualeFaseDaSottofasi, type SottofaseSalDraft} from "@/lib/orders/salSottofasi";
+import {conPercentuale, conQuantita, percentualeFaseDaSottofasi, preparaSottofasi, type SottofaseSalDraft} from "@/lib/orders/salSottofasi";
+import { vociDaBozza, type VoceBozza } from "@/lib/orders/salBozzaModifica";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface SalRecord {
   id: string;
@@ -142,6 +148,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const draftRevision=useRef(0);
   // Il modello: le rate nascono dal contratto, ogni SAL certifica la sua rata.
   const [rataCollegata, setRataCollegata] = useState<string>("");
+  // La bozza riaperta nel modulo (07/12/2026): il salvataggio la aggiorna invece di crearne un'altra.
+  const [inModifica, setInModifica] = useState<{ id: string; numero: number; haCertificato: boolean } | null>(null);
   const [voci, setVoci] = useState<VoceForm[]>([emptyVoce()]);
   // Una voce sotto il SAL precedente abbassa il certificato: si salva solo se dichiarata rettifica.
   const [rettifica, setRettifica] = useState(false);
@@ -160,11 +168,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const [isExporting, setIsExporting] = useState(false);
   const [printHtml, setPrintHtml] = useState<string | null>(null);
   const [verbaleDi, setVerbaleDi] = useState<SalRecord | null>(null);
+  // La lettera di trasmissione: si apre dal SAL e, da sola, appena il SAL è creato.
+  const [letteraDi, setLetteraDi] = useState<string | null>(null);
   const [dettaglioSalId, setDettaglioSalId] = useState<string | null>(null);
   const pulsanteDettaglioSal = useRef<HTMLButtonElement | null>(null);
   const [printTitle, setPrintTitle] = useState("");
-  const [signatureUrl,setSignatureUrl]=useState<string|null>(null);
-  const [signatureBusy,setSignatureBusy]=useState(false);
+  const [signatureUrl,setSignatureUrl]=useState<RichiestaFirmaSal|null>(null);
+  // Il SAL di cui si sta preparando il link (08/12/2026): prima un «occupato» unico spegneva il pulsante su tutti i SAL.
 
   const { data: salList = [], isLoading, isError, isFetching, refetch } = useQuery<SalRecord[]>({
     queryKey: ["sal-records", orderId, companyId],
@@ -182,19 +192,54 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     enabled: !!orderId && !!companyId,
   });
 
+  // Chi ha firmato dal link e quando (08/12/2026): il nome lo scrive il committente sulla pagina
+  // di firma, in sal_signature_tokens. La leggono solo gli amministratori (regola della tabella):
+  // per gli altri la riga resta senza firmatario, come prima.
+  const salFirmatiIds = salList.filter((sal) => sal.stato === "firmato").map((sal) => sal.id);
+  const { data: firmeSal = {} } = useQuery<Record<string, { nome: string | null; il: string }>>({
+    queryKey: ["sal-firme", orderId, companyId, salFirmatiIds.join(",")],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sal_signature_tokens")
+        .select("sal_id, signed_at, signed_by_name")
+        .eq("company_id", companyId)
+        .in("sal_id", salFirmatiIds)
+        .not("signed_at", "is", null)
+        .order("signed_at", { ascending: false });
+      if (error) throw error;
+      const perSal: Record<string, { nome: string | null; il: string }> = {};
+      for (const riga of data ?? []) {
+        if (riga.signed_at && !perSal[riga.sal_id]) perSal[riga.sal_id] = { nome: riga.signed_by_name, il: riga.signed_at };
+      }
+      return perSal;
+    },
+    enabled: !!companyId && salFirmatiIds.length > 0,
+  });
+
   const dettaglioSal = salList.find((sal) => sal.id === dettaglioSalId);
   const precedenteDettaglio = dettaglioSal ? maturatoPrecedente(dettaglioSal, salList) : 0;
   const salPrimaDelDettaglio = dettaglioSal && salList.find((sal) => sal.numero_sal < dettaglioSal.numero_sal && sal.stato !== "bozza");
 
   // Quando matura la rata di un SAL (lo sceglie l'azienda) e come si cambia una rata dal verbale.
   const salMatura = useSalMatura(companyId);
-  // La ritenuta concordata nel contratto (orders.ritenuta_garanzia, dal preventivo): il primo certificato parte da lì.
+  // La ritenuta concordata nel contratto: `orders.ritenuta_garanzia` (dal preventivo) e, se lì non
+  // c'è, quella scritta nel contratto col committente (29/11/2026). Prima un lavoro per un
+  // committente con ritenuta 0,5% apriva il certificato a zero, e la trattenuta andava scritta a
+  // mano ogni volta — o dimenticata.
   const { data: ritenutaContratto = null } = useQuery({
     queryKey: ["order-ritenuta-garanzia", orderId, companyId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("orders").select("ritenuta_garanzia").eq("id", orderId).eq("company_id", companyId).maybeSingle();
+      const { data, error } = await supabase.from("orders").select("ritenuta_garanzia, appalto_contratto_id")
+        .eq("id", orderId).eq("company_id", companyId).maybeSingle();
       if (error) return null;
-      return percentualeRitenutaContratto(data?.ritenuta_garanzia);
+      const dalPreventivo = percentualeRitenutaContratto(data?.ritenuta_garanzia);
+      if (dalPreventivo !== null) return dalPreventivo;
+      const contrattoId = (data as { appalto_contratto_id?: string | null } | null)?.appalto_contratto_id;
+      if (!contrattoId) return null;
+      const db = supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: { ritenuta_pct?: number | null } | null; error: unknown }> } } } };
+      const { data: contratto, error: e2 } = await db.from("appalto_contratti").select("ritenuta_pct").eq("id", contrattoId).maybeSingle();
+      if (e2) return null;
+      return percentualeRitenutaContratto({ percentuale: contratto?.ritenuta_pct ?? null });
     },
     enabled: !!orderId && !!companyId,
   });
@@ -286,27 +331,42 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       const warnings: string[] = data?.suggerimenti?.warnings ?? [];
       warnings.forEach((w) => toast.warning(w, { duration: 6000 }));
     },
-    onError: (err) => toast.error(`AI: ${err instanceof Error ? err.message : String(err)}`),
+    onError: (err) => toast.error(`AI: ${messaggioErrore(err)}`),
   });
 
   const createSalMutation = useMutation({
     mutationFn: async ({emetti}:{emetti:boolean}) => {
       if(!puoFareSal || !review || blocked || saveBlocked)throw new Error(tr("Controlla lo storico e il riepilogo prima di salvare."));
       if(vociInDiscesa.length>0 && !rettifica)throw new Error(tr("Alcune voci scendono sotto il SAL precedente: conferma che è una rettifica o correggi le percentuali."));
-      if(rataCollegata && (!(installments??[]).some(i=>i.id===rataCollegata) || salList.some(s=>s.installment_id===rataCollegata)))
+      if(rataCollegata && (!(installments??[]).some(i=>i.id===rataCollegata) || salList.some(s=>s.installment_id===rataCollegata && s.id!==inModifica?.id)))
         throw new Error(tr("La rata non è disponibile o ha già un verbale SAL."));
       if(conCertificato && !certificatoNuovo)throw new Error(tr("Controlla ritenuta e detrazioni del certificato."));
       if(emetti && !salMatura)throw new Error(tr("Regola di maturazione del SAL non verificata: salva la bozza ed emettila dalla scheda."));
-      const numero=numeroNuovoSal((installments??[]).find(i=>i.id===rataCollegata)??null,salList);
-      if(emetti){const problema=salEmissionIssue({id:"nuovo",numero_sal:numero,stato:"bozza"},salList);if(problema)throw new Error(problema);}
-      const {id}=await saveSalDraft(supabase,{orderId,companyId,number:numero,
-        date:giornoLocale(new Date().toISOString()),note,installmentId:rataCollegata||null,lines:voci,contractNet:orderTotalAmount});
+      const numero=inModifica ? inModifica.numero : numeroNuovoSal((installments??[]).find(i=>i.id===rataCollegata)??null,salList);
+      if(emetti){const problema=salEmissionIssue({id:inModifica?.id ?? "nuovo",numero_sal:numero,stato:"bozza"},salList);if(problema)throw new Error(problema);}
+      let id:string;
+      if(inModifica){
+        // Bozza riaperta: voci, note e rata si sostituiscono in un colpo solo (sal_bozza_aggiorna).
+        const prepared=prepareSalLines(voci,orderTotalAmount);
+        const righe=prepared.rows.map((r,i)=>({...r,fase_id:r.fase_id ?? null,
+          sottofasi:voci[i]?.sottofasi?.length ? preparaSottofasi(voci[i].sottofasi!,`Voce ${i+1}`) : []}));
+        const {error}=await supabase.rpc("sal_bozza_aggiorna",{p_sal_id:inModifica.id,p_note:note,p_installment_id:(rataCollegata||null) as unknown as string,p_voci:righe as unknown as Json});
+        if(error)throw new SalSaveError(tr("Bozza non aggiornata: {errore}", { errore: error.message }));
+        id=inModifica.id;
+      }else{
+        ({id}=await saveSalDraft(supabase,{orderId,companyId,number:numero,
+          date:giornoLocale(new Date().toISOString()),note,installmentId:rataCollegata||null,lines:voci,contractNet:orderTotalAmount}));
+      }
       // La bozza c'è: da qui in poi un errore non la annulla (rifarla creerebbe un doppione), lo si dice.
       const avvisi:string[]=[];
       let certificatoOk=true;
       if(conCertificato && certificatoNuovo){
         const {error}=await supabase.from("sal_certificati").upsert({sal_id:id,order_id:orderId,company_id:companyId,...certificatoNuovo});
         if(error){certificatoOk=false;avvisi.push(tr("Certificato non salvato ({errore}): aggiungilo dalla scheda del SAL.", { errore: error.message }));}
+      }else if(inModifica?.haCertificato && !conCertificato){
+        // Tolto il certificato dalla bozza: resterebbe con gli importi di prima.
+        const {error}=await supabase.from("sal_certificati").delete().eq("sal_id",id).eq("company_id",companyId);
+        if(error)avvisi.push(tr("Il certificato di prima è rimasto: toglilo dalla scheda del SAL."));
       }
       let emesso=false;
       if(emetti && certificatoOk){
@@ -315,12 +375,15 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
         if(error || data?.length!==1)avvisi.push(tr("Il SAL è salvato in bozza ma non emesso: emettilo dalla scheda."));
         else emesso=true;
       }else if(emetti)avvisi.push(tr("Il SAL resta in bozza finché il certificato non è salvato."));
-      return {id,emesso,avvisi};
+      return {id,emesso,avvisi,modificata:!!inModifica};
     },
-    onSuccess: ({emesso,avvisi}) => {
+    onSuccess: ({id,emesso,avvisi,modificata}) => {
       if(avvisi.length)avvisi.forEach(a=>toast.warning(a,{duration:9000}));
-      else toast.success(emesso ? tr("SAL emesso. Nessuna fattura o email generata.") : tr("Bozza SAL salvata. Nessuna fattura o email generata."));
-      refreshSal();setDialogOpen(false);setNote("");setRataCollegata("");setVoci([emptyVoce()]);setReview(false);setRettifica(false);
+      else toast.success(emesso ? tr("SAL emesso. Nessuna fattura o email generata.") : modificata ? tr("Bozza SAL aggiornata.") : tr("Bozza SAL salvata. Nessuna fattura o email generata."));
+      refreshSal();setDialogOpen(false);setInModifica(null);setNote("");setRataCollegata("");setVoci([emptyVoce()]);setReview(false);setRettifica(false);
+      // Subito la lettera che accompagna il verbale al committente: testo, oggetto e firma da sistemare.
+      // Dopo una modifica no: la lettera c'è già, si riapre dal SAL se serve.
+      if(vedeImporti && !modificata)setLetteraDi(id);
     },
     onError: (error:Error) => {
       setReview(false);
@@ -368,7 +431,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
         const { generaVerbaleSalScaricabile } = await import("@/lib/orders/scaricaVerbaleSal");
         const pdf = await generaVerbaleSalScaricabile(data.html, formato);
         const versione = formato === "periodo" ? "solo-periodo" : "cumulativo";
-        downloadQuotePdf(new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), `SAL-${sal.numero_sal}-${versione}.pdf`);
+        await downloadQuotePdf(new Blob([new Uint8Array(pdf)], { type: "application/pdf" }), `SAL-${sal.numero_sal}-${versione}.pdf`);
         return;
       }
       setPrintTitle(`SAL n. ${sal.numero_sal} · ${FORMATI_VERBALE_SAL[formato].titolo}`);
@@ -416,10 +479,17 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
 
   const totalDialogImporto = voci.reduce((cents, v) => cents + Math.round(computedImporto(v)*100), 0)/100;
   const rataScelta = (installments ?? []).find((i) => i.id === rataCollegata) ?? null;
-  const numeroNuovo = numeroNuovoSal(rataScelta, salList);
-  const precedenteNuovo = maturatoPrecedente({ id: "nuovo", numero_sal: numeroNuovo }, salList);
+  const numeroNuovo = inModifica ? inModifica.numero : numeroNuovoSal(rataScelta, salList);
+  const precedenteNuovo = maturatoPrecedente({ id: inModifica?.id ?? "nuovo", numero_sal: numeroNuovo }, salList);
   // Il verbale è cumulativo: ogni voce riparte dalla % del SAL emesso prima di questo.
   const precedentiVoci = percentualiPrecedenti(numeroNuovo, salList);
+  // Quanto dicono i giorni nel periodo di questo verbale (28/11/2026): dal SAL precedente a oggi.
+  // Serve a chi compila per sapere da dove vengono i numeri; il verbale resta cumulativo.
+  const salPrimaDiQuesto = salList.find((x) => x.numero_sal < numeroNuovo && x.stato !== "bozza");
+  const periodoDaiGiorni = useQuery({
+    queryKey: ["sal-periodo-dai-movimenti", orderId, salPrimaDiQuesto?.data_emissione ?? null],
+    queryFn: () => leggiPeriodoDaiMovimenti(orderId, salPrimaDiQuesto?.data_emissione ?? null, null),
+  });
   const vociInDiscesa = vociSottoIlPrecedente(voci, precedentiVoci);
   // Il certificato nello stesso modulo: ritenuta del certificato prima, acconti = già maturato.
   const certificatoPrima = certificatoPrecedente({ numero_sal: numeroNuovo }, salList);
@@ -447,7 +517,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const impostaRata = (id: string) => {
     draftRevision.current++;
     setRataCollegata(id);
-    const numero = numeroNuovoSal((installments ?? []).find(r => r.id === id) ?? null, salList);
+    const numero = inModifica ? inModifica.numero : numeroNuovoSal((installments ?? []).find(r => r.id === id) ?? null, salList);
     setFasiInvariate(fasiSenzaCambi(voci, percentualiPrecedenti(numero, salList)));
   };
   const vociNascoste = mostraTutte ? 0 : voci.filter((v) => v.fase_id && fasiInvariate.has(v.fase_id)).length;
@@ -468,7 +538,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
     const rata = installmentId;
     // Il certificato si propone da sé quando c'è da togliere qualcosa: acconto da recuperare o ritenuta del contratto.
     const haCertificati=salList.some(s=>certificatoDelSal(s.sal_certificati)) || anticipazione>0 || (ritenutaContratto ?? 0)>0;
-    draftRevision.current++;const apertura=draftRevision.current;setNote("");setVoci([emptyVoce()]);setRataCollegata(rata);setReview(false);setRettifica(false);setFormError("");
+    draftRevision.current++;const apertura=draftRevision.current;setInModifica(null);setNote("");setVoci([emptyVoce()]);setRataCollegata(rata);setReview(false);setRettifica(false);setFormError("");
     setFasiInvariate(new Set());setMostraTutte(false);setConCertificato(haCertificati);setCertRitenuta("");setCertAltre("");setCertRecupero("");setCertNota("");setCertArrotonda(null);setDialogOpen(true);
     // Il verbale nasce dalle fasi della commessa: appena arrivano, la bozza ancora
     // intatta si compila (nome, venduto, % dal cantiere ma mai sotto il SAL
@@ -482,6 +552,25 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
       draftRevision.current++;setVoci(daFasi);setFasiInvariate(fasiSenzaCambi(daFasi,prec));
 
     }).catch(()=>{/* fasi non disponibili: il modulo lo dice e si compila a mano */});
+  };
+  /** Riapre una bozza nel modulo, con le voci, la rata, le note e il certificato salvati. */
+  const apriModifica=(sal:SalRecord)=>{
+    if(!puoFareSal || blocked || sal.stato!=="bozza")return;
+    const cert=certificatoDelSal(sal.sal_certificati);
+    const testo=(n:unknown)=>n==null || !Number.isFinite(Number(n)) ? "" : String(Number(n)).replace(".",",");
+    const salvate=(sal.sal_voci??[]) as unknown as VoceBozza[];
+    draftRevision.current++;const apertura=draftRevision.current;
+    setInModifica({id:sal.id,numero:sal.numero_sal,haCertificato:!!cert});
+    setNote(sal.note??"");setRataCollegata(sal.installment_id??"");setVoci(vociDaBozza(salvate));
+    setReview(false);setRettifica(false);setFormError("");setFasiInvariate(new Set());setMostraTutte(true);
+    setConCertificato(!!cert);setCertRitenuta(cert ? testo(cert.ritenuta_pct) : "");setCertAltre(cert && Number(cert.altre_detrazioni)>0 ? testo(cert.altre_detrazioni) : "");
+    setCertRecupero(cert && Number(cert.recupero_anticipazione)>0 ? testo(cert.recupero_anticipazione) : "");setCertNota(cert?.altre_detrazioni_nota ?? "");setCertArrotonda(null);
+    setDialogOpen(true);
+    // Le fasi danno solo i pesi delle sottofasi, che la bozza non conserva: le percentuali restano quelle salvate.
+    void queryClient.fetchQuery({queryKey:chiaveFasi,queryFn:leggiFasi}).then(fasi=>{
+      if(draftRevision.current!==apertura)return;
+      setVoci(vociDaBozza(salvate,vociSalDaFasi(fasi,percentualiPrecedenti(sal.numero_sal,salList))));
+    }).catch(()=>{/* senza fasi i pesi restano 1: le percentuali salvate non cambiano */});
   };
   const reviewDraft=()=>{
     try{prepareSalLines(voci,orderTotalAmount);setFormError("");setReview(true);}
@@ -756,9 +845,23 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {sal.stato==="bozza" ? tr("Bozza del {data}", { data: fmtDate(sal.data_emissione) }) : tr("Emesso il {data}", { data: fmtDate(sal.data_emissione) })} · {tr((sal.sal_voci?.length ?? 0) === 1 ? "{n} voce" : "{n} voci", { n: sal.sal_voci?.length ?? 0 })}
                     </p>
+                    {firmeSal[sal.id] && (
+                      <p className="text-xs text-emerald-700 mt-0.5">
+                        {firmeSal[sal.id].nome
+                          ? tr("Firmato da {nome} il {data}", { nome: firmeSal[sal.id].nome ?? "", data: fmtDate(giornoLocale(firmeSal[sal.id].il)) })
+                          : tr("Firmato dal committente il {data}", { data: fmtDate(giornoLocale(firmeSal[sal.id].il)) })}
+                      </p>
+                    )}
                     {salEmissionIssue(sal,salList) && <p className="text-xs text-amber-700 mt-1 max-w-xl">{salEmissionIssue(sal,salList)}</p>}
                   </div>
                   <div className="sal-record-actions flex flex-wrap items-center gap-1">
+                    {puoFareSal && sal.stato === "bozza" && (
+                      <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={blocked || dialogOpen}
+                        onClick={() => apriModifica(sal)} title={tr("Riapre la bozza nel modulo: voci, percentuali, note, rata e certificato")}>
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {tr("Modifica")}
+                      </Button>
+                    )}
                     {(() => {
                       const prossimo = prossimoStatoSal(sal.stato);
                       if (!prossimo || !puoFareSal) return null;
@@ -803,6 +906,16 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       {tr("Verbale PDF")}
                     </Button>
+                    {vedeImporti && <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1 text-xs"
+                      onClick={() => setLetteraDi(sal.id)}
+                      title={tr("La lettera che accompagna il verbale al committente: testo, oggetto e firma")}
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      {tr("Lettera di trasmissione")}
+                    </Button>}
                     {puoFareSal && sal.stato === "bozza" && <Button
                       variant="ghost"
                       size="sm"
@@ -825,13 +938,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>}
-                    {puoFareSal && ["emesso","approvato"].includes(sal.stato) && <Button variant="outline" size="sm" disabled={signatureBusy || blocked} onClick={async()=>{
-                      if(signatureBusy)return;setSignatureBusy(true);
-                      try{const {data,error}=await supabase.functions.invoke("generate-sal-pdf",{body:{sal_id:sal.id,company_id:companyId,prepare_signature:true}});
-                        if(error || typeof data?.signature_url!=="string" || !/^https:\/\//.test(data.signature_url))throw new Error(tr("Link cliente non confermato."));
-                        setSignatureUrl(data.signature_url);
-                      }catch(e){toast.error(e instanceof Error?e.message:tr("Link non disponibile"));}finally{setSignatureBusy(false);}
-                    }}>{tr("Prepara link cliente")}</Button>}
+                    {puoFareSal && ["emesso","approvato"].includes(sal.stato) && <Button variant="outline" size="sm" disabled={blocked} onClick={()=>{
+                      const cert=certificatoDelSal((sal as {sal_certificati?:unknown}).sal_certificati);
+                      setSignatureUrl({salId:sal.id,numeroSal:sal.numero_sal,riepilogo:{
+                        aTuttoIlSal:Number(sal.importo_totale),
+                        ...(cert?{lavoriDelSal:lordoCertificato(cert),ritenuta:Number(cert.ritenuta)||0,ritenutaPct:Number(cert.ritenuta_pct)||null,anticipazione:Number(cert.recupero_anticipazione)||0,netto:nettoCertificato(cert)}:{}),
+                      }});
+                    }}>{tr("Manda in firma")}</Button>}
                   </div>
                 </div>
               </CardHeader>
@@ -947,13 +1060,16 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
         </Dialog>
       )}
 
+      <LetteraSalCommessa orderId={orderId} salId={letteraDi} verbali={salList} valoreContratto={orderTotalAmount ?? null}
+        puoModificare={puoFareSal} onChiusa={() => setLetteraDi(null)} />
+
       {/* Create SAL Dialog */}
       <Dialog open={dialogOpen} onOpenChange={open=>{if(saving.current||createSalMutation.isPending)return;setDialogOpen(open);if(!open)draftRevision.current++;}}>
         <DialogContent ampiezza="modulo" className="sal-draft-dialog max-h-[90dvh] flex flex-col overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b p-4 pr-10">
             <DialogTitle className="flex items-center gap-2">
               <FileBarChart2 className="h-5 w-5" aria-hidden="true" />
-              {review ? tr("Controlla il SAL") : tr("Nuova bozza SAL")}
+              {review ? tr("Controlla il SAL") : inModifica ? tr("Modifica la bozza del SAL n. {n}", { n: inModifica.numero }) : tr("Nuova bozza SAL")}
             </DialogTitle>
             <DialogDescription>{tr("Compila i lavori eseguiti fino a oggi, poi controlla e salva il verbale.")}</DialogDescription>
             <ol aria-label={tr("Passaggi del verbale SAL")} className="sal-draft-steps">
@@ -1026,7 +1142,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                 </p>
               )}
               <SalDraftPhases key={`${formError ? "errore" : "bozza"}-${voci.length}`} lines={voci} previous={precedentiVoci} unchanged={fasiInvariate} showAll={mostraTutte}
-                onShowAll={() => setMostraTutte(true)} onChange={updateVoce} onSubphaseChange={updateSottofase} onRemove={removeVoce} />
+                onShowAll={() => setMostraTutte(true)} onChange={updateVoce} onSubphaseChange={updateSottofase} onRemove={removeVoce}
+                periodo={periodoDaiGiorni.data} />
             </div>
 
             <details className="sal-payment-settings">
@@ -1214,7 +1331,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
               {createSalMutation.isPending ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> {tr("Salvataggio...")}</>
               ) : (
-                review ? tr("Salva bozza SAL") : tr("Controlla riepilogo")
+                review ? (inModifica ? tr("Salva le modifiche") : tr("Salva bozza SAL")) : tr("Controlla riepilogo")
               )}
             </Button>
             {review && (
@@ -1226,7 +1343,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                   if (!ok || saving.current) return;
                   saving.current = true; createSalMutation.mutate({ emetti: true });
                 }}
-                disabled={createSalMutation.isPending || blocked || saveBlocked || !puoFareSal || !salMatura || (vociInDiscesa.length > 0 && !rettifica) || (conCertificato && !certificatoNuovo) || !!salEmissionIssue({ id: "nuovo", numero_sal: numeroNuovo, stato: "bozza" }, salList)}
+                disabled={createSalMutation.isPending || blocked || saveBlocked || !puoFareSal || !salMatura || (vociInDiscesa.length > 0 && !rettifica) || (conCertificato && !certificatoNuovo) || !!salEmissionIssue({ id: inModifica?.id ?? "nuovo", numero_sal: numeroNuovo, stato: "bozza" }, salList)}
               >
                 {tr("Salva ed emetti")}
               </Button>
@@ -1234,7 +1351,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={!!signatureUrl} onOpenChange={open=>{if(!open)setSignatureUrl(null);}}><DialogContent><DialogHeader><DialogTitle>{tr("Link per il cliente")}</DialogTitle><DialogDescription>{tr("Il link consente di approvare il SAL. Non è stata inviata alcuna email.")}</DialogDescription></DialogHeader><Input readOnly aria-label={tr("Link cliente SAL")} value={signatureUrl??""}/><Button onClick={async()=>{try{await navigator.clipboard.writeText(signatureUrl!);toast.success(tr("Link copiato"));}catch{toast.error(tr("Copia non riuscita: seleziona e copia il link dal campo."));}}}>{tr("Copia link")}</Button></DialogContent></Dialog>
+      <InviaLinkFirmaSal richiesta={signatureUrl} onClose={()=>setSignatureUrl(null)} orderId={orderId} companyId={companyId}/>
 
       {verbaleDi && (() => {
         // salList è dal più recente: il precedente è il primo con un numero più basso e già emesso.

@@ -1,0 +1,137 @@
+{
+  "environment": "Production authenticated SET LOCAL ROLE and existing JWT identities; READ ONLY rollback; six calls in one backend per query",
+  "migrationSha256": "76109f59184b1a50ba3620d4681cf6bdc9958b1d69ff0426bbe39e999f627070",
+  "query": {
+    "year": 2026,
+    "limit": 100,
+    "commonTerm": "demo",
+    "numericTerm": "100"
+  },
+  "results": {
+    "common": [
+      [
+        {
+          "run": 1,
+          "count": 100,
+          "has_more": true,
+          "elapsed_ms": 1662.681
+        },
+        {
+          "run": 2,
+          "count": 100,
+          "has_more": true,
+          "elapsed_ms": 1534.103
+        },
+        {
+          "run": 3,
+          "count": 100,
+          "has_more": true,
+          "elapsed_ms": 1454.566
+        },
+        {
+          "run": 4,
+          "count": 100,
+          "has_more": true,
+          "elapsed_ms": 1387.1
+        },
+        {
+          "run": 5,
+          "count": 100,
+          "has_more": true,
+          "elapsed_ms": 1265.768
+        },
+        {
+          "run": 6,
+          "count": 100,
+          "has_more": true,
+          "elapsed_ms": 1281.261
+        }
+      ]
+    ],
+    "numeric": [
+      [
+        {
+          "run": 1,
+          "count": 28,
+          "has_more": false,
+          "elapsed_ms": 1195.831
+        },
+        {
+          "run": 2,
+          "count": 28,
+          "has_more": false,
+          "elapsed_ms": 744.304
+        },
+        {
+          "run": 3,
+          "count": 28,
+          "has_more": false,
+          "elapsed_ms": 763.237
+        },
+        {
+          "run": 4,
+          "count": 28,
+          "has_more": false,
+          "elapsed_ms": 753.64
+        },
+        {
+          "run": 5,
+          "count": 28,
+          "has_more": false,
+          "elapsed_ms": 727.845
+        },
+        {
+          "run": 6,
+          "count": 28,
+          "has_more": false,
+          "elapsed_ms": 742.878
+        }
+      ]
+    ],
+    "equivalence": [
+      {
+        "count": 100,
+        "equal": true
+      }
+    ],
+    "denied": [
+      {
+        "count": 0,
+        "private_count": 0
+      }
+    ],
+    "cross_company": [
+      {
+        "count": 0
+      }
+    ],
+    "invalid": [
+      {
+        "sqlstate": "22023"
+      }
+    ],
+    "financial_denied": [
+      {
+        "sqlstate": "42501"
+      }
+    ]
+  },
+  "limits": "Database statement times, no network/UI latency or P95 claim. Earlier baseline comparison uses 3 calls; cache is not controlled.",
+  "fullSetParity": [
+    {
+      "term": "demo",
+      "count": 351,
+      "equal": true,
+      "pages": 4,
+      "duplicates": 0
+    },
+    {
+      "term": "100",
+      "count": 28,
+      "equal": true,
+      "pages": 1,
+      "duplicates": 0
+    }
+  ],
+  "comparisonCorrection": "Earlier numeric baseline returned 1 versus current 28; exact common baseline argument provenance is not certified. Retract both ~2x/~2.7x claims. Report absolute current times only; parity ran under one REPEATABLE READ READ ONLY snapshot."
+}

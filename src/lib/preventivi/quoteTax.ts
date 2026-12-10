@@ -22,7 +22,7 @@ export function quoteTaxTotals(items: QuoteItemPro[], globalDiscount = 0) {
   // The shared calculator defaults missing VAT to 22. An explicit temporary 0
   // avoids that default, but is NEVER exposed as an exemption or a gross total.
   const calculated = calcolaTotaliPreventivo(active.map(i => ({ ...i, vat_rate: i.vat_rate ?? 0 })), 0, globalDiscount);
-  const known = active.length > 0 && pending.length === 0;
+  const known = active.length > 0 && pending.length === 0 && calculated.progressivo.totaleCompleto;
   const tax = known ? Math.round(Object.values(calculated.iva_breakdown).reduce((sum, n) => sum + n, 0) * 100) / 100 : null;
   return { net: calculated.subtotale_netto, tax, gross: known ? calculated.totale : null, pending, breakdown: known ? calculated.iva_breakdown : {} };
 }

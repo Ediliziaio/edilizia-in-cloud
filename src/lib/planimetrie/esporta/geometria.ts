@@ -107,6 +107,13 @@ export function puntoEtichetta(
   poli: Punto[],
   o: { ostacoli?: Riquadro[]; larghezza?: number; altezza?: number } = {},
 ): Punto {
+  return posizioneEtichetta(poli, o).punto;
+}
+
+export function posizioneEtichetta(
+  poli: Punto[],
+  o: { ostacoli?: Riquadro[]; larghezza?: number; altezza?: number } = {},
+): { punto: Punto; libera: boolean } {
   const mw = (o.larghezza ?? 0) / 2, mh = (o.altezza ?? 0) / 2;
   const libero = (p: Punto) => {
     const box = { minX: p.x - mw, maxX: p.x + mw, minY: p.y - mh, maxY: p.y + mh };
@@ -138,7 +145,7 @@ export function puntoEtichetta(
       liberoMigliore = l;
     }
   }
-  return migliore ?? c;
+  return { punto: migliore ?? c, libera: liberoMigliore };
 }
 
 /**

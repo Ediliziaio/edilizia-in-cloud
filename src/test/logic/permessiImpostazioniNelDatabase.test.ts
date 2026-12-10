@@ -408,7 +408,7 @@ describe("8. billing-connect e la scheda fiscale", () => {
     expect(definizione).toMatch(/_tipo = 'ddt' and \(_company_id = any \(public\.aziende_con_permesso\('can_view_warehouse'\)\) or _company_id = any \(public\.aziende_con_permesso\('can_edit_orders'\)\)\)/);
   });
 
-  it("dal browser la scheda la scrivono solo le pagine di Fatturazione e la creazione del primo documento", () => {
+  it("dal browser la scheda la scrivono solo pagine e componenti di Fatturazione e la creazione del primo documento", () => {
     const visita = (cartella: string): string[] =>
       readdirSync(resolve(RADICE, cartella)).flatMap((voce) => {
         const percorso = `${cartella}/${voce}`;
@@ -419,6 +419,7 @@ describe("8. billing-connect e la scheda fiscale", () => {
     const scrivono = visita("src").filter((file) =>
       /\.from\(\s*["']anagrafica_azienda["']\s*(?:as never)?\s*\)\s*\.(insert|update|upsert|delete)\(/.test(leggi(file)));
     expect(scrivono.sort()).toEqual([
+      "src/components/fatturazione/SceltaContoIncasso.tsx",
       "src/hooks/useDocumentiFiscali.ts",
       "src/pages/azienda/fatturazione/ImpostazioniFatturazione.tsx",
     ]);

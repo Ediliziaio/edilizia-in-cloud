@@ -89,6 +89,7 @@ export const PLATFORM_PRIVILEGED_ACTION_IDS: ReadonlySet<string> = new Set([
  * contesto è la platform-admin company.
  */
 export const COMPANY_ONLY_ACTION_IDS: ReadonlySet<string> = new Set([
+  "invia_whatsapp_locale_azienda",
   "crea_bozza_ordine",
   "crea_bozza_preventivo",
   "crea_cantiere",

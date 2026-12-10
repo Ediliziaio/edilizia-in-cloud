@@ -169,7 +169,7 @@ export function OdVSection({ orderId, companyId, context: contestoCommessa = {},
     <>
       <RiquadroCommessa icona={<GitBranch className="h-4 w-4 shrink-0 text-primary" aria-hidden />} titolo={t("Lavori extra e varianti")} conteggio={odvList.length}
         azioni={permissions.canEditOrders ? <div className="flex gap-2">
-          {!isLoading && !isError && <VarianteDaDocumento companyId={companyId} context={context}
+          {!isLoading && !isError && <VarianteDaDocumento companyId={companyId} orderId={orderId} context={context}
             onBozza={(bozza) => { const id = crypto.randomUUID(); setBozzaAi({ id, bozza }); setEditing({ id, existing: false }); }} />}
           <Button size="sm" disabled={isLoading || isError} onClick={() => setEditing({id:crypto.randomUUID(),existing:false})} aria-label={t("Nuova variante")}>
             <Plus className="h-4 w-4" /><span className="ml-1.5 hidden sm:inline">{t("Nuova variante")}</span>

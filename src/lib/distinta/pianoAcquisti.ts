@@ -1,5 +1,5 @@
 import { normalizzaTesto, normalizzaUnita } from "./generaDistinta";
-import { contenutoConfezione, convertiInConfezioni, type MaterialeCollegato, type VoceMagazzino } from "./collegaArticoli";
+import { contenutoConfezione, convertiInConfezioni, nomiInConflitto, type MaterialeCollegato, type VoceMagazzino } from "./collegaArticoli";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import type { ProcurementCoverage } from "@/lib/orders/materialProcurement";
 import type { OrigineRiga } from "./generaDistinta";
@@ -54,7 +54,7 @@ function fattoreUnita(u: string | null | undefined, m: MaterialeCollegato, nome?
   if (unita(u) === unita(m.unita_misura)) return 1;
   const confezione = nome ? contenutoConfezione(nome) : null;
   if (/^(sacc|sacch|conf|secch|tanic|barr|pz|cad)/.test(normalizzaTesto(u)) && confezione && unita(confezione.unita) === unita(m.unita_misura)) return confezione.quantita;
-  if (m.conversione && unita(u) === unita(m.conversione.unita)) return m.conversione.contenuto;
+  if (m.conversione && !m.conversione.comune && unita(u) === unita(m.conversione.unita)) return m.conversione.contenuto;
   return null;
 }
 
@@ -112,6 +112,7 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
       // quantity_available è già al netto di tutte le riserve: il libero residuo dello
       // stesso lotto è utilizzabile senza contare di nuovo la quota assegnata.
       if (!stessoCodice && !stessoNome) continue;
+      if (nomiInConflitto(nome, stock.name)) { incompleto = true; avvisi.push("Giacenza con caratteristiche tecniche diverse: non copre il fabbisogno"); continue; }
       const fattore = fattoreUnita(stock.unita_misura, m, stock.name);
       if (fattore === null) { incompleto = true; avvisi.push("Giacenza con unità diversa: verifica la conversione"); continue; }
       const disponibile = Number(stock.quantity_available);
@@ -133,7 +134,7 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     const dataOrdine = dataServe ? new Date(`${dataServe}T00:00:00Z`) : null;
     dataOrdine?.setUTCDate(dataOrdine.getUTCDate() - anticipo);
     risultati.set(m.chiave, { chiave: m.chiave, materiale: m, necessario, ordinato, inBozza, daMagazzino,
-      daComprare, nuovoOrdine, acquisto: nuovoOrdine == null ? null : { quantita: confezione?.quantita ?? nuovoOrdine, unita: confezione?.unita ?? m.unita_misura },
+      daComprare, nuovoOrdine, acquisto: nuovoOrdine == null ? null : { quantita: confezione && !confezione.comune ? confezione.quantita : nuovoOrdine, unita: confezione && !confezione.comune ? confezione.unita : m.unita_misura },
       dataServe, ordinaEntro: nuovoOrdine != null && nuovoOrdine > 0 ? dataOrdine?.toISOString().slice(0, 10) ?? null : null,
       anticipo, fonteAnticipo: daFornitore ? "fornitore" : "stima", giacenze, avvisi: [...new Set(avvisi)] });
   }

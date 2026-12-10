@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Fatture e costi → «Altri costi».
  *
@@ -28,6 +29,7 @@ import {
 import { formDaRicevuta, importoIt, lordoDaNetto, pivaPulita, type RicevutaLetta } from "@/lib/costi/letturaRicevuta";
 import { dataIt } from "./OrderDocumentiFornitore";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ContatoriFiltro } from "./ContatoriFiltro";
 import { RiquadroCommessa, StatoPill, TabellaCommessa } from "./TabellaCommessa";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
@@ -152,8 +154,9 @@ async function apriRicevuta(path: string, messaggioErrore = "Non riesco ad aprir
   window.open(data.signedUrl, "_blank", "noopener,noreferrer");
 }
 
-async function caricaRicevuta(orderId: string, file: File): Promise<string> {
+async function caricaRicevuta(orderId: string, file: File, companyId: string): Promise<string> {
   const path = percorsoRicevuta(orderId, file.name, crypto.randomUUID());
+  await stageCommercialUpload({companyId,bucket:BUCKET,path,sourceType:"order",sourceId:orderId});
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
   if (error) throw new Error(`Ricevuta non caricata: ${error.message}`);
   return path;
@@ -161,6 +164,8 @@ async function caricaRicevuta(orderId: string, file: File): Promise<string> {
 
 export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: string; puoModificare: boolean }) {
   const tr = useT();
+  // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
+  const chiediConferma = useConfirm();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
@@ -193,7 +198,7 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
     mutationFn: async ({ costId, file }: { costId: string; file: File }) => {
       const errore = controllaRicevuta(file);
       if (errore) throw new Error(errore);
-      const path = await caricaRicevuta(orderId, file);
+      const path = await caricaRicevuta(orderId, file, companyId!);
       const { error } = await db.from("company_costs").update({ allegato_path: path, allegato_nome: file.name }).eq("id", costId);
       if (error) { await supabase.storage.from(BUCKET).remove([path]); throw error; }
     },
@@ -306,20 +311,20 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
             )}
           </div>
         ) : (
-          <TabellaCommessa etichetta={tr("Altri costi")} righe={visibili} chiave={(c) => c.id} colonne={[
-            { titolo: tr("Costo"), principale: true, cella: (c) => <>
+          <TabellaCommessa nome="altri_costi" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={tr("Altri costi")} righe={visibili} chiave={(c) => c.id} colonne={[
+            { titolo: tr("Data"), chiave: "data", valore: (c) => c.due_date, cella: (c) => <span className="whitespace-nowrap">{dataIt(c.due_date)}</span> },
+            { titolo: tr("Costo"), chiave: "costo", principale: true, valore: (c) => c.name, cella: (c) => <>
               <span className="font-medium">{c.name}</span>
               {c.notes && <span className="block text-xs text-muted-foreground">{c.notes}</span>}
             </> },
-            { titolo: tr("Tipo"), cella: (c) => { const l = TIPI_COSTO.find((t) => t.value === c.tipo)?.label; return l ? tr(l) : l; } },
-            { titolo: tr("Data"), cella: (c) => <span className="whitespace-nowrap">{dataIt(c.due_date)}</span> },
-            { titolo: tr("Fase"), cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
+            { titolo: tr("Tipo"), chiave: "tipo", valore: (c) => c.tipo, cella: (c) => { const l = TIPI_COSTO.find((t) => t.value === c.tipo)?.label; return l ? tr(l) : l; } },
+            { titolo: tr("Fase"), chiave: "fase", valore: (c) => c.fase, cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
               <OfficeSelect label={tr("Fase di {costo}", { costo: c.name })} value={c.order_work_phase_id ?? ""} disabled={scegliFase.isPending}
                 onValueChange={(v) => scegliFase.mutate({ id: c.id, faseId: v || null })}
                 className="h-7 max-w-44 rounded-lg px-1 text-xs"
                 options={[{ value: "", label: tr("Senza fase") }, ...data!.fasi.map((f) => ({ value: f.id, label: f.name }))]} />
             ) : c.fase ?? "—" },
-            { titolo: tr("Documento"), cella: (c) => (
+            { titolo: tr("Documento"), chiave: "documento", valore: (c) => c.documento, cella: (c) => (
               <div className="space-y-0.5">
                 <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${DOCUMENTO[c.documento].classe}`}>{c.documento === "fattura" ? tr("Fattura n. {numero}", { numero: c.fattura }) : tr(DOCUMENTO[c.documento].testo(c))}</span>
                 {c.documento === "in_attesa" && arrivate.data?.get(c.id) && (() => {
@@ -329,7 +334,15 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
                       <span className="block">{tr("Arrivata? Fattura n. {numero}", { numero: f.numero_fattura ?? "—" })}{f.data_fattura ? ` del ${dataIt(f.data_fattura)}` : ""} · {formatCurrency(Number(f.totale ?? 0))}</span>
                       {puoModificare && !c.is_paid && (
                         <button type="button" className="font-medium text-primary underline underline-offset-2" disabled={sostituisci.isPending}
-                          onClick={() => { if (window.confirm(tr("Sostituire «{costo}» con la fattura n. {numero} di {fornitore}? Il costo a mano si cancella, la fattura entra sulla commessa con la stessa fase.", { costo: c.name, numero: f.numero_fattura ?? "", fornitore: f.fornitore ?? tr("fornitore") }))) sostituisci.mutate(f); }}>
+                          onClick={() => { void (async () => {
+                            const ok = await chiediConferma({
+                              title: tr("Sostituire «{costo}» con la fattura n. {numero}?", { costo: c.name, numero: f.numero_fattura ?? "" }),
+                              description: tr("Di {fornitore}. Il costo a mano si cancella, la fattura entra sulla commessa con la stessa fase.", { fornitore: f.fornitore ?? tr("fornitore") }),
+                              confirmLabel: tr("Sostituisci"),
+                              cancelLabel: tr("Lascia il costo"),
+                            });
+                            if (ok) sostituisci.mutate(f);
+                          })(); }}>
                           {tr("Sostituisci con la fattura")}
                         </button>
                       )}
@@ -348,7 +361,7 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
                 ) : null}
               </div>
             ) },
-            { titolo: tr("Pagamento"), cella: (c) => (
+            { titolo: tr("Pagamento"), chiave: "pagamento", valore: (c) => (c.is_paid ? 1 : 0), cella: (c) => (
               <div className="space-y-0.5">
                 <button type="button" title={tr("Pagamenti e residuo")} aria-label={tr("Pagamenti di {costo}", { costo: c.name })} onClick={() => setPagamentiDi(c.id)}>
                   <StatoPill tono={c.is_paid ? "verde" : "ambra"}>{c.is_paid ? tr("Pagato") : tr("Da pagare")}<ChevronDown className="ml-1 inline h-3 w-3" aria-hidden="true" /></StatoPill>
@@ -356,18 +369,31 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
                 {c.is_paid && c.paid_date && <p className="whitespace-nowrap text-xs text-muted-foreground">{tr("il {data}", { data: dataIt(c.paid_date) })}</p>}
               </div>
             ) },
-            { titolo: tr("Importo"), destra: true, cella: (c) => <>
+            { titolo: tr("Importo"), chiave: "importo", destra: true, valore: (c) => lordoCosto(c), cella: (c) => <>
               <span className="font-medium">{formatCurrency(lordoCosto(c))}</span>
               {!!c.vat_rate && <span className="block whitespace-nowrap text-xs text-muted-foreground">{formatCurrency(c.amount)} + IVA {c.vat_rate}%</span>}
             </> },
-            { titolo: tr("Azioni"), destra: true, senzaEtichetta: true, cella: (c) => puoModificare && !c.is_paid && c.documento !== "fattura" ? (
+            { titolo: tr("Imponibile"), chiave: "imponibile", destra: true, spenta: true, valore: (c) => c.amount, cella: (c) => formatCurrency(c.amount) },
+            { titolo: tr("Pagato il"), chiave: "pagato_il", spenta: true, valore: (c) => c.paid_date, cella: (c) => <span className="whitespace-nowrap">{c.paid_date ? dataIt(c.paid_date) : "—"}</span> },
+            { titolo: tr("Categoria"), chiave: "categoria", spenta: true, valore: (c) => c.category, cella: (c) => c.category ?? "—" },
+            { titolo: tr("Note"), chiave: "note", spenta: true, cella: (c) => <span className="line-clamp-2 text-xs">{c.notes ?? "—"}</span> },
+            { titolo: tr("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (c) => puoModificare && !c.is_paid && c.documento !== "fattura" ? (
               /* Un costo pagato ha già scritto in cassa: si toglie da Economia → Costi, che storna il pagamento. */
               <div className="flex justify-end gap-0.5">
                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Modifica {costo}", { costo: c.name })} onClick={() => setModulo({ costo: c })}>
                   <Pencil className="h-4 w-4" />
                 </Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Elimina {costo}", { costo: c.name })} disabled={elimina.isPending}
-                  onClick={() => { if (window.confirm(tr("Eliminare «{costo}»?", { costo: c.name }))) elimina.mutate(c); }}>
+                  onClick={() => { void (async () => {
+                    const ok = await chiediConferma({
+                      title: tr("Eliminare «{costo}»?", { costo: c.name }),
+                      description: tr("Il costo sparisce dalla commessa e dai conti."),
+                      confirmLabel: tr("Elimina"),
+                      cancelLabel: tr("Tienilo"),
+                      variant: "destructive",
+                    });
+                    if (ok) elimina.mutate(c);
+                  })(); }}>
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               </div>
@@ -412,9 +438,10 @@ function useFornitoriCommessa(orderId: string, companyId: string) {
 }
 
 /** La ricevuta letta dall'AI (ai-fattura-ricevuta-ocr senza creare la fattura): il modulo si compila da sé. */
-async function leggiRicevutaConAI(file: File, companyId: string, userId: string): Promise<RicevutaLetta> {
+async function leggiRicevutaConAI(file: File, companyId: string, userId: string, orderId:string): Promise<RicevutaLetta> {
   const ext = (file.name.split(".").pop() ?? "pdf").toLowerCase().replace(/[^a-z0-9]/g, "") || "pdf";
   const path = `${userId}/costo_commessa_${crypto.randomUUID()}.${ext}`;
+  await stageCommercialUpload({companyId,bucket:"silvio-uploads",path,sourceType:"order",sourceId:orderId});
   const { error: upErr } = await supabase.storage.from("silvio-uploads").upload(path, file, { contentType: file.type, upsert: false });
   if (upErr) throw new Error(`File non caricato: ${upErr.message}`);
   const resp = await supabase.functions.invoke("ai-fattura-ricevuta-ocr", {
@@ -467,7 +494,7 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
     if (!user?.id) return;
     setLettura("in_corso");
     try {
-      const letto = await leggiRicevutaConAI(f, companyId, user.id);
+      const letto = await leggiRicevutaConAI(f, companyId, user.id,orderId);
       const campi = formDaRicevuta(letto);
       // Il fornitore: lo stesso dell'anagrafica, per partita IVA.
       const piva = pivaPulita(letto.cedente?.piva);
@@ -491,7 +518,7 @@ export function NuovoCostoDialog({ orderId, companyId, fasi, iniziale, costo, on
       const daSalvare: FormCostoCommessa = { ...form, importo: lordo != null ? importoIt(lordo) : form.importo };
       const riga = rigaCostoCommessa(daSalvare, { companyId, orderId });
       if (file) { const errore = controllaRicevuta(file); if (errore) throw new Error(errore); }
-      const path = file ? await caricaRicevuta(orderId, file) : null;
+      const path = file ? await caricaRicevuta(orderId, file, companyId!) : null;
       if (costo) {
         const { error } = await db.from("company_costs").update({
           ...campiModificaCosto(daSalvare, { companyId, orderId }),

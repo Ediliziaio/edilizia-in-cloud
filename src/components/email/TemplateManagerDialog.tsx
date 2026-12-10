@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { testoRicerca } from '@/lib/conversazioni/aziendali';
+import { useState,useId } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCompanyEmailTemplates, type CompanyEmailTemplate } from "@/hooks/useCompanyEmailTemplates";
 import {
@@ -20,8 +21,10 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Loader2, X, Check } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 export interface TemplateManagerDialogProps {
+  companyIdOverride?:string|null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -51,9 +54,11 @@ interface FormState {
 
 const EMPTY_FORM: FormState = { name: "", category: "generale", subject: "", body_text: "" };
 
-export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDialogProps) {
+export function TemplateManagerDialog({ open, onOpenChange, companyIdOverride }: TemplateManagerDialogProps) {
   const tr = useT();
-  const { templates, isLoading, isError, createMutation, updateMutation, deleteMutation } = useCompanyEmailTemplates();
+  const formId=useId();
+  const [search,setSearch]=useState('');
+  const { templates, isLoading, isError, createMutation, updateMutation, deleteMutation } = useCompanyEmailTemplates(companyIdOverride);
   const qc = useQueryClient();
 
   const [showForm, setShowForm] = useState(false);
@@ -81,6 +86,7 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
 
   const handleSave = async () => {
     if (!form.name.trim()) { toast.error(tr("Il nome del template è obbligatorio")); return; }
+    if(!form.subject.trim()&&!form.body_text.trim()){toast.error(tr('Aggiungi almeno un oggetto o un testo al template.'));return;}
     try {
       if (editingId) {
         await updateMutation.mutateAsync({ id: editingId, ...form });
@@ -91,7 +97,7 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
       }
       cancelForm();
     } catch (e) {
-      toast.error(tr("Errore salvataggio"), { description: e instanceof Error ? e.message : String(e) });
+      toast.error(tr("Errore salvataggio"), { description: messaggioErrore(e) });
     }
   };
 
@@ -101,7 +107,7 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
       await deleteMutation.mutateAsync(deleteTarget.id);
       toast.success(tr("Template eliminato"));
     } catch (e) {
-      toast.error(tr("Errore eliminazione"), { description: e instanceof Error ? e.message : String(e) });
+      toast.error(tr("Errore eliminazione"), { description: messaggioErrore(e) });
     } finally {
       setDeleteTarget(null);
     }
@@ -125,18 +131,18 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
                   {editingId ? tr("Modifica template") : tr("Nuovo template")}
                 </p>
                 <div className="space-y-1">
-                  <Label className="text-xs">{tr("Nome *")}</Label>
+                  <Label htmlFor={`${formId}-name`} className="text-xs">{tr("Nome *")}</Label>
                   <Input
-                    value={form.name}
+                    id={`${formId}-name`} value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     placeholder={tr("Es. Invio preventivo")}
                     className="h-8 text-sm"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">{tr("Categoria")}</Label>
+                  <Label htmlFor={`${formId}-category`} className="text-xs">{tr("Categoria")}</Label>
                   <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
-                    <SelectTrigger className="h-8 text-sm">
+                    <SelectTrigger id={`${formId}-category`} className="h-8 text-sm">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -147,18 +153,18 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">{tr("Oggetto")}</Label>
+                  <Label htmlFor={`${formId}-subject`} className="text-xs">{tr("Oggetto")}</Label>
                   <Input
-                    value={form.subject}
+                    id={`${formId}-subject`} value={form.subject}
                     onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
                     placeholder={tr("Oggetto del messaggio")}
                     className="h-8 text-sm"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">{tr("Testo")}</Label>
+                  <Label htmlFor={`${formId}-body`} className="text-xs">{tr("Testo")}</Label>
                   <Textarea
-                    value={form.body_text}
+                    id={`${formId}-body`} value={form.body_text}
                     onChange={(e) => setForm((f) => ({ ...f, body_text: e.target.value }))}
                     placeholder={tr("Scrivi il testo del template…")}
                     rows={8}
@@ -183,6 +189,7 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
 
             {!showForm && <Separator />}
 
+            {!showForm&&templates.length>0&&<Input aria-label={tr('Cerca nei template salvati')} placeholder={tr('Cerca nome o oggetto…')} value={search} onChange={e=>setSearch(e.target.value)} className="h-8 text-xs"/>}
             {/* Lista template */}
             {isLoading ? (
               <div className="flex justify-center py-6">
@@ -205,7 +212,7 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
               </p>
             ) : (
               <ul className="space-y-2">
-                {templates.map((t) => (
+                {templates.filter(t=>testoRicerca([t.name,t.subject,t.body_text].join(' ')).includes(testoRicerca(search))).map((t) => (
                   <li key={t.id} className="flex items-start gap-2 rounded-lg border bg-white p-2.5">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -224,7 +231,7 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
                         variant="ghost"
                         className="h-7 w-7 text-muted-foreground hover:text-foreground"
                         onClick={() => openEdit(t)}
-                        title={tr("Modifica")}
+                        aria-label={`${tr("Modifica template")} ${t.name}`} title={tr("Modifica")}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
@@ -233,7 +240,7 @@ export function TemplateManagerDialog({ open, onOpenChange }: TemplateManagerDia
                         variant="ghost"
                         className="h-7 w-7 text-muted-foreground hover:text-rose-600"
                         onClick={() => setDeleteTarget(t)}
-                        title={tr("Elimina")}
+                        aria-label={`${tr("Elimina template")} ${t.name}`} title={tr("Elimina")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

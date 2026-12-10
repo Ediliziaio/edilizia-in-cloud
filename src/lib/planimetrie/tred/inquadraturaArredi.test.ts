@@ -50,6 +50,35 @@ it("locali vuoti o senza arredi riconosciuti mantengono la vista ordinaria", () 
   expect(vistaInternaArredata(p, "l1")).toEqual(vistaDentroLocale(p.locali[0]));
 });
 
+it("con due auto ruotate di 90° parte da un corridoio libero e riduce l’auto tagliata in primo piano", () => {
+  // Dimensioni catalogo e posizioni relative del garage del collaudo JPG.
+  const p = stanza(522.5, 555.8, "garage", [
+    { id: "auto-1", tipo: "auto", centro: { x: 271.8, y: 158.2 }, larghezza: 208.9, profondita: 472, rotazione: 270 },
+    { id: "auto-2", tipo: "auto", centro: { x: 271.8, y: 421.3 }, larghezza: 208.9, profondita: 472, rotazione: 270 },
+  ]);
+  const [locale] = p.locali;
+  const prima = vistaDentroLocale(locale), dopo = vistaInternaArredata(p, locale.id);
+  const maxInquadrato = (t: Telecamera3D) => Math.max(...arrediInquadrati(p, locale, t).map(e => e.areaNelFotogramma));
+  expect(maxInquadrato(prima)).toBeGreaterThan(.4);
+  expect(maxInquadrato(dopo)).toBeLessThan(.32);
+  const punto = { x: dopo.posizione[0] * 100, y: dopo.posizione[2] * 100 };
+  expect(puntoNelPoligono(punto, locale.contorno)).toBe(true);
+  expect(p.elementi.every(e => Math.abs(punto.x - e.centro.x) >= e.profondita! / 2 + 18
+    || Math.abs(punto.y - e.centro.y) >= e.larghezza! / 2 + 18)).toBe(true);
+});
+
+it("il letto ruotato mantiene una camera fuori dal suo ingombro e il soggetto esplicito resta inquadrato", () => {
+  const letto: ElementoPer3D = { id: "letto", tipo: "letto_matrimoniale", centro: { x: 130, y: 110 },
+    larghezza: 160, profondita: 200, rotazione: 90 };
+  const p = stanza(360, 385, "camera", [letto]), [locale] = p.locali;
+  for (const t of [vistaInternaArredata(p, locale.id), vistaInternaArredata(p, locale.id, { arredoId: letto.id })]) {
+    const punto = { x: t.posizione[0] * 100, y: t.posizione[2] * 100 };
+    expect(puntoNelPoligono(punto, locale.contorno)).toBe(true);
+    expect(Math.abs(punto.x - letto.centro.x) >= 118 || Math.abs(punto.y - letto.centro.y) >= 98).toBe(true);
+    expect(arrediInquadrati(p, locale, t).find(e => e.id === letto.id)!.quotaVisibile).toBeGreaterThan(.5);
+  }
+});
+
 it("una portafinestra fuori campo può essere mostrata per intero dalla stessa stanza", () => {
   const p = stanza(480, 370, "soggiorno", []);
   p.aperture = [{

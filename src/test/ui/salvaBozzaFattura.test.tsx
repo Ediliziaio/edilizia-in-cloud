@@ -125,6 +125,18 @@ describe("Salvataggio dall'editor della fattura", () => {
     expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Salva bozza" })).toBeNull();
   });
+  it("mostra il conflitto nell'editor completo e conserva la nota senza altri salvataggi", async () => {
+    mock.doc = { ...bozza, note_interne: "Originale" };
+    mock.salva.mockRejectedValue(Object.assign(new Error("Modificata da un collega"), { code: "40001" }));
+    montaEditor();
+    fireEvent.change(await screen.findByLabelText(/Note interne/), { target: { value: "La mia bozza resta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Il documento è stato aggiornato in un'altra sessione");
+    expect(screen.getByLabelText(/Note interne/)).toHaveValue("La mia bozza resta");
+    fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
+    expect(mock.salva).toHaveBeenCalledOnce();
+    expect(mock.successo).not.toHaveBeenCalled();
+  });
 
   it("resta nell'editor se il salvataggio prima di uscire fallisce e consente di riprovare", async () => {
     mock.doc = { ...bozza, note_interne: "Testo originale" };

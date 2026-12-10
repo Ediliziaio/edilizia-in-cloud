@@ -15,11 +15,12 @@ import { cn } from "@/lib/utils";
 import { CHIP, RIQUADRO, TITOLO_RIQUADRO } from "@/lib/campo/stileCampo";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { senzaRete } from "@/lib/campo/timbra";
+import { syncQueue } from "@/lib/campo/sync-queue";
 import { compressImage } from "@/lib/campo/compressImage";
 import { pulisciScontrino } from "@/lib/campo/scontrinoLetto";
 import {
-  COLONNE_SPESA, STATI_SPESA, TIPI_SPESA, euro, leggiImporto, percorsoScontrino, totaliSpese,
-  type PagataCon, type Spesa, type TipoSpesa,
+  COLONNE_SPESA, STATI_SPESA, TIPI_SPESA, euro, leggiImporto, leggiSpostamentoSpesa, percorsoScontrino, totaliSpese,
+  type PagataCon, type Spesa, type SpesaInCoda, type TipoSpesa,
 } from "@/lib/campo/spese";
 
 const PILL = "min-h-11 rounded-full border px-4 text-sm font-semibold";
@@ -52,6 +53,10 @@ export default function CampoSpese() {
   const [tipo, setTipo] = useState<TipoSpesa>("carburante");
   const [importoTesto, setImportoTesto] = useState("");
   const [orderId, setOrderId] = useState("");
+  const [partenzaId, setPartenzaId] = useState("");
+  const [minuti, setMinuti] = useState("");
+  const [km, setKm] = useState("");
+  const tentativo = useRef<{ id: string; chiave: string; foto: File | null } | null>(null);
   const [pagataCon, setPagataCon] = useState<PagataCon>("soldi_miei");
   const [nota, setNota] = useState("");
   const oggi = format(new Date(), "yyyy-MM-dd");
@@ -59,6 +64,7 @@ export default function CampoSpese() {
   // La foto dello scontrino compila la spesa (24/11): importo, data e tipo letti dall'AI, poi controlla l'operaio.
   const [lettura, setLettura] = useState<"no" | "leggo" | "letto" | "non_letto">("no");
   const importo = leggiImporto(importoTesto);
+  const spostamento = leggiSpostamentoSpesa(minuti, km);
   const cantiereScelto = orderId || (cantieri.length === 1 ? cantieri[0].id : "");
 
   const elenco = useQuery({
@@ -75,29 +81,47 @@ export default function CampoSpese() {
   const totali = totaliSpese(spese);
 
   const invia = useMutation({
-    mutationFn: async () => {
-      if (senzaRete()) throw new Error(t("Sei senza rete: la spesa resta qui. Mandala appena torna il campo."));
+    mutationFn: async (): Promise<"inviata" | "in_coda"> => {
       if (!companyId || !user?.id) throw new Error(t("Azienda non disponibile, riprova tra un istante"));
       if (!importo) throw new Error(t("Scrivi l'importo dello scontrino"));
-      const id = crypto.randomUUID();
-      let fotoPath: string | null = null;
-      if (foto) {
-        fotoPath = percorsoScontrino(companyId, user.id, id, foto.name);
-        const { error: up } = await supabase.storage.from("campo-spese").upload(fotoPath, foto, { contentType: foto.type || "image/jpeg" });
-        if (up) throw new Error(t("La foto non è partita. Riprova."));
+      if (!spostamento) throw new Error(t("Verifica durata e chilometri dello spostamento."));
+      const dati = {
+        company_id: companyId, user_id: user.id, order_id: cantiereScelto || null,
+        order_id_partenza: partenzaId || null, ...spostamento,
+        tipo, importo, descrizione: nota.trim() || null, pagata_con: pagataCon, giorno,
+      };
+      const chiave = JSON.stringify(dati);
+      // Un retry con gli stessi dati mantiene l'identità della spesa e del suo allegato.
+      if (!tentativo.current || tentativo.current.chiave !== chiave || tentativo.current.foto !== foto) {
+        tentativo.current = { id: crypto.randomUUID(), chiave, foto };
       }
-      const { error } = await supabase.from("campo_spese").insert({
-        id, company_id: companyId, user_id: user.id, order_id: cantiereScelto || null,
-        tipo, importo, descrizione: nota.trim() || null, foto_path: fotoPath, pagata_con: pagataCon, giorno,
-      });
-      if (error) {
-        if (fotoPath) void supabase.storage.from("campo-spese").remove([fotoPath]);
-        throw error;
+      const id = tentativo.current.id;
+      const riga = { id, ...dati };
+      const allegato = foto ? { path: percorsoScontrino(companyId, user.id, id, foto.name), blob: foto, contentType: foto.type || "image/jpeg" } : undefined;
+      // Senza rete la spesa va in coda sul telefono e parte da sola appena torna il segnale (piano 1.7).
+      if (senzaRete()) {
+        const payload: SpesaInCoda = { company_id: companyId, user_id: user.id, riga, foto: allegato };
+        await syncQueue.enqueue<SpesaInCoda>({ type: "spesa", dedupKey: id, operationId: id, payload });
+        return "in_coda";
       }
+      if (allegato) {
+        const { error: up } = await supabase.storage.from("campo-spese").upload(allegato.path, allegato.blob, { contentType: allegato.contentType });
+        const giaCaricato = up && (String((up as { statusCode?: string }).statusCode) === "409" || up.message.toLowerCase().includes("already exists"));
+        if (up && !giaCaricato) throw new Error(t("La foto non è partita. Riprova."));
+      }
+      const { error } = await supabase.from("campo_spese").insert({ ...riga, foto_path: allegato?.path ?? null });
+      if (error?.code === "23505") {
+        const { data: giaInviata } = await supabase.from("campo_spese").select("id").eq("id", id)
+          .eq("company_id", companyId).eq("user_id", user.id).maybeSingle();
+        if (giaInviata?.id === id) return "inviata";
+      }
+      if (error) throw error;
+      return "inviata";
     },
-    onSuccess: () => {
-      toast.success(t("Spesa inviata all'ufficio"));
+    onSuccess: (esito) => {
+      toast.success(esito === "in_coda" ? t("Sei senza rete: la spesa parte da sola appena torna il segnale.") : t("Spesa inviata all'ufficio"));
       setFoto(null); setImportoTesto(""); setNota(""); setGiorno(oggi); setLettura("no");
+      setPartenzaId(""); setMinuti(""); setKm(""); tentativo.current = null;
       void qc.invalidateQueries({ queryKey: ["campo-mie-spese"] });
     },
     onError: (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : t("Non sono riuscito a inviare. Riprova.")),
@@ -201,6 +225,31 @@ export default function CampoSpese() {
           </div>
         )}
 
+        <details className="rounded-xl border px-3 py-2">
+          <summary className="cursor-pointer text-sm font-semibold">{t("Dati dello spostamento (facoltativi)")}</summary>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+              {t("Cantiere di partenza")}
+              <select value={partenzaId} onChange={(e) => setPartenzaId(e.target.value)} className="min-h-11 rounded-xl border bg-background px-3 text-sm text-foreground">
+                <option value="">{t("Nessun cantiere indicato")}</option>
+                {cantieri.map(c => <option key={c.id} value={c.id}>{c.codice}</option>)}
+              </select>
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {t("Cantiere di destinazione")} · {cantieri.find(c => c.id === cantiereScelto)?.codice || t("Nessun cantiere indicato")}
+            </p>
+            <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+              {t("Durata in minuti")}
+              <input inputMode="numeric" value={minuti} onChange={(e) => setMinuti(e.target.value)} className="min-h-11 rounded-xl border bg-background px-3 text-sm text-foreground" />
+            </label>
+            <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+              {t("Chilometri")}
+              <input inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} className="min-h-11 rounded-xl border bg-background px-3 text-sm text-foreground" />
+            </label>
+          </div>
+          {!spostamento && <p role="alert" className="mt-2 text-xs text-destructive">{t("Verifica durata e chilometri dello spostamento.")}</p>}
+        </details>
+
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Come hai pagato")}>
           {([["soldi_miei", "Con i miei soldi"], ["carta_aziendale", "Con la carta dell'azienda"]] as const).map(([v, l]) => (
             <button key={v} type="button" role="radio" aria-checked={pagataCon === v} onClick={() => setPagataCon(v)}
@@ -211,7 +260,7 @@ export default function CampoSpese() {
         <input value={nota} onChange={(e) => setNota(e.target.value.slice(0, 500))} aria-label={t("Nota (facoltativa)")}
           placeholder={t("Nota (facoltativa)")} className="min-h-11 w-full rounded-xl border bg-background px-3 text-sm" />
 
-        <button type="button" onClick={() => invia.mutate()} disabled={!importo || invia.isPending}
+        <button type="button" onClick={() => invia.mutate()} disabled={!importo || !spostamento || invia.isPending}
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-bold text-primary-foreground disabled:opacity-50">
           {invia.isPending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
           {importo ? t("Invia {importo} all'ufficio", { importo: euro(importo) }) : t("Invia all'ufficio")}
@@ -249,6 +298,8 @@ export default function CampoSpese() {
                       {format(new Date(`${s.giorno}T12:00:00`), "d MMM", { locale: dateFnsCampo() })}
                       {s.pagata_con === "carta_aziendale" ? ` · ${t("carta dell'azienda")}` : ""}
                       {s.descrizione ? ` · ${s.descrizione}` : ""}
+                      {s.minuti_spostamento != null ? ` · ${s.minuti_spostamento} min` : ""}
+                      {s.km_spostamento != null ? ` · ${s.km_spostamento} km` : ""}
                     </p>
                     {s.nota_ufficio && <p className="mt-1 rounded-lg bg-muted px-2 py-1 text-xs" dir="auto"><span className="font-semibold">{t("Ufficio:")}</span> {s.nota_ufficio}</p>}
                   </div>

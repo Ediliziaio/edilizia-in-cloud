@@ -1,3 +1,5 @@
+import { compileDocumentSearch, type PreparedDocumentSearch } from "@/lib/search/documentTextSearch";
+import { leggiValori, valoreInTesto } from "../../../supabase/functions/_shared/moduliCantiere";
 /**
  * La pagina Rapportini di Commesse: i rapportini di un mese, divisi per giorno,
  * cantiere e persona. Modulo puro, dalle righe lette ai numeri che si vedono.
@@ -21,9 +23,16 @@ export interface RapportinoRiga {
   ore_straordinario?: number | string | null;
   presenze?: unknown;
   descrizione_lavori?: string | null;
+  note?: string | null;
+  meteo?: string | null;
+  motivo_rifiuto?: string | null;
+  fasi_lavorate?: unknown;
+  materiali_usati?: unknown;
+  mezzi_usati?: unknown;
+  campi_extra?: unknown;
   foto_urls?: string[] | null;
   costo_manodopera?: number | string | null;
-  order?: { order_code?: string | null; client_name?: string | null; description?: string | null } | null;
+  order?: { order_code?: string | null; client_name?: string | null; description?: string | null; work_address?: string | null } | null;
   operaio?: { first_name?: string | null; last_name?: string | null } | null;
   dipendente?: { first_name?: string | null; last_name?: string | null } | null;
 }
@@ -70,7 +79,9 @@ export function personeDi(r: RapportinoRiga): PersonaDelRapportino[] {
       return {
         chiave: p.employee_id ? `e:${p.employee_id}` : p.subappaltatore_id ? `d:${p.subappaltatore_id}` : `n:${nome.toLowerCase()}`,
         nome,
-        ore: p.employee_id ? Number(p.ore) || 0 : 0,
+        // Le ore si contano per tutti (29/11/2026): il dipendente, chi è scritto a mano e anche la
+        // ditta, che prima usciva sempre a zero e in elenco diceva «Solo presenza».
+        ore: Number(p.ore) || 0,
         ditta,
       };
     });
@@ -79,19 +90,31 @@ export function personeDi(r: RapportinoRiga): PersonaDelRapportino[] {
   return [{ chiave: `n:${nome.toLowerCase()}`, nome, ore: oreDi(r), ditta: false }];
 }
 
-export function filtraRapportini(righe: readonly RapportinoRiga[], f: FiltriRapportini): RapportinoRiga[] {
-  const testo = (f.testo ?? "").trim().toLowerCase();
+/** Search readable document values only, not IDs, economic snapshots or storage paths. */
+export function campiRicercaRapportino(r: RapportinoRiga): readonly unknown[] {
+  const descrizioni = (value: unknown) => Array.isArray(value) ? value.flatMap(v => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return [];
+    const item = v as Record<string, unknown>;
+    return [[item.nome, item.name, item.descrizione, item.description, item.note, item.codice, item.codice_articolo, item.unita, item.unita_misura]];
+  }) : [];
+  return [[r.descrizione_lavori, r.note, r.meteo, r.motivo_rifiuto,
+    nomeCantiere(r), r.order?.client_name, r.order?.order_code, r.order?.description, r.order?.work_address,
+    ...personeDi(r).map(p => p.nome)], ...descrizioni(r.fasi_lavorate),
+    ...descrizioni(r.materiali_usati), ...descrizioni(r.mezzi_usati),
+    ...leggiValori(r.campi_extra).map(v => [v.etichetta, valoreInTesto(v), v.fase_nome]),
+  ];
+}
+
+export function filtraRapportini(righe: readonly RapportinoRiga[], f: FiltriRapportini, pronti?: ReadonlyMap<string, PreparedDocumentSearch>): RapportinoRiga[] {
+  const testo = (f.testo ?? "").trim();
+  const ricerca = compileDocumentSearch(testo);
   return righe.filter((r) => {
     if (f.giorno && r.data_lavoro !== f.giorno) return false;
     if (f.cantiere && r.order_id !== f.cantiere) return false;
     if (f.stato && statoDi(r) !== f.stato) return false;
     const persone = f.persona || testo ? personeDi(r) : [];
     if (f.persona && !persone.some((p) => p.chiave === f.persona)) return false;
-    if (testo) {
-      const dove = [r.descrizione_lavori, nomeCantiere(r), r.order?.order_code, r.order?.description, ...persone.map((p) => p.nome)]
-        .map((v) => (v ?? "").toLowerCase()).join(" ");
-      if (!dove.includes(testo)) return false;
-    }
+    if (testo && !(pronti ? ricerca.matchesPrepared(pronti.get(r.id) ?? []) : ricerca.matches(campiRicercaRapportino(r)))) return false;
     return true;
   });
 }

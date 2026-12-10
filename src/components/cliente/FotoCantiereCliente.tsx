@@ -10,7 +10,8 @@
  * avanzamento: una giornata = una fase di lavoro documentata.
  *
  * SOLO le pagine firmate e marcate visibili del cantiere che si sta guardando:
- * lo impone la policy. Il bucket resta chiuso al cliente: gli indirizzi li firma
+ * lo impone la vista `giornale_cliente`, che porta anche solo le quattro colonne
+ * che qui si mostrano. Il bucket resta chiuso al cliente: gli indirizzi li firma
  * l'edge giornale-foto-cliente dopo aver controllato che la commessa sia sua.
  */
 import { useState } from "react";
@@ -48,18 +49,35 @@ export function FotoCantiereCliente({ orderId }: { orderId: string }) {
     enabled: !!orderId,
     staleTime: 60_000,
     queryFn: async () => {
-      // `stato` non è ancora nei tipi generati.
-      const { data, error } = await (supabase as unknown as SupabaseClient)
-        .from("giornale_lavori")
-        .select("id, data_lavori, lavorazioni_eseguite, avanzamento_percentuale, visibile_cliente, giornale_foto(id, url, storage_path, caption)")
+      /* Si legge da `giornale_cliente` e non dalla tabella: la vista porta solo le colonne che
+         questa scheda mostra. La regola della tabella concedeva al committente la riga intera —
+         nota interna, GPS, immagine della firma, persone presenti — che qui non servono.
+         Le condizioni (pagina firmata, segnata visibile, commessa sua) sono nella vista. */
+      const db = supabase as unknown as SupabaseClient;
+      const { data, error } = await db
+        .from("giornale_cliente")
+        .select("id, data_lavori, lavorazioni_eseguite, avanzamento_percentuale")
         .eq("order_id", orderId)
-        .eq("visibile_cliente", true)
-        .eq("stato", "firmata")
         .order("data_lavori", { ascending: false })
         .limit(60);
       if (error) throw error;
-      const pagine = (data ?? []) as unknown as Array<GiornataConFoto & { giornale_foto: FotoRiga[] }>;
-      if (!pagine.some((r) => r.giornale_foto?.length)) return [];
+      const giornateViste = (data ?? []) as unknown as GiornataConFoto[];
+      if (!giornateViste.length) return [];
+
+      // Le foto hanno una regola loro e si chiedono a parte: dalla vista non si possono agganciare.
+      const { data: fotoRighe, error: errFoto } = await db
+        .from("giornale_foto")
+        .select("id, url, storage_path, caption, giornale_id")
+        .in("giornale_id", giornateViste.map((r) => r.id));
+      if (errFoto) throw errFoto;
+      const perGiornata = new Map<string, FotoRiga[]>();
+      for (const f of ((fotoRighe ?? []) as unknown as Array<FotoRiga & { giornale_id: string }>)) {
+        const elenco = perGiornata.get(f.giornale_id) ?? [];
+        elenco.push(f);
+        perGiornata.set(f.giornale_id, elenco);
+      }
+      const pagine = giornateViste.map((r) => ({ ...r, giornale_foto: perGiornata.get(r.id) ?? [] }));
+      if (!pagine.some((r) => r.giornale_foto.length)) return [];
 
       const { data: firmate, error: errFirma } = await supabase.functions.invoke("giornale-foto-cliente", { body: { order_id: orderId } });
       if (errFirma) throw errFirma;

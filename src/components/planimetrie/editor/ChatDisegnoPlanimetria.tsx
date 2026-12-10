@@ -1,7 +1,13 @@
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
-import { interpretaComando } from "@/lib/planimetrie/assistenzaStudio";
+import { chiediSulProgetto, interpretaComando } from "@/lib/planimetrie/assistenzaStudio";
+import { useMemoriaSilvio } from "@/lib/planimetrie/useMemoriaSilvio";
+import { selezionePerDomanda, sembraDomanda } from "@/lib/planimetrie/chatUnicaPlanimetria";
+import { anteprimaDaChatProgetto, contestoChatProgetto } from "@/lib/planimetrie/chatProgetto";
+import { VerificheSilvio } from "../VerificheSilvio";
+import type { VerificaSilvio } from "../../../../shared/planimetrie/coordinamentoSilvio.ts";
+import { LIMITE_CHAT_PROGETTO } from "../../../../shared/planimetrie/chatProgetto.ts";
 import { AppWindow, Armchair, ArrowUpRight, Box, Check, ClipboardList, DoorOpen, Droplet, Eraser, FileText, Focus, ImageIcon, MessageSquare, Mic, MicOff, Paperclip, Rows3, Ruler, ScanLine, ScanSearch, SquareDashed, TriangleAlert, Undo2, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -54,6 +60,8 @@ const ESEMPIO_CAMPI = [
 ].join("\n");
 const etichettaVista = (v: VistaChatDisegno) => {
   if (v === "3d") return "Apri anteprima 3D";
+  if (v === "alto") return "Apri pianta arredata";
+  if (v === "spaccato") return "Apri spaccato 3D";
   if (v.startsWith("foto:")) return "Confronta 3D e fotorealistico";
   if (v === "render-edificio") return "Apri render dell’edificio";
   if (v === "render-sport" || v.startsWith("render:")) return "Apri render dei campi";
@@ -63,6 +71,7 @@ const etichettaVista = (v: VistaChatDisegno) => {
 interface Messaggio {
   id?: string;
   dalPreventivo?: true;
+  verifiche?: VerificaSilvio[];
   ruolo: "utente" | "assistente";
   testo: string;
   fatti?: Risultato[];
@@ -126,6 +135,7 @@ function accessiInterrotti(prima: Pianta, dopo: Pianta, vista: Vista, contesto: 
 
 interface Props {
   id: string;
+  planimetriaId?: string;
   aperta: boolean;
   base: Pianta;
   passo: PassoChatDisegno | null;
@@ -160,12 +170,13 @@ interface Props {
 }
 
 export function ChatDisegnoPlanimetria({
-  id, aperta, base, passo, piano, vista, selezione, contesto, localiVisibili, superfici, applicata, consentiListino, onAnnullaApplicazione, mostraFonte,
+  id, planimetriaId, aperta, base, passo, piano, vista, selezione, contesto, localiVisibili, superfici, applicata, consentiListino, onAnnullaApplicazione, mostraFonte,
   onCambiaFonte, onEvidenzia, onInquadraPunto, onMostra, onInCorso, onApplica, onRivediNelComputo, puoRivedereNelComputo, inSilvio, onCreaAlternativa, onSalvaDaChat, consentiComputo,
   onVerifica, onApriConfronto, onRiferimento, onVista, onApriStudioBilocali, onChiudi,
 }: Props) {
   const tr = useT();
   const companyId = useEffectiveCompanyId();
+  const memoria = useMemoriaSilvio(companyId,planimetriaId);
   const { canViewRenderAi: puoChiedereASilvio } = usePermissions();
   const [testo, setTesto] = useState("");
   const conversazione = useContext(ConversazioneProgettoSilvio);
@@ -321,7 +332,7 @@ export function ChatDisegnoPlanimetria({
     aggiungi({ ruolo: "assistente", testo: "Operazione interrotta. Ho ripristinato la tavola precedente." });
   }
 
-  function mostraPassi(controller: AbortController, passi: PassoChatDisegno[], avvisi: string[] = [], viste: VistaChatDisegno[] = [], revisione?: RevisioneInterventi) {
+  function mostraPassi(controller: AbortController, passi: PassoChatDisegno[], avvisi: string[] = [], viste: VistaChatDisegno[] = [], revisione?: RevisioneInterventi, verifiche?: VerificaSilvio[]) {
     const preferenza = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const fatti: Risultato[] = [];
     for (const corrente of passi) {
@@ -359,6 +370,7 @@ export function ChatDisegnoPlanimetria({
         fatti,
         avvisi,
         viste,
+        verifiche,
       });
     }
     function prossimo() {
@@ -426,6 +438,47 @@ export function ChatDisegnoPlanimetria({
     esegui(controller, comando, false);
   }
 
+  async function consultaProgetto(controller: AbortController, azienda: string, comando: string, corrente: Pianta) {
+    if (comando.length > LIMITE_CHAT_PROGETTO) {
+      finisci(controller);
+      aggiungi({ruolo:"assistente",testo:"Dividi la richiesta in due messaggi per consultare il progetto."});
+      return;
+    }
+    const id = contesto.propostaId ?? ID_PROPOSTA;
+    const documento = aPlanimetria(corrente,contesto.documento,contesto.livelloId,id);
+    const livello = documento.livelli.find(l => l.id === contesto.livelloId) ?? documento.livelli[0];
+    const variante = vista === "progetto" && livello.proposte.find(p=>p.id===id);
+    const ambito = variante ? `progetto:${id}` : "fatto";
+    const locali = (variante || livello.fatto).locali;
+    const scelta = selezionePerDomanda({livelloId:livello.id,ambito,localeId:selezione?.tipo==="locale" ? selezione.id : ""},locali,comando);
+    const dati = scelta && contestoChatProgetto(documento,scelta);
+    if (!dati || !scelta) {
+      finisci(controller);
+      aggiungi({ruolo:"assistente",testo:"Seleziona una stanza sulla tavola per consultare il progetto."});
+      return;
+    }
+    setFase({testo:tr("Silvio sta confrontando i dati con gli specialisti…"),completati:0,totale:0});
+    const cronologia = messaggi.filter(m=>!m.dalPreventivo).slice(-8).map(m=>({ruolo:m.ruolo==="utente" ? "utente" as const : "silvio" as const,testo:m.testo.slice(0,1400)}));
+    const risposta = await chiediSulProgetto(azienda,comando,dati,cronologia,memoria.richiamo,memoria.precedentePer(comando));
+    memoria.registraCorrezione(risposta.correzione);
+    if (controller.signal.aborted || lavoro.current !== controller) return;
+    const avvisi: string[] = [];
+    if (!risposta.modifiche.length || vista!=="progetto" || proposta) {
+      if (risposta.modifiche.length) avvisi.push(vista!=="progetto" ? "Passa a Progetto per preparare la variante." : "Applica o scarta la proposta aperta prima di aggiungere questa modifica.");
+      finisci(controller);
+      aggiungi({ruolo:"assistente",testo:risposta.testo,avvisi,verifiche:risposta.verifiche});
+      return;
+    }
+    const anteprima = anteprimaDaChatProgetto(documento,scelta,risposta,comando);
+    if (!anteprima || anteprima.bloccata) {
+      finisci(controller);
+      aggiungi({ruolo:"assistente",testo:anteprima?.bloccata ?? "La richiesta non produce modifiche applicabili alla pianta.",avvisi,verifiche:risposta.verifiche});
+      return;
+    }
+    const nuova = daPlanimetria(anteprima.documento,livello.id,anteprima.ambito.slice("progetto:".length));
+    mostraPassi(controller,[{pianta:nuova,testo:risposta.testo}], accessiInterrotti(corrente,nuova,vista,contesto),[],undefined,risposta.verifiche);
+  }
+
   /** Prima le regole (gratis); se non capiscono la frase, Silvio la riscrive nei comandi che le regole eseguono. */
   function esegui(controller: AbortController, comando: string, interpretato: boolean) {
     const piantaDiPartenza = passo?.confrontoTramezzo?.interferenze.length ? base : passo?.pianta ?? base;
@@ -453,21 +506,29 @@ export function ChatDisegnoPlanimetria({
       return;
     }
     const passi = passo?.riferimento ? sulDisegno.map(p => ({ ...p, riferimento: passo.riferimento })) : sulDisegno;
-    if (!passi.length && !viste.length && !revisione && !interpretato && companyId && puoChiedereASilvio && !comando.includes("\n")) {
+    if (!passi.length && !viste.length && !interpretato && companyId && puoChiedereASilvio && !comando.includes("\n") && (!revisione || sembraDomanda(comando))) {
+      const erroreServizio = (e: unknown) => {
+        if (controller.signal.aborted || lavoro.current !== controller) return;
+        finisci(controller);
+        aggiungi({ruolo:"assistente",testo:e instanceof Error ? e.message : "Silvio non è disponibile in questo momento."});
+      };
+      if (sembraDomanda(comando)) {
+        void consultaProgetto(controller,companyId,comando,piantaDiPartenza).catch(erroreServizio);
+        return;
+      }
       setFase({ testo: tr("Chiedo a Silvio di interpretare la richiesta"), completati: 0, totale: 0 });
       interpretaComando(companyId, comando, localiVisibili.map(l => l.nome), vista).then(r => {
         if (controller.signal.aborted || lavoro.current !== controller) return;
         if (r.comandi.length) {
           aggiungi({ ruolo: "assistente", testo: `Ho capito così: ${r.comandi.join(" · ")}` });
           esegui(controller, r.comandi.join("\n"), true);
+        } else if (r.silvio) {
+          return consultaProgetto(controller,companyId,comando,piantaDiPartenza);
         } else {
           finisci(controller);
           aggiungi({ ruolo: "assistente", testo: r.domanda || "Mi serve un’indicazione più precisa", avvisi: esito.avvisi });
         }
-      }, (e: unknown) => {
-        if (controller.signal.aborted || lavoro.current !== controller) return;
-        mostraPassi(controller, passi, [...esito.avvisi, e instanceof Error ? e.message : "Silvio non è disponibile in questo momento."], [], revisione);
-      });
+      }).catch(erroreServizio);
       return;
     }
     const ultimo = revisione ? { pianta: revisione.piantaValida } : passi.at(-1);
@@ -838,6 +899,7 @@ export function ChatDisegnoPlanimetria({
         <p className={m.fatti?.length ? "flex items-center gap-2 font-semibold" : "whitespace-pre-wrap break-words"}>
           {!!m.fatti?.length && <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />}{m.testo}
         </p>
+        <VerificheSilvio verifiche={m.verifiche} memoria={memoria}/>
         {!!m.fatti?.length && <ul className="mt-2 divide-y divide-border/60 border-t border-border/70" aria-label={tr("Risultati sulla tavola")}>
           {m.fatti.map((fatto, j) => {
             const e = fatto.evidenza;

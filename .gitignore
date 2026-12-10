@@ -45,6 +45,8 @@ supabase/.branches/
 *.sw?
 # bun.lock è committato per Cloudflare Pages build detection
 package-lock.json
+# Il motore Containers ha un deploy npm separato dal frontend Bun.
+!services/planimetria-motore/cloudflare/package-lock.json
 
 # Masterprompt reference docs (user-local, non committare)
 Masterprompt_*.docx
@@ -70,3 +72,38 @@ tsconfig.tmp-*.json
 
 # cache analisi (graphify)
 graphify-out/
+
+# Private local WhatsApp state, device credentials and compiled runtime
+/work/company-openwa-local-data/
+/work/company-openwa-local-runtime/
+/work/local-openwa-gateway/
+
+# Copie locali dei documenti dimostrativi e database di collaudo: mai pubblicare.
+/dev/search-engine/demo2*.json
+/dev/search-engine/.pgdata/
+/output/search-engine/*.png
+/output/search-engine/rollout-*.json
+
+# Reproducible, isolated commercial PostgreSQL test dependencies.
+!scripts/commercial-native/package-lock.json
+
+# Risultati sintetici del collaudo Programmazione; artifact CI, non sorgenti.
+/work/programmazione-ci/
+# Prove private: documenti importati, sessioni QA e bundle locali.
+/work/collaudo-preventivi-20261201/
+/work/import-2d-20261202/
+/work/preventivi-completamento-20261201/
+/work/preventivi-simulazioni-20261202/
+/output/search-engine/*.json
+
+# Private snapshots used by the official localhost app.
+/work/ufficio-local-copy/
+
+# Generated local build diagnostics and test bundles.
+/work/build-memory/
+/work/conversazioni-locali/
+/work/local-build-dist/
+
+# Pacchetto del deposito: lo produce scripts/deposito/prepara-deposito.sh e
+# pesa mezzo giga. Si rifà con un comando, non si versiona.
+/deposito/

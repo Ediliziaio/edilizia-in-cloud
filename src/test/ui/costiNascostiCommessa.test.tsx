@@ -1,8 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+// jsdom has no layout observer; these checks exercise visibility and saving, not sizing.
+beforeAll(() => vi.stubGlobal("ResizeObserver", class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}));
+afterAll(() => vi.unstubAllGlobals());
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" }, user: { id: "u1" } }) }));
 vi.mock("@/contexts/BillingModeContext", () => ({ useBillingMode: () => ({ isNative: true }) }));
@@ -99,7 +107,7 @@ describe("finestra di modifica dell'articolo", () => {
 
   it("con il permesso mostra costo d'acquisto, totale riga, acconto e saldo", () => {
     const finestra = apri(true);
-    expect(finestra.textContent).toMatch(/Costo Acquisto/);
+    expect(within(finestra).getByText("Costo unitario previsto")).toBeInTheDocument();
     expect(finestra.textContent).toMatch(/Totale riga/);
     expect(finestra.textContent).toMatch(/310,00/);
     expect(finestra.textContent).toMatch(/Acconto \(50%\)310,00/);
@@ -107,7 +115,7 @@ describe("finestra di modifica dell'articolo", () => {
 
   it("senza il permesso nasconde costi, listino, totale riga, acconto e saldo", () => {
     const finestra = apri(false);
-    expect(finestra.textContent).not.toMatch(/Costo Acquisto|Totale riga|Costo base materiale|Listino /);
+    expect(finestra.textContent).not.toMatch(/Costo unitario previsto|Costo Acquisto|Totale riga|Costo base materiale|Listino /);
     expect(finestra.textContent).not.toMatch(/€|310|300,00|620/);
     expect(finestra.textContent).toMatch(/Acconto \(50%\)/);
   });

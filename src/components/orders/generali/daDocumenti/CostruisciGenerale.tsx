@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // Commessa generale dai documenti — il grande popup «Costruisci la commessa generale» (lotti 4-8 di
 // docs/piano-commessa-generale-da-documenti.md, §4). Sul modello di «Crea con Silvio»: Fonti ·
@@ -626,6 +627,7 @@ async function allegaOriginali(ordineId: string, companyId: string, userId: stri
       if (gia?.length) continue;
       const { data: blob, error: eGiu } = await supabase.storage.from(BUCKET_LETTURE).download(f.percorso);
       if (eGiu || !blob) throw eGiu ?? new Error("scaricamento");
+      await stageCommercialUpload({companyId,bucket:"order-attachments",path:percorso,sourceType:"order",sourceId:ordineId});
       const { error: eSu } = await supabase.storage.from("order-attachments").upload(percorso, blob, { upsert: false, contentType: blob.type || undefined });
       if (eSu && !/already exists|duplicate/i.test(eSu.message)) throw eSu;
       const { error: eIns } = await db.from("order_attachments").insert({

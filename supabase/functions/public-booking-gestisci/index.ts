@@ -1,3 +1,4 @@
+import {commercialManageRequest} from '../_shared/commercialBookingHandler.ts';
 /**
  * public-booking-gestisci — il cliente sposta o disdice il suo appuntamento
  * dal link personale ricevuto via email (/appuntamento/<token>).
@@ -36,6 +37,9 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json().catch(() => ({}));
+    const bookingDb=createClient(SUPABASE_URL,SERVICE_ROLE);
+    const advanced=await commercialManageRequest(req,body,{db:bookingDb,secret:SERVICE_ROLE});
+    if(advanced){for(const [k,v] of Object.entries(cors))advanced.headers.set(k,v);return advanced;}
     const token = String(body?.token ?? "").trim();
     const azione = String(body?.action ?? "").trim();
     if (!token || !/^[a-f0-9]{16,64}$/.test(token)) return json({ error: "Link non valido." }, 400);
@@ -44,14 +48,14 @@ Deno.serve(async (req) => {
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const { data: app, error: appErr } = await admin
       .from("appointments")
-      .select("id, calendar_id, company_id, contact_id, appointment_date, appointment_time, appointment_end_time, status, title, booking_email, assigned_to, meeting_url, updated_at")
+      .select("id, calendar_id, company_id, contact_id, appointment_date, appointment_time, appointment_end_time, status, is_completed, title, booking_email, assigned_to, meeting_url, updated_at")
       .eq("manage_token", token).maybeSingle();
     if (appErr) throw appErr;
     if (!app) return json({ error: "Appuntamento non trovato: il link potrebbe essere scaduto." }, 404);
     if (["annullato", "cancelled"].includes(String(app.status))) {
       return json({ error: "Questo appuntamento è già stato disdetto." }, 409);
     }
-    if (String(app.status) === "completato") {
+    if (app.is_completed === true || ["completato", "completed"].includes(String(app.status))) {
       return json({ error: "Questo appuntamento si è già svolto." }, 409);
     }
 

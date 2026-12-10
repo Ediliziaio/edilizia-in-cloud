@@ -13,13 +13,14 @@ import NotificheConfigPage from "./NotificheConfigPage";
 import BroadcastListPage from "./BroadcastListPage";
 import OperationalControlPage from "./OperationalControlPage";
 import AutomazioniBotPage from "./AutomazioniBotPage";
+import AttivitaAiWhatsApp from "@/components/whatsapp/AttivitaAiWhatsApp";
 import { useSearchParams } from "react-router-dom";
 import { useWhatsAppBase } from "./useWhatsAppBase";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { AvvisoSoloDaComputer } from "@/components/mobile/SoloDaComputer";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const ALL_TABS = ["numeri", "regia", "automazioni", "template", "broadcast", "notifiche"] as const;
+const ALL_TABS = ["numeri", "regia", "automazioni", "attivita", "template", "broadcast", "notifiche"] as const;
 const MARKETING_TABS = ["numeri", "template", "broadcast"] as const;
 type WhatsAppHubTab = typeof ALL_TABS[number];
 
@@ -68,6 +69,7 @@ export default function WhatsAppHubPage() {
           <TabsTrigger value="numeri">{t("Numeri")}</TabsTrigger>
           {!isAdminContext && <TabsTrigger value="regia" title={t("Regia operativa dei cantieri")}>{t("Regia")}</TabsTrigger>}
           {!isAdminContext && <TabsTrigger value="automazioni">{t("Automazioni")}</TabsTrigger>}
+          {!isAdminContext && <TabsTrigger value="attivita">{t("Attività AI")}</TabsTrigger>}
           <TabsTrigger value="template">{t("Modelli")}</TabsTrigger>
           <TabsTrigger value="broadcast">{t("Invii di massa")}</TabsTrigger>
           {!isAdminContext && <TabsTrigger value="notifiche">{t("Notifiche")}</TabsTrigger>}
@@ -84,6 +86,11 @@ export default function WhatsAppHubPage() {
         {!isAdminContext && (
           <TabsContent value="automazioni" className="mt-0">
             <AutomazioniBotPage />
+          </TabsContent>
+        )}
+        {!isAdminContext && (
+          <TabsContent value="attivita" className="mt-0">
+            <AttivitaAiWhatsApp />
           </TabsContent>
         )}
         <TabsContent value="template" className="mt-0">

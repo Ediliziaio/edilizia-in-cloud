@@ -12,8 +12,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { notifyRapportinoPdf } from "@/lib/campo/rapportinoPdf";
 import { messaggioApprovazione } from "@/lib/campo/erroreApprovazione";
 import { messaggioAnnullamento } from "@/lib/campo/erroreAnnullamento";
-import { recheckLaborApproval } from "@/lib/campo/loadLaborReview";
-import { validateReportPhaseLinks } from "@/lib/campo/validateReportPhaseLinks";
+import { approvaUnRapportino } from "@/lib/campo/approvaMolti";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { LaborApprovalDialog } from "@/components/orders/LaborApprovalDialog";
 import { Button } from "@/components/ui/button";
@@ -40,34 +39,7 @@ export function useDecisioneRapportino(orderId: string, opzioni: { onApprovato?:
       if (!canApprove || !companyId) throw new Error(t("Non hai il permesso di approvare rapportini"));
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error(t("Sessione scaduta, riaccedi"));
-      const reviewed = await recheckLaborApproval({companyId, orderId, reportId: rapportinoId, showCosts: canViewCosts}, fingerprint, acknowledged);
-      // Prima di rendere il rapporto economicamente efficace, verifica tutti i
-      // riferimenti. Una fase estranea non va ignorata DOPO l'approvazione.
-      const { data: rapp, error: reportError } = await supabase.from("campo_rapportini")
-        .select("fasi_lavorate, materiali_usati, percentuale_avanzamento, lavoro_completato, firma_cliente_url")
-        .eq("id", rapportinoId).eq("order_id", orderId).eq("company_id", companyId)
-        .eq("updated_at", reviewed.updated_at).single();
-      if (reportError) throw reportError;
-      if (!rapp) throw new Error(t("Rapportino cambiato: aggiorna il controllo prima di approvare."));
-      await validateReportPhaseLinks(companyId, orderId, rapp);
-      const approvalQuery = supabase
-        .from("campo_rapportini")
-        .update({
-          stato: "approvato",
-          approvato: true,
-          approvato_da: user.id,
-          approvato_at: new Date().toISOString(),
-          motivo_rifiuto: null,
-          pdf_url: null,
-        })
-        .eq("id", rapportinoId)
-        .eq("order_id", orderId)
-        .eq("company_id", companyId);
-      const { data: updated, error } = await (reviewed.stato == null ? approvalQuery.is("stato", null) : approvalQuery.eq("stato", reviewed.stato))
-        .eq("updated_at", reviewed.updated_at)
-        .select("id").maybeSingle();
-      if (error) throw error;
-      if (!updated) throw new Error(t("Rapportino non aggiornato: potrebbe essere già cambiato. Aggiorna il controllo e verifica i permessi."));
+      await approvaUnRapportino({ companyId, userId: user.id, mostraCosti: canViewCosts }, rapportinoId, orderId, { fingerprint, acknowledged }, t);
 
       // L'avanzamento delle fasi dichiarate lo applica il database nella stessa operazione
       // dell'approvazione (trigger campo_rapportino_avanzamento_approvato): o tutto o niente.

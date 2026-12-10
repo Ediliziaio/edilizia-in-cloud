@@ -1,4 +1,4 @@
-import { Box3, DoubleSide, Matrix3, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { Box3, DoubleSide, Matrix3, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { MODELLI_CATALOGO_3D } from "../../../../shared/planimetrie/modelliArredo";
@@ -35,6 +35,11 @@ function caricaModello(sorgente: Sorgente) {
 async function leggiGlb(sorgente: Sorgente): Promise<ParteModello[]> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const auto = sorgente.tipo === "auto";
+  const datiCatalogo = sorgente.tipo === "catalogo" ? MODELLI_CATALOGO_3D[sorgente.posa.modello] : undefined;
+  // Quota di incasso relativa all’altezza nominale: la superficie resta a filo
+  // pavimento anche quando l’utente ridimensiona esplicitamente il componente.
+  const incassoNormalizzato = datiCatalogo && "incassoCm" in datiCatalogo
+    ? datiCatalogo.incassoCm / datiCatalogo.misure.altezza : 0;
   const file = auto ? `auto-${sorgente.posa.modello}` : sorgente.posa.modello;
   const rotazione = sorgente.tipo === "catalogo" ? MODELLI_CATALOGO_3D[sorgente.posa.modello].rotazione
     : sorgente.posa.modello === "highland" ? -90 : 0;
@@ -60,7 +65,7 @@ async function leggiGlb(sorgente: Sorgente): Promise<ParteModello[]> {
     const matrice = new Matrix3().getNormalMatrix(o.matrixWorld);
     const uv = o.geometry.getAttribute("uv");
     const trama = typeof m.userData.trama === "string" && uv ? m.userData.trama : undefined;
-    const vernice = auto && (/^paint(?:E|_body)?$/i.test(m.name) || m.name === "Geohoodsub00021Mtl");
+    const vernice = auto && (/^paint(?:[BE]|_body)?$/i.test(m.name) || m.name === "Geohoodsub00021Mtl");
     const parabrezza = auto && /^glass$|^Geoextwindow|^Geodoor[lr]2sub31/i.test(m.name);
     const chiave = vernice ? "carrozzeria" : parabrezza ? `vetro_${m.name}` : (!auto && trama) || m.name || "dettaglio";
     let parte = parti.get(chiave);
@@ -73,6 +78,12 @@ async function leggiGlb(sorgente: Sorgente): Promise<ParteModello[]> {
         ruvidita: vernice ? .27 : parabrezza ? .13 : Math.max(.20, m.roughness),
         metallico: vernice ? Math.max(.39, m.metalness) : m.metalness,
         opacita: parabrezza ? Math.max(.54, m.opacity) : m.opacity,
+        ...(m instanceof MeshPhysicalMaterial && m.sheen > 0 ? {
+          velluto: { colore: "#" + m.sheenColor.getHexString(), ruvidita: m.sheenRoughness },
+        } : {}),
+        ...(m instanceof MeshPhysicalMaterial && (m.specularColor.getHex() !== 0xffffff || m.specularIntensity !== 1) ? {
+          speculare: { colore: "#" + m.specularColor.getHexString(), intensita: m.specularIntensity },
+        } : {}),
         doppioLato: m.side === DoubleSide,
         ...(trama ? { tessitura: { trama, metri: [1, 1], ...(!auto ? { occlusioneMetallo: true } : {}) } } : {}),
       } };
@@ -81,7 +92,10 @@ async function leggiGlb(sorgente: Sorgente): Promise<ParteModello[]> {
     const inizio = parte.posizioni.length / 3;
     for (let i = 0; i < posizione.count; i++) {
       pos.fromBufferAttribute(posizione, i).applyMatrix4(o.matrixWorld).sub(centro).divide(misura);
-      norm.fromBufferAttribute(normale, i).applyNormalMatrix(matrice);
+      pos.y -= incassoNormalizzato;
+      // Le posizioni diventano un cubo unitario prima della scala finale: le normali
+      // devono subire l'inversa trasposta anche in questo passaggio.
+      norm.fromBufferAttribute(normale, i).applyNormalMatrix(matrice).multiply(misura).normalize();
       parte.posizioni.push(pos.x, pos.y, pos.z);
       parte.normali.push(norm.x, norm.y, norm.z);
       if (parte.uv) parte.uv.push(uv?.getX(i) ?? 0, uv?.getY(i) ?? 0);

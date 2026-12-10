@@ -1,3 +1,6 @@
+import { bookingEditQueuesOutbox } from '@/lib/commercial/booking';
+import { commercialRpc } from "@/lib/commercial/api";
+import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -36,6 +39,7 @@ export interface AppointmentData {
   title: string;
   description: string | null;
   cancelled_reason?: string | null;
+  booking_pending_assignment?: boolean;
   appointment_date: string;
   appointment_time: string | null;
   appointment_end_time?: string | null;
@@ -930,6 +934,11 @@ export function AppointmentDialog({
     savingRef.current = true;
     setSaving(true);
     try {
+      if(currentAppointment?.id&&currentAppointment.booking_pending_assignment){
+        if(!assignedTo||assignedTo==="none")throw new Error(tr("Scegli un commerciale per confermare la richiesta"));
+        await commercialRpc("commercial_assign_booking",{p_appointment:currentAppointment.id,p_user:assignedTo});
+        void queryClient.invalidateQueries({queryKey:["marketing-appointments"]});void queryClient.invalidateQueries({queryKey:["appointments"]});onSaved();onOpenChange(false);return;
+      }
       const effectiveOrderId = referenceType === "maintenance" ? "" : orderId;
       const referenceLabel = getReferenceLabel(referenceType, effectiveOrderId, selectedTicket, selectedMaintenancePlan)
         || (referenceType === "ticket" ? savedTicketLabel ?? "" : "");
@@ -969,13 +978,17 @@ export function AppointmentDialog({
 
       let idSalvato: string | null = null;
       if (isEditing && currentAppointment?.id) {
-        const { error } = await supabase.from("appointments").update(payload).eq("id", currentAppointment.id);
+        const { data:updated,error } = await supabase.from("appointments").update(payload).eq("id", currentAppointment.id).eq("company_id",companyId!).select('id,booking_outbox_managed').single();
         if (error) throw error;
+        const saved=updated as unknown as {id?:string;booking_outbox_managed?:boolean}|null;
+        if(!saved?.id)throw new Error(tr('Appuntamento non aggiornato: verifica i permessi e riprova.'));
+        const outboxManaged=saved.booking_outbox_managed===true&&bookingEditQueuesOutbox(currentAppointment as unknown as Record<string,unknown>,payload as Record<string,unknown>);
         idSalvato = currentAppointment.id;
         toast({ title: tr("Appuntamento aggiornato") });
         // Fire-and-forget Google sync
-        if (hasAnyCompanyGoogleConnection) {
-          gcalUpdate(currentAppointment.id).catch(() => {});
+        if (hasAnyCompanyGoogleConnection&&!outboxManaged) {
+          if(status==='annullato')gcalDelete(currentAppointment.id).catch(()=>{});
+          else gcalUpdate(currentAppointment.id).catch(() => {});
         }
       } else {
         const { data: inserted, error } = await supabase.from("appointments").insert({ ...payload, created_by: user.id }).select("id").single();
@@ -1057,15 +1070,10 @@ export function AppointmentDialog({
     savingRef.current = true;
     setSaving(true);
     try {
-      // Fire-and-forget Google delete: l'evento esterno va comunque tolto.
-      if (hasAnyCompanyGoogleConnection) {
-        gcalDelete(currentAppointment.id).catch(() => {});
-      }
-      const { error } = await supabase
-        .from("appointments")
-        .update({ status: "annullato", cancelled_at: new Date().toISOString(), cancelled_by: user?.id ?? null })
-        .eq("id", currentAppointment.id);
-      if (error) throw error;
+      if(!companyId)throw new Error(tr('Azienda non disponibile'));
+      const cancelled=await commercialRpc<{id:string;outbox_managed:boolean}>('commercial_cancel_booking',{p_appointment:currentAppointment.id,p_company_id:companyId});
+      if(!cancelled?.id)throw new Error(tr('Appuntamento non annullato'));
+      if(!cancelled.outbox_managed&&hasAnyCompanyGoogleConnection)gcalDelete(currentAppointment.id).catch(()=>{});
       toast({ title: tr("Appuntamento annullato"), description: tr("Resta nello storico, segnato come annullato.") });
       if (onDeleted) onDeleted();
       else onSaved();
@@ -1114,6 +1122,8 @@ export function AppointmentDialog({
             {isEditing ? tr("Modifica i dettagli dell'appuntamento") : tr("Compila i campi per creare un nuovo appuntamento")}
           </DialogDescription>
         </DialogHeader>
+
+        {currentAppointment?.id && <div className="px-4 pt-3"><CompanyWhatsappContactAction companyId={companyId} context={{type:"appointment",id:currentAppointment.id}} recipientLabel="Contatto dell’appuntamento salvato" canSend={!solaLettura} compact /></div>}
 
         <fieldset disabled={saving || solaLettura} className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           <div className="space-y-1">
@@ -1466,7 +1476,7 @@ export function AppointmentDialog({
             {tr("Annulla")}
           </Button>
           <Button size="sm" onClick={handleSave} disabled={saving || solaLettura} title={bloccoTitle}>
-            {saving ? tr("Salvataggio...") : isEditing ? tr("Salva modifiche") : tr("Crea appuntamento")}
+            {saving ? tr("Salvataggio...") : currentAppointment?.booking_pending_assignment?tr("Conferma"):isEditing ? tr("Salva modifiche") : tr("Crea appuntamento")}
           </Button>
         </DialogFooter>
       </DialogContent>

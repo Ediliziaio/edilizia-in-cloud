@@ -1,3 +1,4 @@
+import {quantitaOmogenea, quantitaPerUnita as raggruppaQuantitaPerUnita} from "@/lib/ddt/quantitaPerUnita";
 // ============================================================================
 // Merce sulla bolla — che cosa c'è scritto sul documento del fornitore
 // ----------------------------------------------------------------------------
@@ -39,6 +40,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ArrivoPosizioniPanel } from "@/components/ddt/ArrivoPosizioniPanel";
 import { avvisoQuantitaTestata } from "@/lib/ddt/collegamentiBolla";
 import { importoRiga } from "@/lib/ddt/letturaAI";
+import { rigaNonMerce } from "@/lib/ddt/propostaConferma";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -182,24 +184,30 @@ export function DDTRigheCard({
   const daScegliere = righe.filter((r) => !r.purchase_order_item_id && r.abbinamento !== "manuale").length;
 
   const [inModifica, setInModifica] = useState<string | null>(null);
+  const avvisiAI = aiAvvisi ?? [];
+  const mancantiAI = avvisiAI.filter((a) => /\smancant[ei]$/i.test(a.trim()));
+  const altriAvvisiAI = mancantiAI.length > 1 ? avvisiAI.filter((a) => !mancantiAI.includes(a)) : avvisiAI;
   // Sul telefono la tabella si stringe solo quando nessuna riga è in modifica.
   const stretta = inModifica === null;
   const [bozza, setBozza] = useState<Bozza>(BOZZA_VUOTA);
   const [nuova, setNuova] = useState<Bozza | null>(null);
 
-  const importi = righe.map((r) => importoRiga(r)).filter((v): v is number => v != null);
+  // Trasporto, nolo, pompaggio e vuoti a rendere non sono merce (S13, S14): restano nell'elenco e
+  // nell'importo, ma non si sommano ai pezzi né al «valore merce» (prima: «326 pz» con 1 trasporto).
+  const righeMerce = righe.filter((r) => !rigaNonMerce(r.descrizione));
+  const importiDi = (rr: typeof righe) => rr.map((r) => importoRiga(r)).filter((v): v is number => v != null);
+  const importi = importiDi(righeMerce);
   const totale = importi.length > 0 ? importi.reduce((s, v) => s + v, 0) : null;
-  const quantitaRighe = righe.reduce((s, r) => s + (r.quantita ?? 0), 0);
-  const quantitaPerUnita = new Map<string, number>();
-  for (const r of righe) {
-    if (r.quantita == null) continue;
-    const um = r.unita_misura?.trim().toLowerCase() || "UM da indicare";
-    quantitaPerUnita.set(um, (quantitaPerUnita.get(um) ?? 0) + r.quantita);
-  }
+  const importiServizi = importiDi(righe.filter((r) => rigaNonMerce(r.descrizione)));
+  const totaleServizi = importiServizi.length > 0 ? importiServizi.reduce((s, v) => s + v, 0) : null;
+  const totaleBolla = totale != null || totaleServizi != null ? (totale ?? 0) + (totaleServizi ?? 0) : null;
+  const quantitaRighe = quantitaOmogenea(righe);
+  const gruppiQuantita = raggruppaQuantitaPerUnita(righeMerce);
+  const quantitaPerUnita = new Map(gruppiQuantita.map(g => [g.unita || "UM da indicare", g.quantita]));
   const senzaPrezzo = righe.filter((r) => importoRiga(r) == null).length;
   // Scarto fra la quantità in testata e la somma delle righe: una testata a
   // zero è un campo vuoto, non uno scarto (vedi avvisoQuantitaTestata).
-  const avvisoQuantita = avvisoQuantitaTestata(quantitaInTestata, quantitaRighe, quantitaPerUnita.size);
+  const avvisoQuantita = quantitaRighe === null ? null : avvisoQuantitaTestata(quantitaInTestata, quantitaRighe, quantitaPerUnita.size);
 
   const apriModifica = (r: DDTRiga) => {
     setInModifica(r.id);
@@ -279,6 +287,12 @@ export function DDTRigheCard({
             {totale != null && (
               <span className="text-xs text-muted-foreground">
                 {t("Valore merce:")} <strong className="tabular-nums">{euro(totale)}</strong>
+                {totaleServizi != null && ` · ${t("servizi e vuoti {importo}", { importo: euro(totaleServizi) })}`}
+              </span>
+            )}
+            {totale == null && totaleServizi != null && (
+              <span className="text-xs text-muted-foreground">
+                {t("Servizi e vuoti:")} <strong className="tabular-nums">{euro(totaleServizi)}</strong>
               </span>
             )}
             {modificabile && !nuova && (
@@ -563,7 +577,7 @@ export function DDTRigheCard({
                       {[...quantitaPerUnita].map(([um, q]) => `${numero(q)} ${um}`).join(" · ") || "—"}
                     </td>
                     <td className="text-right tabular-nums">
-                      {totale != null ? euro(totale) : "—"}
+                      {totaleBolla != null ? euro(totaleBolla) : "—"}
                     </td>
                     {modificabile && <td />}
                   </tr>
@@ -587,9 +601,21 @@ export function DDTRigheCard({
           </p>
         )}
 
-        {aiAvvisi && aiAvvisi.length > 0 && (
+        {/* Le voci «… mancante/i» della lettura (13 sulla stessa bolla, 07/12/2026) erano una colonna
+            arancione lunga mezza pagina: stanno in un paragrafo solo, tutte in vista. Gli altri avvisi
+            restano uno per riga. */}
+        {mancantiAI.length > 1 && (
+          <p className="flex items-start gap-1 text-[11px] text-amber-700">
+            <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+            <span>
+              {t("Non letti sulla bolla ({n}):", { n: mancantiAI.length })}{" "}
+              {mancantiAI.map((a) => a.replace(/\s+mancant[ei]$/i, "")).join(" · ")}
+            </span>
+          </p>
+        )}
+        {altriAvvisiAI.length > 0 && (
           <ul className="space-y-0.5 text-[11px] text-amber-700">
-            {aiAvvisi.map((a) => (
+            {altriAvvisiAI.map((a) => (
               <li key={a} className="flex items-start gap-1">
                 <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
                 {a}

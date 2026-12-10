@@ -250,6 +250,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 <span className="text-xs text-muted-foreground">
                   {r.unit_of_measure || tTesto("Unità da verificare")}
                 </span>
+                {r.unitaDaVerificare && <p className="mt-1 text-xs text-amber-800">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
               </td>
               <td className="px-2 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity))}

@@ -1,8 +1,12 @@
+import { quantitaOmogenea, quantitaRicevutaLegacy, formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
 import type * as React from "react";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useConsegneDDT } from "@/hooks/useConsegneDDT";
 import { PaginaDocumentoGenerale, percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
 import { ricezioneNonAllineata } from "@/lib/magazzino/ricezioneNonAllineata";
 import { useFileDDT } from "@/hooks/useFileDDT";
+import { useQueryClient } from "@tanstack/react-query";
+import { riceviResiduoOda } from "@/lib/orders/riceviResiduoOda";
 // ============================================================================
 // DDTRicezioneDetail — la scheda di una bolla ricevuta
 // ----------------------------------------------------------------------------
@@ -108,11 +112,15 @@ export default function DDTRicezioneDetail() {
 
 function ContenutoDDTRicezioneDetail() {
   const t = useT();
+  const queryClient = useQueryClient();
   const { ddtId: ddtIdIndirizzo } = useParams();
   const ddtId = useIdDocumento(ddtIdIndirizzo);
   const navigate = useNavigaDocumento();
   const inPopup = useDentroPopupDocumento();
   const parametri = useParametriDocumento();
+  // L1, 07/12/2026: dal caricamento della bolla (?conferma=1) si arriva sulla conferma già proposta.
+  const daCaricamento = parametri.get("conferma") === "1";
+  const portatoAlleConsegne = useRef(false);
   const [confrontoAperto, setConfrontoAperto] = useState(() => parametri.get("confronto") === "ordini");
   const [originaleAperto, setOriginaleAperto] = useState(false);
   const confermaVerifica = useConfirm();
@@ -139,6 +147,10 @@ function ContenutoDDTRicezioneDetail() {
   // Le righe servono già alla card della merce: stessa chiave di query, quindi
   // qui non parte nessuna chiamata in più.
   const { data: righeMerce = [] } = useDDTRighe(ddtId);
+  // L6, 07/12/2026: una bolla con le sue righe si carica solo dalla conferma della consegna.
+  // Il «Ricevi» per articolo dell'ordine resta per le bolle storiche senza righe; il database
+  // lo rifiuterebbe comunque (a_goods_receipt_bolla_con_righe, ricezione_ddt_legacy_guard).
+  const bollaConRighe = righeMerce.length > 0;
   // Il fornitore sta sulla bolla dal 29/10/2026: una bolla senza ordine
   // d'acquisto lo ha solo lì. Prima la colonna propria, poi l'ODA.
   const fornitoreNome = ddt?.suppliers?.name ?? po?.suppliers?.name ?? null;
@@ -181,7 +193,7 @@ function ContenutoDDTRicezioneDetail() {
           numero_ddt: editHeader.numero_ddt.trim(),
           data_ricezione: editHeader.data_ricezione,
           stato: editHeader.stato,
-          quantita_ricevuta: parseFloat(editHeader.quantita_ricevuta) || 0,
+          quantita_ricevuta: quantitaRicevutaLegacy(righeMerce, Number(editHeader.quantita_ricevuta || 0)),
           warehouse_id: editHeader.warehouse_id,
           note: editHeader.note.trim() || null,
         },
@@ -342,6 +354,7 @@ function ContenutoDDTRicezioneDetail() {
   // ── Goods receipts ───────────────────────────────────────
   const [receiveItemId, setReceiveItemId] = useState<string | null>(null);
   const [receiveQty, setReceiveQty] = useState("");
+  const [ricezioneOdaInCorso, setRicezioneOdaInCorso] = useState(false);
   const [receiveQuality, setReceiveQuality] = useState<
     "ok" | "damaged" | "partial" | "pending"
   >("ok");
@@ -394,14 +407,8 @@ function ContenutoDDTRicezioneDetail() {
       toast.error(t("Verifica e conferma l’ordine prima di registrare una ricezione."));
       return;
     }
-    if (ricezioneNonAllineata(it, receipts)) {
+    if (it.order_item_id && ricezioneNonAllineata(it, receipts)) {
       toast.error(t("Ricezione già registrata: verifica il riepilogo OdA prima di aggiungere altra merce."));
-      return;
-    }
-    if (!it.order_item_id) {
-      toast.error(
-        t("Questo articolo ODA non è collegato a una riga d'ordine cliente. Collegalo per registrare la ricezione.")
-      );
       return;
     }
     setReceiveItemId(itemId);
@@ -416,7 +423,7 @@ function ContenutoDDTRicezioneDetail() {
       toast.error(t("Lo stato dell’ordine non consente nuove ricezioni."));
       return;
     }
-    if (ricezioneNonAllineata(selectedItem, receipts)) {
+    if (selectedItem.order_item_id && ricezioneNonAllineata(selectedItem, receipts)) {
       toast.error(t("Ricezione già registrata: il riepilogo OdA deve essere verificato."));
       return;
     }
@@ -445,7 +452,18 @@ function ContenutoDDTRicezioneDetail() {
       return;
     }
     if (!selectedItem.order_item_id) {
-      toast.error(t("Articolo dell'ordine mancante"));
+      if (ricezioneOdaInCorso) return;
+      if (receiveQuality !== "ok") { toast.error(t("Per questa ricezione registra solo la merce conforme; segnala separatamente eventuali danni.")); return; }
+      setRicezioneOdaInCorso(true);
+      void riceviResiduoOda({ companyId: ddt.company_id, odaId: ddt.purchase_order_id, ddtId: ddt.id, data: ddt.data_ricezione, warehouseId: ddt.warehouse_id, note: receiveNotes.trim() || null, quantitaPerRiga: { [selectedItem.id]: qty } })
+        .then(async (esito) => {
+          if (esito.errori.length || !esito.righe) throw new Error(esito.errori[0]?.errore || "Nessuna quantità registrata.");
+          await queryClient.invalidateQueries();
+          setReceiveItemId(null); setReceiveQty(""); setReceiveNotes("");
+          toast.success(t("Quantità ricevuta registrata"));
+        })
+        .catch((e: Error) => toast.error(e.message || t("Ricezione non registrata")))
+        .finally(() => setRicezioneOdaInCorso(false));
       return;
     }
     createGoodsReceipt.mutate(
@@ -533,13 +551,15 @@ function ContenutoDDTRicezioneDetail() {
           HEADER — back + title + status + azioni rapide
           ═══════════════════════════════════════════════════════════ */}
       <div className={cn("commessa-document-header flex items-start justify-between gap-3 flex-wrap", inPopup && isEditingHeader && "sticky top-0 z-20 rounded-lg bg-background p-3 shadow-sm")}>
-        {/* Il numero della bolla tiene almeno 18rem: con sei bottoni accanto si leggeva «DDT TES…»;
+        {/* Il numero della bolla tiene almeno 28rem (18 non bastavano più coi bottoni da 32px): con sei bottoni accanto si leggeva «DDT TES…»;
             ora sono i bottoni ad andare a capo (25/11/2026). */}
-        <div className="flex w-full items-center gap-2 min-w-0 sm:w-auto sm:flex-1 sm:min-w-[18rem]">
+        <div className="flex w-full items-center gap-2 min-w-0 sm:w-auto sm:flex-1 sm:min-w-[28rem]">
           {!inPopup && !aspettoGenerale && <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate("/azienda/ordini?tab=ddt")}
+            // Torna da dove si è arrivati (Magazzino, ODA, Commesse): prima riportava sempre alla lista DDT di Commesse.
+            onClick={() => ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0 ? navigate(-1) : navigate("/azienda/ordini?tab=ddt")}
+            aria-label={t("Indietro")}
             className="shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -587,10 +607,11 @@ function ContenutoDDTRicezioneDetail() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setOriginaleAperto(true)}>
+          {/* 26/11/2026: comandi tutti da 32px come le altre testate; «Confronta» non più azzurro. */}
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setOriginaleAperto(true)}>
             <FileText className="size-4" aria-hidden="true" /> {t("Originale")}
           </Button>
-          <Button variant="outline" size="sm" className="gap-1.5 border-primary/25 text-primary"
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO}
             onClick={() => setConfrontoAperto(true)}>
             <ArrowLeftRight className="size-4" aria-hidden="true" /> {t("Confronta con ordini")}
           </Button>
@@ -598,7 +619,7 @@ function ContenutoDDTRicezioneDetail() {
             <Button
               size="sm"
               onClick={markVerified}
-              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+              className={cn(BOTTONE_SECONDARIO, "bg-emerald-600 font-semibold text-white hover:bg-emerald-700")}
               disabled={updateDDT.isPending}
             >
               <ShieldCheck className="h-4 w-4" />
@@ -611,7 +632,7 @@ function ContenutoDDTRicezioneDetail() {
               size="sm"
               variant="outline"
               onClick={markNonConforme}
-              className="gap-1.5 border-rose-200 text-rose-700 hover:bg-rose-50 max-sm:hidden"
+              className={cn(BOTTONE_SECONDARIO, "border-rose-200 text-rose-700 hover:bg-rose-50 max-sm:hidden")}
               disabled={updateDDT.isPending}
             >
               <AlertTriangle className="h-4 w-4" />
@@ -620,15 +641,15 @@ function ContenutoDDTRicezioneDetail() {
           )}
           {!isEditingHeader ? (
             <>
-              <Button variant="outline" size="sm" onClick={startEditHeader} className="max-sm:hidden">
-                <Edit3 className="h-4 w-4 sm:mr-1" />
+              <Button variant="outline" size="sm" onClick={startEditHeader} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
+                <Edit3 className="h-4 w-4" />
                 <span className="hidden sm:inline">{t("Modifica")}</span>
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleDelete}
-                className="text-destructive hover:text-destructive max-sm:hidden"
+                className="h-8 w-8 p-0 text-destructive hover:text-destructive max-sm:hidden"
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
@@ -786,7 +807,7 @@ function ContenutoDDTRicezioneDetail() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="ddt-edit-quantita" className="text-xs">{t("Quantità ricevuta")}</Label>
-                <Input
+                {righeMerce.length ? <output className="block min-h-9 rounded-md border px-3 py-2 text-sm" aria-label={t("Quantità ricevuta per unità")}>{formattaQuantitaPerUnita(righeMerce, intlCampo(), t)}</output> : <Input
                   id="ddt-edit-quantita"
                   type="number"
                   min="0"
@@ -798,7 +819,7 @@ function ContenutoDDTRicezioneDetail() {
                       quantita_ricevuta: e.target.value,
                     })
                   }
-                />
+                />}
               </div>
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs">{t("Magazzino")}</Label>
@@ -847,7 +868,7 @@ function ContenutoDDTRicezioneDetail() {
             aiAvvisi={ddt?.ai_avvisi}
             ricezioni={receipts.length}
             quantitaInTestata={
-              ddt?.quantita_ricevuta != null ? Number(ddt.quantita_ricevuta) : null
+              righeMerce.length ? quantitaOmogenea(righeMerce) : ddt?.quantita_ricevuta != null ? Number(ddt.quantita_ricevuta) : null
             }
           />
 
@@ -896,7 +917,15 @@ function ContenutoDDTRicezioneDetail() {
             </div>
           )}
           <div id="consegne-ddt" className="scroll-mt-5" tabIndex={-1} aria-label="Consegne del DDT">
-            <ConsegneDDTCard key={ddt.id} ddt={ddt} />
+            <div ref={(el) => {
+              // Dal caricamento (?conferma=1) si arriva qui, una volta sola.
+              if (el && daCaricamento && !portatoAlleConsegne.current) {
+                portatoAlleConsegne.current = true;
+                requestAnimationFrame(apriConsegne);
+              }
+            }}>
+              <ConsegneDDTCard key={ddt.id} ddt={ddt} proponiSubito={daCaricamento} />
+            </div>
             {ordineOrigine && <div className="mt-2 flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={() => navigate(percorsoDocumentoGenerale(
                 `/azienda/ordini-acquisto/${encodeURIComponent(ordineOrigine)}?vista=fornitura`, aspettoGenerale?.generaleId,
@@ -1051,6 +1080,11 @@ function ContenutoDDTRicezioneDetail() {
                   <FilePlus2 className="h-3.5 w-3.5" />
                   {t("Articoli OdA · quantità ricevute complessive")}
                 </p>
+                {bollaConRighe && (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    {t("Questa bolla ha le sue righe: la merce si conferma da lì, riga per riga, e l'ordine si aggiorna da solo.")}
+                  </p>
+                )}
                 {isItemsLoading ? (
                   <div className="flex justify-center py-4">
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -1067,7 +1101,7 @@ function ContenutoDDTRicezioneDetail() {
                       const pending = itemPendingQty(it);
                       const pct = qty > 0 ? Math.round((recv / qty) * 100) : 0;
                       const linkedToOrder = !!it.order_item_id;
-                      const nonAllineata = ricezioneNonAllineata(it, receipts);
+                      const nonAllineata = !!it.order_item_id && ricezioneNonAllineata(it, receipts);
                       const isReceiving = receiveItemId === it.id;
                       return (
                         <div key={it.id} className="p-3">
@@ -1105,7 +1139,7 @@ function ContenutoDDTRicezioneDetail() {
                                 )}
                               </div>
                             </div>
-                            {ddt?.destinazione !== "cantiere" && !isReceiving && pending > 0 && linkedToOrder && (
+                            {ddt?.destinazione !== "cantiere" && !bollaConRighe && !isReceiving && pending > 0 && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1187,10 +1221,10 @@ function ContenutoDDTRicezioneDetail() {
                                   size="sm"
                                   onClick={submitReceive}
                                   disabled={
-                                    createGoodsReceipt.isPending || !receiveQty
+                                    createGoodsReceipt.isPending || ricezioneOdaInCorso || !receiveQty
                                   }
                                 >
-                                  {createGoodsReceipt.isPending ? (
+                                  {createGoodsReceipt.isPending || ricezioneOdaInCorso ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   ) : (
                                     <>

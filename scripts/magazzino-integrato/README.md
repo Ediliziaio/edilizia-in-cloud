@@ -39,6 +39,14 @@ Le 28 prove integrate usano transazioni con rollback. Le quattro prove concorren
 
 I 143 test precedenti sono eseguiti separatamente su `eic_magazzino_regressione`, con `EIC_TEST_DATABASE=eic_magazzino_regressione`. Il runner accetta soltanto i due nomi di database sintetici previsti e continua a usare esclusivamente loopback.
 
+`test_autonomous_invoice.py` verifica nella copia integrata una ricezione autonoma, la fattura, il DDT tardivo e la ripetizione delle richieste: la giacenza resta 4, il movimento è unico e il costo unitario passa da 10 a 20. Richiede anche l'installazione locale delle proposte di ricezione autonoma, collegamento DDT, fattura e ricalcolo cronologico, con le rispettive dipendenze; P2–P10 da sole non bastano. La prova imposta l'utente con il contesto PostgreSQL simulato e prepara i documenti sintetici prima di assumere il ruolo: non prova la creazione delle fatture nell'interfaccia o GoTrue.
+
+La stessa prova copre anche il prezzo non definitivo per fattura parziale, la sospensione della rivalutazione in esercizio chiuso, il rifiuto di una seconda imputazione con richiesta differente e il diniego a un lettore e a un utente di un'altra azienda.
+
+Il caso con nota di credito parziale richiede anche le proposte di rettifica e ricalcolo corrispondenti: controlla l'idempotenza della rettifica e che non vengano creati nuovi movimenti di magazzino.
+
+`test_autonomous_invoice_concurrency.py` richiede lo stesso schema e prova due fatture concorrenti sulla stessa ricezione; elimina soltanto i record sintetici creati e confronta l'impronta dello storico al termine.
+
 Rapporto: `docs/ux/magazzino-riconciliazione/revisione.md`.
 
 ## Prenotazione dal gestionale (18 novembre 2026)

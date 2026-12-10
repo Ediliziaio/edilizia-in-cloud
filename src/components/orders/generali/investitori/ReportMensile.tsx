@@ -19,6 +19,8 @@ import { movimentoPrevisto } from "@/lib/orders/generali/movimentiFonti";
 import { dataFotografia } from "@/lib/orders/generali/reportMensilePeriodo";
 import { meseValido } from "@/lib/orders/rapportiniMese";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 /** Closed periods use frozen monthly economic figures; live forecasts cannot be backdated. */
 export function ReportMensile({
@@ -106,6 +108,15 @@ export function ReportMensile({
       remunerato: somma("interessi") + somma("distribuzione") + somma("spese"),
     };
   });
+  type RigaFonteMese = (typeof righe)[number];
+  const tab = useTabellaAScelta<RigaFonteMese>("investitori_rendiconto_mese", [
+    { chiave: "fonte", titolo: t("Fonte"), prima: true, valore: (r) => r.nome },
+    { chiave: "versato", titolo: t("Versato"), destra: true, valore: (r) => r.versato },
+    { chiave: "rimborsato", titolo: t("Rimborsato"), destra: true, valore: (r) => r.rimborsato },
+    { chiave: "accollo", titolo: t("Accollo"), destra: true, valore: (r) => r.accollo },
+    { chiave: "dentro", titolo: t("Capitale in essere"), destra: true, valore: (r) => r.dentro },
+    { chiave: "remunerato", titolo: t("Interessi, spese e utile pagati"), destra: true, valore: (r) => r.remunerato },
+  ]);
   const pronto =
     !!f &&
     numeriValidi &&
@@ -221,16 +232,17 @@ export function ReportMensile({
               </div>)}
             </dl>
             {righe.length ? <div className="overflow-x-auto border-t">
+              <div className="flex justify-end px-3 py-1.5"><SceltaColonne colonne={tab.scelta} compatto /></div>
               <table aria-label={t("Movimenti effettivi per fonte nel rendiconto mensile")} className="generale-registro-tabella min-w-[41rem]">
-                <thead className="bg-muted/40"><tr>
-                  <th scope="col">{t("Fonte")}</th>
-                  {["Versato", "Rimborsato", "Accollo", "Capitale in essere", "Interessi, spese e utile pagati"].map(c =>
-                    <th scope="col" key={c} className="text-right">{t(c)}</th>)}
-                </tr></thead>
-                <tbody>{righe.map(r => <tr key={r.id}>
-                  <th scope="row" className="text-left font-medium">{r.nome}</th>
-                  {[r.versato, r.rimborsato, r.accollo, r.dentro, r.remunerato].map((v, i) => <td key={i} className="text-right tabular-nums">{euro(v)}</td>)}
-                </tr>)}</tbody>
+                <thead className="bg-muted/40"><tr>{tab.teste()}</tr></thead>
+                <tbody>{tab.ordina(righe).map(r => <tr key={r.id}>{tab.celle({
+                  fonte: <th scope="row" className="text-left font-medium">{r.nome}</th>,
+                  versato: <td className="text-right tabular-nums">{euro(r.versato)}</td>,
+                  rimborsato: <td className="text-right tabular-nums">{euro(r.rimborsato)}</td>,
+                  accollo: <td className="text-right tabular-nums">{euro(r.accollo)}</td>,
+                  dentro: <td className="text-right tabular-nums">{euro(r.dentro)}</td>,
+                  remunerato: <td className="text-right tabular-nums">{euro(r.remunerato)}</td>,
+                })}</tr>)}</tbody>
               </table>
             </div> : <p className="border-t px-3 py-2 text-sm text-muted-foreground">{t("Nessuna fonte registrata.")}</p>}
             {oneriPrevisti > 0 && <p className="border-t px-3 py-2 text-xs text-muted-foreground">{t("Oneri finanziari ancora previsti · {oneriPrevisti}", { oneriPrevisti: euro(oneriPrevisti) })}</p>}

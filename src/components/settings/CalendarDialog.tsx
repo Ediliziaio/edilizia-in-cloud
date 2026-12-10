@@ -41,6 +41,8 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CalendarFormData {
+  /** Solo creazione: salva inattivo e non pubblicato, con tutti i giorni chiusi. */
+  save_as_draft?: boolean;
   name: string;
   description: string;
   color: string;
@@ -97,6 +99,7 @@ export interface CalendarFormData {
 // Un solo modulo vuoto: prima il «nuovo calendario» ripartiva da un oggetto
 // senza margini, preavviso e promemoria, e il preavviso si salvava a 0.
 const FORM_VUOTO: CalendarFormData = {
+  save_as_draft: false,
   name: "",
   description: "",
   color: "",
@@ -341,7 +344,7 @@ export default function CalendarDialog({ open, onOpenChange, onSubmit, onAdvance
     { label: t("Nome pubblico"), ok: !!form.name.trim() },
     { label: t("Link di prenotazione"), ok: !!form.booking_slug.trim() },
     { label: t("Durata appuntamento"), ok: form.duration_minutes > 0 },
-    { label: t("Orari di prenotazione"), ok: haOrari },
+    { label: t("Orari di prenotazione"), ok: haOrari && !form.save_as_draft },
     ...(form.calendar_type==="team"?[{label:t("Partecipanti della squadra"),ok:!!form.team_calendar_ids?.length}]:[]),
   ];
   const consigliati = [
@@ -1070,7 +1073,9 @@ export default function CalendarDialog({ open, onOpenChange, onSubmit, onAdvance
               <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
                 <p className="font-medium">{t("Orari di prenotazione")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {canOpenAdvancedSettings
+                  {!isEditing && form.save_as_draft
+                    ? t("La bozza resta inattiva e non pubblica, con tutti i giorni chiusi. Configura gli orari prima di attivarla.")
+                    : canOpenAdvancedSettings
                     ? t("I giorni e gli orari in cui i clienti possono prenotare si cambiano nella scheda «Orari».")
                     : t("Dopo il salvataggio il calendario ha orari di partenza (lunedì-venerdì 9-18): li cambi nella scheda «Orari».")}
                 </p>
@@ -1089,10 +1094,23 @@ export default function CalendarDialog({ open, onOpenChange, onSubmit, onAdvance
             </aside>
           </div>
 
+          {!isEditing && (
+            <div className="flex items-start gap-3 rounded-md border p-3">
+              <Checkbox id="cal-save-draft" checked={!!form.save_as_draft} disabled={isLoading}
+                onCheckedChange={(checked) => setForm((current) => ({ ...current, save_as_draft: checked === true }))}
+                aria-describedby="cal-save-draft-description" />
+              <div>
+                <Label htmlFor="cal-save-draft">{t("Salva come bozza")}</Label>
+                <p id="cal-save-draft-description" className="text-xs text-muted-foreground">
+                  {t("Calendario inattivo, non pubblico e senza giorni disponibili per le prenotazioni.")}
+                </p>
+              </div>
+            </div>
+          )}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => chiudi(false)} className="max-md:h-11">{t("Annulla")}</Button>
             <Button type="submit" disabled={!form.name.trim() || isLoading} className="max-md:h-11">
-              {isLoading ? t("Salvataggio…") : isEditing ? t("Salva") : t("Crea calendario")}
+              {isLoading ? t("Salvataggio…") : isEditing ? t("Salva") : form.save_as_draft ? t("Salva bozza") : t("Crea calendario")}
             </Button>
           </DialogFooter>
         </form>

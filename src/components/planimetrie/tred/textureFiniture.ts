@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { CampioneGlb } from "@/lib/planimetrie/tred/esporta";
 import { FOTO_FINITURE } from "@/lib/planimetrie/fotoFiniture";
 import { chiaveMappaPbr, urlMappaPbr, type CanalePbr } from "@/lib/planimetrie/tred/campioniPbr";
 import { eTramaGenerata, generaTrama } from "@/lib/planimetrie/tred/trameGenerate";
@@ -23,15 +24,15 @@ export function telaTramaGenerata(trama: string, canale: CanalePbr, lato = latoT
 }
 
 /** Un caricatore per gruppo: nessuna texture GPU condivisa con un gruppo già distrutto. */
-export function textureFiniture(ridisegna: () => void) {
-  const cache = new Map<string, { trama: string; texture: THREE.Texture }>();
+export function textureFiniture(ridisegna: () => void, aggiuntivi: ReadonlyMap<string, CampioneGlb> = new Map()) {
+  const cache = new Map<string, { trama: string; texture: THREE.Texture; urlTemporaneo?: string }>();
   const inAttesa = new Map<string, Promise<void>>();
   function carica(trama: string, canale: CanalePbr = "colore"): THREE.Texture | null {
     const chiave = chiaveMappaPbr(trama, canale);
     const gia = cache.get(chiave);
     if (gia) return gia.texture;
     let texture: THREE.Texture;
-    if (eTramaGenerata(trama)) {
+    if (!aggiuntivi.has(chiave) && eTramaGenerata(trama)) {
       const tela = telaTramaGenerata(trama, canale);
       if (!tela) return null;
       texture = new THREE.CanvasTexture(tela);
@@ -43,7 +44,9 @@ export function textureFiniture(ridisegna: () => void) {
       return texture;
     }
     const urlDati = urlMappaPbr(trama, canale);
-    const foto = urlDati ? import.meta.env.BASE_URL + urlDati : canale === "colore" ? FOTO_FINITURE[trama] : undefined;
+    const campione = aggiuntivi.get(chiave);
+    const urlTemporaneo = campione ? URL.createObjectURL(new Blob([Uint8Array.from(campione.dati).buffer], { type: campione.mimeType })) : undefined;
+    const foto = urlTemporaneo ?? (urlDati ? import.meta.env.BASE_URL + urlDati : canale === "colore" ? FOTO_FINITURE[trama] : undefined);
     if (foto) {
       let completa!: () => void;
       inAttesa.set(chiave, new Promise<void>((resolve) => { completa = resolve; }));
@@ -85,15 +88,16 @@ export function textureFiniture(ridisegna: () => void) {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.colorSpace = canale === "colore" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     texture.anisotropy = 8;
-    cache.set(chiave, { trama, texture });
+    cache.set(chiave, { trama, texture, urlTemporaneo });
     return texture;
   }
   function conserva(trame?: ReadonlySet<string>) {
-    for (const [chiave, { trama, texture }] of cache) {
+    for (const [chiave, { trama, texture, urlTemporaneo }] of cache) {
       if (trame?.has(trama)) continue;
       cache.delete(chiave);
       inAttesa.delete(chiave);
       texture.dispose();
+      if (urlTemporaneo) URL.revokeObjectURL(urlTemporaneo);
     }
   }
   return { carica, conserva, pronte: () => [...inAttesa.values()] };

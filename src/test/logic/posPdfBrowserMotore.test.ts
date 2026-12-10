@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { disegnaPdfPosNelBrowser } from "@/lib/sicurezza/disegnaPdfPos";
-import { ErroreAnnullato } from "@/lib/sicurezza/posPdfBrowser";
+import { ErroreAnnullato, ErroreCompatibilitaPos } from "@/lib/sicurezza/posPdfBrowser";
 import { esempioPdfPos } from "@/test/fixtures/posEsempioPdf";
 import { costruisciHtmlPos } from "../../../supabase/functions/_shared/posHtml";
 
@@ -17,13 +17,15 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("Il motore del browser (pdfmake 0.3.9 del client)", () => {
   it("disegna un PDF intero (intestazione e coda), con il layout del server", async () => {
-    const pdf = await disegnaPdfPosNelBrowser({ ...base, layoutServer: "pos-pdf-11-evidenze-operative" });
+    const pdf = await disegnaPdfPosNelBrowser({ ...base, layoutServer: "pos-pdf-13-fonti-integrali" });
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
     expect(new TextDecoder("latin1").decode(pdf.slice(-1024))).toContain("%%EOF");
   }, 60_000);
 
   it("se il modello è di un'altra versione del layout non disegna e dice di aggiornare l'app", async () => {
     await expect(disegnaPdfPosNelBrowser({ ...base, layoutServer: "pos-pdf-8-vecchio" })).rejects.toThrow(/aggiorna l'app/);
+    await expect(disegnaPdfPosNelBrowser({ ...base, layoutServer: "pos-pdf-11-evidenze-operative" })).rejects.toThrow(/aggiorna l'app/);
+    await expect(disegnaPdfPosNelBrowser({ ...base, layoutServer: "pos-pdf-12-righe-lunghe" })).rejects.toThrow(/aggiorna l'app/);
   });
 
   it("non usa l'orologio del browser: lo stesso modello, con l'orologio a istanti diversi, dà gli stessi identici byte; cambiando la data del server cambiano", async () => {
@@ -63,6 +65,21 @@ function workerFinto() {
 const pronto = (w: Istanza) => w.onmessage?.({ data: { tipo: "pronto" } });
 
 describe("Il Worker", () => {
+  it("ferma un layout incompatibile prima ancora di creare il Worker", async () => {
+    const istanze = workerFinto();
+    await expect(disegnaPdfPosNelBrowser({ ...base, layoutServer: "pos-pdf-11-evidenze-operative" })).rejects.toBeInstanceOf(ErroreCompatibilitaPos);
+    expect(istanze).toHaveLength(0);
+  });
+
+  it("preserva l’incompatibilità del renderer anche se il Worker la restituisce come testo", async () => {
+    const istanze = workerFinto();
+    const attesa = disegnaPdfPosNelBrowser({ ...base, layoutServer: "pos-pdf-13-fonti-integrali" });
+    const esito = expect(attesa).rejects.toBeInstanceOf(ErroreCompatibilitaPos);
+    await vi.waitFor(() => expect(istanze).toHaveLength(1));
+    istanze[0].onmessage?.({ data: { tipo: "errore", messaggio: "Il documento è stato preparato con un modello di stampa diverso da quello di questa app: aggiorna l'app e riprova." } });
+    await esito; expect(istanze[0].terminato).toBe(true);
+  });
+
   it("riceve i parametri del disegno, restituisce i byte del PDF e poi viene chiuso", async () => {
     const istanze = workerFinto();
     const attesa = disegnaPdfPosNelBrowser({ ...base });

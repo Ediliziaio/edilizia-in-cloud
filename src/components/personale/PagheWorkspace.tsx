@@ -1,5 +1,8 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
+import { Gift, PiggyBank } from "lucide-react";
+import { IntestazionePaghe } from "@/components/personale/PeriodoPaghe";
+import { TfrDaCedolini } from "@/components/personale/TfrDaCedolini";
 import { usePayrollWorkspace } from "@/hooks/usePayrollWorkspace";
 import {
   PAYROLL_TYPES,
@@ -63,25 +66,21 @@ const statuses: Record<string, string> = {
   rimborsato: "Rimborsato",
 };
 
-export function PagheWorkspace({ area }: { area: "benefit" | "registers" }) {
+export function PagheWorkspace({ area, month: meseEsterno }: { area: "benefit" | "registers"; month?: string }) {
   const t = useT();
-  const [month, setMonth] = useState(() => oggiRoma().slice(0, 7));
+  const [meseProprio, setMonth] = useState(() => oggiRoma().slice(0, 7));
+  const month = meseEsterno ?? meseProprio;
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">
-            {area === "benefit"
-              ? t("Benefit e rimborsi")
-              : t("TFR, welfare e altre voci")}
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            {area === "benefit"
-              ? t("Diritto individuale, maturazioni e verifiche. Nessun ordine di pagamento.")
-              : t("Registri documentati: non determinano da soli spettanze o trattamento fiscale.")}
-          </p>
-        </div>
-        <div>
+      <div className="space-y-4">
+        <IntestazionePaghe
+          icona={area === "benefit" ? <Gift className="h-5 w-5 text-primary" aria-hidden="true" /> : <PiggyBank className="h-5 w-5 text-primary" aria-hidden="true" />}
+          titolo={area === "benefit" ? t("Benefit e rimborsi") : t("TFR, welfare e altre voci")}
+          nota={area === "benefit"
+            ? t("Diritto individuale, maturazioni e verifiche. Nessun ordine di pagamento.")
+            : t("Registri documentati: non determinano da soli spettanze o trattamento fiscale.")}
+        />
+        {!meseEsterno && <div>
           <Label htmlFor="paghe-period">{t("Periodo")}</Label>
           <Input
             id="paghe-period"
@@ -98,7 +97,7 @@ export function PagheWorkspace({ area }: { area: "benefit" | "registers" }) {
                 setMonth(e.target.value);
             }}
           />
-        </div>
+        </div>}
       </div>
       <WorkspaceBody key={`${area}:${month}`} area={area} month={month} />
     </section>
@@ -427,6 +426,16 @@ function WorkspaceBody({
         </>
       ) : (
         <>
+          {w.company && (
+            <TfrDaCedolini
+              company={w.company}
+              month={month}
+              names={new Map((w.people.data || []).map((p) => [p.id, `${p.cognome} ${p.nome}`]))}
+              links={w.links.data || []}
+              editable={editable}
+              closed={w.closed}
+            />
+          )}
           <div className="grid gap-3 md:grid-cols-3">
             {[
               [

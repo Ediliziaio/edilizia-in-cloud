@@ -19,6 +19,8 @@ import { formatTreasuryCurrency, toFiniteAmount, sumTreasuryByCurrency, treasury
 import { useIsMobile } from "@/hooks/use-mobile";
 import { prettyTxDesc } from "./txLabel";
 import { RibaFornitoriCard } from "./RibaFornitoriCard";
+import { DistinteDaAbbinareCard } from "./DistinteDaAbbinareCard";
+import { UsciteSenzaDocumentoCard } from "./UsciteSenzaDocumentoCard";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -616,6 +618,8 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
           )}
         </CardContent>
       </Card>
+      <UsciteSenzaDocumentoCard companyId={companyId}/>
+      <DistinteDaAbbinareCard companyId={companyId}/>
       <RibaFornitoriCard companyId={companyId} liquidita={accounts.some(a=>a.is_active)?kpis[0].value:null}/>
     </div>
   );

@@ -7,8 +7,8 @@ const banche = [
   { valore:"banca:beta", etichetta:"Banca Beta · …5678", account_label:"Banca Beta", bank_account_id:"beta", conto_liquidita_id:"piano-beta" },
 ];
 vi.mock("@/hooks/useContiPrimaNota", () => ({useContiPrimaNota:()=>({data:banche,isError:false,isPending:false})}));
-vi.mock("@/contexts/AuthContext", () => ({useAuth:()=>({effectiveCompany:{id:"demo",contabilita_generale_attiva:true}})}));
-vi.mock("@/integrations/supabase/client", () => ({supabase:{rpc:async():Promise<{data:{metodo:string}[];error:null}>=>({data:[],error:null}),from:()=>{
+vi.mock("@/contexts/AuthContext", () => ({useAuth:()=>({effectiveCompany:{id:"demo",contabilita_generale_attiva:true},user:{id:"test-banche"}})}));
+vi.mock("@/integrations/supabase/client", () => ({supabase:{rpc:async(name:string)=>({data:name==="prima_nota_registra_manuale"?{esito:"anteprima",candidati:[] as unknown[],impronta:"snapshot",replayed:false}:[] as unknown[],error:null as null}),from:()=>{
   const q={select:()=>q,eq:()=>q,order:()=>q,not:()=>q,is:()=>q,limit:()=>q,then:(r:unknown)=>Promise.resolve({data:[],error:null}).then(r as never)};return q;
 }}}));
 afterEach(()=>{cleanup();vi.clearAllMocks();});
@@ -26,7 +26,7 @@ it("chiede la banca effettiva e salva il conto scelto con la sua identità e il 
   fireEvent.click(await screen.findByRole("option",{name:"Nuova modalità…"}));
   fireEvent.change(screen.getByLabelText("Modalità di pagamento personalizzata"),{target:{value:"POS SumUp"}});
   fireEvent.click(screen.getByRole("button",{name:"Registra"}));
-  await waitFor(()=>expect(confirm).toHaveBeenCalledWith(expect.objectContaining({bank_account_id:"beta",conto_liquidita_id:"piano-beta",account_label:"Banca Beta",amount:123,payment_method:"POS SumUp"})));
+  await waitFor(()=>expect(confirm).toHaveBeenCalledWith(expect.objectContaining({bank_account_id:"beta",conto_liquidita_id:"piano-beta",account_label:"Banca Beta",amount:123,payment_method:"POS SumUp"}),expect.objectContaining({companyId:"demo"})));
   expect(screen.getByRole("link",{name:"Apri scrittura con più conti"})).toHaveAttribute("href",expect.stringContaining("nuova=scrittura"));
   expect(screen.getByRole("link",{name:"Conti collegati in Tesoreria"})).toHaveAttribute("href","/azienda/tesoreria?tab=conti");
 });

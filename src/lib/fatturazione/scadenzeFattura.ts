@@ -1,8 +1,61 @@
-import { addDays, format, isMatch } from "date-fns";
+import { addDays, format, isMatch, parseISO } from "date-fns";
 import type { ScadenzaPagamento } from "@/types/fatturazione";
 
 export const QUOTE_30_30_40 = [30, 30, 40] as const;
 export const GIORNI_30_30_40 = [30, 60, 90] as const;
+
+export function primaScadenzaPiano(scadenze: ScadenzaPagamento[]): string | undefined {
+  const valide = scadenze.filter(r => typeof r?.data_scadenza === "string" && isMatch(r.data_scadenza, "yyyy-MM-dd"));
+  const aperte = valide.filter(r => !r.pagato);
+  return (aperte.length ? aperte : valide).map(r => r.data_scadenza).sort()[0];
+}
+
+/** Giorni di calendario dalla data del documento, senza conversioni UTC. */
+export function dataScadenzaDaGiorni(dataFattura: string, giorni: number): string | null {
+  if (!isMatch(dataFattura, "yyyy-MM-dd") || !Number.isInteger(giorni) || giorni < 0 || giorni > 3650) return null;
+  return format(addDays(parseISO(dataFattura), giorni), "yyyy-MM-dd");
+}
+
+/**
+ * Riallinea gli importi delle scadenze quando cambia il totale da pagare (si aggiunge o
+ * tocca un articolo DOPO aver scelto le scadenze), mantenendo le proporzioni fra le rate.
+ *
+ * Prima il piano restava fermo al totale di quando era stato creato: con gli articoli
+ * inseriti dopo (o il totale ancora a zero) le scadenze mostravano importo 0 e la somma
+ * non tornava mai, finché qualcuno non notava l'avviso e premeva "Correggi" a mano.
+ *
+ * Se le rate non erano più in pari col totale precedente, vuol dire che l'utente le ha già
+ * scostate apposta (importi scritti a mano): qui non si tocca, resta il solito avviso.
+ */
+export function riallineaScadenzeAlTotale(
+  scadenze: ScadenzaPagamento[],
+  totalePrecedente: number,
+  nuovoTotale: number,
+): ScadenzaPagamento[] {
+  if (scadenze.length === 0) return scadenze;
+  const vecchio = Number.isFinite(totalePrecedente) ? totalePrecedente : 0;
+  const nuovo = Number.isFinite(nuovoTotale) ? nuovoTotale : 0;
+  if (Math.abs(nuovo - vecchio) < 0.005) return scadenze;
+
+  const sommaAttuale = scadenze.reduce((s, r) => s + (r.importo ?? 0), 0);
+  if (Math.abs(sommaAttuale - vecchio) > 0.01) return scadenze;
+
+  const centesimiTotale = Math.round(nuovo * 100);
+  // Senza un totale precedente da cui proporzionare (importi tutti a 0), si riparte
+  // in parti uguali, come il primo preset.
+  const centesimiVecchio = Math.round(vecchio * 100);
+  let assegnato = 0;
+  return scadenze.map((r, i) => {
+    if (i === scadenze.length - 1) {
+      return { ...r, importo: (centesimiTotale - assegnato) / 100 };
+    }
+    const quotaCentesimi = centesimiVecchio > 0
+      ? Math.round((Math.round((r.importo ?? 0) * 100) / centesimiVecchio) * centesimiTotale)
+      : Math.round(centesimiTotale / scadenze.length);
+    assegnato += quotaCentesimi;
+    return { ...r, importo: quotaCentesimi / 100 };
+  });
+}
 
 /** Ripartisce il totale ai centesimi facendo coincidere la somma con il documento. */
 export function scadenze30_30_40(

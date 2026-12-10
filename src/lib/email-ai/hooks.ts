@@ -10,6 +10,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { toast } from "sonner";
+import { messaggioErrore, testoGrezzoErrore } from "@/lib/messaggioErrore";
 import { segnalaBloccoDaRisposta } from "@/lib/creditoEsaurito";
 import type { EmailCategoria, EntitaTipo } from "./types";
 import { LIMITE_ELENCO, TIPO_ALTRO } from "./documentiDaConfermare";
@@ -70,7 +71,7 @@ export function useGenerateAiDraft() {
     },
     onError: (e) => {
       toast.error("Errore generazione bozza", {
-        description: e instanceof Error ? e.message : String(e),
+        description: messaggioErrore(e),
       });
     },
   });
@@ -107,7 +108,7 @@ export function useReclassifyEmail() {
     },
     onError: (e) => {
       toast.error("Errore riclassificazione", {
-        description: e instanceof Error ? e.message : String(e),
+        description: messaggioErrore(e),
       });
     },
   });
@@ -158,7 +159,7 @@ export function useRegistraCorrezione() {
       toast.success(msg[vars.evento] ?? "Correzione registrata.");
     },
     onError: (e) => {
-      toast.error("Errore correzione", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Errore correzione", { description: messaggioErrore(e) });
     },
   });
 }
@@ -292,7 +293,7 @@ export function useSaveEmailRegola() {
       qc.invalidateQueries({ queryKey: ["email-regole"] });
       toast.success("Regola salvata.");
     },
-    onError: (e) => toast.error("Errore salvataggio regola", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore salvataggio regola", { description: messaggioErrore(e) }),
   });
 }
 
@@ -361,7 +362,7 @@ export function useSilvioEmailQuery() {
       if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
       return json as SilvioQueryResult;
     },
-    onError: (e) => toast.error("Errore ricerca Silvio", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore ricerca Silvio", { description: messaggioErrore(e) }),
   });
 }
 
@@ -468,7 +469,7 @@ export function useEstraiAllegato() {
         void qc.invalidateQueries({ queryKey: ["email-documenti-da-confermare"] });
       }
     },
-    onError: (e) => toast.error("Errore estrazione", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore estrazione", { description: messaggioErrore(e) }),
   });
 }
 
@@ -512,7 +513,7 @@ export function useAggiornaStatoDocumentoEstratto() {
       // L'elenco unico «Documenti da confermare» e il numero in home.
       void qc.invalidateQueries({ queryKey: ["email-documenti-da-confermare"] });
     },
-    onError: (e) => toast.error("Errore", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
 }
 
@@ -590,7 +591,7 @@ export function useScartaDocumentiEstratti() {
       void qc.invalidateQueries({ queryKey: ["email-documenti-da-confermare"] });
       void qc.invalidateQueries({ queryKey: ["email-documenti-estratti"] });
     },
-    onError: (e) => toast.error("Errore", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
 }
 
@@ -620,6 +621,8 @@ export interface DdtCarico {
   scostamenti_totali: number;
   stato: "bozza" | "confermato" | "scartato";
   created_at: string;
+  /** L6: la bolla nata dalla conferma. La merce entra confermando la bolla. */
+  ddt_ricezione_id?: string | null;
 }
 
 export function useCreaCaricoDdt() {
@@ -646,7 +649,7 @@ export function useCreaCaricoDdt() {
         void qc.invalidateQueries({ queryKey: ["email-ddt-carichi", "documento"] });
       }
     },
-    onError: (e) => toast.error("Errore carico", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore carico", { description: messaggioErrore(e) }),
   });
 }
 
@@ -688,11 +691,15 @@ export function useAggiornaStatoCaricoDdt() {
   return useMutation({
     mutationFn: async (input: { id: string; stato: "confermato" | "scartato"; email_id?: string; documento_estratto_id?: string | null }) => {
       if (input.stato === "confermato") {
-        // Conferma = carico vero (27/09/2026): ricezione sull'ordine, movimenti
-        // e giacenza per gli articoli riconosciuti. Prima cambiava solo lo stato.
+        // L6, 07/12/2026: confermare la bozza crea la bolla con le sue righe, NON la giacenza.
+        // La merce entra quando si conferma la consegna dalla bolla, come per ogni altra bolla:
+        // una strada sola, così la stessa merce non entra due volte.
         const { data, error } = await sbAny.rpc("conferma_carico_ddt", { p_carico_id: input.id });
         if (error) throw new Error(error.message);
-        const esito = data as { ok: boolean; errore?: string; caricati?: unknown[]; da_abbinare?: unknown[] };
+        const esito = data as {
+          ok: boolean; errore?: string; caricati?: unknown[]; da_abbinare?: unknown[];
+          ricezione_id?: string | null; numero_ddt?: string | null; righe_create?: number; gia_arrivata?: boolean;
+        };
         if (!esito?.ok) throw new Error(esito?.errore ?? "Conferma non riuscita");
         // Il carico è fatto: la bozza del DDT da cui nasce ha esaurito il suo scopo e esce
         // dall'elenco «Documenti da confermare» (altrimenti il numero non scenderebbe mai
@@ -706,19 +713,31 @@ export function useAggiornaStatoCaricoDdt() {
             .eq("stato", "da_confermare");
           if (errBozza) console.warn("[email-ai] bozza del DDT non segnata come confermata:", errBozza.message);
         }
-        return { ...input, caricati: esito.caricati?.length ?? 0, daAbbinare: esito.da_abbinare?.length ?? 0 };
+        return {
+          ...input, caricati: esito.caricati?.length ?? 0, daAbbinare: esito.da_abbinare?.length ?? 0,
+          ricezioneId: esito.ricezione_id ?? null, numeroDdt: esito.numero_ddt ?? null,
+          righeCreate: esito.righe_create ?? 0, giaArrivata: !!esito.gia_arrivata,
+        };
       }
       const patch: Record<string, unknown> = { stato: input.stato };
       const { error } = await sbAny.from("email_ddt_carico").update(patch).eq("id", input.id);
       if (error) throw error;
-      return { ...input, caricati: 0, daAbbinare: 0 };
+      return { ...input, caricati: 0, daAbbinare: 0, ricezioneId: null, numeroDdt: null, righeCreate: 0, giaArrivata: false };
     },
     onSuccess: (input) => {
       if (input.stato === "confermato") {
-        toast.success("Carico confermato", {
-          description: input.daAbbinare > 0
-            ? `${input.caricati} articoli caricati in magazzino, ${input.daAbbinare} righe da sistemare: le trovi in Magazzino, «Righe di bolla da sistemare».`
-            : `${input.caricati} articoli caricati in magazzino.`,
+        const bolla = input.numeroDdt ? `Bolla ${input.numeroDdt}` : "Bolla";
+        const apri = input.ricezioneId
+          ? { label: "Apri la bolla", onClick: () => window.location.assign(`/azienda/ddt/${input.ricezioneId}`) }
+          : undefined;
+        toast.success(`${bolla} registrata`, {
+          description: input.giaArrivata
+            ? "La sua merce era già stata registrata: niente da caricare di nuovo."
+            : input.righeCreate > 0
+              ? `${input.righeCreate === 1 ? "1 riga" : `${input.righeCreate} righe`} da confermare: la merce entra in magazzino quando confermi la consegna dalla bolla.`
+              : "La merce entra in magazzino quando confermi la consegna dalla bolla.",
+          action: apri,
+          duration: 10_000,
         });
       } else {
         toast.success("Carico scartato");
@@ -732,8 +751,9 @@ export function useAggiornaStatoCaricoDdt() {
       void qc.invalidateQueries({ queryKey: ["email-ddt-carichi-da-registrare"] });
       void qc.invalidateQueries({ queryKey: ["warehouse"] });
       void qc.invalidateQueries({ queryKey: ["magazzino-righe-da-abbinare"] });
+      void qc.invalidateQueries({ queryKey: ["ddt-ricezione"] });
     },
-    onError: (e) => toast.error("Errore", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
 }
 
@@ -818,7 +838,7 @@ export function useApriOpportunita() {
       toast.success("Opportunità preparata", { description: data.cliente_trovato ? "Cliente collegato dal CRM." : "Cliente nuovo: proposta dai dati firma." });
       void qc.invalidateQueries({ queryKey: ["email-opportunita-bozze", vars.email_id] });
     },
-    onError: (e) => toast.error("Errore opportunità", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore opportunità", { description: messaggioErrore(e) }),
   });
 }
 
@@ -856,7 +876,7 @@ export function useAggiornaStatoOpportunita() {
       toast.success(input.stato === "aperta" ? "Opportunità segnata come aperta" : "Bozza scartata");
       void qc.invalidateQueries({ queryKey: ["email-opportunita-bozze", input.email_id] });
     },
-    onError: (e) => toast.error("Errore", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
 }
 
@@ -896,7 +916,7 @@ export function useRilevaScadenza() {
       if (data.skipped) toast.info("Nessuna scadenza", { description: data.reason || data.skipped });
       else { toast.success("Scadenza rilevata", { description: "Controlla e aggiungila allo scadenzario." }); void qc.invalidateQueries({ queryKey: ["email-scadenze-bozze", vars.email_id] }); void qc.invalidateQueries({ queryKey: ["email-scadenze-bozze", "documento"] }); }
     },
-    onError: (e) => toast.error("Errore scadenza", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore scadenza", { description: messaggioErrore(e) }),
   });
 }
 
@@ -959,7 +979,7 @@ export function useConfermaScadenza() {
       void qc.invalidateQueries({ queryKey: ["scadenze-bozze-da-registrare"] });
       void qc.invalidateQueries({ queryKey: ["scadenzario"] });
     },
-    onError: (e) => toast.error("Errore conferma", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore conferma", { description: messaggioErrore(e) }),
   });
 }
 
@@ -972,7 +992,7 @@ export function useScartaScadenza() {
       return input;
     },
     onSuccess: (input) => { toast.success("Scadenza scartata"); void qc.invalidateQueries({ queryKey: ["email-scadenze-bozze", input.email_id] }); void qc.invalidateQueries({ queryKey: ["email-scadenze-bozze", "documento"] }); void qc.invalidateQueries({ queryKey: ["scadenze-bozze-da-registrare"] }); },
-    onError: (e) => toast.error("Errore", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1050,7 +1070,7 @@ export function useCollegaEmail() {
     },
     onSuccess: (input) => { toast.success("Email collegata"); void qc.invalidateQueries({ queryKey: ["email-collegamenti", input.email_id] }); },
     onError: (e) => {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = testoGrezzoErrore(e);
       toast.error(/duplicate|unique/i.test(msg) ? "Già collegata a questo elemento" : "Errore collegamento", { description: msg.slice(0, 120) });
     },
   });
@@ -1065,7 +1085,7 @@ export function useScollegaEmail() {
       return input;
     },
     onSuccess: (input) => { toast.success("Collegamento rimosso"); void qc.invalidateQueries({ queryKey: ["email-collegamenti", input.email_id] }); },
-    onError: (e) => toast.error("Errore", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1104,7 +1124,7 @@ export function useRilevaEvento() {
       if (data.skipped) toast.info("Nessun appuntamento", { description: data.reason || data.skipped });
       else { toast.success("Appuntamento rilevato", { description: "Controlla la data e aggiungilo in agenda." }); void qc.invalidateQueries({ queryKey: ["email-eventi-bozze", vars.email_id] }); }
     },
-    onError: (e) => toast.error("Errore rilevazione", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore rilevazione", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1136,7 +1156,7 @@ export function useAggiornaStatoEvento() {
       return input;
     },
     onSuccess: (input) => { toast.success(input.stato === "aggiunto" ? "Aggiunto in agenda" : "Scartato"); void qc.invalidateQueries({ queryKey: ["email-eventi-bozze", input.email_id] }); },
-    onError: (e) => toast.error("Errore", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1169,7 +1189,7 @@ export function useBonificaArchivia() {
       void qc.invalidateQueries({ queryKey: ["email-bonifica-overview"] });
       void qc.invalidateQueries({ queryKey: ["email-threads"] });
     },
-    onError: (e) => toast.error("Errore bonifica", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore bonifica", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1186,7 +1206,7 @@ export function useBonificaAnnulla() {
       void qc.invalidateQueries({ queryKey: ["email-bonifica-overview"] });
       void qc.invalidateQueries({ queryKey: ["email-threads"] });
     },
-    onError: (e) => toast.error("Errore annulla", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore annulla", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1265,7 +1285,7 @@ export function useVerificaDeliverability() {
       if (!res.ok) throw new Error(out.error || out.reason || `HTTP ${res.status}`);
       return out as DeliverabilityStato;
     },
-    onError: (e) => toast.error("Errore verifica DNS", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore verifica DNS", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1369,7 +1389,7 @@ export function useSalvaSequenza() {
       toast.success("Sequenza salvata", { description: "Va approvata prima di attivarla." });
       void qc.invalidateQueries({ queryKey: ["email-sequenze"] });
     },
-    onError: (e) => toast.error("Errore salvataggio", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Errore salvataggio", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1386,7 +1406,7 @@ export function useApprovaAttivaSequenza() {
       toast.success(input.attiva ? "Sequenza attivata" : "Sequenza disattivata");
       void qc.invalidateQueries({ queryKey: ["email-sequenze"] });
     },
-    onError: (e) => toast.error("Operazione non riuscita", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1416,7 +1436,7 @@ export function useEnrollSequenza() {
       toast.success("Follow-up attivato", { description: "Si fermerà da solo appena il destinatario risponde." });
       void qc.invalidateQueries({ queryKey: ["email-sequenze-esecuzioni"] });
     },
-    onError: (e) => toast.error("Impossibile attivare", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Impossibile attivare", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1497,7 +1517,7 @@ export function useGestisciInvioSequenza() {
       void qc.invalidateQueries({ queryKey: ["email-sequenze-invii-attesa"] });
       void qc.invalidateQueries({ queryKey: ["email-sequenze-esecuzioni"] });
     },
-    onError: (e) => toast.error("Operazione non riuscita", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 }
 
@@ -1511,6 +1531,6 @@ export function useStatoEsecuzioneSequenza() {
       return input;
     },
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["email-sequenze-esecuzioni"] }); },
-    onError: (e) => toast.error("Operazione non riuscita", { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 }

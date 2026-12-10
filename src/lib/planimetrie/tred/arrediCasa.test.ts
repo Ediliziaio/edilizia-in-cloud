@@ -4,6 +4,7 @@ import { chiaveModelloElemento, costruisciElemento, modelloElemento } from "./el
 import { ingombriArrediSovrapposti, ingombroDentroLocale } from "./ingombroArredo";
 import { arrediInquadrati, descrizioneArrediInquadrati, posizioniArrediInquadrati, vistaInternaArredata } from "./inquadraturaArredi";
 import { costruisciScena } from "./scena";
+import { formeSimbolo } from "../esporta/simboli";
 import { scenaEdificio } from "./edificio";
 import { scenaConVarianti } from "./variantiRender";
 import { puntoNelPoligono } from "./geometria2d";
@@ -282,4 +283,67 @@ it("il piano in marmo si applica soltanto alla cucina scelta e conserva il vano 
   expect(piano.indici).toEqual(originale.indici);
   expect(variante.materiali[piano.materiale].tessitura?.trama).toBe("marmo_marquinia");
   expect(variante.mesh.find(m => m.id === "elemento:c1:quarzo")?.materiale).toBe("quarzo");
+});
+
+it.each([["letto_singolo", 90, 180], ["letto_matrimoniale", 160, 90]] as const)(
+  "%s importato senza variante mantiene testiera e biancheria nel verso del simbolo",
+  (tipo, larghezza, rotazione) => {
+    const centro = { x: 231, y: 382 }, profondita = 200;
+    const { mesh } = costruisciScena({ locali: [], muri: [], aperture: [],
+      elementi: [{ id: "letto", tipo, centro, rotazione, larghezza, profondita }] });
+    const r = rotazione * Math.PI / 180;
+    const verticiLocali = (mat: string) => {
+      const p = mesh.find(m => m.riferimento === "letto" && m.materiale === mat)!.posizioni;
+      return Array.from({ length: p.length / 3 }, (_, i) => {
+        const x = p[i * 3] - centro.x / 100, z = p[i * 3 + 2] - centro.y / 100;
+        return { x: x * Math.cos(r) + z * Math.sin(r), z: z * Math.cos(r) - x * Math.sin(r), y: p[i * 3 + 1] };
+      });
+    };
+    expect(Math.max(...verticiLocali("tessuto").map(v => v.z))).toBeLessThan(-.9);
+    const coperta = verticiLocali("copriletto");
+    expect(coperta.every(v => Math.abs(v.x) <= larghezza / 200 + 1e-6 && Math.abs(v.z) <= profondita / 200 + 1e-6)).toBe(true);
+    const risvolto = verticiLocali("lino_avorio");
+    expect(risvolto.every(v => v.z < 0 && Math.abs(v.x) <= larghezza / 200 + 1e-6)).toBe(true);
+    expect(Math.max(...risvolto.map(v => v.y))).toBeGreaterThan(.535);
+    const orlo = coperta.filter(v => Math.abs(v.x) > larghezza / 200 - 1e-6);
+    expect(orlo.length).toBeGreaterThan(0);
+    expect(coperta.filter(v => Math.abs(v.x) < larghezza * .478 / 100 && v.z < profondita * .49 / 100).every(v => v.y > .5)).toBe(true);
+    expect(Math.max(...orlo.map(v => v.y))).toBeLessThan(.44);
+    expect(Math.max(...coperta.map(v => v.y))).toBeGreaterThan(.5);
+  });
+
+
+it.each([undefined, "sospeso", "a_terra", "boiserie", "boiserie_led", "oled_55"])(
+  "il pannello del mobile TV %s coincide con la posizione e il fronte del simbolo",
+  modello => {
+    const l = 2.08, p = .46, r = Math.PI / 2;
+    const schermo = new CostruttoreMesh(), altri = new CostruttoreMesh();
+    costruisciElemento("mobile_tv", { x: 0, z: 0 }, r, { l, p, h: 1, modello }, m => m === "schermo" ? schermo : altri);
+    // Il lato frontale è +z nel riferimento locale. Ruotando di 90° punta a sinistra.
+    const profondita = schermo.posizioni.filter((_, i) => i % 3 === 0).map(x => -x * 100);
+    const larghezza = schermo.posizioni.filter((_, i) => i % 3 === 2).map(z => z * 100);
+    const simbolo = formeSimbolo("mobile_tv", l * 100, p * 100, undefined, modello).at(-1)!;
+    const fronte = Math.max(...simbolo.punti.map(q => q.y)), bordo = Math.max(...simbolo.punti.map(q => q.x));
+    // La cornice circonda il vetro OLED con un margine di alcuni millimetri.
+    expect(Math.abs(fronte - Math.max(...profondita))).toBeLessThan(.15);
+    expect(Math.abs(bordo - Math.max(...larghezza))).toBeLessThan(.65);
+  },
+);
+
+it.each([
+  ["sedia", undefined], ["sedia", "guscio_curvo"], ["divano", undefined], ["divano", "modulare"],
+  ["divano", "lino_base_rovere"], ["divano", "teak_esterno"],
+] as const)("lo schienale di %s %s si trova dalla stessa parte in pianta e nello spaccato", (seduta, modello) => {
+  const { l, p, h } = modelloElemento(seduta).misure;
+  const simbolo = formeSimbolo(seduta, l * 100, p * 100, undefined, modello);
+  expect(simbolo.at(-1)!.punti.every(q => q.y < 0)).toBe(true);
+  const mesh = new CostruttoreMesh();
+  costruisciElemento(seduta, { x: 0, z: 0 }, Math.PI / 2, { l, p, h, modello }, () => mesh);
+  const schienale = [];
+  for (let i = 0; i < mesh.posizioni.length; i += 3) {
+    const [x, y, z] = mesh.posizioni.slice(i, i + 3);
+    if (y >= h * .85 && Math.abs(z) <= l * .49) schienale.push(x);
+  }
+  expect(schienale.length).toBeGreaterThan(0);
+  expect(schienale.every(x => x > 0)).toBe(true);
 });

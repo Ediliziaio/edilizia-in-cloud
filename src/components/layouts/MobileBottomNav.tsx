@@ -71,7 +71,8 @@ const GESTIONE_ITEMS: BottomNavItem[] = [
   { label: "Finanza", icon: Euro, href: "/azienda/documenti", permissionKey: "canViewBilling" },
   // Niente doppione "Cantieri": puntava allo STESSO url di "Commesse" e la
   // stessa pagina appariva con due nomi diversi. La commessa E' il cantiere.
-  { label: "Giornale", icon: NotebookPen, href: "/azienda/giornale-lavori", permissionKey: "canViewGiornaleLavori" },
+  // Dal 30/11/2026 niente nemmeno "Giornale": è una pillola dentro Commesse → Rapportini,
+  // e una scorciatoia a parte riportava alla pagina doppia.
   { label: "Clienti", icon: Users, href: "/azienda/clienti", permissionKey: "canViewCustomers" },
 ];
 
@@ -90,7 +91,7 @@ const CRUSCOTTO_OPERATIONS: BottomNavItem[] = [
   // Stesso nome ovunque: chiamarla "Cantieri" qui e "Commesse" altrove faceva
   // sembrare che fossero due sezioni diverse.
   { label: "Commesse", icon: ClipboardList, href: "/azienda/ordini", permissionKey: "canViewOrders" },
-  { label: "Giornale", icon: NotebookPen, href: "/azienda/giornale-lavori", permissionKey: "canViewGiornaleLavori" },
+  { label: "Clienti", icon: Users, href: "/azienda/clienti", permissionKey: "canViewCustomers" },
 ];
 
 const CRUSCOTTO_GENERIC: BottomNavItem[] = [

@@ -43,6 +43,9 @@ const CONTROLLI: Record<string, RegExp> = {
     /\b(requireAuth|requireRole|requireCompanyAccess|requireInternalSecret|isInternalRequest|cronSecretValido|chiamataInternaValida|verifyServiceRoleOrSuperAdmin|verificaFirmaElevenLabs|chiaveUrlValida|inboundWebhookHandler)\s*\(/,
   // Authenticated handler factories; their denial paths are executed in fishCentralino.test.ts.
   factoryFish: /\b(createFishEventHandler|createFishToolHandler)\s*\(/,
+  // HMAC denial paths are executed in companyOpenWa.integration.node.ts.
+  // The endpoint delegates to this shared factory rather than repeating auth.
+  factoryCompanyWebhook: /\bcreateCompanyOpenWaWebhook\s*\(/,
   utente: /\bauth\s*\.\s*(getClaims|getUser)\s*\(/,
   autorizzazioneInArrivo: /headers\s*\.\s*get\(\s*["'`]authorization["'`]\s*\)/i,
   intestazioneSegreta:
@@ -140,6 +143,13 @@ describe("verify_jwt = false: il controllo su chi chiama sta nel codice", () => 
       expect(aperte, funzione).toContain(funzione);
       expect(motivo.length, funzione).toBeGreaterThan(30);
     }
+  });
+
+  it("riconosce il webhook aziendale delegato soltanto come factory protetta da firma",()=>{
+    expect(controlliRiconosciuti(sorgente("company-openwa-webhook"))).toContain("factoryCompanyWebhook");
+    const shared=readFileSync(join(FUNZIONI,"_shared/companyOpenWaWebhook.ts"),"utf8");
+    expect(controlliRiconosciuti(shared)).toContain("firma");
+    expect(PUBBLICHE_DI_PROPOSITO).not.toHaveProperty("company-openwa-webhook");
   });
 
   it("le parole non bastano: chiave di servizio e Authorization in uscita non sono un controllo", () => {

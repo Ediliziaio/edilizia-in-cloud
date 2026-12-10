@@ -1,12 +1,14 @@
 /**
- * Quale fattura storna una nota di credito ricevuta (04/11/2026, caso F di docs/flussi-acquisti-pagamenti.md).
+ * Nota di credito ricevuta → fattura da stornare (04/11/2026, caso F di docs/flussi-acquisti-pagamenti.md):
+ * qui ci sono i conti della scelta a mano (capienza, quote, controlli prima di salvare).
  *
- * Qui si PROPONE soltanto: il collegamento lo conferma sempre una persona (nota_credito_collega). Una fattura si
- * propone solo se il riferimento dell'XML ne indica una e una sola dello stesso fornitore; negli altri casi resta
- * da scegliere a mano, e si dice perché. Mai una fattura incerta già selezionata.
+ * CHI PROPONE la fattura è il database, non questo file: `nota_credito_proposta` legge il riferimento
+ * dell'XML (`DatiFattureCollegate`) e la frase del documento («STORNO TOTALE FATT. NR. 822»), e dice con
+ * quale percorso. Prima quella lettura stava anche qui, in TypeScript, sul solo XML: due letture della
+ * stessa cosa, e una sola delle due leggeva il testo (30/11/2026). Ne resta una.
+ *
+ * Il collegamento lo conferma sempre una persona (`nota_credito_collega`): niente si collega da solo.
  */
-import { leggiFatturaRicevuta, type RiferimentoFattura } from "../../../supabase/functions/_shared/fatturaRicevutaXml";
-import type { LettoreXml } from "../../../supabase/functions/_shared/fatturapaReader";
 
 export interface FatturaCandidata {
   id: string;
@@ -22,25 +24,7 @@ export interface FatturaCandidata {
   stornato?: number | string | null;
 }
 
-export interface Proposta {
-  fatturaId: string;
-  importo: number;
-}
-
-export interface RiferimentoIrrisolto {
-  riferimento: RiferimentoFattura;
-  motivo: "non_trovata" | "piu_fatture" | "data_diversa";
-  /** Con «piu_fatture» e «data_diversa»: tra quali scegliere. */
-  candidati: string[];
-}
-
 const cent = (v: number | string | null | undefined) => Math.round(Math.abs(Number(v) || 0) * 100);
-
-/** I riferimenti scritti nell'XML della nota, oppure nessuno se il file manca o non si legge. */
-export function riferimentiDaXml(xml: string | null | undefined, parser: LettoreXml, indiceCorpo = 0): RiferimentoFattura[] {
-  if (!xml) return [];
-  return leggiFatturaRicevuta(xml, parser, indiceCorpo)?.fatture_collegate ?? [];
-}
 
 /**
  * Il numero com'è, senza quello che cambia solo la grafia: spazi e maiuscole, e le parole davanti che alcuni
@@ -56,51 +40,6 @@ export function numeroNormalizzato(numero: string | null | undefined): string {
 /** Quanto si può ancora stornare su questa fattura. */
 export function capienza(f: FatturaCandidata): number {
   return Math.max(0, cent(f.totale_documento) - cent(f.stornato)) / 100;
-}
-
-/**
- * Da riferimenti e candidate alle proposte. Stesso numero e date che non si contraddicono: una nota non storna ciò che
- * non esiste ancora, e la numerazione riparte ogni anno, quindi la «12» di un altro anno è un'altra fattura anche se è
- * l'unica con quel numero. Una data mancante non contraddice nulla. Gli importi coprono la nota nell'ordine dei
- * riferimenti, fino a quanto ogni fattura può ricevere.
- */
-export function proponiStorno(
-  riferimenti: RiferimentoFattura[],
-  candidate: FatturaCandidata[],
-  nota: { importo: number; data?: string | null },
-): { proposte: Proposta[]; irrisolti: RiferimentoIrrisolto[] } {
-  const proposte: Proposta[] = [];
-  const irrisolti: RiferimentoIrrisolto[] = [];
-  let resto = Math.round(Math.abs(nota.importo) * 100);
-  const prese = new Set<string>();
-  for (const riferimento of riferimenti) {
-    const chiave = numeroNormalizzato(riferimento.numero);
-    const conNumero = candidate.filter((c) => chiave !== "" && numeroNormalizzato(c.numero_fattura) === chiave && !prese.has(c.id));
-    if (conNumero.length === 0) {
-      irrisolti.push({ riferimento, motivo: "non_trovata", candidati: [] });
-      continue;
-    }
-    let trovate = conNumero.filter((c) => !nota.data || !c.data_fattura || c.data_fattura <= nota.data);
-    if (riferimento.data) {
-      const stessaData = trovate.filter((c) => c.data_fattura === riferimento.data);
-      trovate = stessaData.length > 0 ? stessaData : trovate.filter((c) => !c.data_fattura);
-    }
-    if (trovate.length === 0) {
-      irrisolti.push({ riferimento, motivo: "data_diversa", candidati: conNumero.map((c) => c.id) });
-      continue;
-    }
-    if (trovate.length > 1) {
-      irrisolti.push({ riferimento, motivo: "piu_fatture", candidati: trovate.map((c) => c.id) });
-      continue;
-    }
-    const f = trovate[0];
-    prese.add(f.id);
-    const quota = Math.min(resto, Math.round(capienza(f) * 100));
-    if (quota <= 0) continue;
-    proposte.push({ fatturaId: f.id, importo: quota / 100 });
-    resto -= quota;
-  }
-  return { proposte, irrisolti };
 }
 
 /** Il primo importo quando si sceglie a mano: quanto manca a coprire la nota, fino a quanto la fattura può ricevere. */

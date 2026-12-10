@@ -2,16 +2,22 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+vi.mock("@/contexts/AuthContext", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/contexts/AuthContext")>(),
+  useAuth: () => ({ user: { id: "utente-prova" }, effectiveCompany: { id: "co" } }),
+}));
 
 // 30/10/2026 — Il riepilogo della fattura ricevuta funziona senza XML (righe e totali
 // dal database), dice a cosa è collegata e collega fornitore e commessa da lì.
 
-const finto = vi.hoisted(() => ({ dati: {} as Record<string, unknown>, rpc: vi.fn() }));
+const finto = vi.hoisted(() => ({ dati: {} as Record<string, unknown>, rpc: vi.fn(), contesto: [] as unknown[], canViewCosts:true }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): any => {
     const c: any = {};
-    for (const m of ["select", "eq", "is", "order", "in", "or", "limit"]) c[m] = () => c;
-    c.maybeSingle = async () => ({ data: finto.dati[tabella] ?? null, error: null as null });
+    for (const m of ["select", "eq", "is", "order", "in", "or", "limit", "not", "neq", "gte", "lte", "lt", "gt"]) c[m] = () => c;
+    let selezionato = "";
+    c.eq = (campo: string, valore: string) => { if (campo === "id") selezionato = valore; return c; };
+    c.maybeSingle = async () => ({ data: finto.dati[`${tabella}:${selezionato}`] ?? finto.dati[tabella] ?? null, error: null as null });
     if (tabella === "rate_fornitori") {
       let id: string;
       let versione: string;
@@ -32,11 +38,17 @@ vi.mock("@/integrations/supabase/client", () => {
     c.then = (ok: (v: unknown) => unknown) => ok({ data: finto.dati[`${tabella}[]`] ?? [], error: null as null });
     return c;
   };
-  return { supabase: { from: catena, rpc: (...a: unknown[]) => finto.rpc(...a) } };
+  return { supabase: { from: catena, rpc: (...a: unknown[]) => a[0] === "fattura_conto_generale_leggi" ? Promise.resolve({ data: { version: "2026-12-05T00:00:00Z", contabilita_attiva: false, conto_generale_id: null, conto_effettivo: null, categoria_storica: null, conti: [], modificabile: true }, error: null }) : finto.rpc(...a) } };
 });
+vi.mock("@/contexts/AuthContext",async importOriginal=>({...await importOriginal<typeof import("@/contexts/AuthContext")>(),useAuth:()=>({user:{id:"u"},effectiveCompany:{id:"co"}})}));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true, solaLettura: false }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: finto.canViewCosts, solaLettura: false }) }));
+vi.mock("@/hooks/useFattureFornitoreContestuali", () => ({
+  filtriFornitore: () => ["fornitore_id.eq.test"],
+  useFattureFornitoreContestuali: () => ({ data: finto.contesto, isLoading: false, isError: false, refetch: vi.fn() }),
+}));
+vi.mock("@/hooks/useSaldiRicevute", () => ({ useSaldiRicevute: () => ({ data: new Map(finto.dati.saldoFattura ? [['f1', finto.dati.saldoFattura]] : []), isError:false,refetch:vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 import { RiepilogoFatturaRicevuta } from "@/components/fatturazione/RiepilogoFatturaRicevuta";
 
 const FIC: Record<string, unknown> = {
@@ -65,7 +77,9 @@ const XML_DETTAGLI = '<FatturaElettronica versione="FPR12"><FatturaElettronicaHe
 const conXml = () => ({...FIC,xml_raw:XML_DETTAGLI,indice_corpo:0,righe:(FIC.righe as object[]).map((r,i)=>({...r,numero_linea:i===0?10:2}))});
 
 beforeEach(() => {
+  finto.canViewCosts=true;
   finto.rpc.mockReset().mockResolvedValue({ data: { esito: "collegata" }, error: null as null });
+  finto.contesto = [];
   finto.dati = {
     fatture_ricevute: FIC,
     "fatture_ricevute[]": [{ id: "f1" }, { id: "f2" }],
@@ -75,6 +89,44 @@ beforeEach(() => {
 });
 
 describe("riepilogo della fattura ricevuta", () => {
+  it("mantiene due colonne e conserva la ricerca passando dal fornitore alla fattura", async () => {
+    finto.contesto = [{ ...FIC, scadenze: [], residuoFattura: 434.32, pagatoFattura: 0 }];
+    apri();
+    const collegamenti = (await screen.findByText("A cosa è collegata")).closest("section");
+    const pagamenti = screen.getByLabelText("Pagamenti della fattura");
+    expect(collegamenti?.parentElement).toBe(pagamenti.parentElement);
+    expect(pagamenti.parentElement?.children).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Totale fornitore" }));
+    const ricerca = screen.getByLabelText("Cerca una fattura del fornitore");
+    fireEvent.change(ricerca, { target: { value: "1288" } });
+    fireEvent.click(screen.getByRole("button", { name: "Questa fattura" }));
+    expect(ricerca).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Totale fornitore" }));
+    expect(screen.getByLabelText("Cerca una fattura del fornitore")).toHaveValue("1288");
+    expect(pagamenti.parentElement?.children).toHaveLength(2);
+  });
+  it("apre le altre fatture dello stesso fornitore senza riusare azioni riferite al documento iniziale", async () => {
+    const seconda: Record<string, unknown> = { ...FIC, id: "f2", numero_fattura: "1290", data_fattura: "2026-11-15", order_id_suggerito: null };
+    finto.dati["fatture_ricevute:f2"] = seconda;
+    finto.contesto = [
+      { ...FIC, scadenze: [] },
+      { ...seconda, scadenze: [{ id: "r2", numero: 1, scadenza: "2026-12-31", importo: 100, residuo: 100, metodo: "riba", stato: "da pagare", prevista: false }] },
+    ];
+    const collega = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><MemoryRouter>
+      <RiepilogoFatturaRicevuta fatturaId="f1" companyId="co" onClose={() => {}} azioni={{ onCollegaOrdine: collega }} />
+    </MemoryRouter></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Totale fornitore" }));
+    expect(screen.getByLabelText("Fatture e scadenze del fornitore")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Totale fornitore" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Apri fattura 1290" }));
+    expect(await screen.findByText(/n\. 1290/)).toBeVisible();
+    expect(screen.queryByLabelText("Fatture e scadenze del fornitore")).toBeNull();
+    expect(screen.getByRole("button", { name: "Questa fattura" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Collega" })).toBeNull();
+    expect(collega).not.toHaveBeenCalled();
+  });
   it("mostra il riferimento del cliente che giustifica la proposta della commessa",async()=>{
     finto.dati.fatture_ricevute={...FIC,order_id_suggerito:'o9',order_suggerito_motivo:'Da confermare: cliente Biemme citato nella causale'};
     apri();
@@ -139,7 +191,7 @@ describe("riepilogo della fattura ricevuta", () => {
   it("«Pagamenti e residuo» apre i pagamenti dentro il riepilogo, che resta aperto",async()=>{
     finto.dati.fatture_ricevute={...FIC,company_cost_id:'c1'};
     finto.dati.company_costs={id:'c1',amount:356};
-    finto.rpc.mockImplementation(async(name:string)=>({data:name==='dettaglio_pagamento_costo'?{id:'c1',company_id:'co',nome:'Costo c1',totale:434.32,pagato:0,residuo:434.32,da_verificare:false,movimenti:[]}:null,error:null}));
+    finto.rpc.mockImplementation(async(name:string)=>({data:name==='dettaglio_pagamento_costo'?{id:'c1',company_id:'co',nome:'Costo c1',totale:434.32,pagato:0,residuo:434.32,da_verificare:false,puo_registrare_pagamento:true,puo_togliere_pagamento:true,movimenti:[]}:null,error:null}));
     apri();
     fireEvent.click(await screen.findByRole('button',{name:'Pagamenti e residuo'}));
     // Il pannello è dentro la sezione dei pagamenti del riepilogo: un dialogo solo, la fattura resta lì.
@@ -153,13 +205,35 @@ describe("riepilogo della fattura ricevuta", () => {
     await waitFor(()=>expect(screen.getByRole('button',{name:'Vedi movimenti e registra pagamento'})).toBeVisible());
     expect(screen.getByRole('button',{name:'Chiudi riepilogo'})).toBeVisible();
   });
+  it("mantiene la quota in compilazione passando al fornitore e impedisce di aprire un'altra fattura", async () => {
+    finto.dati.fatture_ricevute = { ...FIC, company_cost_id: "c1" };
+    finto.dati.company_costs = { id: "c1", amount: 356 };
+    finto.contesto = [
+      { ...FIC, scadenze: [], residuoFattura: 434.32, pagatoFattura: 0 },
+      { ...FIC, id: "f2", numero_fattura: "1290", scadenze: [], residuoFattura: 434.32, pagatoFattura: 0 },
+    ];
+    finto.rpc.mockImplementation(async (name: string) => ({ data: name === "dettaglio_pagamento_costo"
+      ? { id: "c1", company_id: "co", nome: "Costo c1", totale: 434.32, pagato: 0, residuo: 434.32, da_verificare: false, puo_registrare_pagamento: true, movimenti: [] }
+      : null, error: null }));
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Pagamenti e residuo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Registra pagamento" }));
+    fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "123.45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Totale fornitore" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apri fattura 1290" }));
+    expect(screen.getByText(/n\. 1288/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Questa fattura" }));
+    expect(screen.getByLabelText("Importo")).toHaveValue("123.45");
+    expect(screen.getByRole("button", { name: "Conferma pagamento" })).toBeVisible();
+  });
   it("il residuo deriva dai movimenti effettivi anche quando le rate risultano ancora aperte",async()=>{
     finto.dati.fatture_ricevute={...FIC,company_cost_id:'c1'};
     finto.dati.company_costs={id:'c1',amount:356};
     finto.dati['rate_fornitori[]']=[{id:'r1',numero:1,stato:'da_pagare',importo:434.32,scadenza:'2026-11-30'}];
     finto.rpc.mockImplementation(async(name:string)=>({data:name==='dettaglio_pagamento_costo'?{id:'c1',company_id:'co',totale:434.32,pagato:100,residuo:334.32,da_verificare:false,movimenti:[]}:null,error:null}));
+    finto.dati.saldoFattura={id:'f1',dovuto:434.32,pagato:100,residuo:334.32};
     apri();
-    expect(await screen.findByText('Pagamento parziale')).toBeVisible();
+    expect(await screen.findByText('Parziale')).toBeVisible();
     const stato=within(screen.getByLabelText('Situazione dei pagamenti'));
     expect(stato.getByText('100,00 €')).toBeVisible();
     expect(stato.getByText('334,32 €')).toBeVisible();
@@ -198,7 +272,7 @@ describe("riepilogo della fattura ricevuta", () => {
     finto.dati["orders[]"] = [{ id: "g", order_code: "G-1", workflow_kind: "generale" }, { id: "o", order_code: "C-1" }];
     apri();
     const box = within(await screen.findByRole("table", { name: "Quote per destinazione" }));
-    expect(screen.getByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("trasporti");
+    expect(await screen.findByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("trasporti");
     for (const nome of [/Macrocommessa · G-1.*50%.*50,00/, /Commessa · C-1.*25%.*25,00/, /Magazzino.*15%.*15,00/, /Costo generale.*10%.*10,00/]) {
       expect(box.getByRole("row", { name: nome })).toBeVisible();
     }
@@ -237,7 +311,7 @@ describe("riepilogo della fattura ricevuta", () => {
         finto.dati.company_costs = { id: "c1", amount: 356 };
         return { data: { esito: "creato", company_cost_id: "c1" }, error: null };
       }
-      if (name === "dettaglio_pagamento_costo") return { data: { id: "c1", company_id: "co", nome: "Costo c1", totale: 434.32, pagato: 0, residuo: 434.32, da_verificare: false, movimenti: [] }, error: null };
+      if (name === "dettaglio_pagamento_costo") return { data: { id: "c1", company_id: "co", nome: "Costo c1", totale: 434.32, pagato: 0, residuo: 434.32, da_verificare: false, puo_registrare_pagamento: true, puo_togliere_pagamento: true, movimenti: [] }, error: null };
       return { data: null, error: null };
     });
     apri();
@@ -310,10 +384,33 @@ describe("stato di lettura all’apertura", () => {
       return {data:{id:"f1",stato:unread?"non_letta":"letta",da_leggere:unread},error:null};
     });
     const view=apri();
+    await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith("fattura_ricevuta_lettura",{p_company:"co",p_fattura:"f1",p_da_leggere:false}));
     fireEvent.click(await screen.findByRole("button",{name:"Segna come non letta"}));
     await screen.findByRole("button",{name:"Segna come letta"});
     expect(finto.rpc.mock.calls.filter(c=>c[0]==="fattura_ricevuta_lettura").map(c=>c[1].p_da_leggere)).toEqual([false,true]);
     view.unmount();apri();await screen.findByRole("button",{name:"Segna come non letta"});
     expect(finto.rpc.mock.calls.filter(c=>c[0]==="fattura_ricevuta_lettura").map(c=>c[1].p_da_leggere)).toEqual([false,true,false]);
   });
+});
+
+it('senza accesso ai costi mostra il medesimo saldo corretto della lista e non conferma le spunte',async()=>{
+ finto.canViewCosts=false;finto.dati.fatture_ricevute={...FIC,pagata_il:'2026-11-30'};
+ finto.dati.saldoFattura={id:'f1',dovuto:434.32,pagato:0,residuo:434.32,segnata_non_registrata:434.32};
+ apri();expect(await screen.findByText('Segnata, non registrata')).toBeVisible();
+ expect(within(screen.getByLabelText('Situazione dei pagamenti')).getAllByText('434,32 €')).toHaveLength(2);
+ expect(finto.rpc.mock.calls.some(c=>c[0]==='dettaglio_pagamento_costo')).toBe(false);
+ expect(screen.queryByText('Pagata il 30/11/2026')).toBeNull();
+});
+it('senza saldo autorizzato non inventa un pagamento dal flag della fattura',async()=>{
+ finto.canViewCosts=false;finto.dati.fatture_ricevute={...FIC,pagata_il:'2026-11-30'};
+ apri();expect((await screen.findAllByText('Da verificare')).length).toBeGreaterThan(0);expect(screen.queryByText('Pagata il 30/11/2026')).toBeNull();
+});
+it.each([0,1])('rimozione della spunta richiede fonte canonica e nessun movimento: %s movimenti',async(n)=>{
+ finto.dati.fatture_ricevute={...FIC,pagata_il:'2026-11-30',company_cost_id:'cost1'};
+ finto.dati.company_costs={id:'cost1',name:'Costo sintetico',amount:434.32};
+ finto.dati.saldoFattura={id:'f1',dovuto:434.32,pagato:0,residuo:434.32,segnata_non_registrata:434.32};
+ finto.rpc.mockImplementation(async(name:string)=>({data:name==='dettaglio_pagamento_costo'?{id:'cost1',company_id:'co',totale:434.32,pagato:0,residuo:434.32,da_verificare:true,movimenti:Array.from({length:n},()=>({id:'pn',importo:10,fonte:'prima_nota'})),scadenze:[]}:null,error:null as null}));
+ apri();await screen.findByText('Segnata, non registrata');
+ await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith('dettaglio_pagamento_costo',{p_costo:'cost1'}));
+ if(n===0)await screen.findByRole('button',{name:/Togli il pagamento/});else expect(screen.queryByRole('button',{name:/Togli il pagamento/})).not.toBeInTheDocument();
 });

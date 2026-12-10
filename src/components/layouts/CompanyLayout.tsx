@@ -1,7 +1,9 @@
+import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { CompanyPageOutlet } from "./CompanyPageOutlet";
+import { RichiestaPushNativa } from "@/components/notifications/RichiestaPushNativa";
 import { DelegatedCompanyContent } from "@/components/accountant/DelegatedCompanyContent";
 import { SoftphoneProvider } from "@/components/telephony/SoftphoneProvider";
 import { navigateToSubdomain } from "@/utils/subdomainNav";
@@ -42,7 +44,6 @@ import {
   Shield,
   FileStack,
   Search,
-  ClipboardList,
   PanelLeft,
   PanelLeftClose,
 } from "lucide-react";
@@ -95,6 +96,7 @@ import { cn } from "@/lib/utils";
 import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
 import { currentGareSection, sectionHref } from "@/modules/gare-appalti/navigation";
 import { macroAreas, type NavItem, type MacroArea } from "@/lib/sidebarConfig";
+import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
 import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useBillingMode } from "@/contexts/BillingModeContext";
@@ -156,7 +158,9 @@ function AssistenteAzienda({ mostraPulsante }: { mostraPulsante: boolean }) {
   const [pulsanteCaricato, setPulsanteCaricato] = useState(false);
   const [richiestaChat, setRichiestaChat] = useState<{ draft?: string } | null>(null);
   useEffect(() => {
-    if (mostraPulsante) setPulsanteCaricato(true);
+    if (!mostraPulsante) return;
+    const timer=window.setTimeout(()=>setPulsanteCaricato(true),0);
+    return ()=>window.clearTimeout(timer);
   }, [mostraPulsante]);
   useEffect(() => {
     const apri = (evento: Event) => {
@@ -390,16 +394,11 @@ const COMMERCIALISTA_ALLOWED_URLS = new Set([
   // ora canManagePortal (il commercialista esterno non deve gestirla).
 ]);
 
-const COMMERCIALISTA_EXTRA_CANTIERI_ITEMS: NavItem[] = [
-  {
-    title: "Giornale Lavori",
-    url: "/azienda/giornale-lavori",
-    icon: ClipboardList,
-    permissionKey: "canViewGiornaleLavori",
-    featureKey: "cantieri_avanzati",
-    groupLabel: "Controllo",
-  },
-];
+/* Dal 30/11/2026 il giornale dei lavori non ha più una voce sua: sta dentro
+   Commesse → Rapportini, terza pillola accanto a Rendiconti. Anche il commercialista ci
+   arriva da lì (`/azienda/ordini` è fra i suoi percorsi). L'indirizzo
+   `/azienda/giornale-lavori` resta valido per i collegamenti a una singola giornata. */
+const COMMERCIALISTA_EXTRA_CANTIERI_ITEMS: NavItem[] = [];
 
 function appendSearchToAziendaUrl(url: string, search: string) {
   if (!search || !url.startsWith("/azienda")) return url;
@@ -454,36 +453,11 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   const { state, isMobile: sidebarAPannello } = useSidebar();
   // Nel pannello a scomparsa (tablet) le voci sono sempre per esteso.
   const collapsed = state === "collapsed" && !sidebarAPannello;
+  const searchCorrente = useLocation().search;
 
   const isActive = (url: string) => {
     if ((pathname === "/azienda/gare" || pathname.startsWith("/azienda/gare/")) && (url === "/azienda/gare" || url.startsWith("/azienda/gare/"))) return url === sectionHref(currentGareSection(pathname));
-    if (url === "/azienda") return pathname === "/azienda";
-    if (url === "/azienda/marketing") return pathname === "/azienda/marketing";
-    // "Fatture" è l'hub unico della fatturazione nativa: documenti, rubrica,
-    // incassi, SDI e fiscalità vivono come tab interne.
-    // Ma se la rotta ha una voce propria (es. /azienda/documenti/fatture-ricevute),
-    // la voce propria è l'unica accesa.
-    if (url === "/azienda/documenti") {
-      if (pathname === url) return true;
-      if (!pathname.startsWith(url + "/")) return false;
-      return !ALL_NAV_URLS.some(
-        otherUrl => otherUrl !== url && otherUrl.startsWith(url + "/") &&
-          (pathname === otherUrl || pathname.startsWith(otherUrl + "/"))
-      );
-    }
-    if (pathname === url) return true;
-    if (pathname.startsWith(url + "/")) {
-      // Cerca una voce più specifica in TUTTA la nav (cross-area), non solo in
-      // questa area: altrimenti un URL-genitore in un'area (es. Personale & HR
-      // /azienda/personale) si accende su una route figlia che appartiene a una
-      // voce di un'altra area (es. Portale /azienda/personale/portale).
-      const hasMoreSpecific = ALL_NAV_URLS.some(
-        otherUrl => otherUrl !== url && otherUrl.startsWith(url + "/") &&
-          (pathname === otherUrl || pathname.startsWith(otherUrl + "/"))
-      );
-      return !hasMoreSpecific;
-    }
-    return false;
+    return voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
   };
 
   const hasActiveChild = visibleItems.some(item => isActive(item.url));
@@ -623,6 +597,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                       <div key={group.label ?? `g${gi}`}>
                         {group.label ? (
                           <SidebarSubcategory
+                            compatto
                             label={group.label}
                             badge={group.items.length}
                             isOpen={isGroupOpen(group.label)}
@@ -717,6 +692,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                   <div key={group.label ?? `g${gi}`}>
                     {group.label ? (
                       <SidebarSubcategory
+                        compatto
                         label={group.label}
                         isOpen={isGroupOpen(group.label)}
                         onToggle={() => toggleGroup(group.label!)}
@@ -1299,7 +1275,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                 .filter(a => !isCommercialistaMode || COMMERCIALISTA_ALLOWED_AREA_IDS.has(a.id))
                 .map(area => {
                   const sourceItems =
-                    isCommercialistaMode && area.id === "area_cantieri"
+                    isCommercialistaMode && area.id === "area_cantieri" && COMMERCIALISTA_EXTRA_CANTIERI_ITEMS.length
                       ? [...area.items, ...COMMERCIALISTA_EXTRA_CANTIERI_ITEMS]
                       : area.items;
                   const visibleItems = filterNavItems(sourceItems);
@@ -1474,34 +1450,10 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   );
 });
 
-export function CompanyLayout() {
-  const {
-    user,
-    effectiveCompany,
-    isImpersonating,
-    multiCompanyAccesses,
-    selectedMultiCompanyId,
-    switchMultiCompany,
-    role,
-    userRoles,
-  } = useAuth();
-  const permissions = usePermissions();
-  const t = useT();
-  const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
-  const isMobile = useIsMobile();
-  const showSupport = permissions.canViewTickets && isModuleEnabled("tickets");
-  useCustomCSS();
-  const navigate = useNavigate();
-  // null indica che l'utente non ha ancora aperto il pannello. Dopo il primo
-  // utilizzo restano montati per conservare i dati locali e il focus dei dialog.
-  const [supportOpen, setSupportOpen] = useState<boolean | null>(null);
-  const [channelDialogOpen, setChannelDialogOpen] = useState<boolean | null>(null);
-  const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
-  const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
-  const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
-  const { unreadCount, markAsRead } = useUnreadSupportCount({ enabled: deferredRealtimeReady && !isMobile && showSupport });
-  const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
-  const location = useLocation();
+/** Tenant resolution must run before the protected frame mounts. */
+function useCompanyLayoutTenantSetup(){
+  const {effectiveCompany,isImpersonating,multiCompanyAccesses,selectedMultiCompanyId,switchMultiCompany,role,userRoles}=useAuth();
+  const location=useLocation();const navigate=useNavigate();
   const commercialistaParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   // Modalità commercialista FORZATA se role='accountant', anche se l'utente
   // è entrato dal company switcher senza i query param. Garantisce sidebar
@@ -1624,6 +1576,58 @@ export function CompanyLayout() {
     }
   }, [isCommercialistaMode, location.pathname, location.search, navigate]);
 
+  // Preventivatore Verticalizzato — FASE 1.4
+  // Gate onboarding vertical: se l'azienda corrente non ha ancora completato la
+  // scelta del settore (onboarding_vertical_completed=false) forziamo il redirect
+  // a /azienda/onboarding/vertical. Escludiamo:
+  // - impersonation super_admin: il super_admin non deve subire onboarding del tenant;
+  // - chi non è amministratore: il settore lo sceglie il titolare. Il 14/09 una
+  //   call center di BeMade è stata mandata qui al primo accesso e l'ha scelto;
+  // - la pagina di onboarding stessa (evita loop).
+  const onboardingVerticalDone =
+    (effectiveCompany as unknown as { onboarding_vertical_completed?: boolean } | null)
+      ?.onboarding_vertical_completed;
+  useEffect(() => {
+    if (isImpersonating) return;
+    if (!effectiveCompany) return;
+    if (!puoScegliereSettore(role, userRoles)) return;
+    if (onboardingVerticalDone !== false) return;
+    if (location.pathname === "/azienda/onboarding/vertical") return;
+    navigate("/azienda/onboarding/vertical", { replace: true });
+  }, [isImpersonating, effectiveCompany, role, userRoles, onboardingVerticalDone, location.pathname, navigate]);
+
+  return {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega};
+}
+
+export function CompanyLayout(){
+  const tenant=useCompanyLayoutTenantSetup();
+  return <CommercialAccessBoundary><CompanyLayoutFrame tenant={tenant}/></CommercialAccessBoundary>;
+}
+
+function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutTenantSetup>}) {
+  const {
+    user,
+    effectiveCompany,
+  } = useAuth();
+  const permissions = usePermissions();
+  const t = useT();
+  const { isModuleEnabled } = useSubscriptionLimits({ includeUsageCounts: false });
+  const isMobile = useIsMobile();
+  const showSupport = permissions.canViewTickets && isModuleEnabled("tickets");
+  useCustomCSS();
+  const navigate = useNavigate();
+  // null indica che l'utente non ha ancora aperto il pannello. Dopo il primo
+  // utilizzo restano montati per conservare i dati locali e il focus dei dialog.
+  const [supportOpen, setSupportOpen] = useState<boolean | null>(null);
+  const [channelDialogOpen, setChannelDialogOpen] = useState<boolean | null>(null);
+  const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
+  const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
+  const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
+  const { unreadCount, markAsRead } = useUnreadSupportCount({ enabled: deferredRealtimeReady && !isMobile && showSupport });
+  const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
+  const location = useLocation();
+  const {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega}=tenant;
+
   // True only when the current path goes deeper than the matched nav item (sub-page)
   const isSubPage = !!pageUrl && location.pathname !== pageUrl;
 
@@ -1652,26 +1656,6 @@ export function CompanyLayout() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
-
-  // Preventivatore Verticalizzato — FASE 1.4
-  // Gate onboarding vertical: se l'azienda corrente non ha ancora completato la
-  // scelta del settore (onboarding_vertical_completed=false) forziamo il redirect
-  // a /azienda/onboarding/vertical. Escludiamo:
-  // - impersonation super_admin: il super_admin non deve subire onboarding del tenant;
-  // - chi non è amministratore: il settore lo sceglie il titolare. Il 14/09 una
-  //   call center di BeMade è stata mandata qui al primo accesso e l'ha scelto;
-  // - la pagina di onboarding stessa (evita loop).
-  const onboardingVerticalDone =
-    (effectiveCompany as unknown as { onboarding_vertical_completed?: boolean } | null)
-      ?.onboarding_vertical_completed;
-  useEffect(() => {
-    if (isImpersonating) return;
-    if (!effectiveCompany) return;
-    if (!puoScegliereSettore(role, userRoles)) return;
-    if (onboardingVerticalDone !== false) return;
-    if (location.pathname === "/azienda/onboarding/vertical") return;
-    navigate("/azienda/onboarding/vertical", { replace: true });
-  }, [isImpersonating, effectiveCompany, role, userRoles, onboardingVerticalDone, location.pathname, navigate]);
 
   const [npsOpen, setNpsOpen] = useState(false);
 
@@ -1867,6 +1851,7 @@ export function CompanyLayout() {
           {/* pb mobile ≈ altezza pillola flottante + safe-area: l'ultimo
               elemento resta raggiungibile sopra il vetro della bottom-nav. */}
           <main className={`flex-1 ${altezzaBloccata ? "min-h-0" : ""} overflow-y-auto overflow-x-hidden ${altezzaBloccata ? "" : "md:overflow-x-clip md:overflow-y-visible"} ${paddingMain} bg-muted/30`} id="main-content" aria-label={t("Contenuto principale")}>
+            <RichiestaPushNativa />
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
               {/* Skeleton (non spinner) al cambio pagina: percezione di velocità sul primo paint mobile */}
               <Suspense fallback={

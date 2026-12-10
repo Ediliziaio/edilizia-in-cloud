@@ -165,6 +165,12 @@ export interface RigaDocumento {
   quantita: number;
   unita_misura: string;
   prezzo_unitario: number;
+  /** Un prezzo assente è diverso da uno zero confermato. */
+  prezzo_da_definire?: boolean;
+  origine_ddt_id?: string;
+  origine_ddt_riga?: number;
+  origine_ddt_quantita?: number;
+  origine_ordine_id?: string;
   sconto_percentuale?: number;
   sconto_valore?: number;
   imponibile: number;
@@ -200,8 +206,15 @@ export interface ScadenzaPagamento {
   pagato_importo?: number;
 }
 
+export interface CoordinateAddebitoCliente {
+  iban?: string;
+  bic?: string;
+}
+
 export interface ClienteSnapshot {
   ragione_sociale: string;
+  /** Coordinate del debitore, distinte dal conto del beneficiario del pagamento. */
+  coordinate_addebito?: CoordinateAddebitoCliente;
   /** Per persone fisiche B2C: Nome separato (usato in XML al posto di Denominazione) */
   nome?: string;
   /** Per persone fisiche B2C: Cognome separato (usato in XML al posto di Denominazione) */
@@ -258,11 +271,15 @@ export type TipoDocumento =
 
 export interface DocumentoFiscale {
   id: string;
+  /** Versione letta dal database, da restituire nei salvataggi concorrenti. */
+  version?: number;
   company_id: string;
   /** Nell'hub di chi fattura con un gestionale esterno: «importata» = riga di `invoices`. */
   origine?: "nativa" | "importata";
   /** Il gestionale da cui arriva una fattura importata (fattureincloud, xml_import…). */
   external_provider?: string;
+  /** Incassi locali superiori alla fonte esterna: richiede verifica, non un nuovo invio automatico. */
+  incasso_esterno_da_verificare?: boolean;
   /** Metadati aggregati dell'elenco; non si salvano nel documento fiscale. */
   commesse?: { id: string; codice: string | null; descrizione: string | null }[];
   elenco_allegati?: number;
@@ -358,6 +375,9 @@ export interface DocumentoFiscale {
   riferimenti_ordine?: unknown[];
   riferimenti_ddt?: unknown[];
   documento_correlato_id?: string;
+  fattura_riferimento?: { fonte: "native" | "importate" | "manuale"; id?: string; numero: string; data: string } | null;
+  /** Nota di credito emessa su una fattura importata (invoices.id): collegamento esterno, non FK a documenti_fiscali. */
+  fattura_esterna_origine_id?: string;
   ordine_id?: string;
 
   // PA

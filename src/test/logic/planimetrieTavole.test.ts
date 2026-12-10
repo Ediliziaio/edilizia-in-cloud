@@ -69,7 +69,13 @@ describe("prospetti e sezioni con il tetto", () => {
     }
     // almeno due prospetti mostrano il colmo sopra la gronda
     expect(con.slice(0, 4).filter((d) => d.maxZ > h + 80).length).toBeGreaterThanOrEqual(2);
-    expect(con[4].primitive.some((p) => p.tipo === "poligono" && p.stile === "taglio_tetto")).toBe(true);
+    // Il modello definisce le falde, non lo spessore del pacchetto: il taglio è una linea reale.
+    const tagliTetto = con[4].primitive.filter(p => p.tipo === "linea" && p.stile === "taglio_tetto");
+    expect(tagliTetto.length).toBeGreaterThan(0);
+    for (const p of tagliTetto) if (p.tipo === "linea") {
+      expect(Math.hypot(p.b.u-p.a.u,p.b.z-p.a.z)).toBeGreaterThan(1);
+      expect(Math.min(p.a.z,p.b.z)).toBeGreaterThanOrEqual(h);
+    }
     expect(senza.every((d) => d.primitive.every((p) => p.tipo !== "poligono"))).toBe(true);
     const base = await PDFDocument.create();
     base.addPage();

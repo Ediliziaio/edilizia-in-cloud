@@ -55,7 +55,11 @@ const CON_REGOLE_CONDIVISE = [
   "campo-scontrino-leggi", // 24/11/2026: la foto dello scontrino dell'operaio
   "ai-tabella-finanziamento-extract",
   "ddt-ai-extract",
+  "distinta-leggi-documento", // 01/12/2026: la distinta Ri.Ba. e la contabile che la banca manda all'azienda
   "document-ai-router",
+  "fv-leggi-bolletta", // 26/11/2026: la bolletta elettrica che il cliente carica per il preventivo fotovoltaico
+  "genera-pos", // 26/11/2026: la trascrizione delle pagine del PSC del committente
+  "generale-documenti-leggi", // 26/11/2026: PSC, contratti e documenti generici letti per la commessa
   "generic-doc-ai-extract",
   "oda-leggi-documento",
   "parse-matrix-image",
@@ -190,7 +194,7 @@ describe("i controlli sui dati letti", () => {
 
   it("la fattura già registrata non si registra due volte con la registrazione automatica", () => {
     const src = sorgente("ai-fattura-ricevuta-ocr");
-    expect(src).toMatch(/if \(autoCreate && !giaRegistrata\)/);
+    expect(src).toMatch(/if \(autoCreate && !giaRegistrata && !autoCreateSospeso\)/);
     expect(src).toContain("fattura_gia_registrata");
   });
 });
@@ -199,7 +203,10 @@ describe("la risposta del modello si legge in un punto solo", () => {
   it("le funzioni che aspettano un oggetto JSON usano leggiJsonDalModello, non un JSON.parse sul contenuto", () => {
     for (const nome of ["ai-importa-condizioni", "document-ai-router", "generic-doc-ai-extract", "ai-fattura-ricevuta-ocr", "ddt-ai-extract"]) {
       const src = sorgente(nome);
-      expect(src, nome).toContain("leggiJsonDalModello(");
+      if (["ai-fattura-ricevuta-ocr", "ddt-ai-extract"].includes(nome)) {
+        expect(src, nome).toMatch(/leggiDocumentoVerificato(?:<[^;]+?>)?\(/);
+        expect(readFileSync(resolve(process.cwd(), "supabase/functions/_shared/letturaDocumentoVerificata.ts"), "utf8")).toContain("leggiJsonDalModello(");
+      } else expect(src, nome).toContain("leggiJsonDalModello(");
       expect(src, nome).not.toMatch(/JSON\.parse\(\s*aiResult\.content/);
     }
   });

@@ -13,8 +13,11 @@ const COLORE: Record<string, string> = { porta: "#1d4ed8", varco: "#1d4ed8", fin
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** Tracciato della tavola tecnica in centimetri del modello, con Y verso l'alto. */
+export interface TrattoPiantaStanza { punti: Punto[]; chiuso: boolean; pieno: boolean }
+
 /** SVG quadrato `lato` × `lato` pixel; `lingua` sceglie i nomi italiani (anteprima) o inglesi (modello). */
-export function svgPiantaStanza(v: VincoliStanza, opz: { lato?: number; lingua?: "it" | "en" } = {}): string {
+export function svgPiantaStanza(v: VincoliStanza, opz: { lato?: number; lingua?: "it" | "en"; arredi?: TrattoPiantaStanza[] } = {}): string {
   const lato = opz.lato ?? 1024;
   const it = (opz.lingua ?? "it") === "it";
   const xs = v.contorno.map((p) => p.x);
@@ -36,6 +39,16 @@ export function svgPiantaStanza(v: VincoliStanza, opz: { lato?: number; lingua?:
   const contorno = v.contorno.map((p) => `${sx(p).toFixed(1)},${sy(p).toFixed(1)}`).join(" ");
   pezzi.push(`<rect width="${lato}" height="${lato}" fill="#ffffff"/>`);
   pezzi.push(`<polygon points="${contorno}" fill="#f3f4f6" stroke="#111827" stroke-width="${muro}" stroke-linejoin="miter"/>`);
+
+  if (opz.arredi?.length) {
+    pezzi.push(`<defs><clipPath id="interno-locale"><polygon points="${contorno}"/></clipPath></defs>`);
+    pezzi.push(`<g clip-path="url(#interno-locale)" stroke="#374151" stroke-width="${Math.max(1, lato * .0018)}" stroke-linecap="round" stroke-linejoin="round">`);
+    for (const forma of opz.arredi) {
+      const punti = forma.punti.map(p => `${sx(p).toFixed(1)},${sy(p).toFixed(1)}`).join(" ");
+      pezzi.push(`<${forma.chiuso ? "polygon" : "polyline"} points="${punti}" fill="${forma.chiuso ? forma.pieno ? "#374151" : "#ffffff" : "none"}"/>`);
+    }
+    pezzi.push("</g>");
+  }
 
   for (const pr of v.pareti) {
     // Numero della parete appena fuori dal muro, al centro del lato.
@@ -65,9 +78,12 @@ export function svgPiantaStanza(v: VincoliStanza, opz: { lato?: number; lingua?:
     const m = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
     const verso = { x: centro.x - m.x, y: centro.y - m.y };
     const lv = Math.hypot(verso.x, verso.y) || 1;
-    const d = (testo * 1.8) / scala;
+    const nome = it ? a.etichetta : a.label;
+    // Sposta anche l'ultima lettera oltre la fascia colorata del vano.
+    const metaTesto = testo * (.31 * nome.length * Math.abs(verso.x / lv) + .6 * Math.abs(verso.y / lv));
+    const d = (metaTesto + muro * 1.1 + testo * .28) / scala;
     const q = { x: m.x + (verso.x / lv) * d, y: m.y + (verso.y / lv) * d };
-    pezzi.push(`<text x="${sx(q).toFixed(1)}" y="${sy(q).toFixed(1)}" fill="${colore}" font-size="${testo}" font-family="Arial, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central">${esc(it ? a.etichetta : a.label)}</text>`);
+    pezzi.push(`<text x="${sx(q).toFixed(1)}" y="${sy(q).toFixed(1)}" fill="${colore}" stroke="white" stroke-width="${testo * .14}" paint-order="stroke" font-size="${testo}" font-family="Arial, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central">${esc(nome)}</text>`);
   }
 
   const titolo = it

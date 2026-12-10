@@ -5,16 +5,10 @@ import { ambitoGeometriaDelPiano, materialiDelProgetto, statoConMateriali } from
 import type { RigaPlanimetria } from "./archivio";
 import { vistaDaPlanimetria } from "./esporta/adattatore";
 import { esportaSvg } from "./esporta/svg";
-import { archivioRicalco } from "./ricalco";
+import { archivioRicalco, tavolaAziendale } from "./ricalco";
 
 export const PIANTE_PER_PAGINA = 12;
 export interface AnteprimaPianta { src: string; piano: string; stanze: number; superficie: number; piani: number; tavola?: boolean }
-
-function tavolaAziendale(companyId: string | undefined, percorso: string | undefined) {
-  if (!companyId || !percorso) return undefined;
-  const cartella = `${companyId}/ricalco/`;
-  return percorso.startsWith(cartella) && /^[\w.-]+\.(png|jpe?g|webp)$/i.test(percorso.slice(cartella.length)) ? percorso : undefined;
-}
 
 export function percorsoTavolaDaRicalcare(companyId: string | undefined, livello: Livello | undefined, ancheConDisegno = false) {
   if (!livello || (!ancheConDisegno && [livello.fatto, ...livello.proposte].some((stato) => stato.muri.length || stato.locali.length))) return undefined;

@@ -1,3 +1,6 @@
+import { useDettaglioProgressivo } from '@/hooks/useCompletamentoProgressivo';
+import { ProgressioneVoceEditor } from "@/components/preventivi/ProgressioneVoceEditor";
+import { progressioneIniziale, identitaVoceProgressiva, voceProgressivaInclusa } from "@/lib/preventivi/progressioneVoce";
 /**
  * «Dettagli» di una voce del computo, uguale negli otto preventivatori edili: ambiente, misure (come si ricava la
  * quantità), ore previste, marca e modello, nota interna. Voce opzionale: proposta al cliente ma fuori dal totale.
@@ -6,7 +9,7 @@
  * è dichiarata «solo per te»: non esce mai nel PDF del cliente. Le misure non cambiano la quantità da sole: si
  * applicano con un pulsante, e se la quantità della voce è diversa lo dicono.
  */
-import { useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { ChevronDown, Plus, Ruler, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,13 +21,17 @@ import {
 } from "@/lib/computo/vociDettagli";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export const AMBIENTI_COMUNI = ["Bagno", "Cucina", "Soggiorno", "Camera", "Corridoio", "Ingresso", "Studio", "Lavanderia", "Terrazzo", "Esterno", "Tutta la casa"];
+const AMBIENTI_COMUNI = ["Bagno", "Cucina", "Soggiorno", "Camera", "Corridoio", "Ingresso", "Studio", "Lavanderia", "Terrazzo", "Esterno", "Tutta la casa"];
 
 interface Props {
-  voce: DettagliVoce & { quantita: number; unita_misura: string };
-  onChange: (patch: Partial<DettagliVoce> & { quantita?: number }) => void;
+  voce: DettagliVoce & { id?:string; quantita: number | null; unita_misura: string; prezzo_unitario?:number|null; costo_materiali?:number|null; costo_manodopera?:number|null };
+  onChange: (patch: Partial<DettagliVoce> & { quantita?: number; costo_materiali?:number|null; costo_manodopera?:number|null }) => void;
   /** Un id unico per i campi (più voci nella stessa pagina). */
   idBase: string;
+  /** Chi lo richiama già mostra/nasconde questo blocco da fuori (es. una riga di tabella con un proprio chevron): niente doppio clic. Di base chiuso (sintesi), come sempre. */
+  defaultOpen?: boolean;
+  /** Chi lo richiama ha già il proprio interruttore "Dettagli" (es. l'icona della riga): niente intestazione doppia, si mostra solo il contenuto. */
+  embedded?: boolean;
 }
 
 const num = (raw: string): number | null => {
@@ -37,9 +44,26 @@ const it = (v: number) => v.toLocaleString(intlCampo(), { maximumFractionDigits:
 const DIMENSIONI = [["parti", "Parti uguali"], ["lunghezza", "Lunghezza"], ["larghezza", "Larghezza"], ["altezza", "Altezza"]] as const;
 const GRIGLIA_MISURA = "md:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4.5rem_4.5rem_4.5rem_1.75rem]";
 
-export function VoceDettagli({ voce, onChange, idBase }: Props) {
+/**
+ * Input numerico con virgola decimale italiana. Un campo controllato che tenesse solo il
+ * valore numerico perderebbe la virgola appena digitata ("12," diventa 12, il campo si
+ * rimette a mostrare "12" e il tasto dopo si attacca diventando "125" invece di "12,5").
+ * Qui il testo digitato resta quello dell'utente finché il valore esterno non cambia per un
+ * motivo diverso dalla digitazione (annulla, «Usa come quantità», ecc.).
+ */
+function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
+  const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
+  useEffect(() => {
+    if (num(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- risincronizza solo quando il valore arriva da fuori
+  }, [valore]);
+  return <Input {...props} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(num(e.target.value)); }} />;
+}
+
+export function VoceDettagli({ voce, onChange, idBase, defaultOpen = false, embedded = false }: Props) {
   const tr = useT();
-  const [aperto, setAperto] = useState(false);
+  const [aperto, setAperto] = useState(embedded || defaultOpen);
+  const dettaglioRef = useDettaglioProgressivo(identitaVoceProgressiva(voce), setAperto);
   const misure = voce.misure ?? [];
   const daMisure = quantitaDaMisure(misure);
   const diversa = daMisure !== null && Math.abs(daMisure - (Number(voce.quantita) || 0)) > 0.0001;
@@ -57,18 +81,9 @@ export function VoceDettagli({ voce, onChange, idBase }: Props) {
   const aggiungiMisura = () =>
     misure.length < MAX_MISURE_PER_VOCE && onChange({ misure: [...misure, { descrizione: "", parti: 1, lunghezza: null, larghezza: null, altezza: null }] });
 
-  return (
-    <Collapsible open={aperto} onOpenChange={setAperto} className="w-full">
-      <CollapsibleTrigger asChild>
-        <button type="button" className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-9 max-sm:text-xs">
-          <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", aperto && "rotate-180")} aria-hidden />
-          <span className="font-medium">{tr("Dettagli")}</span>
-          {voce.opzionale === true && <span className="rounded bg-amber-100 px-1.5 py-px text-[10px] font-medium text-amber-900">{tr("Opzionale · non nel totale")}</span>}
-          {!aperto && sintesi && <span className="truncate">· {sintesi}</span>}
-        </button>
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="mt-2 space-y-3 rounded-md border bg-muted/20 p-3">
+  const contenuto = (
+        <div className={cn("space-y-3 rounded-md border bg-muted/20 p-3", !embedded && "mt-2")}>
+          <ProgressioneVoceEditor voceId={identitaVoceProgressiva(voce)} onMisura={()=>{setAperto(true);aggiungiMisura();}} unita={voce.unita_misura} onCostoDaOfferta={(costo,stato)=>onChange({costo_materiali:costo,progressione_dati:{...(voce.progressione_dati??progressioneIniziale({quantita:voce.quantita,vendita:voce.prezzo_unitario})),costo:stato}})} value={voce.progressione_dati} quantita={voce.quantita} vendita={voce.prezzo_unitario} costo={voce.costo_materiali==null||voce.costo_manodopera==null?null:voce.costo_materiali+voce.costo_manodopera} onChange={progressione_dati=>onChange({progressione_dati,opzionale:!voceProgressivaInclusa(progressione_dati)})}/>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-3">
             <div className="space-y-1">
               <Label htmlFor={`${idBase}-amb`} className="text-xs">{tr("Ambiente")}</Label>
@@ -78,8 +93,8 @@ export function VoceDettagli({ voce, onChange, idBase }: Props) {
             </div>
             <div className="space-y-1">
               <Label htmlFor={`${idBase}-ore`} className="text-xs">{tr("Ore previste (ore-persona)")}</Label>
-              <Input id={`${idBase}-ore`} inputMode="decimal" value={voce.ore_previste ?? ""} placeholder={tr("stima dal costo")} className="h-8"
-                onChange={(e) => onChange({ ore_previste: num(e.target.value) })} />
+              <CampoDecimale id={`${idBase}-ore`} valore={voce.ore_previste ?? null} placeholder={tr("stima dal costo")} className="h-8"
+                onValore={(v) => onChange({ ore_previste: v })} />
             </div>
             <div className="space-y-1">
               <Label htmlFor={`${idBase}-marca`} className="text-xs">{tr("Marca")}</Label>
@@ -115,9 +130,9 @@ export function VoceDettagli({ voce, onChange, idBase }: Props) {
                         {DIMENSIONI.map(([campo, label]) => (
                           <label key={campo} className="min-w-0">
                             <span className="mb-1 block text-xs font-medium md:hidden">{tr(label)}</span>
-                            <Input aria-label={tr("{label}, misura {i}", { label: tr(label), i: i + 1 })} inputMode="decimal" value={m[campo] ?? ""}
+                            <CampoDecimale aria-label={tr("{label}, misura {i}", { label: tr(label), i: i + 1 })} valore={m[campo] ?? null}
                               className="h-10 text-base tabular-nums md:h-8 md:text-xs"
-                              onChange={e => setMisura(i, { [campo]: num(e.target.value) ?? (campo === "parti" ? 0 : null) })} />
+                              onValore={(v) => setMisura(i, { [campo]: v ?? (campo === "parti" ? 0 : null) })} />
                           </label>
                         ))}
                         <span className="text-xs tabular-nums md:text-right"><span className="mr-1 text-muted-foreground md:hidden">{tr("Totale")}</span><strong>{it(quantitaRigaMisura(m))}</strong></span>
@@ -148,12 +163,33 @@ export function VoceDettagli({ voce, onChange, idBase }: Props) {
               onChange={(e) => onChange({ note_interne: e.target.value })} />
           </div>
 
-          <label className="flex items-start gap-2 text-xs">
-            <input type="checkbox" checked={voce.opzionale === true} onChange={(e) => onChange({ opzionale: e.target.checked })} className="mt-0.5" />
-            <span><strong>{tr("Voce opzionale")}</strong> · {tr("la proponi al cliente ma non è inclusa nel totale (alternativa o extra a sua scelta).")}</span>
-          </label>
+          <div className="space-y-1.5">
+            <label className="flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={voce.opzionale === true} onChange={(e) => onChange({ opzionale: e.target.checked })} className="mt-0.5" />
+              <span><strong>{tr("Voce opzionale")}</strong> · {tr("la proponi al cliente ma non è inclusa nel totale (alternativa o extra a sua scelta).")}</span>
+            </label>
+            <label className="flex items-start gap-2 text-xs">
+              <input type="checkbox" checked={voce.oneri_sicurezza === true} onChange={(e) => onChange({ oneri_sicurezza: e.target.checked })} className="mt-0.5" />
+              <span><strong>{tr("Oneri sicurezza")}</strong> · {tr("costo del cantiere sicuro, da riconoscere a colpo d'occhio.")}</span>
+            </label>
+          </div>
         </div>
-      </CollapsibleContent>
+  );
+
+  if (embedded) return <div ref={dettaglioRef} className="w-full">{contenuto}</div>;
+
+  return (
+    <Collapsible ref={dettaglioRef} open={aperto} onOpenChange={setAperto} className="w-full">
+      <CollapsibleTrigger asChild>
+        <button type="button" className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-9 max-sm:text-xs">
+          <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", aperto && "rotate-180")} aria-hidden />
+          <span className="font-medium">{tr("Dettagli")}</span>
+          {voce.opzionale === true && <span className="rounded bg-amber-100 px-1.5 py-px text-[10px] font-medium text-amber-900">{tr("Opzionale · non nel totale")}</span>}
+          {voce.oneri_sicurezza === true && <span className="rounded bg-slate-200 px-1.5 py-px text-[10px] font-medium text-slate-700">{tr("Oneri sicurezza")}</span>}
+          {!aperto && sintesi && <span className="truncate">· {sintesi}</span>}
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>{contenuto}</CollapsibleContent>
     </Collapsible>
   );
 }

@@ -1,3 +1,4 @@
+import { CampoBattiscopa } from "./editor/CampoBattiscopa";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Armchair, DoorOpen, Focus, Layers2, PaintRoller, Plus, RotateCw, Save, ScanLine, Trash2, Undo2 } from "lucide-react";
@@ -16,14 +17,15 @@ import { CAMPIONI_FINITURE, RIVESTIMENTI_STANZA, campioneFinitura, campioneRives
 import { puntoNelPoligono } from "../../../shared/planimetrie/geometria";
 import { ambitoGeometriaDelPiano, COLORI_INFISSI_PROGETTO, materialiDelProgetto, PROFILI_PROGETTO, type InfissiProgetto } from "../../../shared/planimetrie/materialiProgetto";
 import { eAmbienteInterno, type Elemento, type Finiture, type Livello, type Locale, type Planimetria, type PosaPavimento, type StatoPianta } from "../../../shared/planimetrie/modello";
-import { modelliArredo, modelloArredo, richiedeAltezzaComplemento } from "../../../shared/planimetrie/modelliArredo";
+import { SceltaModelloArredo } from "./SceltaModelloArredo";
+import { misureCambioModello, modelloArredo, richiedeAltezzaComplemento } from "../../../shared/planimetrie/modelliArredo";
 import { anteDi } from "../../../shared/planimetrie/serramenti";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento";
 import { statoPerAmbito } from "../../../shared/render-planimetria/vincoli";
 import type { InquadraturaVista3D, PuntoVista3D, SelezioneVista3D, Vista3DHandle } from "./Vista3D";
 import { Vista3DPigra } from "./Vista3DPigra";
-import { daPlanimetria, elementoAModello } from "./editor/adattatore";
-import { arredaStanza, destinazioneArredabile } from "./editor/arreda";
+import { daPlanimetria, elementoAModello, localiPerPosa } from "./editor/adattatore";
+import { arredaStanza, destinazioneArredabile, STILI_ARREDO, type StileArredo } from "./editor/arreda";
 import { CATALOGO_ARREDI_3D as ARREDI, TIPI_ARREDO_3D as ID_ARREDI, nomeDelTipo } from "./editor/catalogo";
 import { CatalogoArredi3D, MiniaturaArredo } from "./tred/CatalogoArredi3D";
 import { CampioneSuperficie } from "./tred/CampioneSuperficie";
@@ -70,26 +72,9 @@ function ModificaMisure({ elemento, onApplica }: { elemento: Elemento; onApplica
   const nuove = leggiMisureArredo(testo, elemento.tipo);
   const modificate = !!nuove && (nuove.larghezza !== iniziali.larghezza || nuove.profondita !== iniziali.profondita || nuove.altezza !== iniziali.altezza);
   return <form className="w-full space-y-2" onSubmit={e => { e.preventDefault(); if (nuove && modificate) onApplica({ ...elemento, ...nuove }); }}>
-    <MisureArredo3D tipo={elemento.tipo} valore={testo} onChange={setTesto} />
+    <MisureArredo3D tipo={elemento.tipo} modello={elemento.modello} valore={testo} onChange={setTesto} />
     <Button type="submit" variant="outline" size="sm" className="w-full" disabled={!modificate}>{t("Applica misure")}</Button>
   </form>;
-}
-
-function SceltaModello({ tipo, valore, misto, label, onChange }: { tipo: string; valore?: string; misto?: boolean; label: string; onChange: (id?: string) => void }) {
-  const t = useT();
-  const opzioni = modelliArredo(tipo);
-  if (!opzioni.length) return null;
-  const scelta = modelloArredo(tipo, valore);
-  return <div className="w-full space-y-1.5">
-    <label className="block text-xs font-medium">{label}
-      <UniformSelect value={misto ? "__misto__" : valore ?? ""} onChange={e => onChange(e.target.value || undefined)} className="mt-1 h-9 w-full">
-        {misto && <option value="__misto__" disabled>{t("Modelli diversi")}</option>}
-        <option value="">{t("Modello di base")}</option>
-        {opzioni.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
-      </UniformSelect>
-    </label>
-    {scelta && <p className="text-xs text-muted-foreground">{scelta.descrizione}</p>}
-  </div>;
 }
 
 export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, planimetriaId, titolo, versione,
@@ -137,6 +122,7 @@ export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, pl
   const [selezionato, setSelezionato] = useState("");
   const [aggiungiArredo, setAggiungiArredo] = useState(false);
   const [tipo, setTipo] = useState("");
+  const [stileArredi, setStileArredi] = useState<StileArredo>("contemporaneo");
   const [modelloNuovo, setModelloNuovo] = useState<string>();
   const [misureNuove, setMisureNuove] = useState<TestoMisureArredo | null>(null);
   const [rotazioneNuova, setRotazioneNuova] = useState(0);
@@ -261,7 +247,19 @@ export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, pl
 
   const modificaAspettoArredo = (scelta: Pick<Elemento, "colore" | "modello">) => {
     if (!arrediDaAggiornare.size) return;
-    modificaStato(s => ({ ...s, elementi: s.elementi.map(a => arrediDaAggiornare.has(a.id) ? { ...a, ...scelta } : a) }));
+    const aggiornati = new Map<string, Elemento>();
+    for (const a of oggettiConLoStessoTipo) {
+      const taglia = misureCambioModello(a, scelta.modello);
+      const nuovo = { ...a, ...taglia, ...scelta };
+      const stanza = taglia && stanze.find(l => appartieneA(a, l));
+      if (stanza && !ingombroDentroLocale(nuovo, stanza.contorno)) {
+        setMessaggio(t("Il modello scelto esce dal locale. Sposta prima l’elemento."));
+        return;
+      }
+      aggiornati.set(a.id, nuovo);
+    }
+    setMessaggio("");
+    modificaStato(s => ({ ...s, elementi: s.elementi.map(a => aggiornati.get(a.id) ?? a) }));
   };
 
   const selezionaScena = ({ riferimento, genere, modo, punto }: SelezioneVista3D) => {
@@ -292,10 +290,10 @@ export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, pl
 
   const suggerisciArredi = () => {
     if (!puoModificareStanza || !stanze.length) return;
-    let pianta = daPlanimetria(attuale, livello.id, propostaId);
+    let pianta = { ...daPlanimetria(attuale, livello.id, propostaId), locali: localiPerPosa(stato.locali) };
     const aggiunti: Elemento[] = [], saltati = new Set<string>();
     for (const l of stanze.filter(s => destinazioneArredabile(s.destinazione))) {
-      const esito = arredaStanza(pianta, l.id, vista, l.destinazione);
+      const esito = arredaStanza(pianta, l.id, vista, l.destinazione, { stile: stileArredi });
       pianta = esito.pianta;
       const ids = new Set(esito.aggiunti);
       for (const e of pianta.elementi ?? []) {
@@ -459,6 +457,7 @@ export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, pl
                 }} />
             </label>}
             {valori.some(Boolean) && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => scegliFinitura()}>{superficie === "pavimento" ? t("Usa pavimento comune") : t("Ripristina finitura di base")}</Button>}
+            {stanze.length === 1 && <CampoBattiscopa locale={stanze[0]} onChange={battiscopa => modificaFiniture(f => ({ ...f, battiscopa }))} />}
           </fieldset> : <p className="text-xs text-muted-foreground">{t("Seleziona una stanza per scegliere le finiture.")}</p>}
         </TabsContent>
         <TabsContent value="infissi" className="mt-3 space-y-3">
@@ -509,28 +508,35 @@ export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, pl
             {mostraCatalogo ? t("Torna all’arredo") : t("Aggiungi un arredo")}
           </Button>}
           {mostraCatalogo && <fieldset className="space-y-2 disabled:opacity-65" disabled={!puoModificareStanza || !locale}>
-            <CatalogoArredi3D key={locale?.id} destinazione={locale?.destinazione ?? ""} tipo={tipo}
-              onScegli={id => {
-                if (id === tipo) return;
-                setTipo(id); setModelloNuovo(ARREDI.find(v => v.tipo === id)?.modello); setMisureNuove(null); setRotazioneNuova(0); setPosa(null); setMessaggio("");
+            <CatalogoArredi3D key={locale?.id} destinazione={locale?.destinazione ?? ""} tipo={tipo} modello={modelloNuovo}
+              onScegli={(id, modello) => {
+                if (id === tipo && modello === modelloNuovo) return;
+                const taglia = modelloArredo(id, modello)?.misure;
+                setTipo(id); setModelloNuovo(modello); setMisureNuove(taglia ? testoMisureArredo(taglia) : null); setRotazioneNuova(0); setPosa(null); setMessaggio("");
               }} />
             {catalogo && testoNuovo && <div className="space-y-2 border-t pt-2">
               <div className="flex items-center gap-2">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted"><MiniaturaArredo voce={{ ...catalogo, ...nuove }} /></span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted"><MiniaturaArredo voce={{ ...catalogo, modello: modelloNuovo, ...nuove }} /></span>
                 <p className="min-w-0 flex-1 text-xs font-semibold">{catalogo.nome}</p>
                 <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" aria-label={t("Ruota arredo di 90 gradi. Rotazione attuale {rotazioneNuova} gradi", { rotazioneNuova: String(rotazioneNuova ?? "") })}
                   onClick={() => { setRotazioneNuova(r => (r + 90) % 360); setMessaggio(""); }}><RotateCw className="size-3.5" />{rotazioneNuova}°</Button>
               </div>
-              <SceltaModello tipo={tipo} valore={modelloNuovo} label={t("Modello da inserire")} onChange={id => {
+              <SceltaModelloArredo tipo={tipo} valore={modelloNuovo} label={t("Modello da inserire")} onChange={id => {
                 setModelloNuovo(id);
                 const taglia = modelloArredo(tipo, id)?.misure;
-                if (taglia) setMisureNuove(testoMisureArredo(taglia));
+                setMisureNuove(taglia ? testoMisureArredo(taglia) : null);
               }} />
-              <MisureArredo3D tipo={tipo} valore={testoNuovo} onChange={v => { setMisureNuove(v); setMessaggio(""); }} />
+              <MisureArredo3D tipo={tipo} modello={modelloNuovo} valore={testoNuovo} onChange={v => { setMisureNuove(v); setMessaggio(""); }} />
               {posa !== "aggiungi" && <Button className="w-full gap-1.5" size="sm" disabled={!nuove} onClick={() => avviaPosa("aggiungi")}>
                 <Plus className="size-3.5" />{t("Posiziona in 3D")}
               </Button>}
             </div>}
+            {stanze.some(l => destinazioneArredabile(l.destinazione)) &&
+              <label className="block space-y-1 text-xs font-medium">{t("Arredi da proporre")}
+                <UniformSelect className="h-9 w-full" value={stileArredi} onChange={e => setStileArredi(e.target.value as StileArredo)}>
+                  {Object.entries(STILI_ARREDO).map(([id, nome]) => <option key={id} value={id}>{t(nome)}</option>)}
+                </UniformSelect>
+              </label>}
             {stanze.some(l => destinazioneArredabile(l.destinazione)) && <Button size="sm" variant={catalogo ? "ghost" : "outline"} className="w-full" onClick={suggerisciArredi}>
               {piuStanze ? t("Arreda le stanze selezionate") : t("Proponi arredi")}
             </Button>}
@@ -560,7 +566,7 @@ export function StudioInterni3D({ documento, bozza, onBozza, livello, ambito, pl
               ? t(arrediDaAggiornare.size === 1 ? "Modello e colore si applicano a {n} arredo dello stesso tipo." : "Modello e colore si applicano a {n} arredi dello stesso tipo.", { n: arrediDaAggiornare.size })
               : t("Seleziona almeno una stanza con questo tipo di arredo per applicare modello e colore.")}</p>}
             {!!arrediDaAggiornare.size && <div className="mt-1 w-full space-y-1.5 border-t pt-2.5">
-              <SceltaModello tipo={elemento.tipo} valore={modelliDiversi ? undefined : primoArredo?.modello} misto={modelliDiversi} label={t("Modello dell’arredo")} onChange={modello => modificaAspettoArredo({ modello })} />
+              <SceltaModelloArredo tipo={elemento.tipo} valore={modelliDiversi ? undefined : primoArredo?.modello} misto={modelliDiversi} conSagomaImportata={oggettiConLoStessoTipo.every(e => !!e.trattiSimbolo?.length)} label={t("Modello dell’arredo")} onChange={modello => modificaAspettoArredo({ modello })} />
               <p className="text-xs font-medium">{t("Colore arredo")}</p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {COLORI_ARREDO.map(c => <button key={c.hex} type="button" title={c.nome} aria-label={t("Colore arredo {nome}", { nome: c.nome })}

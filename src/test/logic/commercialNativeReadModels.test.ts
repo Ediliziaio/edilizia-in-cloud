@@ -1,0 +1,43 @@
+import {beforeAll,beforeEach,afterAll,it,expect} from 'vitest';import {PGlite} from '@electric-sql/pglite';import {readFileSync} from 'node:fs';import{pathToFileURL}from'node:url';import{resolve}from'node:path';
+let db:any;const id=(n:number)=>`60000000-0000-4000-a000-${String(n).padStart(12,'0')}`;const C=id(1),ADMIN=id(2),USER=id(3),EXCLUDED=id(4),PIPE=id(5),OTHER=id(6),CONTACT=id(7),O1=id(8),O2=id(9),STAGE=id(10);
+const val=async(sql:string,args:unknown[]=[])=>Object.values((await db.query(sql,args)).rows[0])[0]as any;const actor=async(who=ADMIN)=>db.exec(`RESET ROLE;SELECT set_config('request.jwt.claim.sub','${who}',false);SET ROLE authenticated`);
+beforeAll(async()=>{if(process.env.COMMERCIAL_NATIVE_PG==='1'){const pg=(await import(/* @vite-ignore */pathToFileURL(resolve('work/commercial-access/postgres-tool/node_modules/pg/lib/index.js')).href)).default;const options={host:'127.0.0.1',port:6545,user:'postgres',password:'isolated-fixture-only'};const admin=new pg.Client({...options,database:'postgres'});await admin.connect();const name='eic_native_read_'+Date.now();await admin.query('CREATE DATABASE '+name);const client=new pg.Client({...options,database:name});await client.connect();db={exec:(s:string)=>client.query(s),query:(s:string,a:unknown[])=>client.query(s,a),close:async()=>{await client.end();await admin.query('DROP DATABASE '+name);await admin.end()}};}else db=new PGlite();for(const f of ['src/test/fixtures/commercial-integration-database.sql','src/test/fixtures/commercial-opportunity-read-models.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql','supabase/migrations/20290801123100_commercial_resource_access.sql','supabase/migrations/20290801123200_commercial_booking_configuration.sql','supabase/migrations/20290801123300_commercial_workflow_isolation.sql','supabase/migrations/20290801123400_commercial_reporting_integrity.sql','supabase/migrations/20290801123500_commercial_messaging_scope.sql','supabase/migrations/20290801123600_commercial_automation_data_scope.sql','supabase/migrations/20290801123700_commercial_conversion_scope.sql','supabase/migrations/20290801124000_commercial_scope_riga_appena_creata.sql','supabase/migrations/20290801124010_commercial_opportunity_read_models.sql'])await db.exec(readFileSync(f,'utf8'));},60000);afterAll(async()=>db?.close());
+beforeEach(async()=>{await db.exec(`RESET ROLE;TRUNCATE companies,profiles,user_roles,staff_permissions,marketing_pipelines,marketing_pipeline_stages,marketing_opportunities,marketing_contacts,company_feature_overrides CASCADE;INSERT INTO companies(id)VALUES('${C}');INSERT INTO profiles(id,company_id)VALUES('${ADMIN}','${C}'),('${USER}','${C}'),('${EXCLUDED}','${C}');INSERT INTO user_roles(user_id,role)VALUES('${ADMIN}','company_admin'),('${USER}','company_staff'),('${EXCLUDED}','company_staff');INSERT INTO staff_permissions(user_id,company_id)VALUES('${USER}','${C}'),('${EXCLUDED}','${C}');INSERT INTO company_feature_overrides(company_id,feature_key,is_enabled)VALUES('${C}','crm_advanced_access',true);INSERT INTO marketing_pipelines(id,company_id,name)VALUES('${PIPE}','${C}','Reserved'),('${OTHER}','${C}','Legacy');INSERT INTO marketing_pipeline_stages(id,company_id,pipeline_id,name)VALUES('${STAGE}','${C}','${PIPE}','New');INSERT INTO marketing_contacts(id,company_id,first_name)VALUES('${CONTACT}','${C}','Synthetic');INSERT INTO marketing_opportunities(id,company_id,contact_id,pipeline_id,stage_id,value,status,created_at)VALUES('${O1}','${C}','${CONTACT}','${PIPE}','${STAGE}',100,'open',now()),('${O2}','${C}','${CONTACT}','${PIPE}','${STAGE}',300,'open',now());`);await actor();});
+async function protect(config:any={mode:'company',protect_values:true}){return val('SELECT commercial_save_resource_access($1,\'pipeline\',$2,$3)',[C,PIPE,JSON.stringify(config)])}
+it('native filters, value sorting and totals remain correct before and after satellite protection',async()=>{
+ const before=await val('SELECT opportunita_riepilogo($1)',[PIPE]);expect(before.valore_pipeline).toBe(400);await protect();expect((await db.query('SELECT value FROM marketing_opportunities')).rows.every((r:any)=>r.value===null)).toBe(true);
+ expect((await db.query('SELECT id FROM opportunita_filtrate($1,\'{"valore_min":200}\')',[PIPE])).rows).toEqual([{id:O2}]);
+ expect((await val('SELECT opportunita_pagina($1,\'{}\',NULL,\'value\',\'desc\',0,1)',[PIPE]))[0].id).toBe(O2);
+ expect((await val('SELECT opportunita_kanban($1,\'{}\',$2,\'value\',\'desc\',1)',[PIPE,[STAGE]]))[STAGE][0].id).toBe(O2);
+ expect(await val('SELECT opportunita_riepilogo($1)',[PIPE])).toEqual(before);
+});
+it('denied values stay NULL in read models, native totals and direct satellite reads; amount filters/sorts fail closed',async()=>{
+ await protect({mode:'company',grants:[{subject_type:'user',subject_id:USER,effect:'deny',actions:['view_values']}]});await actor(USER);
+ expect((await db.query('SELECT value FROM commercial_opportunity_source')).rows.map((r:any)=>r.value)).toEqual([null,null]);expect((await db.query('SELECT value FROM commercial_opportunity_values')).rows).toEqual([]);
+ const summary=await val('SELECT opportunita_riepilogo($1)',[PIPE]);expect(summary.valore_pipeline).toBeNull();expect(summary.per_fase[STAGE].valore).toBeNull();expect(summary.totale).toBe(2);
+ await expect(val('SELECT opportunita_pagina($1,\'{}\',NULL,\'value\')',[PIPE])).rejects.toThrow('Economic filters');await expect(db.query('SELECT * FROM opportunita_filtrate($1,\'{"valore_min":0}\')',[PIPE])).rejects.toThrow('Economic filters');
+});
+it('hidden rows remain invisible even through the authorized source view and direct amount table',async()=>{
+ await protect({mode:'admin',protect_values:true});await actor(EXCLUDED);expect((await db.query('SELECT id FROM commercial_opportunity_source')).rows).toEqual([]);expect((await db.query('SELECT opportunity_id,value FROM commercial_opportunity_values')).rows).toEqual([]);expect(await val('SELECT opportunita_pagina($1)',[PIPE])).toEqual([]);
+});
+it('legacy rows retain their native value and anonymous users cannot query the source view',async()=>{expect((await val('SELECT opportunita_pagina($1,\'{"valore_max":200}\')',[PIPE])).map((r:any)=>r.id)).toEqual([O1]);await db.exec('RESET ROLE;SET ROLE anon');await expect(db.query('SELECT * FROM commercial_opportunity_source')).rejects.toThrow('permission denied')});
+
+it('returns an authorized newly inserted opportunity under the canonical STABLE scope hotfix',async()=>{
+ await protect({mode:'users',grants:[{subject_type:'user',subject_id:USER,effect:'allow',actions:['view','view_opportunities','create','edit']}]});await actor(USER);
+ const inserted=await db.query('INSERT INTO marketing_opportunities(id,company_id,contact_id,pipeline_id,stage_id)VALUES($1,$2,$3,$4,$5) RETURNING id,company_id,pipeline_id',[id(30),C,CONTACT,PIPE,STAGE]);
+ expect(inserted.rows).toEqual([{id:id(30),company_id:C,pipeline_id:PIPE}]);
+ expect((await db.query('SELECT id FROM marketing_opportunities WHERE id=$1',[id(30)])).rows).toEqual([{id:id(30)}]);
+});
+it('continues to reject INSERT RETURNING on a private pipeline without a grant',async()=>{
+ await protect({mode:'admin'});await actor(EXCLUDED);
+ await expect(db.query('INSERT INTO marketing_opportunities(id,company_id,contact_id,pipeline_id)VALUES($1,$2,$3,$4) RETURNING id',[id(31),C,CONTACT,PIPE])).rejects.toThrow(/denied|row-level security/i);
+ await db.exec('RESET ROLE');expect((await db.query('SELECT id FROM marketing_opportunities WHERE id=$1',[id(31)])).rows).toEqual([]);
+});
+it('retains company, pipeline and existing-opportunity tenant fences after the hotfix',async()=>{
+ const foreignCompany=id(40),foreignPipe=id(41),foreignOpp=id(42);
+ await db.exec('RESET ROLE');await db.query('INSERT INTO companies(id)VALUES($1)',[foreignCompany]);await db.query("INSERT INTO marketing_pipelines(id,company_id,name)VALUES($1,$2,'Foreign')",[foreignPipe,foreignCompany]);await db.query('INSERT INTO marketing_opportunities(id,company_id,pipeline_id)VALUES($1,$2,$3)',[foreignOpp,foreignCompany,foreignPipe]);
+ expect(await val('SELECT private.commercial_actor_scope_allowed($1,$2,$3,NULL,$4)',[USER,C,OTHER,foreignOpp])).toBe(false);
+ expect(await val('SELECT private.commercial_actor_scope_allowed($1,$2,$3,NULL,NULL)',[USER,C,foreignPipe])).toBe(false);
+ await actor(USER);await expect(db.query('INSERT INTO marketing_opportunities(id,company_id,pipeline_id)VALUES($1,$2,$3) RETURNING id',[id(43),foreignCompany,foreignPipe])).rejects.toThrow(/denied|row-level security/i);
+ await expect(db.query('INSERT INTO marketing_opportunities(id,company_id,pipeline_id)VALUES($1,$2,$3) RETURNING id',[id(44),C,foreignPipe])).rejects.toThrow(/denied|mismatch|row-level security/i);
+});

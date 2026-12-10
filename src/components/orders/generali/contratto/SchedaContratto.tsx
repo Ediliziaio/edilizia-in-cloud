@@ -111,11 +111,11 @@ export function SchedaContratto({ riepilogo, puoModificare }: PropsScheda) {
           <Garanzie generaleId={generaleId} garanzie={dati.garanzie} puoModificare={modifiche} />
         </TabsContent>
         <TabsContent value="sal" className="mt-4 space-y-4">
-          <SalContratto generaleId={generaleId} dati={dati} figlie={riepilogo.figlie} puoModificare={modifiche} apriContratto={() => setModifica(true)} />
+          <SalContratto generaleId={generaleId} dati={dati} figlie={riepilogo.figlie} puoModificare={modifiche} apriContratto={() => setModifica(true)} commessa={{ codice: riepilogo.generale.codice, nome: riepilogo.generale.nome, cliente: riepilogo.generale.cliente }} />
           <FattureContratto dati={dati} />
         </TabsContent>
         <TabsContent value="elenco" className="mt-4">
-          {sezione === "elenco" && <ElencoPrezzi generaleId={generaleId} ribassoPct={dati.contratto?.ribassoPct ?? 0} puoModificare={modifiche} />}
+          {sezione === "elenco" && <ElencoPrezzi generaleId={generaleId} ribassoPct={dati.contratto?.ribassoPct ?? 0} coefficiente={dati.contratto?.coefficientePrezzi ?? 1} puoModificare={modifiche} />}
         </TabsContent>
         <TabsContent value="subappalti" className="mt-4">
           {sezione === "subappalti" && <SubappaltiContratto generaleId={generaleId} dati={dati} puoModificare={modifiche} />}

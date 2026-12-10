@@ -1,3 +1,4 @@
+import { commercialValueVisible } from '@/lib/commercial/access';
 import { memo, useState, useMemo, forwardRef } from "react";
 import { differenceInDays } from "date-fns";
 import { Link, useNavigate } from "react-router-dom";
@@ -52,7 +53,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
     // La scheda viaggia col trascinamento: ogni colonna carica le sue, e il
     // kanban non ha più un elenco unico dove cercarla.
     data: { type: "opportunity", stageId: opportunity.stage_id, opp: opportunity },
-    disabled: isOverlay || !canEdit,
+    disabled: isOverlay || !canEdit || opportunity.commercial_access?.move===false,
   });
 
   // Card in lista FERME durante il drag: niente transform/transition di riordino
@@ -159,7 +160,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
   // Mini layout — ultra-compact card
   if (layout === "mini") {
     const phoneVal = contact?.phone || "";
-    const valueStr = formatCurrency(Number(opportunity.value || 0));
+    const valueStr = commercialValueVisible(opportunity) ? formatCurrency(Number(opportunity.value || 0)) : t("Valore riservato");
     const updatedAgo = opportunity.updated_at
       ? formatDistanceToNow(new Date(opportunity.updated_at), { addSuffix: false, locale: dateFnsCampo() })
       : null;
@@ -216,7 +217,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
     { icon: Calendar, tooltip: t("Appuntamenti"), anteprima: numeroAppuntamenti ? "appuntamenti" : undefined, action: (e: React.MouseEvent) => { stopProp(e); onOpenTab?.("appointments"); }, badge: numeroAppuntamenti, mobileVisible: true },
     { icon: ListTodo, tooltip: t("Attività da fare"), anteprima: numeroAttivita.numero ? "attivita" : undefined, action: (e: React.MouseEvent) => { stopProp(e); onOpenTab?.("activities"); }, badge: numeroAttivita.numero, badgeUrgente: numeroAttivita.urgente, mobileVisible: true },
     { icon: Folder, tooltip: opportunity.documents_count > 0 ? t("Documenti ({n})", { n: opportunity.documents_count }) : t("Documenti"), action: (e: React.MouseEvent) => { stopProp(e); onOpenTab?.("documents"); }, badge: opportunity.documents_count > 0 ? opportunity.documents_count : null, mobileVisible: false },
-    canEdit ? { icon: Trash2, tooltip: t("Elimina"), action: handleDeleteClick, mobileVisible: false } : null,
+    canEdit && opportunity.commercial_access?.delete!==false ? { icon: Trash2, tooltip: t("Elimina"), action: handleDeleteClick, mobileVisible: false } : null,
   ].filter(Boolean) as Array<{
     icon: typeof Phone;
     tooltip: string;
@@ -423,7 +424,7 @@ function CardDetailRows({ opportunity, contact, activeFields, layout }: {
       source: () => ({ label: t("Fonte"), value: opportunity.source || "—" }),
       value: () => ({
         label: t("Valore"),
-        value: formatCurrency(Number(opportunity.value || 0)),
+        value: commercialValueVisible(opportunity) ? formatCurrency(Number(opportunity.value || 0)) : t("Valore riservato"),
         highlight: true,
       }),
       contact_email: () => ({ label: "Email", value: contact?.email || "—" }),

@@ -1,0 +1,20 @@
+import {webcrypto} from 'node:crypto';
+import {it,expect,vi} from 'vitest';
+vi.stubGlobal('crypto',webcrypto);
+import {bookingNonce,verifyBookingNonce,bookingRequestDigest,publicBookingSettings,bookingAttribution,bookingAttributionForStorage,bookingCustomer} from '../../../supabase/functions/_shared/commercialBookingPolicy';
+import {bookingAttribution as clientAttribution} from '../../../src/lib/commercial/booking';
+it('binds the signed public nonce to calendar, caller, secret and expiry',async()=>{const token=await bookingNonce('fixture-secret','calendar','ip',1000);expect(await verifyBookingNonce('fixture-secret',token,'calendar','ip',1100)).toBe(true);for(const [secret,cal,ip,now]of [['wrong','calendar','ip',1100],['fixture-secret','other','ip',1100],['fixture-secret','calendar','other',1100],['fixture-secret','calendar','ip',901001]]as const)expect(await verifyBookingNonce(secret,token,cal,ip,now)).toBe(false);});
+it('idempotency digest is stable across object-key order and changes when customer data changes',async()=>{expect(await bookingRequestDigest({a:1,b:{c:2,d:3}})).toBe(await bookingRequestDigest({b:{d:3,c:2},a:1}));expect(await bookingRequestDigest({email:'a'})).not.toBe(await bookingRequestDigest({email:'b'}));});
+it('public configuration strips OAuth, resource scopes and unknown nested fields',()=>{const dto=publicBookingSettings({published:true,control_calendars:[{connection_id:'SECRET'}],pipeline_id:'SECRET',branding:{title:'Showroom',private_note:'SECRET'},privacy:{text:'Informativa',version:'1',owner_id:'SECRET'},form_fields:[]});expect(JSON.stringify(dto)).not.toContain('SECRET');expect(dto.branding.title).toBe('Showroom');});
+it('attribution requires separate explicit consent and only stores known keys',()=>{expect(bookingAttribution({gclid:'abc'},true)).toEqual({});expect(bookingAttribution({consent:true,gclid:'abc',company_id:'SECRET'},true)).toEqual({consent:true,gclid:'abc'});expect(bookingAttribution({consent:true,gclid:'abc'},false)).toEqual({});});
+it('validates contact endpoints and normalizes international phone without creating identity fields',()=>{expect(bookingCustomer({first_name:'Ada',phone:'+39 333 123 4567',owner_id:'SECRET'})).toMatchObject({first_name:'Ada',phone:'393331234567'});expect(()=>bookingCustomer({first_name:'Ada',email:'invalid'})).toThrow();});
+it('normalizes deployed public form campaign/ad aliases to the reporting contract',()=>{expect(bookingAttribution({consent:true,campaign_id:'campaign',adset_id:'set',ad_id:'ad',landing_page:'https://example.invalid/prenota'},true)).toEqual({consent:true,meta_campaign_id:'campaign',meta_adset_id:'set',meta_ad_id:'ad',landing_url:'https://example.invalid/prenota'});});
+it('preserves the consented current Meta click and derives a case-sensitive fbc for storage',()=>{
+ const payload=clientAttribution(new URLSearchParams('fbclid=AbC_123-X'),true,'https://example.invalid/prenota','');const normalized=bookingAttribution(payload,true);
+ expect(normalized.fbclid).toBe('AbC_123-X');expect(normalized).not.toHaveProperty('fbc');
+ expect(bookingAttributionForStorage(normalized,1796213466000)).toMatchObject({consent:true,fbclid:'AbC_123-X',fbc:'fb.1.1796213466000.AbC_123-X'});
+ expect(bookingAttributionForStorage({fbclid:'no-consent'},1796213466000)).toEqual({});
+ expect(bookingAttributionForStorage(bookingAttribution(payload,false))).toEqual({});
+ const existing={consent:true,fbc:'fb.1.1796213465000.Existing'};expect(bookingAttributionForStorage(existing,1796213466000)).toEqual(existing);
+ const longId='A'.repeat(300);expect(bookingAttribution(clientAttribution(new URLSearchParams({fbclid:longId}),true,'',''),true).fbclid).toBe(longId);
+});

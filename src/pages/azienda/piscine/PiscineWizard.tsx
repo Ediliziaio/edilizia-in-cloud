@@ -589,6 +589,7 @@ export default function PiscineWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "piscine", title: model?.title ?? "Piscine", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

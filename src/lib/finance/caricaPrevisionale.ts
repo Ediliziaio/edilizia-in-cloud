@@ -1,3 +1,5 @@
+import { scadenzeCanonicheForecast } from './scadenzeCanonicheForecast.ts';
+import { fatturaCanonicaForecast } from "./fatturaCanonicaForecast.ts";
 /**
  * Il caricamento del Previsionale di cassa: le diciotto fonti lette a pagine e
  * messe insieme da buildForecastLedger (08/11/2026).
@@ -24,8 +26,10 @@ import {
   resolveOpeningBalance,
   portaSaldoAOggi,
   toCents,
+  type InvoiceRow,
   type BankRow,
   type CostPaymentRow,
+  type EffettoRow,
   type ForecastMovement,
   type ForecastSources,
   type NoteRow,
@@ -196,12 +200,13 @@ export async function loadForecastDataset(
       label: "Fatture",
       build: () =>
         scoped(
-          "invoices",
-          "id,total,paid_amount,due_date,status,invoice_number,client_company_name,order_id,document_type,payment_date,deleted_at,issue_date,tax_amount,credited_invoice_id",
+          "documenti_fiscali_elenco_operativo",
+          "id,total:totale_documento,paid_amount:importo_pagato,due_date:data_scadenza,status:stato,invoice_number:numero,client_company_name:elenco_cliente,order_id:ordine_id,document_type:tipo,payment_date:pagato_at,deleted_at,issue_date:data_emissione,tax_amount:iva_totale,credited_invoice_id:documento_correlato_id",
         )
+          .eq("origine", "importata")
           .is("deleted_at", null)
-          .neq("status", "draft")
-          .neq("status", "cancelled"),
+          .neq("stato", "bozza")
+          .neq("stato", "annullata"),
     },
     {
       key: "costs",
@@ -256,8 +261,8 @@ export async function loadForecastDataset(
       label: "Scadenzario",
       build: () =>
         scoped(
-          "scadenze",
-          "id,description,amount,paid_amount,due_date,direction,status,cost_id,invoice_id,order_item_id,order_id,notes,is_previsionale,rata_numero",
+          "scadenze_saldi_operativi",
+          "id,description,amount,paid_amount,due_date,direction,status,cost_id,invoice_id,order_item_id,order_id,notes,is_previsionale,rata_numero,piano_nc_da_verificare,credit_note_applied,fattura_netto_canonico,fattura_incassato_canonico",
         ).neq("status", "annullata"),
     },
     {
@@ -322,7 +327,7 @@ export async function loadForecastDataset(
       build: () =>
         scoped(
           "hr_cedolini",
-          "id,employee_id,anno,mese,netto,stato,data_pagamento,ritenute_irpef,contributi_dipendente,contributi_datore",
+          "id,employee_id,anno,mese,netto,stato,data_pagamento,ritenute_irpef,contributi_dipendente,contributi_datore,scadenza_id",
         )
           .neq("stato", "bozza")
           // I cedolini pagati servono solo per i periodi recenti e per il giorno di paga.
@@ -414,10 +419,20 @@ export async function loadForecastDataset(
   let primaNota: { saldo?: number; entry_count?: number } | null = null;
   let compensazioni: CostPaymentRow[] = [];
   await Promise.all([
+    (async () => {
+      // Assegni ed effetti in attesa (28/11/2026): spostano l'uscita/entrata alla data dell'assegno.
+      try {
+        s.effetti = await readForecastPages<EffettoRow>(() =>
+          client.rpc("effetti_elenco", { p_company_id: companyId }).order("id"));
+      } catch {
+        issues.push("Assegni ed effetti");
+      }
+    })(),
     ...sources.map(async (source) => {
       try {
+        const rows = await readForecastPages(source.build);
         Object.assign(s, {
-          [source.key]: await readForecastPages(source.build),
+          [source.key]: source.key === "invoices" ? (rows as InvoiceRow[]).map(fatturaCanonicaForecast) : rows,
         });
       } catch {
         issues.push(source.label);
@@ -483,6 +498,7 @@ export async function loadForecastDataset(
       }
     })(),
   ]);
+  Object.assign(s, scadenzeCanonicheForecast(s.deadlines, s.invoices));
   // Le righe della funzione sono piatte: la commessa torna nell'oggetto `order` come prima.
   s.installments = (s.installments as unknown as Array<Record<string, unknown>>).map((r) =>
     r.order

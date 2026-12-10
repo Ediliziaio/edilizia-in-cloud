@@ -12,6 +12,7 @@ import {
   type RigaContrattoSub,
 } from "@/components/subappaltatori/ElencoContrattiSub";
 import type { ContrattoCompleto } from "@/components/subappaltatori/ContrattiSubappalto";
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 afterEach(cleanup);
 function riga(
   i: number,

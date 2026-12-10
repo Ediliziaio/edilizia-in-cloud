@@ -240,6 +240,12 @@ export function matchesAutomationTriggerConfig(tcfg: Record<string, any>, payloa
     if (typeof tcfg.numero_whatsapp_id === "string" && tcfg.numero_whatsapp_id !== "") {
       if (String((payload as Record<string, unknown>)?.openwa_number_id ?? "") !== tcfg.numero_whatsapp_id) return false;
     }
+    // Company providers never match legacy events or each other's sessions.
+    const providerEvent=String((payload as Record<string, unknown>)?.provider ?? "");
+    const triggerId=String(tcfg.item_id ?? tcfg.itemId ?? tcfg.trigger_type ?? tcfg.trigger_event ?? "");
+    if (["whatsapp_locale_azienda_ricevuto","company_whatsapp_locale_message_received"].includes(triggerId) && providerEvent!=="openwa") return false;
+    if (["whatsapp_meta_ricevuto","company_whatsapp_meta_message_received"].includes(triggerId) && providerEvent!=="meta") return false;
+    if (typeof tcfg.sessione_locale === "string" && tcfg.sessione_locale !== "" && String(ep?.session_id ?? "") !== tcfg.sessione_locale) return false;
     // Pipeline (trigger delle opportunità): era solo nell'interfaccia.
     if (typeof tcfg.pipeline_id === "string" && tcfg.pipeline_id !== "") {
       if (String(ep.pipeline_id ?? "") !== tcfg.pipeline_id) return false;

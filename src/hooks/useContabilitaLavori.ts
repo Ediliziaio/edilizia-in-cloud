@@ -374,17 +374,28 @@ export function useFattureCommessa(orderId: string | undefined, companyId: strin
     enabled: !!orderId && !!companyId && attivo,
     queryFn: async (): Promise<FatturaCommessa[]> => {
       // Tabelle della fatturazione non ancora nei tipi generati (come in useFatturaOrdineLink).
-      const { data: link } = await (supabase.from("fattura_ordine" as never).select("fattura_id")
-        .eq("ordine_id" as never, orderId as never) as unknown as PromiseLike<{ data: { fattura_id: string }[] | null }>);
-      const ids = (link ?? []).map(l => l.fattura_id);
+      const { data: quote, error: erroreQuote } = await (supabase.rpc as any)("fattura_quote_per_commessa", { p_company: companyId, p_ordine: orderId });
+      if (erroreQuote) throw erroreQuote;
+      if (!Array.isArray(quote)) throw new Error("Ripartizione fatture non disponibile");
+      // Un certificato collega il documento intero, non una quota della fattura.
+      // I riferimenti PA e le ripartizioni parziali o incerte non sono scelte sicure.
+      const attribuzioni = (quote as Array<{ fattura_id: string; stato: string; importo: number | string | null }>).filter(q => q.stato === "intera" || q.stato === "quota");
+      const ids = attribuzioni.map(q => q.fattura_id);
+      if (ids.length === 0) return [];
       const colonne = "id, numero, data_emissione, stato, totale_documento, tipo";
-      const filtro = ids.length ? `ordine_id.eq.${orderId},id.in.(${ids.join(",")})` : `ordine_id.eq.${orderId}`;
       const { data, error } = await (supabase.from("documenti_fiscali" as never).select(colonne)
         .eq("company_id" as never, companyId as never).is("deleted_at" as never, null)
-        .in("tipo" as never, ["fattura", "fattura_pa", "acconto_fattura"] as never).or(filtro)
+        .in("id" as never, ids as never)
         .order("data_emissione" as never, { ascending: false }).limit(100) as unknown as PromiseLike<{ data: FatturaCommessa[] | null; error: { message: string } | null }>);
       if (error) throw new Error(error.message);
-      return data ?? [];
+      const visibili = new Set((data ?? []).map(f => f.id));
+      if (attribuzioni.some(q => !visibili.has(q.fattura_id))) throw new Error("Documenti o ripartizioni non disponibili");
+      return (data ?? []).filter(f => {
+        if (!["fattura", "fattura_pa", "acconto_fattura"].includes(f.tipo)) return false;
+        const q = attribuzioni.find(a => a.fattura_id === f.id);
+        return q?.stato === "intera" || (q?.stato === "quota" && q.importo != null && f.totale_documento != null &&
+          Math.round(Number(q.importo) * 100) === Math.round(Math.abs(Number(f.totale_documento)) * 100));
+      });
     },
   });
 }

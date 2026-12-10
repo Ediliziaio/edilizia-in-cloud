@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { composizioneCucinaBagno } from "../../../../shared/planimetrie/composizioniCucinaBagno";
 import { Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,8 @@ const TAGLIE: Readonly<Record<string, readonly (readonly [number, number])[]>> =
 const cucina = (tipo: string) => tipo === "cucina" || tipo === "cucina_angolare" || tipo === "isola_cucina";
 const letto = (tipo: string) => tipo === "letto" || tipo === "letto_singolo" || tipo === "letto_matrimoniale";
 const QUOTE: Readonly<Record<string, string>> = {
+  portarotolo: "Bordo superiore", portasciugamani: "Bordo superiore", appendino: "Bordo superiore",
+  cestello_doccia: "Bordo superiore", cappa: "Bordo superiore",
   tenda: "Quota binario", quadro: "Bordo superiore", specchio_parete: "Bordo superiore", scaldasalviette: "Bordo superiore",
 };
 const altezzaMinima = (tipo: string) => letto(tipo) || cucina(tipo) || richiedeAltezzaComplemento(tipo) ? 1 : 0;
@@ -41,8 +44,8 @@ export function leggiMisureArredo(testo: TestoMisureArredo, tipo: string): Misur
   return { larghezza, profondita, altezza };
 }
 
-export function MisureArredo3D({ tipo, valore, onChange }: {
-  tipo: string; valore: TestoMisureArredo; onChange: (valore: TestoMisureArredo) => void;
+export function MisureArredo3D({ tipo, modello, valore, onChange }: {
+  tipo: string; modello?: string; valore: TestoMisureArredo; onChange: (valore: TestoMisureArredo) => void;
 }) {
   const t = useT();
   const id = useId();
@@ -85,8 +88,8 @@ export function MisureArredo3D({ tipo, valore, onChange }: {
     </div>
     {!misure && <p className="text-xs text-destructive">{t("Inserisci una misura valida in ogni campo.")}</p>}
     {misure && eLetto && <p className="text-xs text-muted-foreground">{t("Misure esterne del letto. L’altezza arriva al materasso. Testiera a {valore} cm.", { valore: quotaArredo(altezzaTestieraLetto(misure.altezza)) })}</p>}
-    {misure && angolare && <p className="text-xs text-muted-foreground">{t("I lati comprendono l’angolo. I pensili arrivano a {valore} cm.", { valore: quotaArredo(altezzaPensiliCucina(misure.altezza) + 70) })}</p>}
-    {misure && tipo === "isola_cucina" && <p className="text-xs text-muted-foreground">{t("La profondità comprende gli sgabelli.")}</p>}
+    {misure && angolare && !composizioneCucinaBagno(tipo, modello) && <p className="text-xs text-muted-foreground">{t("I lati comprendono l’angolo. I pensili arrivano a {valore} cm.", { valore: quotaArredo(altezzaPensiliCucina(misure.altezza) + 70) })}</p>}
+    {misure && tipo === "isola_cucina" && !composizioneCucinaBagno(tipo, modello) && <p className="text-xs text-muted-foreground">{t("La profondità comprende gli sgabelli.")}</p>}
     {vasca && <p className="text-xs text-muted-foreground">{t("Vasca interna {luce} × {lungo} cm. Fondo a {vasca} cm sotto il bordo.", { luce: quotaArredo(vasca.luce), lungo: quotaArredo(vasca.lungo), vasca: quotaArredo(vasca.vasca) })}</p>}
   </div>;
 }

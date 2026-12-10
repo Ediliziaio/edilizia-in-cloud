@@ -5,12 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom/vitest";
 import sorgenteRotte from "@/routes/companyRoutes.tsx?raw";
 import sorgenteMenu from "@/lib/sidebarConfig.ts?raw";
+import { TIPI_ELENCO_FATTURE } from "@/lib/fatturazione/filtriDocumenti";
 
 // Chi fattura con un altro programma vede l'hub fatture nativo, con le sue fatture
 // importate, ma non crea documenti.
 const s = vi.hoisted(() => ({
   esterna: true,
   manage:true,
+  conMemoria: false,
   filtri: [] as Record<string, unknown>[],
   documenti: [] as Record<string, unknown>[],
 }));
@@ -20,7 +22,7 @@ vi.mock("@/contexts/BillingModeContext", () => ({
 }));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canManagePayments:s.manage,canViewBilling:s.manage})}));
 vi.mock("@/components/fatturazione/CollegaEmessaDialog",()=>({CollegaEmessaDialog:({doc}:{doc:{numero:string}|null})=>doc?<p>Collegamento commessa per {doc.numero}</p>:null}));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, user: s.conMemoria ? { id: "u1" } : undefined }) }));
 vi.mock("@/hooks/useIsMobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
@@ -88,6 +90,8 @@ function monta(url = "/azienda/documenti") {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  s.conMemoria = false;
   s.esterna = true;
   s.manage=true;
   s.filtri = [];
@@ -205,15 +209,28 @@ describe("Hub fatture per chi fattura con un altro programma", () => {
     expect(screen.queryByRole("columnheader", { name: "SDI" })).not.toBeInTheDocument();
   });
 
-  it("le colonne opzionali si possono attivare e restano scelte alla riapertura", async () => {
+  it("le colonne opzionali si possono attivare e restano scelte alla riapertura", () => {
     monta();
     expect(screen.queryByRole("columnheader", { name: "IVA" })).not.toBeInTheDocument();
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Colonne" }), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "IVA" }));
-    // Il menu resta aperto per consentire più scelte; la tabella è aria-hidden.
+    // Dal 26/11/2026 il pannellino è un popover con spunte vere, non un menu: il
+    // trascinamento per riordinare non convive con un DropdownMenu di Radix.
+    fireEvent.click(screen.getByRole("button", { name: "Colonne" }));
+    fireEvent.click(screen.getByLabelText("IVA"));
     cleanup();
     monta();
     expect(screen.getByRole("columnheader", { name: "IVA" })).toBeInTheDocument();
+  });
+
+  it("l'ordine scelto resta alla riapertura", () => {
+    monta();
+    const prima = screen.getAllByRole("columnheader").map(th => th.textContent?.trim());
+    fireEvent.click(screen.getByRole("button", { name: "Colonne" }));
+    fireEvent.click(screen.getByRole("button", { name: /Sposta Totale a sinistra/ }));
+    cleanup();
+    monta();
+    const dopo = screen.getAllByRole("columnheader").map(th => th.textContent?.trim());
+    expect(dopo).not.toEqual(prima);
+    expect(dopo.indexOf("Totale")).toBeLessThan(prima.indexOf("Totale"));
   });
 
   it("mostra tutti i lavori collegati senza aprire la fattura", () => {
@@ -258,6 +275,62 @@ describe("Fatture in bozza", () => {
   });
 });
 
+describe("Navigazione documenti e azzeramento filtri", () => {
+  it("Azzera filtri esce dalle bozze e toglie insieme ricerca, mese, SDI, incasso e pagina", async () => {
+    s.esterna = false;
+    s.documenti = [];
+    monta("/azienda/documenti?stato=bozza&cerca=cliente&sdi=da_inviare&incasso=incassata&mese=2026-11&pagina=3&ordina=data");
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti"));
+    expect(screen.getByRole("combobox", { name: "Filtra per stato" })).toHaveTextContent("Tutti i documenti");
+    expect(screen.getByRole("textbox", { name: /Cerca fatture per cliente/ })).toHaveValue("");
+    expect(s.filtri.at(-1)).toMatchObject({ stato: undefined, search: undefined, sdi: undefined, incasso: undefined, page: 0, ordinamento: "progressivo" });
+  });
+
+  it.each([
+    ["Pro forma", "proforma", ["proforma"], false],
+    ["Note di Credito", "nota_credito", ["nota_credito"], false],
+    ["DDT", "ddt", ["ddt"], false],
+    ["Cestino", "annullate", undefined, true],
+    ["Fatture", "", TIPI_ELENCO_FATTURE, false],
+  ] as const)("apre %s dalla vista bozza senza ripristinare i vecchi filtri", async (nome, tipo, tipi, cestino) => {
+    s.esterna = false;
+    s.documenti = [];
+    monta(`/azienda/documenti?stato=bozza&cerca=cliente&sdi=da_inviare&pagina=3&commercialistaMode=1&tab=fatture${tipo ? "" : "&tipo=ddt"}`);
+    fireEvent.click(within(screen.getByRole("group", { name: "Filtra per tipo di documento" })).getByRole("button", { name: new RegExp(`^${nome}(?:\\s+\\d+)?$`) }));
+    await waitFor(() => {
+      const params = new URLSearchParams(screen.getByTestId("dove").textContent!.split("?")[1]);
+      expect(params.get("tipo")).toBe(tipo || null);
+      for (const filtro of ["stato", "cerca", "sdi", "pagina"]) expect(params.has(filtro)).toBe(false);
+      expect(params.get("commercialistaMode")).toBe("1");
+      expect(params.get("tab")).toBe("fatture");
+    });
+    expect(s.filtri.at(-1)).toMatchObject({ tipo: tipi, showDeleted: cestino, stato: undefined, search: undefined, page: 0 });
+  });
+
+  it("azzera i filtri del DDT senza tornare alla scheda fatture", async () => {
+    s.esterna = false;
+    s.documenti = [];
+    monta("/azienda/documenti?tipo=ddt&stato=bozza&cerca=cliente&pagina=2");
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti?tipo=ddt"));
+    expect(s.filtri.at(-1)).toMatchObject({ tipo: ["ddt"], stato: undefined, page: 0, search: undefined });
+  });
+
+  it("ricorda il cambio di scheda e non rimette Bozza tornando all'elenco", async () => {
+    s.esterna = false;
+    s.conMemoria = true;
+    s.documenti = [];
+    const vista = monta("/azienda/documenti?stato=bozza");
+    fireEvent.click(within(screen.getByRole("group", { name: "Filtra per tipo di documento" })).getByRole("button", { name: /^DDT$/ }));
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti?tipo=ddt"));
+    vista.unmount();
+    monta();
+    await waitFor(() => expect(screen.getByTestId("dove").textContent).toBe("/azienda/documenti?tipo=ddt"));
+    expect(s.filtri.at(-1)).toMatchObject({ tipo: ["ddt"], stato: undefined });
+  });
+});
+
 describe("Rotte e menu: una pagina sola", () => {
   it("/azienda/documenti non chiede più il modo nativo; creare sì", () => {
     expect(sorgenteRotte).toMatch(/path="documenti" element=\{withCompanyPermissionOrCommercialista\("canViewBilling", <FeatureRoute featureKey="documenti"><DocumentiFiscaliList \/>/);
@@ -290,4 +363,16 @@ it("Da incassare nativa apre il dialogo nativo e Collega apre la scelta commessa
 it("lettura non propone nuove azioni di incasso o collegamento",()=>{s.manage=false;monta();expect(screen.queryByRole("button",{name:/Registra incasso fattura/})).not.toBeInTheDocument();expect(screen.queryByRole("button",{name:/Collega la fattura/})).not.toBeInTheDocument();});
 it("le preferenze precedenti conservano le colonne e aggiungono Note interne",()=>{
  localStorage.setItem("fatture-emesse-colonne-v1:sessione:c1",JSON.stringify(["cliente","numero","iva"]));monta();expect(screen.getByRole("columnheader",{name:"IVA"})).toBeInTheDocument();expect(screen.getByRole("columnheader",{name:"Note interne"})).toBeInTheDocument();expect(screen.queryByRole("columnheader",{name:"Imponibile"})).not.toBeInTheDocument();
+});
+
+it('importata storica dichiarata pagata con residuo: verifica visibile e nessuna nuova insoluta',async()=>{
+ s.documenti=[{...importata,stato:'pagata',importo_pagato:200}];monta();
+ expect((await screen.findAllByText('Da verificare')).length).toBeGreaterThan(0);
+ expect(screen.queryByRole('button',{name:'Segna pagata'})).toBeNull();
+ expect(s.documenti[0].stato).toBe('pagata');expect(s.documenti[0].importo_pagato).toBe(200);
+});
+it('separa saldo locale parziale dalla verifica su Fatture in Cloud',async()=>{
+ s.documenti=[{...importata,stato:'parzialmente_pagata',importo_pagato:300,incasso_esterno_da_verificare:true}];monta();
+ expect((await screen.findAllByText('Da verificare · Fatture in Cloud')).length).toBeGreaterThan(0);
+ expect(s.documenti[0].stato).toBe('parzialmente_pagata');expect(s.documenti[0].importo_pagato).toBe(300);
 });

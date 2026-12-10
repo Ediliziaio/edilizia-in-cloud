@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import type { DocumentoFiscale, TipoDocumento, StatoDocumento } from "@/types/fatturazione";
 import { giornoItaliano, ricercaDocumenti } from "@/lib/fatturazione/filtriDocumenti";
 import { stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
+import { emessaMaiUscita, TIPI_NUMERO_FISCALE } from "@/lib/fatturazione/correggibile";
 import type { RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
+import { ConflittoDocumento, documentoInvariatoPerSalvataggio } from "@/lib/fatturazione/salvataggioVersionato";
 
 const DOCUMENTI_QUERY_TIMEOUT_MS = 12_000;
 // Nel listato bastano conteggi e prossima rata: gli eventuali allegati
@@ -19,7 +21,7 @@ const COLONNE_ELENCO = [
   "sdi_file_xml_url", "trasmissione", "imponibile_totale", "iva_totale", "totale_documento", "totale_da_pagare",
   "importo_pagato", "pagato_at", "documento_correlato_id", "ddt_fattura_id", "ddt_fatturato", "note_documento",
   "deleted_at", "created_at", "updated_at", "note_interne", "metodo_pagamento_nome", "ordine_id", "pdf_url",
-  "stornato", "elenco_allegati", "elenco_incasso", "elenco_prossima_scadenza", "commesse",
+  "stornato", "elenco_allegati", "elenco_incasso", "elenco_prossima_scadenza", "commesse", "incasso_esterno_da_verificare",
 ].join(",");
 
 // ─── Filters ──────────────────────────────────────────────────
@@ -57,9 +59,11 @@ export interface DocumentiFiscaliFilters {
 export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
   return {
     id: row.id as string,
+    version: typeof row.version === "number" ? row.version : undefined,
     company_id: row.company_id as string,
     origine: (row.origine as DocumentoFiscale["origine"]) ?? "nativa",
     external_provider: row.external_provider as string | undefined,
+    incasso_esterno_da_verificare: row.incasso_esterno_da_verificare === true,
     commesse: (row.commesse ?? []) as DocumentoFiscale["commesse"],
     elenco_allegati: row.elenco_allegati == null ? undefined : Number(row.elenco_allegati),
     elenco_incasso: row.elenco_incasso as string | undefined,
@@ -131,6 +135,7 @@ export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
     nome_banca: row.nome_banca as string | undefined,
     intestatario_conto: row.intestatario_conto as string | undefined,
     documento_correlato_id: row.documento_correlato_id as string | undefined,
+    fattura_riferimento: row.fattura_riferimento as DocumentoFiscale["fattura_riferimento"],
     ordine_id: row.ordine_id as string | undefined,
     riferimenti_ordine: (row.riferimenti_ordine ?? []) as unknown[],
     riferimenti_ddt: (row.riferimenti_ddt ?? []) as unknown[],
@@ -339,6 +344,10 @@ export function useDocumentoFiscale(id: string | undefined) {
 
 interface CreateDocumentoInput {
   daDdtId?: string;
+  daDdtIds?: string[];
+  opzioniDdt?: { tipo: "fattura" | "fattura_riepilogativa"; cliente_ddt_id: string; pagamento: "origine" | "da_definire" };
+  daTicketId?: string;
+  daCanone?: { contrattoId: string; dal: string; al: string };
   tipo: TipoDocumento;
   anagrafica_id?: string;
   cliente_snapshot?: DocumentoFiscale["cliente_snapshot"];
@@ -352,8 +361,9 @@ interface CreateDocumentoInput {
 
 function useOperazioneCreazioneDocumento() {
   const companyId = useEffectiveCompanyId();
-  return async ({ daDdtId, ...input }: CreateDocumentoInput, copia?: RichiestaCopiaDocumento) => {
+  return async ({ daDdtId, daDdtIds, opzioniDdt, daTicketId, daCanone, ...input }: CreateDocumentoInput, copia?: RichiestaCopiaDocumento) => {
     if (!companyId) throw new Error("Nessuna azienda selezionata");
+    if ([daDdtId, daDdtIds, daTicketId, daCanone, copia].filter(Boolean).length > 1) throw new Error("Seleziona una sola origine per il documento");
 
     // Ensure anagrafica_azienda exists for this company
     const { data: anaExists } = await supabase
@@ -426,6 +436,14 @@ function useOperazioneCreazioneDocumento() {
       ? await supabase.rpc("documento_duplica_bozza", {
         p_company_id: companyId, p_origine_id: copia.origineId, p_richiesta_id: copia.id, p_dati: input as never,
       })
+      : daCanone
+        ? await (supabase.rpc as unknown as (nome: string, args: { p_contratto: string; p_dal: string; p_al: string; p_dati: unknown }) => Promise<{ data: unknown; error: { message?: string } | null }>)('manutenzione_crea_fattura_canone', { p_contratto: daCanone.contrattoId, p_dal: daCanone.dal, p_al: daCanone.al, p_dati: input })
+      : daTicketId
+        ? await (supabase.rpc as unknown as (nome: string, args: { p_ticket: string; p_dati: unknown }) => Promise<{ data: unknown; error: { message?: string } | null }>)("assistenza_crea_fattura", { p_ticket: daTicketId, p_dati: input })
+      : daDdtIds
+        ? await supabase.rpc("documento_fattura_da_ddt_multipli" as never, {
+          p_company_id: companyId, p_ddt_ids: daDdtIds, p_opzioni: opzioniDdt,
+        } as never)
       : daDdtId
         ? await supabase.rpc("documento_fattura_da_ddt", {
           p_company_id: companyId, p_ddt_id: daDdtId, p_dati: input as never,
@@ -461,10 +479,12 @@ export function useCreateDocumento() {
         riutilizzata: creato.riutilizzata === true,
       });
     },
-    onSuccess: (doc, { daDdtId }) => {
+    onSuccess: (doc, { daDdtId, daDdtIds, daCanone, daTicketId }) => {
       refreshFinancialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
-      if (daDdtId && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza del DDT aperta" : "Fattura del DDT aperta");
+      if (daCanone) queryClient.invalidateQueries({ queryKey: ['fatture-canone-manutenzione'] });
+      if ((daDdtId || daDdtIds) && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza dei DDT aperta" : "Fattura dei DDT aperta");
+      else if ((daCanone || daTicketId) && doc.riutilizzata) toast.info("Fattura già collegata: apro il documento esistente");
       else if (doc.riutilizzata) toast.info("Hai già una bozza aperta: completala o eliminala prima di crearne un'altra", { description: "Riprendi da dove eri rimasto." });
       else toast.success("Documento creato");
     },
@@ -497,19 +517,40 @@ export function useUpdateDocumento() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, ...updates }: { id: string; [key: string]: unknown }) => {
+    mutationFn: async ({ id, originale, ...updates }: { id: string; originale?: DocumentoFiscale; [key: string]: unknown }) => {
       if (!companyId) throw new Error("Nessuna azienda selezionata");
+      const version = updates.version;
+      if (!Number.isSafeInteger(version) || Number(version) < 1) throw new ConflittoDocumento("Riapri il documento per leggere la versione aggiornata prima di salvare.");
 
-      const { data, error } = await supabase
+      const scrivi = (versione: number) => supabase
         .from("documenti_fiscali" as never)
-        .update({ ...updates, updated_at: new Date().toISOString() } as never)
+        .update({ ...updates, version: versione, updated_at: new Date().toISOString() } as never)
         .eq("id", id)
         .eq("company_id", companyId)
+        .eq("version", versione)
         .is("deleted_at", null)
         .select()
-        .single();
+        .maybeSingle<Record<string, unknown>>();
 
-      if (error) throw error;
+      let { data, error } = await scrivi(Number(version));
+
+      if (!data && !error && originale?.id === id && originale.company_id === companyId) {
+        const lettura = await supabase.from("documenti_fiscali" as never).select("*")
+          .eq("id", id).eq("company_id", companyId).is("deleted_at", null).maybeSingle<Record<string, unknown>>();
+        if (lettura.error) throw lettura.error;
+        const attuale = lettura.data && mapRow(lettura.data as Record<string, unknown>);
+        if (!attuale || !Number.isSafeInteger(attuale.version) || Number(attuale.version) <= Number(version)
+          || !documentoInvariatoPerSalvataggio(originale, attuale)) throw new ConflittoDocumento();
+        // Un solo tentativo, ancora vincolato alla versione appena letta e
+        // alle stesse policy. Una seconda modifica concorrente resta un conflitto.
+        ({ data, error } = await scrivi(Number(attuale.version)));
+      }
+
+      if (error) {
+        if (error.code === "40001" || error.code === "PT409") throw new ConflittoDocumento();
+        throw error;
+      }
+      if (!data) throw new ConflittoDocumento();
       return mapRow(data as Record<string, unknown>);
     },
     onSuccess: (doc) => {
@@ -550,6 +591,12 @@ export function useRipristinaDocumento() {
 //   bozza      → stato = annullata, deleted_at = now()  (hidden from all views)
 //   annullata  → deleted_at = now()                     (already annulled, just hide)
 // Emitted invoices must be reversed via nota di credito; this hook refuses them.
+//
+// Unica eccezione (26/11/2026): una emessa che non è mai uscita di qui — niente SDI,
+// niente incassi, nessuna nota che la citi. Per l'Agenzia non esiste, quindi non c'è
+// nulla da stornare: si annulla e il numero torna alla serie. La decide il database
+// (documento_elimina_bozza), che controlla anche le email al cliente e la contabilità
+// collegata; qui il controllo serve solo a scegliere la strada.
 
 export function useDeleteDocumento() {
   const companyId = useEffectiveCompanyId();
@@ -559,28 +606,39 @@ export function useDeleteDocumento() {
     mutationFn: async (id: string) => {
       const { data: doc, error: fetchErr } = await supabase
         .from("documenti_fiscali" as never)
-        .select("stato, tipo")
+        .select("stato, tipo, sdi_id_trasmissione, sdi_stato, sdi_identificativo, importo_pagato, pagato_at")
         .eq("id", id)
         .eq("company_id", companyId!)
         .single();
 
       if (fetchErr) throw fetchErr;
-      const stato = (doc as Record<string, unknown>)?.stato as string | undefined;
-      const tipo = (doc as Record<string, unknown>)?.tipo as string | undefined;
+      const riga = doc as Record<string, unknown> | null;
+      const stato = riga?.stato as string | undefined;
+      const tipo = riga?.tipo as string | undefined;
 
-      if (!stato) throw new Error("Documento non trovato");
+      if (!stato || !tipo) throw new Error("Documento non trovato");
 
-      if (stato !== "bozza" && stato !== "annullata") {
+      const maiUscita = emessaMaiUscita({
+        tipo,
+        stato,
+        sdi_id_trasmissione: riga?.sdi_id_trasmissione as string | null,
+        sdi_stato: riga?.sdi_stato as string | null,
+        sdi_identificativo: riga?.sdi_identificativo as string | null,
+        importo_pagato: Number(riga?.importo_pagato ?? 0),
+        pagato_at: riga?.pagato_at as string | null,
+      });
+
+      if (stato !== "bozza" && stato !== "annullata" && !maiUscita) {
         throw new Error(
           "I documenti emessi non possono essere eliminati. Emetti una nota di credito per stornare la fattura."
         );
       }
 
-      // Bozza di un documento fiscale: il numero va restituito alla serie, se no
-      // la fattura dopo salta un numero. Lo fa il database (documento_elimina_bozza):
-      // la bozza va nel cestino con un segnaposto al posto del numero e il
-      // contatore torna al più alto ancora in uso.
-      if (stato === "bozza" && tipo && ["fattura", "fattura_pa", "nota_credito", "nota_debito", "autofattura", "fattura_riepilogativa", "reverse_charge_interno", "integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(tipo)) {
+      // Bozza di un documento fiscale, o emessa mai uscita: il numero va restituito
+      // alla serie, se no la fattura dopo salta un numero. Lo fa il database
+      // (documento_elimina_bozza): il documento va nel cestino con un segnaposto al
+      // posto del numero e il contatore torna al più alto ancora in uso.
+      if ((stato === "bozza" || maiUscita) && TIPI_NUMERO_FISCALE.includes(tipo)) {
         const { error: rpcErr } = await (supabase.rpc.bind(supabase) as unknown as (
           fn: string,
           args: Record<string, unknown>,
@@ -619,7 +677,12 @@ export function useEmittiDocumento() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (id: string) => {
+    // La data del documento si sceglie all'emissione: chi il 1º dicembre
+    // emette le fatture di novembre le data 30/11 e poi ha 12 giorni per
+    // mandarle allo SDI. Senza data vale oggi, come prima.
+    mutationFn: async (arg: string | { id: string; data?: string | null }) => {
+      const id = typeof arg === "string" ? arg : arg.id;
+      const dataScelta = typeof arg === "string" ? null : (arg.data ?? null);
       if (!companyId) throw new Error("Nessuna azienda selezionata");
 
       const { data: doc, error: fetchErr } = await supabase
@@ -650,7 +713,9 @@ export function useEmittiDocumento() {
       // Una sola transazione server: data italiana di oggi per le bozze senza
       // numero, poi assegnazione del progressivo. Le emesse non si ridatano e
       // i recuperi già numerati mantengono i controlli cronologici esistenti.
-      const { error: rpcErr } = await supabase.rpc("documento_emetti_oggi" as never, { p_documento_id: id } as never);
+      const { error: rpcErr } = dataScelta
+        ? await supabase.rpc("documento_emetti_in_data" as never, { p_documento_id: id, p_data: dataScelta } as never)
+        : await supabase.rpc("documento_emetti_oggi" as never, { p_documento_id: id } as never);
       if (rpcErr) throw new Error(rpcErr.message);
 
       const { data: updated, error } = await supabase

@@ -7,6 +7,48 @@ export type BlogPostScheda = Omit<BlogPost, "content" | "faqs">;
 
 export const blogIndice: BlogPostScheda[] = [
   {
+    "id": "eic-2027-migrazione",
+    "slug": "cambiare-gestionale-edilizia-migrazione-dati",
+    "title": "Cambiare gestionale edilizia nel 2027: guida ai dati",
+    "excerpt": "Cambia gestionale edilizia nel 2027 senza perdere il controllo: commesse aperte, saldi, documenti, importazione di prova e riconciliazione.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "cambiare gestionale edilizia",
+      "migrazione dati gestionale",
+      "gestionale edilizia 2027"
+    ],
+    "coverImage": "/blog/covers/migrazione-gestionale-edilizia-2027.jpg",
+    "updatedAt": "2026-12-03",
+    "readTime": 12,
+    "publishedAt": "2026-12-01",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-2027-budget",
+    "slug": "budget-cantieri-2027-commesse-squadre-cassa",
+    "title": "Budget cantieri 2027: commesse, squadre e cassa",
+    "excerpt": "Prepara il budget cantieri 2027: lavori acquisiti, capacità delle squadre, acquisti e incassi. Esempio su dodici mesi e modello CSV.",
+    "category": "Finanza",
+    "tags": [
+      "budget cantieri 2027",
+      "pianificazione commesse",
+      "budget impresa edile"
+    ],
+    "coverImage": "/blog/covers/budget-cantieri-2027.jpg",
+    "updatedAt": "2026-12-03",
+    "readTime": 12,
+    "publishedAt": "2026-12-01",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "seo-20261117-varianti",
     "slug": "registro-varianti-cantiere-versioni-costi",
     "title": "Registro varianti di cantiere: versioni, quantità e costi",
@@ -415,13 +457,8 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "c1",
     "slug": "migliori-software-gestionali-edilizia-confronto",
-    "video": {
-      "youtubeId": "Mh8bEVoJQtA",
-      "duration": "PT4M39S",
-      "uploadedAt": "2026-11-04T08:14:15+01:00"
-    },
-    "title": "Migliori gestionali per imprese edili 2026: come sceglierli",
-    "excerpt": "Edilizia in Cloud, TeamSystem, PriMus, Pillar, PlanRadar, Dylog, Buildertrend ed Excel: cosa dichiara ognuno, con fonti ufficiali e una prova pratica.",
+    "title": "Miglior gestionale edilizia 2027: confronto e prova pratica",
+    "excerpt": "Scegli il gestionale edilizia per il 2027: confronto con fonti ufficiali, criteri, scheda scaricabile e prova dal preventivo al margine.",
     "category": "Digitalizzazione",
     "tags": [
       "gestionale imprese edili",
@@ -430,8 +467,8 @@ export const blogIndice: BlogPostScheda[] = [
       "gestione commesse"
     ],
     "publishedAt": "2026-07-25",
-    "updatedAt": "2026-11-04",
-    "readTime": 9,
+    "updatedAt": "2026-12-01",
+    "readTime": 18,
     "author": {
       "name": "Florin Andriciuc",
       "role": "Fondatore di Edilizia in Cloud",
@@ -598,23 +635,23 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "sept-2026-pmi",
     "slug": "gestionale-cantiere-piccola-impresa-edile",
-    "title": "Gestionale Cantiere per Piccola Impresa Edile",
-    "excerpt": "Da 3 a 15 persone il titolare fa tutto. Le 6 cose che servono davvero in un gestionale, le 10 che non servono, e come partire in una settimana.",
+    "title": "Gestionale piccole imprese edili: guida 2027",
+    "excerpt": "Scegli il gestionale per una piccola impresa edile nel 2027: ruoli, dati e prove pratiche con 3, 10 o 20 persone e più cantieri.",
     "category": "Digitalizzazione",
     "tags": [
-      "gestionale cantieri",
-      "piccola impresa edile",
-      "PMI edilizia",
-      "software edilizia"
+      "gestionale piccole imprese edili",
+      "gestionale edilizia 2027",
+      "app cantiere"
     ],
     "publishedAt": "2026-09-05",
-    "readTime": 9,
+    "readTime": 12,
     "author": {
       "name": "Florin Andriciuc",
       "role": "Founder",
       "avatar": FLO_AVATAR
     },
-    "coverImage": "/blog/covers/gestionale-cantiere-piccola-impresa-edile.jpg"
+    "coverImage": "/blog/covers/gestionale-cantiere-piccola-impresa-edile.jpg",
+    "updatedAt": "2026-12-01"
   },
   {
     "id": "sept-2026-ddt",
@@ -758,25 +795,17 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "5",
     "slug": "analisi-margini-imprese-edili",
-    "video": {
-      "youtubeId": "qLWboBNo24w",
-      "duration": "PT4M27S",
-      "uploadedAt": "2026-11-11T09:40:33+01:00",
-      "title": "Quanto guadagni davvero su un cantiere?",
-      "poster": "/images/marketing/guide/00-margine-cantiere.webp"
-    },
-    "title": "Margini di cantiere nel gestionale: dati e verifiche",
-    "excerpt": "Leggi i margini di cantiere nel gestionale: ricavi, costi, dati mancanti e confronto con il preventivo. Verifiche da eseguire sul proprio flusso.",
+    "title": "Margini di cantiere 2027: dal preventivo al consuntivo",
+    "excerpt": "Controlla i margini di cantiere nel 2027 con budget, costi registrati e costo a finire. Esempio numerico e scheda di verifica.",
     "category": "Finanza",
     "tags": [
-      "margini edilizia",
-      "redditività cantieri",
-      "analisi costi",
-      "contabilità edilizia"
+      "margini cantiere",
+      "controllo commesse 2027",
+      "costo a finire"
     ],
     "publishedAt": "2025-09-09",
-    "updatedAt": "2026-11-18",
-    "readTime": 11,
+    "updatedAt": "2026-12-01",
+    "readTime": 12,
     "author": {
       "name": "Florin Andriciuc",
       "role": "Founder",
@@ -1376,7 +1405,7 @@ export const blogIndice: BlogPostScheda[] = [
       "prova gratuita gestionale"
     ],
     "publishedAt": "2026-02-17",
-    "updatedAt": "2026-08-03",
+    "updatedAt": "2026-12-03",
     "readTime": 19,
     "author": {
       "name": "Florin Andriciuc",
@@ -1887,24 +1916,23 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "55",
     "slug": "intelligenza-artificiale-edilizia-2026",
-    "title": "Intelligenza Artificiale in Edilizia 2026: 8 Use Case Reali",
-    "excerpt": "AI in edilizia non è futuro: è già qui. 8 use case reali con dati e ROI. Come le imprese edili italiane usano l'AI per margini, cantieri, preventivi.",
+    "title": "AI nel gestionale edile: guida pratica per il 2027",
+    "excerpt": "AI nel gestionale edile nel 2027: rapportini, documenti e margini con esempi pratici, controlli umani e limiti da conoscere.",
     "category": "Digitalizzazione",
     "tags": [
-      "intelligenza-artificiale",
-      "ai-cantiere",
-      "innovazione-edilizia",
-      "gestionale-ai"
+      "AI gestionale edilizia",
+      "intelligenza artificiale edilizia 2027",
+      "rapportini AI"
     ],
     "publishedAt": "2026-05-22",
-    "updatedAt": "2026-07-10",
-    "readTime": 9,
+    "updatedAt": "2026-12-01",
+    "readTime": 12,
     "author": {
       "name": "Florin Andriciuc",
       "role": "Founder",
       "avatar": FLO_AVATAR
     },
-    "coverImage": "/blog/covers/intelligenza-artificiale-edilizia-2026.jpg"
+    "coverImage": "/blog/covers/ai-gestionale-edile-2027.jpg"
   },
   {
     "id": "56",
@@ -1931,27 +1959,23 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "59",
     "slug": "quanto-costa-gestionale-impresa-edile",
-    "title": "Quanto Costa un Gestionale per Impresa Edile? Prezzi 2026",
-    "excerpt": "Dagli ERP alle licenze desktop ai gestionali cloud: i prezzi 2026, i costi nascosti, le licenze per utente e come calcolare il ritorno reale.",
-    "category": "Finanza",
+    "title": "Quanto costa un gestionale edilizia nel 2027?",
+    "excerpt": "Calcola il costo del gestionale edilizia nel 2027: canone, avvio, utenti, formazione e migrazione. Esempio e scheda scaricabile.",
+    "category": "Digitalizzazione",
     "tags": [
-      "prezzi gestionale",
-      "costi software edilizia",
-      "ROI",
-      "budget impresa edile",
-      "quanto costa gestionale edile",
-      "licenze per utente",
-      "canone vs licenza"
+      "costo gestionale edilizia",
+      "gestionale edilizia 2027",
+      "costo totale software"
     ],
     "publishedAt": "2026-06-11",
-    "updatedAt": "2026-08-03",
-    "readTime": 16,
+    "updatedAt": "2026-12-01",
+    "readTime": 12,
     "author": {
       "name": "Florin Andriciuc",
       "role": "Founder",
       "avatar": FLO_AVATAR
     },
-    "coverImage": "/blog/covers/quanto-costa-gestionale-impresa-edile.jpg"
+    "coverImage": "/blog/covers/costo-gestionale-edilizia-2027.jpg"
   },
   {
     "id": "60",

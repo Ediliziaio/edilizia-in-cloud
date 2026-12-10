@@ -52,12 +52,12 @@ const Riga = ({ nome, valore, onValore, unita, onTogli }: { nome: string; valore
   </li>;
 };
 
-type PropsCorrezione = { rapportinoId: string; orderId: string; onCorretto?: () => void };
+type PropsCorrezione = { compatto?: boolean; rapportinoId: string; orderId: string; onCorretto?: () => void };
 export function CorreggiRapportino(props: PropsCorrezione) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   return <>
-    <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={() => setAperto(true)}><PenLine className="mr-1 h-3.5 w-3.5" />{t("Modifica rapportino")}</Button>
+    <Button type="button" size={props.compatto ? "icon" : "sm"} variant={props.compatto ? "ghost" : "outline"} className="shrink-0" aria-label={t("Modifica rapportino")} onClick={() => setAperto(true)}><PenLine className="h-3.5 w-3.5" />{!props.compatto && t("Modifica rapportino")}</Button>
     {aperto && <EditorRapportino {...props} onClose={() => setAperto(false)} />}
   </>;
 }
@@ -171,7 +171,10 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                 {b.conPresenze ? (
                   <div><p className={titolo}>{t("Chi ha lavorato")}</p><ul className="divide-y">
                     {b.presenze.map((p, i) => <li key={i} className="flex flex-wrap items-center gap-2 py-1">
-                      {p.subappaltatore_id ? <span className="flex-1">{p.nome != null ? String(p.nome) : t("Ditta")}</span> : <UniformSelect aria-label={t("Operaio {n}", { n: i + 1 })} className="min-w-0 flex-1 rounded border bg-background p-1" value={String(p.employee_id ?? "")} onChange={(e) => {
+                      {/* Chi non è a registro (29/11/2026): il nome si scrive e si corregge qui. */}
+                      {!p.employee_id && !p.subappaltatore_id ? <Input aria-label={t("Nome di chi ha lavorato")} placeholder={t("Nome e cognome")} className="h-8 min-w-0 flex-1"
+                        value={p.nome != null ? String(p.nome) : ""} onChange={(e) => modifica("presenze", i, "nome", e.target.value)} />
+                      : p.subappaltatore_id ? <span className="flex-1">{p.nome != null ? String(p.nome) : t("Ditta")}</span> : <UniformSelect aria-label={t("Operaio {n}", { n: i + 1 })} className="min-w-0 flex-1 rounded border bg-background p-1" value={String(p.employee_id ?? "")} onChange={(e) => {
                         const scelta = persone.data?.find((x) => x.id === e.target.value); if (!scelta) return;
                         setB({ ...b, presenze: b.presenze.map((x, n) => n === i ? { ...x, employee_id: scelta.id, nome: scelta.nome } : x) });
                       }}><option value={String(p.employee_id ?? "")}>{p.nome != null ? String(p.nome) : t("Senza nome")}</option>{persone.data?.filter((x) => x.id !== p.employee_id && !b.presenze.some((v) => v.employee_id === x.id)).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</UniformSelect>}
@@ -191,6 +194,10 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                     // I rapportini senza presenze mantengono le ore dell'autore: non convertirli implicitamente.
                     setB({ ...b, conPresenze: true, presenze: [...b.presenze, { employee_id: p.id, nome: p.nome, ore: "0" }] });
                   }}><option value="">{t("Aggiungi operaio…")}</option>{persone.data?.filter((x) => !b.presenze.some((v) => v.employee_id === x.id)).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</UniformSelect>}
+                  {/* Chi ha lavorato ma non è in anagrafica: ore sì, costo no (29/11/2026). */}
+                  <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => setB({ ...b, conPresenze: true, presenze: [...b.presenze, { nome: "", ore: "8" }] })}>
+                    {t("Aggiungi una persona a mano")}
+                  </Button>
                   {!b.conPresenze && <p className="text-xs text-muted-foreground">{t("Aggiungendo operai, le ore saranno calcolate dalle presenze: inserisci anche l’autore se ha lavorato.")}</p>}
                 </div>
                 {b.fasi.length > 0 && <div><p className={titolo}>{t("Fasi")}</p><ul className="divide-y">
@@ -233,7 +240,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                   }}><option value="">{t("Aggiungi mezzo…")}</option>{mezzi.data?.filter((x) => !b.mezzi.some((m) => m.mezzo_id === x.id)).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</UniformSelect>}
                   <p className="text-xs text-muted-foreground">{t("Per sostituire un mezzo, rimuovilo e aggiungi quello corretto. Ore vuote o pari a zero: si usa la stima prevista dal sistema. Togli i mezzi non utilizzati.")}</p>
                 </div>
-                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
+                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino compatto valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
                   mezzi={(mezzi.data ?? []).filter(mezzoStradale)} caricamento={mezzi.isLoading} errore={mezzi.isError}
                   riprova={() => void mezzi.refetch()} />}
                 <div><p className={titolo}>{t("Note")}</p><Textarea aria-label={t("Note del rapportino")} rows={2} className="mt-1 text-[13px]" value={b.note} onChange={(e) => setB({ ...b, note: e.target.value })} /></div>

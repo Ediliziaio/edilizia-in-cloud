@@ -1,17 +1,18 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, FileUp, Files, Loader2, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, FileUp, Files, Images, Loader2, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFileRiservati } from "@/hooks/useFileRiservati";
 import { formatEuro } from "@/lib/computo/computoStrutturato";
 import { calcolaVoce, type VoceEditor } from "@/lib/computo/editorNativo";
 import type { EsitoImportComputo } from "@/lib/computo/importaComputo";
 import {
   ACCEPT_IMPORTA_VOCI, ETICHETTA_FASE, FASI, correggi, eNonLavoro, instrada, totaleVoci, type VoceImportata,
 } from "@/lib/computo/importaVoci";
-import { leggiVociDaFile, type Avanzamento, type EsitoFile } from "@/lib/computo/leggiVoci";
-import type { StatoServer } from "@/lib/computo/estrazioneServer";
+import { leggiFotoGalleria, leggiVociDaFile, type Avanzamento, type EsitoFile } from "@/lib/computo/leggiVoci";
+import { estraiDaGalleria, type MediaGalleria, type StatoServer } from "@/lib/computo/estrazioneServer";
 import { DocumentiDelGestionale } from "./DocumentiDelGestionale";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -29,13 +30,20 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Lavoro {
   chiave: string;
-  file: File;
+  nome: string;
+  /** Un file scelto ora. */
+  file?: File;
+  /** Oppure una foto già nella galleria del progetto: nessun upload, si legge dove si trova. */
+  media?: MediaGalleria;
   formato: string;
   stato: "attesa" | "lettura" | "fatto" | "errore";
   avanzamento: Avanzamento;
   errore?: string;
   letto?: EsitoFile;
 }
+
+/** Una foto della galleria del progetto (StepMedia), passata a «Importa voci». */
+export interface MediaDaGalleria { id: string; url: string; tipo: string; caption: string | null }
 
 export interface ImportaVociDialogProps {
   open: boolean;
@@ -57,6 +65,8 @@ export interface ImportaVociDialogProps {
   notaDestinazione?: string;
   /** Nella bozza del computo, apre la scelta di un altro computo della stessa azienda. */
   daComputi?: { companyId: string; draftId: string; userId: string };
+  /** Le foto e gli allegati già caricati nel progetto (StepMedia): l'AI può leggerli senza un nuovo upload. */
+  mediaGalleria?: MediaDaGalleria[];
   /**
    * Sotto il riquadro dei file, al primo passo: altre fonti (computo o preventivo del gestionale).
    * Come funzione riceve `carica`: le voci di quella fonte passano dalla stessa schermata di scelta.
@@ -65,7 +75,7 @@ export interface ImportaVociDialogProps {
 }
 
 /** I file letti, per chi deve conservarli (14/11/2026: il computo della commessa da «Genera dal computo»). */
-export interface FileLetto { file: File; formato: string; via: "browser" | "server" }
+export interface FileLetto { file?: File; formato: string; via: "browser" | "server" }
 
 /** Una fonte che non è un file (14/11/2026: un computo o un preventivo del gestionale). */
 export interface FonteVoci { nome: string; tipo: string }
@@ -130,7 +140,7 @@ function SchedaFile({ lavoro }: { lavoro: Lavoro }) {
     <div className="flex items-center gap-3">
       <FoglioInLettura lavoro={lavoro} percento={lavoro.stato === "errore" ? 30 : p} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{lavoro.file.name}</p>
+        <p className="truncate text-sm font-medium">{lavoro.nome}</p>
         <p className="text-xs text-muted-foreground">
           {lavoro.formato}
           {lavoro.letto?.via === "server" && ` ${t("· letto con l'AI")}`}
@@ -145,7 +155,7 @@ function SchedaFile({ lavoro }: { lavoro: Lavoro }) {
       ? <p role="alert" className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900">{lavoro.errore}</p>
       : <>
         <Fasi lavoro={lavoro} />
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p} aria-label={t("Lettura di {name}", { name: String(lavoro.file.name ?? "") })}>
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p} aria-label={t("Lettura di {name}", { name: String(lavoro.nome ?? "") })}>
           <div className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${p}%` }} />
         </div>
       </>}
@@ -164,13 +174,46 @@ function Campo({ etichetta, valore, onCambia, etichettaMobile = etichetta, numer
   </>;
 }
 
-export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti, consentiAi, massimoVoci = 5000, titolo, descrizione, etichettaConferma, notaDestinazione, altreFonti, daComputi }: ImportaVociDialogProps) {
+/** La griglia di foto della galleria del progetto, con selezione multipla, per «Importa voci». */
+function GalleriaDaImportare({ media, scelte, onCambia, onImporta }: {
+  media: MediaDaGalleria[]; scelte: Set<string>; onCambia: (s: Set<string>) => void; onImporta: () => void;
+}) {
+  const t = useT();
+  const indirizzi = useMemo(() => media.map(m => m.url), [media]);
+  const link = useFileRiservati(indirizzi);
+  const toggle = (id: string) => {
+    const n = new Set(scelte);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    onCambia(n);
+  };
+  return <div className="space-y-3">
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      {media.map((m, i) => {
+        const scelta = scelte.has(m.id);
+        return <button key={m.id} type="button" aria-pressed={scelta} onClick={() => toggle(m.id)}
+          className={`relative aspect-square overflow-hidden rounded-lg border-2 bg-muted ${scelta ? "border-primary" : "border-transparent"}`}>
+          {link[i]
+            ? <img src={link[i]} alt={m.caption ?? ""} className="h-full w-full object-cover" />
+            : <div className="flex h-full w-full items-center justify-center"><Images className="h-5 w-5 text-muted-foreground" /></div>}
+          {scelta && <span className="absolute right-1 top-1 rounded-full bg-primary p-0.5 text-primary-foreground"><Check className="h-3 w-3" /></span>}
+        </button>;
+      })}
+    </div>
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-xs text-muted-foreground">{t("{n} selezionate", { n: scelte.size })}</p>
+      <Button type="button" size="sm" disabled={!scelte.size} onClick={onImporta}>{t("Importa {n} foto", { n: scelte.size })}</Button>
+    </div>
+  </div>;
+}
+
+export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti, consentiAi, massimoVoci = 5000, titolo, descrizione, etichettaConferma, notaDestinazione, altreFonti, daComputi, mediaGalleria }: ImportaVociDialogProps) {
   const tTesto = useT();
   const { effectiveCompany, user } = useAuth();
   const [lavori, setLavori] = useState<Lavoro[]>([]);
   const [voci, setVoci] = useState<VoceImportata[]>([]);
   const [passo, setPasso] = useState<"scegli" | "lettura" | "anteprima">("scegli");
-  const [sorgente, setSorgente] = useState<"file" | "computo">("file");
+  const [sorgente, setSorgente] = useState<"file" | "computo" | "galleria">("file");
+  const [scelteGalleria, setScelteGalleria] = useState<Set<string>>(new Set());
   const [soloIncerte, setSoloIncerte] = useState(false);
   const [tutte, setTutte] = useState(false);
   /** Le voci tolte dalla selezione: restano in elenco, non si importano. */
@@ -182,7 +225,7 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
   const azzera = () => {
     corsa.current?.abort();
     corsa.current = null;
-    setLavori([]); setVoci([]); setPasso("scegli"); setSorgente("file"); setSoloIncerte(false); setTutte(false); setEscluse(new Set()); setFonte(null);
+    setLavori([]); setVoci([]); setPasso("scegli"); setSorgente("file"); setScelteGalleria(new Set()); setSoloIncerte(false); setTutte(false); setEscluse(new Set()); setFonte(null);
   };
   const chiudi = () => { azzera(); onOpenChange(false); };
   useEffect(() => () => corsa.current?.abort(), []);
@@ -190,38 +233,22 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
   const aggiorna = (chiave: string, patch: Partial<Lavoro>) =>
     setLavori(ls => ls.map(l => l.chiave === chiave ? { ...l, ...patch } : l));
 
-  const leggi = async (files: File[]) => {
-    if (!files.length) return;
-    const nuovi: Lavoro[] = files.map((file, i) => ({
-      chiave: `${Date.now()}-${i}-${file.name}`, file, formato: instrada(file).formato, stato: "attesa", avanzamento: { fase: "apro" },
-    }));
+  /** Il giro comune a file e foto della galleria: stato per ciascun lavoro, poi anteprima. */
+  const processaLavori = async (nuovi: Lavoro[], controllo: AbortController, leggiUno: (l: Lavoro) => Promise<EsitoFile>) => {
     setLavori(nuovi); setPasso("lettura");
-    const controllo = new AbortController();
     corsa.current = controllo;
-    const companyId = effectiveCompany?.id;
-    const userId = user?.id;
-    const server = consentiAi && companyId && userId
-      ? async (file: File, onStato: (s: StatoServer) => void) => {
-        const { estraiSulServer } = await import("@/lib/computo/estrazioneServer");
-        return estraiSulServer(file, { companyId, userId, onStato, segnale: controllo.signal });
-      }
-      : undefined;
-
     const lette: VoceImportata[] = [];
     for (const l of nuovi) {
       if (controllo.signal.aborted) return;
       aggiorna(l.chiave, { stato: "lettura" });
       try {
-        const letto = await leggiVociDaFile(l.file, {
-          server,
-          onAvanzamento: a => { if (!controllo.signal.aborted) aggiorna(l.chiave, { avanzamento: a }); },
-        });
+        const letto = await leggiUno(l);
         if (controllo.signal.aborted) return;
         lette.push(...letto.voci);
         aggiorna(l.chiave, { stato: "fatto", letto, avanzamento: { fase: "pronte" } });
       } catch (e) {
         if (controllo.signal.aborted) return;
-        aggiorna(l.chiave, { stato: "errore", errore: e instanceof Error ? e.message : "Il file non si è potuto leggere." });
+        aggiorna(l.chiave, { stato: "errore", errore: e instanceof Error ? e.message : "Non si è potuto leggere." });
       }
     }
     if (controllo.signal.aborted) return;
@@ -234,6 +261,42 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
     }
   };
 
+  const leggi = async (files: File[]) => {
+    if (!files.length) return;
+    const nuovi: Lavoro[] = files.map((file, i) => ({
+      chiave: `${Date.now()}-${i}-${file.name}`, nome: file.name, file, formato: instrada(file).formato, stato: "attesa", avanzamento: { fase: "apro" },
+    }));
+    const controllo = new AbortController();
+    const companyId = effectiveCompany?.id;
+    const userId = user?.id;
+    const server = consentiAi && companyId && userId
+      ? async (file: File, onStato: (s: StatoServer) => void) => {
+        const { estraiSulServer } = await import("@/lib/computo/estrazioneServer");
+        return estraiSulServer(file, { companyId, userId, onStato, segnale: controllo.signal });
+      }
+      : undefined;
+    await processaLavori(nuovi, controllo, l => leggiVociDaFile(l.file!, {
+      server,
+      onAvanzamento: a => { if (!controllo.signal.aborted) aggiorna(l.chiave, { avanzamento: a }); },
+    }));
+  };
+
+  /** Foto già nella galleria del progetto: nessun upload, l'AI legge dove sono già. */
+  const leggiGalleria = async (scelte: MediaDaGalleria[]) => {
+    const companyId = effectiveCompany?.id;
+    const userId = user?.id;
+    if (!scelte.length || !companyId || !userId) return;
+    const nuovi: Lavoro[] = scelte.map((m, i) => ({
+      chiave: `${Date.now()}-${i}-${m.id}`, nome: m.caption?.trim() || tTesto("Foto {n}", { n: i + 1 }),
+      media: { url: m.url, caption: m.caption }, formato: tTesto("Foto"), stato: "attesa", avanzamento: { fase: "apro" },
+    }));
+    const controllo = new AbortController();
+    await processaLavori(nuovi, controllo, l => leggiFotoGalleria(l.media!, l.nome, {
+      onAvanzamento: a => { if (!controllo.signal.aborted) aggiorna(l.chiave, { avanzamento: a }); },
+      server: (media, onStato) => estraiDaGalleria(media, { companyId, userId, onStato, segnale: controllo.signal }),
+    }));
+  };
+
   const incerte = useMemo(() => voci.filter(v => v.avvisi.length).length, [voci]);
   const visibili = useMemo(() => (soloIncerte ? voci.filter(v => v.avvisi.length) : voci), [voci, soloIncerte]);
   const mostrate = tutte ? visibili : visibili.slice(0, RIGHE_VISIBILI);
@@ -241,6 +304,7 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
   const nonLavori = useMemo(() => voci.filter(eNonLavoro).length, [voci]);
   const copiaDaComputo = !!daComputi && fonte?.tipo === "computo";
   const totale = totaleVoci(copiaDaComputo ? selezionate.filter(v => !v.opzionale) : selezionate);
+  const importiMancanti = selezionate.filter(v => !v.opzionale && calcolaVoce(v).importo === null).length;
   /** I capitoli nell'ordine del file, con le voci mostrate di ciascuno. */
   const gruppi = useMemo(() => {
     const m = new Map<string, VoceImportata[]>();
@@ -290,9 +354,12 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
 
   const inLettura = lavori.some(l => l.stato === "lettura" || l.stato === "attesa");
   const daArchivio = !!daComputi && sorgente === "computo";
+  const daGalleria = !!mediaGalleria?.length && sorgente === "galleria";
+  const daFile = !daArchivio && !daGalleria;
+  const mostraSchedaOrigine = !!daComputi || !!mediaGalleria?.length;
 
   return <Dialog open={open} onOpenChange={o => { if (!o) chiudi(); }}>
-    <DialogContent className={passo === "anteprima" ? "flex max-h-[92dvh] max-w-6xl flex-col" : "max-h-[92dvh] max-w-xl overflow-y-auto"}>
+    <DialogContent ampiezza={passo === "anteprima" ? "spazio" : undefined} className={passo === "anteprima" ? "flex max-h-[92dvh] max-w-6xl flex-col" : "max-h-[92dvh] max-w-xl overflow-y-auto"}>
       <style>{`
         .importa-voci-scan{position:absolute;left:0;right:0;height:30%;background:linear-gradient(180deg,transparent,hsl(var(--primary)/.35),transparent);animation:importa-voci-scan 1.4s ease-in-out infinite}
         @keyframes importa-voci-scan{0%{top:-30%}100%{top:100%}}
@@ -323,22 +390,23 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
       <DialogHeader>
         <DialogTitle>{titolo ?? tTesto("Importa voci")}</DialogTitle>
         <DialogDescription>
-          {passo === "scegli" && (daArchivio ? tTesto("Scegli un computo e poi seleziona i capitoli o le singole lavorazioni da copiare.") : descrizione ?? tTesto("Apri un file e rivedi le lavorazioni prima di aggiungerle."))}
+          {passo === "scegli" && (daArchivio ? tTesto("Scegli un computo e poi seleziona i capitoli o le singole lavorazioni da copiare.") : daGalleria ? tTesto("Scegli una o più foto già caricate nel progetto: l'AI le legge senza doverle ricaricare.") : descrizione ?? tTesto("Apri un file e rivedi le lavorazioni prima di aggiungerle."))}
           {passo === "lettura" && (inLettura ? tTesto("Sto leggendo i file. Puoi chiudere quando vuoi: niente cambia finché non confermi.") : tTesto("Lettura finita."))}
           {passo === "anteprima" && (copiaDaComputo ? tTesto("Seleziona le lavorazioni da copiare. Controlla quantità, misure e prezzi per il nuovo lavoro.") : `${voci.length} ${voci.length === 1 ? "voce trovata" : "voci trovate"}${incerte ? `, ${incerte} da controllare` : ""}. Scegli quali importare, correggi quello che non va: niente cambia finché non confermi.`)}
         </DialogDescription>
       </DialogHeader>
 
       <input ref={input} type="file" multiple hidden accept={ACCEPT_IMPORTA_VOCI} aria-label={tTesto("File da cui importare le voci")}
-        data-rilascio={passo === "scegli" && !daArchivio ? "senza-filtro" : "no"}
+        data-rilascio={passo === "scegli" && daFile ? "senza-filtro" : "no"}
         onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; void leggi(fs); }} />
 
-      {passo === "scegli" && daComputi && <div role="group" aria-label={tTesto("Origine delle lavorazioni")} className="flex flex-wrap gap-1 rounded-lg border bg-slate-50 p-1">
-        <Button type="button" size="sm" variant={!daArchivio ? "secondary" : "ghost"} aria-pressed={!daArchivio} onClick={() => setSorgente("file")}><FileUp className="mr-1.5 h-4 w-4" />{tTesto("Da file")}</Button>
-        <Button type="button" size="sm" variant={daArchivio ? "secondary" : "ghost"} aria-pressed={daArchivio} onClick={() => setSorgente("computo")}><Files className="mr-1.5 h-4 w-4" />{tTesto("Da un computo salvato")}</Button>
+      {passo === "scegli" && mostraSchedaOrigine && <div role="group" aria-label={tTesto("Origine delle lavorazioni")} className="flex flex-wrap gap-1 rounded-lg border bg-slate-50 p-1">
+        <Button type="button" size="sm" variant={daFile ? "secondary" : "ghost"} aria-pressed={daFile} onClick={() => setSorgente("file")}><FileUp className="mr-1.5 h-4 w-4" />{tTesto("Da file")}</Button>
+        {!!daComputi && <Button type="button" size="sm" variant={daArchivio ? "secondary" : "ghost"} aria-pressed={daArchivio} onClick={() => setSorgente("computo")}><Files className="mr-1.5 h-4 w-4" />{tTesto("Da un computo salvato")}</Button>}
+        {!!mediaGalleria?.length && <Button type="button" size="sm" variant={daGalleria ? "secondary" : "ghost"} aria-pressed={daGalleria} onClick={() => setSorgente("galleria")}><Images className="mr-1.5 h-4 w-4" />{tTesto("Dalla galleria del progetto")}</Button>}
       </div>}
 
-      {passo === "scegli" && !daArchivio && <div data-zona-rilascio
+      {passo === "scegli" && daFile && <div data-zona-rilascio
         className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 px-4 py-10 text-center">
         <Upload className="h-8 w-8 text-primary" aria-hidden />
         <div>
@@ -355,7 +423,10 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
         </p>
       </div>}
       {passo === "scegli" && daArchivio && daComputi && <DocumentiDelGestionale companyId={daComputi.companyId} soloComputi={daComputi} mostraImporti onScelto={caricaDaFonte} />}
-      {passo === "scegli" && !daArchivio && (typeof altreFonti === "function" ? altreFonti(caricaDaFonte) : altreFonti)}
+      {passo === "scegli" && daGalleria && !!mediaGalleria?.length && <GalleriaDaImportare
+        media={mediaGalleria} scelte={scelteGalleria} onCambia={setScelteGalleria}
+        onImporta={() => void leggiGalleria(mediaGalleria.filter(m => scelteGalleria.has(m.id)))} />}
+      {passo === "scegli" && daFile && (typeof altreFonti === "function" ? altreFonti(caricaDaFonte) : altreFonti)}
 
       {passo === "lettura" && <div className="space-y-3">
         <ul className="space-y-2">{lavori.map(l => <SchedaFile key={l.chiave} lavoro={l} />)}</ul>
@@ -370,20 +441,25 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
           {lavoriLetti.map(l => {
             const e = l.letto!.esito;
             const torna = e.totaleDocumento !== null && Math.abs(e.totaleDocumento - e.totaleRicalcolato) < 0.005;
-            return <p key={l.chiave} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="font-medium">{l.file.name}</span>
+            const perimetro = e.avvisi.some(a => a.startsWith("Perimetro:"));
+            return <div key={l.chiave}><p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-medium">{l.nome}</span>
               <span className="text-muted-foreground">{l.letto!.voci.length} {tTesto("voci ·")} {l.formato}{l.letto!.via === "server" ? ` ${tTesto("· letto con l'AI")}` : ""}</span>
-              {torna && <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{tTesto("totale uguale al documento")}</span>}
+              {torna && <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{tTesto(perimetro ? "totale delle voci lette verificato" : "totale uguale al documento")}</span>}
               {e.totaleDocumento !== null && !torna && <span className="text-amber-800">{tTesto("il documento dice {totaleDocumento} €, ricalcolato {totaleRicalcolato} €", { totaleDocumento: formatEuro(e.totaleDocumento), totaleRicalcolato: formatEuro(e.totaleRicalcolato) })}</span>}
               {e.descrizioniTroncate > 0 && <span className="text-amber-800">{tTesto("{descrizioniTroncate} descrizioni accorciate da PriMus nel PDF: il testo intero è nel file XPWE", { descrizioniTroncate: String(e.descrizioniTroncate ?? "") })}</span>}
-            </p>;
+            </p>
+              {!!e.avvisi.length && <ul aria-label={tTesto("Note di lettura")} className="mt-1 space-y-1 text-muted-foreground">
+                {e.avvisi.map((a, i) => <li key={i} className={a.startsWith("Perimetro") ? "rounded border border-amber-200 bg-amber-50 p-2 text-amber-900" : "text-[11px]"}>{a}</li>)}
+              </ul>}
+            </div>;
           })}
           {fonte && <p className="flex flex-wrap items-center gap-x-2">
             <span className="font-medium">{fonte.nome}</span>
             <span className="text-muted-foreground">{tTesto("{n} voci · {tipo} del gestionale", { n: voci.length, tipo: String(fonte.tipo ?? "") })}</span>
             <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => { setVoci([]); setFonte(null); setPasso("scegli"); }}>{tTesto("Scegli un altro documento")}</Button>
           </p>}
-          {errori.map(l => <p key={l.chiave} role="alert" className="text-amber-800"><strong>{l.file.name}</strong> {tTesto("non letto:")} {l.errore}</p>)}
+          {errori.map(l => <p key={l.chiave} role="alert" className="text-amber-800"><strong>{l.nome}</strong> {tTesto("non letto:")} {l.errore}</p>)}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -484,7 +560,7 @@ export function ImportaVociDialog({ open, onOpenChange, onAggiungi, vociPresenti
 
       <DialogFooter className="flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:justify-between">
         {passo === "anteprima"
-          ? <span className="text-sm tabular-nums max-sm:w-full">{selezionate.length} {tTesto("di")} {voci.length} {tTesto("voci ·")} {copiaDaComputo ? tTesto("importo lavori") : tTesto("totale selezionate")} <strong>{formatEuro(totale)} €</strong></span>
+          ? <span className="text-sm tabular-nums max-sm:w-full">{selezionate.length} {tTesto("di")} {voci.length} {tTesto("voci ·")} {copiaDaComputo ? tTesto("importo lavori") : tTesto(importiMancanti ? "subtotale valorizzato" : "totale selezionate")} <strong>{formatEuro(totale)} €</strong>{importiMancanti > 0 && <small className="ml-2 text-amber-800">{tTesto("{n} importi da completare", { n: importiMancanti })}</small>}</span>
           : <span />}
         <div className="flex gap-2 max-sm:w-full max-sm:justify-end">
           <Button variant="outline" onClick={chiudi}><X className="mr-1 h-4 w-4" />{passo === "anteprima" ? tTesto("Annulla") : tTesto("Chiudi")}</Button>

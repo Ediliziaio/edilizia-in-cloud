@@ -15,7 +15,7 @@ import type { LocaleAI, RispostaAI } from "./rispostaAI.ts";
 import type { PiantaGenerata } from "./generazione.ts";
 
 /** Nomi di mobili: nel disegno sono arredi, non stanze. */
-const ARREDO = /^(mobil[ei]|mobile|armadi[o]?|cassettier[ae]|scrivania|tavolo|tavolino|divano|divano angolare|lavello|piano cottura|frigo(rifero)?|libreria|mensola|comodino|credenza|tv|televisore|mobile tv|sedia|poltrona|letto (singolo|matrimoniale)|cucina componibile)(\s|$)/i;
+const ARREDO = /^(mobil[ei]|mobile|armadi[o]?|cassettier[ae]|scrivania|tavolo|tavolino|divano|divano angolare|lavello|piano cottura|frigo(rifero)?|libreria|mensola|comodino|credenza|tv|televisore|mobile tv|sedia|poltrona|pouf|puff|poggiapiedi|ottoman|footstool|letto (singolo|matrimoniale)|cucina componibile)(\s|$)/i;
 
 /** Sigle delle piante a quadretti disegnate a mano, e altre abbreviazioni. */
 const SIGLE: Record<string, { nome: string; destinazione: Destinazione }> = {

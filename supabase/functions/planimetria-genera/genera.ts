@@ -1,3 +1,7 @@
+import type { AutoRaster } from "../../../shared/planimetrie/autoRaster.ts";
+import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
+import { associaAutoAlGarage } from "./autoNelGarage.ts";
+import { validaQuoteOcrVani, type QuotaOcrVano } from "../../../shared/planimetrie/quoteOcr.ts";
 // La generazione con l'AI, senza Supabase né rete: la chiamata al modello
 // arriva da fuori. La usano la edge function (router AI) e il banco di prova
 // (OpenRouter diretto), così si misura esattamente il codice che va online.
@@ -6,6 +10,7 @@
 // se non regge, il secondo tentativo riceve gli errori nel prompt; se non regge
 // ancora, all'utente arriva una frase semplice, non la pianta rotta.
 
+import { controlliQuoteVani } from "./riscontroQuoteVani.ts";
 import { verificaApertureDocumento } from "./verificaAperture.ts";
 import { collegaControlliDocumento } from "./controlliDocumento.ts";
 import type { PiantaGenerata } from "./generazione.ts";
@@ -43,6 +48,8 @@ export interface RichiestaGenerazione {
   testo?: string;
   /** Un'indicazione dell'utente: «è il piano primo», «la cucina è a destra». */
   nota?: string;
+  quoteOcrVani?: QuotaOcrVano[];
+  autoRaster?: AutoRaster[];
   sorgentePath?: string | null;
   /** Solo «rilievo»: foto delle stanze (data URL di immagini), al massimo sei. */
   foto?: string[];
@@ -97,7 +104,13 @@ export function messaggiIniziali(req: RichiestaGenerazione): Messaggio[] {
   const istruzione = req.ingresso === "documento"
     ? "Ricalca questa pianta nel formato JSON richiesto."
     : "Trasforma questo schizzo nel formato JSON richiesto.";
-  return [{ role: "system", content: conRegoleDocumento(system) }, { role: "user", content: [{ type: "text", text: istruzione + nota }, allegato] }];
+  const quote = req.ingresso === "documento" && f.mime.startsWith("image/") ? validaQuoteOcrVani(req.quoteOcrVani) : [];
+  const indizi = quote.length
+    ? "\nQuote candidate lette o trascritte dalla tavola in cm (larghezza/altezza @ x,y, coordinate 0–1000 sull’immagine allegata, origine in alto a sinistra, margini compresi): "
+      + quote.map(q => `${q.cm} @ ${q.x},${q.y}`).join("; ")
+      + ". La posizione indica il centro della scritta. Associa la quota al vano vicino solo se il simbolo e la misura sono visibili."
+    : "";
+  return [{ role: "system", content: conRegoleDocumento(system) }, { role: "user", content: [{ type: "text", text: istruzione + nota + indizi }, allegato] }];
 }
 
 interface Lettura {
@@ -129,7 +142,9 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   }
   const letta = leggiRispostaAI(grezza, req.ingresso === "documento" ? "immagine" : "metri");
   const pulita = req.ingresso === "documento" || req.ingresso === "schizzo" ? pulisciLocali(letta) : { risposta: letta, scartati: [] as string[], rinominati: [] as string[] };
-  const risposta = pulita.risposta;
+  const risposta = req.ingresso === "documento" && req.autoRaster?.length
+    ? associaAutoAlGarage(pulita.risposta, req.autoRaster)
+    : pulita.risposta;
   try {
     const costruita = costruisciPiani(risposta, {
       ingresso: req.ingresso,
@@ -147,6 +162,34 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
     const msg = e instanceof Error ? e.message : String(e);
     return { pianta: null, errori: [{ codice: "costruzione", dettaglio: msg }], nonLeggibile: null };
   }
+}
+
+/** I metadati della risposta HTTP non accompagnano necessariamente salvataggi ed export.
+ * I dubbi devono quindi vivere anche nel documento modificabile, senza conferme implicite. */
+export function persistiControlliDocumento(g: PiantaGenerata): PiantaGenerata {
+  if (!["documento", "schizzo"].includes(g.generazione.ingresso)) return g;
+  const verifiche: VerificaLettura[] = [...(g.planimetria.letturaDocumento?.verifiche ?? [])];
+  const aggiungi = (v: VerificaLettura) => {
+    if (!verifiche.some((p) => p.id === v.id) && verifiche.length < 500) verifiche.push(v);
+  };
+  const aperture = g.generazione.verifica_aperture;
+  const sospese = (aperture?.escluse ?? 0) + (aperture?.dubbie ?? 0);
+  const nonAgganciate = g.generazione.aperture_da_rivedere ?? 0;
+  if (sospese || nonAgganciate) aggiungi({
+    id: "lettura-aperture-non-confermate", tipo: "aperture",
+    descrizione: `Lettura incompleta delle aperture: ${sospese} vani esclusi o dubbi al confronto con l’originale, ${nonAgganciate} non agganciati con certezza ai muri. Il disegno può non contenere tutte le porte e finestre: confronta e correggi presenza, tipo e posizione prima di confermare.`,
+  });
+  for (const [i, problema] of controllaGenerata(g.planimetria).entries()) aggiungi({
+    id: `lettura-geometria-${i + 1}`, tipo: "geometria", descrizione: problema.dettaglio.slice(0, 4000),
+  });
+  return { ...g, planimetria: { ...g.planimetria,
+    livelli: g.planimetria.livelli.map((l) => g.generazione.scala?.da_confermare
+      ? { ...l, riscontroScala: { stato: "da_verificare" as const } } : l),
+    letturaDocumento: { ...g.planimetria.letturaDocumento,
+      avvisiIniziali: g.generazione.avvisi.slice(0, 100).map((s) => s.slice(0, 4000)),
+      superficiScritteMq: { ...g.generazione.superfici_scritte }, verifiche,
+    },
+  } };
 }
 
 export async function generaPlanimetria(
@@ -167,16 +210,16 @@ export async function generaPlanimetria(
     let p = verifica.pianta;
     if (["documento", "schizzo"].includes(req.ingresso)) {
       const verifiche = [...(p.planimetria.letturaDocumento?.verifiche ?? [])];
+      if (req.ingresso === "documento" && req.file?.mime.startsWith("image/")) {
+        verifiche.push(...controlliQuoteVani(p, validaQuoteOcrVani(req.quoteOcrVani), req.file.larghezza, req.file.altezza));
+      }
       for (const l of p.planimetria.livelli) for (const a of l.fatto.aperture) {
         if (a.tipo === "finestra" || a.manovra !== "battente" || a.verso || verifiche.some((v) => v.riferimento?.livelloId === l.id && v.riferimento.oggettoId === a.id && v.riferimento.campo === "verso")) continue;
         verifiche.push({ id: `verso-${l.id}-${a.id}`, tipo: "quota", descrizione: `Verso di apertura della ${a.tipo === "portafinestra" ? "portafinestra" : "porta"} non riconosciuto: verifica cardine e lato sul documento o sul posto.`, riferimento: { livelloId: l.id, tipo: "apertura", oggettoId: a.id, campo: "verso" } });
       }
       p = { ...p, planimetria: { ...p.planimetria, letturaDocumento: { avvisiIniziali: [], superficiScritteMq: {}, ...p.planimetria.letturaDocumento, verifiche } } };
     }
-    const planimetria = ["documento", "schizzo"].includes(req.ingresso)
-      ? { ...p.planimetria, letturaDocumento: { ...p.planimetria.letturaDocumento, avvisiIniziali: p.generazione.avvisi.slice(0, 100).map((s) => s.slice(0, 4000)), superficiScritteMq: { ...p.generazione.superfici_scritte } } }
-      : p.planimetria;
-    return { ok: true, pianta: { ...p, planimetria }, tentativi };
+    return { ok: true, pianta: persistiControlliDocumento(p), tentativi };
   };
 
   // La migliore lettura con la sola colpa di avere stanze sovrapposte: meglio mostrarla da sistemare a mano

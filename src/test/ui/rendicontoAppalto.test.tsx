@@ -3,9 +3,10 @@ import {afterEach, beforeAll, beforeEach, expect, it, vi} from "vitest";
 import {RendicontoAppalto} from "@/components/orders/RendicontoAppalto";
 
 const m = vi.hoisted(() => ({
-  righe: [] as unknown[], daFare: [] as unknown[],
+  righe: [] as unknown[],
   costi: true, margini: true,
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/use-toast", () => ({useToast: () => ({toast: vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {}}));
 // Il blocco dei rendiconti è montato qui dentro: porta con sé router,
@@ -30,7 +31,6 @@ vi.mock("@tanstack/react-query", () => ({
       data: [{id: "t1", tipo: "trasporto", codice: null, descrizione: "Viaggio", unita_misura: "viaggio", prezzo_unitario: 60, valido_dal: null, valido_al: null, attivo: true, maggiorazione_straordinario_pct: null, maggiorazione_festivo_pct: null}],
       isLoading: false,
     };
-    if (k === "appalto-rapportini-da-rendicontare") return {data: m.daFare, isLoading: false};
     if (k === "appalto-eccezioni") return {data: [{id: "o1", tariffa_id: "t1", prezzo_unitario: 80, nota: "qui 80"}], isLoading: false};
     return {data: [] as unknown[], isLoading: false};
   },
@@ -51,7 +51,7 @@ beforeAll(() => {
     };
   }
 });
-beforeEach(() => {m.righe = [riga()]; m.daFare = []; m.costi = true; m.margini = true;});
+beforeEach(() => {m.righe = [riga()]; m.costi = true; m.margini = true;});
 afterEach(cleanup);
 
 const draw = (p: Partial<Parameters<typeof RendicontoAppalto>[0]> = {}) => render(
@@ -67,17 +67,17 @@ it("senza il permesso sugli importi non mostra niente del rendiconto", () => {
 
 it("mostra il confermato e tiene il margine vuoto quando il costo non si sa", () => {
   draw();
-  // Il riquadro «Confermato», non una delle altre comparse dello stesso numero.
-  expect(screen.getByText("Confermato").parentElement).toHaveTextContent("€ 320,00");
+  // Il riquadro «Rendicontato», non una delle altre comparse dello stesso numero.
+  expect(screen.getByText("Rendicontato").parentElement).toHaveTextContent("€ 320,00");
   // «Margine» c'è come etichetta, ma col trattino: nessun numero inventato.
   expect(screen.getByText("Margine", {selector: "p"}).parentElement).toHaveTextContent("—");
-  expect(screen.getByText("nessun costo noto")).toBeVisible();
+  expect(screen.getAllByText("nessun costo noto")[0]).toBeVisible();
 });
 
 it("il margine compare solo sulle righe che hanno un costo, e dice quante restano fuori", () => {
   m.righe = [riga({costo_interno: 200, margine: 120}), riga({id: "r2", importo: 100, descrizione: "Posa"})];
   draw();
-  expect(screen.getByText(/1 riga confermata non lo ha/)).toBeVisible();
+  expect(screen.getByText(/1 riga non lo ha/)).toBeVisible();
 });
 
 it("avvisa quando il rendicontato supera il tetto concordato", () => {
@@ -118,17 +118,11 @@ it("chi non può modificare non vede i pulsanti di scrittura", () => {
   expect(screen.queryByRole("button", {name: "Elimina la riga"})).not.toBeInTheDocument();
 });
 
-it("un rapportino approvato che non è diventato una riga si vede, col motivo", () => {
-  m.daFare = [{rapportino_id: "p1", data_lavoro: "2026-10-22", ore_lavorate: 8, motivo: "Nessuna tariffa di manodopera per Operaio specializzato in vigore il 22/10/2026"}];
+// Dal 27/11/2026 il rapportino non scrive più nel rendiconto: niente «rimasto fuori», una riga rimanda ai Rendiconti.
+it("rimanda a Cantiere → Rendiconti invece del vecchio «rimasto fuori»", () => {
   draw();
-  expect(screen.getByText("Giornate di campo non rendicontate")).toBeVisible();
-  expect(screen.getByText(/22\/10\/26/)).toBeVisible();
-  expect(screen.getByText(/Nessuna tariffa di manodopera/)).toBeVisible();
-});
-
-it("senza rapportini rimasti fuori la sezione non c'è: niente riquadri vuoti", () => {
-  draw();
-  expect(screen.queryByText("Giornate di campo non rendicontate")).not.toBeInTheDocument();
+  expect(screen.queryByText("Rimasto fuori dal rendiconto")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", {name: "Cantiere → Rendiconti"})).toHaveAttribute("href", "?tab=cantiere&vista_cantiere=diario&sezione=rendiconti");
 });
 
 it("le righe nate da un rapportino si distinguono da quelle scritte a mano", () => {

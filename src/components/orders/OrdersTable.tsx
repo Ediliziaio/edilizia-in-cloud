@@ -1,3 +1,4 @@
+import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import {OrderTrashConfirmDialog} from './OrderTrashConfirmDialog';
 import {orderPaymentTiming} from "@/lib/orders/listPayments";
@@ -45,14 +46,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
-import { type OrderWithDetails, type OrderStatus, getPendingPayments, getAmountDue, getAmountCollected, getGrossOrderAmount, contrattoPattuito } from "@/lib/orderUtils";
+import type { PrevistoCommessa } from "@/lib/orders/costoPrevistoCommesse";
+import { type OrderWithDetails, type OrderStatus, getPendingPayments, getAmountDue, getAmountCollected, getGrossOrderAmount, contrattoPattuito, listinoNonPianificato } from "@/lib/orderUtils";
 
 export interface OrderCosts {
   variableCosts: number;
   grossMargin: number;
   marginPercent: number;
   marginReliable: boolean;
+  /** Media delle fasi (0-100), null se non letta. */
+  avanzamento?: number | null;
 }
+
+/** Percentuale intera, senza decimali inutili. */
+const pct = (n: number) => `${Math.round(n)}%`;
 
 interface OrdersTableProps {
   tabellaSuTablet?: boolean;
@@ -62,15 +69,20 @@ interface OrdersTableProps {
   canDelete?: boolean;
   orders: OrderWithDetails[];
   previousReasons?: Record<string,string[]>;
-  onDelete: (orderId: string) => void | Promise<unknown>;
+  onDelete: (orderId: string, scollega?: boolean) => void | Promise<unknown>;
+  /** Serve solo alla seconda conferma del cestino: elenca cosa verrebbe scollegato. */
+  companyId?: string | null;
   isDeleting: boolean;
   orderCosts: Map<string, OrderCosts>;
+  /** Costo previsto senza IVA e numero di lavorazioni per commessa: da qui «da sostenere», % sul previsto, margine previsto. */
+  costiPrevisti?: Map<string, PrevistoCommessa>;
   costsState?: "ready" | "loading" | "error";
   statuses?: OrderStatus[];
   onBulkStatusChange?: (orderIds: string[], statusId: string) => void;
   onBulkDelete?: (orderIds: string[]) => void;
   isBulkUpdating?: boolean;
   visibleColumns?: Set<string>;
+  columnOrder?: string[];
   salespeopleMap?: Map<string, string[]>;
   laborMap?: Map<string, string[]>;
   supplierMap?: Map<string, string[]>;
@@ -107,11 +119,17 @@ function statoMostrato(o: OrderWithDetails, mappa: MappaGenerali): { name: strin
 }
 /** Il lordo che è un contratto: il listino di un'unità ancora in vendita non lo è. */
 const lordoVenduto = (o: OrderWithDetails, mappa: MappaGenerali) => (inVendita(o, mappa) ? 0 : getGrossOrderAmount(o));
+/**
+ * Il da incassare. Di un'unità ancora in vendita si toglie il listino che
+ * nessuna rata scritta a mano copre — non è un credito — e resta solo ciò che
+ * qualcuno ha pianificato su quell'unità: la stessa cosa che dicono lo
+ * Scadenzario e il previsionale di cassa (`rate_da_incassare`).
+ */
 function daIncassareConUnita(o: OrderWithDetails, mappa: MappaGenerali): number {
-  if (inVendita(o, mappa)) return 0;
+  const listino = inVendita(o, mappa) ? listinoNonPianificato(o) : 0;
   const inPiu = incassatoConUnita(o, mappa) - getAmountCollected(o);
   const permuta = nettoUnitaInLordo(mappa.permuteUnita?.get(o.id) ?? 0, o.vat_rate);
-  return Math.max(0, getAmountDue(o) - Math.max(0, inPiu) - permuta);
+  return Math.max(0, getAmountDue(o) - listino - Math.max(0, inPiu) - permuta);
 }
 
 export const OrdersTable = React.memo(function OrdersTable({
@@ -122,14 +140,17 @@ export const OrdersTable = React.memo(function OrdersTable({
   orders,
   previousReasons = {},
   onDelete,
+  companyId,
   isDeleting,
   orderCosts,
+  costiPrevisti,
   costsState = "ready",
   statuses = [],
   onBulkStatusChange,
   onBulkDelete,
   isBulkUpdating = false,
   visibleColumns = new Set(["date"]),
+  columnOrder,
   salespeopleMap = new Map(),
   laborMap = new Map(),
   supplierMap = new Map(),
@@ -153,6 +174,7 @@ export const OrdersTable = React.memo(function OrdersTable({
       const costs = orderCosts.get(o.id);
       return costs?.marginReliable ? costs.grossMargin : Number.NEGATIVE_INFINITY;
     },
+    avanzamento: (o: OrderWithDetails) => orderCosts.get(o.id)?.avanzamento ?? -1,
     salesperson: (o: OrderWithDetails) => (salespeopleMap.get(o.id) || []).join(", "),
     labor: (o: OrderWithDetails) => (laborMap.get(o.id) || []).join(", "),
     supplier: (o: OrderWithDetails) => (supplierMap.get(o.id) || []).join(", "),
@@ -343,9 +365,9 @@ export const OrdersTable = React.memo(function OrdersTable({
                   <p className="text-sm font-bold leading-tight">{(generale && riga.figlie.length === 0) || (generale && totalIvato === 0 && listinoInVendita > 0) ? "—" : formatCurrency(totalIvato)}</p>
                 )}
                 {generale && listinoInVendita > 0 && <p className="text-[11px] text-muted-foreground">{t("in vendita {importo}", { importo: formatCurrencyCompact(listinoInVendita) })}</p>}
-                {libera ? null : due > 0 ? (
+                {due > 0 ? (
                   <p className="text-[11px] font-medium text-orange-600 dark:text-orange-400">{t("da ricevere {importo}", { importo: formatCurrencyCompact(due) })}</p>
-                ) : collected > 0 ? (
+                ) : libera ? null : collected > 0 ? (
                   <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">✓ {t("Saldato")}</p>
                 ) : null}
               </div>}
@@ -445,29 +467,32 @@ export const OrdersTable = React.memo(function OrdersTable({
                   aria-label={t("Seleziona tutti")}
                 />
               </TableHead>
-              <SortableTableHead column="order_code" label={t("Codice")} sortConfig={sortConfig} onSort={toggleSort} />
-              {visibleColumns.has("date") && <SortableTableHead column="created_at" label={t("Data")} sortConfig={sortConfig} onSort={toggleSort} className="hidden 2xl:table-cell" />}
-              <SortableTableHead column="description" label={t("Descrizione")} sortConfig={sortConfig} onSort={toggleSort} />
-              {visibleColumns.has("customer") && <SortableTableHead column="customer" label={t("Nome Cliente")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell" />}
-              {visibleColumns.has("totalIvato") && <SortableTableHead column="totalIvato" label={t("Tot. Ivato")} sortConfig={sortConfig} onSort={toggleSort} className="hidden sm:table-cell text-right" />}
-              {visibleColumns.has("imponibile") && <SortableTableHead column="total_amount" label={t("Imponibile con varianti")} sortConfig={sortConfig} onSort={toggleSort} className="hidden 2xl:table-cell text-right" />}
-              {visibleColumns.has("collected") && <SortableTableHead column="collected" label={t("Incassato")} sortConfig={sortConfig} onSort={toggleSort} className="hidden 2xl:table-cell text-right" />}
-              {visibleColumns.has("due") && <SortableTableHead column="due" label={t("Da incassare")} sortConfig={sortConfig} onSort={toggleSort} className="hidden md:table-cell text-right" />}
-              {visibleColumns.has("variableCosts") && <SortableTableHead column="variableCosts" label={t("Costi Var.")} sortConfig={sortConfig} onSort={toggleSort} className="hidden 2xl:table-cell text-right" />}
-              {visibleColumns.has("margin") && <SortableTableHead column="grossMargin" label={t("Margine")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell text-right" />}
-              {visibleColumns.has("deposit") && <SortableTableHead column="deposit" label={t("Acconti")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell text-right" />}
-              {visibleColumns.has("balance") && <SortableTableHead column="balance" label={t("Saldo")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell text-right" />}
-              {visibleColumns.has("salesperson") && <SortableTableHead column="salesperson" label={t("Venditore")} sortConfig={sortConfig} onSort={toggleSort} className="hidden xl:table-cell" />}
-              {visibleColumns.has("labor") && <SortableTableHead column="labor" label={t("Manodopera")} sortConfig={sortConfig} onSort={toggleSort} className="hidden xl:table-cell" />}
-              {visibleColumns.has("supplier") && <SortableTableHead column="supplier" label={t("Fornitore")} sortConfig={sortConfig} onSort={toggleSort} className="hidden xl:table-cell" />}
-              {visibleColumns.has("expected_date") && <SortableTableHead column="expected_date" label={t("Data Posa")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell" />}
-              {visibleColumns.has("warehouse_date") && <SortableTableHead column="warehouse_arrival_date" label={t("Arrivo Merce")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell" />}
-              {visibleColumns.has("work_start") && <SortableTableHead column="work_start_date" label={t("Inizio Lavori")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell" />}
-              {visibleColumns.has("work_end") && <SortableTableHead column="work_end_date" label={t("Fine Lavori")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell" />}
-              {visibleColumns.has("payment_type") && <SortableTableHead column="payment_type" label={t("Tipo Pagamento")} sortConfig={sortConfig} onSort={toggleSort} className="hidden lg:table-cell" />}
-              {visibleColumns.has("payments") && <SortableTableHead column="payments" label={t("Pagamenti")} sortConfig={sortConfig} onSort={toggleSort} className="hidden xl:table-cell" />}
-              {visibleColumns.has("pipeline") && <TableHead>{t("Pipeline")}</TableHead>}
-              <SortableTableHead column="status" label={t("Stato")} sortConfig={sortConfig} onSort={toggleSort} />
+              {ordinaElementiTabella(<>
+              <SortableTableHead key="order_code" column="order_code" label={t("Codice")} sortConfig={sortConfig} onSort={toggleSort} />
+              {visibleColumns.has("date") && <SortableTableHead key="date" column="created_at" label={t("Data")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              <SortableTableHead key="description" column="description" label={t("Descrizione")} sortConfig={sortConfig} onSort={toggleSort} />
+              {visibleColumns.has("customer") && <SortableTableHead key="customer" column="customer" label={t("Nome Cliente")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("totalIvato") && <SortableTableHead key="totalIvato" column="totalIvato" label={t("Contratto")} info={t("Quanto vale il lavoro, IVA inclusa. Sotto, lo stesso importo senza IVA.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("imponibile") && <SortableTableHead key="imponibile" column="total_amount" label={t("Imponibile")} info={t("Quanto vale il lavoro senza IVA.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("collected") && <SortableTableHead key="collected" column="collected" label={t("Incassato")} info={t("Soldi già ricevuti dal cliente, IVA inclusa.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("due") && <SortableTableHead key="due" column="due" label={t("Da incassare")} info={t("Contratto meno incassato, IVA inclusa. Sotto, la prossima scadenza.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("variableCosts") && <SortableTableHead key="variableCosts" column="variableCosts" label={t("Costi variabili")} info={t("In grande i costi già sostenuti: materiali, ditte, persone e spese registrati sulla commessa, senza IVA. Sotto, quanto resta da sostenere rispetto al costo previsto nelle lavorazioni.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("avanzamento") && <SortableTableHead key="avanzamento" column="avanzamento" label={t("Avanzamento")} info={t("Lavori: media delle lavorazioni. Incassato: sul contratto. Spesi: sul costo previsto. L'avviso compare quando lavori, incassi e costi non vanno di pari passo.")} sortConfig={sortConfig} onSort={toggleSort} />}
+              {visibleColumns.has("margin") && <SortableTableHead key="margin" column="grossMargin" label={t("Margine")} info={t("Imponibile meno costi già sostenuti, e la percentuale sull'imponibile.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("deposit") && <SortableTableHead key="deposit" column="deposit" label={t("Acconti")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("balance") && <SortableTableHead key="balance" column="balance" label={t("Saldo")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("salesperson") && <SortableTableHead key="salesperson" column="salesperson" label={t("Venditore")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("labor") && <SortableTableHead key="labor" column="labor" label={t("Manodopera")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("supplier") && <SortableTableHead key="supplier" column="supplier" label={t("Fornitore")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("expected_date") && <SortableTableHead key="expected_date" column="expected_date" label={t("Data Posa")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("warehouse_date") && <SortableTableHead key="warehouse_date" column="warehouse_arrival_date" label={t("Arrivo Merce")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("work_start") && <SortableTableHead key="work_start" column="work_start_date" label={t("Inizio Lavori")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("work_end") && <SortableTableHead key="work_end" column="work_end_date" label={t("Fine Lavori")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("payment_type") && <SortableTableHead key="payment_type" column="payment_type" label={t("Tipo Pagamento")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("payments") && <SortableTableHead key="payments" column="payments" label={t("Pagamenti")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
+              {visibleColumns.has("pipeline") && <TableHead key="pipeline">{t("Pipeline")}</TableHead>}
+              <SortableTableHead key="status" column="status" label={t("Stato")} sortConfig={sortConfig} onSort={toggleSort} />
+              </>, columnOrder)}
               <TableHead className="text-right">{t("Azioni")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -494,6 +519,28 @@ export const OrdersTable = React.memo(function OrdersTable({
               const marginReliable = generale
                 ? riga.figlie.length > 0 && riga.figlie.every((f) => orderCosts.get(f.id)?.marginReliable)
                 : costs?.marginReliable ?? false;
+              // Percentuali (07/12/2026): incassato sul contratto, costi sul previsto, margine previsto, avanzamento.
+              const imponibile = generale ? ricaviFiglie : contrattoPattuito(order);
+              const previstoDi = (id: string) => costiPrevisti?.get(id);
+              const previsto = !costiPrevisti ? null : generale
+                ? sommaFiglie(riga.figlie, (f) => previstoDi(f.id)?.costo ?? 0) + (previstoDi(order.id)?.costo ?? 0)
+                : previstoDi(order.id)?.costo ?? 0;
+              const lavorazioni = generale
+                ? sommaFiglie(riga.figlie, (f) => previstoDi(f.id)?.lavorazioni ?? 0) + (previstoDi(order.id)?.lavorazioni ?? 0)
+                : previstoDi(order.id)?.lavorazioni ?? 0;
+              const previstoParziale = generale
+                ? riga.figlie.some((f) => previstoDi(f.id)?.parziale) || !!previstoDi(order.id)?.parziale
+                : !!previstoDi(order.id)?.parziale;
+              const incassatoPct = !libera && totalIvato > 0.01 ? (collected / totalIvato) * 100 : null;
+              const spesiPct = costsState === "ready" && previsto != null && previsto > 0 ? (variableCosts / previsto) * 100 : null;
+              const margineNetto = imponibile - (previsto ?? 0);
+              // Con il previsto a metà il «margine previsto» sarebbe gonfiato: non si mostra.
+              const marginePrevisto = previsto != null && previsto > 0 && imponibile > 0 && !previstoParziale
+                ? { euro: margineNetto, perc: (margineNetto / imponibile) * 100 } : null;
+              const avanzamento = costs?.avanzamento ?? null;
+              const haLavorazioni = lavorazioni > 0 || (avanzamento ?? 0) > 0;
+              const incassiIndietro = haLavorazioni && avanzamento != null && incassatoPct != null && avanzamento - incassatoPct >= 20;
+              const costiAvanti = haLavorazioni && !previstoParziale && avanzamento != null && spesiPct != null && spesiPct - avanzamento >= 15;
               const isSelected = selectedIds.has(order.id);
 
               return (
@@ -511,7 +558,8 @@ export const OrdersTable = React.memo(function OrdersTable({
                       aria-label={t("Seleziona commessa {codice}", { codice: order.order_code || order.description || "" })}
                     />
                   </TableCell>
-                  <TableCell className="font-medium">
+                  {ordinaElementiTabella(<>
+                  <TableCell key="order_code" className="font-medium">
                     <div className={`flex items-center gap-1.5 min-w-0 ${riga.livello === 1 ? "pl-6" : ""}`}>
                       {riga.figlie.length > 0 && (
                         <button
@@ -546,11 +594,11 @@ export const OrdersTable = React.memo(function OrdersTable({
                       fuori). Pagamenti da 1280; Cliente (sotto i 1536 sta sotto la
                       descrizione), Data, Imponibile, Incassato e Costi da 1536. */}
                   {visibleColumns.has("date") && (
-                    <TableCell className="hidden 2xl:table-cell text-muted-foreground text-sm whitespace-nowrap">
+                    <TableCell key="date" className="text-muted-foreground text-sm whitespace-nowrap">
                       {format(new Date(order.created_at), "dd/MM/yyyy")}
                     </TableCell>
                   )}
-                  <TableCell className="min-w-[160px] max-w-[240px] xl:max-w-[300px]" title={order.description ?? undefined}>
+                  <TableCell key="description" className="min-w-[160px] max-w-[240px] xl:max-w-[300px]" title={order.description ?? undefined}>
                     <span className="line-clamp-2 lg:line-clamp-1 whitespace-normal text-sm font-medium leading-5 text-slate-800">{order.description}</span>
                     {visibleColumns.has("customer") && order.customer && (
                       <span className="block truncate text-xs text-muted-foreground lg:hidden">
@@ -559,7 +607,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                     )}
                   </TableCell>
                   {visibleColumns.has("customer") && (
-                    <TableCell className="hidden lg:table-cell">
+                    <TableCell key="customer" className="">
                       <span className="block max-w-[160px] truncate" title={order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : undefined}>
                         {order.customer
                           ? `${order.customer.first_name} ${order.customer.last_name}`
@@ -568,7 +616,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                     </TableCell>
                   )}
                   {visibleColumns.has("totalIvato") && (
-                    <TableCell className="hidden sm:table-cell text-right" title={generale ? t("Somma delle commesse dentro") : undefined}>
+                    <TableCell key="totalIvato" className="text-right" title={generale ? t("Somma delle commesse dentro") : undefined}>
                       {libera ? (
                         <span className="text-muted-foreground" title={t("Prezzo di listino: l'unità non è ancora venduta")}>
                           {formatCurrency(totalIvato)}<span className="block text-xs">{t("listino")}</span>
@@ -577,23 +625,34 @@ export const OrdersTable = React.memo(function OrdersTable({
                       {generale && listinoInVendita > 0 && (
                         <span className="block text-xs text-muted-foreground">{t("in vendita {importo}", { importo: formatCurrency(listinoInVendita) })}</span>
                       )}
+                      {!libera && !visibleColumns.has("imponibile") && (generale ? ricaviFiglie : contrattoPattuito(order)) > 0 && !(generale && nienteVenduto) && (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{t("imponibile {importo}", { importo: formatCurrency(generale ? ricaviFiglie : contrattoPattuito(order)) })}</span>
+                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("imponibile") && (
-                    <TableCell className="hidden 2xl:table-cell text-right">
+                    <TableCell key="imponibile" className="text-right">
                       {formatCurrency(generale ? ricaviFiglie : contrattoPattuito(order))}
                     </TableCell>
                   )}
                   {visibleColumns.has("collected") && (
-                    <TableCell className="hidden 2xl:table-cell text-right">
+                    <TableCell key="collected" className="text-right">
                       <span className={collected > 0 ? "text-emerald-600 dark:text-emerald-400" : ""}>
                         {formatCurrency(collected)}
                       </span>
+                      {incassatoPct != null && (
+                        <span className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground" title={t("Incassato sul contratto")}>
+                          <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.max(0, incassatoPct))}%` }} />
+                          </span>
+                          {pct(incassatoPct)}
+                        </span>
+                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("due") && (
-                    <TableCell className="hidden md:table-cell text-right">
-                      {libera || nienteVenduto ? (
+                    <TableCell key="due" className="text-right">
+                      {(libera && due <= 0.01) || nienteVenduto ? (
                         <span className="text-muted-foreground">—<span className="block text-xs">{libera ? t("Non venduta") : t("Niente di venduto")}</span></span>
                       ) : (
                       <span className={due > 0 ? "text-orange-600 dark:text-orange-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
@@ -606,92 +665,135 @@ export const OrdersTable = React.memo(function OrdersTable({
                     </TableCell>
                   )}
                   {visibleColumns.has("variableCosts") && (
-                    <TableCell className="hidden 2xl:table-cell text-right">
-                      <span className="text-muted-foreground">
+                    <TableCell key="variableCosts" className="text-right">
+                      <span className={variableCosts > 0 ? "text-slate-800 dark:text-slate-200" : "text-muted-foreground"}>
                         {costsState === "loading" ? "…" : costsState === "error" ? "—" : formatCurrency(variableCosts)}
                       </span>
+                      {costsState === "ready" && previsto != null && (
+                        previsto <= 0
+                          ? <span className="mt-0.5 block text-xs text-muted-foreground">{t("previsto non indicato")}</span>
+                          : <span
+                              className={`mt-0.5 block text-xs ${variableCosts > previsto + 0.01 ? "font-medium text-red-700" : "text-muted-foreground"}`}
+                              title={t("Costo previsto {importo}", { importo: formatCurrency(previsto) })}
+                            >
+                              {t("{perc} del previsto", { perc: pct(spesiPct ?? 0) })}
+                              {variableCosts < previsto - 0.01 && <span className="block">{t("da sostenere {importo}", { importo: formatCurrency(previsto - variableCosts) })}</span>}
+                              {previstoParziale && <span className="block text-amber-700 dark:text-amber-300" title={t("Alcune lavorazioni non hanno ancora il costo previsto: il previsto è più alto di così.")}>{t("previsto parziale")}</span>}
+                            </span>
+                      )}
+                    </TableCell>
+                  )}
+                  {visibleColumns.has("avanzamento") && (
+                    <TableCell key="avanzamento" className="text-xs">
+                      {!haLavorazioni && incassatoPct == null ? <span className="text-muted-foreground">—</span> : (
+                        <span className="block leading-5">
+                          <span className="block text-muted-foreground">
+                            {haLavorazioni && avanzamento != null ? t("Lavori {perc}", { perc: pct(avanzamento) }) : t("Lavori non pianificati")}
+                            {incassatoPct != null && <> · {t("Incassato {perc}", { perc: pct(incassatoPct) })}</>}
+                            {spesiPct != null && !previstoParziale && <> · {t("Spesi {perc}", { perc: pct(spesiPct) })}</>}
+                          </span>
+                          {costiAvanti ? (
+                            <span className="block font-medium text-red-700" title={t("Hai speso più del previsto rispetto al lavoro fatto: rischio di sforare.")}>● {t("Costi avanti rispetto al lavoro")}</span>
+                          ) : incassiIndietro ? (
+                            <span className="block font-medium text-orange-700" title={t("Il lavoro è più avanti degli incassi: stai anticipando i soldi al cliente.")}>● {t("Lavoro avanti, incassi indietro")}</span>
+                          ) : null}
+                        </span>
+                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("margin") && (
-                    <TableCell className="hidden lg:table-cell text-right">
+                    <TableCell key="margin" className="text-right">
                       {costsState !== "ready" ? <span className="text-xs text-muted-foreground">{costsState === "loading" ? t("Verifica margine…") : t("Margine non disponibile")}</span> : marginReliable ? (
                         <span className={`font-medium ${
                           grossMargin < 0 ? "text-destructive" : marginPercent < 20 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
                         }`}>
-                          {formatCurrency(grossMargin)} ({marginPercent.toFixed(1)}%)
+                          {formatCurrency(grossMargin)} ({pct(marginPercent)})
+                        </span>
+                      ) : marginePrevisto ? (
+                        <span className="text-muted-foreground" title={t("Imponibile meno costo previsto nelle lavorazioni. Diventa il margine vero quando i costi sono registrati.")}>
+                          {t("previsto {importo} ({perc})", { importo: formatCurrency(marginePrevisto.euro), perc: pct(marginePrevisto.perc) })}
+                          <span className="block text-xs text-amber-700 dark:text-amber-300">{t("Costi da completare")}</span>
                         </span>
                       ) : (
                         <span className="inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
                           {t("Costi da completare")}
                         </span>
                       )}
+                      {costsState === "ready" && marginReliable && marginePrevisto && (
+                        <span
+                          className={`mt-0.5 block text-xs ${marginPercent < marginePrevisto.perc - 5 ? "font-medium text-red-700" : "text-muted-foreground"}`}
+                          title={t("Margine previsto {importo}", { importo: formatCurrency(marginePrevisto.euro) })}
+                        >
+                          {t("previsto {perc}", { perc: pct(marginePrevisto.perc) })}
+                        </span>
+                      )}
                     </TableCell>
                   )}
                   {visibleColumns.has("deposit") && (
-                    <TableCell className="hidden lg:table-cell text-right">
+                    <TableCell key="deposit" className="text-right">
                       {formatCurrency((order.deposit_amount || 0) + (order.deposit_2_amount || 0))}
                     </TableCell>
                   )}
                   {visibleColumns.has("balance") && (
-                    <TableCell className="hidden lg:table-cell text-right">
+                    <TableCell key="balance" className="text-right">
                       {formatCurrency(order.balance_amount || 0)}
                     </TableCell>
                   )}
                   {visibleColumns.has("salesperson") && (
-                    <TableCell className="hidden xl:table-cell text-sm">
+                    <TableCell key="salesperson" className="text-sm">
                       <span className="block max-w-[140px] truncate" title={(salespeopleMap.get(order.id) || []).join(", ") || undefined}>
                         {(salespeopleMap.get(order.id) || []).join(", ") || "—"}
                       </span>
                     </TableCell>
                   )}
                   {visibleColumns.has("labor") && (
-                    <TableCell className="hidden xl:table-cell text-sm">
+                    <TableCell key="labor" className="text-sm">
                       <span className="block max-w-[140px] truncate" title={(laborMap.get(order.id) || []).join(", ") || undefined}>
                         {(laborMap.get(order.id) || []).join(", ") || "—"}
                       </span>
                     </TableCell>
                   )}
                   {visibleColumns.has("supplier") && (
-                    <TableCell className="hidden xl:table-cell text-sm">
+                    <TableCell key="supplier" className="text-sm">
                       <span className="block max-w-[140px] truncate" title={(supplierMap.get(order.id) || []).join(", ") || undefined}>
                         {(supplierMap.get(order.id) || []).join(", ") || "—"}
                       </span>
                     </TableCell>
                   )}
                   {visibleColumns.has("expected_date") && (
-                    <TableCell className="hidden lg:table-cell text-sm text-muted-foreground whitespace-nowrap">
+                    <TableCell key="expected_date" className="text-sm text-muted-foreground whitespace-nowrap">
                       {order.expected_date ? format(new Date(order.expected_date), "dd/MM/yyyy") : "—"}
                     </TableCell>
                   )}
                   {visibleColumns.has("warehouse_date") && (
-                    <TableCell className="hidden lg:table-cell text-sm text-muted-foreground whitespace-nowrap">
+                    <TableCell key="warehouse_date" className="text-sm text-muted-foreground whitespace-nowrap">
                       {order.warehouse_arrival_date ? format(new Date(order.warehouse_arrival_date), "dd/MM/yyyy") : "—"}
                     </TableCell>
                   )}
                   {visibleColumns.has("work_start") && (
-                    <TableCell className="hidden lg:table-cell text-sm text-muted-foreground whitespace-nowrap">
+                    <TableCell key="work_start" className="text-sm text-muted-foreground whitespace-nowrap">
                       {order.work_start_date ? format(new Date(order.work_start_date), "dd/MM/yyyy") : "—"}
                     </TableCell>
                   )}
                   {visibleColumns.has("work_end") && (
-                    <TableCell className="hidden lg:table-cell text-sm text-muted-foreground whitespace-nowrap">
+                    <TableCell key="work_end" className="text-sm text-muted-foreground whitespace-nowrap">
                       {order.work_end_date ? format(new Date(order.work_end_date), "dd/MM/yyyy") : "—"}
                     </TableCell>
                   )}
                   {visibleColumns.has("payment_type") && (
-                    <TableCell className="hidden lg:table-cell text-sm">
+                    <TableCell key="payment_type" className="text-sm">
                       {order.payment_type || "—"}
                     </TableCell>
                   )}
                   {visibleColumns.has("payments") && (
-                    <TableCell className="hidden xl:table-cell">
+                    <TableCell key="payments" className="">
                       <Badge className={due <= 0.01 ? "bg-green-100 text-green-800 border-0" : timing.overdueDays ? "bg-red-100 text-red-800 border-0" : "bg-orange-100 text-orange-800 border-0"}>
                         {order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura' && totalIvato<=0 ? t("Da rendicontare · stima nel piano") : totalIvato <= 0 ? t("Importo da definire") : due <= 0.01 ? t("Saldato") : timing.overdueDays ? t("Rate scadute") : t("Da incassare")}
                       </Badge>
                     </TableCell>
                   )}
-                  {visibleColumns.has("pipeline") && <TableCell className="text-xs">{riferimentiPipeline?.get(order.id) ?? pipelineFallback}</TableCell>}
-                  <TableCell>
+                  {visibleColumns.has("pipeline") && <TableCell key="pipeline" className="text-xs">{riferimentiPipeline?.get(order.id) ?? pipelineFallback}</TableCell>}
+                  <TableCell key="status">
                     {stato ? (
                       <Badge
                         variant="outline"
@@ -708,6 +810,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                       "—"
                     )}
                   </TableCell>
+                  </>, columnOrder)}
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -743,7 +846,7 @@ export const OrdersTable = React.memo(function OrdersTable({
       </div>{/* end hidden sm:block */}
 
       {/* Conferma eliminazione unica, pilotata dal menu ⋮ delle righe. */}
-      <OrderTrashConfirmDialog open={!!confirmDelete} onOpenChange={v=>!v&&setConfirmDelete(null)} label={confirmDelete?.order_code||confirmDelete?.description} onConfirm={()=>{if(confirmDelete)return onDelete(confirmDelete.id);}} />
+      <OrderTrashConfirmDialog open={!!confirmDelete} onOpenChange={v=>!v&&setConfirmDelete(null)} label={confirmDelete?.order_code||confirmDelete?.description} orderId={confirmDelete?.id} companyId={companyId} onConfirm={scollega=>{if(confirmDelete)return onDelete(confirmDelete.id,scollega);}} />
     </Card>
   );
 });

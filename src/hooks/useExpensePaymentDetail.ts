@@ -5,16 +5,31 @@ export interface ExpensePaymentDetail {
   id: string; company_id: string; nome: string; totale: number; pagato: number; residuo: number; da_verificare: boolean;
   compensato?: number;
   puo_compensare?: boolean;
+  /** Autorizzazioni effettive calcolate dal server per questa azienda e questo costo. */
+  puo_registrare_pagamento?: boolean;
+  puo_togliere_pagamento?: boolean;
   /**
    * Per le fatture ricevute: la parte che risulta pagata (segnata nel gestionale di prima o a mano)
    * ma senza un movimento che lo provi. Un'informazione, non un allarme (23/11/2026).
    */
   senza_prova?: number;
   /**
+   * Segnata pagata (flag del gestionale o import) ma senza alcuna scrittura che la paghi: è già
+   * dentro il residuo, come nell'elenco e nella riconciliazione (28/11/2026).
+   */
+  segnata_non_registrata?: number;
+  /** Gli id delle rate segnate pagate senza scrittura: solo loro si etichettano così. */
+  rate_segnate_non_registrate?: string[];
+  /**
    * `fonte`: «prima_nota» per i pagamenti registrati, «banca» per un movimento abbinato dalla
    * tesoreria, «prova» per il movimento che conferma un pagamento già segnato.
    */
-  movimenti: { id: string; data: string; importo: number; direzione: string; banca: string | null; riferimento: string | null; storno_di: string | null; conto?: string | null; metodo?: string | null; bank_account_id?: string | null; fonte?: 'prima_nota' | 'banca' | 'prova' }[];
+  /**
+   * `versione` e `non_annullabile` (26/11/2026) servono al comando «Togli il pagamento»: la
+   * versione è il controllo di concorrenza di `pagamento_costo_annulla`, il motivo spiega perché
+   * una riga non si può togliere da qui (viene dalla banca, è già annullata, è una contropartita).
+   */
+  movimenti: { id: string; data: string; importo: number; direzione: string; banca: string | null; riferimento: string | null; storno_di: string | null; conto?: string | null; metodo?: string | null; bank_account_id?: string | null; fonte?: 'prima_nota' | 'banca' | 'prova'; versione?: string | null; non_annullabile?: string | null }[];
 }
 
 /** Riepilogo e finestra dei pagamenti condividono la stessa fonte e la stessa cache. */

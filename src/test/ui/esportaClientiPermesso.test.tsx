@@ -45,6 +45,7 @@ const stato = vi.hoisted(() => ({
   /** L'ordine in cui avvengono registro e consegna del file. */
   sequenza: [] as string[],
   registro: [] as Array<Record<string, unknown>>,
+  contatori: [] as Array<Record<string, unknown>>,
   rispostaRegistro: { data: "riga-registro", error: null } as { data: unknown; error: unknown },
 }));
 const file = vi.hoisted(() => ({ csv: vi.fn(), xlsx: vi.fn() }));
@@ -110,6 +111,15 @@ vi.mock("@/integrations/supabase/client", () => {
         return { data: righe, error: null, count: tabella === "marketing_contacts" ? stato.contattiTotali ?? righe.length : tabella === "marketing_contact_lists" ? stato.listeTotali : righe.length };
       }),
       rpc: (nome: string, args: Record<string, unknown>) => {
+        if (nome === "marketing_contatti_contattabilita") {
+          stato.contatori.push(args);
+          return costruttore(() => {
+            const total = stato.contattiTotali ?? 2;
+            return { data: [{ total, withEmail: total, withPhone: 1, reachable: total, unreachable: 0 }], error: null };
+          });
+        }
+        if(nome==="commercial_capabilities")return costruttore(()=>({data:{revision:1,resources:(args.p_resource_ids as string[]).map(id=>({id,actions:Object.fromEntries(["view","view_opportunities","create","edit","delete","assign","move","export","view_values","view_stats","manage_automations","configure"].map(action=>[action,true]))}))},error:null}));
+        if(nome==="commercial_opportunity_values")return costruttore(()=>({data:(args.p_opportunity_ids as string[]).map(id=>({id,value:4200,allowed:true})),error:null}));
         if (nome === "registra_esportazione_crm") {
           stato.sequenza.push("registro");
           stato.registro.push(args);
@@ -281,6 +291,10 @@ const NEGATO = { data: null as unknown, error: { message: "Non hai il permesso �
 const abilitato = (el: HTMLElement) => expect((el as HTMLButtonElement).disabled).toBe(false);
 
 beforeEach(() => {
+  // Dal 01/12/2026 i Contatti ricordano i filtri per la scheda del browser: senza ripulire,
+  // la ricerca o la linguetta di una prova si rimetterebbe nella prova dopo, che invece
+  // entra dall'indirizzo nudo.
+  sessionStorage.clear();
   stato.ruolo = "company_staff";
   stato.mobile = false;
   stato.pipelineVuote = false;
@@ -294,6 +308,7 @@ beforeEach(() => {
   stato.rigaPermessi = null;
   stato.sequenza.length = 0;
   stato.registro.length = 0;
+  stato.contatori.length = 0;
   stato.rispostaRegistro = { data: "riga-registro", error: null };
   file.csv.mockReset();
   file.xlsx.mockReset();
@@ -403,6 +418,16 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
   // visibilità responsive viene verificata nel browser.
   const chip = (testo: RegExp) => screen.getAllByRole("button", { hidden: true })
     .find((button) => testo.test(button.textContent?.replace(/\s+/g, " ") ?? ""));
+  it("il passaggio a solo assegnati aggiorna anche l'ambito dei contatori", async () => {
+    stato.rigaPermessi = staff(false);
+    const client = monta(<MarketingContacts />, "/azienda/marketing/contatti");
+    await waitFor(() => expect(chip(/Con email\s*2/)).toBeTruthy());
+    expect(stato.contatori.at(-1)).toEqual({ p_company_id: "azienda-1", p_assigned_user_id: undefined });
+    await act(async () => {
+      client.setQueryData(["staff-permissions", "utente-1", "azienda-1"], { ...staff(false), only_assigned: true });
+    });
+    await waitFor(() => expect(stato.contatori.at(-1)).toEqual({ p_company_id: "azienda-1", p_assigned_user_id: "utente-1" }));
+  });
   it.each(["company_admin", "super_admin"])("%s: lista e contattabilità si aggiornano insieme senza ricaricare la pagina", async (ruolo) => {
     stato.ruolo = ruolo;
     const client = monta(<MarketingContacts />, `/${ruolo === "super_admin" ? "admin" : "azienda"}/marketing/contatti`);
@@ -417,7 +442,7 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
     stato.ruolo = "company_admin";
     stato.mobile = true;
     const client = monta(<MarketingContacts />, "/azienda/marketing/contatti");
-    await screen.findByRole("heading", { name: "Contatti" });
+    await screen.findByRole("heading", { name: "Lead / Potenziali Clienti" });
     await waitFor(() => expect(client.getQueryData(queryKeys.contactLists.count("azienda-1"))).toBe(0));
     await waitFor(() => expect(screen.getByRole("tab", { name: /Liste/ }).closest('[dir="ltr"]')?.classList.contains("hidden")).toBe(true));
     stato.listeTotali = 1;
@@ -430,7 +455,7 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
 describe("Contatti: «Esporta» segue «Esporta Clienti»", () => {
   /** La pagina è pronta quando i permessi sono letti: «Importa» si accende. */
   const pronta = async () => {
-    await screen.findByRole("heading", { name: "Contatti" });
+    await screen.findByRole("heading", { name: "Lead / Potenziali Clienti" });
     await waitFor(() => abilitato(screen.getByRole("button", { name: /Importa/ })));
   };
 

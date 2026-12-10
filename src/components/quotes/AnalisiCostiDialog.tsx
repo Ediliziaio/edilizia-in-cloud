@@ -14,6 +14,8 @@ import {
 } from "@/lib/preventivi/analisiCosti";
 import StimaCostiPanel, { type ContestoStima, type VistaStima } from "./StimaCostiPanel";
 import ProposteCostiMultiple, { type RichiestaProposteCosti } from "./ProposteCostiMultiple";
+import { ConfrontoConsuntivoCosti } from "./ConfrontoConsuntivoCosti";
+import ProvenienzaCosto from "./ProvenienzaCosto";
 import CalendarioPreventivo from "./CalendarioPreventivo";
 import { aggiornaTrasferta, risorseTrasfertaEsistenti } from "@/lib/preventivi/stimaCostiStorici";
 import { formatoDataStima, stimaTempiAggiornata } from "@/lib/preventivi/stimaTempistiche";
@@ -27,6 +29,7 @@ const ListinoFornitoreAnalisi = lazy(() => import("./ListinoFornitoreAnalisi"));
 type Selezione = { tipo: "voce" | "fase" | "generale" | "totale" | "calendario"; id: string };
 type RevisioneAnalisi = { id: string; nome: string; analisi: AnalisiCosti; voci: VoceAnalisi[]; imponibile: number };
 type Props = {
+  ambitoConsuntivo?: { companyId: string; documentoId: string; tipo: "computo" | "preventivo" };
   title: string; numero: string; revisione: string; azienda?: string;
   open: boolean; onOpenChange: (aperto: boolean) => void; voceIniziale?: string; stimaIniziale?: boolean;
   analisi: AnalisiCosti; voci: VoceAnalisi[]; imponibile: number;
@@ -61,11 +64,11 @@ export default function AnalisiCostiDialog(props: Props) {
   const archivio = props.revisioni?.find(r => r.id === idRevisione);
   const contenuto = archivio ? { ...props, revisione: archivio.nome, voci: archivio.voci, analisi: archivio.analisi,
     imponibile: archivio.imponibile, onSave: undefined, onNuovaVoce: undefined, onListino: undefined, onProiettaPrezzo: undefined,
-    onPrezzo: undefined, onScegliAlternativa: undefined, onScaricaCliente: undefined, contestoStima: undefined, voceIniziale: undefined } : props;
+    onPrezzo: undefined, ambitoConsuntivo: undefined, onScegliAlternativa: undefined, onScaricaCliente: undefined, contestoStima: undefined, voceIniziale: undefined } : props;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[min(900px,94dvh)] w-[min(1280px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="shrink-0 border-b bg-slate-50 px-4 py-4 pr-12 sm:px-6 sm:pr-12">
+        <DialogHeader className="shrink-0 border-b bg-slate-50 px-4 py-3 pr-12 sm:px-6 sm:pr-12">
           <DialogTitle className="flex items-center gap-2"><Calculator className="h-5 w-5 text-blue-700" />{tr("Analisi costi")}</DialogTitle>
           <DialogDescription>{[props.numero, title, contenuto.revisione].filter(Boolean).join(" · ")}</DialogDescription>
         </DialogHeader>
@@ -136,7 +139,7 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
     ? simulaPrezzoConCostiComuni(calcolo, corrente.voce.id, percentuale, metodo,
       p => onProiettaPrezzo(corrente.voce.id, p), corrente.voce.quantita === 1 ? 2 : props.decimaliPrezzo)
     : null;
-  const anteprimaTotale = calcolo.incompleto || !voci.some(v => v.inclusa) ? null : prezzoDaCosto(soldi(calcolo.costo), percentuale, metodo);
+  const anteprimaTotale = calcolo.costiIncompleti || !voci.some(v => v.inclusa) ? null : prezzoDaCosto(soldi(calcolo.costo), percentuale, metodo);
   const gruppoCorrente = corrente && analisi.alternative[corrente.voce.id];
   const altreAlternative = gruppoCorrente ? voci.filter(v => analisi.alternative[v.id] === gruppoCorrente).map(v => v.id) : [];
   const filtro = ricerca.trim().toLocaleLowerCase("it");
@@ -214,7 +217,7 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
   }
   async function scaricaAnalisi() {
     const { pdfAnalisiCosti } = await import("@/lib/preventivi/pdfAnalisiCosti");
-    downloadQuotePdf(pdfAnalisiCosti({ titolo: props.title, numero: props.numero, revisione: props.revisione, azienda: props.azienda }, calcolo, analisi.tempistiche),
+    await downloadQuotePdf(pdfAnalisiCosti({ titolo: props.title, numero: props.numero, revisione: props.revisione, azienda: props.azienda }, calcolo, analisi.tempistiche),
       "analisi-costi-" + (props.numero || "bozza").replace(/[^a-zA-Z0-9-]/g, "-") + ".pdf");
   }
   async function salva() {
@@ -273,10 +276,15 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
     requestAnimationFrame(() => document.getElementById(`analisi-risorsa-${risorsa.id}`)?.scrollIntoView({ block: "nearest" }));
   }
 
+  const incluse = calcolo.righe.filter(r => r.voce.inclusa);
+  const costiMancanti = incluse.filter(r => costoCompletoVoce(r, quote.get(r.voce.id)) === null).length;
+  const prezziMancanti = incluse.filter(r => r.voce.vendita === null).length;
+  const haCosti = calcolo.costo !== 0 || incluse.some(r => r.costo !== null && !r.incompleto);
+  const margineDisponibile = !calcolo.incompleto && incluse.length > 0;
   const riepilogo = [
-    [tr("Costo stimato"), euro(calcolo.costo)], [tr("Vendita netta"), formato(imponibile)],
-    [tr("Margine previsto"), calcolo.incompleto ? tr("Parziale") : euro(calcolo.margine)],
-    [tr("Margine sulla vendita"), calcolo.incompleto ? "—" : pct(calcolo.percentuale)],
+    [tr("Vendita netta"), incluse.length && prezziMancanti < incluse.length ? formato(imponibile) : "—"],
+    [tr("Costo stimato"), haCosti ? euro(calcolo.costo) : "—"],
+    [tr("Margine previsto"), margineDisponibile ? euro(calcolo.margine) : "—"],
   ];
   const titoloPannello = corrente ? nomeVoce(corrente.voce) : selezione?.tipo === "fase" ? selezione.id
     : selezione?.tipo === "totale" ? tr("Simula il prezzo del preventivo") : selezione?.tipo === "calendario" ? tr("Calendario del preventivo") : tr("Costi dell’intero preventivo");
@@ -298,17 +306,23 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
               {props.revisioni.map(r => <option key={r.id} value={r.id}>{r.nome}</option>)}
             </select>
           </label>}
-          <dl className="grid grid-cols-2 overflow-hidden rounded-xl border bg-slate-50 sm:grid-cols-4">
-            {riepilogo.map(([nome, valore]) => <div key={nome} className="px-3 py-2 odd:border-r [&:nth-child(-n+2)]:border-b sm:border-b-0 sm:border-r sm:last:border-r-0 sm:[&:nth-child(-n+2)]:border-b-0">
-              <dt className="text-xs font-medium text-slate-600">{nome}</dt><dd className="mt-0.5 font-semibold tabular-nums sm:text-lg">{valore}</dd>
+          <dl className="grid grid-cols-3 divide-x divide-slate-200">
+            {riepilogo.map(([nome, valore]) => <div key={nome} className="min-w-0 px-2 py-1 first:pl-0 last:pr-0 sm:px-4">
+              <dt className="text-xs font-medium text-slate-600">{nome}</dt><dd className="mt-0.5 break-words text-sm font-semibold tabular-nums sm:text-lg">{valore}</dd>
             </div>)}
           </dl>
+          {(costiMancanti > 0 || prezziMancanti > 0) && <p role="status" className="text-xs text-amber-800">
+            {tr("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })}
+          </p>}
+          {props.ambitoConsuntivo && <ConfrontoConsuntivoCosti ambito={props.ambitoConsuntivo} previsto={calcolo.costiIncompleti || !incluse.length ? null : soldi(calcolo.costo)} puoVedereCosti={true} />}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-slate-600">
               {analizzate === 1 ? tr("1 voce analizzata") : tr("{n} voci analizzate", { n: analizzate })} · {tr("{n} da completare", { n: calcolo.mancanti })}
               {!calcolo.incompleto && calcolo.ricarico !== null && <> · {tr("Ricarico {pct}", { pct: pct(calcolo.ricarico) })}</>}
             </span>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <details className="group relative">
+              <summary className="cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">{tr("Altre opzioni")}</summary>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border bg-white p-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={comandiTabellaBloccati}>
@@ -328,7 +342,8 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
               {props.onNuovaVoce && <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={comandiTabellaBloccati} onClick={() => setNuova(!nuova)}>
                 <Plus className="h-4 w-4" />{tr("Nuova lavorazione dai costi")}
               </Button>}
-            </div>
+              </div>
+            </details>
           </div>
           {ultimaFine && <p className="text-xs text-slate-600">
             {tr("Tempistiche salvate per {n} di {totale} lavorazioni incluse · ultima fine stimata {data}", { n: vociConTempi.length, totale: voci.filter(v => v.inclusa).length, data: formatoDataStima(ultimaFine) })}
@@ -564,7 +579,7 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
                     <DatoCosto nome={tr("Costo completo")} valore={euro(calcolo.costo)} />
                     <DatoCosto nome={tr("Margine all’obiettivo")} valore={anteprimaTotale === null ? "—" : euro(centesimiCosto(anteprimaTotale) - calcolo.costo)} />
                   </dl>
-                  {calcolo.incompleto && <p className="text-xs text-amber-800">{tr("Completa i costi delle lavorazioni incluse per calcolare l’obiettivo.")}</p>}
+                  {calcolo.costiIncompleti && <p className="text-xs text-amber-800">{tr("Completa i costi delle lavorazioni incluse per calcolare l’obiettivo.")}</p>}
                 </>}
                 {corrente && <>
                   {corrente.voce.inclusa ? <p className="text-xs text-slate-600">{tr("Le quote dei costi comuni seguono il ricavo netto di ogni voce e si aggiornano con il prezzo simulato.")}</p>
@@ -746,5 +761,6 @@ function RigaRisorsa({ r, indice, leggi, unitaria, onChange, onRemove }: {
       {campo(r.base === "percentuale" ? tr("Percentuale") : tr("Costo unitario €"), "prezzo", true)}
     </div>
     <div className="mt-2">{campo(tr("Fonte costo"), "fonte")}</div>
+    <div className="mt-2"><ProvenienzaCosto risorsa={r} /></div>
   </div>;
 }

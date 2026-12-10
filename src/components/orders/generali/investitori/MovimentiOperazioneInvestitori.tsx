@@ -13,6 +13,8 @@ import { dataBreve, euro, nomeMese } from "../piano/formato";
 import type { AzioneMovimentoPrevisto } from "@/hooks/useGeneraleInvestitori";
 import { MovimentoPrevistoDialog } from "./MovimentoPrevistoDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const STATI = [
   { id: "tutti", nome: "Tutti" },
@@ -56,6 +58,16 @@ export function MovimentiOperazioneInvestitori({ generaleId, fonti, oggi, figlie
     };
     return [...c.movimenti.map(m => riga(m, false)), ...(c.programmati ?? []).map(m => riga(m, true))];
   }), [fonti, oggi, codici]);
+  type RigaMovimento = (typeof righe)[number];
+  const statoRiga = (r: RigaMovimento) => !r.programmato ? "Effettuato" : r.m.data < oggi ? "In ritardo" : r.daConfermare ? "Da confermare" : "Programmato";
+  const tab = useTabellaAScelta<RigaMovimento>("investitori_movimenti", [
+    { chiave: "data", titolo: t("Data"), valore: (r) => r.m.data },
+    { chiave: "fonte", titolo: t("Fonte"), valore: (r) => r.fonte.nome },
+    { chiave: "movimento", titolo: t("Movimento"), valore: (r) => t(r.titolo) },
+    { chiave: "stato", titolo: t("Stato"), valore: (r) => t(statoRiga(r)) },
+    { chiave: "importo", titolo: t("Importo"), destra: true, valore: (r) => r.m.importo },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, nascosta: true },
+  ]);
   const mesi = [...new Set([...righe.map(r => r.m.data.slice(0, 7)).filter(meseValido), ...(mese ? [mese] : [])])].sort().reverse();
   const ambito = filtroFonte && fonti.some(c => c.fonte.id === filtroFonte) ? filtroFonte : "";
   const visibili = righe.filter(r => (!ambito || r.fonte.id === ambito) &&
@@ -70,6 +82,8 @@ export function MovimentiOperazioneInvestitori({ generaleId, fonti, oggi, figlie
     Number(b.programmato) - Number(a.programmato) ||
     (a.programmato ? a.m.data.localeCompare(b.m.data) : b.m.data.localeCompare(a.m.data))
     || a.m.id.localeCompare(b.m.id));
+  // Col clic sulla testa si ordina per quella colonna; senza, resta l'ordine di lavoro qui sopra.
+  const ordinati = tab.ordina(richiesti);
   const conteggi = {
     tutti: visibili.length,
     da_confermare: visibili.filter(r => r.daConfermare).length,
@@ -100,6 +114,7 @@ export function MovimentiOperazioneInvestitori({ generaleId, fonti, oggi, figlie
       <OfficeSelect label={t("Mese dei movimenti")} className="h-9 w-36 max-w-full text-xs" value={mese}
         options={[{ value: "", label: t("Tutti i mesi") }, ...mesi.map(m => ({ value: m, label: nomeMese(m) }))]}
         onValueChange={v => cambiaFiltro("mese-movimenti-investitori", v)} />
+      <div className="ml-auto"><SceltaColonne colonne={tab.scelta} compatto /></div>
     </div>
     <div className="flex flex-wrap gap-1 border-b bg-muted/25 px-3 py-1.5" role="group" aria-label={t("Stato dei movimenti")}>
       {STATI.map(s => <Button type="button" size="sm" className="h-7 gap-1.5 px-2 text-xs" key={s.id}
@@ -114,30 +129,27 @@ export function MovimentiOperazioneInvestitori({ generaleId, fonti, oggi, figlie
     </div> : <>
       <div className="overflow-x-auto">
         <table aria-label={t("Movimenti delle fonti")} className="generale-registro-tabella min-w-[38rem]">
-          <thead className="bg-muted/40"><tr>
-            <th scope="col">{t("Data")}</th><th scope="col">{t("Fonte")}</th><th scope="col">{t("Movimento")}</th><th scope="col">{t("Stato")}</th>
-            <th scope="col" className="text-right">{t("Importo")}</th><th scope="col"><span className="sr-only">{t("Azioni")}</span></th>
-          </tr></thead>
-          <tbody>{richiesti.slice(inizio, inizio + PER_PAGINA).map(r => <tr key={r.m.id}>
-            <td className="tabular-nums">{dataBreve(r.m.data)}</td>
-            <td><button type="button" className="generale-registro-testo text-left font-medium text-primary hover:underline"
+          <thead className="bg-muted/40"><tr>{tab.teste()}</tr></thead>
+          <tbody>{ordinati.slice(inizio, inizio + PER_PAGINA).map(r => <tr key={r.m.id}>{tab.celle({
+            data: <td className="tabular-nums">{dataBreve(r.m.data)}</td>,
+            fonte: <td><button type="button" className="generale-registro-testo text-left font-medium text-primary hover:underline"
               title={r.fonte.nome} onClick={() => apriFonte(r.fonte.id)}>{r.fonte.nome}</button>
               {r.unita && <span className="block text-xs text-muted-foreground">{r.unita}</span>}
-            </td>
-            <td><span>{t(r.titolo)}</span>{r.nota && <span className="generale-registro-testo text-xs text-muted-foreground" title={r.nota}>{r.nota}</span>}</td>
-            <td><span className="generale-registro-stato" data-tono={!r.programmato ? "verde" : r.m.data < oggi ? "rosso" : "arancio"}>
-              {!r.programmato ? t("Effettuato") : r.m.data < oggi ? t("In ritardo") : r.daConfermare ? t("Da confermare") : t("Programmato")}
-            </span></td>
-            <td className="text-right tabular-nums font-medium">{euro(r.m.importo)}</td>
-            <td>{puoModificare && r.programmato && <div className="flex justify-end gap-1">
+            </td>,
+            movimento: <td><span>{t(r.titolo)}</span>{r.nota && <span className="generale-registro-testo text-xs text-muted-foreground" title={r.nota}>{r.nota}</span>}</td>,
+            stato: <td><span className="generale-registro-stato" data-tono={!r.programmato ? "verde" : r.m.data < oggi ? "rosso" : "arancio"}>
+              {t(statoRiga(r))}
+            </span></td>,
+            importo: <td className="text-right tabular-nums font-medium">{euro(r.m.importo)}</td>,
+            azioni: <td>{puoModificare && r.programmato && <div className="flex justify-end gap-1">
               <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs"
                 aria-label={t("Riprogramma {titolo} di {nome} del {data}", { titolo: t(r.titolo).toLowerCase(), nome: r.fonte.nome, data: dataBreve(r.m.data) })}
                 onClick={() => setModifica({ azione: "riprogramma", movimento: r.m, fonte: r.fonte.nome })}>{t("Sposta")}</Button>
               <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs"
                 aria-label={t("Conferma {titolo} di {nome} del {data}", { titolo: t(r.titolo).toLowerCase(), nome: r.fonte.nome, data: dataBreve(r.m.data) })}
                 onClick={() => setModifica({ azione: "conferma", movimento: r.m, fonte: r.fonte.nome })}>{t("Conferma")}</Button>
-            </div>}</td>
-          </tr>)}</tbody>
+            </div>}</td>,
+          })}</tr>)}</tbody>
         </table>
       </div>
       <footer className="flex items-center justify-between gap-2 border-t px-3 py-1.5">

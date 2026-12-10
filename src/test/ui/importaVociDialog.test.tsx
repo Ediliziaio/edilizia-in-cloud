@@ -54,6 +54,8 @@ describe("Importa voci: il popup", () => {
     expect(onAggiungi).not.toHaveBeenCalled();
     expect(screen.getByText("Le voci selezionate si aggiungono in fondo al documento.")).toBeInTheDocument();
 
+    expect(screen.getByText(/subtotale valorizzato/)).toBeInTheDocument();
+    expect(screen.getByText("1 importi da completare")).toBeInTheDocument();
     // La voce senza prezzo è segnalata e si filtra.
     const incerte = document.querySelectorAll("tr[data-incerta]");
     expect(incerte).toHaveLength(1);
@@ -66,6 +68,7 @@ describe("Importa voci: il popup", () => {
     const prezzi = screen.getAllByLabelText("Prezzo");
     fireEvent.change(prezzi[1], { target: { value: "8" } });
     expect(document.querySelectorAll("tr[data-incerta]")).toHaveLength(0);
+    expect(screen.queryByText("1 importi da completare")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Togli Battiscopa" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi 2 voci" }));

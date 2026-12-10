@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { DDTAttachmentKind } from "@/hooks/useDDTRicezione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { ESTENSIONI_DOCUMENTO_OCR, MAX_DOCUMENTO_OCR_BYTE, mimeDocumentoOcr } from "../../../shared/documenti/formati";
 
 interface DDTAttachmentUploaderProps {
   /** Tipologia default per i file caricati (ddt, bolla, danni, ecc.) */
@@ -31,7 +32,7 @@ interface DDTAttachmentUploaderProps {
   multiple?: boolean;
   /** Mime accepts (default: foto + pdf) */
   accept?: string;
-  /** Dimensione max MB per file (default 20) */
+  /** Dimensione max MiB per file (default 18, come il lettore OCR). Override per usi non OCR. */
   maxSizeMB?: number;
   /** Stato loading durante upload parent */
   isUploading?: boolean;
@@ -44,15 +45,28 @@ interface DDTAttachmentUploaderProps {
   className?: string;
 }
 
-const DEFAULT_ACCEPT =
-  "image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf";
+const DEFAULT_ACCEPT = [...new Set(ESTENSIONI_DOCUMENTO_OCR.flatMap(ext => [`.${ext}`, mimeDocumentoOcr({name: `documento.${ext}`})]))].join(",");
+const DEFAULT_MAX_SIZE_MB = MAX_DOCUMENTO_OCR_BYTE / (1024 * 1024);
+
+/** accept filtra il selettore del browser, ma non protegge drag/drop o selezioni programmatiche. */
+function formatoAmmesso(file: File, accept: string): boolean {
+  const nome = file.name.toLowerCase();
+  const tipi = [file.type.split(";")[0].trim().toLowerCase(), mimeDocumentoOcr(file)];
+  return accept.split(",").some(raw => {
+    const regola = raw.trim().toLowerCase();
+    if (!regola) return false;
+    if (regola.startsWith(".")) return nome.endsWith(regola);
+    if (regola === "*/*") return true;
+    return tipi.some(tipo => tipo && (regola.endsWith("/*") ? tipo.startsWith(regola.slice(0, -1)) : tipo === regola));
+  });
+}
 
 export function DDTAttachmentUploader({
   defaultKind = "ddt",
   onFilesSelected,
   multiple = true,
   accept = DEFAULT_ACCEPT,
-  maxSizeMB = 20,
+  maxSizeMB = DEFAULT_MAX_SIZE_MB,
   isUploading = false,
   compact = false,
   title,
@@ -65,28 +79,44 @@ export function DDTAttachmentUploader({
   const fileRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [rejected, setRejected] = useState<string[]>([]);
+  const limiteMB = Number.isFinite(maxSizeMB) && maxSizeMB > 0 ? maxSizeMB : DEFAULT_MAX_SIZE_MB;
 
   const validateAndSubmit = useCallback(
     (files: FileList | null) => {
       if (!files || files.length === 0) return;
+      if (isUploading) { setRejected([t("Attendi la fine del caricamento prima di aggiungere altri file.")]); return; }
       const valid: { file: File; kind: DDTAttachmentKind }[] = [];
       const errors: string[] = [];
-      const maxBytes = maxSizeMB * 1024 * 1024;
+      const maxBytes = limiteMB * 1024 * 1024;
+      if (!multiple && files.length > 1) {
+        setRejected([t("Scegli un solo file alla volta: nessun file della selezione è stato aggiunto.")]);
+        return;
+      }
 
       Array.from(files).forEach((f) => {
+        if (!f.size) {
+          errors.push(`${f.name}: ${t("il file è vuoto")}`);
+          return;
+        }
+        if (!formatoAmmesso(f, accept)) {
+          errors.push(`${f.name}: ${t("formato non supportato dalla selezione")}`);
+          return;
+        }
         if (f.size > maxBytes) {
-          errors.push(`${f.name}: troppo grande (max ${maxSizeMB} MB)`);
+          errors.push(`${f.name}: ${t("troppo grande (max {limite} MB)", {limite: String(limiteMB)})}`);
           return;
         }
         valid.push({ file: f, kind: defaultKind });
       });
 
       setRejected(errors);
-      if (valid.length > 0) {
+      // Una pagina mancante renderebbe incompleta la bolla: mai inoltrare al
+      // parent solo i file validi di una selezione che contiene anche errori.
+      if (!errors.length && valid.length > 0) {
         onFilesSelected(valid);
       }
     },
-    [defaultKind, maxSizeMB, onFilesSelected],
+    [defaultKind, limiteMB, multiple, accept, isUploading, onFilesSelected, t],
   );
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -140,6 +170,7 @@ export function DDTAttachmentUploader({
         <input
           ref={cameraRef}
           type="file"
+          aria-label={t("Fotografa documento")}
           accept="image/*"
           capture="environment"
           multiple={multiple}
@@ -152,6 +183,7 @@ export function DDTAttachmentUploader({
         <input
           ref={galleryRef}
           type="file"
+          aria-label={t("Scegli foto dalla galleria")}
           accept="image/*"
           multiple={multiple}
           className="sr-only"
@@ -163,6 +195,7 @@ export function DDTAttachmentUploader({
         <input
           ref={fileRef}
           type="file"
+          aria-label={t("Scegli documenti da caricare")}
           accept={accept}
           multiple={multiple}
           className="sr-only"
@@ -202,7 +235,9 @@ export function DDTAttachmentUploader({
                 </span>
                 <span className="sm:hidden">{t("Scegli una sorgente")}</span>
               </p>
-              <p className="text-xs text-muted-foreground">{t("Foto (JPG/PNG/HEIC) o PDF · max {maxSizeMB} MB per file", { maxSizeMB: String(maxSizeMB ?? "") })}</p>
+              <p className="text-xs text-muted-foreground">{accept === DEFAULT_ACCEPT
+                ? t("PDF, JPG, PNG, WebP, HEIC, HEIF o BMP · max {limite} MB per file", {limite: String(limiteMB)})
+                : t("Formati ammessi: {formati} · max {limite} MB per file", {formati: accept, limite: String(limiteMB)})}</p>
             </div>
           )}
 
@@ -279,10 +314,10 @@ export function DDTAttachmentUploader({
 
       {/* Errori file rifiutati */}
       {rejected.length > 0 && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 space-y-1">
+        <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-2.5 space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-amber-800">
             <AlertCircle className="h-3.5 w-3.5" />
-            {t("File rifiutati:")}
+            {t("Nessun file aggiunto. Controlla la selezione:")}
           </div>
           {rejected.map((msg, i) => (
             <p key={i} className="text-xs text-amber-700 pl-5">{msg}</p>

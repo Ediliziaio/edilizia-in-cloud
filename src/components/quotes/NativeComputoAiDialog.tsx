@@ -1,9 +1,10 @@
+import { nativeComputoPreview } from '@/lib/preventivi/nativeComputoPreview';
 import { useState } from 'react';
 import QuoteWizardAiDialog, { QuoteWizardAiIssue } from './QuoteWizardAiDialog';
 import { PdfBlobLivePreviewPanel } from '@/components/shared/PdfBlobLivePreviewPanel';
 import { emptyQuoteProject, type QuoteProject } from '@/lib/preventivi/quoteProject';
 import { cloneWizardDraft, computoChatDocument, reconcileComputoDraft, wizardDraftFingerprint, type NativeComputoModule, type NativeComputoRow } from '@/lib/preventivi/wizardAiDraft';
-import type { ChatDocument } from '@/lib/preventivi/quoteChatDocument';
+import { chatDraftLineSelected, type ChatDocument } from '@/lib/preventivi/quoteChatDocument';
 import { enrichComputoRowsFromListino } from '@/lib/preventivi/wizardAiListino';
 import { QUOTE_LISTINO_SOURCES } from '../../../supabase/functions/_shared/quoteListinoSource';
 import type { WizardAiCommercialDraft } from '@/lib/preventivi/wizardAiCommercial';
@@ -13,21 +14,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export type NativeComputoAiContext = {
   module: NativeComputoModule; title: string; project: object; template?: object | null; media: object[];
 };
-type NativePayload = { progetto: object; computo: NativeComputoRow[]; template?: object | null; media: object[] };
-/** Dispatch to the existing module's renderer, with its model snapshot resolver.
- * No generic template, PDF upload, signature or save operation is introduced here. */
-async function nativeComputoPreview(module: NativeComputoModule, payload: NativePayload): Promise<string> {
-  switch (module) {
-    case 'bagni': { const m = await import('@/hooks/useBagniPDF'); return m.renderBgnPreviewBlobUrl(payload as Parameters<typeof m.renderBgnPreviewBlobUrl>[0]); }
-    case 'climatizzazione': { const m = await import('@/hooks/useClimatizzazionePDF'); return m.renderClmPreviewBlobUrl(payload as Parameters<typeof m.renderClmPreviewBlobUrl>[0]); }
-    case 'elettrico': { const m = await import('@/hooks/useElettricoPDF'); return m.renderElePreviewBlobUrl(payload as Parameters<typeof m.renderElePreviewBlobUrl>[0]); }
-    case 'termoidraulico': { const m = await import('@/hooks/useTermoidraulicoPDF'); return m.renderIdrPreviewBlobUrl(payload as Parameters<typeof m.renderIdrPreviewBlobUrl>[0]); }
-    case 'pavimenti': { const m = await import('@/hooks/usePavimentiPDF'); return m.renderPavPreviewBlobUrl(payload as Parameters<typeof m.renderPavPreviewBlobUrl>[0]); }
-    case 'piscine': { const m = await import('@/hooks/usePiscinePDF'); return m.renderPisPreviewBlobUrl(payload as Parameters<typeof m.renderPisPreviewBlobUrl>[0]); }
-    case 'ristrutturazione': { const m = await import('@/hooks/useRistrutturazionePDF'); return m.renderRstPreviewBlobUrl(payload as Parameters<typeof m.renderRstPreviewBlobUrl>[0]); }
-    case 'tetti': { const m = await import('@/hooks/useTettiPDF'); return m.renderTetPreviewBlobUrl(payload as Parameters<typeof m.renderTetPreviewBlobUrl>[0]); }
-  }
-}
 
 function NativeDraftPreview({ context, document, rows, error }: { context: NativeComputoAiContext; document: ChatDocument; rows: NativeComputoRow[]; error?: string }) {
   const t = useT();
@@ -35,7 +21,7 @@ function NativeDraftPreview({ context, document, rows, error }: { context: Nativ
     {error ? <p role="alert" className="text-sm text-orange-800">{error}</p> : <div className="h-[65dvh] min-h-[320px]"><PdfBlobLivePreviewPanel
       renderBlobUrl={() => nativeComputoPreview(context.module, { progetto: context.project, computo: rows, template: context.template, media: context.media })}
       depsKey={JSON.stringify([context, rows])} debounceMs={1000} downloadFileName={`Bozza-${context.module}.pdf`} /></div>}
-    <p className="mt-3 text-xs text-slate-500">{t("{n} proposte fuori dal documento. Cliente, IVA e condizioni restano quelli del wizard.", { n: document.lines.filter(row => !row.included).length })}</p>
+    <p className="mt-3 text-xs text-slate-500">{t("{n} proposte fuori dal documento. Cliente, IVA e condizioni restano quelli del wizard.", { n: document.lines.filter(row => !chatDraftLineSelected(row)).length })}</p>
   </section>;
 }
 
@@ -70,7 +56,7 @@ export default function NativeComputoAiDialog({ context, rows, companyId, projec
       unit_price: row.prezzo_unitario, discount_percent: row.sconto_pct, vat_rate: project.tax!.defaultRate,
       prezzo_acquisto: row.costo_materiali + row.costo_manodopera, mostra_nel_pdf: true, is_optional: false, sort_order: row.ordine })),
   };
-  const reconcile = (draft: ChatDocument, chapters: Record<string, string> = {}) => reconcileComputoDraft(seed.base, seed.document, draft, { companyId, projectId }, chapters);
+  const reconcile = (draft: ChatDocument, chapters: Record<string, string> = {}) => reconcileComputoDraft(seed.base, seed.document, draft, { companyId, projectId }, chapters, { allowIncomplete: true });
   return <QuoteWizardAiDialog open={open} onOpenChange={onOpenChange} companyId={companyId} title={seed.context.title} document={seed.document} project={project}
     fingerprint={wizardDraftFingerprint([rows, context, companyId, projectId])} commercial={{ draft: commercial, defaultVat: project.tax!.defaultRate, module: context.module }} chapters
     preview={(draft, chapters) => { try { return <NativeDraftPreview context={seed.context} document={draft} rows={reconcile(draft, chapters).rows} />; } catch (e) { return <NativeDraftPreview context={seed.context} document={draft} rows={[]} error={(e as Error).message} />; } }}

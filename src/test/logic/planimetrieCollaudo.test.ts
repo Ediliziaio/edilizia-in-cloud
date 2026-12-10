@@ -114,6 +114,7 @@ describe("progetto di collaudo: previsione di costi, extra e tempi", () => {
       ["Intonaci", 518.4, 1, 0],                 // 21,6 m² a 25 m² al giorno
       ["Pavimenti e rivestimenti", 110.8, 0.5, 0], // ripristino 24 + battiscopa 86,80
       ["Tinteggiature", 194.4, 0.5, 14],         // dopo 14 giorni di asciugatura dell'intonaco
+      ["Pulizia", 0, 0.5, 0], // Importo già compreso fra gli extra.
     ]);
     expect(p.lavori).toBe(2642.4);
     expect(p.manodopera + p.materiali).toBeCloseTo(p.lavori, 2);
@@ -131,7 +132,7 @@ describe("progetto di collaudo: previsione di costi, extra e tempi", () => {
   });
 
   it("dà durata e intervallo, più largo quando i prezzi sono indicativi", () => {
-    expect([p.giorniLavoro, p.giorniAttesa, p.giorniCalendario]).toEqual([5, 14, 21]);
+    expect([p.giorniLavoro, p.giorniAttesa, p.giorniCalendario]).toEqual([5.5, 14, 22]);
     // tutti indicativi: ±25% dei lavori; l'ottimista è anche senza imprevisti
     expect(p.intervallo).toEqual({ minimo: 4261.07, probabile: 5133.06, massimo: 5793.66, incertezzaPct: 25 });
     const dalListino = previsioneLavori(quotate.map((r) => ({ ...r, prezzo: { ...r.prezzo!, fonte: "Listino aziendale" } })));
@@ -177,6 +178,7 @@ describe("pavimento radiante: prezzi e tempi", () => {
     expect(p.fasi.map((f) => [f.fase, f.importo, f.giorni, f.attesa])).toEqual([
       ["Pavimento radiante", 1312, 2.5, 0],             // 440 + 392 + 480 · 20/40 + 140/250 + 1 = 2,06 → 2,5 giorni
       ["Pavimenti e rivestimenti", 1100, 1.5, 21],      // 20/18 = 1,11 → 1,5 · dopo 21 giorni di massetto
+      ["Pulizia", 0, 0.5, 0],
     ]);
     expect(p.fuori.nonStimate).toBe(0);
   });

@@ -1,3 +1,11 @@
+import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../_shared/operationsApprovals.ts";
+import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../_shared/operationsAutomationPolicy.ts";
+import {executeCommercialPlatformEmail} from "../_shared/commercialPlatformEmail.ts";
+import { commercialWorkflowTransition } from "../_shared/commercialWorkflowTransitions.ts";
+import { createCommercialScopedDatabase, commercialDatabaseMode } from "../_shared/commercialScopedDatabase.ts";
+import { commercialRenderFence, assertCommercialRenderFence, CommercialScopeDenied, resolveCommercialEventScope, commercialCandidateFlows, commercialQueueGuard, commercialActionAllowed, commercialRecipientAllowed, sameCommercialScope, filterCommercialEvidence, commercialFlowPayload } from "../_shared/commercialAutomation.ts";
+import { matchesCompanyWhatsappWait } from "../_shared/automationWhatsappWait.ts";
+import { enqueueCompanyOpenWa } from "../_shared/companyOpenWaQueue.ts";
 import {prenotaSuCalendario} from "../_shared/calendarioPrenotazione.ts";
 // Cambio piano in _shared/changeCompanyPlan.ts: lo stato dell'azienda segue il piano (30/10/2026).
 /**
@@ -106,8 +114,13 @@ serveConMetricheRapida("process-automation", async (req) => {
 
     // ── 1. Trigger: fire a new automation ──
     if (action === "trigger") {
-      if (!isInternalRequest(req)) {
+      const internal = isInternalRequest(req);
+      const requestKey = body.request_key;
+      const preview = body.test_mode === true || body.dry_run === true || body.payload?.test_mode === true || body.payload?.dry_run === true;
+      let actorId: string | null = null;
+      if (!internal) {
         const { userId, supabaseAdmin } = await requireAuth(req, corsH);
+        actorId = userId;
         if (!body.company_id || typeof body.company_id !== "string") {
           return new Response(JSON.stringify({ error: "company_id required" }), {
             status: 400,
@@ -118,7 +131,11 @@ serveConMetricheRapida("process-automation", async (req) => {
         const userDb = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {global:{headers:{Authorization:req.headers.get("Authorization")!}}});
         body = await authorizeAutomationTrigger(supabaseAdmin, userDb, userId, body, corsH);
       }
-      return await handleTrigger(supabase, body);
+      if (preview) return await handleTrigger(supabase, { ...body, test_mode: true });
+      if (!internal && (typeof requestKey !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestKey))) {
+        return new Response(JSON.stringify({ error: "Aggiorna la pagina e riprova l’iscrizione." }), { status: 400, headers: { ...corsH, "Content-Type": "application/json" } });
+      }
+      return await handleDirectTrigger(supabase, body, actorId, requestKey);
     }
 
     // ── 2. Process queue: poll pending trigger events, then execute queue items ──
@@ -146,6 +163,38 @@ serveConMetricheRapida("process-automation", async (req) => {
 // ────────────────────────────────────────────────────
 // TRIGGER: Find matching published flows and enroll
 // ────────────────────────────────────────────────────
+async function handleDirectTrigger(supabase: any, body: any, actorId: string | null, requestKey?: string) {
+  // Preview requests never create a durable source or any business writes.
+  if (body.test_mode === true || body.dry_run === true || body.payload?.test_mode === true || body.payload?.dry_run === true) return handleTrigger(supabase, { ...body, test_mode: true });
+  const token = crypto.randomUUID();
+  const { data: registration, error } = await supabase.rpc("commercial_automation_register_trigger", {
+    p_company: body.company_id, p_actor: actorId, p_key: typeof requestKey === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestKey) ? requestKey : crypto.randomUUID(), p_token: token,
+    p_input: { trigger_event: body.trigger_event, entity_id: body.entity_id, entity_type: body.entity_type || "contact", manual_flow_id: body.manual_flow_id ?? null, payload: body.payload || {} },
+  });
+  if (error) throw error;
+  if (registration?.result) return jsonResponse(registration.result);
+  const event = registration?.event;
+  if (!event?.id) throw new Error("Richiesta di iscrizione non registrata");
+  const lease = async (operation: "claim" | "renew" | "finish" | "retry") => {
+    const { data, error } = await supabase.rpc(`commercial_automation_trigger_${operation}`, { p_company: event.company_id, p_event: event.id, p_token: token });
+    if (error) throw error;
+    return data === true;
+  };
+  if (registration.claimed !== true) return jsonResponse({ error: "Iscrizione in elaborazione: verifica la cronologia prima di riprovare." }, 409);
+  const guard = async () => { if (!await lease("renew")) throw new Error("Presa in carico dell’iscrizione scaduta"); };
+  try {
+    await guard();
+    const response = await handleTrigger(supabase, { trigger_event: event.trigger_event, company_id: event.company_id, entity_id: event.entity_id, entity_type: event.entity_type, payload: event.payload,
+      source_event_id: event.id, manual_flow_id: event.payload?._automation_flow_id, _triggerLeaseToken: token, _triggerLeaseGuard: guard });
+    if (!await lease("finish")) throw new Error("Esito dell’iscrizione non confermato");
+    if (!response.ok) return response;
+    return jsonResponse({ ...await response.json(), completed: true });
+  } catch (error) {
+    await lease(error instanceof CommercialScopeDenied ? "finish" : "retry");
+    throw error;
+  }
+}
+
 async function handleTrigger(supabase: any, body: any) {
   const { trigger_event, company_id, entity_id, entity_type, payload } = body;
 
@@ -190,7 +239,13 @@ async function handleTrigger(supabase: any, body: any) {
     return jsonResponse({ message: "No published flows", enrolled: 0 });
   }
 
-  const flowIds = flows.map((f: any) => f.id);
+  const commercialScope = await resolveCommercialEventScope(supabase, {
+    companyId: company_id, entityType: entity_type || "contact", entityId: entity_id,
+    payload: payload || {}, sourceEventId: body.source_event_id,
+  });
+  const allowedFlows = await commercialCandidateFlows(supabase, company_id, flows.map((f: any) => f.id), commercialScope);
+  const flowIds = flows.filter((f: any) => allowedFlows.has(f.id)).map((f: any) => f.id);
+  if (!flowIds.length) return jsonResponse({ enrolled: 0, message: "Nessuna automazione autorizzata per questo evento" });
 
   // Batch pre-fetch: 3 queries total instead of 3N
   const [nodesResult, enrollmentsResult, connectionsResult] = await Promise.all([
@@ -222,12 +277,12 @@ async function handleTrigger(supabase: any, body: any) {
     connectionsByFlow.get(c.flow_id)!.push(c);
   }
 
-  let enrichedPayload: Record<string, any> = await automationEventPayload(supabase, trigger_event, entity_type, entity_id, company_id, payload || {});
+  let baseEnrichedPayload: Record<string, any> = await automationEventPayload(supabase, trigger_event, entity_type, entity_id, company_id, payload || {});
 
   let enrolled = 0;
   if ((nodesResult.data ?? []).some((n: any) => JSON.stringify(n.config_json).includes("custom_field."))) {
     const source = automationEventEntity(trigger_event, entity_type, entity_id, payload || {});
-    enrichedPayload = { ...enrichedPayload, custom_field: await loadAutomationCustomFields(supabase, company_id, source.type, source.id) };
+    baseEnrichedPayload = { ...baseEnrichedPayload, custom_field: await loadAutomationCustomFields(supabase, company_id, source.type, source.id) };
   }
 
   // P0-7: supporto `payload.legacy_events` per consolidamento multi-trigger.
@@ -270,6 +325,8 @@ async function handleTrigger(supabase: any, body: any) {
     email_cliccata: "email_clicked",
     form_compilato: "form_submitted",
     whatsapp_ricevuto: "whatsapp_message_received",
+    whatsapp_locale_azienda_ricevuto: "company_whatsapp_locale_message_received",
+    whatsapp_meta_ricevuto: "company_whatsapp_meta_message_received",
     // Un contatto ha scritto per email (20/09/2026): lo emettono
     // email-poll-inbox e email-inbound-reply, vedi _shared/emailRicevutaEvento.ts.
     email_ricevuta: "email_received",
@@ -341,9 +398,20 @@ async function handleTrigger(supabase: any, body: any) {
   // frontend mandano l'id catalogo italiano (es. "contatto_creato") — prima
   // non matchava mai il nome canonico risolto dal nodo.
   const canonicalEvent = TRIGGER_EVENT_MAP[trigger_event as string] ?? trigger_event;
+  if (["company_whatsapp_locale_message_received","company_whatsapp_meta_message_received"].includes(String(canonicalEvent)) && (baseEnrichedPayload.optout===true||baseEnrichedPayload.redacted===true)) return jsonResponse({enrolled:0,enrollment_ids:[],message:"Opposizione ricevuta: nessuna nuova automazione avviata"});
   const enrollmentIds: string[] = [];
 
   for (const flow of flows) {
+    await body._triggerLeaseGuard?.();
+    if (!allowedFlows.has(flow.id)) continue;
+    // Opt-in policy never changes legacy flows or converts pending runs into approvals.
+    let verifiedManualCommand = false;
+    if (readOperationsPolicy(flow.config_json ?? {})?.mode === "manual" && body.source_event_id) {
+      const proof = await supabase.rpc("operations_manual_trigger_allowed", { p_company: company_id, p_event: body.source_event_id, p_flow: flow.id });
+      verifiedManualCommand = !proof.error && proof.data === true;
+    }
+    if (!operationsTriggerDecision(flow.config_json ?? {}, String(canonicalEvent), verifiedManualCommand).allowed) continue;
+    const enrichedPayload=await commercialFlowPayload(supabase,company_id,flow.id,commercialScope,baseEnrichedPayload);
     const customPath=Array.isArray(enrichedPayload.custom_field_flow_path)?enrichedPayload.custom_field_flow_path:[];
     if(customPath.includes(flow.id)||customPath.length>=32)continue;
     // Use in-memory lookup instead of per-flow query
@@ -382,6 +450,22 @@ async function handleTrigger(supabase: any, body: any) {
     }
     if (!matchingTrigger) continue;
 
+    // Persisted events create their enrollment, initial queue and execution
+    // record in one transaction. A crash/retry cannot leave a half enrollment
+    // or re-enter a completed flow for the same source event.
+    if (body.source_event_id && body._triggerLeaseToken) {
+      await body._triggerLeaseGuard?.();
+      const { data: result, error } = await supabase.rpc("commercial_automation_trigger_enroll", {
+        p_company: company_id, p_event: body.source_event_id, p_token: body._triggerLeaseToken, p_flow: flow.id,
+        p_input: { flow_version: flow.version, flow_config: flow.config_json ?? {}, trigger_node: matchingTrigger.id,
+          trigger_config: matchingTrigger.config_json ?? {}, scope: commercialScope, payload: enrichedPayload },
+      });
+      if (error) throw error;
+      if (!result || typeof result.enrolled !== "boolean") throw new Error("Iscrizione dell’evento non confermata");
+      if (result.enrolled) { enrolled++;enrollmentIds.push(result.enrollment_id); }
+      continue;
+    }
+
     // Check re-enrollment settings (from flow config or trigger config)
     const flowSettings = flow.config_json?.settings || {};
     // `allow_reentry` è la casella che l'interfaccia mostra nelle impostazioni
@@ -404,6 +488,7 @@ async function handleTrigger(supabase: any, body: any) {
       .insert({
         flow_id: flow.id,
         company_id,
+      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
         entity_id,
         entity_type: entity_type || "contact",
         flow_version: flow.version,
@@ -421,6 +506,7 @@ async function handleTrigger(supabase: any, body: any) {
       await supabase.from("automation_execution_log").insert({
         flow_id: flow.id,
         company_id,
+      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
         node_id: matchingTrigger.id,
         node_type: "trigger",
         status: "error",
@@ -441,12 +527,13 @@ async function handleTrigger(supabase: any, body: any) {
           enrollment_id: enrollment.id,
           flow_id: flow.id,
           company_id,
+      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
           current_node_id: conn.to_node_id,
           entity_id,
           entity_type: entity_type || "contact",
           status: "pending",
           execute_at: new Date().toISOString(),
-          context_json: { payload: { ...enrichedPayload, id: enrichedPayload.id ?? entity_id }, branch: conn.label },
+          context_json: { source_event_id:body.source_event_id??null, _commercial_scope: commercialScope, payload: { ...enrichedPayload, _commercial_scope: commercialScope, id: enrichedPayload.id ?? entity_id }, branch: conn.label },
         });
       }
     }
@@ -455,11 +542,12 @@ async function handleTrigger(supabase: any, body: any) {
     await supabase.from("automation_execution_log").insert({
       flow_id: flow.id,
       company_id,
+      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
       enrollment_id: enrollment.id,
       node_id: matchingTrigger.id,
       node_type: "trigger",
       status: "success",
-      input_json: { trigger_event, entity_id, payload },
+      input_json: { trigger_event, entity_id, payload:enrichedPayload },
       output_json: { enrolled: true },
     });
 
@@ -467,9 +555,10 @@ async function handleTrigger(supabase: any, body: any) {
     await supabase.from("flow_execution_runs").insert({
       flow_id: flow.id,
       company_id,
+      commercial_pipeline_id:commercialScope?.pipeline_id??null,commercial_calendar_id:commercialScope?.calendar_id??null,commercial_opportunity_id:commercialScope?.opportunity_id??null,
       enrollment_id: enrollment.id,
       trigger_type: trigger_event,
-      trigger_data: { entity_id, entity_type, payload },
+      trigger_data: { entity_id, entity_type, payload:enrichedPayload },
       status: "running",
     });
 
@@ -583,11 +672,12 @@ async function processQueue(supabase: any) {
       if (imp.nutrimento) {
         const indirizzoN = String(contact.email ?? "").trim().toLowerCase();
         if (indirizzoN) {
-          const { data: risposte, error } = await supabase.from("email_inbox")
-            .select("raw_text, subject").eq("company_id", item.company_id)
+          let { data: risposte, error } = await supabase.from("email_inbox")
+            .select("id, raw_text, subject").eq("company_id", item.company_id)
             .ilike("from_email", indirizzoN).gt("received_at", iscr.created_at)
             .order("received_at", { ascending: false }).limit(10);
           if (error) throw error;
+        risposte = await filterCommercialEvidence(supabase,item.company_id,item.id,"email_inbox",risposte);
           const esiti = ((risposte ?? []) as Array<{ raw_text: string | null; subject: string | null }>)
             .map((r) => classificaRispostaNutrimento(r.raw_text ?? "", r.subject ?? ""));
           if (esiti.includes("basta")) {
@@ -635,23 +725,25 @@ async function processQueue(supabase: any) {
       // il contatto ha un'opportunità vinta nella pipeline scelta. Un cliente
       // che riceve email di vendita pensa che non stiamo guardando i suoi numeri.
       if (imp.pipelineCliente) {
-        const { data: vinta, error } = await supabase.from("marketing_opportunities")
+        let { data: vinta, error } = await supabase.from("marketing_opportunities")
           .select("id").eq("company_id", item.company_id).eq("contact_id", contactId)
           .eq("pipeline_id", imp.pipelineCliente).not("won_at", "is", null)
           .is("deleted_at", null).limit(1).maybeSingle();
         if (error) throw error;
+        vinta = await filterCommercialEvidence(supabase,item.company_id,item.id,"marketing_opportunities",vinta);
         if (vinta) motivo = "il contatto è diventato cliente";
       }
 
       const indirizzo = imp.stopOnReply && !motivo ? String(contact.email ?? "").trim().toLowerCase() : "";
 
       if (!motivo && indirizzo) {
-        const { data: risposta, error } = await supabase.from("email_inbox")
+        let { data: risposta, error } = await supabase.from("email_inbox")
           .select("id").eq("company_id", item.company_id)
           .ilike("from_email", indirizzo)
           .gt("received_at", iscr.created_at)
           .limit(1).maybeSingle();
         if (error) throw error;
+        risposta = await filterCommercialEvidence(supabase,item.company_id,item.id,"email_inbox",risposta);
         if (risposta) motivo = "il contatto ha risposto";
       }
 
@@ -667,11 +759,11 @@ async function processQueue(supabase: any) {
         if (suWhatsApp) motivo = "il contatto ha risposto su WhatsApp";
       }
       if (!motivo && imp.stopOnReply) {
-        const { data: reply, error } = await supabase.from("whatsapp_messages").select("id")
-          .eq("company_id", item.company_id).eq("contact_id", contactId).eq("direction", "inbound")
-          .gt("created_at", iscr.created_at).limit(1).maybeSingle();
-        if (error) throw error;
-        if (reply) motivo = "il contatto ha risposto su WhatsApp";
+        const { data: replied, error } = await supabase.rpc("commercial_automation_whatsapp_reply", {
+          p_company_id: item.company_id, p_queue_id: item.id, p_contact_id: contactId, p_since: iscr.created_at,
+        });
+        if (error || typeof replied !== "boolean") throw new Error("Verifica risposta WhatsApp non disponibile");
+        if (replied) motivo = "il contatto ha risposto su WhatsApp";
       }
 
       // La scheda andata avanti a mano (19/09/2026). WhatsApp e prenotazioni
@@ -680,16 +772,18 @@ async function processQueue(supabase: any) {
       // contatto sposta la sua scheda oltre la prima fase, e da lì la
       // sequenza automatica si ferma. La creazione della scheda non conta.
       if (!motivo && imp.stopOnReply) {
-        const { data: opps, error } = await supabase.from("marketing_opportunities")
+        let { data: opps, error } = await supabase.from("marketing_opportunities")
           .select("id").eq("company_id", item.company_id).eq("contact_id", contactId)
           .is("deleted_at", null).limit(20);
         if (error) throw error;
+        opps = await filterCommercialEvidence(supabase,item.company_id,item.id,"marketing_opportunities",opps);
         const idsOpp = ((opps ?? []) as Array<{ id: string }>).map((o) => o.id);
         if (idsOpp.length) {
-          const { data: ingressi, error } = await supabase.from("marketing_opportunity_stage_history")
-            .select("stage_id, entered_at").in("opportunity_id", idsOpp)
+          let { data: ingressi, error } = await supabase.from("marketing_opportunity_stage_history")
+            .select("id, stage_id, entered_at").in("opportunity_id", idsOpp)
             .gt("entered_at", iscr.created_at).limit(50);
           if (error) throw error;
+        ingressi = await filterCommercialEvidence(supabase,item.company_id,item.id,"marketing_opportunity_stage_history",ingressi);
           const righe = (ingressi ?? []) as Array<{ stage_id: string; entered_at: string | null }>;
           const fasi = [...new Set(righe.map((r) => r.stage_id))];
           if (fasi.length) {
@@ -766,6 +860,14 @@ async function processQueue(supabase: any) {
         continue;
       }
 
+      const commercialGuard = await commercialQueueGuard(supabase, item.company_id, item.id);
+      if (!commercialGuard.allowed) {
+        const cancelled = await supabase.from("automation_queue").update({status:"cancelled",last_error:"Accesso alla risorsa commerciale revocato",updated_at:now}).eq("id",item.id).eq("status","pending");
+        if (cancelled.error) throw cancelled.error;
+        continue;
+      }
+      item._commercial_render_fence=await commercialRenderFence(supabase,item.company_id,item.id);
+      item.context_json = {...item.context_json, _commercial_scope:commercialGuard.scope, payload:await commercialFlowPayload(supabase,item.company_id,item.flow_id,commercialGuard.scope,item.context_json?.payload??{})};
       const replyCheck = await fermaSeHaRisposto(item);
       if (replyCheck === "retry") {
         const { error } = await supabase.from("automation_queue")
@@ -816,8 +918,28 @@ async function processQueue(supabase: any) {
 
       if (!node) throw new Error("Nodo dell’automazione non trovato");
 
+      // Resolve policy before reservations, delays or provider work.
+      const policyDecision = await checkOperationsExecution(supabase, item, node);
+      let approvalToken: string | null = null;
+      if (policyDecision.allowed && policyDecision.requiresApproval) {
+        const approval = await prepareOperationsApproval(supabase, item.company_id, item.id, policyDecision.approvalLevelsTotal);
+        if (approval.state !== "approved") {
+          const pending = approval.state === "pending";
+          if (!pending) {
+            await supabase.from("automation_enrollments").update({ status: "paused", updated_at: now })
+              .eq("id", item.enrollment_id).eq("company_id", item.company_id);
+          }
+          const { error } = await supabase.from("automation_queue").update({ status: "pending", last_error: pending
+            ? "In attesa di conferma Operations OS: nessun effetto eseguito"
+            : `Conferma Operations OS ${approval.state}: riesame manuale richiesto, nessun reinvio`,
+            execute_at: new Date(Date.now() + 60000).toISOString(), updated_at: now })
+            .eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
+          if (error) throw error;
+          continue;
+        }
+      }
       // Execute the node
-      if (node.node_type === "action") {
+      if (policyDecision.allowed && node.node_type === "action") {
         const actionId = node.config_json?.item_id || node.config_json?.action_type;
         if (["invia_email", "send_email"].includes(actionId) && item.context_json?._email_delay_queue_id !== item.id) {
           const delayMs = automationEmailDelayMs(node.config_json);
@@ -847,7 +969,14 @@ async function processQueue(supabase: any) {
             p_canale: canaleFreno,
             p_limite: LIMITE_AL_MINUTO[canaleFreno],
           });
-          // Se il freno non risponde si invia come prima: meglio un messaggio in più che uno perso.
+          // Legacy keeps its previous fallback; governed OS never sends while its quota cannot be verified.
+          if (policyDecision.governed && (frenoErr || typeof posto !== "boolean")) {
+            const { error } = await supabase.from("automation_queue")
+              .update({ status: "pending", last_error: "Quota invii Operations OS non verificabile: nessun invio eseguito", execute_at: riprovaDopoFreno(Date.now()).toISOString(), updated_at: now })
+              .eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
+            if (error) throw error;
+            continue;
+          }
           if (frenoErr) console.warn(`Freno invii non disponibile (${canaleFreno}): ${frenoErr.message}`);
           if (!frenoErr && posto === false) {
             const { error } = await supabase.from("automation_queue")
@@ -858,7 +987,33 @@ async function processQueue(supabase: any) {
           }
         }
       }
-      const result: any = await executeNode(supabase, node, item);
+      if (policyDecision.allowed && policyDecision.requiresApproval) {
+        approvalToken = crypto.randomUUID();
+        const receipt = await claimOperationsApproval(supabase, item.company_id, item.id, approvalToken, policyDecision.approvalLevelsTotal);
+        if (!receipt.claimed) throw new Error("Conferma già consumata o non più valida: nessuna azione eseguita.");
+        // Ephemeral server receipt only; never read this authority from context_json/payload.
+        item._operations_approved_source = receipt.snapshot!.source;
+        item._operations_actor_id = receipt.snapshot!.actor_id;
+        item._operations_approval_token = approvalToken;
+        item._operations_verify = () => assertOperationsApproval(supabase, item.company_id, item.id, approvalToken!);
+        node.config_json = receipt.snapshot!.node_config;
+        if (receipt.snapshot!.sender?.id) node.config_json = { ...node.config_json, modello_whatsapp_numero: receipt.snapshot!.sender.id };
+      }
+      let result: any;
+      try {
+        result = policyDecision.allowed
+          ? await executeNode(supabase, node, item)
+          : { success: false, operationsPolicyBlocked: true, error: policyDecision.reason };
+      } catch (error) {
+        if (!approvalToken) throw error;
+        result = { success: false, error: error instanceof Error ? error.message : String(error) };
+      }
+      if (approvalToken) {
+        try { await finishOperationsApproval(supabase, item.company_id, item.id, approvalToken, result); }
+        catch (error) { result = { success: false, error: error instanceof Error ? error.message : String(error) }; }
+        // A consumed receipt is never silently retried after uncertain or failed execution.
+        if (!result.success) result = { ...result, defer: false, manualReviewRequired: false, operationsPolicyBlocked: true };
+      }
 
       // Rinvii di questo passo, compreso questo: oltre 48 il passo fallisce.
       const ctx = item.context_json || {};
@@ -887,6 +1042,22 @@ async function processQueue(supabase: any) {
       // dei messaggi successivi. Sul singolo passo si può scegliere che l'errore
       // resti scritto (log + coda) ma la catena vada avanti sugli altri canali.
       // È una scelta del flusso, mai un comportamento imposto a tutti.
+      if(result.manualReviewRequired===true){
+        await pauseCommercialEmailReview(supabase,item,String(result.error||"Consegna email da verificare"));
+        continue;
+      }
+      // A policy denial must never follow "continue on error" into later effects.
+      if (result.operationsPolicyBlocked === true) {
+        const { error: pauseError } = await supabase.from("automation_enrollments")
+          .update({ status: "paused", updated_at: now }).eq("id", item.enrollment_id)
+          .eq("flow_id", item.flow_id).eq("company_id", item.company_id);
+        if (pauseError) throw pauseError;
+        const { error: queueError } = await supabase.from("automation_queue")
+          .update({ status: "pending", last_error: result.error, execute_at: new Date(Date.now() + 5 * 60000).toISOString(), updated_at: now })
+          .eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
+        if (queueError) throw queueError;
+        continue;
+      }
       const continuaComunque = node.config_json?.continua_se_fallisce === true;
       const proseguiDopoFallimento = async (errore: string) => {
         await queueNextNodes(supabase, item, node, { success: true, output: { saltato_per_errore: errore } });
@@ -1049,6 +1220,9 @@ async function processQueue(supabase: any) {
 // EXECUTE NODE
 // ────────────────────────────────────────────────────
 async function executeNode(supabase: any, node: AutomationNode, queueItem: any) {
+  // One queue-bound database for every action, condition, split and delay. The
+  // SQL adapter resolves actor/scope from this persisted queue, not node config.
+  supabase=await createCommercialScopedDatabase(supabase,{companyId:queueItem.company_id,queueId:queueItem.id});
   const cfg = node.config_json || {};
   const entityId = queueItem.entity_id;
   const companyId = queueItem.company_id;
@@ -1596,6 +1770,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     invia_email: "send_email",
     invia_whatsapp: "send_whatsapp",
     invia_whatsapp_locale: "send_whatsapp_locale",
+    invia_whatsapp_locale_azienda: "send_company_whatsapp_locale",
     invia_sms: "send_sms",
     invia_notifica_inapp: "send_notification",
     notifica_interna: "internal_notification",
@@ -1668,7 +1843,11 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   if (testMode) {
     return { success: true, output: { action: actionType, simulated: true, test_mode: true } };
   }
-  if (solariaSkipOutgoing(cfg, companyId, queueItem?.context_json, actionType)) {
+  if (!queueItem?.id || !await commercialActionAllowed(supabase, companyId, queueItem.id, ncfg)) {
+    return { success: false, error: "Azione non autorizzata nell’ambito commerciale corrente" };
+  }
+  if(!Object.prototype.hasOwnProperty.call(queueItem,"_commercial_render_fence"))queueItem._commercial_render_fence=await commercialRenderFence(supabase,companyId,queueItem.id);
+  if (solariaSkipOutgoing(cfg, companyId, queueItem?.context_json, actionType === "send_company_whatsapp_locale" ? "send_whatsapp_locale" : actionType)) {
     return { success: true, output: { action: actionType, skipped: true, reason: "Promemoria già passato: politica originale di salto comunicazioni" } };
   }
   if (isSolariaCompat(cfg, companyId) && ["wait_for_event", "squadd_drip"].includes(actionType)) {
@@ -1682,7 +1861,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   });
   if (migrated) return migrated;
   // These senders resolve text themselves (including HTML escaping); do not pre-expand unescaped values.
-  const ownsTextResolver=new Set(["send_email","send_sms","send_whatsapp","send_whatsapp_locale","send_ai_message","internal_notification"]);
+  const ownsTextResolver=new Set(["send_email","send_sms","send_whatsapp","send_whatsapp_locale","send_company_whatsapp_locale","send_ai_message","internal_notification"]);
   try { if(!ownsTextResolver.has(actionType)) ncfg = await resolveAutomationCustomConfig(supabase, ncfg, companyId, entityId, queueItem); }
   catch (error) { return {success:false,error:error instanceof Error ? error.message : "Variabile personalizzata non disponibile"}; }
   const checkedCfg = isSolariaCompat(cfg, companyId) && ["wait_for_event"].includes(String(cfg.action_type ?? cfg.item_id)) && solariaTimeoutValid(cfg, companyId, Number(cfg.timeout_days))
@@ -1699,7 +1878,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
   // venti giorni.
   const leadArretrato = queueItem?.context_json?.payload?.arretrato === true;
   const AZIONI_CHE_CONTATTANO = new Set([
-    "send_email", "send_whatsapp", "send_whatsapp_locale", "send_sms",
+    "send_email", "send_whatsapp", "send_whatsapp_locale", "send_company_whatsapp_locale", "send_sms",
     "send_notification", "internal_notification", "send_ai_message", "call_with_ai_agent",
   ]);
   if (leadArretrato && AZIONI_CHE_CONTATTANO.has(actionType)) {
@@ -1809,6 +1988,10 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       const targetFlowId = String(ncfg.flow_id ?? "");
       if (!targetFlowId || targetFlowId === "__tutte__") return { success: false, error: "Nessuna automazione di destinazione configurata" };
       if (targetFlowId === queueItem?.flow_id) return { success: false, error: "Un'automazione non può iscrivere in se stessa" };
+      if((await commercialDatabaseMode(supabase)).restricted){
+        const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"start",targetFlowId,startNodeId:ncfg.nodo_partenza||null});
+        return {success:true,output:{automazione:targetFlowId,...result}};
+      }
       const { data: target } = await supabase
         .from("automation_flows").select("id, version, status")
         .eq("id", targetFlowId).eq("company_id", companyId).maybeSingle();
@@ -1869,6 +2052,10 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     case "rimuovi_da_automazione": {
       const target = String(ncfg.flow_id ?? "");
       if (!target) return { success: false, error: "Nessuna automazione configurata" };
+      if((await commercialDatabaseMode(supabase)).restricted){
+        const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"stop",targetFlowId:target==="__tutte__"?null:target});
+        return {success:true,output:result};
+      }
       let sel = supabase
         .from("automation_enrollments")
         .update({ status: "removed" })
@@ -2246,6 +2433,19 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     case "move_opportunity": {
       const stageId = rv(ncfg.target_stage_id || ncfg.stage_id || ncfg.stage);
       if (!UUID_RE.test(String(stageId ?? ""))) return { success: false, error: "Seleziona una fase valida" };
+      if((await commercialDatabaseMode(supabase)).restricted){
+        const explicit=ncfg.opportunita_id?rv(ncfg.opportunita_id):null;
+        const recordId=explicit||(queueItem?.entity_type==="opportunity"?entityId:pPayload.opportunity_id);
+        if(!UUID_RE.test(String(recordId??"")))return {success:false,error:"Seleziona un’opportunità esplicita per la transizione riservata"};
+        const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"move",opportunityId:recordId,targetStageId:stageId});
+        if(!result.context_json||typeof result.context_json!=="object"||Array.isArray(result.context_json))throw new Error("Contesto della transizione non disponibile");
+        // enqueueNextNodes persists this in-memory context: keep the atomic SQL scope.
+        queueItem.context_json=result.context_json;
+        queueItem.commercial_pipeline_id=result.scope?.pipeline_id??null;
+        queueItem.commercial_calendar_id=result.scope?.calendar_id??null;
+        queueItem.commercial_opportunity_id=result.scope?.opportunity_id??null;
+        return {success:true,output:{action:"move_opportunity",stageId,opportunity_ids:[result.opportunity_id]}};
+      }
       const { data: fase, error: phaseError } = await supabase.from("marketing_pipeline_stages")
         .select("pipeline_id").eq("id", stageId).eq("company_id", companyId).maybeSingle();
       if (phaseError) throw phaseError;
@@ -2281,6 +2481,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       const dueDate = hasDueDays
         ? new Date(Date.now() + dueDays * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })
         : null;
+      if (queueItem?._operations_verify) await queueItem._operations_verify();
       const { error } = await supabase.from("tasks").insert({
         company_id: companyId,
         title: rv(ncfg.task_title || "Attività automatica"),
@@ -2297,7 +2498,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         // sintetiche ("cron:..."). Il contatto dell'opportunità lo aggiunge il
         // database (trigger trg_attivita_contatto_dell_opportunita).
         ...collegamentiDelFlusso(queueItem?.entity_type, entityId),
-        created_by: "00000000-0000-0000-0000-000000000000",
+        created_by: queueItem?._operations_actor_id || "00000000-0000-0000-0000-000000000000",
       });
       if (error) return { success: false, error: error.message };
       return { success: true, output: { action: "create_task", title: ncfg.task_title } };
@@ -2385,8 +2586,11 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           ? `Nuovo contatto da ricontattare: ${nomeContattoNotifica}`
           : "Notifica automazione");
 
-      const teamUserIds: string[] = (Array.isArray(ncfg.destinatari_utenti) ? ncfg.destinatari_utenti : [])
+      let teamUserIds: string[] = (Array.isArray(ncfg.destinatari_utenti) ? ncfg.destinatari_utenti : [])
         .filter((x: unknown): x is string => typeof x === "string" && x.trim() !== "");
+      teamUserIds = (await Promise.all(teamUserIds.map(async id => await commercialRecipientAllowed(supabase,companyId,queueItem.id,id) ? id : null))).filter((id): id is string => !!id);
+      // Arbitrary external addresses cannot prove resource access.
+      if (queueItem.context_json?._commercial_scope && String(ncfg.destinatari_extra ?? "").trim()) return {success:false,error:"Le notifiche riservate richiedono destinatari aziendali autorizzati"};
       const extras: string[] = String(ncfg.destinatari_extra ?? "")
         .split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
 
@@ -2398,7 +2602,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           notification_date: null,
           title: oggetto,
           message: messaggio,
-          metadata: { entity_id: entityId, automation: true, recipient_type: "specific_users", user_ids: teamUserIds },
+          metadata: { _commercial_scope:queueItem?.context_json?._commercial_scope, entity_id: entityId, automation: true, recipient_type: "specific_users", user_ids: teamUserIds },
         });
         if (inErr) return { success: false, error: inErr.message };
         return { success: true, output: { action: "internal_notification", tipo, recipients: teamUserIds.length } };
@@ -2416,6 +2620,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       }
 
       if (tipo === "email") {
+        if((await commercialDatabaseMode(supabase)).restricted)return {success:false,error:"Le notifiche email esterne richiedono un canale commerciale compatibile"};
         const recipients = [...new Set([
           ...extras.filter((e) => e.includes("@")),
           ...teamProfiles.map((p) => p.email).filter((e): e is string => !!e),
@@ -2560,6 +2765,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           }, {
             domain: notifSender?.domain ?? provider.domain ?? undefined,
             stream: canaleAvviso,
+            beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
             disableNativeTracking: true,
             // Notifica operativa interna: classe transactional su Elastic Email
             // (niente footer unsubscribe bulk, consegna in inbox migliore),
@@ -2591,7 +2797,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
             }, {
               domain: provider.domain ?? undefined,
               stream: "marketing",
-              disableNativeTracking: true,
+              beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
+            disableNativeTracking: true,
               elasticTransactionalClass: true,
             });
             if (r.ok) ripiego = "mittente_condiviso";
@@ -2612,7 +2819,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
                   to: recipients,
                   subject: oggetto,
                   html,
-                }, { stream: "transactional", disableNativeTracking: true });
+                }, { stream: "transactional", beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence), disableNativeTracking: true });
                 if (r.ok) { ripiego = "stream_transazionale"; streamUsato = "transactional"; }
               }
             } catch (txErr) {
@@ -2658,6 +2865,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       }
 
       if (tipo === "sms") {
+        if((await commercialDatabaseMode(supabase)).restricted)return {success:false,error:"Le notifiche SMS esterne richiedono un canale commerciale compatibile"};
         const numbers = [...new Set([
           ...extras.filter((e) => !e.includes("@")),
           ...teamProfiles.map((p) => p.phone).filter((t): t is string => !!t),
@@ -2669,6 +2877,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         const errors: string[] = [];
         for (const to of numbers) {
           try {
+            await assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence);
             const smsRes = await fetch(`${supabaseUrl2}/functions/v1/telnyx-proxy`, {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-cron-secret": cronKey2 },
@@ -2724,6 +2933,8 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         targetUserIds = [recipient];
       }
 
+      targetUserIds = (await Promise.all(targetUserIds.map(async id => await commercialRecipientAllowed(supabase,companyId,queueItem.id,id) ? id : null))).filter((id): id is string => !!id);
+      if (!targetUserIds.length) return {success:true,output:{action:"send_notification",recipients:0}};
       // Insert notification. notification_date=NULL: l'indice unico
       // (company, type, date) serve ai digest lifecycle 1/giorno — con la
       // data di default la SECONDA notifica di automazione del giorno
@@ -2738,7 +2949,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         // user_ids nel metadata: lifecycle_notifications non ha una colonna
         // destinatario — senza questi id la scelta assegnatario/admin/specifico
         // era puramente cosmetica (notifica sempre company-wide).
-        metadata: { entity_id: entityId, automation: true, recipient_type: ncfg.notification_recipient, user_ids: targetUserIds },
+        metadata: { _commercial_scope:queueItem?.context_json?._commercial_scope, entity_id: entityId, automation: true, recipient_type: ncfg.notification_recipient, user_ids: targetUserIds },
       });
       if (notifErr) return { success: false, error: notifErr.message };
       return { success: true, output: { action: "send_notification", title, recipients: targetUserIds.length } };
@@ -2760,6 +2971,33 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
 
     case "send_whatsapp": {
       return await executeSendWhatsApp(supabase, ncfg, entityId, companyId, queueItem);
+    }
+
+    case "send_company_whatsapp_locale": {
+      if(isPlatformCtx)return {success:false,error:"Azione riservata alle aziende"};
+      if(!queueItem?.id||!queueItem?.flow_id)return {success:false,error:"Sorgente automazione non disponibile"};
+      const {data:flow,error:flowError}=await supabase.from("automation_flows").select("created_by,status,deleted_at").eq("id",queueItem.flow_id).eq("company_id",companyId).maybeSingle();
+      if(flowError||!flow?.created_by||flow.status!=="published"||flow.deleted_at)return {success:false,error:"Automazione aziendale non pubblicata o autore non disponibile"};
+      const contact=await resolveAutomationRecord(supabase,"contact",entityId,companyId,queueItem);
+      if(!contact?.id)return {success:false,error:"Contatto non disponibile nell’azienda"};
+      const text=senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId));
+      try {
+        const job=await enqueueCompanyOpenWa(supabase,{
+          companyId,sessionId:String(ncfg.sessione_locale||""),contactId:contact.id,actorId:flow.created_by,text,mediaId:ncfg.allegato_locale?.id??null,
+          sourceKey:`automation:${queueItem.id}:${queueItem.current_node_id??"send"}`,
+          purpose:ncfg.finalita==="transactional"?"transactional":"marketing",
+          windowStart:ncfg.finestra_inizio||"08:00",windowEnd:ncfg.finestra_fine||"20:00",timezone:"Europe/Rome",
+          flowId:queueItem.flow_id,enrollmentId:queueItem.enrollment_id??null,sourceQueueId:queueItem.id,commercialRenderFence:queueItem._commercial_render_fence,
+        });
+        const output={action:"send_company_whatsapp_locale",provider:"openwa",session_id:ncfg.sessione_locale,job_id:job.id,status:job.status};
+        if(job.status==="sent") {
+          const sent=await supabase.from("company_openwa_messages").select("id,created_at").eq("company_id",companyId).eq("request_id",job.id).eq("session_id",String(ncfg.sessione_locale)).eq("direction","outbound").maybeSingle();
+          if(sent.error||!sent.data?.id||!sent.data.created_at)return {success:false,error:"Conferma temporale dell’invio Locale non disponibile"};
+          return {success:true,output:{...output,sent_at:sent.data.created_at,message_row_id:sent.data.id}};
+        }
+        if(["queued","paused","processing"].includes(job.status))return {success:false,defer:true,deferMinutes:1,output,error:"Invio WhatsApp Locale in coda: attendo l’esito prima del passo successivo"};
+        return {success:false,output,error:job.status==="unknown"?"Esito WhatsApp Locale incerto: verifica manuale richiesta":"Invio WhatsApp Locale annullato o fallito"};
+      } catch(e){return {success:false,error:(e as Error).message||"Accodamento WhatsApp Locale non riuscito"};}
     }
 
     case "send_whatsapp_locale": {
@@ -2807,15 +3045,17 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
           },
           body: JSON.stringify({
             action: "send_sms",
+            commercialQueueId:queueItem.id,commercialRenderFence:queueItem._commercial_render_fence,
             company_id: companyId,
             payload: {
               to: smsOverrideTo ?? smsContact.phone,
               body: smsBody,
-              contact_id: smsOverrideTo ? null : entityId,
+              contact_id: smsOverrideTo ? null : smsContact.id,
             },
           }),
         });
         const smsResult = await smsRes.json();
+        if(smsResult?.commercial_delivery_unknown===true)return {success:false,manualReviewRequired:true,output:{action:"send_sms",held:true,requires_review:true},error:"Consegna SMS non confermata: verifica il messaggio esistente prima di riprovare"};
         if (!smsRes.ok || smsResult?.error) {
           return { success: false, error: smsResult?.error || `HTTP ${smsRes.status}` };
         }
@@ -2926,6 +3166,10 @@ Istruzione: ${aiPrompt}`;
     case "remove_from_automation": {
       const targetFlowId = ncfg.target_flow_id;
       if (!targetFlowId) return { success: false, error: "No target_flow_id configured" };
+      if((await commercialDatabaseMode(supabase)).restricted){
+        const result=await commercialWorkflowTransition(supabase,{companyId,queueId:queueItem.id,action:"stop",targetFlowId});
+        return {success:true,output:{action:"remove_from_automation",target_flow_id:targetFlowId,removed_count:result.iscrizioni_rimosse}};
+      }
       // Remove active enrollments for this entity in the target flow
       const { data: removed, error: removeErr } = await supabase
         .from("automation_enrollments")
@@ -2952,12 +3196,37 @@ Istruzione: ${aiPrompt}`;
     case "wait_for_event": {
       const timeoutDays = solariaWaitTimeoutDays(ncfg, companyId);
       if (!ncfg.await_event || !solariaTimeoutValid(ncfg, companyId, timeoutDays)) return { success: false, error: "Scegli l’evento e un timeout intero tra 1 e 365 giorni" };
+      const localWait=ncfg.await_event==="company_whatsapp_locale_message_received";
+      const metaWait=ncfg.await_event==="company_whatsapp_meta_message_received";
+      const previous=queueItem?.context_json?.payload??{};
+      const receipt=queueItem?.context_json?.whatsapp_last_send;
+      if(receipt && ["meta","openwa"].includes(receipt.provider)) {
+        previous["risultato.provider"]=receipt.provider; previous["risultato.session_id"]=receipt.session_id;
+        previous["risultato.sent_at"]=receipt.sent_at; previous["risultato.message_row_id"]=receipt.message_id; previous["risultato.sender_graph_id"]=receipt.sender_graph_id;
+      }
+      const sessionForWait=localWait?String(ncfg.sessione_locale || (previous["risultato.provider"]==="openwa"?previous["risultato.session_id"]:"") || "")
+        :metaWait?String((previous["risultato.provider"]==="meta"?previous["risultato.session_id"]:"") || (previous.provider==="meta"?previous.wa_number_id||previous.session_id:"") || ""):"";
+      // A standalone Meta wait historically listens for the next Meta reply
+      // on any company number. Without a persisted sender it remains a future
+      // legacy wait; never invent a number or a historical send lower bound.
+      const legacyMetaSender=metaWait && previous["risultato.provider"]==="meta" && /^[0-9]{5,32}$/.test(String(previous["risultato.sender_graph_id"]??"")) && UUID_RE.test(String(previous["risultato.message_row_id"]??""))
+        ? String(previous["risultato.sender_graph_id"]) : null;
+      const boundProviderWait=localWait || (metaWait && (UUID_RE.test(sessionForWait) || !!legacyMetaSender));
+      if(localWait) {
+        if(!UUID_RE.test(sessionForWait))return {success:false,error:"Scegli il numero WhatsApp Locale da cui attendere la risposta"};
+        const own=await supabase.from("company_openwa_sessions").select("id").eq("id",sessionForWait).eq("company_id",companyId).is("revoked_at",null).maybeSingle();
+        if(own.error||!own.data)return {success:false,error:"Numero Locale non disponibile nell’azienda"};
+      }
+      const afterSent=boundProviderWait&&previous["risultato.provider"]===(localWait?"openwa":"meta")&&(!!legacyMetaSender||previous["risultato.session_id"]===sessionForWait)?previous["risultato.sent_at"]:null;
+      const sentMessage=afterSent?previous["risultato.message_row_id"]:null;
+      const waitStarted=typeof afterSent==="string"&&Number.isFinite(Date.parse(afterSent))?afterSent:new Date().toISOString();
       // This action puts the enrollment in a "waiting" state
       // The actual waiting is handled by setting a delayed queue item
       // When the awaited event fires, processTriggerEvents will check for waiting enrollments
       return {
         success: true,
-        output: { action: "wait_for_event", waiting: true, await_event: ncfg.await_event, timeout_days: timeoutDays },
+        output: { action: "wait_for_event", waiting: true, await_event: ncfg.await_event, timeout_days: timeoutDays,
+          ...((localWait||metaWait)?{await_provider:localWait?"openwa":"meta",await_session_id:sessionForWait||null,await_sender_graph_id:legacyMetaSender,wait_started_at:waitStarted,sent_message_id:sentMessage||null,provider_wait_bound:boundProviderWait}:{}) },
         isWaiting: true,
         awaitEvent: ncfg.await_event,
         timeoutDays,
@@ -2993,6 +3262,7 @@ Istruzione: ${aiPrompt}`;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10_000);
       try {
+        await assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence);
         const resp = await fetch(url, {
           method,
           redirect: "error",
@@ -3277,6 +3547,8 @@ Istruzione: ${aiPrompt}`;
       return await executeSyncMetaLead(supabase, ncfg, entityId, companyId);
 
     case "call_with_ai_agent": {
+      if((await commercialDatabaseMode(supabase)).restricted)return {success:false,error:"Le chiamate AI non sono disponibili per canali commerciali riservati"};
+      await assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence);
       const aiAgentId = ncfg.ai_agent_id;
       if (!aiAgentId) return { success: false, error: "No ai_agent_id configured" };
       try {
@@ -3724,6 +3996,15 @@ async function completeEnrollmentIfIdle(supabase: any, queueItem: any) {
 
 async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNode, result: any) {
   const nextContext = automationNextContext(queueItem.context_json, result.output);
+  if (result.isWaiting && result.output?.provider_wait_bound === true && ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"].includes(String(result.awaitEvent))) {
+    const { error } = await supabase.rpc("commercial_automation_begin_whatsapp_wait", {
+      p_company_id: queueItem.company_id, p_queue_id: queueItem.id,
+      p_fence: queueItem._commercial_render_fence,
+      p_wait: { ...result.output, timeout_days: result.timeoutDays },
+    });
+    if (error) throw error;
+    return;
+  }
   const enqueue = async (row: Record<string, unknown>) => {
     const { error } = await supabase.from("automation_queue").insert(row);
     if (error) throw error;
@@ -3825,6 +4106,8 @@ async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNod
 
   // Handle wait_for_event: create a "waiting" queue item with timeout
   if (result.isWaiting) {
+    const companyWaitScope=["company_whatsapp_locale_message_received","company_whatsapp_meta_message_received"].includes(String(result.awaitEvent))
+      ? {await_provider:result.output?.await_provider,await_session_id:result.output?.await_session_id,wait_started_at:result.output?.wait_started_at}:{};
     const timeoutMs = (result.timeoutDays || 7) * 86400000;
     const timeoutAt = new Date(Date.now() + timeoutMs).toISOString();
 
@@ -3854,7 +4137,7 @@ async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNod
         entity_type: queueItem.entity_type,
         status: "waiting",
         execute_at: timeoutAt,
-        context_json: { ...nextContext, branch: "timeout", terminal_wait: true, await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
+        context_json: { ...nextContext, ...companyWaitScope, branch: "timeout", terminal_wait: true, await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
       });
     } else {
       for (const conn of waitConns) {
@@ -3867,7 +4150,7 @@ async function queueNextNodes(supabase: any, queueItem: any, node: AutomationNod
           entity_type: queueItem.entity_type,
           status: "waiting",
           execute_at: timeoutAt,
-          context_json: { ...nextContext, branch: conn.label || "timeout", await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
+          context_json: { ...nextContext, ...companyWaitScope, branch: conn.label || "timeout", await_event: result.awaitEvent, waiting_for: result.awaitEvent, wait_node_id: node.id },
         });
       }
     }
@@ -3941,12 +4224,18 @@ function evaluateFilters(filters: any, payload: Record<string, any>, timeZone = 
 async function processTriggerEvents(supabase: any) {
   // Timeouts must progress even on a quiet day with no incoming events.
   await processWaitingTimeouts(supabase);
-  const { data: events } = await supabase
-    .from("automation_trigger_events")
-    .select("*")
-    .eq("processed", false)
-    .order("created_at", { ascending: true })
-    .limit(100);
+  // Reconcile provider waits even when their reply event was consumed before
+  // the wait existed. This path never calls the general trigger dispatcher.
+  const { data: providerWaits, error: providerWaitError } = await supabase.rpc("commercial_automation_wait_candidates", {
+    p_timeout: false, p_limit: 100,
+  });
+  if (providerWaitError) throw providerWaitError;
+  for (const wait of providerWaits ?? []) {
+    const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", { p_company_id: wait.company_id, p_wait_id: wait.id, p_timeout: false });
+    if (error) throw error;
+  }
+  const { data: events, error: eventReadError } = await supabase.rpc("commercial_automation_trigger_candidates", { p_limit: 100 });
+  if (eventReadError) throw eventReadError;
 
   if (!events || events.length === 0) return;
 
@@ -3954,34 +4243,39 @@ async function processTriggerEvents(supabase: any) {
     // Presa in carico ATOMICA (19/09/2026): due giri sovrapposti leggevano lo
     // stesso evento e arruolavano/eseguivano due volte. Si segna subito come
     // preso; se la gestione fallisce si rimette in coda per il giro dopo.
-    const evento = await prendiInCarico(supabase, "automation_trigger_events", evt.id, "processed", false,
-      { processed: true });
-    if (!evento.presa) continue;
+    const token = crypto.randomUUID();
+    const lease = async (operation: "claim" | "renew" | "finish" | "retry") => {
+      const { data, error } = await supabase.rpc(`commercial_automation_trigger_${operation}`, { p_company: evt.company_id, p_event: evt.id, p_token: token });
+      if (error) throw error;
+      return data === true;
+    };
+    if (!await lease("claim")) continue;
+    const guard = async () => { if (!await lease("renew")) throw new Error("Presa in carico dell’evento scaduta o revocata"); };
     try {
       // Check if any enrollments are waiting for this event
-      await resolveWaitingEnrollments(supabase, evt);
+      const direct = await supabase.rpc("commercial_automation_trigger_is_direct", { p_company: evt.company_id, p_event: evt.id });
+      if (direct.error) throw direct.error;
+      if (direct.data !== true) await resolveWaitingEnrollments(supabase, evt, guard);
 
+      await guard();
       await handleTrigger(supabase, {
         trigger_event: evt.trigger_event,
         company_id: evt.company_id,
         entity_id: evt.entity_id,
         entity_type: evt.entity_type,
         payload: evt.payload,
+        source_event_id: evt.id,
+        _triggerLeaseGuard: guard,
+        _triggerLeaseToken: token,
       });
 
-      // L'evento è già segnato come preso (sopra). Un errore transitorio (es.
-      // enrollment del lead FB fallito) non deve perdere l'automazione in
-      // silenzio: nel catch lo si rimette in coda e il cron (ogni minuto) lo riprova.
+      if (!await lease("finish")) throw new Error("Esito dell’evento non confermato: presa in carico scaduta");
     } catch (err: any) {
+      if(err instanceof CommercialScopeDenied) { await lease("finish");continue; } // Quarantine is a permanent final outcome.
       console.error(`Trigger event ${evt.id} error:`, err);
-      // Rimesso in coda: verrà ritentato al giro dopo.
-      await supabase.from("automation_trigger_events").update({ processed: false }).eq("id", evt.id);
-      // RISCHIO NOTO: automation_trigger_events non ha un contatore di tentativi,
-      // quindi un evento che fallisce SEMPRE (es. payload corrotto) verrà
-      // ritentato all'infinito e, essendo il più vecchio (order created_at ASC,
-      // limit 100), resta in testa alla batch. Se diventa un problema, aggiungere
-      // una colonna attempt_count con cap ~5 e marcarlo processed oltre soglia.
-      // Per ora si preferisce il retry alla perdita silenziosa dell'automazione.
+      // Keep the event and its original causal timestamp, but back off so a
+      // complete batch of permanent failures cannot starve healthy triggers.
+      await lease("retry");
     }
   }
 
@@ -3997,96 +4291,47 @@ async function canResumeAutomationEnrollment(supabase: any, item: any): Promise<
   return !!data && ["active", "waiting"].includes(data.status);
 }
 
-async function resolveWaitingEnrollments(supabase: any, evt: any) {
-  // Find waiting queue items for this entity and event
-  const { data: waitingItems, error: waitingError } = await supabase
-    .from("automation_queue")
-    .select("*")
-    .eq("entity_id", evt.entity_id)
-    .eq("company_id", evt.company_id)
-    .eq("status", "waiting")
-    .limit(50);
-  if (waitingError) throw waitingError;
-
-  if (!waitingItems || waitingItems.length === 0) return;
+async function resolveWaitingEnrollments(supabase: any, evt: any, leaseGuard?: () => Promise<void>) {
+  // Select matching runnable waits before the batch limit. Drain with a
+  // stable keyset: closing the first page changes its rows, and marking the
+  // source event processed must not discard matching waits beyond that page.
+  let after: string | null = null;
+  for (;;) {
+    await leaseGuard?.();
+    const { data: waitingItems, error: waitingError }: { data: any[] | null; error: unknown } = await supabase.rpc("commercial_automation_event_wait_candidates", {
+      p_company: evt.company_id, p_entity: evt.entity_id, p_event: evt.trigger_event,
+      p_after: after, p_limit: 100,
+    });
+    if (waitingError) throw waitingError;
+    if (!waitingItems?.length) return;
+    after = waitingItems[waitingItems.length - 1].id;
 
   for (const item of waitingItems) {
     const awaitEvent = item.context_json?.waiting_for || item.context_json?.await_event;
     if (awaitEvent !== evt.trigger_event) continue;
+    if (item.context_json?.whatsapp_wait_source_id && ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"].includes(String(awaitEvent))) {
+      const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", {
+        p_company_id: item.company_id, p_wait_id: item.id, p_timeout: false,
+      });
+      if (error) throw error;
+      continue;
+    }
+    const eventScope = await resolveCommercialEventScope(supabase, {companyId:evt.company_id,entityType:evt.entity_type||"contact",entityId:evt.entity_id,payload:evt.payload||{},sourceEventId:evt.id});
+    const queueGuard = await commercialQueueGuard(supabase,item.company_id,item.id);
+    // A denied queue still reaches the transactional resolver so a matching
+    // permanently revoked registration is finalized, never revived on regrant.
+    if (queueGuard.allowed && !sameCommercialScope(queueGuard.scope,eventScope)) continue;
+    if (!matchesCompanyWhatsappWait(item.context_json??{},evt)) continue;
     if (!await canResumeAutomationEnrollment(supabase, item)) continue;
-
-    // Event matched! Get the connections from the wait_for_event node's "event" branch
-    const { data: connections, error: connectionError } = await supabase
-      .from("automation_connections")
-      .select("*")
-      .eq("flow_id", item.flow_id);
-    if (connectionError) throw connectionError;
-
-    // Presa in carico ATOMICA (19/09/2026): l'evento e la scadenza dell'attesa
-    // possono scattare nello stesso minuto su due giri diversi. Riprende il
-    // flusso solo chi riesce a chiudere questa attesa.
-    const ripresa = await prendiInCarico(supabase, "automation_queue", item.id, "status", "waiting",
-      { status: "processing", updated_at: new Date().toISOString() });
-    if (!ripresa.presa) continue;
-
-    try {
-    // Find the node that produced this waiting item - look for connections with label "event" or default
-    // Cancel the timeout queue item
-    const { error: cancelError } = await supabase
-      .from("automation_queue")
-      .update({ status: "cancelled", updated_at: new Date().toISOString() })
-      .eq("enrollment_id", item.enrollment_id)
-      .eq("company_id", item.company_id).eq("flow_id", item.flow_id)
-      .eq("context_json->>wait_node_id", item.context_json?.wait_node_id ?? item.current_node_id)
-      .eq("status", "waiting");
-    if (cancelError) throw cancelError;
-
-    // Reactivate enrollment
-    const { data: resumed, error: resumeError } = await supabase
-      .from("automation_enrollments")
-      .update({ status: "active", updated_at: new Date().toISOString() })
-      .eq("id", item.enrollment_id).eq("company_id", item.company_id)
-      .eq("flow_id", item.flow_id)
-      .in("status", ["active", "waiting"]).select("id");
-    if (resumeError) throw resumeError;
-    if (!resumed?.length) {
-      await markQueueItem(supabase, item.id, "cancelled");
-      continue; // Pause/removal won the race: never reactivate it.
-    }
-
-    // Find the "event" branch connections
-    if (connections) {
-      // Get the action node that created this wait - we need the parent node
-      const parentNodeId = item.context_json?.wait_node_id;
-      if (parentNodeId) {
-        // Ramo "event" se etichettato; FALLBACK sugli archi senza label
-        // (il builder disegna un solo arco non etichettato → l'evento
-        // riprende il flusso dal nodo successivo).
-        let eventConns = connections.filter((c: any) => c.from_node_id === parentNodeId && c.label === "event");
-        if (eventConns.length === 0) {
-          eventConns = connections.filter((c: any) => c.from_node_id === parentNodeId && !c.label);
-        }
-        for (const conn of eventConns) {
-          const { error: enqueueError } = await supabase.from("automation_queue").insert({
-            enrollment_id: item.enrollment_id,
-            flow_id: item.flow_id,
-            company_id: item.company_id,
-            current_node_id: conn.to_node_id,
-            entity_id: item.entity_id,
-            entity_type: item.entity_type,
-            status: "pending",
-            execute_at: new Date().toISOString(),
-            context_json: { ...item.context_json, branch: "event", resolved_event: evt.trigger_event },
-          });
-          if (enqueueError) throw enqueueError;
-        }
-      }
-    }
-    await markQueueItem(supabase, item.id, "cancelled");
-    await completeEnrollmentIfIdle(supabase, item);
-    } catch (error) {
-      await failWaitingTransition(supabase, item, error);
-    }
+    // Claim, successor inserts, sibling cancellation and enrollment completion
+    // commit together. Errors leave the original wait retryable after a crash.
+    await leaseGuard?.();
+    const { error: transitionError } = await supabase.rpc("commercial_automation_resolve_wait", {
+      p_company: item.company_id, p_wait: item.id, p_event: evt.id, p_timeout: false,
+    });
+    if (transitionError) throw transitionError;
+  }
+    if (waitingItems.length < 100) return;
   }
 }
 
@@ -4115,68 +4360,21 @@ async function failWaitingTransition(supabase: any, item: any, error: unknown) {
 // PROCESS WAITING TIMEOUTS
 // ────────────────────────────────────────────────────
 async function processWaitingTimeouts(supabase: any) {
-  const now = new Date().toISOString();
-
-  // Find waiting items whose execute_at has passed (timeout)
-  const { data: timedOut, error: timeoutReadError } = await supabase
-    .from("automation_queue")
-    .select("*")
-    .eq("status", "waiting")
-    .lte("execute_at", now)
-    .limit(50);
+  const { data: timedOut, error: timeoutReadError } = await supabase.rpc("commercial_automation_wait_candidates", {
+    p_timeout: true, p_limit: 50,
+  });
   if (timeoutReadError) throw timeoutReadError;
-
-  if (!timedOut || timedOut.length === 0) return;
-
-  for (const item of timedOut) {
+  for (const item of timedOut ?? []) {
+    if (item.context_json?.whatsapp_wait_source_id && ["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"].includes(String(item.context_json?.waiting_for || item.context_json?.await_event))) {
+      const { error } = await supabase.rpc("commercial_automation_whatsapp_wait", { p_company_id: item.company_id, p_wait_id: item.id, p_timeout: true });
+      if (error) throw error;
+      continue;
+    }
     if (!await canResumeAutomationEnrollment(supabase, item)) continue;
-    // Presa in carico ATOMICA (19/09/2026): due giri sovrapposti trovavano la
-    // stessa attesa scaduta e riprendevano il flusso due volte.
-    const scaduta = await prendiInCarico(supabase, "automation_queue", item.id, "status", "waiting",
-      { status: "processing", updated_at: now });
-    if (!scaduta.presa) continue;
-
-    try {
-    // Attesa "terminale" (nodo wait senza uscite): il timeout chiude
-    // l'iscrizione, senza ri-eseguire il nodo di attesa (loop infinito).
-    if (item.context_json?.terminal_wait) {
-      await markQueueItem(supabase, item.id, "completed");
-      await completeEnrollmentIfIdle(supabase, item);
-      continue;
-    }
-
-    // Reactivate enrollment
-    const { data: resumed, error: resumeError } = await supabase
-      .from("automation_enrollments")
-      .update({ status: "active", updated_at: now })
-      .eq("id", item.enrollment_id).eq("company_id", item.company_id)
-      .eq("flow_id", item.flow_id)
-      .in("status", ["active", "waiting"]).select("id");
-    if (resumeError) throw resumeError;
-    if (!resumed?.length) {
-      await markQueueItem(supabase, item.id, "cancelled");
-      continue;
-    }
-
-    // The timeout branch node is already set as current_node_id, so execute it
-    // Re-insert as pending for immediate processing
-    const { error: enqueueError } = await supabase.from("automation_queue").insert({
-      enrollment_id: item.enrollment_id,
-      flow_id: item.flow_id,
-      company_id: item.company_id,
-      current_node_id: item.current_node_id,
-      entity_id: item.entity_id,
-      entity_type: item.entity_type,
-      status: "pending",
-      execute_at: now,
-      context_json: { ...item.context_json, timeout_fired: true },
+    const { error } = await supabase.rpc("commercial_automation_resolve_wait", {
+      p_company: item.company_id, p_wait: item.id, p_event: null, p_timeout: true,
     });
-    if (enqueueError) throw enqueueError;
-    await markQueueItem(supabase, item.id, "completed");
-    await completeEnrollmentIfIdle(supabase, item);
-    } catch (error) {
-      await failWaitingTransition(supabase, item, error);
-    }
+    if (error) throw error;
   }
 }
 
@@ -4229,6 +4427,8 @@ async function dominiCollegati(supabase: any, companyId: string): Promise<any[]>
 
 async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityId: string, companyId: string, queueItem?: any, idFlusso: unknown = queueItem?.flow_id) {
   try {
+    if(!queueItem?.id)throw new Error("Coda automazione richiesta");
+    if(!Object.prototype.hasOwnProperty.call(queueItem,"_commercial_render_fence"))queueItem._commercial_render_fence=await commercialRenderFence(supabase,companyId,queueItem.id);
     cfg = normalizeAutomationEmailConfig(cfg);
     // Automazione su una COMMESSA (benvenuto, fattura, data di posa, saldo):
     // l'entità è l'ordine, non un contatto marketing. Prima si cercava l'id
@@ -4430,6 +4630,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
       if (emailTokens(html).length) return { success: false, error: "Il link di disiscrizione richiede un destinatario marketing identificato" };
       return await inviaDaCasellaAzienda(supabase, {
         casellaId, companyId, toAddress, subject, html,
+        commercialQueueId:queueItem.id,commercialRenderFence:queueItem._commercial_render_fence,
         cc,
         fattura,
         orderId: commessa ? entityId : null,
@@ -4478,7 +4679,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     // email_reply_domain è configurato) → la risposta rientra nel CRM in
     // tempo reale via edge email-inbound-reply, senza caselle collegate.
     // Il cliente di una commessa non è un contatto CRM: risponde all'azienda.
-    const routeReplyTo = commessa || !recipientContact ? null : await getReplyAddress(supabase, companyId, recipientContact.id);
+    const routeReplyTo = commessa || !recipientContact ? null : await getReplyAddress(supabase, companyId, recipientContact.id, queueItem?.context_json?._commercial_scope ?? null);
     const fromAddress = mittente.email
       ? safeFromName ? `${safeFromName} <${mittente.email}>` : mittente.email
       : resolvedSender?.from ?? settings.fromDefault;
@@ -4488,29 +4689,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
 
     // Validate/download attachments before charging: a missing file must not consume credits.
     const allegatiProvider = fattura ? [await scaricaAllegatoBase64(supabase, fattura)] : undefined;
-    // Deduct 1 credit for marketing emails (1 credit = cost per email from platform_settings)
-    let deductedEmailCost = 0;
-    if (stream === "marketing") {
-      try {
-        // Get price per email from platform_settings
-        const { data: priceSetting } = await supabase
-          .from("platform_settings")
-          .select("value")
-          .eq("key", "credits_email_price_per_email")
-          .maybeSingle();
-        const costPerEmail = parseFloat(priceSetting?.value || "0.003");
-
-        await deductEmailCredits(companyId, costPerEmail, {
-          description: `Automazione email: ${subject}`,
-          metadata: { contact_id: contact.id, stream, automation: true },
-        });
-        deductedEmailCost = costPerEmail;
-      } catch (creditErr: any) {
-        console.warn(`Credit deduction failed for company ${companyId}:`, creditErr.message);
-        return { success: false, error: "Credito email non disponibile: invio non eseguito" };
-      }
-    }
-
+    if (!queueItem?.id || !await commercialActionAllowed(supabase,companyId,queueItem.id,cfg)) return {success:false,error:"Accesso commerciale revocato prima dell’invio"};
     const messaggio = {
       from: fromAddress,
       replyTo: routeReplyTo ?? resolvedSender?.replyTo,
@@ -4527,9 +4706,41 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
           }
         : undefined,
     };
+    if((await commercialDatabaseMode(supabase)).restricted){
+      return await executeCommercialPlatformEmail(supabase,{companyId,queueId:queueItem.id,renderFence:queueItem._commercial_render_fence,message:{...messaggio,stream,domain:providerDomain??undefined}},{
+        price:async()=>{const {data,error}=await supabase.from("platform_settings").select("value").eq("key","credits_email_price_per_email").maybeSingle();if(error)throw error;return data?.value==null?0.003:Number(data.value);},
+        charge:async(cost,metadata)=>{const result=await supabase.rpc("commercial_automation_email_charge",{p_company_id:companyId,p_queue_id:queueItem.id,p_outbox_id:metadata.outbox_id,p_attempt_id:metadata.attempt_id,p_cost:cost});if(result.error||result.data?.charged!==true||result.data?.refunded!==false)throw new Error("Addebito email non confermato");return result.data;},
+        refund:async(_cost,metadata)=>{const result=await supabase.rpc("commercial_automation_email_refund",{p_company_id:companyId,p_queue_id:queueItem.id,p_outbox_id:metadata.outbox_id,p_attempt_id:metadata.attempt_id});if(result.error||result.data?.refunded!==true)throw new Error("Rimborso email non confermato");return result.data;},
+        send:(message,options)=>sendViaProviderWithFailover(options.stream,settings,message,{...options,disableNativeTracking:options.stream==="marketing"}),
+      });
+    }
+    // Deduct 1 credit for marketing emails (1 credit = cost per email from platform_settings)
+    let deductedEmailCost = 0;
+    if (stream === "marketing") {
+      try {
+        // Get price per email from platform_settings
+        const { data: priceSetting } = await supabase
+          .from("platform_settings")
+          .select("value")
+          .eq("key", "credits_email_price_per_email")
+          .maybeSingle();
+        const costPerEmail = parseFloat(priceSetting?.value || "0.003");
+
+        await deductEmailCredits(companyId, costPerEmail, {
+          description: queueItem?.context_json?._commercial_scope ? "Email del canale riservato" : `Automazione email: ${subject}`,
+          metadata: { contact_id: contact.id, stream, automation: true },
+        });
+        deductedEmailCost = costPerEmail;
+      } catch (creditErr: any) {
+        console.warn(`Credit deduction failed for company ${companyId}:`, creditErr.message);
+        return { success: false, error: "Credito email non disponibile: invio non eseguito" };
+      }
+    }
+
     let result = await sendViaProviderWithFailover(stream, settings, messaggio, {
       domain: providerDomain ?? undefined,
       stream,
+      beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
       disableNativeTracking: stream === "marketing",
     });
 
@@ -4547,7 +4758,8 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
       const secondoTentativo = await sendViaProviderWithFailover(stream, settings, { ...messaggio, from: diRiserva }, {
         domain: settings.domain ?? undefined,
         stream,
-        disableNativeTracking: stream === "marketing",
+        beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
+      disableNativeTracking: stream === "marketing",
       });
       if (secondoTentativo.ok) {
         mittenteDiRipiego = diRiserva;
@@ -4557,7 +4769,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
 
     if (!result.ok && deductedEmailCost > 0) {
       await addEmailCredits(companyId, deductedEmailCost, "refund", {
-        description: `Rimborso automazione email fallita: ${subject}`,
+        description: queueItem?.context_json?._commercial_scope ? "Rimborso email del canale riservato" : `Rimborso automazione email fallita: ${subject}`,
         metadata: { contact_id: contact.id, stream, automation: true, provider_status: result.status },
         adminClient: supabase,
       }).catch((refundErr) => {
@@ -4582,7 +4794,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
       // email diverse e nessun modo di sapere quale ha reso di piu'.
       from_email: soloIndirizzo(mittenteDiRipiego ?? fromAddress),
       metadata: {
-        contact_id: contact.id, automation: true,
+        _commercial_scope:queueItem?.context_json?._commercial_scope, contact_id: contact.id, automation: true,
         // Da quale mittente è partita davvero: senza, capire perché un invio
         // è stato rifiutato (o da dove è uscito) voleva dire indovinare.
         from_address: mittenteDiRipiego ?? fromAddress,
@@ -4657,7 +4869,7 @@ async function caricaContestoCommessa(supabase: any, orderId: string, companyId:
       ? supabase.from("order_statuses").select("name").eq("id", ordine.current_status_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("order_attachments")
-      .select("file_name, file_url, file_type, file_size, created_at, order_document_folders:folder_id(nome)")
+      .select("id, folder_id, file_name, file_url, file_type, file_size, created_at")
       .eq("order_id", orderId)
       .order("created_at", { ascending: false })
       .limit(200),
@@ -4680,13 +4892,17 @@ async function caricaContestoCommessa(supabase: any, orderId: string, companyId:
     },
   });
 
+  const folderIds=[...new Set((fileRes.data??[]).map((file:any)=>file.folder_id).filter((id:unknown):id is string=>typeof id==='string'&&UUID_RE.test(id)))];
+  const folders=folderIds.length?await supabase.from("order_document_folders").select("id,nome").eq("company_id",companyId).in("id",folderIds):{data:[]};
+  if(folders.error)throw new Error("Cartelle dei documenti non disponibili");
+  const folderNames=new Map<string,string>((folders.data??[]).map((folder:any):[string,string]=>[String(folder.id),String(folder.nome??"")]));
   const file = ((fileRes.data ?? []) as Array<Record<string, any>>).map((f) => ({
     file_name: String(f.file_name ?? ""),
     file_url: String(f.file_url ?? ""),
     file_type: (f.file_type as string | null) ?? null,
     file_size: (f.file_size as number | null) ?? null,
     created_at: String(f.created_at ?? ""),
-    cartella: (f.order_document_folders as { nome?: string } | null)?.nome ?? null,
+    cartella: folderNames.get(f.folder_id)??null,
   })).filter((f) => f.file_url);
 
   return {
@@ -4728,6 +4944,14 @@ async function scaricaAllegatoBase64(
  * email_outbox intestata al proprietario della casella, poi email-send, lo
  * stesso percorso dei solleciti. L'email resta nella posta inviata vera.
  */
+async function pauseCommercialEmailReview(supabase:any,item:any,error:string){
+  const now=new Date().toISOString();
+  const paused=await supabase.from("automation_enrollments").update({status:"paused",updated_at:now}).eq("id",item.enrollment_id).eq("company_id",item.company_id).eq("flow_id",item.flow_id).in("status",["active","waiting"]);
+  if(paused.error)throw paused.error;
+  const pending=await supabase.from("automation_queue").update({status:"pending",execute_at:new Date(Date.now()+5*60000).toISOString(),last_error:error,updated_at:now}).eq("id",item.id).eq("company_id",item.company_id).eq("status","processing");
+  if(pending.error)throw pending.error;
+}
+
 async function inviaDaCasellaAzienda(supabase: any, p: {
   casellaId: string;
   companyId: string;
@@ -4738,6 +4962,7 @@ async function inviaDaCasellaAzienda(supabase: any, p: {
   fattura: { file_name: string; file_url: string; file_type: string | null; file_size: number | null } | null;
   orderId: string | null;
   fromName?: string | null;
+  commercialQueueId?:string;commercialRenderFence?:unknown;
 }) {
   const { data: conn } = await supabase
     .from("email_oauth_connections")
@@ -4751,29 +4976,32 @@ async function inviaDaCasellaAzienda(supabase: any, p: {
     return { success: false, error: `La casella ${conn.email_address} non è collegata: ricollegala da Impostazioni › Posta` };
   }
 
-  const { data: ob, error: obErr } = await supabase.from("email_outbox").insert({
-    company_id: p.companyId,
-    user_id: conn.user_id,
+  const draft={
     oauth_connection_id: conn.id,
-    to_emails: [p.toAddress],
-    cc_emails: p.cc,
-    subject: p.subject,
-    body_html: p.html,
-    // eslint-disable-next-line no-control-regex -- niente caratteri di controllo nell'intestazione
-    from_name: p.fromName ? p.fromName.replace(/[\x00-\x1F\x7F]/g, "").trim().slice(0, 78) || null : null,
-    attachments: p.fattura
-      ? [{ filename: p.fattura.file_name, mime: p.fattura.file_type || "application/pdf", size: p.fattura.file_size ?? undefined, storage_path: p.fattura.file_url, bucket: "order-attachments" }]
-      : [],
-    status: "draft",
-  }).select("id").maybeSingle();
-  if (obErr || !ob?.id) return { success: false, error: `Coda email: ${obErr?.message ?? "riga non creata"}` };
+    to_emails: [p.toAddress],cc_emails:p.cc,subject:p.subject,body_html:p.html,
+    commercial_render_fence:p.commercialRenderFence,
+    // eslint-disable-next-line no-control-regex -- no header control characters
+    from_name: p.fromName ?p.fromName.replace(/[\x00-\x1F\x7F]/g,"").trim().slice(0,78)||null:null,
+    attachments:p.fattura?[{filename:p.fattura.file_name,mime:p.fattura.file_type||"application/pdf",size:p.fattura.file_size??undefined,storage_path:p.fattura.file_url,bucket:"order-attachments"}]:[],
+  };
+  const restricted=(await commercialDatabaseMode(supabase)).restricted;
+  const result=restricted
+    ? await supabase.rpc("commercial_automation_email_outbox",{p_company_id:p.companyId,p_queue_id:p.commercialQueueId,p_input:draft})
+    : await supabase.from("email_outbox").insert({...draft,company_id:p.companyId,user_id:conn.user_id,commercial_source_queue_id:p.commercialQueueId??null,status:"draft"}).select("id").maybeSingle();
+  const ob=result.data;
+  if(result.error||!ob?.id)return {success:false,error:`Coda email: ${result.error?.message??"riga non creata"}`};
+  if(restricted){
+    if(ob.status==="sent")return {success:true,output:{action:"send_email",via:"casella",casella:conn.email_address,outbox_id:ob.id,alreadySent:true}};
+    if(ob.commercial_delivery_unknown!==false||!["draft","queued","failed"].includes(ob.status))return {success:false,manualReviewRequired:true,output:{action:"send_email",outbox_id:ob.id,held:true,requires_review:true},error:"Consegna email non confermata: verifica l’invio esistente prima di riprovare"};
+  }
 
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/email-send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
     body: JSON.stringify({ outbox_id: ob.id }),
   });
-  const body = await res.json().catch(() => ({})) as { ok?: boolean; error?: string };
+  const body = await res.json().catch(() => ({})) as { ok?: boolean; error?: string;commercial_delivery_unknown?:boolean };
+  if(restricted&&body.commercial_delivery_unknown===true)return {success:false,manualReviewRequired:true,output:{action:"send_email",outbox_id:ob.id,held:true,requires_review:true},error:"Consegna email non confermata: verifica l’invio esistente prima di riprovare"};
   const ok = res.ok && body.ok !== false;
 
   await logEmailDelivery(supabase, {
@@ -4876,6 +5104,9 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
   // libero, e il messaggio registrato sul contatto (Conversazioni, scheda).
   const contact = await resolveAutomationRecord(supabase, "contact", entityId, companyId, queueItem);
   if (!contact) return { success: false, error: "Contatto non trovato per questa azienda" };
+  if (queueItem?._operations_approved_source && (queueItem._operations_approved_source.id !== contact.id || queueItem._operations_approved_source.phone !== contact.phone)) {
+    return { success: false, error: "Destinatario cambiato dopo l’approvazione: nessun messaggio inviato." };
+  }
   // Migrated Solaria reminders must use their triggering appointment, not another appointment of the contact.
   const resolveWhatsAppText = (text: string) => resolveContactText(supabase, text, contact, companyId,
     isSolariaCompat(cfg, companyId) ? { queueItem, entityId, strict: true } : {});
@@ -4975,12 +5206,16 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
     descrizione = "Messaggio WhatsApp automatico inviato";
   }
 
+  richiesta.operationsApprovalToken=queueItem?._operations_approval_token;
+  richiesta.commercialQueueId=queueItem?.id;
+  richiesta.commercialRenderFence=queueItem?._commercial_render_fence;
   const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/whatsapp-send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
     body: JSON.stringify(richiesta),
   });
-  const esito = await res.json().catch(() => ({})) as { success?: boolean; meta_message_id?: string; error?: string; code?: string; message?: string };
+  const esito = await res.json().catch(() => ({})) as { success?: boolean; meta_message_id?: string; error?: string; code?: string; message?: string;commercial_delivery_unknown?:boolean };
+  if(queueItem?.id&&(esito.commercial_delivery_unknown===true||['delivery_unknown','operation_unknown','operation_in_progress'].includes(esito.code??'')))return {success:false,manualReviewRequired:true,output:{action:'send_whatsapp',held:true,requires_review:true},error:'Consegna WhatsApp non confermata: verifica il messaggio esistente prima di riprovare'};
   if (!res.ok || !esito.success) {
     return { success: false, error: erroreInvioWhatsApp(res.status, esito) };
   }
@@ -4993,7 +5228,13 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
     metadata: { channel: "whatsapp", status: "sent", meta_message_id: esito.meta_message_id ?? null, modello: nomeModello || null },
   });
 
-  return { success: true, output: { whatsapp_message_id: esito.meta_message_id ?? null, modello: nomeModello || null } };
+  const proof = await supabase.from("whatsapp_messages").select("id,created_at,wa_number_id,from_phone")
+    .eq("company_id", companyId).eq("wa_message_id", esito.meta_message_id).eq("direction", "outbound").maybeSingle();
+  if (proof.error || !proof.data?.id || !proof.data.created_at) {
+    return { success: false, manualReviewRequired: true, error: "Conferma dell’invio Meta non disponibile" };
+  }
+  return { success: true, output: { whatsapp_message_id: esito.meta_message_id, modello: nomeModello || null,
+    provider: "meta", session_id: proof.data.wa_number_id ?? null, sender_graph_id: proof.data.wa_number_id ? null : String(proof.data.from_phone ?? "").replace(/[^0-9]/g, ""), sent_at: proof.data.created_at, message_row_id: proof.data.id } };
 }
 
 /** Il numero WhatsApp da cui scrive l'azienda quando il passo non lo dice. */

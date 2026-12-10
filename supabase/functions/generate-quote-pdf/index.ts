@@ -1,3 +1,5 @@
+import {quoteStorageForActor} from "./actorStorage.ts";
+// 27/11/2026: il renderer stampa l'IVA mista a mano sul prezzo dell'offerta (quotes.prezzo_manuale_iva_mista: righe 10% e 22%). Questo commento fa ripubblicare la funzione.
 // 11/11/2026: il renderer stampa le rate a misura e il termine di pagamento. Questo commento fa ripubblicare la funzione.
 // 10/11/2026: ripubblicata per _shared/quoteTemplateComposer, contrattoStandard e punteggiatura (niente doppio punto).
 // 09/11/2026: il renderer comune stampa la veste propria dell'azienda (logo e piè). Questo commento fa ripubblicare la funzione.
@@ -11,6 +13,7 @@
 import { renderGenericoConClausole } from "../_shared/preventivoRenderer.mjs";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { assertCommercialDocumentActor } from "../_shared/commercialStorage.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { avviaAttivitaAi, type AttivitaLive } from "../_shared/aiAttivitaLive.ts";
 import { idAttivitaValido } from "../../../shared/aiAttivita.ts";
@@ -86,7 +89,7 @@ Deno.serve(async (req) => {
     // del preventivo si ricontrolla sotto con requireCompanyAccess; niente
     // anteprime per questa via.
     const interna = chiamataInternaValida(req) && typeof body?.per_utente === "string" && body?.preview_mode !== true;
-    const { userId, supabaseAdmin } = interna
+    let { userId, supabaseAdmin } = interna
       ? {
         userId: body.per_utente as string,
         supabaseAdmin: createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
@@ -108,6 +111,9 @@ Deno.serve(async (req) => {
     const bozza = !isPreview && body?.solo_anteprima === true ? leggiBozzaDelPreventivo(body?.bozza) : null;
 
     let quote: any;
+    if(interna)supabaseAdmin=quoteStorageForActor(supabaseAdmin,userId,()=>quote);
+    else supabaseAdmin=quoteStorageForActor(supabaseAdmin,userId,()=>quote,createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}}));
+    const recheckQuote=async()=>{if(quote?.id)await assertCommercialDocumentActor(supabaseAdmin,{actorId:userId,companyId:quote.company_id,sourceType:"quote",sourceId:quote.id});};
     let items: any[] = [];
     // TUTTE le righe del preventivo, anche quelle nascoste nel PDF: totale e IVA le comprendono.
     let righePerIva: any[] = [];
@@ -250,6 +256,11 @@ Deno.serve(async (req) => {
       // Il contratto minimo evita l'espansione ricorsiva dei generici del client in Deno.
       // Un preventivo nuovo in bozza non c'è ancora: da vedere c'è solo quello salvato.
       if (quote.id) {
+        // Internal service calls carry an actor but no user JWT: authorize the
+        // actual document before loading its items or rendering financial data.
+        await assertCommercialDocumentActor(supabaseAdmin, {
+          actorId: userId, companyId: quote.company_id, sourceType: "quote", sourceId: quote.id,
+        });
         if (!interna && !(await preventivoVisibile(comeChiChiama as unknown as ClienteDiChiChiama, quote.id))) {
           return errorResponse("Preventivo non trovato", 404, corsH);
         }
@@ -515,6 +526,7 @@ Deno.serve(async (req) => {
     company = { ...company, logo_url: t.show_logo === false ? null : logo, brand_logo_dark_url: t.show_logo === false ? null : logoChiaro };
     // Il PDF e le clausole che stampa da approvare a parte: chi manda in firma le passa alla pagina di firma,
     // così il cliente approva quelle del suo preventivo e non le condizioni standard (31/10/2026).
+    await recheckQuote();
     const disegna = () => renderGenericoConClausole({
       // Le opzioni del singolo preventivo passano da `opzione`: il PDF che va in FIRMA
       // ha sempre le condizioni (per_firma), e le note escono solo se lo step
@@ -618,6 +630,7 @@ Deno.serve(async (req) => {
       // su 136 avvii in 24 ore — e l'anteprima dall'editor è la strada che si
       // percorre più spesso. L'helper usa Uint8Array.toBase64 dove c'è
       // (12 MB in circa 1 ms) e altrimenti lavora a blocchi da 32 kB.
+      await recheckQuote();
       const base64 = bytesToBase64(new Uint8Array(pdfBytes));
       return jsonResponse({ success: true, pdf_base64: base64 }, 200, corsH);
     }
@@ -627,6 +640,7 @@ Deno.serve(async (req) => {
     const pdfBytes = await pdfDoc.save();
     const fileName = `${quote.company_id}/preventivi/${quote.id}/${crypto.randomUUID()}/${quote.quote_number.replace(/\//g, "-")}.pdf`;
 
+    await recheckQuote();
     const { error: uploadErr } = await supabaseAdmin.storage
       .from("quote-pdfs")
       .upload(fileName, pdfBytes, { contentType: "application/pdf", upsert: false });
@@ -650,6 +664,7 @@ Deno.serve(async (req) => {
       await supabaseAdmin.storage.from("quote-pdfs").remove([fileName]);
       return errorResponse("Il preventivo è cambiato. Ricaricalo e riprova.", 409, corsH);
     }
+    await recheckQuote();
     const { data: signedData } = await supabaseAdmin.storage.from("quote-pdfs").createSignedUrl(fileName, 3600);
     if (signedData?.signedUrl) attivita?.chiudi("completata", "pdf_pronto");
 

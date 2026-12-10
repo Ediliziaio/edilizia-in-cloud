@@ -11,7 +11,8 @@ export type VarianteArredoRender = { modello?: string; colore?: string; pianoCuc
 export type VariantiRender = { pavimento?: string; pareti?: string; arredi?: Record<string, VarianteArredoRender> };
 
 /** Rigenera i soli oggetti e le finiture selezionati per questa immagine. */
-export function scenaConVarianti(pianta: PiantaPer3D, scena: Scena3D, vista: Vista3D, localeId: string | undefined, varianti: VariantiRender) {
+export function scenaConVarianti(pianta: PiantaPer3D, scena: Scena3D, vista: Vista3D, localeId: string | undefined,
+  varianti: VariantiRender, preparaScena?: (pianta: PiantaPer3D) => Scena3D) {
   const arredi = varianti.arredi ?? {};
   const pavimentoId = "pavimento:" + localeId;
   const finiture = !!localeId && (varianti.pavimento || varianti.pareti) && scena.mesh.some(m => m.id === pavimentoId);
@@ -31,7 +32,7 @@ export function scenaConVarianti(pianta: PiantaPer3D, scena: Scena3D, vista: Vis
     return scelta ? { ...e, ...modelloArredo(e.tipo, scelta.modello)?.misure,
       modello: scelta.modello ?? e.modello, colore: scelta.colore ?? e.colore } : e;
   }) };
-  const nuova = costruisciScena(piantaVariante, { vista });
+  const nuova = preparaScena ? preparaScena(piantaVariante) : costruisciScena(piantaVariante, { vista });
   const aggiorna = (m: Scena3D["mesh"][number]) =>
     (m.id.startsWith("elemento:") && Object.hasOwn(arredi, m.riferimento))
     || (finiture && m.riferimento === localeId && (m.id === pavimentoId || m.id.startsWith("finitura:")));

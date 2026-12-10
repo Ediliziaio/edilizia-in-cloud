@@ -1,16 +1,20 @@
+import { OpereSuPianta } from "./OpereSuPianta";
+import type { InterventoEdilizio } from "../../../../shared/planimetrie/interventiEdilizi";
 /**
  * Il disegno della pianta, in SVG. Non gestisce i gesti: ogni cosa cliccabile porta
  * `data-tipo` e `data-id`, e l'editor capisce dal bersaglio cosa è stato toccato.
  */
+import { segmentiBattiscopa } from "../../../../shared/planimetrie/battiscopa.ts";
 import { forwardRef, useMemo, type ReactNode, type SVGProps } from "react";
-import { quoteNellaVista, type DatiVista, type Muro, type Pianta, type Punto, type TipoApertura } from "./adattatore";
+import { quoteNellaVista, type ElementoLavoro, type DatiVista, type Muro, type Pianta, type Punto, type TipoApertura } from "./adattatore";
 import { visibile, type Vista } from "./comandi";
-import { NOMI_AREA } from "../../../../shared/planimetrie/modello.ts";
+import { NOMI_AREA, origineMisura } from "../../../../shared/planimetrie/modello.ts";
 import { chiaveTratto, puntiPercorso, type AttraversamentoImpianto, type Percorso } from "../../../../shared/planimetrie/impianti.ts";
 import type { StatoPianta } from "../../../../shared/planimetrie/modello.ts";
 import { ZoneRadiantiSvg } from "../ZoneRadiantiSvg";
 import { pedateCad } from "../../../../shared/planimetrie/geometria.ts";
 import {
+  COLORI_LINEE,
   COLORE_STANZA,
   STILE_AREA,
   angoloTesto,
@@ -24,7 +28,9 @@ import {
 } from "./disegno";
 import { dist, direzione, lunghezzaMuro, puntoSulMuro, sulSegmento, type Aggancio } from "./geometria";
 import { latoEsterno } from "../../../../shared/planimetrie/serramenti.ts";
-import { scriviMetri, scriviMq } from "./misure";
+import { scriviCentimetri, scriviMetri, scriviMq } from "./misure";
+import { posizioneEtichetta, riquadroDi, ruota, somma } from "@/lib/planimetrie/esporta/geometria";
+import { ordineArrediInPianta } from "@/lib/planimetrie/esporta/simboli";
 import { SimboloArredo } from "./SimboloArredo";
 import { EvidenzaVerificaPianta } from "./EvidenzaVerificaPianta";
 import type { VerificaLettura } from "../../../../shared/planimetrie/letturaTipi.ts";
@@ -71,8 +77,8 @@ export interface Sovrapposizioni {
   /** Quota libera in corso: primo punto e cursore. */
   quotaInCorso?: { a: Punto; b: Punto } | null;
   /** Arredo che sta per essere posato. */
-  arredoFantasma?: { tipo: string; centro: Punto; larghezza: number; profondita: number } | null;
-  demolizioni?: { traccia: Punto[]; daSegnare: string[]; protetti: string[] };
+  arredoFantasma?: { tipo: string; modello?: string; centro: Punto; larghezza: number; profondita: number } | null;
+  demolizioni?: { traccia: Punto[] } & import("./pennelloDemolizioni").SegniDemolizioni;
 }
 
 type Gestori = Pick<SVGProps<SVGSVGElement>, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel">;
@@ -93,7 +99,10 @@ interface Props extends Gestori {
   /** Più oggetti selezionati insieme (arredi, quote, testi). */
   gruppo?: { elementi: string[]; quote: string[]; testi: string[] };
   lineeImpianti?: Percorso[];
+  statoOpere?: StatoPianta;
+  interventiEdilizi?: InterventoEdilizio[];
   statoRadiante?: StatoPianta;
+  statoBattiscopa?: StatoPianta;
   modificaTracciati?: boolean;
   tracciato?: Percorso;
   tracciatoPrima?: Percorso;
@@ -128,25 +137,40 @@ const NOMI_ELEMENTI: Record<string, string> = {
   armadio: "armadio",
 };
 const SELEZIONE = "#2563eb";
-/** Colori delle linee impianti: come negli schemi (elettrico rosso, acqua blu, scarichi marroni). */
-export const COLORI_LINEE: Record<string, string> = { elettrica: "#dc2626", acqua: "#2563eb", scarico: "#92400e", frigorifera: "#0891b2", condensa: "#65a30d", riscaldamento: "#ea580c" };
+
 
 export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPlanimetria(
     { pianta, dati, latiModificabili, misureSoloSelezione, vista, selezione, verificaEvidenziata, animazioneChat, confrontoChat, confrontoTramezzo, layerDwg, gruppo,
-      lineeImpianti, statoRadiante, modificaTracciati, tracciato, tracciatoPrima, attraversamentiTracciato, puntoTracciatoAttivo,
+      lineeImpianti, statoOpere, interventiEdilizi, statoRadiante, statoBattiscopa, modificaTracciati, tracciato, tracciatoPrima, attraversamentiTracciato, puntoTracciatoAttivo,
       sfondo, camera, larghezza, altezza, sovrapposizioni, inModifica, className, ...gestori },
     ref,
   ) {
   const tr = useT();
+  const trattiBattiscopa = useMemo(() => statoBattiscopa?.locali.flatMap(locale =>
+    segmentiBattiscopa(locale, statoBattiscopa.muri, statoBattiscopa.aperture)
+      .map((s, i) => ({ ...s, id: locale.id + "-" + i, nome: locale.nome }))) ?? [], [statoBattiscopa]);
+
     const px = (n: number) => n / camera.s; // n pixel in cm
     const muri = pianta.muri.filter((m) => visibile(m.stato, vista));
     const aperture = pianta.aperture.filter((a) => visibile(a.stato, vista) && muri.some((m) => m.id === a.muroId));
     const stanzeDiLavoro = pianta.locali.filter((l) => visibile(l.stato, vista));
     const locali = dati.locali;
+    const elementiVisibili = useMemo(() =>
+      (pianta.elementi ?? dati.elementi.map(e => ({ ...e, stato: "esistente" as const })))
+        .filter(e => visibile(e.stato, vista)).sort(ordineArrediInPianta),
+    [pianta.elementi, dati.elementi, vista]);
+    const ostacoliEtichette = useMemo(() => elementiVisibili.filter(e => e.tipo !== "solaio" && e.tipo !== "tappeto").map(e => {
+      const l = e.larghezza / 2, p = e.profondita / 2;
+      return riquadroDi([{ x: -l, y: -p }, { x: l, y: -p }, { x: l, y: p }, { x: -l, y: p }]
+        .map(v => somma(e.centro, ruota(v, e.rotazione))));
+    }), [elementiVisibili]);
     const istantanea = useMemo(() => ({ pianta, locali }), [pianta, locali]);
     const nelGruppo = (tipo: Selezione["tipo"], id: string) =>
       !!gruppo && (tipo === "elemento" ? gruppo.elementi : tipo === "quota" ? gruppo.quote : tipo === "testo" ? gruppo.testi : []).includes(id);
     const sel = (tipo: Selezione["tipo"], id: string) => (selezione?.tipo === tipo && selezione.id === id) || nelGruppo(tipo, id);
+    const elementoQuotato = selezione?.tipo === "elemento"
+      ? pianta.elementi?.find(e => e.id === selezione.id && visibile(e.stato, vista))
+      : undefined;
     const testo = 12;
 
     // Pareti che stanno su un lato di una stanza: la loro misura la scrive la stanza.
@@ -260,9 +284,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
           {layerDwg}
 
           {/* arredi e sanitari */}
-          {(pianta.elementi ?? dati.elementi.map((e) => ({ ...e, stato: "esistente" as const })))
-            .filter((e) => visibile(e.stato, vista))
-            .map((e) => {
+          {elementiVisibili.map((e) => {
               const selezionato = sel("elemento", e.id);
               const colore = selezionato ? SELEZIONE : vista === "progetto" && e.stato === "nuovo" ? "#dc2626" : vista === "progetto" && e.stato === "da_demolire" ? "#ca8a04" : "#475569";
               const etichetta = e.etichetta ?? NOMI_ELEMENTI[e.tipo] ?? e.tipo.replace(/_/g, " ");
@@ -279,6 +301,8 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
                     <polygon key={i} points={punti(pedata)} fill="#f8fafc" stroke={colore} strokeWidth={px(selezionato ? 2 : 1)} data-tipo="elemento" data-id={e.id} />
                   )) : <SimboloArredo
                     tipo={e.tipo}
+                    trattiSimbolo={e.trattiSimbolo}
+                    modello={e.modello}
                     larghezza={e.larghezza}
                     profondita={e.profondita}
                     colore={colore}
@@ -360,13 +384,20 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
           {locali.map((l) => {
             const q = l;
             const interno = l.contorno;
-            const centro = baricentro(interno);
             const misurabile = latiModificabili.has(l.id);
             const xs = interno.map((p) => p.x);
             const larghezzaPx = (Math.max(...xs) - Math.min(...xs)) * camera.s;
             const ys = interno.map((p) => p.y);
             const altezzaPx = (Math.max(...ys) - Math.min(...ys)) * camera.s;
             const nomeCiSta = larghezzaPx > Math.min(l.nome.length, 22) * 7.5 + 8;
+            const centroStanza = baricentro(interno);
+            const larghezzaTesto = px(Math.max(nomeCiSta ? l.nome.length * 7.5 : 0, scriviMq(q.mq).length * 7) + 5);
+            const altezzaTesto = px(nomeCiSta ? 35 : 20);
+            const copreArredo = ostacoliEtichette.some(r => centroStanza.x + larghezzaTesto / 2 > r.minX && centroStanza.x - larghezzaTesto / 2 < r.maxX
+              && centroStanza.y + px(16) > r.minY && centroStanza.y - altezzaTesto + px(16) < r.maxY);
+            const centro = copreArredo
+              ? posizioneEtichetta(interno, { ostacoli: ostacoliEtichette, larghezza: larghezzaTesto, altezza: altezzaTesto }).punto
+              : centroStanza;
             const selezionata = sel("locale", l.id);
             const latiVisibili = !misureSoloSelezione || selezionata;
             // Nelle stanze piccole le misure dei lati coprirebbero nome e mq: si vedono quando la
@@ -386,7 +417,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
                   fill="#0f172a"
                   data-tipo="locale"
                   data-id={l.id}
-                  style={{ cursor: "pointer" }}
+                  pointerEvents="none"
                 >
                   {l.nome}
                 </text>}
@@ -398,7 +429,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
                   fill={coloreTesto}
                   data-tipo="locale"
                   data-id={l.id}
-                  style={{ cursor: "pointer" }}
+                  pointerEvents="none"
                 >
                   {q.stimata ? "≈ " : ""}
                   {scriviMq(q.mq)}
@@ -486,6 +517,8 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
             );
           })}
 
+          {elementoQuotato && <QuoteIngombro elemento={elementoQuotato} px={px} />}
+
           {/* testi */}
           {(pianta.testi ?? dati.testi).map((t) => (
             <text
@@ -530,6 +563,12 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
               ));
             })()}
 
+          {statoBattiscopa && <g pointerEvents="none" aria-label={tr("Tracciato del battiscopa")} fill="none" stroke="#08705b" strokeWidth={px(2)}>
+            {trattiBattiscopa.map(s => <line key={s.id} x1={s.a.x} y1={-s.a.y} x2={s.b.x} y2={-s.b.y}>
+              <title>{tr("Battiscopa")} · {s.nome}</title>
+            </line>)}
+          </g>}
+          {statoOpere && <OpereSuPianta stato={statoOpere} interventi={interventiEdilizi} />}
           {statoRadiante && <ZoneRadiantiSvg stato={statoRadiante} />}
           {/* anteprime mentre si disegna */}
           {lineeImpianti?.map(l => {
@@ -566,9 +605,12 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
             </g>)}
           </g>}
           {sovrapposizioni.demolizioni && <g pointerEvents="none">
-            {muri.filter(m => sovrapposizioni.demolizioni!.daSegnare.includes(m.id) || sovrapposizioni.demolizioni!.protetti.includes(m.id)).map(m => {
-              const protetto = sovrapposizioni.demolizioni!.protetti.includes(m.id);
-              return <line key={m.id} x1={m.p1.x} y1={m.p1.y} x2={m.p2.x} y2={m.p2.y} strokeLinecap="round"
+            {[...sovrapposizioni.demolizioni.daSegnare, ...sovrapposizioni.demolizioni.protetti].map(s => {
+              const m = muri.find(m => m.id === s.muroId);
+              if (!m) return null;
+              const protetto = sovrapposizioni.demolizioni!.protetti.includes(s);
+              const p = puntoSulMuro(m, s.da), q = puntoSulMuro(m, s.a);
+              return <line key={JSON.stringify([m.id, s.da])} x1={p.x} y1={p.y} x2={q.x} y2={q.y} strokeLinecap="round"
                 stroke={protetto ? "#475569" : "#ea580c"} strokeWidth={Math.max(px(4), m.spessore)}
                 strokeDasharray={protetto ? px(5) + " " + px(4) : undefined} opacity={protetto ? .8 : .7} />;
             })}
@@ -614,7 +656,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
           )}
           {sovrapposizioni.arredoFantasma && (
             <g transform={`translate(${sovrapposizioni.arredoFantasma.centro.x} ${sovrapposizioni.arredoFantasma.centro.y})`} pointerEvents="none" opacity={0.6}>
-              <SimboloArredo tipo={sovrapposizioni.arredoFantasma.tipo} larghezza={sovrapposizioni.arredoFantasma.larghezza} profondita={sovrapposizioni.arredoFantasma.profondita} colore={SELEZIONE} spessore={px(1.5)} />
+              <SimboloArredo tipo={sovrapposizioni.arredoFantasma.tipo} modello={sovrapposizioni.arredoFantasma.modello} larghezza={sovrapposizioni.arredoFantasma.larghezza} profondita={sovrapposizioni.arredoFantasma.profondita} colore={SELEZIONE} spessore={px(1.5)} />
             </g>
           )}
           {sovrapposizioni.aperturaFantasma &&
@@ -811,4 +853,29 @@ function AnteprimaParete({ a, b, px }: { a: Punto; b: Punto; px: (n: number) => 
       )}
     </g>
   );
+}
+
+/** Quote transitorie sui due assi locali. La distanza dal simbolo resta leggibile a ogni zoom. */
+function QuoteIngombro({ elemento: e, px }: { elemento: ElementoLavoro; px: (n: number) => number }) {
+  const l = e.larghezza / 2, p = e.profondita / 2;
+  const distanza = px(14), tacca = px(3);
+  return <g transform={`translate(${e.centro.x} ${e.centro.y}) rotate(${e.rotazione})`} pointerEvents="none" data-quote-ingombro={e.id}>
+    {(["larghezza", "profondita"] as const).map(asse => {
+      const orizzontale = asse === "larghezza";
+      const a = orizzontale ? l : p;
+      const y = -(orizzontale ? p : l) - distanza;
+      const rotazione = orizzontale ? 0 : 90;
+      const angolo = ((e.rotazione + rotazione) % 360 + 360) % 360;
+      const invertita = angolo > 90 && angolo <= 270;
+      const stimata = origineMisura(e, asse) === "stimata";
+      return <g key={asse} transform={`rotate(${rotazione}) translate(0 ${y})`}>
+        <path d={`M ${-a} 0 H ${a} M ${-a} ${-tacca} v ${tacca * 2} M ${a} ${-tacca} v ${tacca * 2}`}
+          fill="none" stroke={SELEZIONE} strokeWidth={px(1.2)} />
+        <text transform={`translate(0 ${-px(7)}) rotate(${invertita ? 180 : 0})`} textAnchor="middle" dominantBaseline="central"
+          fontSize={px(12)} fontWeight={600} paintOrder="stroke" stroke="white" strokeWidth={px(3)} fill={SELEZIONE}>
+          {stimata ? "≈ " : ""}{scriviCentimetri(e[asse])} cm
+        </text>
+      </g>;
+    })}
+  </g>;
 }

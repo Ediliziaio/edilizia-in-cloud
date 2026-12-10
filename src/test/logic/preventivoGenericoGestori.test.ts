@@ -1,3 +1,4 @@
+import { progressionePubblica, identitaVoceProgressiva, validaProgressioni, leggiProgressione } from "@/lib/preventivi/progressioneVoce";
 /// <reference types="node" />
 /**
  * Preventivo generico e creazione rapida dall'opportunità: i gestori veri
@@ -10,6 +11,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { clienteDaCollegare } from "@/lib/preventivi/preventiviCommittente";
+import { calcolaQuoteIva, serializzaIvaMista } from "@/lib/orders/ivaMista";
 import { describe, expect, it, vi } from "vitest";
 import { calcolaPrezzoFamiglia, type GridPoint } from "@/hooks/useFamilyPricing";
 import { calcolaTotaliPreventivo, ivaVoceNuova, normalizzaRigaSconto } from "@/hooks/usePreventivoCosti";
@@ -180,7 +182,7 @@ describe("Voci legate a un prodotto: stessa IVA del prodotto", () => {
   it("la posa automatica di un prodotto al 10% nasce al 10%, anche a preventivo vuoto", async () => {
     let righe: Riga[] = [];
     const g = gestoriVeri(BUILDER, ["addProductFromCatalog"], {
-      items: [], impostazioni: { aggiungi_posa_automatica: true, chiedi_smaltimento: false },
+      catalogTarget:null,items: [], impostazioni: { aggiungi_posa_automatica: true, chiedi_smaltimento: false },
       tariffe: [tariffaPosa], calcolaTariffaAutomatica, unitaTariffa, pianoInstallazione: 0, kmCantiere: 0,
       calcolaPrezzoProdotto: async (p: { prezzo_vendita: number; prezzo_acquisto_netto: number }, qty: number) => ({
         prezzo_vendita: p.prezzo_vendita * qty, prezzo_acquisto: p.prezzo_acquisto_netto * qty,
@@ -275,7 +277,7 @@ describe("Salvataggio: riga di sconto in negativo, margine vuoto se mancano cost
     };
     const toast = { error: vi.fn(), success: vi.fn() };
     const contesto: Record<string, unknown> = {
-      Error, console, JSON, companyId: "company-a", user: { id: "user-a" }, id: "quote-a", isEdit: true,
+      Error, console, JSON, crypto, canViewImpresa:false,canEditCostProgression:false, progressionePubblica,identitaVoceProgressiva,validaProgressioni,leggiProgressione,companyId: "company-a", user: { id: "user-a" }, id: "quote-a", isEdit: true,
       aiRichiestaId: undefined,
       existingQuote: { status: "bozza" }, existingItemsLoaded: true, existingAttachmentsLoaded: true,
       partialQuoteId: null, pendingEditNavId: null, recoverableDraft: null, paymentPhases: [], paymentPlanError: (): string | null => null,
@@ -291,8 +293,10 @@ describe("Salvataggio: riga di sconto in negativo, margine vuoto se mancano cost
       isConflittoModifica, erroreAttuale: null, ambitoSalvataggio: "azienda:preventivo", queryClient: { invalidateQueries: () => {} },
       queryKeys: { quotes: { all: [], detail: (): string[] => [], items: (): string[] => [] } }, navigate: () => {}, toast, supabase,
     };
-    for (const k of ["contactId", "customerId", "clientName", "clientEmail", "clientPhone", "clientCompany", "clientAddress", "clientFiscalCode", "clientVatNumber", "clientCodiceUnivoco", "cronoprogramma", "title", "description", "notes", "internalNotes", "paymentMethod", "prezzoManuale", "prezzoManualeIvaPct", "effectiveSelectedTemplateId", "tipoLavoro", "indirizzoLavori", "pianoInstallazione", "kmCantiere", "salespersonId", "sedeId", "renderUrl", "renderSessionId", "pdfFirma", "layoutOverride", "pdfPrezziRiga", "pdfSoloTotale", "pdfSconti", "pdfImmagini", "pdfSchedeTecniche", "pdfMisure", "pdfAttributi", "pdfNoteCliente", "pdfCondizioni", "pdfWatermarkText", "pdfCopiaDestinatario", "condizioniTesto", "clienteDaUrl"]) contesto[k] = null;
+    for (const k of ["contactId", "customerId", "clientName", "clientEmail", "clientPhone", "clientCompany", "clientAddress", "clientFiscalCode", "clientVatNumber", "clientCodiceUnivoco", "cronoprogramma", "title", "description", "notes", "internalNotes", "paymentMethod", "prezzoManuale", "prezzoManualeIvaPct", "prezzoManualeIvaMista", "effectiveSelectedTemplateId", "tipoLavoro", "indirizzoLavori", "pianoInstallazione", "kmCantiere", "salespersonId", "sedeId", "renderUrl", "renderSessionId", "pdfFirma", "layoutOverride", "pdfPrezziRiga", "pdfSoloTotale", "pdfSconti", "pdfImmagini", "pdfSchedeTecniche", "pdfMisure", "pdfAttributi", "pdfNoteCliente", "pdfCondizioni", "pdfWatermarkText", "pdfCopiaDestinatario", "condizioniTesto", "clienteDaUrl"]) contesto[k] = null;
     contesto.clienteDaCollegare = clienteDaCollegare;
+    // IVA mista a mano sul prezzo dell'offerta (datiTestata la serializza).
+    contesto.calcolaQuoteIva = calcolaQuoteIva; contesto.serializzaIvaMista = serializzaIvaMista;
     // Testata e righe si costruiscono fuori da handleSave dal 07/11/2026: le usa anche il PDF vero a destra.
     const g = gestoriVeri(BUILDER, ["datiTestata", "righeDaSalvare", "handleSave"], contesto);
     return { esegui: () => g.handleSave() as Promise<void>, scritto, toast, totale: total };

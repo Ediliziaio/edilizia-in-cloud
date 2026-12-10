@@ -13,7 +13,7 @@
 import { Document, Font, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import {
   articoliContratto, articoliDaApprovare, dataContratto, elencoPerFase, euroContratto, quantitaContratto,
-  codiciElenco, elencoCantiereSenzaCifre, riepilogoEconomicoContratto, testoComprende, totaleElencoLavori, type DatiContrattoSubappalto,
+  codiciElenco, elencoCantiereSenzaCifre, normaInversioneContratto, riepilogoEconomicoContratto, testoComprende, totaleElencoLavori, type DatiContrattoSubappalto,
 } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 import {
   Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
@@ -181,7 +181,7 @@ export function ContrattoSubappaltoPDF({ d }: { d: DatiContrattoSubappalto }) {
           {eco.oneri > 0 && <RigaEco label="Oneri della sicurezza (non soggetti a ribasso)" valore={euroContratto(eco.oneri)} />}
           {eco.oneri > 0 && <RigaEco label="Imponibile" valore={euroContratto(eco.imponibile)} forte />}
           <RigaEco
-            label={eco.reverseCharge ? "IVA: inversione contabile (art. 17 c. 6 lett. a DPR 633/72)" : `IVA ${eco.ivaPct}%`}
+            label={eco.reverseCharge ? `IVA: inversione contabile${normaInversioneContratto(d, (n) => ` (${n})`, "breve")}` : `IVA ${eco.ivaPct}%`}
             valore={eco.reverseCharge ? "reverse charge" : euroContratto(eco.iva)}
           />
           {!eco.reverseCharge && <RigaEco label="Totale fattura" valore={euroContratto(eco.totaleFattura)} forte />}

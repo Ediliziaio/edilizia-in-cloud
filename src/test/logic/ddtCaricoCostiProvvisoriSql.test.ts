@@ -1,7 +1,7 @@
 // 12/11/2026 — bolla → magazzino → commessa → fattura, sul database vero
 // (PGlite) con le migrazioni del progetto e 20290313200000.
 //   1. la conferma delle consegne segna la bolla «caricata in magazzino»;
-//   4. una fattura parziale dà il prezzo unitario alla riga senza prezzo,
+//   4. una fattura parziale non valorizza la quantità non fatturata,
 //      e un prezzo diverso già sulla bolla non si sovrascrive in silenzio;
 //   5. lo scarico uscito a costo provvisorio prende il medio quando arriva il
 //      prezzo, e il margine della commessa viene ricalcolato;
@@ -54,6 +54,15 @@ beforeAll(async () => {
      ) select b.fattura_id,b.riga_id,b.ddt_id,greatest(0,max(b.quantita)-coalesce(s.quantita,0))
      from base b left join storni s on s.fattura_id=b.fattura_id and s.ddt_riga=b.riga_id group by 1,2,3,s.quantita $f$;`);
   await db.exec(migrazione("20290313200000_ddt_carico_e_costi_provvisori.sql"));
+  // Il progetto attuale richiama anche una copia privata dal flusso automatico.
+  await db.exec(`create schema if not exists private;
+    do $copia$ declare d text; begin
+      select pg_get_functiondef('public.ddt_valorizza_da_fattura(uuid,uuid,jsonb)'::regprocedure) into d;
+      execute replace(d, 'public.ddt_valorizza_da_fattura(p_ddt uuid, p_fattura uuid, p_righe jsonb)',
+        'private.ddt_valorizza_applica(p_ddt uuid, p_fattura uuid, p_righe jsonb, p_automatico boolean)');
+    end $copia$;`);
+  await db.exec(migrazione("20290801080000_fattura_parziale_non_valorizza_residuo.sql"));
+  await db.exec(migrazione("20290801080000_fattura_parziale_non_valorizza_residuo.sql"));
   // Trigger di produzione: snapshot del costo e margine della commessa
   // (ordine_margine_valuta qui annota soltanto chi l'ha chiamata).
   await db.exec(`
@@ -138,7 +147,7 @@ it("in una bolla per il cantiere la data del carico non si scrive (vincolo ddt_r
   expect((await db.query("select count(*)::int n from ddt_consegne where destinazione='magazzino' and tipo='ingresso'")).rows).toEqual([{ n: 1 }]);
 });
 
-it("carico senza prezzo → scarico provvisorio → fattura parziale → scarico rivalutato e margine rifatto", async () => {
+it("carico senza prezzo e fatture parziali: non valorizza il residuo finché manca una quota", async () => {
   await conferma(81, [
     { riga: r, q: 10 },
     { riga: r2, q: 4 },
@@ -155,31 +164,41 @@ it("carico senza prezzo → scarico provvisorio → fattura parziale → scarico
   expect(scarico).toEqual([{ costo: 0, provvisorio: true }]);
   expect((await db.query("select costo::float8 from costo_commessa")).rows).toEqual([{ costo: 0 }]);
 
-  // La fattura copre 6 tubi su 10: il prezzo è unitario, vale per tutta la riga.
+  // La fattura copre 6 tubi su 10: non conosciamo il prezzo degli altri 4.
   const esito = await valorizza([{ riga: r, q: 6, p: 2.5 }]);
   expect(esito.prezzi_diversi).toEqual([]);
   expect(
     (await db.query("select prezzo_unitario::float8 p,importo::float8 i from ddt_righe where id=$1", [r])).rows,
-  ).toEqual([{ p: 2.5, i: 25 }]);
-  expect(await articolo("Tubo")).toMatchObject({ costo: 2.5, da_definire: false, sospeso: null });
+  ).toEqual([{ p: null, i: null }]);
+  expect(await articolo("Tubo")).toMatchObject({ costo: 0, da_definire: true });
   expect(
     (
       await db.query(
         "select unit_cost::float8 costo,costo_provvisorio provvisorio from warehouse_movements where movement_type='scarico'",
       )
     ).rows,
-  ).toEqual([{ costo: 2.5, provvisorio: false }]);
-  expect((await db.query("select costo::float8 from costo_commessa")).rows).toEqual([{ costo: 10 }]);
-  expect((await db.query("select order_id from margini_ricalcolati")).rows).toContainEqual({ order_id: o });
+  ).toEqual([{ costo: 0, provvisorio: true }]);
+  expect((await db.query("select costo::float8 from costo_commessa")).rows).toEqual([{ costo: 0 }]);
 
-  // Una seconda fattura parziale affina il prezzo con la media ponderata.
+  // Anche con una seconda fattura, due pezzi restano senza prezzo certo.
   const f2 = id(70);
   await db.exec(`insert into fatture_ricevute(id,company_id,fornitore_id,numero_fattura) values('${f2}','${c}','${s}','FT-2')`);
   await valorizza([{ riga: r, q: 2, p: 4.5 }], f2);
-  expect((await db.query("select prezzo_unitario::float8 p from ddt_righe where id=$1", [r])).rows).toEqual([{ p: 3 }]);
+  expect((await db.query("select prezzo_unitario::float8 p from ddt_righe where id=$1", [r])).rows).toEqual([{ p: null }]);
+  expect(await articolo("Tubo")).toMatchObject({ costo: 0, da_definire: true });
+  expect((await db.query("select costo::float8 from costo_commessa")).rows).toEqual([{ costo: 0 }]);
+  const f3 = id(71);
+  await db.exec(`insert into fatture_ricevute(id,company_id,fornitore_id,numero_fattura) values('${f3}','${c}','${s}','FT-3')`);
+  await valorizza([{ riga: r, q: 2, p: 3 }], f3);
   expect(await articolo("Tubo")).toMatchObject({ costo: 3, da_definire: false });
-  // Lo scarico non è più provvisorio: il secondo prezzo non lo rimuove.
-  expect((await db.query("select costo::float8 from costo_commessa")).rows).toEqual([{ costo: 10 }]);
+  expect((await db.query("select costo::float8 from costo_commessa")).rows).toEqual([{ costo: 12 }]);
+});
+
+it("anche la funzione privata usata dall'automazione lascia provvisoria la parte non fatturata", async () => {
+  await conferma(81, [{ riga: r, q: 10 }]);
+  await db.query("select private.ddt_valorizza_applica($1,$2,$3::jsonb,true)", [d, f, JSON.stringify([{ riga_id: r, quantita: 6, prezzo_unitario: 2.5 }])]);
+  expect((await db.query("select prezzo_unitario::float8 p from ddt_righe where id=$1", [r])).rows).toEqual([{ p: null }]);
+  expect(await articolo("Tubo")).toMatchObject({ costo: 0, da_definire: true });
 });
 
 it("un prezzo diverso già sulla bolla non si sovrascrive con una fattura parziale, e lo dice", async () => {

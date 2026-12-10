@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 // al LCP (testo "Aumenta margini..."). L'effetto è eseguito dopo il primo
 // paint senza bloccare il TBT iniziale.
 import {
-  Hammer, HardHat, Ruler, Warehouse, Wrench, Building2, Blocks, ConeIcon, Star,
+  Hammer, HardHat, Ruler, Warehouse, Wrench, Building2, Blocks, ConeIcon, Quote,
   Shield, Zap,
 } from "lucide-react";
 import PlatformMockup from "@/components/landing/PlatformMockup";
@@ -29,7 +29,7 @@ const floatingIcons: Array<{ Icon: typeof HardHat; top: string; left?: string; r
 const microBadges = [
   { Icon: Shield, label: "GDPR Compliant" },
   { Icon: Zap, label: marketingMessages.activation },
-  { Icon: Star, label: "4.9/5 stelle" },
+  { Icon: Quote, label: "Recensioni delle imprese" },
 ];
 
 export default function HeroSection() {

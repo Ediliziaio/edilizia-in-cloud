@@ -1,3 +1,4 @@
+import { erroriFatturaRiferimento } from "./fatturaRiferimento.ts";
 // supabase/functions/_shared/generateXML.ts
 // Generatore XML FatturaPA 1.2.2 — uno solo per tutta l'app: lo usano l'invio
 // allo SDI (invia-sdi) e il pulsante «Scarica XML» (src/lib/fatturazione/
@@ -12,7 +13,9 @@
 
 import { naturaCassa, ivaRivalsa } from "./controlliFatturaSdi.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "./addebitoCliente.ts";
 import { riferimentiPaDelDocumento, xmlRiferimentiPa } from "./riferimentiPaFattura.ts";
+import { normaAllaData, riferimentoNormativoXml } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 
 type Dati = Record<string, any>;
 
@@ -141,31 +144,15 @@ function idCodiceIva(piva: unknown, nazione: string): string {
 // ─── Riferimenti normativi ──────────────────────────────────────────────────
 //
 // Per le operazioni senza IVA la fattura deve indicare la norma (art. 21 c.6
-// DPR 633/72): nell'XML sta in RiferimentoNormativo, massimo 100 caratteri. Se
-// la riga del riepilogo non ne porta uno scritto a mano, vale quello della natura.
-export const RIFERIMENTO_NORMATIVO: Record<string, string> = {
-  "N1": "Escluse ex art. 15 DPR 633/72",
-  "N2.1": "Non soggette art. 7-7septies DPR 633/72",
-  "N2.2": "Non soggette - altri casi",
-  "N3.1": "Non imponibili art. 8 c.1 lett. a-b DPR 633/72",
-  "N3.2": "Non imponibili art. 41 DL 331/93",
-  "N3.3": "Non imponibili art. 71 DPR 633/72",
-  "N3.4": "Non imponibili art. 8-bis, 9, 72 DPR 633/72",
-  "N3.5": "Non imponibili art. 8 c.1 lett. c DPR 633/72",
-  "N3.6": "Non imponibili - altre operazioni",
-  "N4": "Esenti art. 10 DPR 633/72",
-  "N5": "Regime del margine artt. 36-40 DL 41/95",
-  "N6.1": "Inversione contabile art. 74 c.7-8 DPR 633/72",
-  "N6.2": "Inversione contabile art. 17 c.5 DPR 633/72",
-  "N6.3": "Inversione contabile art. 17 c.6 lett. a DPR 633/72",
-  "N6.4": "Inversione contabile art. 17 c.6 lett. a-bis DPR 633/72",
-  "N6.5": "Inversione contabile art. 17 c.6 lett. b DPR 633/72",
-  "N6.6": "Inversione contabile art. 17 c.6 lett. c DPR 633/72",
-  "N6.7": "Inversione contabile art. 17 c.6 lett. a-ter DPR 633/72",
-  "N6.8": "Inversione contabile art. 17 c.6 lett. d-bis, d-ter, d-quater DPR 633/72",
-  "N6.9": "Inversione contabile art. 17 DPR 633/72",
-  "N7": "IVA assolta in altro Stato UE",
-};
+// DPR 633/72, dal 2027 art. 72 c.6 D.Lgs. 10/2026): nell'XML sta in
+// RiferimentoNormativo, massimo 100 caratteri. Se la riga del riepilogo non ne
+// porta uno scritto a mano, vale quello della natura ALLA DATA DELLA FATTURA:
+// dal 1° gennaio 2027 il DPR 633/72 è sostituito dal Testo unico IVA, e una
+// fattura del 2026 rigenerata nel 2027 deve continuare a citare il DPR. La
+// tabella con le date sta in shared/fiscale/riferimentiNormativiIva.ts.
+export function riferimentoNormativoNatura(natura: string, dataDocumento: string | null | undefined): string {
+  return riferimentoNormativoXml(natura, dataDocumento || new Date());
+}
 
 export const TIPO_TO_TD: Record<string, string> = {
   fattura: "TD01", fattura_pa: "TD01",
@@ -479,7 +466,8 @@ export function generateXML(
     causali.push("Operazione con IVA per cassa ai sensi dell'art. 32-bis del decreto-legge 22 giugno 2012, n. 83");
   }
   if (inSplit && !scritte.some((c) => /scissione|17-ter/i.test(c))) {
-    causali.push("Scissione dei pagamenti ai sensi dell'art. 17-ter del DPR 633/72");
+    const norma = normaAllaData("split_payment", doc.data_emissione || new Date(), "breve");
+    causali.push(norma ? `Scissione dei pagamenti ai sensi dell'${norma}` : "Scissione dei pagamenti");
   }
   for (const c of scritte) causali.push(c);
   const causaliXml = causali.flatMap((c) => aPezzi(c, 200)).map((c) => `<Causale>${escXml(c)}</Causale>`).join("\n        ");
@@ -512,7 +500,11 @@ export function generateXML(
     : (doc.cig || doc.cup || codiceConvenzione) ? `<DatiOrdineAcquisto><IdDocumento>0</IdDocumento>${convenzioneXml("0")}${cigCup}</DatiOrdineAcquisto>` : "";
 
   // Nota di credito o di debito: la fattura che rettifica (art. 26 DPR 633/72).
-  const collegata: Dati | null = (tipoDoc === "TD04" || tipoDoc === "TD05" || TIPI_INVERSIONE.includes(tipoDoc)) && doc.fattura_collegata?.numero ? doc.fattura_collegata : null;
+  const collegata: Dati | null = (tipoDoc === "TD04" || tipoDoc === "TD05" || TIPI_INVERSIONE.includes(tipoDoc)) && (doc.fattura_riferimento?.numero || doc.fattura_collegata?.numero) ? (doc.fattura_riferimento?.numero ? doc.fattura_riferimento : doc.fattura_collegata) : null;
+  if (tipoDoc === "TD04" && doc.fattura_riferimento) {
+    const errori = erroriFatturaRiferimento(collegata, doc.data_emissione);
+    if (errori.length) throw new Error(errori.join(". "));
+  }
   const dataCollegata = collegata ? fmtDate(String(collegata.data ?? "")) : "";
   const collegataXml = collegata
     ? `<DatiFattureCollegate><IdDocumento>${xa(collegata.numero, 20)}</IdDocumento>${/^\d{4}-\d{2}-\d{2}$/.test(dataCollegata) ? `<Data>${dataCollegata}</Data>` : ""}</DatiFattureCollegate>`
@@ -521,9 +513,12 @@ export function generateXML(
   // Fattura differita: numero e data di ogni DDT (art. 21 c.4 DPR 633/72).
   // Stessi nomi dell'editor (NumeroDDT / DataDDT).
   const ddtXml = ((doc.riferimenti_ddt ?? []) as Dati[])
-    .map((d) => ({ numero: d?.NumeroDDT ?? d?.numero, data: fmtDate(String(d?.DataDDT ?? d?.data ?? "")) }))
+    .map((d) => ({ numero: d?.NumeroDDT ?? d?.numero, data: fmtDate(String(d?.DataDDT ?? d?.data ?? "")),
+      // Si ricalcolano gli indici dopo riordino/esclusione delle righe, senza usare quelli iniziali.
+      linee: d?.id_ddt ? righe.flatMap((r, i) => r.origine_ddt_id === d.id_ddt ? [i + 1] : []) : [],
+    }))
     .filter((d) => d.numero && /^\d{4}-\d{2}-\d{2}$/.test(d.data))
-    .map((d) => `<DatiDDT><NumeroDDT>${xa(d.numero, 20)}</NumeroDDT><DataDDT>${d.data}</DataDDT></DatiDDT>`)
+    .map((d) => `<DatiDDT><NumeroDDT>${xa(d.numero, 20)}</NumeroDDT><DataDDT>${d.data}</DataDDT>${d.linee.map(n => `<RiferimentoNumeroLinea>${n}</RiferimentoNumeroLinea>`).join("")}</DatiDDT>`)
     .join("\n      ");
 
   // Fattura accompagnatoria: dati del trasporto, solo quelli nel formato giusto.
@@ -567,7 +562,7 @@ export function generateXML(
 ${lineeXml.join("\n")}
 ${riepilogo.map((r: Dati) => {
     const natura = r.natura ? naturaToXml(r.natura) : "";
-    const riferimento = natura ? (r.riferimento_normativo || RIFERIMENTO_NORMATIVO[natura] || "") : (r.riferimento_normativo || "");
+    const riferimento = natura ? (r.riferimento_normativo || riferimentoNormativoNatura(natura, doc.data_emissione)) : (r.riferimento_normativo || "");
     return `      <DatiRiepilogo>
         <AliquotaIVA>${fmtNum(parseFloat(r.aliquota) || 0)}</AliquotaIVA>
         ${natura ? `<Natura>${escXml(natura)}</Natura>` : ""}
@@ -588,20 +583,25 @@ ${riepilogo.map((r: Dati) => {
       return IBAN.test(iban) ? `<IBAN>${iban}</IBAN>` : "";
     };
     const istitutoXml = (v: unknown) => (v ? `<IstitutoFinanziario>${x(v, 80)}</IstitutoFinanziario>` : "");
-    const dettagli = scadenze.length > 0
-      ? scadenze.map((sc: Dati) => `<DettaglioPagamento>
-        <ModalitaPagamento>${modalita(sc.metodo_pagamento || doc.metodo_pagamento_codice)}</ModalitaPagamento>
+    const metodoDocumento = modalita(doc.metodo_pagamento_codice);
+    const dettagli = (scadenze.length ? scadenze : [{ importo: doc.totale_da_pagare }])
+      .map((sc: Dati) => {
+        const metodo = modalita(sc.metodo_pagamento || metodoDocumento);
+        // Con RiBa, RID o SDD non si trasmette nessun conto: l'IBAN del tracciato è quello del
+        // beneficiario (2.4.2.13, facoltativo) e il nostro al cliente non serve, è la sua banca
+        // a essere addebitata. Stessa regola della stampa (03/12/2026).
+        const conBeneficiario = mostraCoordinateBeneficiario(metodo, doc.origine as string | undefined);
+        // Una rata con un metodo di natura diversa da quello del documento non eredita il conto:
+        // il bonifico dentro una RiBa porta il proprio IBAN o nessuno.
+        const ereditaConto = conBeneficiario && !eAddebitoSulCliente(metodoDocumento);
+        return `<DettaglioPagamento>
+        <ModalitaPagamento>${metodo}</ModalitaPagamento>
         ${sc.data_scadenza ? `<DataScadenzaPagamento>${fmtDate(sc.data_scadenza)}</DataScadenzaPagamento>` : ""}
         <ImportoPagamento>${fmtNum(sc.importo)}</ImportoPagamento>
-        ${istitutoXml(sc.istituto_finanziario || doc.nome_banca)}
-        ${ibanXml(sc.iban || doc.iban_pagamento)}
-      </DettaglioPagamento>`).join("\n      ")
-      : `<DettaglioPagamento>
-        <ModalitaPagamento>${modalita(doc.metodo_pagamento_codice)}</ModalitaPagamento>
-        <ImportoPagamento>${fmtNum(doc.totale_da_pagare)}</ImportoPagamento>
-        ${istitutoXml(doc.nome_banca)}
-        ${ibanXml(doc.iban_pagamento)}
+        ${conBeneficiario ? istitutoXml(sc.istituto_finanziario || (ereditaConto && !sc.iban ? doc.nome_banca : null)) : ""}
+        ${conBeneficiario ? ibanXml(sc.iban || (ereditaConto ? doc.iban_pagamento : null)) : ""}
       </DettaglioPagamento>`;
+      }).join("\n      ");
     xml += `
     <DatiPagamento>
       <CondizioniPagamento>${scadenze.length > 1 ? "TP01" : "TP02"}</CondizioniPagamento>

@@ -1,5 +1,7 @@
 import { RICERCA_BARRA, TENDINA_STATO_BARRA, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { useState, useMemo } from 'react';
+import { useTabellaAScelta } from '@/components/tabelle/useTabellaAScelta';
+import { SceltaColonne } from '@/components/tabelle/SceltaColonne';
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -41,20 +43,20 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useContrattiDitte } from '@/hooks/useContrattiDitte';
 import {
-  CATEGORIE_SUGGERITE, durcDaGuardare, mancanzeDitta, numeroWhatsApp, richiestaDocumenti, vistaPredefinita, type VistaDitte,
+  CATEGORIE_SUGGERITE, durcDaGuardare, mancanzeDitta, numeroWhatsApp, richiestaDocumenti, type VistaDitte,
 } from '@/lib/subappaltatori/gruppi';
 import { DurcPastiglia, VistaCantieri, VistaPerLavoro, VistaPerZona, type InfoDitta } from '@/components/subappaltatori/VisteDitte';
 import { cn } from '@/lib/utils';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** Le viste della pagina (06/10/2026): da telefono solo le due raggruppate. */
+/** Le viste disponibili su computer e telefono. */
 const VISTE: Array<{ v: VistaDitte; etichetta: string }> = [
+  { v: 'elenco', etichetta: 'Elenco' },
   { v: 'lavoro', etichetta: 'Per lavoro' },
   { v: 'zona', etichetta: 'Per zona' },
   { v: 'cantieri', etichetta: 'Cantieri' },
-  { v: 'elenco', etichetta: 'Elenco' },
 ];
-const VISTE_TELEFONO: ReadonlySet<VistaDitte> = new Set(['lavoro', 'zona']);
+const VISTE_TELEFONO: ReadonlySet<VistaDitte> = new Set(['elenco', 'lavoro', 'zona']);
 
 /** Oggi, «yyyy-MM-dd», nel fuso di chi guarda. */
 function oggiLocale() {
@@ -322,13 +324,12 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
     return { ditte: subappaltatori.length, alLavoro, senzaDocumenti, durcScaduti };
   }, [subappaltatori, mancanzePer, oggi, alLavoroIds]);
 
-  // ── Vista: dall'indirizzo, altrimenti quella che i dati dell'azienda reggono ─
+  // ── Vista richiesta, con elenco iniziale ─
   const visteDisponibili = isMobile ? VISTE.filter(x => VISTE_TELEFONO.has(x.v)) : VISTE;
-  const predefinita = useMemo(() => vistaPredefinita(subappaltatori), [subappaltatori]);
   const richiesta = searchParams.get('vista') as VistaDitte | null;
   const vista: VistaDitte = richiesta && visteDisponibili.some(x => x.v === richiesta)
     ? richiesta
-    : visteDisponibili.some(x => x.v === predefinita) ? predefinita : 'lavoro';
+    : 'elenco';
   const cambiaVista = (v: VistaDitte) => {
     const next = new URLSearchParams(searchParams);
     next.set('vista', v);
@@ -537,6 +538,29 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
     );
   }
 
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const TESTA = "h-12 px-3 align-middle font-medium text-muted-foreground";
+  const colonneSub = useTabellaAScelta<SubappaltatoreConDashboard>("subappaltatori", [
+    { chiave: "ditta", titolo: tr("Ditta"), prima: true, valore: (s) => s.ragione_sociale, classe: TESTA },
+    { chiave: "commesse", titolo: tr("Commesse"), valore: (s) => totaliDitte.get(s.id)?.commesse.size ?? 0, classe: TESTA },
+    ...(canViewCosts ? [
+      { chiave: "pagato", titolo: tr("SAL pagati (€)"), destra: true, valore: (s: SubappaltatoreConDashboard) => totaliDitte.get(s.id)?.pagato ?? 0, classe: TESTA },
+      { chiave: "daPagare", titolo: tr("SAL da pagare (€)"), destra: true, valore: (s: SubappaltatoreConDashboard) => totaliDitte.get(s.id)?.daPagare ?? 0, classe: TESTA },
+    ] : []),
+    { chiave: "referente", titolo: tr("Referente"), valore: (s) => s.responsabile || null, classe: TESTA },
+    { chiave: "telefono", titolo: tr("Telefono"), valore: (s) => s.telefono || null, classe: TESTA },
+    { chiave: "email", titolo: tr("Email"), valore: (s) => s.email || null, classe: TESTA },
+    { chiave: "pec", titolo: tr("PEC"), valore: (s) => s.pec || null, classe: TESTA },
+    { chiave: "tipo", titolo: tr("Tipo lavori"), valore: (s) => s.tipo_lavori || null, classe: TESTA },
+    { chiave: "piva", titolo: tr("P.IVA"), valore: (s) => s.piva || null, classe: TESTA },
+    { chiave: "cf", titolo: tr("Codice fiscale"), valore: (s) => s.codice_fiscale || null, classe: TESTA },
+    { chiave: "sede", titolo: tr("Sede"), valore: (s) => s.indirizzo || null, classe: TESTA },
+    { chiave: "durc", titolo: "DURC", valore: (s) => s.durc_scadenza || null, classe: TESTA },
+    { chiave: "documenti", titolo: tr("Documenti"), valore: (s) => docCountFor(s), classe: `${TESTA} hidden lg:table-cell` },
+    { chiave: "app", titolo: tr("App cantiere"), aiuto: tr("Accesso della ditta all'app di cantiere"), valore: (s) => (s.campo_is_active ? 1 : 0), classe: TESTA },
+    { chiave: "azioni", titolo: tr("Azioni"), ultima: true, destra: true, classe: TESTA },
+  ]);
+
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
 
   return (
@@ -738,10 +762,11 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
         <VistaCantieri ditte={filtered} contratti={contratti} oggi={oggi} vedeImporti={canViewCosts} />
       ) : (
         <>
-        {/* ── Tabella desktop (md+) ─────────────────────────────────────── */}
-        <Card className="hidden md:block">
+        {/* Elenco consultabile anche da telefono. */}
+        <Card>
           <CardContent className="p-0">
             {erroreContratti && <div role="alert" className="p-2 text-sm">{tr("Commesse e importi non disponibili.")} <Button variant="link" onClick={() => void rileggiContratti()}>{tr("Riprova")}</Button></div>}
+            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneSub.scelta} compatto /></div>
             <BarraScorrimentoOrizzontale contenitore={contenitore} className="mx-3" />
             <div>
               <Table wrapperRef={setContenitore} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
@@ -754,18 +779,11 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                         aria-label={tr("Seleziona tutti")}
                       />
                     </TableHead>
-                    <TableHead>{tr("Ditta")}</TableHead>
-                    <TableHead>{tr("Commesse")}</TableHead>
-                    {canViewCosts && <><TableHead className="text-right">{tr("SAL pagati (€)")}</TableHead><TableHead className="text-right">{tr("SAL da pagare (€)")}</TableHead></>}
-                    {["Referente", "Telefono", "Email", "PEC", "Tipo lavori", "P.IVA", "Codice fiscale", "Sede"].map(label => <TableHead key={label}>{tr(label)}</TableHead>)}
-                    <TableHead>DURC</TableHead>
-                    <TableHead className="hidden lg:table-cell">{tr("Documenti")}</TableHead>
-                    <TableHead title={tr("Accesso della ditta all'app di cantiere")}>{tr("App cantiere")}</TableHead>
-                    <TableHead className="text-right">{tr("Azioni")}</TableHead>
+                    {colonneSub.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map((sub) => (
+                  {colonneSub.ordina(filtered).map((sub) => (
                     <TableRow key={sub.id} className="cursor-pointer align-top hover:bg-slate-50"
                       data-state={selected.has(sub.id) ? 'selected' : undefined}
                       onClick={(event) => {
@@ -779,23 +797,25 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                           aria-label={tr("Seleziona {ragione_sociale}", { ragione_sociale: String(sub.ragione_sociale ?? "") })}
                         />
                       </TableCell>
-                      {/* Ditta */}
+                      {colonneSub.celle({
+                        ditta: (
                       <TableCell className="max-w-[220px]">
                         <Link to={`/azienda/subappaltatori/${sub.id}`} title={sub.ragione_sociale} className="block truncate font-semibold hover:underline">{sub.ragione_sociale}</Link>
                       </TableCell>
-                      <TableCell className="tabular-nums">{erroreContratti ? "—" : caricaContratti ? "…" : totaliDitte.get(sub.id)?.commesse.size ?? 0}</TableCell>
-                      {canViewCosts && (["pagato", "daPagare"] as const).map(campo =>
-                        <TableCell key={campo} className="text-right tabular-nums">{erroreContratti ? "—" : caricaContratti ? "…" : formatCurrency(totaliDitte.get(sub.id)?.[campo] ?? 0)}</TableCell>)}
-                      <TableCell>{sub.responsabile || "—"}</TableCell>
-                      <TableCell>{sub.telefono ? <a className="text-primary hover:underline" href={`tel:${sub.telefono}`}>{sub.telefono}</a> : "—"}</TableCell>
-                      {[sub.email, sub.pec].map((email,i) => <TableCell key={i}>{email ? <a className="text-primary hover:underline" href={`mailto:${email}`}>{email}</a> : "—"}</TableCell>)}
-                      <TableCell>{sub.tipo_lavori || "—"}</TableCell>
-                      <TableCell>{sub.piva || "—"}</TableCell>
-                      <TableCell>{sub.codice_fiscale || "—"}</TableCell>
-                      <TableCell>{sub.indirizzo || "—"}</TableCell>
-                      {/* DURC */}
-                      <TableCell><DurcPastiglia scadenza={sub.durc_scadenza} oggi={oggi} /></TableCell>
-                      {/* Documenti */}
+                        ),
+                        commesse: <TableCell className="tabular-nums">{erroreContratti ? "—" : caricaContratti ? "…" : totaliDitte.get(sub.id)?.commesse.size ?? 0}</TableCell>,
+                        pagato: <TableCell className="text-right tabular-nums">{erroreContratti ? "—" : caricaContratti ? "…" : formatCurrency(totaliDitte.get(sub.id)?.pagato ?? 0)}</TableCell>,
+                        daPagare: <TableCell className="text-right tabular-nums">{erroreContratti ? "—" : caricaContratti ? "…" : formatCurrency(totaliDitte.get(sub.id)?.daPagare ?? 0)}</TableCell>,
+                        referente: <TableCell>{sub.responsabile || "—"}</TableCell>,
+                        telefono: <TableCell>{sub.telefono ? <a className="text-primary hover:underline" href={`tel:${sub.telefono}`}>{sub.telefono}</a> : "—"}</TableCell>,
+                        email: <TableCell>{sub.email ? <a className="text-primary hover:underline" href={`mailto:${sub.email}`}>{sub.email}</a> : "—"}</TableCell>,
+                        pec: <TableCell>{sub.pec ? <a className="text-primary hover:underline" href={`mailto:${sub.pec}`}>{sub.pec}</a> : "—"}</TableCell>,
+                        tipo: <TableCell>{sub.tipo_lavori || "—"}</TableCell>,
+                        piva: <TableCell>{sub.piva || "—"}</TableCell>,
+                        cf: <TableCell>{sub.codice_fiscale || "—"}</TableCell>,
+                        sede: <TableCell>{sub.indirizzo || "—"}</TableCell>,
+                        durc: <TableCell><DurcPastiglia scadenza={sub.durc_scadenza} oggi={oggi} /></TableCell>,
+                        documenti: (
                       <TableCell className="hidden lg:table-cell">
                         {docCountFor(sub) > 0 ? (
                           <Badge className="text-xs bg-green-600 text-white">
@@ -807,14 +827,16 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                           </Badge>
                         )}
                       </TableCell>
-                      {/* Stato */}
+                        ),
+                        app: (
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <AttivoToggle sub={sub} />
                           <AttivoBadge attivo={sub.campo_is_active} />
                         </div>
                       </TableCell>
-                      {/* Azioni */}
+                        ),
+                        azioni: (
                       <TableCell className="text-right">
                         {/* Icona: il bottone «Dettaglio» con la scritta, uguale su
                             ogni riga, era la colonna più larga dopo la ditta. */}
@@ -824,6 +846,8 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                           </Link>
                         </Button>
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
                   ))}
                 </TableBody>

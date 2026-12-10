@@ -1,3 +1,7 @@
+import { useCompletamentoProgressivo } from '@/hooks/useCompletamentoProgressivo';
+import { sostituisciPrezzoDaListino } from "@/lib/preventivi/sostituisciPrezzoDaListino";
+import { ProgressionePreventivoProvider, DaCompletarePreventivo, RiepilogoProgressivo } from "@/components/preventivi/ProgressioneVoceEditor";
+import { identitaVoceProgressiva, riepilogoProgressivo } from "@/lib/preventivi/progressioneVoce";
 /**
  * ComputoEditor — il cuore del verticale: editor del computo metrico.
  *
@@ -13,8 +17,8 @@
  * Purezza React: il modello a capitoli è un `useMemo`; nessun setState
  * in effect/render; gli id draft (nuove voci/capitoli) nascono solo da handler.
  */
-import { useMemo, useState, useCallback } from "react";
-import { Plus, Calculator, Sparkles, Eye, EyeOff } from "lucide-react";
+import { useMemo, useState, useCallback, useRef, type ReactNode } from "react";
+import { Plus, Calculator, Sparkles, Undo2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { RstComputoVoce } from "@/types/ristrutturazione";
@@ -22,6 +26,7 @@ import { toast } from "sonner";
 import { chiaviCapitoli, esitoRinomina, passaChiave } from "@/lib/moduli/capitoliComputo";
 import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
 import CapitoloSection from "./CapitoloSection";
+import AbbinaPrezziRst from "./AbbinaPrezziRst";
 import { usePrezzoDiZona } from "@/hooks/usePrezzoDiZona";
 import { useCodiciPrezzarioListino } from "@/hooks/useCodiciPrezzarioListino";
 import { PrezzoDiZonaRiepilogo } from "@/components/prezzario/PrezzoDiZonaRiepilogo";
@@ -34,6 +39,8 @@ interface Props {
   onChange: (voci: RstComputoVoce[]) => void;
   progettoId: string;
   companyId: string;
+  /** Azioni extra da mostrare nella stessa riga del Prezzario (Silvio AI/Importa voci dallo step). */
+  azioniExtra?: ReactNode;
 }
 
 /** Capitolo derivato (raggruppamento per nome, ordine preservato). */
@@ -45,12 +52,28 @@ interface CapitoloGroup {
 const DEFAULT_CAPITOLO = "Generale";
 
 export default function ComputoEditor({
-  value, onChange, progettoId, companyId,
+  value, onChange, progettoId, companyId, azioniExtra,
 }: Props) {
   const t = useT();
+  const { richiestaDato, richiediDato, datoPuntato } = useCompletamentoProgressivo();
   const [showMargine, setShowMargine] = useState(false);
   // Costi e margine (per riga) li vede solo chi ha il permesso, come la vista «Impresa» dell'anteprima.
   const puoVedereImpresa = usePuoVedereImpresa();
+
+  // ─── Annulla ultima modifica: cronologia leggera, solo in memoria ──────────
+  const [storico, setStorico] = useState<RstComputoVoce[][]>([]);
+  const ultimoValue = useRef(value);
+  ultimoValue.current = value;
+  const onChangeConStorico = useCallback((next: RstComputoVoce[]) => {
+    setStorico((h) => [...h.slice(-19), ultimoValue.current]);
+    onChange(next);
+  }, [onChange]);
+  const annullaUltimaModifica = useCallback(() => {
+    const precedente = storico.at(-1);
+    if (!precedente) return;
+    setStorico((h) => h.slice(0, -1));
+    onChange(precedente);
+  }, [onChange, storico]);
   // ── Prezzo di zona ────────────────────────────────────────────────────────
   // I 363.000 prezzi regionali servivano solo a copiare voci nel listino.
   // Qui diventano il metro accanto al prezzo che si sta proponendo.
@@ -74,6 +97,7 @@ export default function ComputoEditor({
     [prezzoDiZona.confronti],
   );
   const [globalPickerOpen, setGlobalPickerOpen] = useState(false);
+  const [targetPrezzo, setTargetPrezzo] = useState<string|null>(null);
   // Capitoli creati ma ancora senza voci (solo nomi, ordine d'inserimento).
   const [emptyCapitoli, setEmptyCapitoli] = useState<string[]>([]);
 
@@ -132,9 +156,9 @@ export default function ComputoEditor({
         if (hasVoci) return prev.filter((n) => n !== nome);
         return prev.includes(nome) ? prev : [...prev, nome];
       });
-      onChange(out.map((v, i) => ({ ...v, ordine: i })));
+      onChangeConStorico(out.map((v, i) => ({ ...v, ordine: i })));
     },
-    [value, onChange],
+    [value, onChangeConStorico],
   );
 
   const addCapitolo = useCallback(() => {
@@ -165,7 +189,7 @@ export default function ComputoEditor({
       const target = esito.nome;
       const chiave = chiavi[capitoli.findIndex((c) => c.nome === oldName)];
       // Aggiorna le voci del capitolo.
-      onChange(
+      onChangeConStorico(
         value.map((v) =>
           (v.capitolo_nome || DEFAULT_CAPITOLO) === oldName
             ? { ...v, capitolo_nome: target }
@@ -176,24 +200,32 @@ export default function ComputoEditor({
       setEmptyCapitoli((prev) => prev.map((n) => (n === oldName ? target : n)));
       if (chiave) setChiaviEreditate((prev) => passaChiave(prev, oldName, target, chiave));
     },
-    [value, onChange, capitoli, chiavi],
+    [value, onChangeConStorico, capitoli, chiavi, t],
   );
 
   const deleteCapitolo = useCallback(
     (nome: string) => {
       setEmptyCapitoli((prev) => prev.filter((n) => n !== nome));
-      onChange(
+      onChangeConStorico(
         value
           .filter((v) => (v.capitolo_nome || DEFAULT_CAPITOLO) !== nome)
           .map((v, i) => ({ ...v, ordine: i })),
       );
     },
-    [value, onChange],
+    [value, onChangeConStorico],
   );
 
   // Picker globale: aggiunge la voce nel suo capitolo suggerito (o "Generale").
   const handleGlobalPick = useCallback(
     (scelte: PickedVoce[]) => {
+      if(targetPrezzo){
+        const result=sostituisciPrezzoDaListino(value,targetPrezzo,scelte);
+        if(result.errore){
+          const messaggio=result.errore==='selezione'?t("Scegli una voce"):result.errore==='unita'?t("Unità di misura"):result.errore==='prezzo'?t("Prezzo non valido"):t("Voce non disponibile.");
+          toast.error(messaggio);return false;
+        }
+        onChangeConStorico(result.voci);setTargetPrezzo(null);return;
+      }
       const capitoliUsati = new Set<string>();
       const nuove = scelte.map((picked, n) => {
         const cap = picked.capitolo_nome?.trim() || DEFAULT_CAPITOLO;
@@ -206,15 +238,17 @@ export default function ComputoEditor({
         });
       });
       setEmptyCapitoli((prev) => prev.filter((n) => !capitoliUsati.has(n)));
-      onChange([...value, ...nuove].map((v, i) => ({ ...v, ordine: i })));
+      onChangeConStorico([...value, ...nuove].map((v, i) => ({ ...v, ordine: i })));
     },
-    [value, onChange, progettoId, companyId],
+    [value, onChangeConStorico, progettoId, companyId, targetPrezzo, t],
   );
 
   const isEmpty = capitoli.length === 0;
 
+  const vociProgressive=value.map(v=>({id:identitaVoceProgressiva(v),nome:v.descrizione,progressione:v.progressione_dati}));
+  const riepilogo=riepilogoProgressivo(value.filter(v=>!v.opzionale).map(v=>({id:identitaVoceProgressiva(v),quantita:v.quantita,prezzo:v.prezzo_unitario,costoUnitario:v.costo_materiali==null||v.costo_manodopera==null?null:v.costo_materiali+v.costo_manodopera,scontoPct:v.sconto_pct,progressione:v.progressione_dati})));
   return (
-    <div className="min-w-0 space-y-3">
+    <ProgressionePreventivoProvider value={{voci:vociProgressive,vediCosti:puoVedereImpresa,richiestaDato,datoPuntato,onListino:id=>{setTargetPrezzo(id);setGlobalPickerOpen(true);}}}><div className="min-w-0 space-y-3">
       {/* Toolbar — sul telefono, a computo vuoto, i due bottoni sono già nel riquadro sotto. */}
       <div className={cn("flex flex-wrap items-center justify-between gap-2", isEmpty && "max-sm:hidden")}>
         <div className="flex items-center gap-2">
@@ -231,6 +265,7 @@ export default function ComputoEditor({
           </div>
         </div>
         <div className="flex items-center gap-2">
+      <DaCompletarePreventivo documento={t("Preventivo")+" "+progettoId} voci={vociProgressive} vediCosti={puoVedereImpresa} onApri={richiediDato}/>
           {/* Telefono no: i margini si guardano dal computer. */}
           {puoVedereImpresa && (
             <button
@@ -247,19 +282,32 @@ export default function ComputoEditor({
               {t("Margini")}
             </button>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setGlobalPickerOpen(true)}
-            className="tap-compact h-8 gap-1.5"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-orange-500" /> {t("Cerca voce")}
-          </Button>
         </div>
       </div>
 
+      {companyId && (
+        <AbbinaPrezziRst
+          companyId={companyId}
+          voci={value}
+          onChange={onChangeConStorico}
+          azioni={
+            <>
+              {azioniExtra}
+              <Button size="sm" variant="outline" className="bg-white" onClick={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}}>
+                <Sparkles className="mr-1 h-3.5 w-3.5 text-orange-500" />{t("Cerca nei listini")}
+              </Button>
+              <span className="ml-auto flex items-center gap-2">
+                <Button variant="outline" size="icon" className="h-9 w-9" title={t("Annulla ultima modifica")} aria-label={t("Annulla ultima modifica")} disabled={!storico.length} onClick={annullaUltimaModifica}>
+                  <Undo2 className="h-4 w-4" />
+                </Button>
+              </span>
+            </>
+          }
+        />
+      )}
+
       {isEmpty ? (
-        <EmptyState onAddCapitolo={addCapitolo} onSearch={() => setGlobalPickerOpen(true)} />
+        <EmptyState onAddCapitolo={addCapitolo} onSearch={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}} />
       ) : (
         <div className="space-y-3">
           {capitoli.map((cap, idx) => (
@@ -305,15 +353,19 @@ export default function ComputoEditor({
         </div>
       )}
 
+      {(!riepilogo.totaleCompleto||!!riepilogo.errors.length||puoVedereImpresa&&(!!riepilogo.vociCostoAperto||!!riepilogo.costiIndicativi))&&<details className="rounded-lg border border-border text-sm">
+        <summary className="cursor-pointer px-3 py-2 font-medium text-muted-foreground">{t("Riepilogo economico")}</summary>
+        <div className="px-3 pb-3"><RiepilogoProgressivo riepilogo={riepilogo} vediCosti={puoVedereImpresa}/></div>
+      </details>}
       {/* Picker globale */}
       <AddVocePicker
         open={globalPickerOpen}
-        onOpenChange={setGlobalPickerOpen}
+        onOpenChange={open=>{setGlobalPickerOpen(open);if(!open)setTargetPrezzo(null);}}
         onPick={handleGlobalPick}
       vociPresenti={value.map((v) => v.descrizione)}
         capitoliComputo={capitoli.map((c) => c.nome)}
       />
-    </div>
+    </div></ProgressionePreventivoProvider>
   );
 }
 

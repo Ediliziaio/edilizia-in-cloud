@@ -14,9 +14,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
+import { toast } from "sonner";
 
 interface RapportinoRiga {
   id: string;
+  ticket_id: string | null;
   numero: number | null;
   data_intervento: string | null;
   descrizione: string | null;
@@ -54,13 +57,13 @@ export function RapportiniIntervento({
   const t = useT();
   const { effectiveCompany } = useAuth();
   const perImpianto = !ticketId && !!impiantoId;
-  const { data: rapportini = [], isLoading } = useQuery({
+  const { data: rapportini = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["rapportini-intervento", ticketId ?? `impianto:${impiantoId}`],
     enabled: (!!ticketId || !!impiantoId) && !!effectiveCompany?.id,
     queryFn: async () => {
       let q = supabase
         .from("rapportini_intervento")
-        .select("id, numero, data_intervento, descrizione, ore_lavoro, ore_lavoro_effettive, foto_urls, foto_chiusura, firma_cliente, firma_tecnico_url, stato, tecnico:profiles!rapportini_intervento_tecnico_id_fkey(first_name, last_name)")
+        .select("id, ticket_id, numero, data_intervento, descrizione, ore_lavoro, ore_lavoro_effettive, foto_urls, foto_chiusura, firma_cliente, firma_tecnico_url, stato, tecnico:profiles!rapportini_intervento_tecnico_id_fkey(first_name, last_name)")
         .eq("company_id", effectiveCompany!.id);
       q = ticketId ? q.eq("ticket_id", ticketId) : q.eq("impianto_id", impiantoId!);
       const { data, error } = await q.order("data_intervento", { ascending: false });
@@ -70,11 +73,26 @@ export function RapportiniIntervento({
   });
 
   if (isLoading) return <Skeleton className="h-20 w-full rounded-lg" />;
+  if (isError) return <div role="alert" className="rounded-lg border p-4 text-sm">{t("Non riesco a leggere i rapportini.")} <Button variant="link" onClick={() => void refetch()}>{t("Riprova")}</Button></div>;
 
   const nomeTecnico = (r: RapportinoRiga) =>
     [r.tecnico?.first_name, r.tecnico?.last_name].filter(Boolean).join(" ") || "Tecnico";
   const foto = (r: RapportinoRiga) => (r.foto_urls?.length ?? 0) + (r.foto_chiusura?.length ?? 0);
   const ore = (r: RapportinoRiga) => r.ore_lavoro_effettive ?? r.ore_lavoro;
+  const apriFirma = async (riferimento: string) => {
+    const marcatore = "/object/public/firme-tecnici/";
+    const pos = riferimento.indexOf(marcatore);
+    if (pos < 0) { toast.error(t("Firma non disponibile")); return; }
+    let percorso: string;
+    try { percorso = decodeURIComponent(riferimento.slice(pos + marcatore.length).split("?")[0]); }
+    catch { toast.error(t("Firma non disponibile")); return; }
+    const aperto = await apriDocumentoDopoAttesa(async () => {
+      const { data, error } = await supabase.storage.from("firme-tecnici").createSignedUrl(percorso, 60);
+      if (error) throw error;
+      return data.signedUrl;
+    }, "firma-intervento.png");
+    if (!aperto) toast.error(t("Non riesco ad aprire la firma."));
+  };
 
   return (
     <div className="rounded-lg border bg-background">
@@ -122,6 +140,8 @@ export function RapportiniIntervento({
                   {ore(r) != null && <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{Number(ore(r)).toLocaleString(intlCampo())} h</span>}
                   {foto(r) > 0 && <span className="inline-flex items-center gap-1"><Camera className="h-3 w-3" />{foto(r)} {t("foto")}</span>}
                   {(r.firma_cliente || r.firma_tecnico_url) && <span className="inline-flex items-center gap-1"><PenLine className="h-3 w-3" />{t("firmato")}</span>}
+                  {r.firma_tecnico_url && <button type="button" onClick={() => void apriFirma(r.firma_tecnico_url!)} className="font-medium text-primary hover:underline">{t("Apri firma del tecnico")}</button>}
+                  {perImpianto && r.ticket_id && <Link className="font-medium text-primary hover:underline" to={`/azienda/assistenza/${r.ticket_id}?scheda=lavoro`}>{t("Apri intervento")}</Link>}
                 </div>
               </li>
             );

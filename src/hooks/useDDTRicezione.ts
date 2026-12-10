@@ -1,3 +1,7 @@
+import { withAbortableClientTimeout } from "@/lib/query-timeout";
+import { usePermissions } from "@/hooks/usePermissions";
+import { COLONNE_RICERCA_RIGHE_DDT, leggiRigheRicercaBolle } from "@/lib/ddt/ricercaBolle";
+import { quantitaRicevutaLegacy, type RigaQuantitaDDT } from "@/lib/ddt/quantitaPerUnita";
 // ============================================================================
 // useDDTRicezione — Hooks per la gestione DDT fornitori (UX procedurale)
 // ----------------------------------------------------------------------------
@@ -23,7 +27,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
-import { riceviResiduoOda } from "@/lib/orders/riceviResiduoOda";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { MESSAGGIO_PERMESSI } from "@/lib/userErrorMessage";
@@ -86,6 +89,7 @@ export interface DDTRicezione {
   numero_ddt: string;
   data_ricezione: string;
   quantita_ricevuta: number;
+  righe_quantita?: (RigaQuantitaDDT & Partial<Pick<DDTRiga, "descrizione" | "codice_articolo" | "testo_grezzo" | "note">>)[];
   stato: DDTStato;
   note: string | null;
   created_at: string;
@@ -145,8 +149,9 @@ export interface DDTRicezioneWithJoins extends DDTRicezione {
     orders?: { id: string; order_code: string } | null;
   } | null;
   warehouses?: { id: string; name: string } | null;
-  /** Commessa e fornitore della bolla stessa: ci sono anche senza ODA. */
-  orders?: { id: string; order_code: string } | null;
+  /** Commessa e fornitore della bolla stessa: ci sono anche senza ODA. `deleted_at` lo legge
+   *  il dettaglio: una commessa nel cestino non è una destinazione valida (07/12/2026). */
+  orders?: { id: string; order_code: string; deleted_at?: string | null } | null;
   suppliers?: { id: string; name: string } | null;
 }
 
@@ -229,13 +234,22 @@ export function useDDTRicezioneList(filters?: {
   purchaseOrderId?: string;
   fromDate?: string;
   toDate?: string;
+  searchContents?: boolean;
 }) {
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, role } = useAuth();
   const companyId = effectiveCompany?.id;
+  const permissions = usePermissions();
+  const searchScope = filters?.searchContents ? JSON.stringify([
+    user?.id, role,
+    Object.entries(permissions).filter(([, value]) => typeof value === "boolean" || Array.isArray(value))
+      .sort(([a], [b]) => a.localeCompare(b)),
+  ]) : null;
+  const canSearchContents = !!user?.id && !permissions.isLoading && !permissions.loadError
+    && (permissions.canViewOrders || permissions.canViewWarehouse || permissions.canManagePurchasing || permissions.isAdmin);
 
-  return useQuery<DDTRicezioneWithJoins[]>({
-    queryKey: [...queryKeys.ddtRicezione.list(companyId, filters), "consegne-v1"],
-    queryFn: async () => {
+  const query = useQuery<DDTRicezioneWithJoins[]>({
+    queryKey: [...queryKeys.ddtRicezione.list(companyId, filters), "consegne-testo-v3", searchScope],
+    queryFn: async ({ signal }) => {
       // Tutte le pagine, a blocchi di 500. Prima c'era un tetto di 500 bolle:
       // contatori, schede ed esportazione vedevano solo quelle senza dirlo.
       // La query si ricostruisce a ogni pagina: un builder già eseguito non si riusa.
@@ -248,7 +262,7 @@ export function useDDTRicezioneList(filters?: {
             // Left join sull'ODA, non !inner: dal 29/10/2026 una bolla può non
             // averne, e con l'inner join sarebbe sparita dalla lista senza che
             // nessuno lo dicesse. Commessa e fornitore si leggono dalla bolla.
-            "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code), suppliers(id, name), consegne:ddt_consegne(tipo, quantita, unita_misura, destinazione, warehouses(name))"
+            "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code, deleted_at), suppliers(id, name), consegne:ddt_consegne(tipo, quantita, unita_misura, destinazione, warehouses(name)), righe_quantita:ddt_righe(quantita,unita_misura)"
           )
           .eq("company_id", companyId!)
           .order("data_ricezione", { ascending: false })
@@ -276,12 +290,28 @@ export function useDDTRicezioneList(filters?: {
       };
       // Il fornitore ora è una colonna della bolla: si filtra nella query,
       // non a valle su un campo dell'ODA che le bolle senza ordine non hanno.
-      return await readAllOrderRows<DDTRicezioneWithJoins>(pagina);
+      const documents = await readAllOrderRows<DDTRicezioneWithJoins>(pagina);
+      if (!filters?.searchContents || !documents.length) return documents;
+      // Text is read once per search session, not once per keystroke. Child pagination has
+      // its own stable order and the same tenant + readable parent scope; no prices.
+      const lines = await withAbortableClientTimeout(requestSignal => leggiRigheRicercaBolle(
+        companyId!, documents.map(d => d.id),
+        (company, ids, from, to) => db.from("ddt_righe").select(COLONNE_RICERCA_RIGHE_DDT)
+          .eq("company_id", company).in("ddt_ricezione_id", ids)
+          .order("ddt_ricezione_id").order("posizione").order("id")
+          .range(from, to).abortSignal(requestSignal), requestSignal),
+      "Ricerca righe DDT", 12_000, signal);
+      return documents.map(d => ({ ...d, righe_quantita: lines.get(d.id) ?? [] }));
     },
-    enabled: !!companyId,
+    enabled: !!companyId && (!filters?.searchContents || canSearchContents),
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });
+  const searchAccessState = !filters?.searchContents ? "ready" as const
+    : permissions.isLoading ? "loading" as const
+    : permissions.loadError ? "error" as const
+    : !canSearchContents ? "denied" as const : "ready" as const;
+  return { ...query, searchAccessState };
 }
 
 // ============================================================================
@@ -311,7 +341,7 @@ export function useDDTRicezioneDetail(ddtId: string | null | undefined) {
       const { data, error } = await supabase
         .from("ddt_ricezione")
         .select(
-          "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code), suppliers(id, name)"
+          "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code, deleted_at), suppliers(id, name)"
         )
         .eq("id", ddtId!)
         .maybeSingle();
@@ -603,7 +633,6 @@ export function useDDTRicezioneMutations(poId?: string | null) {
       const ordiniCitati = params.ordini_citati ?? [];
 
       const inCantiere = params.destinazione === "cantiere";
-      const riceviInteroOrdine = !!odaId && !params.soloDocumento && !inCantiere && ordiniCitati.length === 0;
       let warehouseId = inCantiere ? null : params.warehouse_id ?? null;
       if (!inCantiere && !warehouseId && odaId) {
         const { data: po } = await supabase
@@ -636,26 +665,16 @@ export function useDDTRicezioneMutations(poId?: string | null) {
         order_id: params.order_id ?? null,
         supplier_id: params.supplier_id ?? null,
         destinazione: params.destinazione ?? "magazzino",
-        ricezione_esplicita: !!params.soloDocumento,
+        ricezione_esplicita: true,
         trasporto_a_cura_di: params.trasporto_a_cura_di ?? null,
         porto: params.porto ?? null,
         warehouse_id: warehouseId,
         numero_ddt: params.numero_ddt.trim(),
         data_ricezione: params.data_ricezione,
-        // Con l'ODA la quantità la scrive oda_registra_arrivo sommando le righe:
-        // partire dal numero digitato la conterebbe due volte. Senza ODA non
-        // c'è nessun residuo d'ordine, e la quantità è quella della bolla.
-        quantita_ricevuta:
-          riceviInteroOrdine && (params.stato === "ricevuto" || params.stato === "verificato")
-            ? 0
-            : params.quantita_ricevuta,
-        // Con l'ODA «ricevuto completo» nasce «atteso»: lo stato vero lo scrive
-        // la funzione dell'arrivo, così se l'arrivo non va a buon fine la bolla
-        // non resta «ricevuta» senza merce. Senza ODA lo stato è quello scelto.
-        stato:
-          riceviInteroOrdine && (params.stato === "ricevuto" || params.stato === "verificato")
-            ? "atteso"
-            : params.stato,
+        // La bolla descrive quantità documentali; le ricezioni effettive
+        // vengono confermate separatamente e non derivano dallo stato.
+        quantita_ricevuta: quantitaRicevutaLegacy(params.righe ?? [], params.quantita_ricevuta),
+        stato: params.stato,
         note: params.note?.trim() || null,
         created_by: user?.id ?? null,
         corriere: params.corriere?.trim() || null,
@@ -707,59 +726,28 @@ export function useDDTRicezioneMutations(poId?: string | null) {
       // Le righe lette sulla bolla, subito: sono il documento, non un extra.
       // Se non entrano si avvisa, ma la bolla resta (meglio una bolla senza
       // righe che nessuna bolla).
+      let righeIncomplete = false;
       if (!ordiniCitati.length && params.righe && params.righe.length > 0) {
         const { error: errRighe } = await db
           .from("ddt_righe")
-          .insert(params.righe.map((r) => ({ ...r, ddt_ricezione_id: ddtId })) as never);
+          .insert(params.righe.map((r) => ({ ...r, company_id: companyId, ddt_ricezione_id: ddtId })) as never);
         if (errRighe) {
-          toast.warning("DDT registrato, ma le righe della merce non si sono salvate", {
-            description: errRighe.message,
-          });
+          righeIncomplete = true;
         }
       }
 
-      // Con un ODA, «ricevuto completo» vuol dire che è arrivato tutto il
-      // residuo: si registrano le quantità riga per riga, agganciate a QUESTA
-      // bolla, con la stessa funzione del foglio «arrivo merce». È lei a portare
-      // l'ordine a ricevuto (e il costo sulla commessa), a caricare il magazzino
-      // e a scrivere lo stato della bolla. Prima qui si scriveva solo lo stato:
-      // ordine ricevuto, costo pieno in commessa, nessuna quantità, niente
-      // magazzino. Se l'arrivo non riesce la bolla resta «attesa» e lo si dice.
-      if (riceviInteroOrdine && (params.stato === "ricevuto" || params.stato === "verificato")) {
-        try {
-          const esito = await riceviResiduoOda({
-            companyId,
-            odaId,
-            ddtId,
-            data: params.data_ricezione,
-            warehouseId,
-            note: params.note?.trim() || null,
-          });
-          if (esito.senzaRighe || (esito.righe === 0 && esito.completo)) {
-            // ordine senza righe (o già tutto arrivato): niente da contare, lo stato si mette qui
-            const { error: errOda } = await supabase.from("purchase_orders")
-              .update({ status: "ricevuto", actual_delivery_date: params.data_ricezione })
-              .eq("id", odaId)
-              .not("status", "in", "(ricevuto,annullato)");
-            if (errOda) throw errOda;
-            await supabase.from("ddt_ricezione").update({ stato: params.stato } as never).eq("id", ddtId);
-          } else if (params.stato === "verificato") {
-            await supabase.from("ddt_ricezione").update({ stato: "verificato" } as never).eq("id", ddtId);
-          }
-          if (!esito.senzaRighe && !esito.completo) {
-            toast.warning(esito.suMisura ? "DDT registrato. Le posizioni su misura si spuntano una per una qui sotto." : "DDT registrato, ma l'ordine non è completo: alcune righe non sono entrate.");
-          }
-        } catch (e) {
-          toast.warning("DDT registrato come «atteso»: l'arrivo non si è registrato", {
-            description: (e as { message?: string })?.message ?? "Registralo dalla scheda dell'ordine.",
-          });
-        }
-      }
-      return data as unknown as DDTRicezione;
+      return { ...(data as unknown as DDTRicezione), righeIncomplete };
     },
-    onSuccess: (_d, params) => {
+    onSuccess: (ddt, params) => {
       if (params.silenzioso) return;
-      toast.success("DDT registrato");
+      if (ddt.righeIncomplete) {
+        toast.warning("DDT incompleto: righe non salvate", {
+          description: "La testata è stata salvata. Apri il DDT e aggiungi le righe prima di registrare la merce.",
+          duration: 12000,
+        });
+      } else {
+        toast.success("DDT registrato");
+      }
       invalidateAll();
     },
     onError: (err: Error, params) => {
@@ -769,50 +757,21 @@ export function useDDTRicezioneMutations(poId?: string | null) {
 
   const updateDDT = useMutation({
     mutationFn: async (params: { id: string; updates: Partial<DDTRicezione> }) => {
-      const { data: prima } = await supabase
+      const { data: prima, error: erroreLettura } = await supabase
         .from("ddt_ricezione")
-        .select("stato, purchase_order_id, warehouse_id, data_ricezione")
+        .select("stato, ricezione_esplicita, purchase_order_id")
         .eq("id", params.id)
+        .eq("company_id", companyId!)
         .maybeSingle();
-
-      // Una bolla che diventa «ricevuto completo» porta con sé il residuo
-      // dell'ordine, come alla creazione. «Verificato» no: dice che la merce
-      // arrivata è stata controllata, non che è arrivata tutta.
-      // Solo da «atteso»: da parziale, verificato o non conforme la merce arrivata
-      // è già registrata, e il residuo di tutto l'ordine entrerebbe senza esserci
-      // (5 pezzi arrivati su 10 → ne risultavano 10). Lì cambia solo l'etichetta.
-      const diventaRicevuta = !!companyId && !!prima && params.updates.stato === "ricevuto"
-        && (prima.stato === "atteso" || prima.stato === "attesa");
-      if (!diventaRicevuta) {
-        const { error } = await supabase.from("ddt_ricezione").update(params.updates as never).eq("id", params.id);
-        if (error) throw error;
-        return;
+      if (erroreLettura) throw erroreLettura;
+      if (!prima) throw new Error("Bolla non disponibile.");
+      // Nelle vecchie bolle il trigger di stato modifica l'OdA: non cambiare
+      // automaticamente dati storici né ricevere l'intero residuo dall'editor.
+      if (!prima.ricezione_esplicita && prima.purchase_order_id && params.updates.stato && params.updates.stato !== prima.stato) {
+        throw new Error("Per questa bolla precedente verifica le consegne dalla scheda DDT prima di cambiare stato.");
       }
-
-      // Prima gli altri campi, senza stato e quantità: lo stato lo scrive la
-      // funzione dell'arrivo e la quantità è la somma delle righe (quella
-      // digitata si sarebbe sommata due volte). Se l'arrivo fallisce la bolla
-      // non risulta «ricevuta» e si può riprovare.
-      const { stato: _stato, quantita_ricevuta: _q, ...altri } = params.updates;
-      if (Object.keys(altri).length > 0) {
-        const { error } = await supabase.from("ddt_ricezione").update(altri as never).eq("id", params.id);
-        if (error) throw error;
-      }
-      const esito = await riceviResiduoOda({
-        companyId: companyId!,
-        odaId: prima!.purchase_order_id,
-        ddtId: params.id,
-        // i valori nuovi, se cambiati nella stessa modifica
-        data: (altri as { data_ricezione?: string }).data_ricezione ?? prima!.data_ricezione,
-        warehouseId: (altri as { warehouse_id?: string | null }).warehouse_id ?? prima!.warehouse_id,
-      });
-      if (esito.senzaRighe || (esito.righe === 0 && esito.completo)) {
-        const { error } = await supabase.from("ddt_ricezione").update({ stato: "ricevuto" } as never).eq("id", params.id);
-        if (error) throw error;
-      }
-      if (!esito.senzaRighe && !esito.completo) {
-        toast.warning(esito.suMisura ? "Le posizioni su misura si spuntano una per una qui sotto." : "L'ordine non è completo: alcune righe non sono entrate.");
-      }
+      const { error } = await supabase.from("ddt_ricezione").update(params.updates as never).eq("id", params.id).eq("company_id", companyId!);
+      if (error) throw error;
     },
     onSuccess: () => {
       toast.success("DDT aggiornato");

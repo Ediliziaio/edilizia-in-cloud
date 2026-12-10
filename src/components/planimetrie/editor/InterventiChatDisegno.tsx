@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { numeroEditor } from "@/lib/computo/editorNativo";
+import { confrontoSuperficiProgetto } from "@/lib/computo/computoDallaPianta";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import { differenzeLavorazioni, studioVariante, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
 import { useAuth } from "@/contexts/AuthContext";
@@ -150,9 +151,11 @@ function CostiInterventi({ proposta, revisione, contesto, consentiListino, onMod
   const { effectiveCompany } = useAuth();
   const grezze = useMemo(() => {
     const piano = livelloId ?? documento.livelli[0].id;
-    const voci = (p: Pianta) => studioVariante(aPlanimetria(p, documento, livelloId, propostaId), propostaId).righe.filter(r => r.livelloId === piano);
-    return { prima: voci(revisione.base),
-      dopo: voci(revisione.prezzi ? { ...proposta.pianta, prezziProgetto: { ...proposta.pianta.prezziProgetto, ...revisione.prezzi } } : proposta.pianta) };
+    const disegno = (p: Pianta) => aPlanimetria(p, documento, piano, propostaId);
+    const prima = disegno(revisione.base);
+    const dopo = disegno(revisione.prezzi ? { ...proposta.pianta, prezziProgetto: { ...proposta.pianta.prezziProgetto, ...revisione.prezzi } } : proposta.pianta);
+    const voci = (doc: typeof documento) => studioVariante(doc, propostaId).righe.filter(r => r.livelloId === piano);
+    return { prima: voci(prima), dopo: voci(dopo), superfici: confrontoSuperficiProgetto(prima, dopo, piano, propostaId) };
   }, [documento, livelloId, propostaId, revisione.base, revisione.prezzi, proposta.pianta]);
   // Le voci senza prezzo nascono quotate (listino, prezzario di zona, indicativo): «Cambia prezzo» le corregge.
   const tipi = useMemo(() => tipiDaCercare([...grezze.prima, ...grezze.dopo]), [grezze]);
@@ -167,7 +170,7 @@ function CostiInterventi({ proposta, revisione, contesto, consentiListino, onMod
     }
     return differenze;
   }, [grezze, muroInConfronto, consentiListino, fontiPrezzi]);
-  if (!righe.length) return <p className="py-1 text-muted-foreground">{t("Gli interventi selezionati non cambiano le quantità del computo.")}</p>;
+  if (!righe.length && !grezze.superfici.length) return <p className="py-1 text-muted-foreground">{t("Gli interventi selezionati non cambiano le quantità del computo.")}</p>;
   const attiva = righe.find(r => r.dopo?.id === rigaAttiva)?.dopo;
   const assegna = (r: RigaStudio, prezzo: PrezzoVocePlanimetria) => {
     // Il giorno del prezzo resta nella variante: lo studio dirà «prezzi al …» e quando riguardarli.
@@ -190,12 +193,19 @@ function CostiInterventi({ proposta, revisione, contesto, consentiListino, onMod
   const quantita = (r?: RigaStudio) => !r ? "—" : r.quantita === null ? t("Da misurare") : numero.format(r.quantita);
   return <div className="space-y-2">
     <h4 ref={titolo} tabIndex={-1} className="text-sm font-semibold focus-visible:outline-primary">{t("Effetto sul computo")}</h4>
+    {!!grezze.superfici.length && <table className="w-full tabular-nums" aria-label={t("Superfici dei locali")}>
+      <thead><tr className="text-left text-muted-foreground"><th className="font-medium">{t("Pavimento (m²)")}</th><th className="px-1 font-medium">{t("Prima")}</th><th className="font-medium">{t("Dopo")}</th></tr></thead>
+      <tbody className="divide-y">{grezze.superfici.map(r => <tr key={r.id}>
+        <th scope="row" className="py-1 text-left font-normal">{r.nome}</th>
+        <td className="px-1">{r.prima === null ? "—" : numero.format(r.prima)}</td><td>{r.dopo === null ? "—" : numero.format(r.dopo)}</td>
+      </tr>)}</tbody>
+    </table>}
     <div className="flex flex-wrap gap-x-2 gap-y-1 text-muted-foreground">
       {!!somme.length && <strong className="font-medium text-foreground">{t(incomplete ? "{importo} parziali" : "{importo} di differenza", { importo: deltaEuro.format(somme.reduce((a, b) => a + b, 0)) })}</strong>}
       {!!incomplete && <span>{t(incomplete === 1 ? "{n} voce da completare" : "{n} voci da completare", { n: incomplete })}</span>}
       {!!proposta.confrontoTramezzo?.interferenze.length && <span>{t("Quantità simulate")}</span>}
     </div>
-    <table className="w-full" aria-label={t("Quantità del computo prima e dopo")}>
+    {!!righe.length && <table className="w-full" aria-label={t("Quantità del computo prima e dopo")}>
       <thead><tr className="text-left text-muted-foreground"><th className="font-medium">{t("Lavorazione")}</th><th className="px-1 font-medium">{t("Prima")}</th><th className="font-medium">{t("Dopo")}</th></tr></thead>
       <tbody className="divide-y">
         {valori.map(({ prima, dopo, prezzo, differenza }) => {
@@ -214,7 +224,7 @@ function CostiInterventi({ proposta, revisione, contesto, consentiListino, onMod
           </tr>;
         })}
       </tbody>
-    </table>
+    </table>}
     {attiva && <div className="space-y-1.5 rounded-md bg-muted/50 p-2">
       <p className="font-medium">{attiva.descrizione}</p>
       {consentiListino && <label className="flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-0.5 size-3.5 shrink-0 accent-primary" checked={nelListino}

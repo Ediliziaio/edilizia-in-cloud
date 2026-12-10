@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, Check, Loader2, ScanSearch, Send, Sparkles, Undo2, X } from "lucide-react";
+import { useMemoriaSilvio } from "@/lib/planimetrie/useMemoriaSilvio";
+import { VerificheSilvio } from "./VerificheSilvio";
+import type { VerificaSilvio } from "../../../shared/planimetrie/coordinamentoSilvio.ts";
 import { usePermissions } from "@/hooks/usePermissions";
+import { eVistaClienteChat, type VistaClienteChat } from "./editor/comandiChat";
 import { InterventiChatDisegno } from "./editor/InterventiChatDisegno";
 import { anteprimaInterventi } from "./editor/interventiChat";
 import { Button } from "@/components/ui/button";
@@ -34,7 +38,7 @@ const ESEMPI_GRUPPO = [
   {etichetta:"Prova il parquet nelle stanze",testo:"Prova un parquet in rovere in tutti gli ambienti selezionati."},
 ];
 /** Un messaggio della chat unica: le risposte del disegno portano anche cosa è stato fatto e gli avvisi. */
-interface MessaggioScheda extends MessaggioChatProgetto { fatti?: string[]; avvisi?: string[] }
+interface MessaggioScheda extends MessaggioChatProgetto { fatti?: string[]; avvisi?: string[]; verifiche?: VerificaSilvio[] }
 const perSilvio = (m: MessaggioScheda): MessaggioChatProgetto =>
   ({ruolo:m.ruolo,testo:[m.testo,...m.fatti ?? [],...m.avvisi ?? []].join("\n").slice(0,1400)});
 const descriviCambio = (m: {etichetta:string;prima:string;dopo:string;ambiente?:string}) =>
@@ -55,8 +59,8 @@ const TUTTA_LA_CASA = "__tutto_il_piano";
  * domande sul progetto e le finiture. Le modifiche, da qualunque strada arrivino, si vedono
  * prima in anteprima con il costo e si salvano come variante. Vedi `chatUnicaPlanimetria.ts`.
  */
-export function SilvioPlanimetria({ documento, selezione, locali, companyId, puoScrivere, bozza, mostraPrima, salvataggio, erroreSalvataggio, analisi, onAnalisi, onEsodo, onRiscontro, evidenziata, onMostraSegnalazione, onSeleziona, onAnteprima, onSalva, onChiudi, onVaiAllaCorrente, gruppoIniziale, onGruppo, onVista3D, muroId, onGuida }: {
-  documento: Planimetria; selezione: AmbitoChatProgetto; locali: Locale[]; companyId: string; puoScrivere: boolean;
+export function SilvioPlanimetria({ documento, selezione, locali, companyId, planimetriaId, puoScrivere, bozza, mostraPrima, salvataggio, erroreSalvataggio, analisi, onAnalisi, onEsodo, onRiscontro, evidenziata, onMostraSegnalazione, onSeleziona, onAnteprima, onSalva, onChiudi, onVaiAllaCorrente, gruppoIniziale, onGruppo, onVista3D, muroId, onGuida }: {
+  documento: Planimetria; selezione: AmbitoChatProgetto; locali: Locale[]; companyId: string; planimetriaId?: string; puoScrivere: boolean;
   bozza: AnteprimaChatProgetto | null; salvataggio: boolean; erroreSalvataggio?: string;
   mostraPrima: boolean;
   /** La guida dopo il DWG: dove portare l'utente quando sceglie un'azione. Senza, la guida non c'è. */
@@ -71,11 +75,12 @@ export function SilvioPlanimetria({ documento, selezione, locali, companyId, puo
   /** Ambienti già nel gruppo quando il pannello si ricrea su un'altra stanza («Tutto il piano»). */
   gruppoIniziale?: RiferimentoAmbienteChat[]; onGruppo?: (gruppo: RiferimentoAmbienteChat[]) => void;
   /** «3D» scritto nella chat: apre la vista 3D della scheda. */
-  onVista3D?: () => void;
+  onVista3D?: (cliente?: VistaClienteChat) => void;
   /** La parete scelta sulla tavola: i comandi senza nomi («sposta il tramezzo di 20 cm») valgono per lei. */
   muroId?: string;
 }) {
   const { canViewPreventivi } = usePermissions();
+  const memoria = useMemoriaSilvio(companyId,planimetriaId);
   const t = useT();
   const [messaggi,setMessaggi]=useState<MessaggioScheda[]>([]);
   const [fase,setFase]=useState("");
@@ -153,13 +158,15 @@ export function SilvioPlanimetria({ documento, selezione, locali, companyId, puo
   /** La risposta delle regole del disegno, con l'anteprima se la pianta cambia. */
   function mostraDisegno(esito: EsitoDisegnoScheda, capito?: string) {
     const fatti=esito.fatti, avvisi=[...esito.avvisi];
-    const vuole3D=esito.viste.includes("3d");
-    if (esito.viste.some(v=>v!=="3d")) avvisi.push(t("I render si preparano dall’editor della planimetria o con «Render tutte le stanze»."));
+    const cliente = esito.viste.find(eVistaClienteChat);
+    const vuole3D = cliente !== undefined || esito.viste.includes("3d");
+    if (esito.viste.some(v=>v!=="3d" && !eVistaClienteChat(v))) avvisi.push(t("I render si preparano dall’editor della planimetria o con «Render tutte le stanze»."));
     if (vuole3D && esito.anteprima) avvisi.push(t("Salva la variante per vederla in 3D."));
     const testo=esito.anteprima ? t("Proposta pronta: la vedi sulla tavola con il costo. Salvala come variante o scartala.")
       : fatti.length ? t("Risultato sulla tavola") : vuole3D ? t("Apro la vista 3D.") : t("Non riesco ad applicare il comando.");
     setMessaggi(m=>[...m,...(capito ? [{ruolo:"silvio" as const,testo:capito}] : []),{ruolo:"silvio",testo,fatti,avvisi}]);
     if (esito.anteprima) onAnteprima(esito.anteprima);
+    else if (cliente) onVista3D?.(cliente);
     else if (vuole3D) onVista3D?.();
   }
 
@@ -180,13 +187,14 @@ export function SilvioPlanimetria({ documento, selezione, locali, companyId, puo
     if (!esito && !selezione.localeId && scelta) sceltaDomanda.current={...scelta,ambito};
     const contestoDomanda=scelta && contestoChatProgetto(sopra.documento,{...scelta,ambito:sopra.ambito});
     if (!scelta || !contestoDomanda) throw new Error(t("Scegli un ambiente sulla tavola o dal menu per chiedere a Silvio."));
-    setFase(t("Silvio sta elaborando la risposta…"));
+    setFase(t("Silvio sta confrontando i dati con gli specialisti…"));
     const cronologia=(bozza
       ? [...messaggi,{ruolo:"silvio" as const,testo:`${t("Anteprima aperta")} · ${bozza.modifiche.map(descriviCambio).join("\n")}`}]
       : messaggi).map(perSilvio);
-    const risposta=await chiediSulProgetto(companyId,testo,contestoDomanda,cronologia.slice(-8));
+    const risposta=await chiediSulProgetto(companyId,testo,contestoDomanda,cronologia.slice(-8),memoria.richiamo,memoria.precedentePer(testo));
+    memoria.registraCorrezione(risposta.correzione);
     if (!attivo.current) return;
-    setMessaggi(m=>[...m,{ruolo:"silvio",testo:risposta.testo}]);
+    setMessaggi(m=>[...m,{ruolo:"silvio",testo:risposta.testo,verifiche:risposta.verifiche}]);
     if (!risposta.modifiche.length || esito) return;
     const sel={...scelta,ambito:sopra.ambito};
     const proposta=bozza?.disegno ? anteprimaDaChatProgetto(sopra.documento,sel,risposta,testo,null) : anteprimaDaChatProgetto(documento,sel,risposta,testo,bozza);
@@ -335,6 +343,7 @@ export function SilvioPlanimetria({ documento, selezione, locali, companyId, puo
         {messaggi.map((m,i)=><div key={i} className={cn("max-w-[91%] whitespace-pre-wrap break-words rounded-xl px-3 py-2.5 text-sm leading-relaxed",
           m.ruolo==="utente" ? "ml-auto bg-blue-700 text-white" : "bg-muted text-foreground")}>
           <p>{m.ruolo==="utente" ? m.testo : conGrassetto(m.testo)}</p>
+          <VerificheSilvio verifiche={m.verifiche} memoria={memoria}/>
           {!!m.fatti?.length && <ul className="mt-1.5 space-y-1 text-xs">{m.fatti.map((f,j)=><li key={j} className="flex gap-1.5"><Check className="mt-0.5 h-3 w-3 shrink-0 text-teal-700"/>{f}</li>)}</ul>}
           {!!m.avvisi?.length && <ul className="mt-1.5 space-y-1 text-xs text-amber-900 dark:text-amber-200">{m.avvisi.map((a,j)=><li key={j}>{a}</li>)}</ul>}
         </div>)}

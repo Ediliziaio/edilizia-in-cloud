@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Computo metrico della commessa: il caricamento (PDF PriMus / XPWE / Excel),
  * lo stato di lettura, le voci con le righe di misura e i dati da lavoro pubblico.
@@ -38,6 +39,9 @@ export interface ComputoCommessa {
   ribasso_percentuale: number | null;
   oneri_sicurezza: number | null;
   created_at: string | null;
+  updated_at?: string | null;
+  provenienze_importazione?: { ordine: number; documento_ref: string; posizione_ref: string;
+    provenienza_documentale?: import("@/lib/computo/importaVoci").ProvenienzaDocumentaleImportazione }[] | null;
   variante_di: string | null;
   numero_variante: number | null;
   motivo_variante: string | null;
@@ -48,7 +52,7 @@ export interface ComputoCommessa {
 }
 
 // Stringa non letterale: il tipo della select resta quello dichiarato sotto (ComputoCommessa).
-const COLONNE: string = "id, titolo, file_name, file_type, stato, extraction_status, extraction_error, extraction_method, progresso:raw_extracted_json->>progress, fonte_variante:raw_extracted_json->variante, oggetto_lavori, committente, totale_dichiarato, totale_calcolato, controllo_totali, lavoro_pubblico, stazione_appaltante, cig, cup, ribasso_percentuale, oneri_sicurezza, created_at, variante_di, numero_variante, motivo_variante, contrattuale_dal";
+const COLONNE: string = "id, titolo, file_name, file_type, stato, extraction_status, extraction_error, extraction_method, progresso:raw_extracted_json->>progress, fonte_variante:raw_extracted_json->variante, oggetto_lavori, committente, totale_dichiarato, totale_calcolato, controllo_totali, lavoro_pubblico, stazione_appaltante, cig, cup, ribasso_percentuale, oneri_sicurezza, created_at, updated_at, provenienze_importazione:raw_extracted_json->_importazione_commessa_v1->provenienze, variante_di, numero_variante, motivo_variante, contrattuale_dal";
 const IN_CORSO = ["uploading", "extracting_text", "analyzing_ai", "validating"];
 export const computoInLettura = (c: Pick<ComputoCommessa, "extraction_status"> | null | undefined) => !!c && IN_CORSO.includes(c.extraction_status);
 export const computoLetto = (c: Pick<ComputoCommessa, "extraction_status"> | null | undefined) => !!c && ["review", "completed"].includes(c.extraction_status);
@@ -99,6 +103,7 @@ export function useCaricaComputo(orderId: string, companyId: string, userId: str
       if (fileType === "image") throw new Error("Per il computo di commessa carica il PDF di PriMus, l'XPWE o l'Excel: una foto non basta per le misure.");
       if (file.size > 50 * 1024 * 1024) throw new Error("File troppo grande: massimo 50 MB.");
       const storagePath = `${companyId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, "_")}`;
+      await stageCommercialUpload({companyId,bucket:"computi",path:storagePath,sourceType:"order",sourceId:orderId});
       const { error: errUpload } = await supabase.storage.from("computi").upload(storagePath, file);
       if (errUpload) throw new Error(`Caricamento non riuscito: ${errUpload.message}`);
       const { data: riga, error } = await supabase.from("computo_uploads").insert({
@@ -210,7 +215,7 @@ export interface ComputoDaSalvare {
   voci: VoceImportata[];
   file: { file: File; formato: string; via: "browser" | "server" }[];
   totaleDocumento: number | null;
-  sostituisce?: Pick<ComputoCommessa, "id" | "stato"> | null;
+  sostituisce?: Pick<ComputoCommessa, "id" | "stato"> & { updated_at?: string | null } | null;
   /** Senza file (il computo del preventivo): il nome da mostrare. */
   titolo?: string;
   /** Da dove vengono le voci, se non da un file letto qui. */
@@ -223,71 +228,100 @@ export interface ComputoDaSalvare {
  * Salva il computo letto come computo della commessa: la usa «Genera dal computo» e, dal 17/11/2026, la
  * creazione della commessa da un computo caricato in «Carica contratto» (così non si ricarica due volte).
  */
+type RicevutaImportazione = { request: string; identita: string; versione: string | null; percorsi: (string | null)[]; preparati: boolean };
+type EsitoImportazioneAtomica = { id: string; riusato: boolean; righe: number; misure: number; impronta: string };
+type RpcImportazione = (nome: "computo_importa_commessa_atomico", parametri: {
+  p_order: string; p_company: string; p_request: string; p_testata: unknown; p_righe: ReturnType<typeof rigaDaVoce>[];
+  p_sostituisce: string | null; p_versione_sostituita: string | null;
+}) => PromiseLike<{ data: EsitoImportazioneAtomica | null; error: { code?: string; message: string } | null }>;
+
+// Il browser può bloccare sessionStorage in modalità privata: il retry nella pagina resta sicuro.
+const ricevuteImportazioneInMemoria = new Map<string, RicevutaImportazione>();
+function ricordaRicevuta(chiave: string, ricevuta: RicevutaImportazione) {
+  ricevuteImportazioneInMemoria.set(chiave, ricevuta);
+  try { sessionStorage.setItem(chiave, JSON.stringify(ricevuta)); } catch { /* Il server verifica comunque contenuto e UUID. */ }
+}
+async function sha256Dati(dati: BufferSource): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", dati))).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function sha256File(file: File): Promise<string> {
+  const dati = typeof file.arrayBuffer === "function" ? await file.arrayBuffer() : await new Promise<ArrayBuffer>((resolve, reject) => {
+    const lettore = new FileReader();
+    lettore.onload = () => resolve(lettore.result as ArrayBuffer);
+    lettore.onerror = () => reject(new Error(`Impossibile verificare il file originale ${file.name}`));
+    lettore.readAsArrayBuffer(file);
+  });
+  return sha256Dati(dati);
+}
+
 export async function salvaComputoImportato(orderId: string, companyId: string, userId: string | undefined,
   { voci, file, totaleDocumento, sostituisce, titolo, origine, fonteVariante }: ComputoDaSalvare): Promise<{ id: string; riusato: boolean; nonArchiviati: string[] }> {
   if (!userId) throw new Error("Accesso scaduto: rientra e riprova.");
   if (!voci.length) throw new Error("Nessuna voce da salvare.");
-  const impronta = fonteVariante ? `${fonteVariante.bozzaId}:${improntaVoci(voci,true)}` : improntaVoci(voci);
-  const { data: gia, error: errGia } = await supabase.from("computo_uploads").select("id")
-    .eq("order_id", orderId).eq("company_id", companyId).neq("stato", "archiviato")
-    .eq("raw_extracted_json->>impronta", impronta).limit(1);
-  if (errGia) throw new Error(errGia.message);
-  if (gia?.length) return { id: gia[0].id, riusato: true, nonArchiviati: [] };
-
-  const origini: FileOrigine[] = file.map(f => ({ nome: f.file.name, formato: f.formato, via: f.via, dimensione: f.file.size }));
-  // Il file originale si archivia se il bucket ne accetta il formato; se no, o se il
-  // caricamento non riesce, il computo si salva lo stesso: sono le voci a contare.
-  const percorsi: (string | null)[] = [];
-  const nonArchiviati: string[] = [];
-  for (const f of file) {
-    const tipo = tipoArchivio(f.file.name);
-    let percorso: string | null = null;
-    if (tipo) {
-      const p = `${companyId}/${Date.now()}-${f.file.name.replace(/[^\w.-]+/g, "_")}`;
-      const { error } = await supabase.storage.from("computi").upload(p, f.file, { contentType: tipo });
-      if (!error) percorso = p;
+  const righe = voci.map(rigaDaVoce);
+  const origini: FileOrigine[] = [];
+  for (const f of file) origini.push({ nome: f.file.name, formato: f.formato, via: f.via, dimensione: f.file.size, sha256: await sha256File(f.file) });
+  const provenienze = voci.map((v, ordine) => ({ ordine, documento_ref: v.origine,
+    posizione_ref: v.numero?.trim() || String(ordine + 1), ...(v.provenienza_documentale ? { provenienza_documentale: v.provenienza_documentale } : {}) }));
+  // Il digest è un indice locale per riprendere la stessa richiesta: il server valida di nuovo tutto.
+  const identita = JSON.stringify({ righe, origini, totaleDocumento, sostituisce: sostituisce ? { id: sostituisce.id, stato: sostituisce.stato, versione: sostituisce.updated_at ?? null } : null,
+    titolo, origine, fonteVariante, provenienze });
+  const bytes = new TextEncoder().encode(identita);
+  const digest = await sha256Dati(bytes);
+  const chiave = `computo-importazione-v1:${userId}:${companyId}:${orderId}:${digest}`;
+  let precedente = ricevuteImportazioneInMemoria.get(chiave);
+  try {
+    const conservata = sessionStorage.getItem(chiave);
+    precedente = conservata ? JSON.parse(conservata) as RicevutaImportazione : precedente;
+  } catch { /* Storage bloccato o corrotto: usa il journal della pagina. */ }
+  const valida = precedente && precedente.identita === digest && /^[0-9a-f-]{36}$/i.test(precedente.request)
+    && Array.isArray(precedente.percorsi) && precedente.percorsi.length === file.length;
+  const ricevuta: RicevutaImportazione = valida ? precedente! : {
+    request: crypto.randomUUID(), identita: digest, versione: sostituisce?.updated_at ?? null,
+    percorsi: origini.map((): null => null), preparati: false,
+  };
+  ricordaRicevuta(chiave, ricevuta);
+  if (!ricevuta.preparati) {
+    if (sostituisce && !ricevuta.versione) {
+      const { data: vecchio, error } = await supabase.from("computo_uploads").select("updated_at, stato")
+        .eq("id", sostituisce.id).eq("company_id", companyId).eq("order_id", orderId).single();
+      if (error || !vecchio || vecchio.stato !== sostituisce.stato) throw new Error("Il computo da sostituire è cambiato: aggiorna prima di importare.");
+      ricevuta.versione = vecchio.updated_at;
+      ricordaRicevuta(chiave, ricevuta);
     }
-    if (!percorso) nonArchiviati.push(f.file.name);
-    percorsi.push(percorso);
+    for (let i = 0; i < file.length; i++) {
+      if (ricevuta.percorsi[i]) continue;
+      const f = file[i], tipo = tipoArchivio(f.file.name);
+      if (tipo) {
+        const p = `${companyId}/${ricevuta.request}/${i}-${f.file.name.replace(/[^\w.-]+/g, "_")}`;
+        await stageCommercialUpload({companyId,bucket:"computi",path:p,sourceType:"order",sourceId:orderId});
+        const { error } = await supabase.storage.from("computi").upload(p, f.file, { contentType: tipo });
+        // Un retry può ritrovare il proprio oggetto dopo una risposta di upload persa.
+        if (!error || ("statusCode" in error && String(error.statusCode) === "409")) ricevuta.percorsi[i] = p;
+      }
+      ricordaRicevuta(chiave, ricevuta);
+    }
+    ricevuta.preparati = true;
+    ricordaRicevuta(chiave, ricevuta);
   }
   const primo = origini[0];
-  const righe = voci.map(rigaDaVoce);
-  const totale = righe.reduce((s, r) => s + (r.voce.importo_computo ?? 0) * (r.voce.is_detrazione ? -1 : 1), 0);
-  const { data: riga, error } = await supabase.from("computo_uploads").insert({
-    company_id: companyId, uploaded_by: userId, order_id: orderId,
-    titolo: titolo ?? titoloComputo(origini), file_name: origini.map(o => o.nome).join(", ").slice(0, 500) || titolo || "computo",
+  const testata = { titolo: titolo ?? titoloComputo(origini), file_name: origini.map(o => o.nome).join(", ").slice(0, 500) || titolo || "computo",
     file_type: primo ? tipoFileComputo(primo.nome) : "pdf", file_size: origini.reduce((s, o) => s + o.dimensione, 0),
-    storage_path: percorsi.find(Boolean) ?? "", extraction_status: "completed", extraction_method: primo ? metodoLettura(primo) : "xlsx_parse",
-    extraction_completed_at: new Date().toISOString(), stato: "bozza",
-    totale_calcolato: Math.round(totale * 100) / 100, totale_dichiarato: totaleDocumento,
-    raw_extracted_json: { impronta, origine: origine ?? "genera-materiali", file: origini.map((o, i) => ({ ...o, percorso: percorsi[i] })), ...(fonteVariante ? { variante: fonteVariante } : {}) },
-  }).select("id").single();
-  if (error || !riga) throw new Error(`Computo non salvato: ${error?.message ?? "riprova"}`);
-
-  try {
-    for (let da = 0; da < righe.length; da += 500) {
-      const lotto = righe.slice(da, da + 500);
-      const { data: inserite, error: errVoci } = await supabase.from("computo_voci_estratte")
-        .insert(lotto.map(r => ({ ...r.voce, computo_upload_id: riga.id, company_id: companyId })))
-        .select("id, ordine");
-      if (errVoci) throw new Error(`Voci non salvate: ${errVoci.message}`);
-      const idPerOrdine = new Map((inserite ?? []).map(v => [v.ordine, v.id]));
-      const misure = lotto.flatMap(r => r.misure.map(m => ({ ...m, voce_id: idPerOrdine.get(r.voce.ordine)!, company_id: companyId })))
-        .filter(m => m.voce_id);
-      for (let j = 0; j < misure.length; j += 1000) {
-        const { error: errMisure } = await supabase.from("computo_voci_misure").insert(misure.slice(j, j + 1000));
-        if (errMisure) throw new Error(`Misure non salvate: ${errMisure.message}`);
-      }
-    }
-  } catch (e) {
-    // Un computo a metà non serve a nessuno: si toglie (le voci vanno con lui).
-    await supabase.from("computo_uploads").delete().eq("id", riga.id).eq("company_id", companyId);
-    throw e;
+    storage_path: ricevuta.percorsi.find(Boolean) ?? "", extraction_method: primo ? metodoLettura(primo) : "xlsx_parse",
+    totale_dichiarato: totaleDocumento, origine: origine ?? "genera-materiali", variante: fonteVariante ?? null,
+    file: origini.map((o, i) => ({ ...o, percorso: ricevuta.percorsi[i] })), provenienze, impronta_client: improntaVoci(voci, true),
+    impronta_legacy: fonteVariante ? `${fonteVariante.bozzaId}:${improntaVoci(voci, true)}` : improntaVoci(voci) };
+  const { data, error } = await (supabase.rpc as unknown as RpcImportazione)("computo_importa_commessa_atomico", {
+    p_order: orderId, p_company: companyId, p_request: ricevuta.request, p_testata: testata, p_righe: righe,
+    p_sostituisce: sostituisce?.id ?? null, p_versione_sostituita: ricevuta.versione,
+  });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") throw new Error("Importazione atomica non ancora attivata sul server: nessun computo salvato. Applica prima la relativa proposta SQL.");
+    throw new Error(`Computo non salvato: ${error.message}`);
   }
-  if (sostituisce && sostituisce.stato !== "bozza") {
-    await supabase.from("computo_uploads").update({ stato: "archiviato" }).eq("id", sostituisce.id).eq("company_id", companyId);
-  }
-  return { id: riga.id, riusato: false, nonArchiviati };
+  if (!data?.id || typeof data.riusato !== "boolean") throw new Error("Risposta di importazione incerta: riprova gli stessi dati per recuperare la ricevuta.");
+  // Conserviamo la ricevuta anche dopo il successo: un secondo invio verifica il replay sul server.
+  return { id: data.id, riusato: data.riusato, nonArchiviati: origini.filter((_, i) => !ricevuta.percorsi[i]).map(o => o.nome) };
 }
 
 export function useSalvaComputoImportato(orderId: string, companyId: string, userId: string | undefined) {

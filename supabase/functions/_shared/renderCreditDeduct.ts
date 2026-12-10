@@ -36,6 +36,8 @@ export interface RefundRenderCreditResult {
   balance_after: number | null;
   ledger_id: string | null;
   reason?: string;
+  /** Unità restituite, quando la RPC le espone. Zero chiude un consumo illimitato. */
+  refunded?: number;
 }
 
 export async function deductRenderCreditSafe(
@@ -159,6 +161,7 @@ export async function refundRenderCreditSafe(
 
   const payload = (rpc.data ?? {}) as {
     status?: RefundRenderCreditResult["status"];
+    refunded?: number;
     balance_after?: number | string | null;
     ledger_id?: string | null;
     reason?: string;
@@ -166,6 +169,7 @@ export async function refundRenderCreditSafe(
 
   return {
     status: payload.status ?? "skipped",
+    ...(typeof payload.refunded === "number" ? { refunded: payload.refunded } : {}),
     balance_after: payload.balance_after == null ? null : Number(payload.balance_after),
     ledger_id: payload.ledger_id ?? null,
     reason: payload.reason,

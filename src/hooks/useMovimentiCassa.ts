@@ -1,3 +1,4 @@
+import { preparaChiaveIncasso, recuperaRichiestaPrecedente } from "@/lib/fatturazione/richiestaIncasso";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +15,7 @@ import {
 } from "@/lib/fatturazione/incassi";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 import { validaBonifico } from "@/lib/fatturazione/bonificiParlanti";
+import type { QuotaIncasso } from "@/lib/fatturazione/quoteIncasso";
 
 export interface MovimentoCassa {
   id: string;
@@ -126,25 +128,29 @@ export function useCreateMovimento() {
 
       // Single atomic RPC — insert movement + update invoice inside one DB transaction.
       // Eliminates the read-modify-write race condition of the previous two-step approach.
+      const richiesta = await preparaChiaveIncasso(companyId, input.documento_id, { importo: input.importo, metodo: input.metodo, data: input.data_movimento, riferimento: input.riferimento ?? null, note: input.note ?? null }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => supabase.rpc(nome as never, parametri as never) as never, args, fingerprint));
       const { error } = await supabase.rpc(
-        "registra_incasso_atomico" as never,
+        "registra_incasso_singolo_idempotente" as never,
         {
-          p_company_id: companyId,
-          p_documento_id: input.documento_id,
-          p_importo: input.importo,
+          p_company: companyId,
+          p_doc: input.documento_id,
+          p_key: richiesta.id,
+          p_amount: input.importo,
           p_metodo: input.metodo,
-          p_data_movimento: input.data_movimento,
-          p_riferimento: input.riferimento ?? null,
+          p_data: input.data_movimento,
+          p_ref: input.riferimento ?? null,
           p_note: input.note ?? null,
         } as never,
       );
 
       if (error) throw error;
+      richiesta.completa();
     },
     onSuccess: () => {
       refreshFinancialQueries(queryClient);
       invalidaStatisticheFatturazione(queryClient, companyId);
       queryClient.invalidateQueries({ queryKey: ["movimenti-cassa"] });
+      queryClient.invalidateQueries({ queryKey: ["quote-incasso-disponibili"] });
       queryClient.invalidateQueries({
         queryKey: queryKeys.documentiFiscali.all,
       });
@@ -186,6 +192,7 @@ export function useDeleteMovimento() {
       refreshFinancialQueries(queryClient);
       invalidaStatisticheFatturazione(queryClient, companyId);
       queryClient.invalidateQueries({ queryKey: ["movimenti-cassa"] });
+      queryClient.invalidateQueries({ queryKey: ["quote-incasso-disponibili"] });
       queryClient.invalidateQueries({
         queryKey: queryKeys.documentiFiscali.all,
       });
@@ -218,8 +225,32 @@ export function useSegnaPagata() {
       data: string;
       /** Una fattura sola: quanto incassare, se meno del residuo (incasso parziale). */
       importo?: number;
+      /** Quote scelte esplicitamente per un singolo incasso. */
+      quote?: QuotaIncasso[];
+      richiesta?: string;
     }): Promise<EsitoIncassi> => {
       if (!companyId) throw new Error("Nessuna azienda selezionata");
+      if (input.quote) {
+        if (input.fatture.length !== 1 || !input.importo) {
+          throw new Error("Ripartizione dell'incasso non valida.");
+        }
+        const fattura = input.fatture[0];
+        const richiesta = await preparaChiaveIncasso(companyId, fattura.id, { importo: input.importo, metodo: input.metodo, data: input.data, riferimento: null, note: "Segnata pagata", quote: input.quote }, (args, fingerprint) => recuperaRichiestaPrecedente((nome, parametri) => supabase.rpc(nome as never, parametri as never) as never, args, fingerprint));
+        const { error } = await supabase.rpc("registra_incasso_quote_commesse" as never, {
+          p_company: companyId,
+          p_doc: fattura.id,
+          p_key: richiesta.id,
+          p_amount: input.importo,
+          p_metodo: input.metodo,
+          p_data: input.data,
+          p_ref: null,
+          p_note: "Segnata pagata",
+          p_quote: input.quote,
+        } as never);
+        if (error) throw error;
+        richiesta.completa();
+        return { registrati: [fattura.numero], falliti: [] };
+      }
       const parziale = input.fatture.length === 1 ? input.importo : undefined;
       return registraIncassi(
         supabase as unknown as ChiamataRpc,

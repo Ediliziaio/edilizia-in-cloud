@@ -1,3 +1,4 @@
+import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
 import { cn } from "@/lib/utils";
 import { QuoteConversionSummary } from "@/components/marketing/preventivi/QuoteConversionSummary";
 import { idComputoNativo, percorsoComputoNativo } from "@/lib/computo/percorsiComputo";
@@ -41,7 +42,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QuoteDetailItems } from "@/components/quotes/QuoteDetailItems";
 import {
-  ArrowLeft, Pencil, Send, FileDown, Loader2, User, FileText, FileCheck,
+  ArrowLeft, Pencil, Send, FileDown, Loader2, User, FileText,
   MessageCircle, Copy, HardHat, Package, StickyNote, MoreHorizontal, GitBranch, Trash2, FileSignature,
 } from "lucide-react";
 import {
@@ -55,6 +56,7 @@ import {
   QuoteChip,
 } from "@/components/marketing/preventivi/ui/builderUI";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 export default function QuoteDetail() {
   const t = useT();
@@ -92,7 +94,7 @@ export default function QuoteDetail() {
       });
       if (error) throw error;
       const blob = await fetchQuotePdf(data?.signed_url);
-      downloadQuotePdf(blob, data?.pdf_path);
+      if (!await downloadQuotePdf(blob, data?.pdf_path)) return;
       // Preventivo già firmato: l'edge restituisce il PDF firmato senza rigenerarlo.
       toast.success(data?.gia_firmato ? t("PDF firmato scaricato (non rigenerato: è il documento firmato dal cliente)") : t("PDF scaricato nei Download"));
       queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
@@ -141,7 +143,7 @@ export default function QuoteDetail() {
       toast.success(t("Preventivo inviato in PDF"), { description: t("Email con allegato mandata a {email}.", { email: String(email ?? "") }) });
       queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
     } catch (e) {
-      toast.error(t("Invio non riuscito"), { description: e instanceof Error ? e.message : String(e) });
+      toast.error(t("Invio non riuscito"), { description: messaggioErrore(e) });
     } finally {
       setInviandoPdf(false);
     }
@@ -169,7 +171,7 @@ export default function QuoteDetail() {
       navigate("/azienda/marketing/preventivi");
     } catch (e) {
       toast.error(t("Non sono riuscito a spostarlo nel cestino"), {
-        description: e instanceof Error ? e.message : String(e),
+        description: messaggioErrore(e),
       });
     } finally {
       setCestinando(false);
@@ -201,7 +203,7 @@ export default function QuoteDetail() {
       navigate(`/azienda/marketing/preventivi/${nuovoId}/modifica`);
     } catch (e) {
       toast.error(t("Operazione non riuscita"), {
-        description: e instanceof Error ? e.message : String(e),
+        description: messaggioErrore(e),
       });
     } finally {
       setDuplicando(false);
@@ -257,9 +259,9 @@ export default function QuoteDetail() {
     queryKey: ["quote_versions_count", id],
     enabled: !!id,
     queryFn: async () => {
-      // quote_versions is not in generated types — as any required for this table
-      const { count, error } = await (supabase as any)
-        .from("quote_versions")
+      // quote_versions non è ancora nello schema generato.
+      const { count, error } = await supabase
+        .from("quote_versions" as never)
         .select("id", { count: "exact", head: true })
         .eq("quote_id", id!);
       if (error) throw error;
@@ -334,23 +336,19 @@ export default function QuoteDetail() {
   const puoModificareBozza = quote.status === "bozza" && !rigaDiModulo;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3">
       {/* Header (replica FvPageHeader) — telefono: senza riquadro né icona; il
           cliente va accanto a numero e stato (il sottotitolo lì è nascosto). */}
-      <QuotePageHeader
+      <QuotePageHeader compatta
         className="testata-pagina"
         azioniInRiga={quote.status !== "accettata"}
         numero={quote.quote_number}
         title={quote.title || t("Preventivo")}
         subtitle={quote.client_name || undefined}
-        icon={<FileCheck className="h-5 w-5" />}
+        leading={<Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label={t("Torna ai preventivi")} title={t("Preventivi")} onClick={() => navigate("/azienda/marketing/preventivi")}><ArrowLeft className="h-4 w-4" /></Button>}
         stato={
           <span className="inline-flex items-center gap-1.5">
             <Badge variant="outline" className={`whitespace-nowrap ${sc.className}`}>{sc.label}</Badge>
-            {/* Telefono: il cliente accanto allo stato, se non è già nel titolo. */}
-            {quote.client_name && !(quote.title ?? "").includes(quote.client_name) && (
-              <span className="truncate font-medium text-slate-700 sm:hidden">{quote.client_name}</span>
-            )}
             {Number((quote as Record<string, unknown>).revision_number ?? 0) > 0 && (
               <Badge variant="secondary" className="whitespace-nowrap">{t("Rev. {valore}", { valore: Number((quote as Record<string, unknown>).revision_number) })}</Badge>
             )}
@@ -358,6 +356,14 @@ export default function QuoteDetail() {
         }
         actions={
           <>
+            <CompanyWhatsappContactAction companyId={companyId} context={{type:"quote",id:quote.id}} recipientLabel={quote.client_name || "Cliente del preventivo"} recipientPhone={quote.client_phone} initialText={`Buongiorno, in merito al preventivo ${quote.quote_number || ""}.`} canSend={puoInviare} document={{
+              name: `Preventivo-${quote.quote_number || quote.id}.pdf`,
+              generate: async () => {
+                const { data: pdf, error } = await supabase.functions.invoke("generate-quote-pdf", { body: { quote_id: quote.id } });
+                if (error) throw error;
+                return fetchQuotePdf(pdf?.signed_url);
+              },
+            }} compact />
             <Button
               variant="ghost"
               size="sm"

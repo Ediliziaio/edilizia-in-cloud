@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { idComputoValido, percorsoComputoNativo } from "@/lib/computo/percorsiComputo";
 import { CollegamentiComputoNativo } from "@/components/computo/CollegamentiComputoNativo";
@@ -8,12 +8,13 @@ import ComputoNativoEditor from "@/components/computo/ComputoNativoEditor";
 import ComputoCloudEditor from "@/components/computo/ComputoCloudEditor";
 import { ComputoDaVarianteDialog } from "@/components/computo/ComputoDaVarianteDialog";
 import { computoCloudAttivo, ultimoComputoCollegato } from "@/lib/computo/cloudComputo";
-import { chiaveBozzaComputo } from "@/lib/computo/editorNativo";
+import { chiaveBozzaComputo, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
 import { conCondizioniDellArchivio, useModelloComputo } from "@/lib/computo/modelloComputo";
 import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
 import { puoRiscrivereLeCondizioni } from "@/lib/preventivi/condizioniDelPreventivo";
 import { usePermissions } from "@/hooks/usePermissions";
+import { completaBozzaDaFonte, contestoComputoDaPianta } from "@/lib/planimetrie/contestoComputo";
 import { leggiContestoNuovoComputo } from "@/lib/computo/contestoNuovoComputo";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import type { OrigineComputoPianta } from "@/lib/computo/computoDallaPianta";
@@ -31,6 +32,11 @@ export default function ComputoPreventivo() {
   // Le condizioni vengono da «Contratti e condizioni» (07/11/2026): un computo nuovo parte da quelle.
   const archivio = useCondizioniArchivio();
   const permessi = usePermissions();
+  const { isAdmin, onlyAssigned, canViewOrders, canViewPreventivi, canViewCustomers, canViewMarketingContacts } = permessi;
+  const companyId = effectiveCompany?.id;
+  const completaDatiPianta = useCallback((bozza: BozzaComputo) => companyId
+    ? completaBozzaDaFonte(companyId, bozza, { isAdmin, onlyAssigned, canViewOrders, canViewPreventivi, canViewCustomers, canViewMarketingContacts })
+    : Promise.resolve(bozza), [companyId, isAdmin, onlyAssigned, canViewOrders, canViewPreventivi, canViewCustomers, canViewMarketingContacts]);
   const analisiCosti = useFeatureAccess("preventivi_analisi_costi");
   const contestoCrm = [params.get("customer_id"), params.get("contact_id"), params.get("opportunity_id")].join("|");
   const conContesto = contestoCrm !== "||";
@@ -46,7 +52,7 @@ export default function ComputoPreventivo() {
   const daPianta = Boolean(piantaId && !params.has("esistente"));
   const puoCollegarePianta = permessi.canViewRenderAi && permessi.canEditPreventivi && !permessi.solaLettura;
   const prefillPianta = useQuery({
-    queryKey: ["computo-nuovo-da-pianta", effectiveCompany?.id, piantaId, livelloId, propostaId],
+    queryKey: ["computo-nuovo-da-pianta", effectiveCompany?.id, user?.id, piantaId, livelloId, propostaId, permessi.canViewOrders, permessi.canViewCustomers, permessi.canViewMarketingContacts, permessi.canViewPreventivi, permessi.onlyAssigned, permessi.isAdmin],
     enabled: daPianta && !!effectiveCompany?.id && !permessi.isLoading && puoCollegarePianta,
     retry: false,
     queryFn: async () => {
@@ -71,7 +77,8 @@ export default function ComputoPreventivo() {
           ? await caricaFontiPrezzi(effectiveCompany!.id, tipiDaQuotare(versione.documento, piantaOrigine)) : null;
         const proposte = propostaId ? vociDallaPianta(misureDalProgetto(versione.documento, piantaOrigine, fonti).filter(m => m.chiavePrecedente), versione.numero) : [];
         if (proposte.length > 5000) throw new Error("Apri un piano con un massimo di 5.000 lavorazioni per computo.");
-        return { idComputo, bozza: { piantaOrigine, titolo: `Lavori — ${riga.titolo}`.slice(0, 160),
+        const contesto = await contestoComputoDaPianta(effectiveCompany.id, riga, versione.documento, permessi);
+        return { idComputo, bozza: { ...contesto, contestoPiantaAcquisito: true as const, piantaOrigine, titolo: `Lavori — ${riga.titolo}`.slice(0, 160),
           voci: proposte } };
       } catch (e) {
         return { idComputo, errorePianta: e instanceof Error ? e.message : "Non riesco a leggere le misure della planimetria." };
@@ -121,13 +128,13 @@ export default function ComputoPreventivo() {
     onFaseChange: (n: number) => { const next = new URLSearchParams(params); next.set("fase", String(n + 1)); setParams(next); },
     onBack: () => { void navigate("/azienda/marketing/preventivi"); } };
   const collegamenti = <CollegamentiComputoNativo companyId={effectiveCompany.id} draftId={id} />;
-  return <div className={`mx-auto w-full min-w-0 ${fase === 2 ? "max-w-none" : "max-w-[1440px]"} space-y-4 md:p-6`}>
+  return <div className={`mx-auto w-full min-w-0 ${fase === 2 ? "max-w-none" : "max-w-[1440px]"} space-y-2 md:flex md:h-full md:min-h-full md:flex-col`}>
     {prefill.error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("{message} Puoi selezionare il destinatario nel passo Dati.", { message: String(prefill.error.message ?? "") })}</p>}
     {daPianta && !attesaPianta && (!puoCollegarePianta || prefillPianta.error || prefillPianta.data?.errorePianta) &&
       <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{prefillPianta.error?.message ?? prefillPianta.data?.errorePianta ?? t("Il collegamento richiede l’accesso alle planimetrie e la modifica dei preventivi.")}</p>}
     {cloudAttivo ? (
       <ComputoCloudEditor key={key} {...editorProps} companyId={effectiveCompany.id} draftId={id}
-        soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento}>
+        completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento}>
         {collegamenti}
       </ComputoCloudEditor>
     ) : <>{collegamenti}<ComputoNativoEditor key={key} {...editorProps} companyId={effectiveCompany.id} /></>}

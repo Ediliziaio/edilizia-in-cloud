@@ -15,6 +15,7 @@
  */
 import {
   eAmbienteInterno,
+  ID_COLLETTORE_RADIANTE,
   nuovaPlanimetria,
   origineMisura,
   originePeggiore,
@@ -49,12 +50,15 @@ import {
   type TracciatoImpianto,
   type ZonaRadiante,
 } from "../../../../shared/planimetrie/modello.ts";
-import { areaPoligono, contornoIncrociato, distanzaDalContorno, interniSovrapposti, puntoInterno, puntoNelPoligono, ricostruisciLocali } from "../../../../shared/planimetrie/geometria.ts";
+import { areaPoligono, contornoIncrociato, distanzaDalContorno, distanzaPuntoSegmento, interniSovrapposti, puntoInterno, puntoNelPoligono, ricostruisciLocali, segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
 import { calcolaQuantita, type MappaQuantita } from "../../../../shared/planimetrie/quantita.ts";
 import { controllaPlanimetria, type Problema } from "../../../../shared/planimetrie/controllo.ts";
 import { unisciLocaliDopoDemolizione } from "../../../../shared/planimetrie/demolizioni.ts";
 import { rinominaRiferimentiQuota, seguiQuota } from "../../../../shared/planimetrie/quote.ts";
 import { dividiContornoSulTramezzo } from "@/lib/planimetrie/frazionamento";
+import type { SuperficieFinituraProgetto } from "../../../../shared/planimetrie/superficiFiniture.ts";
+import type { InterventoEdilizio } from "../../../../shared/planimetrie/interventiEdilizi.ts";
+import type { TaglioNominato } from "../../../../shared/planimetrie/proiezioni.ts";
 
 export type { Destinazione, Origine, Planimetria, Problema };
 
@@ -68,6 +72,7 @@ export interface Punto {
 
 export interface Muro {
   id: string;
+  muroDiFattoId?: string;
   p1: Punto;
   p2: Punto;
   spessore: number;
@@ -140,6 +145,7 @@ export interface AreaLavoro {
 }
 
 export interface ElementoLavoro {
+  potenzaKw?: number;
   id: string;
   tipo: string;
   etichetta?: string;
@@ -149,15 +155,22 @@ export interface ElementoLavoro {
   larghezza: number;
   profondita: number;
   altezza?: number;
+  quotaDaPavimento?: number;
   alzateCad?: AlzataCad[];
+  /** Tratti locali normalizzati, con y verso l’alto come nel documento. */
+  trattiSimbolo?: Punto[][];
   modello?: string;
   stato: StatoElemento;
   origine: Origine;
+  origineMisure?: ElementoModello["origineMisure"];
+  fonteIngombro?: ElementoModello["fonteIngombro"];
 }
 
 export interface QuotaLavoro extends QuotaModello {
   /** Presente soltanto fra le quote della proposta attiva. */
   soloProgetto?: boolean;
+  /** Agganci del rilievo, quando il progetto usa tratti distinti della stessa parete. */
+  riferimentiFatto?: QuotaModello["riferimenti"] | null;
 }
 
 /** Testo libero sulla pianta. Uguale in «oggi» e nel progetto. */
@@ -190,9 +203,15 @@ export interface Pianta {
   collettoriRadianti?: Partial<Record<"fatto" | "progetto", CollettoreRadiante | null>>;
   /** Nome e destinazione dei locali del progetto, quando sono diversi da quelli di oggi. */
   nomiProgetto?: Record<string, { nome: string; destinazione: Destinazione; finiture?: Finiture; unita?: string | null }>;
+  /** Rettifiche esplicite del solo pavimento della proposta attiva, coordinate editor. */
+  correzioniContornoProgetto?: Record<string, Punto[]>;
   /** Accessorio della proposta su un serramento che rimane in opera. */
   zanzariereProgetto?: Record<string, TipoZanzariera | null>;
   prezziProgetto?: Record<string, PrezzoVocePlanimetria>;
+  /** Dati canonici con y verso l'alto: nessuna conversione della geometria delle opere. */
+  superficiFiniture?: Partial<Record<"fatto" | "progetto", SuperficieFinituraProgetto[]>>;
+  interventiEdilizi?: InterventoEdilizio[];
+  sezioniProgetto?: Partial<Record<"fatto" | "progetto", TaglioNominato[]>>;
 }
 
 export function aperturaNellaVista(pianta: Pianta, apertura: Apertura, vista: "fatto" | "progetto"): Apertura {
@@ -353,6 +372,16 @@ const arrotonda2 = (n: number) => Math.round(n * 100) / 100 + 0;
 
 /** Schermo (y in giù) ⇄ documento (y in su): la stessa operazione nei due versi. */
 export const capovolgi = (p: Punto): Punto => ({ x: arrotonda2(p.x), y: arrotonda2(0 - p.y) });
+
+/** Per la posa si usa il contorno calpestabile della versione visibile. */
+export function localiPerPosa(locali: readonly LocaleModello[]): Locale[] {
+  return locali.map(l => ({
+    id: l.id, nome: l.nome, destinazione: l.destinazione, altezza: l.altezza, finiture: l.finiture,
+    aperto: l.aperto, unita: l.unita, contorno: l.contorno.map(capovolgi), alFiloInterno: true,
+    stato: "esistente", origine: l.origine,
+  }));
+}
+
 const capovolgiAlzata = ([a, b]: AlzataCad): AlzataCad => [{ x: a.x, y: -a.y }, { x: b.x, y: -b.y }];
 
 const lunghezza = (a: Punto, b: Punto) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -373,7 +402,7 @@ function origineVerso<T extends { origine: Origine; origineMisure?: Partial<Reco
 function muroDaModello(m: MuroModello): Muro {
   const origine = origineDi(m);
   const origineAltezza = origineMisura(m, "altezza");
-  return { id: m.id, p1: capovolgi(m.p1), p2: capovolgi(m.p2), spessore: m.spessore, altezza: m.altezza, tipo: m.tipo, stato: m.stato, origine,
+  return { id: m.id, ...(m.muroDiFattoId ? { muroDiFattoId: m.muroDiFattoId } : {}), p1: capovolgi(m.p1), p2: capovolgi(m.p2), spessore: m.spessore, altezza: m.altezza, tipo: m.tipo, stato: m.stato, origine,
     funzioneDaVerificare: m.funzioneDaVerificare,
     ...(m.bloccato ? { bloccato: true } : {}),
     ...(origineAltezza !== origine || m.origineMisure?.altezza ? { origineAltezza } : {}) };
@@ -464,8 +493,9 @@ export function daPlanimetria(doc: Planimetria, livelloId?: string, propostaId: 
   const { fatto } = livello;
   const proposta = livello.proposte.find((p) => p.id === propostaId) ?? livello.proposte[0];
   const muriDiFatto = fatto.muri.map(muroDaModello);
-  const muri = [...muriDiFatto];
-  const aperture = fatto.aperture.map(aperturaDaModello);
+  const suddivise = new Set(proposta?.muri.map(m => m.muroDiFattoId).filter(Boolean));
+  const muri = muriDiFatto.filter(m => !suddivise.has(m.id));
+  const aperture = fatto.aperture.filter(a => !suddivise.has(a.muroId)).map(aperturaDaModello);
   const nomiProgetto: NonNullable<Pianta["nomiProgetto"]> = {};
   const zanzariereProgetto: NonNullable<Pianta["zanzariereProgetto"]> = {};
   if (proposta) {
@@ -487,11 +517,10 @@ export function daPlanimetria(doc: Planimetria, livelloId?: string, propostaId: 
       }
     }
   }
-  const daCad = !!livello.tavolaDwg || livello.ricalco?.bloccata !== undefined || /^cad-\d+$/.test(livello.id);
-  const muriPerContorni = daCad ? muriDiFatto : muri;
+  // Il rilievo si rilegge sui muri della sua versione, indipendentemente dalla variante attiva.
   const locali: Locale[] = fatto.locali.map(l => ({
     id: l.id, nome: l.nome, destinazione: l.destinazione, altezza: l.altezza, stato: "esistente", origine: origineDi(l),
-    ...contornoDiLavoro(l, fatto.muri, muriPerContorni),
+    ...contornoDiLavoro(l, fatto.muri, muriDiFatto),
     ...(l.finiture ? { finiture: l.finiture } : {}),
     ...(l.unita ? { unita: l.unita } : {}),
   }));
@@ -517,10 +546,18 @@ export function daPlanimetria(doc: Planimetria, livelloId?: string, propostaId: 
     return elementoDaModello(e, tolto ? "da_demolire" : "esistente");
   });
   for (const e of proposta?.elementi ?? []) if (!elementi.some((x) => x.id === e.id)) elementi.push(elementoDaModello(e, "nuovo"));
-  const idQuoteOggi = new Set(fatto.quote.map(q => q.id));
-  const quote = unisciPerId(fatto.quote, proposta?.quote).map(q => ({
-    ...quotaDaModello(q), ...(!idQuoteOggi.has(q.id) && { soloProgetto: true }),
-  }));
+  const quoteOggi = new Map(fatto.quote.map(q => [q.id, q]));
+  const quoteProgetto = new Map(proposta?.quote.map(q => [q.id, q]));
+  const quote = unisciPerId(fatto.quote, proposta?.quote).map(q => {
+    const oggi = quoteOggi.get(q.id);
+    const progetto = quoteProgetto.get(q.id) ?? q;
+    const riferimentiDiversi = oggi && JSON.stringify(oggi.riferimenti) !== JSON.stringify(progetto.riferimenti);
+    return {
+      ...quotaDaModello(progetto),
+      ...(!oggi && { soloProgetto: true }),
+      ...(riferimentiDiversi && { riferimentiFatto: oggi.riferimenti ?? null }),
+    };
+  });
   const testi = unisciPerId(fatto.testi, proposta?.testi).map(testoDaModello);
   // Aree esterne: come gli arredi (tolte nel progetto = da demolire, in più = nuove).
   // una proposta fatta prima delle aree non ha il campo: allora le aree sono quelle di oggi
@@ -528,6 +565,9 @@ export function daPlanimetria(doc: Planimetria, livelloId?: string, propostaId: 
   const aree: AreaLavoro[] = (fatto.aree ?? []).map((a) => areaDaModello(a, areeProposta && !areeProposta.some((x) => x.id === a.id) ? "da_demolire" : "esistente"));
   for (const a of proposta?.aree ?? []) if (!aree.some((x) => x.id === a.id)) aree.push(areaDaModello(a, "nuovo"));
   return { ...piantaVuota(), ambitoDocumento: doc.ambitoDocumento, ...(doc.letturaDocumento ? { letturaDocumento: { ...doc.letturaDocumento, protocolloVerifica: 1 as const } } : {}), muri, aperture, locali, elementi, quote, testi,
+    ...(fatto.superficiFiniture || proposta?.superficiFiniture ? { superficiFiniture: { fatto: fatto.superficiFiniture ?? [], progetto: proposta?.superficiFiniture ?? [] } } : {}),
+    ...(proposta?.interventiEdilizi ? { interventiEdilizi: proposta.interventiEdilizi } : {}),
+    ...(fatto.sezioniProgetto || proposta?.sezioniProgetto ? { sezioniProgetto: { fatto: fatto.sezioniProgetto ?? [], progetto: proposta?.sezioniProgetto ?? [] } } : {}),
     ...(aree.length ? { aree } : {}), ...(Object.keys(nomiProgetto).length ? { nomiProgetto } : {}),
     ...(proposta?.prezziLavorazioni ? { prezziProgetto: proposta.prezziLavorazioni } : {}),
     ...(proposta?.tracciatiImpianti ? { tracciatiImpianti: proposta.tracciatiImpianti.map(t => ({ ...t, vertici: t.vertici.map(capovolgi) })) } : {}),
@@ -566,25 +606,40 @@ function areaAModello(a: AreaLavoro, stato: StatoLavori): AreaModello {
   };
 }
 
-function elementoDaModello(e: ElementoModello, stato: StatoLavori): ElementoLavoro {
+export function applicaPredisposizione(pianta: Pianta, proposta: ReturnType<typeof import("../../../../shared/planimetrie/predisponiImpianti.ts").predisponiImpianti>): Pianta {
+  if (!proposta.aggiunti.length && !proposta.zoneAggiunte.length && !proposta.collettoreAggiunto) return pianta;
+  return {
+    ...pianta,
+    elementi: [...(pianta.elementi ?? []), ...proposta.aggiunti.map(e => elementoDaModello(e, "nuovo"))],
+    ...(proposta.zoneAggiunte.length ? { pavimentoRadiante: { ...pianta.pavimentoRadiante, progetto: proposta.stato.pavimentoRadiante } } : {}),
+    ...(proposta.collettoreAggiunto ? { collettoriRadianti: { ...pianta.collettoriRadianti, progetto: proposta.stato.collettoreRadiante } } : {}),
+  };
+}
+
+export function elementoDaModello(e: ElementoModello, stato: StatoLavori): ElementoLavoro {
   return {
     id: e.id,
     tipo: e.tipo,
     ...(e.etichetta ? { etichetta: e.etichetta } : {}),
+    ...(e.potenzaKw !== undefined ? { potenzaKw: e.potenzaKw } : {}),
     centro: capovolgi(e.posizione),
     rotazione: arrotonda2(0 - (e.rotazione ?? 0)),
     larghezza: e.larghezza,
     profondita: e.profondita,
     ...(e.altezza != null ? { altezza: e.altezza } : {}),
+    ...(e.quotaDaPavimento != null ? { quotaDaPavimento: e.quotaDaPavimento } : {}),
     ...(e.alzateCad ? { alzateCad: e.alzateCad.map(capovolgiAlzata) } : {}),
+    ...(e.trattiSimbolo ? { trattiSimbolo: e.trattiSimbolo } : {}),
     ...(e.modello ? { modello: e.modello } : {}),
     stato,
-    origine: origineDi(e),
+    origine: e.origine,
+    ...(e.origineMisure ? { origineMisure: e.origineMisure } : {}),
+    ...(e.fonteIngombro ? { fonteIngombro: e.fonteIngombro } : {}),
   };
 }
 
 export function elementoAModello(e: ElementoLavoro, stato: StatoLavori, prima?: ElementoModello): ElementoModello {
-  const modello = prima?.tipo === e.tipo ? prima.modello : e.modello;
+  const modello = Object.hasOwn(e, "modello") || prima?.tipo !== e.tipo ? e.modello : prima.modello;
   return {
     ...(prima?.localeId !== undefined ? { localeId: prima.localeId } : {}),
     ...(prima?.colore ? { colore: prima.colore } : {}),
@@ -592,26 +647,37 @@ export function elementoAModello(e: ElementoLavoro, stato: StatoLavori, prima?: 
     id: e.id,
     tipo: e.tipo,
     ...(e.etichetta ? { etichetta: e.etichetta } : {}),
+    ...(e.potenzaKw !== undefined ? { potenzaKw: e.potenzaKw } : {}),
     posizione: capovolgi(e.centro),
     rotazione: arrotonda2(0 - e.rotazione),
     larghezza: e.larghezza,
     profondita: e.profondita,
     ...(e.altezza != null ? { altezza: e.altezza } : {}),
+    ...(e.quotaDaPavimento != null ? { quotaDaPavimento: e.quotaDaPavimento } : {}),
     ...(e.alzateCad ? { alzateCad: e.alzateCad.map(capovolgiAlzata) } : {}),
+    ...(e.trattiSimbolo ? { trattiSimbolo: e.trattiSimbolo } : {}),
     ...(stato !== "esistente" || prima?.stato ? { stato } : {}),
-    ...origineVerso(e.origine, prima),
+    origine: e.origine,
+    ...(e.origineMisure ? { origineMisure: e.origineMisure } : {}),
+    ...(e.fonteIngombro ? { fonteIngombro: e.fonteIngombro } : {}),
   };
 }
 
 const quotaDaModello = (q: QuotaModello): QuotaLavoro => ({ ...q, p1: capovolgi(q.p1), p2: capovolgi(q.p2), scostamento: arrotonda2(0 - q.scostamento) });
-const quotaAModello = ({ soloProgetto: _soloProgetto, ...q }: QuotaLavoro): QuotaModello => ({
+const quotaAModello = ({ soloProgetto: _soloProgetto, riferimentiFatto: _riferimentiFatto, ...q }: QuotaLavoro): QuotaModello => ({
   ...q, p1: capovolgi(q.p1), p2: capovolgi(q.p2), scostamento: arrotonda2(0 - q.scostamento),
 });
 
 export function quoteNellaVista(pianta: Pianta, vista: "fatto" | "progetto") {
   const quote = (pianta.quote ?? []).filter(q => vista === "progetto" || !q.soloProgetto);
   const muri = new Map(pianta.muri.filter(m => vista === "fatto" ? m.stato !== "nuovo" : m.stato !== "da_demolire").map(m => [m.id, m]));
-  return quote.map(q => seguiQuota(q, muri));
+  if (vista === "fatto") for (const m of pianta.muri) {
+    if (!m.muroDiFattoId || m.stato === "nuovo") continue;
+    const prima = muri.get(m.muroDiFattoId);
+    muri.set(m.muroDiFattoId, { ...(prima ?? m), p2: m.p2 });
+  }
+  return quote.map(q => seguiQuota(vista === "fatto" && q.riferimentiFatto !== undefined
+    ? { ...q, riferimenti: q.riferimentiFatto ?? undefined } : q, muri));
 }
 
 /** Memorizza i capi validi per conservarli anche dopo un'eliminazione o un taglio. */
@@ -630,10 +696,19 @@ const testoAModello = (t: TestoLavoro, prima?: TestoModello): TestoModello => ({
 function muroAModello(m: Muro, stato: StatoLavori, prima?: MuroModello): MuroModello {
   const provenienza = origineVerso(m.origine, prima);
   const altezzaCambiata = m.origineAltezza && m.origineAltezza !== (provenienza.origineMisure?.altezza ?? provenienza.origine);
+  // Un rilievo può avere più decimali della griglia dell'editor. Recupera la coordinata
+  // originale di ogni asse rimasto fermo, anche quando viene spostato l'altro estremo.
+  const estremo = (attuale: Punto, originale?: Punto): Punto => {
+    const salvato = capovolgi(attuale);
+    if (!originale) return salvato;
+    const letto = capovolgi(originale);
+    return { x: attuale.x === letto.x ? originale.x : salvato.x, y: attuale.y === letto.y ? originale.y : salvato.y };
+  };
   return {
     id: m.id,
-    p1: capovolgi(m.p1),
-    p2: capovolgi(m.p2),
+    ...(m.muroDiFattoId ? { muroDiFattoId: m.muroDiFattoId } : {}),
+    p1: estremo(m.p1, prima?.p1),
+    p2: estremo(m.p2, prima?.p2),
     spessore: m.spessore,
     altezza: m.altezza,
     tipo: m.tipo,
@@ -647,13 +722,16 @@ function muroAModello(m: Muro, stato: StatoLavori, prima?: MuroModello): MuroMod
 
 function aperturaAModello(a: Apertura, stato: StatoLavori, prima?: AperturaModello): AperturaModello {
   const battente = a.manovra === "battente" && a.tipo !== "varco";
+  const versoImplicitoConservato = prima && prima.verso === undefined && prima.manovra === a.manovra && prima.tipo === a.tipo &&
+    a.verso.cerniera === "inizio" && a.verso.lato === "destra";
   const stessoSerramento = prima && a.tipo === prima.tipo && a.larghezza === prima.larghezza && a.altezza === prima.altezza
     && a.sistema === prima.sistema && a.manovra === prima.manovra && a.ante === prima.ante;
   return {
     id: a.id,
     muroId: a.muroId,
     tipo: a.tipo,
-    offset: arrotonda2(a.posizione - a.larghezza / 2),
+    offset: prima && a.larghezza === prima.larghezza && a.posizione === prima.offset + prima.larghezza / 2
+      ? prima.offset : arrotonda2(a.posizione - a.larghezza / 2),
     larghezza: a.larghezza,
     altezza: a.altezza,
     davanzale: a.davanzale,
@@ -668,7 +746,7 @@ function aperturaAModello(a: Apertura, stato: StatoLavori, prima?: AperturaModel
     ...(a.altezzaCassonetto ? { altezzaCassonetto: a.altezzaCassonetto } : {}),
     ...(a.motore ? { motore: true } : {}),
     ...(a.zanzariera ? { zanzariera: a.zanzariera } : {}),
-    ...(battente && a.versoDaVerificare ? { verso: null } : battente
+    ...(battente && a.versoDaVerificare ? { verso: null } : battente && !versoImplicitoConservato
       ? { verso: { cardine: a.verso.cerniera === "inizio" ? "p1" : "p2", lato: a.verso.lato === "sinistra" ? "destra" : "sinistra" } as const }
       : {}),
     stato,
@@ -710,49 +788,115 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
   const livelloBase: Livello = base.livelli[indice] ?? { id: "pt", nome: "Piano terra", quota: 0, fatto: statoVuoto(), proposte: [] };
   const fattoBase = livelloBase.fatto;
   const propostaBase = livelloBase.proposte.find((p) => p.id === propostaId);
+  const campiOpere = ["superficiFiniture", "interventiEdilizi", "sezioniProgetto"] as const;
+  // Cambiare una scheda o un rivestimento non ripassa i contorni importati nel solver:
+  // preserva esattamente geometria, altri piani e altre varianti, anche con Annulla/Ripeti.
+  if (precedente && campiOpere.some(k => pianta[k] !== precedente[k]) &&
+      Object.keys({ ...precedente, ...pianta }).every(k => campiOpere.some(c => c === k) || pianta[k as keyof Pianta] === precedente[k as keyof Pianta])) {
+    const fatto = { ...fattoBase,
+      ...(pianta.superficiFiniture?.fatto ? { superficiFiniture: pianta.superficiFiniture.fatto } : {}),
+      ...(pianta.sezioniProgetto?.fatto ? { sezioniProgetto: pianta.sezioniProgetto.fatto } : {}),
+    };
+    const creaProposta = !!(pianta.superficiFiniture?.progetto?.length || pianta.interventiEdilizi?.length || pianta.sezioniProgetto?.progetto?.length);
+    const proposta = propostaBase || creaProposta ? { ...(propostaBase ?? { ...fattoBase, id: propostaId, nome: "Progetto" }),
+      ...(pianta.superficiFiniture?.progetto ? { superficiFiniture: pianta.superficiFiniture.progetto } : {}),
+      ...(pianta.interventiEdilizi ? { interventiEdilizi: pianta.interventiEdilizi } : {}),
+      ...(pianta.sezioniProgetto?.progetto ? { sezioniProgetto: pianta.sezioniProgetto.progetto } : {}),
+    } : undefined;
+    return { ...base, livelli: base.livelli.map(l => l !== livelloBase ? l : { ...l, fatto,
+      proposte: proposta ? propostaBase ? l.proposte.map(p => p === propostaBase ? proposta : p) : [...l.proposte, proposta] : l.proposte }) };
+  }
+  const correggiPavimenti = (locali: LocaleModello[]) => locali.map(l => {
+    const contorno = pianta.correzioniContornoProgetto?.[l.id];
+    return contorno ? { ...l, contorno: contorno.map(p => ({ x: p.x, y: 0 - p.y })),
+      origineMisure: { ...l.origineMisure, contorno: "stimata" as const } } : l;
+  });
+  // Un'azione esplicita sul solo pavimento conserva integralmente ogni altro
+  // dato, anche le parti importate che un normale passaggio editor potrebbe normalizzare.
+  if (propostaBase && pianta.correzioniContornoProgetto && precedente &&
+    Object.keys({ ...precedente, ...pianta }).every(k => k === "correzioniContornoProgetto"
+      || pianta[k as keyof Pianta] === precedente[k as keyof Pianta])) {
+    return { ...base, livelli: base.livelli.map(l => l !== livelloBase ? l : { ...l,
+      proposte: l.proposte.map(p => p.id === propostaId ? { ...p, locali: correggiPavimenti(p.locali) } : p),
+    }) };
+  }
   const daCad = !!livelloBase.tavolaDwg || livelloBase.ricalco?.bloccata !== undefined || /^cad-\d+$/.test(livelloBase.id);
-  const muriCadPrecedenti = daCad ? fattoBase.muri.map(muroDaModello) : null;
+  const muriDiFattoPrecedenti = fattoBase.muri.map(muroDaModello);
 
-  const muriOggi = pianta.muri.filter((m) => m.stato !== "nuovo");
+  // I tratti appartengono alla proposta. Nello stato di fatto il muro conserva ID, lunghezza e vani originali.
+  const interi = new Map<string, Muro>();
+  const spostamenti = new Map<string, { id: string; cm: number }>();
+  for (const m of pianta.muri) {
+    if (!m.muroDiFattoId) continue;
+    let intero = interi.get(m.muroDiFattoId);
+    if (!intero) {
+      const { muroDiFattoId, ...resto } = m;
+      intero = { ...resto, id: muroDiFattoId, stato: "esistente" };
+      interi.set(muroDiFattoId, intero);
+    }
+    spostamenti.set(m.id, { id: intero.id, cm: Math.hypot(m.p1.x - intero.p1.x, m.p1.y - intero.p1.y) });
+    intero.p2 = m.p2;
+  }
+  const emessi = new Set<string>();
+  const muriOggi = pianta.muri.flatMap(m => {
+    if (m.stato === "nuovo") return [];
+    if (!m.muroDiFattoId) return [m];
+    if (emessi.has(m.muroDiFattoId)) return [];
+    emessi.add(m.muroDiFattoId);
+    return [interi.get(m.muroDiFattoId)!];
+  });
+  if (interi.size) {
+    const ordine = new Map(fattoBase.muri.map((m, i) => [m.id, i]));
+    muriOggi.sort((a, b) => (ordine.get(a.id) ?? Infinity) - (ordine.get(b.id) ?? Infinity));
+  }
+  const apertureOggi = pianta.aperture.map(a => {
+    const origine = spostamenti.get(a.muroId);
+    return origine ? { ...a, muroId: origine.id, posizione: a.posizione + origine.cm } : a;
+  });
   // Un intervento su impianti, arredi o quote non deve richiudere i contorni della versione corrente.
   const stessiLocali = precedente && precedente.muri === pianta.muri && precedente.locali === pianta.locali;
   const localiOggi = stessiLocali ? fattoBase.locali : pianta.locali.filter(l => l.stato !== "nuovo").map(l => {
     const prima = trova(fattoBase.locali, l.id);
-    const locale = localeAModello(daCad ? { muri: muriOggi } : pianta, l, prima);
-    if (!prima || !muriCadPrecedenti) return locale;
-    const sagoma = contornoDiLavoro(prima, fattoBase.muri, muriCadPrecedenti);
-    const ricalcolato = contornoInterno({ muri: muriCadPrecedenti }, sagoma).map(capovolgi);
-    // Il ritorno ai fili interni può arrotondare un contorno CAD anche senza una modifica geometrica.
+    const locale = localeAModello({ muri: muriOggi }, l, prima);
+    if (!prima) return locale;
+    const sagoma = contornoDiLavoro(prima, fattoBase.muri, muriDiFattoPrecedenti);
+    const ricalcolato = contornoInterno({ muri: muriDiFattoPrecedenti }, sagoma).map(capovolgi);
+    // Il ritorno ai fili interni può arrotondare un contorno importato anche senza una modifica geometrica.
     return locale.contorno.length === ricalcolato.length && locale.contorno.every((p, i) => p.x === ricalcolato[i].x && p.y === ricalcolato[i].y)
       ? { ...locale, contorno: prima.contorno } : locale;
   });
   const fatto: StatoPianta = {
     ...fattoBase,
+    ...(pianta.superficiFiniture?.fatto ? { superficiFiniture: pianta.superficiFiniture.fatto } : {}),
+    ...(pianta.sezioniProgetto?.fatto ? { sezioniProgetto: pianta.sezioniProgetto.fatto } : {}),
     muri: muriOggi.map((m) => muroAModello(m, "esistente", trova(fattoBase.muri, m.id))),
-    aperture: pianta.aperture
+    aperture: apertureOggi
       .filter((a) => a.stato !== "nuovo" && muriOggi.some((m) => m.id === a.muroId))
       .map((a) => aperturaAModello(a, "esistente", trova(fattoBase.aperture, a.id))),
     locali: localiOggi,
     ...(pianta.elementi
       ? { elementi: pianta.elementi.filter((e) => e.stato !== "nuovo").map((e) => elementoAModello(e, "esistente", trova(fattoBase.elementi, e.id))) }
       : {}),
-    ...(pianta.quote ? { quote: quoteNellaVista(pianta, "fatto").map(({ quota }) => quotaAModello(quota)) } : {}),
+    ...(pianta.quote ? { quote: quoteNellaVista({ ...pianta, muri: muriOggi }, "fatto").map(({ quota }) => quotaAModello(quota)) } : {}),
     ...(pianta.testi ? { testi: pianta.testi.map((t) => testoAModello(t, trova(fattoBase.testi, t.id))) } : {}),
     ...(pianta.aree ? { aree: pianta.aree.filter((a) => a.stato !== "nuovo").map((a) => areaAModello(a, "esistente")) } : {}),
   };
-  if (fatto.tracciatiImpianti?.length) {
-    const ids = new Set(fatto.elementi.map(e => e.id));
-    fatto.tracciatiImpianti = fatto.tracciatiImpianti.filter(t => ids.has(t.daId) && ids.has(t.aId));
-  }
   riportaZoneRadianti(fatto, pianta.pavimentoRadiante?.fatto);
   if (pianta.collettoriRadianti?.fatto === null) delete fatto.collettoreRadiante;
   else if (pianta.collettoriRadianti?.fatto) fatto.collettoreRadiante = pianta.collettoriRadianti.fatto;
 
+  if (fatto.tracciatiImpianti?.length) {
+    const ids = new Set(fatto.elementi.map(e => e.id));
+    if (fatto.collettoreRadiante) ids.add(ID_COLLETTORE_RADIANTE);
+    fatto.tracciatiImpianti = fatto.tracciatiImpianti.filter(t => ids.has(t.daId) && ids.has(t.aId));
+  }
+
   const serveProposta =
     !!propostaBase ||
+    !!pianta.interventiEdilizi?.length || !!pianta.superficiFiniture?.progetto?.length || !!pianta.sezioniProgetto?.progetto?.length ||
     Object.keys(pianta.nomiProgetto ?? {}).length > 0 ||
     pianta.aperture.some(a => a.stato === "esistente" && pianta.zanzariereProgetto?.[a.id] !== undefined) ||
-    pianta.muri.some((m) => m.stato !== "esistente") ||
+    pianta.muri.some((m) => m.stato !== "esistente" || !!m.muroDiFattoId) ||
     pianta.aperture.some((a) => a.stato !== "esistente") ||
     pianta.locali.some((l) => l.stato === "nuovo") ||
     (pianta.quote ?? []).some(q => q.soloProgetto) ||
@@ -763,18 +907,42 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
     !!pianta.collettoriRadianti?.progetto;
   let proposte = livelloBase.proposte;
   if (serveProposta) {
-    const muri = pianta.muri.map((m) => muroAModello(m, m.stato, trova(propostaBase?.muri, m.id) ?? trova(fattoBase.muri, m.id)));
+    const muri = pianta.muri.map((m) => muroAModello(m, m.stato, trova(propostaBase?.muri, m.id) ?? trova(fattoBase.muri, m.muroDiFattoId ?? m.id)));
+    let conservaLocali = stessiLocali && precedente.nomiProgetto === pianta.nomiProgetto;
+    if (!conservaLocali && precedente?.locali === pianta.locali && precedente.nomiProgetto === pianta.nomiProgetto) {
+      const tolti = precedente.muri.filter(m => !pianta.muri.includes(m));
+      const aggiunti = pianta.muri.filter(m => !precedente.muri.includes(m));
+      const [intero] = tolti;
+      // Taglia su una parete esistente introduce un nodo senza cambiare una sola faccia.
+      if (tolti.length === 1 && intero.stato === "esistente" && aggiunti.length === 2 &&
+        aggiunti.every(m => m.stato === "esistente" && m.muroDiFattoId === (intero.muroDiFattoId ?? intero.id) &&
+          m.tipo === intero.tipo && m.spessore === intero.spessore && m.altezza === intero.altezza)) {
+        const coincide = (p: Punto, q: Punto) => Math.hypot(p.x - q.x, p.y - q.y) < .02;
+        conservaLocali = coincide(intero.p1, aggiunti[0].p1) && coincide(aggiunti[0].p2, aggiunti[1].p1) &&
+          coincide(aggiunti[1].p2, intero.p2);
+      }
+    }
+    if (!conservaLocali && precedente && precedente.locali === pianta.locali && precedente.nomiProgetto === pianta.nomiProgetto &&
+      pianta.muri.length > precedente.muri.length && precedente.muri.every(m => pianta.muri.includes(m))) {
+      const prima = new Set(precedente.muri);
+      const aggiunti = new Set(pianta.muri.filter(m => !prima.has(m)).map(m => m.id));
+      conservaLocali = !ricostruisciLocali(muri).some(f => f.muriIds.some(id => aggiunti.has(id)));
+    }
     const proposta: Proposta = {
       ...(propostaBase ?? { elementi: fattoBase.elementi, quote: fattoBase.quote, testi: fattoBase.testi }),
       id: propostaId,
       nome: propostaBase?.nome ?? (propostaId === ID_PROPOSTA ? NOME_PROPOSTA : `Proposta ${propostaId}`),
       ...(pianta.prezziProgetto ? { prezziLavorazioni: pianta.prezziProgetto } : {}),
+      ...(pianta.superficiFiniture?.progetto ? { superficiFiniture: pianta.superficiFiniture.progetto } : {}),
+      ...(pianta.interventiEdilizi ? { interventiEdilizi: pianta.interventiEdilizi } : {}),
+      ...(pianta.sezioniProgetto?.progetto ? { sezioniProgetto: pianta.sezioniProgetto.progetto } : {}),
       muri,
       aperture: pianta.aperture
         .filter((a) => pianta.muri.some((m) => m.id === a.muroId))
         .map((a) => aperturaAModello(aperturaNellaVista(pianta, a, "progetto"), a.stato, trova(propostaBase?.aperture, a.id) ?? trova(fattoBase.aperture, a.id))),
-      locali: stessiLocali && precedente.nomiProgetto === pianta.nomiProgetto
-        ? propostaBase?.locali ?? localiOggi : localiDelProgetto(pianta, muri, propostaBase, daCad ? localiOggi : null, !fattoBase.locali.length),
+      locali: conservaLocali
+        ? propostaBase?.locali ?? localiOggi : localiDelProgetto(pianta, muri, propostaBase, fattoBase, daCad ? localiOggi : null,
+            precedente ?? daPlanimetria({ ...base, livelli: [{ ...livelloBase, proposte: propostaBase ? [propostaBase] : [] }] }, livelloBase.id, propostaId)),
       ...(pianta.elementi
         ? {
             elementi: pianta.elementi
@@ -786,16 +954,24 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
       ...(pianta.testi ? { testi: pianta.testi.map((t) => testoAModello(t, trova(propostaBase?.testi, t.id))) } : {}),
       ...(pianta.aree ? { aree: pianta.aree.filter((a) => a.stato !== "da_demolire").map((a) => areaAModello(a, a.stato === "nuovo" ? "nuovo" : "esistente")) } : {}),
     };
+    if (pianta.correzioniContornoProgetto) proposta.locali = correggiPavimenti(proposta.locali);
+    const localiAttivi = new Set(proposta.locali.map(l => l.id));
+    proposta.elementi = proposta.elementi.map(elemento => {
+      if (!elemento.localeId || localiAttivi.has(elemento.localeId)) return elemento;
+      const ambienti = proposta.locali.filter(l => puntoNelPoligono(elemento.posizione, l.contorno));
+      return ambienti.length === 1 ? { ...elemento, localeId: ambienti[0].id } : elemento;
+    });
     const tracciati = pianta.tracciatiImpianti?.map(t => ({ ...t, vertici: t.vertici.map(capovolgi) })) ?? propostaBase?.tracciatiImpianti;
-    if (tracciati) {
-      const ids = new Set(proposta.elementi.map(e => e.id));
-      proposta.tracciatiImpianti = tracciati.filter(t => ids.has(t.daId) && ids.has(t.aId));
-    }
     riportaZoneRadianti(proposta, pianta.pavimentoRadiante?.progetto);
     const collettore = pianta.collettoriRadianti?.progetto;
     if (collettore === null) delete proposta.collettoreRadiante;
     else if (collettore) proposta.collettoreRadiante = collettore;
     else if (!propostaBase && fatto.collettoreRadiante) proposta.collettoreRadiante = fatto.collettoreRadiante;
+    if (tracciati) {
+      const ids = new Set(proposta.elementi.map(e => e.id));
+      if (proposta.collettoreRadiante) ids.add(ID_COLLETTORE_RADIANTE);
+      proposta.tracciatiImpianti = tracciati.filter(t => ids.has(t.daId) && ids.has(t.aId));
+    }
     proposte = propostaBase ? proposte.map((p) => (p.id === propostaId ? proposta : p)) : [proposta, ...proposte];
   }
   const altezzeCorrette = new Map(muriOggi.flatMap(m => {
@@ -823,8 +999,10 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
  * computo non cambiano), altrimenti quello della stanza di oggi più grande che ci
  * sta dentro (abbattendo un tramezzo, il soggiorno si prende la cucina).
  */
-function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Proposta | undefined, localiCad: LocaleModello[] | null, soloDisegnate = false): LocaleModello[] {
+function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Proposta | undefined, fattoBase: StatoPianta,
+  localiCad: LocaleModello[] | null, precedente: Pianta): LocaleModello[] {
   const daCad = localiCad !== null;
+  const soloDisegnate = !fattoBase.locali.length;
   if (propostaBase?.distribuzioneBilocali) {
     const primaPerId = new Map(propostaBase.muri.map(m => [m.id, m]));
     const localiDiLavoro = new Map(pianta.locali.map(l => [l.id, l]));
@@ -852,6 +1030,48 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
       return daUnire.reduce((locali, muro) => unisciLocaliDopoDemolizione(locali, muro, muri) ?? locali, localiConModifiche);
     }
   }
+  const riferimento = propostaBase ?? fattoBase;
+  const stessiPunti = (a: readonly Punto[], b: readonly Punto[]) =>
+    a.length === b.length && a.every((p, i) => p.x === b[i].x && p.y === b[i].y);
+  const muriPrima = new Map(riferimento.muri.map(m => [m.id, m]));
+  const muriDopo = new Map(muri.map(m => [m.id, m]));
+  const stessaPareteAttiva = (m: MuroModello, altro?: MuroModello) => altro && altro.stato !== "da_demolire"
+    && m.spessore === altro.spessore && stessiPunti([m.p1, m.p2], [altro.p1, altro.p2]);
+  const muriCambiati = [
+    ...riferimento.muri.filter(m => m.stato !== "da_demolire" && !stessaPareteAttiva(m, muriDopo.get(m.id))),
+    ...muri.filter(m => m.stato !== "da_demolire" && !stessaPareteAttiva(m, muriPrima.get(m.id))),
+  ];
+  const localiPrima = new Map(precedente.locali.map(l => [l.id, l]));
+  const localiDopo = new Map(pianta.locali.map(l => [l.id, l]));
+  const contornoModificato = (id: string) => {
+    const prima = localiPrima.get(id), dopo = localiDopo.get(id);
+    if (!prima || !dopo) return prima !== dopo;
+    return prima.aperto !== dopo.aperto || prima.alFiloInterno !== dopo.alFiloInterno ||
+      prima.stato !== dopo.stato || !stessiPunti(prima.contorno, dopo.contorno);
+  };
+  const aggiornaDati = (l: LocaleModello) => {
+    const nomi = pianta.nomiProgetto?.[l.id];
+    const prima = localiPrima.get(l.id), dopo = localiDopo.get(l.id);
+    const aggiornata = prima && dopo && prima !== dopo ? {
+      ...l,
+      ...(prima.nome !== dopo.nome ? { nome: dopo.nome } : {}),
+      ...(prima.destinazione !== dopo.destinazione ? { destinazione: dopo.destinazione } : {}),
+      ...(prima.altezza !== dopo.altezza ? { altezza: dopo.altezza } : {}),
+      ...(prima.finiture !== dopo.finiture ? { finiture: dopo.finiture } : {}),
+      ...(prima.unita !== dopo.unita ? { unita: dopo.unita } : {}),
+      ...(prima.origine !== dopo.origine ? origineVerso(dopo.origine, l) : {}),
+    } : l;
+    if (!nomi) return aggiornata;
+    const unita = nomi.unita === undefined ? aggiornata.unita : nomi.unita ?? undefined;
+    const finiture = Object.keys(nomi.finiture ?? {}).length || aggiornata.finiture !== undefined ? nomi.finiture ?? aggiornata.finiture : undefined;
+    return { ...aggiornata, nome: nomi.nome, destinazione: nomi.destinazione, ...(unita !== aggiornata.unita ? { unita } : {}),
+      ...(JSON.stringify(finiture) !== JSON.stringify(aggiornata.finiture) ? { finiture } : {}) };
+  };
+
+  // Il cambio di nome o finiture non passa dal riconoscimento delle facce.
+  if (riferimento.locali.length && !muriCambiati.length && localiPrima.size === localiDopo.size &&
+    ![...localiPrima.keys()].some(contornoModificato)) return riferimento.locali.map(aggiornaDati);
+
   const usati = new Set<string>();
   const sostituiti = new Set(propostaBase?.frazionamenti?.map(f => f.localeId));
   const disegnati = new Set(propostaBase?.frazionamenti?.flatMap(f => f.parti));
@@ -908,6 +1128,35 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
     return candidati.sort((a, b) => areaPoligono(b.contorno) - areaPoligono(a.contorno))[0];
   };
 
+  const faccePrima = riferimento.locali.length ? ricostruisciLocali(riferimento.muri) : [];
+  const localiRiferimento = new Map(riferimento.locali.map(l => [l.id, l]));
+  const cambiaVicino = (contorno: Punto[]) => muriCambiati.some(m =>
+    puntoNelPoligono(m.p1, contorno) || puntoNelPoligono(m.p2, contorno) ||
+    contorno.some((p, i) => {
+      const q = contorno[(i + 1) % contorno.length], limite = m.spessore / 2 + 2;
+      return segmentiSiIncrociano(p, q, m.p1, m.p2) || distanzaPuntoSegmento(p, m.p1, m.p2) <= limite ||
+        distanzaPuntoSegmento(m.p1, p, q) <= limite || distanzaPuntoSegmento(m.p2, p, q) <= limite;
+    }));
+  const contornoCiclicoUguale = (a: Punto[], b: Punto[]) => a.length === b.length && a.some((_, indice) =>
+    a.every((p, i) => {
+      const q = b[(i + indice) % b.length];
+      return arrotonda2(p.x) === arrotonda2(q.x) && arrotonda2(p.y) === arrotonda2(q.y);
+    }));
+  const localeDaConservare = (id: string, faccia: typeof facce[number]) => {
+    const locale = localiRiferimento.get(id);
+    if (!locale || contornoModificato(id)) return;
+    const punto = puntoInterno(locale.contorno);
+    const prima = punto && faccePrima.find(f => puntoNelPoligono(punto, f.contorno));
+    if (!prima || !puntoNelPoligono(punto, faccia.contorno)) return;
+    if (contornoCiclicoUguale(prima.contorno, faccia.contorno)) return aggiornaDati(locale);
+    // Un raccordo tra altri muri può far oscillare il solver anche su una faccia estranea.
+    const stessiMuri = prima.muriIds.length === faccia.muriIds.length && prima.muriIds.every(idMuro => {
+      const muro = muriPrima.get(idMuro);
+      return muro && faccia.muriIds.includes(idMuro) && stessaPareteAttiva(muro, muriDopo.get(idMuro));
+    });
+    if (stessiMuri && !cambiaVicino(prima.contorno) && !cambiaVicino(faccia.contorno)) return aggiornaDati(locale);
+  };
+
   const out: LocaleModello[] = [];
   let progressivo = 1;
   for (const f of facce) {
@@ -923,12 +1172,19 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
       (propostaBase && scegli(propostaBase.locali, f.contorno)) ||
       scegli(stanze.filter((s) => s.nuova), f.contorno) ||
       scegli(stanze, f.contorno);
+    if (!fonte && !daCad && !f.muriIds.some(id => muri.some(m => m.id === id && m.stato === "nuovo"))
+      && !stanze.some(s => interniSovrapposti(s.contorno, f.contorno))) continue;
     let id = fonte?.id;
     if (!id) {
       while (usati.has(`progetto-${progressivo}`) || pianta.locali.some((l) => l.id === `progetto-${progressivo}`)) progressivo++;
       id = `progetto-${progressivo}`;
     }
     usati.add(id);
+    const conservato = localeDaConservare(id, f);
+    if (conservato) {
+      out.push(conservato);
+      continue;
+    }
     const nomi = pianta.nomiProgetto?.[id];
     const origini = f.muriIds.map((mid) => muri.find((m) => m.id === mid)).filter((m): m is MuroModello => !!m).map(origineDi);
     out.push({
@@ -963,6 +1219,8 @@ export interface LocaleVista {
   destinazione: Destinazione;
   /** Al filo interno, in coordinate dello schermo. */
   contorno: Punto[];
+  /** Filo interno esatto della fonte, per la rettifica esplicita senza quantizzare gli altri vertici. */
+  contornoPavimento?: Punto[];
   mq: number;
   superficieDichiarataMq?: number;
   aperto?: boolean;
@@ -984,9 +1242,13 @@ export interface ElementoVista {
   larghezza: number;
   profondita: number;
   alzateCad?: AlzataCad[];
+  /** Tratti locali normalizzati, con y verso l’alto come nel documento. */
+  trattiSimbolo?: Punto[][];
+  modello?: string;
 }
 
 export interface DatiVista {
+  aperturePerTipo: Record<TipoApertura, number>;
   ambito: string;
   locali: LocaleVista[];
   elementi: ElementoVista[];
@@ -1010,7 +1272,8 @@ export function datiVista(pianta: Pianta, documento: Planimetria, vista: "fatto"
     // Le stanze nuove del progetto si misurano sul loro contorno di lavoro, così il
     // lato i è lo stesso che i comandi allungano.
     const diLavoro = pianta.locali.find((x) => x.id === l.id && (ambito === "fatto" || x.stato === "nuovo"));
-    const contorno = diLavoro ? contornoInterno(pianta, diLavoro) : l.contorno.map(capovolgi);
+    const contorno = ambito !== "fatto" && pianta.correzioniContornoProgetto?.[l.id]
+      || (diLavoro ? contornoInterno(pianta, diLavoro) : l.contorno.map(capovolgi));
     const pavimento = quantita[`${ambito}:locale:${l.id}.pavimento_mq`];
     const perimetro = quantita[`${ambito}:locale:${l.id}.perimetro_ml`];
     return {
@@ -1018,6 +1281,8 @@ export function datiVista(pianta: Pianta, documento: Planimetria, vista: "fatto"
       nome: l.nome,
       destinazione: l.destinazione,
       contorno,
+      contornoPavimento: ambito !== "fatto" && pianta.correzioniContornoProgetto?.[l.id]
+        || l.contorno.map(p => ({ x: p.x, y: 0 - p.y })),
       finiture: l.finiture,
       mq: pavimento?.valore ?? areaPoligono(l.contorno) / 10_000,
       superficieDichiarataMq: l.superficieDichiarataMq,
@@ -1037,9 +1302,16 @@ export function datiVista(pianta: Pianta, documento: Planimetria, vista: "fatto"
     larghezza: e.larghezza,
     profondita: e.profondita,
     alzateCad: e.alzateCad?.map(capovolgiAlzata),
+    trattiSimbolo: e.trattiSimbolo,
+    modello: e.modello,
   }));
   const testi = (stato?.testi ?? []).map((t) => ({ id: t.id, posizione: capovolgi(t.posizione), testo: t.testo, rotazione: 0 - (t.rotazione ?? 0) }));
-  return { ambito, locali, elementi, testi, problemi, quantita };
+  const aperturePerTipo = { porta: 0, finestra: 0, portafinestra: 0, varco: 0 };
+  const muriAttivi = new Set(stato?.muri.filter((m) => m.stato !== "da_demolire").map((m) => m.id));
+  for (const apertura of stato?.aperture ?? []) {
+    if (apertura.stato !== "da_demolire" && muriAttivi.has(apertura.muroId)) aperturePerTipo[apertura.tipo]++;
+  }
+  return { ambito, locali, elementi, testi, problemi, quantita, aperturePerTipo };
 }
 
 
@@ -1073,7 +1345,7 @@ export function aggiungiLivello(
       fatto.locali = origine.fatto.locali.map((l) => ({ ...l, id: loc.get(l.id)! }));
       fatto.elementi = origine.fatto.elementi.map((e) => ({ ...e, id: `${e.id}_${id}`, stato: "esistente" as const, ...(e.localeId ? { localeId: loc.get(e.localeId) ?? null } : {}) }));
       if (origine.fatto.tracciatiImpianti?.length) fatto.tracciatiImpianti = origine.fatto.tracciatiImpianti.map(t => ({
-        ...t, daId: `${t.daId}_${id}`, aId: `${t.aId}_${id}`, vertici: t.vertici.map(p => ({ ...p })),
+        ...t, daId: `${t.daId}_${id}`, aId: t.aId === ID_COLLETTORE_RADIANTE ? t.aId : `${t.aId}_${id}`, vertici: t.vertici.map(p => ({ ...p })),
       }));
       if (origine.fatto.pavimentoRadiante) fatto.pavimentoRadiante = origine.fatto.pavimentoRadiante.map(z => ({
         ...z, localeId: loc.get(z.localeId)!,

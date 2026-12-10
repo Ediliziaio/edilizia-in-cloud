@@ -147,4 +147,15 @@ describe("codice proposto per un conto nuovo", () => {
     expect(codiceNuovoConto(mastro, [{ codice: "4855000050", mastro_id: "m" }, { codice: "4855001153", mastro_id: "m" }, { codice: "9999999999", mastro_id: "x" }])).toBe("4855001154");
     expect(codiceNuovoConto(mastro, [])).toBe("48550001");
   });
+
+  it("schema a punti del piano standard (30 → 30.01…30.40): il successivo progressivo, non sempre «.01»", async () => {
+    const { codiceNuovoConto } = await import("@/lib/contabilita/libroGiornale");
+    const mastro = { id: "m30", codice: "30" };
+    const figli = ["30.01", "30.02", "30.03", "30.04", "30.05", "30.06", "30.07", "30.10", "30.11", "30.12", "30.20", "30.21", "30.30", "30.40"]
+      .map((codice) => ({ codice, mastro_id: "m30" }));
+    // Prima del fix si riproponeva sempre «30.01» (già preso): i figli a punti non si vedevano.
+    expect(codiceNuovoConto(mastro, figli)).toBe("30.41");
+    // Dopo il massimo si salta chi è già preso, come nello schema tutto cifre.
+    expect(codiceNuovoConto(mastro, [{ codice: "30.01", mastro_id: "m30" }, { codice: "30.03", mastro_id: "m30" }, { codice: "30.04", mastro_id: "m30" }])).toBe("30.05");
+  });
 });

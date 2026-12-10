@@ -34,10 +34,11 @@ const SOGLIA_ATTENZIONE = 3;
 
 export function TicketRichiamiCard({
   ticketId,
-  ticket,
+  ticket, canEdit = true,
 }: {
   ticketId: string;
   ticket: TicketRichiami;
+  canEdit?: boolean;
 }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -102,7 +103,7 @@ export function TicketRichiamiCard({
           </div>
         )}
 
-        {aperto ? (
+        {canEdit && (aperto ? (
           <div className="space-y-2">
             <Label className="text-xs">{t("Cosa ha detto (facoltativo)")}</Label>
             <Textarea
@@ -125,7 +126,7 @@ export function TicketRichiamiCard({
           <Button size="sm" variant="outline" className="w-full" onClick={() => setAperto(true)}>
             <PhoneCall className="mr-1 h-3.5 w-3.5" /> {t("Ha richiamato")}
           </Button>
-        )}
+        ))}
       </CardContent>
     </Card>
   );

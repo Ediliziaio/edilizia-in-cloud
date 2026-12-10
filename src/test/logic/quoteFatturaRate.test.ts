@@ -43,4 +43,14 @@ describe('una fattura suddivisa nel piano',()=>{
   // il suo residuo di 300 non si riduce automaticamente a 200.
   expect(incassiConFatture(input(r),[doc])).toMatchObject({incassatoLordo:800,daIncassareLordo:300});
  });
+ it('conserva l’incasso delle rate per lo scarto SDI e lascia separata l’importata con lo stesso UUID', () => {
+  const ratePagate = decorate();
+  const scartata = { ...doc, origine: 'nativa' as const, stato: 'parzialmente_pagata', sdi_stato: 'NS' };
+  const importata = { ...doc, origine: 'importata' as const, numero: 'FT-IMP', importo_pagato: 25 };
+  const docs = [importata, scartata];
+  const righe = vociIncassi(ratePagate, docs).filter(v => v.documento);
+  expect(righe.map(v => [v.documento?.origine, v.rata?.id])).toEqual([['nativa', 'r0'], ['importata', undefined]]);
+  expect(incassiConFatture(input(ratePagate), docs).incassatoLordo).toBe(725);
+  expect(incassiConFatture(input(ratePagate), [importata]).incassatoLordo).toBe(725);
+ });
 });

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 /**
  * Tabella degli impianti — la vista "elenco" della manutenzione, gemella della
@@ -80,6 +82,22 @@ export function ImpiantiTable({
   const t = useT();
   const selezionabile = !!onToggle;
   const [tabella, setTabella] = useState<HTMLDivElement | null>(null);
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const clienteDi = (im: ImpiantoStato) => [im.customer?.first_name, im.customer?.last_name].filter(Boolean).join(" ");
+  const tab = useTabellaAScelta<ImpiantoStato>("impianti_manutenzione", [
+    { chiave: "codice", titolo: t("Codice"), valore: (im) => im.codice, prima: true, classe: "w-28" },
+    { chiave: "tipo", titolo: t("Tipo"), valore: (im) => tipoLabel(im.tipo_impianto), classe: "w-32" },
+    { chiave: "cliente", titolo: t("Cliente"), valore: clienteDi },
+    { chiave: "marca", titolo: t("Marca e modello"), valore: (im) => [im.marca, im.modello].filter(Boolean).join(" ") },
+    { chiave: "contratto", titolo: t("Contratto"), valore: (im) => im.contrattoNome },
+    { chiave: "priorita", titolo: t("Priorità"), valore: (im) => (im.priorita === "alta" ? 3 : im.priorita === "media" ? 2 : im.priorita === "bassa" ? 1 : 0) },
+    { chiave: "scadenza", titolo: t("Prossima manutenzione"), valore: (im) => im.prossimaScadenza },
+    { chiave: "stato", titolo: t("Stato"), valore: (im) => STATO_MANUT_META[im.stato].label },
+    { chiave: "assegnato", titolo: t("Assegnato"), valore: (im) => im.tecnicoNome },
+    { chiave: "garanzia", titolo: t("Garanzia"), valore: (im) => im.garanzia_scadenza },
+    { chiave: "apri", titolo: t("Apri la manutenzione"), ultima: true, nascosta: true, classe: "w-10" },
+  ]);
+  const righe = tab.ordina(impianti);
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       {/* Mobile: righe compatte come l'assistenza. */}
@@ -102,6 +120,8 @@ export function ImpiantiTable({
                     {im.marca && <span className="ml-1 font-normal text-muted-foreground">{im.marca}{im.modello ? ` ${im.modello}` : ""}</span>}
                   </p>
                   <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                    {im.codice && <span className="shrink-0 font-mono font-semibold">{im.codice}</span>}
+                    {im.codice && <span aria-hidden>·</span>}
                     <span className="truncate">{cliente}</span>
                     {im.prossimaScadenza && (
                       <>
@@ -122,29 +142,21 @@ export function ImpiantiTable({
 
       {/* Tablet/desktop: stessa tabella dell'assistenza. */}
       <div className="hidden lg:block">
+        <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
         <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
             <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
           <TableHeader>
             <TableRow>
               {selezionabile && (
                 <TableHead className="w-10">
-                  <Checkbox checked={!!tutteSelezionate} onCheckedChange={onToggleTutti} aria-label={t("Seleziona tutti gli impianti")} />
+                  <Checkbox checked={!!tutteSelezionate} onCheckedChange={onToggleTutti} aria-label={t("Seleziona tutte le manutenzioni")} />
                 </TableHead>
               )}
-              <TableHead className="w-32">{t("Tipo")}</TableHead>
-              <TableHead>{t("Cliente")}</TableHead>
-              <TableHead>{t("Marca e modello")}</TableHead>
-              <TableHead>{t("Contratto")}</TableHead>
-              <TableHead>{t("Priorità")}</TableHead>
-              <TableHead>{t("Prossima manutenzione")}</TableHead>
-              <TableHead>{t("Stato")}</TableHead>
-              <TableHead>{t("Assegnato")}</TableHead>
-              <TableHead>{t("Garanzia")}</TableHead>
-              <TableHead className="w-10" />
+              {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {impianti.map((im) => {
+            {righe.map((im) => {
               const meta = STATO_MANUT_META[im.stato];
               const cliente = [im.customer?.first_name, im.customer?.last_name].filter(Boolean).join(" ") || "—";
               const sel = !!selezionati?.has(im.id);
@@ -155,12 +167,25 @@ export function ImpiantiTable({
                       <Checkbox checked={sel} onCheckedChange={() => onToggle?.(im.id)} aria-label={t("Seleziona {tipo_impianto}", { tipo_impianto: String(tipoLabel(im.tipo_impianto) ?? "") })} />
                     </TableCell>
                   )}
+                  {tab.celle({
+                    codice: (
+                  <TableCell className="whitespace-nowrap font-mono text-xs font-semibold text-muted-foreground">{im.codice || "—"}</TableCell>
+                    ),
+                    tipo: (
                   <TableCell>
                     <Badge variant="outline" className="max-w-[7.5rem] justify-start truncate capitalize">{tipoLabel(im.tipo_impianto)}</Badge>
                   </TableCell>
+                    ),
+                    cliente: (
                   <TableCell className="font-medium">{cliente}</TableCell>
+                    ),
+                    marca: (
                   <TableCell>{[im.marca, im.modello].filter(Boolean).join(" ") || "—"}</TableCell>
+                    ),
+                    contratto: (
                   <TableCell>{im.contrattoNome || "—"}</TableCell>
+                    ),
+                    priorita: (
                   <TableCell>
                     {im.priorita ? (
                       <Badge variant="outline" className={cn("font-medium", PRIORITA_META[im.priorita].badge)}>{t(PRIORITA_META[im.priorita].label)}</Badge>
@@ -168,10 +193,16 @@ export function ImpiantiTable({
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
+                    ),
+                    scadenza: (
                   <TableCell><ScadenzaCella iso={im.prossimaScadenza} /></TableCell>
+                    ),
+                    stato: (
                   <TableCell>
                     <Badge className={cn(meta.badge)}>{meta.label}</Badge>
                   </TableCell>
+                    ),
+                    assegnato: (
                   <TableCell className="text-sm">
                     {im.tecnicoNome ? (
                       <span className="inline-flex items-center gap-1.5">
@@ -181,12 +212,18 @@ export function ImpiantiTable({
                       <span className="text-muted-foreground">{t("Non assegnato")}</span>
                     )}
                   </TableCell>
+                    ),
+                    garanzia: (
                   <TableCell>{garanziaBadge(im.garanzia_scadenza, t) ?? <span className="text-muted-foreground">—</span>}</TableCell>
+                    ),
+                    apri: (
                   <TableCell onClick={(event) => event.stopPropagation()}>
-                    <Button variant="ghost" size="icon" onClick={() => onOpen(im.id)} aria-label={t("Apri impianto")}>
+                    <Button variant="ghost" size="icon" onClick={() => onOpen(im.id)} aria-label={t("Apri la manutenzione")}>
                       <ChevronRight className="h-4 w-4" />
                     </Button>
                   </TableCell>
+                    ),
+                  })}
                 </TableRow>
               );
             })}

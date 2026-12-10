@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useQuery } from "@tanstack/react-query";
 import { useTimbratureAdmin, useLiveStatus, scaricaTimbratureAdmin, LIMITE_ELENCO_TIMBRATURE, type LiveStatusProfilo, type TimbraturaAdminRow } from "@/hooks/useTimbratura";
@@ -64,11 +66,13 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Dati temporaneamente non disponibili";
 }
 
-export function TabTimbrature() {
+export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoIniziale?: string | null; profiloIniziale?: string | null } = {}) {
   const tr = useT();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
-  const [dateFrom, setDateFrom] = useState(today);
-  const [dateTo, setDateTo] = useState(today);
+  const giorno = giornoIniziale && /^\d{4}-\d{2}-\d{2}$/.test(giornoIniziale) && !Number.isNaN(Date.parse(giornoIniziale)) ? giornoIniziale : today;
+  const [dateFrom, setDateFrom] = useState(giorno);
+  const [dateTo, setDateTo] = useState(giorno);
+  const [profilo, setProfilo] = useState(profiloIniziale);
   const [filterName, setFilterName] = useState("");
   const [filtroReparto, setFiltroReparto] = useState(TUTTI);
   const [filtroRuolo, setFiltroRuolo] = useState(TUTTI);
@@ -127,10 +131,20 @@ export function TabTimbrature() {
   const ruoli = useMemo(() => valoriDistinti(righeAdmin, "mansione"), [righeAdmin]);
   const filtered = useMemo(() => {
     const ids = new Set(filtraTimbrature(righeAdmin, filtriAttivi).map((r) => r.id));
-    return (timbrature as TimbraturaAdminRow[]).filter((t) => ids.has(t.id));
+    return (timbrature as TimbraturaAdminRow[]).filter((t) => ids.has(t.id) && (!profilo || t.profilo_id === profilo));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [righeAdmin, timbrature, filterName, filtroReparto, filtroRuolo, filtroTipo]);
+  }, [righeAdmin, timbrature, filterName, filtroReparto, filtroRuolo, filtroTipo, profilo]);
   const nFiltri = [filtroReparto, filtroRuolo, filtroTipo].filter((v) => v !== TUTTI).length;
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const tab = useTabellaAScelta<TimbraturaAdminRow>("timbrature_registro", [
+    { chiave: "quando", titolo: tr("Data/Ora"), valore: (t) => `${t.data_evento} ${t.ora_evento ?? ""}`, prima: true },
+    { chiave: "dipendente", titolo: tr("Dipendente"), valore: (t) => `${t.profilo_cognome ?? ""} ${t.profilo_nome ?? ""}` },
+    { chiave: "tipo", titolo: tr("Tipo"), valore: (t) => t.tipo },
+    { chiave: "cantiere", titolo: tr("Cantiere"), valore: (t) => t.cantiere_codice, classe: "hidden md:table-cell" },
+    { chiave: "fonte", titolo: tr("Fonte"), valore: (t) => t.fonte },
+    { chiave: "gps", titolo: "GPS" },
+    { chiave: "note", titolo: tr("Note"), valore: (t) => t.note, classe: "hidden lg:table-cell" },
+  ]);
 
   // Ferie e permessi approvati che coprono oggi: chi non ha timbrato per questo non è «assente».
   const { data: richieste = [] } = useRichieste();
@@ -158,7 +172,8 @@ export function TabTimbrature() {
     if (!companyId) return;
     setEsportando(true);
     try {
-      const tutte = (await scaricaTimbratureAdmin(companyId, rangeFrom, rangeTo)).map(aRiga);
+      const tutte = (await scaricaTimbratureAdmin(companyId, rangeFrom, rangeTo))
+        .filter(t => !profilo || t.profilo_id === profilo).map(aRiga);
       const righe = filtraTimbrature(tutte, filtriAttivi);
       if (righe.length === 0) { toast.info(tr("Nessuna timbratura da esportare con questi filtri")); return; }
       if (formato === "csv") esportaTimbratureCsv({ righe, da: rangeFrom, a: rangeTo });
@@ -203,6 +218,7 @@ export function TabTimbrature() {
 
   return (
     <div className="space-y-4 max-sm:space-y-3">
+      {profilo && <Button variant="outline" size="sm" onClick={() => setProfilo(null)}>{tr("Mostra tutte le persone del giorno")}</Button>}
       {/* Live Status Panel (desktop) */}
       <div className="max-sm:hidden">
         {liveError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={retryLive} /> : liveLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Aggiornamento presenze…")}</p> : <PannelloPresenze persone={liveStatus as LiveStatusProfilo[]} assentiGiustificati={assentiGiustificati} />}
@@ -357,30 +373,25 @@ export function TabTimbrature() {
 
       {/* Timbrature Table — mobile: solo per caricamento, errore e lista vuota,
           senza bordo (è una riga di testo, non una scheda). */}
+      {!isLoading && !isError && filtered.length > 0 && <div className="flex justify-end max-sm:hidden"><SceltaColonne colonne={tab.scelta} compatto /></div>}
       <Card className={!isLoading && !isError && filtered.length > 0 ? "max-sm:hidden" : "max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"}>
         <CardContent className="p-0">
           <Table>
             <TableHeader className="max-sm:hidden">
               <TableRow>
-                <TableHead>{tr("Data/Ora")}</TableHead>
-                <TableHead>{tr("Dipendente")}</TableHead>
-                <TableHead>{tr("Tipo")}</TableHead>
-                <TableHead className="hidden md:table-cell">{tr("Cantiere")}</TableHead>
-                <TableHead>{tr("Fonte")}</TableHead>
-                <TableHead>GPS</TableHead>
-                <TableHead className="hidden lg:table-cell">{tr("Note")}</TableHead>
+                {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading && !timbratureTimedOut ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={tab.quante} className="text-center py-8 text-muted-foreground">
                     {tr("Caricamento...")}
                   </TableCell>
                 </TableRow>
               ) : isError || timbratureTimedOut ? (
                 <TableRow>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={tab.quante}>
                     <div className="flex flex-col items-center justify-center py-12 gap-2 text-center">
                       <AlertCircle className="h-10 w-10 text-amber-500" aria-hidden="true" />
                       <p className="text-sm font-medium text-foreground">{tr("Timbrature non caricate")}</p>
@@ -395,7 +406,7 @@ export function TabTimbrature() {
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={tab.quante}>
                     {/* Mobile: una riga di testo. */}
                     <div className="flex flex-col items-center justify-center py-12 gap-2 text-center max-sm:py-1">
                       <Clock className="h-10 w-10 text-muted-foreground/40 max-sm:hidden" aria-hidden="true" />
@@ -409,15 +420,19 @@ export function TabTimbrature() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((t) => {
+                tab.ordina(filtered).map((t) => {
                     const tipoInfo = TIPO_ICONS[t.tipo] || { icon: Clock, label: t.tipo, color: "text-foreground" };
                   const TipoIcon = tipoInfo.icon;
                   return (
                     <TableRow key={t.id}>
+                      {tab.celle({
+                        quando: (
                       <TableCell className="text-sm">
                         <div>{t.data_evento}</div>
                         <div className="text-muted-foreground">{t.ora_evento?.slice(0, 5)}</div>
                       </TableCell>
+                        ),
+                        dipendente: (
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <div
@@ -429,18 +444,26 @@ export function TabTimbrature() {
                           <span className="text-sm">{t.profilo_nome} {t.profilo_cognome}</span>
                         </div>
                       </TableCell>
+                        ),
+                        tipo: (
                       <TableCell>
                         <Badge variant="outline" className={`gap-1 ${tipoInfo.color}`}>
                           <TipoIcon className="h-3 w-3" />
                           {tr(tipoInfo.label)}
                         </Badge>
                       </TableCell>
+                        ),
+                        cantiere: (
                       <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
                         {t.cantiere_codice ?? "—"}
                       </TableCell>
+                        ),
+                        fonte: (
                       <TableCell className="text-sm text-muted-foreground capitalize">
                         {t.fonte || "—"}
                       </TableCell>
+                        ),
+                        gps: (
                       <TableCell>
                         {t.lat != null && t.lng != null ? (
                           <MapPin className={`h-4 w-4 ${t.sede_id ? "text-emerald-500" : "text-amber-500"}`} />
@@ -448,9 +471,13 @@ export function TabTimbrature() {
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
                       </TableCell>
+                        ),
+                        note: (
                       <TableCell className="hidden lg:table-cell text-sm text-muted-foreground max-w-[200px] truncate">
                         {t.note || "—"}
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
                   );
                 })

@@ -2,10 +2,10 @@ import {
   assiDelMuro, distanza, lunghezzaMuro, proiezioneSulSegmento,
 } from "../../../shared/planimetrie/geometria.ts";
 import {
-  ambitiDi, origineMisura, type Apertura, type CampoMisura, type Muro, type Planimetria,
+  ambitiDi, type Apertura, type Muro, type Planimetria,
   type Punto, type Quota, type StatoPianta, type TipoApertura,
 } from "../../../shared/planimetrie/modello.ts";
-import { oscuranteAmmessi, sistemiAmmessi, zanzarieraAmmessa } from "../../../shared/planimetrie/serramenti.ts";
+import { CAMPI_VANO as campiApertura, oscuranteAmmessi, sistemiAmmessi, zanzarieraAmmessa } from "../../../shared/planimetrie/serramenti.ts";
 import { MISURE_APERTURA } from "@/components/planimetrie/editor/comandi";
 
 export type SelezioneTavola = { tipo: "apertura" | "quota"; id: string };
@@ -15,12 +15,8 @@ export const NOMI_APERTURE: Record<TipoApertura, string> = {
 
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 const puntoArrotondato = (p: Punto) => ({x:arrotonda(p.x),y:arrotonda(p.y)});
-const campiApertura = ["offset", "larghezza", "altezza", "davanzale"] as const satisfies CampoMisura[];
+export { aperturaDaVerificare } from "../../../shared/planimetrie/serramenti.ts";
 const EPS = 0.03;
-
-export function aperturaDaVerificare(a: Apertura) {
-  return campiApertura.some(c => origineMisura(a,c)==="stimata");
-}
 
 export function puntoSullAsse(muro: Muro, offset: number): Punto {
   const {dir}=assiDelMuro(muro);
@@ -147,14 +143,67 @@ export function togliDallaTavola(stato: StatoPianta, selezione: SelezioneTavola,
   return {...stato,aperture:stato.aperture.filter(a=>a.id!==selezione.id)};
 }
 
-/** La revisione scrive un solo piano e la rappresentazione selezionata. */
+const campiRilievo = ["luceNettaCm", "superficieApribileMq", "superficieIlluminanteMq"] as const;
+
+function stessoSerramento(a: Apertura, b: Apertura, origine: StatoPianta, destinazione: StatoPianta) {
+  if (a.stato !== "esistente" || b.stato !== "esistente" || a.muroId !== b.muroId ||
+      a.tipo !== b.tipo || a.sistema !== b.sistema || a.manovra !== b.manovra || a.ante !== b.ante ||
+      campiApertura.some(c => a[c] !== b[c])) return false;
+  const m = origine.muri.find(m => m.id === a.muroId);
+  const n = destinazione.muri.find(m => m.id === b.muroId);
+  return m && n && m.stato === "esistente" && n.stato === "esistente" &&
+    m.p1.x === n.p1.x && m.p1.y === n.p1.y && m.p2.x === n.p2.x && m.p2.y === n.p2.y;
+}
+
+/** Nelle versioni precedenti il rilievo poteva essere registrato su una sola variante. */
+export function rilievoPrecedente(a: Apertura, stato: StatoPianta, altri: StatoPianta[]): Apertura | null {
+  const fonti = altri.flatMap(s => s.aperture.filter(b => b.id === a.id && stessoSerramento(a,b,stato,s)
+    && campiApertura.every(c => b.origineMisure?.[c] === "rilevata")));
+  if (!fonti.length) return null;
+  const aggiornata = {...a};
+  let cambiata = false;
+  for (const campo of campiRilievo) {
+    if (a[campo] !== undefined) continue;
+    const valori = new Set(fonti.map(b=>b[campo]).filter((v): v is number => v !== undefined));
+    if (valori.size === 1) {
+      aggiornata[campo] = [...valori][0];
+      cambiata = true;
+    }
+  }
+  return cambiata ? aggiornata : null;
+}
+
+/** Condivide solo i rilievi appena applicati allo stesso serramento esistente. */
+function condividiRilievi<T extends StatoPianta>(destinazione: T, prima: StatoPianta, dopo: StatoPianta): T {
+  let cambiato = false;
+  const aperture = destinazione.aperture.map(a => {
+    const vecchia = prima.aperture.find(v => v.id === a.id);
+    const nuova = dopo.aperture.find(v => v.id === a.id);
+    if (!nuova || !vecchia || vecchia === nuova || !stessoSerramento(vecchia, a, prima, destinazione) ||
+        !stessoSerramento(nuova, a, dopo, destinazione) ||
+        !campiApertura.every(c => nuova.origineMisure?.[c] === "rilevata")) return a;
+    const aggiornata = {...a, origineMisure:{...a.origineMisure}};
+    for (const c of campiApertura) aggiornata.origineMisure[c] = "rilevata";
+    for (const c of campiRilievo) {
+      if (a[c] === undefined || a[c] === vecchia[c]) aggiornata[c] = nuova[c];
+    }
+    cambiato = true;
+    return aggiornata;
+  });
+  return cambiato ? {...destinazione, aperture} : destinazione;
+}
+
+/** Le correzioni geometriche e le quote restano nella rappresentazione selezionata. */
 export function salvaRevisioneTavola(documento: Planimetria, livelloId: string, ambito: string, stato: StatoPianta): Planimetria {
   const variante=ambitiDi(documento).find(a=>a.chiave===ambito);
   return {...documento,livelli:documento.livelli.map(piano=>{
     if (piano.id!==livelloId) return piano;
-    if (!variante?.propostaId) return {...piano,fatto:stato};
+    if (!variante?.propostaId) return {...piano,fatto:stato,
+      proposte:piano.proposte.map(p=>condividiRilievi(p,piano.fatto,stato))};
     const precedente=piano.proposte.find(p=>p.id===variante.propostaId);
     const proposta={...precedente,...stato,id:variante.propostaId,nome:variante.nome};
-    return {...piano,proposte:precedente ? piano.proposte.map(p=>p.id===proposta.id ? proposta : p) : [...piano.proposte,proposta]};
+    const prima = precedente ?? piano.fatto;
+    return {...piano,fatto:condividiRilievi(piano.fatto,prima,stato),
+      proposte:precedente ? piano.proposte.map(p=>p.id===proposta.id ? proposta : condividiRilievi(p,prima,stato)) : [...piano.proposte,proposta]};
   })};
 }

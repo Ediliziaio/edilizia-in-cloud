@@ -1,79 +1,83 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { organizzaVociPos, type ElementoVociPos, type SezioneVociPos } from "@/lib/sicurezza/posVociDaCompletare";
 import type { Lavorazione, SezionePos, VoceMancante } from "../../../../supabase/functions/_shared/posModello";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+export { raggruppaVoci } from "@/lib/sicurezza/posVociDaCompletare";
 
 interface Props {
   voci: VoceMancante[];
   lavorazioni: Lavorazione[];
   ro: boolean;
   onVai: (sezione: SezionePos, voce?: VoceMancante) => void;
-  /** Conferma, per le lavorazioni indicate, di aver verificato l'elenco dei prodotti realmente usati. */
+  /** Confirmation concerns only the products actually reviewed, never the chemical risk assessment. */
   onConfermaProdotti: (idLavorazioni: string[]) => void;
 }
-
-type Gruppo = NonNullable<VoceMancante["gruppo"]>;
-type Elemento = { tipo: "voce"; voce: VoceMancante } | { tipo: "gruppo"; gruppo: Gruppo; voci: VoceMancante[] };
-
-const TITOLO_GRUPPO: Record<Gruppo, string> = {
+const TITOLO_GRUPPO = {
   "prodotti-riesame": "Elenco dei prodotti da riesaminare in {n} lavorazioni",
   "prodotti-identifica": "Prodotti e schede di sicurezza (SDS) da identificare in {n} lavorazioni",
-};
-
-/**
- * Raggruppa le voci dello stesso tipo ripetute per ogni lavorazione (in un POS vero erano 10 voci su 12): un riquadro solo,
- * con le lavorazioni coinvolte. Il gruppo prende il posto della sua prima voce, l'ordine delle altre non cambia.
- */
-export function raggruppaVoci(voci: VoceMancante[]): Elemento[] {
-  const perGruppo = new Map<Gruppo, VoceMancante[]>();
-  for (const v of voci) if (v.gruppo) perGruppo.set(v.gruppo, [...(perGruppo.get(v.gruppo) ?? []), v]);
-  const fatti = new Set<Gruppo>();
-  const out: Elemento[] = [];
-  for (const v of voci) {
-    const g = v.gruppo;
-    if (!g || (perGruppo.get(g)?.length ?? 0) < 2) { out.push({ tipo: "voce", voce: v }); continue; }
-    if (fatti.has(g)) continue;
-    fatti.add(g);
-    out.push({ tipo: "gruppo", gruppo: g, voci: perGruppo.get(g)! });
-  }
-  return out;
-}
+} as const;
 
 export function CosaManca({ voci, lavorazioni, ro, onVai, onConfermaProdotti }: Props) {
   const t = useT();
-  const [confermo, setConfermo] = useState(false);
-  const nome = (id?: string) => {
-    const i = lavorazioni.findIndex((l) => l.id === id);
-    return i < 0 ? "lavorazione" : lavorazioni[i].titolo.trim() || `n. ${i + 1}`;
+  const organizzate = organizzaVociPos(voci);
+  const primaSezione = [...organizzate.dati, ...organizzate.riesame].find(s => s.voci.includes(organizzate.prossimo!));
+  const contieneGruppi = [...organizzate.dati, ...organizzate.riesame].some(s => s.elementi.some(e => e.tipo === "gruppo"));
+  const raggiungi = (voce: VoceMancante) => voce.campo || voce.lavorazione_id ? onVai(voce.sezione, voce) : onVai(voce.sezione);
+  const prossimo = (voce: VoceMancante) => voce === organizzate.prossimo;
+
+  const riga = (voce: VoceMancante, key: string) => <li key={key}>
+    <button type="button" className={`w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${prossimo(voce) ? "bg-primary/5" : ""}`} onClick={() => raggiungi(voce)}>
+      {prossimo(voce) && <span className="mb-1 block text-xs font-semibold text-primary">{t("Prossimo passo")}</span>}
+      <span className="block break-words">{voce.testo}</span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">{voce.riferimento}</span>
+    </button>
+  </li>;
+
+  const elemento = (e: ElementoVociPos, indice: number) => {
+    if (e.tipo === "voce") return riga(e.voce, `voce-${indice}`);
+    const collegate = e.voci.map(voce => lavorazioni.find(l => l.id === voce.lavorazione_id));
+    const ids = [...new Set(e.voci.map(v => v.lavorazione_id).filter((id): id is string => !!id))];
+    const confermabile = ids.length === e.voci.length && ids.every(id => lavorazioni.filter(l => l.id === id).length === 1);
+    const identita = JSON.stringify([e.voci, collegate]);
+    const nomi = e.voci.map((voce, i) => `«${collegate[i]?.titolo.trim() || (collegate[i] ? `n. ${lavorazioni.indexOf(collegate[i]!) + 1}` : t("Lavorazione"))}»`).join(", ");
+    return <li key={e.gruppo} className="space-y-2 rounded-md border border-amber-200 bg-amber-50/40 p-3 text-sm">
+      <p className="font-medium">{t(TITOLO_GRUPPO[e.gruppo], { n: e.voci.length })}</p>
+      <p className="line-clamp-2 text-xs text-muted-foreground">{nomi}</p>
+      <details open={e.voci.some(prossimo)} className="rounded border bg-background/70">
+        <summary className="cursor-pointer px-3 py-2 text-xs font-medium">{t("Schede interessate ({n})", { n: e.voci.length })}</summary>
+        <ul className="divide-y border-t">{e.voci.map((voce, i) => riga(voce, `gruppo-${i}`))}</ul>
+      </details>
+      {e.gruppo === "prodotti-riesame" && !ro && confermabile && <ConfermaProdotti key={identita} ids={ids} onConferma={onConfermaProdotti} />}
+    </li>;
   };
-  return (
-    <ul className="space-y-1.5">
-      {raggruppaVoci(voci).map((e, i) => e.tipo === "voce" ? (
-        <li key={`${e.voce.sezione}-${i}`}>
-          <button type="button" className="w-full rounded-lg border px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => e.voce.lavorazione_id || e.voce.campo ? onVai(e.voce.sezione, e.voce) : onVai(e.voce.sezione)}>
-            {e.voce.testo}
-            <span className="ml-1 text-xs text-muted-foreground">({e.voce.riferimento})</span>
-          </button>
-        </li>
-      ) : (
-        <li key={e.gruppo} className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-sm">
-          <p className="font-medium">{t(TITOLO_GRUPPO[e.gruppo], { n: e.voci.length })}<span className="ml-1 text-xs font-normal text-muted-foreground">({e.voci[0].riferimento})</span></p>
-          <p className="text-xs text-muted-foreground">{e.voci.map((v) => `«${nome(v.lavorazione_id)}»`).join(", ")}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="tap-compact" onClick={() => onVai("lavorazioni")}>{t("Apri le lavorazioni")}</Button>
-          </div>
-          {e.gruppo === "prodotti-riesame" && !ro && (
-            <div className="space-y-2 rounded-md border bg-background p-2">
-              <label className="flex items-start gap-2 text-xs">
-                <input type="checkbox" className="mt-0.5" checked={confermo} onChange={(ev) => setConfermo(ev.target.checked)} />
-                {t("Ho verificato l’elenco dei prodotti realmente usati in queste lavorazioni, anche dove non sono previste sostanze pericolose. La conferma non è una valutazione del rischio chimico.")}
-              </label>
-              <Button type="button" size="sm" disabled={!confermo} className="tap-compact"
-                onClick={() => { onConfermaProdotti(e.voci.map((v) => v.lavorazione_id).filter((x): x is string => !!x)); setConfermo(false); }}>{t("Conferma per tutte e {n}", { n: e.voci.length })}</Button>
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+  const blocco = (titolo: string, sezioni: SezioneVociPos[]) => !sezioni.length ? null : <section aria-label={t(titolo)} className="space-y-2">
+    <div className="flex items-baseline justify-between gap-2">
+      <h3 className="text-sm font-semibold">{t(titolo)}</h3>
+      <span className="text-xs text-muted-foreground">{t("{n} voci", { n: sezioni.reduce((n, s) => n + s.voci.length, 0) })}</span>
+    </div>
+    {sezioni.map(sezione => <details key={sezione.sezione} open={sezione === primaSezione} className="rounded-lg border">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t(sezione.titolo)} <span className="ml-1 text-xs font-normal text-muted-foreground">({sezione.voci.length})</span></summary>
+      <ul className="space-y-1 border-t p-1">{sezione.elementi.map(elemento)}</ul>
+    </details>)}
+  </section>;
+  return <div className="space-y-4">
+    <p className="text-xs text-muted-foreground">{t("Apri una voce per raggiungere il campo o la scheda da verificare.")}</p>
+    {blocco("Dati da completare", organizzate.dati)}
+    {blocco("Verifiche e riesame", organizzate.riesame)}
+    {contieneGruppi && <Button type="button" size="sm" variant="ghost" onClick={() => onVai("lavorazioni")}>{t("Apri le lavorazioni")}</Button>}
+    {!voci.length && <p className="text-sm text-muted-foreground">{t("Nessuna voce da completare in questo elenco.")}</p>}
+  </div>;
+}
+
+function ConfermaProdotti({ ids, onConferma }: { ids: string[]; onConferma: (ids: string[]) => void }) {
+  const t = useT();
+  const [confermo, setConfermo] = useState(false);
+  return <div className="space-y-2 rounded-md border bg-background p-2">
+    <label className="flex items-start gap-2 text-xs">
+      <input type="checkbox" className="mt-0.5" checked={confermo} onChange={evento => setConfermo(evento.target.checked)} />
+      {t("Ho verificato l’elenco dei prodotti realmente usati in queste lavorazioni, anche dove non sono previste sostanze pericolose. La conferma non è una valutazione del rischio chimico.")}
+    </label>
+    <Button type="button" size="sm" disabled={!confermo} className="tap-compact" onClick={() => { onConferma(ids); setConfermo(false); }}>{t("Conferma per tutte e {n}", { n: ids.length })}</Button>
+  </div>;
 }

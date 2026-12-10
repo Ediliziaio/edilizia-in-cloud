@@ -411,7 +411,7 @@ function PieDiPagina({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati }
           {modello.testoPiePagina ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 7.5, color: tema.grigioChiaro, marginTop: 1.5 }}>{modello.testoPiePagina}</Text> : null}
           {modello.mostraPieVersione ? (
             <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 7.5, color: tema.grigioChiaro, marginTop: 1.5 }}>
-              {dati.bozzaLocale ? `Bozza locale · ${oggi()} · generata con EdiliziaInCloud · nessuna emissione` : `Documento ${codice ?? ""} · ${oggi()} · emesso tramite EdiliziaInCloud · Domus Group S.r.l.`}
+              {dati.bozzaLocale ? `Bozza locale · ${oggi()} · generata con EdiliziaInCloud · nessuna emissione` : `Documento ${codice ?? ""} · ${oggi()} · emesso tramite EdiliziaInCloud · Andriciuc Florin Ovidiu`}
             </Text>
           ) : null}
         </View>
@@ -646,9 +646,9 @@ function TabellaCapitolo({ tema, cap, indice, mostraMargine, mostraPrezzi, mostr
         </View>
       </View>
       {mostraQta ? <Text style={[cella, { width: 40, textAlign: "center", color: tema.grigio }]}>{v.unitaMisura ?? ""}</Text> : null}
-      {mostraQta ? <Text style={[cella, { width: 44, textAlign: "right" }]}>{quantita(v.quantita)}</Text> : null}
-      {mostraPrezzi ? <Text style={[cella, { width: 66, textAlign: "right", color: tema.grigio }]}>{formatCurrency(v.prezzoUnitario)}</Text> : null}
-      {mostraImporti ? <Text style={[cella, { width: 74, textAlign: "right", fontFamily: tema.caratteri.forte }]}>{formatCurrency(v.importo)}</Text> : null}
+      {mostraQta ? <Text style={[cella, { width: 44, textAlign: "right" }]}>{v.quantita===null ? v.progressione_dati?.basePrezzo==="corpo" ? "—" : "Da definire" : quantita(v.quantita)}</Text> : null}
+      {mostraPrezzi ? <Text style={[cella, { width: 66, textAlign: "right", color: tema.grigio }]}>{v.prezzoUnitario===null ? "Da definire" : formatCurrency(v.prezzoUnitario)}</Text> : null}
+      {mostraImporti ? <Text style={[cella, { width: 74, textAlign: "right", fontFamily: tema.caratteri.forte }]}>{v.progressione_dati?.trattamento==="omaggio"?"Omaggio":v.progressione_dati?.trattamento==="compreso"?"Compreso":v.importo===null?"Da definire":formatCurrency(v.importo)}</Text> : null}
       {mostraMargine ? <Text style={[cella, { width: 58, textAlign: "right", color: "#15803D" }]}>{v.margineEur != null ? formatCurrency(v.margineEur) : "—"}</Text> : null}
     </View>
   );
@@ -1885,13 +1885,14 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           </View>
           </View>
 
+          {totali.progressivo?.totaleCompleto===false && <View style={{marginVertical:8}}><Text style={{fontSize:9,color:tema.inchiostro}}>{`${totali.progressivo.vociEconomicheAperte} lavorazioni con importo da definire · ${totali.progressivo.indicativeIncluse} importi indicativi inclusi. L’importo non rappresenta il totale definitivo.`}</Text></View>}
           {/* La banda a tutta pagina: il numero che il cliente cerca, nel colore dell'azienda. Nel documento
               sobrio una riga del riepilogo: «Totale · IVA inclusa», in grassetto. */}
           {sobrio ? (
             <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 2 }}>
               <View style={{ width: 250 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingVertical: 5, borderTopWidth: 1.2, borderTopColor: tema.inchiostro }}>
-                  <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9.5, color: tema.inchiostro }}>{dati.bozzaLocale?.ivaDaDefinire ? "Totale netto" : "Totale"}</Text>
+                  <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9.5, color: tema.inchiostro }}>{totali.progressivo?.totaleCompleto===false?"Subtotale valorizzato":dati.bozzaLocale?.ivaDaDefinire ? "Totale netto" : "Totale"}</Text>
                   <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 12, color: tema.inchiostro, paddingRight: 2.5 }}>{formatCurrency(totali.totale)}</Text>
                 </View>
                 <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8, color: tema.grigio, textAlign: "right" }}>
@@ -1902,7 +1903,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           ) : (
           <View style={{ marginHorizontal: -MARGINE, marginTop: 16, backgroundColor: tema.fondo, paddingHorizontal: MARGINE, paddingVertical: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <View>
-              <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8.5, color: tema.bianco, letterSpacing: 1.8 }}>{dati.bozzaLocale ? 'BOZZA - VOCI INCLUSE' : 'IL TUO INVESTIMENTO'}</Text>
+              <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8.5, color: tema.bianco, letterSpacing: 1.8 }}>{totali.progressivo?.totaleCompleto===false?'SUBTOTALE VALORIZZATO':dati.bozzaLocale ? 'BOZZA - VOCI INCLUSE' : 'IL TUO INVESTIMENTO'}</Text>
               <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.bianco, opacity: 0.82, marginTop: 4 }}>
                 {dati.bozzaLocale?.ivaDaDefinire ? 'Importo netto - IVA da definire' : `${etichettaIvaInclusa(totali)}${modello.giorniValidita && modello.giorniValidita > 0 ? ` · offerta valida ${modello.giorniValidita} giorni` : ""}`}
               </Text>

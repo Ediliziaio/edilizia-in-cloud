@@ -8,6 +8,7 @@
  *
  * pdf-lib si carica solo quando serve: questo file non lo importa in testa.
  */
+import { eAmbienteInterno } from "../../../../shared/planimetrie/modello.ts";
 import { haMisureStimate } from "./adattatore";
 import { ellisse, numeroIt, puntiArco } from "./geometria";
 import {
@@ -18,6 +19,7 @@ import { COLORI_STATO, costruisciScena, ORDINE_LAYER, type OpzioniScena, type Pr
 import { ALTEZZA_MAIUSCOLA } from "./svg";
 import type { DatiCartiglio, Punto, VistaPianta } from "./tipi";
 import { creaTema } from "../../../components/preventivi/pdf/temaDocumento";
+import { STILE_TAVOLE } from "./stileTavole";
 
 export { ErroreImpaginazione };
 
@@ -51,6 +53,7 @@ export function pianificaPdf(vista: VistaPianta, opzioni: OpzioniPdf = {}): Pian
   const orientamento = opzioni.orientamento ?? "orizzontale";
   const opzioniScena: OpzioniScena = {
     ...opzioni,
+    etichetteCompatte: opzioni.etichetteCompatte ?? (opzioni.tabellaLocali ?? true),
     // «auto» si risolve sotto: alla scena arriva solo una scala numerica.
     scala: typeof opzioni.scala === "number" ? opzioni.scala : undefined,
     stile: opzioni.stile ?? "tecnico",
@@ -233,8 +236,8 @@ function disegnaPrimitiva(d: Disegnatore, p: Primitiva, piano: PianoPdf) {
 
 // ─── Riquadri del foglio ─────────────────────────────────────────────────────
 
-const GRIGIO = "#5B6472";
-const FILETTO = "#C9CED6";
+const GRIGIO = STILE_TAVOLE.secondario;
+const FILETTO = STILE_TAVOLE.filetto;
 
 function dataIt(d?: Date | string): string {
   const v = d ? new Date(d) : new Date();
@@ -242,8 +245,9 @@ function dataIt(d?: Date | string): string {
 }
 
 async function disegnaCartiglio(d: Disegnatore, r: Rettangolo, c: DatiCartiglio, vista: VistaPianta, piano: PianoPdf) {
-  const tema = creaTema({ primario: c.azienda.colore });
-  d.rettangolo(r, { riempimento: "#FFFFFF", tratto: { colore: "#111111", spessore: 0.35 } });
+  const tema = creaTema({ primario: c.azienda.colore ?? STILE_TAVOLE.teal });
+  d.rettangolo(r, { riempimento: "#FFFFFF", tratto: { colore: FILETTO, spessore: 0.3 } });
+  d.rettangolo({ x: r.x, y: r.y, larghezza: r.larghezza, altezza: 19 }, { riempimento: STILE_TAVOLE.sfondo });
   d.rettangolo({ x: r.x, y: r.y, larghezza: r.larghezza, altezza: 1.4 }, { riempimento: tema.marca });
 
   // Intestazione: logo e dati dell'azienda
@@ -265,7 +269,7 @@ async function disegnaCartiglio(d: Disegnatore, r: Rettangolo, c: DatiCartiglio,
     }
   }
   const largTesto = r.x + r.larghezza - pad - testoX;
-  d.scrivi(c.azienda.nome, { x: testoX, y: r.y + 7 }, 9, { forte: true, massimoMm: largTesto });
+  d.scrivi(c.azienda.nome, { x: testoX, y: r.y + 7 }, 9, { forte: true, colore: STILE_TAVOLE.navy, massimoMm: largTesto });
   const righe = [
     c.azienda.indirizzo,
     [c.azienda.partitaIva && `P.IVA ${c.azienda.partitaIva}`, c.azienda.telefono].filter(Boolean).join(" · "),
@@ -276,11 +280,11 @@ async function disegnaCartiglio(d: Disegnatore, r: Rettangolo, c: DatiCartiglio,
   // Le caselle: etichetta piccola in alto, valore sotto
   const casella = (x: number, y: number, larg: number, alt: number, etichetta: string, valore: string, forte = false) => {
     d.linea({ x, y }, { x: x + larg, y }, FILETTO, 0.15);
-    d.scrivi(etichetta.toUpperCase(), { x: x + 1.5, y: y + 2.9 }, 5, { colore: GRIGIO, forte: true });
+    d.scrivi(etichetta.toUpperCase(), { x: x + 1.5, y: y + 2.9 }, 5, { colore: STILE_TAVOLE.teal, forte: true });
     // Il valore lungo prima si stringe (fino a 6,5 pt), poi si taglia
     let corpo = forte ? 8.5 : 7.5;
     while (corpo > 6.5 && d.larghezza(valore, corpo, forte) > larg - 3) corpo -= 0.25;
-    d.scrivi(valore || "—", { x: x + 1.5, y: y + alt - 1.8 }, corpo, { forte, massimoMm: larg - 3 });
+    d.scrivi(valore || "—", { x: x + 1.5, y: y + alt - 1.8 }, corpo, { forte, colore: STILE_TAVOLE.testo, massimoMm: larg - 3 });
   };
   const oggetto = [c.oggetto ?? vista.livello ?? "Pianta"].filter(Boolean).join("");
   const righeCaselle = [
@@ -319,7 +323,7 @@ function disegnaLegenda(d: Disegnatore, x: number, y: number, larg: number, vist
   ];
   if (stati.has("da_demolire")) voci.push({ colore: COLORI_STATO.da_demolire.riempimento, bordo: COLORI_STATO.da_demolire.bordo, testo: "Demolizioni (giallo)" });
   if (stati.has("nuovo")) voci.push({ colore: COLORI_STATO.nuovo.riempimento, bordo: COLORI_STATO.nuovo.bordo, testo: "Nuove costruzioni (rosso)" });
-  d.scrivi("LEGENDA", { x, y: y + 3 }, 6, { forte: true, colore: GRIGIO });
+  d.scrivi("LEGENDA", { x, y: y + 3 }, 6.5, { forte: true, colore: STILE_TAVOLE.navy });
   let yy = y + 5.5;
   for (const v of voci) {
     d.rettangolo({ x, y: yy, larghezza: 9, altezza: 3.6 }, { riempimento: v.colore, tratto: { colore: v.bordo, spessore: 0.2 } });
@@ -339,23 +343,29 @@ function disegnaTabellaLocali(d: Disegnatore, x: number, y: number, larg: number
     { titolo: "Perim. m", larg: 13, allinea: "destra" as const },
     { titolo: "H m", larg: 11, allinea: "destra" as const },
   ];
-  const righeMax = Math.max(1, Math.floor((altMax - 6 - rigaH * 2 - 4) / rigaH));
+  const totali = new Map<string, number>();
+  for (const l of locali) {
+    const categoria = eAmbienteInterno({ ...l, destinazione: l.destinazione ?? "altro" }) ? "Totale interni" : "Esterni disegnati";
+    totali.set(categoria, (totali.get(categoria) ?? 0) + (l.superficieMq ?? 0));
+  }
+  const righeMax = Math.max(1, Math.floor((altMax - 6 - rigaH * (1 + totali.size) - 4) / rigaH));
   const mostrati = locali.length > righeMax ? locali.slice(0, righeMax - 1) : locali;
-  d.scrivi("LOCALI", { x, y: y + 3 }, 6, { forte: true, colore: GRIGIO });
+  d.scrivi("LOCALI", { x, y: y + 3 }, 6.5, { forte: true, colore: STILE_TAVOLE.navy });
   let yy = y + 5;
-  d.rettangolo({ x, y: yy, larghezza: larg, altezza: rigaH }, { riempimento: "#EEF0F3" });
+  d.rettangolo({ x, y: yy, larghezza: larg, altezza: rigaH }, { riempimento: STILE_TAVOLE.sfondo });
   const riga = (valori: string[], yRiga: number, forte = false) => {
     let cx = x;
     colonne.forEach((c, i) => {
       const px = c.allinea === "destra" ? cx + c.larg - 1.2 : cx + 1.2;
-      d.scrivi(valori[i] ?? "", { x: px, y: yRiga + rigaH - 1.3 }, 6.8, { forte, allinea: c.allinea, massimoMm: c.larg - 2 });
+      d.scrivi(valori[i] ?? "", { x: px, y: yRiga + rigaH - 1.3 }, 6.8, { forte, colore: forte ? STILE_TAVOLE.navy : STILE_TAVOLE.testo, allinea: c.allinea, massimoMm: c.larg - 2 });
       cx += c.larg;
     });
   };
   riga(colonne.map((c) => c.titolo), yy, true);
   yy += rigaH;
   let stimate = false;
-  for (const l of mostrati) {
+  for (const [i, l] of mostrati.entries()) {
+    if (i % 2) d.rettangolo({ x, y: yy, larghezza: larg, altezza: rigaH }, { riempimento: STILE_TAVOLE.sfondo });
     const stimata = l.origine === "stimata";
     stimate ||= stimata;
     riga([
@@ -371,10 +381,11 @@ function disegnaTabellaLocali(d: Disegnatore, x: number, y: number, larg: number
     riga([`… e altri ${locali.length - mostrati.length} locali`, "", "", ""], yy);
     yy += rigaH;
   }
-  const totale = locali.reduce((s, l) => s + (l.superficieMq ?? 0), 0);
   d.linea({ x, y: yy }, { x: x + larg, y: yy }, "#111111", 0.25);
-  riga(["Totale", numeroIt(totale), "", ""], yy, true);
-  yy += rigaH;
+  for (const [categoria, somma] of totali) {
+    riga([categoria, numeroIt(somma), "", ""], yy, true);
+    yy += rigaH;
+  }
   if (stimate || haMisureStimate(vista)) {
     d.scrivi("* misura stimata, da verificare sul posto", { x, y: yy + 3.2 }, 5.8, { colore: GRIGIO });
     yy += 4.5;
@@ -383,7 +394,7 @@ function disegnaTabellaLocali(d: Disegnatore, x: number, y: number, larg: number
 }
 
 function disegnaBarraScala(d: Disegnatore, x: number, y: number, larg: number, scala: number): number {
-  d.scrivi(`Scala 1:${scala}`, { x, y: y + 4 }, 10, { forte: true });
+  d.scrivi(`Scala 1:${scala}`, { x, y: y + 4 }, 10, { forte: true, colore: STILE_TAVOLE.teal });
   const passo = passoBarraScala(scala);
   const seg = (passo * 1000) / scala;
   const n = Math.max(2, Math.min(5, Math.floor((larg - 8) / seg)));
@@ -398,7 +409,7 @@ function disegnaBarraScala(d: Disegnatore, x: number, y: number, larg: number, s
   const note = [
     "Stampare al 100%,",
     "senza «adatta alla pagina».",
-    `1 cm sul foglio = ${numeroIt(scala / 100, scala < 100 ? 2 : 0)} m in cantiere.`,
+    `1 cm sul foglio = ${numeroIt(scala / 100, scala % 100 === 0 ? 0 : 2)} m in cantiere.`,
   ];
   note.forEach((n, i) => d.scrivi(n, { x, y: by + 8.6 + i * 2.7 }, 5.6, { colore: GRIGIO, massimoMm: larg }));
   return by + 8.6 + note.length * 2.7 - y;
@@ -431,8 +442,9 @@ export async function esportaPdf(vista: VistaPianta, cartiglio: DatiCartiglio, o
   const d = new Disegnatore(lib, pagina, await doc.embedFont(lib.StandardFonts.Helvetica), await doc.embedFont(lib.StandardFonts.HelveticaBold));
 
   // Cornice e riquadro del disegno
-  d.rettangolo(cornice, { tratto: { colore: "#111111", spessore: 0.5 } });
-  d.rettangolo(disegno, { tratto: { colore: "#111111", spessore: 0.25 } });
+  d.rettangolo(informazioni, { riempimento: "#FFFFFF" });
+  d.rettangolo(cornice, { tratto: { colore: FILETTO, spessore: 0.35 } });
+  d.rettangolo(disegno, { tratto: { colore: FILETTO, spessore: 0.2 } });
 
   // La pianta
   d.ritaglia(disegno, () => {
@@ -441,8 +453,9 @@ export async function esportaPdf(vista: VistaPianta, cartiglio: DatiCartiglio, o
     }
   });
   d.scrivi(`PIANTA — ${(vista.livello ?? vista.titolo).toUpperCase()}`, { x: disegno.x + 4, y: disegno.y + 6.5 }, 9, {
-    forte: true, massimoMm: disegno.larghezza - 24,
+    forte: true, colore: STILE_TAVOLE.navy, massimoMm: disegno.larghezza - 24,
   });
+  d.linea({ x: disegno.x + 4, y: disegno.y + 8.5 }, { x: disegno.x + 24, y: disegno.y + 8.5 }, STILE_TAVOLE.teal, .65);
   if (vista.nord !== undefined) disegnaNord(d, { x: disegno.x + disegno.larghezza - 10, y: disegno.y + 12 }, vista.nord);
 
   // Legenda, locali, scala
@@ -465,8 +478,8 @@ export async function esportaPdf(vista: VistaPianta, cartiglio: DatiCartiglio, o
     const hLeg = disegnaLegenda(d, x2, y, l2, vista);
     disegnaBarraScala(d, x2, y + hLeg + 4, l2, piano.scala);
   }
-  d.linea({ x: informazioni.x, y: informazioni.y }, { x: informazioni.x, y: informazioni.y + informazioni.altezza }, "#111111", 0.25);
-  if (!orizzontale) d.linea({ x: informazioni.x, y: informazioni.y }, { x: cornice.x + cornice.larghezza, y: informazioni.y }, "#111111", 0.25);
+  d.linea({ x: informazioni.x, y: informazioni.y }, { x: informazioni.x, y: informazioni.y + informazioni.altezza }, FILETTO, 0.25);
+  if (!orizzontale) d.linea({ x: informazioni.x, y: informazioni.y }, { x: cornice.x + cornice.larghezza, y: informazioni.y }, FILETTO, 0.25);
 
   await disegnaCartiglio(d, boxCartiglio, cartiglio, vista, piano);
 

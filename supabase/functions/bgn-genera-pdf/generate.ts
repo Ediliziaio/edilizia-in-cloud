@@ -1,3 +1,4 @@
+import { assertCommercialDocumentActor } from "../_shared/commercialStorage.ts";
 import { BATHROOM_RENDERER_VERSION, UUID, bathroomStateDigest, documentDigest, readBathroomDocumentState,
   requireBathroomDocumentAccess, validateBathroomArtifact, verifyBathroomArtifactBytes } from "../_shared/bathroomDocumentState.ts";
 import { signBathroomProjectMedia } from "../_shared/scopedProjectMedia.ts";
@@ -11,6 +12,7 @@ export async function generateBathroomModelPdf(db: Any, userId: string, body: An
   }
   const companyId = body.company_id; const projectId = body.progetto_id;
   await requireBathroomDocumentAccess(db, companyId, userId);
+  await assertCommercialDocumentActor(db, {actorId:userId,companyId,sourceType:"bgn_progetti",sourceId:projectId});
   const readPayload = () => readBathroomDocumentState(db, companyId, projectId, body.modello, body.revisione_progetto);
   const payload = await readPayload(); const fingerprint = await bathroomStateDigest(payload);
   const { data: existing, error: lookupError } = await db.from("whatsapp_quote_artifacts").select("*")
@@ -21,6 +23,7 @@ export async function generateBathroomModelPdf(db: Any, userId: string, body: An
     await verifyBathroomArtifactBytes(db, artifact);
     if (await bathroomStateDigest(await readPayload()) !== fingerprint) throw new Error("Il progetto è cambiato durante la generazione. Documento non pubblicato.");
     await requireBathroomDocumentAccess(db, companyId, userId);
+  await assertCommercialDocumentActor(db, {actorId:userId,companyId,sourceType:"bgn_progetti",sourceId:projectId});
     const { data: signed, error } = await db.storage.from("quote-pdfs").createSignedUrl(artifact.storage_path, 3600);
     if (error || !signed?.signedUrl) throw new Error("PDF salvato ma link non disponibile. Nessun invio effettuato.");
     return { success: true, artifact_id: artifact.id, progetto_id: projectId, company_id: companyId, model_id: body.modello,
@@ -37,6 +40,7 @@ export async function generateBathroomModelPdf(db: Any, userId: string, body: An
       new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") throw new Error("Il renderer non ha prodotto un PDF valido entro i limiti.");
   if (await bathroomStateDigest(await readPayload()) !== fingerprint) throw new Error("Il progetto è cambiato durante la generazione. Documento non pubblicato.");
   await requireBathroomDocumentAccess(db, companyId, userId);
+  await assertCommercialDocumentActor(db, {actorId:userId,companyId,sourceType:"bgn_progetti",sourceId:projectId});
   const sha256 = await documentDigest(bytes);
   const path = `bagno/${companyId}/${projectId}/${fingerprint}-${sha256}.pdf`;
   const { error: uploadError } = await db.storage.from("quote-pdfs").upload(path, bytes, { contentType: "application/pdf", upsert: false });
@@ -48,6 +52,7 @@ export async function generateBathroomModelPdf(db: Any, userId: string, body: An
   }
   if (await bathroomStateDigest(await readPayload()) !== fingerprint) throw new Error("Il progetto è cambiato durante la generazione. Documento non pubblicato.");
   await requireBathroomDocumentAccess(db, companyId, userId);
+  await assertCommercialDocumentActor(db, {actorId:userId,companyId,sourceType:"bgn_progetti",sourceId:projectId});
   const { data: artifact, error: receiptError } = await db.rpc("whatsapp_record_bathroom_artifact", {
     p_company: companyId, p_user: userId, p_project: projectId, p_model: body.modello, p_revision: body.revisione_progetto,
     p_fingerprint: fingerprint, p_sha256: sha256, p_path: path, p_bytes: bytes.length,

@@ -1,22 +1,9 @@
-import { RICERCA_BARRA, BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
-/**
- * Manodopera e Mezzi → Operai (26/09/2026).
- *
- * Tre viste:
- * - «Giornata»: chi è al lavoro, in pausa, uscito, assente, a riposo o non ha
- *   timbrato, divisi per squadra, con il cantiere timbrato o previsto;
- * - «Squadre»: le squadre con nome, colore, responsabile, chi c'è dentro e le
- *   commesse su cui lavorano; si creano e si mettono al lavoro da qui;
- * - «Elenco»: gli operai con squadra, documenti, mezzo, app (il costo sta nel
- *   Personale: qui entra anche chi organizza i cantieri).
- * Gli operai sono le persone del Personale con «Lavora in cantiere» acceso.
- */
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  AlertTriangle, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, Clock, Crown, FileWarning, HardHat, LogOut, Truck,
-  MoreHorizontal, Moon, Pencil, Plus, RefreshCw, Search, Smartphone, Users, UsersRound,
+import { CalendarDays, Clock, Crown, FileWarning, HardHat,
+  MoreHorizontal, Pencil, Plus, RefreshCw, Search, Smartphone, Users, UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -37,29 +24,23 @@ import { LinkAccessoDialog } from "@/components/manodopera/LinkAccessoDialog";
 import { OperaioDialog } from "@/components/manodopera/OperaioDialog";
 import { SquadraDialog } from "@/components/manodopera/SquadraDialog";
 import { SquadraCommessaDialog } from "@/components/manodopera/SquadraCommessaDialog";
-import { DiarioGiorno } from "@/components/manodopera/DiarioGiorno";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { it } from "date-fns/locale";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   messaggioErroreOperai, oggiRoma, useGiornataOperai, useOperai, useSciogliSquadra, useSquadre,
-  type OperaioElenco, type OperaioOggi, type Squadra,
+  type OperaioElenco, type Squadra,
 } from "@/hooks/useOperai";
 import {
-  PALLINO_STATO, TONO_STATO, cantiereDelGruppo, contaGiornata, etichettaGiornata, formatOra, formatOre,
-  giornoInParole, passaFiltroGiornata, perSquadra, spostaGiorno, statoNoto, type FiltroGiornata,
+  PALLINO_STATO, etichettaGiornata, statoNoto,
 } from "@/lib/manodopera/giornata";
 import { formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { CALENDARI_SQUADRE, percorsoSquadra } from "@/lib/manodopera/collegamentiSquadre";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-type Vista = "oggi" | "squadre" | "elenco";
+type Vista = "squadre" | "elenco";
 const VISTE: { v: Vista; etichetta: string }[] = [
-  { v: "oggi", etichetta: "Giornata" },
-  { v: "squadre", etichetta: "Squadre" },
   { v: "elenco", etichetta: "Elenco" },
+  { v: "squadre", etichetta: "Squadre" },
 ];
 
 export default function OperaiTab() {
@@ -68,7 +49,7 @@ export default function OperaiTab() {
   const puoModificare = (perms.canEditOperai || perms.isAdmin) && !perms.solaLettura;
   const [searchParams, setSearchParams] = useSearchParams();
   const richiesta = searchParams.get("vista");
-  const vista: Vista = richiesta === "elenco" || richiesta === "squadre" ? richiesta : "oggi";
+  const vista: Vista = richiesta === "squadre" ? "squadre" : "elenco";
   const [nuovoAperto, setNuovoAperto] = useState(false);
   const [nuovaSquadra, setNuovaSquadra] = useState(false);
   const [linkAperto, setLinkAperto] = useState(false);
@@ -83,8 +64,7 @@ export default function OperaiTab() {
 
   const cambiaVista = (v: Vista) => {
     const next = new URLSearchParams(searchParams);
-    if (v === "oggi") next.delete("vista");
-    else next.set("vista", v);
+    next.set("vista", v);
     setSearchParams(next, { replace: true });
   };
 
@@ -152,7 +132,6 @@ export default function OperaiTab() {
         )}
       </div>
 
-      {vista === "oggi" && <GiornataOperai onNuovo={puoModificare ? () => setNuovoAperto(true) : undefined} />}
       {vista === "squadre" && <SquadreOperai puoModificare={puoModificare} onNuova={() => setNuovaSquadra(true)} />}
       {vista === "elenco" && <ElencoOperai onNuovo={puoModificare ? () => setNuovoAperto(true) : undefined} />}
 
@@ -168,254 +147,6 @@ export default function OperaiTab() {
         onSalvata={() => cambiaVista("squadre")}
       />
     </div>
-  );
-}
-
-// ── Vista «Giornata» ─────────────────────────────────────────────────────────
-
-function GiornataOperai({ onNuovo }: { onNuovo?: () => void }) {
-  const t = useT();
-  const oggi = oggiRoma();
-  const [giorno, setGiorno] = useState(oggi);
-  const [filtro, setFiltro] = useState<FiltroGiornata>("tutti");
-  const [cerca, setCerca] = useState("");
-  const [calendarioAperto, setCalendarioAperto] = useState(false);
-  const perms = usePermissions();
-  const { data = [], isLoading, error, refetch, isFetching } = useGiornataOperai(giorno);
-
-  const conta = useMemo(() => contaGiornata(data), [data]);
-  const gruppi = useMemo(() => {
-    const q = cerca.trim().toLowerCase();
-    return perSquadra(data.filter((r) =>
-      passaFiltroGiornata(r.stato, filtro)
-      && (!q || [r.nome, r.cognome, `${r.nome} ${r.cognome}`, r.mansione, r.squadra, r.cantiere, r.previsto, r.mezzi, r.rapportino]
-        .some((x) => x?.toLowerCase().includes(q)))));
-  }, [data, filtro, cerca]);
-  const eOggi = giorno === oggi;
-  const tuttiARiposo = data.length > 0 && conta.riposo === data.length;
-  const alterna = (f: FiltroGiornata) => setFiltro((x) => (x === f ? "tutti" : f));
-  const linkCommesse = perms.canViewOrders === true || perms.isAdmin;
-
-  return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-sm">
-          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Giorno prima")} onClick={() => setGiorno((g) => spostaGiorno(g, -1))}>
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Popover open={calendarioAperto} onOpenChange={setCalendarioAperto}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="tap-compact min-w-[9.5rem] rounded px-1 py-1 text-center text-xs font-semibold text-slate-900 hover:bg-slate-50"
-                aria-label={t("Scegli il giorno (ora: {giorno})", { giorno: String(giornoInParole(giorno, oggi) ?? "") })}
-              >
-                {giornoInParole(giorno, oggi)}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                locale={it}
-                selected={new Date(`${giorno}T12:00:00`)}
-                disabled={{ after: new Date(`${oggi}T12:00:00`) }}
-                onSelect={(d) => {
-                  if (!d) return;
-                  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-                  setGiorno(iso);
-                  setCalendarioAperto(false);
-                }}
-                className="pointer-events-auto"
-              />
-            </PopoverContent>
-          </Popover>
-          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Giorno dopo")} disabled={eOggi} onClick={() => setGiorno((g) => spostaGiorno(g, 1))}>
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-        {!eOggi && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setGiorno(oggi)}>{t("Torna a oggi")}</Button>}
-        <div className={cn(RICERCA_BARRA, "sm:ml-auto")}>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            id="cerca-giornata"
-            value={cerca}
-            onChange={(e) => setCerca(e.target.value)}
-            placeholder={t("Cerca persona, cantiere, mezzo…")}
-            aria-label={t("Cerca nella giornata")}
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-      </div>
-
-      {tuttiARiposo && (
-        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-          <Moon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-          <p>
-            {eOggi ? t("Oggi è") : t("{giorno} era", { giorno: String(giornoInParole(giorno, oggi) ?? "") })} {t("giorno di riposo per tutti: nessuno doveva timbrare.")}{" "}
-            <button type="button" className="font-medium text-orange-700 hover:underline" onClick={() => setGiorno(spostaGiorno(giorno, -1))}>
-              {t("Guarda il giorno prima")}
-            </button>
-          </p>
-        </div>
-      )}
-
-      {!tuttiARiposo && (
-        <>
-          <KpiMobili
-            className="sm:hidden"
-            voci={[
-              { label: t("Al lavoro"), valore: String(conta.alLavoro), tono: conta.alLavoro > 0 ? "text-emerald-700" : undefined, onClick: () => alterna("al_lavoro"), attivo: filtro === "al_lavoro" },
-              { label: eOggi ? t("Non hanno timbrato") : t("Da controllare"), valore: String(conta.daControllare), tono: conta.daControllare > 0 ? "text-amber-700" : undefined, onClick: () => alterna("da_controllare"), attivo: filtro === "da_controllare" },
-              { label: t("Usciti"), valore: String(conta.usciti), onClick: () => alterna("usciti"), attivo: filtro === "usciti" },
-              { label: t("Assenti"), valore: String(conta.assenti), onClick: () => alterna("assenti"), attivo: filtro === "assenti" },
-            ]}
-          />
-          <div className="hidden grid-cols-4 gap-2 sm:grid">
-            <OperationalKpiCard compact icon={HardHat} label={t("Al lavoro")} value={conta.alLavoro} hint={t("anche chi è in pausa")} tone="green" isLoading={isLoading} active={filtro === "al_lavoro"} onClick={() => alterna("al_lavoro")} />
-            <OperationalKpiCard compact icon={AlertTriangle} label={eOggi ? t("Non hanno timbrato") : t("Da controllare")} value={conta.daControllare} hint={eOggi ? t("nessuna entrata oggi") : t("senza entrata o uscita")} tone={conta.daControllare > 0 ? "amber" : "slate"} isLoading={isLoading} active={filtro === "da_controllare"} onClick={() => alterna("da_controllare")} />
-            <OperationalKpiCard compact icon={LogOut} label={t("Usciti")} value={conta.usciti} hint={t("giornata finita")} tone="slate" isLoading={isLoading} active={filtro === "usciti"} onClick={() => alterna("usciti")} />
-            <OperationalKpiCard compact icon={CalendarOff} label={t("Assenti")} value={conta.assenti} hint={conta.riposo > 0 ? t("e {riposo} a riposo", { riposo: String(conta.riposo ?? "") }) : t("ferie, permessi, malattia")} tone="blue" isLoading={isLoading} active={filtro === "assenti"} onClick={() => alterna("assenti")} />
-          </div>
-          {data.length > 0 && <BarraGiornata righe={data} />}
-        </>
-      )}
-
-      {error ? (
-        <ErroreCaricamento testo={t("Non riesco a caricare la giornata degli operai.")} onRiprova={() => refetch()} inCorso={isFetching} />
-      ) : isLoading ? (
-        <ScheletroLista />
-      ) : data.length === 0 ? (
-        <NessunOperaio onNuovo={onNuovo} />
-      ) : gruppi.length === 0 && filtro !== "tutti" ? (
-        <p className="rounded-xl border border-dashed bg-white px-4 py-8 text-center text-sm text-muted-foreground">
-          {t("Nessun operaio in questo gruppo.")}{" "}
-          <button type="button" className="font-medium text-orange-700 hover:underline" onClick={() => setFiltro("tutti")}>{t("Mostra tutti")}</button>
-        </p>
-      ) : (
-        <div className="grid items-start gap-4 grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-4">
-          {gruppi.length === 0 && (
-            <p className="rounded-xl border border-dashed bg-white px-4 py-6 text-center text-sm text-muted-foreground">
-              {t("Nessuno corrisponde alla ricerca.")}
-            </p>
-          )}
-          {gruppi.map((g) => {
-            const stati = g.righe.map((r) => statoNoto(r.stato));
-            const riepilogo = stati.every((x) => x === "riposo")
-              ? t("a riposo")
-              : eOggi
-                ? t("{n} su {totale} al lavoro", { n: stati.filter((x) => x === "al_lavoro" || x === "in_pausa").length, totale: g.righe.length })
-                : t("{n} su {totale} presenti", { n: stati.filter((x) => x === "al_lavoro" || x === "in_pausa" || x === "uscito" || x === "uscita_mancante").length, totale: g.righe.length });
-            const dove = cantiereDelGruppo(g.righe);
-            return (
-              <section key={g.id ?? "senza"} aria-label={g.nome} className="min-w-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
-                <header
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b bg-slate-50/70 px-4 py-2.5 max-sm:px-3"
-                  style={g.colore ? { borderTop: `3px solid ${g.colore}` } : undefined}
-                >
-                  <h3 className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold text-slate-900">
-                    {g.id ? <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: g.colore ?? "#94A3B8" }} aria-hidden="true" /> : <Users className="h-4 w-4 text-slate-400" aria-hidden="true" />}
-                    <span className="min-w-0 truncate">{g.nome}</span>
-                    <span className="shrink-0 font-normal text-muted-foreground tabular-nums">· {riepilogo}</span>
-                  </h3>
-                  {dove && <p className="max-w-full truncate text-xs text-slate-500"><HardHat className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />{dove}</p>}
-                </header>
-                <ul className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-2 xl:grid-cols-3 [&>li]:border-b [&>li]:border-slate-100 sm:[&>li]:border-r">
-                  {g.righe.map((r) => <SchedinaGiornata key={r.profilo_id} r={r} linkCommesse={linkCommesse} />)}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-        <div className="xl:sticky xl:top-4">
-          <DiarioGiorno giorno={giorno} giornata={data} cerca={cerca} linkCommesse={linkCommesse} />
-        </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-const PLURALE: Record<string, string> = {
-  al_lavoro: "al lavoro",
-  in_pausa: "in pausa",
-  uscito: "usciti",
-  assente: "assenti",
-  uscita_mancante: "senza uscita",
-  non_timbrato: "senza timbrature",
-  riposo: "a riposo",
-};
-
-/** La giornata in una riga: quanti in ogni stato, a colpo d'occhio. */
-function BarraGiornata({ righe }: { righe: readonly OperaioOggi[] }) {
-  const t = useT();
-  const ordine = ["al_lavoro", "in_pausa", "uscito", "assente", "uscita_mancante", "non_timbrato", "riposo"] as const;
-  const conteggi = ordine
-    .map((s) => ({ s, n: righe.filter((r) => statoNoto(r.stato) === s).length }))
-    .filter((x) => x.n > 0);
-  return (
-    <div className="hidden space-y-1.5 sm:block">
-      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100" role="img" aria-label={conteggi.map((c) => `${c.n} ${t(PLURALE[c.s])}`).join(", ")}>
-        {conteggi.map((c) => (
-          <span key={c.s} className={cn("h-full", PALLINO_STATO[c.s])} style={{ width: `${(c.n / righe.length) * 100}%` }} />
-        ))}
-      </div>
-      <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
-        {conteggi.map((c) => (
-          <span key={c.s} className="inline-flex items-center gap-1">
-            <span className={cn("h-2 w-2 rounded-full", PALLINO_STATO[c.s])} aria-hidden="true" />
-            <span className="tabular-nums">{c.n}</span> {t(PLURALE[c.s])}
-          </span>
-        ))}
-      </p>
-    </div>
-  );
-}
-
-function SchedinaGiornata({ r, linkCommesse }: { r: OperaioOggi; linkCommesse: boolean }) {
-  const t = useT();
-  const stato = statoNoto(r.stato);
-  const idCantiere = r.cantiere_id ?? r.previsto_id;
-  const testoCantiere = r.cantiere ?? r.previsto;
-  const orari = r.prima_entrata
-    ? `${formatOra(r.prima_entrata)} → ${r.ultima_uscita ? formatOra(r.ultima_uscita) : stato === "in_pausa" ? t("in pausa") : "…"}`
-    : null;
-  return (
-    <li className="flex min-w-0 gap-2 bg-white px-3 py-2">
-      <Link to={`/azienda/manodopera/operai/${r.profilo_id}`} className="tap-compact shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t("Apri {cosa} {n}", { cosa: String(r.nome ?? ""), n: String(r.cognome ?? "") })}>
-        <AvatarOperaio nome={r.nome} cognome={r.cognome} colore={r.colore_avatar} pallino={PALLINO_STATO[stato]} />
-      </Link>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <Link to={`/azienda/manodopera/operai/${r.profilo_id}`} className="tap-compact min-w-0 truncate text-sm font-medium text-slate-900 hover:text-orange-700">
-            {r.nome} {r.cognome}
-          </Link>
-          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset", TONO_STATO[stato])}>
-            {etichettaGiornata(r.stato, r.assenza)}
-          </span>
-        </div>
-        <p className="truncate text-xs text-muted-foreground">
-          {r.mansione ?? t("Operaio")}
-          {orari && <> · <span className="tabular-nums">{orari}</span></>}
-          {(r.ore_lavorate ?? 0) > 0 && <> · <span className="tabular-nums">{formatOre(r.ore_lavorate)}</span></>}
-        </p>
-        {testoCantiere && (
-          <p className="mt-0.5 truncate text-xs text-slate-600">
-            {!r.cantiere && <span className="text-muted-foreground">{t("Previsto:")} </span>}
-            {linkCommesse && idCantiere
-              ? <Link to={`/azienda/ordini/${idCantiere}`} className="tap-compact hover:text-orange-700 hover:underline">{testoCantiere}</Link>
-              : testoCantiere}
-          </p>
-        )}
-        {r.mezzi && (
-          <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-600">
-            <Truck className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" /><span className="truncate">{r.mezzi}</span>
-          </p>
-        )}
-        {r.rapportino && <p className="mt-0.5 line-clamp-2 text-xs italic text-slate-500">«{r.rapportino}»</p>}
-        {r.fuori_zona && <p className="mt-0.5 text-[11px] text-amber-700">{t("Ha timbrato lontano dal cantiere")}</p>}
-      </div>
-    </li>
   );
 }
 

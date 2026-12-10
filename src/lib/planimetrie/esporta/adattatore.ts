@@ -1,3 +1,4 @@
+import { primitiveOpere } from "./opere";
 /**
  * Dal modello della pianta (fase 1, `shared/planimetrie/`, contratto in
  * docs/planimetrie/modello.md) alla vista che le esportazioni disegnano.
@@ -14,6 +15,7 @@
  * - prende superfici e perimetri dalle quantità della fase 1, con la loro origine.
  */
 import { anteDi, misureOscurante, sistemaDi, zanzarieraDi } from "../../../../shared/planimetrie/serramenti.ts";
+import { TIPI_CON_FORME } from "./simboli";
 import { rotazioneSchermo } from "../../../../shared/planimetrie/orientamento.ts";
 import { curveDiLivello, passoCurve, puntiTerreno, rettangoloPunti, scriviQuota } from "../../../../shared/planimetrie/terreno.ts";
 import type {
@@ -72,23 +74,10 @@ const ALIAS_ELEMENTI: Record<string, TipoElemento> = {
   letto: "letto_matrimoniale", letto_doppio: "letto_matrimoniale", letto_piazza: "letto_singolo",
   sofa: "divano", tavolo_pranzo: "tavolo", comodini: "comodino", guardaroba: "armadio",
 };
-const NOTI = new Set<string>([
-  "wc", "bidet", "lavabo", "doccia", "vasca", "cucina", "frigorifero", "lavatrice", "caldaia",
-  "letto_matrimoniale", "letto_singolo", "divano", "tavolo", "sedia", "armadio", "comodino", "scrivania",
-  "divano_angolare", "poltrona", "mobile_tv", "libreria", "tavolo_rotondo", "cucina_angolare", "isola_cucina", "lavastoviglie",
-  "auto", "scaffale", "banco_lavoro",
-  "presa", "interruttore", "punto_luce", "punto_acqua", "scarico", "quadro_elettrico", "termosifone", "split",
-  "unita_esterna", "collettore", "colonna_scarico", "pilastro", "muro_contenimento", "trave", "solaio", "scala", "scala_u", "scala_chiocciola", "ascensore",
-  "pompa_calore", "bollitore", "inverter", "batteria_accumulo", "wallbox", "termostato", "vmc", "lucernario", "quota_terreno",
-  "piscina", "idromassaggio", "pergola", "albero", "siepe", "aiuola", "ombrellone", "lettino", "tavolo_esterno", "barbecue",
-  "cancello_pedonale", "cancello_carrabile", "lampione", "faretto_giardino", "irrigatore", "pozzetto",
-  "campo_tennis", "campo_padel", "campo_calcio5", "campo_calcio7", "campo_calcio11", "campo_basket", "campo_pallavolo", "campo_beach_volley", "campo_pickleball", "campo_bocce",
-]);
-
 /** Il simbolo da disegnare per un tipo libero; «generico» è un riquadro con la diagonale. */
 export function tipoElemento(tipo: string): TipoElemento {
   const t = tipo.trim().toLowerCase().replace(/[\s-]+/g, "_");
-  if (NOTI.has(t)) return t as TipoElemento;
+  if (TIPI_CON_FORME.has(t)) return t as TipoElemento;
   return ALIAS_ELEMENTI[t] ?? "generico";
 }
 
@@ -124,20 +113,22 @@ function localeVista(l: Locale, q: MappaQuantita, ambito: string): LocaleVista {
   const pav = q[`${ambito}:locale:${l.id}.pavimento_mq`];
   const per = q[`${ambito}:locale:${l.id}.perimetro_ml`];
   return {
-    id: l.id, nome: l.nome, destinazione: l.destinazione, contorno: l.contorno.map(giu), altezza: l.altezza,
+    id: l.id, nome: l.nome, destinazione: l.destinazione, aperto: l.aperto, contorno: l.contorno.map(giu), altezza: l.altezza,
     superficieMq: pav?.valore, perimetroM: per?.valore,
     pavimento: pavimentoDaFinitura(l.finiture?.pavimento),
     origine: pav?.origine ?? l.origine,
   };
 }
 
-/** Rotazione del modello (antioraria, retro in basso a 0°) → della vista (oraria, retro in alto a 0°). */
+/** Rotazione antioraria del modello convertita in senso orario per la tavola. */
 export const rotazioneVista = rotazioneSchermo;
 
 function elementoVista(e: Elemento, modo: ModoVista): ElementoVista {
   return {
     id: e.id, tipo: tipoElemento(e.tipo), posizione: giu(e.posizione), larghezza: e.larghezza, profondita: e.profondita,
     rotazione: rotazioneVista(e.rotazione ?? 0),
+    ...(e.modello ? { modello: e.modello } : {}),
+    ...(e.trattiSimbolo ? { trattiSimbolo: e.trattiSimbolo } : {}),
     stato: modo === "progetto" ? "esistente" : e.stato ?? "esistente",
   };
 }
@@ -164,6 +155,7 @@ export function vistaDaPlanimetria(p: Planimetria, scelta: SceltaVista = { modo:
   const q = quantita ?? calcolaQuantita(p);
   const piuProposte = livello.proposte.length > 1 && nomeProposta ? ` — ${nomeProposta}` : "";
   return {
+    opere: primitiveOpere(stato, modo === "fatto" ? [] : (livello.proposte.find(pr => pr.id === scelta.propostaId) ?? livello.proposte[0])?.interventiEdilizi ?? []),
     titolo: p.titolo?.trim() || "Pianta",
     livello: `${livello.nome} · ${NOMI_MODO[modo]}${piuProposte}`,
     muri: stato.muri.map((m) => muroVista(m, modo)),

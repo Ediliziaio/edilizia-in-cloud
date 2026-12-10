@@ -1,0 +1,129 @@
+/**
+ * Più rendiconti giornalieri in un documento solo (28/11/2026): «Crea documento PDF» dell'elenco,
+ * come il rapporto del periodo dei rapportini. Un blocco per giorno, dentro le righe nell'ordine delle
+ * categorie (manodopera, mezzi, trasporti, materiali, altre voci), e in fondo il totale del periodo.
+ *
+ * Si stampa quello che si vede: i rendiconti passati sono quelli già filtrati nell'elenco. Se dentro
+ * c'è una bozza il documento esce con «BOZZA», come il rendiconto del singolo giorno.
+ */
+import { supabase } from "@/integrations/supabase/client";
+import { CATEGORIE, importoRiga, leggiRendiconto, viaggioInParole, type DettaglioRendiconto, type RendicontoGiornaliero } from "@/lib/rendiconti/rendicontiGiornalieri";
+import { descrizioneRiga, ivaDellaCommessa, rigaTrasporto, soloTrasporti } from "./preparaRendicontoGiornaliero";
+import { leggiDestinatarioRapporto } from "./destinatarioRapporto";
+import type { DocumentoOperativo, RigaDocumentoOperativo } from "./modello";
+import type { RaggruppamentoPeriodo } from "@/lib/modelliPdf/catalogo";
+
+const giornoIt = (d: string) => d.split("-").reverse().join("/");
+
+/** «dal 01/12/2026 al 18/12/2026», o il solo giorno se è uno. */
+export function periodoInParole(date: string[]): string {
+  const ordinate = [...new Set(date)].sort();
+  if (!ordinate.length) return "";
+  if (ordinate.length === 1) return giornoIt(ordinate[0]);
+  return `dal ${giornoIt(ordinate[0])} al ${giornoIt(ordinate[ordinate.length - 1])}`;
+}
+
+/**
+ * Il raggruppamento scelto nel modello «Rendiconto di periodo» (M7, 08/12/2026).
+ * - `giorno` (di serie, come prima del lotto 2): un blocco per giornata, col numero del rendiconto;
+ * - `persona`: le righe della stessa persona insieme — la manodopera porta il nome nella
+ *   descrizione —, le altre categorie sotto il loro titolo;
+ * - `voce`: le righe con la stessa descrizione insieme, a prescindere dalla categoria.
+ *
+ * Senza il raggruppamento per giorno la data del singolo giorno non si leggerebbe più da nessuna
+ * parte: la tabella dell'economia non ha una colonna «Data», e allora la data passa in testa alla
+ * nota della riga. Le righe di un gruppo restano contigue, perché il PDF chiude il blocco (e
+ * stampa il «Totale intervento») quando il gruppo cambia.
+ */
+export function righeDelPeriodo(
+  dettagli: DettaglioRendiconto[],
+  raggruppamento: RaggruppamentoPeriodo = "giorno",
+): RigaDocumentoOperativo[] {
+  const perGiorno = raggruppamento === "giorno";
+  const righe = dettagli.flatMap((d) => {
+    const blocco = `${giornoIt(d.testata.data)} · ${d.testata.stato === "bozza" ? "bozza " : ""}n. ${d.testata.numero}`;
+    return CATEGORIE.flatMap((c) =>
+      d.righe.filter((r) => r.categoria === c.valore).map((r) => ({
+        descrizione: descrizioneRiga(r),
+        unita: r.unita,
+        quantita: r.quantita,
+        prezzo: r.prezzo_unitario,
+        importo: importoRiga(r),
+        gruppo: perGiorno
+          ? blocco
+          : raggruppamento === "voce" || r.categoria === "manodopera"
+            ? descrizioneRiga(r)
+            : c.titolo,
+        data: d.testata.data,
+        nota: [perGiorno ? null : giornoIt(d.testata.data), viaggioInParole(r.viaggio), r.note]
+          .filter(Boolean).join(" · ") || null,
+      })),
+    );
+  });
+  if (perGiorno) return righe;
+  // Un gruppo, un blocco: fuori dal raggruppamento per giorno le righe della stessa persona (o
+  // della stessa voce) arrivano da giornate diverse e vanno riordinate, in ordine di data.
+  return righe.sort((a, b) =>
+    (a.gruppo ?? "").localeCompare(b.gruppo ?? "", "it") || (a.data ?? "").localeCompare(b.data ?? ""));
+}
+
+/** Il raggruppamento salvato dall'azienda; senza modello, o se la lettura fallisce, quello di sempre. */
+async function raggruppamentoDelModello(companyId: string): Promise<RaggruppamentoPeriodo> {
+  try {
+    const { leggiModelloPdf } = await import("@/lib/modelliPdf/repository");
+    return (await leggiModelloPdf(companyId, "rendiconto_periodo")).raggruppamentoPeriodo;
+  } catch {
+    return "giorno"; // Il PDF esce lo stesso, raggruppato per giorno.
+  }
+}
+
+export async function preparaRendicontoPeriodo(
+  companyId: string,
+  orderId: string,
+  rendiconti: RendicontoGiornaliero[],
+): Promise<DocumentoOperativo> {
+  const utili = rendiconti.filter((r) => r.stato !== "annullato" && r.righe > 0)
+    .sort((a, b) => a.data.localeCompare(b.data) || a.numero - b.numero);
+  if (!utili.length) throw new Error("Nessun rendiconto con righe da stampare.");
+
+  const dettagli = await Promise.all(utili.map((r) => leggiRendiconto(r.id)));
+
+  const [destinatario, ordine, iva, raggruppamento] = await Promise.all([
+    leggiDestinatarioRapporto(companyId, orderId),
+    supabase.from("orders").select("order_code").eq("id", orderId).maybeSingle(),
+    ivaDellaCommessa(orderId),
+    raggruppamentoDelModello(companyId),
+  ]);
+  const righe = righeDelPeriodo(dettagli, raggruppamento);
+  const bozza = utili.some((r) => r.stato === "bozza");
+  const tutteLeRighe = dettagli.flatMap((d) => d.righe);
+  const lavori = dettagli.map((d) => d.testata.descrizione_lavori?.trim()).filter(Boolean);
+  const comune = {
+    numero: `${utili[0].numero}-${utili[utili.length - 1].numero}`,
+    data: utili[utili.length - 1].data,
+    destinatario,
+    commessa: (ordine.data as { order_code: string | null } | null)?.order_code ?? null,
+    periodo: periodoInParole(utili.map((r) => r.data)),
+    ...iva,
+    note: lavori.join("\n") || null,
+    ...(bozza ? { bozza: true } : {}),
+  };
+  // Tutti trasporti: il modello PDF dei trasporti, con carico, scarico, km, mezzo e DDT in colonna.
+  if (soloTrasporti(tutteLeRighe)) {
+    return {
+      ...comune,
+      tipo: "trasporti",
+      rendicontoTrasporti: true,
+      rendicontoGiornaliero: true,
+      righe: dettagli.flatMap((d) => d.righe.map((r) => rigaTrasporto(r, d.testata.data))),
+    };
+  }
+  return {
+    ...comune,
+    tipo: "economia",
+    // Personalizzabile sotto «Rendiconto di periodo», non sotto «Lavori in economia» (M3/M7).
+    modelloPdf: "rendiconto_periodo",
+    rendicontoGiornaliero: true,
+    righe,
+  };
+}

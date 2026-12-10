@@ -1,5 +1,6 @@
 import { percorsoDocumentoGenerale, useAspettoOperativo } from "./generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useState } from "react";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { collegaFatturaACommessa } from "./CaricaFatturaCommessa";
@@ -41,6 +42,7 @@ import { ContatoriFiltro } from "./ContatoriFiltro";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { useCostiCommessa } from "./OrderCostiCommessa";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // Alcune tabelle non sono ancora nei tipi generati: contratto locale.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,7 +91,7 @@ export interface RigaBolla {
   materiali?: MaterialeBolla[];
 }
 
-export interface MaterialeBolla { nome: string; quantita: number | null; unita: string | null }
+export interface MaterialeBolla { nome: string; quantita: number | null; unita: string | null; valore?: number | null }
 
 export function statoVerificaBolla(origine: "fornitore" | "cantiere", d: { stato: string | null; has_damages?: boolean | null }): RigaBolla["verifica"] {
   if (d.stato === "non_conforme" || d.stato === "rifiutato" && origine === "fornitore" || d.has_damages) return "non_conforme";
@@ -98,6 +100,14 @@ export function statoVerificaBolla(origine: "fornitore" | "cantiere", d: { stato
   if (d.stato === "atteso" || d.stato === "attesa") return "attesa";
   return "da_verificare";
 }
+
+/** Quanto vale una riga: l'importo se c'è, altrimenti quantità per prezzo. Niente di inventato. */
+const valoreRiga = (importo: unknown, prezzo: unknown, quantita: number | null): number | null => {
+  const i = Number(importo);
+  if (Number.isFinite(i) && i !== 0) return i;
+  const p = Number(prezzo);
+  return Number.isFinite(p) && p > 0 && quantita != null ? Math.round(quantita * p * 100) / 100 : null;
+};
 
 /** Righe scritte nel documento (bolla dal cantiere o DDT al cliente): i nomi cambiano secondo chi le ha scritte. */
 export function materialiDaRighe(righe: unknown): MaterialeBolla[] {
@@ -108,7 +118,8 @@ export function materialiDaRighe(righe: unknown): MaterialeBolla[] {
     if (!nome) return [];
     const q = Number(x.quantita ?? x.quantity);
     const unita = [x.unita_misura, x.unita, x.um].find((v) => typeof v === "string" && v.trim());
-    return [{ nome: String(nome).trim(), quantita: Number.isFinite(q) && q > 0 ? q : null, unita: unita ? String(unita) : null }];
+    const quantita = Number.isFinite(q) && q > 0 ? q : null;
+    return [{ nome: String(nome).trim(), quantita, unita: unita ? String(unita) : null, valore: valoreRiga(x.importo ?? x.totale, x.prezzo_unitario ?? x.prezzo, quantita) }];
   });
 }
 
@@ -165,15 +176,16 @@ export function useBolleCommessa(orderId: string, abilitato = true) {
       const idBolle = [...new Set([...ddtLotti.flat(), ...ddtDiretti].map((d) => (d as { id: string }).id))];
       // Sono un dettaglio: se non si leggono, l'elenco delle bolle resta.
       const [righeBolla, arrivi] = await Promise.all([
-        Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("ddt_righe").select("id, ddt_ricezione_id, descrizione, quantita, unita_misura")
+        Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("ddt_righe").select("id, ddt_ricezione_id, descrizione, quantita, unita_misura, prezzo_unitario, importo")
           .eq("company_id", companyId).in("ddt_ricezione_id", ids).order("id").range(da, a)))).catch(() => [] as unknown[][]),
         Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("goods_receipts").select("id, ddt_ricezione_id, quantity_received, order_items!goods_receipts_order_item_id_fkey(name, unita_misura)")
           .eq("company_id", companyId).in("ddt_ricezione_id", ids).order("id").range(da, a)))).catch(() => [] as unknown[][]),
       ]);
       const materialiBolla = new Map<string, MaterialeBolla[]>();
       const aggiungiMateriale = (id: string, m: MaterialeBolla) => materialiBolla.set(id, [...(materialiBolla.get(id) ?? []), m]);
-      for (const r of righeBolla.flat() as Array<{ ddt_ricezione_id: string; descrizione: string | null; quantita: number | null; unita_misura: string | null }>) {
-        if (r.descrizione) aggiungiMateriale(r.ddt_ricezione_id, { nome: r.descrizione, quantita: r.quantita == null ? null : Number(r.quantita), unita: r.unita_misura });
+      for (const r of righeBolla.flat() as Array<{ ddt_ricezione_id: string; descrizione: string | null; quantita: number | null; unita_misura: string | null; prezzo_unitario: number | null; importo: number | null }>) {
+        const quantita = r.quantita == null ? null : Number(r.quantita);
+        if (r.descrizione) aggiungiMateriale(r.ddt_ricezione_id, { nome: r.descrizione, quantita, unita: r.unita_misura, valore: valoreRiga(r.importo, r.prezzo_unitario, quantita) });
       }
       for (const r of arrivi.flat() as Array<{ ddt_ricezione_id: string; quantity_received: number | null; order_items: { name: string | null; unita_misura: string | null } | null }>) {
         if (r.order_items?.name && !righeBolla.flat().some((x) => (x as { ddt_ricezione_id: string }).ddt_ricezione_id === r.ddt_ricezione_id)) {
@@ -237,6 +249,20 @@ const VERIFICA: Record<NonNullable<RigaBolla["verifica"]>, { testo: string; tono
 };
 
 const quantitaMateriale = (m: MaterialeBolla) => (m.quantita == null ? "" : ` · ${m.quantita.toLocaleString(intlCampo())}${m.unita ? ` ${m.unita}` : ""}`);
+
+/** Quanto vale la bolla: la somma delle righe che un valore ce l'hanno, e quante non ce l'hanno. */
+function CellaValore({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
+  const t = useT();
+  const conValore = materiali.filter((m) => m.valore != null);
+  if (!conValore.length) return <span className="text-muted-foreground">—</span>;
+  const mancanti = materiali.length - conValore.length;
+  return (
+    <span className="whitespace-nowrap">
+      {formatCurrency(conValore.reduce((s, m) => s + (m.valore ?? 0), 0))}
+      {mancanti > 0 && <span className="block text-xs text-amber-700">{t("{n} righe senza prezzo", { n: mancanti })}</span>}
+    </span>
+  );
+}
 
 /** I materiali: il primo si legge subito, gli altri si aprono. */
 function CellaMateriali({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
@@ -313,6 +339,9 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true }: { orde
     { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte ?? "—" },
     { titolo: t("Provenienza"), cella: (r) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ORIGINE[r.origine].classe}`}>{t(ORIGINE[r.origine].testo)}</span> },
     { titolo: t("Materiali"), cella: (r) => <CellaMateriali materiali={r.materiali} /> },
+    // Da quando la bolla nasce col prezzo (09/12/2026), il valore c'è: non mostrarlo
+    // voleva dire guardare una consegna da 89 € e non sapere che valesse qualcosa.
+    { titolo: t("Valore"), soloComputer: true, cella: (r) => <CellaValore materiali={r.materiali} /> },
     { titolo: t("Stato"), cella: (r) => r.verifica ? (
       <div className="space-y-0.5">
         <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
@@ -662,6 +691,8 @@ const PAGAMENTO: Record<StatoPagamento, { testo: string; tono: TonoStato }> = {
 
 export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFatture = true, puoModificare = false, onApriCosti }: { orderId: string; mostraImporti: boolean; puoAprireFatture?: boolean; puoModificare?: boolean; onApriCosti?: () => void }) {
   const t = useT();
+  // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
+  const chiediConferma = useConfirm();
   const [paymentCostId, setPaymentCostId] = useState<string | null>(null);
   const [riepilogoId, setRiepilogoId] = useState<string | null>(null);
   const [daDividere, setDaDividere] = useState<RigaFattura | null>(null);
@@ -683,7 +714,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
       void queryClient.invalidateQueries({ queryKey: ["commessa-fatture-fornitori"] });
       void queryClient.invalidateQueries({ queryKey: ["margin"] });
     } catch (e) {
-      toast.error(fallita, { description: e instanceof Error ? e.message : String(e) });
+      toast.error(fallita, { description: messaggioErrore(e) });
     } finally {
       setOccupata(null);
     }
@@ -697,11 +728,19 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
   }, t("Fattura {numero} tolta dai suggerimenti", { numero: f.numero ?? "" }), t("Suggerimento non tolto"));
   // Stessa azione di Fatture ricevute: crea il costo o corregge quello nato dall'ordine, senza contarlo due volte.
   const contabilizza = (f: RigaFattura) => {
-    if (!window.confirm(t("Contabilizzare la fattura {numero}? Il suo costo entra nei conti.", { numero: f.numero ?? "" }))) return;
+    void (async () => {
+    const ok = await chiediConferma({
+      title: t("Contabilizzare la fattura {numero}?", { numero: f.numero ?? "" }),
+      description: t("Il suo costo entra nei conti."),
+      confirmLabel: t("Contabilizza"),
+      cancelLabel: t("Non ora"),
+    });
+    if (!ok) return;
     void azione(f, async () => {
       const { error } = await db.rpc("contabilizza_fattura_ricevuta", { p_fattura_id: f.id });
       if (error) throw error;
     }, t("Fattura {numero} contabilizzata", { numero: f.numero ?? "" }), t("Fattura non contabilizzata"));
+    })();
   };
   const collegate = data.filter((f) => f.legame !== "suggerita");
   const suggerite = data.filter((f) => f.legame === "suggerita");
@@ -720,20 +759,20 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
   const visibili = filtro && filtri[filtro] && conta(filtro) > 0 ? data.filter(filtri[filtro]) : data;
   const importo = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(n));
   const colonne: ColonnaTabella<RigaFattura>[] = [
-    { titolo: t("Fattura"), principale: true, cella: (f) => {
+    { titolo: t("Data"), chiave: "data", valore: (f) => f.data, cella: (f) => <span className="whitespace-nowrap">{dataIt(f.data)}</span> },
+    { titolo: t("Fattura"), chiave: "numero", principale: true, valore: (f) => f.numero, cella: (f) => {
       const testo = `${f.notaCredito ? t("Nota di credito") : "N."} ${f.numero ?? "—"}`;
       return puoAprireFatture
         ? <button type="button" className="text-left font-medium underline-offset-2 hover:underline" onClick={() => setRiepilogoId(f.id)}>{testo}</button>
         : <span className="font-medium">{testo}</span>;
     } },
-    { titolo: t("Data"), cella: (f) => <span className="whitespace-nowrap">{dataIt(f.data)}</span> },
-    { titolo: t("Fornitore"), cella: (f) => (
+    { titolo: t("Fornitore"), chiave: "fornitore", valore: (f) => f.fornitore, cella: (f) => (
       <div className="min-w-0 max-sm:text-right">
         <p>{f.fornitore ?? t("Fornitore")}</p>
         {f.descrizione && <p className="line-clamp-1 text-xs text-muted-foreground" title={f.descrizione}>{f.descrizione}</p>}
       </div>
     ) },
-    { titolo: t("Collegata a"), cella: (f) => (
+    { titolo: t("Collegata a"), chiave: "collegata", cella: (f) => (
       <div className="text-xs text-muted-foreground">
         {f.oda ?? t(LEGAME[f.legame])}
         {f.ripartizione.length > 0 && (
@@ -752,14 +791,14 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
         {f.confidenza != null && <p>{t("L’AI è sicura al {pct}%", { pct: Math.round(f.confidenza * 100) })}</p>}
       </div>
     ) },
-    { titolo: t("Verifica"), cella: (f) => f.legame === "suggerita" ? <StatoPill tono="ambra">{t("Da collegare")}</StatoPill> : (
+    { titolo: t("Verifica"), chiave: "verifica", valore: (f) => (f.legame === "suggerita" ? 0 : f.verificata ? 2 : 1), cella: (f) => f.legame === "suggerita" ? <StatoPill tono="ambra">{t("Da collegare")}</StatoPill> : (
       <div className="space-y-0.5">
         <VerificaFatturaPill id={f.id} numero={f.numero} verificata={f.verificata} avviso={!!f.daControllare} puoCambiare={puoModificare}
           altreAzioni={!f.contabilizzata ? [{ testo: t("Contabilizza"), fai: () => contabilizza(f) }] : undefined} />
         {f.daControllare && <p className="text-xs text-muted-foreground">{t(f.daControllare)}</p>}
       </div>
     ) },
-    { titolo: t("Pagamento"), cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
+    { titolo: t("Pagamento"), chiave: "pagamento", valore: (f) => ({ da_pagare: 0, parziale: 1, pagata: 2 })[f.pagamento], cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
       <div className="space-y-0.5">
         {puoModificare || f.costId ? (
           <button type="button" title={f.costId ? t("Pagamenti e residuo") : f.pagamento === "pagata" ? t("Rimetti da pagare") : t("Segna pagata")} aria-label={t("Pagamento della fattura {numero}", { numero: f.numero ?? "" })} disabled={segnaPagata.isPending}
@@ -776,13 +815,13 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
       </div>
     ) },
     ...(mostraImporti ? [
-      { titolo: t("Fattura"), destra: true, cella: (f: RigaFattura) => (
+      { titolo: t("Totale fattura"), chiave: "totale", destra: true, valore: (f: RigaFattura) => f.totaleDocumento ?? f.totale, cella: (f: RigaFattura) => (
         <div className="whitespace-nowrap">
           <p>{importo(f.totaleDocumento ?? f.totale)}</p>
           {f.imponibileDocumento != null && <p className="text-xs text-muted-foreground">{t("imp.")} {formatCurrency((f.notaCredito ? -1 : 1) * Math.abs(f.imponibileDocumento))}</p>}
         </div>
       ) },
-      { titolo: t("Su questa commessa"), destra: true, cella: (f: RigaFattura) => f.legame === "suggerita" ? <span className="text-muted-foreground">—</span> : (
+      { titolo: t("Su questa commessa"), chiave: "qui", destra: true, valore: (f: RigaFattura) => f.costoQui, cella: (f: RigaFattura) => f.legame === "suggerita" ? <span className="text-muted-foreground">—</span> : (
         <div className="whitespace-nowrap">
           <p className="font-medium">{importo(f.costoQui)}</p>
           {f.imponibileDocumento == null && f.costoQui != null && <p className="text-xs text-muted-foreground">{t("IVA inclusa: imponibile non letto")}</p>}
@@ -790,10 +829,10 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
           <BolleQui f={f} />
         </div>
       ) },
-      { titolo: t("Pagato"), destra: true, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)) },
-      { titolo: t("Da pagare"), destra: true, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>{importo(f.residuo)}</span>) },
+      { titolo: t("Pagato"), chiave: "pagato", destra: true, valore: (f: RigaFattura) => f.pagato, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)) },
+      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>{importo(f.residuo)}</span>) },
     ] : []),
-    { titolo: t("Azioni"), destra: true, senzaEtichetta: true, cella: (f) => (
+    { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (f) => (
       <div className="flex flex-wrap justify-end gap-1">
         {puoModificare && f.legame !== "oda" && <Button size="sm" variant="outline" className="h-8 px-2 text-xs" onClick={() => setDaDividere(f)}>{f.legame === "suggerita" ? t("Dividi su più commesse") : t("Commesse")}</Button>}
         {puoModificare && f.legame === "suggerita" && <>
@@ -864,7 +903,8 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
           )}
           {data.length === 0
             ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.")}</p>
-            : <TabellaCommessa etichetta={t("Fatture dei fornitori")} colonne={colonne} righe={visibili} chiave={(f) => f.id} />}
+            : <TabellaCommessa nome="fatture_fornitori" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={t("Fatture dei fornitori")} colonne={colonne} righe={visibili} chiave={(f) => f.id}
+                onRiga={puoAprireFatture ? (f) => setRiepilogoId(f.id) : undefined} />}
           {suggerite.length > 0 && <p className="text-xs text-muted-foreground">{t("Le fatture «Da collegare» le ha riconosciute l’AI: finché non le colleghi non entrano nei costi.")}</p>}
           {puoAprireFatture && <Link to="/azienda/documenti/fatture-ricevute" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4">
             <FileText className="h-4 w-4" aria-hidden="true" />{t("Apri le fatture ricevute")}

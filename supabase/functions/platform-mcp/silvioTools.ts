@@ -1,3 +1,4 @@
+import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // ═══════════════════════════════════════════════════════════════════════════
 // silvioTools.ts — ponte tra il server MCP e il catalogo di funzioni interne
 // silvio_tool_* (gli strumenti dell'assistente Silvio, ~186 RPC SECURITY DEFINER,
@@ -108,6 +109,7 @@ function makeSilvioTool(spec: SilvioSpec): ToolDef {
     inputSchema: { type: "object", properties, required: required.length ? required : undefined, additionalProperties: false },
     handler: async (admin: SupabaseClient, ctx: KeyCtx, args: Record<string, unknown>) => {
       const company = await resolveCompany(admin, ctx, args);
+      await assertCommercialServiceSurface(admin,company.id,ctx.created_by);
       // The legacy prediction RPC writes to quotes. This read must never call it.
       if (spec.name === "probabilita_chiusura") {
         const { data, error } = await admin.from("quotes")

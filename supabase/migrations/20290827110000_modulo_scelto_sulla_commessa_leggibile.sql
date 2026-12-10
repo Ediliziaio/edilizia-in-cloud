@@ -1,0 +1,14 @@
+-- Il modulo scelto sulla commessa: il browser deve poterlo RILEGGERE, non solo scriverlo.
+--
+-- `20290825100000_moduli_cantiere_multipli` ha aggiunto `orders.modulo_rapportino_id` e
+-- `orders.modulo_verbale_id`, ma su `orders` il ruolo `authenticated` ha il GRANT per colonna:
+-- le due colonne nuove hanno preso INSERT e UPDATE, non SELECT. Risultato: la scrittura
+-- (`useScegliModulo`, che fa `.update(...).select("id")`) passa, mentre la rilettura
+-- (`useModuloScelto`, che fa `select modulo_rapportino_id from orders`) risponde
+-- «42501 permission denied for table orders» a chiunque, titolari compresi — e il gancio
+-- intercetta solo il 42703, quindi l'errore arriva in faccia.
+--
+-- Provato impersonando un amministratore vero di Demo Azienda 2 l'08/12/2026.
+-- Le due colonne contengono l'id di un modulo dell'azienda stessa, e le righe restano filtrate
+-- dalle regole di `orders`: leggerle non mostra niente che l'utente non veda già.
+grant select (modulo_rapportino_id, modulo_verbale_id) on public.orders to authenticated;

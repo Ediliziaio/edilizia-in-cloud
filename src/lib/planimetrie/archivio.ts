@@ -152,7 +152,7 @@ export interface NuovaPlanimetria {
   documento?: Planimetria;
   origine?: OrigineVersione;
   nota?: string | null;
-  collegamenti?: CollegamentiPlanimetria;
+  collegamenti?: AssociazioniPlanimetria;
 }
 
 /** Crea la pianta con la versione 1; restituisce l'id. */
@@ -161,7 +161,8 @@ export async function creaPlanimetria(input: NuovaPlanimetria): Promise<string> 
   if (!titolo) throw new Error("Dai un nome alla pianta.");
   const documento = documentoValido(input.documento ?? nuovaPlanimetria(titolo));
   const c = input.collegamenti ?? {};
-  const { data, error } = await supabase.rpc("planimetria_crea" as never, {
+  const cliente = c.customerId?.trim() || null;
+  const { data, error } = await supabase.rpc((cliente ? "planimetria_crea_cliente" : "planimetria_crea") as never, {
     p_company_id: input.companyId,
     p_titolo: titolo,
     p_documento: documento,
@@ -173,6 +174,7 @@ export async function creaPlanimetria(input: NuovaPlanimetria): Promise<string> 
     p_computo_upload_id: c.computoUploadId ?? null,
     p_survey_id: c.surveyId ?? null,
     p_contact_id: c.contactId ?? null,
+    ...(cliente ? { p_customer_id: cliente } : {}),
   } as never);
   if (error) throw new Error(messaggioErrorePlanimetria(error));
   return data as unknown as string;

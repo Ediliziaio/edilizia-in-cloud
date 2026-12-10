@@ -1,0 +1,131 @@
+{
+  "ricevute": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000001",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "numero_fattura": "COLLAUDO-LOCALE-SEARCH-001",
+      "cedente_ragione_sociale": "COLLAUDO LOCALE — DATI SINTETICI",
+      "data_fattura": "2026-11-30",
+      "data_ricezione_sdi": "2026-11-30T23:30:00Z",
+      "totale_documento": 100,
+      "imponibile_totale": 100,
+      "iva_totale": 0,
+      "tipo_documento": "TD01",
+      "stato": "ricevuta",
+      "note": "SOLO LABORATORIO LOCALE: nessun documento fiscale o invio reale.",
+      "purchase_order_id": "ea300000-0000-4000-8000-000000000005",
+      "righe": [
+        {
+          "descrizione": "Fornitura generica di collaudo locale",
+          "prezzo_unitario": 100,
+          "quantita": 1,
+          "aliquota_iva": "0"
+        }
+      ]
+    }
+  ],
+  "oda": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000005",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "oda_number": "COLLAUDO-ODA-001",
+      "status": "confirmed",
+      "notes": "DATI SINTETICI SOLO LOCALI"
+    }
+  ],
+  "righe_oda": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000006",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "purchase_order_id": "ea300000-0000-4000-8000-000000000005",
+      "description": "Pannello QA-ODA-20x20",
+      "sku": "QA-ODA-20x20",
+      "unit_of_measure": "pz",
+      "quantity": 1,
+      "unit_price": 10,
+      "sort_order": 0
+    }
+  ],
+  "ddt": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000007",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "numero_ddt": "COLLAUDO-DDT-001",
+      "data_ricezione": "2026-12-01",
+      "note": "DATI SINTETICI SOLO LOCALI"
+    }
+  ],
+  "righe_ddt": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000008",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "ddt_ricezione_id": "ea300000-0000-4000-8000-000000000007",
+      "descrizione": "Tubo QA-DDT-M8",
+      "codice_articolo": "QA-DDT-M8",
+      "unita_misura": "pz",
+      "posizione": 1,
+      "prezzo_unitario": 10
+    }
+  ],
+  "link_ddt": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000009",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "fattura_ricevuta_id": "ea300000-0000-4000-8000-000000000001",
+      "ddt_ricezione_id": "ea300000-0000-4000-8000-000000000007",
+      "numero_ddt": "COLLAUDO-DDT-001",
+      "origine": "manuale"
+    }
+  ],
+  "allegati": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000002",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "fattura_ricevuta_id": "ea300000-0000-4000-8000-000000000001",
+      "file_name": "COLLAUDO-LOCALE-OCR.txt",
+      "tipo": "altro",
+      "descrizione": "Testo sintetico già estratto nel laboratorio",
+      "storage_path": "d2000000-0000-4000-a000-000000000002/COLLAUDO-LOCALE-SEARCH.txt",
+      "created_at": "2026-12-01T10:00:00Z"
+    }
+  ],
+  "analisi": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000003",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "storage_bucket": "fatture-allegati",
+      "storage_path": "d2000000-0000-4000-a000-000000000002/COLLAUDO-LOCALE-SEARCH.txt",
+      "file_name": "COLLAUDO-LOCALE-OCR.txt",
+      "raw_text": "DATI SINTETICI LOCALI. QA-OCR-7788. Documento dimostrativo di collaudo. Tubo 30x30. Pannello 20x20.",
+      "status": "success",
+      "updated_at": "2026-12-01T10:05:00Z",
+      "created_at": "2026-12-01T10:00:00Z",
+      "sha256_hash": "LOCAL-SYNTHETIC-NOT-A-REAL-FILE"
+    }
+  ],
+  "rate_fornitori": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000010",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "fattura_ricevuta_id": "ea300000-0000-4000-8000-000000000001",
+      "scadenza": "2026-12-20",
+      "importo": 75,
+      "stato": "da_pagare"
+    }
+  ],
+  "saldi_ricevute": [
+    {
+      "id": "ea300000-0000-4000-8000-000000000001",
+      "company_id": "d2000000-0000-4000-a000-000000000002",
+      "dovuto": 100,
+      "pagato": 25,
+      "residuo": 75,
+      "pagata_il": null,
+      "data_saldo": null,
+      "rate_pagate": 0,
+      "rate_totali": 1,
+      "stornata": false,
+      "segnata_non_registrata": null
+    }
+  ]
+}

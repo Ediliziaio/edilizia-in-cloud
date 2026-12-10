@@ -1,3 +1,4 @@
+import { companyWaInvoke, useCompanyWhatsappLocale, type CompanyWaMessage } from "@/hooks/useCompanyWhatsappLocale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +10,7 @@ import {
   Activity, Mail, MessageSquare, Phone, CalendarDays, StickyNote,
   Target, UserPlus, Settings, ArrowRight, RefreshCw, UserCheck,
   FileText, AlertCircle, Check, CheckCheck, Clock, AlertTriangle, Trash2, ArchiveRestore,
-  Workflow, ListChecks, Smartphone,
+  Workflow, ListChecks, Smartphone, FileSignature,
 } from "lucide-react";
 import { getMarketingAppointmentStatusMeta } from "@/lib/marketingAppointmentStatus";
 import { autoreNota, dataOraNota } from "@/lib/marketing/autoreNota";
@@ -18,6 +19,9 @@ import {
   chiaveDettaglio, percorsoMessaggio, rigaPercorsoWhatsApp,
 } from "@/lib/conversazioni/presentazione";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useInviiEmailScheda } from "@/hooks/useInviiEmailScheda";
+import { RigaInvioEmail } from "@/components/comunicazioni/RigaInvioEmail";
+import type { InvioEmailScheda } from "@/hooks/useInviiEmailScheda";
 
 // ── Types ──
 interface TimelineEvent {
@@ -35,6 +39,8 @@ interface TimelineEvent {
   channelLabel?: string;
   status?: string;
   metadata?: Record<string, any>;
+  /** Una riga che si disegna da sé (gli invii del registro: area, allegati, link). */
+  invio?: InvioEmailScheda;
 }
 
 type FilterCategory = "all" | "whatsapp" | "email" | "sms" | "call" | "appointment" | "note" | "sequence" | "task" | "activity";
@@ -124,6 +130,9 @@ export function UnifiedContactTimeline({
   contactEmail?: string | null;
 }) {
   const t = useT();
+  const platformLocal=companyId==='00000000-0000-0000-0000-000000000001';
+  const localStatus=useCompanyWhatsappLocale(companyId,!platformLocal);
+  const genericLocalAllowed=platformLocal || (!!localStatus.data&&!localStatus.data.record_only);
   const [filter, setFilter] = useState<FilterCategory>("all");
 
   const queryOpts = { enabled: !!contactId, refetchInterval: 30000, refetchIntervalInBackground: false };
@@ -193,9 +202,13 @@ export function UnifiedContactTimeline({
   // La RLS su openwa_messages e' super-admin-only: per una scheda contatto
   // aziendale la query fallisce o torna vuota → si degrada a [] in silenzio,
   // il canale semplicemente non esiste li'.
-  const { data: waLocale = [] } = useQuery({
-    queryKey: ["unified_wa_locale", contactId],
+  const { data: waLocaleRaw = [] } = useQuery({
+    queryKey: ["unified_wa_locale", contactId, companyId],
     queryFn: async () => {
+      if(companyId !== "00000000-0000-0000-0000-000000000001") {
+        const r=await companyWaInvoke<{messages:CompanyWaMessage[]}>('messages',companyId,{contact_id:contactId});
+        return r.messages.map(m=>({...m,media_url:m.media_path}));
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
         .from("openwa_messages")
@@ -207,7 +220,11 @@ export function UnifiedContactTimeline({
       return (data ?? []) as Array<{ id: string; body: string | null; direction: string; status: string; media_url: string | null; created_at: string }>;
     },
     ...queryOpts,
+    enabled:!!contactId&&genericLocalAllowed,
   });
+  // Disabled queries can retain a previous cache value: hide that value too
+  // when the server narrows this operator to authorized record contexts.
+  const waLocale=genericLocalAllowed?waLocaleRaw:[];
 
   // Email IN ARRIVO (risposte del contatto) → email_inbox, agganciata per
   // indirizzo mittente OPPURE via matched_contact_id (reply GHL-style: l'edge
@@ -270,6 +287,26 @@ export function UnifiedContactTimeline({
         .limit(100);
       if (error) throw error;
       return data;
+    },
+    ...queryOpts,
+  });
+
+  // Il registro degli invii: preventivo da firmare, documento, promemoria,
+  // sequenze. Non sta in nessuna delle tabelle qui sopra e finora non si vedeva.
+  const { data: inviiEmail = [] } = useInviiEmailScheda("contatto", contactId);
+
+  // I preventivi fatti a questo contatto: stavano solo nella loro pagina.
+  const { data: preventivi = [] } = useQuery({
+    queryKey: ["unified_quotes", contactId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("quotes")
+        .select("id, quote_number, status, total, created_at, sent_at")
+        .eq("contact_id", contactId)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) return [];
+      return (data ?? []) as Array<{ id: string; quote_number: string | null; status: string | null; total: number | null; created_at: string | null; sent_at: string | null }>;
     },
     ...queryOpts,
   });
@@ -552,6 +589,35 @@ export function UnifiedContactTimeline({
       });
     }
 
+    for (const invio of inviiEmail) {
+      events.push({
+        id: `invio-${invio.id}`,
+        type: "email_inviata",
+        category: "email_campaign",
+        icon: <Mail className="h-3 w-3" />,
+        color: "",
+        title: "Email",
+        timestamp: invio.inviata_il,
+        invio,
+      });
+    }
+
+    for (const prev of preventivi) {
+      const quando = prev.sent_at || prev.created_at;
+      if (!quando) continue;
+      events.push({
+        id: `prev-${prev.id}`,
+        type: "quote",
+        category: "activity",
+        icon: <FileSignature className="h-3 w-3" />,
+        color: "bg-indigo-100 text-indigo-600",
+        title: t("Preventivo {numero}", { numero: prev.quote_number ?? "—" }),
+        description: [prev.status, prev.total != null ? `${prev.total} €` : null]
+          .filter(Boolean).join(" · ") || undefined,
+        timestamp: quando,
+      });
+    }
+
     for (const call of callLogs) {
       events.push({
         id: `call-${call.id}`,
@@ -663,7 +729,7 @@ export function UnifiedContactTimeline({
     // ASCENDENTE: i più vecchi sopra, i più recenti in fondo (stile chat).
     events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     return events;
-  }, [activities, messages, waMessaggi, emailInbox, emailOutbox, emailLogs, callLogs, appointments, notes, waLocale, sequenze, automazioni, chiamateDaFare, tasks, t]);
+  }, [activities, messages, waMessaggi, emailInbox, emailOutbox, emailLogs, inviiEmail, preventivi, callLogs, appointments, notes, waLocale, sequenze, automazioni, chiamateDaFare, tasks, t]);
 
   const filtroAttivo = FILTER_OPTIONS.find((o) => o.key === filter) ?? FILTER_OPTIONS[0];
   const filtered = filter === "all" ? allEvents : allEvents.filter(filtroAttivo.match);
@@ -762,6 +828,15 @@ export function UnifiedContactTimeline({
                 </div>
 
                 {group.items.map((event) => {
+                  // ── Email partita dal gestionale → riquadro con area, allegati e link ──
+                  if (event.invio) {
+                    return (
+                      <div key={event.id} className="flex justify-end">
+                        <RigaInvioEmail invio={event.invio} className="w-full max-w-[88%]" />
+                      </div>
+                    );
+                  }
+
                   // ── Messaggio → email = scheda con intestazione; WhatsApp/SMS = bolla ──
                   if (event.category === "message") {
                     const out = event.direction === "outbound";

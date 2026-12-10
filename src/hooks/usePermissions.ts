@@ -96,6 +96,10 @@ export interface Permissions {
   canViewBankBalances: boolean;
   canReconcileBankTransactions: boolean;
   canViewPersone: boolean;
+  /** Crea e modifica il Personale: schede, presenze, assenze, timbrature,
+   *  documenti, richieste, sedi, festività, candidati. Segue «Personale & HR»
+   *  come le altre coppie vista/modifica, e la sola lettura lo spegne. */
+  canEditPersone: boolean;
   /** Fruizione area Formazione (/azienda/formazione) */
   canViewFormazione: boolean;
   /** Gestione Portale corsi (/azienda/personale/portale) */
@@ -119,6 +123,10 @@ export interface Permissions {
   canViewMarketingAiAgent: boolean;
   canViewMarketingEmail: boolean;
   canViewMarketingWhatsapp: boolean;
+  /** Global company WhatsApp operations: raw permission checks, not marketing navigation aggregates. */
+  canViewCompanyWhatsappInbox: boolean;
+  canSendCompanyWhatsapp: boolean;
+  canManageCompanyWhatsappQueue: boolean;
   canViewMarketingReports: boolean;
   canViewInterventi: boolean;
   canViewManutenzione: boolean;
@@ -244,6 +252,7 @@ export const STAFF_PERMISSIONS_SELECT_KEYS = [
   "can_view_tesoreria",
   "can_view_bank_balances", "can_reconcile_bank_transactions",
   "can_view_persone",
+  "can_edit_persone",
   "can_view_formazione",
   "can_manage_portal",
   "can_view_controllo_gestione",
@@ -314,7 +323,7 @@ const ALL_PERMISSIONS: Permissions = {
   canViewBilling: true, canViewScadenzario: true,
   canViewPrimaNota: true, canViewCosts: true, canViewMargins: true,
   canViewPrevisionale: true, canViewTesoreria: true, canViewBankBalances: true, canReconcileBankTransactions: true,
-  canViewPersone: true,
+  canViewPersone: true, canEditPersone: true,
   canViewFormazione: true, canManagePortal: true, canCreateCourses: true,
   canViewMarketingDashboard: true, canViewCallcenterDashboard: true, canViewMarketingContacts: true,
   canEditMarketingContacts: true, canViewMarketingOpportunities: true,
@@ -322,6 +331,7 @@ const ALL_PERMISSIONS: Permissions = {
   canViewMarketingAppointments: true, canViewMarketingAutomations: true,
   canViewMarketingAiAgent: true, canViewMarketingEmail: true,
   canViewMarketingWhatsapp: true, canViewMarketingReports: true,
+  canViewCompanyWhatsappInbox: true, canSendCompanyWhatsapp: true, canManageCompanyWhatsappQueue: true,
   canViewInterventi: true, canViewManutenzione: true,
   canViewSicurezzaCantiere: true, canViewSubappaltatori: true, canViewSubappaltatoriAmministrazione: true,
   canViewGiornaleLavori: true,
@@ -369,7 +379,7 @@ const NO_PERMISSIONS: Permissions = {
   canViewBilling: false, canViewScadenzario: false,
   canViewPrimaNota: false, canViewCosts: false, canViewMargins: false,
   canViewPrevisionale: false, canViewTesoreria: false, canViewBankBalances: false, canReconcileBankTransactions: false,
-  canViewPersone: false,
+  canViewPersone: false, canEditPersone: false,
   canViewFormazione: false, canManagePortal: false, canCreateCourses: false,
   canViewMarketingDashboard: false, canViewCallcenterDashboard: false, canViewMarketingContacts: false,
   canEditMarketingContacts: false, canViewMarketingOpportunities: false,
@@ -377,6 +387,7 @@ const NO_PERMISSIONS: Permissions = {
   canViewMarketingAppointments: false, canViewMarketingAutomations: false,
   canViewMarketingAiAgent: false, canViewMarketingEmail: false,
   canViewMarketingWhatsapp: false, canViewMarketingReports: false,
+  canViewCompanyWhatsappInbox: false, canSendCompanyWhatsapp: false, canManageCompanyWhatsappQueue: false,
   canViewInterventi: false, canViewManutenzione: false,
   canViewSicurezzaCantiere: false, canViewSubappaltatori: false, canViewSubappaltatoriAmministrazione: false,
   canViewGiornaleLavori: false,
@@ -437,8 +448,9 @@ const COMMERCIALISTA_PERMISSIONS: Permissions = {
   canViewPrevisionale: true,
   canViewTesoreria: true, canViewBankBalances: true, canReconcileBankTransactions: false,
   canViewForecast: true,
-  // Persone (lettura HR)
+  // Persone (lettura HR): legge, non modifica
   canViewPersone: true,
+  canEditPersone: false,
   canViewEmployees: true,
   // Formazione/Portale: il commercialista esterno non ne ha bisogno
   canViewFormazione: false,
@@ -457,6 +469,7 @@ const COMMERCIALISTA_PERMISSIONS: Permissions = {
   canViewMarketingAppointments: false, canViewMarketingAutomations: false,
   canViewMarketingAiAgent: false, canViewMarketingEmail: false,
   canViewMarketingWhatsapp: false, canViewMarketingReports: false,
+  canViewCompanyWhatsappInbox: false, canSendCompanyWhatsapp: false, canManageCompanyWhatsappQueue: false,
   canViewSmsMarketing: false,
   canViewSalesOs: false,
   // Firma elettronica / reputazione: non pertinenti al commercialista esterno
@@ -501,6 +514,7 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
   const r = (row ?? {}) as Record<string, unknown>;
   const g = (key: string): boolean => r[key] === true;
   const solaLettura = r["sola_lettura"] === true;
+  const companyWhatsappScope = !g("only_assigned") && !g("only_my_warehouse");
 
   const mapped: Permissions = {
     canViewDashboard:  g("can_view_dashboard"),
@@ -577,6 +591,7 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     canViewBankBalances: g("can_view_bank_balances"),
     canReconcileBankTransactions: g("can_view_tesoreria") && g("can_reconcile_bank_transactions") && !solaLettura,
     canViewPersone:     g("can_view_persone"),
+    canEditPersone:     g("can_edit_persone") && !solaLettura,
     canViewFormazione:  g("can_view_formazione"),
     canManagePortal:    g("can_manage_portal"),
     // La colonna `can_create_courses` non c'è in staff_permissions (verificato il
@@ -601,6 +616,11 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     canViewMarketingAiAgent:       g("can_view_marketing_ai_agent"),
     canViewMarketingEmail:         g("can_view_marketing_email"),
     canViewMarketingWhatsapp:      g("can_view_marketing_whatsapp"),
+    // Match companyOpenWaHandler/Auth exactly; navigation aggregates include
+    // unrelated granular rights and cannot authorize company-wide WhatsApp.
+    canViewCompanyWhatsappInbox: companyWhatsappScope && (g("can_view_marketing_contacts") || g("can_view_marketing") || (!solaLettura && g("can_edit_marketing"))),
+    canSendCompanyWhatsapp: companyWhatsappScope && !solaLettura && (g("can_edit_marketing_contacts") || g("can_edit_marketing") || g("can_edit_settings_integrations")),
+    canManageCompanyWhatsappQueue: companyWhatsappScope && !solaLettura && (g("can_edit_marketing_automations") || g("can_edit_automazioni") || g("can_edit_marketing")),
     canViewMarketingReports:       g("can_view_marketing_reports"),
     canViewInterventi:        g("can_view_interventi"),
     canViewManutenzione:      g("can_view_manutenzione"),
@@ -658,6 +678,7 @@ export function senzaScritture(permessi: Permissions): Permissions {
   for (const key of Object.keys(copia)) {
     if (/^can(Edit|Manage|Approve|Delete|Create)[A-Z]/.test(key)) copia[key] = false;
   }
+  copia.canSendCompanyWhatsapp = false;
   return copia as unknown as Permissions;
 }
 

@@ -22,7 +22,7 @@ it.each(['incasso','storno'] as const)('%s aggiorna fatture, quote e riepiloghi 
   else await hook.result.current.remove.mutateAsync('m1');
  });
  expect(mock.rpc).toHaveBeenCalledTimes(1);
- expect(mock.rpc.mock.calls[0][0]).toBe(action==='incasso'?'registra_incasso_atomico':'storna_incasso_atomico');
+ expect(mock.rpc.mock.calls[0][0]).toBe(action==='incasso'?'registra_incasso_singolo_idempotente':'storna_incasso_atomico');
  keys.forEach(k=>expect(qc.getQueryState(k)?.isInvalidated,JSON.stringify(k)).toBe(true));
  expect(qc.getQueryState(['planimetrie','c1'])?.isInvalidated).toBe(false);
  qc.clear();

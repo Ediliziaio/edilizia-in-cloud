@@ -1,3 +1,5 @@
+import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -92,6 +94,7 @@ export function ExternalTeamDialog({
   tipoBloccato = false,
 }: ExternalTeamDialogProps) {
   const t = useT();
+  const { effectiveCompany } = useAuth();
   const form = useForm<ExternalTeamFormData>({
     resolver: zodResolver(teamSchema),
     defaultValues: {
@@ -160,6 +163,7 @@ export function ExternalTeamDialog({
               : t("Una squadra di posa: interna o esterna, con il suo colore nel calendario")}
           </DialogDescription>
         </DialogHeader>
+        {team?.id && team.is_active && <CompanyWhatsappContactAction companyId={effectiveCompany?.id} context={{type:"team",id:team.id}} recipientLabel={team.name} recipientPhone={team.phone} compact />}
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">

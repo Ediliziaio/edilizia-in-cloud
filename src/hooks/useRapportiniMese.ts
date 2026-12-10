@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { giorniDelMese, type RapportinoRiga } from "@/lib/orders/rapportiniMese";
 import type { IntervalloRapportini } from "@/lib/orders/periodoRapportini";
+import type { MaterialeNota, SottofaseNota } from "../../supabase/functions/genera-pdf-rapportino/model";
 
 // campo_rapportini si legge col client senza tipi, come gli altri lettori dei rapportini.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -16,11 +17,29 @@ const CAMPI = [
   "firma_cliente_url, firma_cliente_nome, source, created_at, ufficio_created_by, pdf_url",
   // Per approvare e rifiutare dal popup: chi l'ha scritto e la versione letta.
   "user_id, updated_at, ufficio_employee_id",
-  // Più relazioni verso profiles: la chiave va detta.
-  "order:orders!campo_rapportini_order_id_fkey(order_code, client_name, client_email, client_address, description, work_address, deleted_at)",
-  "operaio:profiles!campo_rapportini_user_id_fkey(first_name, last_name)",
-  "dipendente:employees!campo_rapportini_ufficio_employee_id_fkey(first_name, last_name)",
 ].join(", ");
+
+/* Commessa, autore e dipendente NON si chiedono agganciati alla riga: un'azienda con 4.272
+   rapportini su 288 commesse chiedeva 4.272 volte la stessa commessa, ognuna con le sue regole di
+   riga. Si leggono una volta sole per chiave e si uniscono qui. */
+const BLOCCO_CHIAVI = 150;
+
+async function perChiave<T extends { id: string }>(
+  tabella: string, colonne: string, chiavi: string[], signal?: AbortSignal,
+): Promise<Map<string, T>> {
+  const mappa = new Map<string, T>();
+  const unici = [...new Set(chiavi.filter(Boolean))];
+  for (let i = 0; i < unici.length; i += BLOCCO_CHIAVI) {
+    if (signal?.aborted) throw new DOMException("Lettura annullata", "AbortError");
+    let q = db.from(tabella).select(colonne).in("id", unici.slice(i, i + BLOCCO_CHIAVI));
+    if (signal) q = q.abortSignal(signal);
+    const { data, error } = await q;
+    // Un'anagrafica che non si può leggere lascia il nome vuoto: l'elenco non si ferma per questo.
+    if (error) break;
+    for (const r of (data ?? []) as T[]) mappa.set(r.id, r);
+  }
+  return mappa;
+}
 
 export interface RapportinoCompleto extends RapportinoRiga {
   user_id?: string | null;
@@ -52,7 +71,13 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
   const giorni = typeof periodo === "string" ? giorniDelMese(periodo) : null;
   const intervallo = giorni ? { da: giorni[0], a: giorni[giorni.length - 1] } : periodo as IntervalloRapportini;
   const righe: RapportinoCompleto[] = [];
-  for (let da = 0; ; da += PAGINA) {
+  /* Scorrimento a cursore, non a offset: con l'offset ogni blocco rilegge e riordina da capo tutto
+     quello che lo precede, e le regole di riga si rivalutano ogni volta. Su un'azienda con 4.272
+     rapportini un blocco da mille costava 5,3 secondi: cinque blocchi superavano il tetto dei 20
+     secondi e la pagina si arrendeva con «non riesco a leggere tutti i documenti». Col cursore ogni
+     blocco guarda solo la sua fetta. L'ordine (data_lavoro desc, id) è lo stesso di prima. */
+  let cursore: { data: string; id: string } | null = null;
+  for (;;) {
     if (signal?.aborted) throw new DOMException("Lettura annullata", "AbortError");
     let query = db
       .from("campo_rapportini")
@@ -61,19 +86,39 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
       .is("annullato_at", null);
     if (intervallo.da) query = query.gte("data_lavoro", intervallo.da);
     if (intervallo.a) query = query.lte("data_lavoro", intervallo.a);
+    if (cursore) query = query.or(`data_lavoro.lt.${cursore.data},and(data_lavoro.eq.${cursore.data},id.gt.${cursore.id})`);
     if (signal) query = query.abortSignal(signal);
     const { data, error } = await query
       .order("data_lavoro", { ascending: false })
       .order("id")
-      .range(da, da + PAGINA - 1);
+      .limit(PAGINA);
     if (error) throw error;
-    righe.push(...((data ?? []) as RapportinoCompleto[]));
-    if (!data || data.length < PAGINA) break;
+    const blocco = (data ?? []) as RapportinoCompleto[];
+    righe.push(...blocco);
+    if (blocco.length < PAGINA) break;
+    const ultimo = blocco[blocco.length - 1];
+    const prossimo = { data: ultimo.data_lavoro, id: ultimo.id };
+    // Se il cursore non avanza la lettura non finirebbe mai: meglio fermarsi che girare a vuoto.
+    if (cursore && cursore.data === prossimo.data && cursore.id === prossimo.id) break;
+    cursore = prossimo;
+  }
+  const [commesse, autori, dipendenti] = await Promise.all([
+    perChiave<{ id: string; deleted_at?: string | null }>(
+      "orders", "id, order_code, client_name, client_email, client_address, description, work_address, deleted_at",
+      righe.map((r) => r.order_id as string), signal),
+    perChiave<{ id: string }>("profiles", "id, first_name, last_name", righe.map((r) => r.user_id ?? ""), signal),
+    perChiave<{ id: string }>("employees", "id, first_name, last_name", righe.map((r) => r.ufficio_employee_id ?? ""), signal),
+  ]);
+  for (const r of righe) {
+    r.order = (commesse.get(r.order_id as string) ?? null) as RapportinoCompleto["order"];
+    r.operaio = (r.user_id ? autori.get(r.user_id) ?? null : null) as RapportinoCompleto["operaio"];
+    r.dipendente = (r.ufficio_employee_id ? dipendenti.get(r.ufficio_employee_id) ?? null : null) as RapportinoCompleto["dipendente"];
   }
   if (conCosti) {
     const costi = new Map((await leggiCostiRapportini(intervallo, signal)).map((c) => [c.id, c.costo_manodopera]));
     for (const r of righe) r.costo_manodopera = costi.get(r.id) ?? null;
   }
+  // Come prima: un rapportino di una commessa che non si vede, o nel cestino, non si elenca.
   return righe.filter((r) => r.order && !r.order.deleted_at);
 }
 
@@ -97,6 +142,75 @@ export function useNomiFasiCommessa(orderId: string | null | undefined) {
       const { data, error } = await db.from("order_work_phases").select("id, name").eq("order_id", orderId);
       if (error) throw error;
       return new Map(((data ?? []) as { id: string; name: string | null }[]).map((f) => [f.id, f.name ?? ""] as const));
+    },
+  });
+}
+
+/**
+ * Le lavorazioni (sottofasi) della commessa: nome, unità e quantità a contratto, per id.
+ * Servono a leggere un rapportino: dentro `fasi_lavorate` ci sono solo gli id, e senza queste tre cose
+ * «6» non vuol dire niente — col contratto accanto diventa «6 di 26 cad», come sul verbale SAL.
+ * Il nome sta su `order_work_subphases`; la quantità a contratto può stare lì (`quantita_contratto`)
+ * oppure nelle voci del computo, e allora la dà `campo_quantita_sottofasi` — la stessa che usa l'app
+ * di cantiere, così le due schermate dicono lo stesso numero. Dove non c'è, resta il nome.
+ */
+export function useNomiVociCommessa(orderId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["commesse-rapportini-voci", orderId],
+    enabled: !!orderId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<ReadonlyMap<string, SottofaseNota>> => {
+      // `order_work_subphases` non ha `order_id`: si passa dalle fasi. Colonne esplicite, mai `*`.
+      const fasi = await db.from("order_work_phases").select("id").eq("order_id", orderId);
+      if (fasi.error) throw fasi.error;
+      const ids = ((fasi.data ?? []) as { id: string }[]).map((f) => f.id);
+      if (!ids.length) return new Map();
+      const [sotto, dalComputo] = await Promise.all([
+        db.from("order_work_subphases").select("id, name, position, quantita_contratto, unita_contratto").in("phase_id", ids),
+        db.rpc("campo_quantita_sottofasi", { p_order_id: orderId }),
+      ]);
+      if (sotto.error) throw sotto.error;
+      type Riga = { id: string; name: string | null; position: number | null; quantita_contratto: number | null; unita_contratto: string | null };
+      type Qta = { subphase_id: string; quantita: number | null; unita: string | null };
+      const q = new Map(((dalComputo.error ? [] : dalComputo.data ?? []) as Qta[]).map((r) => [r.subphase_id, r] as const));
+      return new Map(((sotto.data ?? []) as Riga[]).map((v) => [v.id, {
+        nome: v.name ?? "",
+        unita: v.unita_contratto ?? q.get(v.id)?.unita ?? null,
+        quantita: v.quantita_contratto ?? q.get(v.id)?.quantita ?? null,
+        position: v.position,
+      }] as const));
+    },
+  });
+}
+
+/**
+ * Quanto prevede il computo di ogni materiale della commessa, per la chiave condivisa col PDF.
+ *
+ * Serve a scrivere «20 di 300 sacchi» invece di «20 sacchi» nella scheda d'ufficio: senza il previsto
+ * accanto, il numero dichiarato dal cantiere non si confronta con niente. La riga si registra sotto
+ * tutte le chiavi con cui il rapportino può averla citata — id della voce, articolo di magazzino,
+ * nome — perché il materiale libero scritto a mano porta solo il nome.
+ *
+ * Colonne esplicite, nessun prezzo: qui si misurano quantità, non soldi.
+ */
+export function usePrevistoMateriali(orderId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["commesse-rapportini-materiali-previsti", orderId],
+    enabled: !!orderId,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async (): Promise<ReadonlyMap<string, MaterialeNota>> => {
+      const { data, error } = await db.from("order_items")
+        .select("id, name, quantity, unita_misura, stock_item_id").eq("order_id", orderId);
+      if (error) throw error;
+      const previsti = new Map<string, MaterialeNota>();
+      for (const r of (data ?? []) as { id: string; name: string | null; quantity: number | null; unita_misura: string | null; stock_item_id: string | null }[]) {
+        const nota: MaterialeNota = { nome: r.name ?? "", quantita: r.quantity == null ? null : Number(r.quantity), unita: r.unita_misura };
+        for (const k of [`voce:${r.id}`, r.stock_item_id ? `magazzino:${r.stock_item_id}` : "", r.name ? `nome:${r.name.toLowerCase()}` : ""]) {
+          if (k && !previsti.has(k)) previsti.set(k, nota);
+        }
+      }
+      return previsti;
     },
   });
 }

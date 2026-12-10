@@ -59,7 +59,7 @@ export function PratichePlanimetria({ documento, planimetriaId, fonti, pratiche,
         if (!f) return <li className="text-muted-foreground" key={id}>{t("Elaborato disponibile nella revisione precedente")}</li>;
         return <li key={id} className="flex flex-wrap items-center gap-2">
           {f.url ? <a className="text-primary hover:underline" href={f.url} target="_blank" rel="noreferrer">{f.titolo}</a> : <span>{f.titolo}</span>}
-          {f.allegato && <Button size="sm" variant="outline" onClick={()=>onApriAllegato(f.allegato!.percorso)}>{t("Apri PDF")}</Button>}
+          {f.allegato && <Button size="sm" variant="outline" onClick={()=>onApriAllegato(f.allegato!.percorso)}>{t("Apri allegato")}</Button>}
         </li>;
       })}</ul>
       {!solaLettura && <Button variant="ghost" size="sm" onClick={()=>{setForm(p);setAperta(true);setErrore("");}}>{t("Modifica pratica")}</Button>}

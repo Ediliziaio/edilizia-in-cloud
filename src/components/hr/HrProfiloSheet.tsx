@@ -1,3 +1,5 @@
+import { ContrattoPersonaSection } from "./ContrattoPersonaSection";
+import { NUOVO_PROFILO_CONTRATTO } from "@/lib/personale/nuovoProfilo";
 import { AccessoAppInScheda } from "@/components/manodopera/AccessoAppOperaio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useMemo, useState } from "react";
@@ -34,6 +36,7 @@ import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { normalizeHrNumbers } from "@/lib/personale/profileNumbers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { LinguaAppDipendente } from "@/components/hr/LinguaAppDipendente";
 
 interface Props {
   open: boolean;
@@ -68,7 +71,7 @@ const ORARIO_TIPO_OPTIONS = [
 export function HrProfiloSheet(props: Props) {
   const t = useT();
   const permissions = usePermissions();
-  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canViewPersone);
+  const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   if (canEdit) return <HrProfiloEditor {...props} />;
   return <Dialog open={props.open && !!props.profilo} onOpenChange={props.onOpenChange}>
     <DialogContent aria-describedby={undefined} className="top-1/2 w-[calc(100%-1.5rem)] rounded-xl sm:max-w-lg"><DialogHeader className="pr-8"><DialogTitle>{props.profilo?.nome} {props.profilo?.cognome}</DialogTitle></DialogHeader>
@@ -113,6 +116,14 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     (nome && cognome && normalizza(p.nome) === nome && normalizza(p.cognome) === cognome));
   const stessoCf = corrispondenze.some(p => cf && normalizza(p.codice_fiscale) === cf);
 
+  /* Il Badge ID è unico per azienda: se è già di un altro, il salvataggio
+     falliva con «Esiste già un elemento con questi dati», che non dice quale
+     dato. Lo diciamo prima, con il nome di chi lo sta usando. */
+  const badge = normalizza(watch("badge_id"));
+  const badgeOccupatoDa = badge
+    ? allProfili.find(p => p.id !== profilo?.id && normalizza(p.badge_id) === badge)
+    : undefined;
+
   // Torna sempre alla scheda anagrafica quando si apre un profilo diverso.
   useEffect(() => { if (open) setTab("anagrafica"); }, [open, profilo?.id]);
 
@@ -142,24 +153,19 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
       reset({
         nome: "",
         cognome: "",
-        tipo_contratto: "indeterminato" as any,
-        orario_tipo: "standard" as any,
-        ore_settimanali: 40,
-        ore_giornaliere: 8,
-        pausa_pranzo_minuti: 60,
-        ferie_anno_giorni: 26,
-        permessi_anno_ore: 32,
-        ferie_residue: 26,
-        permessi_residui_ore: 32,
-        ccnl: "Edilizia",
+        ...NUOVO_PROFILO_CONTRATTO,
         colore_avatar: "#0EA5E9",
         attivo: true,
-      });
+      } as unknown as Partial<HrProfilo>);
     }
   }, [profilo, reset]);
 
   const onSubmit = async (data: Partial<HrProfilo>) => {
     if (stessoCf) { toast.error(t("Esiste già un profilo con questo codice fiscale.")); return; }
+    if (badgeOccupatoDa) {
+      toast.error(t("Il Badge ID è già assegnato a {nome}: scegline uno diverso o lascialo vuoto.", { nome: `${badgeOccupatoDa.nome} ${badgeOccupatoDa.cognome}`.trim() }));
+      return;
+    }
     // Remove non-DB fields that come from OrgTreeNode or joined data
     const {
       children, depth, sede, responsabile,
@@ -225,8 +231,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="top-1/2 flex h-[min(88dvh,52rem)] w-[calc(100%-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]">
-        <DialogHeader className="shrink-0 border-b border-slate-100 px-6 pb-4 pt-6 max-sm:px-4 max-sm:pb-3 max-sm:pt-4">
+      <DialogContent aria-describedby={undefined} className="top-1/2 flex h-[min(88dvh,52rem)] w-[calc(100%-1.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]">
+        <DialogHeader className="shrink-0 border-b border-slate-100 px-6 pb-3 pt-4 max-sm:px-4 max-sm:pb-3 max-sm:pt-4">
           {isEditing && profilo ? (
             <div className="flex items-center gap-3.5 pr-8">
               <div
@@ -282,13 +288,12 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
           )}
         </DialogHeader>
 
-        {/* Mobile: due schede su quattro (anagrafica e documenti); ruolo e
-            assenze restano al computer. Su un profilo nuovo i documenti non si
-            possono ancora caricare: niente schede, solo l'anagrafica. */}
+        {/* Le sezioni del fascicolo restano raggiungibili anche dal cantiere. */}
         <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className={cn("mx-6 mt-4 grid h-auto w-auto grid-cols-4 gap-1 rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-3 max-sm:grid-cols-2", !isEditing && "max-sm:hidden")}>
+          <TabsList className={cn("mx-6 mt-3 flex h-auto w-auto justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2 max-sm:justify-start", !isEditing && "max-sm:hidden")}>
             {[
               { value: "anagrafica", label: t("Anagrafica"), icon: User, disabled: false },
+              { value: "contratto", label: t("Contratto e saldi"), icon: Briefcase, disabled: !isEditing },
               { value: "ruolo", label: t("Ruolo"), icon: Target, disabled: !isEditing },
               { value: "documenti", label: t("Documenti"), icon: FileText, disabled: !isEditing },
               { value: "assenze", label: t("Assenze"), icon: CalendarDays, disabled: !isEditing },
@@ -298,9 +303,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                 value={value}
                 disabled={disabled}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium text-slate-500 transition data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm sm:flex-row sm:gap-1.5",
+                  "flex shrink-0 items-center gap-1 rounded-lg py-2 text-xs font-medium text-slate-500 transition data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm sm:flex-row sm:gap-1.5",
                   "tap-compact max-sm:h-8 max-sm:py-0",
-                  (value === "ruolo" || value === "assenze") && "max-sm:hidden",
                 )}
               >
                 <Icon className="h-4 w-4 max-sm:hidden" />
@@ -308,6 +312,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
               </TabsTrigger>
             ))}
           </TabsList>
+
+          <TabsContent value="contratto" className="flex-1 min-h-0 m-0"><ScrollArea className="h-full px-6 max-sm:px-4"><div className="py-4">{profilo && companyIdAttiva && <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id}/>}</div></ScrollArea></TabsContent>
 
           {/* ── ANAGRAFICA ──────────────────────────────────────────────── */}
           <TabsContent value="anagrafica" className="flex-1 min-h-0 m-0">
@@ -431,8 +437,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       {watch("lavora_in_cantiere") && (
                         <div className="col-span-2 flex items-center justify-between rounded-md border px-3 py-2 max-sm:order-last">
                           <div>
-                            <Label htmlFor="hr-timbra-dall-app">Timbra dall’app</Label>
-                            <p className="text-xs text-muted-foreground max-sm:hidden">Spento: nell’app non vede la timbratura, le ore le segna il caposquadra o l’ufficio.</p>
+                            <Label htmlFor="hr-timbra-dall-app">{t("Timbra dall'app")}</Label>
+                            <p className="text-xs text-muted-foreground max-sm:hidden">{t("Spento: nell'app non vede la timbratura, le ore le segna il caposquadra o l'ufficio. Vale solo se la timbratura dall'app è accesa per l'azienda (Regole dell'area operai).")}</p>
                           </div>
                           <Switch
                             id="hr-timbra-dall-app"
@@ -441,6 +447,20 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                           />
                         </div>
                       )}
+                      {watch("lavora_in_cantiere") && (
+                        <div className="col-span-2 flex items-center justify-between rounded-md border px-3 py-2 max-sm:order-last">
+                          <div>
+                            <Label htmlFor="hr-vede-telefono">{t("Vede il telefono dei clienti")}</Label>
+                            <p className="text-xs text-muted-foreground max-sm:hidden">{t("Conta solo se l'azienda ha scelto «Solo chi ha la spunta» (Regole dell'area operai).")}</p>
+                          </div>
+                          <Switch
+                            id="hr-vede-telefono"
+                            checked={watch("vede_telefono_clienti") ?? false}
+                            onCheckedChange={(checked) => setValue("vede_telefono_clienti", checked)}
+                          />
+                        </div>
+                      )}
+                      {profilo?.user_id && <LinguaAppDipendente userId={profilo.user_id} />}
                     </div>
                   </div>
 
@@ -499,7 +519,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
                   {/* Ferie */}
                   <div className="max-sm:hidden">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("FERIE & PERMESSI")}</h4>
+                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("FERIE & PERMESSI · PARAMETRI STORICI")}</h4>
                     <div className="grid grid-cols-2 gap-3">
                       <div><Label>{t("Ferie Annuali (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_anno_giorni", { valueAsNumber: true })} /></div>
                       <div><Label>{t("Ferie Residue (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_residue", { valueAsNumber: true })} /></div>
@@ -527,8 +547,20 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                   <div className="max-sm:hidden">
                     <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("BADGE & ACCESSI")}</h4>
                     <div className="grid grid-cols-2 gap-3">
-                      <div><Label>{t("Badge ID")}</Label><Input {...register("badge_id")} /></div>
-                      <div><Label>{t("PIN Timbratura")}</Label><Input {...register("pin_timbratura")} type="password" /></div>
+                      <div>
+                        <Label>{t("Badge ID")}</Label>
+                        <Input {...register("badge_id")} aria-invalid={!!badgeOccupatoDa} className={cn(badgeOccupatoDa && "border-red-400 focus-visible:ring-red-300")} />
+                        <p className={cn("mt-1 text-xs", badgeOccupatoDa ? "text-red-600" : "text-muted-foreground")}>
+                          {badgeOccupatoDa
+                            ? t("Già assegnato a {nome}: ogni persona deve avere un badge diverso.", { nome: `${badgeOccupatoDa.nome} ${badgeOccupatoDa.cognome}`.trim() })
+                            : t("Numero del badge o del tesserino, uno per persona. Non è l'accesso all'app.")}
+                        </p>
+                      </div>
+                      <div>
+                        <Label>{t("PIN Timbratura")}</Label>
+                        <Input {...register("pin_timbratura")} type="password" />
+                        <p className="mt-1 text-xs text-muted-foreground">{t("Codice che la persona digita per timbrare. Non è la password di accesso.")}</p>
+                      </div>
                     </div>
                   </div>
 
@@ -547,7 +579,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
               <div className="shrink-0 border-t px-6 py-4 flex gap-2 justify-end max-sm:px-4 max-sm:py-3">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="max-sm:hidden">{t("Annulla")}</Button>
-                <Button type="submit" disabled={isPending || stessoCf} className="max-sm:flex-1">
+                <Button type="submit" disabled={isPending || stessoCf || !!badgeOccupatoDa} className="max-sm:flex-1">
                   {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
                   {isEditing ? t("Salva") : t("Crea Profilo")}
                 </Button>

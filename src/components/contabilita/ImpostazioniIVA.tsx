@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
+import { CodiciIVA } from "@/components/contabilita/CodiciIVA";
 import {
   impostazioniMancanti,
   useImpostazioniIVA,
@@ -19,6 +20,7 @@ const VUOTE: Valori = {
   regime: "ordinario",
   iva_per_cassa: false,
   pro_rata_percentuale: null,
+  pro_rata_definitivo_percentuale: null,
   attivita_separate: false,
   credito_anno_precedente: 0,
   metodo_acconto: "storico",
@@ -42,7 +44,13 @@ export function ImpostazioniIVA({ anno, onSalvate }: { anno: number; onSalvate?:
   const cfAzienda = String(azienda?.codice_fiscale || azienda?.partita_iva || "").replace(/^IT/i, "").trim().toUpperCase() || null;
   // La chiave rimonta il modulo quando cambiano anno o riga salvata: i valori
   // iniziali vengono sempre dal database, mai da quelli dell'anno prima.
-  return <Modulo key={`${anno}:${s.impostazioni?.aggiornato_il ?? "nuova"}`} anno={anno} s={s} cfAzienda={cfAzienda} onSalvate={onSalvate} />;
+  return (
+    <div className="space-y-5">
+      <Modulo key={`${anno}:${s.impostazioni?.aggiornato_il ?? "nuova"}`} anno={anno} s={s} cfAzienda={cfAzienda} onSalvate={onSalvate} />
+      {/* I codici IVA non sono dell'anno: l'anagrafica è dell'azienda. */}
+      <CodiciIVA />
+    </div>
+  );
 }
 
 function iniziali(s: ReturnType<typeof useImpostazioniIVA>, cfAzienda: string | null): Valori {
@@ -138,6 +146,13 @@ function Modulo({ anno, s, cfAzienda, onSalvate }: { anno: number; s: ReturnType
             placeholder={t("Nessuno")} value={v.pro_rata_percentuale ?? ""}
             onChange={(e) => set("pro_rata_percentuale", e.target.value === "" ? null : Math.min(100, Math.max(0, Number(e.target.value))))} />
           <p className="text-xs text-muted-foreground">{t("Vuoto se l'azienda non fa operazioni esenti.")}</p>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="iva-prorata-def">{t("Pro-rata definitivo dell'anno (%)")}</Label>
+          <Input id="iva-prorata-def" type="number" min={0} max={100} step="1" disabled={off}
+            placeholder={t("Nessuno")} value={v.pro_rata_definitivo_percentuale ?? ""}
+            onChange={(e) => set("pro_rata_definitivo_percentuale", e.target.value === "" ? null : Math.min(100, Math.max(0, Number(e.target.value))))} />
+          <p className="text-xs text-muted-foreground">{t("Dalla dichiarazione IVA annuale. Propone il provvisorio dell'anno dopo e dà il conguaglio.")}</p>
         </div>
         <div className="space-y-1">
           <Label htmlFor="iva-acconto">{t("Metodo dell'acconto di dicembre")}</Label>

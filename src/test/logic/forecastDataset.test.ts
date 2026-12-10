@@ -159,7 +159,7 @@ describe("forecast sources", () => {
   it("suspends the VAT estimate if purchases or fiscal sources fail, even when external sales are available", async () => {
     const { client } = fakeClient(
       {
-        invoices: [
+        documenti_fiscali_elenco_operativo: [
           {
             id: "i",
             total: 12200,
@@ -269,7 +269,8 @@ describe("forecast sources", () => {
       ),
     ).toEqual(new Set(["company-A"]));
     const tables = new Set(filters.map((f) => f.table));
-    expect(tables.size).toBe(25);
+    expect(tables.size).toBe(26);
+    expect(tables.has("effetti_elenco")).toBe(true);
     expect(tables.has("previsionale_liquidazioni_iva")).toBe(true);
     expect(tables.has("previsionale_compensazioni_anticipi")).toBe(true);
     for (const table of tables)
@@ -286,4 +287,11 @@ describe("forecast sources", () => {
     );
     expect(filters).toHaveLength(0);
   });
+});
+it('Scadenzario-only senza Billing conserva unico saldo500 senza inventare InvoiceRow o data',async()=>{
+ const invoice='invoice-unreadable';const {client}=fakeClient({scadenze_saldi_operativi:[1,2].map(n=>({id:`deadline${n}`,invoice_id:invoice,description:'Rata autorizzata',amount:n===1?300:500,paid_amount:n===1?300:0,status:n===1?'pagata':'da_pagare',due_date:'2026-03-01',direction:'entrata',piano_nc_da_verificare:true,credit_note_applied:false,fattura_netto_canonico:800,fattura_incassato_canonico:300}))});
+ const result=await loadForecastDataset('company','2026-01-04',client);const rows=result.movements.filter(m=>m.id===`scadenza-fonte:${invoice}`);expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({cents:50000,date:null,source:'Scadenzario'});expect(result.warnings.some(w=>w.includes('Piano rate'))).toBe(true);
+});
+it('Scadenzario operativo non nasconde il diniego tornando a scadenze legacy',async()=>{
+ const {client,filters}=fakeClient({scadenze:[{id:'stale',amount:1000,paid_amount:0,due_date:'2026-03-01',direction:'entrata',status:'da_pagare'}]},['scadenze_saldi_operativi']);const result=await loadForecastDataset('company','2026-01-04',client);expect(result.issues).toContain('Scadenzario');expect(result.movements.some(m=>m.id==='scadenza:stale')).toBe(false);expect(filters.some(f=>f.table==='scadenze')).toBe(false);
 });

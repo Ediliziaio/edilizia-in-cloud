@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { aPlanimetria, daPlanimetria, piantaVuota } from "@/components/planimetrie/editor/adattatore";
+import { aPlanimetria, daPlanimetria, datiVista, piantaVuota } from "@/components/planimetrie/editor/adattatore";
 import * as C from "@/components/planimetrie/editor/comandi";
 import { CATALOGO } from "@/components/planimetrie/editor/catalogo";
 import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
@@ -37,10 +37,60 @@ describe("arredi, quote e testi nell'editor (fase 3)", () => {
     expect(di).toMatchObject({ centro: { x: 120, y: 60 }, rotazione: 90 });
   });
 
+  it("sostituisce l’auto con le misure ufficiali e conserva posa e tracciato al salvataggio", () => {
+    const trattiSimbolo = [[{ x: -.3, y: .4 }, { x: .25, y: .15 }]];
+    const auto = C.aggiungiElemento(piantaVuota(), { tipo: "auto", larghezza: 193, profondita: 477, trattiSimbolo },
+      { x: 85, y: 120 }, { rotazione: 35 });
+    const sostituita = C.modificaElemento(auto.pianta, auto.id, { modello: "fiat_500e" });
+    const documento = aPlanimetria(sostituita);
+    expect(validaPlanimetria(documento).ok).toBe(true);
+    expect(daPlanimetria(documento).elementi?.[0]).toMatchObject({ larghezza: 190, profondita: 363.2, altezza: 152.7,
+      centro: { x: 85, y: 120 }, rotazione: 35, modello: "fiat_500e", trattiSimbolo, fonteIngombro: "catalogo" });
+    const personalizzata = C.modificaElemento(sostituita, auto.id, { larghezza: 188 });
+    expect(C.ruotaElemento(personalizzata, auto.id, 90).elementi?.[0].larghezza).toBe(188);
+  });
+
+  it("conserva il tracciato della singola auto quando si copia, ridimensiona, ruota e riapre la proposta", () => {
+    const auto = CATALOGO.find(v => v.tipo === "auto")!;
+    const trattiSimbolo = [[{ x: -.4, y: .2 }, { x: .3, y: .45 }, { x: .25, y: -.1 }]];
+    const originale = C.aggiungiElemento(piantaVuota(), { ...auto, trattiSimbolo }, { x: 10, y: 20 });
+    const copia = C.duplicaElemento(originale.pianta, originale.id, "progetto");
+    const modificata = C.modificaElemento(copia.pianta, copia.id!, { larghezza: 190, profondita: 455, rotazione: 75 });
+    const doc = aPlanimetria(modificata);
+    expect(validaPlanimetria(doc).ok).toBe(true);
+    const riaperta = daPlanimetria(doc);
+    expect(riaperta.elementi?.find(e => e.id === copia.id)).toMatchObject({ trattiSimbolo, larghezza: 190, profondita: 455, rotazione: 75, origine: "stimata" });
+    const confermata = C.confermaMisura(riaperta, "elemento", copia.id!);
+    expect(aPlanimetria(confermata, doc).livelli[0].proposte[0].elementi.find(e => e.id === copia.id)?.origine).toBe("rilevata");
+    expect(datiVista(riaperta, doc, "fatto").elementi.find(e => e.id === originale.id)?.trattiSimbolo).toEqual(trattiSimbolo);
+    const cambiata = aPlanimetria(C.modificaElemento(riaperta, copia.id!, { tipo: "tavolo" }), doc);
+    expect(cambiata.livelli[0].proposte[0].elementi.find(e => e.id === copia.id)?.trattiSimbolo).toBeUndefined();
+    expect(cambiata.livelli[0].fatto.elementi.find(e => e.id === originale.id)?.trattiSimbolo).toEqual(trattiSimbolo);
+  });
+
+  it("preserva la fonte del mobile e conferma solo gli assi verificati anche dopo una copia", () => {
+    const r = C.aggiungiElemento(piantaVuota(), { ...wc, origine: "stimata", fonteIngombro: "catalogo",
+      origineMisure: { profondita: "da_documento" } }, { x: 10, y: 30 });
+    const copia = C.duplicaElemento(C.ruotaElemento(r.pianta, r.id, 90), r.id, "fatto");
+    const p = C.modificaElemento(copia.pianta, copia.id!, { larghezza: 40.5 });
+    const riaperto = daPlanimetria(aPlanimetria(p));
+    expect(riaperto.elementi?.find(e => e.id === copia.id)).toMatchObject({
+      larghezza: 40.5, fonteIngombro: "catalogo", origine: "stimata",
+      origineMisure: { larghezza: "rilevata", profondita: "da_documento" },
+    });
+    const doc = aPlanimetria(C.confermaMisura(riaperto, "elemento", copia.id!));
+    expect(doc.livelli[0].fatto.elementi[1].origineMisure).toMatchObject({
+      larghezza: "rilevata", profondita: "rilevata", posizione: "stimata", altezza: "stimata",
+    });
+    expect(doc.livelli[0].fatto.elementi[0].origineMisure?.larghezza).toBeUndefined();
+  });
+
   it("la rotazione resta fra 0 e 359", () => {
     const r = C.aggiungiElemento(piantaVuota(), wc, { x: 0, y: 0 });
     expect(C.ruotaElemento(r.pianta, r.id, -90).elementi![0].rotazione).toBe(270);
     expect(C.ruotaElemento(r.pianta, r.id, 450).elementi![0].rotazione).toBe(90);
+    const inclinata = C.modificaElemento(r.pianta, r.id, { rotazione: -22.45 });
+    expect(C.ruotaElemento(inclinata, r.id, 15).elementi![0].rotazione).toBe(352.55);
   });
 
   it("nel progetto un arredo di oggi si toglie (e si rimette), uno nuovo si elimina", () => {

@@ -1,3 +1,4 @@
+import {CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 /**
  * telnyx-send-sms
  * Invia un singolo SMS transazionale via Telnyx (non campagna).
@@ -17,6 +18,10 @@ interface RequestBody {
   trigger_type?: string;
   trigger_entity?: string | null;
   trigger_ref?: string | null;
+  reply_to_id?:string;
+  commercialOpportunityId?:string;
+  commercialCalendarId?:string;
+  contact_id?:string;
 }
 
 const json = (data: unknown, status = 200) =>
@@ -37,7 +42,7 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(supabaseUrl, serviceRoleKey);
 
-    const { to_number, body: msgBody, company_id, trigger_type, trigger_entity, trigger_ref } = await req.json() as RequestBody;
+    const { to_number, body: msgBody, company_id, trigger_type, trigger_entity, trigger_ref,reply_to_id,contact_id,commercialOpportunityId,commercialCalendarId } = await req.json() as RequestBody;
     if (!to_number || !msgBody || !company_id) {
       return json({ error: "Parametri obbligatori: to_number, body, company_id" }, 400);
     }
@@ -54,11 +59,12 @@ Deno.serve(async (req: Request) => {
 
     const esito = await inviaSmsSingolo(admin, {
       companyId: company_id, userId, to: String(to_number).trim(), body: String(msgBody),
-      trigger_type, trigger_entity, trigger_ref,
+      trigger_type, trigger_entity, trigger_ref,commercialOpportunityId,commercialCalendarId,replyToId:reply_to_id,contactId:contact_id,
     });
     if (!esito.ok) return json({ ok: false, error: esito.error }, esito.status);
     return json({ ok: true, message_id: esito.message_id, telnyx_id: esito.telnyx_id });
   } catch (err: unknown) {
+    if(err instanceof CommercialMessageDenied)return json({ok:false,error:err.message},403);
     const message = err instanceof Error ? err.message : "Errore interno";
     console.error("telnyx-send-sms: errore non gestito", message);
     return json({ ok: false, error: message }, 500);

@@ -85,7 +85,9 @@ export async function silvioSiteHealth(ctx: ToolContext, now = new Date()) {
       if (error) return unavailable();
       perms = data;
     }
-    if (perms?.only_assigned === true || perms?.only_my_warehouse === true) {
+    // Con la sessione dell'utente le regole del database mostrano già le sole commesse
+    // assegnate (07/12/2026); silvio_commesse_visibili è del solo service role.
+    if ((perms?.only_assigned === true || perms?.only_my_warehouse === true) && !ctx.sessioneUtente) {
       const { data, error } = await ctx.supabase.rpc("silvio_commesse_visibili", { p_company_id: ctx.companyId, p_user_id: ctx.userId });
       if (error || !Array.isArray(data)) return unavailable();
       visibleIds = [...new Set<string>(data.map((r: { id?: unknown }) => String(r.id ?? "")).filter(Boolean))].sort();

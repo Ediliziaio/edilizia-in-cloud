@@ -38,6 +38,8 @@ export async function riceviResiduoOda(params: {
   data?: string | null;
   warehouseId?: string | null;
   note?: string | null;
+  /** Quando presente, registra soltanto le quantità esplicitamente confermate. */
+  quantitaPerRiga?: Record<string, number>;
 }): Promise<EsitoRicezioneResiduo> {
   const { companyId, odaId } = params;
 
@@ -66,10 +68,17 @@ export async function riceviResiduoOda(params: {
 
   const { data: items, error: itemsErr } = await supabase
     .from("purchase_order_items")
-    .select("id, description, sku, quantity, quantity_received, unit_price, vat_rate, order_item_id")
+    .select("id, description, sku, quantity, quantity_received, unit_price, line_total, vat_rate, order_item_id")
     .eq("purchase_order_id", odaId);
   if (itemsErr) throw itemsErr;
   if (!items || items.length === 0) return { righe: 0, senzaRighe: true, completo: false, errori: [] };
+  if (params.quantitaPerRiga) {
+    const richieste = Object.entries(params.quantitaPerRiga);
+    if (!richieste.length || richieste.some(([id, q]) => {
+      const item = items.find((r) => r.id === id);
+      return !item || !Number.isFinite(q) || q <= 0 || q > Number(item.quantity) - Number(item.quantity_received || 0);
+    })) throw new Error("Quantità non valida o superiore al residuo dell'ordine.");
+  }
 
   // Il su misura si spunta posizione per posizione: «è arrivato tutto» non vale per lui,
   // altrimenti un pezzo segnato rotto tornerebbe buono.
@@ -95,7 +104,7 @@ export async function riceviResiduoOda(params: {
   for (const item of items) {
     // Solo il residuo: se una parte è già arrivata, ricaricare la quantità
     // piena raddoppierebbe la giacenza.
-    const qtyToLoad = Number(item.quantity) - (Number(item.quantity_received) || 0);
+    const qtyToLoad = params.quantitaPerRiga ? (params.quantitaPerRiga[item.id] ?? 0) : Number(item.quantity) - (Number(item.quantity_received) || 0);
     if (qtyToLoad <= 0) continue;
 
     if (item.order_item_id && suMisura.has(item.order_item_id)) {
@@ -149,7 +158,7 @@ export async function riceviResiduoOda(params: {
           name: item.description,
           description: item.sku ? `SKU ${item.sku}` : null,
           quantity: 0, // la quantità la mette la funzione, con il movimento
-          unit_cost: Number(item.unit_price ?? 0),
+          unit_cost: Number(item.quantity) > 0 && item.line_total != null ? Number(item.line_total) / Number(item.quantity) : Number(item.unit_price ?? 0),
           vat_rate: Number(item.vat_rate ?? 22),
           supplier_id: odaData?.supplier_id ?? null,
           min_stock_level: 0,

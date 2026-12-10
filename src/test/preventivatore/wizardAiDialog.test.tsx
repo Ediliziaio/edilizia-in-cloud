@@ -1,39 +1,49 @@
+import type {QuoteChatResult} from '../../../supabase/functions/_shared/quoteConversation';
 import { useEffect, useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, waitFor, cleanup } from '@testing-library/react/pure';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatDocument } from '@/lib/preventivi/quoteChatDocument';
-import { emptyChatDocument } from '@/lib/preventivi/quoteChatDocument';
+import { emptyChatDocument, applyChatResult, selectChatDraftLines } from '@/lib/preventivi/quoteChatDocument';
 import { emptyQuoteProject } from '@/lib/preventivi/quoteProject';
-import QuoteWizardAiDialog from '@/components/quotes/QuoteWizardAiDialog';
+import QuoteWizardAiDialog, { type WizardAiReview } from '@/components/quotes/QuoteWizardAiDialog';
 import ComputoSilvioAi from '@/components/computo/ComputoSilvioAi';
-import { bozzaVuota, misuraVuota, voceVuota } from '@/lib/computo/editorNativo';
+import { bozzaVuota, misuraVuota, voceVuota, leggiBozzaComputo, calcolaVoce } from '@/lib/computo/editorNativo';
 import NativeComputoAiDialog, { type NativeComputoAiContext } from '@/components/quotes/NativeComputoAiDialog';
 import type { NativeComputoModule } from '@/lib/preventivi/wizardAiDraft';
-const state = vi.hoisted(() => ({ company: 'd2000000-0000-4000-a000-000000000002', owner: 'user', renders: vi.fn(), load: vi.fn(async () => null), save: vi.fn(async () => ({ revision: 'saved' })), remove: vi.fn(async () => {}) }));
+const state = vi.hoisted(() => ({ company: 'd2000000-0000-4000-a000-000000000002', owner: 'user', pending: [] as Promise<unknown>[], dispatch: vi.fn(), load: vi.fn(async () => null), save: vi.fn(async () => ({ revision: 'saved' })), remove: vi.fn(async () => {}) }));
 vi.mock('@/lib/preventivi/wizardAiMemory', () => ({ createWizardAiMemory: () => ({ load: state.load, save: state.save, remove: state.remove }) }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ effectiveCompany: { id: state.company, name: 'Demo Azienda 2' }, user: { id: state.owner } }) }));
 vi.mock('@/components/quotes/dev/QuoteAssistedWorkspace', () => ({ default: function Workspace({ embedded }: { embedded: { document: ChatDocument; initial?: import('@/lib/preventivi/wizardAiMemory').WizardAiSnapshot; initialInput?: string; onSnapshot: (state: import('@/lib/preventivi/wizardAiMemory').WizardAiSnapshot) => void; onChange: (doc: ChatDocument, busy: boolean) => void; preview: (doc: ChatDocument) => React.ReactNode } }) {
   const [current, setCurrent] = useState(embedded.initial?.snapshot.document ?? embedded.document);
+  const { onChange, onSnapshot } = embedded;
   useEffect(() => {
-    embedded.onChange(current, false);
-    embedded.onSnapshot({ snapshot: { version: 1, document: current, messages: [{ role: 'user', text: 'Demolizione pavimento' }], input: 'Nota non inviata', sessionId: 'c2000000-0000-4000-a000-000000000002', sourceId: null, model: null, interrupted: false, plan: null, rooms: [], selectedRoom: null, rectangle: null }, blob: null });
-  }, [embedded.onChange, embedded.onSnapshot, current]);
+    onChange(current, false);
+    onSnapshot({ snapshot: { version: 1, document: current, messages: [{ role: 'user', text: 'Demolizione pavimento' }], input: 'Nota non inviata', sessionId: 'c2000000-0000-4000-a000-000000000002', sourceId: null, model: null, interrupted: false, plan: null, rooms: [], selectedRoom: null, rectangle: null }, blob: null });
+  }, [onChange, onSnapshot, current]);
   const document: ChatDocument = { ...embedded.document, revision: 1, lines: [...embedded.document.lines, { id: 'new', title: 'Demolizione pavimento', description: 'Rimozione controllata', quantity: 12, unit: 'mq', quantityBasis: 'Misura confermata', referenceId: null, price: 18, included: true, manual: true, reference: null,
     original: { id: 'new', title: 'Demolizione pavimento', description: '', quantity: 12, unit: 'mq', quantityBasis: 'Misura confermata', referenceId: null } }] };
-  return <>{embedded.initialInput && <p>{embedded.initialInput}</p>}<button onClick={() => setCurrent(document)}>Proponi voce confermata</button><button onClick={() => embedded.onChange(document, true)}>Richiesta in corso</button>{embedded.preview(document)}</>;
+  const incomplete:ChatDocument={...embedded.document,revision:1,lines:[6,19.32].map((quantity,index):ChatDocument['lines'][number]=>{
+    const original:ChatDocument['lines'][number]['original']={id:`open-${index}`,title:`Lavorazione aperta ${index+1}`,description:'Prezzo da inserire dopo',quantity,unit:'mq',quantityBasis:'Misura dichiarata',referenceId:null};
+    return {...original,original,reference:null,manual:false,included:false,draftIncluded:true,price:null};
+  })};
+  const transferHuman=(body:boolean)=>{
+    const message=body?'Una unica voce a corpo complessiva 9500 euro.':'Massetto cementizio 64 mq spessore 6 cm, prezzo da definire; sola posa di gres 64 mq omaggio, prezzo intenzionale confermato zero.';
+    const proposals:ChatDocument['lines'][number]['original'][]=body
+      ?[{id:'body',title:'Riscaldamento a pavimento a corpo',description:'Voce complessiva',unit:'a corpo',quantity:1,quantityBasis:'Una voce a corpo dichiarata',referenceId:null,userPrice:{amount:9500,quote:'unica voce a corpo complessiva 9500 euro'}}]
+      :[{id:'massetto',title:'Massetto cementizio',description:'Spessore 6 cm',unit:'mq',quantity:64,quantityBasis:'64 mq dichiarati',referenceId:null},{id:'posa',title:'Sola posa di gres',description:'Materiale escluso',unit:'mq',quantity:64,quantityBasis:'64 mq dichiarati',referenceId:null}];
+    const turnId='d2000000-0000-4000-a000-000000000002';
+    const result:QuoteChatResult={version:1,turnId,revision:embedded.document.revision,model:'fixture',simulated:true,references:[],turn:{version:1,title:'Bozza',message:'Proposta',questions:[],warnings:[],searches:[],proposals}};
+    const applied=applyChatResult(embedded.document,result,turnId,null,{humanMessages:[{role:'user',text:message}]}).document;
+    setCurrent(selectChatDraftLines(applied,applied.lines.map(line=>line.id)));
+  };
+  return <><button onClick={()=>transferHuman(false)}>Trasferisci omaggio umano</button><button onClick={()=>transferHuman(true)}>Trasferisci a corpo dichiarato</button><button onClick={()=>setCurrent(incomplete)}>Trasferisci proposte incomplete nella bozza</button>{embedded.initialInput && <p>{embedded.initialInput}</p>}<button onClick={() => setCurrent(document)}>Proponi voce confermata</button><button onClick={() => embedded.onChange(document, true)}>Richiesta in corso</button>{embedded.preview(document)}</>;
 } }));
 vi.mock('@/components/shared/PdfBlobLivePreviewPanel', () => ({ PdfBlobLivePreviewPanel: function Preview({ renderBlobUrl, depsKey }: { renderBlobUrl: () => Promise<string>; depsKey: string }) {
-  useEffect(() => { void renderBlobUrl(); }, [depsKey]); return <div>PDF nativo</div>;
+  useEffect(() => { const task = Promise.resolve().then(renderBlobUrl); void task.catch(() => {}); state.pending.push(task); }, [depsKey, renderBlobUrl]); return <div>PDF nativo</div>;
 } }));
-vi.mock('@/hooks/useBagniPDF', () => ({ renderBgnPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useClimatizzazionePDF', () => ({ renderClmPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useElettricoPDF', () => ({ renderElePreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useTermoidraulicoPDF', () => ({ renderIdrPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/usePavimentiPDF', () => ({ renderPavPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/usePiscinePDF', () => ({ renderPisPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useRistrutturazionePDF', () => ({ renderRstPreviewBlobUrl: state.renders }));
-vi.mock('@/hooks/useTettiPDF', () => ({ renderTetPreviewBlobUrl: state.renders }));
-afterEach(() => { cleanup(); state.company = 'd2000000-0000-4000-a000-000000000002'; state.owner = 'user'; vi.clearAllMocks(); state.load.mockReset(); state.load.mockResolvedValue(null); state.save.mockReset(); state.save.mockResolvedValue({ revision: 'saved' }); state.remove.mockReset(); state.remove.mockResolvedValue(undefined); });
+vi.mock('@/lib/preventivi/nativeComputoPreview', () => ({ nativeComputoPreview: (...args: unknown[]) => state.dispatch(...args) }));
+// La preview carica il renderer con import dinamico: deve terminare prima che Vitest smonti i mock.
+afterEach(async () => { await act(async () => { await vi.dynamicImportSettled(); await Promise.all(state.pending.splice(0)); }); cleanup(); state.company = 'd2000000-0000-4000-a000-000000000002'; state.owner = 'user'; vi.clearAllMocks(); state.load.mockReset(); state.load.mockResolvedValue(null); state.save.mockReset(); state.save.mockResolvedValue({ revision: 'saved' }); state.remove.mockReset(); state.remove.mockResolvedValue(undefined); });
 const props = () => ({ companyId: state.company, open: true, onOpenChange: vi.fn(), title: 'Modello scelto', document: emptyChatDocument(), project: emptyQuoteProject(), fingerprint: 'original',
   preview: () => <div>Anteprima del modello selezionato</div>, review: (doc: ChatDocument) => ({ changes: doc.lines.map(row => ({ id: row.id, title: row.title, chapter: 'Demolizioni', kind: 'aggiunta' as const })), pending: 0 }), onApply: vi.fn() });
 
@@ -230,13 +240,61 @@ describe('all eight computo engines keep their native preview payload', () => {
   it('blocks a foreign project before rendering its PDF or mounting chat', () => {
     const context: NativeComputoAiContext = { module: 'bagni', title: 'Wrong', project: { id: 'project', company_id: 'other' }, media: [] };
     render(<NativeComputoAiDialog context={context} rows={[]} companyId={state.company} projectId="project" open onOpenChange={vi.fn()} onApply={vi.fn()} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('altra azienda'); expect(state.renders).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('altra azienda'); expect(state.dispatch).not.toHaveBeenCalled();
   });
   it.each<NativeComputoModule>(['bagni', 'climatizzazione', 'elettrico', 'termoidraulico', 'pavimenti', 'piscine', 'ristrutturazione', 'tetti'])('%s uses its project snapshot, company, photos and model template', async module => {
     const context: NativeComputoAiContext = { module, title: `Selected ${module}`, project: { id: 'project', company_id: state.company, iva_pct: 10, cliente_nome: 'Cliente sintetico', modello_snapshot: { modelId: 'specific', template: { cover_image_url: '/selected.jpg' } } }, template: { company_id: state.company, cover_image_url: '/base.jpg' }, media: [{ id: 'original-media' }] };
     const apply = vi.fn(); render(<NativeComputoAiDialog context={context} rows={[]} companyId={state.company} projectId="project" open onOpenChange={vi.fn()} onApply={apply} />);
-    await waitFor(() => expect(state.renders).toHaveBeenCalled()); const payload = state.renders.mock.calls[0][0];
+    await waitFor(() => expect(state.dispatch).toHaveBeenCalled()); expect(state.dispatch.mock.calls[0][0]).toBe(module); const payload = state.dispatch.mock.calls[0][1];
     expect(payload.progetto).toEqual(context.project); expect(payload.template).toEqual(context.template); expect(payload.media).toEqual(context.media); expect(payload.computo[0]).toMatchObject({ company_id: state.company, progetto_id: 'project', unita_misura: 'mq', quantita: 12, prezzo_unitario: 18 });
     expect(apply).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Riepilogo reale delle bozze incomplete',()=>{
+  it('Rivedi e applica mostra prezzi mancanti come da definire e applica ancora null',async()=>{
+    const apply=vi.fn();
+    const context:NativeComputoAiContext={module:'bagni',title:'Bozza aperta',project:{id:'project',company_id:state.company,iva_pct:22},media:[]};
+    render(<NativeComputoAiDialog context={context} rows={[]} companyId={state.company} projectId="project" open onOpenChange={vi.fn()} onApply={apply}/>);
+    fireEvent.click(await screen.findByRole('button',{name:'Trasferisci proposte incomplete nella bozza'}));
+    fireEvent.click(screen.getByRole('button',{name:'Rivedi e applica'}));
+    const review=screen.getByRole('region',{name:'Riepilogo modifiche prima di applicare'});
+    expect(within(review).getByText('Dopo: 6 mq × da definire')).toBeInTheDocument();
+    expect(within(review).getByText('Dopo: 19,32 mq × da definire')).toBeInTheDocument();
+    expect(review).not.toHaveTextContent('0,00');expect(apply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'Conferma e applica al preventivo'}));
+    await waitFor(()=>expect(apply).toHaveBeenCalledOnce());
+    expect(apply.mock.calls[0][0].map((row:{prezzo_unitario:number|null})=>row.prezzo_unitario)).toEqual([null,null]);
+  });
+  it('distingue quantità e prezzi null da zero esplicito sia Prima sia Dopo',async()=>{
+    const p=props();
+    render(<QuoteWizardAiDialog {...p} review={():WizardAiReview=>({pending:0,changes:[
+      {id:'missing-before',title:'Quantità da definire',chapter:'Opere',kind:'modifica',before:{quantity:null,unit:'mq',price:null},after:{quantity:0,unit:'mq',price:0}},
+      {id:'missing-after',title:'Dati da completare',chapter:'Opere',kind:'modifica',before:{quantity:0,unit:'mq',price:0},after:{quantity:null,unit:'mq',price:null}},
+    ]})}/>);
+    await screen.findByRole('button',{name:'Proponi voce confermata'});
+    fireEvent.click(screen.getByRole('button',{name:'Rivedi e applica'}));
+    const review=screen.getByRole('region',{name:'Riepilogo modifiche prima di applicare'});
+    const rows=within(review).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Prima: da definire mq × da definire');
+    expect(rows[0]).toHaveTextContent('Dopo: 0 mq ×');expect(rows[0]).toHaveTextContent('0,00');
+    expect(rows[1]).toHaveTextContent('Prima: 0 mq ×');expect(rows[1]).toHaveTextContent('0,00');
+    expect(rows[1]).toHaveTextContent('Dopo: da definire mq × da definire');
+  });
+});
+
+
+describe('Mandati umani dal decoder al computo generico reale',()=>{
+  it.each([false,true])('conserva omaggio o base a corpo nel payload applicato (corpo=%s)',async body=>{
+    const bozza=bozzaVuota(),onApply=vi.fn();
+    render(<ComputoSilvioAi bozza={bozza} companyId={state.company} draftId="computo" open onOpenChange={vi.fn()} onApply={onApply} renderPdf={async()=>''} chiavePdf="human-mandate"/>);
+    fireEvent.click(await screen.findByRole('button',{name:body?'Trasferisci a corpo dichiarato':'Trasferisci omaggio umano'}));
+    fireEvent.click(screen.getByRole('button',{name:'Rivedi e applica'}));
+    fireEvent.click(screen.getByRole('button',{name:'Conferma e applica al preventivo'}));
+    await waitFor(()=>expect(onApply).toHaveBeenCalledOnce());
+    const saved=leggiBozzaComputo(JSON.stringify({...bozza,voci:onApply.mock.calls[0][0]}));
+    if(body){expect(saved.voci[0]).toMatchObject({corpo:true,prezzo:'9500',progressione_dati:{basePrezzo:'corpo'}});expect(calcolaVoce(saved.voci[0]).importo).toBe(9500);}
+    else{expect(saved.voci.map(v=>v.prezzo)).toEqual(['','0']);expect(saved.voci[1].progressione_dati).toMatchObject({trattamento:'omaggio',vendita:{stato:'confermato'}});expect(saved.voci.map(v=>calcolaVoce(v).importo)).toEqual([null,0]);}
   });
 });

@@ -3,8 +3,10 @@
  * Usa la stessa UX white-sidebar dell'app principale.
  * Su mobile la sidebar diventa un sheet laterale.
  */
+import { useTimbraDallApp } from "@/hooks/campo/useTimbraDallApp";
 import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { RichiestaPushNativa } from "@/components/notifications/RichiestaPushNativa";
 import { destinazioneIndietro } from "@/lib/campo/tornaIndietro";
 import { isNative } from "@/lib/mobile";
 import {
@@ -41,6 +43,7 @@ import { PreviewSessionContext } from "@/contexts/PreviewSessionContext";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import OfflineBanner from "@/components/campo/OfflineBanner";
 import BannerVersioneVecchia from "@/components/campo/BannerVersioneVecchia";
+import { PrimaAperturaCampo } from "@/components/campo/PrimaAperturaCampo";
 import { NavLink } from "@/components/NavLink";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +67,7 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar";
 import { CompanyContextSwitcher } from "@/components/layouts/CompanyContextSwitcher";
+import { TestataAziendaCampo } from "@/components/campo/TestataAziendaCampo";
 import { AreaSwitcher } from "@/components/layouts/AreaSwitcher";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
 import { percorsoCantiereTecnico } from "@/lib/campo/schedaCantiere";
@@ -119,6 +123,8 @@ export default function CampoLayout() {
   const roleLabel = isTecnico ? t("Tecnico") : isOperaio ? t("Operaio") : t("Subappaltatore");
   const home = isTecnico ? percorsoCantiereTecnico() : "/campo";
 
+  // Chi non timbra dall'app non ha la voce Timbratura (useTimbraDallApp, 26/11/2026).
+  const timbraApp = useTimbraDallApp();
   // Nav items per operaio
   const operaioItems: CampoNavItem[] = [
     { title: "Home", url: "/campo", icon: Home, end: true },
@@ -127,7 +133,7 @@ export default function CampoLayout() {
     { title: "Avanzamento", url: "/campo/avanzamento", icon: ListChecks },
     // Su desktop la bottom nav è nascosta: senza queste voci Timbratura e
     // Magazzino erano raggiungibili SOLO da mobile (o per niente).
-    { title: "Timbratura", url: "/campo/timbratura", icon: Clock },
+    ...(timbraApp.timbra ? [{ title: "Timbratura", url: "/campo/timbratura", icon: Clock }] : []),
     { title: "Magazzino", url: "/campo/magazzino", icon: Package },
     { title: "Merce presa", url: "/campo/merce", icon: ShoppingBag },
     { title: mieiMezzi.length ? "Mezzi e attrezzi" : "Prendi un mezzo (QR)", url: mieiMezzi.length ? "/campo/mezzi" : "/campo/mezzi?scansiona=1", icon: Truck },
@@ -279,6 +285,7 @@ export default function CampoLayout() {
           <QuickLoginReturnBanner />
           {/* Prima di tutto: se l'app è vecchia, quello che segue può essere sbagliato. */}
           <BannerVersioneVecchia />
+          <PrimaAperturaCampo />
           <OfflineBanner />
 
           {/* Preview banners */}
@@ -311,21 +318,9 @@ export default function CampoLayout() {
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             )}
-            <Link to={home} aria-label={t("Home Edilizia in Cloud")} className="shrink-0">
-              <img
-                src={ediliziaLogo}
-                alt="Edilizia in Cloud"
-                className="h-7 w-auto max-w-[120px] object-contain"
-              />
-            </Link>
-            <div className="min-w-0 flex-1 border-l border-border/60 pl-2">
-              {activeCompany?.name && (
-                <p dir="auto" className="truncate text-xs font-semibold leading-tight">{activeCompany.name}</p>
-              )}
-              <p className="text-[10px] uppercase leading-none tracking-wider text-muted-foreground">
-                {isOperaio ? t("Area Operaio") : t("Area Subappaltatore")}
-              </p>
-            </div>
+            {/* Solo l'area in alto; il logo (dell'azienda, se l'ha) apre la scelta dell'azienda a chi ne ha più
+                d'una o passa anche dall'ufficio (26/11/2026). */}
+            <TestataAziendaCampo home={home} area={isOperaio ? t("Area Operaio") : t("Area Subappaltatore")} />
             <CampanellaCampo tecnico={isTecnico} />
             {isTecnico && <Button asChild variant="ghost" size="icon" className="h-11 w-11 shrink-0">
               <Link to="/campo/invii" aria-label={t("Invii e bozze")}><CloudUpload className="size-4" aria-hidden="true" /></Link>
@@ -367,6 +362,7 @@ export default function CampoLayout() {
               className="mx-auto mb-3 max-w-3xl md:hidden" />}
             <PreviewSessionContext.Provider value={previewSession}>
               <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
+                <RichiestaPushNativa />
                 <Outlet />
               </ErrorBoundary>
             </PreviewSessionContext.Provider>

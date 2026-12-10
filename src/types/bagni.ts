@@ -1,5 +1,6 @@
 import type { GalleryLavoroItem } from "./gallery";
 import type { DettagliVoce } from "@/lib/computo/vociDettagli";
+import type { IvaMistaSalvata } from "@/lib/orders/ivaMista";
 
 export type BgnUnitaMisura = "mq" | "ml" | "cad" | "corpo" | "kg" | "h" | "a corpo";
 export type BgnStato = "bozza" | "da_consegnare" | "consegnato" | "in_valutazione" | "accettato" | "rifiutato" | "scaduto" | "archiviato";
@@ -13,9 +14,9 @@ export interface BgnListinoVoce {
 }
 export interface BgnComputoVoce extends DettagliVoce {
   id: string; progetto_id: string; company_id: string; capitolo_nome: string;
-  descrizione: string; unita_misura: BgnUnitaMisura; quantita: number;
-  prezzo_unitario: number; costo_materiali: number; costo_manodopera: number;
-  sconto_pct: number; importo: number; margine_eur: number; margine_pct: number;
+  descrizione: string; unita_misura: BgnUnitaMisura; quantita: number | null;
+  prezzo_unitario: number | null; costo_materiali: number | null; costo_manodopera: number | null;
+  sconto_pct: number; importo: number | null; margine_eur: number | null; margine_pct: number | null;
   listino_voce_id: string | null; ordine: number;
   /** Prezzario regionale di provenienza della voce (citazione base d'asta). NULL = voce libera/listino. */
   fonte?: string | null;
@@ -68,6 +69,10 @@ export interface BgnProgetto {
    * scrive solo se l'azienda l'ha acceso (preventivo_impostazioni.prezzo_finale_a_mano).
    */
   prezzo_manuale?: number | null;
+  /** IVA mista 10%/22% scritta a mano sul prezzo manuale (come la commessa); null = aliquota unica (iva_pct). */
+  prezzo_manuale_iva_mista?: IvaMistaSalvata | null;
+  /** Ripartizione su più agevolazioni fiscali (jsonb, come quotes.bonus_lines); vedi lib/orders/bonusFiscali.ts. */
+  bonus_lines?: unknown[] | null;
   totale_imponibile: number; totale: number; note: string | null;
 }
 export interface BgnProgettoMedia { id: string; progetto_id: string; company_id: string; tipo: string; url: string; caption: string | null; ordine: number; }

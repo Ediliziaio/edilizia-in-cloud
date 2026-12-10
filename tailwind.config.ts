@@ -12,7 +12,21 @@ const marchio = (variabile: string, predefinito: string): string =>
 
 export default {
   darkMode: ["class"],
-  content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
+  // Translation corpora, test fixtures and generated type declarations cannot
+  // contribute rendered class names. Scanning them retained ~2.3 GB in the CSS
+  // compiler alongside Rollup's module graph and exhausted the build heap.
+  // Product modules and data/templates remain included, including class maps.
+  content: [
+    "./pages/**/*.{ts,tsx}",
+    "./components/**/*.{ts,tsx}",
+    "./app/**/*.{ts,tsx}",
+    "./src/**/*.{ts,tsx}",
+    "!./src/lib/campo/lingua/dizionari/**",
+    "!./src/test/**",
+    "!./src/integrations/supabase/types.ts",
+    "!./src/**/*.d.ts",
+    "!./src/**/*.{test,spec}.{ts,tsx}",
+  ],
   prefix: "",
   theme: {
     container: {

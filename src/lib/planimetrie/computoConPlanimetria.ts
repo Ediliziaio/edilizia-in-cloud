@@ -3,12 +3,12 @@ import type { VoceImportata } from "@/lib/computo/importaVoci";
 import type { PlanimetriaComputoPdf } from "@/lib/computo/stampaPlanimetria";
 import { ambitiDi, type Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { caricaPlanimetria, caricaVersione } from "./archivio";
-import { studioVariante, type FonteStudio, type RigaStudio } from "./studioImmobiliare";
+import { studioDaFonte, type FonteStudio, type RigaStudio } from "./studioImmobiliare";
 
 export function vociPerCommessaDallaVariante(bozza: BozzaComputo, documento: Planimetria): VoceImportata[] {
   const fonte = bozza.fontePlanimetria;
-  if (!fonte || !ambitiDi(documento).some(a=>a.propostaId===fonte.varianteId)) throw new Error("Variante non disponibile per questo computo.");
-  const righe = new Map(studioVariante(documento,fonte.varianteId).righe.map(r=>[r.id,r]));
+  if (!fonte || !ambitiDi(documento).some(a=>a.propostaId===(fonte.lavoroFatto ? null : fonte.varianteId))) throw new Error("Variante non disponibile per questo computo.");
+  const righe = new Map(studioDaFonte(documento,fonte).righe.map(r=>[r.id,r]));
   return bozza.voci.filter(v=>!v.opzionale).map((v): VoceImportata=>{
     const riga = righe.get(v.id);
     const {quantita,prezzo} = calcolaVoce(v);
@@ -37,17 +37,17 @@ export async function preparaComputoConPlanimetria(companyId: string, fonte: Fon
   if (riga.company_id !== companyId) throw new Error("Planimetria non disponibile per questa azienda.");
   const revisione = versione.numero === fonte.versione ? versione : await caricaVersione(fonte.planimetriaId, fonte.versione);
   const { documento } = revisione;
-  const variante = ambitiDi(documento).find(a => a.propostaId === fonte.varianteId);
+  const variante = ambitiDi(documento).find(a => a.propostaId === (fonte.lavoroFatto ? null : fonte.varianteId));
   if (!variante) throw new Error("Variante non disponibile in questa versione.");
-  const studio = studioVariante(documento, fonte.varianteId);
+  const studio = studioDaFonte(documento,fonte);
   const livelliLavorati = new Set(studio.righe.map(r => r.livelloId));
-  const livelliVariante = documento.livelli.filter(p => p.proposte.some(a => a.id === fonte.varianteId));
+  const livelliVariante = documento.livelli.filter(p => fonte.lavoroFatto || p.proposte.some(a => a.id === fonte.varianteId));
   const piani = livelliLavorati.size ? livelliVariante.filter(p => livelliLavorati.has(p.id)) : livelliVariante;
   const [{ vistaDaPlanimetria }, { esportaSvg }, { svgInPng }] = await Promise.all([
     import("./esporta/adattatore"), import("./esporta/svg"), import("./esporta/png"),
   ]);
   const esiti = await Promise.allSettled(piani.slice(0, 2).map(async piano => {
-    const vista = vistaDaPlanimetria(documento, { livelloId: piano.id, modo: "confronto", propostaId: fonte.varianteId }, revisione.quantita ?? undefined);
+    const vista = vistaDaPlanimetria(documento, { livelloId: piano.id, modo: fonte.lavoroFatto ? "fatto" : "confronto", propostaId: fonte.lavoroFatto ? undefined : fonte.varianteId }, revisione.quantita ?? undefined);
     const { svg, larghezzaMm, altezzaMm } = esportaSvg({ ...vista, testi: [], quote: [] }, {
       stile: "tecnico", scala: 100, quoteAutomatiche: false, margineMm: 5,
     });

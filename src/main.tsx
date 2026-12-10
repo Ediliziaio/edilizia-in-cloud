@@ -1,6 +1,7 @@
 // Prima di tutto: le funzioni che mancano ai Safari vecchi (pdfjs-dist 6).
 import "./lib/polyfillBrowserVecchi";
 import { deployNuovo } from "./lib/deployNuovo";
+import { reloadChunkForDeploy as ricaricaPerDeploy } from "./lib/chunkRecovery";
 import { createRoot } from "react-dom/client";
 import { installInvalidAuthSessionRecovery } from "./lib/authInvalidSessionRecovery";
 import App from "./App.tsx";
@@ -103,40 +104,6 @@ window.addEventListener("vite:preloadError", () => {
   // ricaricando, e la pagina perdeva il lavoro in corso (vedi deployNuovo.ts).
   void deployNuovo().then((nuovo) => { if (nuovo) ricaricaPerDeploy(); });
 });
-
-function ricaricaPerDeploy() {
-  const LEGACY_KEY = "vite_preload_recovered";
-  const KEY = "vite_preload_recovered_v2";
-  const MAX_AUTO_ATTEMPTS = 3;
-  const TTL_MS = 5 * 60 * 1000;
-  let attemptInfo: { count: number; firstAt: number } = { count: 0, firstAt: Date.now() };
-
-  try {
-    sessionStorage.removeItem(LEGACY_KEY);
-    const raw = sessionStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { count?: number; firstAt?: number };
-      if (
-        typeof parsed.count === "number" &&
-        typeof parsed.firstAt === "number" &&
-        Date.now() - parsed.firstAt < TTL_MS
-      ) {
-        attemptInfo = { count: parsed.count, firstAt: parsed.firstAt };
-      }
-    }
-    if (attemptInfo.count >= MAX_AUTO_ATTEMPTS) return;
-    sessionStorage.setItem(KEY, JSON.stringify({
-      count: attemptInfo.count + 1,
-      firstAt: attemptInfo.firstAt,
-    }));
-  } catch {
-    // Storage non disponibile: tentiamo comunque un solo recovery best-effort.
-  }
-
-  const url = new URL(window.location.href);
-  url.searchParams.set("__recovery", Date.now().toString());
-  window.location.replace(url.toString());
-}
 
 // Se questa pagina E' un recovery riuscito, togli subito il parametro dalla
 // barra: senza questa pulizia il ?__recovery=<timestamp> restava nell'URL,

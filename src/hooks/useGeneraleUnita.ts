@@ -35,8 +35,37 @@ export function useUnitaGenerale(generaleId: string | undefined) {
       if (error) throw error;
       const e = leggiElencoUnita(data);
       if (!e) throw new Error("Unità non trovate.");
-      return conVarianti(e, varianti);
+      return conVarianti(await conPosizioni(e), varianti);
     },
+  });
+}
+
+/**
+ * L'ordine scelto a mano (unita_immobiliari.posizione, 20290820100000). Non passa da
+ * generale_unita_elenco: si legge a parte, e se la lettura non riesce le unità restano per sigla.
+ */
+async function conPosizioni(e: ElencoUnita): Promise<ElencoUnita> {
+  const ids = e.unita.map((u) => u.orderId);
+  if (!ids.length) return e;
+  try {
+    const { data, error } = await db.from("unita_immobiliari").select("order_id, posizione").in("order_id", ids);
+    if (error || !Array.isArray(data)) return e;
+    const posizioni = new Map((data as { order_id: string; posizione: number | null }[]).map((r) => [r.order_id, r.posizione]));
+    return { ...e, unita: e.unita.map((u) => ({ ...u, posizione: posizioni.get(u.orderId) ?? null })) };
+  } catch {
+    return e;
+  }
+}
+
+/** Salva l'ordine delle unità: l'elenco completo, nell'ordine in cui si vedono. */
+export function useOrdinaUnita(generaleId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ordine: string[]) => {
+      const { error } = await db.rpc("generale_unita_ordina", { p_generale_id: generaleId, p_ordine: ordine });
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: chiaviUnita.elenco(generaleId) }),
   });
 }
 

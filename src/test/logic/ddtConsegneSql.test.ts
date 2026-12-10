@@ -119,6 +119,17 @@ const preparaOda = async (status = "confermato") => {
   insert into purchase_order_items(id,purchase_order_id,company_id,order_item_id,quantity,unit_of_measure) values('${poi}','${oda}','${company}','${articolo}',4,'mq');
   update ddt_ricezione set purchase_order_id='${oda}';update ddt_righe set purchase_order_item_id='${poi}',abbinamento='manuale';`);
 };
+it("riceve parzialmente un ordine autonomo in magazzino e il retry non duplica le quantità", async () => {
+  await db.exec(`insert into purchase_orders(id,company_id,supplier_id,order_id,status) values('${oda}','${company}','${supplier}',null,'inviato');
+  insert into purchase_order_items(id,purchase_order_id,company_id,order_item_id,quantity,unit_of_measure) values('${poi}','${oda}','${company}',null,4,'mq');
+  update ddt_ricezione set purchase_order_id='${oda}',order_id=null,destinazione='magazzino';update ddt_righe set purchase_order_item_id='${poi}',abbinamento='manuale';`);
+  const righe = [ingresso({ quantita: 2, destinazione: 'magazzino', order_id: null, warehouse_id: warehouse })];
+  await conferma(righe);
+  expect((await conferma(righe)).rows[0]).toMatchObject({ risultato: { gia_registrata: true } });
+  expect((await db.query('select quantity_received from purchase_order_items')).rows).toEqual([{ quantity_received: '2' }]);
+  expect((await db.query('select quantity from warehouse_stock')).rows).toEqual([{ quantity: '2' }]);
+  expect((await db.query('select count(*)::int as n from warehouse_movements')).rows).toEqual([{ n: 1 }]);
+});
 it("con OdA emesso riceve soltanto la quantità scelta, preserva il residuo e non carica il magazzino", async () => {
   await preparaOda();
   await conferma();

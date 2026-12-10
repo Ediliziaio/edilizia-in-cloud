@@ -8,6 +8,8 @@ import { dataBreve, euro } from "@/components/orders/generali/piano/formato";
 import { FONTI_REALI } from "@/lib/orders/generali/pianoCategorie";
 import type { RigaReale } from "@/lib/orders/generali/pianoConti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 export interface DettaglioAperto { titolo: string; righe: RigaReale[] }
 
@@ -19,7 +21,15 @@ export function DettaglioRighe({ dettaglio, onClose, commesse, generaleId }: {
   generaleId: string;
 }) {
   const tr = useT();
-  const righe = [...(dettaglio?.righe ?? [])].sort((a, b) => (b.data ?? "").localeCompare(a.data ?? ""));
+  const nomeCommessa = (r: RigaReale) => (r.orderId === generaleId ? tr("Generale (costo comune)") : commesse.get(r.orderId) ?? tr("Commessa"));
+  const tab = useTabellaAScelta<RigaReale>("piano_dettaglio_righe", [
+    { chiave: "data", titolo: tr("Data"), classe: "px-3 py-2 font-medium", valore: (r) => r.data ?? null },
+    { chiave: "descrizione", titolo: tr("Descrizione"), valore: (r) => r.descrizione || null },
+    { chiave: "commessa", titolo: tr("Commessa"), valore: nomeCommessa },
+    { chiave: "fonte", titolo: tr("Da dove"), valore: (r) => FONTI_REALI[r.fonte] ?? r.fonte },
+    { chiave: "importo", titolo: tr("Importo"), destra: true, classe: "px-3 py-2 font-medium", valore: (r) => r.importo },
+  ]);
+  const righe = tab.ordina([...(dettaglio?.righe ?? [])].sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")));
   const totale = righe.reduce((t, r) => t + r.importo, 0);
   return (
     <Dialog open={!!dettaglio} onOpenChange={(o) => !o && onClose()}>
@@ -30,32 +40,27 @@ export function DettaglioRighe({ dettaglio, onClose, commesse, generaleId }: {
             {tr(righe.length === 1 ? "1 riga · {importo} al netto dell'IVA" : "{n} righe · {importo} al netto dell'IVA", { n: righe.length, importo: euro(totale) })}
           </DialogDescription>
         </DialogHeader>
+        <div className="flex justify-end"><SceltaColonne colonne={tab.scelta} compatto /></div>
         <div className="max-h-[60vh] overflow-auto rounded-md border">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-card">
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">{tr("Data")}</th>
-                <th className="px-2 py-2 font-medium">{tr("Descrizione")}</th>
-                <th className="px-2 py-2 font-medium">{tr("Commessa")}</th>
-                <th className="px-2 py-2 font-medium">{tr("Da dove")}</th>
-                <th className="px-3 py-2 text-right font-medium">{tr("Importo")}</th>
-              </tr>
+              <tr className="border-b text-left text-xs text-muted-foreground">{tab.teste("px-2 py-2 font-medium")}</tr>
             </thead>
             <tbody className="divide-y">
               {righe.map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-muted-foreground">{dataBreve(r.data)}</td>
-                  <td className="px-2 py-1.5">{r.descrizione || "—"}</td>
-                  <td className="max-w-[14rem] truncate px-2 py-1.5">
+                <tr key={r.id}>{tab.celle({
+                  data: <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-muted-foreground">{dataBreve(r.data)}</td>,
+                  descrizione: <td className="px-2 py-1.5">{r.descrizione || "—"}</td>,
+                  commessa: <td className="max-w-[14rem] truncate px-2 py-1.5">
                     {r.orderId === generaleId ? (
                       <span className="text-muted-foreground">{tr("Generale (costo comune)")}</span>
                     ) : (
                       <Link to={`/azienda/ordini/${r.orderId}`} className="hover:underline">{commesse.get(r.orderId) ?? tr("Commessa")}</Link>
                     )}
-                  </td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-xs text-muted-foreground">{FONTI_REALI[r.fonte] ?? r.fonte}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{euro(r.importo)}</td>
-                </tr>
+                  </td>,
+                  fonte: <td className="whitespace-nowrap px-2 py-1.5 text-xs text-muted-foreground">{FONTI_REALI[r.fonte] ?? r.fonte}</td>,
+                  importo: <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{euro(r.importo)}</td>,
+                })}</tr>
               ))}
             </tbody>
           </table>

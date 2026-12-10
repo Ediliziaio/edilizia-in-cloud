@@ -1,0 +1,105 @@
+{
+  "id": "muuto-fiber-chair",
+  "brand": "Muuto",
+  "name": "Fiber Side Chair Tube Base",
+  "designer": "Iskos-Berlin",
+  "category": "sedia",
+  "variant": "Scocca nera, base tubolare nera, senza rivestimento",
+  "sourcePage": "https://www.muuto.com/product/Fiber-Side-Chair-Tube-Base",
+  "sourceArchive": "https://assets.presscloud.com/file/32/321739749699899/Fiber-Side-Tube-3D.zip",
+  "sourceSHA256": "ea17e358d51b757ca9e66ab338414b3fde3669656587bd4f28a359dfe07f568a",
+  "originalArchiveSHA256": "8255a840f108db7eb8705fa27f60c81c5d88e37c042250dd50c8b9ff710242bb",
+  "assetPath": "public/planimetrie/modelli/muuto-fiber-chair.glb",
+  "sha256": "1e45f25595295321d60414a274f6026df4c6520264313b8e7fa178d97a01d782",
+  "nominalDimensionsCm": {
+    "larghezza": 51,
+    "profondita": 53,
+    "altezza": 77
+  },
+  "measuredDimensionsCm": {
+    "larghezza": 50.45546889305115,
+    "profondita": 52.514976263046265,
+    "altezza": 75.84301829338074
+  },
+  "unitConversion": "OBJ millimetri → metri (0.001), nessun ridimensionamento arbitrario. Il loader adatta alle misure nominali di catalogo.",
+  "upAxis": "Y",
+  "frontAxis": "+Z",
+  "triangles": 8504,
+  "meshObjects": 1,
+  "materials": [
+    {
+      "name": "muuto-fiber-shell",
+      "texture": "Fiber-Side-Tube-3D/Textures/Shell and Base/Black.jpg",
+      "roughness": 0.5199999809265137,
+      "metallic": 0.0,
+      "trama": "catalogo-muuto-fiber-chair-0"
+    },
+    {
+      "name": "muuto-fiber-base",
+      "texture": "Fiber-Side-Tube-3D/Textures/Shell and Base/Black.jpg",
+      "roughness": 0.2800000011920929,
+      "metallic": 0.0,
+      "trama": "catalogo-muuto-fiber-chair-1"
+    }
+  ],
+  "license": {
+    "kind": "manufacturer-user-declared-authorization",
+    "declaration": "Ho autorizzazioni dei produttori",
+    "declaredBy": "utente in chat",
+    "documentProvided": false,
+    "isCC0": false,
+    "termsSource": "https://www.muuto.com/terms--agreements/",
+    "note": "Mesh e texture originali Muuto, diritti del produttore; incorporazione nel gestionale nel perimetro dell’autorizzazione dichiarata dall’utente. Non è una licenza pubblica CC0 e non è stato inventato alcun contratto."
+  },
+  "qa": {
+    "blender": "4.5.3 LTS",
+    "meshImported": true,
+    "hasUV": true,
+    "textureImagesPresent": true,
+    "floorMinM": 0.0,
+    "frontRearImages": [
+      ".tmp/modelli-produttori/mobili/qa/muuto-fiber-chair-front.png",
+      ".tmp/modelli-produttori/mobili/qa/muuto-fiber-chair-rear.png",
+      ".tmp/modelli-produttori/mobili/qa/muuto-fiber-chair-perspective.png",
+      ".tmp/modelli-produttori/mobili/qa/muuto-fiber-chair-top.png"
+    ],
+    "visualReview": "Controllate manualmente viste fronte, retro, alto e prospettiva: silhouette coerente, quattro piedini a terra per la sedia, basamento continuo per il tavolo, nessuna parte flottante osservata.",
+    "exportValidation": {
+      "magic": "glTF",
+      "gltfVersion": "2.0",
+      "bufferEmbedded": true,
+      "materialsTrama": [
+        "catalogo-muuto-fiber-chair-0",
+        "catalogo-muuto-fiber-chair-1"
+      ],
+      "uvAccessors": true,
+      "imagesEmbedded": true
+    },
+    "roundtrip": {
+      "id": "muuto-fiber-chair",
+      "roundtripGLB": true,
+      "finiteCoordinates": true,
+      "triangles": 8504,
+      "hasUV": true,
+      "missingTextureImages": [],
+      "boundingBoxM": {
+        "min": [
+          -0.25227734446525574,
+          -0.26257485151290894,
+          1.728882637053175e-08
+        ],
+        "max": [
+          0.25227734446525574,
+          0.2625748813152313,
+          0.7584301233291626
+        ]
+      }
+    }
+  },
+  "sourceRepairs": [
+    "Riferimento mtllib corretto per corrispondere al file MTL incluso nel medesimo archivio",
+    "Materiali Phong/MTL convertiti in PBR con texture originali ufficiali; nessuna mesh sostitutiva"
+  ],
+  "pbrLimitations": "Archivi originali con sole mappe colore. Roughness costante calibrata nei materiali, normal neutra e AO=1 nelle mappe ausiliarie; nessuna mappa di rugosità/rilievo misurata dal produttore.",
+  "metadatiDistribuzione": "Aggiunti fonte, licenza proprietaria dichiarata e riferimento provenienza al GLB; buffer geometria/materiali invariato."
+}

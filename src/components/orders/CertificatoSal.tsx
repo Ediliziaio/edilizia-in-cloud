@@ -10,13 +10,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import {
   certificatoProposto,
+  conRitenutaRifatta,
   leggiImportoItaliano as valore,
   lordoCertificato,
   nettoCertificato,
   type OpzioniCertificato,
   type SalCertificato,
 } from "@/lib/orders/salCertificato";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const CAMPI = [
   ["lavori_contrattuali", "Lavori contrattuali eseguiti"],
@@ -97,7 +98,7 @@ export function CertificatoSal({ salId, orderId, companyId, numero, cumulativo, 
       {certificato ? (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border bg-muted/30 p-2 text-xs sm:grid-cols-4">
           <div><dt className="text-muted-foreground">{t("Lavori + varianti")}</dt><dd className="font-medium tabular-nums">{formatCurrency(lordoCertificato(certificato))}</dd></div>
-          <div><dt className="text-muted-foreground">{t("Ritenuta {n}%", { n: Number(certificato.ritenuta_pct) })}</dt><dd className="font-medium tabular-nums">{formatCurrency(certificato.ritenuta)}</dd></div>
+          <div><dt className="text-muted-foreground">{t("Ritenuta {n}%", { n: Number(certificato.ritenuta_pct).toLocaleString(intlCampo()) })}</dt><dd className="font-medium tabular-nums">{formatCurrency(certificato.ritenuta)}</dd></div>
           {Number(certificato.recupero_anticipazione) > 0 && <div><dt className="text-muted-foreground">{t("Recupero anticipazione")}</dt><dd className="font-medium tabular-nums">{formatCurrency(certificato.recupero_anticipazione)}</dd></div>}
           {Number(certificato.altre_detrazioni) > 0 && <div title={certificato.altre_detrazioni_nota ?? undefined}><dt className="text-muted-foreground">{t("Altre detrazioni")}</dt><dd className="font-medium tabular-nums">{formatCurrency(certificato.altre_detrazioni)}</dd></div>}
           {Number(certificato.rinviato) > 0 && <div title={t("Torna nel certificato dopo")}><dt className="text-muted-foreground">{t("Rinviato al prossimo")}</dt><dd className="font-medium tabular-nums">{formatCurrency(Number(certificato.rinviato))}</dd></div>}
@@ -118,7 +119,8 @@ export function CertificatoSal({ salId, orderId, companyId, numero, cumulativo, 
               {CAMPI.map(([campo, etichetta]) => (
                 <div key={campo} className="space-y-1">
                   <Label htmlFor={`cert-${campo}`}>{t(etichetta)}</Label>
-                  <Input id={`cert-${campo}`} inputMode="decimal" value={bozza[campo]} onChange={(e) => setBozza({ ...bozza, [campo]: e.target.value })} />
+                  <Input id={`cert-${campo}`} inputMode="decimal" value={bozza[campo]}
+                    onChange={(e) => setBozza(conRitenutaRifatta(bozza, campo, e.target.value))} />
                 </div>
               ))}
               <div className="space-y-1 sm:col-span-2">

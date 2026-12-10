@@ -15,6 +15,7 @@
  */
 import { calcolaRiga, calcolaTotaliDocumento, type TotaliDocumento } from "@/lib/fatturazione/calcoli";
 import type { RigaDocumento } from "@/types/fatturazione";
+import { normaAllaData, type DataOperazione, type FattispecieIva } from "../../../shared/fiscale/riferimentiNormativiIva";
 
 export type ProfiloFattura = "privato" | "impresa" | "pa" | "condominio";
 
@@ -43,6 +44,12 @@ export interface ClausolaFattura {
   percentuale?: number;
   /** Una riga di spiegazione sotto il titolo. */
   aiuto?: string;
+  /**
+   * La norma che il testo cita, scelta alla data della fattura (Testo unico IVA dal 2027).
+   * Il testo porta il segnaposto dove va il riferimento; senza corrispondenza verificata
+   * il pezzo sparisce, e la frase resta senza articolo.
+   */
+  norma?: { fattispecie: FattispecieIva; prima: string };
 }
 
 export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
@@ -57,7 +64,8 @@ export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
   {
     id: "iva_4_prima_casa",
     titolo: "IVA 4% prima casa",
-    testo: "Aliquota IVA del 4% ai sensi del n. 39, Tabella A, Parte II, DPR 633/72 (costruzione di abitazione non di lusso «prima casa»), come da dichiarazione del committente agli atti.",
+    testo: "Aliquota IVA del 4%{norma} (costruzione di abitazione non di lusso «prima casa»), come da dichiarazione del committente agli atti.",
+    norma: { fattispecie: "aliquota_4_costruzione_prima_casa", prima: " ai sensi della " },
     profili: ["privato"],
     aiuto: "Si spunta da sola se la commessa è al 4%.",
   },
@@ -88,7 +96,8 @@ export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
   {
     id: "reverse_charge_edile",
     titolo: "Inversione contabile — subappalto edile",
-    testo: "Operazione soggetta a inversione contabile ai sensi dell'art. 17, comma 6, lett. a), DPR 633/72: l'IVA è assolta dal committente.",
+    testo: "Operazione soggetta a inversione contabile{norma}: l'IVA è assolta dal committente.",
+    norma: { fattispecie: "rc_subappalto_edile", prima: " ai sensi dell'" },
     profili: ["impresa"],
     effetto: "reverse_charge",
     natura: "N6_3",
@@ -97,7 +106,8 @@ export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
   {
     id: "reverse_charge_completamento",
     titolo: "Inversione contabile — impianti, demolizioni, completamento",
-    testo: "Operazione soggetta a inversione contabile ai sensi dell'art. 17, comma 6, lett. a-ter), DPR 633/72: l'IVA è assolta dal committente.",
+    testo: "Operazione soggetta a inversione contabile{norma}: l'IVA è assolta dal committente.",
+    norma: { fattispecie: "rc_completamento_edifici", prima: " ai sensi dell'" },
     profili: ["impresa"],
     effetto: "reverse_charge",
     natura: "N6_7",
@@ -154,6 +164,13 @@ export const CLAUSOLE_FATTURA: ClausolaFattura[] = [
     aiuto: "Il condominio trattiene il 4% dell'imponibile e lo versa all'Erario.",
   },
 ];
+
+/** Il testo di una clausola del catalogo alla data della fattura, con la norma di quella data. */
+export function testoClausolaAllaData(c: Pick<ClausolaFattura, "testo" | "norma">, data: DataOperazione = new Date()): string {
+  if (!c.norma) return c.testo;
+  const n = normaAllaData(c.norma.fattispecie, data);
+  return c.testo.replace("{norma}", n ? `${c.norma.prima}${n}` : "");
+}
 
 export function clausola(id: string): ClausolaFattura | undefined {
   return CLAUSOLE_FATTURA.find((c) => c.id === id);

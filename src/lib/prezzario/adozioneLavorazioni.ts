@@ -71,12 +71,11 @@ export function useAdottaPrezzarioListino(prefisso: ListinoRegionale) {
           .order("id")
           .range(from, to),
       );
-      const codiciPresenti = new Set(
-        esistenti.flatMap((v) => (v.codice ? [v.codice] : [])),
-      );
-      const daImportare = input.voci.filter(
-        (v) => !v.codice || !codiciPresenti.has(v.codice),
-      );
+      // Codici e nomi fonte si ripetono nelle edizioni: solo l'identità della voce
+      // originale prova che questa adozione è già avvenuta.
+      const idPresenti = new Set(esistenti.map(v => v.id));
+      const identita = new Map(await Promise.all(input.voci.map(async v => [v.id, await idVoceAdottata(companyId, tabella, v.id)] as const)));
+      const daImportare = input.voci.filter(v => !idPresenti.has(identita.get(v.id)!));
       const giaPresenti = input.voci.length - daImportare.length;
       if (!daImportare.length)
         return { inserite: 0, giaPresenti, senzaUnita: 0 };
@@ -117,8 +116,6 @@ export function useAdottaPrezzarioListino(prefisso: ListinoRegionale) {
       const rows = await Promise.all(
         daImportare.map(async (v, ordine) => {
           const prezzo = Number(v.prezzo);
-          const incidenza = v.incidenza_manodopera_pct ?? 0;
-          const manodopera = Math.round(prezzo * incidenza * 100) / 100;
           return {
             id: await idVoceAdottata(companyId, tabella, v.id),
             company_id: companyId,
@@ -128,12 +125,14 @@ export function useAdottaPrezzarioListino(prefisso: ListinoRegionale) {
             codice: v.codice,
             descrizione: v.descrizione,
             unita_misura: v.unita_misura,
-            costo_materiali: Math.round((prezzo - manodopera) * 100) / 100,
-            costo_manodopera: manodopera,
+            // Colonne legacy NOT NULL: zero resta costo sconosciuto per i margini.
+            // Il prezzario è un riferimento di vendita, non il costo dell’impresa.
+            costo_materiali: 0,
+            costo_manodopera: 0,
             ricarico_pct: input.ricaricoPct,
             prezzo_unitario:
               Math.round(prezzo * (1 + input.ricaricoPct / 100) * 100) / 100,
-            note: `Fonte: ${fonte.nome}${v.codice ? ` (cod. ${v.codice})` : ""} · ${percorsoCapitolo(input.capitoli ?? [], v.capitolo_id)}${v.unita_misura_originale !== undefined ? ` · Unità indicata in importazione: ${v.unita_misura}` : ""}`,
+            note: `Costo aziendale da completare · Prezzo di riferimento: ${prezzo} €/ ${v.unita_misura ?? "unità"} · Fonte ID: ${input.fonteId} · Voce ID: ${v.id} · Edizione: ${fonte.anno} · Fonte: ${fonte.nome}${v.codice ? ` (cod. ${v.codice})` : ""} · ${percorsoCapitolo(input.capitoli ?? [], v.capitolo_id)}${v.unita_misura_originale !== undefined ? ` · Unità indicata in importazione: ${v.unita_misura}` : ""}`,
             fonte: fonte.nome,
             ordine,
           };

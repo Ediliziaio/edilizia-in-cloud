@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * «Carica fattura» dalla commessa: la fattura del fornitore entra fra le
  * ricevute e diventa costo di questa commessa in un colpo solo.
@@ -19,6 +20,7 @@ import { classificaDirezione, espandiXmlDaFiles } from "@/lib/fatturazione/bulkX
 import { bytesToBase64 } from "../../../supabase/functions/_shared/base64";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -35,7 +37,7 @@ export function tipoFileFattura(file: { name: string; type: string }): TipoFileF
 
 /** Il motivo vero dentro la risposta di una edge function (error.message dice solo «non-2xx»). */
 async function motivoErrore(error: unknown): Promise<string> {
-  let motivo = error instanceof Error ? error.message : String(error);
+  let motivo = messaggioErrore(error);
   try {
     const corpo = await (error as { context?: Response }).context?.json?.();
     if (corpo?.error) motivo = String(corpo.error);
@@ -85,9 +87,10 @@ async function importaXml(file: File, companyId: string, partitaIva: string | nu
   return id;
 }
 
-async function importaDocumento(file: File, companyId: string, userId: string): Promise<string> {
+async function importaDocumento(file: File, companyId: string, userId: string, orderId: string): Promise<string> {
   const ext = (file.name.split(".").pop() ?? "pdf").toLowerCase().replace(/[^a-z0-9]/g, "") || "pdf";
   const path = `${userId}/fattura_commessa_${crypto.randomUUID()}.${ext}`;
+  await stageCommercialUpload({companyId,bucket:"silvio-uploads",path,sourceType:"order",sourceId:orderId});
   const { error: upErr } = await supabase.storage.from("silvio-uploads").upload(path, file, { contentType: file.type, upsert: false });
   if (upErr) throw new Error(`File non caricato: ${upErr.message}`);
   const resp = await supabase.functions.invoke("ai-fattura-ricevuta-ocr", {
@@ -118,7 +121,7 @@ export function CaricaFatturaCommessaButton({ orderId }: { orderId: string }) {
         const { data: azienda } = await supabase.from("companies").select("vat_number").eq("id", companyId).maybeSingle();
         fatturaId = await importaXml(file, companyId, azienda?.vat_number ?? null);
       } else {
-        fatturaId = await importaDocumento(file, companyId, user.id);
+        fatturaId = await importaDocumento(file, companyId, user.id,orderId);
       }
       await collegaFatturaACommessa(fatturaId, orderId);
       toast.success(t("Fattura caricata e messa fra i costi della commessa"));

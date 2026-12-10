@@ -1,5 +1,6 @@
 import type { Company } from "@/types/auth";
-import type { SceltaClausola } from "../../../supabase/functions/_shared/modelliPdfOperativi";
+import { dicituraAllaData, type FattispecieIva } from "../../../shared/fiscale/riferimentiNormativiIva";
+import type { SceltaClausola, TipoModelloPdf } from "../../../supabase/functions/_shared/modelliPdfOperativi";
 import { unitaChilometro } from "../campo/viaggiRapportino";
 export type { SceltaClausola };
 export type TipoDocumentoOperativo =
@@ -43,6 +44,16 @@ export interface RigaDocumentoOperativo {
 export interface DocumentoOperativo {
   /** Il rendiconto dei viaggi approvati è intestato al cliente della commessa. */
   rendicontoTrasporti?: boolean;
+  /** Compilato anche con rapportini non ancora approvati: il PDF lo dichiara in testata (27/11/2026). */
+  bozza?: boolean;
+  /** Rendiconto giornaliero per il committente (27/11/2026): titolo e scritta di bozza suoi. */
+  rendicontoGiornaliero?: boolean;
+  /**
+   * L'IVA scelta sulla commessa per i rendiconti (28/11/2026, `commessa_rendiconto_iva`):
+   * `compresa` = i prezzi delle righe la comprendono già, altrimenti si aggiunge al totale.
+   * Senza questo campo il rendiconto resta come prima: importi IVA esclusa.
+   */
+  ivaRendiconto?: { pct: number; compresa: boolean };
   prezziDaConfermare?: boolean;
   riguardaLavori?: boolean;
   fornitoreId?: string;
@@ -57,6 +68,13 @@ export interface DocumentoOperativo {
   referenteConsegna?: string | null;
 
   tipo: TipoDocumentoOperativo;
+  /**
+   * Quale modello dei Modelli PDF personalizza questo documento, quando non è quello del suo
+   * `tipo` (08/12/2026). I rendiconti al committente sono documenti di tipo `economia` — titolo,
+   * tabella e totali sono quelli —, ma l'azienda li personalizza sotto «Rendiconto giornaliero» e
+   * «Rendiconto di periodo», non sotto «Lavori in economia».
+   */
+  modelloPdf?: TipoModelloPdf;
   numero: string;
   data?: string | null;
   destinatario: {
@@ -92,19 +110,30 @@ export interface DocumentoOperativo {
   clausolaInversione?: ClausolaInversione | null;
   righe: RigaDocumentoOperativo[];
   totali?: { imponibile: number; iva: number; totale: number };
+  riepilogoSconti?: {lordo:number;scontiRiga:number;subtotale:number;scontoFinale:number;risparmio:number};
 }
-export const titoloDocumento = (d: Pick<DocumentoOperativo, "tipo" | "rendicontoTrasporti">) =>
-  d.rendicontoTrasporti ? "Rendiconto trasporti" : TITOLI[d.tipo];
+/** Il tipo di modello PDF da leggere per questo documento: unico punto per PDF, email e anteprima. */
+export const tipoModelloDocumento = (d: Pick<DocumentoOperativo, "tipo" | "modelloPdf">): TipoModelloPdf =>
+  d.modelloPdf ?? d.tipo;
+export const TESTO_BOZZA_NON_APPROVATI = "BOZZA – contiene rapportini non approvati";
+export const TESTO_BOZZA_RENDICONTO = "BOZZA – rendiconto non ancora confermato";
+export const testoBozza = (d: Pick<DocumentoOperativo, "rendicontoGiornaliero">) =>
+  d.rendicontoGiornaliero ? TESTO_BOZZA_RENDICONTO : TESTO_BOZZA_NON_APPROVATI;
+export const titoloDocumento = (d: Pick<DocumentoOperativo, "tipo" | "rendicontoTrasporti" | "rendicontoGiornaliero">) =>
+  d.rendicontoTrasporti ? "Rendiconto trasporti" : d.rendicontoGiornaliero ? "Rendiconto giornaliero" : TITOLI[d.tipo];
 export const importiIvaEsclusa = (d: DocumentoOperativo) => d.tipo === "economia" || !!d.rendicontoTrasporti;
 export type ClausolaInversione = "a" | "a-ter";
-export const CLAUSOLE_INVERSIONE: { value: ClausolaInversione; label: string; norma: string }[] = [
-  { value: "a", label: "Subappalto edile (lett. a)", norma: "art. 17 c. 6 lett. a DPR 633/72" },
-  { value: "a-ter", label: "Pulizia, demolizione, impianti, completamento (lett. a-ter)", norma: "art. 17 c. 6 lett. a-ter DPR 633/72" },
+export const CLAUSOLE_INVERSIONE: { value: ClausolaInversione; label: string; fattispecie: FattispecieIva }[] = [
+  { value: "a", label: "Subappalto edile (lett. a)", fattispecie: "rc_subappalto_edile" },
+  { value: "a-ter", label: "Pulizia, demolizione, impianti, completamento (lett. a-ter)", fattispecie: "rc_completamento_edifici" },
 ];
-/** La frase stampata su PDF: una sola, per PDF e anteprime. */
-export function testoInversioneContabile(d: Pick<DocumentoOperativo, "clausolaInversione">): string {
-  const norma = CLAUSOLE_INVERSIONE.find((c) => c.value === d.clausolaInversione)?.norma ?? "art. 17 c. 6 DPR 633/72";
-  return `Inversione contabile, ${norma}: fattura senza IVA.`;
+/**
+ * La frase stampata su PDF: una sola, per PDF e anteprime. La norma è quella in vigore
+ * alla data del documento (DPR 633/72 fino al 2026, Testo unico IVA dal 2027).
+ */
+export function testoInversioneContabile(d: Pick<DocumentoOperativo, "clausolaInversione" | "data">): string {
+  const f = CLAUSOLE_INVERSIONE.find((c) => c.value === d.clausolaInversione)?.fattispecie ?? "rc_settore_edile_generico";
+  return dicituraAllaData(f, d.data || new Date(), (n) => `Inversione contabile, ${n}: fattura senza IVA.`, "Inversione contabile: fattura senza IVA.");
 }
 export type AziendaDocumento = Pick<Company, "id" | "name"> & Partial<Company> & {
   /** I dati societari, per il piè di pagina: li carica `generaPdfOperativo`. */
@@ -161,6 +190,19 @@ export const NOTA_TOTALE_ECONOMIA =
   "Comprende manodopera, straordinari e voci extra dei rapportini; materiali e mezzi sono elencati con le quantità e contano nel totale solo se hanno un prezzo.";
 
 export function totaliDocumento(d: DocumentoOperativo) {
+  // La scelta fatta sulla commessa vale più della regola «in economia si conta IVA esclusa»:
+  // è lei che dice se i prezzi la comprendono o se si aggiunge. L'inversione contabile le passa
+  // davanti a entrambe: lì l'IVA non si applica.
+  if (d.ivaRendiconto && !d.inversioneContabile) {
+    const somma = Math.round(d.righe.reduce((s, r) => s + importoRiga(r), 0) * 100) / 100;
+    const pct = d.ivaRendiconto.pct;
+    if (d.ivaRendiconto.compresa) {
+      const imponibile = Math.round((somma / (1 + pct / 100)) * 100) / 100;
+      return { imponibile, iva: Math.round((somma - imponibile) * 100) / 100, totale: somma };
+    }
+    const iva = Math.round(somma * pct) / 100;
+    return { imponibile: somma, iva, totale: Math.round((somma + iva) * 100) / 100 };
+  }
   if (importiIvaEsclusa(d)) {
     // Rapporto delle quantità e tariffe IVA escluse, come il modello approvato.
     const imponibile =
@@ -339,6 +381,7 @@ export function applicaModelloAlDocumento<T extends DocumentoOperativo>(
 export function dettagliDocumento(d: DocumentoOperativo): [string, string][] {
   return (
     [
+      ["Stato", d.bozza ? testoBozza(d) : null],
       ["Commessa", d.commessa],
       ["Nostro codice cliente", d.codiceCliente],
       [
@@ -470,9 +513,13 @@ export function corpoDocumento(
   d: DocumentoOperativo,
   a: AziendaDocumento,
   allegato = false,
+  /** Una frase in più prima della richiesta di riscontro: testo semplice, non HTML.
+   *  Serve a chi allega qualcosa oltre al documento (il foglio Excel della richiesta
+   *  d'offerta, 29/11/2026): aggiunta in coda finiva dopo «Cordiali saluti». */
+  primaDellaChiusura?: string | null,
 ): string {
   if (allegato)
-    return `<p>Spett.le ${esc(d.destinatario.nome)},</p><p>in allegato ${esc(titoloDocumento(d).toLowerCase())} <strong>${esc(d.numero)}</strong>${d.commessa ? `, commessa ${esc(d.commessa)}` : ""}.</p>${senzaPrezzi(d) ? `<p><strong>${esc(TESTO_PREZZI_DA_CONFERMARE)}</strong></p>` : ""}${d.noteNelMessaggio && d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}<p>Vi chiediamo cortese riscontro rispondendo a questa email e mantenendo il riferimento nell’oggetto.</p><p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
+    return `<p>Spett.le ${esc(d.destinatario.nome)},</p><p>in allegato ${esc(titoloDocumento(d).toLowerCase())} <strong>${esc(d.numero)}</strong>${d.commessa ? `, commessa ${esc(d.commessa)}` : ""}.</p>${senzaPrezzi(d) ? `<p><strong>${esc(TESTO_PREZZI_DA_CONFERMARE)}</strong></p>` : ""}${d.noteNelMessaggio && d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}${primaDellaChiusura?.trim() ? `<p>${esc(primaDellaChiusura.trim())}</p>` : ""}<p>Vi chiediamo cortese riscontro rispondendo a questa email e mantenendo il riferimento nell’oggetto.</p><p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
   const head = colonneDocumento(d)
     .map(
       (v) =>
@@ -495,7 +542,9 @@ export function corpoDocumento(
     )
     .join("");
   const t = totaliDocumento(d);
-  return `<p>Spett.le ${esc(d.destinatario.nome)},</p><h2>${esc(titoloDocumento(d))}</h2><p><strong>${esc(d.numero)}</strong> ${dataIt(d.data) ? `del ${esc(dataIt(d.data))}` : ""}</p>${d.destinatario.indirizzo ? `<p>${esc(d.destinatario.indirizzo)}</p>` : ""}${d.destinatario.partitaIva ? `<p>P.IVA ${esc(d.destinatario.partitaIva)}</p>` : ""}<ul>${dettagliDocumento(
+  const sconti = d.riepilogoSconti && !senzaPrezzi(d)
+    ? `<p>Totale lordo righe: ${euro(d.riepilogoSconti.lordo)}<br>Sconti sulle righe: ${euro(d.riepilogoSconti.scontiRiga)}<br>Subtotale: ${euro(d.riepilogoSconti.subtotale)}<br>Sconto complessivo ordine: ${euro(d.riepilogoSconti.scontoFinale)}</p>` : "";
+  return `${sconti}<p>Spett.le ${esc(d.destinatario.nome)},</p><h2>${esc(titoloDocumento(d))}</h2><p><strong>${esc(d.numero)}</strong> ${dataIt(d.data) ? `del ${esc(dataIt(d.data))}` : ""}</p>${d.destinatario.indirizzo ? `<p>${esc(d.destinatario.indirizzo)}</p>` : ""}${d.destinatario.partitaIva ? `<p>P.IVA ${esc(d.destinatario.partitaIva)}</p>` : ""}<ul>${dettagliDocumento(
     d,
   )
     .map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(v)}</li>`)

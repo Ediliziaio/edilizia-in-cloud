@@ -140,14 +140,30 @@ describe("An output limit cannot silently look like a completed analysis", () =>
     expect(result).toContain("interrotta");
     expect(result).not.toContain("l’elenco potrebbe essere incompleto");
   });
+  it("una risposta che chiede soltanto non porta la nota sull'elenco incompleto", () => {
+    const domanda = "Mario Bianchi ha due commesse: quale riguarda la doccia?";
+    expect(silvioCompletionNotice(domanda, "stop", true)).toBe(domanda);
+  });
   it.each(["length", "max_tokens"])("marks %s without changing already readable facts", finish => {
     const answer = "Registrati 3.000 €; manca il consuntivo.";
     expect(silvioAnswerWasInterrupted(finish)).toBe(true);
     expect(silvioCompletionNotice(answer, finish)).toContain(answer);
-    expect(silvioCompletionNotice(answer, finish)).toContain("non considero completata l’analisi");
+    expect(silvioCompletionNotice(answer, finish)).toContain("può essere incompleto");
   });
   it.each(["stop", "tool_calls", null, undefined])("does not change completed output (%s)", finish => {
     expect(silvioAnswerWasInterrupted(finish)).toBe(false);
     expect(silvioCompletionNotice("Saldo: 3.000 €.", finish)).toBe("Saldo: 3.000 €.");
   });
 });
+
+describe("nota sui dati letti a metà e permessi", () => {
+  it("non compare quando la risposta dice solo che il dato è fuori dai permessi", () => {
+    const r = "I dati della squadra non sono visibili con i tuoi permessi. Verifica nell'app: *Cantieri & Lavori → Commesse → cerca ORD-2026-037 → scheda Cantiere*.";
+    expect(silvioCompletionNotice(r, "stop", true)).toBe(r);
+  });
+  it("resta quando accanto ci sono numeri o un elenco", () => {
+    const r = "Gli incassi non sono visibili con i tuoi permessi. Commesse aperte:\n• ORD-1 — 12.000 €";
+    expect(silvioCompletionNotice(r, "stop", true)).toContain("solo una parte dei dati");
+  });
+});
+

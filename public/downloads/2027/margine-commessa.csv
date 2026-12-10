@@ -1,0 +1,6 @@
+scenario;ricavi_approvati_euro;costi_registrati_euro;costi_residui_stimati_euro;margine_previsto_euro;margine_percento_su_ricavi;note
+Apertura;90000;0;70000;20000;22.22;Esempio illustrativo al netto IVA - non risultato cliente
+Prima verifica;90000;18000;55000;17000;18.89;Ricostruire cause del maggiore costo previsto
+Variante approvata;100000;32000;46500;21500;21.50;Ricavi e costi sullo stesso perimetro
+Chiusura esempio;100000;80000;0;20000;20.00;Non coincide automaticamente con utile d'impresa o cassa
+La tua commessa;;;;;;Definire perimetro costi e verificare dati mancanti

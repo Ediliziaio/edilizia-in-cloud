@@ -43,6 +43,17 @@ import {
 } from "@/lib/subappaltatori/lavoriMisure";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
+type ModoCompenso = VoceSub["base"] | "giornata";
+
+export function campiCompensoSubappalto(modo: ModoCompenso, quantita: string) {
+  switch (modo) {
+    case "giornata": return { base: "misura", unita: "giornata", quantita } as const;
+    case "corpo": return { base: modo, unita: "quota", quantita: "1" } as const;
+    case "ore": return { base: modo, unita: "h", quantita } as const;
+    case "misura": return { base: modo, unita: "mq", quantita } as const;
+  }
+}
+
 type Contratto = {
   id: string;
   order_id: string;
@@ -611,24 +622,13 @@ export function LavoriMisureSubDialog({
                             {tTesto("Calcolo del compenso")}
                             <UniformSelect
                               className={selettore}
-                              value={v.base}
-                              onChange={(e) => {
-                                const b = e.target.value as VoceSub["base"];
-                                rigaBozza(v.id, {
-                                  base: b,
-                                  unita:
-                                    b === "corpo"
-                                      ? "quota"
-                                      : b === "ore"
-                                        ? "h"
-                                        : "mq",
-                                  quantita: b === "corpo" ? "1" : v.quantita,
-                                });
-                              }}
+                              value={v.base === "misura" && v.unita === "giornata" ? "giornata" : v.base}
+                              onChange={(e) => rigaBozza(v.id, campiCompensoSubappalto(e.target.value as ModoCompenso, v.quantita))}
                             >
                               <option value="corpo">{tTesto("A corpo")}</option>
                               <option value="misura">{tTesto("A misura")}</option>
                               <option value="ore">{tTesto("A ore")}</option>
+                              <option value="giornata">{tTesto("A giornata")}</option>
                             </UniformSelect>
                           </label>
                           <label className="text-sm">
@@ -646,7 +646,7 @@ export function LavoriMisureSubDialog({
                             {tTesto("Unità")}
                             <Input
                               value={v.unita}
-                              disabled={v.base !== "misura"}
+                              disabled={v.base !== "misura" || v.unita === "giornata"}
                               maxLength={15}
                               onChange={(e) =>
                                 rigaBozza(v.id, { unita: e.target.value })

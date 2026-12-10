@@ -1,6 +1,6 @@
 /**
  * Approvare, emettere una copia e aprire l'anteprima del POS: il PDF lo disegna il browser (il server ha 2 s di CPU),
- * e dove il browser non può — o il server in linea è ancora quello di prima — si ripiega sulle azioni di sempre, in cui
+ * e dove il browser non può, dopo aver verificato il layout del server, si ripiega sulle azioni di sempre, in cui
  * il PDF lo disegna il server. I conflitti e gli errori veri NON ripiegano: ripetere altrove nasconderebbe il motivo.
  */
 import { createHash } from "node:crypto";
@@ -16,12 +16,12 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSessio
 import { toast } from "sonner";
 import { pdfAnteprimaPos, useApprovaPos } from "@/hooks/usePos";
 import { usePreparaEmissione } from "@/hooks/useEmissioniPos";
-import { ErroreAnnullato } from "@/lib/sicurezza/posPdfBrowser";
+import { ErroreAnnullato, ErroreCompatibilitaPos } from "@/lib/sicurezza/posPdfBrowser";
 
 const html = "<html>modello</html>";
 const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 9, 8, 7]);
-const prenotazione = { ok: true, emissione_id: "emissione-1", token: "token-1", emesso_il: "2026-10-30T10:00:00+00:00", html, layout: "pos-pdf-11-evidenze-operative", codice: "ORD-1", revisione: 0 };
-const anteprima = { ok: true, html, layout: "pos-pdf-11-evidenze-operative", codice: "ORD-1", revisione: 0, emessoIl: "2026-10-30T10:05:00Z" };
+const prenotazione = { ok: true, emissione_id: "emissione-1", token: "token-1", emesso_il: "2026-10-30T10:00:00+00:00", html, layout: "pos-pdf-13-fonti-integrali", codice: "ORD-1", revisione: 0 };
+const anteprima = { ok: true, html, layout: "pos-pdf-13-fonti-integrali", codice: "ORD-1", revisione: 0, emessoIl: "2026-10-30T10:05:00Z" };
 
 /** I byte di un file del multipart, letti come li leggerebbe il server: con le API di jsdom, che non sono quelle di Node. */
 const leggiByte = (file: Blob) => new Promise<Uint8Array>((ok, ko) => { const l = new FileReader(); l.onload = () => ok(new Uint8Array(l.result as ArrayBuffer)); l.onerror = () => ko(l.error); l.readAsArrayBuffer(file); });
@@ -73,7 +73,7 @@ describe("Approvazione del POS", () => {
     // Il browser dichiara l'impronta del PDF, quella del modello da cui l'ha disegnato e la sua versione di layout: il server le confronta.
     expect(richieste[1].corpo.pdf_sha256).toBe(createHash("sha256").update(pdf).digest("hex"));
     expect(richieste[1].corpo.html_sha256).toBe(createHash("sha256").update(html).digest("hex"));
-    expect(richieste[1].corpo.layout).toBe("pos-pdf-11-evidenze-operative");
+    expect(richieste[1].corpo.layout).toBe("pos-pdf-13-fonti-integrali");
     expect(richieste[1].pdf).toEqual(pdf);
     expect(richieste[1].intestazioni.Authorization).toBe("Bearer token-di-prova");
     // Il Content-Type del multipart lo mette il browser, con il suo confine: scriverlo a mano lo rompe.
@@ -106,14 +106,20 @@ describe("Approvazione del POS", () => {
     expect(azioni()).toEqual(["prepara_emissione"]);
   });
 
-  it("se il server in linea non conosce ancora le azioni nuove, approva come prima (PDF disegnato dal server)", async () => {
+  it("un server che non conosce le nuove azioni non può approvare attraverso il vecchio percorso", async () => {
     server({ prepara_emissione: () => json({ ok: false, error: "Azione non riconosciuta" }, 400), approva: () => json({ ok: true, approvato_da_nome: "Mario Rossi" }) });
     const h = renderHook(() => useApprovaPos(), { wrapper: contesto() });
-    let esito: { approvato_da_nome: string } | undefined;
-    await act(async () => { esito = await h.result.current.mutateAsync({ posId: "pos-1", attesaUpdatedAt: "2026-10-30T09:00:00Z" }); });
-    expect(azioni()).toEqual(["prepara_emissione", "approva"]);
-    expect(richieste[1].corpo).toMatchObject({ azione: "approva", company_id: "azienda-a", pos_id: "pos-1", attesa_updated_at: "2026-10-30T09:00:00Z", versione_client: 2 });
-    expect(esito).toEqual({ approvato_da_nome: "Mario Rossi", annullato: false });
+    await act(async () => { await expect(h.result.current.mutateAsync({ posId: "pos-1", attesaUpdatedAt: "x" })).rejects.toBeInstanceOf(ErroreCompatibilitaPos); });
+    expect(azioni()).toEqual(["prepara_emissione"]);
+    expect(s.disegna).not.toHaveBeenCalled(); expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each(["pos-pdf-11-evidenze-operative", "pos-pdf-12-righe-lunghe", undefined, null])("layout server %s incompatibile: libera la prenotazione senza upload o approvazione alternativa", async layout => {
+    server({ prepara_emissione: () => json({ ...prenotazione, layout }), annulla_emissione: () => json({ ok: true }), approva: () => json({ ok: true }) });
+    const h = renderHook(() => useApprovaPos(), { wrapper: contesto() });
+    await act(async () => { await expect(h.result.current.mutateAsync({ posId: "pos-1", attesaUpdatedAt: "x" })).rejects.toBeInstanceOf(ErroreCompatibilitaPos); });
+    expect(azioni()).toEqual(["prepara_emissione", "annulla_emissione"]);
+    expect(s.disegna).not.toHaveBeenCalled(); expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("se il browser non riesce a disegnare libera la prenotazione e approva come prima", async () => {
@@ -142,10 +148,15 @@ describe("Emissione di una copia del contenuto archiviato", () => {
     expect(richieste[0].corpo).not.toHaveProperty("attesa_updated_at");
     expect(azioni()).toEqual(["prepara_emissione", "completa_emissione"]);
 
-    server({ prepara_emissione: () => json({ ok: false, error: "Azione non riconosciuta" }, 400), emetti: () => json({ ok: true, emissione_id: "emissione-9" }) });
+    s.disegna.mockRejectedValue(new Error("memoria esaurita"));
+    server({ prepara_emissione: () => json(prenotazione), annulla_emissione: () => json({ ok: true }), emetti: () => json({ ok: true, emissione_id: "emissione-9" }) });
     await act(async () => { await h.result.current.mutateAsync("copia-7"); });
-    expect(azioni()).toEqual(["prepara_emissione", "emetti"]);
-    expect(richieste[1].corpo).toMatchObject({ azione: "emetti", company_id: "azienda-a", pos_id: "pos-1", snapshot_id: "copia-7" });
+    expect(azioni()).toEqual(["prepara_emissione", "annulla_emissione", "emetti"]);
+    expect(richieste[2].corpo).toMatchObject({ azione: "emetti", company_id: "azienda-a", pos_id: "pos-1", snapshot_id: "copia-7" });
+
+    server({ prepara_emissione: () => json({ ok: false, error: "Azione non riconosciuta" }, 400), emetti: () => json({ ok: true }) });
+    await act(async () => { await expect(h.result.current.mutateAsync("copia-7")).rejects.toBeInstanceOf(ErroreCompatibilitaPos); });
+    expect(azioni()).toEqual(["prepara_emissione"]);
   });
 });
 
@@ -158,7 +169,7 @@ describe("Anteprima del POS", () => {
     expect(blob.type).toBe("application/pdf");
   });
 
-  it("se non riesce a disegnare, o il server è quello di prima, usa l'anteprima di sempre", async () => {
+  it("ripiega solo dopo un guasto tecnico con layout corrente e blocca le azioni sconosciute", async () => {
     s.disegna.mockRejectedValue(new Error("Worker bloccato"));
     server({ anteprima_html: () => json(anteprima), anteprima_pdf: () => new Response(pdf, { status: 200, headers: { "Content-Type": "application/pdf" } }) });
     expect((await pdfAnteprimaPos("azienda-a", "pos-1")).type).toBe("application/pdf");
@@ -166,8 +177,21 @@ describe("Anteprima del POS", () => {
 
     s.disegna.mockResolvedValue(pdf);
     server({ anteprima_html: () => json({ ok: false, error: "Azione non riconosciuta" }, 400), anteprima_pdf: () => new Response(pdf, { status: 200, headers: { "Content-Type": "application/pdf" } }) });
-    await pdfAnteprimaPos("azienda-a", "pos-1");
-    expect(azioni()).toEqual(["anteprima_html", "anteprima_pdf"]);
+    await expect(pdfAnteprimaPos("azienda-a", "pos-1")).rejects.toBeInstanceOf(ErroreCompatibilitaPos);
+    expect(azioni()).toEqual(["anteprima_html"]);
+  });
+
+  it.each(["pos-pdf-11-evidenze-operative", undefined])("anteprima con layout %s: non disegna e non scarica un vecchio PDF", async layout => {
+    server({ anteprima_html: () => json({ ...anteprima, layout }), anteprima_pdf: () => new Response(pdf, { headers: { "Content-Type": "application/pdf" } }) });
+    await expect(pdfAnteprimaPos("azienda-a", "pos-1")).rejects.toBeInstanceOf(ErroreCompatibilitaPos);
+    expect(azioni()).toEqual(["anteprima_html"]); expect(s.disegna).not.toHaveBeenCalled();
+  });
+
+  it("l’incompatibilità segnalata da un Worker in cache non diventa un guasto tecnico aggirabile", async () => {
+    s.disegna.mockRejectedValue(new Error("Il documento è stato preparato con un modello di stampa diverso da quello di questa app: aggiorna l'app e riprova."));
+    server({ anteprima_html: () => json(anteprima), anteprima_pdf: () => new Response(pdf, { headers: { "Content-Type": "application/pdf" } }) });
+    await expect(pdfAnteprimaPos("azienda-a", "pos-1")).rejects.toBeInstanceOf(ErroreCompatibilitaPos);
+    expect(azioni()).toEqual(["anteprima_html"]);
   });
 
   it("un carattere che il font non ha ferma l'anteprima con il suo messaggio, senza ripiegare (il server direbbe lo stesso)", async () => {
@@ -212,7 +236,8 @@ describe("Avanzamento, annullamento e messaggi", () => {
 
   it("nel ripiego sulle azioni di sempre la fase dice «server», e lì non si può più annullare", async () => {
     let finisciServer!: () => void;
-    server({ prepara_emissione: () => json({ ok: false, error: "Azione non riconosciuta" }, 400), approva: () => new Promise<Response>((ok) => { finisciServer = () => ok(json({ ok: true, approvato_da_nome: "Mario Rossi" })); }) });
+    s.disegna.mockRejectedValue(new Error("memoria esaurita"));
+    server({ prepara_emissione: () => json(prenotazione), annulla_emissione: () => json({ ok: true }), approva: () => new Promise<Response>((ok) => { finisciServer = () => ok(json({ ok: true, approvato_da_nome: "Mario Rossi" })); }) });
     const h = renderHook(() => useApprovaPos(), { wrapper: contesto() });
     let esito!: Promise<unknown>;
     act(() => { esito = h.result.current.mutateAsync({ posId: "pos-1", attesaUpdatedAt: "x" }); });

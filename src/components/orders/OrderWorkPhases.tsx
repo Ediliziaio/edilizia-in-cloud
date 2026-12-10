@@ -59,6 +59,8 @@ import { useCostiMaterialiFasi } from "@/hooks/useCostiMaterialiFasi";
 import { posaPerFaseDi } from "@/lib/distinta/consumiMateriali";
 import { useVociPrevisteFasi } from "@/hooks/useVociPrevisteFasi";
 import { EconomiaFaseRiga, costoSforato } from "./EconomiaFaseRiga";
+import { HrOreFase } from "@/components/personale/HrOreFase";
+import type { PianoOreFase } from "@/lib/personale/hrConfrontoOre";
 import { RiepilogoEconomicoFasi } from "./RiepilogoEconomicoFasi";
 import { AlertScostamentoSal } from "./AlertScostamentoSal";
 import { useCronoprogramma } from "@/hooks/useCronoprogramma";
@@ -429,7 +431,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   const calendario = useCalendarioCantiere();
   const tempiFasi = useMemo(
     () => new Map(fasiCronoprogramma(
-      phases.map((p) => ({ id: p.id, name: p.name, status: p.status, percentuale: p.percentuale, start_date: p.start_date, end_date: p.end_date, completata_il: p.completata_il ?? null })),
+      phases.map((p) => ({ id: p.id, name: p.name, status: p.status, percentuale: p.percentuale, start_date: p.start_date, end_date: p.end_date, completata_il: p.completata_il ?? null, iniziata_il: p.iniziata_il ?? null })),
       lavoroRealeFasi(rapportini ?? []),
       oggi,
     ).map((f) => [f.id, f])),
@@ -669,6 +671,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 externalTeams={externalTeams}
                 materials={materialsByPhase.get(phase.id) ?? []}
                 economia={economia.perFase.get(phase.id)}
+                orePiano={previsioneSalvata.fasi.get(phase.id)}
+                orePianoIncompleto={previsionale.carica || !!previsionale.errore}
                 costoVoci={Math.round((costoVociFase.get(phase.id) ?? 0) * 100) / 100}
                 tempi={tempiFasi.get(phase.id)}
                 oggi={oggi}
@@ -883,6 +887,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             ambiti={bersagli} albero={albero} apertura={organizza.subappalto} onOccupato={setOccupato} />
         )}
         {sezione === "previsionale" && fase && <div className="space-y-4">
+          <HrOreFase name={fase.name} assignments={fase.assignments} plan={previsioneSalvata.fasi.get(fase.id)} incompletePlan={previsionale.carica || !!previsionale.errore} />
           {previsioneSalvata.fasi.has(fase.id) && <div className="rounded-lg border bg-background px-4 py-3 text-sm" aria-label={tr("Costo previsto della fase")}>
             {tr("Costo previsto fase")} <strong className="ml-2 tabular-nums">{formatCurrency(economia.perFase.get(fase.id)?.costoPrevisto ?? 0)}</strong>
           </div>}
@@ -1063,7 +1068,14 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       conversazione={conversazioneFasi}
     />
   );
-  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto} />;
+  // Le richieste d'offerta vivono in un registro solo: da «Ditte e contratti» si va a vederle
+  // nella scheda Subappalto, invece di avere due elenchi che non si parlano (29/11/2026).
+  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto}
+    onVaiAlSubappalto={() => {
+      setAziendaPopup(effectiveCompany?.id);
+      // Senza `subappalto` si apre sulle richieste d'offerta, che è quello che si cercava.
+      setOrganizza({ attiva: INTERA_COMMESSA, ids: [INTERA_COMMESSA], sezione: "subappalto" });
+    }} />;
   const azioneVerifica = !telefono && showWork && attentionCount > 0 && (
     <Button variant="ghost" size="sm"
       className={cn("h-8 text-amber-800", paginaLavorazioni && "bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60")}
@@ -1213,6 +1225,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         </section>}
         <Dialog open={turniOrdine === orderId} onOpenChange={open => setTurniOrdine(open ? orderId : null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{canEditOrders ? tr("Pianifica turni di lavoro") : tr("Turni di lavoro")}</DialogTitle><DialogDescription>{tr("Organizza i giorni di presenza. Le ore lavorate arrivano dai rapportini.")}</DialogDescription></DialogHeader>{turniOrdine === orderId && <InternalTeamShifts key={orderId} orderId={orderId} teams={externalTeams} phases={phaseOptions} canPlan={canEditOrders} />}</DialogContent></Dialog>
 
+        {showWork && !isLoading && !isError && unassigned.some(a => a.source === "employee") && <HrOreFase general name={tr("Ore generali della commessa")} assignments={unassigned} />}
         {/* Economia delle lavorazioni (06/10/2026): venduto, costo previsto e
             consuntivo fase per fase, al posto del riepilogo della sola
             manodopera. Solo in Lavorazioni e quando c'è qualcosa da sommare. */}
@@ -1413,6 +1426,8 @@ function GuidaCantiere({ puoFasi, puoSquadre, onFasi, onSquadra }: {
 
 interface PhaseCardProps {
   phase: WorkPhase;
+  orePiano?: PianoOreFase;
+  orePianoIncompleto?: boolean;
   /** Sposta la fase su (-1) o giù (+1) nell'elenco della commessa. */
   onSposta?: (verso: -1 | 1) => void;
   primaFase?: boolean;
@@ -1445,6 +1460,10 @@ interface PhaseCardProps {
     status?: PhaseStatus;
     start_date?: string | null;
     end_date?: string | null;
+    /** Il giorno in cui la fase è finita davvero, correggibile a mano. */
+    completata_il?: string | null;
+    /** Il giorno in cui la fase è partita davvero, correggibile a mano. */
+    iniziata_il?: string | null;
     percentuale?: number;
     importo_venduto?: number | null;
   }) => void;
@@ -1537,6 +1556,8 @@ function NumeriFase({ economia, vedeVenduto, vedeCosti, vedeMargini, oreSenzaCos
 
 function PhaseCard({
   phase,
+  orePiano,
+  orePianoIncompleto = false,
   onSposta,
   primaFase,
   ultimaFase,
@@ -1586,6 +1607,9 @@ function PhaseCard({
   const [targetSection, setTargetSection] = useState<{ section: PlanningSection } | null>(null);
   const consumedTarget = useRef<typeof targetSection>(null);
   const datesRef = useRef<HTMLDivElement>(null);
+  // Il campo della fine reale: ci si arriva anche dalla frase «finita il…».
+  const fineRealeRef = useRef<HTMLInputElement>(null);
+  const inizioRealeRef = useRef<HTMLInputElement>(null);
   const peopleRef = useRef<HTMLDivElement>(null);
   const materialsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2021,8 +2045,68 @@ function PhaseCard({
                     aria-label={tr("Data fine prevista")}
                   />
                 </label>
+                {/* Partita e finita davvero: segnata oggi ma fatta venerdì, i giorni si correggono qui.
+                    Senza, l'inizio lo deduce il primo rapportino e la fine il giorno della chiusura. */}
+                <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:basis-full max-sm:w-auto sm:ml-1 sm:border-l sm:pl-3">
+                  {tr("Date reali")}
+                </span>
+                <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
+                  <span>{tr("iniziata il")}</span>
+                  <Input
+                    type="date"
+                    ref={inizioRealeRef}
+                    disabled={!canEditOrders}
+                    max={oggi}
+                    key={`${phase.id}-begun-${phase.iniziata_il ?? ""}`}
+                    defaultValue={phase.iniziata_il ?? ""}
+                    onChange={(e) => {
+                      const value = e.target.value || null;
+                      if (value && (value > oggi || (phase.completata_il && value > phase.completata_il))) {
+                        toast.error(tr("L'inizio reale non può essere nel futuro né dopo la fine reale."));
+                        e.target.value = phase.iniziata_il ?? "";
+                        return;
+                      }
+                      onUpdatePhase({ iniziata_il: value });
+                    }}
+                    className="h-8 w-auto text-xs max-sm:h-9 max-sm:w-full max-sm:min-w-0 max-sm:px-2"
+                    aria-label={tr("Giorno in cui {fase} è iniziata davvero", { fase: phase.name })}
+                    title={tr("Vuoto: lo deduce il primo rapportino sulla fase.")}
+                  />
+                </label>
+                {phase.status === "completata" && <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
+                  <span>{tr("finita il")}</span>
+                  <Input
+                    type="date"
+                    ref={fineRealeRef}
+                    disabled={!canEditOrders}
+                    max={oggi}
+                    key={`${phase.id}-done-${phase.completata_il ?? ""}`}
+                    defaultValue={phase.completata_il ?? ""}
+                    onChange={(e) => {
+                      const value = e.target.value || null;
+                      if (value && (value > oggi || (phase.iniziata_il && value < phase.iniziata_il) || (phase.start_date && value < phase.start_date))) {
+                        toast.error(tr("La fine reale non può essere nel futuro né precedere l'inizio della fase."));
+                        e.target.value = phase.completata_il ?? "";
+                        return;
+                      }
+                      onUpdatePhase({ completata_il: value });
+                    }}
+                    className="h-8 w-auto text-xs max-sm:h-9 max-sm:w-full max-sm:min-w-0 max-sm:px-2"
+                    aria-label={tr("Giorno in cui {fase} è finita davvero", { fase: phase.name })}
+                  />
+                </label>}
                 {/* Di lato alle date: previsti contro reali, fine vera e ritardo */}
-                {tempi && <TempiFase fase={tempi} oggi={oggi} className="max-sm:basis-full sm:ml-1 sm:border-l sm:pl-3" />}
+                {tempi && <TempiFase
+                  fase={tempi}
+                  oggi={oggi}
+                  className="max-sm:basis-full sm:ml-1 sm:border-l sm:pl-3"
+                  onCorreggi={canEditOrders ? () => {
+                    const campo = fineRealeRef.current ?? inizioRealeRef.current;
+                    campo?.focus();
+                    // Chrome e Safari aprono il calendario; altrove resta il fuoco.
+                    (campo as HTMLInputElement & { showPicker?: () => void })?.showPicker?.();
+                  } : undefined}
+                />}
                 {squadreFase.length > 0 && (
                   <span className="text-[11px] text-muted-foreground max-sm:hidden">{tr("Le squadre della fase seguono queste date.")}</span>
                 )}
@@ -2041,6 +2125,7 @@ function PhaseCard({
               />
 
               </>}{vedi("economia") && (!isMobile || apertaSubito) && <>
+              <HrOreFase name={phase.name} assignments={phase.assignments} plan={orePiano} incompletePlan={orePianoIncompleto} />
               {/* ── Economia: venduto, costo previsto, consuntivo, margine ── */}
               {economia && (
                 <EconomiaFaseRiga

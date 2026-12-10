@@ -5,14 +5,17 @@ import { useDashboardBillingKPI } from "@/hooks/billing/useDashboardBillingKPI";
 import { leggiModalitaCommesse } from "@/lib/finanziamenti/leggiModalitaCommesse";
 import {OrdersCarryoverSummary} from "@/components/orders/OrdersAnnualScope";
 import { OrdersTrashDialog } from '@/components/orders/OrdersTrashDialog';
+import { OrderTrashConfirmDialog } from "@/components/orders/OrderTrashConfirmDialog";
+import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle} from '@/components/ui/alert-dialog';
 import {currentManagementScope, orderEconomicsRow, summarizeOrderEconomics, orderYear, previousOrderReasons, orderScopeGroupIds, type OrderScopeGroup} from "@/lib/orders/annualScope";
 import {TICKET_STATI_CHIUSI} from "@/types/tickets";
 import {readOrdersPage, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
+import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, Suspense, type ReactNode } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { matchesOrderPayment } from "@/lib/orders/listPayments";
-import { readAllOrderRows, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
+import { readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import "./OrdersList/orders-list.css";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -22,7 +25,9 @@ import { CercaConFiltri, PannelloFiltri, SelettoreSezione } from "@/components/m
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useURLFilters } from "@/hooks/useURLFilters";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
@@ -36,6 +41,8 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 // 🆕 Sprint S3: Sopralluoghi come tab dentro Commesse
 const SopralluoghiList = lazy(() => import("@/pages/azienda/sopralluoghi/SopralluoghiList"));
 const RapportiniCommesse = lazy(() => import("@/pages/azienda/RapportiniCommesse"));
+// Chi va dove domani: persone, squadre e mezzi trascinati sugli interventi (26/11/2026).
+const ProgrammazioneGiornata = lazy(() => import("@/components/programmazione/ProgrammazioneGiornata"));
 const OrderCommissionsOverview = lazy(() =>
   import("@/components/orders/OrderCommissionsOverview").then((module) => ({
     default: module.OrderCommissionsOverview,
@@ -51,12 +58,15 @@ import { format } from "date-fns";
 import { annualComparisonPeriod, comparableOrderMonths, orderChartMonthFilter, orderCreatedMonth } from "@/lib/orders/monthlyChart";
 import { OrdersMarginSummary } from "@/components/orders/OrdersMarginSummary";
 import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
-import { directMarginSummary, groupedSummaryCards } from "@/lib/orders/summaryIndicators";
+import { directMarginSummary, groupedSummaryCards, margineCantieriAFine } from "@/lib/orders/summaryIndicators";
 import { useOrdersPayables } from "@/hooks/useOrdersPayables";
 const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart").then(module => ({default: module.OrdersMonthlyChart})));
 
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
+import { useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { cgRpc } from "@/hooks/controlloGestione/cgRpc";
+import type { BEPResult } from "@/hooks/controlloGestione/useCEriclassificato";
 import { useAuth } from "@/contexts/AuthContext";
 import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
@@ -64,20 +74,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
-import { mostraPipelinePrincipale, pipelineOperativa } from "@/lib/orders/pipelinePrincipale";
+import { mostraPipelinePrincipale, pipelineOperativa, PIPELINE_PRINCIPALE, SENZA_PIPELINE } from "@/lib/orders/pipelinePrincipale";
+import { UniformSelect } from "@/components/ui/uniform-select";
+import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
+import { ElencoColonne, TestaSceltaColonne } from "@/components/tabelle/SceltaColonne";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { PipelineCommesseBoard } from "@/components/orders/PipelineCommesseBoard";
-import { FiltriCommesseCompatti, OrdersFilters, OrderSearch } from "@/components/orders/OrdersFilters";
+import { FiltriCommesseCompatti, OrdersFilters } from "@/components/orders/OrdersFilters";
 import { OrdersTable } from "@/components/orders/OrdersTable";
 import { CSVImportDialog } from "@/components/shared/CSVImportDialog";
 import { commessaDaRiga } from "@/lib/orders/importaCommesse";
 import { messaggioErrore } from "@/lib/orders/sottofasi";
 import { CustomerSheetsExportDialog } from "@/components/orders/CustomerSheetsExportDialog";
 import { useToast } from "@/hooks/use-toast";
-import { type OrderWithDetails, getAmountDue, getAmountCollected, getPendingPayments, deleteOrderCascading, getGrossOrderAmount, contrattoPattuito } from "@/lib/orderUtils";
+import { type OrderWithDetails, getAmountDue, getAmountCollected, getPendingPayments, deleteOrderCascading, commessaTrattenutaDaiDocumenti, getGrossOrderAmount, contrattoPattuito } from "@/lib/orderUtils";
 import { PlanLimitWarning } from "@/components/billing/PlanLimitWarning";
 import { ScopriProgressBanner } from "@/components/subscription/UpgradeScopriBanner";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -87,6 +100,7 @@ import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
 import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
 import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
 import {
@@ -96,7 +110,45 @@ import {
 } from "./OrdersList/constants";
 
 /** Commessa cliente spenta e, da telefono, nessuna generale creabile. */
+/** I margini più l'avanzamento dei lavori (media delle fasi, orders.percentuale_avanzamento): serve alla colonna Avanzamento. */
+const COLONNE_ECONOMIA_ELENCO = `${COLONNE_MARGINI_COMMESSE}, percentuale_avanzamento`;
 const NIENTE_DA_CREARE = "Da telefono una commessa generale si legge soltanto: creala dal computer";
+const COLONNE_COMMESSE: ColonnaTabella[] = [
+  { chiave: "order_code", etichetta: "Codice", fissa: true },
+  { chiave: "date", etichetta: "Data commessa" },
+  { chiave: "description", etichetta: "Descrizione", fissa: true },
+  { chiave: "customer", etichetta: "Cliente" },
+  { chiave: "totalIvato", etichetta: "Contratto" },
+  { chiave: "imponibile", etichetta: "Imponibile", spentaDiSerie: true },
+  { chiave: "collected", etichetta: "Incassato" },
+  { chiave: "due", etichetta: "Da incassare" },
+  { chiave: "variableCosts", etichetta: "Costi variabili" },
+  { chiave: "margin", etichetta: "Margine" },
+  { chiave: "avanzamento", etichetta: "Avanzamento" },
+  { chiave: "deposit", etichetta: "Acconti", spentaDiSerie: true },
+  { chiave: "balance", etichetta: "Saldo", spentaDiSerie: true },
+  { chiave: "salesperson", etichetta: "Venditore", spentaDiSerie: true },
+  { chiave: "labor", etichetta: "Manodopera", spentaDiSerie: true },
+  { chiave: "supplier", etichetta: "Fornitore", spentaDiSerie: true },
+  { chiave: "expected_date", etichetta: "Data posa", spentaDiSerie: true },
+  { chiave: "warehouse_date", etichetta: "Arrivo merce", spentaDiSerie: true },
+  { chiave: "work_start", etichetta: "Inizio lavori", spentaDiSerie: true },
+  { chiave: "work_end", etichetta: "Fine lavori", spentaDiSerie: true },
+  { chiave: "payment_type", etichetta: "Tipo pagamento", spentaDiSerie: true },
+  { chiave: "payments", etichetta: "Pagamenti", spentaDiSerie: true },
+  { chiave: "pipeline", etichetta: "Pipeline" },
+  { chiave: "status", etichetta: "Stato", fissa: true },
+];
+const VECCHIE_COLONNE_COMMESSE = ["orders-visible-columns-v3", "orders-visible-columns-v2"] as const;
+const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
+  if (!Array.isArray(valore) || !valore.every(v => typeof v === "string")) return null;
+  const visibili = new Set<string>(valore);
+  if (chiave.endsWith("-v2")) visibili.add("pipeline");
+  return {
+    ordine: COLONNE_COMMESSE.filter(c => c.fissa || visibili.has(c.chiave)).map(c => c.chiave),
+    nascoste: COLONNE_COMMESSE.filter(c => !c.fissa && !visibili.has(c.chiave)).map(c => c.chiave),
+  };
+};
 
 function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNode }) {
   const t = useT();
@@ -105,7 +157,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const { isNative } = useBillingMode();
   const { toast } = useToast();
   const { remainingOrders, currentPlan } = useSubscriptionLimits();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isCommercialistaMode = searchParams.get("commercialistaMode") === "1";
   const appaltatoreEnabled = useAppaltatoreModuleEnabled();
   const [showOrderTypeDialog, setShowOrderTypeDialog] = useState(false);
@@ -143,12 +195,24 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     expectedFrom: {key:"posa_dal", defaultValue:""}, expectedTo: {key:"posa_al", defaultValue:""},
     hideCompleted: { key: "nascondi_completati", defaultValue: false, serialize: (v) => v ? "1" : "0", deserialize: (v) => v === "1" },
   });
+  // I filtri erano già nell'indirizzo, quindi il tasto indietro li ritrovava; mancava il
+  // ritorno dal menu, che va all'indirizzo nudo (26/11/2026). La vista non si ripristina:
+  // tabella o schede è una scelta che sta già nel localStorage suo.
+  useOperationalViewMemory("commesse", [
+    "q", "status", "pipeline", "payment", "generali", "cliente", "anno", "mese", "venditore",
+    "manodopera", "fornitore", "focus", "gruppo", "avanzati",
+    "contratto_dal", "contratto_al", "merce_dal", "merce_al", "posa_dal", "posa_al",
+    "nascondi_completati",
+  ], { restoreView: false });
 
   const searchQuery = urlFilters.searchQuery;
   const debouncedSearch = useDebounce(searchQuery, 400);
   const setSearchQuery = useCallback((v: string) => setURLParam("searchQuery", v), [setURLParam]);
   const statusFilter = urlFilters.statusFilter;
-  const setStatusFilter = useCallback((v: string) => setURLParam("statusFilter", v), [setURLParam]);
+  const setStatusFilter = useCallback((v: string) => {
+    if (v === "all") setURLParam("statusFilter", v);
+    else setURLParams({ statusFilter: v, hideCompleted: false });
+  }, [setURLParam, setURLParams]);
   const paymentFilter = urlFilters.paymentFilter as "all" | "pending" | "paid" | "overdue";
   const setPaymentFilter = useCallback((v: "all" | "pending" | "paid" | "overdue") => setURLParam("paymentFilter", v), [setURLParam]);
   const generaliFilter = urlFilters.generaliFilter as "all" | "solo" | "senza";
@@ -177,6 +241,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     return Object.entries(archivioTabella.fasiPerCommessa)
       .filter(([, fase]) => fasi.has(fase)).map(([id]) => id).sort();
   }, [pipelineSelezionata, archivioTabella.fasiPerCommessa]);
+  const esclusiPipeline = useMemo(() => pipelineSelezionata ? [] : Object.keys(archivioTabella.fasiPerCommessa).sort(), [pipelineSelezionata, archivioTabella.fasiPerCommessa]);
+  const [daCestinarePipeline, setDaCestinarePipeline] = useState<OrderWithDetails | null>(null);
   const riferimentiPipeline = useMemo(() => {
     const fasi = new Map(archivioTabella.pipeline.flatMap(p => p.fasi.map(f => [f.id, p.nome + " · " + f.name] as const)));
     return new Map(Object.entries(archivioTabella.fasiPerCommessa).map(([ordine, fase]) => [ordine, fasi.get(fase) ?? "—"]));
@@ -323,20 +389,28 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     queryFn: ({signal}) => withAbortableClientTimeout(async(readSignal) => {
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error("Azienda non disponibile.");
+      const columns = "id, created_at, customer_id, expected_date, work_start_date, total_amount, vat_rate, vat_breakdown, deposit_amount, deposit_2_amount, balance_amount, deposit_paid, deposit_2_paid, balance_paid, financing_amount, financing_cost, financing_paid, payment_type, current_status_id, deposit_expected_date, deposit_2_expected_date, balance_expected_date, financing_expected_date, installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)), variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)";
+      const buildScopeQuery = (projection: string, ids?: string[]) => {
       let query = supabase
         .from("orders")
-        .select("id, created_at, customer_id, expected_date, work_start_date, total_amount, vat_rate, vat_breakdown, deposit_amount, deposit_2_amount, balance_amount, deposit_paid, deposit_2_paid, balance_paid, financing_amount, financing_cost, financing_paid, payment_type, current_status_id, deposit_expected_date, deposit_2_expected_date, balance_expected_date, financing_expected_date, installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)), variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)")
+        .select(projection)
         .eq("company_id", companyId)
         .is("deleted_at", null);
+      if (ids) query = query.in("id", ids);
       if (isYearCorrente) query = query.lt("created_at",new Date(currentYear + 1,0,1).toISOString());
       if (!isYearCorrente && hasSelectedYear && selectedYear) {
         query = query
           .gte("created_at", new Date(selectedYear, 0, 1).toISOString())
           .lte("created_at", new Date(selectedYear, 11, 31, 23, 59, 59, 999).toISOString());
       }
-      query = query.order("id").abortSignal(readSignal);
+      return query.order("id").abortSignal(readSignal);
+      };
       const [allRows, tickets] = await Promise.all([
-        readAllOrderRows((from, to) => query.range(from, to))
+        readOrderRowsById<OrderWithDetails>(
+          (from, to) => buildScopeQuery("id").range(from, to) as unknown as PromiseLike<{data: {id: string}[] | null; error: unknown}>,
+          ids => buildScopeQuery(columns, ids) as unknown as PromiseLike<{data: OrderWithDetails[] | null; error: unknown}>,
+          readSignal,
+        )
           .then(rows => leggiModalitaCommesse(companyId, rows as unknown as OrderWithDetails[], readSignal)),
         orderPerms.canViewTickets ? readAllOrderRows((from, to) => supabase.from("tickets")
           .select("order_id").eq("company_id", companyId).not("order_id", "is", null)
@@ -365,7 +439,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && !!gestione && (orderPerms.canViewMargins || orderPerms.canViewCosts),
     queryFn: ({ signal }) => withAbortableClientTimeout(readSignal => leggiEconomiaCommesse<OrderMarginRow>(scopeOrderIds, {
       companyId: effectiveCompany!.id,
-      colonne: COLONNE_MARGINI_COMMESSE,
+      colonne: COLONNE_ECONOMIA_ELENCO,
       signal: readSignal,
     }), "Margini commesse", 20_000, signal),
     staleTime: 2 * 60 * 1000,
@@ -395,16 +469,25 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   // Senza ricerca né filtri sulle righe, le pagine contano solo generali e commesse normali: le
   // commesse dentro una generale stanno sotto di lei (figlieFuoriPagina), mai sciolte in un'altra
   // pagina. Con un filtro sulle righe si cercano anche quelle dentro, con la loro etichetta «in O-…».
-  const soloPrimoLivello = mappaGenerali.figliePerGenerale.size > 0 && generaliFilter !== "senza"
+  // Il filtro è valido anche quando non esistono generali. Non dipende dalla
+  // loro mappa asincrona: altrimenti l'arrivo della mappa annulla la prima pagina
+  // già in lettura e ricomincia gli stessi join da capo.
+  const soloPrimoLivello = generaliFilter !== "senza"
     && !debouncedSearch && statusFilter === "all" && paymentFilter === "all" && customerFilter === "all"
     && !amountMin && !amountMax && salespersonFilter === "all" && laborFilter === "all" && supplierFilter === "all"
     && focusIds === null && countActiveFilters(sidebarFilters) === 0
     && !contractDateRange.from && !contractDateRange.to && !warehouseDateRange.from && !warehouseDateRange.to
-    && !expectedDateRange.from && !expectedDateRange.to && monthFilter === "all";
+    && !expectedDateRange.from && !expectedDateRange.to && monthFilter === "all" && !pipelineSelezionata && esclusiPipeline.length === 0;
+  const fasePipeline = pipelineSelezionata?.fasi.some(f => f.id === statusFilter) ? statusFilter : null;
+  const filtraFasi = pipelineSelezionata && (fasePipeline || sidebarFilters.includeStatuses.length || sidebarFilters.excludeStatuses.length);
+  const idsFase = filtraFasi ? ordiniNelleFasi(archivioTabella.fasiPerCommessa, fasePipeline, sidebarFilters.includeStatuses, sidebarFilters.excludeStatuses) : null;
+  const focusPipeline = idsPipeline === null ? focusIds : focusIds === null ? idsPipeline : focusIds.filter(id => idsPipeline.includes(id));
+  const focusConPipeline = idsFase === null ? focusPipeline : focusPipeline === null ? idsFase : focusPipeline.filter(id => idsFase.includes(id));
+  const sidebarLettura: OrdersFilterState = pipelineSelezionata ? { ...sidebarFilters, includeStatuses: [], excludeStatuses: [] } : sidebarFilters;
   const filtriLettura: OrdersReaderFilters = {
-    soloPrimoLivello, generaliFilter, companyId:effectiveCompany?.id, periodIds:isYearCorrente ? listScopeIds : null, supportOrderIds:gestione?.supportOrderIds, focusIds, paymentIds, salespersonFilter, laborFilter, supplierFilter, sidebarFilters, customerFilter, debouncedSearch, statusFilter, supportStatusId, lastStatusId, hideCompleted, amountMin, amountMax, isYearCorrente, monthFilter, currentYear, hasSelectedYear, selectedYear, contractDateRange, warehouseDateRange, expectedDateRange, sortField, sortDir
+    soloPrimoLivello, generaliFilter, companyId:effectiveCompany?.id, periodIds:isYearCorrente ? listScopeIds : null, supportOrderIds:gestione?.supportOrderIds, focusIds: focusConPipeline, excludeOrderIds: esclusiPipeline, paymentIds, salespersonFilter, laborFilter, supplierFilter, sidebarFilters: sidebarLettura, customerFilter, debouncedSearch, statusFilter: fasePipeline ? "all" : statusFilter, supportStatusId, lastStatusId, hideCompleted, amountMin, amountMax, isYearCorrente, monthFilter, currentYear, hasSelectedYear, selectedYear, contractDateRange, warehouseDateRange, expectedDateRange, sortField, sortDir
   };
-  const fetchOrderRows = (from: number, to: number, filtroFocus = focusIds, signal?: AbortSignal) =>
+  const fetchOrderRows = (from: number, to: number, filtroFocus = focusConPipeline, signal?: AbortSignal) =>
     readOrdersPage({ ...filtriLettura, focusIds: filtroFocus }, from, to, signal);
 
   // Con ordinamento dal più recente, le commesse dell'anno corrente vengono
@@ -415,9 +498,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     && !searchQuery && !debouncedSearch && !hideCompleted && !amountMin && !amountMax
     && salespersonFilter === "all" && laborFilter === "all" && supplierFilter === "all"
     && countActiveFilters(sidebarFilters) === 0 && monthFilter === "all"
+    && idsPipeline === null && esclusiPipeline.length === 0 && !archivioTabella.caricamento && !archivioTabella.errore
     && !contractDateRange.from && !contractDateRange.to && !warehouseDateRange.from && !warehouseDateRange.to
     && !expectedDateRange.from && !expectedDateRange.to;
-  const chiaveElenco = ["orders", effectiveCompany?.id, page, pageSize, soloPrimoLivello, debouncedSearch, statusFilter, paymentFilter, generaliFilter, customerFilter, yearFilter, monthFilter, amountMin, amountMax, salespersonFilter, laborFilter, supplierFilter, hideCompleted, lastStatusId, supportStatusId, contractDateRange, warehouseDateRange, expectedDateRange, sortField, sortDir, sidebarFilters, focusIds, paymentIds, listScopeIds, gestione?.supportOrderIds] as const;
+  const chiaveElenco = ["orders", effectiveCompany?.id, page, pageSize, soloPrimoLivello, debouncedSearch, statusFilter, paymentFilter, generaliFilter, customerFilter, yearFilter, monthFilter, amountMin, amountMax, salespersonFilter, laborFilter, supplierFilter, hideCompleted, lastStatusId, supportStatusId, contractDateRange, warehouseDateRange, expectedDateRange, sortField, sortDir, sidebarFilters, focusConPipeline, esclusiPipeline, paymentIds, listScopeIds, gestione?.supportOrderIds] as const;
   const { data: ordersResult, isLoading: isLoadingOrders, isError: isOrdersError, isFetching: isOrdersFetching, error: ordersError, refetch: refetchOrders } = useQuery({
     queryKey: chiaveElenco,
     queryFn: ({ signal }) => withAbortableClientTimeout((readSignal) => {
@@ -432,7 +516,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       };
       return readOrdersPage(filtriLettura, (page - 1) * pageSize, page * pageSize - 1, readSignal, importiDellaPrimaLettura);
     }, "Elenco commesse", 20_000, signal),
-    enabled: !!effectiveCompany?.id && viewMode === "table" && focusReady && !isLoadingStatuses && !isStatusesError,
+    enabled: !!effectiveCompany?.id && viewMode === "table" && focusReady && !archivioTabella.caricamento && !archivioTabella.errore && !isLoadingStatuses && !isStatusesError,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -476,7 +560,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     meta: { silent: true },
     queryFn: ({ signal }) => leggiEconomiaCommesse<OrderMarginRow>(idFiglieSenzaMargini, {
       companyId: effectiveCompany!.id,
-      colonne: COLONNE_MARGINI_COMMESSE,
+      colonne: COLONNE_ECONOMIA_ELENCO,
       signal,
     }),
   });
@@ -532,26 +616,36 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && elencoInizializzato && riepilogoVisibile && !isMobile && analisiAperta && orderPerms.canViewOrderAmounts && comparisonEnabled,
     queryFn: ({signal}) => withAbortableClientTimeout(async(readSignal) => {
       if (!effectiveCompany?.id || !comparisonPeriod) return [];
-      const query = supabase.from("orders").select(`
+      const columns = `
         id, created_at, total_amount, vat_rate, vat_breakdown, payment_type, financing_cost,
         deposit_amount, deposit_paid, deposit_2_amount, deposit_2_paid,
         balance_amount, balance_paid, financing_amount, financing_paid,
         installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)),
         variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)
-      `).eq("company_id", effectiveCompany.id).is("deleted_at", null)
+      `;
+      const buildComparisonQuery = (projection: string, ids?: string[]) => {
+      let query = supabase.from("orders").select(projection).eq("company_id", effectiveCompany.id).is("deleted_at", null)
         .gte("created_at", comparisonPeriod.previousFrom.toISOString())
         .lt("created_at", comparisonPeriod.previousTo.toISOString());
-      return leggiModalitaCommesse(effectiveCompany.id, await readAllOrderRows((from,to) => query.order("created_at", {ascending:true}).order("id").range(from,to).abortSignal(readSignal)), readSignal);
+      if (ids) query = query.in("id", ids);
+      return query.order("created_at", {ascending:true}).order("id").abortSignal(readSignal);
+      };
+      const rows = await readOrderRowsById<OrderWithDetails>(
+        (from, to) => buildComparisonQuery("id").range(from, to) as unknown as PromiseLike<{data: {id:string}[] | null; error:unknown}>,
+        ids => buildComparisonQuery(columns, ids) as unknown as PromiseLike<{data: OrderWithDetails[] | null; error:unknown}>,
+        readSignal,
+      );
+      return leggiModalitaCommesse(effectiveCompany.id, rows, readSignal);
     }, "Andamento commesse", 20_000, signal),
     staleTime: 5 * 60 * 1000,
   });
 
   const {data: allOrdersForPipeline = [], isPending: pipelinePending, isLoadingError: pipelineError,
     isRefetchError: pipelineRefreshError, isFetching: pipelineFetching, refetch: retryPipeline} = useQuery({
-    queryKey: ["orders-pipeline", effectiveCompany?.id, filterReaderKey(), soloPrimoLivello, idsPipeline, sortField, sortDir],
+    queryKey: ["orders-pipeline", effectiveCompany?.id, filterReaderKey(), soloPrimoLivello, idsPipeline, esclusiPipeline, sortField, sortDir],
     enabled: !!effectiveCompany?.id && viewMode === "pipeline" && focusReady && !archivioTabella.caricamento && !archivioTabella.errore && !isLoadingStatuses && !isStatusesError,
     queryFn: ({ signal }) => withAbortableClientTimeout(async (readSignal) => {
-      const ids = idsPipeline && focusIds ? idsPipeline.filter(id => focusIds.includes(id)) : idsPipeline ?? focusIds;
+      const ids = focusConPipeline;
       if (ids?.length === 0) return [];
       return (await fetchOrderRows(0, Infinity, ids, readSignal)).orders;
     }, "Pipeline commesse", 20_000, signal),
@@ -726,62 +820,23 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
 
   const orders = rawOrders;
 
-  // Column visibility state
-  const OPTIONAL_COLUMNS = [
-    { key: "date", label: "Data Commessa" },
-    { key: "pipeline", label: "Pipeline" },
-    { key: "customer", label: "Cliente" },
-    { key: "totalIvato", label: "Tot. Ivato" },
-    { key: "imponibile", label: "Imponibile" },
-    { key: "collected", label: "Incassato" },
-    { key: "due", label: "Da Ricevere" },
-    { key: "variableCosts", label: "Costi Variabili" },
-    { key: "margin", label: "Margine" },
-    { key: "deposit", label: "Acconti" },
-    { key: "balance", label: "Saldo" },
-    { key: "payments", label: "Pagamenti" },
-    { key: "salesperson", label: "Venditore" },
-    { key: "labor", label: "Manodopera" },
-    { key: "supplier", label: "Fornitore" },
-    { key: "expected_date", label: "Data Posa" },
-    { key: "warehouse_date", label: "Arrivo Merce" },
-    { key: "work_start", label: "Inizio Lavori" },
-    { key: "work_end", label: "Fine Lavori" },
-    { key: "payment_type", label: "Tipo Pagamento" },
-  ] as const;
-
-  const DEFAULT_COLUMNS = new Set(["pipeline", "date", "customer", "totalIvato", "imponibile", "collected", "due", "variableCosts", "payments"]);
-
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
-    try {
-      const saved = localStorage.getItem("orders-visible-columns-v3");
-      if (!saved) {
-        const precedenti = localStorage.getItem("orders-visible-columns-v2");
-        if (precedenti) return new Set(["pipeline", ...JSON.parse(precedenti)]);
-      }
-      if (saved) return new Set(JSON.parse(saved));
-    } catch { /* storage non disponibile — silenzioso */ }
-    return new Set(DEFAULT_COLUMNS);
-  });
-
-  // ── Visibilità finanziaria: nasconde colonne/KPI monetari per chi non è
-  // autorizzato. Importi→canViewOrderAmounts, costi→canViewCosts, margine→canViewMargins.
-  const AMOUNT_COL_KEYS = new Set(["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments"]);
+  // Preferenze personali per azienda, con migrazione delle colonne scelte in precedenza.
+  const AMOUNT_COL_KEYS = new Set(["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"]);
   const COST_COL_KEYS = new Set(["variableCosts", "labor"]);
   const isColumnAllowed = (key: string) =>
     (!AMOUNT_COL_KEYS.has(key) || orderPerms.canViewOrderAmounts) &&
     (!COST_COL_KEYS.has(key) || orderPerms.canViewCosts) &&
     (key !== "margin" || orderPerms.canViewMargins);
-
-  const toggleColumn = (key: string) => {
-    setVisibleColumns(prev => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      try { localStorage.setItem("orders-visible-columns-v3", JSON.stringify([...next])); } catch { /* Safari Private Browsing */ }
-      return next;
-    });
-  };
+  const unaSolaPipeline = !archivioTabella.caricamento && !archivioTabella.errore && archivioTabella.pipeline.length === 0;
+  const definizioneColonne = useMemo(() => COLONNE_COMMESSE.filter(c =>
+    (!["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"].includes(c.chiave) || orderPerms.canViewOrderAmounts) &&
+    (!["variableCosts", "labor"].includes(c.chiave) || orderPerms.canViewCosts) &&
+    (c.chiave !== "margin" || orderPerms.canViewMargins) &&
+    // Con una sola pipeline la colonna direbbe «Principale» su ogni riga.
+    (c.chiave !== "pipeline" || !unaSolaPipeline)
+  ), [orderPerms.canViewOrderAmounts, orderPerms.canViewCosts, orderPerms.canViewMargins, unaSolaPipeline]);
+  const colonneCommesse = useColonneTabella("commesse", definizioneColonne, VECCHIE_COLONNE_COMMESSE, traduciColonneCommesse);
+  const visibleColumns = colonneCommesse.visibili;
 
   // Snapshot economico canonico per la pagina corrente. "marginReliable"
   // descrive la completezza minima del dato, non se il margine e' positivo.
@@ -791,6 +846,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       grossMargin: number;
       marginPercent: number;
       marginReliable: boolean;
+      avanzamento: number | null;
     }>();
 
     for (const row of [...(scopeMargins ?? []), ...marginiFuoriPagina]) {
@@ -801,6 +857,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         grossMargin: Number(row.margine || 0),
         marginPercent: Number(row.margine_perc || 0),
         marginReliable: orderMarginKind(row) !== "missing_costs",
+        avanzamento: row.percentuale_avanzamento == null ? null : Number(row.percentuale_avanzamento),
       });
     }
 
@@ -837,11 +894,11 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const createOrdersBlockedTitle = orderPerms.solaLettura ? t("Sei in sola lettura") : t("Non hai il permesso di modifica");
 
   const deleteOrderMutation = useMutation({
-    mutationFn: async (orderId: string) => {
+    mutationFn: async ({ orderId, scollega }: { orderId: string; scollega?: boolean }) => {
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error(t("Nessuna azienda selezionata."));
       if (!canDeleteOrders) throw new Error(t("Non hai il permesso di eliminare le commesse (chiedi all'amministratore)."));
-      return deleteOrderCascading(orderId, companyId);
+      return deleteOrderCascading(orderId, companyId, scollega);
     },
     onSuccess: () => {
       refreshOrderScope();
@@ -849,6 +906,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       toast({ title: t("Commessa nel cestino"), description: t("Puoi ripristinarla dal cestino dell’elenco commesse") });
     },
     onError: (error) => {
+      // Il rifiuto «ci sono documenti collegati» apre la seconda conferma nel dialog: niente toast rosso.
+      if (commessaTrattenutaDaiDocumenti(error)) return;
       toast({
         title: t("Errore"),
         description: error instanceof Error ? error.message : t("Impossibile eliminare la commessa"),
@@ -900,6 +959,43 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     }
   };
 
+  // Seconda conferma di gruppo: le commesse che il database ha trattenuto perché hanno documenti collegati.
+  const [bloccateDaDocumenti, setBloccateDaDocumenti] = useState<string[]>([]);
+
+  const spostaNelCestino = async (orderIds: string[], scollega: boolean) => {
+    const companyId = effectiveCompany?.id;
+    if (!companyId) {
+      toast({ title: t("Errore"), description: t("Nessuna azienda selezionata."), variant: "destructive" });
+      return;
+    }
+    const results = await Promise.allSettled(
+      orderIds.map((orderId) => deleteOrderCascading(orderId, companyId, scollega))
+    );
+    const trattenute = scollega ? [] : orderIds.filter((_, i) => {
+      const r = results[i];
+      return r.status === "rejected" && commessaTrattenutaDaiDocumenti(r.reason);
+    });
+    const failed = results.filter((r) => r.status === "rejected").length - trattenute.length;
+    const ok = results.length - failed - trattenute.length;
+    refreshOrderScope();
+    queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
+    setBloccateDaDocumenti(trattenute);
+    const primoErrore = (results.find((r) => r.status === "rejected" && !commessaTrattenutaDaiDocumenti(r.reason)) as PromiseRejectedResult | undefined)?.reason?.message;
+    if (ok > 0) {
+      toast({
+        title: t("Commesse nel cestino"),
+        description: t(ok === 1 ? "{n} commessa spostata nel cestino" : "{n} commesse spostate nel cestino", { n: ok }),
+      });
+    }
+    if (failed > 0) {
+      toast({
+        title: ok === 0 ? t("Eliminazione fallita") : t("Eliminazione parziale"),
+        description: t("{falliti} non spostate: {motivo}", { falliti: failed, motivo: primoErrore ?? t("verifica permessi o riprova.") }),
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleBulkDelete = async (orderIds: string[]) => {
     if (!canDeleteOrders) {
       toast({ title: t("Permesso mancante"), description: t("Non hai il permesso di eliminare le commesse (chiedi all'amministratore)."), variant: "destructive" });
@@ -907,36 +1003,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     }
     setIsBulkUpdating(true);
     try {
-      const companyId = effectiveCompany?.id;
-      if (!companyId) {
-        toast({ title: t("Errore"), description: t("Nessuna azienda selezionata."), variant: "destructive" });
-        return;
-      }
-      const results = await Promise.allSettled(
-        orderIds.map((orderId) => deleteOrderCascading(orderId, companyId))
-      );
-      const failed = results.filter((r) => r.status === "rejected").length;
-      const ok = results.length - failed;
-      refreshOrderScope();
-      queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
-      if (failed === 0) {
-        toast({
-          title: t("Commesse nel cestino"),
-          description: t(ok === 1 ? "{n} commessa spostata nel cestino" : "{n} commesse spostate nel cestino", { n: ok }),
-        });
-      } else if (ok === 0) {
-        toast({
-          title: t("Eliminazione fallita"),
-          description: t("Nessuna commessa spostata nel cestino. {motivo}", { motivo: (results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined)?.reason?.message ?? t("Verifica permessi o riprova.") }),
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: t("Eliminazione parziale"),
-          description: t("{ok} nel cestino · {falliti} non spostati (es. {motivo}). Le righe non spostate sono ancora presenti.", { ok, falliti: failed, motivo: (results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined)?.reason?.message ?? t("permessi") }),
-          variant: "destructive",
-        });
-      }
+      await spostaNelCestino(orderIds, false);
     } finally {
       setIsBulkUpdating(false);
     }
@@ -1066,6 +1133,17 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   }, [scopeMargins, riepilogoPeriodo]);
 
   const visibleOrders = orders;
+  // Il costo previsto delle commesse in pagina: «da sostenere» e % sul previsto (Costi variabili),
+  // margine previsto (Margine), costi rispetto al lavoro (Avanzamento).
+  const idPrevisto = useMemo(() => [...new Set([...visibleOrders, ...figlieFuoriPagina].map((o) => o.id))].sort(), [visibleOrders, figlieFuoriPagina]);
+  const { data: costiPrevisti } = useQuery({
+    queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idPrevisto],
+    enabled: !!effectiveCompany?.id && idPrevisto.length > 0 && orderPerms.canViewCosts
+      && ["variableCosts", "margin", "avanzamento"].some((c) => visibleColumns.has(c)),
+    staleTime: 2 * 60 * 1000,
+    meta: { silent: true },
+    queryFn: () => leggiCostoPrevistoCommesse(idPrevisto),
+  });
   const visibleTotalCount = totalCount;
   const visibleShowingFrom = showingFrom;
   const visibleShowingTo = showingTo;
@@ -1388,20 +1466,55 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     appalti: modelliGenerali.includes("appalto"), operazioni: modelliGenerali.includes("sviluppo") || modelliGenerali.includes("compravendita"),
   };
   const margineMedio = useMemo(() => directMarginSummary(scopeMargins ?? [], new Set(riepilogoPeriodo?.ids ?? [])), [scopeMargins, riepilogoPeriodo]);
-  const margineConseguito = useMemo(() => {
+  const completatePeriodo = useMemo(() => {
     const ids = new Set(riepilogoPeriodo?.ids ?? []);
-    const completate = new Set((riepilogoPeriodo?.rows ?? []).filter(order => ids.has(order.id) && !!lastStatusId && order.current_status_id === lastStatusId).map(order => order.id));
-    return directMarginSummary(scopeMargins ?? [], completate);
-  }, [scopeMargins, riepilogoPeriodo, lastStatusId]);
+    return new Set((riepilogoPeriodo?.rows ?? []).filter(order => ids.has(order.id) && !!lastStatusId && order.current_status_id === lastStatusId).map(order => order.id));
+  }, [riepilogoPeriodo, lastStatusId]);
+  const margineConseguito = useMemo(() => directMarginSummary(scopeMargins ?? [], completatePeriodo), [scopeMargins, completatePeriodo]);
+  // Margine cantieri a fine lavori (07/12/2026): le commesse aperte contano col costo previsto delle
+  // lavorazioni, non coi soli costi registrati, che le facevano sembrare molto più ricche del vero
+  // (Demo 2: 39% contro il 3,2% delle commesse finite). Lo calcola il database in una lettura.
+  const idsPeriodo = useMemo(() => [...new Set(riepilogoPeriodo?.ids ?? [])].sort(), [riepilogoPeriodo]);
+  const { data: previstiPeriodo } = useQuery({
+    queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idsPeriodo],
+    enabled: !!effectiveCompany?.id && idsPeriodo.length > 0 && orderPerms.canViewCosts && riepilogoVisibile,
+    staleTime: 2 * 60 * 1000,
+    meta: { silent: true },
+    queryFn: () => leggiCostoPrevistoCommesse(idsPeriodo),
+  });
+  const margineAFine = useMemo(() => previstiPeriodo && scopeMargins
+    ? margineCantieriAFine(scopeMargins, new Set(idsPeriodo), previstiPeriodo, completatePeriodo) : null,
+  [previstiPeriodo, scopeMargins, idsPeriodo, completatePeriodo]);
+  /** Costi diretti a fine lavori sul venduto (senza IVA): il complemento del margine cantieri. */
+  const incidenzaVariabili = margineAFine && margineAFine.revenue > 0 && margineAFine.count > 0 ? (margineAFine.costs / margineAFine.revenue) * 100 : null;
   const riquadriRiepilogo = groupedSummaryCards(riquadriVisibili(sceltaRiepilogo.riquadri, permessiRiepilogo));
+  // Costi fissi sul fatturato (07/12/2026): solo con il Controllo di Gestione attivo, che è l'unico
+  // posto dove l'app conosce i costi fissi. Stessa lettura e stessa cache del pareggio del CG.
+  const accessoCG = useFeatureAccess("controllo_gestione_v1");
+  const leggiFissi = riepilogoVisibile && riquadriRiepilogo.includes("costi") && accessoCG.accessLevel === "enabled"
+    && orderPerms.canViewControlloGestione && isYearCorrente && !selectedMonth;
+  const { data: pareggio } = useQuery({
+    queryKey: [...queryKeys.controlloGestione.bep(currentYear), "reconciled-v1", effectiveCompany?.id],
+    enabled: !!effectiveCompany?.id && leggiFissi,
+    staleTime: 5 * 60_000,
+    meta: { silent: true },
+    queryFn: async () => {
+      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear });
+      if (error) throw error;
+      return data as BEPResult;
+    },
+  });
+  const fissiSulFatturato = leggiFissi && pareggio && pareggio.ricavi_consuntivi > 0 && pareggio.costi_fissi > 0
+    ? (pareggio.costi_fissi / pareggio.ricavi_consuntivi) * 100 : null;
   const costiDaPagare = useOrdersPayables(effectiveCompany?.id, riepilogoPeriodo?.ids ?? [],
     riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewCosts && !!riepilogoPeriodo && !hasStatsError);
   // I numeri delle generali li dà il server, già filtrati per permesso: si chiedono solo se un riquadro li usa.
   const { data: numeriGenerali, isPending: numeriGeneraliPending } = useCruscottoGenerali(elencoInizializzato && usaGenerali(riquadriRiepilogo));
   const nettoIncassato = riepilogoPeriodo?.vat.collected;
   const nettoResiduo = riepilogoPeriodo?.vat.pending;
-  const quotaIncassata = nettoIncassato != null && nettoResiduo != null && nettoIncassato + nettoResiduo > 0 ? Math.max(0, nettoIncassato) / (Math.max(0, nettoIncassato) + Math.max(0, nettoResiduo)) * 100 : null;
-  const incidenzaCosti = !selectedMonth && isYearCorrente && permessiRiepilogo.fatturazione && costiSostenuti != null && kpiFatturazione?.fatturato_ytd && kpiFatturazione.fatturato_ytd > 0 ? costiSostenuti / kpiFatturazione.fatturato_ytd * 100 : null;
+  const lordoIncassato = riepilogoPeriodo?.gross.collected;
+  const lordoResiduo = riepilogoPeriodo?.gross.pending;
+  const quotaIncassata = lordoIncassato != null && lordoResiduo != null && lordoIncassato + lordoResiduo > 0 ? Math.max(0, lordoIncassato) / (Math.max(0, lordoIncassato) + Math.max(0, lordoResiduo)) * 100 : null;
   const valoriRiepilogo = useMemo(() => {
     const euro = (n: number) => n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
     const periodo = selectedMonthLabel ?? (isYearCorrente ? String(currentYear) : t("del periodo"));
@@ -1415,12 +1528,15 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     const valori: Record<RiquadroRiepilogo, { titolo: string; valore: string; nota: string; icona: typeof Euro }> = {
       commesse: { titolo: t("Commesse {anno}", { anno: String(periodo ?? "") }), valore: String(quanteCommesse), icona: ShoppingBag,
         nota: selectedMonthLabel ? t("Per data di creazione") : t("media mese {n}", { n: ordersPerMonth.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) }) },
-      venduto: { titolo: t("Venduto · contratti {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.vat.sold), icona: Euro, nota: t("Imponibile · {n} commesse", { n: String(quanteCommesse ?? "") }) },
-      incassato: { titolo: t("Incassi commesse {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.vat.collected), icona: TrendingUp, nota: t("Già incassato · imponibile") },
+      // 07/12/2026: i soldi del cliente IVA inclusa, come la tabella sotto; l'imponibile sta nella «i».
+      venduto: { titolo: t("Venduto {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.sold), icona: Euro, nota: t("{n} commesse", { n: String(quanteCommesse ?? "") }) },
+      incassato: { titolo: t("Incassato {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.collected), icona: TrendingUp,
+        // Il cerchio si spiega qui sotto la cifra: una parola dentro il cerchio usciva dal bordo.
+        nota: quotaIncassata == null ? "" : t("il {n}% del venduto", { n: String(Math.round(quotaIncassata)) }) },
       da_incassare: { titolo: t("Da incassare {periodo}", { periodo: String(periodo ?? "") }), valore: euro(riepilogoPeriodo?.gross.pending ?? 0), icona: AlertCircle,
         nota: t("residuo sulle commesse") },
       ticket_medio: { titolo: t("Valore medio commessa"), valore: euro(quanteCommesse ? (riepilogoPeriodo?.gross.sold ?? 0) / quanteCommesse : 0), icona: Coins, nota: t("su {n} commesse · IVA inclusa", { n: String(quanteCommesse ?? "") }) },
-      costi: { titolo: t("Costi commesse {periodo}", { periodo: String(periodo ?? "") }), valore: costiSostenuti == null ? "—" : euro(costiSostenuti), icona: Wallet, nota: t("Registrati sulle commesse · imponibile") },
+      costi: { titolo: t("Costi {periodo}", { periodo: String(periodo ?? "") }), valore: costiSostenuti == null ? "—" : euro(costiSostenuti), icona: Wallet, nota: t("senza IVA") },
       margine: { titolo: t("Margine {periodo}", { periodo: String(periodo ?? "") }), valore: margine ? euro(margine.margine) : "—", icona: Percent,
         nota: !margine ? "" : margine.senzaCosti
           ? t("{percentuale} su {conCosti} con costi · {senzaCosti} senza", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti, senzaCosti: margine.senzaCosti })
@@ -1431,7 +1547,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       completate: { titolo: t("Completate"), valore: String(riepilogoPeriodo?.completed ?? 0), icona: CheckCircle2, nota: t("arrivate all'ultima fase") },
       pregresso: { titolo: t("Pregresso da gestire"), valore: String(globalStats?.previous.count ?? 0), icona: History,
         nota: t("{lavori} lavori · {assistenze} assistenze · {saldi} saldi", { lavori: globalStats?.reasons.work ?? 0, assistenze: globalStats?.reasons.support ?? 0, saldi: globalStats?.reasons.payment ?? 0 }) },
-      fatturato: { titolo: t("Fatturato · fatture {anno}", { anno: String(currentYear ?? "") }), valore: kpiFatturazione?.fatturato_ytd == null ? "—" : euro(kpiFatturazione.fatturato_ytd), icona: Receipt, nota: t("Fatture emesse · IVA esclusa · tutta l’azienda") },
+      fatturato: { titolo: t("Fatturato {anno}", { anno: String(currentYear ?? "") }),
+        valore: kpiFatturazione?.fatturato_ytd_ivato != null ? euro(kpiFatturazione.fatturato_ytd_ivato) : kpiFatturazione?.fatturato_ytd == null ? "—" : euro(kpiFatturazione.fatturato_ytd),
+        icona: Receipt, nota: kpiFatturazione?.fatturato_ytd_ivato != null ? t("fatture emesse") : t("fatture emesse · senza IVA") },
       appalti_valore: { titolo: t("Valore appalti in corso"), valore: soldi(ta?.valore), icona: Landmark,
         nota: t(ta?.appalti === 1 ? "{n} appalto · eseguito {eseguito}" : "{n} appalti · eseguito {eseguito}", { n: ta?.appalti ?? 0, eseguito: soldi(ta?.eseguito) }) },
       appalti_da_eseguire: { titolo: t("Lavori da eseguire"), valore: soldi(ta?.daEseguire), icona: Hammer, nota: t("su {valore} di appalti", { valore: String(soldi(ta?.valore) ?? "") }) },
@@ -1446,9 +1564,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       operazioni_margine: { titolo: t("Margine a finire operazioni"), valore: soldi(to?.margineAFinire), icona: Percent, nota: t("stima su {n} operazioni con il piano", { n: to?.conPiano ?? 0 }) },
     };
     return valori;
-  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione]);
+  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, quotaIncassata, t]);
 
-  const barraBacheca = viewMode === "pipeline" && focusReady && !isStatusesError && !pipelinePending && !pipelineError && !scopeError;
   const opzioniTabella = viewMode === "table" ? (
     <div role="group" aria-label={t("Opzioni tabella commesse")} className="flex shrink-0 flex-wrap items-center gap-1.5 max-lg:p-3">
       {/* 25/11/2026: ordinamento e colonne in un bottone solo. I due menu dell'ordinamento stavano nella riga
@@ -1499,35 +1616,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             </Select>
             </div>
           </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium">{t("Colonne visibili")}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setVisibleColumns(new Set(DEFAULT_COLUMNS));
-                  try { localStorage.setItem("orders-visible-columns-v3", JSON.stringify([...DEFAULT_COLUMNS])); } catch { /* Storage non disponibile: ripristino comunque la vista. */ }
-                }}
-                className="text-xs text-muted-foreground hover:text-foreground underline"
-              >
-                {t("Ripristina")}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-1 max-h-[320px] overflow-y-auto">
-              {OPTIONAL_COLUMNS.filter(col => isColumnAllowed(col.key)).map(col => (
-                <label
-                  key={col.key}
-                  className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted/50 cursor-pointer transition-colors"
-                >
-                  <Checkbox
-                    checked={visibleColumns.has(col.key)}
-                    onCheckedChange={() => toggleColumn(col.key)}
-                    className="shrink-0"
-                  />
-                  <span className="text-xs truncate">{t(col.label)}</span>
-                </label>
-              ))}
-            </div>
+          <div className="border-t pt-3">
+            <TestaSceltaColonne colonne={colonneCommesse} />
+            <div className="max-h-[320px] overflow-y-auto"><ElencoColonne colonne={colonneCommesse} /></div>
           </div>
         </PopoverContent>
       </Popover>
@@ -1543,8 +1634,27 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       )}
     </div>
   ) : null;
-  const filtriCommesse = (<OrdersFilters panel={barraBacheca}
-            trailingControls={opzioniTabella}
+  const cambiaPipeline = (valore: string) => {
+    const next = new URLSearchParams(searchParams);
+    const filtri: OrdersFilterState = { ...sidebarFilters, includeStatuses: [], excludeStatuses: [] };
+    next.set("pipeline", valore);
+    next.delete("status");
+    if (countActiveFilters(filtri)) next.set("avanzati", JSON.stringify(filtri)); else next.delete("avanzati");
+    setSearchParams(next);
+    setPage(1);
+  };
+  const opzioniPipeline = <>
+    {mostraPipelinePrincipale(effectiveCompany?.id) && <option value={PIPELINE_PRINCIPALE}>{t("Principale")}</option>}
+    {archivioTabella.pipeline.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+    {!mostraPipelinePrincipale(effectiveCompany?.id) && <option value={SENZA_PIPELINE}>{t("Senza pipeline")}</option>}
+  </>;
+  const filtriCommesse = (<OrdersFilters
+            trailingControls={<>
+              <Button variant="outline" size="sm" onClick={() => setSidebarOpen(true)} aria-label={t("Apri filtri avanzati")} className="h-8 gap-1 px-2 text-xs"><SlidersHorizontal className="size-3.5" />{t("Filtri")}{countActiveFilters(sidebarFilters) > 0 && <span className="rounded-full bg-primary px-1 text-primary-foreground">{countActiveFilters(sidebarFilters)}</span>}</Button>
+              <ToggleGroup type="single" value={viewMode} onValueChange={value => value && setViewMode(value as "table" | "pipeline")} className="rounded-md border">
+                <ToggleGroupItem value="table" aria-label={t("Vista tabella")} className="h-8 px-2"><LayoutList className="size-3.5" /></ToggleGroupItem>
+                <ToggleGroupItem value="pipeline" aria-label={t("Vista pipeline")} className="h-8 px-2"><Columns3 className="size-3.5" /></ToggleGroupItem>
+              </ToggleGroup>{opzioniTabella}</>}
             summary={
               <span role="status" aria-live="polite" title={t("Risultati con i filtri attuali")}>
                 <strong className="tabular-nums text-slate-900">{conteggioFiltri ?? (conteggioNonDisponibile ? "—" : "…")}</strong> {t("risultati")}
@@ -1554,7 +1664,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             onSearchChange={setSearchQuery}
             statusFilter={statusFilter}
             onStatusFilterChange={setStatusFilter}
-            statuses={statuses}
+            statuses={pipelineSelezionata?.fasi ?? statuses}
             yearFilter={yearFilter}
             onYearFilterChange={handleYearChange}
             availableYears={availableYears}
@@ -1575,10 +1685,37 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   return (
     // pb-20 rimosso: la bottom nav mobile non è più overlay (è sotto il main) — erano 160px di vuoto
     <div className="orders-workspace flex flex-col gap-3">
+      <OrderTrashConfirmDialog open={!!daCestinarePipeline} onOpenChange={open => { if (!open) setDaCestinarePipeline(null); }}
+        label={daCestinarePipeline?.order_code || daCestinarePipeline?.description} orderId={daCestinarePipeline?.id} companyId={effectiveCompany?.id}
+        onConfirm={scollega => daCestinarePipeline ? deleteOrderMutation.mutateAsync({ orderId: daCestinarePipeline.id, scollega }) : Promise.resolve()} />
       {orderPerms.canEditSettingsOrders && effectiveCompany?.id && <RiepilogoCommesseScelta open={sceltaRiepilogoAperta}
         onOpenChange={setSceltaRiepilogoAperta} companyId={effectiveCompany.id} scelta={sceltaRiepilogo}
         gruppi={{ appalti: modelliGenerali.includes("appalto"), operazioni: modelliGenerali.includes("sviluppo") || modelliGenerali.includes("compravendita") }} />}
       {canDeleteOrders && effectiveCompany?.id && <OrdersTrashDialog open={trashOpen} onOpenChange={setTrashOpen} companyId={effectiveCompany.id} onChanged={refreshOrderScope} />}
+      <AlertDialog open={bloccateDaDocumenti.length > 0} onOpenChange={v => { if (!v) setBloccateDaDocumenti([]); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t(bloccateDaDocumenti.length === 1 ? "{n} commessa ha documenti collegati" : "{n} commesse hanno documenti collegati", { n: bloccateDaDocumenti.length })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Fatture, DDT, costi, acquisti e movimenti non vengono eliminati: perdono solo il collegamento a queste commesse e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isBulkUpdating}>{t("Lasciale così")}</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isBulkUpdating}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async e => {
+                e.preventDefault();
+                const ids = bloccateDaDocumenti;
+                setBloccateDaDocumenti([]);
+                setIsBulkUpdating(true);
+                try { await spostaNelCestino(ids, true); } finally { setIsBulkUpdating(false); }
+              }}
+            >{t("Scollega e sposta nel cestino")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 max-lg:gap-2 max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {navigazioneCompatta}
@@ -1593,36 +1730,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           {canDeleteOrders && <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs max-lg:hidden" onClick={() => setTrashOpen(true)}>{t("Cestino")}</Button>}
           {/* Qui c'era anche il selettore dell'anno: lo stesso della riga dei
               filtri sotto (dove ora ha anche «{anno} + precedenti da gestire»). */}
-          {/* Filtri avanzati */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setSidebarOpen(true)}
-            aria-label={t("Apri filtri avanzati")}
-            className="h-8 px-2.5 text-xs max-lg:hidden"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 sm:mr-1" />
-            <span className="hidden sm:inline">{t("Filtri")}</span>
-            {countActiveFilters(sidebarFilters) > 0 && (
-              <span className="ml-1 bg-primary text-primary-foreground text-[10px] rounded-full w-4 h-4 flex items-center justify-center font-bold">
-                {countActiveFilters(sidebarFilters)}
-              </span>
-            )}
-          </Button>
-          {/* Vista tabella/pipeline — solo desktop */}
-          <ToggleGroup
-            type="single"
-            value={viewMode}
-            onValueChange={(value) => value && setViewMode(value as "table" | "pipeline")}
-            className="hidden rounded-md border lg:flex"
-          >
-            <ToggleGroupItem value="table" aria-label={t("Vista tabella")} className="h-8 px-2.5">
-              <LayoutList className="h-3.5 w-3.5" />
-            </ToggleGroupItem>
-            <ToggleGroupItem value="pipeline" aria-label={t("Vista pipeline")} className="h-8 px-2.5">
-              <Columns3 className="h-3.5 w-3.5" />
-            </ToggleGroupItem>
-          </ToggleGroup>
           {(!isMobile || !telefonoStretto || canDeleteOrders) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1735,11 +1842,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         segnaposto={t("Cerca commesse")} filtriAttivi={nFiltriCompatti}
         onApriFiltri={() => setFiltriCompattiAperti(true)}
       />
+      <div className="flex items-center gap-2 lg:hidden"><label htmlFor="pipeline-commesse-mobile" className="text-xs text-muted-foreground">{t("Pipeline")}</label><UniformSelect id="pipeline-commesse-mobile" aria-label={t("Pipeline commesse")} className="h-9 w-auto max-w-[220px] text-xs" disabled={archivioTabella.caricamento || !!archivioTabella.errore} value={pipelineSelezionata?.id ?? (mostraPipelinePrincipale(effectiveCompany?.id) ? PIPELINE_PRINCIPALE : SENZA_PIPELINE)} onChange={e => cambiaPipeline(e.target.value)}>{opzioniPipeline}</UniformSelect></div>
       <PannelloFiltri aperto={filtriCompattiAperti} onAperto={setFiltriCompattiAperti}
         attivi={nFiltriCompatti + Number(!!searchQuery)} onAzzera={clearAllFilters}
         risultati={conteggioFiltri ?? undefined}>
         <FiltriCommesseCompatti
-          statusFilter={statusFilter} onStatusFilterChange={setStatusFilter} statuses={statuses}
+          statusFilter={statusFilter} onStatusFilterChange={setStatusFilter} statuses={pipelineSelezionata?.fasi ?? statuses}
           yearFilter={yearFilter} onYearFilterChange={handleYearChange} availableYears={availableYears}
           paymentFilter={paymentFilter} onPaymentFilterChange={setPaymentFilter}
           monthFilter={monthFilter} onMonthFilterChange={handleMonthChange}
@@ -1756,12 +1864,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       {/* Telefono e tablet: le commesse attive e lo stato a un tocco (per il titolare, 23/11/2026). Al posto
           di «Solo aperte» + «Riepilogo»: «Attive» nasconde le completate, ogni stato filtra solo quello, il
           riepilogo resta sempre aperto. */}
-      {statuses.length > 0 && <div role="group" aria-label={t("Stato delle commesse")} className={cn(RIGA_PILLOLE, "-mx-1 px-1 lg:hidden")}>
+      {(pipelineSelezionata?.fasi ?? statuses).length > 0 && <div role="group" aria-label={t("Stato delle commesse")} className={cn(RIGA_PILLOLE, "-mx-1 px-1 lg:hidden")}>
         <button type="button" aria-pressed={statusFilter === "all" && hideCompleted} onClick={() => setURLParams({ hideCompleted: true, statusFilter: "all" })}
           className={cn(PILLOLA, statusFilter === "all" && hideCompleted ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>{t("Attive")}</button>
         <button type="button" aria-pressed={statusFilter === "all" && !hideCompleted} onClick={() => setURLParams({ hideCompleted: false, statusFilter: "all" })}
           className={cn(PILLOLA, statusFilter === "all" && !hideCompleted ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>{t("Tutte")}</button>
-        {statuses.map((st: { id: string; name: string; color?: string | null }) => (
+        {(pipelineSelezionata?.fasi ?? statuses).map((st: { id: string; name: string; color?: string | null }) => (
           <button key={st.id} type="button" aria-pressed={statusFilter === st.id}
             onClick={() => setURLParams(statusFilter === st.id ? { hideCompleted: false, statusFilter: "all" } : { hideCompleted: false, statusFilter: st.id })}
             className={cn(PILLOLA, statusFilter === st.id ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
@@ -1797,7 +1905,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               </button>}
               </div>
             </div>
-            {orderPerms.canViewMargins && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
+            {/* Il margine medio sta nel cerchio dei Costi: la riga a parte serve solo se quel riquadro non c'è. */}
+            {orderPerms.canViewMargins && !riquadriRiepilogo.includes("costi") && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
               loading={isEconomicStatsLoading || scopeMarginsPending} error={scopeMarginsError || isGlobalStatsError || isStatusesError} />}
             {(isGlobalStatsError || isStatusesError) && <div role="alert" className="mt-3 rounded-lg border border-amber-300/40 p-3 text-sm text-amber-100">{t("Riepilogo non disponibile.")} <button type="button" className="underline" onClick={()=>{void retryStatuses();void queryClient.invalidateQueries({queryKey:["orders-global-stats"]});}}>{t("Riprova")}</button></div>}
             {!isGlobalStatsError && !isStatusesError && <div className={`mt-1.5 grid grid-cols-1 gap-1.5 min-[380px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
@@ -1806,20 +1915,42 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
                 const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
                   : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
-                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Quota incassata"), color: "green" as const }
-                  : id === "costi" && incidenzaCosti != null ? { value: incidenzaCosti, label: t("Costi commesse sul fatturato aziendale"), color: "amber" as const } : undefined;
+                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul venduto"), color: "green" as const, didascalia: t("incassato"),
+                    spiegazione: t("Su 100 € venduti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
+                  // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.
+                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul venduto"), color: "amber" as const,
+                    spiegazione: t("Su 100 € venduti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
                 const aliquoteMancanti = riepilogoPeriodo?.vat.missing ?? 0;
-                const ivato = id === "venduto" ? riepilogoPeriodo?.gross.sold
-                  : id === "incassato" ? riepilogoPeriodo?.gross.collected
-                  : id === "fatturato" ? kpiFatturazione?.fatturato_ytd_ivato : undefined;
+                const euro0 = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+                const avvisoAliquote = aliquoteMancanti ? " " + t("{n} commesse senza aliquota IVA: l'imponibile è da verificare.", { n: String(aliquoteMancanti) }) : "";
+                const pct1 = (n: number | null) => n == null ? "—" : `${percentualeSincera(n)}%`;
+                const info = id === "venduto"
+                  ? t("Valore dei contratti, IVA inclusa. Senza IVA: {importo}.", { importo: euro0(riepilogoPeriodo?.vat.sold) }) + avvisoAliquote
+                    + (orderPerms.canViewMargins && margineAFine?.percentage != null ? " " + t("Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € venduti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.", { m: String(Math.round(margineAFine.percentage)), n: String(margineAFine.count) })
+                      + (margineAFine.senzaPrevisto ? " " + t("{n} commesse aperte senza costo previsto completo sono escluse.", { n: String(margineAFine.senzaPrevisto) }) : "")
+                      + (margineConseguito.percentage != null ? " " + t("Sulle commesse completate: {perc}.", { perc: pct1(margineConseguito.percentage) }) : "") : "")
+                  : id === "incassato"
+                    ? t("Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del venduto. Senza IVA: incassato {incassato}, da incassare {residuo}.", { incassato: euro0(nettoIncassato), residuo: euro0(nettoResiduo) }) + avvisoAliquote
+                  : id === "costi"
+                    ? t("Costi registrati sulle commesse, senza IVA (l'IVA sui costi si recupera). Non comprendono i costi fissi dell'azienda. «Da pagare» sono fatture ancora aperte, IVA compresa se dovuta: non vanno sommate ai costi.")
+                      + (orderPerms.canViewMargins ? " " + t("Il cerchio è la parte del venduto che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Venduto. Sulle commesse completate il margine è {margine} · {percentuale}.", {
+                        n: String(margineAFine?.count ?? 0), margine: euro0(margineConseguito.margin), percentuale: pct1(margineConseguito.percentage) }) : "")
+                  : id === "fatturato"
+                    ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: euro0(kpiFatturazione?.fatturato_ytd) })
+                  : undefined;
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}
-                  note={(id === "venduto" || id === "incassato") && aliquoteMancanti ? t("Imponibile da verificare · {n} aliquote mancanti", { n: String(aliquoteMancanti ?? "") }) : v.nota}
-                  alternateValue={ivato?.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}
+                  // Il margine sta sul Venduto (07/12/2026): è la parte del venduto che resta, non un dato dei costi.
+                  note={id === "costi" && incidenzaVariabili != null
+                    ? t("il {n}% del venduto", { n: String(Math.round(incidenzaVariabili)) })
+                    : id === "venduto" && orderPerms.canViewMargins && margineAFine?.percentage != null
+                      ? t("{testo} · margine cantieri {m}%", { testo: v.nota, m: String(Math.round(margineAFine.percentage)) })
+                      : v.nota}
                   icon={v.icona} loading={inAttesa} ring={ring}
-                  info={id === "costi" ? (incidenzaCosti != null ? t("Il totale costi è imponibile. Il totale IVA inclusa non è disponibile nella fonte aggregata: non viene stimato con un’aliquota fissa. I costi registrati sono attribuiti alle commesse: non comprendono i costi fissi aziendali non imputati. I debiti ancora da pagare includono l’IVA se dovuta e non sono costi aggiuntivi da sommare. Il cerchio confronta i costi delle commesse con il fatturato aziendale, entrambi senza IVA.") : t("Il totale costi è imponibile. Il totale IVA inclusa non è disponibile nella fonte aggregata: non viene stimato con un’aliquota fissa. I costi registrati sono attribuiti alle commesse: non comprendono i costi fissi aziendali non imputati. I debiti ancora da pagare includono l’IVA se dovuta e non sono costi aggiuntivi da sommare.")) : id === "incassato" || id === "venduto" ? t("Imponibile ricavato scorporando l’IVA registrata su ciascuna commessa, senza usare un’aliquota unica. Il cerchio degli incassi usa imponibile incassato e residuo imponibile. Le aliquote mancanti richiedono verifica.") : undefined}>
-                  {id === "incassato" && <div className="text-xs text-blue-100"><div className="flex flex-wrap justify-between gap-x-2 gap-y-1"><span>{t("Da incassare · imponibile")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : nettoResiduo == null ? "—" : nettoResiduo.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div><div className="mt-1 flex flex-wrap justify-between gap-1 text-[10px] text-blue-100/80"><span>{t("IVA inclusa")}</span><span className="tabular-nums">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</span></div></div>}
+                  info={info}>
+                  {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
-                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare · IVA se dovuta")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
+                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-white">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
                     {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-200 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
                   </>}
                 </OrdersSummaryCard>;
@@ -1855,7 +1986,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       <OrdersFilterSidebar
         filters={sidebarFilters}
         onFiltersChange={setSidebarFilters}
-        statuses={statuses}
+        statuses={pipelineSelezionata?.fasi ?? statuses}
         ordersCount={conteggioFiltri}
         optionsError={filterOptionsError}
         onRetryOptions={() => void retryFilterOptions()}
@@ -1878,7 +2009,14 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       />
 
       <div className="space-y-2">
-          {!barraBacheca && <div className="max-lg:hidden">{filtriCommesse}</div>}
+          <div className="flex items-center gap-2 max-lg:hidden">
+            <UniformSelect aria-label={t("Pipeline commesse")} className="h-8 w-auto max-w-[180px] shrink-0 text-xs" disabled={archivioTabella.caricamento || !!archivioTabella.errore}
+              value={pipelineSelezionata?.id ?? (mostraPipelinePrincipale(effectiveCompany?.id) ? PIPELINE_PRINCIPALE : SENZA_PIPELINE)}
+              onChange={e => cambiaPipeline(e.target.value)}>
+              {opzioniPipeline}
+            </UniformSelect>
+            <div className="min-w-0 flex-1">{filtriCommesse}</div>
+          </div>
 
           {viewMode === "pipeline" && pipelineRefreshError && !archivioTabella.errore && (
             <div role="alert" className="text-sm text-amber-800">
@@ -1896,7 +2034,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             ? <div role="alert" className="text-sm text-amber-800">{t("Elenco completo non disponibile.")} <Button size="sm" variant="link" onClick={() => { if (scopeError) void ricaricaPerimetro(); else void refetchOrders(); }}>{t("Riprova")}</Button></div>
             : <p role="status" className="text-sm text-muted-foreground">{t("Calcolo del conteggio e del pregresso…")}</p>)}
           {/* Content */}
-          {isStatusesError ? (<div role="alert" className="rounded-xl border border-amber-200 p-4">{t("Impossibile caricare gli stati delle commesse.")} <Button onClick={() => void retryStatuses()}>{t("Riprova")}</Button></div>) : scopeError && !mostraPrimaPagina ? (
+          {archivioTabella.errore ? (<div role="alert" className="rounded-xl border border-amber-200 p-4">{archivioTabella.errore} <Button onClick={() => void archivioTabella.riprova()}>{t("Riprova")}</Button></div>) : isStatusesError ? (<div role="alert" className="rounded-xl border border-amber-200 p-4">{t("Impossibile caricare gli stati delle commesse.")} <Button onClick={() => void retryStatuses()}>{t("Riprova")}</Button></div>) : scopeError && !mostraPrimaPagina ? (
             <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4">{t("Impossibile verificare i dati necessari per questi filtri.")} <Button variant="outline" onClick={() => {if (controlFocus !== "all") void retryScopeMargins(); void ricaricaPerimetro();}}>{t("Riprova")}</Button></div>
           ) : viewMode === "table" && isOrdersError && !mostraPrimaPagina ? (
             <Card className="border-red-200 bg-red-50/70">
@@ -1972,9 +2110,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               </CardContent>
             </Card>
           ) : viewMode === "pipeline" && archivioTabella.errore ? (<div role="alert">{archivioTabella.errore} <Button variant="outline" onClick={() => void archivioTabella.riprova()}>{t("Riprova")}</Button></div>) : viewMode === "pipeline" && pipelineError ? (<div role="alert" className="rounded-xl border border-amber-200 p-4">{t("Impossibile caricare la pipeline.")} <Button onClick={() => void retryPipeline()}>{t("Riprova")}</Button></div>) : viewMode === "pipeline" && pipelinePending ? (<p role="status">{t("Caricamento pipeline…")}</p>) : viewMode === "pipeline" ? (
-            <PipelineCommesseBoard azienda={effectiveCompany?.id ?? ""} key={effectiveCompany?.id}
-              filtri={vistaCompatta ? undefined : <><OrderSearch expand value={searchQuery} onChange={setSearchQuery} /><Popover><PopoverTrigger asChild><Button variant="outline" size="sm" className="h-8 gap-1.5"><SlidersHorizontal className="size-3.5" />{hasAnyFilter ? t("Filtri attivi") : t("Filtri")}</Button></PopoverTrigger>
-                <PopoverContent align="start" className="w-[min(380px,90vw)] rounded-xl p-4"><h3 className="mb-3 text-sm font-semibold">{t("Filtri commesse")}</h3>{filtriCommesse}</PopoverContent></Popover></>}
+            <PipelineCommesseBoard azienda={effectiveCompany?.id ?? ""} key={effectiveCompany?.id} mostraSelettore={false}
+              onDelete={canDeleteOrders ? setDaCestinarePipeline : undefined}
               orders={allOrdersForPipeline}
               statuses={statuses}
               showAmounts={orderPerms.canViewOrderAmounts}
@@ -1990,15 +2127,18 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 canDelete={canDeleteOrders}
                 previousReasons={isYearCorrente ? globalStats?.previousReasons : undefined}
                 orders={visibleOrders}
-                onDelete={(id) => deleteOrderMutation.mutateAsync(id)}
+                onDelete={(id, scollega) => deleteOrderMutation.mutateAsync({ orderId: id, scollega })}
+                companyId={effectiveCompany?.id}
                 isDeleting={deleteOrderMutation.isPending}
                 orderCosts={orderCostsMap}
+                costiPrevisti={costiPrevisti}
                 costsState={scopeMarginsError || errorePerimetro ? "error" : scopeMarginsPending ? "loading" : "ready"}
                 statuses={statuses}
                 onBulkStatusChange={handleBulkStatusChange}
                 onBulkDelete={canDeleteOrders ? handleBulkDelete : undefined}
                 isBulkUpdating={isBulkUpdating}
                 visibleColumns={new Set([...visibleColumns].filter(isColumnAllowed))}
+                columnOrder={colonneCommesse.colonne.map(c => c.chiave)}
                 salespeopleMap={salespeopleMap}
                 laborMap={laborMap}
                 supplierMap={supplierMap}
@@ -2112,7 +2252,8 @@ export default function OrdersList() {
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
     { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !isMobile },
   ].filter((t) => t.show);
-  const activeTab = tabs.some((tab) => tab.id === requestedTab) ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
+  const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders) || tabs.some((tab) => tab.id === requestedTab)
+    ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
 
   useEffect(() => {
     // La vecchia scheda «Quanto lavora Silvio»: i link salvati arrivano dove sta adesso.
@@ -2143,8 +2284,8 @@ export default function OrdersList() {
   return (
     <div className="space-y-3 overflow-x-hidden">
       {/* ─── Tab navigation ─────────────────────────────────────────── */}
-      {activeTab !== "ordini" && navigazioneCompatta}
-      <div className="hidden rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:block">
+      {activeTab !== "ordini" && activeTab !== "programmazione" && navigazioneCompatta}
+      <div className={activeTab === "programmazione" ? "hidden" : "hidden rounded-xl border border-slate-200 bg-white p-1 shadow-sm lg:block"}>
         <nav
           className="flex min-h-0 flex-wrap items-center gap-1 px-0.5"
           role="tablist"
@@ -2184,6 +2325,14 @@ export default function OrdersList() {
       {activeTab === "ordini" && (
         <ErrorBoundary title={tr("Errore nella lista commesse")}>
           <OrdersListInner navigazioneCompatta={navigazioneCompatta} />
+        </ErrorBoundary>
+      )}
+
+      {activeTab === "programmazione" && (
+        <ErrorBoundary title={tr("Errore in Programmazione")}>
+          <Suspense fallback={<div className="p-8 text-center text-sm text-muted-foreground">{tr("Caricamento programmazione…")}</div>}>
+            <ProgrammazioneGiornata />
+          </Suspense>
         </ErrorBoundary>
       )}
 

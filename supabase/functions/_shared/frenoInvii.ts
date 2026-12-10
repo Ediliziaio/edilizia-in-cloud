@@ -21,6 +21,8 @@ export function canaleDelFreno(azione: string | null | undefined): CanaleFreno |
   switch (String(azione ?? "")) {
     case "send_whatsapp":
     case "invia_whatsapp":
+    case "send_company_whatsapp_locale":
+    case "invia_whatsapp_locale_azienda":
     case "send_whatsapp_locale":
     case "invia_whatsapp_locale":
       return "whatsapp";

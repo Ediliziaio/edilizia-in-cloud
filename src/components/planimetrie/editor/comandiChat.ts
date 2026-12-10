@@ -1,4 +1,4 @@
-import { areaPoligono, contornoIncrociato, interniSovrapposti, puntoNelPoligono, segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
+import { areaPoligono, contornoIncrociato, interniSovrapposti, intersezioneAssi, puntoNelPoligono, segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
 import { eAmbienteInterno, funzionePareteDaVerificare, origineMisura, scalaModelloDaVerificare, TIPI_ZANZARIERA, type Livello, type TipoArea } from "../../../../shared/planimetrie/modello.ts";
 import { NOMI_ZANZARIERA, zanzarieraAmmessa } from "../../../../shared/planimetrie/serramenti.ts";
 import { calcolaQuantita } from "../../../../shared/planimetrie/quantita.ts";
@@ -8,10 +8,13 @@ import { studioVariante } from "@/lib/planimetrie/studioImmobiliare";
 import { muriChiusiSulPercorso, proponiPercorsoScarico } from "@/lib/planimetrie/percorsoScarico";
 import { definizioneCampo, type TipoCampo } from "@/lib/planimetrie/campiSport";
 import { destinazioneDa } from "../../../../supabase/functions/planimetria-genera/rispostaAI.ts";
-import { aggiornaQuote, aperturaNellaVista, aPlanimetria, capovolgi, contornoInterno, contornoSullAsse, ID_PROPOSTA, quantitaLocale, SPESSORE_TRAMEZZO, type Locale, type Muro, type Pianta, type Planimetria, type Punto } from "./adattatore";
+import { aggiornaQuote, aperturaNellaVista, aPlanimetria, capovolgi, contornoInterno, contornoSullAsse, ID_PROPOSTA, localiPerPosa, quantitaLocale, SPESSORE_TRAMEZZO, type Locale, type Muro, type Pianta, type Planimetria, type Punto } from "./adattatore";
 import { arredaStanza, impiantoElettrico, type EsitoArreda } from "./arreda";
+import { finitureSuggeriteAmbiente } from "@/lib/planimetrie/tred/finitureCliente";
+import { descrizionePavimento, materialiDelProgetto } from "../../../../shared/planimetrie/materialiProgetto.ts";
 import { CATALOGO } from "./catalogo";
 import * as C from "./comandi";
+import { trattiAgliIncroci, modificaTrattoEsistente, apertureSulTratto, type TrattoParete } from "./trattiParete";
 import { arredaGiardino, pratiDelGiardino } from "./arredaGiardino";
 import { direzione, dist, proiettaSuMuro, puntoSulMuro, sulSegmento } from "./geometria";
 import { leggiMisura } from "./misure";
@@ -21,7 +24,10 @@ import { traslaTramezzo, type InterferenzaTramezzo } from "./traslaTramezzo";
 import type { RevisioneInterventi } from "./interventiChat";
 
 export type RenderChatDisegno = "render" | "render-edificio" | "render-sport" | `render:${TipoCampo}`;
-export type VistaChatDisegno = "3d" | RenderChatDisegno | `foto:${RenderChatDisegno}`;
+export type RenderCasaChat = RenderChatDisegno | `foto:${RenderChatDisegno}`;
+export type VistaClienteChat = "alto" | "spaccato";
+export type VistaChatDisegno = "3d" | VistaClienteChat | RenderCasaChat;
+export const eVistaClienteChat = (vista: VistaChatDisegno): vista is VistaClienteChat => vista === "alto" || vista === "spaccato";
 
 export interface ConfrontoTramezzoChat {
   prima: Muro;
@@ -52,9 +58,11 @@ export interface PassoChatDisegno {
 
 export interface ContestoChatDisegno {
   documento: Planimetria;
+  piantaDiPartenza?: Pianta;
   livelloId?: string;
   propostaId?: string;
   selezione?: Selezione | null;
+  includiFinitureSuggerite?: boolean;
 }
 
 const CIFRE = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove"];
@@ -166,7 +174,7 @@ function muriVisibili(pianta: Pianta, vista: C.Vista) {
 }
 
 function localiDelProgetto(pianta: Pianta, contesto?: ContestoChatDisegno) {
-  const documento = aPlanimetria(pianta, contesto?.documento, contesto?.livelloId, contesto?.propostaId);
+  const documento = aPlanimetria(pianta, contesto?.documento, contesto?.livelloId, contesto?.propostaId, contesto?.piantaDiPartenza);
   const livello = documento.livelli.find(l => l.id === contesto?.livelloId) ?? documento.livelli[0];
   const proposta = livello.proposte.find(p => p.id === contesto?.propostaId) ?? (contesto?.propostaId ? undefined : livello.proposte[0]);
   return proposta ?? livello.fatto;
@@ -174,11 +182,7 @@ function localiDelProgetto(pianta: Pianta, contesto?: ContestoChatDisegno) {
 
 /** Le stanze come le mostra il progetto, ricalcolate dalle pareti, nel formato dell'editor. */
 function localiProgettoComeLocali(pianta: Pianta, contesto?: ContestoChatDisegno): Locale[] {
-  return localiDelProgetto(pianta, contesto).locali.map(l => ({
-    id: l.id, nome: l.nome, destinazione: l.destinazione, altezza: l.altezza, finiture: l.finiture,
-    aperto: l.aperto, unita: l.unita, contorno: l.contorno.map(p => ({ x: p.x, y: -p.y })), alFiloInterno: true,
-    stato: "esistente", origine: l.origine,
-  }));
+  return localiPerPosa(localiDelProgetto(pianta, contesto).locali);
 }
 
 /**
@@ -282,6 +286,7 @@ function modificaTramezzo(pianta: Pianta, vista: C.Vista, testo: string, contest
   if (demolizione || tratto) {
     let muro = tratto ? muri.find(m => m.id.toLowerCase() === tratto.toLowerCase()) : undefined;
     let indica = muro?.id;
+    let intervallo: TrattoParete | undefined;
     if (demolizione) {
       const [nomeA, nomeB] = nomiDeiDueLocali(pianta, vista, demolizione[1]);
       const a = localeConNomeAncheNelProgetto(pianta, vista, nomeA, contesto), b = localeConNomeAncheNelProgetto(pianta, vista, nomeB, contesto);
@@ -291,13 +296,19 @@ function modificaTramezzo(pianta: Pianta, vista: C.Vista, testo: string, contest
       // Una stanza ricalcolata dal progetto sta al filo interno: dista mezzo spessore dall'asse,
       // e ai due capi si ferma contro le pareti che incontra.
       const mezzoMuro = Math.max(...muri.map(m => m.spessore)) / 2 + 1;
-      const copre = (l: Locale, m: Muro) => {
-        const margine = l.alFiloInterno ? mezzoMuro : 1;
-        return latiSuMuro(l, m, margine).some(t => t.da <= margine && t.a >= dist(m.p1, m.p2) - margine);
-      };
-      const condivisi = muri.filter(m => [a, b].every(l => copre(l, m)));
-      if (condivisi.length !== 1) throw new Error("Seleziona il tratto sulla tavola quando i locali condividono più pareti o solo una parte della parete.");
-      muro = condivisi[0];
+      const condivisi = muri.flatMap(m => {
+        const margineA = a.alFiloInterno ? mezzoMuro : 1, margineB = b.alFiloInterno ? mezzoMuro : 1;
+        const latiA = latiSuMuro(a, m, margineA), latiB = latiSuMuro(b, m, margineB);
+        const tratti = trattiAgliIncroci(pianta, m).filter(t =>
+          latiA.some(l => l.da <= t.da + margineA && l.a >= t.a - margineA) &&
+          latiB.some(l => l.da <= t.da + margineB && l.a >= t.a - margineB));
+        return tratti.map(tratto => ({ muro: m, tratto }));
+      });
+      const interi = condivisi.filter(c => c.tratto.da === 0 && Math.abs(c.tratto.a - dist(c.muro.p1, c.muro.p2)) < .01);
+      const candidati = interi.length ? interi : condivisi;
+      if (candidati.length !== 1) throw new Error("Seleziona il tratto sulla tavola per indicare la parete da demolire.");
+      muro = candidati[0].muro;
+      intervallo = candidati[0].tratto;
       indica = `${nomeLocale(pianta, vista, a)} e ${nomeLocale(pianta, vista, b)}`;
     }
     if (!muro) throw new Error("Indica l’identificativo di una parete attiva della variante.");
@@ -305,12 +316,20 @@ function modificaTramezzo(pianta: Pianta, vista: C.Vista, testo: string, contest
     if (muro.tipo !== "tramezzo" || muro.stato !== "esistente") {
       throw new Error("La demolizione richiede un tramezzo esistente. Controlla il tipo di parete nei dettagli.");
     }
-    if (pianta.aperture.some(a => a.muroId === muro.id && a.stato === "nuovo")) {
+    if (muro.bloccato) throw new Error("La parete è bloccata.");
+    intervallo ??= { da: 0, a: dist(muro.p1, muro.p2) };
+    const aperture = apertureSulTratto(pianta, muro.id, intervallo);
+    if (aperture.some(a => a.stato === "nuovo")) {
       throw new Error("C’è già un’apertura nuova su quel muro. Rimuovi l’apertura dalla variante prima di proporre la demolizione.");
     }
+    const dopo = modificaTrattoEsistente(pianta, muro, intervallo, "da_demolire");
+    if (dopo === pianta) throw new Error("Un’apertura attraversa il limite del tratto da demolire.");
+    const demolito = dopo.muri.find(m => m.stato === "da_demolire" && (m.id === muro.id || !pianta.muri.some(p => p.id === m.id)))!;
+    const lunghezza = intervallo.a - intervallo.da;
+    const elenco = aperture.length ? " · Aperture da rimuovere: " + aperture.map(a => a.tipo + " " + a.id).join(", ") : "";
     return {
-      pianta: C.eliminaMuro(pianta, muro.id, vista), evidenza: { tipo: "muro", id: muro.id },
-      testo: `Demolizione proposta · ${indica} · ${metri(dist(muro.p1, muro.p2))} × ${metri(muro.altezza)} · ${mq(dist(muro.p1, muro.p2) * muro.altezza)} lordi`,
+      pianta: dopo, evidenza: { tipo: "muro", id: demolito.id },
+      testo: `Demolizione proposta · ${indica} · ${metri(lunghezza)} × ${metri(muro.altezza)} · ${mq(lunghezza * muro.altezza)} lordi${elenco}`,
       daVerificare: "Per la demolizione verifica funzione strutturale, impianti e altezze sul posto.",
     };
   }
@@ -357,6 +376,43 @@ function modificaTramezzo(pianta: Pianta, vista: C.Vista, testo: string, contest
   };
 }
 
+/** Sul disegno importato il contorno può seguire il filo del muro con piccoli scarti e lati spezzati. */
+function latoComuneImportato(muro: Muro, locale: Locale, secondo: Locale) {
+  const u = direzione(muro);
+  const lunghezza = dist(muro.p1, muro.p2);
+  const scarto = muro.spessore / 2 + 8;
+  const sonda = (segno: number) => ({ x: -u.y * scarto * segno, y: u.x * scarto * segno });
+  const punto = (t: number, offset: Punto) => {
+    const p = puntoSulMuro(muro, t);
+    return { x: p.x + offset.x, y: p.y + offset.y };
+  };
+  const intervalli: TrattoParete[] = [];
+  for (const segno of [1, -1]) {
+    const a = sonda(segno), b = sonda(-segno);
+    const confini = [0, lunghezza];
+    const trattiNelloStessoVerso: TrattoParete[] = [];
+    for (const [l, offset] of [[locale, a], [secondo, b]] as const) {
+      const linea = { p1: punto(0, offset), p2: punto(lunghezza, offset) };
+      l.contorno.forEach((p1, i) => {
+        const incrocio = intersezioneAssi(linea, { p1, p2: l.contorno[(i + 1) % l.contorno.length] });
+        if (incrocio && incrocio.tA > 0 && incrocio.tA < 1 && incrocio.tB >= 0 && incrocio.tB <= 1) {
+          confini.push(incrocio.tA * lunghezza);
+        }
+      });
+    }
+    confini.sort((x, y) => x - y);
+    for (let i = 1; i < confini.length; i++) {
+      const da = confini[i - 1], fine = confini[i], centro = (da + fine) / 2;
+      if (fine <= da || !puntoNelPoligono(punto(centro, a), locale.contorno) || !puntoNelPoligono(punto(centro, b), secondo.contorno)) continue;
+      const precedente = trattiNelloStessoVerso.at(-1);
+      if (precedente?.a === da) precedente.a = fine;
+      else trattiNelloStessoVerso.push({ da, a: fine });
+    }
+    intervalli.push(...trattiNelloStessoVerso);
+  }
+  return intervalli;
+}
+
 function postoApertura(pianta: Pianta, vista: C.Vista, locale: Locale, larghezza: number, secondo?: Locale, bordo?: string) {
   const r = riquadro(locale.contorno);
   const fissi = secondo && vista === "progetto" ? (pianta.elementi ?? []).filter(e => INGOMBRI_FISSI.has(e.tipo)
@@ -378,8 +434,8 @@ function postoApertura(pianta: Pianta, vista: C.Vista, locale: Locale, larghezza
       const meta = (e.larghezza * lungo + e.profondita * trasversale) / 2;
       return [{ da: centro - meta, a: centro + meta, nome: e.etichetta || e.tipo.replaceAll("_", " ") }];
     }).filter(i => i.a > da && i.da < a);
-    if (ingombri.length && a - da >= larghezza + 10) ostacolo ||= ingombri[0].nome;
-    const occupati = pianta.aperture.filter(x => x.muroId === muro.id && x.stato !== "da_demolire" && C.visibile(x.stato, vista))
+    if (ingombri.length && a - da >= larghezza) ostacolo ||= ingombri[0].nome;
+    const occupati = pianta.aperture.map(x => aperturaNellaVista(pianta, x, vista)).filter(x => x.muroId === muro.id && x.stato !== "da_demolire" && C.visibile(x.stato, vista))
       .map(x => ({ da: x.posizione - x.larghezza / 2, a: x.posizione + x.larghezza / 2 }))
       .concat(ingombri).sort((p, q) => p.da - q.da);
     const intervalli: { da: number; a: number }[] = [];
@@ -389,7 +445,14 @@ function postoApertura(pianta: Pianta, vista: C.Vista, locale: Locale, larghezza
       inizio = Math.max(inizio, o.a);
     }
     intervalli.push({ da: inizio, a });
-    return intervalli.filter(i => i.a - i.da >= larghezza + 10).map(i => ({ muro, t: (i.a + i.da) / 2, spazio: i.a - i.da }));
+    const margine = secondo ? 0 : 10;
+    return intervalli.flatMap(i => {
+      const spazio = i.a - i.da;
+      const prima = Math.ceil(i.da + larghezza / 2);
+      const ultima = Math.floor(i.a - larghezza / 2);
+      if (spazio < larghezza + margine || prima > ultima) return [];
+      return [{ muro, t: Math.min(ultima, Math.max(prima, Math.round((i.a + i.da) / 2))), spazio }];
+    });
   };
   const candidati = muriVisibili(pianta, vista).flatMap(muro => {
     const orizzontale = Math.abs(muro.p1.y - muro.p2.y) <= 1;
@@ -398,13 +461,16 @@ function postoApertura(pianta: Pianta, vista: C.Vista, locale: Locale, larghezza
       : bordo === "basso" ? orizzontale && Math.abs(muro.p1.y - r.y1) <= 1
       : bordo === "destro" ? verticale && Math.abs(muro.p1.x - r.x1) <= 1 : verticale && Math.abs(muro.p1.x - r.x0) <= 1)) return [];
     const tolleranza = muro.spessore / 2 + 1;
-    const lati = latiSuMuro(locale, muro, tolleranza);
+    const lati = latiSuMuro(locale, muro, secondo ? tolleranza + 2 : tolleranza);
     if (!secondo) {
       const confini = pianta.locali.filter(l => l.id !== locale.id && C.visibile(l.stato, vista) && l.stato !== "da_demolire")
         .flatMap(l => latiSuMuro(l, muro, tolleranza));
       return lati.filter(s => !confini.some(c => Math.min(s.a, c.a) - Math.max(s.da, c.da) > 1)).flatMap(s => libero(muro, s.da, s.a));
     }
-    return lati.flatMap(s => latiSuMuro(secondo, muro, tolleranza).flatMap(q => libero(muro, Math.max(s.da, q.da), Math.min(s.a, q.a))));
+    const latiSecondo = latiSuMuro(secondo, muro, tolleranza + 2);
+    const comuni = lati.flatMap(s => latiSecondo.map(q => ({ da: Math.max(s.da, q.da), a: Math.min(s.a, q.a) })));
+    const utili = comuni.filter(s => s.a - s.da >= larghezza);
+    return (utili.length ? utili : latoComuneImportato(muro, locale, secondo)).flatMap(s => libero(muro, s.da, s.a));
   }).sort((a, b) => b.spazio - a.spazio);
   if (!candidati.length && ostacolo) throw new Error(`Il passaggio incontra «${ostacolo}». Scegli un altro punto e verifica lo spazio libero sul posto.`);
   return candidati[0];
@@ -420,14 +486,14 @@ const epilogoMisure = (pianta: Pianta, locale: Locale, vista: C.Vista) => {
 };
 
 function aggiungiApertura(pianta: Pianta, vista: C.Vista, testo: string, contesto?: ContestoChatDisegno): PassoChatDisegno | null {
-  const porta = testo.match(new RegExp(String.raw`^(porta|varco|foro)\s+tra\s+(.+?\s+e\s+.+?)(?:\s+da\s+(${MISURA}))?$`, "iu"));
+  const porta = testo.match(new RegExp(String.raw`^(porta|varco|foro)\s+(?:tra|fra)\s+(.+?\s+e\s+.+?)(?:\s+da\s+(${MISURA}))?$`, "iu"));
   const finestra = testo.match(new RegExp(String.raw`^(finestra|portafinestra)\s+(?:(?:in|nella|nel|della|del|di)\s+)?(.+?)\s+sul\s+lato\s+(alto|basso|destro|sinistro)(?:\s+da\s+(${MISURA}))?$`, "iu"));
   if (!porta && !finestra) return null;
   let riferimento = pianta;
   if (vista === "progetto") {
     const stato = localiDelProgetto(pianta, contesto);
     riferimento = { ...pianta, locali: stato.locali.map(l => ({
-      ...l, stato: "esistente", contorno: (l.aperto ? l.contorno : contornoSullAsse(l.contorno, stato.muri)).map(capovolgi),
+      ...l, stato: "esistente", contorno: (l.aperto || porta ? l.contorno : contornoSullAsse(l.contorno, stato.muri)).map(capovolgi),
     })) };
   }
   const [scelta, nome, altro, specificata] = porta
@@ -527,31 +593,39 @@ function arredamentoEImpianti(pianta: Pianta, vista: C.Vista, istruzione: string
   if (!arreda && !impianto && !voce) return null;
   const richiestaImpianto = impianto?.[1].toLowerCase();
   const sistema = richiestaImpianto === "idraulico" ? "idrico" : richiestaImpianto;
-  const nome = arreda?.[1] ?? impianto?.[2] ?? (voce ? singolo?.[2] : undefined);
-  const tutti = !nome || /^(?:tutt[eo]\s+(?:le\s+stanze|il\s+piano|i\s+locali)|tutta\s+la\s+casa)$/iu.test(nome);
+  const stileRichiesto = /\s+(?:con (?:le )?forme organiche|in stile (organico|moderno|contemporaneo|classico))$/iu;
+  const finitura = arreda && stileRichiesto.exec(arreda[1]);
+  const stile = finitura && /organic/i.test(finitura[0]) ? "organico" : finitura && /classico/i.test(finitura[0]) ? "classico" : "contemporaneo";
+  const nome = arreda?.[1].replace(stileRichiesto, "") ?? impianto?.[2] ?? (voce ? singolo?.[2] : undefined);
+  const tutti = !nome || /^(?:tutt[eo]\s+(?:le\s+stanze|il\s+piano|i\s+locali)|tutta\s+la\s+casa|(?:la\s+casa|il\s+piano|(?:l[’']|tutto l[’'])appartamento))$/iu.test(nome);
   const unitaRichiesta = impianto && /^unit[àa]\s+(.+)$/iu.exec(nome ?? "")?.[1].trim();
   const piano = contesto?.documento.livelli.find(l => l.id === contesto.livelloId) ?? contesto?.documento.livelli[0];
   const distribuzione = vista === "progetto" && piano?.proposte.find(p => p.id === contesto?.propostaId)?.distribuzioneBilocali;
-  const localiDistribuiti: Locale[] | undefined = distribuzione ? localiProgettoComeLocali(pianta, contesto) : undefined;
+  const localiPerPosizionamento: Locale[] | undefined = distribuzione || (arreda && vista === "progetto" && contesto) ? localiProgettoComeLocali(pianta, contesto) : undefined;
   const destinazione = (l: Locale) => (vista === "progetto" && pianta.nomiProgetto?.[l.id]?.destinazione) || l.destinazione;
   const unita = (l: Locale) => {
     const progetto = vista === "progetto" ? pianta.nomiProgetto?.[l.id]?.unita : undefined;
     return (progetto === undefined ? l.unita : progetto)?.trim().toLowerCase() ?? "";
   };
   const interno = (l: Locale) => eAmbienteInterno({ destinazione: destinazione(l), aperto: l.aperto });
+  const arredabileEsterno = (l: Locale) => {
+    const dest = destinazione(l);
+    return !!arreda && (dest === "terrazzo" || dest === "balcone") && !/da verificare|ipotetic|possibile/i.test(nomeLocale(pianta, vista, l));
+  };
   const eAttivo = (stato: Locale["stato"]) => C.visibile(stato, vista) && (vista === "fatto" || stato !== "da_demolire");
-  const localiAttivi = (localiDistribuiti ?? pianta.locali).filter(l => interno(l) && eAttivo(l.stato));
+  const localiAttivi = (localiPerPosizionamento ?? pianta.locali).filter(l => (interno(l) || arredabileEsterno(l)) && eAttivo(l.stato)
+    && !(arreda && tutti && /comun|condominial|androne/i.test(unita(l))));
   const locali = tutti || unitaRichiesta ? localiAttivi.filter(l => !unitaRichiesta || unita(l) === unitaRichiesta.toLowerCase())
-    : [localeConNome(localiDistribuiti ? { ...pianta, locali: localiDistribuiti } : pianta, vista, nome)];
+    : [localeConNome(localiPerPosizionamento ? { ...pianta, locali: localiPerPosizionamento } : pianta, vista, nome)];
   const haCottura = (l: Locale) => (pianta.elementi ?? []).some(e => e.tipo === "cucina" && eAttivo(e.stato) && puntoNelPoligono(e.centro, l.contorno));
   const interessati = (tutti || unitaRichiesta) && sistema === "idrico" ? locali.filter(l => ["bagno", "lavanderia", "cucina"].includes(destinazione(l)) || haCottura(l)) : locali;
-  if (!interessati.length || interessati.some(l => !interno(l))) throw new Error("Indica un ambiente interno con una destinazione riconoscibile sul piano corrente.");
+  if (!interessati.length || interessati.some(l => !interno(l) && !arredabileEsterno(l))) throw new Error("Indica un ambiente interno con una destinazione riconoscibile sul piano corrente.");
   const aggiunti = new Set<string>();
   const saltati = new Set<string>();
   let risultato = pianta;
-  const tavolaPosa = () => localiDistribuiti ? { ...risultato, locali: localiDistribuiti } : risultato;
+  const tavolaPosa = () => localiPerPosizionamento ? { ...risultato, locali: localiPerPosizionamento } : risultato;
   function raccogli(esito: EsitoArreda) {
-    if (esito.aggiunti.length) risultato = localiDistribuiti ? { ...risultato, elementi: esito.pianta.elementi } : esito.pianta;
+    if (esito.aggiunti.length) risultato = localiPerPosizionamento ? { ...risultato, elementi: esito.pianta.elementi } : esito.pianta;
     esito.aggiunti.forEach(id => aggiunti.add(id));
     esito.saltati.forEach(n => saltati.add(n));
   }
@@ -581,6 +655,9 @@ function arredamentoEImpianti(pianta: Pianta, vista: C.Vista, istruzione: string
       if (!haColonna) posaPartenza("colonna_scarico", [origine, ...localiInteressati.filter(l => l !== origine)]);
     }
   }
+  const completaFiniture = !!(arreda && tutti && vista === "progetto" && contesto?.includiFinitureSuggerite);
+  const comune = completaFiniture && contesto ? materialiDelProgetto(contesto.documento, `progetto:${contesto.propostaId ?? ID_PROPOSTA}`).pavimento : undefined;
+  let localiConFiniture = 0;
   for (const l of interessati) {
     if (sistema === "elettrico") raccogli(impiantoElettrico(tavolaPosa(), l.id, vista, destinazione(l)));
     else if (sistema === "idrico") {
@@ -591,7 +668,17 @@ function arredamentoEImpianti(pianta: Pianta, vista: C.Vista, istruzione: string
       const tipo = destinazione(l);
       const nomeLocale = (vista === "progetto" ? pianta.nomiProgetto?.[l.id]?.nome : undefined) ?? l.nome;
       const tipoPerArredi = tipo === "altro" ? destinazioneDa(null, nomeLocale) : tipo;
-      raccogli(arredaStanza(tavolaPosa(), l.id, vista, tipoPerArredi, voce ? { programma: [{ tipo: voce.tipo }] } : {}));
+      raccogli(arredaStanza(tavolaPosa(), l.id, vista, tipoPerArredi, voce ? { programma: [{ tipo: voce.tipo }] } : {stile}));
+      if (completaFiniture && interno(l) && !l.aperto && !/comun|condominial|androne|da verificare/i.test(nomeLocale + " " + unita(l))
+        && l.contorno.length >= 3 && areaPoligono(l.contorno) > 0 && !contornoIncrociato(l.contorno)) {
+        const precedente = risultato.nomiProgetto?.[l.id]?.finiture ?? l.finiture;
+        const pavimentoComune = comune && !precedente?.pavimentoSpecifico ? descrizionePavimento(comune) : undefined;
+        const finiture = finitureSuggeriteAmbiente(tipoPerArredi, l.altezza, precedente, stile, pavimentoComune, true);
+        if (finiture !== precedente) {
+          risultato = C.rinominaStanza(risultato, l.id, { ...l, nome: nomeLocale, destinazione: tipo }, { finiture }, vista);
+          localiConFiniture++;
+        }
+      }
     }
   }
   const titolo = sistema === "idrico" ? "Impianto idrico e scarichi" : sistema === "elettrico" ? "Impianto elettrico" : voce ? voce.nome : "Arredi";
@@ -602,7 +689,7 @@ function arredamentoEImpianti(pianta: Pianta, vista: C.Vista, istruzione: string
     saltati.size && "Spazio da verificare per " + [...saltati].join(", ") + "."].filter(Boolean).join(" ");
   const ambito = unitaRichiesta ? `Unità ${unitaRichiesta} · ${interessati.length} ambienti`
     : tutti ? interessati.length + " ambienti sul piano" : nomeLocale(pianta, vista, interessati[0]);
-  return { pianta: risultato, testo: titolo + " · " + ambito + " · " + stato,
+  return { pianta: risultato, testo: titolo + " · " + ambito + " · " + stato + (localiConFiniture ? ` · Finiture aggiunte in ${localiConFiniture} ambienti` : ""),
     evidenza: tutti || unitaRichiesta ? undefined : { tipo: "locale", id: interessati[0].id }, mostraImpianti: !!sistema, daVerificare: note };
 }
 
@@ -846,11 +933,16 @@ export function eseguiComandoChat(pianta: Pianta, vista: C.Vista, frase: string,
   const treD = /^(?:(?:in|vista|anteprima)\s+)?3\s*d(?:\s+(?:della casa|della pianta|del progetto))?$/iu.test(istruzione);
   const render = /^render(?:\s+(?:3d|locali|fotorealistic[oaie]))?(?:\s+(?:di\s+tutta\s+la\s+casa|della\s+casa|dell['’]intera\s+casa|di\s+tutte\s+le\s+stanze|dell['’]edificio))?$/iu.test(istruzione);
   const fabbricato = /^render\b.*\b(?:condominio|palazzina|facciata|edificio)\b/iu.test(istruzione);
-  if (treD || render || fabbricato) {
-    const haPianta = pianta.muri.length || pianta.locali.length || pianta.elementi?.length || pianta.aree?.length
-      || contesto?.documento.livelli.some(l => l.fatto.muri.length || l.fatto.locali.length || l.fatto.elementi.length
+  const vistaNominata = istruzione.replace(/^(?:(?:puoi|potresti)\s+)?(?:mostrami|mostrarmi|farmi vedere|vorrei vedere)\s+/iu, "").replace(ARTICOLO, "");
+  const piantaCliente = /^(?:pianta|planimetria)\s+arredata(?:\s+dall['’]alto)?(?:\s+per\s+il\s+cliente)?$|^vista\s+(?:per\s+il\s+cliente|cliente)$/iu.test(vistaNominata);
+  const spaccato = /^spaccato(?:\s+3\s*d)?(?:\s+(?:della\s+casa|del\s+piano|per\s+il\s+cliente))?$/iu.test(vistaNominata);
+  if (treD || render || fabbricato || piantaCliente || spaccato) {
+    const pianoDisegnato = pianta.muri.length || pianta.locali.length || pianta.elementi?.length || pianta.aree?.length;
+    const haPianta = pianoDisegnato || !piantaCliente && !spaccato && contesto?.documento.livelli.some(l => l.fatto.muri.length || l.fatto.locali.length || l.fatto.elementi.length
       || vista === "progetto" && l.proposte.some(p => p.muri.length || p.locali.length || p.elementi.length));
     if (!haPianta) throw new Error("Disegna o importa la planimetria prima di aprire le viste 3D.");
+    if (piantaCliente || spaccato) return { pianta, testo: spaccato ? "Spaccato 3D" : "Pianta arredata dall’alto",
+      vistaRichiesta: spaccato ? "spaccato" : "alto" };
     return { pianta, testo: treD ? "Anteprima 3D" : foto ? "Render fotorealistico dalla pianta"
       : fabbricato ? "Render 3D dell’edificio" : "Render 3D · Tutta la casa",
       vistaRichiesta: treD ? "3d" : richiestaRender(fabbricato ? "render-edificio" : "render") };

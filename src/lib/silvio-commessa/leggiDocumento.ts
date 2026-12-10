@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * Un documento qualsiasi diventa frammenti del piano della commessa (31/10/2026, fase 1,
  * lotto 1.2). Vedi docs/piano-silvio-commessa-ai.md, sezioni 3.3 e 5.3.
@@ -289,6 +290,7 @@ async function primeRighe(file: File): Promise<string> {
 export const serviziVeri: ServiziLettura = {
   carica: async (percorso, file) => {
     const { supabase } = await import("@/integrations/supabase/client");
+    await stageCommercialUpload({companyId:percorso.split("/")[0],bucket:BUCKET_DOCUMENTI_COMMESSA,path:percorso,sourceType:"personal_upload"});
     const { error } = await supabase.storage.from(BUCKET_DOCUMENTI_COMMESSA)
       .upload(percorso, file, { contentType: file.type || undefined, upsert: false });
     if (error) throw new Error(`File non caricato: ${error.message}`);

@@ -1,114 +1,16 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
+import { caricaIntestazioneAzienda } from "../_shared/datiSocietari.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
+import { allegatoFatturaPdf, datiPdfDaFatturaImportata, leggiLogoDocumento } from "../_shared/fatturaPdfAllegato.ts";
+import { emailDocumentoHtml } from "../_shared/emailDocumentoHtml.ts";
+import { messaggioEmail, oggettoEmail } from "../_shared/emailDocumentoTesto.ts";
 
 const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-function escHtml(s: string | null | undefined): string {
-  if (!s) return "";
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
 
-function fmtEur(n: number): string {
-  return `€${n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
-function fmtDate(d: string | null): string {
-  if (!d) return "—";
-  const [y, m, day] = d.split("-");
-  return `${day}/${m}/${y}`;
-}
-
-function buildEmailHtml(invoice: Record<string, any>, lines: Record<string, any>[], company: Record<string, any>, customMessage?: string): string {
-  const docLabel = invoice.document_type === "credit_note" ? "Nota di credito" : invoice.document_type === "proforma" ? "Proforma" : "Fattura";
-
-  const linesHtml = lines
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-    .map(l => `
-      <tr>
-        <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;font-size:13px;">${escHtml(l.description)}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;text-align:center;font-size:13px;">${l.quantity}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:13px;">${fmtEur(Number(l.unit_price))}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #f1f5f9;text-align:right;font-size:13px;font-weight:600;">${fmtEur(Number(l.line_gross))}</td>
-      </tr>
-    `).join("");
-
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f8fafc;font-family:'Helvetica Neue',Arial,sans-serif;">
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:32px 16px;">
-<tr><td align="center">
-<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-
-<!-- Header -->
-<tr><td style="background:#0f172a;padding:24px 32px;">
-  <table width="100%"><tr>
-    <td><span style="color:#ffffff;font-size:18px;font-weight:700;">${escHtml(company.name)}</span></td>
-    <td style="text-align:right;"><span style="color:#94a3b8;font-size:13px;">${docLabel} N° ${escHtml(invoice.invoice_number) || "—"}</span></td>
-  </tr></table>
-</td></tr>
-
-<!-- Body -->
-<tr><td style="padding:32px;">
-
-${customMessage
-  // Messaggio personalizzato = corpo completo (contiene già il saluto). white-space:pre-line
-  // preserva gli a-capo del template scritto dall'utente. Niente blocco "Gentile" duplicato.
-  ? `<p style="font-size:14px;color:#334155;margin:0 0 24px;line-height:1.6;white-space:pre-line;">${escHtml(customMessage)}</p>`
-  : `<p style="font-size:14px;color:#334155;margin:0 0 16px;">
-      Gentile <strong>${escHtml(invoice.client_company_name)}</strong>,<br>
-      di seguito i dettagli della ${docLabel.toLowerCase()} N° <strong>${escHtml(invoice.invoice_number) || "—"}</strong>.
-    </p>`}
-
-<!-- Invoice Summary -->
-<table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;background:#f8fafc;border-radius:8px;">
-<tr>
-  <td style="padding:16px;">
-    <table width="100%" style="font-size:13px;color:#475569;">
-      <tr><td>Data emissione:</td><td style="text-align:right;font-weight:600;">${fmtDate(invoice.issue_date)}</td></tr>
-      ${invoice.due_date ? `<tr><td>Scadenza:</td><td style="text-align:right;font-weight:600;">${fmtDate(invoice.due_date)}</td></tr>` : ""}
-      <tr><td>Metodo di pagamento:</td><td style="text-align:right;">${escHtml(invoice.payment_method || "—")}</td></tr>
-      ${invoice.bank_iban ? `<tr><td>IBAN:</td><td style="text-align:right;font-family:monospace;font-size:12px;">${escHtml(invoice.bank_iban)}</td></tr>` : ""}
-    </table>
-  </td>
-</tr>
-</table>
-
-<!-- Lines -->
-<table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;">
-<thead>
-  <tr style="background:#f1f5f9;">
-    <th style="padding:10px 12px;text-align:left;font-size:11px;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;">Descrizione</th>
-    <th style="padding:10px 12px;text-align:center;font-size:11px;text-transform:uppercase;color:#64748b;">Q.tà</th>
-    <th style="padding:10px 12px;text-align:right;font-size:11px;text-transform:uppercase;color:#64748b;">Prezzo</th>
-    <th style="padding:10px 12px;text-align:right;font-size:11px;text-transform:uppercase;color:#64748b;">Totale</th>
-  </tr>
-</thead>
-<tbody>${linesHtml}</tbody>
-</table>
-
-<!-- Totals -->
-<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;">
-  <tr><td></td><td width="200" style="text-align:right;padding:4px 12px;font-size:13px;color:#64748b;">Imponibile:</td><td width="100" style="text-align:right;padding:4px 12px;font-size:13px;">${fmtEur(Number(invoice.subtotal))}</td></tr>
-  <tr><td></td><td style="text-align:right;padding:4px 12px;font-size:13px;color:#64748b;">IVA:</td><td style="text-align:right;padding:4px 12px;font-size:13px;">${fmtEur(Number(invoice.tax_amount))}</td></tr>
-  <tr><td></td><td style="text-align:right;padding:8px 12px;font-size:16px;font-weight:700;border-top:2px solid #0f172a;">TOTALE:</td><td style="text-align:right;padding:8px 12px;font-size:16px;font-weight:700;border-top:2px solid #0f172a;">${fmtEur(Number(invoice.total))}</td></tr>
-</table>
-
-${invoice.footer_text ? `<p style="font-size:12px;color:#94a3b8;margin:24px 0 0;padding-top:16px;border-top:1px solid #e2e8f0;">${escHtml(invoice.footer_text)}</p>` : ""}
-
-</td></tr>
-
-<!-- Footer -->
-<tr><td style="background:#f8fafc;padding:16px 32px;text-align:center;">
-  <p style="font-size:11px;color:#94a3b8;margin:0;">${escHtml(company.name)}${company.vat_number ? ` · P.IVA ${escHtml(company.vat_number)}` : ""}${company.email ? ` · ${escHtml(company.email)}` : ""}</p>
-</td></tr>
-
-</table>
-</td></tr>
-</table>
-</body></html>`;
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
@@ -141,14 +43,58 @@ Deno.serve(async (req) => {
     }
 
     // Fetch company
-    const { data: company } = await supabase
-      .from("companies").select("name, vat_number, fiscal_code, address, city, zip, phone, email")
-      .eq("id", invoice.company_id).single();
+    // `companies` non ha address/city/zip: chiederli faceva fallire la lettura (400) e, senza
+    // anagrafica, l'email e il PDF uscivano intestati «Azienda» (08/12/2026).
+    const az = await caricaIntestazioneAzienda(supabase, invoice.company_id, "Azienda");
+    const companyData: Record<string, unknown> = {
+      name: az.nome, vat_number: az.partitaIva, fiscal_code: az.codiceFiscale,
+      address: az.via, city: az.citta, zip: az.cap, phone: az.telefono, email: az.email, logo_url: az.logo,
+    };
+    // I dati fiscali veri dell'azienda stanno sull'anagrafica, non su `companies`:
+    // leggendo solo quest'ultima, al cliente arrivava un'email intestata «Azienda».
+    const { data: anagrafica } = await supabase
+      .from("anagrafica_azienda").select("*").eq("company_id", invoice.company_id).maybeSingle();
+    const datiDocumento = datiPdfDaFatturaImportata(
+      invoice,
+      invoice.invoice_lines || [],
+      { ...companyData, ...(anagrafica ?? {}) },
+    );
 
-    const companyData = company || { name: "Azienda" };
-    const docLabel = invoice.document_type === "credit_note" ? "Nota di credito" : invoice.document_type === "proforma" ? "Proforma" : "Fattura";
-    const emailSubject = subject || `${docLabel} N° ${invoice.invoice_number || "—"} — ${companyData.name}`;
-    const emailHtml = buildEmailHtml(invoice, invoice.invoice_lines || [], companyData, message);
+    // Qui non si allega l'XML trasmesso allo SDI, come fa invece `send-documento-email`:
+    // una fattura importata da un altro gestionale non ha il file originale da noi — è
+    // rimasto nel programma che l'ha emessa.
+    // Il PDF della fattura, da allegare davvero: il messaggio precompilato dice al
+    // cliente «in allegato trovate la fattura», e fino al 30/11/2026 non era vero.
+    // Se la generazione fallisce l'email parte lo stesso, col solo riepilogo.
+    const allegati: { filename: string; content: string; type: string }[] = [];
+    try {
+      const logo = await leggiLogoDocumento(
+        supabase,
+        anagrafica?.logo_url ?? (companyData as Record<string, unknown>).logo_url ?? null,
+        Deno.env.get("SUPABASE_URL") ?? "",
+      );
+      allegati.push(await allegatoFatturaPdf(datiDocumento, logo));
+    } catch (e) {
+      console.error("send-invoice-email: PDF non allegato", e);
+    }
+
+    // Oggetto e messaggio: quelli scritti a mano, se no quelli dell'azienda, se no di serie.
+    const segnaposto = {
+      documento: datiDocumento.titolo,
+      numero: datiDocumento.numero,
+      data: datiDocumento.data,
+      scadenza: datiDocumento.scadenza,
+      totale: `€${(Number(invoice.total) || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      cliente: datiDocumento.destinatario.nome,
+      azienda: datiDocumento.emittente.nome,
+    };
+    const emailSubject = oggettoEmail(subject, anagrafica?.email_oggetto_default, segnaposto);
+    const testoMessaggio = messaggioEmail(message, anagrafica?.email_messaggio_default, segnaposto);
+
+    const emailHtml = emailDocumentoHtml(datiDocumento, {
+      messaggio: testoMessaggio,
+      allegati: allegati.map((a) => a.filename),
+    });
 
     // Send via unified pipeline (tracks delivery, enforces per-plan quota,
     // deducts wallet on overage). Falls back automatically from transactional
@@ -160,8 +106,9 @@ Deno.serve(async (req) => {
       subject:      emailSubject,
       html:         emailHtml,
       templateName: "invoice_send",
+      attachments:  allegati,
       adminClient:  supabase,
-      metadata:     { invoice_id: invoice.id, document_type: invoice.document_type },
+      metadata:     { invoice_id: invoice.id, document_type: invoice.document_type, allegati: allegati.map((a) => a.filename) },
     });
 
     if (!result.ok && String((result.body as any)?.error ?? "").toLowerCase().includes("no provider configured")) {
@@ -173,8 +120,9 @@ Deno.serve(async (req) => {
         subject:      emailSubject,
         html:         emailHtml,
         templateName: "invoice_send",
+        attachments:  allegati,
         adminClient:  supabase,
-        metadata:     { invoice_id: invoice.id, document_type: invoice.document_type, fallback_stream: true },
+        metadata:     { invoice_id: invoice.id, document_type: invoice.document_type, fallback_stream: true, allegati: allegati.map((a) => a.filename) },
       });
     }
 

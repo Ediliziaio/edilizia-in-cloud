@@ -108,8 +108,33 @@ function tabella(n: HtmlNode): PdfBlock {
   if (colonne === 2 && righe.some(r => celle(r).some(c => classe(c, "et")))) widths[0] = 145;
   if (classe(n, "lavorazione")) { widths[0] = 25; widths[1] = 130; widths[2] = "*"; }
   const intestazione = celle(righe[0]).some(c => c.tagName === "th") ? 1 : 0;
-  // Le righe non si spezzano fra due pagine (restava un filo vuoto in fondo); una riga più alta di una pagina si spezza lo stesso.
-  return { unbreakable: classe(n, "firme") || undefined, table: { widths, headerRows: intestazione, ...(intestazione ? { keepWithHeaderRows: 1 } : {}), body: corpo, dontBreakRows: true, heights: classe(n, "firme") ? (r: number) => r % 2 ? 45 : 18 : undefined },
+  // pdfmake does NOT split an unbreakable row taller than a page: it can omit
+  // the entire row without error. Estimate conservatively with a full-em glyph
+  // and a safe height below the A4 content area, allowing for repeated headers.
+  // Ordinary tables retain whole rows; tables with long cells may continue.
+  const fisse = widths.reduce<number>((totale, w) => totale + (typeof w === "number" ? w : 0), 0);
+  const stelle = widths.filter(w => w === "*").length;
+  const larghezze = widths.map(w => typeof w === "number" ? w : Math.max(12, (disponibile - fisse) / Math.max(1, stelle)));
+  const altezzeRighe = righe.map(r => {
+    let indice = 0;
+    return Math.max(...celle(r).map(c => {
+      const occupate = span(c);
+      const larghezza = larghezze.slice(indice, indice + occupate).reduce((a, b) => a + b, 0) - 6;
+      indice += occupate;
+      const caratteriPerRiga = Math.max(1, Math.floor(larghezza / 9.5));
+      const righeStimate = testo(c).split("\n").reduce((somma, linea) => somma + Math.max(1, Math.ceil(linea.length / caratteriPerRiga)), 0);
+      return righeStimate * 9.5 * 1.12 + margineVerticale * 2;
+    }));
+  });
+  // Header and data may each fit alone but overflow together. Repeated headers
+  // consume the same space on following pages, so consider every data row.
+  const firmeLunghe = classe(n, "firme") && altezzeRighe.reduce((totale, altezza, i) => totale + Math.max(altezza, i % 2 ? 45 : 18), 0) > 500;
+  const righeLunghe = firmeLunghe || altezzeRighe.some(altezza => altezza > 500) ||
+    !!intestazione && altezzeRighe.slice(1).some(altezza => altezza + altezzeRighe[0] > 500);
+  // Repeated headers are unbreakable in pdfmake too. An oversized heading
+  // must be ordinary flowing content rather than an impossible repeatable.
+  const headerRows = intestazione && !firmeLunghe && altezzeRighe[0] <= 500 ? 1 : 0;
+  return { unbreakable: classe(n, "firme") && !righeLunghe || undefined, table: { widths, headerRows, ...(headerRows && !righeLunghe ? { keepWithHeaderRows: 1 } : {}), body: corpo, dontBreakRows: !righeLunghe, heights: classe(n, "firme") ? (r: number) => r % 2 ? 45 : 18 : undefined },
     layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => BORDO, vLineColor: () => BORDO }, margin: [0, 4, 0, 10] };
 }
 

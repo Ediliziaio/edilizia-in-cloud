@@ -1,0 +1,57 @@
+name: Edge bundle / isolated size verification
+on:
+  push:
+    tags: [verify-edge-bundle-*]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: Real ESZIP / shard ${{ matrix.shard }}
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Bundle only; no Supabase credentials or hosted requests
+        run: node scripts/qa-edge-bundle-budget.mjs work/bundle-${{ matrix.shard }}.json --shard=${{ matrix.shard }}/4
+      - name: Save controlled bundle measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-bundle-${{ matrix.shard }}-${{ github.sha }}
+          path: work/bundle-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 7
+  baseline:
+    name: Original archives / five source-dependent functions
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c35f459d974fce094f73e8b6209ebc82ce89e961
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Complete original measurements; no hosted requests
+        run: node scripts/qa-edge-bundle-budget.mjs work/baseline.json --measure-only --source=baseline silvio-execute-action whatsapp-ai-processor platform-mcp silvio-morning-brief generali-avvisi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edge-bundle-original-${{ github.sha }}
+          path: work/baseline.json
+          if-no-files-found: error
+          retention-days: 7

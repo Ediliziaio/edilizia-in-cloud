@@ -1,0 +1,11 @@
+import {describe,it,expect,vi} from 'vitest';
+import {render,screen,waitFor,cleanup} from '@testing-library/react';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+const mock=vi.hoisted(()=>({rpc:vi.fn()}));
+vi.mock('@/lib/commercial/api',()=>({commercialRpc:mock.rpc}));
+vi.mock('@/hooks/useCommercialAccess',()=>({useCommercialCapabilities:()=>({can:()=>true,isPending:false,isError:false})}));
+vi.mock('@/hooks/useFeatureFlags',()=>({useFeatureFlags:()=>({isFeatureEnabled:()=>true})}));
+vi.mock('@/hooks/useCompanyStaffUsers',()=>({useCompanyStaffUsers:()=>({data:[] as any[]})}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{from:()=>{const q={select:()=>q,eq:()=>q,then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data:[] as any[],error:null as null}).then(resolve)};return q;}}}));
+import {CommercialChannelReport} from '@/components/commercial/CommercialChannelReport';
+describe('Commercial channel reporting',()=>{it('uses the authorized RPC and presents absent economic data separately from measured zero',async()=>{mock.rpc.mockResolvedValue({channels:[{channel:'traditional',opportunities:0,revenue:null as null,pipeline_value:null as null,average_ticket:null as null},{channel:'self_booking',opportunities:3,revenue:200,pipeline_value:500,average_ticket:100}],totals:{},unavailable:['ad_spend'],revenue_basis:'won_opportunities'});const client=new QueryClient({defaultOptions:{queries:{retry:false}}});render(<QueryClientProvider client={client}><CommercialChannelReport companyId="c"/></QueryClientProvider>);await screen.findByRole('columnheader',{name:'Prenotazione autonoma'});expect(screen.getAllByText('Non disponibile').length).toBeGreaterThan(3);expect(screen.getByText('0')).toBeInTheDocument();await waitFor(()=>expect(mock.rpc).toHaveBeenCalledWith('commercial_channel_report',expect.objectContaining({p_company_id:'c',p_filters:{pipeline_ids:[] as any[],calendar_ids:[] as any[],sede_ids:[] as any[],operator_ids:[] as any[],campaign_ids:[] as any[],source:undefined}})));cleanup();});});

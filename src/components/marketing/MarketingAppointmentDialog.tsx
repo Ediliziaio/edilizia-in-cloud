@@ -1,3 +1,5 @@
+import { bookingEditQueuesOutbox } from '@/lib/commercial/booking';
+import { commercialRpc, enrichCommercialOpportunities } from "@/lib/commercial/api";
 import type { PropostaAppuntamentoMappa } from "@/components/calendar/mappa/servizio";
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from "react";
 import { appointmentEditPatch } from "@/lib/marketing/appointmentEdit";
@@ -64,6 +66,7 @@ interface UserOption {
 }
 
 export interface MarketingAppointmentData {
+  booking_pending_assignment?: boolean;
   id?: string;
   title: string;
   description: string | null;
@@ -382,14 +385,14 @@ export default function MarketingAppointmentDialog({
       if (!companyId || !contactId || contactId === "none") return [];
       const { data, error } = await supabase
         .from("marketing_opportunities")
-        .select("id, name, status, value, probability, next_action, next_action_date, expected_close_date, source, updated_at")
+        .select("id, pipeline_id, name, status, value, probability, next_action, next_action_date, expected_close_date, source, updated_at")
         .eq("company_id", companyId)
         .eq("contact_id", contactId)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false })
         .limit(3);
-      if (error) return [];
-      return data || [];
+      if (error) throw error;
+      return enrichCommercialOpportunities(data??[],companyId);
     },
     enabled: open && !!companyId && !!contactId && contactId !== "none",
     staleTime: 60 * 1000,
@@ -401,13 +404,13 @@ export default function MarketingAppointmentDialog({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("marketing_opportunities")
-        .select("id, contact_id, name, status, value, probability, next_action, next_action_date, expected_close_date, source, updated_at")
+        .select("id, contact_id, pipeline_id, name, status, value, probability, next_action, next_action_date, expected_close_date, source, updated_at")
         .eq("company_id", companyId!)
         .eq("id", opportunitaAppuntamentoId!)
         .is("deleted_at", null)
         .maybeSingle();
-      if (error) return null;
-      return data;
+      if (error) throw error;
+      return data?(await enrichCommercialOpportunities([data],companyId!))[0]??null:null;
     },
     enabled: open && !!companyId && !!opportunitaAppuntamentoId,
     staleTime: 60 * 1000,
@@ -706,6 +709,11 @@ export default function MarketingAppointmentDialog({
     savingRef.current = true;
     setSaving(true);
     try {
+      if(appointment?.id&&appointment.booking_pending_assignment){
+        if(!assignedTo||assignedTo==="none")throw new Error(t("Scegli un commerciale per confermare la richiesta"));
+        await commercialRpc("commercial_assign_booking",{p_appointment:appointment.id,p_user:assignedTo});
+        void queryClient.invalidateQueries({queryKey:["marketing-appointments"]});void queryClient.invalidateQueries({queryKey:["appointments"]});onSaved();onOpenChange(false);return;
+      }
       let savedAppointmentId: string | null = appointment?.id || null;
       let followUpCreated = false;
       let followUpWarning: string | null = null;
@@ -754,16 +762,19 @@ export default function MarketingAppointmentDialog({
 
       if (isEditing && appointment?.id) {
         const patch = appointmentEditPatch(appointment, payload);
+        let outboxManaged=false;
         if (Object.keys(patch).length) {
           const { data: updated, error } = await supabase.from("appointments").update(patch).eq("id", appointment.id).eq("company_id", companyId!)
-            .select("id").single();
+            .select("id,booking_outbox_managed").single();
           if (error) throw error;
-          if (!updated?.id) throw new Error(t("Appuntamento non aggiornato: verifica i permessi e riprova. Le modifiche restano aperte."));
+          const saved=updated as unknown as {id?:string;booking_outbox_managed?:boolean}|null;
+          outboxManaged=saved?.booking_outbox_managed===true&&bookingEditQueuesOutbox(appointment as unknown as Record<string,unknown>,patch as Record<string,unknown>);
+          if (!saved?.id) throw new Error(t("Appuntamento non aggiornato: verifica i permessi e riprova. Le modifiche restano aperte."));
         }
         savedAppointmentId = appointment.id;
-        if (!isBlocked && status === "annullato") {
+        if (!outboxManaged && Object.keys(patch).length && !isBlocked && status === "annullato") {
           void syncDeletedAppointment(appointment.id);
-        } else {
+        } else if(!outboxManaged && Object.keys(patch).length) {
           void syncSavedAppointment(appointment.id, "update");
         }
       } else {
@@ -857,13 +868,9 @@ export default function MarketingAppointmentDialog({
     savingRef.current = true;
     setSaving(true);
     try {
-      const { data: cancelled, error } = await supabase
-        .from("appointments")
-        .update({ status: "annullato", cancelled_at: new Date().toISOString(), cancelled_by: user?.id ?? null })
-        .eq("id", appointment.id).eq("company_id", companyId).select("id").single();
-      if (error) throw error;
+      const cancelled=await commercialRpc<{id:string;outbox_managed:boolean}>('commercial_cancel_booking',{p_appointment:appointment.id,p_company_id:companyId});
       if (!cancelled?.id) throw new Error(t("Appuntamento non annullato: riprova. Il calendario esterno resta invariato."));
-      await syncDeletedAppointment(appointment.id);
+      if(!cancelled.outbox_managed)await syncDeletedAppointment(appointment.id);
       toast({ title: t("Appuntamento annullato"), description: t("Resta nello storico, segnato come annullato.") });
       onSaved();
       onOpenChange(false);
@@ -1351,7 +1358,7 @@ export default function MarketingAppointmentDialog({
                           <Badge variant="outline" className="shrink-0">{selectedOpportunity.status}</Badge>
                         </div>
                         <p className="mt-1 text-muted-foreground">
-                          {formatEuro(selectedOpportunity.value)}
+                          {selectedOpportunity.value_visible===false?t("Valore riservato"):formatEuro(selectedOpportunity.value)}
                           {selectedOpportunity.probability != null ? ` - ${selectedOpportunity.probability}% probabilita` : ""}
                         </p>
                         {selectedOpportunity.next_action && (
@@ -1558,6 +1565,8 @@ export default function MarketingAppointmentDialog({
               {saving && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
               {saving
                 ? t("Salvataggio...")
+                : appointment?.booking_pending_assignment
+                  ? t("Conferma")
                 : isEditing
                   ? t("Salva modifiche")
                   : isBlocked

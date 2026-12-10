@@ -30,6 +30,8 @@ import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { leggiMovimentiMagazzino } from "@/lib/magazzino/registroMovimenti";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { ArticoloMagazzinoDialog } from "./ArticoloMagazzinoDialog";
 
 interface Props {
   companyId: string;
@@ -49,7 +51,9 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
   const t = useT();
   const permissions = usePermissions();
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
-  const [period, setPeriod] = useState<PeriodKey>("30");
+  // 26/11/2026: si parte dagli ultimi 90 giorni (a 30 la pagina era spesso vuota).
+  const [period, setPeriod] = useState<PeriodKey>("90");
+  const [articoloAperto, setArticoloAperto] = useState<string | null>(null);
   const [typeFilter, setTypeFilter] = useState<"all" | "carico" | "scarico">("all");
   const [query, setQuery] = useState("");
   // a schermo a blocchi: diciottomila righe in una tabella bloccano il browser
@@ -122,57 +126,52 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
   };
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <Card>
-        <CardContent className="flex flex-col gap-3 p-3 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                aria-label={t("Cerca nei movimenti")}
-                placeholder={t("Cerca articolo, commessa, operatore…")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as typeof typeFilter)}>
-              <SelectTrigger className="w-full sm:w-[150px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("Tutti i tipi")}</SelectItem>
-                <SelectItem value="carico">{t("Solo carichi")}</SelectItem>
-                <SelectItem value="scarico">{t("Solo scarichi")}</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
-              <SelectTrigger className="w-full sm:w-[170px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((k) => (
-                  <SelectItem key={k} value={k}>{t(PERIOD_LABEL[k])}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-2">
-              {isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-              <span className="sr-only sm:not-sr-only">{t("Aggiorna")}</span>
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={filtered.length === 0} className="gap-2">
-              <Download className="h-4 w-4" />
-              <span className="sr-only sm:not-sr-only">CSV</span>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Riepilogo */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SummaryCard label={t("Movimenti")} value={String(summary.count)} icon={History} tone="slate" />
-        <SummaryCard label={t("Carichi e resi · movimenti")} value={String(summary.carichi)} icon={ArrowDownToLine} tone="emerald" />
-        <SummaryCard label={t("Scarichi · movimenti")} value={String(summary.scarichi)} icon={ArrowUpFromLine} tone="red" />
-        {canViewCosts && <SummaryCard label={t("Valore movimentato")} value={formatCurrency(summary.valore)} icon={Download} tone="blue" />}
+    <div className="space-y-2">
+      {/* 26/11/2026: barra senza riquadro e numeri su una fascia sola, come le altre schede
+          (prima riquadro alto 88px e quattro riquadri da 150px anche con zero movimenti). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className={RICERCA_BARRA}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label={t("Cerca nei movimenti")}
+            placeholder={t("Cerca articolo, commessa, operatore…")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+        <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as typeof typeFilter)}>
+          <SelectTrigger className="h-8 w-full text-xs sm:w-[140px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("Tutti i tipi")}</SelectItem>
+            <SelectItem value="carico">{t("Solo carichi")}</SelectItem>
+            <SelectItem value="scarico">{t("Solo scarichi")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
+          <SelectTrigger className="h-8 w-full text-xs sm:w-[150px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(Object.keys(PERIOD_LABEL) as PeriodKey[]).map((k) => (
+              <SelectItem key={k} value={k}>{t(PERIOD_LABEL[k])}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label={t("Riepilogo")}>
+          <SummaryCard label={t("Movimenti")} value={String(summary.count)} icon={History} tone="slate" />
+          <SummaryCard label={t("Carichi e resi · movimenti")} value={String(summary.carichi)} icon={ArrowDownToLine} tone="emerald" />
+          <SummaryCard label={t("Scarichi · movimenti")} value={String(summary.scarichi)} icon={ArrowUpFromLine} tone="red" />
+          {canViewCosts && <SummaryCard label={t("Valore movimentato")} value={formatCurrency(summary.valore)} icon={Download} tone="blue" />}
+        </div>
+        <div className="flex items-center gap-1.5 sm:ml-auto">
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className={BOTTONE_SECONDARIO} title={t("Aggiorna")}>
+            {isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            <span className="sr-only">{t("Aggiorna")}</span>
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={filtered.length === 0} className={BOTTONE_SECONDARIO}>
+            <Download />
+            CSV
+          </Button>
+        </div>
       </div>
 
       {isError ? (
@@ -193,13 +192,18 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
         </div>
       ) : filtered.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-            <History className="h-12 w-12 text-muted-foreground/40" />
+          <CardContent className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+            <History className="h-8 w-8 text-muted-foreground/40" />
             <div>
               <p className="text-sm font-medium text-foreground">{t("Nessun movimento nel periodo")}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("I carichi (arrivi merce) e gli scarichi (uscite verso cantiere) compariranno qui.")}
               </p>
+              {period !== "all" && (
+                <Button variant="outline" size="sm" className="mt-2 h-8 px-2.5 text-xs" onClick={() => setPeriod("all")}>
+                  {t("Tutto lo storico")}
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -222,7 +226,9 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                 </TableHeader>
                 <TableBody>
                   {filtered.slice(0, mostrate).map((m) => (
-                    <TableRow key={m.id}>
+                    // 26/11/2026: un movimento per riga (da 640px niente va a capo) e il clic apre l'articolo.
+                    <TableRow key={m.id} className="cursor-pointer sm:[&>td]:whitespace-nowrap sm:[&>td]:py-1.5"
+                      onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button")) setArticoloAperto(m.stock_item_id); }}>
                       <TableCell className="text-sm text-muted-foreground max-sm:px-2 sm:whitespace-nowrap">
                         <time dateTime={m.created_at} className="max-sm:text-xs">{format(new Date(m.created_at), "dd/MM/yy HH:mm")}</time>
                       </TableCell>
@@ -231,7 +237,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                           variant={m.movement_type === "carico" ? "default" : "destructive"}
                           className={m.movement_type === "carico"
                             ? "gap-1 bg-emerald-100 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-400 max-sm:px-1"
-                            : "gap-1 max-sm:px-1"}
+                            : "gap-1 border-transparent bg-red-50 text-red-700 hover:bg-red-50 max-sm:px-1"}
                         >
                           {m.movement_type === "carico"
                             ? <ArrowDownToLine aria-hidden className="hidden h-3 w-3 sm:block" />
@@ -239,8 +245,8 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                           {m.rientro_commessa ? t("Reso da cantiere") : m.movement_type === "carico" ? t("Carico") : t("Scarico")}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-w-[180px] text-sm font-medium max-sm:px-2">
-                        <div className="break-words lg:truncate" title={m.itemName}>{m.itemName}</div>
+                      <TableCell className="max-w-[260px] text-sm font-medium max-sm:px-2">
+                        <div className="break-words sm:truncate" title={m.itemName}>{m.itemName}</div>
                         <div className="space-y-0.5 text-xs font-normal text-muted-foreground lg:hidden">
                           {m.order_id && m.orderCode && (
                             <Link to={`/azienda/ordini/${m.order_id}`} className="block break-words font-medium text-primary hover:underline">{m.orderCode}</Link>
@@ -249,7 +255,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                         </div>
                       </TableCell>
                       <TableCell className={`text-right text-sm font-semibold tabular-nums max-sm:px-2 sm:text-center ${m.movement_type === "carico" ? "text-emerald-600" : "text-red-600"}`}>
-                        {m.movement_type === "carico" ? "+" : "−"}{formattaQuantitaMovimento(Number(m.quantity))} {m.unit ?? t("unità non indicata")}
+                        {m.movement_type === "carico" ? "+" : "−"}{formattaQuantitaMovimento(Number(m.quantity))}{m.unit ? ` ${m.unit}` : ""}
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-sm text-muted-foreground">{m.lot_number || "—"}</TableCell>
                       <TableCell className="hidden lg:table-cell text-sm">
@@ -258,7 +264,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
                         ) : "—"}
                       </TableCell>
                       <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">{m.performerName || "—"}</TableCell>
-                      <TableCell className="hidden sm:table-cell max-w-[200px] truncate text-sm text-muted-foreground">{m.notes || "—"}</TableCell>
+                      <TableCell className="hidden sm:table-cell max-w-[240px] truncate text-sm text-muted-foreground" title={m.notes || undefined}>{m.notes || "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -272,10 +278,12 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter }: Pr
           </CardContent>
         </Card>
       )}
+      {articoloAperto && <ArticoloMagazzinoDialog stockItemId={articoloAperto} onClose={() => setArticoloAperto(null)} />}
     </div>
   );
 }
 
+/** Un numero del riepilogo: icona, etichetta e valore su una riga. */
 function SummaryCard({
   label, value, icon: Icon, tone,
 }: {
@@ -291,14 +299,10 @@ function SummaryCard({
     blue: "text-blue-600",
   };
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-3 sm:p-4">
-        <Icon className={`h-5 w-5 shrink-0 ${toneCls[tone]}`} />
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">{label}</p>
-          <p className="truncate text-lg font-bold leading-tight tabular-nums sm:text-xl">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <Icon className={`h-3.5 w-3.5 shrink-0 ${toneCls[tone]}`} aria-hidden />
+      <span>{label}</span>
+      <b className="tabular-nums text-foreground">{value}</b>
+    </span>
   );
 }

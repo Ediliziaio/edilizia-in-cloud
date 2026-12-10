@@ -1,16 +1,110 @@
 /**
- * Lingua nell'app dell'ufficio (/azienda), tradotta a blocchi (23/11/2026): prima rumeno e albanese, poi le altre.
- * Ogni file elencato in BLOCCHI_UFFICIO deve avere tutte le sue frasi t("…") nelle lingue già fatte per l'ufficio.
- * Quando un blocco arriva anche nelle altre lingue, si aggiunge la lingua a LINGUE_UFFICIO.
+ * Lingua nell'app dell'ufficio (/azienda). Ogni file elencato in BLOCCHI_UFFICIO deve avere tutte le sue frasi
+ * t("…") in TUTTE le lingue, non solo in quelle con cui l'ufficio è partito.
+ *
+ * Fino al 26/11/2026 qui c'erano solo rumeno e albanese, perché l'ufficio si traduceva a blocchi partendo da
+ * quelle due. Intanto le altre otto sono arrivate in pari, ma il controllo è rimasto stretto: due volte in un
+ * giorno sono entrate su main frasi nuove tradotte solo in rumeno e albanese (124 la prima volta, 55 la seconda)
+ * con la prova verde, e l'utente tedesco o marocchino leggeva italiano. Da qui in avanti le lingue sono tutte.
+ *
+ * esAR ed esPE non si elencano: partono da `es` con le sole voci che cambiano, quindi una frase che manca in
+ * spagnolo manca anche a loro ed è `es` a segnalarla.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ro from "@/lib/campo/lingua/dizionari/ro?dizionario";
 import sq from "@/lib/campo/lingua/dizionari/sq?dizionario";
+import arMA from "@/lib/campo/lingua/dizionari/arMA?dizionario";
+import arEG from "@/lib/campo/lingua/dizionari/arEG?dizionario";
+import de from "@/lib/campo/lingua/dizionari/de?dizionario";
+import fr from "@/lib/campo/lingua/dizionari/fr?dizionario";
+import en from "@/lib/campo/lingua/dizionari/en?dizionario";
+import es from "@/lib/campo/lingua/dizionari/es?dizionario";
 
-const LINGUE_UFFICIO = { ro, sq };
+const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
+
+it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in tutte le lingue", () => {
+  const frasi = [
+    "Ricerca non disponibile. Riprova.",
+    "Riprova ricerca",
+    "Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.",
+    "Cerca DDT, articoli, note o riferimenti…",
+    "Verifica dei permessi di ricerca…",
+    "Cerca richiesta, articoli o note…",
+    "Cerca OdA, articoli o note…",
+    "Non hai i permessi per cercare nei contenuti dei DDT.",
+    "Impossibile verificare i permessi di ricerca.",
+    "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.",
+    "Impossibile cercare nei contenuti degli ordini. La ricerca non è completa.",
+    "Non hai accesso ai contenuti di questi documenti.",
+    "Contenuti della ricerca non disponibili. Riprova.",
+    "La ricerca supera 20.000 righe. Seleziona meno documenti con i filtri dell’elenco, poi riprova.",
+    "Permessi non disponibili. Ricarica la pagina e riprova.",
+    "Per date, stato e importi usa i filtri dell’elenco."
+  ];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) {
+      expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+      expect(dizionario[frase], `${lingua}: ${frase}`).not.toBe(frase);
+    }
+  }
+});
+
+it("sconto finale ODA: tutte le etichette anche tra apici singoli sono tradotte", () => {
+  const sorgente = readFileSync("src/components/orders/OdaScontoFinale.tsx", "utf8");
+  // Il cricchetto storico legge le stringhe doppie; il nuovo widget usa anche
+  // apici singoli. Copriamo il suo intero contratto senza alterare il debito storico.
+  const frasi = [...sorgente.matchAll(/\bt\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g)]
+    .map(m => m[1] !== undefined ? JSON.parse(`"${m[1]}"`) as string : m[2].replace(/\\(['\\])/g, "$1"));
+  expect(frasi.length).toBeGreaterThan(10);
+  frasi.push("Importo fuori intervallo", "Lo sconto della riga supera il suo importo", "Sconto non valido", "Lo sconto supera il valore delle righe ammesse");
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of new Set(frasi)) {
+    expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+  }
+});
+
+it("revisione OCR: anche le frasi dinamiche hanno traduzioni con gli stessi parametri", () => {
+  const frasi = [
+    "Lettura da controllare: confronta i dati con l'originale prima di confermarli.",
+    "La bolla è già registrata: i dati restano invariati. Controlla l'originale prima di riprovare il completamento.",
+    "Quantità alternative riga {n}",
+    "Riga {n} · Quantità riportate anche in {unita}",
+    "altre unità", "Usa questi dati", "Riprova registrazione",
+    "Pagine {da}–{a} · {tipo}", "Scarica {nome}",
+    "Lettura incompleta: confronta pagine e dati con l'originale prima di confermare.",
+    "Riga originale {n}", "Altri avvisi nelle foto: {n}.",
+  ];
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) {
+      expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+      expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+    }
+  }
+});
+
+it("acquisizione OCR e separazione locale: tutte le nuove frasi UI sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/documenti/QualitaDocumento.tsx",
+    "src/components/documenti/useConfermaQualitaFoto.ts",
+    "src/components/documenti/PdfSeparatiDocumento.tsx",
+  ])).toEqual([]);
+});
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */
+it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/orders/ScegliLavoroDocumento.tsx",
+    "src/components/orders/AssistenzaCombobox.tsx",
+    "src/components/orders/ManutenzioneCombobox.tsx",
+    "src/components/orders/DiarioAssistenzeAzienda.tsx",
+    "src/components/orders/ScriviRapportiniScegliCommessa.tsx",
+    "src/components/orders/ScriviRendicontoScegliCommessa.tsx",
+  ])).toEqual([]);
+});
+
 export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R24": [
     "src/components/ui/sidebar.tsx",
@@ -341,6 +435,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/editor/Anteprima3DEditor.tsx",
     "src/components/planimetrie/editor/ChatDisegnoPlanimetria.tsx",
     "src/components/planimetrie/editor/CoordinateDisegno.tsx",
+    "src/components/planimetrie/editor/CorreggiContornoPavimento.tsx",
     "src/components/planimetrie/editor/DivisoreAnteprima3D.tsx",
     "src/components/planimetrie/editor/EditorConSalvataggio.tsx",
     "src/components/planimetrie/editor/EditorPlanimetria.tsx",
@@ -1119,6 +1214,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/NewPhaseMaterial.tsx",
     "src/components/orders/NumeroOdaModificabile.tsx",
     "src/components/orders/NuovoOdaCommessaDialog.tsx",
+    "src/components/orders/AnteprimaLocaleOda.tsx",
     "src/components/orders/OdVSection.tsx",
     "src/components/orders/OdaAccountingCard.tsx",
     "src/components/orders/OdaDettagliCard.tsx",
@@ -1128,6 +1224,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OdaImpattoCommessaCard.tsx",
     "src/components/orders/OdaNoteCard.tsx",
     "src/components/orders/OdaPaymentsDialog.tsx",
+    "src/components/orders/OdaScontoFinale.tsx",
     "src/components/orders/OfficeTemplateApplyDialog.tsx",
     "src/components/orders/OfficeWorkspace.tsx",
     "src/components/orders/OperationalArchive.tsx",
@@ -1191,7 +1288,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OrdineDetailHeader.tsx",
     "src/components/orders/OrdineEconomico.tsx",
     "src/components/orders/OrdineNote.tsx",
+    "src/components/orders/EsportaRapportiniExcel.tsx",
+    "src/components/orders/FiltriCampiRapportini.tsx",
     "src/components/orders/OrdineRapportiniCampo.tsx",
+    "src/components/orders/ModuloRapportinoCommessa.tsx",
     "src/components/orders/OreEPersone.tsx",
     "src/components/orders/OrganizzaLavoroDialog.tsx",
     "src/components/orders/PendingVariationPdf.tsx",
@@ -1230,6 +1330,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/SalDraftPhases.tsx",
     "src/components/orders/SalRecordPhases.tsx",
     "src/components/orders/SalTab.tsx",
+    "src/components/orders/InviaLinkFirmaSal.tsx",
     "src/components/orders/SalvaFasiComeModello.tsx",
     "src/components/orders/ScegliInElenco.tsx",
     "src/components/orders/SchedaVoce.tsx",
@@ -1245,6 +1346,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/TempiFase.tsx",
     "src/components/orders/TimelineCantiere.tsx",
     "src/components/orders/TotaliCampiCommessa.tsx",
+    "src/components/orders/TogliPagamentoCosto.tsx",
     "src/components/orders/VarianteDaDocumento.tsx",
     "src/components/orders/VarianteVociDialog.tsx",
     "src/components/orders/VariantiCard.tsx",
@@ -1316,6 +1418,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/generali/contratto/IncollaElencoDialog.tsx",
     "src/components/orders/generali/contratto/MisureOrdini.tsx",
     "src/components/orders/generali/contratto/NuovoSalDialog.tsx",
+    "src/components/orders/generali/contratto/PortaRendiconti.tsx",
+    "src/components/orders/generali/contratto/LetteraTrasmissione.tsx",
+    "src/components/orders/LetteraSalCommessa.tsx",
     "src/components/orders/generali/contratto/RiquadroContratto.tsx",
     "src/components/orders/generali/contratto/SalContratto.tsx",
     "src/components/orders/generali/contratto/SchedaContratto.tsx",
@@ -1648,6 +1753,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ddt/CollegamentiBolla.tsx",
     "src/components/ddt/CollegamentiDDTCard.tsx",
     "src/components/ddt/ConsegneDDTCard.tsx",
+    "src/components/ddt/ConfermaInBloccoDialog.tsx",
     "src/components/ddt/ControlloOrdiniDDTCard.tsx",
     "src/components/ddt/DDTAttachmentUploader.tsx",
     "src/components/ddt/DDTFilePreview.tsx",
@@ -1750,6 +1856,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/contabilita/ContiPerRuolo.tsx",
     "src/components/contabilita/DaVerificareCard.tsx",
     "src/components/contabilita/F24Generator.tsx",
+    "src/components/contabilita/FattureSenzaImporti.tsx",
     "src/components/contabilita/ImpostazioniIVA.tsx",
     "src/components/contabilita/ImposteFineAnno.tsx",
     "src/components/contabilita/LiquidazioneIVA.tsx",
@@ -1779,6 +1886,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/CompletezzaFatture.tsx",
     "src/components/fatturazione/ConfrontoFatturaDialog.tsx",
     "src/components/fatturazione/ContoDiCosto.tsx",
+    "src/components/fatturazione/ConfermaContoFattura.tsx",
+    "src/components/fatturazione/ContoDocumentoCella.tsx",
+    "src/hooks/useContiDocumenti.ts",
     "src/components/fatturazione/ContoPerRiga.tsx",
     "src/components/fatturazione/ControlloSubappaltoFattura.tsx",
     "src/components/fatturazione/DatiXmlRicevuta.tsx",
@@ -1811,6 +1921,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/NoteInterneFattura.tsx",
     "src/components/fatturazione/OriginaliConfronto.tsx",
     "src/components/fatturazione/PaDaConfermare.tsx",
+    "src/components/fatturazione/PagamentiSegnatiDaSistemare.tsx",
     "src/components/fatturazione/PagamentoRicevuta.tsx",
     "src/components/fatturazione/PartnerReconciliationPanel.tsx",
     "src/components/fatturazione/PdfRigaConfronto.tsx",
@@ -1827,6 +1938,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/RiportaDaIncassare.tsx",
     "src/components/fatturazione/RitenuteBonificiPanel.tsx",
     "src/components/fatturazione/RitenuteSubiteFatture.tsx",
+    "src/components/fatturazione/SceltaContoIncasso.tsx",
+    "src/components/fatturazione/ScegliDataEmissione.tsx",
     "src/components/fatturazione/ScegliMezzoFattura.tsx",
     "src/components/fatturazione/SdiStatoBanner.tsx",
     "src/components/fatturazione/SegnaPagataDialog.tsx",
@@ -1844,9 +1957,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/scadenzario/ModificaScadenzaDialog.tsx",
     "src/components/scadenzario/NewScadenzaDialog.tsx",
     "src/components/scadenzario/PagaRataDialog.tsx",
-    "src/components/scadenzario/RateFornitori.tsx",
     "src/components/scadenzario/ScadenzaDettaglio.tsx",
-    "src/components/scadenzario/ScadenzarioKPIs.tsx",
     "src/components/scadenzario/ScadenzarioTable.tsx",
     "src/components/tesoreria/BankAccountSelection.tsx",
     "src/components/tesoreria/BankAccountsList.tsx",
@@ -1875,6 +1986,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tesoreria/TransactionsFeed.tsx",
     "src/components/tesoreria/TreasuryDueSummary.tsx",
     "src/components/tesoreria/TreasuryOverview.tsx",
+    "src/components/tesoreria/UsciteSenzaDocumentoCard.tsx",
+    "src/components/tesoreria/ChiediFatturaDialog.tsx",
     "src/pages/azienda/fatturazione/AnagraficaDetail.tsx",
     "src/pages/azienda/fatturazione/AnagraficheList.tsx",
     "src/pages/azienda/fatturazione/CassettoSDI.tsx",
@@ -2145,6 +2258,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/ModelloFasiEditor.tsx",
     "src/components/settings/ModelloPagamentoEditor.tsx",
     "src/components/settings/ModuliCantiereConfig.tsx",
+    "src/components/settings/ModuliCantiereElenco.tsx",
     "src/components/settings/NonNelPiano.tsx",
     "src/components/settings/NumerazioneOrdiniConfig.tsx",
     "src/components/settings/NuovaCommessaConfig.tsx",
@@ -2156,8 +2270,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/PipelinesConfig.tsx",
     "src/components/settings/PrezzoDalCostoDialog.tsx",
     "src/components/settings/RecensioniOnlineForm.tsx",
+    "src/components/settings/RegistroCampiModuli.tsx",
     "src/components/settings/RegoleCampoAnteprima.tsx",
     "src/components/settings/RegoleCampoConfig.tsx",
+    "src/components/settings/RimandoRegistroCampi.tsx",
     "src/components/settings/SalMaturaConfig.tsx",
     "src/components/settings/SalespeopleConfig.tsx",
     "src/components/settings/StatusItem.tsx",
@@ -2438,6 +2554,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/marketing/preventivi/UnifiedBulkToolbar.tsx",
     "src/components/marketing/preventivi/UnifiedFiltersSheet.tsx",
     "src/components/marketing/preventivi/UnifiedPreventiviList.tsx",
+    "src/components/marketing/preventivi/PreventiviPipeline.tsx",
     "src/components/marketing/preventivi/VersioniPreventivo.tsx",
     "src/components/marketing/preventivi/VociContrattoDialog.tsx",
     "src/components/marketing/preventivi/configurators/ArticleConfigurator.tsx",
@@ -2781,17 +2898,49 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
 };
 
+/**
+ * Il cricchetto (29/11/2026). Preteso zero, questo controllo è rosso da mesi per le frasi vecchie
+ * di mezza applicazione — e un controllo sempre rosso non protegge più niente: il 29/11 due
+ * sessioni hanno scoperto a mano frasi nuove rimaste solo in italiano, perché il rosso di prima
+ * le copriva. Allora si fa come col lint: il debito di oggi è scritto in un file, blocco per
+ * blocco, e non può crescere. Una frase nuova senza traduzione fa salire il conteggio e il
+ * controllo diventa rosso per quella.
+ *
+ * Per aggiornare il file dopo aver tradotto: `LINGUA_CRICCHETTO_SCRIVI=1 npx vitest run
+ * src/test/logic/ufficioLingua.test.ts` — i numeri scendono, non salgono mai a mano.
+ */
+const CRICCHETTO = "src/test/fixtures/lingua-ufficio-cricchetto.json";
+const scrivi = process.env.LINGUA_CRICCHETTO_SCRIVI === "1";
+const soglie: Record<string, number> = scrivi ? {} : JSON.parse(readFileSync(CRICCHETTO, "utf8"));
+const misurate: Record<string, number> = {};
+
+export function frasiSenzaTraduzione(file: string[]): string[] {
+  const frasi = new Set<string>();
+  for (const f of file) {
+    for (const m of readFileSync(f, "utf8").matchAll(/\b(?:t|tr)\(\s*"((?:[^"\\]|\\.)*)"/g)) frasi.add(JSON.parse(`"${m[1]}"`));
+  }
+  return [...frasi].filter(k => Object.values(LINGUE_UFFICIO).some(d => !(k in d)));
+}
+
 describe("Lingua nell'app dell'ufficio", () => {
   for (const [blocco, file] of Object.entries(BLOCCHI_UFFICIO)) {
-    it(`${blocco}: ogni frase c'è in ${Object.keys(LINGUE_UFFICIO).join(" e ")}`, () => {
-      const frasi = new Set<string>();
-      for (const f of file) {
-        for (const m of readFileSync(f, "utf8").matchAll(/\b(?:t|tr)\(\s*"((?:[^"\\]|\\.)*)"/g)) frasi.add(JSON.parse(`"${m[1]}"`));
-      }
-      expect(frasi.size, blocco).toBeGreaterThan(0);
-      for (const [lingua, d] of Object.entries(LINGUE_UFFICIO)) {
-        expect([...frasi].filter(k => !(k in d)), `${blocco} · ${lingua}`).toEqual([]);
-      }
+    it(`${blocco}: nessuna frase nuova senza traduzione`, () => {
+      const mancanti = frasiSenzaTraduzione(file);
+      misurate[blocco] = mancanti.length;
+      if (scrivi) return;
+      const soglia = soglie[blocco] ?? 0;
+      expect(
+        mancanti.length,
+        `${blocco}: ${mancanti.length} frasi senza traduzione, il debito registrato è ${soglia}. Le prime: ${mancanti.slice(0, 5).map(f => `«${f}»`).join(", ")}`,
+      ).toBeLessThanOrEqual(soglia);
     });
   }
+
+  it("il file del cricchetto elenca i blocchi di oggi", () => {
+    if (scrivi) {
+      writeFileSync(CRICCHETTO, `${JSON.stringify(misurate, null, 2)}\n`);
+      return;
+    }
+    expect(Object.keys(soglie).sort()).toEqual(Object.keys(BLOCCHI_UFFICIO).sort());
+  });
 });

@@ -1,3 +1,4 @@
+import { CampoBattiscopa } from "./CampoBattiscopa";
 import { useState } from "react";
 import { Paintbrush } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,7 @@ function CampoFinitura({ superficie, valore, cambia }: { superficie: SuperficieF
   );
 }
 
-export function FinitureStanza({ value, onChange, pavimentoComune }: { value: Finiture; onChange: (f: Finiture) => void; pavimentoComune?: ConfigPavimentoStanza }) {
+export function FinitureStanza({ value, onChange, pavimentoComune, locale }: { locale: {destinazione: string; aperto?: boolean}; value: Finiture; onChange: (f: Finiture) => void; pavimentoComune?: ConfigPavimentoStanza }) {
   const t = useT();
   const pavimentoEreditato = !value.pavimentoSpecifico ? pavimentoComune : undefined;
   const fotoComune = pavimentoEreditato ? floorSurfacePhoto(normalizeRoomFloorConfig(pavimentoEreditato as unknown as Record<string, unknown>))?.entry : undefined;
@@ -64,6 +65,7 @@ export function FinitureStanza({ value, onChange, pavimentoComune }: { value: Fi
         [superficie]: v,
         ...(superficie==="pavimento" && !v ? {pavimentoSpecifico:undefined} : {}),
       })} />)}
+      <CampoBattiscopa locale={{ ...locale, finiture: value }} onChange={battiscopa => onChange({ ...value, battiscopa })} />
     </section>
   );
 }

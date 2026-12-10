@@ -44,11 +44,17 @@ export type RigaGiornata = GiornataDocumento & {
 
 export async function leggiGiornateDocumento(
   supabase: Db,
-  filtro: { companyId: string; orderId?: string | null; giornaleId?: string | null },
+  /* `dal`/`al` e `soloFirmate` (30/11/2026): l'esportazione mandava fuori SEMPRE tutte le pagine
+     della commessa, bozze comprese. Chi la girava al committente gli dava anche quello che non era
+     ancora stato verificato. Senza questi campi il comportamento resta quello di prima. */
+  filtro: { companyId: string; orderId?: string | null; giornaleId?: string | null; dal?: string | null; al?: string | null; soloFirmate?: boolean },
 ): Promise<RigaGiornata[]> {
   let q = supabase.from("giornale_lavori").select(COLONNE).eq("company_id", filtro.companyId).order("data_lavori", { ascending: false });
   if (filtro.orderId) q = q.eq("order_id", filtro.orderId);
   if (filtro.giornaleId) q = q.eq("id", filtro.giornaleId);
+  if (filtro.dal) q = q.gte("data_lavori", filtro.dal);
+  if (filtro.al) q = q.lte("data_lavori", filtro.al);
+  if (filtro.soloFirmate) q = q.eq("stato", "firmata");
   const { data, error } = await q;
   if (error) throw new Error("Errore nel caricamento dei dati del giornale");
   const giornate = ((data ?? []) as RigaGiornata[]).map((g) => ({ ...g, giornale_foto: Array.isArray(g.giornale_foto) ? g.giornale_foto : [] }));

@@ -16,6 +16,8 @@ import {
   type SilvioTool,
   type ToolContext,
 } from "../../../supabase/functions/_shared/silvioTools";
+import { executeAuthorizedRead } from "../../../supabase/functions/_shared/silvioAuthorizedTools";
+import { SILVIO_PERMISSION_CONTRACTS, contractPermission } from "../../../supabase/functions/_shared/silvioPermissionContracts";
 
 const STRUMENTI = ["commesse_generali", "commessa_generale", "scadenze_generali"];
 const nomi = (tools: SilvioTool[]) => tools.map((t) => String(t.schema?.function?.name));
@@ -81,5 +83,35 @@ describe("strumenti delle commesse generali", () => {
       expect(riga).toContain('scope: "orders:read"');
       expect(riga).toContain("injectUser: true");
     }
+  });
+
+  it("per lo staff hanno un contratto: il permesso delle commesse, lettura con la sessione dell'utente", async () => {
+    for (const nome of STRUMENTI) {
+      expect(SILVIO_PERMISSION_CONTRACTS[nome], nome).toEqual({ all: ["can_view_orders"], adapter: true });
+      expect(contractPermission(nome, { can_view_orders: true }, "company_staff")).toBe(true);
+      expect(contractPermission(nome, { can_view_orders: false }, "company_staff")).toBe(false);
+    }
+    const rpc = vi.fn().mockResolvedValue({ data: { ok: true }, error: null });
+    await executeAuthorizedRead("scadenze_generali", { giorni: 5000, p_user_id: "altro" }, contesto(rpc));
+    // Mai l'utente negli argomenti: il database lo prende dalla sessione.
+    expect(rpc).toHaveBeenCalledWith("silvio_commesse_generali_utente", {
+      p_company_id: "azienda-1", p_strumento: "scadenze_generali", p_cerca: null, p_anche_chiuse: false, p_giorni: 730,
+    });
+    rpc.mockClear();
+    await executeAuthorizedRead("commessa_generale", { cerca: "  Via Roma " }, contesto(rpc));
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_strumento: "commessa_generale", p_cerca: "Via Roma" });
+  });
+
+  it("la funzione per l'utente prende l'utente dalla sessione e pretende il permesso delle commesse", () => {
+    const sql = readFileSync(resolve("supabase/migrations/20290823150000_silvio_commesse_generali_utente.sql"), "utf8");
+    const raw = sql.slice(sql.indexOf("create or replace function private.silvio_commesse_generali_utente_raw("));
+    expect(raw).toMatch(/security definer/);
+    expect(raw).toMatch(/v_utente uuid := auth\.uid\(\)/);
+    expect(raw).toMatch(/has_permission_for_company\(v_utente, 'can_view_orders', p_company_id\)/);
+    expect(raw.slice(0, raw.indexOf("$$;"))).not.toMatch(/p_user_id/);
+    const ingresso = sql.slice(sql.indexOf("create or replace function public.silvio_commesse_generali_utente("));
+    expect(ingresso.slice(0, ingresso.indexOf("$$;"))).not.toMatch(/security definer|\borders\b/i);
+    expect(sql).toContain("revoke all on function public.silvio_commesse_generali_utente(uuid, text, text, boolean, integer) from public, anon;");
+    expect(sql).toContain("revoke all on function private.silvio_commesse_generali_utente_raw(uuid, text, text, boolean, integer) from public, anon;");
   });
 });

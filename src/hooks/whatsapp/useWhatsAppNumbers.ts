@@ -267,19 +267,31 @@ export function unisciImpostazioniOperative(
 
 export const WA_NUMBERS_KEY = ["whatsapp", "numbers"] as const;
 
-export function useWhatsAppNumbers() {
+/**
+ * «meta»: i numeri WhatsApp Business (pagina WhatsApp). «openwa»: i gemelli
+ * dei numeri WhatsApp Locale operativi (07/12/2026), per Regia e Automazioni
+ * della pagina WhatsApp Locale.
+ */
+export type CanaleWhatsApp = "meta" | "openwa";
+
+export function useWhatsAppNumbers(canale: CanaleWhatsApp = "meta") {
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: [...WA_NUMBERS_KEY, companyId],
+    queryKey: [...WA_NUMBERS_KEY, companyId, canale],
     enabled: !!companyId,
     queryFn: async () => {
-      const { data, error } = await withClientTimeout(
-        supabase
+      let query = supabase
         .from("ai_whatsapp_numbers")
         .select(WA_NUMBER_COLUMNS)
         .eq("company_id", companyId!)
-        .is("deleted_at", null)
-        .order("creato_il", { ascending: true }),
+        .is("deleted_at", null);
+      // Il gemello del numero WhatsApp Locale operativo sta nella pagina
+      // WhatsApp Locale: nella pagina WhatsApp solo i numeri Meta.
+      query = canale === "openwa"
+        ? query.eq("provider", "openwa")
+        : query.or("provider.is.null,provider.neq.openwa");
+      const { data, error } = await withClientTimeout(
+        query.order("creato_il", { ascending: true }),
         "Caricamento numeri WhatsApp",
       );
       if (error) throw error;
@@ -307,8 +319,8 @@ export function useWhatsAppNumber(id: string | undefined) {
   });
 }
 
-export function useWhatsAppNumbersByPurpose() {
-  const query = useWhatsAppNumbers();
+export function useWhatsAppNumbersByPurpose(canale: CanaleWhatsApp = "meta") {
+  const query = useWhatsAppNumbers(canale);
   const byPurpose = (query.data ?? []).reduce<Record<WAPurpose, WANumber[]>>(
     (acc, n) => {
       const p = n.purpose as WAPurpose;

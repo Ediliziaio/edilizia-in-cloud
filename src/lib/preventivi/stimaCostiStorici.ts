@@ -44,6 +44,20 @@ function perimetro(testo: string) {
   return fornitura ? (posa ? "fornitura e posa" : "fornitura") : posa ? "posa" : "";
 }
 
+// Materiali dichiarati incompatibili non diventano confrontabili per il solo codice.
+function materialiIncompatibili(a: string, b: string) {
+  const famiglie = [
+    [/\bpvc\b/, /\balluminio\b/, /\blegno\b/],
+    [/\b(?:gres|ceramica|ceramico|ceramiche)\b/, /\bparquet\b/],
+    [/\beps\b/, /\bxps\b/, /\blana (?:di )?roccia\b/],
+  ];
+  return famiglie.some(famiglia => {
+    const primo = famiglia.flatMap((pattern, i) => pattern.test(a) ? [i] : []);
+    const secondo = famiglia.flatMap((pattern, i) => pattern.test(b) ? [i] : []);
+    return primo.length > 0 && secondo.length > 0 && !primo.some(i => secondo.includes(i));
+  });
+}
+
 function somiglianza(a: string, b: string) {
   const token = (s: string) => new Set(s.split(" ").filter(x => x.length > 2));
   const primo = token(a);
@@ -58,15 +72,17 @@ export function confrontaStorico(
   const q = voce.quantita;
   const unita = unitaVerificata(voce.unita);
   const descrizione = normalizzaTesto(voce.descrizione);
-  if (q === null || q <= 0 || !unita || !descrizione) return [];
+  if (q === null || !Number.isFinite(q) || q <= 0 || !unita || !descrizione ||
+    (opzioni.al && !Number.isFinite(Date.parse(opzioni.al)))) return [];
   const tipo = normalizzaTesto(opzioni.tipoLavoro);
   const confrontabili = riferimenti.flatMap(r => {
-    if (unitaVerificata(r.unita) !== unita || r.quantita < q / 2 || r.quantita > q * 2 ||
+    if (!Number.isFinite(Date.parse(r.completataIl)) || !Number.isFinite(r.quantita) ||
+      unitaVerificata(r.unita) !== unita || r.quantita < q / 2 || r.quantita > q * 2 ||
       (opzioni.al && Date.parse(r.completataIl) >= Date.parse(opzioni.al))) return [];
     const testo = normalizzaTesto(r.descrizione);
     const opera = perimetro(descrizione);
     const storico = perimetro(testo);
-    if (opera && storico && opera !== storico) return [];
+    if ((opera && storico && opera !== storico) || materialiIncompatibili(descrizione, testo)) return [];
     const cifre = (t: string) => t.match(/\b\d+(?:\.\d+)?\b/g)?.join(" ") ?? "";
     if (cifre(descrizione) !== cifre(testo)) return [];
     const altroTipo = normalizzaTesto(r.tipoLavoro);
@@ -95,9 +111,28 @@ export function confrontaStorico(
   }).slice(0, 8);
 }
 
+/** Qualità del campione, non certificazione del prezzo né adeguamento inflattivo. */
+export function metadatiStorico(campione: readonly RiferimentoStorico[], al = new Date()) {
+  const date = campione.map(r => Date.parse(r.completataIl)).filter(Number.isFinite);
+  const data = date.length ? new Date(Math.max(...date)).toISOString().slice(0, 10) : null;
+  const datati = campione.filter(r => !Number.isFinite(Date.parse(r.completataIl)) ||
+    al.getTime() - Date.parse(r.completataIl) > 365 * 86400000).length;
+  const unitari = campione.flatMap(r => {
+    const costo = r.costi.acquisti + r.costi.operai + r.costi.ditte + r.costi.mezzi + r.costi.altri;
+    return r.quantita > 0 && Number.isFinite(costo) ? [costo / r.quantita] : [];
+  });
+  const centro = mediana([...unitari]);
+  const dispersi = centro !== null && unitari.some(c => centro === 0 ? c > 0 : Math.abs(c - centro) / centro > 0.5);
+  const motivi = [campione.length === 1 ? "Un solo consuntivo" : `${campione.length} consuntivi`,
+    datati ? "Storico oltre 12 mesi o data assente" : "", dispersi ? "Costi molto variabili" : ""].filter(Boolean);
+  const attendibilita = campione.length >= 3 && !datati && !dispersi ? "Indicativa" as const : "Da verificare" as const;
+  return { data, datati, dispersi, attendibilita, motivo: motivi.join(" · "),
+    riepilogo: `${data ? `Dati al ${data}` : "Data assente"} · ${attendibilita} · ${motivi.join(" · ")}` };
+}
+
 export function mediana(valori: number[]): number | null {
   if (!valori.length) return null;
-  const ordinati = valori.sort((a, b) => a - b);
+  const ordinati = [...valori].sort((a, b) => a - b);
   const meta = Math.floor(ordinati.length / 2);
   return ordinati.length % 2 ? ordinati[meta] : (ordinati[meta - 1] + ordinati[meta]) / 2;
 }
@@ -109,7 +144,8 @@ export function stimaLavorazione(
   campione: Campione, q: number, unita: string, tariffe: { costoOra?: number; offertaDitta?: number; oreTotali?: number } = {},
 ) {
   if (campione.length === 0 || q <= 0) return null;
-  const fonte = `Storico · ${campione.map(r => r.numero || r.commessaId).join(", ")}`.slice(0, 500);
+  const metadati = metadatiStorico(campione);
+  const fonte = `Storico · ${metadati.riepilogo} · ${campione.map(r => r.numero || r.commessaId).join(", ")}`.slice(0, 500);
   const perUnita = (chiave: keyof RiferimentoStorico["costi"]) =>
     mediana(campione.map(r => r.costi[chiave] / r.quantita)) ?? 0;
   const oreDaPiano = tariffe.oreTotali != null && tariffe.oreTotali > 0;

@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { useContractWorkflowProfile } from "@/hooks/useContractWorkflowProfile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 /**
@@ -39,6 +40,7 @@ import { leggiComputoSenzaAi } from "@/lib/orders/contrattoDaComputo";
 import { PianoContrattoCollegato } from "./contratto/PianoContrattoCollegato";
 import { fasiOperativePerEstratto, pianoOperativoContratto } from "@/lib/orders/pianoOperativoContratto";
 import { AnalisiGiaCollegataError, commessaDellaLettura, cercaLetturaContratto, contestoLetturaContratto, elencaLettureContratto, improntaFileContratto, indicazioniLetturaContratto, salvaLetturaContratto, type LetturaContrattoSalvata } from "@/lib/orders/lettureContrattoSalvate";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 const ACCEPTED = [".pdf", ".xpwe", ".xlsx", ".jpg", ".jpeg", ".png", ".webp", ".heic"];
 const MAX_SIZE = 18 * 1024 * 1024;
@@ -196,6 +198,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
     // commesse esistenti. Alla creazione collegaOriginaleAi lo copia nei documenti della commessa.
     const bucket = orderId ? BUCKET : BUCKET_ORIGINALI_AI;
     // Lo stesso contenuto riusa il riferimento privato senza sovrascriverlo.
+    await stageCommercialUpload({companyId,bucket,path,sourceType:orderId?"order":"personal_upload",sourceId:orderId??undefined});
     const {error} = await supabase.storage.from(bucket).upload(path,originale,{upsert:false});
     if (error && !/already exists|duplicate/i.test(error.message)) throw new Error(`Upload: ${error.message}`);
     // Commessa già creata: l'originale entra subito nei suoi documenti (non visibile al cliente). Serve anche per
@@ -322,7 +325,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
       setTestoDocumento(testo);
       await archiviaAnalisi(parsed, { bucket, path, name: fileName, mime, size: file?.size }, file);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(messaggioErrore(e));
       if (e instanceof AnalisiGiaCollegataError) setCommessaCollegata(e.orderId);
     } finally {
       setBusy(false);
@@ -831,7 +834,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
                   [t("Valorizzazione"), extract.dati_appalto.valorizzazione === "a_corpo" ? t("A corpo") : extract.dati_appalto.valorizzazione === "a_misura" ? t("A misura") : t("Da confermare")],
                   [t("Base soggetta a ribasso"), extract.dati_appalto.importo_base_eur == null ? t("Da confermare") : formatCurrency(extract.dati_appalto.importo_base_eur)],
                   [t("Stima"), extract.dati_appalto.stima_eur == null ? t("Non dichiarata") : formatCurrency(extract.dati_appalto.stima_eur)],
-                  [t("Tetto"), extract.dati_appalto.tetto_eur == null ? t("Non dichiarato") : formatCurrency(extract.dati_appalto.tetto_eur)],
+                  [t("Tetto di spesa"), extract.dati_appalto.tetto_eur == null ? t("Non dichiarato") : formatCurrency(extract.dati_appalto.tetto_eur)],
                   [t("Ribasso"), extract.dati_appalto.ribasso_pct == null ? t("Da confermare") : `${extract.dati_appalto.ribasso_pct}%`],
                   [t("Sicurezza"), extract.dati_appalto.oneri_sicurezza_eur == null ? t("Da confermare") : formatCurrency(extract.dati_appalto.oneri_sicurezza_eur)],
                   [t("Anticipazione"), extract.dati_appalto.anticipazione_pct == null ? t("Da confermare") : `${extract.dati_appalto.anticipazione_pct}%`],

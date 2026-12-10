@@ -20,8 +20,8 @@ import { Badge } from "@/components/ui/badge";
 import { COLONNE_SPESA, STATI_SPESA, TIPI_SPESA, euro, totaliSpese, type Spesa, type StatoSpesa } from "@/lib/campo/spese";
 
 export function SpeseCantiereUfficio() {
-  const { user, profile } = useAuth();
-  const companyId = profile?.company_id ?? null;
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id ?? null;
   const qc = useQueryClient();
   const [tutte, setTutte] = useState(false);
 
@@ -35,33 +35,43 @@ export function SpeseCantiereUfficio() {
       if (error) throw error;
       const righe = (data ?? []) as unknown as Spesa[];
       const ids = [...new Set(righe.map(r => r.user_id))];
-      const ordini = [...new Set(righe.map(r => r.order_id).filter((x): x is string => !!x))];
+      const ordini = [...new Set(righe.flatMap(r => [r.order_id, r.order_id_partenza]).filter((x): x is string => !!x))];
       const [persone, cantieri] = await Promise.all([
         ids.length ? supabase.from("profiles").select("id, first_name, last_name").in("id", ids) : Promise.resolve({ data: [] }),
-        ordini.length ? supabase.from("orders").select("id, order_code").in("id", ordini) : Promise.resolve({ data: [] }),
+        ordini.length ? supabase.from("orders").select("id, order_code").eq("company_id", companyId!).in("id", ordini) : Promise.resolve({ data: [] }),
       ]);
       const nomi = new Map((persone.data ?? []).map((p: { id: string; first_name: string | null; last_name: string | null }) =>
         [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Operaio"]));
       const codici = new Map((cantieri.data ?? []).map((o: { id: string; order_code: string | null }) => [o.id, o.order_code ?? ""]));
-      return righe.map(r => ({ ...r, chi: nomi.get(r.user_id) ?? "Operaio", cantiere: r.order_id ? codici.get(r.order_id) ?? null : null }));
+      return righe.map(r => ({
+        ...r, chi: nomi.get(r.user_id) ?? "Operaio",
+        cantiere: r.order_id ? codici.get(r.order_id) ?? null : null,
+        partenza: r.order_id_partenza ? codici.get(r.order_id_partenza) ?? null : null,
+      }));
     },
   });
 
   const decidi = useMutation({
     mutationFn: async ({ s, stato, nota }: { s: Spesa; stato: StatoSpesa; nota?: string | null }) => {
-      const { error } = await supabase.from("campo_spese").update({
-        stato, nota_ufficio: nota ?? s.nota_ufficio, deciso_da: user?.id ?? null,
-        deciso_il: new Date().toISOString(), updated_at: new Date().toISOString(),
-      }).eq("id", s.id).eq("stato", s.stato);
-      if (error) throw error;
+      if (!companyId || s.company_id !== companyId) throw new Error("Cambia azienda per consultare questa spesa.");
+      const { data, error } = await supabase.from("campo_spese")
+        .update({ stato, nota_ufficio: nota ?? s.nota_ufficio })
+        .eq("id", s.id).eq("company_id", companyId).eq("stato", s.stato)
+        .select("id").maybeSingle();
+      if (error) throw new Error("Non sono riuscito a salvare la decisione sulla spesa.");
+      if (!data) throw new Error("Spesa già aggiornata o non modificabile. L’elenco verrà ricaricato.");
+      return companyId;
     },
-    onSuccess: (_d, v) => {
+    onSuccess: (savedCompanyId, v) => {
       toast.success(v.stato === "approvata"
         ? (v.s.pagata_con === "soldi_miei" ? "Approvata: costo registrato e voce aggiunta alla nota spese del mese" : "Approvata: costo registrato")
         : v.stato === "rimborsata" ? "Segnata come rimborsata" : "Spesa non approvata");
-      void qc.invalidateQueries({ queryKey: ["ufficio-spese-cantiere"] });
+      void qc.invalidateQueries({ queryKey: ["ufficio-spese-cantiere", savedCompanyId] });
     },
-    onError: () => toast.error("Non sono riuscito a salvare. Riprova."),
+    onError: (error, { s }) => {
+      toast.error(error.message);
+      void qc.invalidateQueries({ queryKey: ["ufficio-spese-cantiere", s.company_id] });
+    },
   });
 
   const apriFoto = async (path: string) => {
@@ -106,6 +116,16 @@ export function SpeseCantiereUfficio() {
                     {s.pagata_con === "carta_aziendale" ? " · carta aziendale" : " · pagata dall'operaio"}
                     {s.descrizione ? ` · ${s.descrizione}` : ""}
                   </p>
+                  {(s.partenza || s.minuti_spostamento != null || s.km_spostamento != null) && (
+                    <p className="text-xs text-muted-foreground">
+                      {[
+                        s.partenza && `Partenza ${s.partenza}`,
+                        s.cantiere && `Destinazione ${s.cantiere}`,
+                        s.minuti_spostamento != null && `${s.minuti_spostamento} min`,
+                        s.km_spostamento != null && `${s.km_spostamento} km`,
+                      ].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {s.foto_path && (

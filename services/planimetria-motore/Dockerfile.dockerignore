@@ -1,0 +1,23 @@
+# Il contesto di build parte dalla radice del repository. Non inviare al
+# builder credenziali, progetti privati o risultati dei collaudi locali.
+.git
+**/.git
+.env
+.env.*
+**/.env
+**/.env.*
+.dev.vars
+.dev.vars.*
+**/.dev.vars
+**/.dev.vars.*
+.tmp
+**/.tmp
+node_modules
+**/node_modules
+dist
+coverage
+playwright-report
+test-results
+**/.auth
+*.log
+**/*.log

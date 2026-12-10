@@ -51,3 +51,7 @@ it("annullamento e codici non validi impediscono letture", async () => {
   await expect(readLocalQuoteCatalogue(source, ["%"], [], new AbortController().signal)).rejects.toThrow();
   const ctrl = new AbortController(); ctrl.abort(); await expect(readLocalQuoteCatalogue(source, [code], [], ctrl.signal)).rejects.toThrow(); expect(mocked.calls).toHaveLength(0);
 });
+it('un codice Basilicata usa il confronto esatto nella fonte selezionata',async()=>{
+ await readLocalQuoteCatalogue(source,['D3.06.011.01'],[],new AbortController().signal);
+ expect(mocked.calls).toContainEqual(['eq','codice','D3.06.011.01']);expect(mocked.calls.some(c=>c[0]==='textSearch')).toBe(false);
+});

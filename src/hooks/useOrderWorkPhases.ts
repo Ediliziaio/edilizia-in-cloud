@@ -10,7 +10,7 @@ import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { assignOfficeEmployee } from "@/lib/orders/assignOfficeEmployee";
 import type { FaseModello } from "@/lib/orders/modelliFasi";
 import { issuedPurchaseOrderNumber } from "@/lib/orders/materialProcurement";
-import { giornoLocale } from "@/lib/orders/cronoprogramma";
+import { giornoLocale, istanteDelGiorno } from "@/lib/orders/cronoprogramma";
 import { invalidaSquadreCollegate } from '@/lib/manodopera/cacheSquadre';
 import type { OrigineCostoDitta } from "@/lib/orders/costoDitta";
 
@@ -60,6 +60,8 @@ export interface WorkPhase {
   percentuale: number;
   /** Giorno in cui la fase è stata chiusa («yyyy-MM-dd»), se registrato. */
   completata_il: string | null;
+  /** Giorno in cui la fase è partita davvero, scritto a mano: vince sul primo rapportino. */
+  iniziata_il: string | null;
   /** Venduto della lavorazione scritto dall'ufficio (imponibile); vuoto = dalle righe del contratto. */
   importo_venduto: number | null;
   assignments: PhaseAssignment[];
@@ -268,7 +270,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     queryFn: async () => {
       const [phasesRes, empRes, teamRes] = await Promise.all([
         db.from("order_work_phases").select("*").eq("order_id", orderId!).eq("company_id", companyId!).order("position", { ascending: true }).order("id", { ascending: true }),
-        db.from("order_employees").select("id, employee_id, phase_id, total_cost, cost_preventivo, hours_worked, is_paid, paid_date, notes, employee:employees(first_name,last_name,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("employee.company_id", companyId!),
+        db.from("order_employees").select("id, employee_id, phase_id, total_cost, cost_preventivo, hours_worked, planned_hours, is_paid, paid_date, notes, employee:employees(first_name,last_name,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("employee.company_id", companyId!),
         db.from("order_external_teams").select("id, external_team_id, phase_id, total_cost, cost_preventivo, vat_rate, tariffa_id, quantita, costo_unitario, costo_origine, is_paid, paid_date, notes, team:external_teams(name,kind,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("team.company_id", companyId!),
       ]);
       if (phasesRes.error) throw phasesRes.error;
@@ -285,6 +287,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
         cost_preventivo: Number(e.cost_preventivo) || 0,
         cost_consuntivo: Number(e.total_cost) || 0,
         hours: e.hours_worked != null ? Number(e.hours_worked) : null,
+        planned_hours: e.planned_hours != null ? Number(e.planned_hours) : null,
         is_paid: Boolean(e.is_paid),
         paid_date: (e.paid_date as string) ?? null,
         notes: (e.notes as string) ?? null,
@@ -327,6 +330,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
         notes: (p.notes as string) ?? null,
         percentuale: Number(p.percentuale) || 0,
         completata_il: p.completata_il ? giornoLocale(p.completata_il as string) : null,
+        iniziata_il: (p.iniziata_il as string) ?? null,
         importo_venduto: p.importo_venduto == null ? null : Number(p.importo_venduto),
         assignments: all.filter((a) => a.phase_id === p.id),
       }));
@@ -485,7 +489,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     // "percentuale" è correggibile dall'ufficio: prima l'avanzamento poteva
     // solo salire dai rapportini (Math.max) e un 100 digitato per errore
     // restava per sempre — l'unico rimedio era SQL diretto.
-    mutationFn: async ({ id, ...patch }: { id: string } & Partial<Pick<WorkPhase, "name" | "status" | "start_date" | "end_date" | "notes" | "position" | "percentuale" | "importo_venduto">>) => {
+    mutationFn: async ({ id, completata_il: giornoChiusura, ...patch }: { id: string } & Partial<Pick<WorkPhase, "name" | "status" | "start_date" | "end_date" | "notes" | "position" | "percentuale" | "importo_venduto" | "completata_il" | "iniziata_il">>) => {
       // Chi chiude una fase dall'ufficio ne registra il giorno, come l'app di
       // campo (CampoAvanzamento): è la fine reale del cronoprogramma. Prima
       // dall'ufficio non si scriveva mai (06/10/2026: 98 fasi, 0 con la data).
@@ -493,11 +497,21 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
       // avanzamento» salvata a 100) tiene il suo giorno di chiusura: oggi al
       // suo posto farebbe comparire nel cronoprogramma un ritardo che non c'è.
       const giaChiusa = data?.phases.find((p) => p.id === id)?.status === "completata";
-      const chiusura = patch.status === undefined
-        ? {}
-        : patch.status === "completata"
-          ? (giaChiusa ? {} : { completata_il: new Date().toISOString(), completata_da: user?.id ?? null })
-          : { completata_il: null, completata_da: null };
+      // Una fase segnata oggi ma finita venerdì: il giorno si corregge a mano
+      // («finita il» nella riga delle date). Se arriva, vince sull'automatico,
+      // che altrimenti scriverebbe sempre oggi (01/12/2026).
+      const chiusura = giornoChiusura !== undefined
+        ? {
+            completata_il: giornoChiusura ? istanteDelGiorno(giornoChiusura) : null,
+            // Correggere il giorno non cambia chi l'ha chiusa: `completata_da`
+            // si tocca solo quando la chiusura nasce o viene tolta.
+            ...(giornoChiusura ? (giaChiusa ? {} : { completata_da: user?.id ?? null }) : { completata_da: null }),
+          }
+        : patch.status === undefined
+          ? {}
+          : patch.status === "completata"
+            ? (giaChiusa ? {} : { completata_il: new Date().toISOString(), completata_da: user?.id ?? null })
+            : { completata_il: null, completata_da: null };
       const { data: righe, error } = await db
         .from("order_work_phases")
         .update({ ...patch, ...chiusura, updated_at: new Date().toISOString() })

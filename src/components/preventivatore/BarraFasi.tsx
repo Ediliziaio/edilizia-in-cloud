@@ -43,10 +43,12 @@ export interface BarraFasiProps {
   /** Sticky e offset: la decide la pagina. */
   className?: string;
   ariaLabel?: string;
+  /** Una sola riga, senza ripetere il passo e l'avanzamento sotto le fasi. */
+  compatta?: boolean;
 }
 
 export function BarraFasi({
-  passi, corrente, completati, conAvviso, bloccati, onSelect, totale, destra, className, ariaLabel,
+  passi, corrente, completati, conAvviso, bloccati, onSelect, totale, destra, className, ariaLabel, compatta = true,
 }: BarraFasiProps) {
   const t = useT();
   const indice = Math.max(0, passi.findIndex((p) => p.key === corrente));
@@ -64,7 +66,7 @@ export function BarraFasi({
 
   return (
     <div className={cn("border-b border-slate-200 bg-white shadow-[0_1px_0_rgba(15,23,42,0.05)]", className)}>
-      <div className="flex items-stretch px-4 sm:px-6 max-md:px-2 lg:max-xl:px-3">
+      <div className={cn("flex items-stretch px-4 sm:px-6 max-md:px-2 lg:max-xl:px-3", compatta && "px-1 sm:px-1 lg:max-xl:px-1")}>
         <nav
           ref={rigaRef}
           aria-label={ariaLabel ?? t("Fasi del preventivo")}
@@ -97,6 +99,7 @@ export function BarraFasi({
                   attivo && "max-xl:border-orange-500 max-xl:bg-orange-500 max-xl:text-white",
                   fatto && !attivo && "max-xl:border-emerald-200 max-xl:bg-emerald-50 max-xl:text-emerald-800",
                   !attivo && !fatto && "max-xl:border-slate-200",
+                  compatta && "min-h-11 gap-2 px-3 py-2 xl:gap-2 xl:px-3",
                 )}
               >
                 <span
@@ -105,12 +108,13 @@ export function BarraFasi({
                     !attivo && !fatto && "border-slate-300 bg-slate-100 text-slate-500",
                     attivo && "border-orange-500 bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_2px_8px_rgba(249,115,22,0.4)]",
                     fatto && !attivo && "border-emerald-600 bg-emerald-600 text-white",
+                    compatta && "h-5 w-5 text-[10px]",
                   )}
                 >
                   {fatto && !attivo ? <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" /> : i + 1}
                 </span>
                 <span className="flex flex-col items-start text-left leading-tight">
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400 max-xl:hidden">{t("Passo {n}", { n: i + 1 })}</span>
+                  {!compatta && <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400 max-xl:hidden">{t("Passo {n}", { n: i + 1 })}</span>}
                   <span>{p.breve ?? p.label}</span>
                 </span>
                 {avviso && (
@@ -136,7 +140,7 @@ export function BarraFasi({
         )}
       </div>
       {/* Telefono: la fase la dicono già le pillole e il totale sta nella barra in basso. */}
-      <div className="flex items-center gap-3 border-t border-slate-100 bg-slate-50 px-4 py-1.5 text-xs text-slate-500 sm:px-6 max-lg:hidden lg:max-xl:px-3">
+      {!compatta && <div className="flex items-center gap-3 border-t border-slate-100 bg-slate-50 px-4 py-1.5 text-xs text-slate-500 sm:px-6 max-lg:hidden lg:max-xl:px-3">
         <span>
           <strong className="text-slate-900">{t("Passo {n} di {totale}", { n: indice + 1, totale: passi.length })}</strong> · {passi[indice]?.label}
         </span>
@@ -146,7 +150,7 @@ export function BarraFasi({
         <span>
           {pct}%{minuti > 0 && <> · {t("~{n} min", { n: minuti })}</>}
         </span>
-      </div>
+      </div>}
     </div>
   );
 }

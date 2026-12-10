@@ -22,6 +22,7 @@ const stato = vi.hoisted(() => ({
   sottofasi: new Map<string, unknown[]>(),
 }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useCostiDirettiFasi", () => ({ useCostiDirettiFasi: () => ({ data: undefined as unknown }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessi }));
 vi.mock("@/hooks/useOrderWorkPhases", () => ({
@@ -203,6 +204,13 @@ describe("Cronoprogramma", () => {
     expect(within(tabella).getByTestId("riga-1.1")).toHaveTextContent("Massetto+1 gg17/08/202619/08/202632");
     expect(within(tabella).getByTestId("riga-1.2")).toHaveTextContent("Posa");
     expect(screen.getByRole("button", { name: "Esporta Excel" })).toBeInTheDocument();
+    // Col clic su «Attività» (due volte: dalla Z alla A) le sottofasi si riordinano dentro la fase.
+    const attivita = within(tabella).getByRole("button", { name: "Attività" });
+    fireEvent.click(attivita);
+    fireEvent.click(attivita);
+    const numeri = within(tabella).getAllByRole("row").slice(1).map((r) => r.getAttribute("data-testid")).filter(Boolean);
+    expect(numeri.indexOf("riga-1.2")).toBe(numeri.indexOf("riga-1") + 1);
+    expect(numeri.indexOf("riga-1.1")).toBe(numeri.indexOf("riga-1") + 2);
   });
 
   it("una fase con 3 sottofasi datate: una barra per sottofase sotto la fase, l'avanzamento della fase non cambia", () => {

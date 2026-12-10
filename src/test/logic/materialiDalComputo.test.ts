@@ -267,12 +267,12 @@ describe("riconoscimento dei materiali da un computo con voci composte", () => {
   });
 
   describe("confezioni e prezzo del listino (14/11/2026)", () => {
-    it("senza articolo, i materiali a peso o a volume si ordinano nelle confezioni d'uso comune", () => {
-      // Il massetto, in un'azienda senza catalogo: 945 kg di cemento → 38 sacchi da 25 kg.
+    it("senza articolo, la confezione d'uso comune è un'ipotesi e non sostituisce l'unità tecnica", () => {
+      // 945 kg: 38 sacchi da 25 kg sono una simulazione, il formato reale va documentato.
       const soloMassetto = generaDistinta({ voci: [COMPUTO[5]], scomposizioni: [], riserva: catalogoComeScomposizioni() });
       const cemento = collegaMateriali(soloMassetto.righe, { articoli: [], listini: [], giaUsati: [] }).find((m) => m.descrizione === "Cemento")!;
       expect(cemento.conversione).toMatchObject({ quantita: 38, unita: "sacco", contenuto: 25, comune: true });
-      expect(rigaDaSalvare(cemento)).toMatchObject({ quantita_calcolata: 38, unita_misura: "sacco", specifiche: expect.stringMatching(/945 kg = 38 sacco da 25 kg/) });
+      expect(rigaDaSalvare(cemento)).toMatchObject({ quantita_calcolata: 945, unita_misura: "kg", specifiche: expect.stringMatching(/Ipotesi di confezione da confermare/) });
       // L'articolo collegato decide lui la confezione (intonaco: sacco 25 kg dell'articolo, non «comune»).
       const { materiali } = proposta();
       expect(materiali.find((m) => m.descrizione === "Intonaco premiscelato di fondo")!.conversione?.comune).toBeUndefined();
@@ -348,9 +348,9 @@ describe("riconoscimento dei materiali da un computo con voci composte", () => {
       expect(candidatiArticolo(colla, CATALOGO).some((x) => x.collegamento.id === "a-colla")).toBe(true);
     });
 
-    it("«Aggiungi al catalogo»: nome con la confezione d'uso comune, unità d'acquisto e specifica utile", () => {
+    it("«Aggiungi al catalogo»: non inventa il formato; un formato successivamente documentato converte", () => {
       const [m] = collegaMateriali([gres()], { articoli: [], listini: [], giaUsati: [] });
-      expect(articoloDaMateriale(m)).toEqual({ name: "Adesivo cementizio per piastrelle sacco 25 kg", unit_of_measure: "sacco", description: "Classe C2", supplier_id: null });
+      expect(articoloDaMateriale(m)).toEqual({ name: "Adesivo cementizio per piastrelle", unit_of_measure: "kg", description: "Classe C2", supplier_id: null });
       // Il nuovo articolo, la volta dopo, converte da solo da kg a sacchi.
       const [dopo] = collegaMateriali([gres()], { articoli: [{ id: "nuovo", name: "Adesivo cementizio per piastrelle sacco 25 kg", unit_of_measure: "sacco" }], listini: [], giaUsati: [] });
       expect(dopo.collegamento?.id).toBe("nuovo");

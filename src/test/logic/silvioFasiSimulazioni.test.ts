@@ -9,8 +9,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.fn();
 const upload = vi.fn();
+const rpc = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: (...a:unknown[])=>rpc(...a),
     functions: { invoke: (...a: unknown[]) => invoke(...a) },
     storage: { from: () => ({ upload: (...a: unknown[]) => upload(...a) }) },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { company_id: "az1" }, error: null as unknown }) }) }) }),
@@ -51,7 +53,7 @@ function commessaProva(): ContestoFasi {
   });
 }
 
-beforeEach(() => { invoke.mockReset(); upload.mockReset(); segnala.mockReset(); });
+beforeEach(() => { rpc.mockReset().mockImplementation(async(name:string)=>{if(name!=="commercial_storage_stage")throw new Error(`Unexpected RPC: ${name}`);return{data:"stage-demo",error:null};}); invoke.mockReset(); upload.mockReset(); segnala.mockReset(); });
 
 describe("Simulazione 1 — pianifica le date della commessa di prova", () => {
   it("le sottofasi da fare in fila, le fasi che le contengono; le fatte restano senza date", async () => {
@@ -223,9 +225,16 @@ describe("Simulazione 6 — crediti finiti, funzione che non risponde", () => {
 });
 
 describe("Simulazione 7 — allegati", () => {
+  it("lo staging negato impedisce l'invio dell'allegato",async()=>{
+    rpc.mockResolvedValueOnce({data:null,error:{code:"42501",message:"Staging negato"}});
+    await expect(caricaAllegatoFasi("o1",new File(["x"],"a.pdf"))).rejects.toMatchObject({code:"42501"});
+    expect(upload).not.toHaveBeenCalled();
+  });
   it("il file va nella cartella dell'azienda e dell'utente, con un nome pulito", async () => {
     upload.mockResolvedValue({ error: null });
     const a = await caricaAllegatoFasi("o1", new File(["x"], "Cronoprogramma lavori è finale.pdf", { type: "application/pdf" }));
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("commercial_storage_stage",expect.objectContaining({p_company_id:"az1",p_bucket:"silvio-uploads",p_path:a.path,p_source_type:"order",p_source_id:"o1"}));
+    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(upload.mock.invocationCallOrder[0]);
     expect(a.nome).toBe("Cronoprogramma lavori è finale.pdf");
     expect(a.path).toMatch(/^az1\/u1\/commessa-\d+-Cronoprogramma_lavori_e_finale\.pdf$/);
   });

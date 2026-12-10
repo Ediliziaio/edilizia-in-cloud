@@ -18,13 +18,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete, MODELLO_OCR } from "../_shared/modelloOcr.ts";
 import { isProviderCreditError } from "../_shared/aiRequestGuard.ts";
 import { contaPaginePdfCompleto, MODELLO_LETTURA_ACCURATA, primoModelloLettura, serveLetturaAccurata } from "../_shared/sceltaModelloLettura.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { BUCKET_LETTURA_GENERICA, valutaFile } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
+import { testoDentroIlPdf } from "../_shared/documentoTestoPrima.ts";
 import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
 import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
 
@@ -334,6 +335,7 @@ Deno.serve(async (req) => {
             : ""),
       },
     ];
+    let lettoComeTesto = false;
     if ((mime_type ?? "").startsWith("text/")) {
       // Il testo incollato (una mail, un messaggio): si legge come testo, non come file (15/11/2026).
       const scritto = new TextDecoder().decode(buffer);
@@ -342,7 +344,14 @@ Deno.serve(async (req) => {
     } else if (isImage) {
       userContent.push({ type: "image_url", image_url: { url: dataUrl } });
     } else {
-      userContent.push({ type: "file", file: { filename: file_name, file_data: dataUrl } });
+      // Contratti, preventivi e computi usciti da un gestionale hanno il testo
+      // dentro: si manda quello, non le pagine da guardare. Il tetto è alto
+      // (un contratto di 76 pagine) ma il budget di caratteri decide: se non
+      // entra tutto, si torna al file (vedi `_shared/documentoTestoPrima.ts`).
+      const testoPdf = await testoDentroIlPdf(new Uint8Array(buffer), { maxPagine: 80, maxCaratteri: 125_000 });
+      lettoComeTesto = !!testoPdf;
+      if (testoPdf) userContent.push({ type: "text", text: testoPdf });
+      else userContent.push({ type: "file", file: { filename: file_name, file_data: dataUrl } });
     }
 
     const t0 = Date.now();
@@ -359,10 +368,10 @@ Deno.serve(async (req) => {
       // Anche le istruzioni (15/11/2026): con lo schema nuovo (es. fasi_lavoro) un documento già letto
       // tornava dalla cache coi campi di prima per 90 giorni. Si mette il prompt intero, che la chiave riduce a hash.
       systemPrompt,
+      lettoComeTesto ? "testo" : "file",
     ]);
-    // Contratti, preventivi e computi (17/11/2026, banco work/banco-ai): Haiku 5.5 per i documenti brevi
-    // e testuali, Sonnet 5.5 per i lunghi e le scansioni, e Sonnet quando Haiku non basta. Gli altri tipi
-    // di documento restano sul modello del compito.
+    // Le soglie esistenti di complessità restano per decidere tempo/rilettura.
+    // Il wrapper OCR usa sempre Haiku 5.5, per tutti i tipi e anche al secondo tentativo.
     const perContratto = doc_type === "contratto_commessa";
     const primoModello = perContratto
       ? primoModelloLettura({ mime: mime_type ?? null, byte: buffer.byteLength, pagine: isImage || (mime_type ?? "").startsWith("text/") ? null : await contaPaginePdfCompleto(new Uint8Array(buffer)) })
@@ -371,19 +380,18 @@ Deno.serve(async (req) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase: supabaseAdmin as any,
       taskKey: "pdf_vision_extract",
-      ...(modello ? { forceModel: modello, disableModelFallback: true } : {}),
       messages: [
         { role: "system", content: conRegoleDocumento(systemPrompt) },
         { role: "user", content: userContent },
       ],
       // Contratti/computi lunghi: le voci sono l'output più costoso in token e
       // un tetto basso le TRONCA in silenzio (JSON monco o liste dimezzate).
-      // Sonnet su un contratto di 76 pagine ha impiegato 62 secondi: il tempo di default del router (30) lo troncherebbe.
+      // I documenti lunghi conservano il budget di tempo precedente; non cambiamo i limiti con il modello.
       params: {
         temperature: 0.0,
         max_tokens: ["contratto_commessa", "business_plan"].includes(doc_type) ? (perContratto ? 16000 : 12000) : 6000,
         // Tutto deve stare nei 140 secondi (il gateway chiude a 150, il browser aspetta 155): Haiku ha 70
-        // secondi, Sonnet quello che resta, mai più di 120 e mai meno di 30.
+        // secondi per la prima lettura breve; la rilettura conserva il budget residuo precedente.
         ...(modello ? { timeoutMs: modello === MODELLO_LETTURA_ACCURATA ? Math.max(30_000, Math.min(120_000, 140_000 - (Date.now() - t0))) : 70_000 } : {}),
       },
       responseFormat: { type: "json_object" },
@@ -399,15 +407,15 @@ Deno.serve(async (req) => {
       cacheTtlDays: 90,
       cacheSoloSeFinita: true,
     });
-    // La chiave dice anche il modello: la lettura di Sonnet non deve tornare dalla cache di Haiku.
+    // Il wrapper aggiunge la versione Haiku alla chiave: niente riuso della vecchia cache di altri modelli.
     const chiavePrima = primoModello ? `${idempotencyKey}:${primoModello}` : idempotencyKey;
     let aiResult: Awaited<ReturnType<typeof leggi>>;
     try {
       aiResult = await leggi(primoModello, chiavePrima);
     } catch (e) {
-      // Haiku in errore (tempo scaduto, JSON rifiutato): si prova Sonnet. Credito finito, saldo o abbonamento no: valgono per tutti i modelli.
+      // Nei documenti che già prevedono una rilettura manteniamo il secondo tentativo, sempre Haiku. Credito e abbonamento fermano il flusso.
       if (!primoModello || primoModello === MODELLO_LETTURA_ACCURATA || isProviderCreditError(e) || erroreAiPerUtente(e)) throw e;
-      console.warn(`[generic-doc-ai-extract] ${primoModello} in errore: ${e instanceof Error ? e.message : e}`);
+      console.warn(`[generic-doc-ai-extract] ${MODELLO_OCR} in errore: ${e instanceof Error ? e.message : e}`);
       aiResult = { content: "" } as Awaited<ReturnType<typeof leggi>>;
     }
     // Su risposte lunghe alcuni modelli aggiungono testo attorno al JSON: la lettura tollerante
@@ -415,7 +423,7 @@ Deno.serve(async (req) => {
     let extracted = leggiJsonDalModello(aiResult.content);
     const interrotta = (r: typeof aiResult) => ["length", "max_tokens"].includes(r.rawResponse?.choices?.[0]?.finish_reason);
     if (primoModello && primoModello !== MODELLO_LETTURA_ACCURATA && (interrotta(aiResult) || serveLetturaAccurata(extracted))) {
-      console.warn(`[generic-doc-ai-extract] ${primoModello} non basta (${extracted ? "solo il totale" : "risposta illeggibile"}): rilettura con ${MODELLO_LETTURA_ACCURATA}`);
+      console.warn(`[generic-doc-ai-extract] ${MODELLO_OCR} non basta (${extracted ? "solo il totale" : "risposta illeggibile"}): rilettura con ${MODELLO_OCR}`);
       aiResult = await leggi(MODELLO_LETTURA_ACCURATA, `${idempotencyKey}:${MODELLO_LETTURA_ACCURATA}`);
       extracted = leggiJsonDalModello(aiResult.content);
     }

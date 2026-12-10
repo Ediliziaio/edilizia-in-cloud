@@ -56,6 +56,8 @@ export interface EsitoImport {
   avviso?: string;
   /** Dove e' finita: serve al resoconto per dire "12 emesse · 40 ricevute". */
   direzione?: "attiva" | "passiva";
+  /** Numero confermato dal server; gli errori restano contati per file. */
+  numeroDocumenti?: number;
 }
 
 export interface Riepilogo {
@@ -227,7 +229,7 @@ export function eliminaDoppioniInterni(xml: XmlDaImportare[]): XmlDaImportare[] 
   const posizione = new Map<string, number>();
   const out: XmlDaImportare[] = [];
   for (const f of xml) {
-    const chiave = f.contenuto.replace(/\s+/g, "");
+    const chiave = f.contenuto;
     const gia = posizione.get(chiave);
     if (gia === undefined) {
       posizione.set(chiave, out.length);
@@ -246,6 +248,12 @@ export function riepilogoEsiti(esiti: EsitoImport[]): Riepilogo {
     errori: esiti.filter((e) => e.stato === "errore").length,
     totale: esiti.length,
   };
+}
+
+/** Conta solo i documenti confermati; un errore può avere esito incerto. */
+export function contaDocumentiConfermati(esiti: EsitoImport[], stato: "importata" | "duplicata", direzione?: "attiva" | "passiva"): number {
+  return esiti.filter((e) => e.stato === stato && (!direzione || e.direzione === direzione))
+    .reduce((totale, e) => totale + (Number.isInteger(e.numeroDocumenti) && (e.numeroDocumenti ?? 0) > 0 ? e.numeroDocumenti! : 1), 0);
 }
 
 /** Riga di riepilogo per il toast: dice sempre la verita', anche quando e' brutta. */

@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { FermiCantiereUfficio } from "@/components/personale/FermiCantiereUfficio";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { toast } from "sonner";
 import { useRichieste, useCreateRichiesta, useUpdateRichiestaStato, type RichiestaWithProfilo } from "@/hooks/useRichieste";
@@ -63,11 +64,14 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Dati temporaneamente non disponibili";
 }
 
-export function TabRichieste() {
+export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
+  richiestaIniziale?: string | null;
+  rimuoviRichiestaIniziale?: () => void;
+} = {}) {
   const t = useT();
   const permissions=usePermissions();
   const canApprove=!permissions.isLoading && !permissions.solaLettura && permissions.isAdmin;
-  const canCreate=!permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canViewPersone);
+  const canCreate=!permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const [statoFilter, setStatoFilter] = useState<RichiestaStatoFilter>("tutte");
   const [searchText, setSearchText] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -80,6 +84,7 @@ export function TabRichieste() {
   // selezionato un filtro (prima erano calcolate sulla lista già filtrata dal
   // server → contatori sbagliati).
   const { data: richieste = [], isLoading, isError, error, refetch, isFetching } = useRichieste();
+  const richiestaAperta = detailReq ?? richieste.find(r => r.id === richiestaIniziale);
   const { data: profili = [] } = useAllHrProfili();
   const aggiorna = useUpdateRichiestaStato();
   const loadingTimedOut = useLoadingTimeout(isLoading);
@@ -118,6 +123,7 @@ export function TabRichieste() {
     <div className="space-y-4 max-sm:space-y-3">
       {/* Gli scontrini mandati dal cantiere (24/11): si vedono solo se ce ne sono, e solo a chi approva. */}
       {canApprove && <SpeseCantiereUfficio />}
+      {canApprove && <FermiCantiereUfficio />}
       {/* KPI cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:hidden">
         <KpiCard title={t("Totali")} value={kpis.totali} icon={Calendar} />
@@ -233,11 +239,11 @@ export function TabRichieste() {
       )}
 
       {/* Detail / approval dialog */}
-      {detailReq && (
+      {richiestaAperta && (
         <DettaglioRichiestaDialog
-          richiesta={detailReq}
-          open={!!detailReq}
-          onClose={() => setDetailReq(null)}
+          richiesta={richiestaAperta}
+          open
+          onClose={() => { setDetailReq(null); rimuoviRichiestaIniziale?.(); }}
         />
       )}
 

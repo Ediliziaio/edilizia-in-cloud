@@ -9,7 +9,7 @@ import type { Materiale3D, Mesh3D, Scena3D } from "./tipi";
 import { istanzeGlb, type GeometriaModello } from "./istanzeGlb";
 import { RUVIDITA_PIASTRELLA_IN_MAPPA, TRAME_GENERATE } from "./trameGenerate";
 import { uvFinitura } from "./uvFiniture";
-import { CREDITO_MODEL_3_HIGHLAND, LICENZA_CC0_CATALOGO, MODELLI_CATALOGO_3D } from "../../../../shared/planimetrie/modelliArredo";
+import { CREDITO_MODEL_3_HIGHLAND, CREDITO_STATION_WAGON, LICENZA_CC0_CATALOGO, MODELLI_CATALOGO_3D } from "../../../../shared/planimetrie/modelliArredo";
 import { CAMPIONI_PBR, chiaveMappaPbr } from "./campioniPbr";
 
 export interface CampioneGlb {
@@ -18,6 +18,25 @@ export interface CampioneGlb {
 }
 
 const GENERATORE = "Edilizia in Cloud — Planimetrie 3D";
+
+/** Diritti dei soli modelli presenti, condivisi da GLB, OBJ e dai documenti di progetto. */
+export function creditiModelliScena(scena: Scena3D) {
+  const chiaviMateriali = [...new Set(scena.mesh.map(m => m.materiale))];
+  return [
+    ...(chiaviMateriali.some(k => k.startsWith("auto:station_wagon_tevy:")) ? [CREDITO_STATION_WAGON] : []),
+    ...(chiaviMateriali.some(k => k.startsWith("auto:highland:")) ? [CREDITO_MODEL_3_HIGHLAND] : []),
+    ...Object.entries(MODELLI_CATALOGO_3D).flatMap(([id, dati]) =>
+      chiaviMateriali.some(k => k.startsWith(`catalogo:${id}:`)) ? [{
+        titolo: dati.titolo, autore: dati.autore, fonte: dati.fonte,
+        licenza: "licenza" in dati ? dati.licenza : LICENZA_CC0_CATALOGO,
+        ...("modifiche" in dati ? { modifiche: dati.modifiche } : {}),
+      }] : []),
+  ];
+}
+
+function commentiCrediti(scena: Scena3D): string[] {
+  return creditiModelliScena(scena).map(c => `# Modello: ${c.titolo} | Autore: ${c.autore} | Fonte: ${c.fonte} | Licenza: ${c.licenza}`.replace(/[\r\n]/g, " "));
+}
 
 /** "#rrggbb" sRGB → componenti lineari (glTF vuole i colori lineari). */
 function lineare(hex: string): [number, number, number] {
@@ -115,12 +134,8 @@ export function esportaGlb(scena: Scena3D, campioni: ReadonlyMap<string, Campion
   }
 
   const materials = chiaviMateriali.map((k) => materialeGltf(k, scena.materiali[k], perTrama));
-  const emissioni = chiaviMateriali.some(k => scena.materiali[k].emissione);
-  const crediti = [
-    ...(chiaviMateriali.some(k => k.startsWith("auto:highland:")) ? [CREDITO_MODEL_3_HIGHLAND] : []),
-    ...Object.entries(MODELLI_CATALOGO_3D).flatMap(([id, { titolo, autore, fonte }]) =>
-      chiaviMateriali.some(k => k.startsWith(`catalogo:${id}:`)) ? [{ titolo, autore, fonte, licenza: LICENZA_CC0_CATALOGO }] : []),
-  ];
+  const estensioni = [...new Set(materials.flatMap(m => Object.keys(m.extensions ?? {})))];
+  const crediti = creditiModelliScena(scena);
   const json = {
     asset: { version: "2.0", generator: GENERATORE, ...(crediti.length ? { extras: { crediti } } : {}) },
     scene: 0,
@@ -128,7 +143,7 @@ export function esportaGlb(scena: Scena3D, campioni: ReadonlyMap<string, Campion
     nodes,
     meshes,
     materials,
-    ...(emissioni ? { extensionsUsed: ["KHR_materials_emissive_strength"] } : {}),
+    ...(estensioni.length ? { extensionsUsed: estensioni } : {}),
     accessors,
     bufferViews: pezzi.map((p) => ({ buffer: 0, byteOffset: p.offset, byteLength: p.dati.byteLength, target: p.target })),
     buffers: [{ byteLength: lunghezza }],
@@ -175,12 +190,17 @@ function materialeGltf(chiave: string, m: Materiale3D, perTrama: ReadonlyMap<str
   const rugosita = m.tessitura ? perTrama.get(chiaveMappaPbr(m.tessitura.trama, "rugosita")) : undefined;
   const [r, g, b] = lineare(foto === undefined ? m.colore : m.tessitura?.tinta ?? m.colore);
   const trasparente = m.opacita < 1;
+  const extensions = {
+    ...(m.emissione ? { KHR_materials_emissive_strength: { emissiveStrength: m.emissione.intensita } } : {}),
+    ...(m.velluto ? { KHR_materials_sheen: { sheenColorFactor: lineare(m.velluto.colore), sheenRoughnessFactor: m.velluto.ruvidita } } : {}),
+    ...(m.speculare ? { KHR_materials_specular: { specularColorFactor: lineare(m.speculare.colore), specularFactor: m.speculare.intensita } } : {}),
+  };
   return {
     name: m.nome || chiave,
     // la chiave resta quella del materiale di base: il verso della posa è già nelle UV
     extras: { chiave: chiave.replace(/@[\d.]+$/, ""), trama: m.tessitura?.trama, metri: m.tessitura?.metri },
-    ...(m.emissione ? { emissiveFactor: lineare(m.emissione.colore),
-      extensions: { KHR_materials_emissive_strength: { emissiveStrength: m.emissione.intensita } } } : {}),
+    ...(Object.keys(extensions).length ? { extensions } : {}),
+    ...(m.emissione ? { emissiveFactor: lineare(m.emissione.colore) } : {}),
     ...(normale !== undefined ? { normalTexture: { index: normale, scale: CAMPIONI_PBR[m.tessitura!.trama]?.rilievo ?? TRAME_GENERATE[m.tessitura!.trama]?.rilievo ?? 1 } } : {}),
     ...(rugosita !== undefined && m.tessitura?.occlusioneMetallo ? { occlusionTexture: { index: rugosita } } : {}),
     pbrMetallicRoughness: { baseColorFactor: [r, g, b, m.opacita], metallicFactor: m.metallico ?? 0,
@@ -199,7 +219,7 @@ function nomeObj(s: string): string {
 }
 
 export function esportaObj(scena: Scena3D, nomeMtl = "planimetria.mtl"): { obj: string; mtl: string } {
-  const righe: string[] = [`# ${GENERATORE}`, "# unita: metri, Y verso l'alto", `mtllib ${nomeMtl}`];
+  const righe: string[] = [`# ${GENERATORE}`, "# unita: metri, Y verso l'alto", ...commentiCrediti(scena), `mtllib ${nomeMtl}`];
   let base = 1;
   for (const m of scena.mesh) {
     righe.push(`o ${nomeObj(m.nome)}`, `usemtl ${nomeObj(m.materiale)}`);
@@ -213,7 +233,7 @@ export function esportaObj(scena: Scena3D, nomeMtl = "planimetria.mtl"): { obj: 
     }
     base += p.length / 3;
   }
-  const mtl: string[] = [`# ${GENERATORE}`];
+  const mtl: string[] = [`# ${GENERATORE}`, ...commentiCrediti(scena)];
   for (const [k, m] of Object.entries(scena.materiali)) {
     const [r, g, b] = srgb(m.colore);
     mtl.push(`newmtl ${nomeObj(k)}`, `Kd ${num(r)} ${num(g)} ${num(b)}`, `Ka 0 0 0`, `Ks 0.05 0.05 0.05`, `d ${num(m.opacita)}`, `illum 2`, "");

@@ -1,5 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Calculator, Copy, Download, History, Eye, FileDown, FileSpreadsheet, FileUp, LayoutPanelTop, ListChecks, Loader2, Map as MapIcon, Maximize2, MoreHorizontal, Sparkles, Table2, Trash2, Undo2, Upload, X } from "lucide-react";
+import {richiestaChiarimentoPrezzi} from '@/lib/computo/riscontroPrezzo';
+import {QUOTE_LISTINO_SOURCES} from '../../../supabase/functions/_shared/quoteListinoSource';
+import AbbinaPrezziComputo, {type SceltaAbbinamentoPrezzi} from './AbbinaPrezziComputo';
+import { unitaCompatibili } from "@/lib/prezzario/confronto";
+import { ProgressioneVoceEditor, DaCompletarePreventivo } from "@/components/preventivi/ProgressioneVoceEditor";
+import { progressioneIniziale, aggiornaProgressioneDaValore, voceProgressivaInclusa, statoConValore } from "@/lib/preventivi/progressioneVoce";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, Calculator, Copy, Download, History, Eye, FileDown, FileSpreadsheet, FileUp, LayoutPanelTop, ListChecks, Loader2, Map as MapIcon, Maximize2, MoreHorizontal, Sparkles, Search, Table2, Trash2, Undo2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,7 +31,7 @@ import type { ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
 const FirmatoSuCartaDialog = lazy(() => import("@/components/marketing/preventivi/FirmatoSuCarta").then(m => ({ default: m.FirmatoSuCartaDialog })));
 import { calcolaDetrazione } from "@/lib/computo/detrazioneComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
-import { analizzaEconomia, eventoPerCommessa, testoQuando, testoTermine } from "@/lib/computo/economiaComputo";
+import { intestazioneDocumentoComputo, opzionaliDelDocumento, pianoDelDocumento, vociDelDocumento } from "@/lib/computo/documentoComputo";
 import ComputoCapitoli from "./ComputoCapitoli";
 import { destinazioneVoceComputo } from "@/lib/computo/destinazioniPdf";
 import ComputoMisure from "./ComputoMisure";
@@ -45,10 +51,10 @@ import { formatEuro } from "@/lib/computo/computoStrutturato";
 import { createPdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import { personalizzazioneDocumento } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import {
-  bozzaVuota, calcolaVoce, datiFiscaliBozza, misuraSenzaCollegamento, numeroEditor, leggiBozzaComputo, salvaBozzaComputo, voceVuota, vociDaBozza, vociPerAnteprima, ConflittoBozzaComputo,
+  bozzaVuota, calcolaVoce, misuraSenzaCollegamento, numeroEditor, leggiBozzaComputo, salvaBozzaComputo, voceVuota, misuraVuota, vociDaBozza, vociPerAnteprima, ConflittoBozzaComputo,
   type BozzaComputo, type VoceEditor,
+  oggettoDopoMisure,
 } from "@/lib/computo/editorNativo";
-import { rigaDatiFiscali } from "@/lib/preventivatore/datiFiscaliCliente";
 import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
 import { downloadQuotePdf } from "@/lib/preventivi/quotePdfDownload";
 import { controlliPreventivo } from "@/lib/computo/controlliPreventivo";
@@ -77,53 +83,15 @@ const subscribeDesktop = (notify: () => void) => {
   return () => m.removeEventListener("change", notify);
 };
 
-function vociDelDocumento(bozza: BozzaComputo) {
-  return bozza.voci.filter(v => !bozza.capitoliEsclusiPdf.includes(v.capitolo.trim() || "Opere edili"));
-}
-
-function opzionaliDelDocumento(bozza: BozzaComputo, senzaPrezzi: boolean) {
-  return vociDelDocumento(bozza).filter(v => v.opzionale).map(v => {
-    const c = calcolaVoce(v, senzaPrezzi);
-    return { descrizione: v.descrizione.trim() || "Voce opzionale", unita: v.unita, quantita: c.quantita, prezzo: c.prezzo, importo: c.importo };
-  });
-}
-
-function pianoDelDocumento(bozza: BozzaComputo) {
-  const a = analizzaEconomia(bozza);
-  const rate = a.rate.map(r => r.rata);
-  const quanteAMisura = a.rate.filter(r => r.rata.base === "avanzamento").length;
-  const r0 = bozza.pianoPagamenti.ritenuta;
-  return {
-    pianoErrore: a.errorePiano,
-    ritenutaPdf: a.ritenuta ? { percentuale: a.ritenuta.percentuale, totale: a.ritenuta.totale,
-      svincolo: r0.svincolo === "collaudo" ? "al collaudo" : `${r0.mesi} mesi dopo la fine dei lavori` } : null,
-    pianoPdf: a.rate.map(r => ({
-      descrizione: r.rata.descrizione.trim() || "Rata",
-      quando: testoQuando(r.rata, rate),
-      percentuale: r.percentuale, importo: r.importo,
-      imponibile: r.rata.base === "avanzamento" ? null : r.importoNetto,
-      termine: r.rata.termineGiorni || r.rata.termineFineMese ? testoTermine(r.rata.termineGiorni, r.rata.termineFineMese) : "",
-      aMisura: r.rata.base === "avanzamento",
-      quotaIndicativa: r.rata.base === "avanzamento" && quanteAMisura ? Math.round(a.quotaAMisura / quanteAMisura * 100) / 100 : null,
-    })),
-    // Una rata a misura arriva nella commessa con il suo evento e con la previsione di cassa.
-    rateCommessa: a.rate.map(r => ({
-      descrizione: r.rata.descrizione.trim() || "Rata",
-      percentuale: r.percentuale, importo: r.importo ?? r.stima, aMisura: r.rata.base === "avanzamento",
-      termineGiorni: r.rata.termineGiorni, termineFineMese: r.rata.termineFineMese,
-      ...eventoPerCommessa(r.rata, rate),
-    })),
-    netto: a.netto, totaleCliente: a.totaleCliente,
-  };
-}
 
 function aggiornaVoceManuale(voce: VoceEditor, patch: Partial<VoceEditor>): VoceEditor {
   const prezzoModificato = patch.prezzo !== undefined && numeroEditor(patch.prezzo) !== numeroEditor(voce.prezzo);
   return {
     ...voce,
     // Un prezzo ritoccato a mano non è più quello verificato: la verifica registrata cade con la fonte.
-    ...(prezzoModificato ? { fonte: numeroEditor(patch.prezzo!) === null ? "" : "Prezzo inserito manualmente", verifica: undefined } : {}),
+    ...(prezzoModificato ? { fonte: numeroEditor(patch.prezzo!) === null ? "" : "Prezzo inserito manualmente", verifica: undefined,...(voce.provenienza_prezzo?{provenienza_prezzo:{...voce.provenienza_prezzo,manualOverride:true}}:{}) } : {}),
     ...patch,
+    progressione_dati:patch.progressione_dati??(patch.prezzo!==undefined?aggiornaProgressioneDaValore(voce.progressione_dati,'vendita',patch.prezzo):patch.quantita!==undefined?aggiornaProgressioneDaValore(voce.progressione_dati,'quantita',patch.quantita):patch.misure!==undefined?aggiornaProgressioneDaValore(voce.progressione_dati,'quantita',calcolaVoce({...voce,...patch}).quantita):voce.progressione_dati),
   };
 }
 
@@ -177,6 +145,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const puoUsareAnalisi = vediMargini && !!companyId && !!analisiCosti;
   const [analisiAperta, apriAnalisi] = useState<{ voce?: string; stima?: boolean } | null>(null);
   const [faseLocale, setFaseLocale] = useState(initialFase);
+  const [sceltaPrezzi, setSceltaPrezzi] = useState<SceltaAbbinamentoPrezzi>({mode: 'regional', region: '', source: ''});
   const [vistaPianta, setVistaPianta] = useState(false);
   const [piantaInModifica, setPiantaInModifica] = useState(false);
   const [ripristinoProgetto, setRipristinoProgetto] = useState<RipristinoProgettoComputo | null>(null);
@@ -234,10 +203,31 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   useEffect(() => { cloudChange?.(bozza); }, [bozza, cloudChange]);
   const [storico, setStorico] = useState<BozzaComputo[]>([]);
   const [scelta, setScelta] = useState<string | null>(null);
-  const [picker, setPicker] = useState<{ capitolo?: string } | null>(null);
+  const editorElement = useRef<HTMLElement>(null);
+  const datoDaPuntare = useRef<{ id: string; campo: 'quantita' | 'materiale' | 'vendita' | 'costo' } | null>(null);
+  const [richiestaFocusDato, setRichiestaFocusDato] = useState(0);
+  useLayoutEffect(() => {
+    const richiesta = datoDaPuntare.current;
+    if (!richiesta || step !== 2) return;
+    datoDaPuntare.current = null;
+    const indice = bozza.voci.findIndex(riga => riga.id === richiesta.id);
+    if (indice < 0) return;
+    const root = editorElement.current;
+    const label = richiesta.campo === 'vendita' ? tr('Prezzo voce {indice}', { indice: indice + 1 })
+      : richiesta.campo === 'quantita' ? tr('Quantità voce {indice}', { indice: indice + 1 }) : null;
+    const inline = label ? Array.from(root?.querySelectorAll<HTMLInputElement>('input[aria-label]') ?? [])
+      .find(input => !input.disabled && input.getAttribute('aria-label') === label) : undefined;
+    const dettaglio = Array.from(root?.querySelectorAll<HTMLElement>('[id]') ?? [])
+      .find(element => element.id === `computo-dettaglio-${richiesta.id}`);
+    const target = inline ?? dettaglio?.querySelector<HTMLElement>(`[data-progress-field="${richiesta.campo}"] select`);
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'nearest' });
+  }, [richiestaFocusDato, step, bozza.voci, tr]);
+
+  const [picker, setPicker] = useState<{ capitolo?: string;voceId?:string } | null>(null);
   const [verificaAperta, setVerificaAperta] = useState(false);
   const [aiAperta, setAiAperta] = useState<{
-    capitolo?: string; file?: File; progetto?: boolean; sessione?: number;
+    capitolo?: string; file?: File; progetto?: boolean; sessione?: number; initialInput?: string;
     bozzaDaProgetto?: BozzaComputo; continuazione?: WizardAiSnapshot; chiediChiusura?: boolean;
   } | null>(null);
   const [vociAggiornateDaSilvio, setVociAggiornateDaSilvio] = useState<ReadonlySet<string> | undefined>();
@@ -256,7 +246,6 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const [esportando, setEsportando] = useState(false);
   const senzaPrezzi = bozza.formatoPdf === "senza-prezzi" || ((bozza.formatoPdf === "riepilogo" || bozza.mostraPrezziUnitariPdf === false) && bozza.mostraImportiPdf === false);
   const [documentoPronto, setDocumentoPronto] = useState(false);
-  const presentazione = bozza.formatoPdf === "cliente" || !bozza.formatoPdf ? "preventivo" as const : "tecnico" as const;
   const [anteprima, setAnteprima] = useState<Blob | null>(null);
   const [anteprimaParziale, setAnteprimaParziale] = useState(false);
   const renderAnteprima = useCallback(async () => {
@@ -290,20 +279,20 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const v = scelta ? bozza.voci.find(r => r.id === scelta) : undefined;
   const risultati = useMemo(() => bozza.voci.map(r => calcolaVoce(r, senzaPrezzi)), [bozza.voci, senzaPrezzi]);
   const invalide = risultati.filter(r => r.errori.length).length;
+  const importiParziali=!!invalide||bozza.voci.some((v,i)=>!v.opzionale&&voceProgressivaInclusa(v.progressione_dati)&&(risultati[i].importo===null||v.progressione_dati?.vendita.stato==="indicativo"||v.progressione_dati?.basePrezzo!=="corpo"&&v.progressione_dati?.quantita.stato==="indicativo"));
   // Le voci opzionali si propongono ma non entrano nel totale.
-  const totale = risultati.reduce((s, r, k) => s + (bozza.voci[k]?.opzionale ? 0 : r.importo ?? 0), 0);
+  const totale = risultati.reduce((s, r, k) => s + (bozza.voci[k]?.opzionale || !voceProgressivaInclusa(bozza.voci[k]?.progressione_dati) ? 0 : r.importo ?? 0), 0);
   // Il piano dei pagamenti come va nel PDF: rata, momento, percentuale e importo sull'imponibile scontato.
   // Il documento: senza i capitoli spenti nel passo Documento. Totali, piano e detrazione del PDF stanno su questo.
   const bozzaPdf = useMemo(() => bozza.capitoliEsclusiPdf.length || bozza.voci.some(r => r.opzionale)
     ? { ...bozza, voci: vociDelDocumento(bozza).filter(v => !v.opzionale) } : bozza, [bozza]);
-  const vociOpzionali = useMemo(() => opzionaliDelDocumento(bozza, senzaPrezzi), [bozza, senzaPrezzi]);
   const lordoDocumento = useMemo(() => bozzaPdf.voci.reduce((t, r) => t + (calcolaVoce(r, senzaPrezzi).importo ?? 0), 0), [bozzaPdf, senzaPrezzi]);
   const sicurezzaDocumento = useMemo(() => bozzaPdf.voci.reduce((s, r) => s + (r.sicurezza ? calcolaVoce(r, senzaPrezzi).importo ?? 0 : 0), 0), [bozzaPdf, senzaPrezzi]);
   const sconto = calcolaSconto(lordoDocumento, senzaPrezzi ? undefined : bozza.sconto, sicurezzaDocumento);
   const totaleDocumento = lordoDocumento - sconto.importo;
   const fiscaleDocumento = calcolaIvaComputo(totaleDocumento, bozza);
   const spesaCliente = fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? 0;
-  const { pianoPdf, pianoErrore, ritenutaPdf, rateCommessa } = useMemo(() => pianoDelDocumento(bozzaPdf), [bozzaPdf]);
+  const { pianoErrore, rateCommessa } = useMemo(() => pianoDelDocumento(bozzaPdf), [bozzaPdf]);
   const erroreIva = bozza.formatoPdf !== "senza-prezzi" && bozza.mostraImportiPdf !== false ? fiscaleDocumento.errore : "";
   const daQuantificare = bozza.voci.filter(r => r.daQuantificare).length;
   /** Quello che ferma davvero il documento. Il piano dei pagamenti no: ferma la firma e la commessa. */
@@ -324,31 +313,10 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const percorsoPiano = fonte && rigaDellaVoce && !percorsoMisura
     ? percorsoVariantePlanimetria(fonte, {livello:rigaDellaVoce.livelloId}) : undefined;
   const righeVerificate = useMemo(() => datiPianta ? verificaComputoConPlanimetria(bozza.voci, datiPianta.righe) : undefined, [datiPianta, bozza.voci]);
-  const intestazione = useMemo(() => ({ companyId: idAzienda, titolo: bozza.titolo, committente: bozza.mostraDatiCliente === false ? null : [bozza.committente.trim(), nomeCointestatario(bozza)].filter(Boolean).join(" e "), oggetto: bozza.oggetto,
-    datiFiscaliCommittente: bozza.mostraDatiCliente === false ? null : rigaDatiFiscali(datiFiscaliBozza(bozza)),
-    stato: "Bozza - non ancora inviata", senzaPrezzi, presentazione, azienda, dettagliAzienda, datiAzienda, colore,
-    datiCliente: { codiceFiscale: bozza.clienteCodiceFiscale, partitaIva: bozza.clientePartitaIva, email: bozza.clienteEmail, telefono: bozza.clienteTelefono, indirizzo: bozza.indirizzo, sdi: bozza.clienteSdi },
-    numero: bozza.numero, ivaModalita: bozza.ivaModalita, ivaAliquota: bozza.ivaAliquota, ivaNota: bozza.ivaNota,
-    indirizzoIntervento: bozza.mostraDatiCliente === false ? "" : bozza.indirizzo,
-    nascondiCliente: bozza.mostraDatiCliente === false, condizioni: bozza.mostraCondizioni === false ? "" : bozza.condizioni,
-    // Fino al 29/10/2026 era sempre «editoriale»: scegliere «Computo dettagliato» dava lo stesso documento del preventivo cliente.
-    impaginazione: bozza.formatoPdf === "elenco-prezzi" ? "elenco-prezzi" as const : bozza.formatoPdf === "tecnico" || bozza.formatoPdf === "senza-prezzi" ? "primus" as const : "editoriale" as const,
-    dettaglioMisure: bozza.mostraMisurePdf, accorpaPerLavorazione: !!bozza.fontePlanimetria, dataDocumento: bozza.dataDocumento, revisione: bozza.revisione,
-    tecnico: bozza.tecnico, riferimentoPrezzi: bozza.riferimentoPrezzi,
-    mostraPrezziUnitari: bozza.mostraPrezziUnitariPdf, mostraImporti: bozza.mostraImportiPdf,
-    mostraCodici: bozza.mostraCodiciPdf, mostraFonti: bozza.mostraFontiPdf, soloRiepilogo: bozza.formatoPdf === "riepilogo" || bozza.sezioniPdf.lavorazioni === false,
-    inclusioni: bozza.mostraCondizioni === false ? "" : bozza.inclusioni, esclusioni: bozza.mostraCondizioni === false ? "" : bozza.esclusioni,
-    tempi: bozza.mostraCondizioni === false ? "" : bozza.tempi, pagamenti: bozza.mostraCondizioni === false ? "" : bozza.pagamenti,
-    veste: veste && { ...veste, premessa: bozza.sezioniPdf.premessa === false ? "" : veste.premessa }, sezioni: bozza.sezioniPdf,
-    contrattoOrigine: bozza.contrattoOrigine,
-    cronoprogramma: bozza.mostraCronoprogrammaPdf === false || bozza.sezioniPdf.cronoprogramma === false ? null : bozza.cronoprogramma, sconto: bozza.sconto,
-    ratePagamento: bozza.mostraCondizioni === false || bozza.sezioniPdf.pagamenti === false || pianoErrore ? [] : pianoPdf,
-    ritenutaPagamenti: bozza.mostraCondizioni === false || bozza.sezioniPdf.pagamenti === false || pianoErrore ? null : ritenutaPdf,
-    calcoloDetrazione: bozza.sezioniPdf.detrazione === false || senzaPrezzi ? null : calcolaDetrazione(bozza.detrazione, spesaCliente, fiscaleDocumento.totale != null),
-    condizioniContrattuali: bozza.mostraCondizioni === false || bozza.sezioniPdf.contrattuali === false ? "" : bozza.condizioniContrattuali,
-    firmaCommittente: bozza.committente.trim(), firmaCointestatario: nomeCointestatario(bozza) ?? "",
-    immagineCopertina: idFoto ? fotoCopertina : null, vociOpzionali }),
-  [bozza, senzaPrezzi, presentazione, idAzienda, azienda, dettagliAzienda, datiAzienda, colore, veste, pianoPdf, pianoErrore, ritenutaPdf, spesaCliente, fiscaleDocumento.totale, idFoto, fotoCopertina, vociOpzionali]);
+  // La testata del PDF (07/12/2026): la stessa funzione della stampa lato server (WhatsApp).
+  const intestazione = useMemo(() => intestazioneDocumentoComputo(bozza, {
+    companyId: idAzienda, azienda, dettagliAzienda, datiAzienda, colore, veste, fotoCopertina: idFoto ? fotoCopertina : null,
+  }), [bozza, idAzienda, azienda, dettagliAzienda, datiAzienda, colore, veste, idFoto, fotoCopertina]);
   const intestazionePdf = useCallback(async () => {
     if (!fonte || bozza.piantaOrigine) return intestazione;
     const dati = idAzienda ? await queryClient.fetchQuery(opzioniPlanimetria).catch((): null => null) : null;
@@ -496,7 +464,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     if (attuale.voci !== prima || conflitto || erroreLettura || localStorage.getItem(storageKey) !== precedente.current) {
       throw new Error("Il computo è cambiato. Riapri il confronto.");
     }
-    const aggiornato = { ...attuale, voci, piantaOrigine: origine };
+    const aggiornato = { ...attuale, voci, piantaOrigine: origine, oggetto: oggettoDopoMisure(attuale, origine) };
     if (disegno) {
       if (!cloud?.salvaProgetto) throw new Error("Apri la bozza nel gestionale per salvare insieme disegno e misure.");
       const esito = await cloud.salvaProgetto({ ...disegno, prima: attuale, dopo: aggiornato });
@@ -582,7 +550,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         setAnteprima(blob);
       // Il documento scaricato è quello che va al cliente: niente «Bozza» stampato sopra.
       } else await esportaComputoPdf(voci, { ...datiDocumento, stato: "" }, allegati);
-      setDocumentoPronto(!invalide && !erroreIva && !sconto.errore);
+      setDocumentoPronto(!importiParziali && !erroreIva && !sconto.errore);
       setErrore("");
     } catch (e) { setErrore(e instanceof Error ? e.message : "PDF non generato. Riprova."); }
     finally { setEsportando(false); }
@@ -616,13 +584,21 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   };
   const aggiungi = (capitolo: string) => {
     if (conflitto || bozza.voci.length >= 5000) return;
-    const nuova = { ...voceVuota(), capitolo };
+    const nuova = { ...voceVuota(), capitolo,progressione_dati:progressioneIniziale({quantita:null,vendita:null,...(mostraDatiInterni?{costo:null}:{})}) };
     cambia({ ...bozza, voci: [...bozza.voci, nuova] });
     setScelta("");
     return nuova.id;
   };
   const daListino = (scelte: PickedVoce[]): void | false => {
     if (bozza.voci.length + scelte.length > 5000) { toast.error(tr("Il computo supererebbe le 5000 lavorazioni: togli qualche voce.")); return false; }
+    if(picker?.voceId){
+      const attuale=bozza.voci.find(v=>v.id===picker.voceId),picked=scelte[0];
+      if(!attuale||!picked)return false;
+      if(scelte.length!==1){toast.error(tr("Scegli una sola voce per completare il prezzo."));return false;}
+      if(!unitaCompatibili(attuale.unita,picked.unita_originale||picked.unita_misura)){toast.error(tr("Unità diverse: scegli una voce con la stessa unità."));return false;}
+      const progressione=attuale.progressione_dati??progressioneIniziale({quantita:attuale.quantita,vendita:attuale.prezzo,costo:attuale.costo});
+      cambia({...bozza,voci:bozza.voci.map(v=>v.id===attuale.id?{...v,prezzo:String(picked.prezzo_unitario),fonte:picked.fonte??v.fonte,provenienza_prezzo:picked.provenienza_prezzo??v.provenienza_prezzo,progressione_dati:{...progressione,vendita:{stato:'confermato'}}}:v)});setPicker(null);return;
+    }
     const nuove = scelte.map(picked => {
       const unita = picked.unita_originale?.trim() || picked.unita_misura;
       return { ...voceVuota(), capitolo: picker?.capitolo || picked.capitolo_nome || "Opere edili",
@@ -654,6 +630,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   };
 
   const dettaglioVoce = <fieldset disabled={conflitto || erroreLettura || esportando || caricando} aria-label={tr("Modifica lavorazione nella riga")} className="min-w-0" onFocusCapture={() => { if (v) puntaVocePdf(v.id); }}>{v && <div className="min-w-0 space-y-4">
+    <ProgressioneVoceEditor voceId={v.id} unita={v.unita} onListino={consentiListini?()=>setPicker({capitolo:v.capitolo,voceId:v.id}):undefined} onMisura={()=>modificaVoce({misure:[...v.misure,misuraVuota()]})} onCostoDaOfferta={(costo,stato)=>modificaVoce({costo:String(costo),progressione_dati:{...(v.progressione_dati??progressioneIniziale({quantita:v.quantita,vendita:v.prezzo})),costo:stato}})} value={v.progressione_dati} quantita={v.quantita} vendita={v.prezzo} costo={v.costo} vediCosti={mostraDatiInterni} voci={bozza.voci.map(r=>({id:r.id,nome:r.descrizione,progressione:r.progressione_dati}))} onChange={p=>modificaVoce({progressione_dati:p,opzionale:!voceProgressivaInclusa(p),corpo:p.basePrezzo==='corpo',...(!statoConValore(p.quantita)?{quantita:''}:{}),...(!statoConValore(p.vendita)&&p.trattamento==='normale'?{prezzo:''}:{})})}/>
     {puoUsareAnalisi && mostraDatiInterni && <Button type="button" size="sm" variant="outline" onClick={() => apriAnalisi({ voce: v.id })}><Calculator className="mr-1.5 h-4 w-4" />{tr("Analizza costi")}</Button>}
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{tr("Voce")} {v.numero || bozza.voci.indexOf(v) + 1}</h3><div className="flex flex-wrap items-center gap-1"><Button type="button" variant="ghost" size="sm" aria-label={tr("Chiudi dettagli")} className="h-8 gap-1 max-md:h-10 max-md:w-10 max-md:p-0" onClick={() => setScelta("")}><X className="h-3.5 w-3.5" /><span className="max-md:hidden">{tr("Chiudi dettagli")}</span></Button>
               <Button variant="ghost" size="icon" aria-label={tr("Sposta voce su")} title={tr("Sposta su")} disabled={bozza.voci.indexOf(v) === 0} onClick={() => riordina(-1)}><ArrowUp className="h-4 w-4" /></Button>
@@ -708,20 +685,20 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     : salvato ? "Salvato su questo dispositivo" : "Modifiche da salvare…";
   const importiVisibili = !!bozza.voci.length && !senzaPrezzi;
 
-  return <section className="min-w-0 space-y-2" aria-label={tr("Editor computo metrico")}>
-    {onBack && <Button variant="ghost" size="sm" disabled={caricando || esportando} onClick={() => {
-      if (piantaInModifica) { toast.info(tr("Salva la pianta o annulla le modifiche prima di uscire.")); return; }
-      onBack();
-    }}><ArrowLeft className="mr-1 h-4 w-4" />{tr("Preventivi")}</Button>}
+  return <section ref={editorElement} className="min-w-0 space-y-2 md:flex md:flex-1 md:flex-col" aria-label={tr("Editor computo metrico")}>
     <header className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-    <QuotePageHeader className="rounded-none border-0 px-3 py-3 shadow-none sm:px-4 sm:py-3 [&_h1]:text-lg sm:[&_h1]:text-xl [&_h1+p]:block [&_h1+p]:whitespace-normal"
+    <QuotePageHeader className="rounded-none border-0 px-3 py-2 shadow-none sm:px-3 sm:py-2 [&_h1]:text-base sm:[&_h1]:text-lg [&_h1+p]:mt-0.5 [&_h1+p]:block [&_h1+p]:whitespace-normal"
+      leading={onBack && <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label={tr("Torna ai preventivi")} title={tr("Preventivi")} disabled={caricando || esportando} onClick={() => {
+        if (piantaInModifica) { toast.info(tr("Salva la pianta o annulla le modifiche prima di uscire.")); return; }
+        onBack();
+      }}><ArrowLeft className="h-4 w-4" /></Button>}
       title={<span title={titoloPreventivo}>{titoloPreventivo}</span>}
       subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {bozza.committente.trim() && <span className="max-w-full truncate font-medium text-slate-700">{bozza.committente.trim()}</span>}
         <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700">{bozza.numero.trim() || tr("Bozza")}</span>
         <span role="status" aria-label={tr("Salvataggio bozza")} className="text-muted-foreground">{statoSalvataggio}</span>
       </span>}
-      icon={<FileSpreadsheet className="h-5 w-5" />} actions={<>
+      actions={<>
         {onComputoDaPlanimetria && <Button type="button" variant="outline" size="sm" disabled={caricando || esportando}
           onClick={onComputoDaPlanimetria}><LayoutPanelTop className="mr-1 h-4 w-4" />{tr("Da planimetria")}</Button>}
         {/* Le copie di sicurezza servono di rado: stanno qui. Quando c'è un problema compaiono nell'avviso. */}
@@ -749,38 +726,38 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           {esportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}{tr("Scarica PDF")}
         </QuotePrimaryButton>
       </>} />
-      {importiVisibili && <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50/70 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className="font-medium text-slate-700">{tr("Importi del documento")}</span>
-          {!!invalide && <span className="text-amber-800">{tr("Parziale")}</span>}
-          {!!bozza.capitoliEsclusiPdf.length && <span className="text-muted-foreground">{tr("Capitoli inclusi nel PDF")}</span>}
-        </div>
-        <dl aria-label={tr("Importi del documento")} className="grid grid-cols-3 divide-x divide-slate-200 tabular-nums sm:w-[27rem]">
-          <div className="min-w-0 px-2 sm:px-3">
-            <dt className="text-xs text-muted-foreground">{tr("Imponibile")}</dt>
-            <dd className="break-words text-sm font-medium">{formatEuro(fiscaleDocumento.imponibile ?? 0)} €</dd>
-          </div>
-          <div className="min-w-0 px-2 sm:px-3">
-            <dt className="text-xs text-muted-foreground">IVA</dt>
-            <dd className={fiscaleDocumento.iva == null ? "text-xs text-amber-800" : "break-words text-sm font-medium"}>
-              {fiscaleDocumento.iva == null ? fiscaleDocumento.errore ? tr("Da correggere") : tr("Da definire") : `${formatEuro(fiscaleDocumento.iva)} €`}
-            </dd>
-          </div>
-          <div className="min-w-0 px-2 sm:px-3">
-            <dt className="text-xs text-muted-foreground">{fiscaleDocumento.modalita === "applicata" ? tr("Totale IVA inclusa") : tr("Totale cliente")}</dt>
-            <dd className="break-words text-sm font-semibold text-blue-900 sm:text-base">{fiscaleDocumento.totale == null ? "—" : `${formatEuro(fiscaleDocumento.totale)} €`}</dd>
-          </div>
-        </dl>
-      </div>}
     </header>
     {avvisoXpwe && <div role="status" className="rounded-md border p-3 text-sm">
       {tr("Il file XPWE conserva quantità e prezzi, ma non tutte le formule originali o i costi interni. Per riaprire il computo completo in Edilizia in Cloud usa «Scarica una copia della bozza» e poi «Riapri una copia salvata».")}
       <Button variant="outline" size="sm" className="ml-2" onClick={() => { void copiaBozza(); }}>{tr("Scarica copia completa")}</Button>
     </div>}
-    <div ref={testaFasi} aria-hidden="true" className="scroll-mt-4" />
-    <BarraFasi passi={[{ key: "0", label: "Dati" }, { key: "1", label: "Progetto" }, { key: "2", label: "Computo" }, { key: "3", label: "Economia" }, { key: "4", label: "Documento" }]}
+    <div ref={testaFasi} className={`overflow-hidden rounded-lg border border-slate-200 bg-white xl:flex xl:items-center max-lg:sticky max-lg:z-30 ${STICKY_ALTO}`}>
+    <BarraFasi compatta passi={[{ key: "0", label: "Dati" }, { key: "1", label: "Progetto" }, { key: "2", label: "Computo" }, { key: "3", label: "Economia" }, { key: "4", label: "Documento" }]}
       corrente={String(step)} completati={new Set([!!bozza.titolo.trim() && !!bozza.committente.trim(), true, !!bozza.voci.length && !invalide, !!bozza.voci.length && !invalide && !erroreIva && !sconto.errore, documentoPronto].flatMap((ok, n) => ok ? [String(n)] : []))}
-      onSelect={n => cambiaFase(Number(n))} className={`max-lg:sticky max-lg:z-30 ${STICKY_ALTO}`} ariaLabel={tr("Fasi del preventivo / computo metrico")} />
+      onSelect={n => cambiaFase(Number(n))} className="min-w-0 flex-1 border-0 shadow-none" ariaLabel={tr("Fasi del preventivo / computo metrico")} />
+      {importiVisibili && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 xl:shrink-0 xl:border-l xl:border-t-0 xl:bg-transparent">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          {sconto.errore ? <span className="text-amber-800">{tr("Da correggere")}</span> : importiParziali && <span className="text-amber-800">{tr("Parziale")}</span>}
+          {!!bozza.capitoliEsclusiPdf.length && <span className="text-muted-foreground">{tr("Capitoli inclusi nel PDF")}</span>}
+        </div>
+        <dl aria-label={tr("Importi del documento")} className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            <dt className="text-[11px] text-muted-foreground">{tr("Imponibile")}</dt>
+            <dd className="break-words text-sm font-medium">{importiParziali || sconto.errore ? "—" : `${formatEuro(fiscaleDocumento.imponibile ?? 0)} €`}</dd>
+          </div>
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            <dt className="text-[11px] text-muted-foreground">IVA</dt>
+            <dd className={fiscaleDocumento.iva == null ? "text-xs text-amber-800" : "break-words text-sm font-medium"}>
+              {importiParziali || sconto.errore ? "—" : fiscaleDocumento.iva == null ? fiscaleDocumento.errore ? tr("Da correggere") : tr("Da definire") : `${formatEuro(fiscaleDocumento.iva)} €`}
+            </dd>
+          </div>
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            <dt className="text-[11px] text-muted-foreground">{fiscaleDocumento.modalita === "applicata" ? tr("Totale IVA inclusa") : tr("Totale cliente")}</dt>
+            <dd className="break-words text-sm font-semibold text-blue-900">{importiParziali || sconto.errore || fiscaleDocumento.totale == null ? "—" : `${formatEuro(fiscaleDocumento.totale)} €`}</dd>
+          </div>
+        </dl>
+      </div>}
+    </div>
     <input type="file" aria-label={tr("File bozza computo")} ref={importInput} accept=".json" hidden onChange={async e => {
       const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
       setCaricando(true);
@@ -835,7 +812,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
       {(step === 2 || step === 4) && !aiAperta && vistaProgetto(affiancata)}
       {step === 2 && !affiancata && <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 py-1">
-        <h2 className="text-base font-semibold">{tr("Lavorazioni")}</h2>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{tr("Lavorazioni")}</h2>
+<DaCompletarePreventivo documento={[bozza.numero,bozza.titolo].filter(Boolean).join(" · ")} voci={bozza.voci.map(r=>({id:r.id,nome:r.descrizione,progressione:r.progressione_dati}))} vediCosti={mostraDatiInterni} onApri={(id,campo)=>{datoDaPuntare.current={id,campo};setScelta(id);cambiaFase(2,false);setRichiestaFocusDato(prima=>prima+1);}}/></div>
         <div aria-label={tr("Riepilogo del computo")} className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
           <span>{bozza.voci.length} {bozza.voci.length === 1 ? tr("voce") : tr("voci")}</span>
           {!!invalide && <span className="text-amber-800">{tr("· {invalide} da completare", { invalide: String(invalide ?? "") })}</span>}
@@ -846,8 +824,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         onUsaMisura={usaMisuraDallaVariante}
         avviso={!idAzienda || collegamento.isError || (datiPianta && !datiPianta.pdf.tavole.length) ? "Tavola non disponibile per questa versione." : collegamento.isPending ? "Caricamento della variante…" : undefined} />}
       {/* Una riga sola (29/10/2026): prima erano un riquadro arancione con tre righe di spiegazione e, sotto, un'altra riga di pulsanti. */}
-      <div>
-        <div role="group" aria-label={tr("Azioni del computo")} className="flex flex-wrap items-center gap-1.5 [&>button]:h-8 [&>button]:text-xs [&>span>button]:h-8 [&>span>button]:text-xs">
+      <AbbinaPrezziComputo onEditVoce={voce=>apriVoce(voce.id)} onSearchCatalogue={consentiListini ? voce=>setPicker({capitolo:voce.capitolo,voceId:voce.id}):undefined} onAskAI={ai && bozza.voci.length<=MAX_VOCI_SILVIO ? (voce,refs)=>setAiAperta({capitolo:voce.capitolo,initialInput:richiestaChiarimentoPrezzi(voce,refs)}):undefined} companyId={idAzienda ?? ""} voci={bozza.voci} scelta={sceltaPrezzi} onScelta={setSceltaPrezzi} onChange={voci=>cambia({...corrente.current,voci})} actions={
+<div role="group" aria-label={tr("Azioni del computo")} className="ml-auto flex flex-wrap items-center gap-1.5 max-xl:ml-0 max-xl:basis-full [&>button]:h-9 [&>button]:px-2 [&>button]:text-xs [&>span>button]:h-9 [&>span>button]:text-xs">
           {ai && <>
             <Button size="sm" className="bg-blue-950 text-white hover:bg-blue-900" disabled={bozza.voci.length > MAX_VOCI_SILVIO}
               title={bozza.voci.length > MAX_VOCI_SILVIO ? tr("Silvio lavora su preventivi fino a {MAX_VOCI_SILVIO} voci: questo ne ha {n}.", { MAX_VOCI_SILVIO: String(MAX_VOCI_SILVIO ?? ""), n: bozza.voci.length }) : tr("Descrivi il lavoro, anche a voce: Silvio propone le voci e tu le rivedi")}
@@ -857,6 +835,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           {idAzienda && <Button size="sm" variant="outline" className="bg-white" disabled={!bozza.voci.length}
             title={tr("Confronta ogni voce con listino, storico e regole dell'azienda: propone prezzi con la fonte, senza costo AI")}
             onClick={() => setVerificaAperta(true)}><ListChecks className="mr-1 h-4 w-4" />{tr("Verifica prezzi e fonti")}</Button>}
+          {consentiListini && <Button size="sm" variant="outline" className="bg-white" onClick={()=>setPicker({})}><Search className="mr-1 h-3.5 w-3.5" />{tr("Cerca nei listini")}</Button>}
           <span className="ml-auto flex items-center gap-2">
             <Button variant="outline" size="sm" title={tr("Annulla ultima modifica")} aria-label={tr("Annulla ultima modifica")} disabled={!storico.length} onClick={() => {
               const ripristinata = storico.at(-1)!;
@@ -865,7 +844,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
             }}><Undo2 className="h-4 w-4" /></Button>
           </span>
         </div>
-      </div>
+      } />
       {/* I file del passo Progetto lavorano anche qui: Silvio legge la pianta e propone le voci con le misure. */}
       {ai && (bozza.allegati ?? []).some(a => a.tipo === "planimetria" || a.mime.startsWith("image/")) && <div role="group" aria-label={tr("File del progetto")} className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed bg-white px-3 py-2 text-xs">
         <span className="text-muted-foreground">{tr("Dal progetto:")}</span>
@@ -877,7 +856,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           }}><Sparkles className="h-3 w-3 text-orange-500" />{a.nome.length > 28 ? `${a.nome.slice(0, 26)}…` : a.nome}</Button>)}
         <span className="text-muted-foreground">{tr("· Silvio la legge e propone le voci")}</span>
       </div>}
-      <ComputoCapitoli indiceLaterale={!anteprimaVisibile} voci={bozza.voci} capitoliVuoti={bozza.capitoli ?? []} aperta={v?.id}
+      <ComputoCapitoli listinoNellaBarra indiceLaterale={!anteprimaVisibile} voci={bozza.voci} capitoliVuoti={bozza.capitoli ?? []} aperta={v?.id}
         vociAggiornateDaSilvio={vociAggiornateDaSilvio}
         onAttiva={puntaVocePdf}
         onStima={puoUsareAnalisi && mostraDatiInterni && !conflitto ? voce => apriAnalisi({ voce, stima: true }) : undefined}
@@ -890,8 +869,9 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         onListino={consentiListini ? capitolo => setPicker({ capitolo }) : undefined}
         renderDettaglio={() => dettaglioVoce} />
       </div>}
-      {step === 3 && <ComputoEconomia bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onCronoprogramma={() => cambiaFase(4)}
-        onCostiDalListino={firmaOnline?.companyId ? costiDalListino : undefined} conModelliAzienda={!!firmaOnline?.companyId} />}
+      {step === 3 && <>
+      <ComputoEconomia onCompletaPrezzi={() => cambiaFase(2)} onApriAnalisi={puoUsareAnalisi ? () => apriAnalisi({}) : undefined} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onCronoprogramma={() => cambiaFase(4)}
+        onCostiDalListino={firmaOnline?.companyId ? costiDalListino : undefined} conModelliAzienda={!!firmaOnline?.companyId} /></>}
       {step === 4 && <ComputoDocumento bozza={bozza} onChange={cambiaParte} onSostituisci={cambia} spesaCliente={spesaCliente} ivaInclusa={fiscaleDocumento.totale != null}
         controlli={(!bozza.titolo.trim() || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !!pianoErrore || !!daQuantificare ||
           !!affidabilita?.daControllare.length || !!affidabilita?.sovrapposizioni.length) && <div role="region" aria-label={tr("Controlli prima del PDF")} className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm">
@@ -929,7 +909,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           subtotal={fiscaleDocumento.imponibile ?? 0} vatAmount={fiscaleDocumento.iva ?? 0} total={fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? 0}
           numeroDocumento={personalizzazioneDocumento(firmaOnline.companyId).numeroAutomaticoComputo ? bozza.numero : null}
           validityDays={modello?.giorniValidita} pdfDisponibile={!!bozza.voci.length}
-          disabled={!bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !!pianoErrore || !bozza.titolo.trim()}
+          disabled={!bozza.voci.length || importiParziali || !!erroreIva || !!sconto.errore || !!pianoErrore || !bozza.titolo.trim()}
           disabledReason={tr("Completa il preventivo (voci, IVA, sconto e rate) prima di mandarlo in firma.")}
           generaPdfBlob={generaPdfDefinitivo}
           preparaPreventivo={async (input) => ({ id: await preparaPreventivoComputo(input) })} />}
@@ -938,7 +918,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         onFirmato={() => { const id = daFirmare.id; setDaFirmare(null); firmaOnline?.onApriCommessa?.(id); }} /></Suspense>}
     </fieldset>
     </CorpoPreventivatore>
-    <nav aria-label={tr("Navigazione fasi")} className={`flex items-center justify-between gap-2 border-t pt-4 max-lg:sticky max-lg:z-30 max-lg:rounded-lg max-lg:border max-lg:bg-white max-lg:p-2 max-lg:shadow-md ${STICKY_BASSO}`}>
+    <nav aria-label={tr("Navigazione fasi")} className={`flex items-center justify-between gap-2 border-t pt-2 max-lg:sticky max-lg:z-30 max-lg:rounded-lg max-lg:border max-lg:bg-white max-lg:p-2 max-lg:shadow-md ${STICKY_BASSO}`}>
       <Button variant="outline" disabled={step === 0 || caricando || esportando} onClick={() => cambiaFase(step - 1)} className="min-h-11"><ArrowLeft className="mr-1 h-4 w-4" />{tr("Indietro")}</Button>
       {step < 4 && <QuotePrimaryButton disabled={caricando || esportando} onClick={() => cambiaFase(step === 0 ? 2 : step + 1)} className="min-h-11">{step === 0 ? tr("Vai al computo") : tr("Avanti")}</QuotePrimaryButton>}
       {step === 4 && <QuotePrimaryButton className="min-h-11" disabled={caricando || esportando || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !bozza.titolo.trim()} onClick={() => esporta()}>
@@ -974,12 +954,15 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         }) : undefined}
         onScaricaCliente={async () => {
           if (bloccaDocumento) throw new Error("Completa lavorazioni, IVA e sconti prima di scaricare l’offerta.");
-          downloadQuotePdf(await generaPdfDefinitivo(), "offerta-" + (bozza.numero || "bozza").replace(/[^a-zA-Z0-9-]/g, "-") + ".pdf");
+          await downloadQuotePdf(await generaPdfDefinitivo(), "offerta-" + (bozza.numero || "bozza").replace(/[^a-zA-Z0-9-]/g, "-") + ".pdf");
         }} />
     </Suspense>}
     {revisioniAperte && <ComputoRevisioni bozza={bozza} open onOpenChange={setRevisioniAperte} onChange={cambiaParte} />}
     {aiAperta && ai && <Suspense fallback={<p role="status">{tr("Apro Silvio AI…")}</p>}>
       <ComputoSilvioAi key={aiAperta.sessione ?? 0} open bozza={bozza} fileIniziale={aiAperta.file} capitoloIniziale={aiAperta.capitolo} companyId={ai.companyId} draftId={ai.draftId}
+          priceSourceId={sceltaPrezzi.mode==='regional' ? sceltaPrezzi.source || undefined : QUOTE_LISTINO_SOURCES.ristrutturazione.id}
+          onPriceSourceChange={(id,region)=>setSceltaPrezzi(id===QUOTE_LISTINO_SOURCES.ristrutturazione.id?{mode:'company',region:'',source:''}:{mode:'regional',region:region??'',source:id})}
+          initialInput={aiAperta.initialInput}
           renderPdf={renderLive} chiavePdf={liveKey}
           apriProgetto={aiAperta.progetto}
           continuazione={aiAperta.continuazione} chiediChiusura={aiAperta.chiediChiusura}
@@ -1011,6 +994,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     </Suspense>}
     {verificaAperta && idAzienda && <Suspense fallback={<p role="status">{tr("Apro la verifica…")}</p>}>
       <VerificaPrezziFonti open onOpenChange={setVerificaAperta} companyId={idAzienda} voci={bozza.voci} vediCosti={vediMargini}
+        bozza={bozza} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { draftId: analisiCosti.draftId } : undefined}
         onApplica={({ voci, applicate, risposteScritte, cambiateNelFrattempo }) => {
           if (applicate || risposteScritte) cambiaParte({ voci });
           const fatte = applicate + risposteScritte;

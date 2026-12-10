@@ -65,8 +65,21 @@ describe("foto del giornale per il cliente esterno", () => {
   it("arrivano dall'edge con firma lato server, non dal bucket", () => {
     const c = readFileSync("src/components/cliente/FotoCantiereCliente.tsx", "utf8");
     expect(c).toContain('invoke("giornale-foto-cliente"');
-    expect(c).toContain('.eq("stato", "firmata")');
     expect(c).not.toContain("fotoLeggibileDalCliente");
     expect(c).not.toMatch(/storage\s*\.from/);
+  });
+
+  /* Dal 30/11/2026 le pagine si leggono dalla vista `giornale_cliente`: porta solo le colonne
+     che la scheda mostra, e le condizioni (firmata, visibile, commessa sua) stanno dentro.
+     Leggere di nuovo la tabella rimetterebbe in mano al committente nota interna, GPS e firma. */
+  it("le pagine arrivano dalla vista, non dalla tabella del giornale", () => {
+    const c = readFileSync("src/components/cliente/FotoCantiereCliente.tsx", "utf8");
+    expect(c).toContain('.from("giornale_cliente")');
+    expect(c).not.toContain('.from("giornale_lavori")');
+    expect(c).not.toContain("visibile_cliente");
+    for (const colonna of ["firma_capocantiere", "pm_signature_hash", "latitude", "longitude",
+                           "personale_presente", "ai_cost_billed_eur", "bozza_auto_campi"]) {
+      expect(c).not.toContain(colonna);
+    }
   });
 });

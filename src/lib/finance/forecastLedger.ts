@@ -83,6 +83,8 @@ export interface InstallmentRow {
   order?: OrderRow | null;
 }
 export interface InvoiceRow {
+  /** Canonical deadline source cannot prove a complete net payment plan. */
+  payment_plan_review_required?: boolean;
   id: string;
   total: Money;
   paid_amount: Money;
@@ -150,6 +152,13 @@ export interface SupplierInstallmentRow {
   stato: string;
 }
 export interface DeadlineRow {
+  /** Set exclusively by the canonical-source adapter after exact net quadrature. */
+  credit_note_applied?: boolean;
+  piano_nc_da_verificare?: boolean;
+  financial_review_required?: boolean;
+  /** Minimal authorized values from scadenze_saldi_operativi, not invoice raw access. */
+  fattura_netto_canonico?: Money;
+  fattura_incassato_canonico?: Money;
   id: string;
   description: string;
   amount: Money;
@@ -208,6 +217,8 @@ export interface PayrollRow {
   ritenute_irpef?: Money;
   contributi_dipendente?: Money;
   contributi_datore?: Money;
+  /** La scadenza dello stipendio nello Scadenzario: se è aperta, l'uscita c'è già lì. */
+  scadenza_id?: string | null;
 }
 /** Un mutuo o finanziamento (cg_loans). */
 export interface MutuoCG {
@@ -409,7 +420,32 @@ export interface PurchaseRow {
   payment_terms_base?: string | null;
   payment_terms_giorni?: number | null;
 }
+/**
+ * Un assegno (o Ri.Ba./RID) con data futura, come lo dà `effetti_elenco`. L'importo resta dovuto
+ * sulla scadenza, ma esce/entra in banca alla data dell'effetto: il previsionale lo sposta lì.
+ */
+export interface EffettoRow {
+  id: string;
+  tipo: "assegno" | "riba" | "rid" | string;
+  direzione: "emesso" | "ricevuto" | string;
+  numero?: string | null;
+  banca?: string | null;
+  importo: Money;
+  data_emissione?: string | null;
+  data_scadenza: string | null;
+  stato: "in_attesa" | "pagato" | "insoluto" | "annullato" | string;
+  scadenza_id?: string | null;
+  company_cost_id?: string | null;
+  rata_fornitore_id?: string | null;
+  documento_id?: string | null;
+  riga_scadenzario_id?: string | null;
+  descrizione_fonte?: string | null;
+  controparte?: string | null;
+  da_confermare?: boolean | null;
+}
 export interface ForecastSources {
+  /** Assegni ed effetti in attesa: spostano l'importo dalla scadenza alla data dell'effetto. */
+  effetti?: EffettoRow[];
   banks: BankRow[];
   /** Il piano rate salvato: etichette e fatture collegate, per riconoscere ciò che ha già una scadenza. */
   installments: InstallmentRow[];
@@ -480,6 +516,7 @@ export interface VatDocumentRow {
   origin: "esterna" | "nativa" | "ricevuta";
 }
 export const emptyForecastSources = (): ForecastSources => ({
+  effetti: [],
   banks: [],
   installments: [],
   rateDaIncassare: [],
@@ -746,7 +783,7 @@ export function buildForecastLedger(
   const invoiceDeadlines = new Set(
     s.deadlines
       .filter(
-        (d) => d.invoice_id && (!closed(d.status) || d.rata_numero != null),
+        (d) => d.invoice_id && !d.financial_review_required && (!closed(d.status) || d.rata_numero != null),
       )
       .map((d) => d.invoice_id),
   );
@@ -757,7 +794,7 @@ export function buildForecastLedger(
   for (const d of [...s.deadlines].sort((a, b) =>
     (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"),
   )) {
-    if (closed(d.status) || !d.invoice_id) continue;
+    if (closed(d.status) || !d.invoice_id || d.credit_note_applied || d.financial_review_required) continue;
     const quota = Math.min(
       notaResidua.get(d.invoice_id) ?? 0,
       Math.max(0, toCents(d.amount) - toCents(d.paid_amount)),
@@ -861,7 +898,7 @@ export function buildForecastLedger(
     linked: boolean,
   ): boolean => !!orderId && !linked && ordersWithOpenRate.has(orderId);
   for (const d of s.deadlines) {
-    if (closed(d.status)) continue;
+    if (closed(d.status) || d.financial_review_required) continue;
     // The actual invoice state takes precedence over a stale automatic deadline.
     const invoice = d.invoice_id ? invoices.get(d.invoice_id) : undefined;
     if (invoice && (closed(invoice.status) || invoice.deleted_at)) continue;
@@ -875,7 +912,7 @@ export function buildForecastLedger(
       continue;
     // Il dovuto della fattura è al netto delle note di credito collegate.
     const noteFattura =
-      invoice && !creditNote(invoice.document_type)
+      invoice && !creditNote(invoice.document_type) && !d.credit_note_applied
         ? (notaSuScadenza.get(d.id) ?? 0)
         : 0;
     const amount = Math.max(
@@ -915,9 +952,28 @@ export function buildForecastLedger(
       ...(duplicate ? { possibleDuplicate: true, note: duplicateNote } : {}),
     });
   }
+  // Scadenzario-only readers may legitimately have no InvoiceRow at all.
+  // The finite authorized DTO supplies the two financial facts, without a
+  // fabricated invoice, gross amount or date. Canonical facts take precedence
+  // even when an invoice header is readable without its related credit note.
+  const reviewedBalances = new Map<string, DeadlineRow[]>();
+  const canonicalReviewHandled = new Set<string>();
+  for (const d of s.deadlines) if (d.financial_review_required && d.invoice_id) reviewedBalances.set(d.invoice_id, [...(reviewedBalances.get(d.invoice_id) ?? []), d]);
+  for (const [invoiceId, group] of reviewedBalances) {
+    const valid = (value: Money | undefined): value is number | string => value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+    const first = group[0];
+    const reliable = group.every(d => valid(d.fattura_netto_canonico) && valid(d.fattura_incassato_canonico) && toCents(d.fattura_netto_canonico) === toCents(first.fattura_netto_canonico ?? null) && toCents(d.fattura_incassato_canonico) === toCents(first.fattura_incassato_canonico ?? null));
+    warnings.add("Piano rate con nota di credito da verificare: residuo della fattura conservato senza assegnare date non dimostrate.");
+    if (!reliable) { if (!invoices.has(invoiceId)) warnings.add("Saldo della fattura non disponibile: verifica il documento prima di usare questa previsione."); continue; }
+    canonicalReviewHandled.add(invoiceId);
+    const header = invoices.get(invoiceId);
+    const label = header?.invoice_number ? `Fattura ${header.invoice_number}` : first.description;
+    add({ id: `scadenza-fonte:${invoiceId}`, description: `${label} – piano scadenze da verificare`, counterparty: header?.client_company_name ?? '', category: 'clienti', direction: 'in', cents: Math.max(0, toCents(first.fattura_netto_canonico ?? null) - toCents(first.fattura_incassato_canonico ?? null)), date: null, source: 'Scadenzario', href: '/azienda/scadenzario', estimated: false, note: 'Piano rate con nota di credito da verificare.' });
+  }
   for (const i of s.invoices) {
-    if (i.deleted_at || ["cancelled", "draft"].includes(i.status)) continue;
+    if (canonicalReviewHandled.has(i.id) || i.deleted_at || ["cancelled", "draft"].includes(i.status)) continue;
     const isCredit = creditNote(i.document_type);
+    if (i.payment_plan_review_required) warnings.add("Piano rate con nota di credito da verificare: residuo della fattura conservato senza assegnare date non dimostrate.");
     // Nota di credito collegata a una fattura: pesa come riduzione del credito
     // (tolta dalla fattura), non come documento a sé — né in uscita né altro.
     if (isCredit && i.credited_invoice_id) continue;
@@ -935,7 +991,8 @@ export function buildForecastLedger(
         ...(isCredit
           ? { cents: Math.max(0, toCents(i.total) - toCents(i.paid_amount)) }
           : incomeCash(residuoCents, i.order_id)),
-        date: i.due_date,
+        date: i.payment_plan_review_required ? null : i.due_date,
+        ...(i.payment_plan_review_required ? { note: "Piano rate con nota di credito da verificare." } : {}),
         source: "Fattura",
         href: `/azienda/documenti/importata/${i.id}`,
         orderId: i.order_id,
@@ -1284,8 +1341,6 @@ export function buildForecastLedger(
   );
   for (const f of s.receivedInvoices ?? []) {
     if (f.company_cost_id || f.storico_esterno) continue;
-    // Pagata per intero (data sulla fattura, le rate restano senza): non è più un'uscita da prevedere.
-    if (f.pagata_il) continue;
     if (["rifiutata", "annullata", "scartata"].includes(f.stato ?? ""))
       continue;
     const tipo = f.tipo_documento ?? "";
@@ -1296,6 +1351,9 @@ export function buildForecastLedger(
       continue;
     // La fattura di un ordine d'acquisto prende il posto della stima dell'ordine.
     if (f.purchase_order_id) odaConFattura.add(f.purchase_order_id);
+    // Anche quando è già pagata, la fattura sostituisce la stima dell'ordine:
+    // altrimenti il previsionale ripropone un'uscita già sostenuta.
+    if (f.pagata_il) continue;
     const netto = toCents(f.netto_a_pagare ?? f.totale_documento ?? 0);
     const piano =
       Array.isArray(f.piano_pagamento) && f.piano_pagamento.length
@@ -1403,6 +1461,19 @@ export function buildForecastLedger(
   }
 
   const costPurchases = new Set(s.costs.map((c) => c.purchase_order_id));
+  // Il collegamento in testata non prova che la fattura copra tutto l'ordine.
+  // Il previsionale storico esclude la stima dell'ODA quando trova una fattura
+  // o un costo: segnaliamo il possibile residuo invece di farlo sparire senza
+  // avviso. Non stimiamo la quota per differenza finché mancano ripartizioni
+  // certe delle righe, perché una fattura può riguardare anche altri acquisti.
+  const documentiPerOda = new Map<string, number>();
+  for (const f of s.receivedInvoices ?? []) {
+    if (!f.purchase_order_id || f.storico_esterno || ["rifiutata", "annullata", "scartata"].includes(f.stato ?? "") ||
+        NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "") || AUTOFATTURE_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
+    const importo = Number(f.totale_documento);
+    if (!Number.isFinite(importo) || importo <= 0) continue;
+    documentiPerOda.set(f.purchase_order_id, (documentiPerOda.get(f.purchase_order_id) ?? 0) + toCents(importo));
+  }
   const itemsById = new Map(s.items.map((i) => [i.id, i]));
   const itemsByPurchase = new Map<string, Set<string>>();
   for (const pi of s.purchaseItems) {
@@ -1412,6 +1483,15 @@ export function buildForecastLedger(
     else itemsByPurchase.set(pi.purchase_order_id, new Set([pi.order_item_id]));
   }
   for (const p of s.purchases) {
+    const documenti = documentiPerOda.get(p.id);
+    if (documenti == null && (costPurchases.has(p.id) || odaConFattura.has(p.id)) &&
+        ["inviato", "confermato", "parziale", "ricevuto"].includes(p.status)) {
+      warnings.add(`Ordine ${p.oda_number || p.id}: il residuo non è verificabile dai documenti disponibili. Controlla se manca una quota nella previsione.`);
+    }
+    if (documenti != null && Number.isFinite(Number(p.total)) && documenti < toCents(p.total) - 1 &&
+        (costPurchases.has(p.id) || odaConFattura.has(p.id))) {
+      warnings.add(`Ordine ${p.oda_number || p.id}: le fatture collegate sono inferiori al totale dell'ordine. Verifica il residuo: potrebbe non essere incluso nella previsione.`);
+    }
     // «Ricevuto» non vuol dire pagato: finché la merce non diventa una spesa registrata
     // (che porta la sua scadenza), l'ODA ricevuto resta un'uscita da pianificare.
     if (
@@ -1731,6 +1811,8 @@ export function buildForecastLedger(
   const employeesById = new Map(s.employees.map((e) => [e.id, e]));
   for (const p of s.payroll) {
     if (p.stato === "bozza" || p.stato === "pagato") continue;
+    // Lo stipendio ha la sua scadenza aperta nello Scadenzario: contarlo due volte raddoppierebbe l'uscita.
+    if (p.scadenza_id && s.deadlines.some((d) => d.id === p.scadenza_id && !closed(d.status))) continue;
     const date = validDay(p.data_pagamento);
     const employee = employeesById.get(p.employee_id);
     const residual = payrollResidual(
@@ -1969,8 +2051,9 @@ export function buildForecastLedger(
           };
     })
     .filter((m) => m.cents > 0);
+  const conEffetti = applicaEffetti(previsteNette, s.effetti ?? [], today);
   return {
-    movements: previsteNette.sort(
+    movements: conEffetti.sort(
       (a, b) =>
         (a.date ?? "9999").localeCompare(b.date ?? "9999") ||
         a.id.localeCompare(b.id),
@@ -1980,6 +2063,62 @@ export function buildForecastLedger(
     ),
     warnings: [...warnings],
   };
+}
+
+/**
+ * Gli effetti in attesa spostano l'importo dalla fonte alla data dell'effetto (28/11/2026):
+ * l'uscita (o l'entrata) di una scadenza coperta da un assegno non cade alla scadenza, ma quando
+ * l'assegno viene incassato. Dal movimento della fonte si toglie l'importo dell'effetto (fino a
+ * quanto resta), e se ne aggiunge uno alla data dell'effetto: il totale non cambia, cambia il
+ * giorno. Un effetto con la data già passata e ancora in attesa va a oggi, «da confermare».
+ */
+export function applicaEffetti(
+  movements: ForecastMovement[],
+  effetti: EffettoRow[],
+  today: string,
+): ForecastMovement[] {
+  const attivi = effetti.filter((e) => e.stato === "in_attesa" && toCents(e.importo) > 0);
+  if (!attivi.length) return movements;
+  const out = movements.map((m) => ({ ...m }));
+  const perId = new Map(out.map((m) => [m.id, m]));
+  const nuovi: ForecastMovement[] = [];
+  for (const e of attivi) {
+    const cerca = [
+      e.scadenza_id && `scadenza:${e.scadenza_id}`,
+      e.rata_fornitore_id && `rata-fornitore:${e.rata_fornitore_id}`,
+      e.company_cost_id && `costo:${e.company_cost_id}`,
+      e.documento_id && `fattura:${e.documento_id}`,
+    ].filter((k): k is string => !!k);
+    const fonte = cerca.map((k) => perId.get(k)).find((m) => m && m.cents > 0);
+    const direction: "in" | "out" = e.direzione === "ricevuto" ? "in" : "out";
+    let cents = toCents(e.importo);
+    if (fonte) {
+      const tolto = Math.min(cents, fonte.cents);
+      fonte.cents -= tolto;
+      if (fonte.grossCents != null) fonte.grossCents = Math.max(0, fonte.grossCents - tolto);
+    }
+    const passato = !!e.data_scadenza && e.data_scadenza < today;
+    const data = !e.data_scadenza || passato ? today : e.data_scadenza;
+    const etichetta = e.tipo === "riba" ? "Ri.Ba." : e.tipo === "rid" ? "RID" : "Assegno";
+    cents = Math.max(cents, 0);
+    nuovi.push({
+      id: `effetto:${e.id}`,
+      description: `${etichetta}${e.numero ? ` n. ${e.numero}` : ""}${e.descrizione_fonte ? ` · ${e.descrizione_fonte}` : fonte ? ` · ${fonte.description}` : ""}`,
+      counterparty: e.controparte ?? fonte?.counterparty ?? "",
+      category: fonte?.category ?? (direction === "in" ? "clienti" : "fornitori"),
+      direction,
+      cents,
+      date: data,
+      source: "Assegni ed effetti",
+      href: fonte?.href ?? "/azienda/scadenzario",
+      estimated: false,
+      orderId: fonte?.orderId ?? null,
+      costId: fonte?.costId ?? null,
+      orderLabel: fonte?.orderLabel,
+      note: passato || e.da_confermare ? "Da confermare: la data dell'effetto è passata e non è ancora segnato come pagato." : undefined,
+    } as ForecastMovement);
+  }
+  return [...out.filter((m) => m.cents > 0), ...nuovi];
 }
 
 const VAT_F24_CODES = /^60(0[1-9]|1[0-2])$/;

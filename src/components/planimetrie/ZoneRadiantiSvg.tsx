@@ -8,10 +8,10 @@ const coordinate = (punti: Punto[]) => punti.map(p => `${p.x},${-p.y}`).join(" "
 
 export function ZoneRadiantiSvg({ stato }: { stato: StatoPianta }) {
   const t = useT();
-  const zone = useMemo(() => zoneRadianti(stato).map(({ locale, zona }) => ({
+  const zone = useMemo(() => zoneRadianti(stato).map(({ locale, zona, ostacoli }) => ({
     locale,
     sagoma: locale.contorno.map(p => `${p.x},${-p.y}`).join(" "),
-    fasce: fasceRadianti(locale.contorno, zona.passoCm).map(([a, b]) => `M${a.x},${-a.y}H${b.x}`).join(" "),
+    fasce: fasceRadianti(locale.contorno, zona.passoCm, ostacoli).map(([a, b]) => `M${a.x},${-a.y}H${b.x}`).join(" "),
   })), [stato]);
   const circuiti = useMemo(() => circuitiRadianti(stato), [stato]);
   const disegnati = new Set(circuiti.map(c => c.localeId));

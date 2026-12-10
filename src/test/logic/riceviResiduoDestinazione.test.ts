@@ -47,6 +47,17 @@ describe("Arrivo merce e destinazione della bolla", () => {
       p_warehouse_id: "warehouse", p_righe: [{ item_id: "item", quantity: 6, stock_item_id: "stock" }],
     }));
   });
+  it("registra solo la quantità esplicitamente confermata sulla bolla", async () => {
+    state.destinazione = "magazzino";
+    await riceviResiduoOda({ companyId: "company", odaId: "oda", ddtId: "ddt", quantitaPerRiga: { item: 2 } });
+    expect(state.rpc).toHaveBeenCalledWith("oda_registra_arrivo", expect.objectContaining({
+      p_ddt_id: "ddt", p_righe: [{ item_id: "item", quantity: 2, stock_item_id: "stock" }],
+    }));
+  });
+  it("rifiuta quantità oltre il residuo prima di creare movimenti", async () => {
+    await expect(riceviResiduoOda({ companyId: "company", odaId: "oda", ddtId: "ddt", quantitaPerRiga: { item: 7 } })).rejects.toThrow("superiore al residuo");
+    expect(state.rpc).not.toHaveBeenCalled();
+  });
   it("se la bolla non è leggibile interrompe prima di muovere l'ordine", async () => {
     state.errore = new Error("Bolla non accessibile");
     await expect(riceviResiduoOda({ companyId: "company", odaId: "oda", ddtId: "ddt" })).rejects.toThrow("Bolla non accessibile");

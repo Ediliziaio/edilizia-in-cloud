@@ -16,7 +16,10 @@ import { disegnaPlanimetriaComputo } from "./stampaPlanimetria";
 import { accorpaVociPerLavorazione, pianoDellaVoce } from "./accorpaVoci";
 
 function disegnaFotoInCopertina(doc: jsPDF, foto: NonNullable<IntestazioneComputo["immagineCopertina"]>, x: number, y: number, w: number, h: number, ritaglia: boolean) {
-  if (!ritaglia) {
+  // Una foto con proporzioni diverse dal riquadro si ritaglia al centro, non si deforma (07/12/2026):
+  // nel browser arriva già ritagliata e non cambia niente; la stampa lato server (WhatsApp) passa l'originale.
+  const proporzioniGiuste = foto.larghezza > 0 && foto.altezza > 0 && Math.abs(foto.larghezza / foto.altezza - w / h) / (w / h) < 0.01;
+  if (!ritaglia && proporzioniGiuste) {
     doc.addImage(foto.dati, "JPEG", x, y, w, h);
     return;
   }
@@ -31,6 +34,8 @@ function disegnaFotoInCopertina(doc: jsPDF, foto: NonNullable<IntestazioneComput
 
 /** Stesso tema dei preventivi edili; dettaglio metrico mantenuto nel motore comune. */
 export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: IntestazioneComputo): jsPDF {
+  const aperte = voci.filter(v => v.importo_computo == null||v.progressione_dati?.vendita.stato==="indicativo"||v.progressione_dati?.basePrezzo!=="corpo"&&v.progressione_dati?.quantita.stato==="indicativo").length;
+  if (!i.senzaPrezzi && aperte && !i.parziale) i = { ...i, parziale: `${aperte} ${aperte === 1 ? "lavorazione con importo" : "lavorazioni con importo"} da definire. Subtotale delle sole voci valorizzate; importo non definitivo.` };
   if (i.accorpaPerLavorazione) voci = accorpaVociPerLavorazione(voci);
   // Stato stampato in testa e a piè di pagina: vuoto nel documento definitivo, «Bozza…» nelle anteprime e se non detto.
   const stato = i.stato ?? "Bozza locale - non inviata";
@@ -428,7 +433,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     [], righeCella(v.is_detrazione ? "SI DETRAGGONO" : "SOMMANO", colonne[1].w, 7.2, true),
     righeCella(v.unita_misura || "-", unitaW, 7), righeCella(num(v.quantita, 2), 62, 7.5, true),
     ...(mostraUnitari ? [righeCella(v.prezzo_unitario_computo == null ? "Da definire" : num(v.prezzo_unitario_computo, 2), 70, 7.5)] : []),
-    ...(mostraImporti ? [righeCella(v.da_quantificare ? "Da quantificare" : v.importo_computo == null ? "Da definire" : formatEuro(v.importo_computo), 82, 7.5, true)] : []),
+    ...(mostraImporti ? [righeCella(v.progressione_dati?.trattamento==="omaggio"?"Omaggio":v.progressione_dati?.trattamento==="compreso"?"Compreso":v.da_quantificare ? "Da quantificare" : v.importo_computo == null ? "Da definire" : formatEuro(v.importo_computo), 82, 7.5, true)] : []),
   ];
   const altezzaSomma = 7.5 * scalaTesto * 1.4 + 12;
   const sommaMisure = (v: VoceComputo) => {

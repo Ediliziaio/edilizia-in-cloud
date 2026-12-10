@@ -19,18 +19,21 @@
  * Fasi 3 e 4 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
 import { useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus, Pencil, Trash2, Loader2, CheckCircle2, Circle, AlertTriangle,
-  Euro, Lock, Tags, FileWarning,
+  Euro, Lock, Tags, Search,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/utils/logger";
 import { parseDecimalITStrict, formatDecimalIT } from "@/lib/parseDecimalIT";
 import { euro } from "@/lib/clienti/schedaCliente";
-import { tariffaUsabileIl, totaliRendiconto, totaliCommessaAppalto } from "@/lib/appalto/rendiconto";
+import { righePerGiorno, tariffaUsabileIl, totaliCommessaAppalto } from "@/lib/appalto/rendiconto";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,15 +54,18 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table, TableBody, TableCell, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { QuoteCard } from "@/components/marketing/preventivi/ui/builderUI";
 import { SalAppalto } from "@/components/orders/SalAppalto";
+import { DaDoveViene } from "@/components/orders/DaDoveViene";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /* ─── Tipi ─────────────────────────────────────────────────────────── */
 
 interface Riga {
+  /** Riga di un rendiconto giornaliero: si modifica solo da Cantiere → Rapportini → Rendiconti (27/11/2026). */
+  rendiconto_giornaliero_id?: string | null;
   id: string; data: string; tariffa_id: string | null;
   descrizione: string; unita_misura: string; prezzo_unitario: number;
   quantita: number; maggiorazione_pct: number; importo: number;
@@ -93,9 +99,13 @@ interface Props {
 }
 
 const etichettaUnita = (v: string) => ({
-  ora: "ora", giornata: "giornata", uomo_giorno: "uomo/giorno", viaggio: "viaggio",
-  km: "km", mq: "m²", ml: "m", mc: "m³", kg: "kg", cad: "cad", corpo: "a corpo",
-}[v] ?? v);
+  // Lo stesso lavoro scritto in due modi («h» nel listino generale, «ora» in quello del
+  // committente) usciva in due modi nella stessa tabella: qui si legge sempre allo stesso modo.
+  ora: "ora", ore: "ora", h: "ora", hh: "ora",
+  giornata: "giornata", giorni: "giornata", gg: "giornata", uomo_giorno: "uomo/giorno",
+  viaggio: "viaggio", km: "km", mq: "m²", m2: "m²", ml: "m", mc: "m³", m3: "m³",
+  kg: "kg", cad: "cad", pz: "cad", nr: "cad", corpo: "a corpo",
+}[v?.toLowerCase?.() ?? v] ?? v);
 
 const giornoIT = (iso: string) => {
   const [a, m, g] = iso.split("-");
@@ -125,6 +135,7 @@ export function RendicontoAppalto({
   const [daEliminare, setDaEliminare] = useState<Riga | null>(null);
   const [overrideForm, setOverrideForm] = useState<{ tariffa_id: string; prezzo: string; nota: string } | null>(null);
   const [eccezioniAperte, setEccezioniAperte] = useState(false);
+  const [verificaAperta, setVerificaAperta] = useState(false);
 
   const chiaveRighe = ["appalto-rendiconto", orderId];
 
@@ -170,24 +181,6 @@ export function RendicontoAppalto({
     },
   });
 
-  /**
-   * I rapportini approvati che NON sono diventati una riga, col motivo. La
-   * vista li calcola col database, quindi la pagina non ripete la regola.
-   */
-  const daRendicontare = useQuery({
-    queryKey: ["appalto-rapportini-da-rendicontare", orderId],
-    enabled: vedeImporti,
-    queryFn: async (): Promise<Array<{ rapportino_id: string; data_lavoro: string; ore_lavorate: number | null; motivo: string | null; persona: string | null }>> => {
-      const { data, error } = await (supabase as any)
-        .from("v_appalto_rapportini_da_rendicontare")
-        .select("rapportino_id, data_lavoro, ore_lavorate, motivo, persona")
-        .eq("order_id", orderId)
-        .order("data_lavoro", { ascending: false });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
   const fasi = useQuery({
     queryKey: ["appalto-fasi", orderId],
     queryFn: async (): Promise<Fase[]> => {
@@ -225,7 +218,6 @@ export function RendicontoAppalto({
   const mappaOperai = useMemo(() => new Map((operai.data ?? []).map((o) => [o.id, o.nome])), [operai.data]);
   const mappaTariffe = useMemo(() => new Map((listino.data ?? []).map((t) => [t.id, t])), [listino.data]);
 
-  const totali = useMemo(() => totaliRendiconto(righe.data ?? []), [righe.data]);
 
   const tariffaScelta = form?.tariffa_id ? mappaTariffe.get(form.tariffa_id) ?? null : null;
   const giornoForm = form?.data ?? new Date().toLocaleDateString("en-CA");
@@ -260,19 +252,6 @@ export function RendicontoAppalto({
           ? tr("La maggiorazione deve essere tra −100 e 200%.") : null;
 
   /* ── Scritture ── */
-
-  // Rapportini già approvati, o listino sistemato dopo: la riga nasce qui.
-  const recupera = useMutation({
-    mutationFn: async (rapportinoId: string) => {
-      const { error } = await (supabase as any).rpc("appalto_rendiconto_recupera", { p_rapportino_id: rapportinoId });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
-      queryClient.invalidateQueries({ queryKey: ["appalto-rapportini-da-rendicontare", orderId] });
-    },
-    onError: (e: unknown) => toast({ title: e instanceof Error ? e.message : tr("Riga non creata"), variant: "destructive" }),
-  });
 
   const salva = useMutation({
     mutationFn: async (f: Partial<Riga>) => {
@@ -314,7 +293,7 @@ export function RendicontoAppalto({
     onSuccess: () => {
       setForm(null); setQtaGrezza(""); setPrezzoGrezzo(""); setCostoGrezzo("");
       queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
-      queryClient.invalidateQueries({ queryKey: ["appalto-rapportini-da-rendicontare", orderId] });
+      void queryClient.invalidateQueries({ queryKey: ["hr-commessa-ore"] });
       toast({ title: tr("Riga salvata") });
     },
     onError: (e) => {
@@ -328,7 +307,10 @@ export function RendicontoAppalto({
       const { error } = await (supabase as any).from("appalto_rendiconto_righe").update({ stato }).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
+      void queryClient.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
+    },
     onError: (e) => toast({ title: tr("Stato non cambiato"), description: e instanceof Error ? e.message : tr("Riprova"), variant: "destructive" }),
   });
 
@@ -340,7 +322,7 @@ export function RendicontoAppalto({
     onSuccess: () => {
       setDaEliminare(null);
       queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
-      queryClient.invalidateQueries({ queryKey: ["appalto-rapportini-da-rendicontare", orderId] });
+      void queryClient.invalidateQueries({ queryKey: ["hr-commessa-ore"] });
       toast({ title: tr("Riga eliminata") });
     },
     onError: (e) => toast({ title: tr("Non eliminata"), description: e instanceof Error ? e.message : tr("Riprova"), variant: "destructive" }),
@@ -377,6 +359,17 @@ export function RendicontoAppalto({
 
   /* ── Render ── */
 
+  // Colonne a scelta e ordinamento col clic sulla testa, dentro ogni giornata (07/12/2026).
+  const tab = useTabellaAScelta<Riga>("rendiconto_appalto", [
+    { chiave: "data", titolo: tr("Data"), prima: true, classe: "w-20" },
+    { chiave: "voce", titolo: tr("Voce"), valore: (r) => r.descrizione },
+    { chiave: "qta", titolo: tr("Q.tà"), valore: (r) => r.quantita, destra: true },
+    { chiave: "prezzo", titolo: tr("Prezzo"), valore: (r) => r.prezzo_unitario, destra: true },
+    { chiave: "importo", titolo: tr("Importo"), valore: (r) => r.importo, destra: true },
+    { chiave: "margine", titolo: tr("Margine"), valore: (r) => (vedeMargini ? r.margine : null), destra: true },
+    { chiave: "azioni", titolo: tr("Azioni"), ultima: true, nascosta: true, classe: "w-28" },
+  ]);
+
   if (!vedeImporti) {
     return (
       <QuoteCard title={tr("Rendiconto")} icon={<Euro className="h-4 w-4" />}>
@@ -399,53 +392,73 @@ export function RendicontoAppalto({
         title={tr("Rendiconto")}
         icon={<Euro className="h-4 w-4" />}
         subtitle={aMisura ? tr("Qui sta il valore vero di questa commessa.") : tr("Quello che hai fatto, oltre o dentro l'importo concordato.")}
-        action={puoModificare ? (
-          <Button size="sm" onClick={() => { setForm({ data: new Date().toLocaleDateString("en-CA"), maggiorazione_pct: 0 }); setQtaGrezza(""); setPrezzoGrezzo(""); setCostoGrezzo(""); }}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> {tr("Riga")}
-          </Button>
-        ) : undefined}
+        action={
+          <div className="flex items-center gap-2">
+            {/* «Da dove viene»: si apre anche in sola lettura, perché
+                verificare non è modificare. */}
+            <Button variant="outline" size="sm" onClick={() => setVerificaAperta(true)}>
+              <Search className="mr-1.5 h-3.5 w-3.5" /> {tr("Verifica")}
+            </Button>
+            {puoModificare && (
+              <Button size="sm" onClick={() => { setForm({ data: new Date().toLocaleDateString("en-CA"), maggiorazione_pct: 0 }); setQtaGrezza(""); setPrezzoGrezzo(""); setCostoGrezzo(""); }}>
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> {tr("Riga")}
+              </Button>
+            )}
+          </div>
+        }
       >
-        {/* Totali. Le bozze si contano a parte: non sono ancora soldi. */}
+        {/* I quattro numeri raccontano TUTTA la commessa (29/11/2026): prima guardavano le sole
+            righe ancora da chiudere, così appena il rendiconto partiva per il committente la
+            scheda diceva «Confermato 0,00 · Costo — · Margine —» con sotto venti righe a prezzo.
+            Il lavoro fatto non sparisce perché è stato mandato: cambia posto, e il riquadro lo
+            dice. Le bozze restano fuori — una riga che nessuno ha guardato non è un soldo — e si
+            contano nel riquadro accanto. */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Totale t={tr("Confermato")} v={euro(totali.confermato, true)} forte />
-          <Totale t={tr("In bozza")} v={euro(totali.inBozza, true)} nota={totali.inBozza > 0 ? tr("da controllare") : undefined} />
+          <Totale
+            t={tr("Rendicontato")}
+            v={euro(contiCompleti.rendicontato, true)}
+            forte
+            nota={contiCompleti.chiuso > 0
+              ? tr("di cui {importo} nei documenti", { importo: euro(contiCompleti.chiuso, true) })
+              : tr("ancora tutto da mandare")}
+          />
+          <Totale
+            t={tr("Da mandare")}
+            v={euro(contiCompleti.daRendicontare, true)}
+            nota={contiCompleti.inBozza > 0
+              ? tr("+ {importo} in bozza, da controllare", { importo: euro(contiCompleti.inBozza, true) })
+              : contiCompleti.daRendicontare === 0 && contiCompleti.rendicontato > 0
+                ? tr("niente in attesa")
+                : undefined}
+          />
           {/* Costi e margini non si vedono con il permesso sugli importi: sono
               due permessi loro, e un commerciale può avere l'uno e non l'altro. */}
           <Totale
             t={tr("Costo")}
-            v={!vedeCosti ? tr("riservato") : totali.costo === null ? "—" : euro(totali.costo, true)}
+            v={!vedeCosti ? tr("riservato") : contiCompleti.costo === null ? "—" : euro(contiCompleti.costo, true)}
+            nota={!vedeCosti ? tr("serve il permesso «Costi»") : contiCompleti.costo === null ? tr("nessun costo noto") : undefined}
           />
           <Totale
             t={tr("Margine")}
-            v={!vedeMargini ? tr("riservato") : totali.margine === null ? "—" : euro(totali.margine, true)}
+            v={!vedeMargini ? tr("riservato") : contiCompleti.margine === null ? "—" : euro(contiCompleti.margine, true)}
             nota={
               !vedeMargini
                 ? tr("serve il permesso «Margini»")
-                : totali.margine === null
-                  /* Tre motivi diversi, e dirne uno per l'altro fa cercare un
-                     costo che c'e' gia'. Questi riquadri rispondono a «cosa mi
-                     resta da chiudere»: a lavoro tutto rendicontato sono zero
-                     per davvero, e va detto, non spacciato per un costo che
-                     manca. Il margine del cantiere intero sta in testa alla
-                     pagina. */
-                  ? (totali.confermato === 0 && totali.inBozza === 0 && (righe.data ?? []).length > 0
-                      ? tr("tutto in un rendiconto")
-                      : totali.confermato === 0 && totali.inBozza > 0
-                        ? tr("nessuna riga confermata")
-                        : tr("nessun costo noto"))
+                : contiCompleti.margine === null
+                  ? ((righe.data ?? []).length === 0 ? tr("nessuna riga") : tr("nessun costo noto"))
                   // La percentuale sul ricavo di cui si conosce il costo: sul
-                  // confermato intero uscirebbe più bassa del vero.
-                  : totali.marginePct !== null
-                    ? `${formatDecimalIT(totali.marginePct, { minDecimals: 0, maxDecimals: 1 })} %`
+                  // rendicontato intero uscirebbe più bassa del vero.
+                  : contiCompleti.marginePct !== null
+                    ? `${formatDecimalIT(contiCompleti.marginePct, { minDecimals: 0, maxDecimals: 1 })} %`
                     : undefined
             }
           />
         </div>
 
-        {totali.righeSenzaCosto > 0 && totali.margine !== null && (
+        {contiCompleti.righeSenzaCosto > 0 && contiCompleti.margine !== null && (
           <p className="mt-2 text-xs text-muted-foreground">
             {tr("Il margine copre solo le righe di cui si conosce il costo:")}{" "}
-            {tr(totali.righeSenzaCosto === 1 ? "{n} riga confermata non lo ha." : "{n} righe confermate non lo hanno.", { n: totali.righeSenzaCosto })}
+            {tr(contiCompleti.righeSenzaCosto === 1 ? "{n} riga non lo ha." : "{n} righe non lo hanno.", { n: contiCompleti.righeSenzaCosto })}
           </p>
         )}
 
@@ -465,9 +478,9 @@ export function RendicontoAppalto({
           </p>
         )}
 
-        {totali.extra > 0 && (
+        {contiCompleti.extra > 0 && (
           <p className="mt-2 text-xs text-amber-700">
-            {tr("Di cui {importo} fuori contratto: sono le righe che si discutono a fine lavori.", { importo: euro(totali.extra, true) })}
+            {tr("Di cui {importo} fuori contratto: sono le righe che si discutono a fine lavori.", { importo: euro(contiCompleti.extra, true) })}
           </p>
         )}
 
@@ -483,48 +496,77 @@ export function RendicontoAppalto({
             </p>
           ) : (
             <div className="overflow-x-auto">
+              <div className="flex justify-end pb-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-20">{tr("Data")}</TableHead>
-                    <TableHead>{tr("Voce")}</TableHead>
-                    <TableHead className="text-right">{tr("Q.tà")}</TableHead>
-                    <TableHead className="text-right">{tr("Prezzo")}</TableHead>
-                    <TableHead className="text-right">{tr("Importo")}</TableHead>
-                    <TableHead className="text-right">{tr("Margine")}</TableHead>
-                    <TableHead className="w-28" />
+                    {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(righe.data ?? []).map((r) => (
+                  {/* Una giornata alla volta, con la sua somma in testa (29/11/2026): prima la
+                      data si ripeteva su ogni riga e il totale del giorno — la prima cosa che si
+                      cerca quando chiama il committente — non c'era. */}
+                  {righePerGiorno(righe.data ?? []).flatMap((g) => [
+                    <TableRow key={`giorno-${g.giorno}`} className="border-b-0 bg-slate-50/70 hover:bg-slate-50/70">
+                      <TableCell colSpan={Math.max(1, tab.quante - 2)} className="py-1.5 text-xs font-semibold text-slate-700">
+                        {giornoIT(g.giorno)}
+                        <span className="ml-2 font-normal text-slate-500">
+                          {tr(g.quante === 1 ? "{n} voce" : "{n} voci", { n: g.quante })}
+                        </span>
+                      </TableCell>
+                      <TableCell colSpan={2} className="py-1.5 text-right text-xs font-semibold tabular-nums text-slate-700">
+                        {euro(g.totale, true)}
+                      </TableCell>
+                    </TableRow>,
+                    ...tab.ordina(g.righe).map((r) => (
                     <TableRow key={r.id} className={cn(r.stato === "bozza" && "bg-amber-50/40")}>
-                      <TableCell className="text-xs tabular-nums text-slate-600">{giornoIT(r.data)}</TableCell>
+                      {/* La data è già nell'intestazione del giorno: qui resta lo spazio alla voce. */}
+                      {tab.celle({
+                        data: (
+                      <TableCell />
+                        ),
+                        voce: (
                       <TableCell>
                         <span className="font-medium">{r.descrizione}</span>
-                        <span className="block text-xs text-slate-500">
-                          {[
+                        {/* Sotto il nome solo quello che aggiunge qualcosa: il nome dell'operaio
+                            ripetuto sotto sé stesso era rumore (29/11/2026). */}
+                        {(() => {
+                          const operaio = r.employee_id ? mappaOperai.get(r.employee_id) : null;
+                          const sotto = [
                             r.fase_id ? mappaFasi.get(r.fase_id) : null,
-                            r.employee_id ? mappaOperai.get(r.employee_id) : null,
-                            r.maggiorazione_pct ? `+${formatDecimalIT(r.maggiorazione_pct, { minDecimals: 0 })}%` : null,
+                            operaio && operaio !== r.descrizione ? operaio : null,
+                            r.maggiorazione_pct ? `+${formatDecimalIT(r.maggiorazione_pct, { minDecimals: 0 })}% ${tr("straord.")}` : null,
                             r.origine !== "manuale" ? r.origine : null,
-                          ].filter(Boolean).join(" · ")}
-                        </span>
+                          ].filter(Boolean).join(" · ");
+                          return sotto ? <span className="block text-xs text-slate-500">{sotto}</span> : null;
+                        })()}
                         {r.extra_contratto && <Badge variant="outline" className="mt-1 text-[10px]">{tr("fuori contratto")}</Badge>}
                       </TableCell>
+                        ),
+                        qta: (
                       <TableCell className="text-right tabular-nums">
                         {formatDecimalIT(r.quantita, { minDecimals: 0, maxDecimals: 2 })}
                         <span className="ml-1 text-xs text-slate-500">{tr(etichettaUnita(r.unita_misura))}</span>
                       </TableCell>
+                        ),
+                        prezzo: (
                       <TableCell className="text-right tabular-nums">{euro(r.prezzo_unitario, true)}</TableCell>
+                        ),
+                        importo: (
                       <TableCell className="text-right font-semibold tabular-nums">{euro(r.importo, true)}</TableCell>
+                        ),
+                        margine: (
                       <TableCell className="text-right tabular-nums text-slate-600">
                         {!vedeMargini
                           ? <span className="text-slate-400">{tr("riservato")}</span>
                           : r.margine === null ? <span className="text-slate-400">—</span> : euro(r.margine, true)}
                       </TableCell>
+                        ),
+                        azioni: (
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
-                          {puoModificare && r.stato !== "in_sal" ? (
+                          {puoModificare && r.stato !== "in_sal" && !r.rendiconto_giornaliero_id ? (
                             <Button
                               variant="ghost" size="icon"
                               aria-label={r.stato === "confermata" ? tr("Riporta in bozza") : tr("Conferma la riga")}
@@ -543,7 +585,12 @@ export function RendicontoAppalto({
                               <Lock className="h-3.5 w-3.5 text-slate-400" />
                             </span>
                           )}
-                          {puoModificare && r.stato !== "in_sal" && (
+                          {puoModificare && r.rendiconto_giornaliero_id && r.stato !== "in_sal" && (
+                            <span title={tr("Fa parte di un rendiconto giornaliero: si modifica da Cantiere → Rendiconti")}>
+                              <Lock className="h-3.5 w-3.5 text-slate-400" />
+                            </span>
+                          )}
+                          {puoModificare && r.stato !== "in_sal" && !r.rendiconto_giornaliero_id && (
                             <>
                               <Button variant="ghost" size="icon" aria-label={tr("Modifica la riga")}
                                 onClick={() => {
@@ -561,8 +608,11 @@ export function RendicontoAppalto({
                           )}
                         </div>
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
-                  ))}
+                    )),
+                  ])}
                 </TableBody>
               </Table>
             </div>
@@ -570,38 +620,13 @@ export function RendicontoAppalto({
         </div>
       </QuoteCard>
 
-      {/* I rapportini che non sono diventati righe. Niente salti silenziosi:
-          un rapportino approvato e non rendicontato è una giornata di lavoro
-          che nessuno fattura, e senza questo elenco non lo scopri. */}
-      {(daRendicontare.data ?? []).length > 0 && (
-        <QuoteCard
-          title={tr("Giornate di campo non rendicontate")}
-          icon={<FileWarning className="h-4 w-4 text-amber-600" />}
-          subtitle={tr("Rapportini approvati che il sistema non ha potuto tradurre in un importo.")}
-        >
-          <div className="space-y-2">
-            {(daRendicontare.data ?? []).map((x, i) => (
-              <div key={`${x.rapportino_id}-${x.persona ?? i}`} className="flex items-start justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/50 p-2.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-900">
-                    {giornoIT(x.data_lavoro)}{x.persona ? ` · ${x.persona}` : ""}
-                  </p>
-                  {/* Motivo vuoto: adesso il listino basta, la riga si può creare. */}
-                  <p className="text-xs text-amber-800">{x.motivo ?? tr("Il listino adesso basta: si può creare la riga.")}</p>
-                </div>
-                {!x.motivo && (
-                  <Button size="sm" variant="outline" className="shrink-0" disabled={recupera.isPending} onClick={() => recupera.mutate(x.rapportino_id)}>
-                    {tr("Crea riga")}
-                  </Button>
-                )}
-              </div>
-            ))}
-            <p className="text-xs text-muted-foreground">
-              {tr("Se manca un prezzo, sistema il listino del contratto: comparirà «Crea riga». Oppure scrivi la riga a mano qui sopra.")}
-            </p>
-          </div>
-        </QuoteCard>
-      )}
+      {/* Dal 27/11/2026 il rapportino non scrive più nel rendiconto: il foglio per il committente è il
+          rendiconto giornaliero (Cantiere → Rendiconti), e i confermati finiscono qui sopra. */}
+      <p className="text-xs text-muted-foreground">
+        {tr("Le righe di ogni giorno si scrivono in")}{" "}
+        <Link className="font-medium underline underline-offset-2" to="?tab=cantiere&vista_cantiere=diario&sezione=rendiconti">{tr("Cantiere → Rendiconti")}</Link>
+        {". "}{tr("Quelli confermati entrano in questo rendiconto.")}
+      </p>
 
       {/* Eccezioni di prezzo di questo cantiere */}
       {contrattoId && (
@@ -663,6 +688,16 @@ export function RendicontoAppalto({
         modoFatturazione={modoFatturazione}
         puoModificare={puoModificare}
         vedeImporti={vedeImporti}
+      />
+
+      {/* Il pannello di verifica: le giornate che hanno prodotto questo
+          rendiconto, col confronto col listino. */}
+      <DaDoveViene
+        orderId={orderId}
+        open={verificaAperta}
+        onOpenChange={setVerificaAperta}
+        puoModificare={puoModificare}
+        vedeCosti={vedeCosti}
       />
 
       {/* ─── Dialogo riga ─── */}

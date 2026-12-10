@@ -1,3 +1,4 @@
+import type { CommercialScope } from "./commercialAutomation.ts";
 /**
  * L'evento «Email ricevuta da un contatto» per le automazioni (20/09/2026).
  *
@@ -93,6 +94,7 @@ export function indirizzoPerIlike(indirizzo: string): string {
 }
 
 export interface EmailRicevutaDati {
+  commercialScope?: CommercialScope | null;
   companyId: string;
   fromEmail: string | null | undefined;
   subject: string | null | undefined;
@@ -133,10 +135,15 @@ export async function emettiEmailRicevuta(admin: any, p: EmailRicevutaDati): Pro
 
     const { error } = await admin.from("automation_trigger_events").insert({
       company_id: p.companyId,
+      commercial_pipeline_id:p.commercialScope?.pipeline_id??null,
+      commercial_calendar_id:p.commercialScope?.calendar_id??null,
+      commercial_opportunity_id:p.commercialScope?.opportunity_id??null,
       trigger_event: "email_received",
       entity_id: contactId,
       entity_type: "contact",
       payload: {
+        opportunity_id:p.commercialScope?.opportunity_id??null,
+        _commercial_scope:p.commercialScope??null,
         from: String(p.fromEmail ?? "").trim().toLowerCase(),
         subject: String(p.subject ?? "").slice(0, 300) || "(senza oggetto)",
         message: anteprimaMessaggio(p.testo, p.html),

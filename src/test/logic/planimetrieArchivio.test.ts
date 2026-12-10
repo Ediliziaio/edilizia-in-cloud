@@ -52,6 +52,23 @@ describe("archivio delle planimetrie", () => {
     expect(finto.rpc.mock.calls[0][1].p_documento).toMatchObject({ schema: 1, titolo: "Vuota", livelli: [{ id: "pt" }] });
   });
 
+  it("crea con cliente diretto nella stessa transazione di pianta e prima versione", async () => {
+    finto.rpc.mockResolvedValue({ data: "pianta-cliente", error: null });
+    expect(await creaPlanimetria({ companyId:"az",titolo:"Casa cliente",documento:bilocale,
+      collegamenti:{customerId:" cliente ",orderId:"commessa",quoteId:"preventivo"} })).toBe("pianta-cliente");
+    expect(finto.rpc).toHaveBeenCalledTimes(1);
+    expect(finto.rpc.mock.calls[0]).toEqual(["planimetria_crea_cliente",expect.objectContaining({
+      p_customer_id:"cliente",p_order_id:"commessa",p_quote_id:"preventivo",p_documento:bilocale,
+    })]);
+  });
+
+  it("non chiama la nuova RPC per un cliente nullo e rende leggibile il rifiuto dei collegamenti", async () => {
+    finto.rpc.mockResolvedValue({data:null,error:{code:"42501"}});
+    await expect(creaPlanimetria({companyId:"az",titolo:"Casa",collegamenti:{customerId:null}})).rejects.toThrow(/permesso/);
+    expect(finto.rpc.mock.calls[0][0]).toBe("planimetria_crea");
+    expect(finto.rpc.mock.calls[0][1]).not.toHaveProperty("p_customer_id");
+  });
+
   it("non scrive niente se la pianta non è valida o non ha nome", async () => {
     await expect(creaPlanimetria({ companyId: "az", titolo: " " })).rejects.toThrow("Dai un nome alla pianta.");
     await expect(salvaNuovaVersione({ planimetriaId: "p", documento: { schema: 1 } as never })).rejects.toThrow(/non è valida/);

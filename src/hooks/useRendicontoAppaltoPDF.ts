@@ -15,6 +15,9 @@
  * click, come in useShipmentDDTPDF: sono il pezzo pesante del bundle.
  *
  * Fase 5 del Modulo Appaltatori (28/10/2026).
+ *
+ * Dall'08/12/2026 legge anche il modello PDF `rendiconto_appalto` dell'azienda (Modelli PDF) e lo
+ * passa al documento: senza modello salvato il PDF resta identico a quello di prima.
  */
 import { useCallback, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,6 +28,8 @@ import { raggruppaPerCantiere, type RigaDaStampare } from "@/lib/appalto/fattura
 import { STATI_SAL } from "@/lib/appalto/rendiconto";
 import { giornaleDaAllegare, type RigaGiornaleDb } from "@/lib/appalto/giornaleAllegato";
 import { caricaDatiSocietari, righeSocietarie } from "../../supabase/functions/_shared/datiSocietari";
+import { leggiModelloPdf } from "@/lib/modelliPdf/repository";
+import { modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
 
 let pdfModulePromise: Promise<{
   pdf: typeof import("@react-pdf/renderer").pdf;
@@ -60,7 +65,7 @@ interface SalRecord {
   note: string | null;
   company_id: string;
   committente_id: string;
-  contratto_id: string;
+  contratto_id: string | null;
 }
 
 const nomeDi = (p: { business_name?: string | null; first_name?: string | null; last_name?: string | null }) =>
@@ -118,11 +123,15 @@ export function useRendicontoAppaltoPDF() {
             .select("business_name, first_name, last_name, vat_number, fiscal_code, address, city, postal_code, province")
             .eq("id", sal.committente_id)
             .maybeSingle(),
-          (supabase as any)
-            .from("appalto_contratti")
-            .select("nome, riferimento_committente")
-            .eq("id", sal.contratto_id)
-            .maybeSingle(),
+          // Senza contratto (commessa non in appalto) non c'è niente da leggere:
+          // la testata del PDF resta col solo nome del committente.
+          sal.contratto_id
+            ? (supabase as any)
+                .from("appalto_contratti")
+                .select("nome, riferimento_committente")
+                .eq("id", sal.contratto_id)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
           // `companies` non ha address/city: la lettura falliva e in testata restava il solo nome (09/11/2026).
           caricaDatiSocietari(supabase, companyId),
           // Il logo in testata (10/11/2026): il rendiconto usciva senza, e senza nome dell'impresa.
@@ -131,6 +140,11 @@ export function useRendicontoAppaltoPDF() {
           // Come gli altri documenti (15/11/2026): prima il logo dell'anagrafica, poi quello dell'azienda.
           supabase.from("anagrafica_azienda").select("logo_url").eq("company_id", companyId).maybeSingle(),
         ]);
+
+        // Il modello dei Modelli PDF; se la lettura non riesce il rendiconto esce con lo standard,
+        // che è esattamente l'uscita di prima del lotto 2.
+        const modello: ModelloPdf = await leggiModelloPdf(companyId, "rendiconto_appalto")
+          .catch(() => modelloPdfStandard("rendiconto_appalto"));
 
         const cantieri = raggruppaPerCantiere(righe, (cantieriRes.data ?? []) as Array<{
           id: string;
@@ -186,6 +200,7 @@ export function useRendicontoAppaltoPDF() {
             netto: Number(sal.netto),
             note: sal.note,
             giornale,
+            modello,
           }),
         ).toBlob();
         if (opzioni?.soloFile) return blob;

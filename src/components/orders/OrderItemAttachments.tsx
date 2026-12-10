@@ -1,3 +1,5 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
+import { useAuth } from "@/contexts/AuthContext";
 import { useState, useRef, useEffect } from "react";
 import { Paperclip, Upload, X, FileText, Image, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -107,6 +109,7 @@ export function OrderItemAttachments({
   onAttachmentsChange,
 }: OrderItemAttachmentsProps) {
   const t = useT();
+  const {effectiveCompany}=useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -152,6 +155,8 @@ export function OrderItemAttachments({
       const filePath = `${itemId}/${fileName}`;
 
       // Upload to storage
+      if(!effectiveCompany?.id)throw new Error("Modifica non consentita");
+      await stageCommercialUpload({companyId:effectiveCompany.id,bucket:"order-attachments",path:filePath,sourceType:"order_item",sourceId:itemId});
       const { error: uploadError } = await supabase.storage
         .from("order-attachments")
         .upload(filePath, file);

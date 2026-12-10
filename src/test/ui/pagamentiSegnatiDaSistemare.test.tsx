@@ -1,0 +1,135 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * L'avviso delle fatture «pagate» senza pagamento registrato (27/11/2026).
+ *
+ * 30/11/2026: con cinquecento righe l'elenco a fisarmonica non bastava. Un pulsante apre
+ * una finestra grande con tutte le fatture, già spuntate, la ricerca e un solo comando che
+ * dice quante ne riapre e per quanto. Le righe senza rata (fattura segnata pagata da sola,
+ * migrazione 20290717100000) viaggiano come `p_costi`.
+ */
+
+const stato = vi.hoisted(() => ({ righe: [] as unknown[], rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc: async (n: string, a: unknown) => {
+      stato.rpc(n, a);
+      return { data: n === "riapri_pagamenti_segnati" ? 1 : stato.righe, error: null as unknown };
+    },
+  },
+}));
+import { PagamentiSegnatiDaSistemare } from "@/components/fatturazione/PagamentiSegnatiDaSistemare";
+
+const riga = (id: string, numero: string, fornitore: string, residuo: number, rata_numero = 1) => ({
+  costo_id: `c-${id}`, fattura_id: `f-${id}`, numero_fattura: numero, fornitore,
+  scadenza: "2026-10-31", importo: residuo, residuo, rata_id: `r-${id}`, rata_numero, costo_pagato: false,
+});
+/** Fattura segnata pagata senza niente dietro: nessuna rata, si riapre per costo. */
+const senzaRata = (id: string, numero: string, fornitore: string, residuo: number) => ({
+  ...riga(id, numero, fornitore, residuo),
+  rata_id: null as string | null, rata_numero: null as number | null,
+});
+
+const mostra = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter><PagamentiSegnatiDaSistemare companyId="az" /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+const apri = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: /Mostra l'elenco/ }));
+  return screen.findByRole("dialog");
+};
+const chiamateRiapri = () => stato.rpc.mock.calls.filter(([n]) => n === "riapri_pagamenti_segnati").map(([, a]) => a);
+
+beforeEach(() => {
+  stato.rpc.mockClear();
+  stato.righe = [riga("1", "FT-1", "FORNITORE A", 1263.42), riga("2", "FT-2", "FORNITORE B", 3500, 2)];
+});
+afterEach(cleanup);
+
+describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/11/2026)", () => {
+  it("l'avviso dice quante sono e quanto fanno, e apre l'elenco con un pulsante solo", async () => {
+    mostra();
+    expect(await screen.findByText(/2 fatture risultano pagate/)).toBeInTheDocument();
+    const dialogo = await apri();
+    expect(within(dialogo).getByRole("link", { name: "FT-1" }))
+      .toHaveAttribute("href", "/azienda/documenti/fatture-ricevute?fattura=f-1");
+    expect(within(dialogo).getByText("FORNITORE B")).toBeInTheDocument();
+    expect(within(dialogo).getByText(/Rata 2/)).toBeInTheDocument();
+    expect(within(dialogo).getAllByText(/31 ott 2026/)).toHaveLength(2);
+    expect(within(dialogo).getByText(/1\.263,42/)).toBeInTheDocument();
+  });
+
+  it("sono già spuntate tutte: il comando dice quante e per quanto, e le riapre", async () => {
+    mostra();
+    const dialogo = await apri();
+    const comando = within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ });
+    expect(comando).toBeEnabled();
+    expect(comando).toHaveTextContent(/4\.763,42/);
+    fireEvent.click(comando);
+    await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
+    expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-1", "r-2"] });
+  });
+
+  it("togliendo la spunta riapre solo le altre", async () => {
+    mostra();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("checkbox", { name: "Seleziona FT-1" }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Riapri una fattura/ }));
+    await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
+    expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-2"] });
+  });
+
+  it("le fatture senza rata viaggiano come costi", async () => {
+    stato.righe = [senzaRata("3", "FT-3", "FORNITORE C", 536.5)];
+    mostra();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Riapri una fattura/ }));
+    await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
+    expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: ["c-3"] });
+  });
+
+  it("con la ricerca accesa riapre solo quello che si vede", async () => {
+    mostra();
+    const dialogo = await apri();
+    fireEvent.change(within(dialogo).getByRole("textbox", { name: /Cerca fornitore o numero/ }), { target: { value: "fornitore b" } });
+    expect(within(dialogo).queryByRole("link", { name: "FT-1" })).toBeNull();
+    expect(within(dialogo).getByRole("link", { name: "FT-2" })).toBeInTheDocument();
+    // Restano scelte tutte e due, ma il comando tocca solo la riga mostrata.
+    expect(within(dialogo).getByText(/2 scelte su 2/)).toBeInTheDocument();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Riapri una fattura/ }));
+    await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
+    expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-2"] });
+  });
+
+  it("«Nessuna» spegne tutto e il comando non parte a vuoto", async () => {
+    mostra();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Nessuna" }));
+    expect(within(dialogo).getByRole("button", { name: /Riapri 0 fatture/ })).toBeDisabled();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Seleziona tutto" }));
+    expect(within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ })).toBeEnabled();
+  });
+
+  it("il titolo conta le fatture, non le rate", async () => {
+    stato.righe = [
+      riga("1", "FT-1", "FORNITORE A", 100),
+      { ...riga("1", "FT-1", "FORNITORE A", 100, 2), rata_id: "r-1b" },
+    ];
+    mostra();
+    expect(await screen.findByText(/Una fattura risulta pagata/)).toBeInTheDocument();
+  });
+
+  it("niente da sistemare: non mostra niente", async () => {
+    stato.righe = [];
+    const { container } = mostra();
+    await waitFor(() => expect(stato.rpc).toHaveBeenCalledWith("pagamenti_segnati_da_sistemare", { p_company: "az" }));
+    expect(container).toBeEmptyDOMElement();
+  });
+});

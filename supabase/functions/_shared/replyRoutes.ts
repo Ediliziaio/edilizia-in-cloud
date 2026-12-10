@@ -1,3 +1,4 @@
+import type { CommercialScope } from "./commercialAutomation.ts";
 // deno-lint-ignore-file no-explicit-any
 import { getPlatformSetting } from "./getPlatformSetting.ts";
 
@@ -18,11 +19,20 @@ export async function getReplyAddress(
   admin: any,
   companyId: string | null | undefined,
   contactId: string | null | undefined,
+  commercialScope: CommercialScope | null = null,
 ): Promise<string | null> {
   try {
     if (!companyId || !contactId) return null;
     const domain = (await getPlatformSetting("email_reply_domain")) || "";
-    if (!domain) return null;
+    if (!domain) {
+      if(commercialScope) throw new Error("Configura il dominio delle risposte prima di inviare dal canale riservato");
+      return null;
+    }
+    if(commercialScope){
+      const {data,error}=await admin.rpc("commercial_reply_route",{p_company_id:companyId,p_contact_id:contactId,p_scope:commercialScope});
+      if(error||typeof data!=="string")throw new Error("Impossibile creare un indirizzo di risposta riservato");
+      return `r-${data}@${domain}`;
+    }
     const { data, error } = await admin
       .from("email_reply_routes")
       .upsert(
@@ -40,7 +50,8 @@ export async function getReplyAddress(
       .eq("contact_id", contactId)
       .maybeSingle();
     return existing?.id ? `r-${existing.id}@${domain}` : null;
-  } catch {
+  } catch(error) {
+    if(commercialScope) throw error;
     // Best-effort: il reply routing non deve MAI bloccare un invio.
     return null;
   }

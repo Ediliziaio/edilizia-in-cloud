@@ -589,7 +589,7 @@ async function pollOutlook(
     "$filter": `receivedDateTime gt ${sinceIso}${window?` and receivedDateTime lt ${new Date(window.untilMs).toISOString()}`:""}`,
     "$orderby": "receivedDateTime desc",
     "$top": String(hardCap),
-    "$select": "id,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,body,bodyPreview,receivedDateTime,internetMessageId,isRead,hasAttachments",
+    "$select": "id,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,body,bodyPreview,receivedDateTime,internetMessageId,internetMessageHeaders,isRead,hasAttachments",
   });
 
   // One page; @odata.nextLink is checkpointed after successful storage.
@@ -622,8 +622,8 @@ async function pollOutlook(
       message_id: m.internetMessageId ?? m.id,
       provider_message_id: m.id ?? null,
       provider_thread_id: m.conversationId ?? null,
-      in_reply_to: null,
-      references_ids: [],
+      in_reply_to: (m.internetMessageHeaders??[]).find((h:{name?:string})=>h.name?.toLowerCase()==='in-reply-to')?.value??null,
+      references_ids: parseReferences((m.internetMessageHeaders??[]).find((h:{name?:string})=>h.name?.toLowerCase()==='references')?.value??''),
       from_email: m.from?.emailAddress?.address ?? "",
       from_name: m.from?.emailAddress?.name ?? null,
       to_email: emailAddress,

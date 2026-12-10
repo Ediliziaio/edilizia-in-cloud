@@ -28,9 +28,11 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export type InquadraturaRender3D = {
   scena: Scena3D; pianta: PiantaPer3D; vista: Vista3D; telecamera: Telecamera3D; proporzioni: number; aspetto: OpzioniAspetto;
-  ambiente: "sport" | "facciata" | "tecnico" | "interni";
+  ambiente: "sport" | "facciata" | "tecnico" | "interni" | "presentazione";
   esterno: boolean; localeId?: string; nome: string; piano: string; pianoId: string; versione?: number; archivio?: VersioneRenderVisita;
   quotaPiano?: number;
+  varianteVista?: string;
+  preparaScena?: (pianta: PiantaPer3D) => Scena3D;
 };
 
 const QUALITA = { rapida: "Rapida · 1200 px", alta: "Alta · 2048 px" } satisfies Record<QualitaRenderLocale, string>;
@@ -44,6 +46,7 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
   const [rif, setRif] = useState<Blob>();
   const [png, setPng] = useState<Blob>();
   const [errore, setErrore] = useState("");
+  const [avanzamento, setAvanzamento] = useState<number | null>(null);
   const [luce, setLuce] = useState<LuceRenderLocale>(data.aspetto.luce ?? "giorno");
   const [ora, setOra] = useState(data.aspetto.ora);
   const [qualita, setQualita] = useState<QualitaRenderLocale>("rapida");
@@ -60,12 +63,13 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
     const controller = new AbortController();
     const esegui = async () => {
       setErrore("");
+      setAvanzamento(null);
       setPng(undefined);
       setRif(undefined);
       setSalvataggio(undefined);
       try {
         const { vista, telecamera, aspetto, esterno } = data;
-        const { scena, pianta } = scenaConVarianti(data.pianta, data.scena, vista, data.localeId, calcolo.varianti);
+        const { scena, pianta } = scenaConVarianti(data.pianta, data.scena, vista, data.localeId, calcolo.varianti, data.preparaScena);
         const anteprima = await catturaVistaProgetto({ scena, pianta, vista, localeId: data.localeId, telecamera,
           aspetto: { ...aspetto, ora: calcolo.ora, luce: calcolo.luce }, quotaPiano: data.quotaPiano, larghezza, altezza });
         if (controller.signal.aborted) return;
@@ -94,7 +98,9 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
         const risultato = await renderFotorealisticoLocale({ ...scena, materiali }, {
           telecamera, larghezza, altezza, ambiente: data.ambiente, luce: calcolo.luce, qualita: calcolo.qualita, ora: calcolo.ora,
           alberi: esterno && aspetto.realistico && aspetto.alberi && ammetteAlberiDiContesto(scena),
-        }, controller.signal, campioni, { companyId });
+        }, controller.signal, campioni, { companyId, onAvanzamento: frazione => {
+          if (!controller.signal.aborted) setAvanzamento(Math.floor(Math.max(0, Math.min(1, frazione)) * 100));
+        } });
         if (!controller.signal.aborted) setPng(risultato);
       } catch (e) {
         if (!controller.signal.aborted) setErrore(e instanceof Error ? e.message : t("Render non disponibile."));
@@ -140,22 +146,23 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
     setSalvataggio("in_corso");
     try {
       const camera = [...data.telecamera.posizione, ...data.telecamera.guarda, data.telecamera.fov].map(n => n.toFixed(3)).join(",");
-      const variante = varianteSalvata ? "/" + JSON.stringify(calcolo.varianti) : "";
+      const variante = [data.varianteVista, varianteSalvata ? JSON.stringify(calcolo.varianti) : undefined].filter(Boolean).map(v => "/" + v).join("");
       const luceSalvata = orientata ? `${calcolo.luce}-${calcolo.ora}` : calcolo.luce;
       await salvaRenderVisita(data.archivio, { id: `${data.pianoId}/${data.localeId ?? data.nome}/${camera}/${luceSalvata}-${calcolo.qualita}${variante}`,
-        nome: data.nome + (varianteSalvata ? " · Variante materiali e arredi" : ""), piano: data.piano, data: new Date().toISOString(), anteprima: rif, render: png });
+        nome: data.nome + (varianteSalvata ? " · Variante materiali e arredi" : ""), piano: data.piano, data: new Date().toISOString(), anteprima: rif, render: png,
+        ...(data.ambiente === "presentazione" ? { presentazioneCliente: "render" as const, telecamera: data.telecamera } : {}) });
       setSalvataggio("salvato");
     } catch { setSalvataggio("errore"); }
   };
   const nomeFile = [data.nome, data.piano, data.versione ? `v${data.versione}` : "", calcolo.luce, calcolo.qualita, varianteSalvata ? "variante" : ""]
-    .filter(Boolean).join("-").replace(/[^\p{L}\d]+/gu, "-").toLowerCase() + "-cycles.png";
+    .filter(Boolean).join("-").replace(/[^\p{L}\d]+/gu, "-").toLowerCase() + "-render.png";
   const apriRenderAI = () => {
     if (!png || !data.archivio || !locale || data.vista === "confronto" || modifiche) return;
     const { planimetriaId, versione, ambito } = data.archivio;
     const percorso = percorsiPlanimetrie.renderStanza(planimetriaId, locale.id, {
       versione, livelloId: data.pianoId, ambito: data.vista === "fatto" ? "fatto" : ambito, materialiAmbito: ambito,
     });
-    const { pianta, scena } = scenaConVarianti(data.pianta, data.scena, data.vista, locale.id, calcolo.varianti);
+    const { pianta, scena } = scenaConVarianti(data.pianta, data.scena, data.vista, locale.id, calcolo.varianti, data.preparaScena);
     const quota = data.quotaPiano ?? 0;
     const { posizione, guarda } = data.telecamera;
     const telecamera: Telecamera3D = { ...data.telecamera,
@@ -205,6 +212,12 @@ export default function RenderInquadratura3D({ data, onChiudi }: { data: Inquadr
           {png && <Check aria-hidden className="size-4 text-emerald-600"/>}
           {errore ? t("Calcolo da riprovare") : png ? t("Render pronto") : rif ? t("Calcolo della luce e dei materiali") : t("Preparo l’inquadratura 3D")}
         </p>
+        {inCorso && <div className="flex items-center gap-3">
+          <progress aria-label={t("Avanzamento")} max={100} value={avanzamento && avanzamento > 0 ? avanzamento : undefined}
+            className="h-2 w-24 accent-primary sm:w-36" />
+          {avanzamento !== null && avanzamento > 0 && <span className="min-w-9 text-right text-xs tabular-nums">{avanzamento}%</span>}
+          <Button type="button" size="sm" variant="ghost" onClick={onChiudi}>{t("Annulla")}</Button>
+        </div>}
         {png && data.archivio && <div className="flex flex-wrap items-center gap-2">
           {salvataggio === "errore" && <span role="alert" className="text-xs text-destructive">{t("Archivio del browser non disponibile.")}</span>}
           <Button type="button" size="sm" variant="outline" disabled={salvataggio === "in_corso" || salvataggio === "salvato"} onClick={() => void includi()}>

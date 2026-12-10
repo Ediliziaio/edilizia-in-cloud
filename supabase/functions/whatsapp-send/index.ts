@@ -1,3 +1,5 @@
+import { assertOperationsSendApproval } from "../_shared/operationsApprovals.ts";
+import {commercialWhatsAppOperationKey,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isTrustedInternalSender, metaSendOutcome } from "./safety.ts";
 import { decryptMaybeEncrypted, getEncryptionKey } from "../_shared/encryption.ts";
@@ -10,12 +12,20 @@ import { canonicalJson } from "../whatsapp-ai-processor/frozenConfirmation.ts";
 import { addonWhatsAppAttivo, rispostaAddonWhatsApp } from "../_shared/whatsappAddon.ts";
 import { corpoDelModello, lingueDelModello, testoDelModello, valoriDaiComponenti } from "../_shared/modelloWhatsApp.ts";
 import { PLATFORM_ADMIN_COMPANY_ID } from "../_shared/platformAutomation.ts";
+import { inviaDalNumeroLocale } from "../_shared/botOperativoLocale.ts";
+import { type OpzioneLocale, testoDaInterattivo } from "../_shared/botLocaleTesto.ts";
+import { getOwaConfig, owaFetch } from "../_shared/openwaSend.ts";
 
 import { serveConMetriche } from "../_shared/withMetrics.ts";
 type SendType = "text" | "interactive" | "template" | "document";
 type TemplateLanguageInput = string | { code?: string } | undefined;
 
 interface SendBody {
+  commercialQueueId?: string;
+  operationsApprovalToken?: string;
+  commercialRenderFence?:unknown;
+  commercialOpportunityId?: string;
+  commercialCalendarId?: string;
   idempotency_key?: string;
   reply_to_id?: string;
   company_id?: string;
@@ -153,6 +163,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     // Chi arriva col proprio accesso (dall'app) e non da una funzione interna:
     // più sotto si controlla che l'azienda sia la sua.
     let clienteUtente: SupabaseClient | null = null;
+    let actualActorId:string|null=null;
 
     if (!isAuthenticated && authHeader.startsWith("Bearer ")) {
       const token = authHeader.replace("Bearer ", "");
@@ -164,6 +175,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       const { data: { user }, error: authErr } = await supabaseUser.auth.getUser(token);
       isAuthenticated = !authErr && !!user;
       if (isAuthenticated) clienteUtente = supabaseUser;
+      if (isAuthenticated) actualActorId=user!.id;
     }
 
     if (!isAuthenticated) {
@@ -224,6 +236,8 @@ serveConMetriche("whatsapp-send", async (req) => {
       serviceKey,
     );
 
+    const commercialInput={companyId,channel:'whatsapp' as const,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,opportunityId:body.commercialOpportunityId,calendarId:body.commercialCalendarId,replyToId:body.reply_to_id,contactId:body.contact_id,to,actorId:actualActorId,internal:!clienteUtente};
+    const commercial=await assertCommercialMessageSend(adminClient,commercialInput);
     // Gate "carta obbligatoria": blocca l'invio se l'azienda non ha un metodo di pagamento valido.
     // Non per la piattaforma (25/09/2026): i suoi numeri li paga EiC su Meta,
     // non ha una carta da registrare e, come per l'add-on, ne è esente. Prima
@@ -253,7 +267,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     if (body.wa_number_id) {
       const { data: waNumber, error: waErr } = await adminClient
         .from("ai_whatsapp_numbers")
-        .select("id, numero, phone_number_id, access_token_encrypted, company_id")
+        .select("id, numero, phone_number_id, access_token_encrypted, company_id, provider, openwa_session_id")
         .eq("id", body.wa_number_id)
         .eq("company_id", companyId)
         .is("deleted_at", null)
@@ -261,6 +275,50 @@ serveConMetriche("whatsapp-send", async (req) => {
 
       if (waErr) {
         return new Response(JSON.stringify({ error: waErr.message }), { status: 400, headers: jsonHeaders });
+      }
+      // Numero WhatsApp Locale (gemello del bot operativo, 07/12/2026): niente
+      // Meta, niente finestra delle 24 ore né modelli approvati, niente credito
+      // dei messaggi Meta. Il messaggio esce dal gateway del numero collegato col QR.
+      if (waNumber?.provider === "openwa") {
+        if (!waNumber.openwa_session_id) {
+          return new Response(JSON.stringify({ error: "Numero WhatsApp Locale non collegato" }), { status: 400, headers: jsonHeaders });
+        }
+        let testo = "";
+        let opzioni: OpzioneLocale[] = [];
+        if (type === "text") testo = textBody(body.text) ?? "";
+        else if (type === "interactive") ({ testo, opzioni } = testoDaInterattivo(body.interactive));
+        else if (type === "template" && body.template?.name) {
+          const language = templateLanguage(body.template.language);
+          const components = body.template.components ?? variablesToComponents(body.template.variables);
+          testo = (await testoDelModelloInviato(adminClient, companyId, null, body.template.name, language.code, components)) ?? "";
+        }
+        const link = typeof body.document?.link === "string" ? body.document.link.trim() : "";
+        if (type === "document" && !/^https:\/\//i.test(link)) {
+          return new Response(JSON.stringify({ error: "Campo document.link (https) obbligatorio" }), { status: 400, headers: jsonHeaders });
+        }
+        const esito = await inviaDalNumeroLocale(adminClient, {
+          companyId,
+          waNumberId: waNumber.id,
+          openwaSessionId: waNumber.openwa_session_id,
+          to,
+          testo,
+          opzioni,
+          tipoRegistro: type,
+          ...(type === "document"
+            ? { documento: {
+              link,
+              filename: (body.document?.filename ?? "").trim().slice(0, 240) || "documento.pdf",
+              caption: (body.document?.caption ?? "").trim().slice(0, 1024) || undefined,
+            } }
+            : {}),
+        }, async (path, init) => {
+          const cfg = await getOwaConfig();
+          return owaFetch(cfg, path, init, 20_000);
+        });
+        if (!esito.ok) {
+          return new Response(JSON.stringify({ success: false, code: esito.codice, error: esito.errore }), { status: esito.status, headers: jsonHeaders });
+        }
+        return new Response(JSON.stringify({ success: true, meta_message_id: esito.messageId, canale: "openwa" }), { status: 200, headers: jsonHeaders });
       }
       if (!waNumber?.phone_number_id || !waNumber?.access_token_encrypted) {
         return new Response(
@@ -301,7 +359,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     };
     let ticketCitato: string | null = null;
     if (body.reply_to_id != null) {
-      if (clienteUtente || type !== "text" || !body.wa_number_id ||
+      if (type !== "text" || !body.wa_number_id ||
         typeof body.reply_to_id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(body.reply_to_id)) {
         return new Response(JSON.stringify({ error: "Riferimento al messaggio non valido" }), { status: 400, headers: jsonHeaders });
       }
@@ -329,7 +387,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       // Conformità Customer Service Window (24h): il testo libero è permesso
       // SOLO se il cliente ha scritto negli ultimi 24h. Altrimenti serve un
       // template approvato (Meta rifiuterebbe con errore 131047).
-      const win = await getWhatsAppWindowStatus(adminClient, companyId, to);
+      const win = await getWhatsAppWindowStatus(adminClient, companyId, to, { waNumberId: body.wa_number_id, senderPhone: phoneNumberId });
       if (!win.open) {
         return new Response(
           JSON.stringify({
@@ -351,7 +409,7 @@ serveConMetriche("whatsapp-send", async (req) => {
           headers: jsonHeaders,
         });
       }
-      const win = await getWhatsAppWindowStatus(adminClient, companyId, to);
+      const win = await getWhatsAppWindowStatus(adminClient, companyId, to, { waNumberId: body.wa_number_id, senderPhone: phoneNumberId });
       if (!win.open) {
         return new Response(
           JSON.stringify({
@@ -372,7 +430,7 @@ serveConMetriche("whatsapp-send", async (req) => {
           { status: 400, headers: jsonHeaders },
         );
       }
-      const win = await getWhatsAppWindowStatus(adminClient, companyId, to);
+      const win = await getWhatsAppWindowStatus(adminClient, companyId, to, { waNumberId: body.wa_number_id, senderPhone: phoneNumberId });
       if (!win.open) {
         return new Response(JSON.stringify({ error: "Finestra 24h chiusa: serve un template approvato.", code: "window_closed" }), {
           status: 422, headers: jsonHeaders,
@@ -420,16 +478,18 @@ serveConMetriche("whatsapp-send", async (req) => {
     if (body.idempotency_key != null && (typeof body.idempotency_key !== "string" || !body.idempotency_key.trim() || body.idempotency_key.length > 200)) {
       return new Response(JSON.stringify({ error: "invalid_idempotency_key" }), { status: 400, headers: jsonHeaders });
     }
+    await assertOperationsSendApproval(adminClient, companyId, body.commercialQueueId, body.operationsApprovalToken, { to, type, text: logContent, contact_id: body.contact_id, wa_number_id: body.wa_number_id, sender_graph_id: phoneNumberId });
     operationDb = adminClient;
-    operation = await claimWhatsAppOperation(adminClient, companyId, "send", body.idempotency_key ?? crypto.randomUUID(),
+    operation = await claimWhatsAppOperation(adminClient, companyId, "send", commercialWhatsAppOperationKey(body.commercialQueueId,body.idempotency_key) ?? crypto.randomUUID(),
       canonicalJson({ payload, number: body.wa_number_id ?? null, phoneNumberId }),
-      { to, type, wa_number_id: body.wa_number_id ?? null, content_text: logContent, from_phone: fromPhoneForLog });
+      { ...(commercial.scope?{}:{to,content_text:logContent}), type, wa_number_id: body.wa_number_id ?? null, from_phone: fromPhoneForLog });
     if (operation.replay) return new Response(JSON.stringify(operation.replay), { status: 200, headers: jsonHeaders });
+    await assertCommercialMessageSend(adminClient,commercialInput);
     const credito = await addebitaMessaggioWhatsApp(
       adminClient,
       companyId,
-      `Messaggio WhatsApp (${type}) verso ${to}`,
-      { to, type, wa_number_id: body.wa_number_id ?? null },
+      commercial.scope?`Messaggio WhatsApp (${type})`:`Messaggio WhatsApp (${type}) verso ${to}`,
+      { ...(commercial.scope?{}:{to}), type, wa_number_id: body.wa_number_id ?? null },
       operation,
     );
     if (!credito.consentito) {
@@ -444,6 +504,8 @@ serveConMetriche("whatsapp-send", async (req) => {
       );
     }
 
+    await assertCommercialMessageSend(adminClient,commercialInput);
+    await assertOperationsSendApproval(adminClient, companyId, body.commercialQueueId, body.operationsApprovalToken, { to, type, text: logContent, contact_id: body.contact_id, wa_number_id: body.wa_number_id, sender_graph_id: phoneNumberId });
     providerAttempted = true;
     const metaRes = await fetch(
       `https://graph.facebook.com/v21.0/${phoneNumberId}/messages`,
@@ -461,13 +523,13 @@ serveConMetriche("whatsapp-send", async (req) => {
     const metaResult = await metaRes.json();
     const outcome = metaSendOutcome(metaRes.status, metaResult);
     if (outcome.kind === "rejected") {
-      console.error("[whatsapp-send] Meta API error:", metaResult);
+      console.error("[whatsapp-send] Meta API error:",commercial.scope?{code:metaResult.error?.code}:metaResult);
       // Il messaggio non è partito: il credito torna indietro.
-      await finishWhatsAppOperation(adminClient, operation, "rejected", { success: false, meta_error: metaResult.error ?? null });
+      await finishWhatsAppOperation(adminClient, operation, "rejected", { success: false, meta_error: commercial.scope?{code:metaResult.error?.code}:metaResult.error ?? null });
       return new Response(
         JSON.stringify({
-          error: metaResult.error?.message || "Errore invio WhatsApp",
-          meta_error: metaResult.error,
+          error: commercial.scope?"Errore invio WhatsApp":metaResult.error?.message || "Errore invio WhatsApp",
+          meta_error: commercial.scope?{code:metaResult.error?.code}:metaResult.error,
         }),
         { status: 502, headers: jsonHeaders },
       );
@@ -485,11 +547,11 @@ serveConMetriche("whatsapp-send", async (req) => {
     const metaMessageId = outcome.messageId;
     await finishWhatsAppOperation(adminClient, operation, "completed", { success: true, meta_message_id: metaMessageId }, metaMessageId);
 
-    if (logMessage) {
+    if (logMessage || commercial.scope || commercialInput.opportunityId || commercialInput.calendarId) {
       // Il contatto indicato da chi invia vale solo se è di questa azienda;
       // altrimenti lo trova il database dal numero
       // (trg_whatsapp_messages_collega_contatto).
-      let contattoId: string | null = null;
+      let contattoId: string | null = commercial.contactId;
       if (body.contact_id) {
         const { data: contatto } = await adminClient
           .from("marketing_contacts")
@@ -503,6 +565,9 @@ serveConMetriche("whatsapp-send", async (req) => {
         .from("whatsapp_messages")
         .insert({
           company_id: companyId,
+          ...commercialMessageColumns(commercial.scope),...commercialManualMessageColumns(commercialInput),
+          commercial_source_queue_id:body.commercialQueueId??null,
+          commercial_reply_to_id:body.reply_to_id??null,
           wa_number_id: body.wa_number_id ?? null,
           wa_message_id: metaMessageId,
           direction: "outbound",
@@ -526,6 +591,7 @@ serveConMetriche("whatsapp-send", async (req) => {
       { status: 200, headers: jsonHeaders },
     );
   } catch (err: unknown) {
+    if(err instanceof CommercialMessageDenied){if(operation&&operationDb&&!operation.replay&&!providerAttempted)await finishWhatsAppOperation(operationDb,operation,"rejected",{success:false,code:'commercial_revoked'});return new Response(JSON.stringify({error:err.message}),{status:403,headers:jsonHeaders});}
     if (operation && operationDb && !operation.replay) {
       try { await finishWhatsAppOperation(operationDb, operation, "unknown", { success: false, code: "delivery_unknown" }); }
       catch { /* Persisted running state blocks a second provider attempt. */ }

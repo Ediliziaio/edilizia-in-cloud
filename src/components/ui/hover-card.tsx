@@ -1,3 +1,4 @@
+import { CommercialPortalConcealment } from "@/lib/commercial/visibility";
 import * as React from "react"
 import * as HoverCardPrimitive from "@radix-ui/react-hover-card"
 
@@ -12,7 +13,7 @@ const HoverCardContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content>
 >(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
   // Come il tooltip: senza portale un antenato che scorre lo taglia.
-  <HoverCardPrimitive.Portal>
+  <HoverCardPrimitive.Portal><CommercialPortalConcealment>
     <HoverCardPrimitive.Content
       ref={ref}
       align={align}
@@ -23,7 +24,7 @@ const HoverCardContent = React.forwardRef<
       )}
       {...props}
     />
-  </HoverCardPrimitive.Portal>
+  </CommercialPortalConcealment></HoverCardPrimitive.Portal>
 ))
 HoverCardContent.displayName = HoverCardPrimitive.Content.displayName
 

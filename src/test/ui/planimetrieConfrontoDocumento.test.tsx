@@ -29,13 +29,16 @@ it("mostra foto e quote alternative; una scelta non modifica nulla finché non s
   expect(seleziona).toHaveBeenCalledWith(expect.objectContaining({ riferimento: expect.objectContaining({ tipo: "locale", campo: "profondita" }) }));
   fireEvent.click(quota.getByRole("button", { name: "Applica quota e conferma" }));
   expect(screen.getByLabelText("Profondità attuale")).toHaveTextContent("421.5");
-  expect(quota.getByText("Verificata: 421,5 cm")).toBeInTheDocument();
+  expect(screen.getByLabelText("Controllo selezionato")).toHaveValue("lettura-2");
+  fireEvent.change(screen.getByLabelText("Controllo selezionato"), { target: { value: "lettura-1" } });
+  expect(screen.getByText("Verificata: 421,5 cm")).toBeInTheDocument();
   expect(screen.getByText(/Render AI: da verificare/)).toBeInTheDocument();
 });
 
 it("un verso sconosciuto resta aperto e spiega come correggerlo sul disegno", () => {
   const aggiorna = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoDaVerificare()} onAggiorna={aggiorna} /></QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText("Controllo selezionato"), { target: { value: "lettura-3" } });
   const verso = within(screen.getByRole("region", { name: "Verso portafinestra non riconosciuto" }));
   fireEvent.change(verso.getByRole("textbox"), { target: { value: "Il verso non è leggibile" } });
   fireEvent.click(verso.getByRole("button", { name: "Confermo il controllo" }));
@@ -66,4 +69,27 @@ it("apre foto grande e pianta, aumenta lo zoom e collega una zona senza conferma
   expect(salvata.letturaDocumento.verifiche[0].zoneFoto[0]).toMatchObject({ x: 0.2, y: 0.3, larghezza: 0.2 });
   expect(salvata.livelli).toEqual(documento.livelli);
   expect(verificheDelDocumento(salvata).every((v) => !v.conferma)).toBe(true);
+});
+
+it("mostra lo scarto del contorno e il ritaglio, applica la nuova scala soltanto dopo l'anteprima", () => {
+  const d = bagnoDaVerificare();
+  const locale = d.livelli[0].fatto.locali[0];
+  const descrizione = "Legenda: Autorimessa, 46,5 (unità di superficie da confermare sul foglio). Confronta il valore con il contorno del locale.";
+  d.letturaDocumento!.verifiche = [{ id: "legenda-area-2", tipo: "nota", descrizione,
+    riferimento: { livelloId: d.livelli[0].id, oggettoId: locale.id, tipo: "locale", campo: "contorno" },
+    zoneFoto: [{ x: .4, y: .3, larghezza: .06, altezza: .03 }] }];
+  const salva = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} sorgente={{ file: new Blob(["foglio"]), nome: "foto.jpg" }} onAggiorna={salva} /></QueryClientProvider>);
+  const scheda = within(screen.getByRole("region", { name: descrizione }));
+  expect(screen.getByRole("img", { name: "Ritaglio del documento · zona 1" })).toBeInTheDocument();
+  expect(scheda.getByText("46,5 m²?")).toBeInTheDocument();
+  fireEvent.click(scheda.getByRole("button", { name: "Calibra da una misura nota" }));
+  fireEvent.change(scheda.getByLabelText("Distanza verificata (cm)"), { target: { value: "400" } });
+  expect(scheda.getByText("Anteprima della scala")).toBeInTheDocument();
+  expect(salva).not.toHaveBeenCalled();
+  fireEvent.click(scheda.getByRole("button", { name: "Conferma scala del piano" }));
+  expect(salva).toHaveBeenCalledTimes(1);
+  const salvato = salva.mock.calls[0][0];
+  expect(salvato.livelli[0].riscontroScala).toMatchObject({ stato: "confermata_su_locale", asse: "x", distanzaCm: 400, localeId: locale.id });
+  expect(verificheDelDocumento(salvato).every(v => !v.conferma)).toBe(true);
 });

@@ -56,10 +56,10 @@ export function NumeroOdaModificabile({ odaId, companyId, numero, puoModificare 
 
   if (!inModifica) {
     return (
-      <span className="inline-flex items-center gap-1">
-        OdA {numero}
+      <span className="inline-flex max-w-full items-start gap-1">
+        <span className="min-w-0 break-all">OdA {numero}</span>
         {puoModificare && (
-          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground"
+          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground"
             aria-label={t("Cambia il numero dell'ordine")} title={t("Cambia il numero")} onClick={apri}>
             <Pencil className="h-3.5 w-3.5" />
           </Button>

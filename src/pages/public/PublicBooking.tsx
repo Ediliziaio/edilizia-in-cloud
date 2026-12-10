@@ -1,9 +1,12 @@
+import { bookingAttribution, bookingRequestKey, forgetBookingRequestKey, authoritativeBookingInstant, validateBookingCustomFields, type BookingSettings } from '@/lib/commercial/booking';
+import { useRef } from 'react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import { format, addDays, isBefore, startOfDay, parse, isAfter } from "date-fns";
+import { format, addDays, isBefore, startOfDay, isAfter } from "date-fns";
 import { it } from "date-fns/locale";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
@@ -38,6 +41,8 @@ interface CalendarioPubblico {
   min_notice_minutes: number | null;
   max_per_day: number | null;
   slot_interval_min: number | null;
+  timezone?: string;
+  booking_settings?: BookingSettings;
 }
 
 function withPublicBookingTimeout<T>(promise: PromiseLike<T>, label: string): Promise<T> {
@@ -59,8 +64,24 @@ function withPublicBookingTimeout<T>(promise: PromiseLike<T>, label: string): Pr
   });
 }
 
+const EMPTY_SLOT_TIMES:Record<string,string>={};
+
 export default function PublicBooking() {
-  const { slug } = useParams<{ slug: string }>();
+  const { pathname, search } = useLocation();
+  // A new public link starts a distinct booking, including personalized query
+  // parameters. An old request can finish without changing the new form.
+  return <PublicBookingForm key={`${pathname}${search}`} />;
+}
+
+function PublicBookingForm() {
+  const { slug, sede } = useParams<{ slug: string; sede?: string }>();
+  const [selectedSite,setSelectedSite]=useState(sede??"");
+  const [customFields,setCustomFields]=useState<Record<string,string>>({});
+  const [website,setWebsite]=useState("");
+  const [privacyAccepted,setPrivacyAccepted]=useState(false);
+  const [trackingAccepted,setTrackingAccepted]=useState(false);
+  const [bookingResult,setBookingResult]=useState<{status?:string;manage_url?:string;conversion_event_id?:string;appointment_start_at?:string;appointment_end_at?:string}|null>(null);
+  const requestKeys=useRef(new Map<string,string>());
   const [searchParams] = useSearchParams();
   const initialName = searchParams.get("name") || "";
   const initialNameParts = initialName.trim().split(" ").filter(Boolean);
@@ -74,20 +95,23 @@ export default function PublicBooking() {
     phone: searchParams.get("phone") || "",
     notes: "",
   });
-  // Link personale dei messaggi automatici (?c=<id contatto>): la prenotazione
-  // si lega a quel contatto, ed email e telefono li prende il server dalla sua
-  // scheda — il lead non deve riscriverli.
+  // The legacy endpoint supports personal links. Advanced booking requires
+  // explicit details: a public contact UUID alone is not a trusted capability.
   const contattoDalLink = (searchParams.get("c") || "").trim();
   const emailValue = form.email.trim();
   const phoneValue = form.phone.trim();
-  const hasContactMethod = !!emailValue || !!phoneValue || !!contattoDalLink;
   const emailIsValid = !emailValue || EMAIL_PATTERN.test(emailValue);
 
   // Fetch calendar by slug
-  const { data: calendar, isLoading: calLoading, isError: calError, error: calLoadError, refetch: refetchCalendar, isFetching: calFetching } = useQuery({
-    queryKey: queryKeys.publicBooking.calendar(slug),
+  const { data: metadata, isLoading: calLoading, isError: calError, error: calLoadError, refetch: refetchCalendar, isFetching: calFetching } = useQuery({
+    queryKey: [...queryKeys.publicBooking.calendar(slug),selectedSite],
     queryFn: async () => {
       if (!slug) return null;
+      const publicResult=await supabase.functions.invoke("public-booking-slots",{body:{action:"metadata",slug,company_slug:slug,sede_slug:selectedSite||undefined}});
+      if(!publicResult.error&&publicResult.data?.advanced===true)return publicResult.data as {advanced:boolean;booking_nonce?:string;calendar:CalendarioPubblico|null;sites:{id:string;nome:string;indirizzo?:string;citta?:string;slug:string;booking_slug:string}[];sede?:{nome:string;indirizzo?:string;citta?:string}};
+      if(publicResult.error){let reason="";try{reason=String((await (publicResult.error as {context?:Response}).context?.clone().json())?.error??"");}catch{/* Unavailable metadata must not become certain availability. */}if(reason!=="Giorno o calendario non valido")throw publicResult.error;}
+      if(!publicResult.error&&!publicResult.data?.calendar)throw new Error("Calendario non disponibile");
+      if(!publicResult.error&&publicResult.data?.calendar)return {...publicResult.data,advanced:false} as {advanced:boolean;booking_nonce?:string;calendar:CalendarioPubblico|null;sites:[];sede?:{nome:string;indirizzo?:string;citta?:string}};
       const { data, error } = await withPublicBookingTimeout(
         // Vista `public_booking_calendars`: solo i calendari con link attivo e
         // solo i campi che questa pagina mostra. Sulla tabella la lettura
@@ -103,12 +127,22 @@ export default function PublicBooking() {
         "Calendario",
       );
       if (error) throw error;
-      return (data ?? null) as unknown as CalendarioPubblico | null;
+      return {advanced:false,calendar:(data??null) as unknown as CalendarioPubblico|null,sites:[] as {id:string;nome:string;indirizzo?:string;citta?:string;slug:string;booking_slug:string}[],sede:undefined as {nome:string;indirizzo?:string;citta?:string}|undefined};
     },
     enabled: !!slug,
     retry: false,
+    refetchInterval:12*60_000,
   });
 
+  const calendar=metadata?.calendar;
+  const settings=calendar?.booking_settings;
+  const effectiveSlug=calendar?.booking_slug??slug;
+  const advanced=metadata?.advanced===true;
+  const hasContactMethod = !!emailValue || !!phoneValue || (!advanced && !!contattoDalLink);
+  const bookingTimezone=calendar?.timezone??"Europe/Rome";
+  const [bookingContext,setBookingContext]=useState("");
+  const contextKey=`${calendar?.id??""}:${settings?.privacy.version??""}`;
+  if(bookingContext!==contextKey){setBookingContext(contextKey);setSelectedDate(undefined);setSelectedSlot(null);setCustomFields({});setPrivacyAccepted(false);setTrackingAccepted(false);}
   // Fetch availability rules
   const { data: availability = [], isLoading: availabilityLoading, isError: availabilityError, error: availabilityLoadError } = useQuery({
     queryKey: queryKeys.publicBooking.availability(calendar?.id),
@@ -122,14 +156,14 @@ export default function PublicBooking() {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!calendar?.id,
+    enabled: !!calendar?.id&&!advanced,
   });
 
   // Fetch Google Calendar busy slots for the calendar owner (if they have block_busy_slots enabled)
   const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : null;
-  const {data:slots=[],isFetching:serverSlotsFetching,isError:serverSlotsError,refetch:reloadSlots}=useQuery({
-    queryKey:["public-booking-authoritative-slots",slug,dateStr],enabled:!!calendar?.id&&!!dateStr,refetchInterval:60_000,staleTime:15_000,
-    queryFn:async()=>{const {data,error}=await supabase.functions.invoke("public-booking-slots",{body:{slug,date:dateStr}});if(error||!Array.isArray(data?.slots))throw new Error("Disponibilità non disponibile");return data.slots as string[];},
+  const {data:slotData,isFetching:serverSlotsFetching,isError:serverSlotsError,refetch:reloadSlots}=useQuery({
+    queryKey:["public-booking-authoritative-slots",effectiveSlug,dateStr],enabled:!!calendar?.id&&!!dateStr,refetchInterval:60_000,staleTime:15_000,
+    queryFn:async()=>{const {data,error}=await supabase.functions.invoke("public-booking-slots",{body:{slug:effectiveSlug,date:dateStr}});if(error||!Array.isArray(data?.slots))throw new Error("Disponibilità non disponibile");return {slots:data.slots as string[],starts:(data.slot_start_at&&typeof data.slot_start_at==='object'?data.slot_start_at:{}) as Record<string,string>};},
   });
 
   // Quando la pagina e' dentro un altro sito (script prenota.js) le si parla
@@ -156,6 +190,8 @@ export default function PublicBooking() {
   }, [dentroIframe]);
 
 
+  const slots=slotData?.slots??[];
+  const slotStartAt=slotData?.starts??EMPTY_SLOT_TIMES;
   // Fuso del visitatore: gli orari restano quelli italiani (li tiene il
   // titolare), ma chi prenota da un altro fuso deve sapere che ore sono da lui,
   // altrimenti si presenta con un'ora di scarto.
@@ -163,25 +199,21 @@ export default function PublicBooking() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Rome"; }
     catch { return "Europe/Rome"; }
   }, []);
-  const fusoDiverso = fusoVisitatore !== "Europe/Rome";
+  const fusoDiverso = fusoVisitatore !== bookingTimezone;
   const oraLocale = useCallback((giorno: Date, hhmm: string): string => {
     try {
-      // "HH:mm" italiano → istante → stessa ora nel fuso di chi guarda.
-      const [h, m] = hhmm.split(":").map(Number);
-      const iso = `${format(giorno, "yyyy-MM-dd")}T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`;
-      const comeRoma = new Date(new Date(iso).toLocaleString("en-US", { timeZone: "Europe/Rome" }));
-      const scarto = new Date(iso).getTime() - comeRoma.getTime();
-      return new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: fusoVisitatore })
-        .format(new Date(new Date(iso).getTime() + scarto));
+      const instant=authoritativeBookingInstant(slotStartAt[hhmm],format(giorno,"yyyy-MM-dd"),hhmm,bookingTimezone);
+      return instant?new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit",timeZone:fusoVisitatore}).format(instant):hhmm;
     } catch { return hhmm; }
-  }, [fusoVisitatore]);
+  }, [fusoVisitatore,bookingTimezone,slotStartAt]);
 
 
   // Disable dates with no availability
   const isDateDisabled = (date: Date) => {
     if (availabilityLoading) return true;
-    if (isBefore(date, startOfDay(new Date()))) return true;
-    if (isAfter(date, addDays(new Date(), 60))) return true;
+    if (!advanced && isBefore(date, startOfDay(new Date()))) return true;
+    if (!advanced && isAfter(date, addDays(new Date(), settings?.max_advance_days??60))) return true;
+    if(advanced){const today=new Intl.DateTimeFormat("en-CA",{timeZone:bookingTimezone}).format(new Date());const selected=format(date,"yyyy-MM-dd");return selected<today||selected>format(addDays(new Date(`${today}T12:00:00`),settings?.max_advance_days??60),"yyyy-MM-dd");}
     const dayOfWeek = date.getDay();
     const dateStr = format(date, "yyyy-MM-dd");
     const hasRule = availability.some(
@@ -196,6 +228,10 @@ export default function PublicBooking() {
       if (!form.first_name.trim()) throw new Error("Inserisci il nome.");
       if (!hasContactMethod) throw new Error("Inserisci almeno email o telefono.");
       if (!emailIsValid) throw new Error("Inserisci un indirizzo email valido.");
+      if(advanced&&settings?.privacy.required&&!privacyAccepted)throw new Error("Conferma di aver letto l’informativa privacy.");
+      if(!validateBookingCustomFields(settings?.form_fields??[],customFields))throw new Error("Completa i campi richiesti.");
+      const day=format(selectedDate,"yyyy-MM-dd");const key=`${effectiveSlug}:${day}:${selectedSlot}`;
+      if(!requestKeys.current.has(key))requestKeys.current.set(key,bookingRequestKey(effectiveSlug!,day,selectedSlot));
       // La prenotazione la fa il server (public-booking-crea): ricontrolla che
       // lo slot sia davvero libero — anche rispetto agli impegni del titolare —
       // crea l'appuntamento, conferma al cliente e avvisa chi lo riceve. Prima
@@ -203,7 +239,14 @@ export default function PublicBooking() {
       // sullo stesso orario passavano entrambe.
       const { data, error } = await supabase.functions.invoke("public-booking-crea", {
         body: {
-          slug,
+          slug:effectiveSlug,
+          request_key:requestKeys.current.get(key),
+          booking_nonce:metadata?.booking_nonce,
+          website,
+          custom_fields:customFields,
+          privacy_accepted:privacyAccepted,
+          privacy_version:settings?.privacy.version,
+          attribution:settings?.attribution_enabled?bookingAttribution(searchParams,trackingAccepted,window.location.href,document.referrer):{},
           date: format(selectedDate, "yyyy-MM-dd"),
           time: selectedSlot,
           first_name: form.first_name.trim(),
@@ -218,25 +261,35 @@ export default function PublicBooking() {
         let messaggio = "";
         try {
           const ctx = (error as { context?: Response }).context;
-          if (ctx) messaggio = String(((await ctx.clone().json()) as { error?: string })?.error ?? "");
+          if (ctx) {
+            const failure=(await ctx.clone().json()) as {error?:string;code?:string};
+            messaggio=String(failure?.error??"");
+            if(failure?.code==='booking_request_inactive'){
+              requestKeys.current.delete(key);
+              forgetBookingRequestKey(effectiveSlug!,day,selectedSlot);
+            }
+          }
         } catch { /* body non leggibile */ }
         throw new Error(messaggio || error.message || "Prenotazione non riuscita");
       }
       if ((data as { error?: string } | null)?.error) throw new Error(String((data as { error?: string }).error));
+      return data as {status?:string;manage_url?:string;conversion_event_id?:string;appointment_start_at?:string;appointment_end_at?:string};
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      setBookingResult(result);
       setBooked(true);
-      if (dentroIframe) {
+      if (dentroIframe&&(!advanced||trackingAccepted)) {
         try {
           window.parent.postMessage({
             source: "eic-prenota", event: "prenotato",
-            detail: { slug, date: selectedDate ? format(selectedDate, "yyyy-MM-dd") : null, time: selectedSlot, calendar: calendar?.name },
+            detail: { event_id:result.conversion_event_id, slug, date: selectedDate ? format(selectedDate, "yyyy-MM-dd") : null, time: selectedSlot, calendar: calendar?.name },
           }, "*");
         } catch { /* origine diversa */ }
       }
     },
     onError: (err: unknown) => {
       toast.error(err instanceof Error ? err.message : "Errore durante la prenotazione");
+      void refetchCalendar();void reloadSlots();
     },
   });
 
@@ -269,6 +322,7 @@ export default function PublicBooking() {
     );
   }
 
+  if(metadata?.advanced&&metadata.sites.length>1&&!calendar)return <main className="mx-auto max-w-3xl space-y-4 p-5"><h1 className="text-2xl font-semibold">Scegli showroom</h1><div className="grid gap-3 sm:grid-cols-2">{metadata.sites.map(site=><Button type="button" className="h-auto min-h-24 flex-col whitespace-normal" key={site.id} onClick={()=>{setSelectedSite(site.slug);setSelectedDate(undefined);setSelectedSlot(null);}}><strong>{site.nome}</strong><span>{[site.indirizzo,site.citta].filter(Boolean).join(" · ")}</span></Button>)}</div></main>;
   if (!calendar) {
     return (
       <div className={cn("flex items-center justify-center bg-muted/30 px-4", dentroIframe ? "min-h-[360px]" : "min-h-screen")}>
@@ -284,15 +338,15 @@ export default function PublicBooking() {
   }
 
   const durata = calendar.duration_minutes || 30;
-  const selectedStart = selectedDate && selectedSlot ? parse(selectedSlot, "HH:mm", selectedDate) : null;
+  const selectedStart = selectedDate && selectedSlot ? authoritativeBookingInstant(bookingResult?.appointment_start_at??slotStartAt[selectedSlot],format(selectedDate,"yyyy-MM-dd"),selectedSlot,bookingTimezone) : null;
   const selectedEnd = selectedStart
-    ? new Date(selectedStart.getTime() + durata * 60000)
+    ? bookingResult?.appointment_end_at!==undefined ? authoritativeBookingInstant(bookingResult.appointment_end_at,'','','UTC') : new Date(selectedStart.getTime() + durata * 60000)
     : null;
   const calendarDateRange = selectedStart && selectedEnd
-    ? `${format(selectedStart, "yyyyMMdd'T'HHmmss")}/${format(selectedEnd, "yyyyMMdd'T'HHmmss")}`
+    ? `${selectedStart.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z")}/${selectedEnd.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z")}`
     : "";
   const addToGoogleUrl = selectedStart && selectedEnd
-    ? `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calendar.name)}&dates=${calendarDateRange}&ctz=Europe/Rome&details=${encodeURIComponent(form.notes || calendar.description || "")}`
+    ? `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calendar.name)}&dates=${calendarDateRange}&ctz=${encodeURIComponent(bookingTimezone)}&details=${encodeURIComponent(form.notes || calendar.description || "")}`
     : "";
   const addToOutlookUrl = selectedStart && selectedEnd
     ? `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(calendar.name)}&startdt=${encodeURIComponent(selectedStart.toISOString())}&enddt=${encodeURIComponent(selectedEnd.toISOString())}&body=${encodeURIComponent(form.notes || calendar.description || "")}`
@@ -306,7 +360,7 @@ export default function PublicBooking() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
             <CheckCircle2 className="h-8 w-8" />
           </div>
-          <h1 className="mt-4 text-xl font-semibold tracking-tight sm:text-2xl">Prenotazione confermata</h1>
+          <h1 className="mt-4 text-xl font-semibold tracking-tight sm:text-2xl">{bookingResult?.status==="pending_assignment"?"Prenotazione ricevuta":"Prenotazione confermata"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{calendar.name}</p>
 
           <div className="mt-5 rounded-xl border bg-muted/30 p-4 text-left">
@@ -323,6 +377,8 @@ export default function PublicBooking() {
             </p>
           </div>
 
+          {bookingResult?.manage_url&&<a href={bookingResult.manage_url} className="mt-3 block text-primary underline">Gestisci appuntamento</a>}
+          {settings?.branding.thank_you&&<p className="mt-3 text-sm">{settings.branding.thank_you}</p>}
           {usesGoogleMeet && (
             <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-left text-xs text-sky-900">
               <Video className="mt-0.5 h-4 w-4 shrink-0" />
@@ -360,7 +416,7 @@ export default function PublicBooking() {
   }
 
   const slotsLoading = !!selectedDate && serverSlotsFetching;
-  const canSubmit = selectedDate && selectedSlot && form.first_name.trim() && hasContactMethod && emailIsValid && !slotsLoading && !serverSlotsError;
+  const canSubmit = selectedDate && selectedSlot && form.first_name.trim() && hasContactMethod && emailIsValid && slots.includes(selectedSlot) && !slotsLoading && !serverSlotsError && (!advanced||!settings?.privacy.required||privacyAccepted) && validateBookingCustomFields(settings?.form_fields??[],customFields);
   // Due passi veri: prima quando, poi chi sei. Su telefono il secondo passo
   // prende tutto lo schermo — il calendario resta solo da tablet in su.
   const passo = selectedSlot ? 2 : 1;
@@ -379,19 +435,25 @@ export default function PublicBooking() {
         "mx-auto max-w-5xl overflow-hidden bg-background sm:rounded-2xl sm:border sm:shadow-sm",
         !dentroIframe && "min-h-screen sm:min-h-0",
       )}>
+        {/* The receipt belongs to the submitted selection. Keep the date, slot,
+            details and consent stable while that request is in flight. */}
+        <fieldset disabled={bookMutation.isPending} className="min-w-0">
         <div className={cn("lg:grid lg:grid-cols-[300px_1fr]", !dentroIframe && "lg:min-h-[640px]")}>
-          <aside className="border-b bg-muted/20 px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:p-6">
+          <aside style={/^#[0-9a-f]{6}$/i.test(settings?.branding.primary_color??"")?{borderTopColor:settings?.branding.primary_color,borderTopWidth:4}:undefined} className="border-b bg-muted/20 px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:p-6">
             <div className="space-y-4 lg:sticky lg:top-6 lg:space-y-6">
               <div>
+                {settings?.branding.hero_image_url?.startsWith("https://")&&<img src={settings.branding.hero_image_url} alt="" className="mb-4 h-32 w-full rounded-lg object-cover"/>}
                 <div className="mb-4 hidden h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary lg:flex">
                   <CalendarDays className="h-5 w-5" />
                 </div>
                 <h1 className="text-lg font-semibold tracking-tight sm:text-xl lg:text-2xl lg:font-bold">
-                  {calendar.name}
+                  {settings?.branding.title||calendar.name}
                 </h1>
-                {calendar.description && (
+                {metadata?.sede&&<p className="mt-2 text-sm">{metadata.sede.nome} · {[metadata.sede.indirizzo,metadata.sede.citta].filter(Boolean).join(" · ")}</p>}
+                {settings?.branding.logo_url?.startsWith("https://")&&<img src={settings.branding.logo_url} alt="" className="my-2 max-h-20 max-w-48 object-contain"/>}
+                {(settings?.branding.description||calendar.description) && (
                   <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground lg:line-clamp-none">
-                    {calendar.description}
+                    {settings?.branding.description||calendar.description}
                   </p>
                 )}
               </div>
@@ -409,7 +471,7 @@ export default function PublicBooking() {
                 )}
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" />
-                  {fusoDiverso ? <>Orari italiani · tu su {fusoVisitatore}</> : <>Orari italiani</>}
+                  {fusoDiverso ? <>{bookingTimezone} · tu su {fusoVisitatore}</> : <>{bookingTimezone}</>}
                 </span>
                 <span className="hidden items-center gap-1.5 lg:inline-flex">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -453,7 +515,7 @@ export default function PublicBooking() {
                 <p className="hidden text-sm font-medium md:block">Scegli una data</p>
                 {/* Senza giorni pubblicati un mese tutto grigio non serve a niente: resta solo
                     il messaggio qui sotto. */}
-                {!(!availabilityLoading && !availabilityError && availability.length === 0) && <Calendar
+                {(advanced||!(!availabilityLoading && !availabilityError && availability.length === 0)) && <Calendar
                   mode="single"
                   selected={selectedDate}
                   onSelect={(d) => { setSelectedDate(d); setSelectedSlot(null); }}
@@ -477,7 +539,7 @@ export default function PublicBooking() {
                     selected: "rounded-lg bg-primary [&>button]:text-primary-foreground [&>button:hover]:bg-primary/90 [&>button:hover]:text-primary-foreground",
                   }}
                 />}
-                {!selectedDate && !availabilityLoading && availability.length > 0 && (
+                {!selectedDate && !availabilityLoading && (advanced||availability.length > 0) && (
                   <p className="text-center text-xs text-muted-foreground md:hidden">
                     Tocca un giorno per vedere gli orari liberi.
                   </p>
@@ -495,7 +557,7 @@ export default function PublicBooking() {
                       : "Non riesco a caricare la disponibilità del calendario."}
                   </p>
                 )}
-                {!availabilityLoading && !availabilityError && availability.length === 0 && (
+                {!advanced && !availabilityLoading && !availabilityError && availability.length === 0 && (
                   <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
                     Questo calendario non ha ancora giorni e orari pubblicati.
                   </p>
@@ -666,6 +728,10 @@ export default function PublicBooking() {
                       />
                     </div>
 
+                    <label className="sr-only" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={e=>setWebsite(e.target.value)}/></label>
+                    {(settings?.form_fields??[]).map(field=><label key={field.key} className="block space-y-1.5"><span className="text-sm font-medium">{field.label}{field.required?" *":""}</span>{field.type==="select"?<select className="h-11 w-full rounded border bg-background px-2" value={customFields[field.key]??""} onChange={e=>setCustomFields(v=>({...v,[field.key]:e.target.value}))}><option value="">Seleziona</option>{(field.options??[]).map(option=><option key={option} value={option}>{option}</option>)}</select>:field.type==="textarea"?<Textarea value={customFields[field.key]??""} maxLength={2000} onChange={e=>setCustomFields(v=>({...v,[field.key]:e.target.value}))}/>:<Input value={customFields[field.key]??""} maxLength={500} onChange={e=>setCustomFields(v=>({...v,[field.key]:e.target.value}))}/>}</label>)}
+                    {advanced&&settings?.privacy.required&&<label className="flex items-start gap-2 text-sm"><Checkbox checked={privacyAccepted} onCheckedChange={v=>setPrivacyAccepted(v===true)}/><span>{settings.privacy.text}{settings.privacy.url?.startsWith("https://")&&<a href={settings.privacy.url} target="_blank" rel="noopener noreferrer" className="ml-1 underline">Informativa privacy</a>}</span></label>}
+                    {settings?.attribution_enabled&&<label className="flex items-start gap-2 text-sm"><Checkbox checked={trackingAccepted} onCheckedChange={v=>setTrackingAccepted(v===true)}/><span>Consento la misurazione della campagna (facoltativo).</span></label>}
                     {/* Su telefono il tasto resta incollato in basso: con la
                         tastiera aperta sulle note sparirebbe sotto. Dentro un
                         iframe no — li' il riquadro cresce con il contenuto e una
@@ -693,6 +759,7 @@ export default function PublicBooking() {
             </div>
           </main>
         </div>
+        </fieldset>
       </div>
     </div>
   );

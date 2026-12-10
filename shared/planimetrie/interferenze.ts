@@ -19,7 +19,7 @@ const MISURE_PREDEFINITE: Record<string, [number, number]> = { pilastro: [30, 30
 const ALTEZZA_INTERPIANO_CM = 280;
 
 /** Gli angoli dell'ingombro ruotato (gradi in senso orario sulla pianta, y verso il basso). */
-export function angoli(e: Elemento): Punto[] {
+export function angoli(e: Pick<Elemento, "tipo" | "larghezza" | "profondita" | "posizione" | "rotazione">): Punto[] {
   const [lp, pp] = MISURE_PREDEFINITE[e.tipo] ?? [100, 100];
   const hl = (e.larghezza ?? lp) / 2, hp = (e.profondita ?? pp) / 2;
   const a = (e.rotazione * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);

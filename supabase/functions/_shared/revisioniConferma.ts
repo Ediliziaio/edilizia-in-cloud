@@ -2,6 +2,15 @@ import type { RigaChiesta, RigaLetta, RigaConfronto } from "./confrontoDocumento
 type RecordDati = Record<string, unknown>;
 const rec = (v: unknown): RecordDati => v && typeof v === "object" && !Array.isArray(v) ? v as RecordDati : {};
 const testo = (v: unknown) => typeof v === "string" ? v : null;
+function prezzoNettoBase(quantita: unknown, totale: unknown, prezzo: unknown, sconto: unknown, pendente: boolean): number | null {
+  if (pendente) return null;
+  if (totale != null) {
+    const q = Number(quantita), t = Number(totale);
+    return q > 0 && Number.isFinite(q) && Number.isFinite(t) && t >= 0 ? t / q : null;
+  }
+  if (prezzo == null || !Number.isFinite(Number(prezzo))) return null;
+  return Number(prezzo) * (1 - Number(sconto || 0) / 100);
+}
 export interface BaseConferma {
   impronta: string;
   fonte: "invio" | "ordine_corrente";
@@ -19,13 +28,13 @@ export function righeDellaBase(base: BaseConferma): Array<RigaChiesta & {rfq_ite
     const r = rec(v), s = rec(r.specifiche);
     return { chiave: testo(r.origineId) || `invio:${base.evento_id}:${i}`, descrizione: String(r.descrizione || ""),
       riferimento: testo(s.riferimento), sku: testo(s.sku), quantita: Number(r.quantita), unita: testo(r.unita),
-      prezzo: r.prezzo == null ? null : Number(r.prezzo) * (1 - Number(r.sconto || 0) / 100),
+      prezzo: prezzoNettoBase(r.quantita, r.importo, r.prezzo, r.sconto, r.prezzo == null),
       misure: rec(s.misure), colore: testo(s.colore), apertura: testo(s.apertura), dettagli: testo(s.dettagli) || testo(r.nota),
       rfq_item_id: testo(base.righe.find(x=>x.id===r.origineId)?.rfq_item_id),iva:r.iva==null?null:Number(r.iva) };
   });
   return base.righe.map(r => ({ chiave: String(r.id), descrizione: String(r.description ?? r.descrizione ?? ""),
     riferimento: testo(r.riferimento), sku: testo(r.sku), quantita: Number(r.quantity ?? r.quantita),
-    unita: testo(r.unit_of_measure ?? r.unita_misura), prezzo: r.price_pending || r.unit_price == null ? null : Number(r.unit_price) * (1 - Number(r.discount_percent || 0) / 100),
+    unita: testo(r.unit_of_measure ?? r.unita_misura), prezzo: prezzoNettoBase(r.quantity ?? r.quantita, r.line_total, r.unit_price, r.discount_percent, !!r.price_pending),
     misure: rec(r.misure), colore: testo(r.colore), apertura: testo(r.apertura), dettagli: testo(r.misure_testo ?? r.note),rfq_item_id:testo(r.rfq_item_id),iva:r.vat_rate==null?null:Number(r.vat_rate) }));
 }
 export interface LetturaConferma {

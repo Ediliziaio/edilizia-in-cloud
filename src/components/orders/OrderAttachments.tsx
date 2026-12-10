@@ -139,18 +139,25 @@ async function getSignedUrl(filePath: string): Promise<string | null> {
   return data.signedUrl;
 }
 
-/** Ogni sezione ha il suo accento: l'ufficio sul colore dell'app, il cantiere sull'ambra. */
+/**
+ * Ogni sezione ha il suo accento: l'ufficio sul colore dell'app, il cantiere sull'ambra — ma
+ * solo sulla linguetta e sui richiami (QR, trascina qui): il pannello resta uguale per peso
+ * visivo fra le due schede. Prima «cantiere» lavava l'intero pannello di ambra (bg-amber-50/50,
+ * bordo al 60%), mentre «commessa» è quasi invisibile (primary al 3%): la stessa pagina sembrava
+ * passare da «normale» a «avviso attivo» solo cambiando scheda, e l'ambra è già il colore degli
+ * avvisi veri qui dentro (vedi «Mancano:» e l'errore cliente, poco sotto). Allineato il 09/12/2026.
+ */
 const ACCENTI = {
   commessa: {
     linguetta: "border-primary text-primary",
     targhetta: "bg-primary/10 text-primary",
-    pannello: "border-primary/20 bg-primary/[0.03]",
+    pannello: "border-border bg-muted/20",
     bordo: "border-primary/25",
   },
   cantiere: {
     linguetta: "border-amber-500 text-amber-700 dark:text-amber-400",
     targhetta: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300",
-    pannello: "border-amber-300/60 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/20",
+    pannello: "border-border bg-muted/20",
     bordo: "border-amber-300/70 dark:border-amber-900/70",
   },
 } as const;
@@ -516,12 +523,20 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
             </div>
           )}
 
-          {editable && <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}
-            className={`h-auto w-full justify-center gap-2 whitespace-normal border-dashed bg-background/60 py-3 ${isDragging ? "border-primary bg-primary/10" : accento.bordo}`}>
-            <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {isDragging ? (sopraCartella ? t("Rilascia in «{nome}»", { nome: sopraCartella === SENZA ? t("Senza cartella") : nomeCartella(sopraCartella) }) : t("Rilascia i file qui"))
-              : <><span className="hidden sm:inline">{t("Trascina qui i file o selezionali")}</span><span className="sm:hidden">{t("Seleziona i file")}</span><span className="text-xs font-normal text-muted-foreground">{t("Fino a 50 MB per file")}</span></>}
-          </Button>}
+          {/*
+           * Niente banda «trascina qui», in nessuno stato: «Carica file» in intestazione e il
+           * trascinamento su tutta la scheda (bordo in evidenza, sopra) bastano da soli, anche a
+           * sezione vuota — lì lo stato vuoto qui sotto fa già da invito. Una banda propria era
+           * un secondo controllo identico, e a sezione vuota affiancava un secondo riquadro
+           * tratteggiato (lo stato vuoto) proprio sotto: due inviti per la stessa azione.
+           * Il trascinamento resta attivo ovunque sulla Card (vedi isDragging lì sopra), a
+           * prescindere da cosa è a schermo qui sotto. Allineato il 09/12/2026.
+           */}
+          {isDragging && (
+            <div className={`rounded-lg border border-dashed px-3 py-2 text-center text-sm text-primary ${accento.bordo} bg-primary/5`}>
+              {sopraCartella ? t("Rilascia in «{nome}»", { nome: sopraCartella === SENZA ? t("Senza cartella") : nomeCartella(sopraCartella) }) : t("Rilascia i file qui")}
+            </div>
+          )}
 
           <div className="flex flex-col gap-2 xl:flex-row xl:items-start">
             {inCantiere
@@ -617,7 +632,12 @@ function OrderAttachmentsPanel({ orderId, orderCode, editable = true, actions, d
                 {filtriAttivi
                   ? <><p>{t("Nessun documento con questi filtri.")}</p><Button type="button" variant="link" onClick={azzeraFiltri}>{t("Mostra tutti i documenti")}</Button></>
                   : inCantiere
-                    ? t("Nessun documento di cantiere. Qui puoi raccogliere POS, PSC, tavole e verbali.")
+                    ? (editable ? (
+                        <>
+                          <span className="max-sm:hidden">{t("Nessun documento di cantiere (POS, PSC, tavole, verbali). Premi «Carica file» o trascina qui i file.")}</span>
+                          <span className="sm:hidden">{t("Nessun documento di cantiere. Premi «Carica file».")}</span>
+                        </>
+                      ) : t("Nessun documento di cantiere."))
                     : selezione === TUTTI
                     ? (editable ? (
                         <>

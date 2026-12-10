@@ -42,61 +42,20 @@ describe("buildTemplatePayload", () => {
   });
 });
 
-// ── getWhatsAppWindowStatus — finestra 24h (testo libero ammesso solo se aperta) ─
-// Fake client: ritorna gli inbound predefiniti per (table, filtri) della query.
-function fakeClient(rows: Array<{ from_phone: string | null; created_at: string }> | { error: true }) {
-  return {
-    from() {
-      const chain = {
-        _err: false,
-        select() { return chain; },
-        eq() { return chain; },
-        gte() { return chain; },
-        order() { return chain; },
-        async limit() {
-          if ("error" in (rows as { error?: true })) return { data: null as null, error: { message: "no col" } };
-          return { data: rows, error: null as null };
-        },
-      };
-      return chain;
-    },
-  };
-}
-
+// Database matching and legacy log behavior are exercised by commercialAutomationRegressions.
 describe("getWhatsAppWindowStatus", () => {
-  const PLATFORM = "00000000-0000-0000-0000-000000000001";
-  const recent = new Date().toISOString();
-
-  it("inbound recente dello STESSO numero → finestra APERTA (testo libero ok)", async () => {
-    const client = fakeClient([{ from_phone: "+39 333 1234567", created_at: recent }]);
-    const st = await getWhatsAppWindowStatus(client, PLATFORM, "393331234567");
-    expect(st.open).toBe(true);
-    expect(st.lastInboundAt).toBe(recent);
+  const sender = { waNumberId: "00000000-0000-4000-a000-000000000002", senderPhone: "10000000000001" };
+  it("passes the actual sender and normalized recipient to the bounded database query", async () => {
+    const calls: unknown[] = [];
+    const at = new Date().toISOString();
+    const result = await getWhatsAppWindowStatus({ rpc: async (...args: unknown[]) => { calls.push(args); return { data: { open: true, lastInboundAt: at }, error: null }; } }, "company", "+39 333 1234567", sender);
+    expect(result).toEqual({ open: true, lastInboundAt: at });
+    expect(calls).toEqual([["whatsapp_window_status", { p_company_id: "company", p_phone: "393331234567", p_wa_number_id: sender.waNumberId, p_sender_phone: sender.senderPhone }]]);
   });
-
-  it("nessun inbound → finestra CHIUSA (serve template)", async () => {
-    const client = fakeClient([]);
-    const st = await getWhatsAppWindowStatus(client, PLATFORM, "393331234567");
-    expect(st.open).toBe(false);
-    expect(st.lastInboundAt).toBeNull();
+  it.each([{ error: {} }, { data: null }, { data: { open: "yes" } }])("fails closed if the database cannot prove the window: %j", async response => {
+    expect(await getWhatsAppWindowStatus({ rpc: async () => response }, "company", "393331234567", sender)).toEqual({ open: false, lastInboundAt: null });
   });
-
-  it("inbound di un ALTRO numero → CHIUSA (match per sole cifre, non sul contatto sbagliato)", async () => {
-    const client = fakeClient([{ from_phone: "390000000000", created_at: recent }]);
-    const st = await getWhatsAppWindowStatus(client, PLATFORM, "393331234567");
-    expect(st.open).toBe(false);
-  });
-
-  it("telefono vuoto → CHIUSA senza query", async () => {
-    const client = fakeClient([{ from_phone: "393331234567", created_at: recent }]);
-    const st = await getWhatsAppWindowStatus(client, PLATFORM, "");
-    expect(st.open).toBe(false);
-  });
-
-  it("errore del client (colonna assente) → fail-safe CHIUSA", async () => {
-    const client = fakeClient({ error: true });
-    const st = await getWhatsAppWindowStatus(client, PLATFORM, "393331234567");
-    expect(st.open).toBe(false);
-    expect(st.lastInboundAt).toBeNull();
+  it("does not search across senders when the sender is missing", async () => {
+    expect(await getWhatsAppWindowStatus({ rpc: async () => { throw new Error("must not query"); } }, "company", "393331234567")).toEqual({ open: false, lastInboundAt: null });
   });
 });

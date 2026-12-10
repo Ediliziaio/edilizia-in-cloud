@@ -1,7 +1,6 @@
 /**
  * @file SmsSkeletonLoader.tsx
  * @description Skeleton loader riutilizzabile per il modulo SMS transazionale.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

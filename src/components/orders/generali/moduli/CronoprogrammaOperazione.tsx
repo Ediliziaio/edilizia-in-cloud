@@ -239,6 +239,9 @@ export function CronoprogrammaOperazione({ riepilogo, fasi, rapportini, onApri, 
         <div role="group" aria-label={tr("Filtra le fasi del cronoprogramma")} className="flex flex-wrap gap-1.5 border-t bg-muted/20 px-3 py-2 sm:px-4">
           {filtriDisponibili.map(([id, etichetta]) => {
             const numero = calendario.filter(criteri[id]).length;
+            // I filtri a zero non si mostrano (07/12/2026), come nei Documenti: «Scadenze superate 0»
+            // occupava spazio senza dire niente. Quello scelto resta, anche se vuoto.
+            if (numero === 0 && id !== "tutte" && id !== filtroAttivo) return null;
             return (
               <Button key={id} type="button" size="sm" variant={id === filtroAttivo ? "secondary" : "outline"}
                 disabled={id === "materiali" && !consegne}

@@ -4,6 +4,8 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { ContestoSchedaCommessa, useModificheSchedaCommessa } from "@/components/sicurezza/ContestoSchedaCommessa";
 import { invalidaRiesameTecnico } from "../../../../supabase/functions/_shared/posTecnica";
 import { ConfrontoFontiPos } from "@/components/sicurezza/pos/ConfrontoFontiPos";
+import { useAutosavePos } from "@/components/sicurezza/pos/useAutosavePos";
+import { useUscitaPos } from "@/components/sicurezza/pos/useUscitaPos";
 import { PreparaBozzaPos } from "@/components/sicurezza/pos/PreparaBozzaPos";
 import { LetturaDocumentiPos } from "@/components/sicurezza/pos/LetturaDocumentiPos";
 import { aggiungiRigheOrganizzazione, applicaEmergenzeDalPsc } from "@/lib/sicurezza/inserimentiBozzaPos";
@@ -21,7 +23,8 @@ import { StoricoContenutiPos } from "@/components/sicurezza/pos/StoricoContenuti
 /**
  * Editor del POS sul modello ufficiale (DI 9/9/2014, Allegato I).
  *
- * La bozza vive nello stato della pagina e si salva col pulsante (o Ctrl/Cmd+S).
+ * Il contenuto della bozza si salva dopo una pausa di compilazione; Salva e
+ * Ctrl/Cmd+S registrano anche le modifiche a firme e consegna, mai automatiche.
  * L'approvazione la fa il server dopo il controllo dei contenuti minimi
  * dell'Allegato XV; un POS approvato si legge soltanto: per cambiarlo si apre
  * una nuova revisione. Firme, consultazione dell'RLS e verifiche di impresa
@@ -31,18 +34,19 @@ import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, us
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Copy, Eye, FileDown, Loader2, RefreshCw, RotateCcw, Save, ShieldCheck, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Copy, Eye, FileDown, Loader2, MoreHorizontal, RefreshCw, RotateCcw, Save, ShieldCheck, ChevronDown, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useFeaturePreviewContextOptional } from "@/components/feature-preview/useFeaturePreview";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePscCommessa } from "@/hooks/usePscCommessa";
 import {
@@ -51,11 +55,12 @@ import {
 } from "@/hooks/usePos";
 import type { ContestoPos } from "../../../../supabase/functions/_shared/posModello";
 import {
-  completezzaPercento, vociMancanti,
+  vociMancanti,
   type Lavorazione, type PosContenuto, type SezionePos, type VoceMancante,
 } from "../../../../supabase/functions/_shared/posModello";
 import { AperturaSezioniContext, Campo } from "@/components/sicurezza/pos/campi";
 import { CosaManca } from "@/components/sicurezza/pos/CosaManca";
+import { ordinaPassiPos } from "@/lib/sicurezza/posVociDaCompletare";
 import { InvioPos, useIncaricoCse, type DestinatarioPos } from "@/components/sicurezza/pos/InvioPos";
 import { CopiaFirmataSezione } from "@/components/sicurezza/pos/CopiaFirmataPos";
 import { useEmissioniPos } from "@/hooks/useEmissioniPos";
@@ -66,6 +71,7 @@ import {
   SezioneLavoratori, SezioneOpera, SezionePsc, SezioneRumore, type Modifica,
 } from "@/components/sicurezza/pos/PosSezioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { VariazioniFontiPos } from "@/components/sicurezza/pos/VariazioniFontiPos";
 
 const AnteprimaBozzaPos = lazy(() => import("@/components/sicurezza/pos/AnteprimaBozzaPos")
   .then(m => ({ default: m.AnteprimaBozzaPos })));
@@ -85,7 +91,7 @@ const SEZIONI: Array<{ id: SezionePos | "iter"; titolo: string }> = [
 ];
 
 /** Le sezioni dell'editor che si aprono e si chiudono (la «Firme e consegna» è sempre aperta). */
-const IDS_SEZIONI_APRIBILI = SEZIONI.filter((x) => x.id !== "iter").map((x) => x.id);
+const IDS_SEZIONI_APRIBILI = SEZIONI.map((x) => x.id);
 
 const vaiA = (id: string) => document.getElementById(`pos-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 const chiaveVoce = (v: VoceMancante) => JSON.stringify([v.sezione, v.lavorazione_id, v.riferimento, v.testo]);
@@ -112,8 +118,10 @@ export default function PosEditor() {
   const { id } = useParams<{ id: string }>();
   const companyId = useEffectiveCompanyId();
   const perms = usePermissions();
+  const featurePreview = useFeaturePreviewContextOptional();
   const { data: pos, isLoading, error, refetch } = usePos(id);
-  const puoScrivere = (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura;
+  // The plan preview blocks automated and keyboard writes too, not only clicks.
+  const puoScrivere = (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura && !featurePreview?.isPreview;
   const [compilazioneManuale, setCompilazioneManuale] = useState<string | null>(null);
   const identita = `${companyId}:${id}`;
 
@@ -199,8 +207,12 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   // This identifies the content the editor actually loaded, not a later cache
   // refresh. Only a successful local save or an explicit discard advances it.
   const versioneLetta=useRef(pos.updated_at);
-  const modifiche=useRef(0);
-  const salvando=useRef(false);
+  // Gli input avanzano questi contatori prima del render: una risposta arrivata
+  // nello stesso turno non può considerare salvate modifiche ancora da committare.
+  const versioneContenuto = useRef(0);
+  const versioneIter = useRef(0);
+  const editorAttivo = useRef(true);
+  useEffect(() => { editorAttivo.current = true; return () => { editorAttivo.current = false; }; }, []);
   const [riusoAperto,setRiusoAperto]=useState(false);
   // Il contenuto da cui parte questa sessione: «Annulla» ci torna (non al POS vuoto da cui si è appena compilato).
   const contenutoDiPartenza = () => ro ? pos.contenuto : conControlliAggiornati(precompilato ?? pos.contenuto);
@@ -215,6 +227,10 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   const [iter, setIter] = useState<IterPos>(() => pos.iter);
   const [sporco, setSporco] = useState(!!precompilato || aggiornaControlli);
   const [iterSporco, setIterSporco] = useState(false);
+  const contenutoAttuale = useRef(bozza);
+  const iterAttuale = useRef(iter);
+  useLayoutEffect(() => { contenutoAttuale.current = bozza; iterAttuale.current = iter; }, [bozza, iter]);
+  const uscita = useUscitaPos(puoScrivere && (sporco || iterSporco), !schedaCommessa);
   useModificheSchedaCommessa(sporco || iterSporco, salva.isPending || approva.isPending || nuovaRevisione.isPending);
   const [avvisi, setAvvisi] = useState<string[]>(() =>
     [...(precompilato && datiApp ? datiApp.contesto.avvisi : ((location.state as { avvisi?: string[] } | null)?.avvisi ?? [])),
@@ -236,7 +252,8 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   const [proponendo, setProponendo] = useState(false);
 
   const modifica: Modifica = useCallback((fn) => {
-    modifiche.current++;
+    if (ro) return;
+    versioneContenuto.current++;
     setBozza((prev) => {
       const copia = structuredClone(prev);
       fn(copia);
@@ -244,7 +261,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
       return copia;
     });
     setSporco(true);
-  }, []);
+  }, [ro, setSporco]);
 
   const mancanti = useMemo(() => vociMancanti(bozza), [bozza]);
   const perSezione = useMemo(() => {
@@ -252,11 +269,12 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
     for (const v of mancanti) m.set(v.sezione, (m.get(v.sezione) ?? 0) + 1);
     return m;
   }, [mancanti]);
-  const percento = completezzaPercento(bozza, mancanti.length);
-  // Alla prima apertura restano aperte le sezioni con qualcosa da fare; un POS già approvato (sola lettura) si legge tutto aperto.
-  const sezioniApertura = useSezioniApertePos(IDS_SEZIONI_APRIBILI, (id) => ro || (perSezione.get(id) ?? 0) > 0);
+  // Start with a manageable first section. Opening a field never changes the document.
+  const primaSezione = ordinaPassiPos(mancanti)[0]?.sezione ?? "opera";
+  const sezioniApertura = useSezioniApertePos(IDS_SEZIONI_APRIBILI, (id) => ro || id === primaSezione);
   const radiceEditor = useRef<HTMLDivElement>(null);
   const pulsanteAnteprima = useRef<HTMLButtonElement>(null);
+  const pulsanteAltreAzioni = useRef<HTMLButtonElement>(null);
   const [anteprimaAperta, setAnteprimaAperta] = useState(false);
   const [puoAffiancare, setPuoAffiancare] = useState(false);
   const anteprimaAffiancata = anteprimaAperta && puoAffiancare;
@@ -264,12 +282,17 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   useEffect(() => {
     const radice = radiceEditor.current;
     if (!radice || typeof ResizeObserver === "undefined") return;
-    const misura = () => setPuoAffiancare(radice.clientWidth >= 880);
+    const misura = () => {
+      setPuoAffiancare(radice.clientWidth >= 880);
+      const toolbar = radice.querySelector<HTMLElement>("[data-pos-toolbar]");
+      radice.style.setProperty("--pos-toolbar-offset", `${guidaAttiva && toolbar ? toolbar.getBoundingClientRect().height + 12 : 80}px`);
+      radice.style.setProperty("--pos-toolbar-guide-offset", `${guidaAttiva && toolbar ? toolbar.getBoundingClientRect().height : 0}px`);
+    };
     misura();
     const observer = new ResizeObserver(misura);
     observer.observe(radice);
     return () => observer.disconnect();
-  }, []);
+  }, [guidaAttiva]);
   const vaiASezione = useCallback((id: string) => {
     sezioniApertura.apri(id);
     requestAnimationFrame(() => requestAnimationFrame(() => vaiA(id)));
@@ -277,13 +300,13 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   const vocePsc: VoceMancante | null = erroreAvvio && !avvioQuery.isLoading
     ? { sezione: "psc", campo: "pos-impostazioni-psc", testo: erroreAvvio, riferimento: "Avvio sicurezza" }
     : null;
-  const vociGuida = vocePsc ? [vocePsc, ...mancanti] : mancanti;
+  const vociGuida = ordinaPassiPos(vocePsc ? [vocePsc, ...mancanti] : mancanti);
   const indiceGuida = vociGuida.findIndex(v => chiaveVoce(v) === ultimaVoce);
   const prossimaVoce = vociGuida[(indiceGuida + 1) % Math.max(1, vociGuida.length)];
 
   function vaiAVoce(voce: VoceMancante) {
     setUltimaVoce(chiaveVoce(voce));
-    if (voce.campo !== "pos-impostazioni-psc") sezioniApertura.apri(voce.sezione);
+    if (voce.campo !== "pos-impostazioni-psc") sezioniApertura.apriSolo(voce.sezione);
     setNavigazioneGuida({ voce });
   }
 
@@ -314,35 +337,40 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   }, [navigazioneGuida]);
 
   function avviaGuida(contenuto: PosContenuto) {
-    const daVerificare = contenuto === bozza ? mancanti : vociMancanti(contenuto);
-    const sezioniDaVerificare = new Set(daVerificare.map(v => v.sezione));
+    const daVerificare = ordinaPassiPos(contenuto === bozza ? mancanti : vociMancanti(contenuto));
     setGuidaAttiva(true);
-    sezioniApertura.comprimiComplete(id => sezioniDaVerificare.has(id as SezionePos) ? 1 : 0);
     const prima = vocePsc ?? daVerificare[0];
     if (prima) vaiAVoce(prima);
   }
 
   const sezioniMenu: VoceMenuSezione[] = SEZIONI.map((x) => ({ id: x.id, titolo: tr(x.titolo), mancanti: x.id === "iter" ? undefined : (perSezione.get(x.id) ?? 0) }));
 
-  const salvaOra = useCallback(async () => {
-    if(salvando.current) return false;
-    salvando.current=true;
-    const numeroModifiche=modifiche.current;
-    try {
-      const aggiornato=await salva.mutateAsync({ contenuto: sporco ? bozza : undefined, iter: iterSporco ? iter : undefined, attesa_updated_at:versioneLetta.current });
-      versioneLetta.current=aggiornato.updated_at;
-      if(modifiche.current!==numeroModifiche) {
-        toast.success(tr("Versione salvata; le nuove modifiche restano da salvare"));
-        return false;
-      }
-      setSporco(false);
-      setIterSporco(false);
-      toast.success(tr("POS salvato"));
-      return true;
-    } catch {
-      return false;
-    } finally { salvando.current=false; }
-  }, [bozza, iter, sporco, iterSporco, salva]);
+  const salvaDocumento = useCallback(async (automatico: boolean) => {
+    if (!editorAttivo.current || !puoScrivere || approva.isPending || nuovaRevisione.isPending ||
+      (automatico && (approvato || pos.status !== "bozza"))) return false;
+    const numeroContenuto = versioneContenuto.current;
+    const numeroIter = versioneIter.current;
+    const contenutoInviato = !approvato && sporco ? bozza : undefined;
+    const iterInviato = !automatico && iterSporco ? iter : undefined;
+    if (!contenutoInviato && !iterInviato) return true;
+    const aggiornato = await salva.mutateAsync({ contenuto: contenutoInviato, iter: iterInviato, attesa_updated_at: versioneLetta.current });
+    if (!editorAttivo.current) return false;
+    versioneLetta.current = aggiornato.updated_at;
+    const contenutoCorrente = !contenutoInviato || (contenutoAttuale.current === contenutoInviato && versioneContenuto.current === numeroContenuto);
+    const iterCorrente = !iterInviato || (iterAttuale.current === iterInviato && versioneIter.current === numeroIter);
+    if (contenutoInviato && contenutoCorrente) setSporco(false);
+    if (iterInviato && iterCorrente) setIterSporco(false);
+    if (!automatico) toast.success(tr(contenutoCorrente && iterCorrente ? "POS salvato" : "Versione salvata; le nuove modifiche restano da salvare"));
+    return contenutoCorrente && iterCorrente;
+  }, [approvato, approva.isPending, nuovaRevisione.isPending, pos.status, puoScrivere, bozza, iter, sporco, iterSporco, salva, tr, setSporco, setIterSporco]);
+  const snapshotBozza = useMemo(() => JSON.stringify(bozza), [bozza]);
+  const autosave = useAutosavePos({
+    scope: `${companyId}:${pos.id}:${pos.revisione}:${pos.status}`, snapshot: snapshotBozza,
+    modificato: sporco, automaticoAbilitato: puoScrivere && pos.status === "bozza" && !approva.isPending && !nuovaRevisione.isPending,
+    manualeAbilitato: puoScrivere && !approva.isPending && !nuovaRevisione.isPending,
+    occupato: salva.isPending || approva.isPending || nuovaRevisione.isPending, salva: salvaDocumento,
+  });
+  const salvaOra = autosave.salvaOra;
 
   // Ctrl/Cmd+S e avviso se si esce con modifiche non salvate.
   useEffect(() => {
@@ -364,6 +392,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   }, [sporco, iterSporco, salvaOra]);
 
   const approvaOra = async () => {
+    if (!puoScrivere || approvato || approva.isPending || nuovaRevisione.isPending) return;
     setErroreApprovazione(null);
     if (mancanti.length) {
       setMancantiServer(mancanti);
@@ -417,7 +446,8 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   };
 
   const modificaIter = (fn: (x: IterPos) => IterPos) => {
-    modifiche.current++;
+    if (!puoScrivere || approva.isPending) return;
+    versioneIter.current++;
     setIter((prev) => fn(prev));
     setIterSporco(true);
   };
@@ -459,14 +489,14 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
     <Suspense fallback={<p role="status" className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
       <Loader2 aria-hidden="true" className="size-4 animate-spin" /> {tr("Apro il visore PDF…")}
     </p>}>
-      <AnteprimaBozzaPos contenuto={bozza} revisione={pos.revisione} revisioni={pos.revisioni} codiceCommessa={pos.commessa?.order_code} />
+      <AnteprimaBozzaPos contenuto={bozza} revisione={pos.revisione} revisioni={pos.revisioni} codiceCommessa={pos.commessa?.order_code}
+        companyId={pos.company_id} posId={pos.id} puoScrivere={puoScrivere} />
     </Suspense>
   );
 
   return (
-    <div ref={radiceEditor} className={`mx-auto space-y-4 pb-28 ${anteprimaAffiancata ? "max-w-[1500px]" : "max-w-6xl"}`}>
-      {/* Su mobile la barra dei comandi usa icone per lasciare spazio al pulsante principale. */}
-      <div className="rounded-2xl border bg-card p-4 shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+    <div ref={radiceEditor} className={`mx-auto space-y-4 pb-28 [&_section[id^=pos-]]:scroll-mt-[calc(var(--pos-toolbar-offset,5rem)+3rem)] ${anteprimaAffiancata ? "max-w-[1500px]" : "max-w-6xl"}`}>
+      <div data-pos-toolbar role={guidaAttiva && !ro ? "region" : undefined} aria-label={guidaAttiva && !ro ? tr("Compilazione guidata del POS") : undefined} className={`rounded-2xl border bg-card p-4 shadow-sm ${guidaAttiva && !ro ? "sticky top-0 z-40" : ""}`}>
         {!schedaCommessa && <Link to="/azienda/sicurezza-cantiere" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground max-sm:hidden">
           <ArrowLeft className="h-3.5 w-3.5" />{tr("Sicurezza cantiere")}
         </Link>}
@@ -482,77 +512,60 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
               <Badge variant="outline" className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs max-sm:font-semibold max-sm:text-muted-foreground max-sm:before:mr-2 max-sm:before:content-['·']">{tr("Rev. {revisione}", { revisione: pos.revisione })}</Badge>
             </div>
             <p className="truncate text-sm text-muted-foreground max-sm:text-xs">{titoloCommessa}</p>
+            {!approvato && !sporco && autosave.salvato && <p role="status" className="mt-1 text-xs text-muted-foreground">{tr("Bozza salvata")}</p>}
             {approvato && pos.approvato_da_nome && (
               <p className="mt-1 truncate text-xs text-muted-foreground">{pos.approvato_il ? tr("da {nome} il {data}", { nome: pos.approvato_da_nome, data: dataIt(pos.approvato_il) }) : tr("da {nome}", { nome: pos.approvato_da_nome })}</p>
             )}
           </div>
-          {riusoAperto && <RiusoPosDialog pos={pos} onClose={()=>setRiusoAperto(false)}/>}
-          {/* Telefono: azioni secondarie a sola icona, l'azione principale occupa il resto della riga (prima
-              «Approva» usciva dallo schermo e non si raggiungeva). */}
-          <div className="flex flex-wrap gap-2 empty:hidden">
-            {puoScrivere && !pos.daCompilare && (
-              <Button variant="outline" aria-label={tr("Riutilizza POS")} className="tap-compact max-sm:h-10 max-sm:w-10 max-sm:shrink-0 max-sm:px-0" disabled={sporco||iterSporco||salva.isPending} title={sporco||iterSporco ? tr("Salva le modifiche prima di riutilizzare il POS") : tr("Duplica POS o salva modello aziendale")} onClick={()=>setRiusoAperto(true)}>
-                <Copy className="h-4 w-4 sm:hidden" aria-hidden="true" /><span className="max-sm:hidden">{tr("Riutilizza POS")}</span>
-              </Button>
-            )}
-            {!approvato && <Button ref={pulsanteAnteprima} type="button" variant={anteprimaAffiancata ? "secondary" : "outline"}
-              aria-label={anteprimaAperta ? tr("Chiudi anteprima PDF dal vivo") : tr("Anteprima PDF dal vivo")}
-              aria-expanded={anteprimaAperta} title={tr("Guarda il PDF mentre compili la bozza")}
-              className="tap-compact max-sm:h-10 max-sm:w-10 max-sm:shrink-0 max-sm:px-0" onClick={() => setAnteprimaAperta(v => !v)}>
-              <Eye className="size-4 sm:mr-1" aria-hidden="true" />
-              <span className="max-sm:hidden">{anteprimaAperta ? tr("Chiudi anteprima PDF") : tr("Anteprima PDF dal vivo")}</span>
+          {riusoAperto && puoScrivere && <RiusoPosDialog pos={pos} onClose={()=>setRiusoAperto(false)}/>}
+          <div className="flex flex-wrap items-center gap-2" aria-label={tr("Azioni del POS")}>
+            {puoScrivere && !approvato && (vociGuida.length ?
+              <Button type="button" disabled={approva.isPending || salva.isPending || proponendo}
+                onClick={() => guidaAttiva && prossimaVoce ? vaiAVoce(prossimaVoce) : avviaGuida(bozza)}>
+                {tr(guidaAttiva ? "Prossima voce" : "Continua compilazione")} <ArrowRight className="ml-1 size-4" aria-hidden />
+              </Button> :
+              <Button type="button" onClick={approvaOra} disabled={approva.isPending || salva.isPending || proponendo} aria-label={azioneApprovazione}>
+                {approva.isPending ? <Loader2 className="mr-1 size-4 animate-spin" /> : <ShieldCheck className="mr-1 size-4" />}{azioneApprovazione}
+              </Button>)}
+            {puoScrivere && approvato && <Button disabled={iterSporco || salva.isPending}
+              title={iterSporco ? tr("Salva prima le date di firma e consegna: con la nuova revisione ripartono da capo") : undefined}
+              onClick={() => { setDescrRevisione(""); setRevisioneAperta(true); }}><RotateCcw className="mr-1 size-4" />{tr("Nuova revisione")}</Button>}
+            {!approvato ? <Button ref={pulsanteAnteprima} type="button" variant={anteprimaAperta ? "secondary" : "outline"}
+              aria-label={anteprimaAperta ? tr("Chiudi anteprima PDF dal vivo") : tr("Anteprima e download")}
+              aria-expanded={anteprimaAperta} onClick={() => setAnteprimaAperta(v => !v)}>
+              <Eye className="mr-1 size-4" aria-hidden />{tr(anteprimaAperta ? "Chiudi PDF" : "PDF e Word")}
+            </Button> : <Button variant="outline" disabled={anteprima.inCorso || sporco || iterSporco || salva.isPending}
+              aria-label={tr("PDF dalla versione salvata")} onClick={() => void anteprima.apri(pos.company_id, pos.id)}>
+              <FileDown className="mr-1 size-4" aria-hidden />{anteprima.inCorso ? etichettaFasePdf(anteprima.fase) : tr("PDF approvato")}
             </Button>}
-            <Button variant="outline" className="tap-compact max-sm:h-10 max-sm:w-10 max-sm:shrink-0 max-sm:px-0"
-              aria-label={anteprima.inCorso ? etichettaFasePdf(anteprima.fase) ?? tr("Preparazione…") : tr("PDF dalla versione salvata")}
-              disabled={anteprima.inCorso || sporco || iterSporco || salva.isPending}
-              title={sporco || iterSporco ? tr("Salva le modifiche prima di preparare l’anteprima") : tr("Anteprima del PDF con filigrana BOZZA")}
-              onClick={() => void anteprima.apri(pos.company_id, pos.id)}>
-              {anteprima.inCorso ? <Loader2 className="h-4 w-4 animate-spin sm:mr-1" aria-hidden /> : <FileDown className="h-4 w-4 sm:mr-1" aria-hidden />}
-              <span className="max-sm:hidden">{anteprima.inCorso ? etichettaFasePdf(anteprima.fase) ?? tr("Preparazione…") : tr("PDF dalla versione salvata")}</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button ref={pulsanteAltreAzioni} type="button" variant="ghost" size="icon" aria-label={tr("Altre azioni")}><MoreHorizontal className="size-5" aria-hidden /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {!ro && !!vociGuida.length && <DropdownMenuItem onSelect={() => setPreparazioneAperta(true)}>{tr("Prepara la bozza POS")}</DropdownMenuItem>}
+                {!approvato && <DropdownMenuItem disabled={anteprima.inCorso || sporco || iterSporco || salva.isPending}
+                  onSelect={() => void anteprima.apri(pos.company_id, pos.id)}>{tr("PDF dalla versione salvata")}</DropdownMenuItem>}
+                {puoScrivere && !pos.daCompilare && <DropdownMenuItem disabled={sporco || iterSporco || salva.isPending}
+                  onSelect={() => setRiusoAperto(true)}><Copy className="mr-2 size-4" aria-hidden />{tr("Riutilizza POS")}</DropdownMenuItem>}
+                {!ro && <DropdownMenuItem onSelect={() => setAggiornaAperto(true)}><RefreshCw className="mr-2 size-4" aria-hidden />{tr("Confronta dati dell’app")}</DropdownMenuItem>}
+                {puoScrivere && !approvato && !!vociGuida.length && <><DropdownMenuSeparator /><DropdownMenuItem
+                  disabled={approva.isPending || salva.isPending || proponendo} onSelect={() => void approvaOra()}>{azioneApprovazione}</DropdownMenuItem></>}
+                {guidaAttiva && !ro && <DropdownMenuItem onSelect={() => setGuidaAttiva(false)}>{tr("Esci dalla compilazione guidata")}</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {anteprima.inCorso && <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{etichettaFasePdf(anteprima.fase)}</span>}
             <AnnullaPdf fase={anteprima.fase} onAnnulla={anteprima.annulla} />
-            {!ro && (
-              <Button variant="outline" size="icon" aria-label={tr("Confronta dati dell’app")} title={tr("Confronta con i dati aggiornati dell’app")}
-                className="tap-compact shrink-0" onClick={() => setAggiornaAperto(true)}>
-                <RefreshCw className="size-4" aria-hidden="true" />
-              </Button>
-            )}
-            {puoScrivere && !approvato && (
-              <Button variant={vociGuida.length ? "outline" : "default"} onClick={approvaOra} disabled={approva.isPending || salva.isPending || proponendo}
-                aria-label={azioneApprovazione} className="tap-compact max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2">
-                {approva.isPending ? <Loader2 className="size-4 animate-spin sm:mr-1" /> : <ShieldCheck className="size-4 sm:mr-1" />}
-                <span className="max-sm:hidden">{azioneApprovazione}</span>
-                <span className="sm:hidden">{approva.isPending ? tr("In corso…") : tr("Approva")}</span>
-              </Button>
-            )}
-            {puoScrivere && !approvato && (
-              <>
-                <AnnullaPdf fase={approva.fase} onAnnulla={approva.annulla} />
-                <AnnunciaFasePdf fase={approva.fase} />
-              </>
-            )}
-            {puoScrivere && approvato && (
-              <Button variant="outline" className="tap-compact max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-3" disabled={iterSporco || salva.isPending}
-                title={iterSporco ? tr("Salva prima le date di firma e consegna: con la nuova revisione ripartono da capo") : undefined}
-                onClick={() => { setDescrRevisione(""); setRevisioneAperta(true); }}>
-                <RotateCcw className="mr-1 h-4 w-4" />{tr("Nuova revisione")}
-              </Button>
-            )}
+            {puoScrivere && !approvato && <><AnnullaPdf fase={approva.fase} onAnnulla={approva.annulla} /><AnnunciaFasePdf fase={approva.fase} /></>}
           </div>
         </div>
 
-        <div className="mt-4 space-y-1.5 max-lg:hidden">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium">{tr("Contenuti minimi dell'Allegato XV")}</span>
-            {mancanti.length ? (
-              <button type="button" className="font-medium text-amber-800 underline-offset-2 hover:underline" onClick={() => setMancantiServer(mancanti)}>
-                {mancanti.length === 1 ? tr("Manca 1 voce") : tr("Mancano {n} voci", { n: mancanti.length })}
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1 font-medium text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{tr("Tutti presenti")}</span>
-            )}
+        <div className="mt-3 space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+            <span className="min-w-0 text-muted-foreground">{vociGuida.length ? <>{tr("Prossimo passo")}: {vociGuida[indiceGuida >= 0 ? indiceGuida : 0]?.testo}</> : tr("Controlli completati")}</span>
+            <button type="button" aria-label={guidaAttiva ? tr("Elenco") : tr("Vedi cosa manca")} className="shrink-0 font-medium underline-offset-2 hover:underline"
+              onClick={() => setMancantiServer(vociGuida)}>
+              {vociGuida.length ? tr(vociGuida.length === 1 ? "{n} voce da completare" : "{n} voci da completare", { n: vociGuida.length }) : tr("Tutti presenti")}
+            </button>
           </div>
-          <Progress value={percento} className="h-2" aria-label={tr("Completezza {percento}%", { percento })} />
         </div>
 
         {approvato && (
@@ -563,49 +576,28 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
         {!puoScrivere && <p className="mt-3 text-xs text-muted-foreground">{tr("Sei in sola lettura.")}</p>}
       </div>
 
-      {guidaAttiva && !ro ? (
-        <div role="region" aria-label={tr("Compilazione guidata del POS")} className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background/95 p-2 backdrop-blur">
-          <div className="min-w-0 text-sm" aria-live="polite">
-            <p className="font-medium">{vociGuida.length ? tr(vociGuida.length === 1 ? "{n} voce da completare" : "{n} voci da completare", { n: vociGuida.length }) : tr("Controlli completati")}</p>
-            {indiceGuida >= 0 && <p className="max-w-lg truncate text-xs text-muted-foreground max-sm:max-w-[calc(100vw-5rem)]">{vociGuida[indiceGuida].testo}</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {prossimaVoce ? <>
-              <Button type="button" size="sm" onClick={() => vaiAVoce(prossimaVoce)}>{tr("Prossima voce")} <ArrowRight className="size-4" aria-hidden /></Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setMancantiServer(vociGuida)}>{tr("Elenco")}</Button>
-            </> : <Button type="button" size="sm" onClick={() => void approvaOra()} disabled={approva.isPending || salva.isPending || proponendo}>{tr("Approva e genera PDF")}</Button>}
-            <Button type="button" size="sm" variant="ghost" aria-label={tr("Esci dalla compilazione guidata")} onClick={() => setGuidaAttiva(false)}>{tr("Esci")}</Button>
-          </div>
-        </div>
-      ) : <>
-        {!ro && !!vociGuida.length && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">{tr("Compila il POS")}</p>
-            <p className="text-xs text-muted-foreground">{tr("Recupera dati e testi già disponibili, poi verifica la bozza.")}</p>
-          </div>
-          <Dialog open={preparazioneAperta} onOpenChange={setPreparazioneAperta}>
-            <DialogTrigger asChild>
-              <Button type="button" size="sm">{tr("Prepara la bozza POS")} <ArrowRight className="size-4" aria-hidden="true" /></Button>
-            </DialogTrigger>
-            {preparazioneAperta && <PreparaBozzaPos bozza={bozza} fonte={datiApp?.contenuto} companyId={pos.company_id} orderId={pos.order_id}
-              fontiInCaricamento={fontiInCaricamento} fontiNonDisponibili={fontiNonDisponibili} rileggiFonti={rileggiFonti}
-              onClose={() => setPreparazioneAperta(false)} onContinua={preparata => {
-                if (preparata) {
-                  modifiche.current++;
-                  setBozza(prev => {
-                    invalidaRiesameTecnico(prev, preparata);
-                    return preparata;
-                  });
-                  setSporco(true);
-                }
-                setPreparazioneAperta(false);
-              }} onVaiAllaVerifica={avviaGuida} />}
-          </Dialog>
-        </div>}
-        <BarraSezioniPos sempreVisibile={anteprimaAffiancata} sezioni={sezioniMenu} onVai={vaiASezione} percento={percento} mancantiTotali={mancanti.length}
-          onMostraMancanti={() => setMancantiServer(mancanti)}
-          onComprimiComplete={() => sezioniApertura.comprimiComplete((id) => perSezione.get(id) ?? 0)} onEspandiTutto={sezioniApertura.espandiTutto} />
-      </>}
+      <Dialog open={preparazioneAperta} onOpenChange={setPreparazioneAperta}>
+        {preparazioneAperta && !ro && <PreparaBozzaPos bozza={bozza} fonte={datiApp?.contenuto} companyId={pos.company_id} orderId={pos.order_id}
+          fontiInCaricamento={fontiInCaricamento} fontiNonDisponibili={fontiNonDisponibili} rileggiFonti={rileggiFonti}
+          onClose={() => setPreparazioneAperta(false)} onAnnullata={() => pulsanteAltreAzioni.current?.focus({ preventScroll: true })} onContinua={preparata => {
+            if (preparata) {
+              versioneContenuto.current++;
+              setBozza(prev => { invalidaRiesameTecnico(prev, preparata); return preparata; });
+              setSporco(true);
+            }
+            setPreparazioneAperta(false);
+          }} onVaiAllaVerifica={avviaGuida} />}
+      </Dialog>
+      <BarraSezioniPos sempreVisibile={anteprimaAffiancata} sezioni={sezioniMenu} onVai={vaiASezione} mancantiTotali={vociGuida.length}
+        onMostraMancanti={() => setMancantiServer(vociGuida)}
+        onComprimiComplete={() => sezioniApertura.comprimiComplete((id) => perSezione.get(id) ?? 0)} onEspandiTutto={sezioniApertura.espandiTutto} />
+
+      {autosave.errore && puoScrivere && <div role="alert" className="space-y-1 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
+        <p className="font-medium">{tr(!approvato && sporco ? "Salvataggio automatico sospeso. Le modifiche restano aperte qui." : "POS non salvato")}</p>
+        <p className="break-words">{autosave.errore}</p>
+        {sporco && !approvato && <button type="button" className="font-medium underline" disabled={autosave.occupato}
+          onClick={() => void autosave.riprova()}>{tr("Riprova il salvataggio")}</button>}
+      </div>}
 
       {erroreApprovazione&&<div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm"><p className="font-medium">{tr("POS non approvato")}</p><p>{erroreApprovazione}</p></div>}
 
@@ -615,6 +607,12 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           <Button size="sm" variant="outline" onClick={() => setAggiornaAperto(true)}>{tr("Rileggi le fonti")}</Button>
         </div>
       )}
+      <VariazioniFontiPos companyId={pos.company_id} posId={pos.id} revisione={pos.revisione} approvato={approvato}
+        puoScrivere={puoScrivere} occupato={autosave.occupato || approva.isPending || nuovaRevisione.isPending || iterSporco}
+        onRiesamina={descrizione => {
+          if (approvato) { setDescrRevisione(descrizione); setRevisioneAperta(true); }
+          else setAggiornaAperto(true);
+        }} />
       <AvvioSicurezzaPos companyId={pos.company_id} orderId={pos.order_id} solaLettura={!puoScrivere || approva.isPending}
         idImpostazioni="pos-impostazioni-psc"
         vaiAllaLettura={pscAllineato ? () => vaiASezione("psc") : undefined}
@@ -675,13 +673,15 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           {/* 11. Firme e consegna: si segna anche dopo l'approvazione */}
           <section id="pos-iter" className="scroll-mt-24 rounded-xl border bg-card" aria-labelledby="pos-iter-titolo">
             <header className="border-b px-4 py-3">
-              <h2 id="pos-iter-titolo" className="flex items-center gap-2 text-sm font-semibold sm:text-base">
+              <h2 id="pos-iter-titolo" className="text-sm font-semibold sm:text-base">
+                <button type="button" className="flex items-center gap-2 text-left" aria-expanded={sezioniApertura.aperta("iter")} aria-controls="pos-iter-corpo" onClick={() => sezioniApertura.alterna("iter")}>
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-xs font-bold text-white">11</span>
-                {tr("Firme e consegna")}
+                {tr("Firme e consegna")}<ChevronDown className={`size-4 ${sezioniApertura.aperta("iter") ? "" : "-rotate-90"}`} aria-hidden />
+                </button>
               </h2>
               <p className="mt-0.5 pl-8 text-[11px] text-muted-foreground">{tr("Art. 101 comma 3 del D.Lgs 81/2008")}</p>
             </header>
-            <div className="space-y-4 p-4">
+            <div id="pos-iter-corpo" hidden={!sezioniApertura.aperta("iter")} className="space-y-4 p-4">
               {(subappalto || conCse) && (
                 <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
                   {tr("Prima di iniziare, l'impresa esecutrice consegna il POS all'impresa affidataria, che ne verifica la congruenza e lo trasmette al coordinatore per l'esecuzione. I lavori iniziano solo dopo l'esito positivo delle verifiche, che vanno fatte entro 15 giorni dalla ricezione.")}
@@ -746,7 +746,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           </section>
         </div>
         </AperturaSezioniContext.Provider>
-        {anteprimaAffiancata && <aside aria-label={tr("Anteprima PDF dal vivo")} className={`sticky top-20 flex min-h-0 min-w-0 flex-col gap-2 self-start ${sporco || iterSporco ? "h-[calc(100dvh-10rem)]" : "h-[calc(100dvh-7rem)]"}`}>
+        {anteprimaAffiancata && <aside aria-label={tr("Anteprima PDF dal vivo")} style={{ top: "var(--pos-toolbar-offset, 5rem)", maxHeight: "calc(100dvh - var(--pos-toolbar-offset, 5rem) - 5rem)" }} className={`sticky top-20 flex min-h-0 min-w-0 flex-col gap-2 self-start ${sporco || iterSporco ? "h-[calc(100dvh-10rem)]" : "h-[calc(100dvh-7rem)]"}`}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{tr("Anteprima della bozza in modifica")}</p>
             <Button type="button" size="icon" variant="ghost" className="size-8" aria-label={tr("Chiudi pannello PDF")} onClick={() => {
@@ -774,17 +774,37 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
 
       {companyId && <StoricoContenutiPos companyId={companyId} posId={pos.id} codiceCommessa={pos.commessa?.order_code} />}
 
+      <Dialog open={uscita.richiesta} onOpenChange={aperto => { if (!aperto) uscita.annulla(); }}>
+        <DialogContent className="max-w-md" onEscapeKeyDown={evento => { if (!uscita.pronta) evento.preventDefault(); }}
+          onPointerDownOutside={evento => { if (!uscita.pronta) evento.preventDefault(); }}>
+          <DialogHeader>
+            <DialogTitle>{tr("Modifiche non salvate")}</DialogTitle>
+            <DialogDescription>{tr("Hai inserito dei dati che non sono ancora stati salvati. Se esci ora, tutte le informazioni verranno perse.")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" disabled={!uscita.pronta} onClick={uscita.annulla}>{tr("Continua a compilare")}</Button>
+            <Button type="button" variant="destructive" disabled={!uscita.pronta || salva.isPending || approva.isPending || nuovaRevisione.isPending}
+              onClick={uscita.esci}>{tr("Esci senza salvare")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Barra di salvataggio */}
       {(sporco || iterSporco) && puoScrivere && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 py-3 shadow-lg backdrop-blur" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}>
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-            <span className="text-sm text-muted-foreground">{tr("Modifiche non salvate")}</span>
+            <div className="min-w-0 space-y-1">
+              <p role="status" className="text-sm text-muted-foreground">{tr(autosave.automaticoInCorso ? "Salvataggio automatico…" : "Modifiche non salvate")}</p>
+              {sporco && !iterSporco && !autosave.errore && !approvato && !autosave.automaticoInCorso && <p className="text-xs text-muted-foreground">{tr("Le modifiche alla bozza si salvano automaticamente")}</p>}
+              {iterSporco && <p className="text-xs text-muted-foreground">{tr("Firme e consegna si salvano solo con Salva")}</p>}
+            </div>
             <div className="flex gap-2">
-              <Button variant="ghost" disabled={salva.isPending||approva.isPending} onClick={() => {
-                modifiche.current++; versioneLetta.current=pos.updated_at;
+              <Button variant="ghost" disabled={autosave.occupato || salva.isPending||approva.isPending} onClick={() => {
+                versioneContenuto.current++; versioneIter.current++;
+                versioneLetta.current=pos.updated_at;
                 setBozza(contenutoDiPartenza()); setIter(pos.iter); setSporco(!!precompilato || aggiornaControlli); setIterSporco(false);
               }}>{tr("Annulla")}</Button>
-              <Button onClick={() => void salvaOra()} disabled={salva.isPending||approva.isPending}>
+              <Button onClick={() => void salvaOra()} disabled={autosave.occupato || salva.isPending||approva.isPending}>
                 {salva.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}{tr("Salva")}
               </Button>
             </div>
@@ -826,7 +846,8 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
 
       {aggiornaAperto && companyId && !ro && <ConfrontoFontiPos companyId={companyId} posId={pos.id} bozza={bozza}
         onClose={()=>setAggiornaAperto(false)} onApplica={(contenuto,avvisiFonti)=>{
-          modifiche.current++;setBozza(prev=>{invalidaRiesameTecnico(prev,contenuto);return contenuto;});setSporco(true);setAvvisi(avvisiFonti);setAggiornaAperto(false);
+          versioneContenuto.current++;
+          setBozza(prev=>{invalidaRiesameTecnico(prev,contenuto);return contenuto;});setSporco(true);setAvvisi(avvisiFonti);setAggiornaAperto(false);
           toast.success(tr("Modifiche applicate alla bozza: controlla e salva"));
         }}/>}
 
@@ -867,7 +888,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
         }} />}
 
       {/* Nuova revisione */}
-      <Dialog open={revisioneAperta} onOpenChange={setRevisioneAperta}>
+      <Dialog open={revisioneAperta && puoScrivere} onOpenChange={setRevisioneAperta}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{tr("Nuova revisione (rev. {revisione})", { revisione: pos.revisione + 1 })}</DialogTitle>
@@ -883,6 +904,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setRevisioneAperta(false)}>{tr("Annulla")}</Button>
             <Button disabled={!descrRevisione.trim() || nuovaRevisione.isPending} onClick={async () => {
+              if (!puoScrivere || !approvato || nuovaRevisione.isPending) return;
               try {
                 await nuovaRevisione.mutateAsync(descrRevisione.trim());
                 setRevisioneAperta(false);

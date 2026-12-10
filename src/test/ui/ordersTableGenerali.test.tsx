@@ -35,6 +35,18 @@ const disegna = () => render(
 const tabella = () => screen.getByRole("table");
 
 describe("commesse generali nella lista", () => {
+  it("riordina intestazioni e celle nello stesso ordine senza spostare selezione e azioni", () => {
+    render(<MemoryRouter><OrdersTable orders={[riga("a", "A1", 100)]} onDelete={vi.fn()} isDeleting={false}
+      orderCosts={new Map()} visibleColumns={new Set(["totalIvato"])}
+      columnOrder={["description", "totalIvato", "order_code", "status"]} /></MemoryRouter>);
+    const righe = within(tabella()).getAllByRole("row");
+    const intestazioni = within(righe[0]).getAllByRole("columnheader").map(h => h.textContent);
+    expect(intestazioni.indexOf("Descrizione")).toBeLessThan(intestazioni.indexOf("Codice"));
+    const celle = within(righe[1]).getAllByRole("cell");
+    expect(celle[1]).toHaveTextContent("Lavoro A1");
+    expect(celle[2]).toHaveTextContent("100,00");
+    expect(celle[3]).toHaveTextContent("A1");
+  });
   it("nella lista compatta apre il gruppo separatamente dal link e rispetta la visibilità degli importi", () => {
     render(<MemoryRouter><OrdersTable
       orders={[riga("g", "C-014", 0), riga("a", "ODL-1", 1000), riga("b", "ODL-2", 500)]}
@@ -181,6 +193,28 @@ describe("unità in vendita nella lista (URBAN VISION, 14/11/2026)", () => {
     const venduta = within(tabella()).getByText("O-0014").closest("tr")!;
     expect(venduta).toHaveTextContent("Compromesso");
     expect(venduta).not.toHaveTextContent("Non venduta");
+  });
+
+  it("un'unità ancora in vendita con una rata scritta a mano la mostra da incassare", () => {
+    // 26/11/2026: il listino non è un credito, ma una caparra pattuita sì — ed è quello che
+    // dicono anche lo Scadenzario e il previsionale di cassa (rate_da_incassare).
+    const conCaparra = {
+      ...unita("u1", "O-0012", 365_000), balance_amount: 0,
+      installments: [{ id: "r1", position: 0, label: "Caparra", type: "deposit", amount: 20_000, is_paid: false }],
+    } as unknown as OrderWithDetails;
+    render(
+      <MemoryRouter>
+        <OrdersTable
+          orders={[riga("g", "O-0002", 0)]} figlieFuoriPagina={[conCaparra]}
+          onDelete={vi.fn()} isDeleting={false} orderCosts={new Map()} visibleColumns={new Set(["totalIvato", "due"])} mappaGenerali={mappa}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(within(tabella()).getByRole("button", { name: /commesse dentro/ }));
+    const riga1 = within(tabella()).getByText("O-0012").closest("tr")!;
+    expect(riga1).toHaveTextContent(/365\.000,00 €listino/);
+    expect(riga1).toHaveTextContent(/20\.000,00/);
+    expect(riga1).not.toHaveTextContent("Non venduta");
   });
 
   it("la generale somma solo il venduto e dice a parte quanto è ancora in vendita", () => {

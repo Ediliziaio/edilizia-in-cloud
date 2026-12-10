@@ -9,6 +9,7 @@ export type RataPdf = {
   importo: number | null;
   /** Rata pagata sull'avanzamento misurato: nel documento non può avere un importo (11/11/2026). */
   aMisura?: boolean;
+  importoConcordato?: boolean;
   /** Per una rata a misura: la quota del contratto che le toccherebbe, come indicazione. */
   quotaIndicativa?: number | null;
   /** L'imponibile della rata, quando serve dirlo a parte. */
@@ -29,10 +30,10 @@ export function testoPianoPagamenti(
         ? ` (quota indicativa ${r.quotaIndicativa.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%)` : "";
       return `${testa}: a misura sull'avanzamento dei lavori${quota}`;
     }
-    const pct = r.percentuale == null ? "" : `${r.percentuale.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`;
+    const pct = r.importoConcordato || r.percentuale == null ? "" : `${r.percentuale.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`;
     if (r.importo == null) return `${testa}: ${pct || "quota"} del totale`;
     const imponibile = r.imponibile != null && ivaApplicata ? ` (imponibile ${formatEuro(r.imponibile)} €)` : "";
-    return `${testa}: ${pct} = ${formatEuro(r.importo)} €${ivaApplicata ? " IVA inclusa" : ""}${imponibile}`;
+    return `${testa}: ${pct ? `${pct} = ` : ""}${formatEuro(r.importo)} €${ivaApplicata ? " IVA inclusa" : ""}${imponibile}`;
   });
   if (ritenuta && ritenuta.percentuale > 0) {
     righe.push(`Su ogni pagamento si applica una ritenuta a garanzia del ${ritenuta.percentuale.toLocaleString("it-IT", { maximumFractionDigits: 2 })}% dell'imponibile, pari a ${formatEuro(ritenuta.totale)} €, svincolata ${ritenuta.svincolo}.`);

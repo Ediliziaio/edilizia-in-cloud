@@ -7,7 +7,7 @@ import { ContractImportDialog } from "@/components/orders/ContractImportDialog";
 import { REGOLA_VOCI } from "@/lib/orders/avvisiContratto";
 import type { ContestoAcquisti } from "@/lib/distinta/pianoAcquisti";
 
-const mocks=vi.hoisted(()=>({invoke:vi.fn(),upload:vi.fn(),download:vi.fn(),maybeSingle:vi.fn(),toastError:vi.fn(),leggiComputo:vi.fn(),cerca:vi.fn(),recenti:vi.fn(),salva:vi.fn()}));
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),getUser:vi.fn(),invoke:vi.fn(),upload:vi.fn(),download:vi.fn(),maybeSingle:vi.fn(),toastError:vi.fn(),leggiComputo:vi.fn(),cerca:vi.fn(),recenti:vi.fn(),salva:vi.fn()}));
 vi.mock("@/lib/orders/lettureContrattoSalvate",async(importOriginal)=>({
   ...await importOriginal<typeof import("@/lib/orders/lettureContrattoSalvate")>(),
   cercaLetturaContratto:mocks.cerca,elencaLettureContratto:mocks.recenti,salvaLetturaContratto:mocks.salva,
@@ -21,6 +21,7 @@ const testo=vi.hoisted(()=>({pagine:[] as string[]}));
 vi.mock("@/lib/orders/testoPaginePdf",()=>({testoPaginePdf:async()=>testo.pagine}));
 vi.mock("sonner",()=>({toast:{error:mocks.toastError,success:vi.fn(),warning:vi.fn()}}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{
+  rpc:mocks.rpc,auth:{getUser:mocks.getUser},
   functions:{invoke:mocks.invoke},
   storage:{from:()=>({upload:mocks.upload,download:mocks.download})},
   from:()=>({select:()=>({eq:()=>({maybeSingle:mocks.maybeSingle})})}),
@@ -30,6 +31,8 @@ const extracted={natura_documento:"contratto_cliente",cliente:{nome_completo:"[D
 beforeEach(()=>{
   vi.clearAllMocks();vi.stubGlobal("crypto",webcrypto);
   vi.stubGlobal("File",class extends File { async arrayBuffer(){return new Uint8Array([1,2,3]).buffer;} });
+  mocks.rpc.mockReset().mockImplementation(async(name:string)=>{if(name!=="commercial_storage_stage")throw new Error(`Unexpected RPC: ${name}`);return{data:"stage-demo",error:null};});
+  mocks.getUser.mockResolvedValue({data:{user:{id:"verified-user"}},error:null});
   mocks.upload.mockResolvedValue({error:null});
   mocks.download.mockResolvedValue({data:new Blob(["PDF"]),error:null});
   mocks.maybeSingle.mockResolvedValue({data:null,error:null});
@@ -54,6 +57,13 @@ async function leggi(){
   await waitFor(()=>expect(screen.getByRole("button",{name:"Applica alla commessa"})).not.toBeDisabled());
 }
 describe("import contratto dalla lettura all'applicazione",()=>{
+  it("uno staging negato non invia il documento né chiama l'AI",async()=>{
+    mocks.rpc.mockResolvedValueOnce({data:null,error:{code:"42501",message:"Staging negato"}});
+    apri();fireEvent.change(screen.getByLabelText("File contratto"),{target:{files:[new File(["PDF"],"contratto.pdf",{type:"application/pdf"})]}});
+    fireEvent.click(screen.getByRole("button",{name:"Analizza con l'AI"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Staging negato");
+    expect(mocks.upload).not.toHaveBeenCalled();expect(mocks.invoke).not.toHaveBeenCalled();
+  });
   it("stesso file rinominato: riprende l'analisi senza upload o AI",async()=>{
     const {parseContractExtract}=await import("@/lib/orders/contractExtract");
     mocks.cerca.mockResolvedValue({versione:1,contesto:"contesto",salvata_il:"2026-11-19T15:00:00Z",estratto:parseContractExtract(extracted),originale:{bucket:"documenti-smart",path:"demo/ai-contratti/originale.pdf",name:"originale.pdf",mime:"application/pdf"}});
@@ -96,6 +106,8 @@ describe("import contratto dalla lettura all'applicazione",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Applica alla commessa"}));
     await waitFor(()=>expect(onApply).toHaveBeenCalledOnce());
     expect(mocks.upload).toHaveBeenCalledOnce();
+    expect(mocks.rpc).toHaveBeenCalledWith("commercial_storage_stage", {p_company_id:"demo",p_bucket:"documenti-smart",p_path:mocks.upload.mock.calls[0][0],p_source_type:"personal_upload",p_source_id:"verified-user"});
+    expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(mocks.upload.mock.invocationCallOrder[0]);
     expect(onApply.mock.calls[0][2]).toMatchObject({bucket:"documenti-smart",name:"contratto.pdf"});
   });
   it("rifiuta un file vuoto prima di chiamare l'AI",()=>{

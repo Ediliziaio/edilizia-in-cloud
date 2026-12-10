@@ -24,7 +24,14 @@ const quadro: QuadroPagamenti = {
 };
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: mockRpc },
+  supabase: {
+    rpc: mockRpc,
+    // Le date delle fatture dei costi: qui nessuna, la colonna resta vuota.
+    from: () => ({ select: () => ({ in: async () => ({ data: [] as unknown[], error: null as unknown }) }) }),
+  },
+}));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
 }));
 vi.mock("@/components/orders/ExpensePaymentDialog", () => ({ ExpensePaymentDialog: ({ costId }: { costId: string }) => <div>dialogo costo {costId}</div> }));
 vi.mock("@/components/orders/PurchasePaymentsDialog", () => ({ PurchasePaymentsDialog: ({ orderId }: { orderId: string }) => <div>dialogo ordine {orderId}</div> }));
@@ -92,6 +99,18 @@ describe("Incassi e pagamenti della commessa", () => {
     expect(screen.getByText("dialogo costo t")).toBeInTheDocument();
     fireEvent.click(within(elenco).getByRole("button", { name: "Apri SAL" }));
     expect(onApriSubappalti).toHaveBeenCalledOnce();
+  });
+
+  /**
+   * 26/11/2026: il clic sulla riga apre quello che apre il pulsante in fondo. Chi guarda
+   * l'elenco vuole vedere il costo o l'ordine, e doveva arrivare fino in fondo alla riga.
+   */
+  it("il clic sulla riga apre lo stesso registro del pulsante", async () => {
+    mostraUscite({ onApriSubappalti: vi.fn() });
+    const elenco = await screen.findByRole("table", { name: "Pagamenti della commessa" });
+    const riga = within(elenco).getAllByRole("button", { name: "Registra pagamento" })[0].closest("tr")!;
+    fireEvent.click(riga);
+    expect(screen.getByText("dialogo costo t")).toBeInTheDocument();
   });
 
   it("Economia non ripete l'elenco delle uscite: porta a Fatture e costi", async () => {

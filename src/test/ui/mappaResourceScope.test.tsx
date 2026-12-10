@@ -1,0 +1,28 @@
+import {act,cleanup,renderHook,waitFor} from "@testing-library/react";
+import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
+import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
+import type {ReactNode} from "react";
+import {useRisorseMappa} from "@/hooks/useRisorseMappa";
+import {useStradeGiri} from "@/hooks/useStradeGiri";
+import type {Intervento} from "@/lib/programmazione/giornata";
+const m=vi.hoisted(()=>({actor:"u",permissions:{canViewOrders:true,canViewCalendar:true,isLoading:false,loadError:false},read:vi.fn(),service:vi.fn(),reads:[] as Array<{table:string;ids:string[];company:string;signal?:AbortSignal}>}));
+vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:m.actor},effectiveCompany:{id:"a"}})}));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>m.permissions}));
+vi.mock("@/components/calendar/mappa/servizio",()=>({servizioMappa:(...args:unknown[])=>m.service(...args)}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{from:(table:string)=>{const entry={table,ids:[] as string[],company:"",signal:undefined as AbortSignal|undefined};const q={select:()=>q,eq:(_key:string,value:string)=>{entry.company=value;return q;},in:(_key:string,ids:string[])=>{entry.ids=ids;return q;},limit:()=>q,setHeader:()=>q,abortSignal:(signal:AbortSignal)=>{entry.signal=signal;m.reads.push(entry);return m.read(entry);}};return q;}}}));
+const i={id:"i",orderId:"o",persone:["p"],mezzi:["m"]} as Intervento;
+function wrapper(){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});return({children}:{children:ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>;}
+beforeEach(()=>{m.actor="u";m.permissions={canViewOrders:true,canViewCalendar:true,isLoading:false,loadError:false};m.reads=[];m.read.mockReset().mockImplementation(({table})=>Promise.resolve({data:table==="hr_profili"?[{id:"p",nome:"Nome corrente",cognome:"RLS",user_id:"u"}]:[{id:"m",nome:"Mezzo corrente"}],error:null}));m.service.mockReset().mockResolvedValue({metri:10});});afterEach(cleanup);
+describe("Nomi risorse della mappa da RLS corrente",()=>{
+ it("non legge e non restituisce metadati con HR/mezzi negati",()=>{const {result}=renderHook(()=>useRisorseMappa("a",[i],"actor-a",false,false),{wrapper:wrapper()});expect(result.current.persone).toEqual([]);expect(result.current.mezzi).toEqual([]);expect(m.read).not.toHaveBeenCalled();});
+ it("legge solo colonne base richieste in due batch e filtra ID estranei",async()=>{m.read.mockImplementation(({table})=>Promise.resolve({data:table==="hr_profili"?[{id:"p",nome:"Attuale",cognome:"RLS",user_id:"u"},{id:"foreign",nome:"Segreto",cognome:"No",user_id:null}]:[{id:"m",nome:"Mezzo corrente"}],error:null}));const {result}=renderHook(()=>useRisorseMappa("a",[i],"actor-a",true,true),{wrapper:wrapper()});await waitFor(()=>expect(result.current.personePronte).toBe(true));expect(m.read).toHaveBeenCalledTimes(2);expect(result.current.persone.map(p=>p.nome)).toEqual(["Attuale"]);expect(m.reads.every(r=>r.company==="a"&&!!r.signal)).toBe(true);});
+ it("un errore dopo conferma rimuove i nomi della cache",async()=>{let scope="actor-a";const {result,rerender}=renderHook(()=>useRisorseMappa("a",[i],scope,true,true),{wrapper:wrapper()});await waitFor(()=>expect(result.current.persone).toHaveLength(1));m.read.mockResolvedValue({data:null,error:{message:"Revoked"}});scope="actor-b";rerender();expect(result.current.persone).toEqual([]);await waitFor(()=>expect(result.current.personeErrore).toBe(true));expect(result.current.persone).toEqual([]);});
+ it("ignora risposte tardive di un altro attore",async()=>{let scope="actor-a",complete!:(value:unknown)=>void;m.read.mockReturnValue(new Promise(r=>{complete=r;}));const {result,rerender}=renderHook(()=>useRisorseMappa("a",[i],scope,true,false),{wrapper:wrapper()});await waitFor(()=>expect(m.read).toHaveBeenCalledTimes(1));scope="actor-b";m.read.mockResolvedValue({data:[],error:null});rerender();await act(async()=>complete({data:[{id:"p",nome:"Vecchio segreto",cognome:"Actor A",user_id:"u"}],error:null}));await waitFor(()=>expect(result.current.personePronte).toBe(true));expect(result.current.persone).toEqual([]);});
+ it("limita le richieste a200 nomi e marca la copertura parziale",async()=>{const row={...i,persone:Array.from({length:300},(_,k)=>`p${k}`)};const {result}=renderHook(()=>useRisorseMappa("a",[row],"actor-a",true,false),{wrapper:wrapper()});await waitFor(()=>expect(result.current.personePronte).toBe(true));expect(m.reads[0].ids).toHaveLength(200);expect(result.current.parziale).toBe(true);});
+});
+describe("Percorsi stradali scope e consumo espliciti",()=>{
+ const points=[{lat:45,lng:9},{lat:45.1,lng:9.1}];
+ it("senza richiesta non chiama il provider",()=>{renderHook(()=>useStradeGiri("a",[points],{chiedi:false}),{wrapper:wrapper()});expect(m.service).not.toHaveBeenCalled();});
+ it("non riutilizza un percorso di un altro attore o dopo diniego",async()=>{const {result,rerender}=renderHook(()=>useStradeGiri("a",[points],{chiedi:true}),{wrapper:wrapper()});await waitFor(()=>expect(result.current[0].data).toEqual({metri:10}));m.actor="other";m.service.mockRejectedValue(new Error("Denied"));rerender();expect(result.current[0].data).toBeUndefined();await waitFor(()=>expect(result.current[0].isError).toBe(true));m.permissions.canViewCalendar=false;rerender();expect(result.current[0].data).toBeUndefined();});
+ it("pone un limite di10 richieste di percorso anche con1000 giri",async()=>{renderHook(()=>useStradeGiri("a",Array.from({length:1000},(_,k)=>[{lat:45,lng:9},{lat:45.1+k/10000,lng:9.1}]),{chiedi:true}),{wrapper:wrapper()});await waitFor(()=>expect(m.service).toHaveBeenCalledTimes(10));});
+});

@@ -1,3 +1,4 @@
+// 30/11/2026: ripubblicata con _shared/datiDocumentoGiornale.ts (filtri dal/al e solo firmate, opzionali: qui il comportamento non cambia).
 // 10/11/2026: stile unico dei documenti (_shared/stileDocumenti.ts): testata col logo a sinistra e il titolo a destra, filetto d'accento, tabelle e riquadri tenui, dati societari nel piè; accento dal colore della veste o del marchio (_shared/coloreMarchioAzienda.ts).
 // 10/11/2026: il giornale esce con la veste propria dell'azienda (_shared/vesteHtml.ts), senza emoji e col ruolo vero di chi firma (_shared/documentoGiornale.ts, datiDocumentoGiornale.ts).
 /**

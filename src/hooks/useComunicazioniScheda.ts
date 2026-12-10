@@ -5,7 +5,8 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { storicoSenzaDoppioni, type MessaggioStorico } from "@/lib/email/storicoScheda";
+import { inviiNonGiaNelFilo, storicoSenzaDoppioni, type MessaggioStorico } from "@/lib/email/storicoScheda";
+import { useInviiEmailScheda } from "@/hooks/useInviiEmailScheda";
 
 const DOMINIO_SENZA_EMAIL = "@no-email.ediliziaincloud.local";
 
@@ -21,7 +22,13 @@ const erroreMorbido = (e: unknown): boolean => {
   return code === "42P01" || code === "42501" || code === "PGRST116" || code === "PGRST301";
 };
 
-export function useComunicazioniScheda(id: string | undefined, companyId: string | undefined, email: string | null | undefined) {
+export function useComunicazioniScheda(
+  id: string | undefined,
+  companyId: string | undefined,
+  email: string | null | undefined,
+  /** Il contatto marketing da cui viene questa anagrafica: le chiamate sono registrate lì. */
+  contattoId?: string | null,
+) {
   const indirizzo = (() => {
     const e = (email ?? "").trim().toLowerCase();
     return e && e.includes("@") && !e.endsWith(DOMINIO_SENZA_EMAIL) ? e : null;
@@ -106,9 +113,38 @@ export function useComunicazioniScheda(id: string | undefined, companyId: string
     },
   });
 
-  const messaggi = storicoSenzaDoppioni(messaggiCondivisi, emailConversazioni as Array<{ id?: string; subject?: string; received_at?: string }>);
+  // Il registro degli invii: la fattura, il preventivo da firmare, il promemoria,
+  // il sollecito. Non passano da una casella collegata, e finora nella scheda non
+  // c'erano: «Email (0)» anche il giorno dopo averne spedite tre. Restano a parte dai
+  // messaggi perché la riga ha roba sua da mostrare: area, allegati, che cosa apre.
+  const { data: inviiGrezzi = [] } = useInviiEmailScheda("cliente", id);
 
-  return { emailConversazioni, messaggi, note };
+  const messaggi = storicoSenzaDoppioni(messaggiCondivisi, emailConversazioni as Array<{ id?: string; subject?: string; received_at?: string }>);
+  const invii = inviiNonGiaNelFilo(inviiGrezzi, messaggi);
+
+  // Le chiamate stanno sul contatto marketing, non sull'anagrafica: nella scheda del
+  // cliente non c'erano, e una telefonata è una comunicazione come le altre.
+  const { data: chiamate = [] } = useQuery({
+    queryKey: ["customer-chiamate-timeline", contattoId],
+    enabled: !!contattoId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any)
+        .from("call_logs")
+        .select("id, outcome, notes, started_at, duration_seconds:duration_sec")
+        .eq("contact_id", contattoId!)
+        .order("started_at", { ascending: false })
+        .limit(30);
+      if (error) {
+        if (erroreMorbido(error)) return [];
+        throw error;
+      }
+      return (data ?? []) as Array<{ id: string; outcome: string | null; notes: string | null; started_at: string | null; duration_seconds: number | null }>;
+    },
+  });
+
+  return { emailConversazioni, messaggi, note, invii, chiamate };
 }
 
 /** Il contatto marketing da cui viene questa anagrafica, se c'è. */

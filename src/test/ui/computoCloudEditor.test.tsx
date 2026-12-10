@@ -18,12 +18,13 @@ vi.mock("@/components/computo/ComputoNativoEditor", async () => {
       <p>{leggi().titolo}</p><p data-testid="stato">{cloud.status}</p>
       <input aria-label="Campo dell'editor" />
       <button onClick={() => cloud.onChange({ ...leggi(), titolo: "Modificato" })}>Modifica test</button>
+      <button onClick={()=>cloud.onChange(Object.fromEntries(Object.entries(leggi()).reverse()))}>Riordina proprietà</button>
     </div>;
   } };
 });
 import ComputoCloudEditor from "@/components/computo/ComputoCloudEditor";
 import { ConflittoComputoCloud } from "@/lib/computo/cloudComputo";
-import { bozzaVuota } from "@/lib/computo/editorNativo";
+import { bozzaVuota, voceVuota, type BozzaComputo } from "@/lib/computo/editorNativo";
 const remote = { id: "draft", revision: 2, bozza: { ...bozzaVuota(), titolo: "Titolo remoto" }, updatedAt: "oggi" };
 const props = { storageKey: "test-cloud-ui", companyId: "demo2", draftId: "draft" };
 const stato = () => screen.getByTestId("stato");
@@ -39,6 +40,14 @@ describe("apertura del computo salvato nel gestionale", () => {
     await screen.findByText("Titolo remoto"); expect(mocks.hydrate).toHaveBeenCalledWith("demo2", "draft", props.storageKey, remote.bozza);
     expect(JSON.parse(localStorage.getItem(props.storageKey)!)).toEqual(remote.bozza);
     expect(stato()).toHaveTextContent("Salvato");
+  });
+  it("non rende sporca una bozza equivalente con proprietà in ordine diverso",async()=>{
+    render(<ComputoCloudEditor {...props}/>);
+    await screen.findByText('Titolo remoto');
+    fireEvent.click(screen.getByRole('button',{name:'Riordina proprietà'}));
+    await new Promise(resolve=>setTimeout(resolve,1700));
+    expect(stato()).toHaveTextContent('Salvato');
+    expect(mocks.save).not.toHaveBeenCalled();
   });
   it("non sostituisce una copia locale modificata senza conferma, e non la salva", async () => {
     const local = { ...bozzaVuota(), titolo: "Lavoro locale" }; localStorage.setItem(props.storageKey, JSON.stringify(local));
@@ -84,6 +93,17 @@ describe("apertura del computo salvato nel gestionale", () => {
 });
 
 describe("salvataggio automatico", () => {
+  it("riprende l’invio di una nuova bozza locale con righe, interrotta prima del primo salvataggio", async () => {
+    mocks.read.mockResolvedValue(null);
+    const locale = { ...bozzaVuota(), voci: [{ ...voceVuota(), descrizione: "Cappotto da simulazione", quantita: "88,8", prezzo: "" }] };
+    localStorage.setItem(props.storageKey, JSON.stringify(locale));
+    render(<ComputoCloudEditor {...props} />);
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(mocks.save.mock.calls[0][3]).toMatchObject({ voci: [{ quantita: "88,8", prezzo: "" }] });
+    expect(mocks.save.mock.calls[0][4]).toBe(0);
+    await waitFor(() => expect(stato()).toHaveTextContent(/^Salvato/));
+  });
+
   it("un computo nuovo non toccato non lascia righe vuote nel gestionale; alla prima modifica si salva", async () => {
     mocks.read.mockResolvedValue(null);
     render(<ComputoCloudEditor {...props} />);
@@ -127,4 +147,25 @@ describe("salvataggio automatico", () => {
     fireEvent.click(screen.getByRole("button", { name: "Modifica test" }));
     await waitFor(() => expect(stato()).toHaveTextContent(/^Non salvato: Salvataggio non riuscito/), { timeout: 3000 });
   });
+});
+
+
+it("completa una vecchia bozza dalla planimetria e la riapre senza una seconda scrittura", async () => {
+  const fontePlanimetria = { planimetriaId: "5d43fbcf-e05b-46a1-a424-cf36a490b337", varianteId: "A", versione: 2 };
+  const iniziale = { ...remote, bozza: { ...remote.bozza, fontePlanimetria } };
+  let salvata = iniziale;
+  mocks.read.mockImplementation(async () => salvata);
+  mocks.save.mockImplementation(async (_c, _id, _key, bozza, revision) => {
+    salvata = { ...iniziale, bozza, revision: revision + 1 };
+    return salvata;
+  });
+  const completa = vi.fn(async (bozza: BozzaComputo) => ({ ...bozza, committente: "Cliente dalla pianta", contestoPiantaAcquisito: true as const }));
+  const primo = render(<ComputoCloudEditor {...props} completaDatiPianta={completa} />);
+  await waitFor(() => expect(salvata.revision).toBe(3), { timeout: 4000 });
+  expect(salvata.bozza.committente).toBe("Cliente dalla pianta");
+  primo.unmount();
+  render(<ComputoCloudEditor {...props} completaDatiPianta={completa} />);
+  await screen.findByText("Titolo remoto");
+  expect(mocks.save).toHaveBeenCalledOnce();
+  expect(completa).toHaveBeenCalledOnce();
 });

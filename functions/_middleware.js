@@ -262,14 +262,6 @@ const ROUTES = {
         inLanguage: "it",
 
         featureList: "Gestione cantieri, Preventivi professionali, Fatturazione elettronica SDI, Gestione subappalti, DDT, Ordini fornitori, HR e presenze, Prima nota, App mobile cantiere",
-        // Allineato allo schema della Home React (4.9/127): il sintetico non
-        // dichiarava alcun rating → niente stelle sul brand in SERP.
-        aggregateRating: {
-          "@type": "AggregateRating",
-          ratingValue: "4.9",
-          reviewCount: "127",
-          bestRating: "5",
-        },
         screenshot: "https://www.ediliziaincloud.com/og/eic-default.png",
       },
       {
@@ -277,7 +269,7 @@ const ROUTES = {
         "@type": "Organization",
         name: "Edilizia in Cloud",
         alternateName: "EdiliziaInCloud",
-        legalName: "Domus Group S.r.l.",
+        legalName: "Andriciuc Florin Ovidiu",
         url: "https://www.ediliziaincloud.com/",
         // /logo.png non esiste (404): usare l'icona PWA 512px che è servita davvero.
         logo: "https://www.ediliziaincloud.com/icons/icon-512.png",
@@ -287,9 +279,9 @@ const ROUTES = {
         ],
         address: {
           "@type": "PostalAddress",
-          streetAddress: "Via Aurelio Saffi 29",
-          addressLocality: "Milano",
-          postalCode: "20123",
+          streetAddress: "Via 1° Maggio 7F",
+          addressLocality: "San Donato Milanese",
+          postalCode: "20097",
           addressCountry: "IT",
         },
         founder: {
@@ -305,7 +297,7 @@ const ROUTES = {
         inLanguage: "it",
         publisher: {
           "@type": "Organization",
-          name: "Domus Group S.r.l.",
+          name: "Andriciuc Florin Ovidiu",
         },
         // SearchAction RIMOSSO (fix GSC 2026-06): Google scansionava l'URL
         // template letterale /blog?q={search_term_string} e lo segnalava per
@@ -1676,7 +1668,7 @@ const ROUTES = {
       "Istruzioni per richiedere la cancellazione dei dati personali raccolti da Edilizia in Cloud tramite Facebook Login, Instagram e WhatsApp: diritto all'oblio GDPR art. 17.",
     h1: "Cancellazione dei dati personali",
     intro:
-      "Come chiedere la cancellazione dei dati personali raccolti da Edilizia in Cloud (Domus Group S.r.l.) tramite Facebook Login, account Instagram e WhatsApp Business, ai sensi dell'art. 17 del Regolamento UE 2016/679 (GDPR).",
+      "Come chiedere la cancellazione dei dati personali raccolti da Edilizia in Cloud (Andriciuc Florin Ovidiu) tramite Facebook Login, account Instagram e WhatsApp Business, ai sensi dell'art. 17 del Regolamento UE 2016/679 (GDPR).",
     extra: `
     <h2>1. Quali dati raccogliamo tramite Meta</h2>
     <p>Edilizia in Cloud raccoglie dati tramite Facebook Login, gli account Instagram professionali collegati e WhatsApp Business solo per il servizio SaaS fornito alle aziende clienti, che restano titolari autonomi dei dati dei propri utenti finali: nome, email e ID dell'account Facebook usato per collegarsi; ID e nome delle Pagine Facebook e degli account Instagram collegati, con le relative statistiche; messaggi ricevuti e inviati tramite le Pagine, Instagram e il numero WhatsApp Business collegati; token di accesso, conservati cifrati.</p>
@@ -1692,7 +1684,7 @@ const ROUTES = {
     <h2>4. Dati conservati per obblighi di legge</h2>
     <p>Restano solo i dati che la legge impone di conservare: documenti fiscali e contabili per 10 anni (DPR 633/72 art. 22, Codice Civile art. 2220), log di sicurezza e accessi per 12 mesi, comunicazioni con la Pubblica Amministrazione per 5 anni. Tutto il resto viene cancellato definitivamente.</p>
     <h2>5. Contatti</h2>
-    <p>Titolare del trattamento: Domus Group S.r.l., Via Aurelio Saffi 29, 20123 Milano. Email DPO: <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>. PEC: domusgroup@pec.it. Per i reclami puoi rivolgerti al Garante per la Protezione dei Dati Personali.</p>
+    <p>Titolare del trattamento: Andriciuc Florin Ovidiu, Via 1&deg; Maggio 7F, 20097 San Donato Milanese (MI). Email: <a href="mailto:privacy@ediliziaincloud.com">privacy@ediliziaincloud.com</a>. Per i reclami puoi rivolgerti al Garante per la Protezione dei Dati Personali.</p>
     <h2>6. Endpoint tecnico per Meta</h2>
     <p>Endpoint di callback per la cancellazione dei dati, conforme alle Data Deletion Callback Specifications di Meta: https://rsbrguhkodgnqfomrevo.supabase.co/functions/v1/meta-data-deletion-callback</p>
     `,
@@ -1734,17 +1726,17 @@ const ROUTES = {
   "/avviso-legale": {
     title: "Avviso Legale — Edilizia in Cloud",
     description:
-      "Avviso legale di Edilizia in Cloud: dati societari Domus Group S.r.l., P.IVA, sede legale, responsabilità sui contenuti pubblicati, proprietà intellettuale del software.",
+      "Avviso legale di Edilizia in Cloud: dati del titolare Andriciuc Florin Ovidiu, P.IVA, sede dell'attività, responsabilità sui contenuti pubblicati, proprietà intellettuale del software.",
     h1: "Avviso Legale di Edilizia in Cloud",
     intro:
-      "Documento che identifica il titolare del sito www.ediliziaincloud.com e del servizio Edilizia in Cloud: Domus Group S.r.l., con sede legale a Milano. Definisce limiti di responsabilità sui contenuti pubblicati, proprietà intellettuale del software e dei marchi, modalità di comunicazione ufficiale e foro competente.",
+      "Documento che identifica il titolare del sito www.ediliziaincloud.com e del servizio Edilizia in Cloud: Andriciuc Florin Ovidiu, con sede dell'attività a San Donato Milanese. Definisce limiti di responsabilità sui contenuti pubblicati, proprietà intellettuale del software e dei marchi, modalità di comunicazione ufficiale e foro competente.",
     extra: `
     <h2>Dati identificativi del titolare</h2>
-    <p>Il sito www.ediliziaincloud.com e il servizio software Edilizia in Cloud sono di proprietà di Domus Group S.r.l., con sede legale in Via Aurelio Saffi 29, 20123 Milano. P.IVA e Codice Fiscale 13132010961. Iscrizione al Registro delle Imprese di Milano Monza Brianza Lodi. PEC pubblicata nell'apposito registro INI-PEC.</p>
+    <p>Il sito www.ediliziaincloud.com e il servizio software Edilizia in Cloud sono erogati da Andriciuc Florin Ovidiu, titolare dell'omonima impresa individuale, con sede dell'attività in Via 1&deg; Maggio 7F, 20097 San Donato Milanese (MI). P.IVA 02010390439 &mdash; C.F. NDRFRN97D10Z129M &mdash; email info@ediliziaincloud.com.</p>
     <h2>Contenuti pubblicati e responsabilità</h2>
-    <p>I contenuti del sito (articoli del blog, guide, schede funzionalità, comparazioni) hanno finalità informativa generale. Le informazioni normative, fiscali e tecniche presentate non sostituiscono la consulenza di professionisti qualificati (commercialisti, consulenti del lavoro, ingegneri, avvocati). Domus Group S.r.l. non è responsabile di decisioni assunte dagli utenti esclusivamente sulla base di tali contenuti.</p>
+    <p>I contenuti del sito (articoli del blog, guide, schede funzionalità, comparazioni) hanno finalità informativa generale. Le informazioni normative, fiscali e tecniche presentate non sostituiscono la consulenza di professionisti qualificati (commercialisti, consulenti del lavoro, ingegneri, avvocati). Andriciuc Florin Ovidiu non è responsabile di decisioni assunte dagli utenti esclusivamente sulla base di tali contenuti.</p>
     <h2>Proprietà intellettuale</h2>
-    <p>Il software Edilizia in Cloud, il codice sorgente, l'interfaccia utente, i marchi "Edilizia in Cloud" e i loghi correlati sono di proprietà esclusiva di Domus Group S.r.l. e protetti dalle leggi italiane ed europee sul diritto d'autore. Riproduzione, distribuzione, decompilazione o reverse engineering sono vietati senza autorizzazione scritta.</p>
+    <p>Il software Edilizia in Cloud, il codice sorgente, l'interfaccia utente, i marchi "Edilizia in Cloud" e i loghi correlati sono di proprietà esclusiva di Andriciuc Florin Ovidiu e protetti dalle leggi italiane ed europee sul diritto d'autore. Riproduzione, distribuzione, decompilazione o reverse engineering sono vietati senza autorizzazione scritta.</p>
     <h2>Foro competente e legge applicabile</h2>
     <p>Per ogni controversia relativa al sito o ai contenuti pubblicati è competente il Foro di Milano, salvo diversa norma inderogabile. La legge applicabile è quella italiana, in conformità alle norme europee in materia di consumatori e prestazione di servizi digitali.</p>
     `,
@@ -1789,10 +1781,10 @@ const ROUTES = {
       "Accordo sul trattamento dei dati GDPR Art. 28 tra Edilizia in Cloud (responsabile) e il cliente impresa edile (titolare): ruoli, misure di sicurezza, sub-responsabili.",
     h1: "Data Processing Agreement (DPA) GDPR Art. 28",
     intro:
-      "Documento contrattuale che regola, ai sensi dell'art. 28 GDPR, il trattamento dei dati personali effettuato da Domus Group S.r.l. (in qualità di responsabile del trattamento) per conto del cliente impresa edile titolare. Disciplina ruoli, finalità, durata, misure tecniche e organizzative di sicurezza, sub-responsabili autorizzati, gestione delle violazioni e supporto al titolare nell'esercizio dei diritti degli interessati.",
+      "Documento contrattuale che regola, ai sensi dell'art. 28 GDPR, il trattamento dei dati personali effettuato da Andriciuc Florin Ovidiu (in qualità di responsabile del trattamento) per conto del cliente impresa edile titolare. Disciplina ruoli, finalità, durata, misure tecniche e organizzative di sicurezza, sub-responsabili autorizzati, gestione delle violazioni e supporto al titolare nell'esercizio dei diritti degli interessati.",
     extra: `
     <h2>Ruoli ai sensi del GDPR</h2>
-    <p>Quando un'impresa edile utilizza Edilizia in Cloud per gestire dati di clienti, fornitori, dipendenti o subappaltatori, l'impresa è il <strong>titolare del trattamento</strong>. Domus Group S.r.l. agisce in qualità di <strong>responsabile del trattamento</strong> ai sensi dell'art. 28 GDPR, eseguendo le operazioni di trattamento esclusivamente su istruzione documentata del titolare.</p>
+    <p>Quando un'impresa edile utilizza Edilizia in Cloud per gestire dati di clienti, fornitori, dipendenti o subappaltatori, l'impresa è il <strong>titolare del trattamento</strong>. Andriciuc Florin Ovidiu agisce in qualità di <strong>responsabile del trattamento</strong> ai sensi dell'art. 28 GDPR, eseguendo le operazioni di trattamento esclusivamente su istruzione documentata del titolare.</p>
     <h2>Categorie di dati trattati</h2>
     <ul>
       <li><strong>Dati identificativi</strong> di clienti e fornitori dell'impresa edile (ragione sociale, P.IVA, indirizzi, contatti)</li>
@@ -1803,9 +1795,9 @@ const ROUTES = {
     <h2>Misure tecniche e organizzative di sicurezza</h2>
     <p>Edilizia in Cloud applica le seguenti misure: cifratura in transito (TLS 1.3) e a riposo (AES-256), autenticazione multi-fattore opzionale per gli amministratori, segregazione dei dati per tenant (row-level security PostgreSQL), backup giornalieri con retention 30 giorni, log degli accessi conservati 12 mesi, datacenter conformi a ISO 27001.</p>
     <h2>Sub-responsabili autorizzati</h2>
-    <p>Domus Group S.r.l. utilizza sub-responsabili selezionati per servizi infrastrutturali: cloud provider (datacenter UE), provider di posta transazionale, provider di firma elettronica, provider di fatturazione elettronica SDI. L'elenco completo è disponibile su richiesta scritta al DPO. Il titolare ha diritto di opporsi a nuovi sub-responsabili entro 14 giorni dalla notifica.</p>
+    <p>Andriciuc Florin Ovidiu utilizza sub-responsabili selezionati per servizi infrastrutturali: cloud provider (datacenter UE), provider di posta transazionale, provider di firma elettronica, provider di fatturazione elettronica SDI. L'elenco completo è disponibile su richiesta scritta al DPO. Il titolare ha diritto di opporsi a nuovi sub-responsabili entro 14 giorni dalla notifica.</p>
     <h2>Notifica violazioni e supporto al titolare</h2>
-    <p>In caso di violazione di dati personali (data breach) Domus Group notifica al titolare entro 24 ore dalla scoperta, fornendo le informazioni necessarie per l'eventuale notifica al Garante Privacy ex art. 33 GDPR. Domus Group supporta inoltre il titolare nella gestione delle richieste degli interessati (accesso, rettifica, cancellazione, portabilità).</p>
+    <p>In caso di violazione di dati personali (data breach) Edilizia in Cloud notifica al titolare entro 24 ore dalla scoperta, fornendo le informazioni necessarie per l'eventuale notifica al Garante Privacy ex art. 33 GDPR. Edilizia in Cloud supporta inoltre il titolare nella gestione delle richieste degli interessati (accesso, rettifica, cancellazione, portabilità).</p>
     <h2>Conservazione e cancellazione dei dati</h2>
     <p>Alla cessazione del contratto, su scelta del cliente, i dati vengono restituiti in formato strutturato (export JSON/CSV) e successivamente cancellati definitivamente dai sistemi di produzione entro 30 giorni e dai backup entro 90 giorni, salvo obblighi di legge che impongano una conservazione prolungata (es. fatture elettroniche, libro unico del lavoro).</p>
     `,
@@ -1818,9 +1810,9 @@ const ROUTES = {
 
   "/autore/florin-andriciuc": {
     title: "Florin Andriciuc, fondatore di Edilizia in Cloud",
-    description: "Chi scrive le guide di Edilizia in Cloud: Florin Andriciuc, imprenditore edile e CEO di AEDIX. Tutti gli articoli, dal margine di commessa alla fatturazione.",
+    description: "Chi scrive le guide di Edilizia in Cloud: Florin Andriciuc, imprenditore edile e fondatore della piattaforma. Tutti gli articoli, dal margine di commessa alla fatturazione.",
     h1: "Florin Andriciuc",
-    intro: "Imprenditore edile, fondatore di Edilizia in Cloud e CEO di AEDIX. Scrive guide pratiche per titolari di imprese edili italiane su margini di commessa, preventivi, cantiere, fatturazione e normativa: casi reali tradotti in procedure applicabili domani mattina.",
+    intro: "Imprenditore edile, fondatore di Edilizia in Cloud. Scrive guide pratiche per titolari di imprese edili italiane su margini di commessa, preventivi, cantiere, fatturazione e normativa: casi reali tradotti in procedure applicabili domani mattina.",
     links: [
       { href: "/blog", label: "Tutte le guide" },
       { href: "/chi-siamo", label: "Chi siamo" },
@@ -1846,7 +1838,7 @@ const ROUTES = {
   "description": "Conosci Edilizia in Cloud: sviluppiamo software e affianchiamo le imprese edili nell’organizzazione di ufficio, cantieri e controllo dei costi.",
   "h1": "Al fianco delle imprese che costruiscono.",
   "intro": "Crediamo che un’impresa debba poter dedicare più attenzione al lavoro e meno tempo a rincorrere informazioni. Per questo sviluppiamo Edilizia in Cloud e accompagniamo le aziende nel collegare ufficio, cantieri e controllo dei costi.",
-  "extra": "<h2>La nostra azienda: Edilizia in Cloud</h2><p>Un progetto di Domus Group S.r.l., con sede a Milano. Dall’esperienza nell’edilizia a una piattaforma che riunisce gestione commerciale, operatività del cantiere e controllo economico.</p><h2>Come lavoriamo con la tua impresa</h2><p>Ascoltiamo come lavori, prepariamo l’avvio insieme e facciamo evolvere il prodotto.</p><img src=\"/images/about/ufficio-cantiere-960.webp\" width=\"960\" height=\"640\" alt=\"Illustrazione di ufficio e cantiere collegati\" /><h2>La nostra missione</h2><p>Dare più chiarezza a chi gestisce un’impresa edile. Colleghiamo le persone e le attività attorno alla commessa e affianchiamo le imprese nel passaggio a un’organizzazione più condivisa.</p><h2>Ufficio e cantiere collegati</h2><p>Preventivi, lavorazioni, fasi e sottofasi, date, squadre, note e materiali. Venduto, costo previsto e costo reale restano distinti.</p><h2>Avvio assistito</h2><p>Configurazione e migrazione assistite. Ambito e tempi si concordano dopo la verifica dei dati da importare.</p><p>Oltre 150 aziende.</p><h2>Riferimenti e documenti</h2><p>Domus Group S.r.l. — Via Aurelio Saffi 29, 20123 Milano — P.IVA 13132010961 — info@ediliziaincloud.com</p>",
+  "extra": "<h2>La nostra azienda: Edilizia in Cloud</h2><p>Un progetto di Andriciuc Florin Ovidiu, con sede a San Donato Milanese. Dall’esperienza nell’edilizia a una piattaforma che riunisce gestione commerciale, operatività del cantiere e controllo economico.</p><h2>Come lavoriamo con la tua impresa</h2><p>Ascoltiamo come lavori, prepariamo l’avvio insieme e facciamo evolvere il prodotto.</p><img src=\"/images/about/ufficio-cantiere-960.webp\" width=\"960\" height=\"640\" alt=\"Illustrazione di ufficio e cantiere collegati\" /><h2>La nostra missione</h2><p>Dare più chiarezza a chi gestisce un’impresa edile. Colleghiamo le persone e le attività attorno alla commessa e affianchiamo le imprese nel passaggio a un’organizzazione più condivisa.</p><h2>Ufficio e cantiere collegati</h2><p>Preventivi, lavorazioni, fasi e sottofasi, date, squadre, note e materiali. Venduto, costo previsto e costo reale restano distinti.</p><h2>Avvio assistito</h2><p>Configurazione e migrazione assistite. Ambito e tempi si concordano dopo la verifica dei dati da importare.</p><p>Oltre 150 aziende.</p><h2>Riferimenti e documenti</h2><p>Andriciuc Florin Ovidiu — Via 1&deg; Maggio 7F, 20097 San Donato Milanese (MI) — P.IVA 02010390439 — info@ediliziaincloud.com</p>",
   "links": [
     {
       "href": "/demo/",
@@ -2163,7 +2155,7 @@ const ROUTES = {
       "Migra da Primus, EdilNet, TeamSystem, STR Vision, Buildertrend o Excel a Edilizia in Cloud: import assistito di cantieri, fatture, anagrafiche e archivio storico.",
     h1: "Migrazione gestionale edilizia assistita con tempi concordati",
     intro:
-      "Passa dal vecchio gestionale a Edilizia in Cloud senza fermare l'attività. Il team Domus Group importa cantieri, fatture elettroniche, anagrafiche clienti e fornitori, preventivi, DDT, prima nota, foto e documenti in ambiente di test, poi va live solo dopo la tua validazione finale.",
+      "Passa dal vecchio gestionale a Edilizia in Cloud senza fermare l'attività. Il team di Edilizia in Cloud importa cantieri, fatture elettroniche, anagrafiche clienti e fornitori, preventivi, DDT, prima nota, foto e documenti in ambiente di test, poi va live solo dopo la tua validazione finale.",
     extra: `
     <h2>Come funziona la migrazione del gestionale edilizia</h2>
     <p>La migrazione assistita di Edilizia in Cloud è strutturata in 4 fasi precise per garantire continuità operativa: audit dei dati esistenti, mappatura dei campi, import in ambiente di test (sandbox), validazione finale e go-live. Ambito e tempi si concordano dopo la verifica dei dati da importare.</p>
@@ -2182,7 +2174,7 @@ const ROUTES = {
     <h2>Tempi e costi della migrazione</h2>
     <p>Ambito, condizioni e tempi della migrazione si concordano dopo la verifica dei dati.</p>
     <h2>Continuità del lavoro durante la migrazione</h2>
-    <p>Durante la migrazione l'impresa continua a operare normalmente sul vecchio gestionale. Il go-live avviene in un fine settimana scelto da te, con team Domus Group in supporto live per le prime 8 ore lavorative del lunedì successivo. Se qualcosa non funziona, si torna indietro al vecchio sistema in meno di 1 ora.</p>
+    <p>Durante la migrazione l'impresa continua a operare normalmente sul vecchio gestionale. Il go-live avviene in un fine settimana scelto da te, con team di Edilizia in Cloud in supporto live per le prime 8 ore lavorative del lunedì successivo. Se qualcosa non funziona, si torna indietro al vecchio sistema in meno di 1 ora.</p>
     `,
     links: [
       { href: "/demo", label: "Pianifica Audit Gratuito" },
@@ -2637,7 +2629,7 @@ function buildHtml({ title, description, canonical, h1, intro, links = [], jsonL
     </nav>
   </main>
   <footer>
-    <p>© 2026 Domus Group S.r.l. — P.IVA 13132010961 — Via Aurelio Saffi 29, 20123 Milano</p>
+    <p>© 2026 Andriciuc Florin Ovidiu — P.IVA 02010390439 — Via 1&deg; Maggio 7F, 20097 San Donato Milanese (MI)</p>
     <nav>
       <a href="/privacy-policy/">Privacy Policy</a> |
       <a href="/termini-e-condizioni/">Termini e Condizioni</a> |
@@ -2854,7 +2846,7 @@ function resolveRoute(pathname) {
           description: `Software gestionale per imprese edili a ${cityName}, ${region}`,
           url: canonicalUrl(pathname),
           areaServed: [{ "@type": "City", name: cityName }, { "@type": "AdministrativeArea", name: region }],
-          provider: { "@type": "Organization", name: "Domus Group S.r.l.", url: "https://www.ediliziaincloud.com/" },
+          provider: { "@type": "Organization", name: "Andriciuc Florin Ovidiu", url: "https://www.ediliziaincloud.com/" },
         },
         {
           "@context": "https://schema.org",
@@ -2873,7 +2865,7 @@ function resolveRoute(pathname) {
             {
               "@type": "Question",
               name: `Come migro i dati del vecchio gestionale a Edilizia in Cloud da ${cityName}?`,
-              acceptedAnswer: { "@type": "Answer", text: `Il team Domus Group concorda i tempi della migrazione assistita dopo la verifica dei dati: import da Excel, Primus, TeamSystem, STR Vision o EdilNet. Cantieri, anagrafiche clienti/fornitori, fatture e archivio storico vengono trasferiti in ambiente di test prima del go-live.` },
+              acceptedAnswer: { "@type": "Answer", text: `Il team di Edilizia in Cloud concorda i tempi della migrazione assistita dopo la verifica dei dati: import da Excel, Primus, TeamSystem, STR Vision o EdilNet. Cantieri, anagrafiche clienti/fornitori, fatture e archivio storico vengono trasferiti in ambiente di test prima del go-live.` },
             },
           ],
         },
@@ -2993,7 +2985,7 @@ function resolveRoute(pathname) {
 // Aggiornato 2026-05-25: aggiunti commercialista + referral (portali dedicati
 // introdotti dal commit 359972c97 senza aggiornamento del middleware).
 const PRIVATE_SUBDOMAINS = ["app", "lavori", "clienti", "admin", "commercialista", "referral"];
-const ASSET_EXT_RE = /\.(js|css|png|jpg|jpeg|webp|avif|gif|svg|ico|woff2?|ttf|eot|map|json|xml|txt|pdf|webmanifest)$/i;
+const ASSET_EXT_RE = /\.(js|css|png|jpg|jpeg|webp|avif|gif|svg|ico|woff2?|ttf|eot|map|json|xml|txt|csv|pdf|webmanifest)$/i;
 const PUBLIC_NOINDEX_PATTERNS = [
   /^\/(admin|azienda|cliente|dipendente|venditore|partner|tecnico|campo|portale|portale-cliente|app)(\/|$)/,
   /^\/(login|admin-login|clienti-login|lavori-login|cambia-password|reset-password)(\/|$)/,
@@ -3190,6 +3182,20 @@ export async function onRequest({ request, next, env, waitUntil }) {
     const newResponse = new Response(response.body, response);
     newResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
     return newResponse;
+  }
+
+  // URL pubblico rimosso: anche il browser deve ricevere 404. Il fallback
+  // SPA mostrava "Pagina non trovata" con HTTP 200, mentre i bot avevano 404.
+  // La regola esatta lascia inalterati app, login e tutte le route esistenti.
+  if (pathname === "/supporto") {
+    return new Response(buildNotFoundHtml(pathname), {
+      status: 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=300, s-maxage=300",
+        "X-Robots-Tag": "noindex, follow",
+      },
+    });
   }
 
   // ── Public site (www / root): serve SEO content to bots ────────────────

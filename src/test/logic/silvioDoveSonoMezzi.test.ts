@@ -19,6 +19,10 @@ import {
 } from "../../../supabase/functions/_shared/silvioTools";
 import { AREE_AGENTE } from "../../../supabase/functions/_shared/agenteOperativoConfig";
 import { isMezziQuestion } from "../../../supabase/functions/_shared/domandeSuiMezzi";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { executeAuthorizedRead } from "../../../supabase/functions/_shared/silvioAuthorizedTools";
+import { SILVIO_PERMISSION_CONTRACTS, contractPermission } from "../../../supabase/functions/_shared/silvioPermissionContracts";
 
 const STRUMENTI = ["dove_sono_mezzi_attrezzi", "mezzi_del_cantiere"];
 const nomi = (tools: SilvioTool[]) => tools.map((t) => String(t.schema?.function?.name));
@@ -110,5 +114,32 @@ describe("le domande sul parco vanno ai cantieri", () => {
     "dove siamo con le fatture di settembre?",
   ])("«%s» no", (domanda) => {
     expect(isMezziQuestion(domanda)).toBe(false);
+  });
+});
+
+describe("mezzi per lo staff: contratto e sessione dell'utente (20290821110000)", () => {
+  it("il contratto chiede il permesso dei mezzi e la lettura non manda mai l'utente", async () => {
+    for (const nome of STRUMENTI) {
+      expect(SILVIO_PERMISSION_CONTRACTS[nome], nome).toEqual({ all: ["can_view_mezzi"], adapter: true });
+      expect(contractPermission(nome, { can_view_mezzi: true, can_view_orders: false }, "company_staff")).toBe(true);
+      expect(contractPermission(nome, { can_view_mezzi: false }, "company_staff")).toBe(false);
+    }
+    const rpc = vi.fn().mockResolvedValue({ data: { ok: true }, error: null });
+    await executeAuthorizedRead("mezzi_del_cantiere", { cantiere: " ORD-2026-001 ", p_user_id: "altro" }, contesto(rpc));
+    expect(rpc).toHaveBeenCalledWith("silvio_mezzi_utente", {
+      p_company_id: "azienda-1", p_strumento: "mezzi_del_cantiere",
+      p_cerca: null, p_persona: null, p_classe: null, p_filtro: null, p_limite: 15, p_cantiere: "ORD-2026-001",
+    });
+  });
+
+  it("la funzione per l'utente prende l'utente dalla sessione e pretende il permesso dei mezzi", () => {
+    const sql = readFileSync(resolve("supabase/migrations/20290823150100_silvio_mezzi_utente.sql"), "utf8");
+    const raw = sql.slice(sql.indexOf("create or replace function private.silvio_mezzi_utente_raw("));
+    expect(raw).toMatch(/security definer/);
+    expect(raw).toMatch(/v_utente uuid := auth\.uid\(\)/);
+    expect(raw).toMatch(/has_permission_for_company\(v_utente, 'can_view_mezzi', p_company_id\)/);
+    const ingresso = sql.slice(sql.indexOf("create or replace function public.silvio_mezzi_utente("));
+    expect(ingresso.slice(0, ingresso.indexOf("$$;"))).not.toMatch(/security definer|\borders\b/i);
+    expect(sql).toContain("revoke all on function public.silvio_mezzi_utente(uuid, text, text, text, text, text, integer, text) from public, anon;");
   });
 });

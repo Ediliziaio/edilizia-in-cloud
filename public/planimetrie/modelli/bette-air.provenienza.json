@@ -1,0 +1,76 @@
+{
+  "id": "bette-air",
+  "fonte": "https://www.my-bette.com/en/product/shower-trays-and-shower-areas/betteair",
+  "download": "https://content.my-bette.com/produkt_downloads/BetteAir-515536/BetteAir-900-900-mm-515201/BE3C_Air_7350.dxf",
+  "fileSorgente": "BE3C_Air_7350.dxf",
+  "sha256Sorgente": "76852be1efd65342b9ad09a3ae90807d4b0dba1ef74413cfe5463ca6e08de839",
+  "sha256GLB": "51e130a50d2f6269b401347962771c1b877684fadeadb7405ea99a38debbc03d",
+  "licenza": "Proprietaria del produttore; non CC0",
+  "condizioniURL": "https://www.my-bette.com/en/agb",
+  "autorizzazione": "Redistribuzione nel gestionale autorizzata dal produttore secondo dichiarazione dell’utente in chat il 30/11/2026. Nessun documento privato inventato o allegato.",
+  "verificataIl": "2026-11-30",
+  "generazioneAI": false,
+  "costoProvider": 0,
+  "dimensioniCatalogoCm": {
+    "larghezza": 90,
+    "profondita": 90,
+    "altezza": 6.24
+  },
+  "dimensioniMeshMetri": [
+    0.8996999859809875,
+    0.8996999859809875,
+    0.06235022470355034
+  ],
+  "unitaSorgente": "metri",
+  "minimoZ": 0.0,
+  "mesh": [
+    {
+      "nome": "body",
+      "vertici": 524,
+      "triangoli": 1042,
+      "bordiAperti": 0,
+      "normaliFinite": true
+    },
+    {
+      "nome": "body__1",
+      "vertici": 346,
+      "triangoli": 690,
+      "bordiAperti": 0,
+      "normaliFinite": true
+    },
+    {
+      "nome": "body__2",
+      "vertici": 55,
+      "triangoli": 104,
+      "bordiAperti": 0,
+      "normaliFinite": true
+    },
+    {
+      "nome": "body__3",
+      "vertici": 1133,
+      "triangoli": 2264,
+      "bordiAperti": 0,
+      "normaliFinite": true
+    },
+    {
+      "nome": "body__2.001",
+      "vertici": 55,
+      "triangoli": 104,
+      "bordiAperti": 0,
+      "normaliFinite": true
+    }
+  ],
+  "materiali": [
+    "Bette scarico cromato",
+    "Bette smalto titanio bianco",
+    "Bette supporto scarico"
+  ],
+  "note": "Piatto doccia BetteAir7350 nominale900×900mm con geometria scarico originale, non box doccia completo. Altezza CAD6,24cm include lo scarico da incassare nel pavimento; la sola superficie superiore non coincide col fondo dell’insieme. Polifacce DXF originali mantenute; normali ricalcolate per le superfici. Finiture smalto bianco/cromo/supporto scuro impostate esplicitamente; nessuna texture sorgente presente.",
+  "metadatiDistribuzione": "Aggiunti fonte, licenza proprietaria dichiarata e riferimento provenienza al GLB; buffer geometria/materiali invariato.",
+  "installazione": {
+    "superficieSuperioreCm": 0,
+    "incassoCm": 6.24,
+    "soloPiatto": true,
+    "nota": "Il loader nativo mantiene la superficie superiore a filo pavimento e colloca lo scarico sotto il piano; nessuna colonna doccia implicita."
+  }
+}

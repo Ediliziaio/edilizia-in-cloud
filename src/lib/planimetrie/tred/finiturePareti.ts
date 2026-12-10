@@ -1,3 +1,4 @@
+import type { SuperficieFinituraProgetto } from "../../../../shared/planimetrie/superficiFiniture";
 import { CostruttoreMesh } from "./costruttore";
 import { materialeFinitura, materialeRivestimento } from "./materiali";
 import type { MuroCalc } from "./muri";
@@ -6,7 +7,7 @@ import type { AperturaPer3D, LocalePer3D, Mesh3D, V3 } from "./tipi";
 /** Pelle interna della stanza, senza cambiare muri, spallette o facciata.
  * I vani vengono ritagliati: una finitura non deve mai coprire una porta o finestra.
  */
-export function finiturePareti(locale: LocalePer3D, muri: MuroCalc[], aperture: AperturaPer3D[], altezzaFalda?: (x: number, z: number) => number): Mesh3D[] {
+export function finiturePareti(locale: LocalePer3D, muri: MuroCalc[], aperture: AperturaPer3D[], altezzaFalda?: (x: number, z: number) => number, superfici: readonly SuperficieFinituraProgetto[] = []): Mesh3D[] {
   if (!locale.finiture || locale.contorno.length < 3) return [];
   const contorno = locale.contorno.map((p) => ({ x: p.x / 100, y: p.y / 100 }));
   const area = contorno.reduce((s, a, i) => { const b = contorno[(i + 1) % contorno.length]; return s + a.x * b.y - b.x * a.y; }, 0);
@@ -37,6 +38,16 @@ export function finiturePareti(locale: LocalePer3D, muri: MuroCalc[], aperture: 
           const centro = proietta({ x: m.a.x + m.d.x * v.posizione / 100, y: m.a.y + m.d.y * v.posizione / 100 });
           return { s0: Math.max(s0, centro - v.larghezza / 200), s1: Math.min(s1, centro + v.larghezza / 200), y0: v.davanzale / 100, y1: (v.davanzale + v.altezza) / 100 };
         }).filter((v) => v.s1 > v.s0);
+        // La pelle della stanza resta solo dove non è stata scelta una porzione
+        // esplicita della medesima faccia (anche con spessore ancora da rilevare).
+        const faccia = nx * m.n.x + nz * m.n.y > 0 ? "destra" : "sinistra";
+        for (const s of superfici) {
+          if (s.tipo !== "parete" || s.muroId !== m.id || s.faccia !== faccia) continue;
+          const t0 = proietta({ x: m.a.x + m.d.x * s.daCm / 100, y: m.a.y + m.d.y * s.daCm / 100 });
+          const t1 = proietta({ x: m.a.x + m.d.x * s.aCm / 100, y: m.a.y + m.d.y * s.aCm / 100 });
+          const x0 = Math.max(s0, Math.min(t0,t1)), x1 = Math.min(s1, Math.max(t0,t1));
+          if (x1 > x0) vani.push({ s0:x0, s1:x1, y0:s.quotaInferioreCm/100, y1:s.quotaSuperioreCm/100 });
+        }
         const tagli = [...new Set([s0, s1, ...vani.flatMap((v) => [v.s0, v.s1])])].sort((x, y) => x - y);
         const altezza = Math.min(strato.altezza, altezzaFalda ? locale.altezza / 100 : m.altezza);
         const punto = (s: number, y: number): V3 => [a.x + dx * s + nx * (strato.nome === "rivestimento" ? 0.004 : 0.002), y, a.y + dz * s + nz * (strato.nome === "rivestimento" ? 0.004 : 0.002)];

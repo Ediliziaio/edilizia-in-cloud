@@ -39,24 +39,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      fv_bollette_letture: {
-        Row: {
-          id: string; company_id: string; progetto_id: string; path: string; nome: string; versione: number;
-          created_by: string; stato: string; token: string; scade_il: string; documenti: Json | null;
-          errore: string | null; http_status: number | null; created_at: string; updated_at: string;
-        }
-        Insert: {
-          id?: string; company_id: string; progetto_id: string; path: string; nome: string; versione?: number;
-          created_by: string; stato: string; token: string; scade_il: string; documenti?: Json | null;
-          errore?: string | null; http_status?: number | null; created_at?: string; updated_at?: string;
-        }
-        Update: {
-          id?: string; company_id?: string; progetto_id?: string; path?: string; nome?: string; versione?: number;
-          created_by?: string; stato?: string; token?: string; scade_il?: string; documenti?: Json | null;
-          errore?: string | null; http_status?: number | null; created_at?: string; updated_at?: string;
-        }
-        Relationships: []
-      }
       _audit_pre_migration_snapshots: {
         Row: {
           id: string
@@ -3971,6 +3953,99 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_attivita_live: {
+        Row: {
+          actor_user_id: string | null
+          assistente: string | null
+          attore: string | null
+          bolla_id: string | null
+          company_id: string
+          fase: string
+          finished_at: string | null
+          flusso: string
+          id: string
+          lotti: Json | null
+          modello: string | null
+          passaggi: Json
+          richiesta: Json | null
+          started_at: string
+          stato: string
+          updated_at: string
+        }
+        Insert: {
+          actor_user_id?: string | null
+          assistente?: string | null
+          attore?: string | null
+          bolla_id?: string | null
+          company_id: string
+          fase: string
+          finished_at?: string | null
+          flusso: string
+          id: string
+          lotti?: Json | null
+          modello?: string | null
+          passaggi: Json
+          richiesta?: Json | null
+          started_at: string
+          stato: string
+          updated_at: string
+        }
+        Update: {
+          actor_user_id?: string | null
+          assistente?: string | null
+          attore?: string | null
+          bolla_id?: string | null
+          company_id?: string
+          fase?: string
+          finished_at?: string | null
+          flusso?: string
+          id?: string
+          lotti?: Json | null
+          modello?: string | null
+          passaggi?: Json
+          richiesta?: Json | null
+          started_at?: string
+          stato?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_attivita_live_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_attivita_live_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_attivita_live_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_attivita_live_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_attivita_live_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       ai_brain_chat_summaries: {
         Row: {
           batch_key: string | null
@@ -5530,6 +5605,60 @@ export type Database = {
           },
         ]
       }
+      ai_crediti_illimitati: {
+        Row: {
+          company_id: string
+          creato_il: string
+          motivo: string
+        }
+        Insert: {
+          company_id: string
+          creato_il?: string
+          motivo: string
+        }
+        Update: {
+          company_id?: string
+          creato_il?: string
+          motivo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_crediti_illimitati_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_crediti_illimitati_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_crediti_illimitati_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_crediti_illimitati_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_crediti_illimitati_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       ai_credits: {
         Row: {
           alert_email_sent_at: string | null
@@ -6054,6 +6183,162 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      ai_fish_assistance: {
+        Row: {
+          agent_id: string
+          appointment_id: string | null
+          calendar_id: string | null
+          company_id: string
+          created_at: string
+          customer_id: string | null
+          customer_updated_at: string | null
+          id: string
+          identity_verified_at: string | null
+          reason: string | null
+          session_id: string
+          stage: string
+          task_id: string
+          ticket_action: string | null
+          ticket_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          appointment_id?: string | null
+          calendar_id?: string | null
+          company_id: string
+          created_at?: string
+          customer_id?: string | null
+          customer_updated_at?: string | null
+          id?: string
+          identity_verified_at?: string | null
+          reason?: string | null
+          session_id: string
+          stage?: string
+          task_id: string
+          ticket_action?: string | null
+          ticket_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          appointment_id?: string | null
+          calendar_id?: string | null
+          company_id?: string
+          created_at?: string
+          customer_id?: string | null
+          customer_updated_at?: string | null
+          id?: string
+          identity_verified_at?: string | null
+          reason?: string | null
+          session_id?: string
+          stage?: string
+          task_id?: string
+          ticket_action?: string | null
+          ticket_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_fish_assistance_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "public_appointment_manage"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "public_appointment_slots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_calendar_id_fkey"
+            columns: ["calendar_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_calendars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_calendar_id_fkey"
+            columns: ["calendar_id"]
+            isOneToOne: false
+            referencedRelation: "public_booking_calendars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_company_id_agent_id_fkey"
+            columns: ["company_id", "agent_id"]
+            isOneToOne: false
+            referencedRelation: "ai_agents_v2"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "silvio_task"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_fish_assistance_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -7047,6 +7332,36 @@ export type Database = {
             referencedColumns: ["azienda_id"]
           },
         ]
+      }
+      ai_listino_azioni: {
+        Row: {
+          aggiornato_il: string
+          attiva: boolean
+          azione: string
+          costo_stimato_usd: number
+          etichetta: string
+          note: string | null
+          prezzo_eur: number
+        }
+        Insert: {
+          aggiornato_il?: string
+          attiva?: boolean
+          azione: string
+          costo_stimato_usd: number
+          etichetta: string
+          note?: string | null
+          prezzo_eur: number
+        }
+        Update: {
+          aggiornato_il?: string
+          attiva?: boolean
+          azione?: string
+          costo_stimato_usd?: number
+          etichetta?: string
+          note?: string | null
+          prezzo_eur?: number
+        }
+        Relationships: []
       }
       ai_literacy_training: {
         Row: {
@@ -10087,6 +10402,7 @@ export type Database = {
       }
       anagrafica_azienda: {
         Row: {
+          allineamento_logo: string
           anno_corrente: number | null
           anno_corrente_fattura: number
           anno_corrente_nc: number | null
@@ -10104,11 +10420,13 @@ export type Database = {
           colore_primario: string | null
           company_id: string
           condizioni_pagamento_default: string | null
-          conti_fatturazione: Json
           conservazione_ade_aderito_il: string | null
+          conti_fatturazione: Json
           created_at: string | null
           durc_expiry_date: string | null
           email: string | null
+          email_messaggio_default: string | null
+          email_oggetto_default: string | null
           font_fattura: string | null
           forma_giuridica: string
           formato_numero: string | null
@@ -10123,7 +10441,6 @@ export type Database = {
           intestatario_conto: string | null
           iva_per_cassa: boolean
           logo_url: string | null
-          scala_logo: number
           metodo_pagamento_default: string | null
           nc_serie_condivisa: boolean
           nome_banca: string | null
@@ -10145,6 +10462,7 @@ export type Database = {
           ritenuta_causale_default: string | null
           ritenuta_tipo_default: string | null
           rivalsa_inps: boolean
+          scala_logo: number
           sdi_api_key: string | null
           sdi_configurato: boolean | null
           sdi_firma_api_key: string | null
@@ -10170,6 +10488,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
+          allineamento_logo?: string
           anno_corrente?: number | null
           anno_corrente_fattura?: number
           anno_corrente_nc?: number | null
@@ -10187,11 +10506,13 @@ export type Database = {
           colore_primario?: string | null
           company_id: string
           condizioni_pagamento_default?: string | null
-          conti_fatturazione?: Json
           conservazione_ade_aderito_il?: string | null
+          conti_fatturazione?: Json
           created_at?: string | null
           durc_expiry_date?: string | null
           email?: string | null
+          email_messaggio_default?: string | null
+          email_oggetto_default?: string | null
           font_fattura?: string | null
           forma_giuridica?: string
           formato_numero?: string | null
@@ -10206,7 +10527,6 @@ export type Database = {
           intestatario_conto?: string | null
           iva_per_cassa?: boolean
           logo_url?: string | null
-          scala_logo?: number
           metodo_pagamento_default?: string | null
           nc_serie_condivisa?: boolean
           nome_banca?: string | null
@@ -10228,6 +10548,7 @@ export type Database = {
           ritenuta_causale_default?: string | null
           ritenuta_tipo_default?: string | null
           rivalsa_inps?: boolean
+          scala_logo?: number
           sdi_api_key?: string | null
           sdi_configurato?: boolean | null
           sdi_firma_api_key?: string | null
@@ -10253,6 +10574,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          allineamento_logo?: string
           anno_corrente?: number | null
           anno_corrente_fattura?: number
           anno_corrente_nc?: number | null
@@ -10270,11 +10592,13 @@ export type Database = {
           colore_primario?: string | null
           company_id?: string
           condizioni_pagamento_default?: string | null
-          conti_fatturazione?: Json
           conservazione_ade_aderito_il?: string | null
+          conti_fatturazione?: Json
           created_at?: string | null
           durc_expiry_date?: string | null
           email?: string | null
+          email_messaggio_default?: string | null
+          email_oggetto_default?: string | null
           font_fattura?: string | null
           forma_giuridica?: string
           formato_numero?: string | null
@@ -10289,7 +10613,6 @@ export type Database = {
           intestatario_conto?: string | null
           iva_per_cassa?: boolean
           logo_url?: string | null
-          scala_logo?: number
           metodo_pagamento_default?: string | null
           nc_serie_condivisa?: boolean
           nome_banca?: string | null
@@ -10311,6 +10634,7 @@ export type Database = {
           ritenuta_causale_default?: string | null
           ritenuta_tipo_default?: string | null
           rivalsa_inps?: boolean
+          scala_logo?: number
           sdi_api_key?: string | null
           sdi_configurato?: boolean | null
           sdi_firma_api_key?: string | null
@@ -11348,17 +11672,21 @@ export type Database = {
           condizioni: string | null
           created_at: string
           created_by: string | null
+          firmatario_committente: string | null
           giorni_pagamento: number
           id: string
           include_fornitura: boolean
+          luogo_lavori: string | null
           maggiorazione_festivo_pct: number
           maggiorazione_straordinario_pct: number
           modo_fatturazione: string
           nome: string
           note: string | null
+          oggetto_lavori: string | null
           regime_iva: string
           riferimento_committente: string | null
           ritenuta_pct: number
+          svincolo_mesi: number | null
           updated_at: string
           valido_al: string | null
           valido_dal: string
@@ -11370,17 +11698,21 @@ export type Database = {
           condizioni?: string | null
           created_at?: string
           created_by?: string | null
+          firmatario_committente?: string | null
           giorni_pagamento?: number
           id?: string
           include_fornitura?: boolean
+          luogo_lavori?: string | null
           maggiorazione_festivo_pct?: number
           maggiorazione_straordinario_pct?: number
           modo_fatturazione?: string
           nome: string
           note?: string | null
+          oggetto_lavori?: string | null
           regime_iva?: string
           riferimento_committente?: string | null
           ritenuta_pct?: number
+          svincolo_mesi?: number | null
           updated_at?: string
           valido_al?: string | null
           valido_dal?: string
@@ -11392,17 +11724,21 @@ export type Database = {
           condizioni?: string | null
           created_at?: string
           created_by?: string | null
+          firmatario_committente?: string | null
           giorni_pagamento?: number
           id?: string
           include_fornitura?: boolean
+          luogo_lavori?: string | null
           maggiorazione_festivo_pct?: number
           maggiorazione_straordinario_pct?: number
           modo_fatturazione?: string
           nome?: string
           note?: string | null
+          oggetto_lavori?: string | null
           regime_iva?: string
           riferimento_committente?: string | null
           ritenuta_pct?: number
+          svincolo_mesi?: number | null
           updated_at?: string
           valido_al?: string | null
           valido_dal?: string
@@ -11454,12 +11790,14 @@ export type Database = {
       }
       appalto_rendiconto_righe: {
         Row: {
+          categoria: string | null
           company_id: string
           confermata_at: string | null
           confermata_da: string | null
           costo_interno: number | null
           created_at: string
           created_by: string | null
+          da_rapportino_id: string | null
           data: string
           descrizione: string
           employee_id: string | null
@@ -11467,28 +11805,39 @@ export type Database = {
           fase_id: string | null
           id: string
           importo: number | null
+          listino_voce_id: string | null
           maggiorazione_pct: number
           margine: number | null
+          mezzo_id: string | null
           note: string | null
           order_id: string
+          ordine: number
           origine: string
+          prezzo_a_mano: boolean
+          prezzo_fonte: string | null
           prezzo_unitario: number
           quantita: number
           rapportino_id: string | null
+          rendiconto_giornaliero_id: string | null
           sal_id: string | null
           stato: string
+          subappaltatore_id: string | null
           tariffa_id: string | null
           unita_misura: string
           updated_at: string
+          viaggio: Json | null
+          voce_computo_id: string | null
           voce_libera_id: string | null
         }
         Insert: {
+          categoria?: string | null
           company_id?: string
           confermata_at?: string | null
           confermata_da?: string | null
           costo_interno?: number | null
           created_at?: string
           created_by?: string | null
+          da_rapportino_id?: string | null
           data?: string
           descrizione?: string
           employee_id?: string | null
@@ -11496,28 +11845,39 @@ export type Database = {
           fase_id?: string | null
           id?: string
           importo?: number | null
+          listino_voce_id?: string | null
           maggiorazione_pct?: number
           margine?: number | null
+          mezzo_id?: string | null
           note?: string | null
           order_id: string
+          ordine?: number
           origine?: string
+          prezzo_a_mano?: boolean
+          prezzo_fonte?: string | null
           prezzo_unitario?: number
           quantita: number
           rapportino_id?: string | null
+          rendiconto_giornaliero_id?: string | null
           sal_id?: string | null
           stato?: string
+          subappaltatore_id?: string | null
           tariffa_id?: string | null
           unita_misura?: string
           updated_at?: string
+          viaggio?: Json | null
+          voce_computo_id?: string | null
           voce_libera_id?: string | null
         }
         Update: {
+          categoria?: string | null
           company_id?: string
           confermata_at?: string | null
           confermata_da?: string | null
           costo_interno?: number | null
           created_at?: string
           created_by?: string | null
+          da_rapportino_id?: string | null
           data?: string
           descrizione?: string
           employee_id?: string | null
@@ -11525,19 +11885,28 @@ export type Database = {
           fase_id?: string | null
           id?: string
           importo?: number | null
+          listino_voce_id?: string | null
           maggiorazione_pct?: number
           margine?: number | null
+          mezzo_id?: string | null
           note?: string | null
           order_id?: string
+          ordine?: number
           origine?: string
+          prezzo_a_mano?: boolean
+          prezzo_fonte?: string | null
           prezzo_unitario?: number
           quantita?: number
           rapportino_id?: string | null
+          rendiconto_giornaliero_id?: string | null
           sal_id?: string | null
           stato?: string
+          subappaltatore_id?: string | null
           tariffa_id?: string | null
           unita_misura?: string
           updated_at?: string
+          viaggio?: Json | null
+          voce_computo_id?: string | null
           voce_libera_id?: string | null
         }
         Relationships: [
@@ -11577,6 +11946,27 @@ export type Database = {
             referencedColumns: ["azienda_id"]
           },
           {
+            foreignKeyName: "appalto_rendiconto_righe_da_rapportino_id_fkey"
+            columns: ["da_rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_da_rapportino_id_fkey"
+            columns: ["da_rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_da_rapportino_id_fkey"
+            columns: ["da_rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "v_rapportini_da_rendicontare"
+            referencedColumns: ["rapportino_id"]
+          },
+          {
             foreignKeyName: "appalto_rendiconto_righe_employee_id_fkey"
             columns: ["employee_id"]
             isOneToOne: false
@@ -11610,6 +12000,34 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "order_work_phases_visibili"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_listino_voce_id_fkey"
+            columns: ["listino_voce_id"]
+            isOneToOne: false
+            referencedRelation: "tariffe_aziendali"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_disponibilita"
+            referencedColumns: ["mezzo_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_ultima_vista"
+            referencedColumns: ["mezzo_id"]
           },
           {
             foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
@@ -11678,8 +12096,22 @@ export type Database = {
             foreignKeyName: "appalto_rendiconto_righe_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_rendiconto_giornaliero_id_fkey"
+            columns: ["rendiconto_giornaliero_id"]
+            isOneToOne: false
+            referencedRelation: "rendiconti_giornalieri"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_rendiconto_giornaliero_id_fkey"
+            columns: ["rendiconto_giornaliero_id"]
+            isOneToOne: false
+            referencedRelation: "v_rendiconti_giornalieri"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "appalto_rendiconto_righe_sal_id_fkey"
@@ -11689,10 +12121,38 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "appalto_rendiconto_righe_subappaltatore_id_fkey"
+            columns: ["subappaltatore_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatore_compliance_status"
+            referencedColumns: ["subappaltatore_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_subappaltatore_id_fkey"
+            columns: ["subappaltatore_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatori"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "appalto_rendiconto_righe_tariffa_id_fkey"
             columns: ["tariffa_id"]
             isOneToOne: false
             referencedRelation: "appalto_tariffe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_voce_computo_id_fkey"
+            columns: ["voce_computo_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phase_voci"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_voce_computo_id_fkey"
+            columns: ["voce_computo_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phase_voci_visibili"
             referencedColumns: ["id"]
           },
         ]
@@ -11708,7 +12168,7 @@ export type Database = {
           approvato_da: string | null
           committente_id: string
           company_id: string
-          contratto_id: string
+          contratto_id: string | null
           created_at: string
           created_by: string | null
           documento_fiscale_id: string | null
@@ -11739,7 +12199,7 @@ export type Database = {
           approvato_da?: string | null
           committente_id: string
           company_id: string
-          contratto_id: string
+          contratto_id?: string | null
           created_at?: string
           created_by?: string | null
           documento_fiscale_id?: string | null
@@ -11770,7 +12230,7 @@ export type Database = {
           approvato_da?: string | null
           committente_id?: string
           company_id?: string
-          contratto_id?: string
+          contratto_id?: string | null
           created_at?: string
           created_by?: string | null
           documento_fiscale_id?: string | null
@@ -12847,13 +13307,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "appointments_ticket_id_fkey"
-            columns: ["ticket_id"]
-            isOneToOne: false
-            referencedRelation: "tickets"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "appointments_booking_member_calendar_id_fkey"
             columns: ["booking_member_calendar_id"]
             isOneToOne: false
@@ -12984,6 +13437,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
             referencedColumns: ["id"]
           },
         ]
@@ -16208,8 +16668,177 @@ export type Database = {
             foreignKeyName: "avanzamento_dal_rapportino_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
+          },
+        ]
+      }
+      avanzamento_movimenti: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          data: string
+          documento_id: string | null
+          fase_id: string | null
+          id: string
+          livello: string
+          modo: string
+          nota: string | null
+          order_id: string
+          origine: string
+          percentuale: number | null
+          quantita: number | null
+          rettifica: boolean
+          seq: number
+          sottofase_id: string | null
+          unita: string | null
+        }
+        Insert: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          data: string
+          documento_id?: string | null
+          fase_id?: string | null
+          id?: string
+          livello?: string
+          modo: string
+          nota?: string | null
+          order_id?: string
+          origine: string
+          percentuale?: number | null
+          quantita?: number | null
+          rettifica?: boolean
+          seq?: number
+          sottofase_id?: string | null
+          unita?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          documento_id?: string | null
+          fase_id?: string | null
+          id?: string
+          livello?: string
+          modo?: string
+          nota?: string | null
+          order_id?: string
+          origine?: string
+          percentuale?: number | null
+          quantita?: number | null
+          rettifica?: boolean
+          seq?: number
+          sottofase_id?: string | null
+          unita?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avanzamento_movimenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_fase_id_fkey"
+            columns: ["fase_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_fase_id_fkey"
+            columns: ["fase_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phases_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avanzamento_movimenti_sottofase_id_fkey"
+            columns: ["sottofase_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_subphases"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -17070,6 +17699,7 @@ export type Database = {
           company_id: string
           created_at: string
           documento_id: string | null
+          fattura_ricevuta_id: string | null
           id: string
           invoice_id: string | null
           match_score: number | null
@@ -17082,6 +17712,7 @@ export type Database = {
           payment_source: Json | null
           prima_nota_id: string | null
           prove: Json | null
+          rata_fornitore_id: string | null
           regola: string | null
           ripartita: boolean
           scadenza_id: string | null
@@ -17093,6 +17724,7 @@ export type Database = {
           company_id: string
           created_at?: string
           documento_id?: string | null
+          fattura_ricevuta_id?: string | null
           id?: string
           invoice_id?: string | null
           match_score?: number | null
@@ -17105,6 +17737,7 @@ export type Database = {
           payment_source?: Json | null
           prima_nota_id?: string | null
           prove?: Json | null
+          rata_fornitore_id?: string | null
           regola?: string | null
           ripartita?: boolean
           scadenza_id?: string | null
@@ -17116,6 +17749,7 @@ export type Database = {
           company_id?: string
           created_at?: string
           documento_id?: string | null
+          fattura_ricevuta_id?: string | null
           id?: string
           invoice_id?: string | null
           match_score?: number | null
@@ -17128,6 +17762,7 @@ export type Database = {
           payment_source?: Json | null
           prima_nota_id?: string | null
           prove?: Json | null
+          rata_fornitore_id?: string | null
           regola?: string | null
           ripartita?: boolean
           scadenza_id?: string | null
@@ -18286,6 +18921,8 @@ export type Database = {
           perimetro_ml: number | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -18352,6 +18989,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -18418,6 +19057,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -19026,6 +19667,7 @@ export type Database = {
           action: string
           company_id: string
           direction: string
+          documento_fiscale_id: string | null
           error_message: string | null
           executed_at: string | null
           id: string
@@ -19039,6 +19681,7 @@ export type Database = {
           action: string
           company_id: string
           direction: string
+          documento_fiscale_id?: string | null
           error_message?: string | null
           executed_at?: string | null
           id?: string
@@ -19052,6 +19695,7 @@ export type Database = {
           action?: string
           company_id?: string
           direction?: string
+          documento_fiscale_id?: string | null
           error_message?: string | null
           executed_at?: string | null
           id?: string
@@ -19096,6 +19740,27 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "billing_sync_log_documento_fiscale_id_fkey"
+            columns: ["documento_fiscale_id"]
+            isOneToOne: false
+            referencedRelation: "documenti_fiscali"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_sync_log_documento_fiscale_id_fkey"
+            columns: ["documento_fiscale_id"]
+            isOneToOne: false
+            referencedRelation: "documenti_fiscali_elenco"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_sync_log_documento_fiscale_id_fkey"
+            columns: ["documento_fiscale_id"]
+            isOneToOne: false
+            referencedRelation: "fattura_pagamento_stato"
+            referencedColumns: ["fattura_id"]
           },
           {
             foreignKeyName: "billing_sync_log_invoice_id_fkey"
@@ -19691,14 +20356,52 @@ export type Database = {
           },
         ]
       }
+      bulk_scheduler_deliveries: {
+        Row: {
+          channel: string | null
+          external_started: boolean
+          id: string
+          run_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          channel?: string | null
+          external_started?: boolean
+          id?: string
+          run_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          channel?: string | null
+          external_started?: boolean
+          id?: string
+          run_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bulk_scheduler_deliveries_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "bulk_scheduler_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bulk_scheduler_runs: {
         Row: {
           channel_breakdown: Json
           company_id: string
+          config_snapshot: Json | null
           error_summary: string | null
           finished_at: string | null
           flow_id: string
           id: string
+          lease_token: string | null
+          lease_until: string | null
           metadata: Json
           scheduled_for: string
           sent_failed: number
@@ -19710,10 +20413,13 @@ export type Database = {
         Insert: {
           channel_breakdown?: Json
           company_id: string
+          config_snapshot?: Json | null
           error_summary?: string | null
           finished_at?: string | null
           flow_id: string
           id?: string
+          lease_token?: string | null
+          lease_until?: string | null
           metadata?: Json
           scheduled_for: string
           sent_failed?: number
@@ -19725,10 +20431,13 @@ export type Database = {
         Update: {
           channel_breakdown?: Json
           company_id?: string
+          config_snapshot?: Json | null
           error_summary?: string | null
           finished_at?: string | null
           flow_id?: string
           id?: string
+          lease_token?: string | null
+          lease_until?: string | null
           metadata?: Json
           scheduled_for?: string
           sent_failed?: number
@@ -20653,6 +21362,617 @@ export type Database = {
           },
         ]
       }
+      campo_avvisi_azienda: {
+        Row: {
+          aggiornato_da: string | null
+          aggiornato_il: string
+          avviso_domani: boolean
+          company_id: string
+          intervento_firma: string
+          intervento_stato_fine: string
+          sub_vede_pagamenti: boolean
+          telefono_cliente: string
+          timbratura_app: boolean
+        }
+        Insert: {
+          aggiornato_da?: string | null
+          aggiornato_il?: string
+          avviso_domani?: boolean
+          company_id: string
+          intervento_firma?: string
+          intervento_stato_fine?: string
+          sub_vede_pagamenti?: boolean
+          telefono_cliente?: string
+          timbratura_app?: boolean
+        }
+        Update: {
+          aggiornato_da?: string | null
+          aggiornato_il?: string
+          avviso_domani?: boolean
+          company_id?: string
+          intervento_firma?: string
+          intervento_stato_fine?: string
+          sub_vede_pagamenti?: boolean
+          telefono_cliente?: string
+          timbratura_app?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campo_avvisi_azienda_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_avvisi_azienda_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_avvisi_azienda_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_avvisi_azienda_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_avvisi_azienda_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      campo_briefing_sicurezza: {
+        Row: {
+          argomento: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          giorno: string
+          id: string
+          note: string | null
+          order_id: string
+          presenti: Json
+        }
+        Insert: {
+          argomento: string
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          giorno: string
+          id?: string
+          note?: string | null
+          order_id: string
+          presenti?: Json
+        }
+        Update: {
+          argomento?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          giorno?: string
+          id?: string
+          note?: string | null
+          order_id?: string
+          presenti?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campo_briefing_sicurezza_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_briefing_sicurezza_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campo_fermi: {
+        Row: {
+          causa: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          giorno: string
+          id: string
+          meteo: Json | null
+          note: string | null
+          order_id: string
+          ore_perse: number
+          persone: Json
+          updated_at: string
+        }
+        Insert: {
+          causa: string
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          giorno: string
+          id?: string
+          meteo?: Json | null
+          note?: string | null
+          order_id: string
+          ore_perse?: number
+          persone?: Json
+          updated_at?: string
+        }
+        Update: {
+          causa?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          giorno?: string
+          id?: string
+          meteo?: Json | null
+          note?: string | null
+          order_id?: string
+          ore_perse?: number
+          persone?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campo_fermi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_fermi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campo_informative: {
+        Row: {
+          accettata_il: string
+          company_id: string
+          tipo: string
+          user_id: string
+          versione: string
+        }
+        Insert: {
+          accettata_il?: string
+          company_id: string
+          tipo: string
+          user_id: string
+          versione: string
+        }
+        Update: {
+          accettata_il?: string
+          company_id?: string
+          tipo?: string
+          user_id?: string
+          versione?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campo_informative_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_informative_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_informative_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_informative_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_informative_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      campo_ingressi: {
+        Row: {
+          assegnato: boolean
+          company_id: string
+          esito: string
+          giorno: string
+          hr_profilo_id: string | null
+          id: string
+          nome: string
+          order_id: string
+          registrato_da: string | null
+          registrato_il: string
+        }
+        Insert: {
+          assegnato: boolean
+          company_id: string
+          esito: string
+          giorno: string
+          hr_profilo_id?: string | null
+          id?: string
+          nome: string
+          order_id: string
+          registrato_da?: string | null
+          registrato_il?: string
+        }
+        Update: {
+          assegnato?: boolean
+          company_id?: string
+          esito?: string
+          giorno?: string
+          hr_profilo_id?: string | null
+          id?: string
+          nome?: string
+          order_id?: string
+          registrato_da?: string | null
+          registrato_il?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campo_ingressi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_hr_profilo_id_fkey"
+            columns: ["hr_profilo_id"]
+            isOneToOne: false
+            referencedRelation: "hr_profili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_ingressi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campo_interventi_esiti: {
+        Row: {
+          company_id: string
+          created_at: string
+          finito_at: string | null
+          firma_nome: string | null
+          firma_path: string | null
+          foto: string[]
+          id: string
+          iniziato_at: string | null
+          inserito_da: string | null
+          materiali: string | null
+          note: string | null
+          ore: number | null
+          senza_firma_motivo: string | null
+          ticket_id: string
+          user_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          finito_at?: string | null
+          firma_nome?: string | null
+          firma_path?: string | null
+          foto?: string[]
+          id?: string
+          iniziato_at?: string | null
+          inserito_da?: string | null
+          materiali?: string | null
+          note?: string | null
+          ore?: number | null
+          senza_firma_motivo?: string | null
+          ticket_id: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          finito_at?: string | null
+          firma_nome?: string | null
+          firma_path?: string | null
+          foto?: string[]
+          id?: string
+          iniziato_at?: string | null
+          inserito_da?: string | null
+          materiali?: string | null
+          note?: string | null
+          ore?: number | null
+          senza_firma_motivo?: string | null
+          ticket_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campo_interventi_esiti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_interventi_esiti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_interventi_esiti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_interventi_esiti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_interventi_esiti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "campo_interventi_esiti_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campo_link_accesso: {
         Row: {
           company_id: string
@@ -20793,6 +22113,7 @@ export type Database = {
           ufficio_employee_id: string | null
           updated_at: string | null
           user_id: string | null
+          whatsapp_message_id: string | null
         }
         Insert: {
           annullato_at?: string | null
@@ -20840,6 +22161,7 @@ export type Database = {
           ufficio_employee_id?: string | null
           updated_at?: string | null
           user_id?: string | null
+          whatsapp_message_id?: string | null
         }
         Update: {
           annullato_at?: string | null
@@ -20887,6 +22209,7 @@ export type Database = {
           ufficio_employee_id?: string | null
           updated_at?: string | null
           user_id?: string | null
+          whatsapp_message_id?: string | null
         }
         Relationships: [
           {
@@ -21022,6 +22345,13 @@ export type Database = {
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "campo_rapportini_whatsapp_message_id_fkey"
+            columns: ["whatsapp_message_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_messages"
+            referencedColumns: ["id"]
+          },
         ]
       }
       campo_regole_azienda: {
@@ -21092,6 +22422,9 @@ export type Database = {
       }
       campo_spese: {
         Row: {
+          order_id_partenza: string | null
+          minuti_spostamento: number | null
+          km_spostamento: number | null
           company_cost_id: string | null
           company_id: string
           created_at: string
@@ -21112,6 +22445,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          order_id_partenza?: string | null
+          minuti_spostamento?: number | null
+          km_spostamento?: number | null
           company_cost_id?: string | null
           company_id: string
           created_at?: string
@@ -21132,6 +22468,9 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          order_id_partenza?: string | null
+          minuti_spostamento?: number | null
+          km_spostamento?: number | null
           company_cost_id?: string | null
           company_id?: string
           created_at?: string
@@ -21151,7 +22490,120 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "campo_spese_company_cost_id_fkey"
+            columns: ["company_cost_id"]
+            isOneToOne: false
+            referencedRelation: "company_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_spese_company_cost_id_fkey"
+            columns: ["company_cost_id"]
+            isOneToOne: false
+            referencedRelation: "v_articoli_gia_a_costo"
+            referencedColumns: ["company_cost_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_company_cost_id_fkey"
+            columns: ["company_cost_id"]
+            isOneToOne: false
+            referencedRelation: "v_uscite_stato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_spese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_spese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_expense_report_id_fkey"
+            columns: ["expense_report_id"]
+            isOneToOne: false
+            referencedRelation: "expense_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_spese_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_spese_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_spese_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_spese_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_spese_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       campo_timbrature: {
         Row: {
@@ -22654,6 +24106,404 @@ export type Database = {
         }
         Relationships: []
       }
+      cassa_in_cloud_accrediti_pos: {
+        Row: {
+          bank_transaction_id: string
+          commissioni: number
+          company_id: string
+          creato_da: string
+          creato_il: string
+          id: string
+          lordo: number
+          netto: number
+          scollegato_da: string | null
+          scollegato_il: string | null
+          scrittura_id: string | null
+        }
+        Insert: {
+          bank_transaction_id: string
+          commissioni: number
+          company_id: string
+          creato_da: string
+          creato_il?: string
+          id?: string
+          lordo: number
+          netto: number
+          scollegato_da?: string | null
+          scollegato_il?: string | null
+          scrittura_id?: string | null
+        }
+        Update: {
+          bank_transaction_id?: string
+          commissioni?: number
+          company_id?: string
+          creato_da?: string
+          creato_il?: string
+          id?: string
+          lordo?: number
+          netto?: number
+          scollegato_da?: string | null
+          scollegato_il?: string | null
+          scrittura_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_bank_transaction_id_fkey"
+            columns: ["bank_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "bank_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_bank_transaction_id_fkey"
+            columns: ["bank_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "bank_transactions_operativi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_accrediti_pos_scrittura_id_fkey"
+            columns: ["scrittura_id"]
+            isOneToOne: false
+            referencedRelation: "contabilita_scritture"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cassa_in_cloud_chiusure: {
+        Row: {
+          cassa_id: string | null
+          company_id: string
+          data_chiusura: string
+          dati: Json
+          esterno_id: string
+          giorno: string
+          id: string
+          presente_in_cassa: boolean
+          punto_vendita_id: string
+          punto_vendita_nome: string
+          valuta: string | null
+        }
+        Insert: {
+          cassa_id?: string | null
+          company_id: string
+          data_chiusura: string
+          dati: Json
+          esterno_id: string
+          giorno: string
+          id?: string
+          presente_in_cassa?: boolean
+          punto_vendita_id: string
+          punto_vendita_nome: string
+          valuta?: string | null
+        }
+        Update: {
+          cassa_id?: string | null
+          company_id?: string
+          data_chiusura?: string
+          dati?: Json
+          esterno_id?: string
+          giorno?: string
+          id?: string
+          presente_in_cassa?: boolean
+          punto_vendita_id?: string
+          punto_vendita_nome?: string
+          valuta?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      cassa_in_cloud_chiusure_pos: {
+        Row: {
+          accredito_id: string
+          cassa_id: string
+          company_id: string
+          giorno: string
+          pos: number
+          punto_vendita_id: string
+          versione: string
+        }
+        Insert: {
+          accredito_id: string
+          cassa_id: string
+          company_id: string
+          giorno: string
+          pos: number
+          punto_vendita_id: string
+          versione: string
+        }
+        Update: {
+          accredito_id?: string
+          cassa_id?: string
+          company_id?: string
+          giorno?: string
+          pos?: number
+          punto_vendita_id?: string
+          versione?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_pos_accredito_id_fkey"
+            columns: ["accredito_id"]
+            isOneToOne: false
+            referencedRelation: "cassa_in_cloud_accrediti_pos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_chiusure_pos_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      cassa_in_cloud_eventi: {
+        Row: {
+          company_id: string
+          giorno: string
+          punto_vendita_id: string
+          richiesto_il: string
+        }
+        Insert: {
+          company_id: string
+          giorno: string
+          punto_vendita_id: string
+          richiesto_il?: string
+        }
+        Update: {
+          company_id?: string
+          giorno?: string
+          punto_vendita_id?: string
+          richiesto_il?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cassa_in_cloud_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_eventi_company_id_punto_vendita_id_fkey"
+            columns: ["company_id", "punto_vendita_id"]
+            isOneToOne: false
+            referencedRelation: "cassa_in_cloud_punti_vendita"
+            referencedColumns: ["company_id", "punto_vendita_id"]
+          },
+        ]
+      }
+      cassa_in_cloud_punti_vendita: {
+        Row: {
+          chiave_id: string | null
+          company_id: string
+          errore_sync: string | null
+          import_id: string | null
+          import_scade: string | null
+          nome: string
+          prossimo_sync: string | null
+          punto_vendita_id: string
+          sync_attivo: boolean
+          ultimo_import: string | null
+          ultimo_sync: string | null
+          valuta: string | null
+          webhook_id: string
+        }
+        Insert: {
+          chiave_id?: string | null
+          company_id: string
+          errore_sync?: string | null
+          import_id?: string | null
+          import_scade?: string | null
+          nome: string
+          prossimo_sync?: string | null
+          punto_vendita_id: string
+          sync_attivo?: boolean
+          ultimo_import?: string | null
+          ultimo_sync?: string | null
+          valuta?: string | null
+          webhook_id?: string
+        }
+        Update: {
+          chiave_id?: string | null
+          company_id?: string
+          errore_sync?: string | null
+          import_id?: string | null
+          import_scade?: string | null
+          nome?: string
+          prossimo_sync?: string | null
+          punto_vendita_id?: string
+          sync_attivo?: boolean
+          ultimo_import?: string | null
+          ultimo_sync?: string | null
+          valuta?: string | null
+          webhook_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cassa_in_cloud_punti_vendita_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_punti_vendita_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_punti_vendita_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_punti_vendita_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_punti_vendita_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       cassa_in_cloud_scontrini: {
         Row: {
           cassa_id: string | null
@@ -22720,8 +24570,170 @@ export type Database = {
             foreignKeyName: "cassa_in_cloud_scontrini_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scontrini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
             referencedRelation: "companies"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scontrini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scontrini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scontrini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      cassa_in_cloud_scritture: {
+        Row: {
+          cassa_id: string
+          company_id: string
+          giorno: string
+          punto_vendita_id: string
+          scrittura_id: string | null
+          versione: string
+        }
+        Insert: {
+          cassa_id: string
+          company_id: string
+          giorno: string
+          punto_vendita_id: string
+          scrittura_id?: string | null
+          versione: string
+        }
+        Update: {
+          cassa_id?: string
+          company_id?: string
+          giorno?: string
+          punto_vendita_id?: string
+          scrittura_id?: string | null
+          versione?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cassa_in_cloud_scritture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scritture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scritture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scritture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scritture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_scritture_scrittura_id_fkey"
+            columns: ["scrittura_id"]
+            isOneToOne: false
+            referencedRelation: "contabilita_scritture"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cassa_in_cloud_webhooks: {
+        Row: {
+          chiave_id: string
+          company_id: string
+          entita: string
+          punto_vendita_id: string
+        }
+        Insert: {
+          chiave_id: string
+          company_id: string
+          entita: string
+          punto_vendita_id: string
+        }
+        Update: {
+          chiave_id?: string
+          company_id?: string
+          entita?: string
+          punto_vendita_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cassa_in_cloud_webhooks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_webhooks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_webhooks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_webhooks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_webhooks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "cassa_in_cloud_webhooks_company_id_punto_vendita_id_fkey"
+            columns: ["company_id", "punto_vendita_id"]
+            isOneToOne: false
+            referencedRelation: "cassa_in_cloud_punti_vendita"
+            referencedColumns: ["company_id", "punto_vendita_id"]
           },
         ]
       }
@@ -25169,6 +27181,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -25235,6 +27249,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -25301,6 +27317,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -26660,6 +28678,189 @@ export type Database = {
           },
         ]
       }
+      commessa_qr_cantiere: {
+        Row: {
+          documento_ids: string[]
+          order_id: string
+          revisione: string
+          token: string
+        }
+        Insert: {
+          documento_ids: string[]
+          order_id: string
+          revisione?: string
+          token?: string
+        }
+        Update: {
+          documento_ids?: string[]
+          order_id?: string
+          revisione?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commessa_qr_cantiere_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commessa_qr_cantiere_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commessa_qr_cantiere_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commessa_qr_cantiere_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "commessa_qr_cantiere_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "commessa_qr_cantiere_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "commessa_qr_cantiere_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commessa_rendiconto_iva: {
+        Row: {
+          company_id: string
+          iva_compresa: boolean
+          iva_pct: number | null
+          order_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          company_id: string
+          iva_compresa?: boolean
+          iva_pct?: number | null
+          order_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          iva_compresa?: boolean
+          iva_pct?: number | null
+          order_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commessa_rendiconto_iva_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "commessa_rendiconto_iva_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       commesse_generali: {
         Row: {
           company_id: string
@@ -27327,6 +29528,7 @@ export type Database = {
           aedix_brain_opt_in: boolean | null
           aedix_brain_opt_in_at: string | null
           aedix_brain_opt_in_version: string | null
+          ai_connettore_dipendenti: boolean
           ai_crediti: number | null
           ai_crediti_bonus: number | null
           ai_crediti_soglia_allerta: number | null
@@ -27415,6 +29617,7 @@ export type Database = {
           logo_url: string | null
           magazzino_prelievo_conferma: boolean
           management_mode: string
+          manutenzione_code_prefix: string
           max_failed_attempts: number
           messaging_beta_enabled: boolean
           monthly_orders_target: number | null
@@ -27504,6 +29707,7 @@ export type Database = {
           aedix_brain_opt_in?: boolean | null
           aedix_brain_opt_in_at?: string | null
           aedix_brain_opt_in_version?: string | null
+          ai_connettore_dipendenti?: boolean
           ai_crediti?: number | null
           ai_crediti_bonus?: number | null
           ai_crediti_soglia_allerta?: number | null
@@ -27592,6 +29796,7 @@ export type Database = {
           logo_url?: string | null
           magazzino_prelievo_conferma?: boolean
           management_mode?: string
+          manutenzione_code_prefix?: string
           max_failed_attempts?: number
           messaging_beta_enabled?: boolean
           monthly_orders_target?: number | null
@@ -27681,6 +29886,7 @@ export type Database = {
           aedix_brain_opt_in?: boolean | null
           aedix_brain_opt_in_at?: string | null
           aedix_brain_opt_in_version?: string | null
+          ai_connettore_dipendenti?: boolean
           ai_crediti?: number | null
           ai_crediti_bonus?: number | null
           ai_crediti_soglia_allerta?: number | null
@@ -27769,6 +29975,7 @@ export type Database = {
           logo_url?: string | null
           magazzino_prelievo_conferma?: boolean
           management_mode?: string
+          manutenzione_code_prefix?: string
           max_failed_attempts?: number
           messaging_beta_enabled?: boolean
           monthly_orders_target?: number | null
@@ -27949,6 +30156,7 @@ export type Database = {
           conferma_tolleranza_mm: number
           giorni_consegna_predefiniti: number
           promemoria_attivo: boolean
+          protocollo_spese_generali_sigla: string | null
           updated_at: string
           updated_by: string | null
           validazione_obbligatoria: boolean
@@ -27960,6 +30168,7 @@ export type Database = {
           conferma_tolleranza_mm?: number
           giorni_consegna_predefiniti?: number
           promemoria_attivo?: boolean
+          protocollo_spese_generali_sigla?: string | null
           updated_at?: string
           updated_by?: string | null
           validazione_obbligatoria?: boolean
@@ -27971,6 +30180,7 @@ export type Database = {
           conferma_tolleranza_mm?: number
           giorni_consegna_predefiniti?: number
           promemoria_attivo?: boolean
+          protocollo_spese_generali_sigla?: string | null
           updated_at?: string
           updated_by?: string | null
           validazione_obbligatoria?: boolean
@@ -30139,6 +32349,8 @@ export type Database = {
           acquisti_prezzo_toll_perc: number
           acquisti_quantita_toll_perc: number
           banca_differenza_max: number
+          chiusura_senza_fattura_automatica: boolean
+          chiusura_spese_bancarie_automatica: boolean
           collegamento_automatico: boolean
           company_id: string
           created_at: string
@@ -30158,6 +32370,8 @@ export type Database = {
           acquisti_prezzo_toll_perc?: number
           acquisti_quantita_toll_perc?: number
           banca_differenza_max?: number
+          chiusura_senza_fattura_automatica?: boolean
+          chiusura_spese_bancarie_automatica?: boolean
           collegamento_automatico?: boolean
           company_id: string
           created_at?: string
@@ -30177,6 +32391,8 @@ export type Database = {
           acquisti_prezzo_toll_perc?: number
           acquisti_quantita_toll_perc?: number
           banca_differenza_max?: number
+          chiusura_senza_fattura_automatica?: boolean
+          chiusura_spese_bancarie_automatica?: boolean
           collegamento_automatico?: boolean
           company_id?: string
           created_at?: string
@@ -32577,6 +34793,91 @@ export type Database = {
           },
         ]
       }
+      computo_ripartizioni: {
+        Row: {
+          order_id: string
+          quantita: number
+          voce_dest_id: string
+          voce_origine_id: string
+        }
+        Insert: {
+          order_id: string
+          quantita: number
+          voce_dest_id: string
+          voce_origine_id: string
+        }
+        Update: {
+          order_id?: string
+          quantita?: number
+          voce_dest_id?: string
+          voce_origine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "computo_ripartizioni_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_voce_dest_id_fkey"
+            columns: ["voce_dest_id"]
+            isOneToOne: true
+            referencedRelation: "computo_voci_estratte"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "computo_ripartizioni_voce_origine_id_fkey"
+            columns: ["voce_origine_id"]
+            isOneToOne: false
+            referencedRelation: "computo_voci_estratte"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       computo_uploads: {
         Row: {
           cig: string | null
@@ -32607,6 +34908,9 @@ export type Database = {
           quote_id: string | null
           raw_extracted_json: Json | null
           ribasso_percentuale: number | null
+          ripartito: boolean
+          ripartizione_origine_id: string | null
+          source_bucket: string
           stato: string
           stazione_appaltante: string | null
           storage_path: string
@@ -32646,6 +34950,9 @@ export type Database = {
           quote_id?: string | null
           raw_extracted_json?: Json | null
           ribasso_percentuale?: number | null
+          ripartito?: boolean
+          ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path: string
@@ -32685,6 +34992,9 @@ export type Database = {
           quote_id?: string | null
           raw_extracted_json?: Json | null
           ribasso_percentuale?: number | null
+          ripartito?: boolean
+          ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path?: string
@@ -32793,6 +35103,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_preventivo_analisi"
             referencedColumns: ["quote_id"]
+          },
+          {
+            foreignKeyName: "computo_uploads_ripartizione_origine_id_fkey"
+            columns: ["ripartizione_origine_id"]
+            isOneToOne: false
+            referencedRelation: "computo_uploads"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "computo_uploads_variante_di_fkey"
@@ -33450,6 +35767,78 @@ export type Database = {
           },
         ]
       }
+      contabilita_escluse: {
+        Row: {
+          autore: string | null
+          company_id: string
+          created_at: string
+          descrizione: string | null
+          documento_numero: string | null
+          esercizio: number | null
+          motivo: string
+          origine: string
+          origine_id: string
+        }
+        Insert: {
+          autore?: string | null
+          company_id: string
+          created_at?: string
+          descrizione?: string | null
+          documento_numero?: string | null
+          esercizio?: number | null
+          motivo: string
+          origine: string
+          origine_id: string
+        }
+        Update: {
+          autore?: string | null
+          company_id?: string
+          created_at?: string
+          descrizione?: string | null
+          documento_numero?: string | null
+          esercizio?: number | null
+          motivo?: string
+          origine?: string
+          origine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contabilita_escluse_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "contabilita_escluse_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contabilita_escluse_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "contabilita_escluse_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "contabilita_escluse_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       contabilita_esercizi: {
         Row: {
           aggiornato_il: string
@@ -33694,6 +36083,75 @@ export type Database = {
           },
         ]
       }
+      contabilita_revisioni: {
+        Row: {
+          autore: string | null
+          company_id: string
+          created_at: string
+          id: number
+          motivo: string
+          operazione: string
+          prima: Json
+          scrittura_id: string
+        }
+        Insert: {
+          autore?: string | null
+          company_id: string
+          created_at?: string
+          id?: never
+          motivo: string
+          operazione: string
+          prima: Json
+          scrittura_id: string
+        }
+        Update: {
+          autore?: string | null
+          company_id?: string
+          created_at?: string
+          id?: never
+          motivo?: string
+          operazione?: string
+          prima?: Json
+          scrittura_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contabilita_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "contabilita_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contabilita_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "contabilita_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "contabilita_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       contabilita_righe: {
         Row: {
           avere: number
@@ -33779,6 +36237,7 @@ export type Database = {
       }
       contabilita_scritture: {
         Row: {
+          a_mano: boolean
           causale: string
           company_id: string
           created_at: string
@@ -33792,9 +36251,11 @@ export type Database = {
           numero: number
           origine: string
           origine_id: string | null
+          revisione: number
           storno_di: string | null
         }
         Insert: {
+          a_mano?: boolean
           causale: string
           company_id: string
           created_at?: string
@@ -33808,9 +36269,11 @@ export type Database = {
           numero: number
           origine?: string
           origine_id?: string | null
+          revisione?: number
           storno_di?: string | null
         }
         Update: {
+          a_mano?: boolean
           causale?: string
           company_id?: string
           created_at?: string
@@ -33824,6 +36287,7 @@ export type Database = {
           numero?: number
           origine?: string
           origine_id?: string | null
+          revisione?: number
           storno_di?: string | null
         }
         Relationships: [
@@ -37503,6 +39967,7 @@ export type Database = {
           status: string
           updated_at: string
           warehouse_id: string | null
+          whatsapp_invio_id: string | null
           whatsapp_voice_message_id: string | null
         }
         Insert: {
@@ -37528,6 +39993,7 @@ export type Database = {
           status?: string
           updated_at?: string
           warehouse_id?: string | null
+          whatsapp_invio_id?: string | null
           whatsapp_voice_message_id?: string | null
         }
         Update: {
@@ -37553,6 +40019,7 @@ export type Database = {
           status?: string
           updated_at?: string
           warehouse_id?: string | null
+          whatsapp_invio_id?: string | null
           whatsapp_voice_message_id?: string | null
         }
         Relationships: [
@@ -37680,6 +40147,13 @@ export type Database = {
             columns: ["warehouse_id"]
             isOneToOne: false
             referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ddt_document_jobs_whatsapp_invio_id_fkey"
+            columns: ["whatsapp_invio_id"]
+            isOneToOne: false
+            referencedRelation: "ddt_whatsapp_invii"
             referencedColumns: ["id"]
           },
           {
@@ -38306,10 +40780,12 @@ export type Database = {
         Row: {
           company_id: string
           created_at: string
-          created_by: string
+          created_by: string | null
           ddt_id: string
           fattura_id: string
           id: string
+          numero_linea_fattura: number | null
+          origine: string
           prezzo_unitario: number
           quantita: number
           riga_id: string
@@ -38317,10 +40793,12 @@ export type Database = {
         Insert: {
           company_id: string
           created_at?: string
-          created_by: string
+          created_by?: string | null
           ddt_id: string
           fattura_id: string
           id?: string
+          numero_linea_fattura?: number | null
+          origine?: string
           prezzo_unitario: number
           quantita: number
           riga_id: string
@@ -38328,10 +40806,12 @@ export type Database = {
         Update: {
           company_id?: string
           created_at?: string
-          created_by?: string
+          created_by?: string | null
           ddt_id?: string
           fattura_id?: string
           id?: string
+          numero_linea_fattura?: number | null
+          origine?: string
           prezzo_unitario?: number
           quantita?: number
           riga_id?: string
@@ -38412,6 +40892,79 @@ export type Database = {
             columns: ["riga_id"]
             isOneToOne: false
             referencedRelation: "ddt_righe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ddt_whatsapp_invii: {
+        Row: {
+          company_id: string
+          created_at: string
+          da_rimandare: number
+          duplicati_identici: number
+          id: string
+          ricevuti: number
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at: string
+          da_rimandare: number
+          duplicati_identici: number
+          id: string
+          ricevuti: number
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          da_rimandare?: number
+          duplicati_identici?: number
+          id?: string
+          ricevuti?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ddt_whatsapp_invii_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ddt_whatsapp_invii_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ddt_whatsapp_invii_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ddt_whatsapp_invii_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ddt_whatsapp_invii_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "ddt_whatsapp_invii_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "whatsapp_messages"
             referencedColumns: ["id"]
           },
         ]
@@ -38842,6 +41395,131 @@ export type Database = {
             columns: ["origin_location_id"]
             isOneToOne: false
             referencedRelation: "geocoded_locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      distinte_pagamenti_fornitori: {
+        Row: {
+          annullata_da: string | null
+          annullata_il: string | null
+          approvata_da: string | null
+          approvata_il: string | null
+          company_id: string
+          creata_da: string | null
+          creata_il: string
+          fino_al: string
+          id: string
+          richiesta: string
+          stato: string
+        }
+        Insert: {
+          annullata_da?: string | null
+          annullata_il?: string | null
+          approvata_da?: string | null
+          approvata_il?: string | null
+          company_id: string
+          creata_da?: string | null
+          creata_il?: string
+          fino_al: string
+          id?: string
+          richiesta: string
+          stato?: string
+        }
+        Update: {
+          annullata_da?: string | null
+          annullata_il?: string | null
+          approvata_da?: string | null
+          approvata_il?: string | null
+          company_id?: string
+          creata_da?: string | null
+          creata_il?: string
+          fino_al?: string
+          id?: string
+          richiesta?: string
+          stato?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "distinte_pagamenti_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "distinte_pagamenti_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "distinte_pagamenti_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "distinte_pagamenti_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "distinte_pagamenti_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      distinte_pagamenti_righe: {
+        Row: {
+          distinta_id: string
+          documento: string
+          fatture: string[]
+          fonte_id: string
+          fornitore: string
+          importo: number
+          metodo: string | null
+          riferimenti: string
+          scadenza: string
+          tipo: string
+        }
+        Insert: {
+          distinta_id: string
+          documento: string
+          fatture?: string[]
+          fonte_id: string
+          fornitore: string
+          importo: number
+          metodo?: string | null
+          riferimenti: string
+          scadenza: string
+          tipo: string
+        }
+        Update: {
+          distinta_id?: string
+          documento?: string
+          fatture?: string[]
+          fonte_id?: string
+          fornitore?: string
+          importo?: number
+          metodo?: string | null
+          riferimenti?: string
+          scadenza?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "distinte_pagamenti_righe_distinta_id_fkey"
+            columns: ["distinta_id"]
+            isOneToOne: false
+            referencedRelation: "distinte_pagamenti_fornitori"
             referencedColumns: ["id"]
           },
         ]
@@ -41102,6 +43780,176 @@ export type Database = {
         }
         Relationships: []
       }
+      effetti_pagamento: {
+        Row: {
+          banca: string | null
+          chiuso_da: string | null
+          chiuso_il: string | null
+          company_cost_id: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          data_emissione: string
+          data_esito: string | null
+          data_scadenza: string
+          direzione: string
+          documento_id: string | null
+          id: string
+          importo: number
+          note: string | null
+          numero: string | null
+          prima_nota_entry_id: string | null
+          rata_fornitore_id: string | null
+          richiesta_chiusura: string | null
+          scadenza_id: string | null
+          stato: string
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          banca?: string | null
+          chiuso_da?: string | null
+          chiuso_il?: string | null
+          company_cost_id?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          data_emissione: string
+          data_esito?: string | null
+          data_scadenza: string
+          direzione: string
+          documento_id?: string | null
+          id?: string
+          importo: number
+          note?: string | null
+          numero?: string | null
+          prima_nota_entry_id?: string | null
+          rata_fornitore_id?: string | null
+          richiesta_chiusura?: string | null
+          scadenza_id?: string | null
+          stato?: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          banca?: string | null
+          chiuso_da?: string | null
+          chiuso_il?: string | null
+          company_cost_id?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          data_emissione?: string
+          data_esito?: string | null
+          data_scadenza?: string
+          direzione?: string
+          documento_id?: string | null
+          id?: string
+          importo?: number
+          note?: string | null
+          numero?: string | null
+          prima_nota_entry_id?: string | null
+          rata_fornitore_id?: string | null
+          richiesta_chiusura?: string | null
+          scadenza_id?: string | null
+          stato?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "effetti_pagamento_company_fk"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_company_fk"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_company_fk"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_company_fk"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_company_fk"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_costo_fk"
+            columns: ["company_cost_id"]
+            isOneToOne: false
+            referencedRelation: "company_costs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_costo_fk"
+            columns: ["company_cost_id"]
+            isOneToOne: false
+            referencedRelation: "v_articoli_gia_a_costo"
+            referencedColumns: ["company_cost_id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_costo_fk"
+            columns: ["company_cost_id"]
+            isOneToOne: false
+            referencedRelation: "v_uscite_stato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_documento_fk"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documenti_fiscali"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_documento_fk"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "documenti_fiscali_elenco"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_documento_fk"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "fattura_pagamento_stato"
+            referencedColumns: ["fattura_id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_rata_fk"
+            columns: ["rata_fornitore_id"]
+            isOneToOne: false
+            referencedRelation: "rate_fornitori"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effetti_pagamento_scadenza_fk"
+            columns: ["scadenza_id"]
+            isOneToOne: false
+            referencedRelation: "scadenze"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       eic_finanziarie: {
         Row: {
           attiva: boolean
@@ -41830,6 +44678,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -41896,6 +44746,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -41962,6 +44814,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -42548,6 +45402,69 @@ export type Database = {
             foreignKeyName: "email_accessi_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      email_ai_coda_blocchi: {
+        Row: {
+          bloccata_il: string
+          company_id: string
+          messaggio: string
+          motivo: string
+          servizio: string
+          verificata_il: string
+        }
+        Insert: {
+          bloccata_il?: string
+          company_id: string
+          messaggio: string
+          motivo: string
+          servizio?: string
+          verificata_il?: string
+        }
+        Update: {
+          bloccata_il?: string
+          company_id?: string
+          messaggio?: string
+          motivo?: string
+          servizio?: string
+          verificata_il?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_ai_coda_blocchi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "email_ai_coda_blocchi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_ai_coda_blocchi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "email_ai_coda_blocchi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "email_ai_coda_blocchi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
           },
@@ -43254,6 +46171,7 @@ export type Database = {
       }
       email_ddt_carico: {
         Row: {
+          avviso_ordine: string | null
           company_id: string
           confirmed_at: string | null
           confirmed_by: string | null
@@ -43278,6 +46196,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          avviso_ordine?: string | null
           company_id: string
           confirmed_at?: string | null
           confirmed_by?: string | null
@@ -43302,6 +46221,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          avviso_ordine?: string | null
           company_id?: string
           confirmed_at?: string | null
           confirmed_by?: string | null
@@ -43700,12 +46620,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      email_ai_coda_blocchi: {
-        Row: { company_id: string; servizio: string; motivo: string; messaggio: string; bloccata_il: string; verificata_il: string }
-        Insert: { company_id: string; servizio?: string; motivo: string; messaggio: string; bloccata_il?: string; verificata_il?: string }
-        Update: { company_id?: string; servizio?: string; motivo?: string; messaggio?: string; bloccata_il?: string; verificata_il?: string }
-        Relationships: [{ foreignKeyName: "email_ai_coda_blocchi_company_id_fkey"; columns: ["company_id"]; isOneToOne: true; referencedRelation: "companies"; referencedColumns: ["id"] }]
       }
       email_estrazione_tentativi: {
         Row: {
@@ -44997,6 +47911,58 @@ export type Database = {
           },
         ]
       }
+      email_opportunita_tentativi: {
+        Row: {
+          email_id: string
+          errori_consecutivi: number
+          prossimo_tentativo: string
+          tentativi: number
+          ultimo_errore: string | null
+          ultimo_esito: string
+          updated_at: string
+        }
+        Insert: {
+          email_id: string
+          errori_consecutivi?: number
+          prossimo_tentativo: string
+          tentativi?: number
+          ultimo_errore?: string | null
+          ultimo_esito: string
+          updated_at?: string
+        }
+        Update: {
+          email_id?: string
+          errori_consecutivi?: number
+          prossimo_tentativo?: string
+          tentativi?: number
+          ultimo_errore?: string | null
+          ultimo_esito?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_opportunita_tentativi_email_id_fkey"
+            columns: ["email_id"]
+            isOneToOne: true
+            referencedRelation: "email_inbox"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_opportunita_tentativi_email_id_fkey"
+            columns: ["email_id"]
+            isOneToOne: true
+            referencedRelation: "v_email_inbox_classified"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_opportunita_tentativi_email_id_fkey"
+            columns: ["email_id"]
+            isOneToOne: true
+            referencedRelation: "v_my_email_inbox"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_optin_tokens: {
         Row: {
           company_id: string
@@ -45133,6 +48099,7 @@ export type Database = {
           max_attempts: number
           oauth_connection_id: string | null
           origine: string | null
+          interlocutore_context: Json | null
           procurement_context: Json | null
           provider_message_id: string | null
           provider_response: Json | null
@@ -45163,6 +48130,7 @@ export type Database = {
           max_attempts?: number
           oauth_connection_id?: string | null
           origine?: string | null
+          interlocutore_context?: Json | null
           procurement_context?: Json | null
           provider_message_id?: string | null
           provider_response?: Json | null
@@ -45193,6 +48161,7 @@ export type Database = {
           max_attempts?: number
           oauth_connection_id?: string | null
           origine?: string | null
+          interlocutore_context?: Json | null
           procurement_context?: Json | null
           provider_message_id?: string | null
           provider_response?: Json | null
@@ -45744,6 +48713,8 @@ export type Database = {
       }
       email_templates: {
         Row: {
+          body_text: string
+          category: string
           company_id: string
           created_at: string
           created_by: string
@@ -45758,9 +48729,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          body_text?: string
+          category?: string
           company_id: string
           created_at?: string
-          created_by: string
+          created_by?: string
           folder?: string
           folder_id?: string | null
           html_content?: string
@@ -45772,6 +48745,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          body_text?: string
+          category?: string
           company_id?: string
           created_at?: string
           created_by?: string
@@ -47307,6 +50282,13 @@ export type Database = {
             columns: ["reimbursement_transaction_id"]
             isOneToOne: false
             referencedRelation: "bank_transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_reports_reimbursement_transaction_id_fkey"
+            columns: ["reimbursement_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "bank_transactions_operativi"
             referencedColumns: ["id"]
           },
         ]
@@ -49120,8 +52102,9 @@ export type Database = {
           company_id: string
           condizioni_pagamento: string | null
           conti_righe: Json
-          contratto_subappalto_id: string | null
           conto_costo_origine: string | null
+          conto_generale_id: string | null
+          contratto_subappalto_id: string | null
           created_at: string | null
           da_leggere: boolean | null
           data_fattura: string
@@ -49152,6 +52135,7 @@ export type Database = {
           prima_nota_id: string | null
           protocollo_commessa_id: string | null
           protocollo_commessa_numero: number | null
+          protocollo_spese_generali: boolean
           purchase_order_id: string | null
           rettifica_motivo: string | null
           ricezione_dichiarata_at: string | null
@@ -49205,8 +52189,9 @@ export type Database = {
           company_id: string
           condizioni_pagamento?: string | null
           conti_righe?: Json
-          contratto_subappalto_id?: string | null
           conto_costo_origine?: string | null
+          conto_generale_id?: string | null
+          contratto_subappalto_id?: string | null
           created_at?: string | null
           da_leggere?: boolean | null
           data_fattura: string
@@ -49237,6 +52222,7 @@ export type Database = {
           prima_nota_id?: string | null
           protocollo_commessa_id?: string | null
           protocollo_commessa_numero?: number | null
+          protocollo_spese_generali?: boolean
           purchase_order_id?: string | null
           rettifica_motivo?: string | null
           ricezione_dichiarata_at?: string | null
@@ -49290,8 +52276,9 @@ export type Database = {
           company_id?: string
           condizioni_pagamento?: string | null
           conti_righe?: Json
-          contratto_subappalto_id?: string | null
           conto_costo_origine?: string | null
+          conto_generale_id?: string | null
+          contratto_subappalto_id?: string | null
           created_at?: string | null
           da_leggere?: boolean | null
           data_fattura?: string
@@ -49322,6 +52309,7 @@ export type Database = {
           prima_nota_id?: string | null
           protocollo_commessa_id?: string | null
           protocollo_commessa_numero?: number | null
+          protocollo_spese_generali?: boolean
           purchase_order_id?: string | null
           rettifica_motivo?: string | null
           ricezione_dichiarata_at?: string | null
@@ -49482,6 +52470,55 @@ export type Database = {
           {
             foreignKeyName: "fatture_ricevute_order_id_suggerito_fkey"
             columns: ["order_id_suggerito"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fatture_ricevute_protocollo_commessa_id_fkey"
+            columns: ["protocollo_commessa_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fatture_ricevute_protocollo_commessa_id_fkey"
+            columns: ["protocollo_commessa_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fatture_ricevute_protocollo_commessa_id_fkey"
+            columns: ["protocollo_commessa_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fatture_ricevute_protocollo_commessa_id_fkey"
+            columns: ["protocollo_commessa_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "fatture_ricevute_protocollo_commessa_id_fkey"
+            columns: ["protocollo_commessa_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "fatture_ricevute_protocollo_commessa_id_fkey"
+            columns: ["protocollo_commessa_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "fatture_ricevute_protocollo_commessa_id_fkey"
+            columns: ["protocollo_commessa_id"]
             isOneToOne: false
             referencedRelation: "v_ordine_esposizione"
             referencedColumns: ["id"]
@@ -50130,6 +53167,60 @@ export type Database = {
           },
         ]
       }
+      finanza_revisioni: {
+        Row: {
+          company_id: string
+          revisione: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          revisione?: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          revisione?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finanza_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "finanza_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finanza_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "finanza_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "finanza_revisioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       fiscal_reports: {
         Row: {
           ade_protocol_number: string | null
@@ -50773,9 +53864,24 @@ export type Database = {
         ]
       }
       fornitori_conti_costo: {
-        Row: { company_id: string; fornitore_id: string; categoria_id: string }
-        Insert: { company_id: string; fornitore_id: string; categoria_id: string }
-        Update: { company_id?: string; fornitore_id?: string; categoria_id?: string }
+        Row: {
+          categoria_id: string
+          company_id: string
+          costo_generale: boolean
+          fornitore_id: string
+        }
+        Insert: {
+          categoria_id: string
+          company_id: string
+          costo_generale?: boolean
+          fornitore_id: string
+        }
+        Update: {
+          categoria_id?: string
+          company_id?: string
+          costo_generale?: boolean
+          fornitore_id?: string
+        }
         Relationships: [
           {
             foreignKeyName: "fornitori_conti_costo_categoria_id_fkey"
@@ -50788,8 +53894,43 @@ export type Database = {
             foreignKeyName: "fornitori_conti_costo_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "fornitori_conti_costo_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
             referencedRelation: "companies"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fornitori_conti_costo_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "fornitori_conti_costo_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "fornitori_conti_costo_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "fornitori_conti_costo_fornitore_id_fkey"
+            columns: ["fornitore_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_procurement_report"
+            referencedColumns: ["supplier_id"]
           },
           {
             foreignKeyName: "fornitori_conti_costo_fornitore_id_fkey"
@@ -51225,6 +54366,110 @@ export type Database = {
           nome?: string
         }
         Relationships: []
+      }
+      fv_bollette_letture: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          documenti: Json | null
+          errore: string | null
+          http_status: number | null
+          id: string
+          nome: string
+          path: string
+          progetto_id: string
+          scade_il: string
+          stato: string
+          token: string
+          updated_at: string
+          versione: number
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by: string
+          documenti?: Json | null
+          errore?: string | null
+          http_status?: number | null
+          id?: string
+          nome: string
+          path: string
+          progetto_id: string
+          scade_il: string
+          stato: string
+          token: string
+          updated_at?: string
+          versione?: number
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          documenti?: Json | null
+          errore?: string | null
+          http_status?: number | null
+          id?: string
+          nome?: string
+          path?: string
+          progetto_id?: string
+          scade_il?: string
+          stato?: string
+          token?: string
+          updated_at?: string
+          versione?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fv_bollette_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "fv_bollette_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fv_bollette_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "fv_bollette_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "fv_bollette_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "fv_bollette_letture_progetto_id_fkey"
+            columns: ["progetto_id"]
+            isOneToOne: false
+            referencedRelation: "fv_progetti"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fv_bollette_letture_progetto_id_fkey"
+            columns: ["progetto_id"]
+            isOneToOne: false
+            referencedRelation: "v_fv_progetti_dashboard"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       fv_calcolo_finanziario: {
         Row: {
@@ -51916,6 +55161,7 @@ export type Database = {
       }
       fv_progetti: {
         Row: {
+          analisi_consumi: Json | null
           anno_costruzione: number | null
           annullato: boolean
           annullato_il: string | null
@@ -52017,6 +55263,7 @@ export type Database = {
           qualita_dati_tetto: string | null
           reddito_annuo_dichiarato: number | null
           regione: string | null
+          riferimento_tetto: Json | null
           risparmio_anno1: number | null
           scenario_finanziamento: string | null
           sconto_eur_applicato: number | null
@@ -52035,6 +55282,7 @@ export type Database = {
           versione_padre_id: string | null
         }
         Insert: {
+          analisi_consumi?: Json | null
           anno_costruzione?: number | null
           annullato?: boolean
           annullato_il?: string | null
@@ -52136,6 +55384,7 @@ export type Database = {
           qualita_dati_tetto?: string | null
           reddito_annuo_dichiarato?: number | null
           regione?: string | null
+          riferimento_tetto?: Json | null
           risparmio_anno1?: number | null
           scenario_finanziamento?: string | null
           sconto_eur_applicato?: number | null
@@ -52154,6 +55403,7 @@ export type Database = {
           versione_padre_id?: string | null
         }
         Update: {
+          analisi_consumi?: Json | null
           anno_costruzione?: number | null
           annullato?: boolean
           annullato_il?: string | null
@@ -52255,6 +55505,7 @@ export type Database = {
           qualita_dati_tetto?: string | null
           reddito_annuo_dichiarato?: number | null
           regione?: string | null
+          riferimento_tetto?: Json | null
           risparmio_anno1?: number | null
           scenario_finanziamento?: string | null
           sconto_eur_applicato?: number | null
@@ -52978,6 +56229,2733 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "condizioni_modelli"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_ai_draft_versions: {
+        Row: {
+          body: string
+          changed_by: string | null
+          company_id: string
+          created_at: string
+          draft_id: string
+          id: string
+          revision: number
+          title: string
+        }
+        Insert: {
+          body: string
+          changed_by?: string | null
+          company_id: string
+          created_at?: string
+          draft_id: string
+          id?: string
+          revision: number
+          title: string
+        }
+        Update: {
+          body?: string
+          changed_by?: string | null
+          company_id?: string
+          created_at?: string
+          draft_id?: string
+          id?: string
+          revision?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_ai_draft_versions_company_id_draft_id_fkey"
+            columns: ["company_id", "draft_id"]
+            isOneToOne: false
+            referencedRelation: "gare_ai_drafts"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_ai_drafts: {
+        Row: {
+          body: string
+          category: string
+          company_id: string
+          created_at: string
+          fact_snapshot: Json
+          id: string
+          job_id: string
+          missing_fields: Json
+          participation_id: string
+          revision: number
+          source_snapshot: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          category: string
+          company_id: string
+          created_at?: string
+          fact_snapshot?: Json
+          id?: string
+          job_id: string
+          missing_fields?: Json
+          participation_id: string
+          revision?: number
+          source_snapshot?: Json
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          company_id?: string
+          created_at?: string
+          fact_snapshot?: Json
+          id?: string
+          job_id?: string
+          missing_fields?: Json
+          participation_id?: string
+          revision?: number
+          source_snapshot?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_ai_drafts_company_id_job_id_fkey"
+            columns: ["company_id", "job_id"]
+            isOneToOne: false
+            referencedRelation: "gare_ai_jobs"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_ai_drafts_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_ai_jobs: {
+        Row: {
+          action: string
+          company_id: string
+          created_at: string
+          created_by: string
+          error: string | null
+          id: string
+          input: Json
+          message: string
+          model: string
+          participation_id: string
+          progress: number
+          request_hash: string
+          result: Json | null
+          source_snapshot: Json
+          status: string
+          updated_at: string
+          usage: Json
+        }
+        Insert: {
+          action: string
+          company_id: string
+          created_at?: string
+          created_by: string
+          error?: string | null
+          id?: string
+          input: Json
+          message?: string
+          model: string
+          participation_id: string
+          progress?: number
+          request_hash: string
+          result?: Json | null
+          source_snapshot?: Json
+          status?: string
+          updated_at?: string
+          usage?: Json
+        }
+        Update: {
+          action?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          error?: string | null
+          id?: string
+          input?: Json
+          message?: string
+          model?: string
+          participation_id?: string
+          progress?: number
+          request_hash?: string
+          result?: Json | null
+          source_snapshot?: Json
+          status?: string
+          updated_at?: string
+          usage?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_ai_jobs_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_asset_extractions: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          error: string | null
+          id: string
+          request_hash: string
+          result: Json
+          source_file_id: string
+          source_sha256: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by: string
+          error?: string | null
+          id?: string
+          request_hash: string
+          result?: Json
+          source_file_id: string
+          source_sha256: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          error?: string | null
+          id?: string
+          request_hash?: string
+          result?: Json
+          source_file_id?: string
+          source_sha256?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_asset_extractions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_asset_extractions_source_file_id_fkey"
+            columns: ["source_file_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence_files"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_audit: {
+        Row: {
+          action: string
+          actor: string | null
+          company_id: string
+          created_at: string
+          details: Json
+          entity_id: string
+          entity_type: string
+          id: number
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          company_id: string
+          created_at?: string
+          details?: Json
+          entity_id: string
+          entity_type: string
+          id?: never
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          company_id?: string
+          created_at?: string
+          details?: Json
+          entity_id?: string
+          entity_type?: string
+          id?: never
+        }
+        Relationships: []
+      }
+      gare_communications: {
+        Row: {
+          blocking: boolean
+          body: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          due_date: string | null
+          due_time: string | null
+          id: string
+          kind: string
+          lot_id: string | null
+          participation_id: string
+          reply: string
+          responsible: string
+          revision: number
+          source_document_id: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          blocking?: boolean
+          body?: string
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          due_time?: string | null
+          id?: string
+          kind: string
+          lot_id?: string | null
+          participation_id: string
+          reply?: string
+          responsible: string
+          revision?: number
+          source_document_id?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          blocking?: boolean
+          body?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          due_date?: string | null
+          due_time?: string | null
+          id?: string
+          kind?: string
+          lot_id?: string | null
+          participation_id?: string
+          reply?: string
+          responsible?: string
+          revision?: number
+          source_document_id?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_communications_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_communications_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "gare_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_communications_participation_id_fkey"
+            columns: ["participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_communications_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_companies: {
+        Row: {
+          id: string
+          name: string
+          profile: Json
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          name: string
+          profile?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          profile?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_companies_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "gare_companies_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_companies_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "gare_companies_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "gare_companies_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      gare_company_assets: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          data: Json
+          entity_name: string
+          entity_tax_id: string
+          evidence_id: string | null
+          expires_on: string | null
+          id: string
+          kind: string
+          review_note: string
+          reviewed_by: string | null
+          revision: number
+          source_file_id: string | null
+          source_locator: string
+          source_quote: string
+          source_sha256: string | null
+          status: string
+          subject_id: string | null
+          title: string
+          updated_at: string
+          verified_on: string | null
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          entity_name?: string
+          entity_tax_id?: string
+          evidence_id?: string | null
+          expires_on?: string | null
+          id?: string
+          kind: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_file_id?: string | null
+          source_locator?: string
+          source_quote?: string
+          source_sha256?: string | null
+          status?: string
+          subject_id?: string | null
+          title: string
+          updated_at?: string
+          verified_on?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          data?: Json
+          entity_name?: string
+          entity_tax_id?: string
+          evidence_id?: string | null
+          expires_on?: string | null
+          id?: string
+          kind?: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_file_id?: string | null
+          source_locator?: string
+          source_quote?: string
+          source_sha256?: string | null
+          status?: string
+          subject_id?: string | null
+          title?: string
+          updated_at?: string
+          verified_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_asset_subject"
+            columns: ["company_id", "subject_id"]
+            isOneToOne: false
+            referencedRelation: "gare_company_subjects"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_company_assets_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_company_assets_evidence_id_fkey"
+            columns: ["evidence_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_company_assets_source_file_id_fkey"
+            columns: ["source_file_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence_files"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_company_document_texts: {
+        Row: {
+          company_id: string
+          coverage: Json
+          document_id: string
+          pages: Json
+          sha256: string
+          warnings: Json
+        }
+        Insert: {
+          company_id: string
+          coverage: Json
+          document_id: string
+          pages: Json
+          sha256: string
+          warnings?: Json
+        }
+        Update: {
+          company_id?: string
+          coverage?: Json
+          document_id?: string
+          pages?: Json
+          sha256?: string
+          warnings?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_company_document_texts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_company_document_texts_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "gare_evidence_files"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_company_facts: {
+        Row: {
+          company_id: string
+          created_by: string | null
+          expires_on: string | null
+          id: string
+          key: string
+          label: string
+          revision: number
+          source: string
+          status: string
+          updated_at: string
+          value: string
+          verified_on: string
+        }
+        Insert: {
+          company_id: string
+          created_by?: string | null
+          expires_on?: string | null
+          id?: string
+          key: string
+          label: string
+          revision?: number
+          source: string
+          status?: string
+          updated_at?: string
+          value: string
+          verified_on: string
+        }
+        Update: {
+          company_id?: string
+          created_by?: string | null
+          expires_on?: string | null
+          id?: string
+          key?: string
+          label?: string
+          revision?: number
+          source?: string
+          status?: string
+          updated_at?: string
+          value?: string
+          verified_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_company_facts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_company_subjects: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          expires_on: string | null
+          id: string
+          kind: string
+          name: string
+          profile: Json
+          review_note: string
+          reviewed_by: string | null
+          revision: number
+          source_file_id: string | null
+          source_locator: string
+          status: string
+          tax_id: string
+          updated_at: string
+          verified_on: string | null
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          expires_on?: string | null
+          id?: string
+          kind: string
+          name: string
+          profile?: Json
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_file_id?: string | null
+          source_locator?: string
+          status?: string
+          tax_id: string
+          updated_at?: string
+          verified_on?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          expires_on?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          profile?: Json
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_file_id?: string | null
+          source_locator?: string
+          status?: string
+          tax_id?: string
+          updated_at?: string
+          verified_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_company_subjects_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_company_subjects_source_file_id_fkey"
+            columns: ["source_file_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence_files"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_dgue_cases: {
+        Row: {
+          answers: Json
+          company_id: string
+          created_at: string
+          created_by: string | null
+          generated_document_id: string | null
+          group_name: string
+          id: string
+          identity: Json
+          lot_ids: Json
+          participation_id: string
+          repetitions: Json
+          required: boolean
+          revision: number
+          role: string
+          scope_note: string
+          source_id: string
+          source_sha256: string
+          subject_id: string
+          subject_revision: number
+          updated_at: string
+        }
+        Insert: {
+          answers?: Json
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          generated_document_id?: string | null
+          group_name?: string
+          id?: string
+          identity: Json
+          lot_ids?: Json
+          participation_id: string
+          repetitions?: Json
+          required?: boolean
+          revision?: number
+          role: string
+          scope_note: string
+          source_id: string
+          source_sha256: string
+          subject_id: string
+          subject_revision: number
+          updated_at?: string
+        }
+        Update: {
+          answers?: Json
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          generated_document_id?: string | null
+          group_name?: string
+          id?: string
+          identity?: Json
+          lot_ids?: Json
+          participation_id?: string
+          repetitions?: Json
+          required?: boolean
+          revision?: number
+          role?: string
+          scope_note?: string
+          source_id?: string
+          source_sha256?: string
+          subject_id?: string
+          subject_revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_dgue_cases_company_id_generated_document_id_fkey"
+            columns: ["company_id", "generated_document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_dgue_cases_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_dgue_cases_company_id_source_id_fkey"
+            columns: ["company_id", "source_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_dgue_cases_company_id_subject_id_fkey"
+            columns: ["company_id", "subject_id"]
+            isOneToOne: false
+            referencedRelation: "gare_company_subjects"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_document_contracts: {
+        Row: {
+          company_id: string
+          confirmed_by: string | null
+          constraints: Json
+          created_at: string
+          fields: Json
+          format: string
+          id: string
+          mapping: Json
+          name: string
+          participation_id: string
+          revision: number
+          source_document_id: string
+          source_sha256: string
+        }
+        Insert: {
+          company_id: string
+          confirmed_by?: string | null
+          constraints: Json
+          created_at?: string
+          fields: Json
+          format: string
+          id?: string
+          mapping?: Json
+          name: string
+          participation_id: string
+          revision?: number
+          source_document_id: string
+          source_sha256: string
+        }
+        Update: {
+          company_id?: string
+          confirmed_by?: string | null
+          constraints?: Json
+          created_at?: string
+          fields?: Json
+          format?: string
+          id?: string
+          mapping?: Json
+          name?: string
+          participation_id?: string
+          revision?: number
+          source_document_id?: string
+          source_sha256?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_document_contracts_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_document_contracts_company_id_source_document_id_fkey"
+            columns: ["company_id", "source_document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_document_requests: {
+        Row: {
+          ai_candidate_id: string | null
+          ai_job_id: string | null
+          category: string
+          company_id: string
+          due_date: string | null
+          fulfilled_by: string | null
+          id: string
+          lot_id: string | null
+          mandatory: boolean
+          participation_id: string
+          responsible: string
+          revision: number
+          signature_required: boolean
+          source_document_id: string | null
+          source_page: number | null
+          source_quote: string
+          source_section: string
+          title: string
+        }
+        Insert: {
+          ai_candidate_id?: string | null
+          ai_job_id?: string | null
+          category: string
+          company_id: string
+          due_date?: string | null
+          fulfilled_by?: string | null
+          id?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          participation_id: string
+          responsible?: string
+          revision?: number
+          signature_required?: boolean
+          source_document_id?: string | null
+          source_page?: number | null
+          source_quote?: string
+          source_section?: string
+          title: string
+        }
+        Update: {
+          ai_candidate_id?: string | null
+          ai_job_id?: string | null
+          category?: string
+          company_id?: string
+          due_date?: string | null
+          fulfilled_by?: string | null
+          id?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          participation_id?: string
+          responsible?: string
+          revision?: number
+          signature_required?: boolean
+          source_document_id?: string | null
+          source_page?: number | null
+          source_quote?: string
+          source_section?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_document_requests_company_id_ai_job_id_fkey"
+            columns: ["company_id", "ai_job_id"]
+            isOneToOne: false
+            referencedRelation: "gare_ai_jobs"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_document_requests_company_id_fulfilled_by_fkey"
+            columns: ["company_id", "fulfilled_by"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_document_requests_company_id_lot_id_fkey"
+            columns: ["company_id", "lot_id"]
+            isOneToOne: false
+            referencedRelation: "gare_lots"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_document_requests_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_document_requests_company_id_source_document_id_fkey"
+            columns: ["company_id", "source_document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_document_texts: {
+        Row: {
+          company_id: string
+          coverage: Json
+          document_id: string
+          pages: Json
+          sha256: string
+          warnings: Json
+        }
+        Insert: {
+          company_id: string
+          coverage: Json
+          document_id: string
+          pages: Json
+          sha256: string
+          warnings?: Json
+        }
+        Update: {
+          company_id?: string
+          coverage?: Json
+          document_id?: string
+          pages?: Json
+          sha256?: string
+          warnings?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_document_texts_company_id_document_id_fkey"
+            columns: ["company_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_documents: {
+        Row: {
+          ai_draft_id: string | null
+          ai_job_id: string | null
+          approved_at: string | null
+          approved_by: string | null
+          archive_reason: string
+          archived: boolean
+          category: string
+          company_id: string
+          created_at: string
+          document_kind: string
+          generation_snapshot: Json
+          id: string
+          lot_id: string | null
+          mandatory: boolean
+          name: string
+          participation_id: string | null
+          preview_path: string | null
+          preview_sha256: string | null
+          previous_id: string | null
+          revision: number
+          sha256: string
+          signature_declared: boolean
+          signature_required: boolean
+          size_bytes: number
+          source_entry: string | null
+          source_parent_id: string | null
+          source_parent_sha256: string | null
+          status: string
+          storage_path: string
+          template_contract_id: string | null
+          tender_id: string
+          unresolved_fields: number
+          version: number
+        }
+        Insert: {
+          ai_draft_id?: string | null
+          ai_job_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          archive_reason?: string
+          archived?: boolean
+          category: string
+          company_id: string
+          created_at?: string
+          document_kind?: string
+          generation_snapshot?: Json
+          id?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          name: string
+          participation_id?: string | null
+          preview_path?: string | null
+          preview_sha256?: string | null
+          previous_id?: string | null
+          revision?: number
+          sha256: string
+          signature_declared?: boolean
+          signature_required?: boolean
+          size_bytes: number
+          source_entry?: string | null
+          source_parent_id?: string | null
+          source_parent_sha256?: string | null
+          status?: string
+          storage_path: string
+          template_contract_id?: string | null
+          tender_id: string
+          unresolved_fields?: number
+          version?: number
+        }
+        Update: {
+          ai_draft_id?: string | null
+          ai_job_id?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          archive_reason?: string
+          archived?: boolean
+          category?: string
+          company_id?: string
+          created_at?: string
+          document_kind?: string
+          generation_snapshot?: Json
+          id?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          name?: string
+          participation_id?: string | null
+          preview_path?: string | null
+          preview_sha256?: string | null
+          previous_id?: string | null
+          revision?: number
+          sha256?: string
+          signature_declared?: boolean
+          signature_required?: boolean
+          size_bytes?: number
+          source_entry?: string | null
+          source_parent_id?: string | null
+          source_parent_sha256?: string | null
+          status?: string
+          storage_path?: string
+          template_contract_id?: string | null
+          tender_id?: string
+          unresolved_fields?: number
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_documents_company_id_ai_draft_id_fkey"
+            columns: ["company_id", "ai_draft_id"]
+            isOneToOne: false
+            referencedRelation: "gare_ai_drafts"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_documents_company_id_ai_job_id_fkey"
+            columns: ["company_id", "ai_job_id"]
+            isOneToOne: false
+            referencedRelation: "gare_ai_jobs"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_documents_company_id_lot_id_fkey"
+            columns: ["company_id", "lot_id"]
+            isOneToOne: false
+            referencedRelation: "gare_lots"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_documents_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_documents_company_id_previous_id_fkey"
+            columns: ["company_id", "previous_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_documents_company_id_template_contract_id_fkey"
+            columns: ["company_id", "template_contract_id"]
+            isOneToOne: false
+            referencedRelation: "gare_document_contracts"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_documents_company_id_tender_id_fkey"
+            columns: ["company_id", "tender_id"]
+            isOneToOne: false
+            referencedRelation: "gare_tenders"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_source_parent_fk"
+            columns: ["company_id", "source_parent_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_economic_scenarios: {
+        Row: {
+          company_id: string
+          created_by: string
+          id: string
+          input: Json
+          participation_id: string
+          revision: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_by?: string
+          id?: string
+          input: Json
+          participation_id: string
+          revision?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_by?: string
+          id?: string
+          input?: Json
+          participation_id?: string
+          revision?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_economic_scenarios_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_evidence: {
+        Row: {
+          company_id: string
+          expires_on: string | null
+          id: string
+          kind: string
+          responsible: string
+          revision: number
+          source: string
+          status: string
+          title: string
+          value: string
+          verified_on: string
+        }
+        Insert: {
+          company_id: string
+          expires_on?: string | null
+          id?: string
+          kind: string
+          responsible: string
+          revision?: number
+          source: string
+          status?: string
+          title: string
+          value?: string
+          verified_on?: string
+        }
+        Update: {
+          company_id?: string
+          expires_on?: string | null
+          id?: string
+          kind?: string
+          responsible?: string
+          revision?: number
+          source?: string
+          status?: string
+          title?: string
+          value?: string
+          verified_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_evidence_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_evidence_files: {
+        Row: {
+          company_id: string
+          created_at: string
+          evidence_id: string
+          id: string
+          name: string
+          previous_id: string | null
+          sha256: string
+          size_bytes: number
+          storage_path: string
+          version: number
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          evidence_id: string
+          id?: string
+          name: string
+          previous_id?: string | null
+          sha256: string
+          size_bytes: number
+          storage_path: string
+          version?: number
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          evidence_id?: string
+          id?: string
+          name?: string
+          previous_id?: string | null
+          sha256?: string
+          size_bytes?: number
+          storage_path?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_evidence_files_company_id_evidence_id_fkey"
+            columns: ["company_id", "evidence_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_evidence_files_company_id_previous_id_fkey"
+            columns: ["company_id", "previous_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence_files"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_exports: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          draft: boolean
+          id: string
+          manifest: Json
+          participation_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string
+          draft?: boolean
+          id?: string
+          manifest?: Json
+          participation_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          draft?: boolean
+          id?: string
+          manifest?: Json
+          participation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_exports_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_flow_measurements: {
+        Row: {
+          company_id: string
+          created_by: string
+          ended_at: string | null
+          id: string
+          manual_minutes: number | null
+          note: string
+          participation_id: string
+          scenario: string
+          started_at: string
+        }
+        Insert: {
+          company_id: string
+          created_by: string
+          ended_at?: string | null
+          id?: string
+          manual_minutes?: number | null
+          note?: string
+          participation_id: string
+          scenario: string
+          started_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_by?: string
+          ended_at?: string | null
+          id?: string
+          manual_minutes?: number | null
+          note?: string
+          participation_id?: string
+          scenario?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_flow_measurements_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_ingestion_runs: {
+        Row: {
+          company_id: string
+          count: number
+          error: string | null
+          finished_at: string | null
+          id: string
+          query: Json
+          source_id: string
+          started_at: string
+          status: string
+        }
+        Insert: {
+          company_id: string
+          count?: number
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          query: Json
+          source_id: string
+          started_at?: string
+          status: string
+        }
+        Update: {
+          company_id?: string
+          count?: number
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          query?: Json
+          source_id?: string
+          started_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_ingestion_runs_company_id_source_id_fkey"
+            columns: ["company_id", "source_id"]
+            isOneToOne: false
+            referencedRelation: "gare_sources"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_journeys: {
+        Row: {
+          company_id: string
+          configuration: Json
+          confirmations: Json
+          created_at: string
+          created_by: string | null
+          extras: Json
+          id: string
+          participation_id: string
+          revision: number
+          selected_document_ids: string[]
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          configuration?: Json
+          confirmations?: Json
+          created_at?: string
+          created_by?: string | null
+          extras?: Json
+          id?: string
+          participation_id: string
+          revision?: number
+          selected_document_ids?: string[]
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          configuration?: Json
+          confirmations?: Json
+          created_at?: string
+          created_by?: string | null
+          extras?: Json
+          id?: string
+          participation_id?: string
+          revision?: number
+          selected_document_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_journeys_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_journeys_participation_id_fkey"
+            columns: ["participation_id"]
+            isOneToOne: true
+            referencedRelation: "gare_participations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_lots: {
+        Row: {
+          amount: number
+          code: string
+          company_id: string
+          id: string
+          tender_id: string
+          title: string
+        }
+        Insert: {
+          amount: number
+          code: string
+          company_id: string
+          id?: string
+          tender_id: string
+          title: string
+        }
+        Update: {
+          amount?: number
+          code?: string
+          company_id?: string
+          id?: string
+          tender_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_lots_company_id_tender_id_fkey"
+            columns: ["company_id", "tender_id"]
+            isOneToOne: false
+            referencedRelation: "gare_tenders"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_market_records: {
+        Row: {
+          authority: string
+          award_amount: number | null
+          award_date: string
+          base_amount: number | null
+          category: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          discount: number | null
+          external_key: string
+          id: string
+          notes: string
+          operator: string
+          review_note: string
+          reviewed_by: string | null
+          revision: number
+          source: string
+          source_url: string
+          status: string
+          tender_name: string
+          territory: string
+          updated_at: string
+          verified_on: string | null
+        }
+        Insert: {
+          authority: string
+          award_amount?: number | null
+          award_date: string
+          base_amount?: number | null
+          category?: string
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          discount?: number | null
+          external_key: string
+          id?: string
+          notes?: string
+          operator?: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source: string
+          source_url?: string
+          status?: string
+          tender_name: string
+          territory?: string
+          updated_at?: string
+          verified_on?: string | null
+        }
+        Update: {
+          authority?: string
+          award_amount?: number | null
+          award_date?: string
+          base_amount?: number | null
+          category?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          discount?: number | null
+          external_key?: string
+          id?: string
+          notes?: string
+          operator?: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source?: string
+          source_url?: string
+          status?: string
+          tender_name?: string
+          territory?: string
+          updated_at?: string
+          verified_on?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_market_records_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_notice_versions: {
+        Row: {
+          company_id: string
+          fetched_at: string
+          id: string
+          normalized: Json
+          procedure_identifier: string | null
+          publication_number: string
+          raw: Json
+          sha256: string
+          source_id: string
+        }
+        Insert: {
+          company_id: string
+          fetched_at?: string
+          id?: string
+          normalized: Json
+          procedure_identifier?: string | null
+          publication_number: string
+          raw: Json
+          sha256: string
+          source_id: string
+        }
+        Update: {
+          company_id?: string
+          fetched_at?: string
+          id?: string
+          normalized?: Json
+          procedure_identifier?: string | null
+          publication_number?: string
+          raw?: Json
+          sha256?: string
+          source_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_notice_versions_company_id_source_id_fkey"
+            columns: ["company_id", "source_id"]
+            isOneToOne: false
+            referencedRelation: "gare_sources"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_participation_lots: {
+        Row: {
+          company_id: string
+          lot_id: string
+          participation_id: string
+        }
+        Insert: {
+          company_id: string
+          lot_id: string
+          participation_id: string
+        }
+        Update: {
+          company_id?: string
+          lot_id?: string
+          participation_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_participation_lots_company_id_lot_id_fkey"
+            columns: ["company_id", "lot_id"]
+            isOneToOne: false
+            referencedRelation: "gare_lots"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_participation_lots_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_participations: {
+        Row: {
+          company_id: string
+          created_at: string
+          decision: string
+          decision_reason: string
+          id: string
+          outcome: string
+          responsible: string
+          revision: number
+          stage: string
+          technical_review_note: string
+          tender_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          decision?: string
+          decision_reason?: string
+          id?: string
+          outcome?: string
+          responsible: string
+          revision?: number
+          stage?: string
+          technical_review_note?: string
+          tender_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          decision?: string
+          decision_reason?: string
+          id?: string
+          outcome?: string
+          responsible?: string
+          revision?: number
+          stage?: string
+          technical_review_note?: string
+          tender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_participations_company_id_tender_id_fkey"
+            columns: ["company_id", "tender_id"]
+            isOneToOne: true
+            referencedRelation: "gare_tenders"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_preparation_reviews: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          draft_id: string
+          draft_revision: number
+          id: string
+          participation_id: string
+          result: Json
+          source_snapshot: Json
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by: string
+          draft_id: string
+          draft_revision: number
+          id?: string
+          participation_id: string
+          result: Json
+          source_snapshot: Json
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          draft_id?: string
+          draft_revision?: number
+          id?: string
+          participation_id?: string
+          result?: Json
+          source_snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_preparation_reviews_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_preparation_reviews_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "gare_ai_drafts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_preparation_runs: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          error: string | null
+          id: string
+          message: string
+          participation_id: string
+          progress: number
+          request_hash: string
+          result: Json
+          revision: number
+          snapshot: Json
+          status: string
+          steps: Json
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by: string
+          error?: string | null
+          id?: string
+          message?: string
+          participation_id: string
+          progress?: number
+          request_hash: string
+          result?: Json
+          revision?: number
+          snapshot: Json
+          status?: string
+          steps?: Json
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          error?: string | null
+          id?: string
+          message?: string
+          participation_id?: string
+          progress?: number
+          request_hash?: string
+          result?: Json
+          revision?: number
+          snapshot?: Json
+          status?: string
+          steps?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_preparation_runs_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_requirements: {
+        Row: {
+          ai_candidate_id: string | null
+          ai_job_id: string | null
+          applicability: string
+          company_id: string
+          description: string
+          evidence_id: string | null
+          expected_proof: string
+          id: string
+          kind: string
+          lot_id: string | null
+          mandatory: boolean
+          note: string
+          participation_id: string
+          reference_period: string
+          reviewed_by: string | null
+          revision: number
+          source_document_id: string | null
+          source_page: number | null
+          source_quote: string
+          source_section: string
+          status: string
+          threshold: string
+          unit: string
+        }
+        Insert: {
+          ai_candidate_id?: string | null
+          ai_job_id?: string | null
+          applicability?: string
+          company_id: string
+          description: string
+          evidence_id?: string | null
+          expected_proof?: string
+          id?: string
+          kind?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          note?: string
+          participation_id: string
+          reference_period?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_document_id?: string | null
+          source_page?: number | null
+          source_quote?: string
+          source_section?: string
+          status?: string
+          threshold?: string
+          unit?: string
+        }
+        Update: {
+          ai_candidate_id?: string | null
+          ai_job_id?: string | null
+          applicability?: string
+          company_id?: string
+          description?: string
+          evidence_id?: string | null
+          expected_proof?: string
+          id?: string
+          kind?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          note?: string
+          participation_id?: string
+          reference_period?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_document_id?: string | null
+          source_page?: number | null
+          source_quote?: string
+          source_section?: string
+          status?: string
+          threshold?: string
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_requirements_company_id_ai_job_id_fkey"
+            columns: ["company_id", "ai_job_id"]
+            isOneToOne: false
+            referencedRelation: "gare_ai_jobs"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_requirements_company_id_evidence_id_fkey"
+            columns: ["company_id", "evidence_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_requirements_company_id_lot_id_fkey"
+            columns: ["company_id", "lot_id"]
+            isOneToOne: false
+            referencedRelation: "gare_lots"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_requirements_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_requirements_company_id_source_document_id_fkey"
+            columns: ["company_id", "source_document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_review_checks: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          declarations_confirmed: boolean
+          dependency_snapshot: Json
+          document_id: string
+          document_sha256: string
+          id: string
+          note: string
+          preview_confirmed: boolean
+          purpose: string
+          report: Json
+          request_hash: string
+          reviewable: boolean
+          scope_ack: boolean
+          status: string
+          validator_revision: number
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by: string
+          declarations_confirmed?: boolean
+          dependency_snapshot: Json
+          document_id: string
+          document_sha256: string
+          id?: string
+          note?: string
+          preview_confirmed?: boolean
+          purpose: string
+          report: Json
+          request_hash: string
+          reviewable?: boolean
+          scope_ack?: boolean
+          status: string
+          validator_revision: number
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          declarations_confirmed?: boolean
+          dependency_snapshot?: Json
+          document_id?: string
+          document_sha256?: string
+          id?: string
+          note?: string
+          preview_confirmed?: boolean
+          purpose?: string
+          report?: Json
+          request_hash?: string
+          reviewable?: boolean
+          scope_ack?: boolean
+          status?: string
+          validator_revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_review_checks_company_id_document_id_fkey"
+            columns: ["company_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_saved_searches: {
+        Row: {
+          company_id: string
+          created_at: string
+          filters: Json
+          id: string
+          last_checked_at: string | null
+          matched_ids: string[]
+          name: string
+          user_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          filters: Json
+          id?: string
+          last_checked_at?: string | null
+          matched_ids?: string[]
+          name: string
+          user_id?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          filters?: Json
+          id?: string
+          last_checked_at?: string | null
+          matched_ids?: string[]
+          name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_saved_searches_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_source_changes: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          notice_version_id: string
+          review_note: string
+          reviewed_by: string | null
+          status: string
+          tender_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          id?: string
+          notice_version_id: string
+          review_note?: string
+          reviewed_by?: string | null
+          status?: string
+          tender_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          notice_version_id?: string
+          review_note?: string
+          reviewed_by?: string | null
+          status?: string
+          tender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_source_changes_company_id_notice_version_id_fkey"
+            columns: ["company_id", "notice_version_id"]
+            isOneToOne: false
+            referencedRelation: "gare_notice_versions"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_source_changes_company_id_tender_id_fkey"
+            columns: ["company_id", "tender_id"]
+            isOneToOne: false
+            referencedRelation: "gare_tenders"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_source_reviews: {
+        Row: {
+          company_id: string
+          document_id: string
+          extracted_sha256: string
+          id: string
+          note: string
+          reviewed_at: string
+          reviewed_by: string
+          revision: number
+          source_sha256: string
+          status: string
+          unit_key: string
+        }
+        Insert: {
+          company_id: string
+          document_id: string
+          extracted_sha256: string
+          id?: string
+          note?: string
+          reviewed_at?: string
+          reviewed_by: string
+          revision?: number
+          source_sha256: string
+          status: string
+          unit_key: string
+        }
+        Update: {
+          company_id?: string
+          document_id?: string
+          extracted_sha256?: string
+          id?: string
+          note?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          revision?: number
+          source_sha256?: string
+          status?: string
+          unit_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_source_reviews_company_id_document_id_fkey"
+            columns: ["company_id", "document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_sources: {
+        Row: {
+          access_mode: string
+          company_id: string
+          coverage: string
+          enabled: boolean
+          frequency: string
+          id: string
+          key: string
+          last_attempt: string | null
+          last_error: string | null
+          last_success: string | null
+          license_note: string
+          name: string
+          owner: string
+          url: string
+        }
+        Insert: {
+          access_mode: string
+          company_id: string
+          coverage: string
+          enabled?: boolean
+          frequency?: string
+          id?: string
+          key: string
+          last_attempt?: string | null
+          last_error?: string | null
+          last_success?: string | null
+          license_note: string
+          name: string
+          owner: string
+          url: string
+        }
+        Update: {
+          access_mode?: string
+          company_id?: string
+          coverage?: string
+          enabled?: boolean
+          frequency?: string
+          id?: string
+          key?: string
+          last_attempt?: string | null
+          last_error?: string | null
+          last_success?: string | null
+          license_note?: string
+          name?: string
+          owner?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_sources_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_submission_lots: {
+        Row: {
+          company_id: string
+          created_by: string | null
+          id: string
+          lot_id: string
+          participation_id: string
+          phase: string
+          reason: string
+          receipt_id: string | null
+          revision: number
+          state: string
+          submission_id: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_by?: string | null
+          id?: string
+          lot_id: string
+          participation_id: string
+          phase: string
+          reason?: string
+          receipt_id?: string | null
+          revision?: number
+          state?: string
+          submission_id: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_by?: string | null
+          id?: string
+          lot_id?: string
+          participation_id?: string
+          phase?: string
+          reason?: string
+          receipt_id?: string | null
+          revision?: number
+          state?: string
+          submission_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_submission_lots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_submission_lots_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "gare_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_submission_lots_participation_id_fkey"
+            columns: ["participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_submission_lots_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_submission_lots_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "gare_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_submissions: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          export_id: string
+          id: string
+          participation_id: string
+          protocol: string
+          receipt_id: string | null
+          submitted_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string
+          export_id: string
+          id?: string
+          participation_id: string
+          protocol?: string
+          receipt_id?: string | null
+          submitted_at: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          export_id?: string
+          id?: string
+          participation_id?: string
+          protocol?: string
+          receipt_id?: string | null
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_submissions_company_id_export_id_fkey"
+            columns: ["company_id", "export_id"]
+            isOneToOne: false
+            referencedRelation: "gare_exports"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_submissions_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_submissions_company_id_receipt_id_fkey"
+            columns: ["company_id", "receipt_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_tasks: {
+        Row: {
+          assignee_id: string | null
+          company_id: string
+          completed: boolean
+          due_date: string
+          due_time: string | null
+          id: string
+          kind: string
+          lot_id: string | null
+          mandatory: boolean
+          participation_id: string
+          responsible: string
+          revision: number
+          title: string
+        }
+        Insert: {
+          assignee_id?: string | null
+          company_id: string
+          completed?: boolean
+          due_date: string
+          due_time?: string | null
+          id?: string
+          kind?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          participation_id: string
+          responsible: string
+          revision?: number
+          title: string
+        }
+        Update: {
+          assignee_id?: string | null
+          company_id?: string
+          completed?: boolean
+          due_date?: string
+          due_time?: string | null
+          id?: string
+          kind?: string
+          lot_id?: string | null
+          mandatory?: boolean
+          participation_id?: string
+          responsible?: string
+          revision?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_tasks_company_id_lot_id_fkey"
+            columns: ["company_id", "lot_id"]
+            isOneToOne: false
+            referencedRelation: "gare_lots"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_tasks_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_technical_criteria: {
+        Row: {
+          code: string
+          commitments: string
+          company_id: string
+          evidence_id: string | null
+          id: string
+          limits: string
+          mandatory: boolean
+          max_points: number | null
+          parent_id: string | null
+          participation_id: string
+          proposal: string
+          review_note: string
+          reviewed_by: string | null
+          revision: number
+          source_document_id: string
+          source_locator: string
+          source_quote: string
+          status: string
+          title: string
+        }
+        Insert: {
+          code: string
+          commitments?: string
+          company_id: string
+          evidence_id?: string | null
+          id?: string
+          limits?: string
+          mandatory?: boolean
+          max_points?: number | null
+          parent_id?: string | null
+          participation_id: string
+          proposal?: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_document_id: string
+          source_locator: string
+          source_quote?: string
+          status?: string
+          title: string
+        }
+        Update: {
+          code?: string
+          commitments?: string
+          company_id?: string
+          evidence_id?: string | null
+          id?: string
+          limits?: string
+          mandatory?: boolean
+          max_points?: number | null
+          parent_id?: string | null
+          participation_id?: string
+          proposal?: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          source_document_id?: string
+          source_locator?: string
+          source_quote?: string
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_technical_criteria_company_id_evidence_id_fkey"
+            columns: ["company_id", "evidence_id"]
+            isOneToOne: false
+            referencedRelation: "gare_evidence"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_technical_criteria_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_technical_criteria_company_id_participation_id_parent_fkey"
+            columns: ["company_id", "participation_id", "parent_id"]
+            isOneToOne: false
+            referencedRelation: "gare_technical_criteria"
+            referencedColumns: ["company_id", "participation_id", "id"]
+          },
+          {
+            foreignKeyName: "gare_technical_criteria_company_id_source_document_id_fkey"
+            columns: ["company_id", "source_document_id"]
+            isOneToOne: false
+            referencedRelation: "gare_documents"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_technical_library: {
+        Row: {
+          body: string
+          company_id: string
+          created_by: string | null
+          evidence_ids: string[]
+          id: string
+          review_note: string
+          reviewed_by: string | null
+          revision: number
+          status: string
+          tags: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          body: string
+          company_id: string
+          created_by?: string | null
+          evidence_ids?: string[]
+          id?: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          status?: string
+          tags?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          company_id?: string
+          created_by?: string | null
+          evidence_ids?: string[]
+          id?: string
+          review_note?: string
+          reviewed_by?: string | null
+          revision?: number
+          status?: string
+          tags?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_technical_library_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gare_tender_preferences: {
+        Row: {
+          company_id: string
+          id: string
+          reason: string
+          state: string
+          tender_id: string
+          user_id: string
+        }
+        Insert: {
+          company_id: string
+          id?: string
+          reason?: string
+          state: string
+          tender_id: string
+          user_id?: string
+        }
+        Update: {
+          company_id?: string
+          id?: string
+          reason?: string
+          state?: string
+          tender_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_tender_preferences_company_id_tender_id_fkey"
+            columns: ["company_id", "tender_id"]
+            isOneToOne: false
+            referencedRelation: "gare_tenders"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_tenders: {
+        Row: {
+          authority: string
+          base_amount: number
+          company_id: string
+          created_at: string
+          deadline_date: string | null
+          deadline_time: string | null
+          deadline_utc_offset: number | null
+          description: string
+          id: string
+          kind: string
+          notice_version_id: string | null
+          official_id: string | null
+          official_url: string | null
+          revision: number
+          source: string
+          territory: string
+          timezone: string
+          title: string
+        }
+        Insert: {
+          authority: string
+          base_amount?: number
+          company_id: string
+          created_at?: string
+          deadline_date?: string | null
+          deadline_time?: string | null
+          deadline_utc_offset?: number | null
+          description?: string
+          id?: string
+          kind?: string
+          notice_version_id?: string | null
+          official_id?: string | null
+          official_url?: string | null
+          revision?: number
+          source?: string
+          territory: string
+          timezone?: string
+          title: string
+        }
+        Update: {
+          authority?: string
+          base_amount?: number
+          company_id?: string
+          created_at?: string
+          deadline_date?: string | null
+          deadline_time?: string | null
+          deadline_utc_offset?: number | null
+          description?: string
+          id?: string
+          kind?: string
+          notice_version_id?: string | null
+          official_id?: string | null
+          official_url?: string | null
+          revision?: number
+          source?: string
+          territory?: string
+          timezone?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_tenders_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "gare_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gare_tenders_company_id_notice_version_id_fkey"
+            columns: ["company_id", "notice_version_id"]
+            isOneToOne: false
+            referencedRelation: "gare_notice_versions"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      gare_work_feedback: {
+        Row: {
+          actual_minutes: number
+          company_id: string
+          created_at: string
+          created_by: string
+          id: string
+          manual_minutes: number
+          notes: string
+          participation_id: string
+          phase: string
+          quality: string
+          voided: boolean
+        }
+        Insert: {
+          actual_minutes: number
+          company_id: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          manual_minutes: number
+          notes: string
+          participation_id: string
+          phase: string
+          quality: string
+          voided?: boolean
+        }
+        Update: {
+          actual_minutes?: number
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          manual_minutes?: number
+          notes?: string
+          participation_id?: string
+          phase?: string
+          quality?: string
+          voided?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gare_work_feedback_company_id_participation_id_fkey"
+            columns: ["company_id", "participation_id"]
+            isOneToOne: false
+            referencedRelation: "gare_participations"
+            referencedColumns: ["company_id", "id"]
           },
         ]
       }
@@ -55993,6 +61971,51 @@ export type Database = {
             columns: ["sal_id"]
             isOneToOne: true
             referencedRelation: "sal_records_visibili"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      generale_sal_lettere: {
+        Row: {
+          company_id: string
+          contenuto: Json
+          created_at: string
+          generale_id: string
+          sal_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          company_id: string
+          contenuto?: Json
+          created_at?: string
+          generale_id: string
+          sal_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          contenuto?: Json
+          created_at?: string
+          generale_id?: string
+          sal_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "generale_sal_lettere_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "generale_sal_lettere_sal_id_fkey"
+            columns: ["sal_id"]
+            isOneToOne: true
+            referencedRelation: "sal_records"
             referencedColumns: ["id"]
           },
         ]
@@ -59643,7 +65666,7 @@ export type Database = {
             foreignKeyName: "hr_buoni_pasto_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
         ]
@@ -61382,6 +67405,7 @@ export type Database = {
           tipo_contratto: string | null
           updated_at: string | null
           user_id: string | null
+          vede_telefono_clienti: boolean
         }
         Insert: {
           attivo?: boolean | null
@@ -61445,6 +67469,7 @@ export type Database = {
           tipo_contratto?: string | null
           updated_at?: string | null
           user_id?: string | null
+          vede_telefono_clienti?: boolean
         }
         Update: {
           attivo?: boolean | null
@@ -61508,6 +67533,7 @@ export type Database = {
           tipo_contratto?: string | null
           updated_at?: string | null
           user_id?: string | null
+          vede_telefono_clienti?: boolean
         }
         Relationships: [
           {
@@ -61863,7 +67889,7 @@ export type Database = {
             foreignKeyName: "hr_rimborsi_km_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
         ]
@@ -63142,6 +69168,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -63210,6 +69238,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -63278,6 +69308,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -63762,6 +69794,7 @@ export type Database = {
       impianti_cliente: {
         Row: {
           attivo: boolean | null
+          codice: string | null
           company_id: string
           created_at: string | null
           customer_id: string
@@ -63778,6 +69811,7 @@ export type Database = {
         }
         Insert: {
           attivo?: boolean | null
+          codice?: string | null
           company_id: string
           created_at?: string | null
           customer_id: string
@@ -63794,6 +69828,7 @@ export type Database = {
         }
         Update: {
           attivo?: boolean | null
+          codice?: string | null
           company_id?: string
           created_at?: string | null
           customer_id?: string
@@ -63898,6 +69933,334 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      importazioni_colonne_ricordate: {
+        Row: {
+          campo: string
+          company_id: string
+          intestazione: string
+          oggetto: string
+          updated_at: string
+        }
+        Insert: {
+          campo?: string
+          company_id: string
+          intestazione: string
+          oggetto: string
+          updated_at?: string
+        }
+        Update: {
+          campo?: string
+          company_id?: string
+          intestazione?: string
+          oggetto?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "importazioni_colonne_ricordate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_colonne_ricordate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "importazioni_colonne_ricordate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_colonne_ricordate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_colonne_ricordate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      importazioni_programmate: {
+        Row: {
+          aggiornati: number
+          assegnatari: string[]
+          automazioni: Json
+          company_id: string
+          creata_da: string | null
+          created_at: string
+          creati: number
+          errori: number
+          fascia_a: string | null
+          fascia_da: string | null
+          fase_id: string | null
+          fatte: number
+          giorni: number[]
+          id: string
+          inizio: string
+          modalita: string
+          nome_file: string | null
+          oggetto: string
+          ogni_minuti: number
+          per_giro: number
+          pipeline_id: string | null
+          prossimo_giro: string
+          saltati: number
+          stato: string
+          totale: number
+          turno: number
+          ultimo_errore: string | null
+          updated_at: string
+        }
+        Insert: {
+          aggiornati?: number
+          assegnatari?: string[]
+          automazioni?: Json
+          company_id?: string
+          creata_da?: string | null
+          created_at?: string
+          creati?: number
+          errori?: number
+          fascia_a?: string | null
+          fascia_da?: string | null
+          fase_id?: string | null
+          fatte?: number
+          giorni?: number[]
+          id?: string
+          inizio?: string
+          modalita?: string
+          nome_file?: string | null
+          oggetto?: string
+          ogni_minuti: number
+          per_giro: number
+          pipeline_id?: string | null
+          prossimo_giro?: string
+          saltati?: number
+          stato?: string
+          totale?: number
+          turno?: number
+          ultimo_errore?: string | null
+          updated_at?: string
+        }
+        Update: {
+          aggiornati?: number
+          assegnatari?: string[]
+          automazioni?: Json
+          company_id?: string
+          creata_da?: string | null
+          created_at?: string
+          creati?: number
+          errori?: number
+          fascia_a?: string | null
+          fascia_da?: string | null
+          fase_id?: string | null
+          fatte?: number
+          giorni?: number[]
+          id?: string
+          inizio?: string
+          modalita?: string
+          nome_file?: string | null
+          oggetto?: string
+          ogni_minuti?: number
+          per_giro?: number
+          pipeline_id?: string | null
+          prossimo_giro?: string
+          saltati?: number
+          stato?: string
+          totale?: number
+          turno?: number
+          ultimo_errore?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "importazioni_programmate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_programmate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "importazioni_programmate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_programmate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_programmate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      importazioni_programmate_righe: {
+        Row: {
+          contatto_id: string | null
+          dati: Json
+          elaborata_at: string | null
+          esito: string | null
+          id: number
+          importazione_id: string
+          ordine: number
+          stato: string
+        }
+        Insert: {
+          contatto_id?: string | null
+          dati: Json
+          elaborata_at?: string | null
+          esito?: string | null
+          id?: never
+          importazione_id: string
+          ordine: number
+          stato?: string
+        }
+        Update: {
+          contatto_id?: string | null
+          dati?: Json
+          elaborata_at?: string | null
+          esito?: string | null
+          id?: never
+          importazione_id?: string
+          ordine?: number
+          stato?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "importazioni_programmate_righe_importazione_id_fkey"
+            columns: ["importazione_id"]
+            isOneToOne: false
+            referencedRelation: "importazioni_programmate"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      importazioni_registro: {
+        Row: {
+          annullata_at: string | null
+          annullata_da: string | null
+          company_id: string
+          creata_da: string | null
+          created_at: string
+          id: string
+          nome_file: string | null
+          oggetto: string
+          programmata: boolean
+        }
+        Insert: {
+          annullata_at?: string | null
+          annullata_da?: string | null
+          company_id: string
+          creata_da?: string | null
+          created_at?: string
+          id?: string
+          nome_file?: string | null
+          oggetto: string
+          programmata?: boolean
+        }
+        Update: {
+          annullata_at?: string | null
+          annullata_da?: string | null
+          company_id?: string
+          creata_da?: string | null
+          created_at?: string
+          id?: string
+          nome_file?: string | null
+          oggetto?: string
+          programmata?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "importazioni_registro_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_registro_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "importazioni_registro_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_registro_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "importazioni_registro_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      importazioni_registro_creati: {
+        Row: {
+          elemento_id: string
+          registro_id: string
+          tipo: string
+        }
+        Insert: {
+          elemento_id: string
+          registro_id: string
+          tipo: string
+        }
+        Update: {
+          elemento_id?: string
+          registro_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "importazioni_registro_creati_registro_id_fkey"
+            columns: ["registro_id"]
+            isOneToOne: false
+            referencedRelation: "importazioni_registro"
             referencedColumns: ["id"]
           },
         ]
@@ -66624,6 +72987,160 @@ export type Database = {
         }
         Relationships: []
       }
+      iva_protocolli: {
+        Row: {
+          anno: number
+          annullato_da: string | null
+          annullato_il: string | null
+          annullato_motivo: string | null
+          company_id: string
+          created_at: string
+          creato_da: string | null
+          data_registrazione: string
+          documento_id: string
+          id: string
+          lato: string
+          numero: number
+          sezionale_id: string
+        }
+        Insert: {
+          anno: number
+          annullato_da?: string | null
+          annullato_il?: string | null
+          annullato_motivo?: string | null
+          company_id: string
+          created_at?: string
+          creato_da?: string | null
+          data_registrazione: string
+          documento_id: string
+          id?: string
+          lato: string
+          numero: number
+          sezionale_id: string
+        }
+        Update: {
+          anno?: number
+          annullato_da?: string | null
+          annullato_il?: string | null
+          annullato_motivo?: string | null
+          company_id?: string
+          created_at?: string
+          creato_da?: string | null
+          data_registrazione?: string
+          documento_id?: string
+          id?: string
+          lato?: string
+          numero?: number
+          sezionale_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "iva_protocolli_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "iva_protocolli_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "iva_protocolli_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "iva_protocolli_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "iva_protocolli_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "iva_protocolli_company_id_sezionale_id_fkey"
+            columns: ["company_id", "sezionale_id"]
+            isOneToOne: false
+            referencedRelation: "iva_sezionali"
+            referencedColumns: ["company_id", "id"]
+          },
+        ]
+      }
+      iva_sezionali: {
+        Row: {
+          codice: string
+          company_id: string
+          created_at: string
+          id: string
+          lato: string
+          nome: string
+        }
+        Insert: {
+          codice: string
+          company_id: string
+          created_at?: string
+          id?: string
+          lato: string
+          nome: string
+        }
+        Update: {
+          codice?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          lato?: string
+          nome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "iva_sezionali_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "iva_sezionali_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "iva_sezionali_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "iva_sezionali_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "iva_sezionali_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       kb_aggregated_benchmarks: {
         Row: {
           cluster_segment: Json
@@ -68067,6 +74584,7 @@ export type Database = {
           id: string
           nome: string
           note: string | null
+          revisione_voci: number
           sconto_default_pct: number
           supplier_id: string
           updated_at: string
@@ -68080,6 +74598,7 @@ export type Database = {
           id?: string
           nome?: string
           note?: string | null
+          revisione_voci?: number
           sconto_default_pct?: number
           supplier_id: string
           updated_at?: string
@@ -68093,6 +74612,7 @@ export type Database = {
           id?: string
           nome?: string
           note?: string | null
+          revisione_voci?: number
           sconto_default_pct?: number
           supplier_id?: string
           updated_at?: string
@@ -68239,11 +74759,104 @@ export type Database = {
           },
         ]
       }
+      listino_fornitore_equivalenze: {
+        Row: {
+          chiave: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          fattura_codice: string | null
+          fattura_descrizione: string
+          id: string
+          supplier_id: string
+          voce_id: string
+        }
+        Insert: {
+          chiave: string
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          fattura_codice?: string | null
+          fattura_descrizione: string
+          id?: string
+          supplier_id: string
+          voce_id: string
+        }
+        Update: {
+          chiave?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          fattura_codice?: string | null
+          fattura_descrizione?: string
+          id?: string
+          supplier_id?: string
+          voce_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_procurement_report"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listino_fornitore_equivalenze_voce_id_fkey"
+            columns: ["voce_id"]
+            isOneToOne: false
+            referencedRelation: "listino_fornitore_voci"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       listino_fornitore_voci: {
         Row: {
-          configurazione_serramento: Json | null
           codice: string | null
           company_id: string
+          configurazione_serramento: Json | null
           created_at: string
           descrizione: string
           id: string
@@ -68256,9 +74869,9 @@ export type Database = {
           unita: string | null
         }
         Insert: {
-          configurazione_serramento?: Json | null
           codice?: string | null
           company_id: string
+          configurazione_serramento?: Json | null
           created_at?: string
           descrizione: string
           id?: string
@@ -68271,9 +74884,9 @@ export type Database = {
           unita?: string | null
         }
         Update: {
-          configurazione_serramento?: Json | null
           codice?: string | null
           company_id?: string
+          configurazione_serramento?: Json | null
           created_at?: string
           descrizione?: string
           id?: string
@@ -70186,6 +76799,75 @@ export type Database = {
           regione?: string | null
         }
         Relationships: []
+      }
+      mappa_posizioni: {
+        Row: {
+          aggiornato_da: string
+          aggiornato_il: string
+          company_id: string
+          fonte: string
+          lat: number
+          lng: number
+          record_id: string
+          tipo: string
+        }
+        Insert: {
+          aggiornato_da: string
+          aggiornato_il?: string
+          company_id: string
+          fonte: string
+          lat: number
+          lng: number
+          record_id: string
+          tipo: string
+        }
+        Update: {
+          aggiornato_da?: string
+          aggiornato_il?: string
+          company_id?: string
+          fonte?: string
+          lat?: number
+          lng?: number
+          record_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mappa_posizioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "mappa_posizioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mappa_posizioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "mappa_posizioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "mappa_posizioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
       }
       marketing_agent_targets: {
         Row: {
@@ -73169,9 +79851,10 @@ export type Database = {
       }
       mcp_oauth_grants: {
         Row: {
+          ambito: string
           client_id: string
           client_name: string | null
-          company_id: string
+          company_id: string | null
           created_at: string
           id: string
           invii: boolean
@@ -73185,9 +79868,10 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          ambito?: string
           client_id: string
           client_name?: string | null
-          company_id: string
+          company_id?: string | null
           created_at?: string
           id?: string
           invii?: boolean
@@ -73201,9 +79885,10 @@ export type Database = {
           user_id: string
         }
         Update: {
+          ambito?: string
           client_id?: string
           client_name?: string | null
-          company_id?: string
+          company_id?: string | null
           created_at?: string
           id?: string
           invii?: boolean
@@ -73290,6 +79975,88 @@ export type Database = {
         }
         Relationships: []
       }
+      media_library_files: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          folder_id: string | null
+          id: string
+          mime_type: string
+          name: string
+          shared: boolean
+          size_bytes: number
+          storage_path: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          folder_id?: string | null
+          id: string
+          mime_type: string
+          name: string
+          shared?: boolean
+          size_bytes: number
+          storage_path: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          folder_id?: string | null
+          id?: string
+          mime_type?: string
+          name?: string
+          shared?: boolean
+          size_bytes?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_library_files_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "media_library_files_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_library_files_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "media_library_files_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "media_library_files_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "media_library_files_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "media_library_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       media_library_folders: {
         Row: {
           archived_at: string | null
@@ -73302,7 +80069,9 @@ export type Database = {
           icon: string
           id: string
           match_query: string | null
+          mode: string
           name: string
+          parent_id: string | null
           slug: string
           sort_order: number
           updated_at: string
@@ -73318,7 +80087,9 @@ export type Database = {
           icon?: string
           id?: string
           match_query?: string | null
+          mode?: string
           name: string
+          parent_id?: string | null
           slug: string
           sort_order?: number
           updated_at?: string
@@ -73334,7 +80105,9 @@ export type Database = {
           icon?: string
           id?: string
           match_query?: string | null
+          mode?: string
           name?: string
+          parent_id?: string | null
           slug?: string
           sort_order?: number
           updated_at?: string
@@ -73374,6 +80147,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "media_library_folders_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "media_library_folders"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -75501,6 +82281,7 @@ export type Database = {
           marca: string | null
           matricola: string | null
           modello: string | null
+          noleggio_dedicato: boolean
           nome: string
           note: string | null
           possesso: string
@@ -75536,6 +82317,7 @@ export type Database = {
           marca?: string | null
           matricola?: string | null
           modello?: string | null
+          noleggio_dedicato?: boolean
           nome: string
           note?: string | null
           possesso?: string
@@ -75571,6 +82353,7 @@ export type Database = {
           marca?: string | null
           matricola?: string | null
           modello?: string | null
+          noleggio_dedicato?: boolean
           nome?: string
           note?: string | null
           possesso?: string
@@ -75726,6 +82509,7 @@ export type Database = {
           mezzo_id: string
           note: string | null
           order_id: string | null
+          piano_id: string | null
           quantita: number
           updated_at: string
         }
@@ -75740,6 +82524,7 @@ export type Database = {
           mezzo_id: string
           note?: string | null
           order_id?: string | null
+          piano_id?: string | null
           quantita: number
           updated_at?: string
         }
@@ -75754,6 +82539,7 @@ export type Database = {
           mezzo_id?: string
           note?: string | null
           order_id?: string | null
+          piano_id?: string | null
           quantita?: number
           updated_at?: string
         }
@@ -75861,6 +82647,139 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_allocazioni_piano_id_fkey"
+            columns: ["piano_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_piani_cantiere"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mezzi_arrivi_viaggi: {
+        Row: {
+          arrivo_id: string
+          collegato_da: string | null
+          collegato_il: string
+          company_id: string
+          order_id: string
+          viaggio_id: string
+        }
+        Insert: {
+          arrivo_id: string
+          collegato_da?: string | null
+          collegato_il?: string
+          company_id: string
+          order_id: string
+          viaggio_id: string
+        }
+        Update: {
+          arrivo_id?: string
+          collegato_da?: string | null
+          collegato_il?: string
+          company_id?: string
+          order_id?: string
+          viaggio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_collegato_da_fkey"
+            columns: ["collegato_da"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_arrivi_viaggi_viaggio_id_fkey"
+            columns: ["viaggio_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_viaggi"
             referencedColumns: ["id"]
           },
         ]
@@ -76474,8 +83393,11 @@ export type Database = {
           giorno: string
           hr_profilo_id: string | null
           id: string
+          litri_consumati: number | null
+          litri_riforniti: number | null
           mezzo_id: string
           order_id: string | null
+          ore_lavorate: number | null
           rapportino_id: string | null
           su_mezzo_id: string | null
           usato: boolean
@@ -76489,8 +83411,11 @@ export type Database = {
           giorno: string
           hr_profilo_id?: string | null
           id?: string
+          litri_consumati?: number | null
+          litri_riforniti?: number | null
           mezzo_id: string
           order_id?: string | null
+          ore_lavorate?: number | null
           rapportino_id?: string | null
           su_mezzo_id?: string | null
           usato?: boolean
@@ -76504,8 +83429,11 @@ export type Database = {
           giorno?: string
           hr_profilo_id?: string | null
           id?: string
+          litri_consumati?: number | null
+          litri_riforniti?: number | null
           mezzo_id?: string
           order_id?: string | null
+          ore_lavorate?: number | null
           rapportino_id?: string | null
           su_mezzo_id?: string | null
           usato?: boolean
@@ -76642,7 +83570,7 @@ export type Database = {
             foreignKeyName: "mezzi_giornate_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
           {
@@ -76894,47 +83822,65 @@ export type Database = {
       mezzi_piani_cantiere: {
         Row: {
           al: string | null
+          al_concordato: string | null
           annullato: boolean
           company_id: string
           dal: string
           fase_ids: string[]
+          fornitore_id: string | null
+          fornitore_noleggio: string | null
           id: string
           mezzo_id: string
           note: string | null
           order_id: string
+          origine_computo_id: string | null
+          origine_noleggio_id: string | null
           quantita: number
           responsabile_hr_id: string | null
           rientrato_il: string | null
+          riferimento_noleggio: string | null
           updated_at: string
         }
         Insert: {
           al?: string | null
+          al_concordato?: string | null
           annullato?: boolean
           company_id: string
           dal: string
           fase_ids?: string[]
+          fornitore_id?: string | null
+          fornitore_noleggio?: string | null
           id?: string
           mezzo_id: string
           note?: string | null
           order_id: string
+          origine_computo_id?: string | null
+          origine_noleggio_id?: string | null
           quantita?: number
           responsabile_hr_id?: string | null
           rientrato_il?: string | null
+          riferimento_noleggio?: string | null
           updated_at?: string
         }
         Update: {
           al?: string | null
+          al_concordato?: string | null
           annullato?: boolean
           company_id?: string
           dal?: string
           fase_ids?: string[]
+          fornitore_id?: string | null
+          fornitore_noleggio?: string | null
           id?: string
           mezzo_id?: string
           note?: string | null
           order_id?: string
+          origine_computo_id?: string | null
+          origine_noleggio_id?: string | null
           quantita?: number
           responsabile_hr_id?: string | null
           rientrato_il?: string | null
+          riferimento_noleggio?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -76972,6 +83918,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "mezzi_piani_cantiere_fornitore_id_fkey"
+            columns: ["fornitore_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_procurement_report"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "mezzi_piani_cantiere_fornitore_id_fkey"
+            columns: ["fornitore_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "mezzi_piani_cantiere_mezzo_id_fkey"
@@ -77058,27 +84018,39 @@ export type Database = {
           company_id: string
           extra: number
           fornitore: string | null
+          montaggio: number
+          per_unita: boolean
           piano_id: string
+          smontaggio: number
           supplier_id: string | null
           tariffa: number
+          trasporto: number
         }
         Insert: {
           base: string
           company_id: string
           extra?: number
           fornitore?: string | null
+          montaggio?: number
+          per_unita?: boolean
           piano_id: string
+          smontaggio?: number
           supplier_id?: string | null
           tariffa: number
+          trasporto?: number
         }
         Update: {
           base?: string
           company_id?: string
           extra?: number
           fornitore?: string | null
+          montaggio?: number
+          per_unita?: boolean
           piano_id?: string
+          smontaggio?: number
           supplier_id?: string | null
           tariffa?: number
+          trasporto?: number
         }
         Relationships: [
           {
@@ -77649,6 +84621,7 @@ export type Database = {
           mezzo_id: string
           note: string
           partenza: string
+          rapportino_id: string | null
           stato: string
           tariffa_km: number | null
           tratte: Json
@@ -77669,6 +84642,7 @@ export type Database = {
           mezzo_id: string
           note?: string
           partenza: string
+          rapportino_id?: string | null
           stato?: string
           tariffa_km?: number | null
           tratte?: Json
@@ -77689,6 +84663,7 @@ export type Database = {
           mezzo_id?: string
           note?: string
           partenza?: string
+          rapportino_id?: string | null
           stato?: string
           tariffa_km?: number | null
           tratte?: Json
@@ -77767,6 +84742,27 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "mezzi_ultima_vista"
             referencedColumns: ["mezzo_id"]
+          },
+          {
+            foreignKeyName: "mezzi_viaggi_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_viaggi_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mezzi_viaggi_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "v_rapportini_da_rendicontare"
+            referencedColumns: ["rapportino_id"]
           },
         ]
       }
@@ -80892,6 +87888,87 @@ export type Database = {
           },
         ]
       }
+      operazioni_eccezioni: {
+        Row: {
+          aggiornata_il: string
+          aperta_il: string
+          chiusa_il: string | null
+          commessa_id: string | null
+          company_id: string
+          dati: Json
+          id: string
+          origine_id: string
+          responsabile: string | null
+          scadenza: string
+          tipo: string
+          titolo: string
+        }
+        Insert: {
+          aggiornata_il?: string
+          aperta_il?: string
+          chiusa_il?: string | null
+          commessa_id?: string | null
+          company_id: string
+          dati: Json
+          id?: string
+          origine_id: string
+          responsabile?: string | null
+          scadenza: string
+          tipo: string
+          titolo: string
+        }
+        Update: {
+          aggiornata_il?: string
+          aperta_il?: string
+          chiusa_il?: string | null
+          commessa_id?: string | null
+          company_id?: string
+          dati?: Json
+          id?: string
+          origine_id?: string
+          responsabile?: string | null
+          scadenza?: string
+          tipo?: string
+          titolo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operazioni_eccezioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "operazioni_eccezioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operazioni_eccezioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "operazioni_eccezioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "operazioni_eccezioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       opportunity_loss_reasons: {
         Row: {
           company_id: string
@@ -80951,6 +88028,39 @@ export type Database = {
             referencedColumns: ["azienda_id"]
           },
         ]
+      }
+      ops_backup_allarme: {
+        Row: {
+          aperto_il: string
+          aziende: Json
+          chiuso_il: string | null
+          chiuso_nota: string | null
+          id: string
+          notifiche_inviate: number
+          ultima_notifica: string | null
+          ultima_vista: string
+        }
+        Insert: {
+          aperto_il?: string
+          aziende?: Json
+          chiuso_il?: string | null
+          chiuso_nota?: string | null
+          id?: string
+          notifiche_inviate?: number
+          ultima_notifica?: string | null
+          ultima_vista?: string
+        }
+        Update: {
+          aperto_il?: string
+          aziende?: Json
+          chiuso_il?: string | null
+          chiuso_nota?: string | null
+          id?: string
+          notifiche_inviate?: number
+          ultima_notifica?: string | null
+          ultima_vista?: string
+        }
+        Relationships: []
       }
       ops_canarino_snapshot: {
         Row: {
@@ -81135,6 +88245,7 @@ export type Database = {
           access_scope: string
           approvato_da: string | null
           approvato_il: string | null
+          cantiere_tipo: string | null
           codice_elaborato: string | null
           created_at: string
           file_name: string
@@ -81156,6 +88267,7 @@ export type Database = {
           access_scope?: string
           approvato_da?: string | null
           approvato_il?: string | null
+          cantiere_tipo?: string | null
           codice_elaborato?: string | null
           created_at?: string
           file_name: string
@@ -81177,6 +88289,7 @@ export type Database = {
           access_scope?: string
           approvato_da?: string | null
           approvato_il?: string | null
+          cantiere_tipo?: string | null
           codice_elaborato?: string | null
           created_at?: string
           file_name?: string
@@ -81393,6 +88506,7 @@ export type Database = {
           company_id: string
           created_at: string | null
           da_lavori: boolean
+          da_programmazione: boolean
           da_squadra_id: string | null
           data_fine_prevista: string | null
           data_inizio: string | null
@@ -81408,6 +88522,7 @@ export type Database = {
           company_id: string
           created_at?: string | null
           da_lavori?: boolean
+          da_programmazione?: boolean
           da_squadra_id?: string | null
           data_fine_prevista?: string | null
           data_inizio?: string | null
@@ -81423,6 +88538,7 @@ export type Database = {
           company_id?: string
           created_at?: string | null
           da_lavori?: boolean
+          da_programmazione?: boolean
           da_squadra_id?: string | null
           data_fine_prevista?: string | null
           data_inizio?: string | null
@@ -82291,6 +89407,8 @@ export type Database = {
           amount: number
           created_at: string
           documento_fiscale_id: string | null
+          documento_quota_lorda: number | null
+          documento_quota_offset: number | null
           expected_date: string | null
           giorni_preavviso: number
           id: string
@@ -82314,6 +89432,8 @@ export type Database = {
           amount?: number
           created_at?: string
           documento_fiscale_id?: string | null
+          documento_quota_lorda?: number | null
+          documento_quota_offset?: number | null
           expected_date?: string | null
           giorni_preavviso?: number
           id?: string
@@ -82337,6 +89457,8 @@ export type Database = {
           amount?: number
           created_at?: string
           documento_fiscale_id?: string | null
+          documento_quota_lorda?: number | null
+          documento_quota_offset?: number | null
           expected_date?: string | null
           giorni_preavviso?: number
           id?: string
@@ -82824,6 +89946,7 @@ export type Database = {
           planimetria_documento_id: string | null
           position: number | null
           posizioni: Json | null
+          preparazione_prezzo: Json | null
           prezzo_aggiornato_il: string | null
           prezzo_da_definire: boolean
           prezzo_fonte: string | null
@@ -82853,6 +89976,8 @@ export type Database = {
           unita_misura: string | null
           updated_at: string | null
           vat_rate: number | null
+          warehouse_reserved_quantity: number | null
+          warehouse_supply_quantity: number | null
         }
         Insert: {
           article_template_id?: string | null
@@ -82909,6 +90034,7 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
           prezzo_da_definire?: boolean
           prezzo_fonte?: string | null
@@ -82938,6 +90064,8 @@ export type Database = {
           unita_misura?: string | null
           updated_at?: string | null
           vat_rate?: number | null
+          warehouse_reserved_quantity?: number | null
+          warehouse_supply_quantity?: number | null
         }
         Update: {
           article_template_id?: string | null
@@ -82994,6 +90122,7 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
           prezzo_da_definire?: boolean
           prezzo_fonte?: string | null
@@ -83023,6 +90152,8 @@ export type Database = {
           unita_misura?: string | null
           updated_at?: string | null
           vat_rate?: number | null
+          warehouse_reserved_quantity?: number | null
+          warehouse_supply_quantity?: number | null
         }
         Relationships: [
           {
@@ -85058,6 +92189,7 @@ export type Database = {
           foto_urls: Json
           id: string
           importo_venduto: number | null
+          iniziata_il: string | null
           legacy_order_item_id: string | null
           name: string
           notes: string | null
@@ -85078,6 +92210,7 @@ export type Database = {
           foto_urls?: Json
           id?: string
           importo_venduto?: number | null
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name: string
           notes?: string | null
@@ -85098,6 +92231,7 @@ export type Database = {
           foto_urls?: Json
           id?: string
           importo_venduto?: number | null
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string
           notes?: string | null
@@ -85340,6 +92474,7 @@ export type Database = {
       }
       order_work_subphases: {
         Row: {
+          a_movimenti: boolean
           created_at: string
           data_fine: string | null
           data_inizio: string | null
@@ -85351,17 +92486,21 @@ export type Database = {
           id: string
           in_parallelo: boolean
           iniziata_il: string | null
+          modo_avanzamento: string | null
           name: string
           percentuale: number
           peso: number
           phase_id: string
           position: number
+          quantita_contratto: number | null
           quantita_fatta: number | null
           risorse: number | null
           ritardo_avvisato_il: string | null
+          unita_contratto: string | null
           updated_at: string
         }
         Insert: {
+          a_movimenti?: boolean
           created_at?: string
           data_fine?: string | null
           data_inizio?: string | null
@@ -85373,17 +92512,21 @@ export type Database = {
           id?: string
           in_parallelo?: boolean
           iniziata_il?: string | null
+          modo_avanzamento?: string | null
           name: string
           percentuale?: number
           peso?: number
           phase_id: string
           position?: number
+          quantita_contratto?: number | null
           quantita_fatta?: number | null
           risorse?: number | null
           ritardo_avvisato_il?: string | null
+          unita_contratto?: string | null
           updated_at?: string
         }
         Update: {
+          a_movimenti?: boolean
           created_at?: string
           data_fine?: string | null
           data_inizio?: string | null
@@ -85395,14 +92538,17 @@ export type Database = {
           id?: string
           in_parallelo?: boolean
           iniziata_il?: string | null
+          modo_avanzamento?: string | null
           name?: string
           percentuale?: number
           peso?: number
           phase_id?: string
           position?: number
+          quantita_contratto?: number | null
           quantita_fatta?: number | null
           risorse?: number | null
           ritardo_avvisato_il?: string | null
+          unita_contratto?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -85476,6 +92622,7 @@ export type Database = {
           internal_notes: string | null
           intervention_reference: string | null
           materials_location: string | null
+          modalita_lavoro: string
           next_action: string | null
           next_action_date: string | null
           operational_checklist: Json
@@ -85483,12 +92630,13 @@ export type Database = {
           order_code: string | null
           order_type: string
           parent_contract_id: string | null
+          payment_terms: Json | null
           payment_type: string | null
           percentuale_avanzamento: number | null
+          protocollo_sigla: string | null
           quote_id: string | null
           quote_number: string | null
           riferimenti_pa_attivi: boolean
-          protocollo_sigla: string | null
           riferimento_committente: string | null
           ritenuta_garanzia: Json | null
           rst_progetto_id: string | null
@@ -85569,6 +92717,7 @@ export type Database = {
           internal_notes?: string | null
           intervention_reference?: string | null
           materials_location?: string | null
+          modalita_lavoro?: string
           next_action?: string | null
           next_action_date?: string | null
           operational_checklist?: Json
@@ -85576,12 +92725,13 @@ export type Database = {
           order_code?: string | null
           order_type?: string
           parent_contract_id?: string | null
+          payment_terms?: Json | null
           payment_type?: string | null
           percentuale_avanzamento?: number | null
+          protocollo_sigla?: string | null
           quote_id?: string | null
           quote_number?: string | null
           riferimenti_pa_attivi?: boolean
-          protocollo_sigla?: string | null
           riferimento_committente?: string | null
           ritenuta_garanzia?: Json | null
           rst_progetto_id?: string | null
@@ -85662,6 +92812,7 @@ export type Database = {
           internal_notes?: string | null
           intervention_reference?: string | null
           materials_location?: string | null
+          modalita_lavoro?: string
           next_action?: string | null
           next_action_date?: string | null
           operational_checklist?: Json
@@ -85669,12 +92820,13 @@ export type Database = {
           order_code?: string | null
           order_type?: string
           parent_contract_id?: string | null
+          payment_terms?: Json | null
           payment_type?: string | null
           percentuale_avanzamento?: number | null
+          protocollo_sigla?: string | null
           quote_id?: string | null
           quote_number?: string | null
           riferimenti_pa_attivi?: boolean
-          protocollo_sigla?: string | null
           riferimento_committente?: string | null
           ritenuta_garanzia?: Json | null
           rst_progetto_id?: string | null
@@ -86022,6 +93174,168 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: true
             referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ordini_servizio_ditte: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          foto: string[]
+          foto_risposta: string[]
+          id: string
+          letto_il: string | null
+          nota_chiusura: string | null
+          order_id: string | null
+          risolto_il: string | null
+          risposta: string | null
+          scadenza: string | null
+          stato: string
+          subappaltatore_id: string
+          testo: string | null
+          tipo: string
+          titolo: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          foto?: string[]
+          foto_risposta?: string[]
+          id?: string
+          letto_il?: string | null
+          nota_chiusura?: string | null
+          order_id?: string | null
+          risolto_il?: string | null
+          risposta?: string | null
+          scadenza?: string | null
+          stato?: string
+          subappaltatore_id: string
+          testo?: string | null
+          tipo: string
+          titolo: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          foto?: string[]
+          foto_risposta?: string[]
+          id?: string
+          letto_il?: string | null
+          nota_chiusura?: string | null
+          order_id?: string | null
+          risolto_il?: string | null
+          risposta?: string | null
+          scadenza?: string | null
+          stato?: string
+          subappaltatore_id?: string
+          testo?: string | null
+          tipo?: string
+          titolo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ordini_servizio_ditte_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_subappaltatore_id_fkey"
+            columns: ["subappaltatore_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatore_compliance_status"
+            referencedColumns: ["subappaltatore_id"]
+          },
+          {
+            foreignKeyName: "ordini_servizio_ditte_subappaltatore_id_fkey"
+            columns: ["subappaltatore_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatori"
             referencedColumns: ["id"]
           },
         ]
@@ -88377,6 +95691,90 @@ export type Database = {
           },
         ]
       }
+      pagamenti_verifiche_fornitori: {
+        Row: {
+          company_id: string
+          fattura_id: string
+          impronta: string
+          nota: string
+          verificata_da: string | null
+          verificata_il: string
+        }
+        Insert: {
+          company_id: string
+          fattura_id: string
+          impronta: string
+          nota: string
+          verificata_da?: string | null
+          verificata_il?: string
+        }
+        Update: {
+          company_id?: string
+          fattura_id?: string
+          impronta?: string
+          nota?: string
+          verificata_da?: string | null
+          verificata_il?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_fattura_id_fkey"
+            columns: ["fattura_id"]
+            isOneToOne: false
+            referencedRelation: "fatture_ricevute"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_fattura_id_fkey"
+            columns: ["fattura_id"]
+            isOneToOne: false
+            referencedRelation: "fatture_ricevute_pagamento"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamenti_verifiche_fornitori_fattura_id_fkey"
+            columns: ["fattura_id"]
+            isOneToOne: false
+            referencedRelation: "fatture_ricevute_periodo_iva"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       partner_applications: {
         Row: {
           created_at: string | null
@@ -89046,6 +96444,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -89112,6 +96512,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -89178,6 +96580,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -90604,6 +98008,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -90670,6 +98076,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -90736,6 +98144,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -93844,6 +101254,155 @@ export type Database = {
           },
         ]
       }
+      pos_letture_documenti: {
+        Row: {
+          avvisi: Json
+          company_id: string
+          completata_il: string | null
+          created_at: string
+          decisioni: Json
+          errore: string | null
+          fonti: Json
+          id: string
+          impronta: string
+          order_id: string
+          parziali: Json
+          pos_id: string
+          richiesto_da: string | null
+          risultato: Json | null
+          stato: string
+          updated_at: string
+        }
+        Insert: {
+          avvisi?: Json
+          company_id: string
+          completata_il?: string | null
+          created_at?: string
+          decisioni?: Json
+          errore?: string | null
+          fonti?: Json
+          id?: string
+          impronta: string
+          order_id: string
+          parziali?: Json
+          pos_id: string
+          richiesto_da?: string | null
+          risultato?: Json | null
+          stato?: string
+          updated_at?: string
+        }
+        Update: {
+          avvisi?: Json
+          company_id?: string
+          completata_il?: string | null
+          created_at?: string
+          decisioni?: Json
+          errore?: string | null
+          fonti?: Json
+          id?: string
+          impronta?: string
+          order_id?: string
+          parziali?: Json
+          pos_id?: string
+          richiesto_da?: string | null
+          risultato?: Json | null
+          stato?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_letture_documenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_letture_documenti_pos_id_fkey"
+            columns: ["pos_id"]
+            isOneToOne: false
+            referencedRelation: "pos_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pos_modelli_aziendali: {
         Row: {
           ambito: string
@@ -93922,6 +101481,174 @@ export type Database = {
             columns: ["sorgente_pos_id"]
             isOneToOne: false
             referencedRelation: "pos_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_ocr_letture: {
+        Row: {
+          aggiornata_il: string
+          ciclo_riprova: number
+          company_id: string
+          documento_id: string
+          errore: string | null
+          id: string
+          lease_fino: string | null
+          order_id: string
+          pagine_totali: number | null
+          revisione: string
+          richiesto_da: string | null
+          sha256: string
+          stato: string
+          tentativi: number
+          token: string | null
+        }
+        Insert: {
+          aggiornata_il?: string
+          ciclo_riprova?: number
+          company_id: string
+          documento_id: string
+          errore?: string | null
+          id?: string
+          lease_fino?: string | null
+          order_id: string
+          pagine_totali?: number | null
+          revisione: string
+          richiesto_da?: string | null
+          sha256: string
+          stato?: string
+          tentativi?: number
+          token?: string | null
+        }
+        Update: {
+          aggiornata_il?: string
+          ciclo_riprova?: number
+          company_id?: string
+          documento_id?: string
+          errore?: string | null
+          id?: string
+          lease_fino?: string | null
+          order_id?: string
+          pagine_totali?: number | null
+          revisione?: string
+          richiesto_da?: string | null
+          sha256?: string
+          stato?: string
+          tentativi?: number
+          token?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_ocr_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "pos_ocr_letture_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pos_ocr_pagine: {
+        Row: {
+          lettura_id: string
+          metodo: string
+          pagina: number
+          testo: string
+        }
+        Insert: {
+          lettura_id: string
+          metodo: string
+          pagina: number
+          testo?: string
+        }
+        Update: {
+          lettura_id?: string
+          metodo?: string
+          pagina?: number
+          testo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_ocr_pagine_lettura_id_fkey"
+            columns: ["lettura_id"]
+            isOneToOne: false
+            referencedRelation: "pos_ocr_letture"
             referencedColumns: ["id"]
           },
         ]
@@ -94142,6 +101869,187 @@ export type Database = {
           warehouse_id?: string | null
         }
         Relationships: []
+      }
+      preparazioni_forniture_salvataggi: {
+        Row: {
+          autore: string
+          company_id: string
+          created_at: string
+          impronta: string
+          order_id: string
+          richiesta: string
+          risultato: Json
+        }
+        Insert: {
+          autore: string
+          company_id: string
+          created_at?: string
+          impronta: string
+          order_id: string
+          richiesta: string
+          risultato: Json
+        }
+        Update: {
+          autore?: string
+          company_id?: string
+          created_at?: string
+          impronta?: string
+          order_id?: string
+          richiesta?: string
+          risultato?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "preparazioni_forniture_salvataggi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      preventivo_analisi_costi: {
+        Row: {
+          company_id: string
+          dati: Json
+          documento_id: string
+          fotografia: Json | null
+          revisione: string
+          tipo: string
+          versione: number
+        }
+        Insert: {
+          company_id: string
+          dati: Json
+          documento_id: string
+          fotografia?: Json | null
+          revisione?: string
+          tipo: string
+          versione?: number
+        }
+        Update: {
+          company_id?: string
+          dati?: Json
+          documento_id?: string
+          fotografia?: Json | null
+          revisione?: string
+          tipo?: string
+          versione?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preventivo_analisi_costi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "preventivo_analisi_costi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preventivo_analisi_costi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "preventivo_analisi_costi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "preventivo_analisi_costi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
       }
       preventivo_da_foto_runs: {
         Row: {
@@ -94982,6 +102890,72 @@ export type Database = {
           },
         ]
       }
+      prima_nota_cancellazioni: {
+        Row: {
+          company_id: string
+          deleted_at: string
+          deleted_by: string
+          entry_id: string
+          esito: Json
+          payment_request_id: string | null
+          snapshot: Json
+        }
+        Insert: {
+          company_id: string
+          deleted_at?: string
+          deleted_by: string
+          entry_id: string
+          esito: Json
+          payment_request_id?: string | null
+          snapshot: Json
+        }
+        Update: {
+          company_id?: string
+          deleted_at?: string
+          deleted_by?: string
+          entry_id?: string
+          esito?: Json
+          payment_request_id?: string | null
+          snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prima_nota_cancellazioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_cancellazioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_cancellazioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_cancellazioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_cancellazioni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       prima_nota_entries: {
         Row: {
           account_label: string | null
@@ -94992,19 +102966,26 @@ export type Database = {
           attachment_name: string | null
           attachment_url: string | null
           auto_source: string | null
+          bank_account_id: string | null
           bank_transaction_id: string | null
           category: string
+          cedolino_id: string | null
           company_id: string
+          conto_liquidita_id: string | null
           cost_id: string | null
           created_at: string
           created_by: string | null
           description: string
           direction: string
           documento_fiscale_id: string | null
+          employee_id: string | null
           entry_date: string
+          f24_id: string | null
+          gruppo_id: string | null
           id: string
           installment_id: string | null
           invoice_id: string | null
+          invoice_payment_id: string | null
           is_auto: boolean
           movimento_id: string | null
           notes: string | null
@@ -95032,19 +103013,26 @@ export type Database = {
           attachment_name?: string | null
           attachment_url?: string | null
           auto_source?: string | null
+          bank_account_id?: string | null
           bank_transaction_id?: string | null
           category?: string
+          cedolino_id?: string | null
           company_id: string
+          conto_liquidita_id?: string | null
           cost_id?: string | null
           created_at?: string
           created_by?: string | null
           description: string
           direction: string
           documento_fiscale_id?: string | null
+          employee_id?: string | null
           entry_date?: string
+          f24_id?: string | null
+          gruppo_id?: string | null
           id?: string
           installment_id?: string | null
           invoice_id?: string | null
+          invoice_payment_id?: string | null
           is_auto?: boolean
           movimento_id?: string | null
           notes?: string | null
@@ -95072,19 +103060,26 @@ export type Database = {
           attachment_name?: string | null
           attachment_url?: string | null
           auto_source?: string | null
+          bank_account_id?: string | null
           bank_transaction_id?: string | null
           category?: string
+          cedolino_id?: string | null
           company_id?: string
+          conto_liquidita_id?: string | null
           cost_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: string
           direction?: string
           documento_fiscale_id?: string | null
+          employee_id?: string | null
           entry_date?: string
+          f24_id?: string | null
+          gruppo_id?: string | null
           id?: string
           installment_id?: string | null
           invoice_id?: string | null
+          invoice_payment_id?: string | null
           is_auto?: boolean
           movimento_id?: string | null
           notes?: string | null
@@ -95105,6 +103100,20 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "prima_nota_entries_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_bank_account_id_fkey"
+            columns: ["bank_account_id"]
+            isOneToOne: false
+            referencedRelation: "bank_accounts_operativi"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "prima_nota_entries_bank_transaction_id_fkey"
             columns: ["bank_transaction_id"]
             isOneToOne: false
@@ -95116,6 +103125,20 @@ export type Database = {
             columns: ["bank_transaction_id"]
             isOneToOne: false
             referencedRelation: "bank_transactions_operativi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_cedolino_id_fkey"
+            columns: ["cedolino_id"]
+            isOneToOne: false
+            referencedRelation: "cedolini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_cedolino_id_fkey"
+            columns: ["cedolino_id"]
+            isOneToOne: false
+            referencedRelation: "hr_cedolini"
             referencedColumns: ["id"]
           },
           {
@@ -95152,6 +103175,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_conto_liquidita_id_fkey"
+            columns: ["conto_liquidita_id"]
+            isOneToOne: false
+            referencedRelation: "contabilita_conti"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "prima_nota_entries_cost_id_fkey"
@@ -95196,6 +103226,41 @@ export type Database = {
             referencedColumns: ["fattura_id"]
           },
           {
+            foreignKeyName: "prima_nota_entries_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employee_safety_status"
+            referencedColumns: ["employee_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_f24_id_fkey"
+            columns: ["f24_id"]
+            isOneToOne: false
+            referencedRelation: "f24_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_gruppo_id_fkey"
+            columns: ["gruppo_id"]
+            isOneToOne: false
+            referencedRelation: "prima_nota_gruppi"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "prima_nota_entries_installment_id_fkey"
             columns: ["installment_id"]
             isOneToOne: false
@@ -95221,6 +103286,13 @@ export type Database = {
             columns: ["invoice_id"]
             isOneToOne: false
             referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_entries_invoice_payment_id_fkey"
+            columns: ["invoice_payment_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_payments"
             referencedColumns: ["id"]
           },
           {
@@ -95341,6 +103413,93 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "unita_movimenti"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      prima_nota_gruppi: {
+        Row: {
+          annullato_da: string | null
+          annullato_il: string | null
+          annullato_motivo: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          descrizione: string
+          direction: string
+          entry_date: string
+          id: string
+          importo: number
+          note_credito: string[]
+          payment_method: string | null
+          reference_number: string | null
+        }
+        Insert: {
+          annullato_da?: string | null
+          annullato_il?: string | null
+          annullato_motivo?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          descrizione: string
+          direction: string
+          entry_date: string
+          id?: string
+          importo: number
+          note_credito?: string[]
+          payment_method?: string | null
+          reference_number?: string | null
+        }
+        Update: {
+          annullato_da?: string | null
+          annullato_il?: string | null
+          annullato_motivo?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          descrizione?: string
+          direction?: string
+          entry_date?: string
+          id?: string
+          importo?: number
+          note_credito?: string[]
+          payment_method?: string | null
+          reference_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prima_nota_gruppi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_gruppi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prima_nota_gruppi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_gruppi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "prima_nota_gruppi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
           },
         ]
       }
@@ -95633,6 +103792,84 @@ export type Database = {
           },
         ]
       }
+      produttori_conti_wholesale: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          items: Json
+          period: string
+          produttore_id: string
+          stripe_customer_id: string
+          stripe_invoice_id: string | null
+          stripe_payment_method_id: string
+          stripe_status: string | null
+          updated_at: string
+          wholesale_pct: number
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          items: Json
+          period: string
+          produttore_id: string
+          stripe_customer_id: string
+          stripe_invoice_id?: string | null
+          stripe_payment_method_id: string
+          stripe_status?: string | null
+          updated_at?: string
+          wholesale_pct: number
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          items?: Json
+          period?: string
+          produttore_id?: string
+          stripe_customer_id?: string
+          stripe_invoice_id?: string | null
+          stripe_payment_method_id?: string
+          stripe_status?: string | null
+          updated_at?: string
+          wholesale_pct?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "produttori_conti_wholesale_produttore_id_fkey"
+            columns: ["produttore_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "produttori_conti_wholesale_produttore_id_fkey"
+            columns: ["produttore_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "produttori_conti_wholesale_produttore_id_fkey"
+            columns: ["produttore_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "produttori_conti_wholesale_produttore_id_fkey"
+            columns: ["produttore_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "produttori_conti_wholesale_produttore_id_fkey"
+            columns: ["produttore_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           address: string | null
@@ -95900,6 +104137,581 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      programmazione_avvisi: {
+        Row: {
+          avvisato_at: string
+          company_id: string
+          firma: string
+          giornata_id: string
+          hr_profilo_id: string
+          visto_at: string | null
+        }
+        Insert: {
+          avvisato_at?: string
+          company_id: string
+          firma: string
+          giornata_id: string
+          hr_profilo_id: string
+          visto_at?: string | null
+        }
+        Update: {
+          avvisato_at?: string
+          company_id?: string
+          firma?: string
+          giornata_id?: string
+          hr_profilo_id?: string
+          visto_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programmazione_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "programmazione_avvisi_giornata_id_fkey"
+            columns: ["giornata_id"]
+            isOneToOne: false
+            referencedRelation: "programmazione_giornate"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_avvisi_hr_profilo_id_fkey"
+            columns: ["hr_profilo_id"]
+            isOneToOne: false
+            referencedRelation: "hr_profili"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      programmazione_esterni: {
+        Row: {
+          company_id: string
+          external_team_id: string
+          intervento_id: string
+        }
+        Insert: {
+          company_id: string
+          external_team_id: string
+          intervento_id: string
+        }
+        Update: {
+          company_id?: string
+          external_team_id?: string
+          intervento_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programmazione_esterni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_esterni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_esterni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_esterni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_esterni_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "programmazione_esterni_external_team_id_fkey"
+            columns: ["external_team_id"]
+            isOneToOne: false
+            referencedRelation: "external_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_esterni_intervento_id_fkey"
+            columns: ["intervento_id"]
+            isOneToOne: false
+            referencedRelation: "programmazione_interventi"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      programmazione_giornate: {
+        Row: {
+          company_id: string
+          completa: boolean
+          created_at: string
+          giorno: string
+          id: string
+          modificata_dopo: boolean
+          pubblicata_at: string | null
+          pubblicata_da: string | null
+          stato: string
+          updated_at: string
+          updated_by: string | null
+          versione: number
+        }
+        Insert: {
+          company_id: string
+          completa?: boolean
+          created_at?: string
+          giorno: string
+          id?: string
+          modificata_dopo?: boolean
+          pubblicata_at?: string | null
+          pubblicata_da?: string | null
+          stato?: string
+          updated_at?: string
+          updated_by?: string | null
+          versione?: number
+        }
+        Update: {
+          company_id?: string
+          completa?: boolean
+          created_at?: string
+          giorno?: string
+          id?: string
+          modificata_dopo?: boolean
+          pubblicata_at?: string | null
+          pubblicata_da?: string | null
+          stato?: string
+          updated_at?: string
+          updated_by?: string | null
+          versione?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programmazione_giornate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_giornate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_giornate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_giornate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_giornate_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "programmazione_giornate_pubblicata_da_fkey"
+            columns: ["pubblicata_da"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_giornate_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      programmazione_interventi: {
+        Row: {
+          capo_hr_profilo_id: string | null
+          codice: string | null
+          company_id: string
+          fase_id: string | null
+          fine: string | null
+          fonte_id: string | null
+          giornata_id: string
+          id: string
+          indirizzo: string | null
+          inizio: string | null
+          lat: number | null
+          lng: number | null
+          momento: string | null
+          note: string | null
+          order_id: string | null
+          posizione: number
+          richiede: string[]
+          servono: number | null
+          tipo: string
+          titolo: string
+        }
+        Insert: {
+          capo_hr_profilo_id?: string | null
+          codice?: string | null
+          company_id: string
+          fase_id?: string | null
+          fine?: string | null
+          fonte_id?: string | null
+          giornata_id: string
+          id: string
+          indirizzo?: string | null
+          inizio?: string | null
+          lat?: number | null
+          lng?: number | null
+          momento?: string | null
+          note?: string | null
+          order_id?: string | null
+          posizione?: number
+          richiede?: string[]
+          servono?: number | null
+          tipo?: string
+          titolo: string
+        }
+        Update: {
+          capo_hr_profilo_id?: string | null
+          codice?: string | null
+          company_id?: string
+          fase_id?: string | null
+          fine?: string | null
+          fonte_id?: string | null
+          giornata_id?: string
+          id?: string
+          indirizzo?: string | null
+          inizio?: string | null
+          lat?: number | null
+          lng?: number | null
+          momento?: string | null
+          note?: string | null
+          order_id?: string | null
+          posizione?: number
+          richiede?: string[]
+          servono?: number | null
+          tipo?: string
+          titolo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programmazione_interventi_capo_hr_profilo_id_fkey"
+            columns: ["capo_hr_profilo_id"]
+            isOneToOne: false
+            referencedRelation: "hr_profili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_fase_id_fkey"
+            columns: ["fase_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_fase_id_fkey"
+            columns: ["fase_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phases_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_giornata_id_fkey"
+            columns: ["giornata_id"]
+            isOneToOne: false
+            referencedRelation: "programmazione_giornate"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "programmazione_interventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      programmazione_mezzi: {
+        Row: {
+          company_id: string
+          intervento_id: string
+          mezzo_id: string
+        }
+        Insert: {
+          company_id: string
+          intervento_id: string
+          mezzo_id: string
+        }
+        Update: {
+          company_id?: string
+          intervento_id?: string
+          mezzo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programmazione_mezzi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_intervento_id_fkey"
+            columns: ["intervento_id"]
+            isOneToOne: false
+            referencedRelation: "programmazione_interventi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_disponibilita"
+            referencedColumns: ["mezzo_id"]
+          },
+          {
+            foreignKeyName: "programmazione_mezzi_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_ultima_vista"
+            referencedColumns: ["mezzo_id"]
+          },
+        ]
+      }
+      programmazione_persone: {
+        Row: {
+          company_id: string
+          hr_profilo_id: string
+          intervento_id: string
+          posizione: number
+        }
+        Insert: {
+          company_id: string
+          hr_profilo_id: string
+          intervento_id: string
+          posizione?: number
+        }
+        Update: {
+          company_id?: string
+          hr_profilo_id?: string
+          intervento_id?: string
+          posizione?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programmazione_persone_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_persone_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_persone_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_persone_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "programmazione_persone_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "programmazione_persone_hr_profilo_id_fkey"
+            columns: ["hr_profilo_id"]
+            isOneToOne: false
+            referencedRelation: "hr_profili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmazione_persone_intervento_id_fkey"
+            columns: ["intervento_id"]
+            isOneToOne: false
+            referencedRelation: "programmazione_interventi"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -96440,6 +105252,7 @@ export type Database = {
           company_id: string
           created_at: string
           description: string
+          destinazioni_previste: Json
           discount_percent: number
           id: string
           line_total: number | null
@@ -96475,6 +105288,7 @@ export type Database = {
           company_id: string
           created_at?: string
           description?: string
+          destinazioni_previste?: Json
           discount_percent?: number
           id?: string
           line_total?: number | null
@@ -96510,6 +105324,7 @@ export type Database = {
           company_id?: string
           created_at?: string
           description?: string
+          destinazioni_previste?: Json
           discount_percent?: number
           id?: string
           line_total?: number | null
@@ -97133,6 +105948,7 @@ export type Database = {
           company_id: string | null
           created_at: string
           id: string
+          impronta_dispositivo: string | null
           platform: string
           token: string
           updated_at: string
@@ -97142,6 +105958,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           id?: string
+          impronta_dispositivo?: string | null
           platform: string
           token: string
           updated_at?: string
@@ -97151,6 +105968,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           id?: string
+          impronta_dispositivo?: string | null
           platform?: string
           token?: string
           updated_at?: string
@@ -97465,6 +106283,7 @@ export type Database = {
       }
       quote_items: {
         Row: {
+          analisi_riga_id: string | null
           article_template_id: string | null
           axis_selections: Json | null
           codice_prezzario: string | null
@@ -97500,6 +106319,7 @@ export type Database = {
           vat_rate: number | null
         }
         Insert: {
+          analisi_riga_id?: string | null
           article_template_id?: string | null
           axis_selections?: Json | null
           codice_prezzario?: string | null
@@ -97535,6 +106355,7 @@ export type Database = {
           vat_rate?: number | null
         }
         Update: {
+          analisi_riga_id?: string | null
           article_template_id?: string | null
           axis_selections?: Json | null
           codice_prezzario?: string | null
@@ -98449,6 +107270,8 @@ export type Database = {
           ai_pdf_run_id: string | null
           ai_persona_used: string | null
           ai_predicted_close_date: string | null
+          ai_richiesta_id: string | null
+          ai_richiesta_salvata_il: string | null
           approval_status: string | null
           assigned_to: string | null
           bonus_lines: Json | null
@@ -98514,6 +107337,7 @@ export type Database = {
           pdf_watermark_text: string | null
           piano_installazione: number | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
           prezzo_manuale_iva_pct: number | null
           quote_number: string
           refused_at: string | null
@@ -98558,6 +107382,8 @@ export type Database = {
           ai_pdf_run_id?: string | null
           ai_persona_used?: string | null
           ai_predicted_close_date?: string | null
+          ai_richiesta_id?: string | null
+          ai_richiesta_salvata_il?: string | null
           approval_status?: string | null
           assigned_to?: string | null
           bonus_lines?: Json | null
@@ -98623,6 +107449,7 @@ export type Database = {
           pdf_watermark_text?: string | null
           piano_installazione?: number | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
           prezzo_manuale_iva_pct?: number | null
           quote_number: string
           refused_at?: string | null
@@ -98667,6 +107494,8 @@ export type Database = {
           ai_pdf_run_id?: string | null
           ai_persona_used?: string | null
           ai_predicted_close_date?: string | null
+          ai_richiesta_id?: string | null
+          ai_richiesta_salvata_il?: string | null
           approval_status?: string | null
           assigned_to?: string | null
           bonus_lines?: Json | null
@@ -98732,6 +107561,7 @@ export type Database = {
           pdf_watermark_text?: string | null
           piano_installazione?: number | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
           prezzo_manuale_iva_pct?: number | null
           quote_number?: string
           refused_at?: string | null
@@ -99242,7 +108072,7 @@ export type Database = {
             foreignKeyName: "rapportino_materiali_regolarizzati_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
         ]
@@ -99405,7 +108235,7 @@ export type Database = {
             foreignKeyName: "rapportino_mezzi_costi_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
         ]
@@ -99550,7 +108380,7 @@ export type Database = {
             foreignKeyName: "rapportino_modifiche_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
         ]
@@ -99631,6 +108461,7 @@ export type Database = {
           updated_at: string
           vendita_proposta: number | null
           vendita_unitaria: number | null
+          viaggio: Json | null
         }
         Insert: {
           appalto_tariffa_id?: string | null
@@ -99653,6 +108484,7 @@ export type Database = {
           updated_at?: string
           vendita_proposta?: number | null
           vendita_unitaria?: number | null
+          viaggio?: Json | null
         }
         Update: {
           appalto_tariffa_id?: string | null
@@ -99675,6 +108507,7 @@ export type Database = {
           updated_at?: string
           vendita_proposta?: number | null
           vendita_unitaria?: number | null
+          viaggio?: Json | null
         }
         Relationships: [
           {
@@ -99807,7 +108640,7 @@ export type Database = {
             foreignKeyName: "rapportino_voci_libere_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
           {
@@ -100142,9 +108975,8 @@ export type Database = {
       }
       referral_commission_ledger: {
         Row: {
-          cash_paid_at: string | null
-          source_key: string | null
           calculated_at: string | null
+          cash_paid_at: string | null
           commission_amount: number | null
           commission_rate: number | null
           commission_type: string | null
@@ -100156,14 +108988,14 @@ export type Database = {
           period_year: number
           plan_mrr: number | null
           referrer_id: string
+          source_key: string | null
           status: string | null
           subscription_plan_name: string | null
           tier_multiplier: number | null
         }
         Insert: {
-          cash_paid_at?: string | null
-          source_key?: string | null
           calculated_at?: string | null
+          cash_paid_at?: string | null
           commission_amount?: number | null
           commission_rate?: number | null
           commission_type?: string | null
@@ -100175,14 +109007,14 @@ export type Database = {
           period_year: number
           plan_mrr?: number | null
           referrer_id: string
+          source_key?: string | null
           status?: string | null
           subscription_plan_name?: string | null
           tier_multiplier?: number | null
         }
         Update: {
-          cash_paid_at?: string | null
-          source_key?: string | null
           calculated_at?: string | null
+          cash_paid_at?: string | null
           commission_amount?: number | null
           commission_rate?: number | null
           commission_type?: string | null
@@ -100194,6 +109026,7 @@ export type Database = {
           period_year?: number
           plan_mrr?: number | null
           referrer_id?: string
+          source_key?: string | null
           status?: string | null
           subscription_plan_name?: string | null
           tier_multiplier?: number | null
@@ -100677,9 +109510,9 @@ export type Database = {
           payment_method: string
           period_end: string
           period_start: string
-          request_key: string | null
           referrer_id: string
           rejection_reason: string | null
+          request_key: string | null
           requested_by_referrer: boolean | null
           scheduled_payment_date: string | null
           status: string | null
@@ -100698,8 +109531,8 @@ export type Database = {
           period_end: string
           period_start: string
           referrer_id: string
-          request_key?: string | null
           rejection_reason?: string | null
+          request_key?: string | null
           requested_by_referrer?: boolean | null
           scheduled_payment_date?: string | null
           status?: string | null
@@ -100718,8 +109551,8 @@ export type Database = {
           period_end?: string
           period_start?: string
           referrer_id?: string
-          request_key?: string | null
           rejection_reason?: string | null
+          request_key?: string | null
           requested_by_referrer?: boolean | null
           scheduled_payment_date?: string | null
           status?: string | null
@@ -103122,6 +111955,229 @@ export type Database = {
           },
         ]
       }
+      rendiconti_giornalieri: {
+        Row: {
+          accettato_da_nome: string | null
+          accettato_il: string | null
+          annullato_at: string | null
+          annullato_da: string | null
+          company_id: string
+          confermato_at: string | null
+          confermato_da: string | null
+          created_at: string
+          created_by: string | null
+          data: string
+          descrizione_lavori: string | null
+          id: string
+          note: string | null
+          numero: number
+          order_id: string
+          rapportino_id: string | null
+          stato: string
+          updated_at: string
+        }
+        Insert: {
+          accettato_da_nome?: string | null
+          accettato_il?: string | null
+          annullato_at?: string | null
+          annullato_da?: string | null
+          company_id: string
+          confermato_at?: string | null
+          confermato_da?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          descrizione_lavori?: string | null
+          id?: string
+          note?: string | null
+          numero: number
+          order_id: string
+          rapportino_id?: string | null
+          stato?: string
+          updated_at?: string
+        }
+        Update: {
+          accettato_da_nome?: string | null
+          accettato_il?: string | null
+          annullato_at?: string | null
+          annullato_da?: string | null
+          company_id?: string
+          confermato_at?: string | null
+          confermato_da?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          descrizione_lavori?: string | null
+          id?: string
+          note?: string | null
+          numero?: number
+          order_id?: string
+          rapportino_id?: string | null
+          stato?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "v_rapportini_da_rendicontare"
+            referencedColumns: ["rapportino_id"]
+          },
+        ]
+      }
+      rendiconto_giornaliero_rapportini: {
+        Row: {
+          created_at: string
+          rapportino_id: string
+          rendiconto_giornaliero_id: string
+        }
+        Insert: {
+          created_at?: string
+          rapportino_id: string
+          rendiconto_giornaliero_id: string
+        }
+        Update: {
+          created_at?: string
+          rapportino_id?: string
+          rendiconto_giornaliero_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rendiconto_giornaliero_rapportin_rendiconto_giornaliero_id_fkey"
+            columns: ["rendiconto_giornaliero_id"]
+            isOneToOne: false
+            referencedRelation: "rendiconti_giornalieri"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconto_giornaliero_rapportin_rendiconto_giornaliero_id_fkey"
+            columns: ["rendiconto_giornaliero_id"]
+            isOneToOne: false
+            referencedRelation: "v_rendiconti_giornalieri"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconto_giornaliero_rapportini_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: true
+            referencedRelation: "campo_rapportini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconto_giornaliero_rapportini_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: true
+            referencedRelation: "campo_rapportini_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconto_giornaliero_rapportini_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: true
+            referencedRelation: "v_rapportini_da_rendicontare"
+            referencedColumns: ["rapportino_id"]
+          },
+        ]
+      }
       reporting_preferences: {
         Row: {
           company_id: string
@@ -103996,6 +113052,7 @@ export type Database = {
       }
       ritenute_garanzia: {
         Row: {
+          appalto_sal_id: string | null
           company_id: string
           contratto_id: string | null
           controparte: string | null
@@ -104014,6 +113071,7 @@ export type Database = {
           stato: string | null
         }
         Insert: {
+          appalto_sal_id?: string | null
           company_id: string
           contratto_id?: string | null
           controparte?: string | null
@@ -104032,6 +113090,7 @@ export type Database = {
           stato?: string | null
         }
         Update: {
+          appalto_sal_id?: string | null
           company_id?: string
           contratto_id?: string | null
           controparte?: string | null
@@ -104050,6 +113109,13 @@ export type Database = {
           stato?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "ritenute_garanzia_appalto_sal_id_fkey"
+            columns: ["appalto_sal_id"]
+            isOneToOne: false
+            referencedRelation: "appalto_sal"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "ritenute_garanzia_company_id_fkey"
             columns: ["company_id"]
@@ -104167,6 +113233,67 @@ export type Database = {
             columns: ["sal_record_id"]
             isOneToOne: false
             referencedRelation: "sal_records_visibili"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ritenute_garanzia_avvisi: {
+        Row: {
+          avvisata_il: string
+          company_id: string
+          ritenuta_id: string
+        }
+        Insert: {
+          avvisata_il?: string
+          company_id: string
+          ritenuta_id: string
+        }
+        Update: {
+          avvisata_il?: string
+          company_id?: string
+          ritenuta_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ritenute_garanzia_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ritenute_garanzia_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ritenute_garanzia_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ritenute_garanzia_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "ritenute_garanzia_avvisi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "ritenute_garanzia_avvisi_ritenuta_id_fkey"
+            columns: ["ritenuta_id"]
+            isOneToOne: true
+            referencedRelation: "ritenute_garanzia"
             referencedColumns: ["id"]
           },
         ]
@@ -104682,6 +113809,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -104750,6 +113879,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -104818,6 +113949,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -106021,6 +115154,48 @@ export type Database = {
           },
         ]
       }
+      sal_contratto_emesso: {
+        Row: {
+          acquisito_il: string
+          aliquota_iva: number | null
+          company_id: string
+          importo_base: number
+          sal_id: string
+          varianti: Json
+        }
+        Insert: {
+          acquisito_il: string
+          aliquota_iva?: number | null
+          company_id: string
+          importo_base: number
+          sal_id: string
+          varianti: Json
+        }
+        Update: {
+          acquisito_il?: string
+          aliquota_iva?: number | null
+          company_id?: string
+          importo_base?: number
+          sal_id?: string
+          varianti?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sal_contratto_emesso_sal_id_fkey"
+            columns: ["sal_id"]
+            isOneToOne: true
+            referencedRelation: "sal_records"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sal_contratto_emesso_sal_id_fkey"
+            columns: ["sal_id"]
+            isOneToOne: true
+            referencedRelation: "sal_records_visibili"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sal_records: {
         Row: {
           company_id: string
@@ -106547,8 +115722,8 @@ export type Database = {
           pagato_registrato: number | null
           payment_method: string | null
           payment_reference: string | null
-          ritenuta_importo: number | null
           revisione: number
+          ritenuta_importo: number | null
           ritenuta_pct: number | null
           stato: string | null
           subappaltatore_id: string
@@ -106572,8 +115747,8 @@ export type Database = {
           pagato_registrato?: number | null
           payment_method?: string | null
           payment_reference?: string | null
-          ritenuta_importo?: number | null
           revisione?: number
+          ritenuta_importo?: number | null
           ritenuta_pct?: number | null
           stato?: string | null
           subappaltatore_id?: string
@@ -106597,8 +115772,8 @@ export type Database = {
           pagato_registrato?: number | null
           payment_method?: string | null
           payment_reference?: string | null
-          ritenuta_importo?: number | null
           revisione?: number
+          ritenuta_importo?: number | null
           ritenuta_pct?: number | null
           stato?: string | null
           subappaltatore_id?: string
@@ -108953,6 +118128,92 @@ export type Database = {
           },
         ]
       }
+      sicurezza_avvio_commessa: {
+        Row: {
+          autore: string
+          company_id: string
+          id: string
+          motivazione: string | null
+          order_id: string
+          psc: Json | null
+          stato: string
+          updated_at: string
+          versione: string
+        }
+        Insert: {
+          autore: string
+          company_id: string
+          id?: string
+          motivazione?: string | null
+          order_id: string
+          psc?: Json | null
+          stato: string
+          updated_at?: string
+          versione?: string
+        }
+        Update: {
+          autore?: string
+          company_id?: string
+          id?: string
+          motivazione?: string | null
+          order_id?: string
+          psc?: Json | null
+          stato?: string
+          updated_at?: string
+          versione?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sicurezza_avvio_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_avvio_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_avvio_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_avvio_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_avvio_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_avvio_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_avvio_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id", "company_id"]
+          },
+        ]
+      }
       sicurezza_catalogo_documenti: {
         Row: {
           ambito: string
@@ -108985,6 +118246,159 @@ export type Database = {
           versione?: number
         }
         Relationships: []
+      }
+      sicurezza_consegne_pos: {
+        Row: {
+          company_id: string
+          corrente: boolean
+          cse_ricevuto_il: string | null
+          esito_il: string | null
+          file_name: string | null
+          file_path: string | null
+          id: string
+          inoltrato_il: string | null
+          nome_commessa: string
+          nota: string | null
+          order_id: string
+          pos_affidataria_id: string | null
+          pos_affidataria_revisione: number | null
+          psc_alla_ricezione: Json | null
+          psc_comunicato: Json | null
+          psc_comunicato_il: string | null
+          revisione: string | null
+          ricevuto_il: string | null
+          stato: string
+          subappaltatore_id: string
+          updated_at: string
+          versione_avvio: string | null
+        }
+        Insert: {
+          company_id: string
+          corrente?: boolean
+          cse_ricevuto_il?: string | null
+          esito_il?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id: string
+          inoltrato_il?: string | null
+          nome_commessa: string
+          nota?: string | null
+          order_id: string
+          pos_affidataria_id?: string | null
+          pos_affidataria_revisione?: number | null
+          psc_alla_ricezione?: Json | null
+          psc_comunicato?: Json | null
+          psc_comunicato_il?: string | null
+          revisione?: string | null
+          ricevuto_il?: string | null
+          stato: string
+          subappaltatore_id: string
+          updated_at?: string
+          versione_avvio?: string | null
+        }
+        Update: {
+          company_id?: string
+          corrente?: boolean
+          cse_ricevuto_il?: string | null
+          esito_il?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          inoltrato_il?: string | null
+          nome_commessa?: string
+          nota?: string | null
+          order_id?: string
+          pos_affidataria_id?: string | null
+          pos_affidataria_revisione?: number | null
+          psc_alla_ricezione?: Json | null
+          psc_comunicato?: Json | null
+          psc_comunicato_il?: string | null
+          revisione?: string | null
+          ricevuto_il?: string | null
+          stato?: string
+          subappaltatore_id?: string
+          updated_at?: string
+          versione_avvio?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sicurezza_consegne_pos_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "sicurezza_fascicolo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_pos_affidataria_id_fkey"
+            columns: ["pos_affidataria_id"]
+            isOneToOne: false
+            referencedRelation: "pos_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_subappaltatore_id_company_id_fkey"
+            columns: ["subappaltatore_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatori_sicurezza"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_consegne_pos_subappaltatore_id_company_id_fkey"
+            columns: ["subappaltatore_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_subappaltatori_dashboard"
+            referencedColumns: ["id", "company_id"]
+          },
+        ]
       }
       sicurezza_documenti: {
         Row: {
@@ -109135,6 +118549,166 @@ export type Database = {
             columns: ["subappaltatore_id"]
             isOneToOne: false
             referencedRelation: "v_subappaltatori_dashboard"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sicurezza_eventi: {
+        Row: {
+          accaduto_il: string
+          azioni_correttive: string | null
+          chiusa_il: string | null
+          company_id: string
+          created_at: string
+          descrizione: string
+          ferito: boolean
+          foto: string[]
+          gestita_da: string | null
+          id: string
+          luogo: string | null
+          note_ufficio: string | null
+          order_id: string | null
+          parte_corpo: string | null
+          persona_coinvolta: string | null
+          presa_in_carico_il: string | null
+          segnalato_da: string
+          soccorso: string
+          stato: string
+          testimoni: string | null
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          accaduto_il?: string
+          azioni_correttive?: string | null
+          chiusa_il?: string | null
+          company_id: string
+          created_at?: string
+          descrizione: string
+          ferito?: boolean
+          foto?: string[]
+          gestita_da?: string | null
+          id?: string
+          luogo?: string | null
+          note_ufficio?: string | null
+          order_id?: string | null
+          parte_corpo?: string | null
+          persona_coinvolta?: string | null
+          presa_in_carico_il?: string | null
+          segnalato_da?: string
+          soccorso?: string
+          stato?: string
+          testimoni?: string | null
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          accaduto_il?: string
+          azioni_correttive?: string | null
+          chiusa_il?: string | null
+          company_id?: string
+          created_at?: string
+          descrizione?: string
+          ferito?: boolean
+          foto?: string[]
+          gestita_da?: string | null
+          id?: string
+          luogo?: string | null
+          note_ufficio?: string | null
+          order_id?: string | null
+          parte_corpo?: string | null
+          persona_coinvolta?: string | null
+          presa_in_carico_il?: string | null
+          segnalato_da?: string
+          soccorso?: string
+          stato?: string
+          testimoni?: string | null
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sicurezza_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_eventi_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
             referencedColumns: ["id"]
           },
         ]
@@ -110289,6 +119863,94 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sicurezza_qualifiche_addetti"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      sicurezza_ruoli_commessa: {
+        Row: {
+          company_id: string
+          id: string
+          order_id: string
+          ruolo: string
+          subappaltatore_id: string
+        }
+        Insert: {
+          company_id: string
+          id?: string
+          order_id: string
+          ruolo: string
+          subappaltatore_id: string
+        }
+        Update: {
+          company_id?: string
+          id?: string
+          order_id?: string
+          ruolo?: string
+          subappaltatore_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_order_id_company_id_fkey"
+            columns: ["order_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_subappaltatore_id_company_id_fkey"
+            columns: ["subappaltatore_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatori_sicurezza"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "sicurezza_ruoli_commessa_subappaltatore_id_company_id_fkey"
+            columns: ["subappaltatore_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "v_subappaltatori_dashboard"
+            referencedColumns: ["id", "company_id"]
           },
         ]
       }
@@ -115502,6 +125164,35 @@ export type Database = {
           },
         ]
       }
+      siti_ga4_organico_giornaliero: {
+        Row: {
+          ga4_property_id: string
+          giorno: string
+          sessioni: number
+          sito_id: string
+        }
+        Insert: {
+          ga4_property_id: string
+          giorno: string
+          sessioni: number
+          sito_id: string
+        }
+        Update: {
+          ga4_property_id?: string
+          giorno?: string
+          sessioni?: number
+          sito_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "siti_ga4_organico_giornaliero_sito_id_fkey"
+            columns: ["sito_id"]
+            isOneToOne: false
+            referencedRelation: "siti_monitorati"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       siti_metriche_giornaliere: {
         Row: {
           clic: number | null
@@ -115929,6 +125620,69 @@ export type Database = {
           },
         ]
       }
+      sms_checkout_receipts: {
+        Row: {
+          amount_cents: number
+          checkout_id: string
+          company_id: string
+          credit_cents: number
+          credited_at: string
+          payment_intent_id: string
+        }
+        Insert: {
+          amount_cents: number
+          checkout_id: string
+          company_id: string
+          credit_cents: number
+          credited_at?: string
+          payment_intent_id: string
+        }
+        Update: {
+          amount_cents?: number
+          checkout_id?: string
+          company_id?: string
+          credit_cents?: number
+          credited_at?: string
+          payment_intent_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_checkout_receipts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "sms_checkout_receipts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sms_checkout_receipts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "sms_checkout_receipts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "sms_checkout_receipts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       sms_contacts: {
         Row: {
           cognome: string | null
@@ -116326,41 +126080,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
-          },
-        ]
-      }
-      sms_checkout_receipts: {
-        Row: {
-          amount_cents: number
-          checkout_id: string
-          company_id: string
-          credit_cents: number
-          credited_at: string
-          payment_intent_id: string
-        }
-        Insert: {
-          amount_cents: number
-          checkout_id: string
-          company_id: string
-          credit_cents: number
-          credited_at?: string
-          payment_intent_id: string
-        }
-        Update: {
-          amount_cents?: number
-          checkout_id?: string
-          company_id?: string
-          credit_cents?: number
-          credited_at?: string
-          payment_intent_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "sms_checkout_receipts_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
           },
         ]
       }
@@ -117997,7 +127716,7 @@ export type Database = {
             foreignKeyName: "sottofasi_dal_rapportino_rapportino_id_fkey"
             columns: ["rapportino_id"]
             isOneToOne: false
-            referencedRelation: "v_appalto_rapportini_da_rendicontare"
+            referencedRelation: "v_rapportini_da_rendicontare"
             referencedColumns: ["rapportino_id"]
           },
           {
@@ -119295,7 +129014,6 @@ export type Database = {
       }
       sr_serramenti_progetto: {
         Row: {
-          fornitura_listino: Json | null
           altezza_mm: number | null
           ambiente: string | null
           apertura: string | null
@@ -119305,6 +129023,7 @@ export type Database = {
           created_at: string
           disegno_config: Json | null
           family_id: string | null
+          fornitura_listino: Json | null
           foto_render_path: string | null
           foto_storage_path: string | null
           id: string
@@ -119334,7 +129053,6 @@ export type Database = {
           vetro_specs: Json | null
         }
         Insert: {
-          fornitura_listino?: Json | null
           altezza_mm?: number | null
           ambiente?: string | null
           apertura?: string | null
@@ -119344,6 +129062,7 @@ export type Database = {
           created_at?: string
           disegno_config?: Json | null
           family_id?: string | null
+          fornitura_listino?: Json | null
           foto_render_path?: string | null
           foto_storage_path?: string | null
           id?: string
@@ -119373,7 +129092,6 @@ export type Database = {
           vetro_specs?: Json | null
         }
         Update: {
-          fornitura_listino?: Json | null
           altezza_mm?: number | null
           ambiente?: string | null
           apertura?: string | null
@@ -119383,6 +129101,7 @@ export type Database = {
           created_at?: string
           disegno_config?: Json | null
           family_id?: string | null
+          fornitura_listino?: Json | null
           foto_render_path?: string | null
           foto_storage_path?: string | null
           id?: string
@@ -119918,6 +129637,7 @@ export type Database = {
           can_edit_mezzi: boolean
           can_edit_operai: boolean
           can_edit_orders: boolean | null
+          can_edit_persone: boolean
           can_edit_preventivi: boolean
           can_edit_settings: boolean | null
           can_edit_settings_bundle: boolean
@@ -120012,8 +129732,8 @@ export type Database = {
           company_id: string
           created_at: string | null
           id: string
-          must_change_password: boolean | null
           magazzino_campo: string | null
+          must_change_password: boolean | null
           office_profile: string | null
           only_assigned: boolean
           only_my_warehouse: boolean
@@ -120037,6 +129757,7 @@ export type Database = {
           can_edit_mezzi?: boolean
           can_edit_operai?: boolean
           can_edit_orders?: boolean | null
+          can_edit_persone?: boolean
           can_edit_preventivi?: boolean
           can_edit_settings?: boolean | null
           can_edit_settings_bundle?: boolean
@@ -120131,8 +129852,8 @@ export type Database = {
           company_id: string
           created_at?: string | null
           id?: string
-          must_change_password?: boolean | null
           magazzino_campo?: string | null
+          must_change_password?: boolean | null
           office_profile?: string | null
           only_assigned?: boolean
           only_my_warehouse?: boolean
@@ -120156,6 +129877,7 @@ export type Database = {
           can_edit_mezzi?: boolean
           can_edit_operai?: boolean
           can_edit_orders?: boolean | null
+          can_edit_persone?: boolean
           can_edit_preventivi?: boolean
           can_edit_settings?: boolean | null
           can_edit_settings_bundle?: boolean
@@ -120250,8 +129972,8 @@ export type Database = {
           company_id?: string
           created_at?: string | null
           id?: string
-          must_change_password?: boolean | null
           magazzino_campo?: string | null
+          must_change_password?: boolean | null
           office_profile?: string | null
           only_assigned?: boolean
           only_my_warehouse?: boolean
@@ -120804,6 +130526,47 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      studio_team_inviti: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          firm_id: string
+          id: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          expires_at?: string
+          firm_id: string
+          id?: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          firm_id?: string
+          id?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_team_inviti_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "accountant_firms"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -125257,6 +135020,7 @@ export type Database = {
           notes: string | null
           opportunity_id: string | null
           order_id: string | null
+          origine_id: string | null
           pdf_report_url: string | null
           province: string | null
           reviewed_at: string | null
@@ -125269,6 +135033,7 @@ export type Database = {
           technician_id: string | null
           template_id: string
           template_schema_snapshot: Json | null
+          tipo: string
           updated_at: string
           weather_conditions: string | null
           zip: string | null
@@ -125303,6 +135068,7 @@ export type Database = {
           notes?: string | null
           opportunity_id?: string | null
           order_id?: string | null
+          origine_id?: string | null
           pdf_report_url?: string | null
           province?: string | null
           reviewed_at?: string | null
@@ -125315,6 +135081,7 @@ export type Database = {
           technician_id?: string | null
           template_id: string
           template_schema_snapshot?: Json | null
+          tipo?: string
           updated_at?: string
           weather_conditions?: string | null
           zip?: string | null
@@ -125349,6 +135116,7 @@ export type Database = {
           notes?: string | null
           opportunity_id?: string | null
           order_id?: string | null
+          origine_id?: string | null
           pdf_report_url?: string | null
           province?: string | null
           reviewed_at?: string | null
@@ -125361,6 +135129,7 @@ export type Database = {
           technician_id?: string | null
           template_id?: string
           template_schema_snapshot?: Json | null
+          tipo?: string
           updated_at?: string
           weather_conditions?: string | null
           zip?: string | null
@@ -125490,6 +135259,13 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "surveys_origine_id_fkey"
+            columns: ["origine_id"]
+            isOneToOne: false
+            referencedRelation: "surveys"
             referencedColumns: ["id"]
           },
           {
@@ -126585,6 +136361,7 @@ export type Database = {
           estimated_hours: number | null
           evento_gia_avvenuto: boolean
           fase_al_completamento_id: string | null
+          fish_call_id: string | null
           id: string
           is_recurring: boolean
           notes: string | null
@@ -126624,6 +136401,7 @@ export type Database = {
           estimated_hours?: number | null
           evento_gia_avvenuto?: boolean
           fase_al_completamento_id?: string | null
+          fish_call_id?: string | null
           id?: string
           is_recurring?: boolean
           notes?: string | null
@@ -126663,6 +136441,7 @@ export type Database = {
           estimated_hours?: number | null
           evento_gia_avvenuto?: boolean
           fase_al_completamento_id?: string | null
+          fish_call_id?: string | null
           id?: string
           is_recurring?: boolean
           notes?: string | null
@@ -126801,6 +136580,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "order_statuses"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_fish_call_company_fkey"
+            columns: ["fish_call_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "ai_fish_calls"
+            referencedColumns: ["id", "company_id"]
           },
           {
             foreignKeyName: "tasks_opportunity_id_fkey"
@@ -127549,6 +137335,93 @@ export type Database = {
         }
         Relationships: []
       }
+      tesoreria_controparti_apprese: {
+        Row: {
+          chiave: string
+          company_id: string
+          conferme: number
+          created_at: string
+          direzione: string
+          id: string
+          smentite: number
+          soggetto: string
+          soggetto_nome: string | null
+          tipo_chiave: string
+          ultima_conferma_at: string | null
+          ultima_smentita_at: string | null
+          ultimo_movimento_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          chiave: string
+          company_id: string
+          conferme?: number
+          created_at?: string
+          direzione: string
+          id?: string
+          smentite?: number
+          soggetto: string
+          soggetto_nome?: string | null
+          tipo_chiave: string
+          ultima_conferma_at?: string | null
+          ultima_smentita_at?: string | null
+          ultimo_movimento_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          chiave?: string
+          company_id?: string
+          conferme?: number
+          created_at?: string
+          direzione?: string
+          id?: string
+          smentite?: number
+          soggetto?: string
+          soggetto_nome?: string | null
+          tipo_chiave?: string
+          ultima_conferma_at?: string | null
+          ultima_smentita_at?: string | null
+          ultimo_movimento_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tesoreria_controparti_apprese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "tesoreria_controparti_apprese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tesoreria_controparti_apprese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "tesoreria_controparti_apprese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "tesoreria_controparti_apprese_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       tesoreria_esiti: {
         Row: {
           calcolato_at: string
@@ -127970,6 +137843,70 @@ export type Database = {
           },
         ]
       }
+      tesserini_codici: {
+        Row: {
+          company_id: string
+          creato_il: string
+          hr_profilo_id: string
+          token: string
+        }
+        Insert: {
+          company_id: string
+          creato_il?: string
+          hr_profilo_id: string
+          token?: string
+        }
+        Update: {
+          company_id?: string
+          creato_il?: string
+          hr_profilo_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tesserini_codici_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "tesserini_codici_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tesserini_codici_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "tesserini_codici_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "tesserini_codici_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "tesserini_codici_hr_profilo_id_fkey"
+            columns: ["hr_profilo_id"]
+            isOneToOne: true
+            referencedRelation: "hr_profili"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tet_computo_voci: {
         Row: {
           ambiente: string | null
@@ -128322,6 +138259,8 @@ export type Database = {
           perimetro_ml: number | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           superficie_pianta_mq: number | null
@@ -128387,6 +138326,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           superficie_pianta_mq?: number | null
@@ -128452,6 +138393,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           superficie_pianta_mq?: number | null
@@ -133073,6 +143016,97 @@ export type Database = {
           },
         ]
       }
+      warehouse_inventory_counts_v3: {
+        Row: {
+          adjustment_applied: boolean
+          applied_at: string | null
+          company_id: string
+          counted_quantity: number
+          created_at: string
+          difference: number | null
+          expected_quantity: number
+          id: string
+          notes: string | null
+          performed_by: string
+          serial_numbers: Json | null
+          snapshot: Json
+          stock_item_id: string
+        }
+        Insert: {
+          adjustment_applied?: boolean
+          applied_at?: string | null
+          company_id: string
+          counted_quantity: number
+          created_at?: string
+          difference?: number | null
+          expected_quantity: number
+          id?: string
+          notes?: string | null
+          performed_by: string
+          serial_numbers?: Json | null
+          snapshot: Json
+          stock_item_id: string
+        }
+        Update: {
+          adjustment_applied?: boolean
+          applied_at?: string | null
+          company_id?: string
+          counted_quantity?: number
+          created_at?: string
+          difference?: number | null
+          expected_quantity?: number
+          id?: string
+          notes?: string | null
+          performed_by?: string
+          serial_numbers?: Json | null
+          snapshot?: Json
+          stock_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_inventory_counts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_inventory_counts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_inventory_counts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_inventory_counts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_inventory_counts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "warehouse_inventory_counts_v3_stock_item_id_fkey"
+            columns: ["stock_item_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_stock"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse_lot_batches: {
         Row: {
           company_id: string
@@ -133436,6 +143470,339 @@ export type Database = {
           },
         ]
       }
+      warehouse_oda_scan_receipts_v3: {
+        Row: {
+          company_id: string
+          id: string
+          order_item_id: string
+          purchase_order_id: string
+          purchase_order_item_id: string
+          quantity_received: number
+          receipt_date: string
+        }
+        Insert: {
+          company_id: string
+          id?: string
+          order_item_id: string
+          purchase_order_id: string
+          purchase_order_item_id: string
+          quantity_received: number
+          receipt_date?: string
+        }
+        Update: {
+          company_id?: string
+          id?: string
+          order_item_id?: string
+          purchase_order_id?: string
+          purchase_order_item_id?: string
+          quantity_received?: number
+          receipt_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items_senza_prezzi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_articoli_costi"
+            referencedColumns: ["order_item_id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders_senza_prezzi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_purchase_order_item_id_fkey"
+            columns: ["purchase_order_item_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_oda_scan_receipts_v3_purchase_order_item_id_fkey"
+            columns: ["purchase_order_item_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_order_items_senza_prezzi"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      warehouse_operation_requests: {
+        Row: {
+          actor_id: string
+          company_id: string
+          created_at: string
+          operation: string
+          payload: Json
+          request_id: string
+          response: Json | null
+        }
+        Insert: {
+          actor_id: string
+          company_id: string
+          created_at?: string
+          operation: string
+          payload: Json
+          request_id: string
+          response?: Json | null
+        }
+        Update: {
+          actor_id?: string
+          company_id?: string
+          created_at?: string
+          operation?: string
+          payload?: Json
+          request_id?: string
+          response?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_operation_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_operation_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_operation_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_operation_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_operation_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      warehouse_receipt_opening_balances_v4: {
+        Row: {
+          company_id: string
+          created_at: string
+          documented_quantity: number
+          id: string
+          purchase_order_item_id: string
+          quantity: number
+          reconciliation_id: string
+          recorded_quantity: number
+          source_hash: string
+          source_kind: string
+          source_snapshot: Json
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          documented_quantity: number
+          id?: string
+          purchase_order_item_id: string
+          quantity: number
+          reconciliation_id: string
+          recorded_quantity: number
+          source_hash: string
+          source_kind?: string
+          source_snapshot: Json
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          documented_quantity?: number
+          id?: string
+          purchase_order_item_id?: string
+          quantity?: number
+          reconciliation_id?: string
+          recorded_quantity?: number
+          source_hash?: string
+          source_kind?: string
+          source_snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_receipt_opening_balances__purchase_order_item_id_fkey"
+            columns: ["purchase_order_item_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_opening_balances__purchase_order_item_id_fkey"
+            columns: ["purchase_order_item_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_order_items_senza_prezzi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_opening_balances_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_opening_balances_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_opening_balances_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_opening_balances_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_opening_balances_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      warehouse_receipt_reconciliations_v4: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          result: Json
+          source_hash: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          id: string
+          result: Json
+          source_hash: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          result?: Json
+          source_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_receipt_reconciliations_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_reconciliations_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_reconciliations_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_reconciliations_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_receipt_reconciliations_v4_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
       warehouse_referenti: {
         Row: {
           company_id: string
@@ -133549,6 +143916,52 @@ export type Database = {
             columns: ["warehouse_id"]
             isOneToOne: false
             referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      warehouse_return_allocations: {
+        Row: {
+          id: string
+          outbound_movement_id: string
+          quantity: number
+          return_movement_id: string
+          stock_unit_id: string | null
+        }
+        Insert: {
+          id?: string
+          outbound_movement_id: string
+          quantity: number
+          return_movement_id: string
+          stock_unit_id?: string | null
+        }
+        Update: {
+          id?: string
+          outbound_movement_id?: string
+          quantity?: number
+          return_movement_id?: string
+          stock_unit_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_return_allocations_outbound_movement_id_fkey"
+            columns: ["outbound_movement_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_return_allocations_return_movement_id_fkey"
+            columns: ["return_movement_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_return_allocations_stock_unit_id_fkey"
+            columns: ["stock_unit_id"]
+            isOneToOne: false
+            referencedRelation: "stock_units"
             referencedColumns: ["id"]
           },
         ]
@@ -134121,38 +144534,119 @@ export type Database = {
           },
         ]
       }
+      warehouse_stock_identity_v3: {
+        Row: {
+          company_id: string
+          root_stock_id: string
+          stock_item_id: string
+        }
+        Insert: {
+          company_id: string
+          root_stock_id: string
+          stock_item_id: string
+        }
+        Update: {
+          company_id?: string
+          root_stock_id?: string
+          stock_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_stock_identity_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_stock_identity_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_stock_identity_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_stock_identity_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_stock_identity_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "warehouse_stock_identity_v3_root_stock_id_fkey"
+            columns: ["root_stock_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_stock"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_stock_identity_v3_stock_item_id_fkey"
+            columns: ["stock_item_id"]
+            isOneToOne: true
+            referencedRelation: "warehouse_stock"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse_transfer_items: {
         Row: {
           created_at: string
+          destination_stock_item_id: string | null
           id: string
           notes: string | null
           quantity: number
           quantity_received: number
+          serial_numbers: Json | null
           sort_order: number
           stock_item_id: string
           transfer_id: string
         }
         Insert: {
           created_at?: string
+          destination_stock_item_id?: string | null
           id?: string
           notes?: string | null
           quantity: number
           quantity_received?: number
+          serial_numbers?: Json | null
           sort_order?: number
           stock_item_id: string
           transfer_id: string
         }
         Update: {
           created_at?: string
+          destination_stock_item_id?: string | null
           id?: string
           notes?: string | null
           quantity?: number
           quantity_received?: number
+          serial_numbers?: Json | null
           sort_order?: number
           stock_item_id?: string
           transfer_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "warehouse_transfer_items_destination_stock_item_id_fkey"
+            columns: ["destination_stock_item_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_stock"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "warehouse_transfer_items_stock_item_id_fkey"
             columns: ["stock_item_id"]
@@ -134165,6 +144659,84 @@ export type Database = {
             columns: ["transfer_id"]
             isOneToOne: false
             referencedRelation: "warehouse_transfers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      warehouse_transfer_links_v3: {
+        Row: {
+          company_id: string
+          destination_stock_id: string
+          destination_warehouse_id: string
+          source_stock_id: string
+        }
+        Insert: {
+          company_id: string
+          destination_stock_id: string
+          destination_warehouse_id: string
+          source_stock_id: string
+        }
+        Update: {
+          company_id?: string
+          destination_stock_id?: string
+          destination_warehouse_id?: string
+          source_stock_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_destination_stock_id_fkey"
+            columns: ["destination_stock_id"]
+            isOneToOne: true
+            referencedRelation: "warehouse_stock"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_destination_warehouse_id_fkey"
+            columns: ["destination_warehouse_id"]
+            isOneToOne: false
+            referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_transfer_links_v3_source_stock_id_fkey"
+            columns: ["source_stock_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_stock"
             referencedColumns: ["id"]
           },
         ]
@@ -134254,6 +144826,46 @@ export type Database = {
             columns: ["to_warehouse_id"]
             isOneToOne: false
             referencedRelation: "warehouses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      warehouse_unit_exits: {
+        Row: {
+          movement_id: string
+          returned_by: string | null
+          stock_unit_id: string
+        }
+        Insert: {
+          movement_id: string
+          returned_by?: string | null
+          stock_unit_id: string
+        }
+        Update: {
+          movement_id?: string
+          returned_by?: string | null
+          stock_unit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "warehouse_unit_exits_movement_id_fkey"
+            columns: ["movement_id"]
+            isOneToOne: false
+            referencedRelation: "warehouse_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_unit_exits_returned_by_fkey"
+            columns: ["returned_by"]
+            isOneToOne: false
+            referencedRelation: "warehouse_movements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "warehouse_unit_exits_stock_unit_id_fkey"
+            columns: ["stock_unit_id"]
+            isOneToOne: false
+            referencedRelation: "stock_units"
             referencedColumns: ["id"]
           },
         ]
@@ -135508,6 +146120,135 @@ export type Database = {
           },
         ]
       }
+      whatsapp_preventivi_bozze: {
+        Row: {
+          anteprima: Json | null
+          cliente: string | null
+          codice: string | null
+          company_id: string
+          created_at: string
+          created_by: string
+          da_verificare: string | null
+          id: string
+          invia_pdf_qui: boolean
+          iva: number | null
+          mittente: string
+          pdf_path: string | null
+          quote_id: string | null
+          revisione: number
+          ricevuta: Json | null
+          stato: string
+          testo: string
+          testo_pdf: string | null
+          updated_at: string
+          vocale_path: string | null
+          wa_number_id: string
+        }
+        Insert: {
+          anteprima?: Json | null
+          cliente?: string | null
+          codice?: string | null
+          company_id: string
+          created_at?: string
+          created_by: string
+          da_verificare?: string | null
+          id: string
+          invia_pdf_qui?: boolean
+          iva?: number | null
+          mittente: string
+          pdf_path?: string | null
+          quote_id?: string | null
+          revisione?: number
+          ricevuta?: Json | null
+          stato?: string
+          testo: string
+          testo_pdf?: string | null
+          updated_at?: string
+          vocale_path?: string | null
+          wa_number_id: string
+        }
+        Update: {
+          anteprima?: Json | null
+          cliente?: string | null
+          codice?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          da_verificare?: string | null
+          id?: string
+          invia_pdf_qui?: boolean
+          iva?: number | null
+          mittente?: string
+          pdf_path?: string | null
+          quote_id?: string | null
+          revisione?: number
+          ricevuta?: Json | null
+          stato?: string
+          testo?: string
+          testo_pdf?: string | null
+          updated_at?: string
+          vocale_path?: string | null
+          wa_number_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_preventivi_bozze_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "v_preventivo_analisi"
+            referencedColumns: ["quote_id"]
+          },
+        ]
+      }
       whatsapp_pricing: {
         Row: {
           category: string
@@ -136696,13 +147437,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
-            columns: ["cantiere_1"]
-            isOneToOne: false
-            referencedRelation: "commesse_valore_pattuito"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
             columns: ["cantiere_2"]
             isOneToOne: false
             referencedRelation: "commesse_valore_pattuito"
@@ -136712,7 +147446,7 @@ export type Database = {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
             columns: ["cantiere_1"]
             isOneToOne: false
-            referencedRelation: "orders"
+            referencedRelation: "commesse_valore_pattuito"
             referencedColumns: ["id"]
           },
           {
@@ -136726,7 +147460,7 @@ export type Database = {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
             columns: ["cantiere_1"]
             isOneToOne: false
-            referencedRelation: "orders_visibili"
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
           {
@@ -136740,6 +147474,20 @@ export type Database = {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
             columns: ["cantiere_1"]
             isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
+            columns: ["cantiere_2"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
+            columns: ["cantiere_1"]
+            isOneToOne: false
             referencedRelation: "v_cg_lavori_in_corso"
             referencedColumns: ["order_id"]
           },
@@ -136747,7 +147495,7 @@ export type Database = {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
             columns: ["cantiere_2"]
             isOneToOne: false
-            referencedRelation: "v_cg_lavori_in_corso"
+            referencedRelation: "v_cg_portafoglio_commesse"
             referencedColumns: ["order_id"]
           },
           {
@@ -136761,7 +147509,7 @@ export type Database = {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
             columns: ["cantiere_2"]
             isOneToOne: false
-            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
             referencedColumns: ["order_id"]
           },
           {
@@ -136774,20 +147522,13 @@ export type Database = {
           {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
             columns: ["cantiere_2"]
-            isOneToOne: false
-            referencedRelation: "v_ordine_costi_mezzi_stimati"
-            referencedColumns: ["order_id"]
-          },
-          {
-            foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
-            columns: ["cantiere_1"]
             isOneToOne: false
             referencedRelation: "v_ordine_esposizione"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "cantiere_allocations_cantiere_id_fkey"
-            columns: ["cantiere_2"]
+            columns: ["cantiere_1"]
             isOneToOne: false
             referencedRelation: "v_ordine_esposizione"
             referencedColumns: ["id"]
@@ -136926,6 +147667,375 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_insoluti"
             referencedColumns: ["azienda_id"]
+          },
+        ]
+      }
+      appalto_rendiconto_righe_visibili: {
+        Row: {
+          categoria: string | null
+          company_id: string | null
+          confermata_at: string | null
+          confermata_da: string | null
+          costo_interno: number | null
+          created_at: string | null
+          created_by: string | null
+          da_rapportino_id: string | null
+          data: string | null
+          descrizione: string | null
+          employee_id: string | null
+          extra_contratto: boolean | null
+          fase_id: string | null
+          id: string | null
+          importo: number | null
+          listino_voce_id: string | null
+          maggiorazione_pct: number | null
+          margine: number | null
+          mezzo_id: string | null
+          note: string | null
+          order_id: string | null
+          ordine: number | null
+          origine: string | null
+          prezzo_a_mano: boolean | null
+          prezzo_fonte: string | null
+          prezzo_unitario: number | null
+          quantita: number | null
+          rapportino_id: string | null
+          rendiconto_giornaliero_id: string | null
+          sal_id: string | null
+          stato: string | null
+          subappaltatore_id: string | null
+          tariffa_id: string | null
+          unita_misura: string | null
+          updated_at: string | null
+          viaggio: Json | null
+          voce_computo_id: string | null
+          voce_libera_id: string | null
+        }
+        Insert: {
+          categoria?: string | null
+          company_id?: string | null
+          confermata_at?: string | null
+          confermata_da?: string | null
+          costo_interno?: never
+          created_at?: string | null
+          created_by?: string | null
+          da_rapportino_id?: string | null
+          data?: string | null
+          descrizione?: string | null
+          employee_id?: string | null
+          extra_contratto?: boolean | null
+          fase_id?: string | null
+          id?: string | null
+          importo?: number | null
+          listino_voce_id?: string | null
+          maggiorazione_pct?: number | null
+          margine?: never
+          mezzo_id?: string | null
+          note?: string | null
+          order_id?: string | null
+          ordine?: number | null
+          origine?: string | null
+          prezzo_a_mano?: boolean | null
+          prezzo_fonte?: string | null
+          prezzo_unitario?: number | null
+          quantita?: number | null
+          rapportino_id?: string | null
+          rendiconto_giornaliero_id?: string | null
+          sal_id?: string | null
+          stato?: string | null
+          subappaltatore_id?: string | null
+          tariffa_id?: string | null
+          unita_misura?: string | null
+          updated_at?: string | null
+          viaggio?: Json | null
+          voce_computo_id?: string | null
+          voce_libera_id?: string | null
+        }
+        Update: {
+          categoria?: string | null
+          company_id?: string | null
+          confermata_at?: string | null
+          confermata_da?: string | null
+          costo_interno?: never
+          created_at?: string | null
+          created_by?: string | null
+          da_rapportino_id?: string | null
+          data?: string | null
+          descrizione?: string | null
+          employee_id?: string | null
+          extra_contratto?: boolean | null
+          fase_id?: string | null
+          id?: string | null
+          importo?: number | null
+          listino_voce_id?: string | null
+          maggiorazione_pct?: number | null
+          margine?: never
+          mezzo_id?: string | null
+          note?: string | null
+          order_id?: string | null
+          ordine?: number | null
+          origine?: string | null
+          prezzo_a_mano?: boolean | null
+          prezzo_fonte?: string | null
+          prezzo_unitario?: number | null
+          quantita?: number | null
+          rapportino_id?: string | null
+          rendiconto_giornaliero_id?: string | null
+          sal_id?: string | null
+          stato?: string | null
+          subappaltatore_id?: string | null
+          tariffa_id?: string | null
+          unita_misura?: string | null
+          updated_at?: string | null
+          viaggio?: Json | null
+          voce_computo_id?: string | null
+          voce_libera_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appalto_rendiconto_righe_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_da_rapportino_id_fkey"
+            columns: ["da_rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_da_rapportino_id_fkey"
+            columns: ["da_rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_da_rapportino_id_fkey"
+            columns: ["da_rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "v_rapportini_da_rendicontare"
+            referencedColumns: ["rapportino_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employee_safety_status"
+            referencedColumns: ["employee_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_fase_id_fkey"
+            columns: ["fase_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_fase_id_fkey"
+            columns: ["fase_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phases_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_listino_voce_id_fkey"
+            columns: ["listino_voce_id"]
+            isOneToOne: false
+            referencedRelation: "tariffe_aziendali"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_disponibilita"
+            referencedColumns: ["mezzo_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_mezzo_id_fkey"
+            columns: ["mezzo_id"]
+            isOneToOne: false
+            referencedRelation: "mezzi_ultima_vista"
+            referencedColumns: ["mezzo_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "v_rapportini_da_rendicontare"
+            referencedColumns: ["rapportino_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_rendiconto_giornaliero_id_fkey"
+            columns: ["rendiconto_giornaliero_id"]
+            isOneToOne: false
+            referencedRelation: "rendiconti_giornalieri"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_rendiconto_giornaliero_id_fkey"
+            columns: ["rendiconto_giornaliero_id"]
+            isOneToOne: false
+            referencedRelation: "v_rendiconti_giornalieri"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_sal_id_fkey"
+            columns: ["sal_id"]
+            isOneToOne: false
+            referencedRelation: "appalto_sal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_subappaltatore_id_fkey"
+            columns: ["subappaltatore_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatore_compliance_status"
+            referencedColumns: ["subappaltatore_id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_subappaltatore_id_fkey"
+            columns: ["subappaltatore_id"]
+            isOneToOne: false
+            referencedRelation: "subappaltatori"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_tariffa_id_fkey"
+            columns: ["tariffa_id"]
+            isOneToOne: false
+            referencedRelation: "appalto_tariffe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_voce_computo_id_fkey"
+            columns: ["voce_computo_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phase_voci"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appalto_rendiconto_righe_voce_computo_id_fkey"
+            columns: ["voce_computo_id"]
+            isOneToOne: false
+            referencedRelation: "order_work_phase_voci_visibili"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -137376,6 +148486,7 @@ export type Database = {
           gps_lat: number | null
           gps_lng: number | null
           id: string | null
+          invio_operazione_id: string | null
           lavoro_completato: boolean | null
           materiali_usati: Json | null
           meteo: string | null
@@ -139874,6 +150985,8 @@ export type Database = {
           amount: number | null
           created_at: string | null
           documento_fiscale_id: string | null
+          documento_quota_lorda: number | null
+          documento_quota_offset: number | null
           expected_date: string | null
           giorni_preavviso: number | null
           id: string | null
@@ -140731,6 +151844,7 @@ export type Database = {
           foto_urls: Json | null
           id: string | null
           importo_venduto: number | null
+          iniziata_il: string | null
           legacy_order_item_id: string | null
           name: string | null
           notes: string | null
@@ -140751,6 +151865,7 @@ export type Database = {
           foto_urls?: Json | null
           id?: string | null
           importo_venduto?: never
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string | null
           notes?: string | null
@@ -140771,6 +151886,7 @@ export type Database = {
           foto_urls?: Json | null
           id?: string | null
           importo_venduto?: never
+          iniziata_il?: string | null
           legacy_order_item_id?: string | null
           name?: string | null
           notes?: string | null
@@ -140950,6 +152066,7 @@ export type Database = {
           internal_notes: string | null
           intervention_reference: string | null
           materials_location: string | null
+          modalita_lavoro: string | null
           next_action: string | null
           next_action_date: string | null
           operational_checklist: Json | null
@@ -140957,8 +152074,10 @@ export type Database = {
           order_code: string | null
           order_type: string | null
           parent_contract_id: string | null
+          payment_terms: Json | null
           payment_type: string | null
           percentuale_avanzamento: number | null
+          protocollo_sigla: string | null
           quote_id: string | null
           quote_number: string | null
           riferimenti_pa_attivi: boolean | null
@@ -140972,6 +152091,7 @@ export type Database = {
           total_amount: number | null
           updated_at: string | null
           valorizzazione: string | null
+          vat_breakdown: Json | null
           vat_rate: number | null
           version: number | null
           warehouse_arrival_date: string | null
@@ -143297,112 +154417,6 @@ export type Database = {
           ultima_chiamata: string | null
         }
         Relationships: []
-      }
-      v_appalto_rapportini_da_rendicontare: {
-        Row: {
-          company_id: string | null
-          data_lavoro: string | null
-          motivo: string | null
-          order_id: string | null
-          ore_lavorate: number | null
-          persona: string | null
-          rapportino_id: string | null
-          role_type: string | null
-          user_id: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "campo_rapportini_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "admin_company_features"
-            referencedColumns: ["company_id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "customer_profile"
-            referencedColumns: ["company_id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "mv_company_metrics"
-            referencedColumns: ["company_id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "v_insoluti"
-            referencedColumns: ["azienda_id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "commesse_valore_pattuito"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "orders"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "orders_visibili"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "v_cg_lavori_in_corso"
-            referencedColumns: ["order_id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "v_cg_portafoglio_commesse"
-            referencedColumns: ["order_id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "v_ordine_costi_mezzi_stimati"
-            referencedColumns: ["order_id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "v_ordine_esposizione"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "campo_rapportini_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       v_articoli_gia_a_costo: {
         Row: {
@@ -145740,6 +156754,115 @@ export type Database = {
           },
         ]
       }
+      v_rapportini_da_rendicontare: {
+        Row: {
+          company_id: string | null
+          data_lavoro: string | null
+          descrizione: string | null
+          motivo: string | null
+          order_id: string | null
+          quantita: number | null
+          rapportino_id: string | null
+          riferimento_id: string | null
+          sorgente: string | null
+          unita: string | null
+          user_id: string | null
+          vendita_proposta: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campo_rapportini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campo_rapportini_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_rate_commessa_stato: {
         Row: {
           amount: number | null
@@ -145900,6 +157023,144 @@ export type Database = {
           paid_date: string | null
         }
         Relationships: []
+      }
+      v_rendiconti_giornalieri: {
+        Row: {
+          accettato_da_nome: string | null
+          accettato_il: string | null
+          company_id: string | null
+          confermato_at: string | null
+          created_at: string | null
+          data: string | null
+          descrizione_lavori: string | null
+          id: string | null
+          n_manodopera: number | null
+          n_materiali: number | null
+          n_mezzi: number | null
+          n_trasporti: number | null
+          n_voci: number | null
+          note: string | null
+          numero: number | null
+          order_id: string | null
+          rapportini: number | null
+          rapportini_nuovi: number | null
+          rapportini_ritirati: number | null
+          rapportino_id: string | null
+          righe: number | null
+          sal_id: string | null
+          sal_stato: string | null
+          senza_prezzo: number | null
+          stato: string | null
+          totale: number | null
+          updated_at: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "admin_company_features"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "customer_profile"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "mv_company_metrics"
+            referencedColumns: ["company_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "v_insoluti"
+            referencedColumns: ["azienda_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "commesse_valore_pattuito"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_lavori_in_corso"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_cg_portafoglio_commesse"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_costi_mezzi_stimati"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_ordine_esposizione"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "campo_rapportini_visibili"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rendiconti_giornalieri_rapportino_id_fkey"
+            columns: ["rapportino_id"]
+            isOneToOne: false
+            referencedRelation: "v_rapportini_da_rendicontare"
+            referencedColumns: ["rapportino_id"]
+          },
+        ]
       }
       v_riba_fornitori: {
         Row: {
@@ -146308,8 +157569,11 @@ export type Database = {
       }
     }
     Functions: {
-      admin_apply_feature_rollout: {
-        Args: { p_feature_key: string; p_enable: string[]; p_remove: Json }
+      _avvisa_importazione: {
+        Args: {
+          j: Database["public"]["Tables"]["importazioni_programmate"]["Row"]
+          p_motivo: string
+        }
         Returns: undefined
       }
       _campo_appartiene_azienda: {
@@ -146375,6 +157639,33 @@ export type Database = {
       _dashboard_validate_layout: {
         Args: { p_layout: Json }
         Returns: undefined
+      }
+      _importa_contatto_programmato: {
+        Args: {
+          p_company_id: string
+          p_contatto: Json
+          p_creata_da: string
+          p_custom: Json
+          p_forme: string[]
+          p_modalita: string
+        }
+        Returns: Record<string, unknown>
+      }
+      _importa_opportunita_programmata: {
+        Args: {
+          p_dati: Json
+          p_job: Database["public"]["Tables"]["importazioni_programmate"]["Row"]
+        }
+        Returns: Record<string, unknown>
+      }
+      _iscrivi_al_flusso_azienda: {
+        Args: {
+          p_company_id: string
+          p_entity_ids: string[]
+          p_entity_type: string
+          p_flow_id: string
+        }
+        Returns: Json
       }
       _looks_like_email: { Args: { s: string }; Returns: boolean }
       _looks_like_fiscal_code: { Args: { s: string }; Returns: boolean }
@@ -146451,6 +157742,10 @@ export type Database = {
         Args: { p_check_assignment?: boolean; p_order_id: string }
         Returns: boolean
       }
+      _persona_dell_azienda: {
+        Args: { p_company_id: string; p_utente: string }
+        Returns: boolean
+      }
       _piano_cantiere_controlla: {
         Args: { p_company_id: string; p_scrittura?: boolean }
         Returns: undefined
@@ -146464,6 +157759,10 @@ export type Database = {
           p_uid: string
           p_warehouse: string
         }
+        Returns: undefined
+      }
+      _registra_creato: {
+        Args: { p_elemento: string; p_registro: string; p_tipo: string }
         Returns: undefined
       }
       _rls_test_count: {
@@ -146833,6 +158132,7 @@ export type Database = {
           conferma_tolleranza_mm: number
           giorni_consegna_predefiniti: number
           promemoria_attivo: boolean
+          protocollo_spese_generali_sigla: string | null
           updated_at: string
           updated_by: string | null
           validazione_obbligatoria: boolean
@@ -146896,6 +158196,14 @@ export type Database = {
         Args: { p: string }
         Returns: Record<string, unknown>
       }
+      acquisti_numero_letture: {
+        Args: { p: string }
+        Returns: {
+          anno: number
+          chiave: string
+          serie: string
+        }[]
+      }
       acquisti_oda_da_importo: {
         Args: {
           p_cf: string
@@ -146943,6 +158251,16 @@ export type Database = {
       acquisti_ricollega_ddt_lotto: {
         Args: { p_company: string; p_limite?: number }
         Returns: Json
+      }
+      acquisti_stesso_numero: {
+        Args: {
+          a: string
+          b: string
+          data_a: string
+          data_b: string
+          p_serie_esatta?: boolean
+        }
+        Returns: boolean
       }
       acquisti_tipo_fornitore_certo: {
         Args: { p_chiave: string; p_company: string; p_nome: string }
@@ -147006,6 +158324,15 @@ export type Database = {
           p_task_kind: string
           p_tokens_completion: number
           p_tokens_prompt: number
+        }
+        Returns: Json
+      }
+      addebita_render_stanza_lavoro: {
+        Args: {
+          _company_id: string
+          _preso_il: string
+          _session_id: string
+          _user_id: string
         }
         Returns: Json
       }
@@ -147102,6 +158429,10 @@ export type Database = {
           richieste: number
         }[]
       }
+      admin_apply_feature_rollout: {
+        Args: { p_enable: string[]; p_feature_key: string; p_remove: Json }
+        Returns: undefined
+      }
       admin_audit_search: {
         Args: {
           p_actor_id?: string
@@ -147135,9 +158466,17 @@ export type Database = {
           totale: number
         }[]
       }
+      admin_azienda_cambia_stato: {
+        Args: { p_company_id: string; p_note?: string; p_stato: string }
+        Returns: Json
+      }
       admin_azienda_consentita: {
         Args: { p_azienda: string }
         Returns: boolean
+      }
+      admin_azienda_proroga_prova: {
+        Args: { p_company_id: string; p_giorni: number }
+        Returns: Json
       }
       admin_backup_collegamenti_rotti: {
         Args: { p_company_id: string; p_tabelle?: string[] }
@@ -147162,7 +158501,12 @@ export type Database = {
           tabella: string
         }[]
       }
-      admin_backup_scaduti: { Args: { p_limite?: number }; Returns: string[] }
+      admin_backup_scaduti: {
+        Args: { p_limite?: number }
+        Returns: {
+          percorso: string
+        }[]
+      }
       admin_backup_tabelle_scoperte: {
         Args: never
         Returns: {
@@ -147321,6 +158665,23 @@ export type Database = {
           su_commesse: number
         }[]
       }
+      admin_errori_raggruppati: {
+        Args: { p_limit?: number; p_ore?: number; p_origine?: string }
+        Returns: {
+          avvenuto_il: string
+          azienda_id: string
+          azienda_nome: string
+          categoria: string
+          codice: number
+          componente: string
+          gravita: string
+          id: string
+          messaggio: string
+          numero_eventi: number
+          origine: string
+          primo_evento: string
+        }[]
+      }
       admin_errori_recenti: {
         Args: { p_limit?: number; p_ore?: number; p_origine?: string }
         Returns: {
@@ -147355,6 +158716,35 @@ export type Database = {
         Returns: Json
       }
       admin_kpi_saas: { Args: never; Returns: Json }
+      admin_mcp_collegamenti: {
+        Args: never
+        Returns: {
+          ambito: string
+          chiamate_24h: number
+          client_id: string
+          client_name: string
+          company_id: string
+          company_name: string
+          created_at: string
+          errori_24h: number
+          id: string
+          invii: boolean
+          last_used_at: string
+          livello: string
+        }[]
+      }
+      admin_mcp_ultime_azioni: {
+        Args: { p_limite?: number }
+        Returns: {
+          azienda: string
+          collegamento: string
+          created_at: string
+          durata_ms: number
+          esito: number
+          strumento: string
+        }[]
+      }
+      admin_metriche_funzioni_24h: { Args: never; Returns: Json }
       admin_mkt_diario_lista: {
         Args: { p_quante?: number; p_service_client_id: string }
         Returns: Json
@@ -147389,6 +158779,15 @@ export type Database = {
         }[]
       }
       admin_platform_health: { Args: never; Returns: Json }
+      admin_regala_piano: {
+        Args: {
+          p_company_id: string
+          p_motivo: string
+          p_plan_id: string
+          p_scadenza?: string
+        }
+        Returns: Json
+      }
       admin_revoke_user_sessions: {
         Args: { p_reason?: string; p_session_id?: string; p_user_id: string }
         Returns: Json
@@ -147504,7 +158903,19 @@ export type Database = {
         Args: { p_blocked: boolean; p_reason?: string; p_user_id: string }
         Returns: Json
       }
+      admin_siti_confronto_google: {
+        Args: { p_giorni?: number }
+        Returns: Json
+      }
       admin_siti_metriche: { Args: { p_giorni?: number }; Returns: Json }
+      admin_sito_google_organico_giornaliero: {
+        Args: { p_giorni?: number; p_sito: string }
+        Returns: {
+          clic: number
+          giorno: string
+          sessioni: number
+        }[]
+      }
       admin_sito_pagine_google: {
         Args: { p_giorni?: number; p_sito_id: string }
         Returns: Json
@@ -147873,26 +159284,50 @@ export type Database = {
         }
         Returns: Json
       }
+      annulla_importazione: { Args: { p_id: string }; Returns: Json }
       annulla_incasso_scadenza: {
         Args: { p_scadenza_id: string }
         Returns: Json
       }
-      annulla_stato_attivita: {
-        Args: {
-          p_completata_il: string | null
-          p_id: string
-          p_stato: string
-          p_versione: string
-        }
+      annulla_incasso_scadenza_esegui: {
+        Args: { p_scadenza_id: string }
         Returns: Json
       }
       annulla_pagamento_importata: {
         Args: { p_payment_id: string }
         Returns: Json
       }
+      annulla_saldo_fattura_ricevuta: {
+        Args: { p_id: string; p_richiesta?: string }
+        Returns: boolean
+      }
+      annulla_stato_attivita: {
+        Args: {
+          p_completata_il: string
+          p_id: string
+          p_stato: string
+          p_versione: string
+        }
+        Returns: Json
+      }
       anteprima_numero_oda: {
         Args: { p_company_id: string; p_supplier_id?: string }
         Returns: string
+      }
+      anticipi_compensati_costo: {
+        Args: { p_al: string; p_company: string; p_costo: string }
+        Returns: number
+      }
+      anticipi_compensazioni_costo: {
+        Args: { p_al: string; p_company: string; p_costo: string }
+        Returns: {
+          data: string
+          importo: number
+        }[]
+      }
+      anticipo_costo_ha_storico: {
+        Args: { p_company: string; p_costo: string }
+        Returns: boolean
       }
       appalto_conti_committente: {
         Args: { p_al?: string; p_dal?: string }
@@ -147970,6 +159405,10 @@ export type Database = {
         Returns: string
       }
       appalto_sal_firma_annulla: { Args: { p_id: string }; Returns: undefined }
+      appalto_sal_ritenuta_nel_registro: {
+        Args: { p_sal: string }
+        Returns: string
+      }
       appalto_sal_scollega_fattura: {
         Args: { p_sal_id: string }
         Returns: undefined
@@ -148204,6 +159643,17 @@ export type Database = {
           ultimo_errore: string
         }[]
       }
+      avanzamento_a_corpo: { Args: { p_unita: string }; Returns: boolean }
+      avanzamento_del_giorno_salva: {
+        Args: {
+          p_data: string
+          p_documento: string
+          p_order: string
+          p_origine: string
+          p_righe: Json
+        }
+        Returns: Json
+      }
       avvisa_attese_operatore: {
         Args: { p_company_id: string; p_piu_vecchia: number; p_quante: number }
         Returns: Json
@@ -148222,6 +159672,10 @@ export type Database = {
         }
         Returns: Json
       }
+      azienda_ai_connettore_dipendenti: {
+        Args: { p_attivo: boolean; p_company_id: string }
+        Returns: boolean
+      }
       azienda_ancora_esiste: {
         Args: { p_company_id: string }
         Returns: boolean
@@ -148231,6 +159685,10 @@ export type Database = {
         Returns: boolean
       }
       azienda_del_percorso: { Args: { p_nome: string }; Returns: string }
+      azienda_della_scheda_dipendente: {
+        Args: { p_employee: string }
+        Returns: string
+      }
       azienda_documento_rinnova: {
         Args: {
           p_data_documento?: string
@@ -148256,6 +159714,15 @@ export type Database = {
         Returns: string[]
       }
       aziende_dove_vedo_persone: { Args: never; Returns: string[] }
+      banca_registra_divisa: {
+        Args: {
+          p_company: string
+          p_quote: Json
+          p_testata: Json
+          p_tx: string
+        }
+        Returns: Json
+      }
       bank_account_recompute_manual_balance: {
         Args: { p_account: string }
         Returns: undefined
@@ -148305,6 +159772,10 @@ export type Database = {
           p_limit?: number
           p_offset?: number
         }
+        Returns: Json
+      }
+      bank_movimenti_simili: {
+        Args: { p_company: string; p_tx: string }
         Returns: Json
       }
       bank_movimento_categoria: {
@@ -148550,6 +160021,14 @@ export type Database = {
         }
         Returns: number
       }
+      bulk_scheduler_acquire: {
+        Args: { p_flow_id: string; p_scheduled_for: string }
+        Returns: Json
+      }
+      bulk_scheduler_claim_delivery: {
+        Args: { p_lease: string; p_run: string }
+        Returns: Json
+      }
       bulk_scheduler_due_flows: {
         Args: never
         Returns: {
@@ -148559,8 +160038,22 @@ export type Database = {
           flow_name: string
         }[]
       }
+      bulk_scheduler_finish_batch: {
+        Args: { p_lease: string; p_next_run_at: string; p_run: string }
+        Returns: Json
+      }
       bulk_scheduler_mark_executed: {
         Args: { p_flow_id: string; p_next_run_at: string }
+        Returns: undefined
+      }
+      bulk_scheduler_record_delivery: {
+        Args: {
+          p_action: string
+          p_channel?: string
+          p_delivery: string
+          p_lease: string
+          p_run: string
+        }
         Returns: undefined
       }
       bulk_scheduler_resolve_targets: {
@@ -148734,6 +160227,10 @@ export type Database = {
         }
         Returns: Json
       }
+      campo_avanzamenti_cantiere: {
+        Args: { p_azienda: string; p_fase: string; p_ordine: string }
+        Returns: Json
+      }
       campo_avvisa_lavoro: {
         Args: {
           p_company: string
@@ -148743,6 +160240,40 @@ export type Database = {
         }
         Returns: undefined
       }
+      campo_avvisi_azienda_leggi: {
+        Args: { p_company_id: string }
+        Returns: Json
+      }
+      campo_avvisi_azienda_salva: {
+        Args: { p_avviso_domani: boolean; p_company_id: string }
+        Returns: Json
+      }
+      campo_avvisi_azienda_salva_interventi: {
+        Args: { p_company_id: string; p_firma: string; p_stato_fine: string }
+        Returns: Json
+      }
+      campo_avvisi_azienda_salva_pagamenti_sub: {
+        Args: { p_attivo: boolean; p_company_id: string }
+        Returns: Json
+      }
+      campo_avvisi_azienda_salva_telefono: {
+        Args: { p_company_id: string; p_valore: string }
+        Returns: Json
+      }
+      campo_avvisi_azienda_salva_timbratura: {
+        Args: { p_attivo: boolean; p_company_id: string }
+        Returns: Json
+      }
+      campo_briefing_registra: {
+        Args: {
+          p_argomento: string
+          p_note: string
+          p_order_id: string
+          p_presenti: Json
+        }
+        Returns: string
+      }
+      campo_cantieri_tecnici: { Args: { p_azienda: string }; Returns: Json }
       campo_chi_lavora: {
         Args: { p_giorno?: string; p_order_id: string }
         Returns: Json
@@ -148771,7 +160302,36 @@ export type Database = {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number
       }
+      campo_ditta_operai: { Args: never; Returns: Json }
+      campo_ditta_operaio_salva: {
+        Args: {
+          p_attivo: boolean
+          p_cognome: string
+          p_id: string
+          p_mansione: string
+          p_nome: string
+          p_scheda_id: string
+          p_telefono: string
+        }
+        Returns: string
+      }
+      campo_ditta_schede: { Args: never; Returns: Json }
+      campo_ditte_operai_cantiere: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
       campo_e_ufficio: { Args: { p_company_id: string }; Returns: boolean }
+      campo_fermo_registra: {
+        Args: {
+          p_causa: string
+          p_giorno: string
+          p_meteo: Json
+          p_note: string
+          p_order_id: string
+          p_persone: Json
+        }
+        Returns: string
+      }
       campo_file_cantiere_caricabile: {
         Args: { p_name: string }
         Returns: boolean
@@ -148781,6 +160341,54 @@ export type Database = {
         Returns: boolean
       }
       campo_fmt_ore: { Args: { p: number }; Returns: string }
+      campo_informativa_accetta: {
+        Args: { p_tipo: string; p_versione: string }
+        Returns: boolean
+      }
+      campo_informativa_letta: {
+        Args: { p_tipo: string; p_versione: string }
+        Returns: boolean
+      }
+      campo_ingresso_ditta: {
+        Args: { p_operaio_id: string; p_order_id: string }
+        Returns: string
+      }
+      campo_ingresso_verifica: {
+        Args: { p_order_id: string; p_token: string }
+        Returns: Json
+      }
+      campo_intervento_chiudi: {
+        Args: {
+          p_firma_nome: string
+          p_firma_path: string
+          p_firma_png?: string
+          p_foto: string[]
+          p_materiali: string
+          p_note: string
+          p_ore: number
+          p_senza_firma_motivo: string
+          p_ticket: string
+        }
+        Returns: Json
+      }
+      campo_intervento_inizia: { Args: { p_ticket: string }; Returns: Json }
+      campo_intervento_rapporti: { Args: { p_ticket: string }; Returns: Json }
+      campo_invia_avanzamento: {
+        Args: {
+          p_autore: string
+          p_avanzamento: number
+          p_azienda: string
+          p_fase: string
+          p_foto: string[]
+          p_note: string
+          p_operazione: string
+          p_ordine: string
+          p_precedente: number
+          p_previsto: number
+          p_sottofase: string
+        }
+        Returns: string
+      }
       campo_km_mio_giorno: {
         Args: { p_giorno: string }
         Returns: {
@@ -148799,9 +160407,117 @@ export type Database = {
           tariffa: number
         }[]
       }
+      campo_lavoro_extra_crea: {
+        Args: {
+          p_descrizione: string
+          p_giorni?: number
+          p_order_id: string
+          p_richiesto_da: string
+          p_titolo: string
+        }
+        Returns: string
+      }
       campo_lavoro_su_commessa: {
         Args: { p_order_id: string }
         Returns: boolean
+      }
+      campo_magazzino_cantieri: {
+        Args: { p_azienda: string }
+        Returns: {
+          description: string
+          id: string
+          indirizzo_lavori: string
+          order_code: string
+        }[]
+      }
+      campo_magazzino_config: {
+        Args: { p_azienda: string }
+        Returns: {
+          conferma: boolean
+          livello: string
+        }[]
+      }
+      campo_magazzino_inventario: {
+        Args: { p_azienda: string; p_cerca: string; p_offset: number }
+        Returns: {
+          description: string
+          disponibile: number
+          id: string
+          internal_code: string
+          magazzino: string
+          name: string
+          unita_misura: string
+          warehouse_id: string
+        }[]
+      }
+      campo_magazzino_inventario_dettaglio:
+        | {
+            Args: {
+              p_azienda: string
+              p_cerca: string
+              p_offset: number
+              p_solo_disponibili: boolean
+            }
+            Returns: {
+              description: string
+              disponibile: number
+              id: string
+              internal_code: string
+              magazzino: string
+              name: string
+              ubicazione: string
+              unita_misura: string
+              warehouse_id: string
+            }[]
+          }
+        | {
+            Args: {
+              p_azienda: string
+              p_cerca: string
+              p_magazzino: string
+              p_offset: number
+              p_solo_disponibili: boolean
+            }
+            Returns: {
+              description: string
+              disponibile: number
+              id: string
+              internal_code: string
+              magazzino: string
+              name: string
+              ubicazione: string
+              unita_misura: string
+              warehouse_id: string
+            }[]
+          }
+      campo_magazzino_magazzini: {
+        Args: { p_azienda: string }
+        Returns: {
+          articoli_disponibili: number
+          id: string
+          nome: string
+        }[]
+      }
+      campo_magazzino_preleva: {
+        Args: {
+          p_azienda: string
+          p_cantiere: string
+          p_magazzino: string
+          p_note: string
+          p_richiesta_id: string
+          p_righe: Json
+        }
+        Returns: Json
+      }
+      campo_materiali_cantiere: {
+        Args: { p_azienda: string; p_cantiere: string; p_offset: number }
+        Returns: {
+          consegnato: number
+          nome: string
+          residuo: number
+          stock_item_id: string
+          unita_misura: string
+        }[]
       }
       campo_mezzi_ammessi: {
         Args: { p_order_id: string }
@@ -148810,6 +160526,7 @@ export type Database = {
           mezzo_id: string
         }[]
       }
+      campo_mezzi_azienda: { Args: { p_order_id: string }; Returns: Json }
       campo_mezzi_fine_giornata: {
         Args: {
           p_giorno: string
@@ -148820,87 +160537,26 @@ export type Database = {
         Returns: number
       }
       campo_mezzi_giornata: { Args: { p_order_id: string }; Returns: Json }
-      campo_mie_segnalazioni: { Args: never; Returns: Json }
+      campo_mezzo_al_volo: {
+        Args: { p_mezzo_id: string; p_order_id: string }
+        Returns: Json
+      }
       campo_mia_giornata: {
         Args: { p_dal?: string; p_giorni?: number }
         Returns: Json
       }
       campo_mie_fasi: { Args: { p_order_id: string }; Returns: Json }
-      campo_magazzino_cantieri: {
-        Args: { p_azienda: string }
-        Returns: {
-          description: string | null
-          id: string
-          indirizzo_lavori: string | null
-          order_code: string | null
-        }[]
-      }
-      campo_magazzino_config: {
-        Args: { p_azienda: string }
-        Returns: { conferma: boolean; livello: string }[]
-      }
-      campo_magazzino_inventario: {
-        Args: { p_azienda: string; p_cerca: string; p_offset: number }
-        Returns: {
-          description: string | null
-          disponibile: number
-          id: string
-          internal_code: string | null
-          magazzino: string | null
-          name: string
-          unita_misura: string | null
-          warehouse_id: string | null
-        }[]
-      }
-      campo_magazzino_inventario_dettaglio: {
-        Args:
-          | { p_azienda: string; p_cerca: string; p_offset: number; p_solo_disponibili: boolean }
-          | { p_azienda: string; p_cerca: string; p_magazzino: string | null; p_offset: number; p_solo_disponibili: boolean }
-        Returns: {
-          description: string | null
-          disponibile: number
-          id: string
-          internal_code: string | null
-          magazzino: string | null
-          name: string
-          ubicazione: string | null
-          unita_misura: string | null
-          warehouse_id: string | null
-        }[]
-      }
-      campo_magazzino_magazzini: {
-        Args: { p_azienda: string }
-        Returns: { articoli_disponibili: number; id: string; nome: string }[]
-      }
-      campo_magazzino_preleva: {
-        Args: {
-          p_azienda: string
-          p_cantiere: string
-          p_magazzino: string | null
-          p_note: string | null
-          p_richiesta_id: string
-          p_righe: Json
-        }
-        Returns: Json
-      }
-      campo_materiali_cantiere: {
-        Args: { p_azienda: string; p_cantiere: string; p_offset: number }
-        Returns: {
-          stock_item_id: string
-          nome: string
-          unita_misura: string | null
-          consegnato: number
-          residuo: number | null
-        }[]
-      }
+      campo_mie_ore: { Args: { p_mese: string }; Returns: Json }
+      campo_mie_segnalazioni: { Args: never; Returns: Json }
       campo_mie_squadre: { Args: never; Returns: string[] }
       campo_mie_squadre_capo: { Args: never; Returns: string[] }
       campo_mie_squadre_esterne: { Args: never; Returns: string[] }
-      campo_miei_interventi: {
-        Args: { p_dal?: string; p_giorni?: number }
-        Returns: Json
-      }
+      campo_miei_interventi:
+        | { Args: { p_dal?: string; p_giorni?: number }; Returns: Json }
+        | { Args: { p_al: string; p_dal: string }; Returns: Json }
+      campo_mio_programma: { Args: { p_giorno: string }; Returns: Json }
       campo_mio_ruolo: { Args: { p_order_id: string }; Returns: Json }
+      campo_mio_tesserino: { Args: never; Returns: string }
       campo_nota_letta: { Args: { p_nota_id: string }; Returns: undefined }
       campo_note_cantiere: { Args: { p_order_id: string }; Returns: Json }
       campo_notifica: {
@@ -148947,6 +160603,7 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: string
       }
+      campo_programma_visto: { Args: { p_giorno: string }; Returns: number }
       campo_promemoria: { Args: { p_slot?: string }; Returns: Json }
       campo_push_invia: {
         Args: {
@@ -148958,6 +160615,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      campo_qr_cantiere_token: { Args: { p_ordine: string }; Returns: string }
       campo_quantita_sottofasi: {
         Args: { p_order_id: string }
         Returns: {
@@ -148976,11 +160634,57 @@ export type Database = {
         Returns: Json
       }
       campo_rapportino_conferma_annullo: {
-        Args: { p_anteprima: string; p_id: string; p_motivo: string; p_updated_at: string }
+        Args: {
+          p_anteprima: string
+          p_id: string
+          p_motivo: string
+          p_updated_at: string
+        }
         Returns: undefined
       }
       campo_rapportino_conflitto_ore: {
         Args: { p_rapportino_id: string }
+        Returns: string
+      }
+      campo_registra_avanzamento: {
+        Args: {
+          p_avanzamento: number
+          p_azienda: string
+          p_fase: string
+          p_foto: string[]
+          p_note: string
+          p_operazione: string
+          p_ordine: string
+          p_precedente: number
+          p_previsto: number
+          p_sottofase: string
+        }
+        Returns: string
+      }
+      campo_registra_rilievo: {
+        Args: {
+          p_azienda: string
+          p_giorno: string
+          p_misure: string
+          p_note: string
+          p_operazione: string
+          p_ordine: string
+          p_tipo: string
+        }
+        Returns: string
+      }
+      campo_registra_visita_con_foto: {
+        Args: {
+          p_autore: string
+          p_azienda: string
+          p_foto: string[]
+          p_giorno: string
+          p_misure: string
+          p_note: string
+          p_operazione: string
+          p_ordine: string
+          p_tipo: string
+        }
         Returns: string
       }
       campo_regole_azienda_leggi: {
@@ -149007,6 +160711,14 @@ export type Database = {
           status: string
         }[]
       }
+      campo_rilievi_cantiere: {
+        Args: { p_azienda: string; p_ordine: string }
+        Returns: Json
+      }
+      campo_scheda_cantiere: {
+        Args: { p_azienda: string; p_ordine: string; p_sezione: string }
+        Returns: Json
+      }
       campo_sollecita_rapportino: {
         Args: { p_order_id: string; p_user_id: string }
         Returns: Json
@@ -149032,6 +160744,19 @@ export type Database = {
         Args: { p_giorno?: string; p_order_id: string }
         Returns: Json
       }
+      campo_stato_invio_tecnico: {
+        Args: {
+          p_autore: string
+          p_azienda: string
+          p_fase: string
+          p_operazione: string
+          p_ordine: string
+          p_sottofase: string
+          p_tipo: string
+        }
+        Returns: boolean
+      }
+      campo_sub_contratti: { Args: never; Returns: Json }
       campo_ticket_mio: { Args: { p_ticket_id: string }; Returns: boolean }
       campo_timbra_cambio_luogo: {
         Args: {
@@ -149060,6 +160785,8 @@ export type Database = {
         Args: { p_approva: boolean; p_id: string; p_risposta?: string }
         Returns: Json
       }
+      campo_timbro_dall_app: { Args: never; Returns: Json }
+      campo_vedo_telefono_clienti: { Args: never; Returns: boolean }
       can_access_company_people: {
         Args: { p_company_id: string }
         Returns: boolean
@@ -149105,6 +160832,11 @@ export type Database = {
         Returns: boolean
       }
       canarino_vitali: { Args: never; Returns: Json }
+      carburante_mimit_giorno: { Args: { p_giorno: string }; Returns: Json }
+      carburante_mimit_importa: {
+        Args: { p_giorno: string; p_territori: Json }
+        Returns: number
+      }
       cartella_documento_proposta: {
         Args: { p_company_id: string; p_nome: string }
         Returns: string
@@ -149131,6 +160863,168 @@ export type Database = {
           p_voce: string
         }
         Returns: Json
+      }
+      cassa_in_cloud_abbina_e_contabilizza_pos: {
+        Args: {
+          p_banca: string
+          p_chiusure: Json
+          p_commissioni: number
+          p_commissioni_conto?: string
+          p_company_id: string
+          p_tx: string
+        }
+        Returns: string
+      }
+      cassa_in_cloud_abbina_pos: {
+        Args: {
+          p_chiusure: Json
+          p_commissioni: number
+          p_company_id: string
+          p_tx: string
+        }
+        Returns: string
+      }
+      cassa_in_cloud_accoda_giorni: {
+        Args: {
+          p_company_id: string
+          p_giorni: string[]
+          p_punto_vendita_id: string
+        }
+        Returns: undefined
+      }
+      cassa_in_cloud_accredito_pos: {
+        Args: { p_company_id: string; p_id: string; p_tx?: string }
+        Returns: Json
+      }
+      cassa_in_cloud_candidati_pos: {
+        Args: { p_company_id: string; p_dal: string; p_netto: number }
+        Returns: {
+          conto: string
+          descrizione: string
+          giorno: string
+          id: string
+        }[]
+      }
+      cassa_in_cloud_collega: {
+        Args: {
+          p_chiave: string
+          p_company_id: string
+          p_nome: string
+          p_punto_vendita_id: string
+          p_valuta: string
+        }
+        Returns: undefined
+      }
+      cassa_in_cloud_confronto: {
+        Args: { p_al: string; p_company_id: string; p_dal: string }
+        Returns: {
+          cassa_id: string
+          chiusure: Json
+          con_differiti: boolean
+          con_fatture: boolean
+          con_resi: boolean
+          giorno: string
+          numero_scontrini: number
+          punto_vendita_id: string
+          punto_vendita_nome: string
+          scontrini_assenti: number
+          totale_scontrini: number
+        }[]
+      }
+      cassa_in_cloud_contabilizza_pos: {
+        Args: {
+          p_banca: string
+          p_commissioni_conto?: string
+          p_company_id: string
+          p_id: string
+        }
+        Returns: string
+      }
+      cassa_in_cloud_imposta_webhook: {
+        Args: {
+          p_company_id: string
+          p_entita: string
+          p_punto_vendita_id: string
+          p_segreto: string
+        }
+        Returns: undefined
+      }
+      cassa_in_cloud_inizia_import: {
+        Args: { p_company_id: string; p_punto_vendita_id: string }
+        Returns: {
+          chiave: string
+          import_id: string
+        }[]
+      }
+      cassa_in_cloud_leggi_webhook: {
+        Args: { p_entita: string; p_webhook_id: string }
+        Returns: {
+          company_id: string
+          punto_vendita_id: string
+          segreto: string
+          sync_attivo: boolean
+        }[]
+      }
+      cassa_in_cloud_proposta: {
+        Args: {
+          p_cassa: string
+          p_company_id: string
+          p_giorno: string
+          p_punto: string
+        }
+        Returns: Json
+      }
+      cassa_in_cloud_prossimi_sync: {
+        Args: never
+        Returns: {
+          company_id: string
+          punto_vendita_id: string
+        }[]
+      }
+      cassa_in_cloud_registra_chiusura: {
+        Args: {
+          p_cassa: string
+          p_company_id: string
+          p_conti: Json
+          p_giorno: string
+          p_punto: string
+          p_versione: string
+        }
+        Returns: string
+      }
+      cassa_in_cloud_salva_import: {
+        Args: {
+          p_al: string
+          p_company_id: string
+          p_dal: string
+          p_import_id: string
+          p_punto_vendita_id: string
+          p_righe: Json
+        }
+        Returns: {
+          assenti: number
+          importati: number
+        }[]
+      }
+      cassa_in_cloud_salva_periodo: {
+        Args: {
+          p_al: string
+          p_chiusure: Json
+          p_company_id: string
+          p_dal: string
+          p_import_id: string
+          p_punto_vendita_id: string
+          p_righe: Json
+        }
+        Returns: {
+          assenti: number
+          chiusure: number
+          importati: number
+        }[]
+      }
+      cassa_in_cloud_scollega_pos: {
+        Args: { p_company_id: string; p_id: string }
+        Returns: undefined
       }
       cassa_movimenti_da_classificare: {
         Args: { p_al: string; p_company: string; p_dal: string }
@@ -149409,6 +161303,15 @@ export type Database = {
         Args: { p_esercizio: number; p_importo?: number; p_note?: string }
         Returns: Json
       }
+      cg_registra_rimanenza_lavori_mese: {
+        Args: {
+          p_esercizio: number
+          p_importo: number
+          p_mese: number
+          p_note?: string
+        }
+        Returns: Json
+      }
       cg_ricavi_provenienza: {
         Args: {
           p_anno?: number
@@ -149578,6 +161481,17 @@ export type Database = {
         }
         Returns: Json
       }
+      chiudi_effetto: {
+        Args: {
+          p_conto_banca?: string
+          p_conto_liquidita?: string
+          p_data: string
+          p_effetto: string
+          p_esito: string
+          p_richiesta: string
+        }
+        Returns: Json
+      }
       chiudi_movimento_senza_fattura: {
         Args: {
           p_categoria: string
@@ -149623,6 +161537,10 @@ export type Database = {
           _session_id: string
           _stale_seconds?: number
         }
+        Returns: Json
+      }
+      claim_render_stanza_lavoro: {
+        Args: { _company_id: string; _session_id: string }
         Returns: Json
       }
       claim_render_vertical_session: {
@@ -149778,6 +161696,10 @@ export type Database = {
         Args: { p_fattura_id: string; p_quote: Json }
         Returns: Json
       }
+      collega_fattura_rate: {
+        Args: { p_documento_id: string; p_order_id: string; p_rate: string[] }
+        Returns: undefined
+      }
       collega_fornitore_ricevute: {
         Args: {
           p_company_id: string
@@ -149803,6 +161725,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      commessa_accessi_tecnici: { Args: { p_ordine: string }; Returns: Json }
       commessa_accessi_voluti: {
         Args: { p_order_id: string }
         Returns: {
@@ -149815,6 +161738,10 @@ export type Database = {
           squadra_id: string
           user_id: string
         }[]
+      }
+      commessa_accesso_tecnico: {
+        Args: { p_consentito: boolean; p_ordine: string; p_persona: string }
+        Returns: undefined
       }
       commessa_aggiungi_voci: {
         Args: { p_commessa: string; p_voci: Json }
@@ -149868,10 +161795,6 @@ export type Database = {
         Args: { p_order_id: string; p_user_id: string }
         Returns: undefined
       }
-      commessa_togli_accesso_manuale: {
-        Args: { p_accesso_id: string; p_order_id: string }
-        Returns: string
-      }
       commessa_codici_committente_salva: {
         Args: { p_codici: string[]; p_order: string }
         Returns: string[]
@@ -149882,6 +161805,10 @@ export type Database = {
       }
       commessa_completa_con_silvio: {
         Args: { p_bozza_id: string }
+        Returns: Json
+      }
+      commessa_cosa_si_scollega: {
+        Args: { p_company_id: string; p_order_id: string }
         Returns: Json
       }
       commessa_costi_da_completare: {
@@ -149926,6 +161853,17 @@ export type Database = {
           pagato_il: string
           pagato_lordo: number
           scadenza: string
+        }[]
+      }
+      commessa_fatture_bolle: {
+        Args: { p_fatture: string[]; p_order: string }
+        Returns: {
+          bolle_caricate: number
+          bolle_citate: number
+          bolle_qui: number
+          fattura_id: string
+          righe_senza_prezzo: number
+          valore_qui: number
         }[]
       }
       commessa_generale_aggiorna: {
@@ -150006,6 +161944,7 @@ export type Database = {
       }
       commessa_listino_cerca: {
         Args: {
+          p_con_prodotti?: boolean
           p_data?: string
           p_limite?: number
           p_order_id: string
@@ -150014,14 +161953,34 @@ export type Database = {
         Returns: Json
       }
       commessa_mezzi_lavoro: { Args: { p_order_id: string }; Returns: Json }
+      commessa_modalita_quadro: { Args: { p_order: string }; Returns: Json }
+      commessa_permesso_rilievi: {
+        Args: { p_consentito: boolean; p_ordine: string; p_persona: string }
+        Returns: undefined
+      }
       commessa_pianifica_fasi: {
         Args: { p_order_id: string; p_piano: Json; p_sovrascrivi?: boolean }
+        Returns: Json
+      }
+      commessa_prepara_forniture: {
+        Args: { p_commessa: string; p_richiesta: string; p_voci: Json }
         Returns: Json
       }
       commessa_quadro_pagamenti: { Args: { p_order_id: string }; Returns: Json }
       commessa_ricorda_codice: {
         Args: { p_codice: string; p_order: string }
         Returns: string[]
+      }
+      commessa_riserva_materiale: {
+        Args: {
+          p_generale: string
+          p_order_item_id: string
+          p_quantity: number
+          p_request_id: string
+          p_riserva_attesa: number
+          p_stock_item_id: string
+        }
+        Returns: Json
       }
       commessa_salva: {
         Args: {
@@ -150035,10 +161994,22 @@ export type Database = {
         }
         Returns: Json
       }
+      commessa_sigla_protocollo: {
+        Args: { p_commessa: string; p_sigla: string }
+        Returns: Json
+      }
       commessa_stato_incassi: { Args: { p_order_id: string }; Returns: Json }
+      commessa_togli_accesso_manuale: {
+        Args: { p_accesso_id: string; p_order_id: string }
+        Returns: string
+      }
       commessa_varianti_approvate: {
         Args: { p_order: string }
         Returns: number
+      }
+      commessa_voce_manodopera_imposta: {
+        Args: { p_order: string; p_voce: string }
+        Returns: Json
       }
       commesse_da_completare: {
         Args: { p_company_id: string; p_limite?: number; p_order_id?: string }
@@ -150076,7 +162047,25 @@ export type Database = {
         }[]
       }
       company_has_google_calendar_connection: { Args: never; Returns: boolean }
+      company_sigla_spese_generali: {
+        Args: { p_company: string; p_sigla: string }
+        Returns: Json
+      }
+      company_sigla_spese_generali_leggi: {
+        Args: { p_company: string }
+        Returns: string
+      }
       company_storage_mb: { Args: { p_company_id: string }; Returns: number }
+      compensa_costo_con_anticipo: {
+        Args: {
+          p_anticipo: string
+          p_costo: string
+          p_debito: string
+          p_importo: number
+          p_richiesta: string
+        }
+        Returns: Json
+      }
       complete_onboarding_step: {
         Args: { p_company_id: string; p_step_key: string }
         Returns: undefined
@@ -150109,6 +162098,19 @@ export type Database = {
       computo_chiudi_letture_interrotte: { Args: never; Returns: number }
       computo_crea_variante: {
         Args: { p_motivo: string; p_titolo: string; p_upload_id: string }
+        Returns: string
+      }
+      computo_ripartizione_elenco: {
+        Args: { p_computo: string; p_generale: string }
+        Returns: Json
+      }
+      computo_ripartizione_salva: {
+        Args: {
+          p_computo: string
+          p_destinazione: string
+          p_generale: string
+          p_quote: Json
+        }
         Returns: string
       }
       computo_salva_atomico: {
@@ -150301,6 +162303,10 @@ export type Database = {
         Args: { p_company: string; p_id: string; p_origine: string }
         Returns: boolean
       }
+      contabilita_elimina_scrittura: {
+        Args: { p_motivo: string; p_revisione: number; p_scrittura: string }
+        Returns: string
+      }
       contabilita_fine_anno: {
         Args: { p_anno: number; p_anteprima?: boolean; p_company: string }
         Returns: Json
@@ -150345,6 +162351,28 @@ export type Database = {
         }
         Returns: Json
       }
+      contabilita_liquidita_incasso: {
+        Args: {
+          p_banca: string
+          p_cassa: string
+          p_company: string
+          p_pagamento: string
+        }
+        Returns: string
+      }
+      contabilita_modifica_scrittura: {
+        Args: {
+          p_causale: string
+          p_data: string
+          p_descrizione: string
+          p_documento_data: string
+          p_documento_numero: string
+          p_revisione: number
+          p_righe: Json
+          p_scrittura: string
+        }
+        Returns: string
+      }
       contabilita_piano_standard: {
         Args: { p_company: string }
         Returns: number
@@ -150370,6 +162398,10 @@ export type Database = {
         }
         Returns: number
       }
+      contabilita_raccordo_cdg: {
+        Args: { p_company: string; p_includi?: boolean; p_scrittura: string }
+        Returns: boolean
+      }
       contabilita_ratei_risconti_registra: {
         Args: { p_anno: number; p_anteprima?: boolean; p_company: string }
         Returns: Json
@@ -150385,6 +162417,22 @@ export type Database = {
           p_righe: Json
         }
         Returns: string
+      }
+      contabilita_rettifica_scrittura: {
+        Args: {
+          p_causale: string
+          p_data: string
+          p_descrizione: string
+          p_documento_data: string
+          p_documento_numero: string
+          p_righe: Json
+          p_scrittura: string
+        }
+        Returns: Json
+      }
+      contabilita_riallinea_scrittura: {
+        Args: { p_scrittura: string }
+        Returns: boolean
       }
       contabilita_riapri_esercizio: {
         Args: { p_anno: number; p_company: string; p_motivo: string }
@@ -150425,9 +162473,17 @@ export type Database = {
         }
         Returns: Json
       }
+      contabilita_riprendi_documento: {
+        Args: { p_company: string; p_origine: string; p_origine_id: string }
+        Returns: boolean
+      }
       contabilita_riregistra_documento: {
         Args: { p_company: string; p_documento: string; p_motivo: string }
         Returns: Json
+      }
+      contabilita_rivedi_provvisoria: {
+        Args: { p_motivo: string; p_righe: Json; p_scrittura: string }
+        Returns: boolean
       }
       contabilita_ruolo_disponibile: {
         Args: { k: Json; p_ruolo: string }
@@ -150440,6 +162496,20 @@ export type Database = {
       contabilita_saldo_senza_rimanenze: {
         Args: { p_anno: number; p_company: string; p_conto: string }
         Returns: number
+      }
+      contabilita_salva_conti_fattura: {
+        Args: { p_conti: Json; p_fattura: string; p_precedenti: Json }
+        Returns: Json
+      }
+      contabilita_sostituisci_provvisoria: {
+        Args: {
+          p_dati: Json
+          p_motivo: string
+          p_revisione: number
+          p_righe: Json
+          p_scrittura: string
+        }
+        Returns: string
       }
       contabilita_stampa_definitiva: {
         Args: { p_al: string; p_anno: number; p_company: string }
@@ -150458,9 +162528,48 @@ export type Database = {
         }
         Returns: boolean
       }
+      contabilita_storni_dell_esercizio: {
+        Args: { p_anno: number; p_company: string }
+        Returns: Json
+      }
+      contabilita_verifica_provvisoria: {
+        Args: { p_revisione: number; p_scrittura: string }
+        Returns: {
+          a_mano: boolean
+          causale: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          data_registrazione: string
+          descrizione: string | null
+          documento_data: string | null
+          documento_numero: string | null
+          esercizio: number
+          id: string
+          numero: number
+          origine: string
+          origine_id: string | null
+          revisione: number
+          storno_di: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "contabilita_scritture"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       contabilizza_fattura_ricevuta: {
         Args: { p_fattura_id: string }
         Returns: Json
+      }
+      contatti_per_email: {
+        Args: { p_company_id: string; p_emails: string[] }
+        Returns: {
+          email: string
+          id: string
+          tags: string[]
+        }[]
       }
       contatti_seguiti_da_me: { Args: never; Returns: string[] }
       contatto_corrisponde_regola: {
@@ -150479,6 +162588,8 @@ export type Database = {
         Args: { p_company_id: string; p_contract_id: string }
         Returns: Json
       }
+      contract_sal_plan_capabilities: { Args: never; Returns: Json }
+      contract_vat_split_capabilities: { Args: never; Returns: Json }
       contratto_importato_collega: {
         Args: {
           p_firmato_il?: string
@@ -150616,11 +162727,23 @@ export type Database = {
         }
         Returns: Json
       }
+      costi_commessa_fatture_arrivate: {
+        Args: { p_order: string }
+        Returns: {
+          costo_id: string
+          data_fattura: string
+          fattura_id: string
+          fornitore: string
+          numero_fattura: string
+          totale: number
+        }[]
+      }
       costo_annulla: {
         Args: { p_costo: string; p_motivo: string }
         Returns: Json
       }
       costo_annullo_anteprima: { Args: { p_costo: string }; Returns: Json }
+      costo_anticipi_disponibili: { Args: { p_costo: string }; Returns: Json }
       costo_nome_parte: {
         Args: { p_company: string; p_valore: string }
         Returns: string
@@ -150667,6 +162790,10 @@ export type Database = {
         Returns: Json
       }
       costo_ripristina: { Args: { p_costo: string }; Returns: Json }
+      costo_sostituisci_con_fattura: {
+        Args: { p_costo: string; p_fattura: string }
+        Returns: Json
+      }
       costo_stornato_da_note: { Args: { p_costo: string }; Returns: number }
       count_listino_usages_for_tipo_impianto: {
         Args: { p_tipo_impianto_id: string }
@@ -150788,21 +162915,6 @@ export type Database = {
         }
         Returns: string
       }
-      create_shipment_atomic: {
-        Args: {
-          p_ddt_extra?: Json
-          p_order_id?: string
-          p_scans?: Json
-          p_warehouse_id?: string
-        }
-        Returns: {
-          created_movements: number
-          documento_id: string
-          errors: Json
-          numero_ddt: string
-          updated_units: number
-        }[]
-      }
       create_task_due_notifications: { Args: never; Returns: number }
       create_warehouse_transfer_atomic: {
         Args: {
@@ -150895,6 +163007,15 @@ export type Database = {
       }
       cron_job_failure_check: { Args: never; Returns: number }
       cron_worker_ha_lavoro: { Args: { p_job: string }; Returns: boolean }
+      cronoprogramma_ritardo_whatsapp: {
+        Args: {
+          p_azienda: string
+          p_commessa: string
+          p_proposta?: Json
+          p_utente: string
+        }
+        Returns: Json
+      }
       cruscotto_commesse_generali: {
         Args: { p_company_id: string }
         Returns: Json
@@ -151006,6 +163127,11 @@ export type Database = {
         Returns: Json
       }
       ddt_confronto_ai_contesto: { Args: { p_ddt: string }; Returns: Json }
+      ddt_confronto_fornitore: {
+        Args: { iva_a: string; iva_b: string; nome_a: string; nome_b: string }
+        Returns: boolean
+      }
+      ddt_confronto_numero: { Args: { v: string }; Returns: string }
       ddt_documento_accoda: {
         Args: {
           p_company: string
@@ -151018,6 +163144,10 @@ export type Database = {
           p_warehouse?: string
         }
         Returns: Json
+      }
+      ddt_documento_allega: {
+        Args: { p_dati?: Json; p_ddt: string; p_id: string }
+        Returns: string
       }
       ddt_documento_diviso: {
         Args: { p_figli: string[]; p_id: string }
@@ -151048,6 +163178,8 @@ export type Database = {
           status: string
           updated_at: string
           warehouse_id: string | null
+          whatsapp_invio_id: string | null
+          whatsapp_voice_message_id: string | null
         }[]
         SetofOptions: {
           from: "*"
@@ -151103,14 +163235,59 @@ export type Database = {
           vat_number: string
         }[]
       }
+      ddt_ingresso_duplicati: {
+        Args: { p_company: string; p_documenti: string[] }
+        Returns: {
+          altro_id: string
+          documento_id: string
+          registrato: boolean
+        }[]
+      }
+      ddt_ingresso_invii: {
+        Args: { p_company: string; p_invio?: string }
+        Returns: {
+          created_at: string
+          da_controllare: number
+          da_rimandare: number
+          da_riprovare: number
+          duplicati_identici: number
+          id: string
+          in_lettura: number
+          registrate: number
+          ricevuti: number
+        }[]
+      }
+      ddt_prezzi_dal_collegamento: {
+        Args: { p_ddt: string; p_fattura: string }
+        Returns: Json
+      }
       ddt_prezzo_stock: {
         Args: { p_company: string; p_stock: string }
         Returns: undefined
+      }
+      ddt_registra_con_ordini: {
+        Args: { p_dati: Json; p_ordini: string[]; p_righe: Json }
+        Returns: Json
       }
       ddt_unita: { Args: { v: string }; Returns: string }
       ddt_valorizza_da_fattura: {
         Args: { p_ddt: string; p_fattura: string; p_righe: Json }
         Returns: Json
+      }
+      ddt_whatsapp_dividi_pdf: {
+        Args: { p_figli: Json; p_id: string; p_lease: string }
+        Returns: boolean
+      }
+      ddt_whatsapp_memorizza_invio: {
+        Args: {
+          p_company: string
+          p_dipendente: string
+          p_invio: Json
+          p_mittente: string
+          p_numero: string
+          p_utente: string
+        }
+        Returns: boolean
       }
       decay_marketing_lead_scores: { Args: never; Returns: undefined }
       decide_quote_approval: {
@@ -151259,9 +163436,42 @@ export type Database = {
         Args: { p_area: string; p_qualifica: string; p_role_type: string }
         Returns: boolean
       }
+      disattiva_dispositivo_push: {
+        Args: { p_chiave: string; p_utente: string }
+        Returns: undefined
+      }
       distanza_metri: {
         Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
         Returns: number
+      }
+      distinta_pagamenti_annulla: {
+        Args: { p_company: string; p_id: string }
+        Returns: undefined
+      }
+      distinta_pagamenti_approva: {
+        Args: { p_company: string; p_id: string }
+        Returns: undefined
+      }
+      distinta_pagamenti_crea: {
+        Args: {
+          p_company: string
+          p_fino: string
+          p_richiesta: string
+          p_scelte: Json
+        }
+        Returns: string
+      }
+      distinta_pagamenti_elenco: {
+        Args: { p_company: string; p_id?: string }
+        Returns: Json
+      }
+      distinta_pagamenti_esporta: {
+        Args: { p_company: string; p_id: string }
+        Returns: Json
+      }
+      distinta_pagamenti_proposte: {
+        Args: { p_company: string; p_fino: string; p_offset?: number }
+        Returns: Json
       }
       ditte_ricalcola_previsto: {
         Args: { p_fasi: string[] }
@@ -151426,6 +163636,7 @@ export type Database = {
           access_scope: string
           approvato_da: string | null
           approvato_il: string | null
+          cantiere_tipo: string | null
           codice_elaborato: string | null
           created_at: string
           file_name: string
@@ -151455,19 +163666,44 @@ export type Database = {
         Returns: Json
       }
       documento_duplica_bozza: {
-        Args: { p_company_id: string; p_dati: Json; p_origine_id: string; p_richiesta_id: string }
-        Returns: Json
-      }
-      documento_fattura_da_ddt: {
-        Args: { p_company_id: string; p_dati: Json; p_ddt_id: string }
+        Args: {
+          p_company_id: string
+          p_dati: Json
+          p_origine_id: string
+          p_richiesta_id: string
+        }
         Returns: Json
       }
       documento_elimina_bozza: {
         Args: { p_documento_id: string }
         Returns: Json
       }
+      documento_email_richiesta: {
+        Args: {
+          p_azienda: string
+          p_documento: string
+          p_esito?: Json
+          p_impronta: string
+          p_richiesta: string
+        }
+        Returns: Json
+      }
       documento_emetti: { Args: { p_documento_id: string }; Returns: Json }
+      documento_emetti_in_data: {
+        Args: { p_data?: string; p_documento_id: string }
+        Returns: Json
+      }
       documento_emetti_oggi: { Args: { p_documento_id: string }; Returns: Json }
+      documento_fattura_da_ddt: {
+        Args: { p_company_id: string; p_dati: Json; p_ddt_id: string }
+        Returns: Json
+      }
+      documento_fattura_mai_uscita: {
+        Args: {
+          p_doc: Database["public"]["Tables"]["documenti_fiscali"]["Row"]
+        }
+        Returns: boolean
+      }
       documento_fiscale_aggiorna: {
         Args: { p_documento_id: string; p_patch: Json }
         Returns: Json
@@ -151497,6 +163733,23 @@ export type Database = {
         Args: { p_documento_id: string }
         Returns: number
       }
+      drive_documenti_clienti: {
+        Args: never
+        Returns: {
+          bucket: string
+          cartella: string
+          cliente: string
+          cliente_chiave: string
+          commessa: string
+          data: string
+          id: string
+          link: string
+          nome: string
+          order_code: string
+          order_id: string
+          path: string
+        }[]
+      }
       dunning_pianifica: {
         Args: { p_company_id?: string; p_max?: number }
         Returns: {
@@ -151518,11 +163771,15 @@ export type Database = {
         Returns: Json
       }
       duplica_modello_onboarding: {
-        Args: { p_descrizione: string | null; p_nome: string; p_origine: string }
+        Args: { p_descrizione: string; p_nome: string; p_origine: string }
         Returns: string
       }
       e_amministratore_di: { Args: { p_azienda: string }; Returns: boolean }
       e_autofattura_ricevuta: { Args: { p_tipo: string }; Returns: boolean }
+      e_mia_scheda_dipendente: {
+        Args: { p_employee: string }
+        Returns: boolean
+      }
       e_nota_credito_ricevuta: { Args: { p_tipo: string }; Returns: boolean }
       e_persona_ufficio: {
         Args: { p_company: string; p_user: string }
@@ -151541,6 +163798,77 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      effetti_autorizza: {
+        Args: { p_company: string; p_incasso?: boolean }
+        Returns: undefined
+      }
+      effetti_elenco: {
+        Args: { p_company_id: string; p_stati?: string[] }
+        Returns: {
+          banca: string
+          company_cost_id: string
+          controparte: string
+          da_confermare: boolean
+          data_emissione: string
+          data_esito: string
+          data_scadenza: string
+          descrizione_fonte: string
+          direzione: string
+          documento_id: string
+          id: string
+          importo: number
+          numero: string
+          rata_fornitore_id: string
+          riga_scadenzario_id: string
+          scadenza_id: string
+          stato: string
+          tipo: string
+        }[]
+      }
+      effetto_blocca: {
+        Args: { p_effetto: string }
+        Returns: {
+          banca: string | null
+          chiuso_da: string | null
+          chiuso_il: string | null
+          company_cost_id: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          data_emissione: string
+          data_esito: string | null
+          data_scadenza: string
+          direzione: string
+          documento_id: string | null
+          id: string
+          importo: number
+          note: string | null
+          numero: string | null
+          prima_nota_entry_id: string | null
+          rata_fornitore_id: string | null
+          richiesta_chiusura: string | null
+          scadenza_id: string | null
+          stato: string
+          tipo: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "effetti_pagamento"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      effetto_segna_esito: {
+        Args: {
+          p_data: string
+          p_effetto: string
+          p_esito: string
+          p_pn_id: string
+          p_richiesta: string
+        }
+        Returns: undefined
       }
       elenco_commesse_dettagli: {
         Args: { p_order_ids: string[] }
@@ -151566,6 +163894,32 @@ export type Database = {
           perc_l1: number
           totale: number
         }[]
+      }
+      email_ai_prendi_lavoro: {
+        Args: {
+          p_email: string
+          p_indice: number
+          p_rileggi?: boolean
+          p_token: string
+        }
+        Returns: Json
+      }
+      email_ai_registra_fallimento: {
+        Args: {
+          p_email: string
+          p_errore: string
+          p_esito: string
+          p_token: string
+        }
+        Returns: boolean
+      }
+      email_ai_rilascia_lavoro: {
+        Args: { p_email: string; p_token: string }
+        Returns: undefined
+      }
+      email_ai_salva_bozza: {
+        Args: { p_dati: Json; p_email: string; p_token: string }
+        Returns: Json
       }
       email_blocchi_elastic_registra: {
         Args: { p_blocchi: Json }
@@ -151738,6 +164092,14 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      email_opportunita_puo_elaborare: {
+        Args: { p_company_id: string }
+        Returns: boolean
+      }
+      email_opportunita_segna_tentativo: {
+        Args: { p_email_id: string; p_errore: string; p_esito: string }
+        Returns: undefined
       }
       email_prepara_reinvii: { Args: never; Returns: number }
       email_risponde_a_conversazioni: {
@@ -151943,6 +164305,18 @@ export type Database = {
         Args: { p_fattura_id: string }
         Returns: Json
       }
+      fattura_crea_bolle: {
+        Args: { p_bolle: Json; p_fattura: string }
+        Returns: Json
+      }
+      fattura_ddt_allinea_commesse: {
+        Args: { p_fattura: string }
+        Returns: string
+      }
+      fattura_ddt_applica_bolle: {
+        Args: { p_fattura: string }
+        Returns: string
+      }
       fattura_ddt_consumi: {
         Args: { p_company: string; p_ddt: string[]; p_escludi?: string }
         Returns: {
@@ -151952,6 +164326,7 @@ export type Database = {
           riga_id: string
         }[]
       }
+      fattura_ddt_riepilogo: { Args: { p_fattura: string }; Returns: Json }
       fattura_equivalenza_disattiva: {
         Args: { p_id: string }
         Returns: undefined
@@ -151962,8 +164337,33 @@ export type Database = {
         Returns: undefined
       }
       fattura_numero: { Args: { p: string }; Returns: number }
+      fattura_ricevuta_cantiere: {
+        Args: { p_fattura: string }
+        Returns: string
+      }
       fattura_ricevuta_lettura: {
         Args: { p_company: string; p_da_leggere: boolean; p_fattura: string }
+        Returns: Json
+      }
+      fattura_ricevuta_protocolla: {
+        Args: {
+          p_data?: string
+          p_fattura: string
+          p_motivo?: string
+          p_numero?: number
+        }
+        Returns: Json
+      }
+      fattura_ricevuta_protocolla_commessa: {
+        Args: { p_commessa?: string; p_fattura: string; p_numero?: number }
+        Returns: Json
+      }
+      fattura_ricevuta_protocolla_spese_generali: {
+        Args: { p_fattura: string; p_numero?: number }
+        Returns: Json
+      }
+      fattura_ricevuta_sprotocolla_commessa: {
+        Args: { p_fattura: string }
         Returns: Json
       }
       fattura_ricevuta_verifica: { Args: { p_id: string }; Returns: Json }
@@ -152007,6 +164407,42 @@ export type Database = {
         Args: { p_fino_al: string; p_integrazione_id: string }
         Returns: Json
       }
+      fatture_candidate_commessa: {
+        Args: {
+          p_anche_assegnate?: boolean
+          p_cerca?: string
+          p_limit?: number
+          p_order: string
+        }
+        Returns: {
+          assegnata_pct: number
+          commesse_collegate: string[]
+          company_cost_id: string
+          data_fattura: string
+          fornitore: string
+          id: string
+          imponibile: number
+          motivi: string[]
+          numero_fattura: string
+          punteggio: number
+          riferimenti: string[]
+          tipo_documento: string
+          totale: number
+        }[]
+      }
+      fatture_da_sistemare: {
+        Args: { p_company: string; p_limite?: number }
+        Returns: {
+          bolle_caricate: number
+          bolle_citate: number
+          data_fattura: string
+          divisione_da_rifare: boolean
+          fattura_id: string
+          fornitore: string
+          numero: string
+          totale: number
+        }[]
+      }
       fatture_importate_senza_incasso: {
         Args: { p_company_id: string }
         Returns: {
@@ -152020,6 +164456,38 @@ export type Database = {
         Args: { p_company_id: string; p_limite?: number }
         Returns: number
       }
+      fatture_ricevute_protocolla_anno: {
+        Args: { p_anno: number; p_company: string; p_primo?: number }
+        Returns: number
+      }
+      fatture_ricevute_protocolla_cantieri: {
+        Args: { p_commessa?: string; p_company: string; p_primo?: number }
+        Returns: Json
+      }
+      fatture_ricevute_protocolla_spese_generali_blocco: {
+        Args: { p_company: string; p_primo?: number }
+        Returns: Json
+      }
+      fatture_ricevute_saldi: {
+        Args: { p_anno?: number; p_company_id: string }
+        Returns: {
+          data_saldo: string
+          dovuto: number
+          id: string
+          iva_split: number
+          pagata_il: string
+          pagato: number
+          rate_pagate: number
+          rate_totali: number
+          residuo: number
+          segnata_non_registrata: number
+          stornata: boolean
+        }[]
+      }
+      fatture_ricevute_sezionale_acquisti: {
+        Args: { p_company: string }
+        Returns: string
+      }
       fe_operations_stats: { Args: never; Returns: Json }
       fea_expire_stale_requests: { Args: never; Returns: number }
       fea_gruppo_dopo_firma: {
@@ -152032,6 +164500,30 @@ export type Database = {
           richiesti: number
         }[]
       }
+      fea_registra_firma_congiunta: {
+        Args: {
+          p_firma: Json
+          p_richiesta: string
+          p_scadenza: string
+          p_sessione_hash: string
+        }
+        Returns: {
+          chiude: boolean
+          completo: boolean
+          firmati: number
+          nomi: string
+          richiesti: number
+        }[]
+      }
+      fea_registra_firma_variante: {
+        Args: {
+          p_firma: Json
+          p_richiesta: string
+          p_scadenza: string
+          p_sessione_hash: string
+        }
+        Returns: boolean
+      }
       festivo_italiano: { Args: { p_data: string }; Returns: boolean }
       file_mezzo_visibile_a_me: {
         Args: { p_percorso: string }
@@ -152041,6 +164533,7 @@ export type Database = {
         Args: { p_nome: string }
         Returns: boolean
       }
+      finanza_revisione: { Args: { p_company_id: string }; Returns: string }
       finish_global_webhook_delivery: {
         Args: {
           p_duration: number
@@ -152138,6 +164631,40 @@ export type Database = {
         }
         Returns: Json
       }
+      fish_assistance_end: {
+        Args: { p_agent: string; p_company: string; p_session: string }
+        Returns: undefined
+      }
+      fish_assistance_identity: {
+        Args: {
+          p_case: string
+          p_company: string
+          p_customer: string
+          p_phone: string
+          p_revision: string
+        }
+        Returns: Json
+      }
+      fish_assistance_office: {
+        Args: { p_case: string; p_company: string; p_reason: string }
+        Returns: undefined
+      }
+      fish_assistance_start: {
+        Args: { p_agent: string; p_company: string; p_session: string }
+        Returns: Json
+      }
+      fish_assistance_sync: { Args: { p_case: string }; Returns: undefined }
+      fish_assistance_ticket: {
+        Args: {
+          p_case: string
+          p_company: string
+          p_description: string
+          p_existing?: string
+          p_phone: string
+          p_urgent: boolean
+        }
+        Returns: Json
+      }
       fish_create_trial_ticket: {
         Args: {
           p_agent: string
@@ -152210,6 +164737,22 @@ export type Database = {
         }
         Returns: Json
       }
+      fish_reserve_assistance_booking: {
+        Args: {
+          p_buffer_dopo: number
+          p_buffer_prima: number
+          p_calendar_id: string
+          p_case_id: string
+          p_company_id: string
+          p_data: string
+          p_durata_min: number
+          p_fine: string
+          p_inizio: string
+          p_phone: string
+          p_riga: Json
+        }
+        Returns: Json
+      }
       fish_reserve_operator: {
         Args: {
           p_agent: string
@@ -152243,6 +164786,20 @@ export type Database = {
           p_user: string
         }
         Returns: Json
+      }
+      fish_save_callback: {
+        Args: {
+          p_agent: string
+          p_company: string
+          p_contact: string
+          p_creator: string
+          p_due: string
+          p_notes: string
+          p_priority: string
+          p_session: string
+          p_title: string
+        }
+        Returns: string
       }
       fish_save_crm_transcript: {
         Args: {
@@ -152306,6 +164863,15 @@ export type Database = {
         Args: { p_company_id: string; p_nome: string }
         Returns: string
       }
+      fornitore_quote_per_scadenze: {
+        Args: { p_company: string }
+        Returns: {
+          costo_id: string
+          importo: number
+          rata_id: string
+          rettifica_totale: number
+        }[]
+      }
       fornitore_unico_per_cedente: {
         Args: { p_cf: string; p_company_id: string; p_piva: string }
         Returns: string
@@ -152316,6 +164882,26 @@ export type Database = {
       }
       fulfillment_status_holds_reserve: {
         Args: { p_status: string }
+        Returns: boolean
+      }
+      fv_bolletta_concludi_lavoro: {
+        Args: { p_esito: Json; p_id: string; p_status: number; p_token: string }
+        Returns: boolean
+      }
+      fv_bolletta_prendi_lavoro: {
+        Args: {
+          p_nome: string
+          p_path: string
+          p_progetto: string
+          p_riprova?: boolean
+          p_token: string
+          p_user: string
+          p_versione?: number
+        }
+        Returns: Json
+      }
+      fv_bollette_accesso: {
+        Args: { modifica?: boolean; nome: string }
         Returns: boolean
       }
       fv_duplica_progetto: { Args: { p_progetto_id: string }; Returns: string }
@@ -152339,8 +164925,130 @@ export type Database = {
         }
         Returns: Json
       }
+      fv_solar_accesso: { Args: { p_progetto: string }; Returns: boolean }
+      fv_solar_prenota_richiesta: {
+        Args: { p_azienda: string; p_endpoint: string }
+        Returns: string
+      }
       fv_sync_listino_macro: { Args: { p_company_id: string }; Returns: number }
       fv_sync_one_family: { Args: { p_family_id: string }; Returns: undefined }
+      gare_ai_facts_before_assets: { Args: { did: string }; Returns: boolean }
+      gare_ai_facts_before_intake: { Args: { did: string }; Returns: boolean }
+      gare_ai_facts_current: { Args: { did: string }; Returns: boolean }
+      gare_apply_ai_proposals: {
+        Args: { document_ids: string[]; jid: string; requirement_ids: string[] }
+        Returns: Json
+      }
+      gare_blockers: { Args: { pid: string }; Returns: Json }
+      gare_blockers_before_form_sources: {
+        Args: { pid: string }
+        Returns: Json
+      }
+      gare_blockers_before_intake: { Args: { pid: string }; Returns: Json }
+      gare_blockers_before_office: { Args: { pid: string }; Returns: Json }
+      gare_close_guided_journey: {
+        Args: {
+          expected_revision: number
+          note: string
+          pid: string
+          source_id: string
+        }
+        Returns: undefined
+      }
+      gare_create_catalog_tender: {
+        Args: { lots: Json; payload: Json; source_key: string }
+        Returns: string
+      }
+      gare_create_from_notice: {
+        Args: { lots: Json; notice: string; payload: Json }
+        Returns: string
+      }
+      gare_create_tender: {
+        Args: { lots: Json; payload: Json }
+        Returns: string
+      }
+      gare_guided_base_blockers: { Args: { pid: string }; Returns: Json }
+      gare_legacy_blockers: { Args: { pid: string }; Returns: Json }
+      gare_manual_blockers: { Args: { pid: string }; Returns: Json }
+      gare_pilot_members: {
+        Args: { cid: string }
+        Returns: {
+          id: string
+          name: string
+          role: string
+        }[]
+      }
+      gare_pilot_role: { Args: { cid: string }; Returns: string }
+      gare_preparation_blockers: { Args: { pid: string }; Returns: Json }
+      gare_reading_fingerprint: { Args: { did: string }; Returns: string }
+      gare_record_guided_submission: {
+        Args: {
+          expected_revision: number
+          lot_ids: string[]
+          package_id: string
+          pid: string
+          receipt: string
+          reference: string
+          submitted: string
+        }
+        Returns: string
+      }
+      gare_record_legacy_submission: {
+        Args: {
+          expected_revision: number
+          package_id: string
+          pid: string
+          receipt: string
+          reference: string
+          submitted: string
+        }
+        Returns: string
+      }
+      gare_record_lot_submission: {
+        Args: {
+          expected_revision: number
+          lot_ids: string[]
+          package_id: string
+          pid: string
+          receipt: string
+          reference: string
+          submitted: string
+        }
+        Returns: string
+      }
+      gare_record_submission: {
+        Args: {
+          expected_revision: number
+          package_id: string
+          pid: string
+          receipt: string
+          reference: string
+          submitted: string
+        }
+        Returns: string
+      }
+      gare_review_before_subjects: { Args: { did: string }; Returns: boolean }
+      gare_review_check_before_subjects: {
+        Args: { cid: string }
+        Returns: boolean
+      }
+      gare_review_check_current: { Args: { cid: string }; Returns: boolean }
+      gare_review_current: { Args: { did: string }; Returns: boolean }
+      gare_select_lots: {
+        Args: { expected_revision: number; lot_ids: string[]; pid: string }
+        Returns: undefined
+      }
+      gare_source_current: { Args: { did: string }; Returns: boolean }
+      gare_start_participation: {
+        Args: {
+          lot_ids: string[]
+          owner_name: string
+          reason: string
+          tender: string
+        }
+        Returns: string
+      }
+      gare_subject_current: { Args: { did: string }; Returns: boolean }
       gcal_busy_batch: {
         Args: {
           p_calendar: string
@@ -152850,35 +165558,6 @@ export type Database = {
           invoice_number: string
           progressive_number: number
         }[]
-      }
-      referral_record_stripe_receipt: {
-        Args: {
-          p_invoice_id: string
-          p_charge_id: string
-          p_company_id: string | null
-          p_paid_at: string
-          p_kind: string
-          p_gross_cents: number
-          p_net_cents: number
-          p_refunds?: Json
-        }
-        Returns: Json
-      }
-      referral_stripe_sync_cursor: {
-        Args: { p_synced_through?: string }
-        Returns: string
-      }
-      referral_payout_balance: {
-        Args: { p_referrer_id: string }
-        Returns: Json
-      }
-      referral_request_payout: {
-        Args: { p_referrer_id: string; p_amount: number; p_key: string; p_notes?: string }
-        Returns: string
-      }
-      referral_payout_transition: {
-        Args: { p_payout_id: string; p_action: string; p_reference?: string }
-        Returns: Json
       }
       generate_monthly_payouts: {
         Args: { p_month: number; p_year: number }
@@ -153630,41 +166309,6 @@ export type Database = {
           urgency: string
         }[]
       }
-      finanza_revisione: {
-        Args: { p_company_id: string }
-        Returns: string
-      }
-      scadenzario_fonti: {
-        Args: { p_company_id: string }
-        Returns: Database["public"]["Tables"]["scadenze"]["Row"][]
-        SetofOptions: {
-          from: "*"
-          to: "scadenze"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      scadenzario_rate_fornitori: {
-        Args: { p_company_id: string }
-        Returns: {
-          id: string
-          numero: number
-          scadenza: string | null
-          importo: number | null
-          metodo: string | null
-          stato: string
-          pagata_il: string | null
-          updated_at: string
-          residuo: number | null
-          fattura_id: string | null
-          numero_fattura: string | null
-          fornitore: string | null
-        }[]
-      }
-      scadenzario_riepilogo_fonti: {
-        Args: { p_company_id: string; p_date_from?: string | null; p_date_to?: string | null; p_includi_senza_data?: boolean; p_solo_senza_data?: boolean }
-        Returns: Json
-      }
       get_scadenzario_summary: {
         Args: { p_company_id: string; p_date_from?: string; p_date_to?: string }
         Returns: Json
@@ -153967,6 +166611,23 @@ export type Database = {
       }
       hr_talent_public_session: { Args: { p_token: string }; Returns: Json }
       hr_talent_token_hash: { Args: { p_token: string }; Returns: string }
+      hr_timbrature_mensili: {
+        Args: {
+          p_company: string
+          p_da: string
+          p_a: string
+          p_offset?: number
+          p_limit?: number
+        }
+        Returns: {
+          id: string
+          profilo_id: string
+          data_evento: string
+          ora_evento: string
+          tipo: string
+          fonte: string
+        }[]
+      }
       hr_transizione_mese: {
         Args: {
           p_company: string
@@ -154007,6 +166668,7 @@ export type Database = {
         }
         Returns: Json
       }
+      importazioni_programmate_esegui: { Args: never; Returns: number }
       importo_legame_mezzo: {
         Args: {
           p_imponibile: number
@@ -154210,6 +166872,48 @@ export type Database = {
       }
       is_warehouse_user: { Args: never; Returns: boolean }
       iva_aliquota_testo: { Args: { p: number }; Returns: string }
+      iva_annulla_protocollo: {
+        Args: { p_motivo: string; p_protocollo: string }
+        Returns: string
+      }
+      iva_assegna_protocollo: {
+        Args: {
+          p_data: string
+          p_documento: string
+          p_numero?: number
+          p_sezionale: string
+        }
+        Returns: {
+          anno: number
+          annullato_da: string | null
+          annullato_il: string | null
+          annullato_motivo: string | null
+          company_id: string
+          created_at: string
+          creato_da: string | null
+          data_registrazione: string
+          documento_id: string
+          id: string
+          lato: string
+          numero: number
+          sezionale_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "iva_protocolli"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      iva_crea_sezionale: {
+        Args: {
+          p_codice: string
+          p_company: string
+          p_lato: string
+          p_nome: string
+        }
+        Returns: string
+      }
       iva_ha_riepilogo: { Args: { p: Json }; Returns: boolean }
       iva_ricevuta_e_integrazione: {
         Args: { p_tipo: string }
@@ -154358,6 +167062,14 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: undefined
       }
+      leggi_qr_cantiere: {
+        Args: { p_documento?: string; p_token: string }
+        Returns: Json
+      }
+      leggi_voci_listino_fornitore: {
+        Args: { p_azienda: string; p_fornitore: string; p_listino: string }
+        Returns: Json
+      }
       levante_ferma_promemoria_venerdi: { Args: never; Returns: number }
       link_notifica_per_utente: {
         Args: { p_url: string; p_user: string }
@@ -154504,6 +167216,16 @@ export type Database = {
         Returns: Json
       }
       listino_codice_testo: { Args: { p_testo: string }; Returns: string }
+      listino_committente_salva_prezzo: {
+        Args: {
+          p_descrizione?: string
+          p_listino_voce_id: string
+          p_order_id: string
+          p_prezzo: number
+          p_unita?: string
+        }
+        Returns: Json
+      }
       listino_completa_configurazioni_infissi: {
         Args: {
           p_categoria_id?: string
@@ -154531,6 +167253,16 @@ export type Database = {
         }
         Returns: Json
       }
+      listino_crea_area: {
+        Args: {
+          p_area: string
+          p_company_id: string
+          p_nome_area: string
+          p_tipologia: string
+          p_tipologie: Json
+        }
+        Returns: Json
+      }
       listino_ditta_ricalcola_previsto: {
         Args: { p_fasi: string[]; p_subappaltatore: string }
         Returns: undefined
@@ -154538,6 +167270,30 @@ export type Database = {
       listino_ditta_salva: {
         Args: { p_righe: Json; p_subappaltatore: string; p_valido_dal: string }
         Returns: Json
+      }
+      listino_equivalenza_chiave: {
+        Args: { p_codice: string; p_descrizione: string }
+        Returns: string
+      }
+      listino_equivalenza_salva: {
+        Args: {
+          p_codice: string
+          p_descrizione: string
+          p_supplier: string
+          p_voce: string
+        }
+        Returns: string
+      }
+      listino_equivalenza_togli: { Args: { p_id: string }; Returns: undefined }
+      listino_equivalenze_fornitore: {
+        Args: { p_supplier: string }
+        Returns: {
+          chiave: string
+          fattura_codice: string
+          fattura_descrizione: string
+          id: string
+          voce_id: string
+        }[]
       }
       listino_modelli_disponibili: {
         Args: never
@@ -154958,7 +167714,6 @@ export type Database = {
           tipo_contratto: string
         }[]
       }
-      stati_app_operai: { Args: { p_company_id: string }; Returns: Json }
       manodopera_operaio: { Args: { p_profilo_id: string }; Returns: Json }
       manodopera_operaio_mese: {
         Args: { p_mese: string; p_profilo_id: string }
@@ -155018,6 +167773,223 @@ export type Database = {
       }
       mansione_da_cantiere: { Args: { p_testo: string }; Returns: boolean }
       mansione_da_ufficio: { Args: { p_testo: string }; Returns: boolean }
+      manutenzione_registra_esecuzione: {
+        Args: {
+          p_da_elenco?: boolean
+          p_data: string
+          p_esito?: string
+          p_impianto_id: string
+          p_note?: string
+          p_operazione: string
+          p_piano_id: string
+          p_scadenza_attesa?: string
+          p_ultima_attesa?: string
+        }
+        Returns: string
+      }
+      mappa_assegnati: {
+        Args: { p_company: string; p_giorno: string; p_ordini: string[] }
+        Returns: {
+          employee_id: string
+          mezzo: string
+          mezzo_id: string
+          nome: string
+          order_id: string
+          squadra_id: string
+          user_id: string
+        }[]
+      }
+      mappa_attrezzature_giorno: {
+        Args: {
+          p_company: string
+          p_dopo?: string
+          p_giorno: string
+          p_personale: boolean
+        }
+        Returns: {
+          a_bordo_id: string
+          a_bordo_nome: string
+          custode: string
+          id: string
+          nome: string
+          posizione: Json
+          quantita: number
+          scheda_id: string
+          unita_misura: string
+        }[]
+      }
+      mappa_calendario_accesso: {
+        Args: { p_company: string; p_tipo: string }
+        Returns: boolean
+      }
+      mappa_candidati: {
+        Args: {
+          p_company: string
+          p_escludi?: string
+          p_fine: string
+          p_giorno: string
+          p_inizio: string
+          p_qualifica?: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
+      mappa_consumo_mese: {
+        Args: { p_company: string }
+        Returns: {
+          provider: string
+          unita: number
+          voce: string
+        }[]
+      }
+      mappa_conta: {
+        Args: {
+          p_company: string
+          p_mese: number
+          p_minuto: number
+          p_provider: string
+          p_unita: number
+          p_voce: string
+        }
+        Returns: boolean
+      }
+      mappa_here_conta: {
+        Args: {
+          p_company: string
+          p_mese: number
+          p_minuto: number
+          p_tetto: number
+          p_unita: number
+          p_voce: string
+        }
+        Returns: string
+      }
+      mappa_km_da_registrare: {
+        Args: { p_company: string; p_giorno: string; p_personale: boolean }
+        Returns: {
+          id: string
+          mezzo: string
+          mezzo_id: string
+          partenza: string
+        }[]
+      }
+      mappa_km_effettivi: {
+        Args: { p_company: string; p_giorno: string; p_personale: boolean }
+        Returns: {
+          aggiornato: string
+          arrivo: string
+          fonte: string
+          id: string
+          metri: number
+          mezzo: string
+          partenza: string
+        }[]
+      }
+      mappa_mezzi_giorno: {
+        Args: {
+          p_company: string
+          p_dopo?: string
+          p_giorno: string
+          p_personale: boolean
+        }
+        Returns: {
+          contaore: number
+          contaore_aggiornato: string
+          destinazione: Json
+          destinazioni: number
+          fonti_registrate: string[]
+          id: string
+          metri_registrati: number
+          metri_stimati: number
+          nome: string
+          posizione: Json
+          stradale: boolean
+          targa: string
+          tipo: string
+          unita: string
+        }[]
+      }
+      mappa_presenze: {
+        Args: {
+          p_company: string
+          p_giorno: string
+          p_ordini: string[]
+          p_personale: boolean
+        }
+        Returns: {
+          fonte: string
+          nome: string
+          ora: string
+          order_id: string
+          tipo: string
+          user_id: string
+        }[]
+      }
+      mappa_record_visibile: {
+        Args: { p_company: string; p_record: string; p_tipo: string }
+        Returns: boolean
+      }
+      mappa_richiesta_chiudi: {
+        Args: {
+          p_chiave: string
+          p_company: string
+          p_risposta: Json
+          p_secondi: number
+          p_token: string
+        }
+        Returns: undefined
+      }
+      mappa_richiesta_inizia: {
+        Args: { p_chiave: string; p_company: string; p_token: string }
+        Returns: Json
+      }
+      mappa_salva_posizione: {
+        Args: {
+          p_company: string
+          p_fonte: string
+          p_indirizzo: string
+          p_lat: number
+          p_lng: number
+          p_record: string
+          p_tipo: string
+        }
+        Returns: undefined
+      }
+      mappa_storico_cantieri: {
+        Args: {
+          p_anno: number
+          p_company: string
+          p_dopo?: string
+          p_personale: boolean
+        }
+        Returns: {
+          chiusura_registrata: boolean
+          codice: string
+          data: string
+          id: string
+          indirizzo: string
+          lat: number
+          lng: number
+          titolo: string
+        }[]
+      }
+      mappa_timbrature_gps: {
+        Args: { p_company: string; p_giorno: string; p_personale: boolean }
+        Returns: {
+          esito: string
+          fonte: string
+          id: string
+          lat: number
+          lng: number
+          nome: string
+          ora: string
+          order_id: string
+          persona_id: string
+          precisione: number
+          sede: string
+          tipo: string
+        }[]
+      }
       marginalita_costo_oda:
         | {
             Args: never
@@ -155033,20 +168005,6 @@ export type Database = {
               order_id: string
             }[]
           }
-      manutenzione_registra_esecuzione: {
-        Args: {
-          p_piano_id: string
-          p_impianto_id: string
-          p_operazione: string
-          p_data: string
-          p_esito?: string
-          p_note?: string | null
-          p_da_elenco?: boolean
-          p_ultima_attesa?: string | null
-          p_scadenza_attesa?: string | null
-        }
-        Returns: string
-      }
       mark_all_notifications_read: {
         Args: { p_company_id: string }
         Returns: undefined
@@ -155117,6 +168075,16 @@ export type Database = {
           stato: string
           tipo: string
           totale: number
+        }[]
+      }
+      marketing_contatti_contattabilita: {
+        Args: { p_company_id: string; p_assigned_user_id?: string }
+        Returns: {
+          total: number
+          withEmail: number
+          withPhone: number
+          reachable: number
+          unreachable: number
         }[]
       }
       marketing_contatti_dei_gruppi: {
@@ -155422,6 +168390,16 @@ export type Database = {
         }[]
       }
       materiale_anticipo_tipico: { Args: { p_nome: string }; Returns: number }
+      materiale_quantita_da_tavola: {
+        Args: {
+          p_conteggi: Json
+          p_item: string
+          p_nota: string
+          p_order: string
+          p_versione: string
+        }
+        Returns: Json
+      }
       materiale_rientro_magazzino: {
         Args: {
           p_gia_rientrati?: number
@@ -155488,6 +168466,10 @@ export type Database = {
         }
         Returns: number
       }
+      materiali_prezzo_da_documenti: {
+        Args: { p_articolo: string }
+        Returns: undefined
+      }
       materiali_prezzo_ripristina: {
         Args: { p_order_item: string }
         Returns: undefined
@@ -155516,6 +168498,15 @@ export type Database = {
           specifiche: string
           supplier_id: string
           unita_misura: string
+        }[]
+      }
+      materiali_proposti_operazione: {
+        Args: { p_generale: string }
+        Returns: {
+          fase: string
+          n: number
+          order_id: string
+          phase_id: string
         }[]
       }
       materiali_proposti_scarta: {
@@ -155662,11 +168653,28 @@ export type Database = {
         Args: { p_receipt: string; p_response: Json }
         Returns: boolean
       }
+      mcp_dipendente_collegabile: {
+        Args: { p_company: string; p_user: string }
+        Returns: boolean
+      }
+      mcp_e_admin_azienda: {
+        Args: { p_company: string; p_user: string }
+        Returns: boolean
+      }
       mcp_oauth_upsert_grant: {
         Args: {
           p_client_id: string
           p_client_name?: string
           p_company_id: string
+          p_invii?: boolean
+          p_livello?: string
+        }
+        Returns: string
+      }
+      mcp_oauth_upsert_grant_piattaforma: {
+        Args: {
+          p_client_id: string
+          p_client_name?: string
           p_invii?: boolean
           p_livello?: string
         }
@@ -155685,6 +168693,11 @@ export type Database = {
         }
         Returns: Json
       }
+      mcp_revoca_collegamento: { Args: { p_id: string }; Returns: boolean }
+      mcp_superadmin_chiama: {
+        Args: { p_actor: string; p_cosa: string; p_param?: Json }
+        Returns: Json
+      }
       membri_mie_squadre: { Args: never; Returns: string[] }
       memoria_scatta_foto: {
         Args: { p_letture?: Json; p_livello: string }
@@ -155697,9 +168710,63 @@ export type Database = {
         Args: { p_company_id: string; p_giorni?: number }
         Returns: Json
       }
+      mezzi_arrivi_da_rapportini: {
+        Args: {
+          p_al: string
+          p_dal: string
+          p_offset?: number
+          p_order: string
+        }
+        Returns: Json
+      }
       mezzi_categorie_predefinite: {
         Args: { p_company: string }
         Returns: undefined
+      }
+      mezzi_collega_arrivo_rapportino: {
+        Args: {
+          p_arrivo: string
+          p_giorno: string
+          p_order: string
+          p_viaggio: string
+        }
+        Returns: undefined
+      }
+      mezzi_giri_elenco: {
+        Args: { p_company: string; p_order: string }
+        Returns: Json
+      }
+      mezzi_giro_annulla: {
+        Args: { p_company: string; p_giro: string }
+        Returns: undefined
+      }
+      mezzi_giro_contesto: {
+        Args: {
+          p_autista: string
+          p_cantiere: string
+          p_company: string
+          p_mezzo: string
+        }
+        Returns: Json
+      }
+      mezzi_giro_registra: {
+        Args: { p_company: string; p_giro: string }
+        Returns: Json
+      }
+      mezzi_giro_salva: {
+        Args: {
+          p_arrivo: string
+          p_autista: string
+          p_commesse: string[]
+          p_company: string
+          p_id: string
+          p_luogo: string
+          p_mezzo: string
+          p_oda: string[]
+          p_partenza: string
+          p_rientro: boolean
+        }
+        Returns: string
       }
       mezzi_in_carico: { Args: never; Returns: Json }
       mezzi_inventario_chiudi: {
@@ -155721,6 +168788,16 @@ export type Database = {
       }
       mezzi_piano_fonti: { Args: { p_order_id: string }; Returns: Json }
       mezzi_piano_persone: { Args: { p_order_id: string }; Returns: Json }
+      mezzi_quadro_percorrenze: {
+        Args: {
+          p_al?: string
+          p_company: string
+          p_dal?: string
+          p_mezzo?: string
+          p_ordine?: string
+        }
+        Returns: Json
+      }
       mezzi_quantita_in_uso: {
         Args: { p_escludi?: string; p_mezzo: string }
         Returns: number
@@ -155732,6 +168809,16 @@ export type Database = {
       mezzi_riserva_etichette: {
         Args: { p_classe?: string; p_company: string; p_quanti: number }
         Returns: string[]
+      }
+      mezzi_senza_voce_proposte: {
+        Args: { p_company: string; p_limite?: number }
+        Returns: {
+          mezzo_id: string
+          nome: string
+          proposte: Json
+          targa: string
+          tipo: string
+        }[]
       }
       mezzi_spese_12_mesi: {
         Args: { p_company: string; p_mezzo?: string }
@@ -155745,6 +168832,16 @@ export type Database = {
           rata: number
           totale: number
         }[]
+      }
+      mezzi_storico_percorsi: {
+        Args: {
+          p_al: string
+          p_company: string
+          p_dal: string
+          p_mezzo: string
+          p_offset?: number
+        }
+        Returns: Json
       }
       mezzi_verbale_completa: {
         Args: {
@@ -155824,6 +168921,31 @@ export type Database = {
         Args: { p_mezzo: string }
         Returns: boolean
       }
+      mezzo_carburante_config: {
+        Args: { p_company: string; p_giorno: string; p_mezzo: string }
+        Returns: Json
+      }
+      mezzo_carburante_riferimento_salva: {
+        Args: {
+          p_company: string
+          p_dal: string
+          p_mezzo: string
+          p_preferisci_mimit: boolean
+          p_zona: string
+        }
+        Returns: undefined
+      }
+      mezzo_carburante_salva: {
+        Args: {
+          p_company: string
+          p_dal: string
+          p_euro_litro?: number
+          p_litri_100: number
+          p_mezzo: string
+          p_tipo: string
+        }
+        Returns: undefined
+      }
       mezzo_cerca_nelle_fatture: {
         Args: { p_mezzo_id: string }
         Returns: number
@@ -155831,6 +168953,10 @@ export type Database = {
       mezzo_cerca_nelle_fatture_interno: {
         Args: { p_mezzo_id: string }
         Returns: number
+      }
+      mezzo_collega_voce: {
+        Args: { p_mezzo: string; p_voce: string }
+        Returns: undefined
       }
       mezzo_costo_orario_effettivo: {
         Args: { p_mezzo: string }
@@ -155848,6 +168974,18 @@ export type Database = {
       mezzo_da_percorso: { Args: { p_percorso: string }; Returns: string }
       mezzo_in_carico_a_me: { Args: { p_mezzo_id: string }; Returns: boolean }
       mezzo_spesa_tipo: { Args: { p_testo: string }; Returns: string }
+      mezzo_voci_suggerite: {
+        Args: { p_limite?: number; p_mezzo: string; p_order: string }
+        Returns: {
+          appalto_tariffa_id: string
+          descrizione: string
+          fonte: string
+          listino_voce_id: string
+          prezzo: number
+          somiglianza: number
+          unita: string
+        }[]
+      }
       miei_hr_profili: { Args: never; Returns: string[] }
       misura_num: { Args: { p: string }; Returns: number }
       misure_conferma: {
@@ -156190,6 +169328,16 @@ export type Database = {
           righe_registrate: number
         }[]
       }
+      oda_residui_destinazioni: {
+        Args: { p_company: string; p_ordini: string[] }
+        Returns: {
+          da_verificare: boolean
+          destinazioni: Json
+          fuori_piano: number
+          non_attribuita: number
+          riga_id: string
+        }[]
+      }
       odv_approva_da_firma_fea: {
         Args: { p_request: string }
         Returns: boolean
@@ -156402,6 +169550,33 @@ export type Database = {
           user_id: string
         }[]
       }
+      operazioni_eccezione_prendi: {
+        Args: { p_company: string; p_id: string }
+        Returns: undefined
+      }
+      operazioni_eccezioni_elenco: {
+        Args: {
+          p_chiuse?: boolean
+          p_commessa?: string
+          p_company: string
+          p_offset?: number
+          p_tipo?: string
+        }
+        Returns: Json
+      }
+      operazioni_fattura_conferma: {
+        Args: {
+          p_company: string
+          p_fattura: string
+          p_impronta: string
+          p_nota: string
+        }
+        Returns: undefined
+      }
+      operazioni_fattura_controllo: {
+        Args: { p_company: string; p_fattura: string }
+        Returns: Json
+      }
       opportunita_etichette: { Args: { p_pipeline: string }; Returns: Json }
       opportunita_filtrate: {
         Args: { p_filtri?: Json; p_pipeline: string }
@@ -156509,6 +169684,14 @@ export type Database = {
         Returns: Json
       }
       opportunita_schede: { Args: { p_ids: string[] }; Returns: Json }
+      ops_backup_allarme_controlla: {
+        Args: {
+          p_anteprima?: boolean
+          p_giorni?: number
+          p_ore_promemoria?: number
+        }
+        Returns: Json
+      }
       ops_backup_mancanti: { Args: { p_giorni?: number }; Returns: Json }
       ops_canarino_raccogli: { Args: never; Returns: undefined }
       order_has_employee_for_user: {
@@ -156533,8 +169716,54 @@ export type Database = {
         Args: { p_causa?: string; p_order_id: string }
         Returns: Json
       }
+      ordine_servizio_crea: {
+        Args: {
+          p_foto: string[]
+          p_order_id: string
+          p_scadenza: string
+          p_subappaltatore_id: string
+          p_testo: string
+          p_tipo: string
+          p_titolo: string
+        }
+        Returns: string
+      }
+      ordine_servizio_decidi: {
+        Args: { p_accetta: boolean; p_id: string; p_nota: string }
+        Returns: undefined
+      }
+      ordine_servizio_ditta: {
+        Args: {
+          p_azione: string
+          p_foto: string[]
+          p_id: string
+          p_risposta: string
+        }
+        Returns: undefined
+      }
       originali_ai_da_pulire: {
         Args: { p_giorni?: number; p_limite?: number }
+        Returns: string[]
+      }
+      outlook_applica_snapshot: {
+        Args: {
+          p_calendario: string
+          p_connessione: string
+          p_da: string
+          p_eventi: Json
+          p_fino: string
+          p_letto_da: string
+        }
+        Returns: boolean
+      }
+      outreach_accoda_iscrizioni: {
+        Args: {
+          p_brand: string
+          p_candidates: Json
+          p_sequence: string
+          p_stato: string
+          p_step: number
+        }
         Returns: string[]
       }
       outreach_acquire_brand_lock: {
@@ -156547,6 +169776,10 @@ export type Database = {
           motivo: string
           ok: boolean
         }[]
+      }
+      outreach_anteprima_avvio: {
+        Args: { p_company: string; p_sequence: string }
+        Returns: Json
       }
       outreach_arruola_liste: {
         Args: { p_inizio?: string; p_max?: number }
@@ -156675,6 +169908,27 @@ export type Database = {
           stato: string
         }[]
       }
+      outreach_candidati_lista: {
+        Args: {
+          p_after: string
+          p_city: string
+          p_ids: string[]
+          p_list: string
+          p_province: string
+          p_sequence: string
+          p_source: string
+          p_tag: string
+        }
+        Returns: {
+          email: string
+          id: string
+          iscritto: boolean
+          opt_out: boolean
+          optout_email: boolean
+          ricontatta_dopo: string
+          unsubscribed: boolean
+        }[]
+      }
       outreach_coda_da_spedire: {
         Args: {
           p_brand?: string
@@ -156718,6 +169972,48 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      outreach_coda_multicanale: {
+        Args: { p_channels: string[]; p_kind: string; p_limit: number }
+        Returns: {
+          attempts: number
+          body: string
+          brand_id: string | null
+          channel: string
+          company_id: string
+          contact_id: string | null
+          created_at: string
+          enrollment_id: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          max_attempts: number
+          message_id: string | null
+          node_id: string | null
+          open_count: number
+          opened_at: string | null
+          primo_contatto: boolean
+          provider_thread_id: string | null
+          scheduled_for: string
+          sender_account_id: string | null
+          sent_at: string | null
+          status: string
+          subject: string | null
+          to_email: string | null
+          to_phone: string | null
+          updated_at: string
+          variant_index: number | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "outreach_send_queue"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      outreach_conferma_avvio: {
+        Args: { p_company: string; p_sequence: string; p_versione: string }
+        Returns: undefined
+      }
       outreach_ensure_prospect: {
         Args: { p_contact_id: string }
         Returns: string
@@ -156731,6 +170027,10 @@ export type Database = {
           prime: number
           tornate: number
         }[]
+      }
+      outreach_importa_contatti: {
+        Args: { p_company: string; p_rows: Json; p_tag: string }
+        Returns: Json
       }
       outreach_lock_maintenance: {
         Args: never
@@ -156754,6 +170054,10 @@ export type Database = {
         Returns: boolean
       }
       outreach_norm_rag_soc: { Args: { p_nome: string }; Returns: string }
+      outreach_oggi: {
+        Args: { p_company: string; p_filtro?: string; p_offset?: number }
+        Returns: Json
+      }
       outreach_positive_30_giorni: {
         Args: never
         Returns: {
@@ -156765,6 +170069,19 @@ export type Database = {
       outreach_prenota_invio: {
         Args: { p_cap: number; p_sender_id: string; p_today: string }
         Returns: boolean
+      }
+      outreach_pubblico_avvio: {
+        Args: { p_company: string; p_sequence: string }
+        Returns: {
+          channel: string
+          contact_id: string
+          enrollment_id: string
+          id: string
+          kind: string
+          motivo: string
+          primo_contatto: boolean
+          scheduled_for: string
+        }[]
       }
       outreach_recapito_7g: { Args: { p_company: string }; Returns: Json }
       outreach_register_open: {
@@ -156784,7 +170101,12 @@ export type Database = {
         Args: { p_sender_id: string; p_today: string }
         Returns: undefined
       }
+      outreach_risultati_coorte: {
+        Args: { p_company: string; p_days: number }
+        Returns: Json
+      }
       outreach_runs_pulisci: { Args: never; Returns: undefined }
+      outreach_stato_coda: { Args: { p_company: string }; Returns: Json }
       outreach_stats_by_sender: {
         Args: { p_company: string }
         Returns: {
@@ -156837,6 +170159,11 @@ export type Database = {
         }[]
       }
       outreach_tag_counts: { Args: { p_company_id: string }; Returns: Json }
+      outreach_telefono_csv: { Args: { p_phone: string }; Returns: string }
+      pagamenti_banca_candidati_costo: {
+        Args: { p_costo: string }
+        Returns: Json
+      }
       pagamenti_fattura_importata: {
         Args: { p_invoice_id: string }
         Returns: {
@@ -156861,12 +170188,41 @@ export type Database = {
         Returns: undefined
       }
       pagamenti_sal_candidati: { Args: { p_sal: string }; Returns: Json }
+      pagamenti_segnati_da_sistemare: {
+        Args: { p_company: string }
+        Returns: {
+          costo_id: string
+          costo_pagato: boolean
+          da_persona: boolean
+          fattura_id: string
+          fornitore: string
+          importo: number
+          numero_fattura: string
+          rata_id: string
+          rata_numero: number
+          residuo: number
+          scadenza: string
+          segnato_il: string
+        }[]
+      }
+      pagamento_costo_annulla: {
+        Args: { p_movimento: string; p_versione: string }
+        Returns: Json
+      }
+      pagamento_costo_annullabile: {
+        Args: { p: Database["public"]["Tables"]["prima_nota_entries"]["Row"] }
+        Returns: string
+      }
       pagamento_costo_banca_candidati: {
         Args: { p_costo: string; p_pagamento: string }
         Returns: Json
       }
       pagamento_costo_sal_da_collegare: {
         Args: { p_costo: string }
+        Returns: Json
+      }
+      pagamento_saldo_rapido_aperto: {
+        Args: { p_movimento: string }
         Returns: Json
       }
       paghe_apri_documento: { Args: { p_documento: string }; Returns: string }
@@ -156971,17 +170327,56 @@ export type Database = {
         }[]
       }
       pin_numero_whatsapp: { Args: { p_numero_id: string }; Returns: string }
+      pipeline_commesse: {
+        Args: { p_azienda: string; p_operazione?: Json }
+        Returns: Json
+      }
       pipeline_nascoste: { Args: never; Returns: string[] }
       piva_valida: { Args: { p_valore: string }; Returns: boolean }
       planimetria_aggiorna_misure_computo: {
         Args: { p_righe: Json; p_upload_id: string; p_voci: Json }
         Returns: Json
       }
+      planimetria_computo_conferma: {
+        Args: {
+          p_bozza_id: string
+          p_company_id: string
+          p_documento: Json
+          p_payload: Json
+          p_planimetria_id: string
+          p_quantita: Json
+          p_revisione_attesa: number
+          p_totale: number
+          p_versione_attesa: number
+        }
+        Returns: {
+          aggiornato_il: string
+          revisione: number
+          versione: number
+        }[]
+      }
       planimetria_crea: {
         Args: {
           p_company_id: string
           p_computo_upload_id?: string
           p_contact_id?: string
+          p_documento: Json
+          p_nota?: string
+          p_order_id?: string
+          p_origine?: string
+          p_quantita?: Json
+          p_quote_id?: string
+          p_survey_id?: string
+          p_titolo: string
+        }
+        Returns: string
+      }
+      planimetria_crea_cliente: {
+        Args: {
+          p_company_id: string
+          p_computo_upload_id?: string
+          p_contact_id?: string
+          p_customer_id: string
           p_documento: Json
           p_nota?: string
           p_order_id?: string
@@ -157003,6 +170398,16 @@ export type Database = {
           p_versione_attesa?: number
         }
         Returns: number
+      }
+      planimetrie_salva_conteggi: {
+        Args: {
+          p_documento: string
+          p_nome: string
+          p_order: string
+          p_righe: Json
+          p_sha256: string
+        }
+        Returns: Json
       }
       policy_accorpa_lettura: {
         Args: { p_tabella: unknown }
@@ -157167,6 +170572,55 @@ export type Database = {
         }
         Returns: Json
       }
+      pos_ocr_estratti: {
+        Args: { _id: string; _ricerca: string }
+        Returns: {
+          metodo: string
+          pagina: number
+          testo: string
+        }[]
+      }
+      pos_ocr_prendi: {
+        Args: { _id?: string }
+        Returns: {
+          aggiornata_il: string
+          ciclo_riprova: number
+          company_id: string
+          documento_id: string
+          errore: string | null
+          id: string
+          lease_fino: string | null
+          order_id: string
+          pagine_totali: number | null
+          revisione: string
+          richiesto_da: string | null
+          sha256: string
+          stato: string
+          tentativi: number
+          token: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "pos_ocr_letture"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      pos_ocr_riepilogo: { Args: { _id: string }; Returns: Json }
+      pos_ocr_riprova: {
+        Args: { _autore: string; _azienda: string; _id: string }
+        Returns: boolean
+      }
+      pos_ocr_salva: {
+        Args: {
+          _errore?: string
+          _id: string
+          _pagine: Json
+          _token: string
+          _totali: number
+        }
+        Returns: string
+      }
       pos_originale_addetto_per_autore: {
         Args: {
           _autore: string
@@ -157288,6 +170742,15 @@ export type Database = {
         }
         Returns: string
       }
+      prepara_commessa_computo_atomic: {
+        Args: {
+          p_azienda: string
+          p_computo: string
+          p_righe: Json
+          p_testata: Json
+        }
+        Returns: string
+      }
       preventivo_diventa_lavoro_extra: {
         Args: { p_quote: string; p_variante: string }
         Returns: undefined
@@ -157312,6 +170775,34 @@ export type Database = {
         Args: { p_quote_id: string }
         Returns: boolean
       }
+      preventivo_riferimenti_storici: {
+        Args: {
+          p_azienda: string
+          p_codice: string
+          p_descrizione: string
+          p_preventivo: string
+          p_tariffa: string
+        }
+        Returns: Json
+      }
+      previsionale_cantiere: {
+        Args: { p_azienda: string; p_commessa: string; p_operazione?: Json }
+        Returns: Json
+      }
+      previsionale_compensazioni_anticipi: {
+        Args: { p_al: string; p_company_id: string }
+        Returns: {
+          amount: number
+          cost_id: string
+          direction: string
+          entry_date: string
+          id: string
+        }[]
+      }
+      previsionale_liquidazioni_iva: {
+        Args: { p_company_id: string; p_oggi: string }
+        Returns: Json
+      }
       previsionale_rate_commesse: {
         Args: { p_company_id: string }
         Returns: {
@@ -157331,15 +170822,59 @@ export type Database = {
           type: string
         }[]
       }
-      previsioni_lavori_campioni: {
-        Args: { p_company: string }
-        Returns: Json
-      }
+      previsioni_lavori_campioni: { Args: { p_company: string }; Returns: Json }
       prezzo_voce_commessa: {
         Args: { p_data?: string; p_order_id: string; p_tariffa_id: string }
         Returns: Json
       }
+      prima_nota_allinea_fonti: {
+        Args: { p_anteprima?: boolean; p_company: string; p_origine?: string }
+        Returns: Json
+      }
+      prima_nota_annulla_gruppo: {
+        Args: { p_gruppo: string; p_motivo: string }
+        Returns: number
+      }
+      prima_nota_cancellabile: {
+        Args: { p: Database["public"]["Tables"]["prima_nota_entries"]["Row"] }
+        Returns: string
+      }
+      prima_nota_dipendenti: {
+        Args: { p_anno: number; p_company: string; p_mese: number }
+        Returns: {
+          cedolino_id: string
+          id: string
+          netto_proposto: number
+          nome: string
+          origine: string
+          pagato_il: string
+        }[]
+      }
+      prima_nota_documenti_aperti: {
+        Args: { p_company: string; p_direction: string }
+        Returns: {
+          controparte: string
+          data: string
+          id: string
+          numero: string
+          order_code: string
+          order_id: string
+          residuo: number
+          tipo: string
+          totale: number
+        }[]
+      }
       prima_nota_elimina: { Args: { p_id: string }; Returns: Json }
+      prima_nota_elimina_registrazione: {
+        Args: { p_id: string; p_versione: string }
+        Returns: Json
+      }
+      prima_nota_metodi_pagamento: {
+        Args: { p_company: string }
+        Returns: {
+          metodo: string
+        }[]
+      }
       prima_nota_modifica: {
         Args: { p_dati: Json; p_id: string }
         Returns: Json
@@ -157347,6 +170882,33 @@ export type Database = {
       prima_nota_modificabile: {
         Args: { p: Database["public"]["Tables"]["prima_nota_entries"]["Row"] }
         Returns: string
+      }
+      prima_nota_registra_divisa: {
+        Args: { p_company: string; p_quote: Json; p_testata: Json }
+        Returns: Json
+      }
+      prima_nota_riepilogo_filtrato: {
+        Args: {
+          p_account_label_pattern?: string
+          p_auto_source?: string
+          p_bank_account_id?: string
+          p_category?: string
+          p_company_id: string
+          p_conto_liquidita_id?: string
+          p_description_pattern?: string
+          p_direction?: string
+          p_from_date?: string
+          p_is_auto?: boolean
+          p_monthly?: boolean
+          p_to_date?: string
+        }
+        Returns: {
+          entrate: number
+          entry_count: number
+          mese: string
+          saldo: number
+          uscite: number
+        }[]
       }
       profile_display_name: {
         Args: { p_profile: Database["public"]["Tables"]["profiles"]["Row"] }
@@ -157362,7 +170924,43 @@ export type Database = {
         Returns: string
       }
       profilo_solo_cliente: { Args: { _profilo_id: string }; Returns: boolean }
+      programmazione_leggi: {
+        Args: { p_company_id: string; p_giorno: string }
+        Returns: Json
+      }
+      programmazione_persone_extra: {
+        Args: { p_company_id: string }
+        Returns: {
+          costo_orario: number
+          ha_app: boolean
+          hr_profilo_id: string
+          telefono: string
+          titoli: string[]
+        }[]
+      }
+      programmazione_pubblica: {
+        Args: { p_company_id: string; p_giorno: string; p_versione: number }
+        Returns: Json
+      }
+      programmazione_riepilogo: {
+        Args: { p_al: string; p_company_id: string; p_dal: string }
+        Returns: Json
+      }
+      programmazione_salva: {
+        Args: {
+          p_company_id: string
+          p_completa?: boolean
+          p_giorno: string
+          p_interventi: Json
+          p_versione: number
+        }
+        Returns: number
+      }
       prossimo_numero_commessa: {
+        Args: { p_company_id: string }
+        Returns: string
+      }
+      prossimo_numero_manutenzione: {
         Args: { p_company_id: string }
         Returns: string
       }
@@ -157390,9 +170988,17 @@ export type Database = {
         Args: { _company_id: string; _tipo: string }
         Returns: boolean
       }
+      puo_gestire_importazione: {
+        Args: { p_company_id: string; p_oggetto: string }
+        Returns: boolean
+      }
       puo_gestire_scadenze: { Args: { _company_id: string }; Returns: boolean }
       puo_gestire_whatsapp: { Args: { p_company_id: string }; Returns: boolean }
       puo_incassare_fatture: { Args: { _company_id: string }; Returns: boolean }
+      puo_leggere_analisi_preventivo: {
+        Args: { p_azienda: string; p_id: string; p_tipo: string }
+        Returns: boolean
+      }
       puo_modificare_commessa: {
         Args: { p_order_id: string }
         Returns: boolean
@@ -157469,6 +171075,23 @@ export type Database = {
           stato: string
         }[]
       }
+      rapportini_voci_approvate_per_trasporti: {
+        Args: {
+          p_anche_da_approvare?: boolean
+          p_company_id: string
+          p_order_id: string
+          p_rapportini: string[]
+        }
+        Returns: {
+          data: string
+          descrizione: string
+          id: string
+          quantita: number
+          unita: string
+          vendita_unitaria: number
+          viaggio: Json
+        }[]
+      }
       rapportino_correggi: {
         Args: {
           p_campi: Json
@@ -157483,21 +171106,61 @@ export type Database = {
         Returns: number
       }
       rapportino_listino_cerca: {
-        Args: { p_limite?: number; p_rapportino_id: string; p_testo?: string }
+        Args: {
+          p_con_prodotti?: boolean
+          p_limite?: number
+          p_rapportino_id: string
+          p_testo?: string
+        }
         Returns: Json
       }
       rapportino_mezzi_costi_ricalcola: {
         Args: { p_id: string }
         Returns: undefined
       }
+      rapportino_mezzo_rendiconta: {
+        Args: { p_mezzo_id: string; p_rapportino_id: string }
+        Returns: number
+      }
       rapportino_quadro_economico: {
         Args: { p_rapportino_id: string }
         Returns: Json
+      }
+      rapportino_rimasto_fuori: {
+        Args: { p_rapportino_id: string }
+        Returns: {
+          descrizione: string
+          motivo: string
+          quantita: number
+          riferimento_id: string
+          sorgente: string
+          unita: string
+          vendita_proposta: number
+        }[]
       }
       rapportino_voce_applica: {
         Args: { p_voce_id: string }
         Returns: undefined
       }
+      rapportino_voce_correggi: {
+        Args: {
+          p_campi: Json
+          p_id: string
+          p_motivo: string
+          p_updated_at: string
+        }
+        Returns: undefined
+      }
+      rapportino_voce_prezzo: {
+        Args: {
+          p_costo?: number
+          p_quantita?: number
+          p_vendita: number
+          p_voce_id: string
+        }
+        Returns: number
+      }
+      rapportino_voce_recupera: { Args: { p_voce_id: string }; Returns: number }
       rapportino_voce_ritira: {
         Args: {
           p_voce: Database["public"]["Tables"]["rapportino_voci_libere"]["Row"]
@@ -157539,6 +171202,7 @@ export type Database = {
         Args: { p_piano: Json; p_totale_lordo: number }
         Returns: Json
       }
+      rate_fattura_quote: { Args: { p_order_id: string }; Returns: Json }
       rate_importi: {
         Args: { p_company: string }
         Returns: {
@@ -157680,6 +171344,40 @@ export type Database = {
         }
         Returns: string
       }
+      referral_payout_balance: {
+        Args: { p_referrer_id: string }
+        Returns: Json
+      }
+      referral_payout_transition: {
+        Args: { p_action: string; p_payout_id: string; p_reference?: string }
+        Returns: Json
+      }
+      referral_record_stripe_receipt: {
+        Args: {
+          p_charge_id: string
+          p_company_id: string
+          p_gross_cents: number
+          p_invoice_id: string
+          p_kind: string
+          p_net_cents: number
+          p_paid_at: string
+          p_refunds?: Json
+        }
+        Returns: Json
+      }
+      referral_request_payout: {
+        Args: {
+          p_amount: number
+          p_key: string
+          p_notes?: string
+          p_referrer_id: string
+        }
+        Returns: string
+      }
+      referral_stripe_sync_cursor: {
+        Args: { p_synced_through?: string }
+        Returns: string
+      }
       refresh_mv_cg_storico_24m: { Args: never; Returns: undefined }
       refresh_order_salespeople_commissions: {
         Args: { p_order_id: string }
@@ -157744,6 +171442,35 @@ export type Database = {
         }
         Returns: Json
       }
+      registra_creati_importazione: {
+        Args: { p_ids: string[]; p_registro: string; p_tipo: string }
+        Returns: number
+      }
+      registra_dispositivo_push: {
+        Args: {
+          p_chiave: string
+          p_piattaforma: string
+          p_token: string
+          p_utente: string
+        }
+        Returns: undefined
+      }
+      registra_effetto: {
+        Args: {
+          p_banca: string
+          p_data_emissione: string
+          p_data_scadenza: string
+          p_direzione: string
+          p_fonte_id: string
+          p_fonte_tipo: string
+          p_importo: number
+          p_note: string
+          p_numero: string
+          p_rata_fornitore_id: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
       registra_esito_lavoro_ai: {
         Args: {
           p_chiamate_ai?: number
@@ -157794,6 +171521,19 @@ export type Database = {
         }
         Returns: Json
       }
+      registra_pagamento_costo_con_conto: {
+        Args: {
+          p_conto_banca?: string
+          p_conto_liquidita?: string
+          p_costo: string
+          p_data: string
+          p_importo: number
+          p_metodo: string
+          p_richiesta: string
+          p_riferimento: string
+        }
+        Returns: Json
+      }
       registra_pagamento_sal_sub: {
         Args: {
           p_costo?: string
@@ -157805,6 +171545,19 @@ export type Database = {
           p_riferimento?: string
           p_sal: string
         }
+        Returns: Json
+      }
+      registra_rientro_piano_mezzo: {
+        Args: {
+          p_allocazione: string
+          p_piano: string
+          p_presente: number
+          p_quantita: number
+        }
+        Returns: undefined
+      }
+      registra_saldo_fattura_ricevuta: {
+        Args: { p_data?: string; p_id: string; p_richiesta: string }
         Returns: Json
       }
       registra_sessione_app: {
@@ -157836,6 +171589,10 @@ export type Database = {
           volte: number
         }[]
       }
+      registro_subappalto: {
+        Args: { p_azienda: string; p_commessa: string; p_operazione?: Json }
+        Returns: Json
+      }
       release_render_bagno_session: {
         Args: { _session_id: string }
         Returns: boolean
@@ -157851,6 +171608,97 @@ export type Database = {
       release_token_refresh_lock: {
         Args: { p_integration_id: string }
         Returns: undefined
+      }
+      rendiconti_giornalieri_da_rapportini: {
+        Args: {
+          p_al?: string
+          p_dal?: string
+          p_order_id: string
+          p_prova?: boolean
+        }
+        Returns: Json
+      }
+      rendiconto_giornaliero_annulla: { Args: { p_id: string }; Returns: Json }
+      rendiconto_giornaliero_conferma: { Args: { p_id: string }; Returns: Json }
+      rendiconto_giornaliero_copia: {
+        Args: { p_data: string; p_origine: string }
+        Returns: Json
+      }
+      rendiconto_giornaliero_da_rapportino: {
+        Args: { p_rapportino_id: string }
+        Returns: string
+      }
+      rendiconto_giornaliero_del_giorno: {
+        Args: { p_data: string; p_order_id: string }
+        Returns: Json
+      }
+      rendiconto_giornaliero_rapportini_dentro: {
+        Args: { p_id: string }
+        Returns: Json
+      }
+      rendiconto_giornaliero_riapri: { Args: { p_id: string }; Returns: Json }
+      rendiconto_giornaliero_riprendi: {
+        Args: { p_id: string; p_rapportino_id: string }
+        Returns: Json
+      }
+      rendiconto_giornaliero_salva: { Args: { p: Json }; Returns: string }
+      rendiconto_iva_commessa: { Args: { p_order: string }; Returns: Json }
+      rendiconto_iva_imposta: {
+        Args: { p_compresa: boolean; p_order: string; p_pct: number }
+        Returns: Json
+      }
+      rendiconto_lavorazioni_del_giorno: {
+        Args: {
+          p_data?: string
+          p_documento?: string
+          p_order: string
+          p_origine?: string
+        }
+        Returns: {
+          a_movimenti: boolean
+          altrove_da: string
+          altrove_percentuale: number
+          altrove_quantita: number
+          fase: string
+          fase_id: string
+          lavorazione: string
+          livello: string
+          modo: string
+          percentuale: number
+          percentuale_del_giorno: number
+          quantita_contratto: number
+          quantita_del_giorno: number
+          quantita_fatta: number
+          sottofase_id: string
+          unita: string
+          voce_computo_id: string
+          voci_disponibili: number
+        }[]
+      }
+      rendiconto_listino_committente: {
+        Args: {
+          p_data: string
+          p_limite?: number
+          p_order_id: string
+          p_testo?: string
+        }
+        Returns: Json
+      }
+      rendiconto_provenienza: {
+        Args: { p_al?: string; p_dal?: string; p_order_id: string }
+        Returns: {
+          data_lavoro: string
+          descrizione_lavori: string
+          mezzi: Json
+          persone: Json
+          rapportino_id: string
+          righe: Json
+          voci: Json
+        }[]
+      }
+      rendiconto_voci_predefinite: {
+        Args: { p_data?: string; p_order_id: string }
+        Returns: Json
       }
       reputation_company_allowed: {
         Args: { p_company_id: string }
@@ -157951,6 +171799,10 @@ export type Database = {
       riapri_movimento_senza_fattura: {
         Args: { p_transazione: string }
         Returns: Json
+      }
+      riapri_pagamenti_segnati: {
+        Args: { p_company: string; p_costi?: string[]; p_rate?: string[] }
+        Returns: number
       }
       riba_avvisa_in_arrivo: { Args: never; Returns: number }
       ricalcola_fase_da_sottofasi: {
@@ -158100,6 +171952,14 @@ export type Database = {
         Args: { p_id: string; p_label: string }
         Returns: number
       }
+      riordina_fasi_commessa: {
+        Args: {
+          p_fasi: string[]
+          p_order_id: string
+          p_ordine_atteso: string[]
+        }
+        Returns: number
+      }
       risincronizza_liste_azienda: {
         Args: { p_azienda: string }
         Returns: {
@@ -158109,6 +171969,7 @@ export type Database = {
         }[]
       }
       ritenuta_da_piano_preventivo: { Args: { p_piano: Json }; Returns: Json }
+      ritenute_mature_avvisa: { Args: { p_limite?: number }; Returns: Json }
       rpc_anon_applica_superficie: { Args: never; Returns: Json }
       rpc_anon_superficie_attesa: {
         Args: never
@@ -158161,9 +172022,33 @@ export type Database = {
         Args: { p_area: string }
         Returns: string
       }
+      sal_bozza_aggiorna: {
+        Args: {
+          p_installment_id: string
+          p_note: string
+          p_sal_id: string
+          p_voci: Json
+        }
+        Returns: number
+      }
       sal_matura: {
         Args: { p_regola: string; p_stato: string }
         Returns: boolean
+      }
+      sal_quantita_del_periodo: {
+        Args: { p_al?: string; p_dal?: string; p_order: string }
+        Returns: {
+          fase_id: string
+          giorni_del_periodo: number
+          modo: string
+          origini: string[]
+          percentuale_a_oggi: number
+          quantita_a_oggi: number
+          quantita_contratto: number
+          quantita_del_periodo: number
+          sottofase_id: string
+          unita: string
+        }[]
       }
       sal_ritenuta_nel_registro: { Args: { p_sal: string }; Returns: string }
       sal_sign_with_token: {
@@ -158230,6 +172115,7 @@ export type Database = {
         Returns: string
       }
       salva_piano_mezzo: { Args: { p_dati: Json }; Returns: string }
+      salva_piano_mezzo_operativo: { Args: { p_dati: Json }; Returns: string }
       salva_relazione_fornitore: {
         Args: {
           p_company_id: string
@@ -158243,6 +172129,16 @@ export type Database = {
       salva_segreto_piattaforma: {
         Args: { p_chiave: string; p_valore: string }
         Returns: undefined
+      }
+      salva_voci_listino_fornitore: {
+        Args: {
+          p_azienda: string
+          p_fornitore: string
+          p_listino: string
+          p_revisione: number
+          p_voci: Json
+        }
+        Returns: Json
       }
       sanitize_customer_profile: {
         Args: { p_customer_id: string }
@@ -158313,6 +172209,96 @@ export type Database = {
       scadenza_accordo_fornitore: {
         Args: { p_data: string; p_supplier: string }
         Returns: string
+      }
+      scadenza_annulla_manuale: {
+        Args: { p_id: string; p_versione: string }
+        Returns: Json
+      }
+      scadenza_modifica_manuale: {
+        Args: { p_dati: Json; p_id: string; p_versione: string }
+        Returns: Json
+      }
+      scadenzario_fonti: {
+        Args: { p_company_id: string }
+        Returns: {
+          alert_days_before: number | null
+          alert_sent_at: string | null
+          amount: number
+          auto_source: string | null
+          company_id: string
+          contact_id: string | null
+          cost_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          direction: string | null
+          due_date: string
+          email_documento_estratto_id: string | null
+          email_id: string | null
+          id: string
+          invoice_id: string | null
+          is_auto_generated: boolean | null
+          is_previsionale: boolean
+          is_recurring: boolean
+          notes: string | null
+          order_id: string | null
+          order_item_id: string | null
+          paid_amount: number
+          paid_date: string | null
+          payment_method: string | null
+          prima_nota_entry_id: string | null
+          rata_numero: number | null
+          recurrence_rule: string | null
+          status: string
+          supplier_id: string | null
+          ticket_id: string | null
+          tipo: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "scadenze"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      scadenzario_rate_fornitori: {
+        Args: { p_company_id: string }
+        Returns: {
+          fattura_id: string
+          fornitore: string
+          id: string
+          importo: number
+          metodo: string
+          numero: number
+          numero_fattura: string
+          pagata_il: string
+          residuo: number
+          scadenza: string
+          stato: string
+          updated_at: string
+        }[]
+      }
+      scadenzario_riepilogo_fonti: {
+        Args: {
+          p_company_id: string
+          p_date_from?: string
+          p_date_to?: string
+          p_includi_senza_data?: boolean
+          p_solo_senza_data?: boolean
+        }
+        Returns: Json
+      }
+      scadenzario_totali: {
+        Args: {
+          p_anno?: number
+          p_company_id: string
+          p_date_from?: string
+          p_date_to?: string
+          p_includi_senza_data?: boolean
+          p_solo_senza_data?: boolean
+        }
+        Returns: Json
       }
       scadenze_documento_incassa: {
         Args: {
@@ -158541,22 +172527,6 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: undefined
       }
-      leggi_voci_listino_fornitore: {
-        Args: { p_listino: string; p_fornitore: string; p_azienda: string }
-        Returns: Json
-      }
-      salva_voci_listino_fornitore: {
-        Args: { p_azienda: string; p_fornitore: string; p_listino: string | null; p_revisione: number | null; p_voci: Json }
-        Returns: Json
-      }
-      registra_saldo_fattura_ricevuta: {
-        Args: { p_id: string; p_richiesta: string; p_data?: string | null }
-        Returns: Json
-      }
-      annulla_saldo_fattura_ricevuta: {
-        Args: { p_id: string; p_richiesta?: string | null }
-        Returns: boolean
-      }
       segna_fattura_ricevuta_pagata: {
         Args: { p_data?: string; p_id: string; p_pagata: boolean }
         Returns: string
@@ -158764,7 +172734,12 @@ export type Database = {
         }
       }
       set_order_trashed: {
-        Args: { p_company_id: string; p_order_id: string; p_trashed: boolean }
+        Args: {
+          p_company_id: string
+          p_order_id: string
+          p_scollega?: boolean
+          p_trashed: boolean
+        }
         Returns: undefined
       }
       settle_voice_conversation: {
@@ -158852,6 +172827,48 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      sicurezza_avanza_pos_esterno: {
+        Args: {
+          _atteso: string
+          _azione: string
+          _data?: string
+          _id: string
+          _nome?: string
+          _nota?: string
+          _path?: string
+          _revisione?: string
+        }
+        Returns: {
+          company_id: string
+          corrente: boolean
+          cse_ricevuto_il: string | null
+          esito_il: string | null
+          file_name: string | null
+          file_path: string | null
+          id: string
+          inoltrato_il: string | null
+          nome_commessa: string
+          nota: string | null
+          order_id: string
+          pos_affidataria_id: string | null
+          pos_affidataria_revisione: number | null
+          psc_alla_ricezione: Json | null
+          psc_comunicato: Json | null
+          psc_comunicato_il: string | null
+          revisione: string | null
+          ricevuto_il: string | null
+          stato: string
+          subappaltatore_id: string
+          updated_at: string
+          versione_avvio: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sicurezza_consegne_pos"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       sicurezza_cartella_permessa: {
         Args: { p_bucket: string; p_nome: string; p_scrive: boolean }
         Returns: boolean
@@ -158893,6 +172910,10 @@ export type Database = {
       sicurezza_itp_soggetti: {
         Args: { _company: string; _ordine: string; _sub: string }
         Returns: Json
+      }
+      sicurezza_pos_riesami_portale: {
+        Args: { _company: string }
+        Returns: string[]
       }
       sicurezza_prodotti_quadro: {
         Args: {
@@ -159026,6 +173047,72 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      sicurezza_richiesta_pos: {
+        Args: {
+          _company: string
+          _fonte?: string
+          _ordine: string
+          _ricevuto?: string
+          _sub: string
+        }
+        Returns: {
+          company_id: string
+          corrente: boolean
+          cse_ricevuto_il: string | null
+          esito_il: string | null
+          file_name: string | null
+          file_path: string | null
+          id: string
+          inoltrato_il: string | null
+          nome_commessa: string
+          nota: string | null
+          order_id: string
+          pos_affidataria_id: string | null
+          pos_affidataria_revisione: number | null
+          psc_alla_ricezione: Json | null
+          psc_comunicato: Json | null
+          psc_comunicato_il: string | null
+          revisione: string | null
+          ricevuto_il: string | null
+          stato: string
+          subappaltatore_id: string
+          updated_at: string
+          versione_avvio: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sicurezza_consegne_pos"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      sicurezza_salva_avvio_pos: {
+        Args: {
+          _atteso: string
+          _company: string
+          _motivazione: string
+          _ordine: string
+          _psc: Json
+          _stato: string
+        }
+        Returns: {
+          autore: string
+          company_id: string
+          id: string
+          motivazione: string | null
+          order_id: string
+          psc: Json | null
+          stato: string
+          updated_at: string
+          versione: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sicurezza_avvio_commessa"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       sicurezza_salva_dpi: {
         Args: {
           _company: string
@@ -159071,6 +173158,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      sicurezza_salva_ruolo_pos: {
+        Args: {
+          _company: string
+          _ordine: string
+          _ruolo: string
+          _sub: string
+        }
+        Returns: undefined
       }
       sicurezza_sds_apri: {
         Args: {
@@ -161527,6 +175623,16 @@ export type Database = {
           inizio: string
         }[]
       }
+      sms_accredita_checkout: {
+        Args: {
+          p_amount_cents: number
+          p_checkout_id: string
+          p_company_id: string
+          p_credit_cents: number
+          p_payment_intent_id: string
+        }
+        Returns: undefined
+      }
       sms_admin_overview: { Args: never; Returns: Json }
       soft_delete_company: {
         Args: {
@@ -161575,6 +175681,20 @@ export type Database = {
         Args: { p_survey: string; p_voci: Json }
         Returns: Json
       }
+      sopralluogo_assegna_tecnico: {
+        Args: { p_app_operai?: boolean; p_survey: string; p_tecnico: string }
+        Returns: Json
+      }
+      sopralluogo_da_appuntamento: {
+        Args: {
+          p_app_operai?: boolean
+          p_appointment: string
+          p_su_carta?: boolean
+          p_template: string
+          p_tipo?: string
+        }
+        Returns: string
+      }
       sopralluogo_posizioni_commessa: {
         Args: { p_survey: string }
         Returns: Json
@@ -161582,6 +175702,26 @@ export type Database = {
       sopralluogo_puo_lavorare: {
         Args: { p_scrive: boolean; p_survey: string }
         Returns: boolean
+      }
+      sopralluogo_stato_righe: {
+        Args: { p_survey: string }
+        Returns: {
+          nome: string
+          oda_id: string
+          oda_numero: string
+          oda_stato: string
+          order_item_id: string
+          quantita: number
+          quantita_arrivata: number
+          quantita_ordinata: number
+          riferimento: string
+          stato_misure: string
+          unita: string
+        }[]
+      }
+      sopralluogo_tecnico_da_commerciale: {
+        Args: { p_survey: string }
+        Returns: string
       }
       sottofase_applica_avanzata: {
         Args: {
@@ -161709,6 +175849,10 @@ export type Database = {
         Args: { p_cliente_id?: string; p_sopralluogo_id: string }
         Returns: string
       }
+      sr_dati_acquisto_da_fornitura: {
+        Args: { p_azienda: string; p_riga: Json }
+        Returns: Json
+      }
       sr_progetti_audit_recent: {
         Args: { p_limit?: number; p_progetto_id: string }
         Returns: {
@@ -161726,6 +175870,7 @@ export type Database = {
         Args: { _must_change: boolean }
         Returns: undefined
       }
+      stati_app_operai: { Args: { p_company_id: string }; Returns: Json }
       stato_blocco_accesso: {
         Args: { p_email: string; p_ip: unknown }
         Returns: {
@@ -161760,6 +175905,60 @@ export type Database = {
       storna_pagamenti_costo: {
         Args: { p_costo: string; p_data?: string }
         Returns: undefined
+      }
+      studio_accetta_invito_team: { Args: { p_token: string }; Returns: string }
+      studio_crea_invito_team: {
+        Args: { p_email: string; p_studio: string }
+        Returns: string
+      }
+      studio_decidi_richiesta: {
+        Args: { p_decisione: string; p_id: string; p_nota: string }
+        Returns: undefined
+      }
+      studio_elenca_deleghe: {
+        Args: { p_studio: string }
+        Returns: {
+          accepted_at: string
+          access_mode: string
+          company: Json
+          company_id: string
+          firm_id: string
+          id: string
+          invited_at: string
+          invited_email: string
+          notes: string
+          permissions: Json
+          puo_rispondere: boolean
+          status: string
+        }[]
+      }
+      studio_invia_richiesta: {
+        Args: {
+          p_azienda: string
+          p_commessa: string
+          p_motivo: string
+          p_precedente: string
+          p_studio: string
+          p_testo: string
+        }
+        Returns: string
+      }
+      studio_lista_inviti_team: {
+        Args: { p_studio: string }
+        Returns: {
+          email: string
+          expires_at: string
+          id: string
+        }[]
+      }
+      studio_puo_invitare_team: { Args: { p_studio: string }; Returns: boolean }
+      studio_revoca_invito_team: {
+        Args: { p_invito: string; p_studio: string }
+        Returns: undefined
+      }
+      studio_rispondi_invito: {
+        Args: { p_accetta: boolean; p_invito: string; p_studio: string }
+        Returns: string
       }
       sub_dpi_apri_verbale: {
         Args: {
@@ -162009,11 +176208,33 @@ export type Database = {
         }
         Returns: Json
       }
+      tecnici_azienda: { Args: { p_company: string }; Returns: string[] }
       telefono_chiave: { Args: { p_telefono: string }; Returns: string }
       telegram_generate_verification_code: { Args: never; Returns: Json }
+      termina_render_stanza_lavoro: {
+        Args: {
+          _company_id: string
+          _errore: string
+          _preso_il: string
+          _session_id: string
+        }
+        Returns: boolean
+      }
       tesoreria_annulla_sostituzione: {
         Args: { p_company: string; p_id: string }
         Returns: undefined
+      }
+      tesoreria_aperti_vecchi: {
+        Args: { p_company: string; p_giorni?: number }
+        Returns: Json
+      }
+      tesoreria_aziende_da_classificare: {
+        Args: { p_giorni?: number; p_limite?: number }
+        Returns: Json
+      }
+      tesoreria_chiudi_spese_bancarie: {
+        Args: { p_company: string; p_movimenti: string[] }
+        Returns: Json
       }
       tesoreria_classifica_movimenti: {
         Args: { p_anteprima?: boolean; p_company: string; p_limite?: number }
@@ -162035,8 +176256,27 @@ export type Database = {
         Args: { p_company: string; p_tx: string }
         Returns: Json
       }
+      tesoreria_conti: { Args: { p_company: string }; Returns: Json }
+      tesoreria_controparti: {
+        Args: { p_company: string; p_movimenti: string[] }
+        Returns: Json
+      }
       tesoreria_esito_movimento: {
         Args: { p_company: string; p_tx: string }
+        Returns: Json
+      }
+      tesoreria_f24_proposte: {
+        Args: { p_company: string; p_tx: string }
+        Returns: Json
+      }
+      tesoreria_f24_registra: {
+        Args: {
+          p_company: string
+          p_f24?: string[]
+          p_note?: string
+          p_tipo?: string
+          p_tx: string
+        }
         Returns: Json
       }
       tesoreria_registra_pagante: {
@@ -162076,6 +176316,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      tesoreria_riapri_spese_bancarie: {
+        Args: { p_company: string; p_movimenti: string[] }
+        Returns: Json
+      }
       tesoreria_ricorda_iban_cliente: {
         Args: { p_company: string; p_documento: string; p_tx: string }
         Returns: Json
@@ -162088,6 +176332,10 @@ export type Database = {
         Args: { p_company: string }
         Returns: Json
       }
+      tesoreria_rivaluta_fattura_ricevuta: {
+        Args: { p_fattura: string }
+        Returns: number
+      }
       tesoreria_scarta_esito: {
         Args: { p_company: string; p_motivo: string; p_tx: string }
         Returns: undefined
@@ -162096,10 +176344,20 @@ export type Database = {
         Args: { p_company: string; p_previsione: string; p_reale: string }
         Returns: Json
       }
+      tesoreria_spese_bancarie_aperte: {
+        Args: {
+          p_al?: string
+          p_company: string
+          p_conto?: string
+          p_dal?: string
+        }
+        Returns: Json
+      }
       tesoreria_stato_automatismo: {
         Args: { p_company: string }
         Returns: Json
       }
+      tesserino_rigenera: { Args: { p_profilo: string }; Returns: string }
       ticket_segna_richiamo: {
         Args: { p_nota?: string; p_ticket_id: string }
         Returns: {
@@ -162151,6 +176409,7 @@ export type Database = {
         Args: { p_integration_id: string }
         Returns: boolean
       }
+      ufficio_altre_approvazioni: { Args: never; Returns: Json }
       ufficio_annulla_ore: {
         Args: { p_id: string; p_updated_at: string }
         Returns: undefined
@@ -162183,6 +176442,7 @@ export type Database = {
       }
       ufficio_vede_commessa: { Args: { p_order_id: string }; Returns: boolean }
       ufficio_vede_tutte_le_commesse: { Args: never; Returns: boolean }
+      unaccent: { Args: { "": string }; Returns: string }
       unisci_contatti_marketing: {
         Args: { p_tieni: string; p_togli: string }
         Returns: Json
@@ -162441,6 +176701,7 @@ export type Database = {
         Args: { p_rapportino_id: string }
         Returns: Json
       }
+      verifica_tesserino: { Args: { p_token: string }; Returns: Json }
       voce_chiave: { Args: { p_descrizione: string }; Returns: string }
       voce_listino_imposta: {
         Args: { p_id: string; p_tariffa_id: string; p_tipo: string }
@@ -162460,7 +176721,124 @@ export type Database = {
         Args: { p_abbinamenti: Json; p_order: string; p_ricorda?: boolean }
         Returns: Json
       }
+      voci_listino_simili: {
+        Args: {
+          p_categoria?: string
+          p_limite?: number
+          p_order: string
+          p_testo: string
+        }
+        Returns: {
+          appalto_tariffa_id: string
+          descrizione: string
+          fonte: string
+          listino_voce_id: string
+          prezzo: number
+          somiglianza: number
+          unita: string
+        }[]
+      }
+      voci_nolo_azienda: {
+        Args: { p_company: string; p_limite?: number }
+        Returns: {
+          descrizione: string
+          listino_voce_id: string
+          prezzo: number
+          tipo: string
+          unita: string
+        }[]
+      }
       voice_campaign_runtime_ready: { Args: never; Returns: boolean }
+      warehouse_access_v2: {
+        Args: { p_company: string; p_permission: string }
+        Returns: undefined
+      }
+      warehouse_can_write_v4: {
+        Args: { p_company: string; p_warehouse: string }
+        Returns: boolean
+      }
+      warehouse_capabilities_v2: {
+        Args: { p_company_id: string }
+        Returns: Json
+      }
+      warehouse_claim_v2: {
+        Args: {
+          p_company: string
+          p_operation: string
+          p_payload: Json
+          p_request: string
+        }
+        Returns: Json
+      }
+      warehouse_effective_reserve_v2: {
+        Args: { p_explicit: number; p_quantity: number; p_status: string }
+        Returns: number
+      }
+      warehouse_goods_receipt_v3: {
+        Args: {
+          p_ddt_number: string
+          p_ddt_photo_url: string
+          p_ddt_ricezione_id: string
+          p_notes: string
+          p_order_item_id: string
+          p_quality_check_status: string
+          p_quality_notes: string
+          p_quantity_received: number
+          p_request_id: string
+          p_supplier_id: string
+          p_warehouse_id: string
+        }
+        Returns: Json
+      }
+      warehouse_import_stock_v3: {
+        Args: {
+          p_company_id: string
+          p_items: Json
+          p_request_id: string
+          p_warehouse_id: string
+        }
+        Returns: Json
+      }
+      warehouse_inventory_apply_v3: {
+        Args: { p_audit_id: string; p_request_id: string }
+        Returns: Json
+      }
+      warehouse_inventory_count_v3: {
+        Args: {
+          p_counted: number
+          p_notes: string
+          p_request_id: string
+          p_serial_numbers: Json
+          p_snapshot: Json
+          p_stock_item_id: string
+        }
+        Returns: Json
+      }
+      warehouse_inventory_list_v3: {
+        Args: { p_company_id: string; p_stock_item_id?: string }
+        Returns: Json
+      }
+      warehouse_inventory_preview_v3: {
+        Args: { p_stock_item_id: string }
+        Returns: Json
+      }
+      warehouse_inventory_state_v3: { Args: { p_stock: string }; Returns: Json }
+      warehouse_location_access_v2: {
+        Args: { p_company: string; p_warehouse: string }
+        Returns: undefined
+      }
+      warehouse_location_access_v3: {
+        Args: { p_company: string; p_warehouse: string }
+        Returns: undefined
+      }
+      warehouse_location_allowed_v2: {
+        Args: { p_company: string; p_warehouse: string }
+        Returns: boolean
+      }
+      warehouse_location_allowed_v3: {
+        Args: { p_company: string; p_warehouse: string }
+        Returns: boolean
+      }
       warehouse_movimento_rapido: {
         Args: {
           p_note?: string
@@ -162471,6 +176849,86 @@ export type Database = {
         }
         Returns: Json
       }
+      warehouse_receipt_assert_v4: {
+        Args: { p_po_id: string }
+        Returns: undefined
+      }
+      warehouse_receipt_reconciliation_apply_v4: {
+        Args: {
+          p_company_id: string
+          p_expected_hash: string
+          p_request_id: string
+        }
+        Returns: Json
+      }
+      warehouse_receipt_reconciliation_preview_v4: {
+        Args: { p_company_id: string }
+        Returns: Json
+      }
+      warehouse_receipt_totals_v4: {
+        Args: { p_po_id: string }
+        Returns: {
+          documented: number
+          item_id: string
+          opening: number
+          scanned: number
+        }[]
+      }
+      warehouse_receive_oda_v3: {
+        Args: {
+          p_ddt_number: string
+          p_ddt_ricezione_id: string
+          p_oda_id: string
+          p_request_id: string
+          p_scans: Json
+          p_warehouse_id: string
+        }
+        Returns: Json
+      }
+      warehouse_register_carico_v2: {
+        Args: {
+          p_ddt_ricezione_id?: string
+          p_notes?: string
+          p_request_id: string
+          p_scans: Json
+          p_supplier_id: string
+          p_warehouse_id: string
+        }
+        Returns: Json
+      }
+      warehouse_register_uscita_v2: {
+        Args: {
+          p_destinatario: Json
+          p_note?: string
+          p_request_id: string
+          p_scans: Json
+          p_vettore?: Json
+          p_warehouse_id: string
+        }
+        Returns: Json
+      }
+      warehouse_reorder_preview_v3: {
+        Args: { p_company_id: string; p_warehouse_id?: string }
+        Returns: Json
+      }
+      warehouse_reorder_v3: {
+        Args: {
+          p_company_id: string
+          p_lines: Json
+          p_request_id: string
+          p_supplier_id: string
+          p_warehouse_id: string
+        }
+        Returns: Json
+      }
+      warehouse_reserve_v2: {
+        Args: {
+          p_order_item_id: string
+          p_quantity: number
+          p_request_id: string
+        }
+        Returns: Json
+      }
       warehouse_rettifica_giacenza: {
         Args: {
           p_note?: string
@@ -162478,6 +176936,26 @@ export type Database = {
           p_quantita_vista: number
           p_stock_item_id: string
         }
+        Returns: Json
+      }
+      warehouse_return_candidates_v2: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
+      warehouse_return_material_v2: {
+        Args: {
+          p_expected_returned?: number
+          p_order_id: string
+          p_order_item_id: string
+          p_quantity: number
+          p_request_id: string
+          p_serial_numbers: Json
+          p_stock_item_id: string
+        }
+        Returns: Json
+      }
+      warehouse_return_state_v2: {
+        Args: { p_line: string; p_order: string; p_stock: string }
         Returns: Json
       }
       warehouse_scan_lookup: {
@@ -162497,6 +176975,22 @@ export type Database = {
           warehouse_name: string
         }[]
       }
+      warehouse_transfer_list_v3: {
+        Args: { p_company_id: string }
+        Returns: Json
+      }
+      warehouse_transfer_v3: {
+        Args: {
+          p_company_id: string
+          p_from_warehouse_id: string
+          p_items: Json
+          p_notes: string
+          p_request_id: string
+          p_to_warehouse_id: string
+          p_transfer_date: string
+        }
+        Returns: Json
+      }
       warmup_postgres_pool: { Args: never; Returns: undefined }
       wh_get_lotti_in_scadenza: {
         Args: { p_company_id?: string; p_days_ahead?: number }
@@ -162507,6 +177001,15 @@ export type Database = {
           p_company_id?: string
           p_method?: string
           p_warehouse_id?: string
+        }
+        Returns: Json
+      }
+      whatsapp_contesto_rapportino: {
+        Args: {
+          p_company: string
+          p_day: string
+          p_order: string
+          p_user: string
         }
         Returns: Json
       }
@@ -162615,6 +177118,16 @@ export type Database = {
           p_module: string
           p_quote_id: string
           p_user_id: string
+        }
+        Returns: Json
+      }
+      whatsapp_salva_bozza_preventivo: {
+        Args: {
+          p_anteprima: Json
+          p_company: string
+          p_id: string
+          p_revisione: number
+          p_utente: string
         }
         Returns: Json
       }

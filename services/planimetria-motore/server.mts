@@ -18,12 +18,14 @@
  */
 import { execFile } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { firma, leggiBiglietto, testoEsito, type OperazioneMotore } from "../../shared/planimetrie/bigliettoMotore.ts";
+import { leggiBiglietto, type OperazioneMotore } from "../../shared/planimetrie/bigliettoMotore.ts";
+import { segnalaRenderFallito } from "./rimborso.mts";
 import { glbAutonomo, leggiParametri, MAX_GLB, tempoMassimoMs } from "../../dev/planimetria-editor/renderParametri.mts";
 import { convertiTavolaDwg, ricostruisciDwg } from "../../dev/planimetria-editor/cadPreviewPlugin.mts";
 import { CAD_MAX_BYTES } from "../../src/lib/preventivi/quoteCad.ts";
@@ -39,7 +41,7 @@ const PORTA = Number(process.env.PORT ?? 8080);
 
 if (SEGRETO.length < 32) throw new Error("PLANIMETRIE_MOTORE_SEGRETO mancante o troppo corto.");
 
-/** Biglietti già usati: uno per richiesta. Basta in memoria, il container è uno. */
+/** Difesa locale aggiuntiva al registro durevole del Worker davanti al pool. */
 const usati = new Map<string, number>();
 let occupato = false;
 
@@ -49,7 +51,7 @@ function intestazioniCors(req: IncomingMessage): Record<string, string> {
     ...(ORIGINI.includes(origine) ? { "Access-Control-Allow-Origin": origine, Vary: "Origin" } : {}),
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "authorization, content-type, x-planimetria-render, x-planimetria-cad",
-    "Access-Control-Expose-Headers": "X-Planimetria-Dwg, X-Render-Immagine",
+    "Access-Control-Expose-Headers": "X-Planimetria-Dwg, X-Render-Immagine, X-Planimetria-Rimborso",
     "Access-Control-Max-Age": "600",
   };
 }
@@ -66,42 +68,43 @@ function rispondi(req: IncomingMessage, res: ServerResponse, stato: number, corp
 }
 
 async function leggiCorpo(req: IncomingMessage, massimo: number): Promise<Buffer | null> {
-  const pezzi: Buffer[] = [];
-  let totale = 0;
-  for await (const pezzo of req) {
-    const b = Buffer.isBuffer(pezzo) ? pezzo : Buffer.from(pezzo);
-    totale += b.length;
-    if (totale > massimo) return null;
-    pezzi.push(b);
-  }
-  return Buffer.concat(pezzi);
+  return new Promise((resolve, reject) => {
+    const pezzi: Buffer[] = [];
+    let totale = 0, eccessivo = false;
+    req.on("data", pezzo => {
+      const b = Buffer.isBuffer(pezzo) ? pezzo : Buffer.from(pezzo);
+      totale += b.length;
+      if (totale > massimo) { eccessivo = true; pezzi.length = 0; }
+      else if (!eccessivo) pezzi.push(b);
+    });
+    // Esaurire il flusso consente di consegnare davvero il 413 e il rimborso;
+    // uscire da for-await distruggeva il socket prima della risposta HTTP.
+    req.on("end", () => resolve(eccessivo ? null : Buffer.concat(pezzi)));
+    req.on("error", reject);
+    req.on("aborted", () => reject(new Error("Caricamento interrotto.")));
+  });
 }
 
 async function* comeFlusso(b: Buffer) { yield new Uint8Array(b); }
 
-/** Restituisce il credito di un render non riuscito: senza attendere l'utente. */
-async function segnalaFallito(token: string) {
-  if (!ESITO_URL) return;
-  try {
-    await fetch(ESITO_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ azione: "esito", biglietto: token, esito: "fallito", firma: await firma(SEGRETO, testoEsito(token, "fallito")) }),
-      signal: AbortSignal.timeout(15_000),
-    });
-  } catch (e) {
-    console.error("[motore] rimborso non inviato:", e instanceof Error ? e.message : e);
-  }
+/** Tutti gli errori successivi al consumo del ticket chiudono anche l'addebito. */
+async function rifiutaLavoro(req: IncomingMessage, res: ServerResponse, token: string, addebitato: boolean,
+  stato: number, messaggio: string) {
+  const confermato = !addebitato || await segnalaRenderFallito({ segreto: SEGRETO, url: ESITO_URL, biglietto: token });
+  const rimborso = !addebitato ? "nessun_addebito" : confermato ? "confermato" : "in_attesa";
+  if (!confermato) console.error("[motore] rimborso non ancora confermato");
+  return rispondi(req, res, stato, { error: messaggio, rimborso }, undefined, { "X-Planimetria-Rimborso": rimborso });
 }
 
-async function render(req: IncomingMessage, res: ServerResponse, token: string) {
-  if (req.headers["content-type"] !== "model/gltf-binary") return rispondi(req, res, 415, { error: "Il motore si aspetta un modello GLB." });
+async function render(req: IncomingMessage, res: ServerResponse, token: string, addebitato: boolean) {
+  const rifiuta = (stato: number, messaggio: string) => rifiutaLavoro(req, res, token, addebitato, stato, messaggio);
+  if (req.headers["content-type"] !== "model/gltf-binary") return rifiuta(415, "Il motore si aspetta un modello GLB.");
   let parametri;
   try { parametri = leggiParametri(req.headers["x-planimetria-render"]); } catch { parametri = null; }
-  if (!parametri) return rispondi(req, res, 400, { error: "Inquadratura non valida." });
+  if (!parametri) return rifiuta(400, "Inquadratura non valida.");
   const glb = await leggiCorpo(req, MAX_GLB);
-  if (!glb) return rispondi(req, res, 413, { error: "La scena supera 24 MB." });
-  if (!glbAutonomo(glb)) return rispondi(req, res, 400, { error: "La scena GLB deve contenere tutta la geometria." });
+  if (!glb) return rifiuta(413, "La scena supera 24 MB.");
+  if (!glbAutonomo(glb)) return rifiuta(400, "La scena GLB deve contenere tutta la geometria.");
   const cartella = await mkdtemp(join(tmpdir(), "render-"));
   const inizio = Date.now();
   try {
@@ -113,14 +116,13 @@ async function render(req: IncomingMessage, res: ServerResponse, token: string) 
       timeout: tempoMassimoMs(parametri), maxBuffer: 1024 * 1024 });
     const png = await readFile(uscita);
     console.log(`[motore] render ${parametri.qualita} ${parametri.larghezza}×${parametri.altezza} in ${Math.round((Date.now() - inizio) / 1000)} s`);
-    return rispondi(req, res, 200, png, "image/png");
+    return rispondi(req, res, 200, png, "image/png", { "X-Render-Immagine": createHash("sha256").update(png).digest("hex") });
   } catch (error) {
-    const e = error as { signal?: string; stderr?: string; message?: string };
-    console.error("[motore] render fallito:", e.stderr?.split("\n").slice(-6).join(" | ") || e.message);
-    void segnalaFallito(token);
-    return rispondi(req, res, 500, { error: e.signal
-      ? "Il calcolo ha superato il tempo a disposizione. Prova una vista alla volta. Il credito è stato restituito."
-      : "Blender non è riuscito a calcolare questa vista. Il credito è stato restituito." });
+    const e = error as { signal?: string };
+    console.error("[motore] render fallito:", e.signal ? "tempo_esaurito" : "errore_blender");
+    return rifiuta(500, e.signal
+      ? "Il calcolo ha superato il tempo a disposizione. Prova una vista alla volta."
+      : "Blender non è riuscito a calcolare questa vista.");
   } finally {
     await rm(cartella, { recursive: true, force: true }).catch(() => undefined);
   }
@@ -164,34 +166,38 @@ async function dwg(req: IncomingMessage, res: ServerResponse, modello: boolean) 
 
 const OPERAZIONE_PER_PERCORSO: Record<string, OperazioneMotore> = { "/render": "render", "/dwg": "dwg", "/dwg/modello": "dwg-modello" };
 
-createServer(async (req, res) => {
+export const serverMotore = createServer(async (req, res) => {
   const percorso = (req.url ?? "/").split("?", 1)[0];
   if (req.method === "GET" && percorso === "/health") return rispondi(req, res, 200, { ok: true, occupato });
   if (req.method === "OPTIONS") return rispondi(req, res, 204, Buffer.alloc(0));
   const operazione = OPERAZIONE_PER_PERCORSO[percorso];
   if (!operazione) return rispondi(req, res, 404, { error: "Operazione non disponibile." });
   if (req.method !== "POST") return rispondi(req, res, 405, { error: "Usa POST." });
+  if (req.headers.origin && !ORIGINI.includes(String(req.headers.origin))) return rispondi(req, res, 403, { error: "Origine non autorizzata." });
 
   const token = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
   const letto = await leggiBiglietto(SEGRETO, token, { adesso: Date.now(), operazione });
   if (!letto.ok) return rispondi(req, res, 401, { error: letto.motivo === "scaduto" ? "Il biglietto è scaduto: riprova." : "Biglietto non valido." });
   for (const [id, scade] of usati) if (scade < Date.now()) usati.delete(id);
   if (usati.has(letto.biglietto.id)) return rispondi(req, res, 409, { error: "Questo biglietto è già stato usato." });
-  if (occupato) {
-    // Non bruciare il biglietto: il client ne chiede uno nuovo e riprova.
-    if (letto.biglietto.addebitato) void segnalaFallito(token);
-    return rispondi(req, res, 429, { error: "Il motore sta finendo un altro lavoro. Riprova tra poco." });
-  }
   usati.set(letto.biglietto.id, letto.biglietto.scade);
+  if (occupato) {
+    // Un ticket rimborsato non può diventare un render gratuito al tentativo dopo.
+    return rifiutaLavoro(req, res, token, letto.biglietto.addebitato, 429, "Il motore sta finendo un altro lavoro. Riprova tra poco.");
+  }
   occupato = true;
   try {
-    if (operazione === "render") await render(req, res, token);
+    if (operazione === "render") await render(req, res, token, letto.biglietto.addebitato);
     else await dwg(req, res, operazione === "dwg-modello");
-  } catch (e) {
-    console.error("[motore]", e instanceof Error ? e.message : e);
-    if (letto.biglietto.addebitato) void segnalaFallito(token);
-    rispondi(req, res, 500, { error: "Il motore non è riuscito a completare il lavoro." });
+  } catch {
+    console.error("[motore] richiesta non completata");
+    await rifiutaLavoro(req, res, token, letto.biglietto.addebitato, 500, "Il motore non è riuscito a completare il lavoro.");
   } finally {
     occupato = false;
   }
-}).listen(PORTA, "0.0.0.0", () => console.log(`[motore] in ascolto sulla porta ${PORTA}`));
+});
+
+// Importabile dalle prove HTTP senza occupare una porta o avviare processi.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  serverMotore.listen(PORTA, "0.0.0.0", () => console.log(`[motore] in ascolto sulla porta ${PORTA}`));
+}

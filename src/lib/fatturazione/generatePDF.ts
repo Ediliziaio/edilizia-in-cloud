@@ -24,6 +24,56 @@ async function htmlDocumento(documentoId: string): Promise<string> {
 }
 
 /**
+ * Il PDF vero del documento: lo stesso file che il cliente riceve in allegato
+ * (30/11/2026). Lo genera il server con `formato: "pdf"`, così quello che scarichi e
+ * quello che spedisci sono lo stesso documento, non due rese che somigliano.
+ */
+export async function pdfDocumentoBlob(documentoId: string): Promise<{ blob: Blob; nome: string }> {
+  const { data, error } = await supabase.functions.invoke("generate-native-pdf", {
+    body: { documento_id: documentoId, formato: "pdf" },
+    timeout: 60_000,
+  });
+  if (error) {
+    const detail = error.context ? await error.context.json?.().catch((): null => null) : null;
+    throw new Error(detail?.error || error.message || "Errore nella generazione del PDF");
+  }
+  const base64 = data?.pdf_base64 as string | undefined;
+  if (!base64) throw new Error("Il server non ha restituito il PDF");
+  const binario = atob(base64);
+  const byte = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) byte[i] = binario.charCodeAt(i);
+  return { blob: new Blob([byte], { type: "application/pdf" }), nome: String(data?.filename ?? "documento.pdf") };
+}
+
+/** Scarica il PDF del documento: lo stesso file che parte in allegato al cliente. */
+export async function scaricaPdfDocumento(documentoId: string, nomeFile?: string): Promise<void> {
+  const { blob, nome } = await pdfDocumentoBlob(documentoId);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = nomeFile ? `${nomeFile}.pdf` : nome;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Apre il PDF del documento in una scheda: sempre lo stesso file dell'allegato. */
+export async function apriPdfDocumento(documentoId: string): Promise<void> {
+  const scheda = window.open("", "_blank");
+  if (!scheda) {
+    throw new Error("Il browser ha bloccato la nuova scheda: consenti i popup per questo sito, oppure usa «Stampa».");
+  }
+  try {
+    const { blob } = await pdfDocumentoBlob(documentoId);
+    scheda.location.href = URL.createObjectURL(blob);
+  } catch (e) {
+    scheda.close();
+    throw e;
+  }
+}
+
+/**
  * Apre il dialogo di stampa del documento (da lì: stampante o «Salva come PDF»).
  *
  * Il PDF esce pulito, senza data, titolo, indirizzo dell'app e «1/1» che il

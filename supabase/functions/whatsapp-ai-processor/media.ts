@@ -8,11 +8,12 @@
 // vocale come messaggio vuoto. Ora scaricaMediaDelMessaggio lo fa al primo
 // passaggio del messaggio nel processor.
 
+import { dettoScontrino } from "./scontriniInConversazione.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callOpenAI, transcribeAudioWhisper } from "./openai.ts";
 import { downloadMetaMedia } from "./metaMedia.ts";
 import { resolveWhatsAppSender } from "../_shared/resolveWhatsAppSender.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { chargeAndLogDirect, estimateWhisperCostUsd } from "../_shared/ai-provider/directApi.ts";
 import { precallCheck } from "../_shared/ai-provider/billing.ts";
 
@@ -195,11 +196,32 @@ export async function analyzeImage(
 
 const PROMPT_FOTO = conRegoleDocumento(
   "Guarda l'immagine. Nella PRIMA riga scrivi solo DDT per una bolla di trasporto, SCONTRINO per una ricevuta o uno scontrino fiscale, " +
+  "RAPPORTINO per un modulo cartaceo di rapportino giornaliero di cantiere — riconoscibile dal titolo in alto " +
+  "«Rapportino giornaliero di cantiere» (o simile) e da intestazioni come «Descrizione lavori», «Macchine operatrici / " +
+  "Autocarri», «Dipendenti / Ore lavorate». Se vedi quel titolo è SEMPRE RAPPORTINO, anche se: ha una colonna " +
+  "«DDT N.» per segnare i materiali ricevuti in cantiere quel giorno, oppure quella riga ha un fornitore scritto " +
+  "(es. «PISTILLI»): sono solo materiali ricevuti annotati sul rapportino, non fanno di tutta la pagina un DDT. " +
+  "Un vero DDT è un documento a sé, intestato a un'azienda fornitrice, SENZA il titolo «Rapportino» né le tabelle " +
+  "orari/dipendenti/mezzi. " +
   "DOCUMENTO per altri documenti scritti, FOTO per una scena riconoscibile, INCERTO se il contenuto non è leggibile. " +
   "Dalla seconda riga descrivi brevemente in italiano quello che vedi.",
 );
 const DDT_DICHIARATO = /\b(?:ddt|bolla|documento di trasporto)\b/i;
 const SCONTRINO_DICHIARATO = /\b(?:scontrino|ricevuta fiscale)\b/i;
+
+// Trascrizione fedele del rapportino cartaceo fotografato (10/12/2026): non un'estrazione
+// strutturata a parte, ma un testo naturale che il bot tratta come se l'operaio l'avesse
+// scritto o dettato — così passa dagli stessi strumenti (campi_rapportino, crea_rapportino,
+// la conferma prima di scrivere) già collaudati per il rapportino a voce o a testo.
+const PROMPT_LETTORE_RAPPORTINO = conRegoleDocumento(
+  "Sei un assistente che legge un modulo cartaceo di rapportino giornaliero di cantiere, scritto a mano, e lo " +
+  "trascrive in una frase naturale in italiano, come se l'operaio la stesse dettando a voce. " +
+  "Riporta fedelmente: data, nome del cantiere, gli orari compilati (arrivo in cantiere, inizio lavori, inizio e fine " +
+  "pausa, fine lavori, arrivo in capannone), la descrizione dei lavori svolti, i mezzi/automezzi usati (con ore o km se " +
+  "scritti), i fornitori e i materiali ricevuti con eventuale numero DDT, e l'elenco dei dipendenti con le ore lavorate " +
+  "di ciascuno. Se una riga o una casella è vuota o illeggibile, non scriverla e non inventare il dato. " +
+  "Non interpretare né arrotondare gli orari: trascrivili esattamente come scritti.",
+);
 
 interface OpzioniDocumentoOperativo {
   storagePath: string;
@@ -229,6 +251,8 @@ async function salvaBollaOperativa(supabase: SupabaseClient, opts: OpzioniDocume
   }
 }
 
+const SEGNAPOSTO_SENZA_DIDASCALIA = /^\[(?:Immagine|Video|Documento)\]$/;
+
 /**
  * La foto mandata su WhatsApp messa in parole per l'assistente di cantiere.
  * Se è un DDT (lo dice l'operaio, o lo riconosce l'AI) passa dal lettore
@@ -241,8 +265,12 @@ export async function leggiFotoOperativa(
 ): Promise<string> {
   const { data: file, error } = opts.file ? { data: opts.file, error: null } : await supabase.storage.from("whatsapp-media").download(opts.storagePath);
   if (error || !file) throw new Error(error?.message ?? "foto non scaricabile");
-  const didascalia = opts.didascalia?.trim() || null;
-  const scontrinoDichiarato = SCONTRINO_DICHIARATO.test(didascalia ?? "");
+  // «[Immagine]» è il segnaposto del parser per la foto SENZA didascalia (whatsapp-webhook/parser.ts):
+  // non è testo dell'utente. Preso per didascalia, una foto illeggibile non finiva più «da smistare»
+  // e l'operaio non riceveva la domanda «bolla, scontrino o foto?» (08/12/2026).
+  const didascalia = SEGNAPOSTO_SENZA_DIDASCALIA.test(opts.didascalia?.trim() ?? "") ? null : opts.didascalia?.trim() || null;
+  // «Pagato da me» dice scontrino quanto la parola stessa (07/12/2026).
+  const scontrinoDichiarato = SCONTRINO_DICHIARATO.test(didascalia ?? "") || dettoScontrino(didascalia ?? "");
   const ddtDichiarato = !scontrinoDichiarato && DDT_DICHIARATO.test(didascalia ?? "");
   const bozzaDdT = `[Foto di un DDT — da leggere]\n\nTesto dell'utente: ${didascalia ?? "(nessuno)"}`;
   if (ddtDichiarato && await salvaBollaOperativa(supabase, opts, { file, accodaLettura: true })) return bozzaDdT;
@@ -268,7 +296,10 @@ export async function leggiFotoOperativa(
         // deno-lint-ignore no-explicit-any
         content: [
           { type: "text", text: PROMPT_FOTO },
-          { type: "image_url", image_url: { url: immagine, detail: "low" } },
+          // "low" bastava per bolle e scontrini (poco testo, grande), ma un modulo di rapportino
+          // scritto a mano, fitto di caselle piccole, a bassa risoluzione diventa illeggibile e il
+          // classificatore risponde INCERTO invece di RAPPORTINO (10/12/2026, provato dal vivo).
+          { type: "image_url", image_url: { url: immagine, detail: "high" } },
         ] as any,
       }],
     });
@@ -277,13 +308,45 @@ export async function leggiFotoOperativa(
     descrizione = resto.join("\n").trim() || out;
     if (/^DDT\b/i.test(prima ?? "")) return "ddt";
     if (/^SCONTRINO\b/i.test(prima ?? "")) return "scontrino";
+    if (/^RAPPORTINO\b/i.test(prima ?? "")) return "rapportino";
     if (/^INCERTO\b/i.test(prima ?? "") || !out) return "incerto";
     return /documento/i.test(prima ?? "") ? "documento" : "foto";
   };
 
   const tipoFoto = ddtDichiarato ? "ddt" : scontrinoDichiarato ? "scontrino" : await descrivi();
   if (tipoFoto === "ddt" && await salvaBollaOperativa(supabase, opts, { file, accodaLettura: true })) return bozzaDdT;
-  if (tipoFoto === "incerto") return "[Allegato WhatsApp da smistare]";
+  // Foto poco chiara ma con una didascalia che dice di cosa si tratta («Finita la posa del pavimento
+  // in bagno», 07/12/2026): decide la didascalia, non si chiede «bolla, scontrino o foto?».
+  if (tipoFoto === "incerto") {
+    return didascalia
+      ? `[Foto — cosa si vede]: ${descrizione || "immagine poco chiara"}\n\nTesto dell'utente: ${didascalia}`
+      : "[Allegato WhatsApp da smistare]";
+  }
+  if (tipoFoto === "rapportino") {
+    try {
+      const letto = await aiRouterComplete({
+        supabase, taskKey: "rapportino_ocr", companyId: opts.companyId, userId: opts.userId,
+        idempotencyKey: `wa_rapportino_ocr_${opts.messageId}`,
+        messages: [
+          { role: "system", content: PROMPT_LETTORE_RAPPORTINO },
+          { role: "user", content: [
+            { type: "text", text: "Trascrivi fedelmente questo rapportino cartaceo in una frase naturale in italiano." },
+            { type: "image_url", image_url: { url: immagine } },
+          ] },
+        ],
+        params: { temperature: 0.05, max_tokens: 1200 },
+      });
+      const trascrizione = (letto.content ?? "").trim();
+      if (trascrizione) {
+        return `[Rapportino cartaceo — trascritto dalla foto]: ${trascrizione}\n\nTesto dell'utente: ${didascalia ?? "(nessuno)"}`;
+      }
+    } catch (e) {
+      console.error(JSON.stringify({ level: "error", fn: "leggi_rapportino_foto", error: String(e) }));
+    }
+    return didascalia
+      ? `[Foto — cosa si vede]: ${descrizione || "rapportino poco chiaro"}\n\nTesto dell'utente: ${didascalia}`
+      : "[Allegato WhatsApp da smistare]";
+  }
   if (tipoFoto !== "foto") {
     try {
       const letto = await aiRouterComplete({
@@ -307,10 +370,12 @@ export async function leggiFotoOperativa(
       });
       const raw = JSON.parse(letto.content);
       const documentoLetto = normalizzaDdtLetto(raw);
-      if (documentoLetto.tipo === "ddt") {
+      // Chi l'ha mandata ha detto «scontrino»: decide la sua parola, non il lettore (07/12/2026: un
+      // documento commerciale con «DOC.N.» veniva letto come bolla e il rimborso diventava una nota).
+      if (documentoLetto.tipo === "ddt" && !scontrinoDichiarato) {
         await salvaBollaOperativa(supabase, opts, { file, result: raw });
       }
-      if (documentoLetto.tipo === "scontrino" || (tipoFoto === "scontrino" && !documentoLetto.tipo)) {
+      if (documentoLetto.tipo === "scontrino" || (tipoFoto === "scontrino" && (!documentoLetto.tipo || scontrinoDichiarato))) {
         opts.ricordaScontrino?.(documentoLetto);
         return testoDdtPerAssistente({ ...documentoLetto, tipo: "scontrino" }, didascalia) ?? "[Scontrino ricevuto — totale da verificare]";
       }
@@ -347,7 +412,7 @@ export async function leggiDocumentoOperativo(
   if (!isPdf) {
     return leggiFotoOperativa(supabase, opts);
   }
-  const ddtDichiarato = !SCONTRINO_DICHIARATO.test(opts.didascalia ?? "") && DDT_DICHIARATO.test(opts.didascalia ?? "");
+  const ddtDichiarato = !SCONTRINO_DICHIARATO.test(opts.didascalia ?? "") && !dettoScontrino(opts.didascalia ?? "") && DDT_DICHIARATO.test(opts.didascalia ?? "");
   const download = () => opts.file ? Promise.resolve({ data: opts.file, error: null }) : supabase.storage.from("whatsapp-media").download(opts.storagePath);
   const anticipato = ddtDichiarato ? await download() : null;
   const fileIniziale = anticipato?.error ? null : anticipato?.data;
@@ -384,6 +449,39 @@ export async function leggiDocumentoOperativo(
       if (error || !file) throw new Error("PDF non disponibile");
       if (file.size > limite) return troppoGrande;
       const bytes = new Uint8Array(await file.arrayBuffer());
+      // Prima un controllo rapido: un rapportino scansionato (foto salvata come PDF) non è un
+      // DDT solo perché ha una riga Fornitore/Materiale/DDT N. compilata (10/12/2026, stessa
+      // falla già corretta sul percorso foto — qui il lettore DDT lo classificava "altro").
+      const classificazione = await aiRouterComplete({
+        supabase, taskKey: "pdf_tipo_rapportino", companyId: opts.companyId, userId: opts.userId,
+        idempotencyKey: `wa_rapportino_pdf_tipo_${opts.companyId}_${opts.messageId}`,
+        messages: [{ role: "user", content: [
+          { type: "text", text: PROMPT_FOTO },
+          parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
+        ] }],
+        // 300 non 50 (10/12/2026): su Claude Haiku 5.5, scelto per l'azienda demo,
+        // i token di ragionamento contano nel tetto — con 50 il modello finiva il
+        // tetto "pensando" e tornava contenuto vuoto (finish_reason=length).
+        params: { temperature: 0.1, max_tokens: 300 },
+      }).catch((): null => null);
+      if (/^RAPPORTINO\b/i.test((classificazione?.content ?? "").trim())) {
+        const trascritto = await aiRouterComplete({
+          supabase, taskKey: "rapportino_ocr_pdf", companyId: opts.companyId, userId: opts.userId,
+          idempotencyKey: `wa_rapportino_ocr_pdf_${opts.companyId}_${opts.messageId}`,
+          messages: [
+            { role: "system", content: PROMPT_LETTORE_RAPPORTINO },
+            { role: "user", content: [
+              { type: "text", text: "Trascrivi fedelmente questo rapportino cartaceo in una frase naturale in italiano." },
+              parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
+            ] },
+          ],
+          params: { temperature: 0.05, max_tokens: 6000 },
+        }).catch((): null => null);
+        const trascrizione = (trascritto?.content ?? "").trim();
+        if (trascrizione) {
+          return `[Rapportino cartaceo — trascritto dal PDF]: ${trascrizione}\n\nTesto dell'utente: ${opts.didascalia ?? "(nessuno)"}`;
+        }
+      }
       const letto = await aiRouterComplete({
         supabase, taskKey: "pdf_vision_extract", companyId: opts.companyId, userId: opts.userId,
         idempotencyKey: `wa_ddt_pdf_${opts.companyId}_${opts.messageId}`,
@@ -418,6 +516,7 @@ export async function leggiDocumentoOperativo(
     fattura: "fattura del fornitore",
     computo: "computo metrico",
     scontrino: "scontrino/ricevuta",
+    rapportino: "rapportino di cantiere",
     altro: "documento",
   };
   const tipo = tipoDocumento(testo, opts.didascalia);

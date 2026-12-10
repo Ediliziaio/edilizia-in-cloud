@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,12 +43,15 @@ vi.mock("@/hooks/useRapportiniMese", () => ({
     return { data: stato.righe, isLoading: stato.isLoading, isError: stato.isError, isFetching: false, refetch: stato.refetch };
   },
   useNomiFasiCommessa: () => ({ data: new Map() }),
+  useNomiVociCommessa: () => ({ data: new Map() }),
+  usePrevistoMateriali: () => ({ data: new Map() }),
 }));
 vi.mock("@/lib/campo/rapportinoPdf", () => ({ openRapportinoPdf: stato.pdf }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: stato.esporta }));
 vi.mock("sonner", () => ({ toast: { error: stato.toastErrore } }));
 vi.mock("@/components/orders/LaborApprovalDialog", () => ({ LaborApprovalDialog: (p: { reportId: string; onReject?: () => void }) => <div role="dialog">Controllo di {p.reportId}<button onClick={p.onReject}>Rifiuta</button></div> }));
 vi.mock("@/components/campo/RapportinoBlocchi", () => ({ RapportinoBlocchi: () => <div>Blocchi del rapportino</div> }));
+vi.mock("@/pages/azienda/GiornaleLavori", () => ({ GiornaleLavoriContenuto: () => <div>Il giornale dei lavori</div> }));
 
 import RapportiniCommesse from "@/pages/azienda/RapportiniCommesse";
 
@@ -69,6 +72,10 @@ const riga = (r: Partial<RapportinoCompleto> & { id: string }): RapportinoComple
 });
 
 beforeEach(() => {
+  // Dal 01/12/2026 questa scheda ricorda i filtri per la scheda del browser: senza
+  // ripulire, il «rap_periodo=tutti» di una prova si rimetterebbe nella prova dopo, che
+  // invece entra dall'indirizzo nudo.
+  sessionStorage.clear();
   stato.ruolo = undefined;
   stato.canViewCosts = true;
   stato.canViewGiornale = false;
@@ -94,11 +101,49 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Commesse → Rapportini", () => {
+  it("misura il grafico solo aprendo le statistiche e lo ridimensiona senza avvisi", () => {
+    const avviso = vi.spyOn(console, "warn");
+    const osservatori: { aggiorna: ResizeObserverCallback; observer: ResizeObserver }[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(aggiorna: ResizeObserverCallback) {
+        osservatori.push({ aggiorna, observer: this as unknown as ResizeObserver });
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    try {
+      const { container } = apri();
+      const dettagli = screen.getByText("Statistiche del mese").closest("details")!;
+      expect(container.querySelector(".recharts-responsive-container")).toBeNull();
+      dettagli.open = true;
+      fireEvent(dettagli, new Event("toggle"));
+      const grafico = container.querySelector(".recharts-responsive-container");
+      expect(grafico).not.toBeNull();
+      const dimensiona = (width: number) => act(() => {
+        for (const { aggiorna, observer } of osservatori) {
+          aggiorna([{ target: grafico, contentRect: { width, height: 144 } } as ResizeObserverEntry], observer);
+        }
+      });
+      dimensiona(600);
+      expect(container.querySelector("svg.recharts-surface")).toHaveAttribute("width", "600");
+      dimensiona(280);
+      expect(container.querySelector("svg.recharts-surface")).toHaveAttribute("width", "280");
+      dettagli.open = false;
+      fireEvent(dettagli, new Event("toggle"));
+      expect(container.querySelector(".recharts-responsive-container")).toBeNull();
+      expect(avviso.mock.calls.filter(([messaggio]) => String(messaggio).includes("of chart should be greater than 0"))).toEqual([]);
+    } finally {
+      avviso.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("apre il mese corrente con i numeri del mese, senza contare i rifiutati", () => {
     apri();
     expect(stato.chiamate[0]).toEqual(["c1", "2026-09", true]);
     expect(screen.getByText("Settembre 2026")).toBeInTheDocument();
-    const numero = (nome: string) => screen.getByText(nome, { selector: "span.uppercase" }).parentElement!;
+    const numero = (nome: string) => (within(screen.getByRole("region", { name: "Riepilogo rapportini" })).queryByText(nome, { selector: "span" }) ?? screen.getByText(nome, { selector: "span" })).parentElement!;
     expect(numero("Rapportini")).toHaveTextContent("2");
     expect(within(numero("Ore lavorate")).getByText("14 h")).toBeInTheDocument();
     expect(within(numero("Cantieri")).getByText("2")).toBeInTheDocument();
@@ -170,7 +215,7 @@ describe("Commesse → Rapportini", () => {
 
   it("«Da approvare» filtra quelli da approvare, e si toglie", () => {
     apri();
-    fireEvent.click(screen.getByText("Da approvare", { selector: "span.uppercase" }).closest("button")!);
+    fireEvent.click(within(screen.getByRole("region", { name: "Riepilogo rapportini" })).getByRole("button", { name: /^Da approvare / }));
     expect(indirizzo()).toContain("rap_stato=inviato");
     expect(screen.getByText("Getto soletta")).toBeInTheDocument();
     expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
@@ -319,91 +364,29 @@ describe("Rapportini: elenco compatto e periodi", () => {
   });
 });
 
-const scegliDocumento = (etichetta: string, opzione: string) => {
-  fireEvent.keyDown(screen.getByRole("combobox", { name: etichetta }), { key: "Enter" });
-  fireEvent.click(screen.getByRole("option", { name: opzione }));
-};
-
-describe("giornali e rapportini nell'elenco comune", () => {
+/* Dal 30/11/2026 il giornale dei lavori ha la sua pillola: qui dentro non entra più, e la
+   tendina «Tipo documento» non serve. Una pagina del giornale in questo elenco vorrebbe dire
+   che il filtro è tornato. */
+describe("l'elenco è dei soli rapportini", () => {
   beforeEach(() => {
     stato.canViewGiornale = true;
     stato.giornali = [
       { id: "g1", order_id: "o1", data_lavori: "2026-09-02", stato: "bozza", lavorazioni_eseguite: "Diario posa guaina", personale_presente: 3, order: { client_name: "Rossi", order_code: "ORD-1" }, giornale_foto: [{ id: "foto1" }] },
-      { id: "g2", order_id: "o3", data_lavori: "2026-09-04", stato: "firmata", lavorazioni_eseguite: "Diario sopralluogo tetto", personale_presente: 2, order: { client_name: "Cantiere del solo giornale", order_code: "ORD-3" } },
     ] satisfies GiornaleRiga[];
   });
-  it("apre tutti i documenti in una riga ciascuno, con stato e tipo distinti", () => {
+
+  it("non legge i giornali e non li mette in tabella, nemmeno con il permesso", () => {
     apri("?tab=rapportini&rap_periodo=tutti", false);
-    const tabella = screen.getByRole("table", { name: "Elenco rapportini" });
-    expect(within(tabella).getAllByRole("row")).toHaveLength(6);
-    expect(within(tabella).getAllByRole("columnheader").map((n) => n.textContent).slice(0, 3)).toEqual(["Data", "Stato", "Tipo"]);
-    expect(within(tabella).getAllByRole("row")[1]).toHaveTextContent("Diario sopralluogo tetto");
-    expect(screen.getByText("Firmata")).toBeInTheDocument();
-    expect(stato.chiamateGiornali[0]).toEqual(["c1", {}, true]);
-    const card = screen.getByText("Ore lavorate", { selector: "span.uppercase" }).parentElement!;
-    expect(within(card).getByText("14 h")).toBeInTheDocument();
-    expect(screen.getByText("Documenti", { selector: "span.uppercase" }).parentElement).toHaveTextContent("5");
-  });
-  it("i collegamenti portano alla pagina esatta del giornale", () => {
-    apri("?tab=rapportini", false);
-    expect(screen.getByRole("link", { name: /Apri giornale lavori: Cantiere del solo giornale/ })).toHaveAttribute("href", "/azienda/giornale-lavori?ordine=o3&pagina=g2");
-    expect(screen.getByText("Diario sopralluogo tetto")).toHaveAttribute("title", "Diario sopralluogo tetto");
-  });
-  it("i soli giornali mantengono il periodo senza leggere o sommare i rapportini", () => {
-    apri("?tab=rapportini&rap_tipo=giornale&rap_periodo=personalizzato&rap_da=2026-09-01&rap_a=2026-11-11", false);
-    expect(stato.chiamate[0][1]).toBeNull();
-    expect(stato.chiamateGiornali[0]).toEqual(["c1", { da: "2026-09-01", a: "2026-11-11" }, true]);
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(2);
-    expect(screen.queryByText("Ore lavorate")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Crea documento PDF" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Persona" })).not.toBeInTheDocument();
-    expect(screen.getByText("Da firmare", { selector: "span.uppercase" }).parentElement).toHaveTextContent("1");
-  });
-  it("cambiare tipo azzera solo i filtri incompatibili e mantiene date e cantiere", () => {
-    apri("?tab=rapportini&rap_tipo=rapportino&rap_vista=persone&rap_persona=e:a&rap_stato=approvato&rap_cantiere=o1&rap_periodo=mese&rap_mese=2026-09", false);
-    scegliDocumento("Tipo documento", "Giornali lavori");
-    expect(indirizzo()).toContain("rap_tipo=giornale");
-    expect(indirizzo()).toContain("rap_cantiere=o1");
-    expect(indirizzo()).toContain("rap_mese=2026-09");
-    expect(indirizzo()).not.toMatch(/rap_persona|rap_stato|rap_vista/);
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(1);
-    expect(screen.getByText("Diario posa guaina")).toBeInTheDocument();
-  });
-  it("firmata filtra i giornali senza scambiare la firma con l'approvazione", () => {
-    apri("?tab=rapportini&rap_stato=firmata", false);
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(1);
-    expect(screen.getByText("Diario sopralluogo tetto")).toBeInTheDocument();
-    expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
-  });
-  it("un errore dei giornali non mostra totali parziali; si può passare ai rapportini", () => {
-    stato.erroreGiornali = true;
-    apri("?tab=rapportini", false);
-    expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a leggere tutti i documenti");
-    expect(screen.queryByText("Ore lavorate")).not.toBeInTheDocument();
-    scegliDocumento("Tipo documento", "Rapportini");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(3);
-  });
-  it("l'export di tutti i documenti mantiene i giornali ma non duplica ore e costi", async () => {
-    apri("?tab=rapportini", false);
-    // L'esportazione sta nel menu «⋯» della testata comune (25/11/2026).
-    const menu = screen.getByRole("button", { name: "Altre azioni" });
-    fireEvent.keyDown(menu, { key: "Enter", code: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "CSV (Excel)" }));
-    const [righe] = stato.esporta.mock.calls[0];
-    expect(righe).toHaveLength(5);
-    expect(righe.filter((r: { tipo: string }) => r.tipo === "Giornale lavori").every((r: { ore: string }) => r.ore === "")).toBe(true);
-    expect(righe.every((r: object) => !("costo" in r))).toBe(true);
-  });
-  it.each(["permesso", "funzione", "piano"])("non legge né mostra giornali senza accesso: %s", (blocco) => {
-    if (blocco === "permesso") stato.canViewGiornale = false;
-    if (blocco === "funzione") stato.featureEnabled = false;
-    if (blocco === "piano") stato.scopri = true;
-    apri("?tab=rapportini&rap_tipo=giornale", false);
-    expect(stato.chiamateGiornali[0][2]).toBe(false);
-    expect(screen.queryByRole("combobox", { name: "Tipo documento" })).not.toBeInTheDocument();
+    expect(stato.chiamateGiornali).toHaveLength(0);
     expect(screen.queryByText("Diario posa guaina")).not.toBeInTheDocument();
     expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(3);
+  });
+
+  it("niente tendina «Tipo documento», e un vecchio indirizzo con rap_tipo non cambia nulla", () => {
+    apri("?tab=rapportini&rap_tipo=giornale&rap_periodo=tutti", false);
+    expect(screen.queryByRole("combobox", { name: "Tipo documento" })).not.toBeInTheDocument();
+    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(screen.getByText("Ore lavorate")).toBeInTheDocument();
   });
 });
 
@@ -411,4 +394,42 @@ it("all’ingresso legge il mese corrente invece di caricare tutto lo storico", 
   apri("?tab=rapportini", false);
   expect(stato.chiamate[0]).toEqual(["c1", "2026-09", true]);
   expect(screen.getByRole("button", {name:"Mese precedente"})).toBeInTheDocument();
+});
+
+/* Dal 30/11/2026 il giornale non è più una pagina a sé nel menu: è la terza pillola di questa
+   scheda. Chi non lo può vedere non deve nemmeno vedere la pillola. */
+describe("la pillola del giornale", () => {
+  it("c'è per chi ha il permesso, e la scelta resta nell'indirizzo", async () => {
+    stato.canViewGiornale = true;
+    apri();
+    const pillola = screen.getByRole("button", { name: "Giornale" });
+    fireEvent.click(pillola);
+    await waitFor(() => expect(indirizzo()).toContain("rap_sezione=giornale"));
+  });
+
+  it("non c'è per chi non può vedere il giornale", () => {
+    stato.canViewGiornale = false;
+    apri();
+    expect(screen.queryByRole("button", { name: "Giornale" })).not.toBeInTheDocument();
+  });
+
+  it("non c'è nel piano Scopri, anche col permesso", () => {
+    stato.canViewGiornale = true;
+    stato.scopri = true;
+    apri();
+    expect(screen.queryByRole("button", { name: "Giornale" })).not.toBeInTheDocument();
+  });
+});
+
+
+it("cerca una frase in note e materiali, mantiene il rapporto e non confonde sintassi errata con ricerca valida", () => {
+  stato.righe = [riga({ id: "ricerca", note: "Sigillatura del giunto elastico", materiali_usati: [{nome: "Collante impermeabile"}] }), riga({id:"altra",descrizione_lavori:"Getto di calcestruzzo"})];
+  apri("?tab=rapportini&rap_vista=elenco&rap_q=%22giunto%20elastico%22");
+  expect(screen.getByText("Posa guaina")).toBeInTheDocument();
+  expect(screen.queryByText("Getto di calcestruzzo")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", {name:"Cerca nei rapportini"}), {target:{value:'impermeabile'}});
+  expect(screen.getByText("Posa guaina")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", {name:"Cerca nei rapportini"}), {target:{value:'stato:approvato'}});
+  expect(screen.getByText("Per date, stato e importi usa i filtri dell’elenco.")).toBeInTheDocument();
+  expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
 });

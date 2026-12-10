@@ -114,6 +114,47 @@ export interface TotaliCommessaAppalto {
   rendicontatoConCosto: number;
   righeSenzaCosto: number;
   marginePct: number | null;
+  /** Da dove vengono i numeri: le righe dei rendiconti (default) o i SAL classici della commessa. */
+  fonte?: "rendiconti" | "sal";
+  /** Con fonte «sal»: quanti SAL emessi ci sono. */
+  salEmessi?: number;
+}
+
+export interface SalPerTotali {
+  stato: string | null;
+  importo_totale: number | string | null;
+  numero_sal: number | null;
+}
+
+/**
+ * Una commessa in appalto che va avanti coi SAL classici invece che coi rendiconti giornalieri
+ * (08/12/2026, SIM-CP-01: «Rendicontato 0 €» con 163.200 € di SAL emessi). L'importo di un SAL è
+ * cumulativo: il maturato è quello dell'ultimo SAL emesso, la bozza vale per la sua quota nuova.
+ * Costi e fatture non stanno sul SAL: margine e fatturato restano «non noti», non zero.
+ */
+export function totaliDaSalClassici(sal: ReadonlyArray<SalPerTotali>): TotaliCommessaAppalto {
+  const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const ultimo = (rs: ReadonlyArray<SalPerTotali>) =>
+    rs.reduce<SalPerTotali | null>((m, r) => (!m || (r.numero_sal ?? 0) > (m.numero_sal ?? 0) ? r : m), null);
+  const emessi = sal.filter((r) => r.stato && r.stato !== "bozza");
+  const maturato = num(ultimo(emessi)?.importo_totale);
+  const bozza = ultimo(sal.filter((r) => r.stato === "bozza"));
+  const inBozza = bozza ? Math.max(0, Math.round((num(bozza.importo_totale) - maturato) * 100) / 100) : 0;
+  return {
+    rendicontato: maturato,
+    inBozza,
+    daRendicontare: 0,
+    chiuso: maturato,
+    fatturato: 0,
+    extra: 0,
+    costo: null,
+    margine: null,
+    rendicontatoConCosto: 0,
+    righeSenzaCosto: 0,
+    marginePct: null,
+    fonte: "sal",
+    salEmessi: emessi.length,
+  };
 }
 
 export function totaliCommessaAppalto(righe: ReadonlyArray<RigaPerTotali>): TotaliCommessaAppalto {
@@ -380,4 +421,36 @@ export function margineCommessa(p: {
     : "Concordato meno i costi, se non spendi altro";
 
   return { margine, marginePct, ricavo, nota, notaPct: "Sul concordato, non sul rendiconto" };
+}
+
+/** Una giornata del rendiconto: le sue righe, quante sono e quanto valgono. */
+export interface GiornoRendiconto<R> {
+  giorno: string;
+  righe: R[];
+  quante: number;
+  totale: number;
+}
+
+/**
+ * Le righe raggruppate per giorno (29/11/2026), nell'ordine in cui arrivano.
+ *
+ * L'elenco era una colonna di date ripetute: «27/11, 27/11, 27/11, 26/11…». Un rendiconto si
+ * legge per giornate — quel giorno siamo stati lì e abbiamo fatto questo, per tanto — e la somma
+ * del giorno è la prima cosa che si cerca quando il committente chiama.
+ */
+export function righePerGiorno<R extends { data: string; importo: number }>(
+  righe: ReadonlyArray<R>,
+): Array<GiornoRendiconto<R>> {
+  const giorni = new Map<string, R[]>();
+  for (const r of righe) {
+    const dentro = giorni.get(r.data);
+    if (dentro) dentro.push(r);
+    else giorni.set(r.data, [r]);
+  }
+  return [...giorni.entries()].map(([giorno, rs]) => ({
+    giorno,
+    righe: rs,
+    quante: rs.length,
+    totale: Math.round(rs.reduce((s, r) => s + Number(r.importo ?? 0), 0) * 100) / 100,
+  }));
 }

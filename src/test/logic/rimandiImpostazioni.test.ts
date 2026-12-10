@@ -40,7 +40,7 @@ const SCHEDE: Record<string, string[]> = {
   ],
   "mio-profilo": elenco("src/pages/azienda/impostazioni/MioProfilo.tsx", /const PROFILE_TABS: ProfileTab\[\] = \[([^\]]+)\]/),
   "sicurezza-privacy": elenco("src/pages/azienda/settings/SettingsSecurityHub.tsx", /const VALID_TABS: SecurityTab\[\] = \[([^\]]+)\]/),
-  fatturazione: ["esterna", "nativa"],
+  fatturazione: elenco("src/pages/azienda/settings/SettingsFatturazioneUnified.tsx", /const VALID_TABS = new Set\(\[([^\]]+)\]\)/),
 };
 
 /** Tutti gli indirizzi scritti per intero nel codice (quelli costruiti con ${…} non si controllano). */

@@ -1,0 +1,88 @@
+name: Cloudflare Pages stato
+
+on:
+  workflow_dispatch:
+    inputs:
+      verified_publisher_only:
+        description: Disabilita autobuild produzione; pubblica solo da CI verificata
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  stato:
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verifica pubblicazione e metadati dei deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VERIFIED_PUBLISHER_ONLY: ${{ inputs.verified_publisher_only }}
+        run: |
+          node --input-type=module <<'NODE'
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          if (!/^[a-f0-9]{32}$/i.test(account || '') || !token) {
+            console.log(JSON.stringify({ ok: false, reason: 'configurazione_mancante' }));
+            process.exit(1);
+          }
+          const base = `https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/edilizia-in-cloud`;
+          async function get(suffix) {
+            const response = await fetch(base + suffix, {
+              method: 'GET', redirect: 'error', signal: AbortSignal.timeout(30000),
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            const body = await response.json();
+            if (!response.ok || !body.success) {
+              // Non stampare corpo, messaggi, header o configurazione del progetto.
+              console.log(JSON.stringify({ ok: false, http: response.status,
+                codes: (body.errors || []).map(e => e.code).filter(Number.isInteger) }));
+              process.exit(1);
+            }
+            return body.result;
+          }
+          const values = new Set(['queued', 'idle', 'active', 'success', 'failure', 'canceled',
+            'initialize', 'clone_repo', 'build', 'deploy', 'production', 'preview']);
+          const known = value => values.has(value) ? value : null;
+          const date = value => /^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(value || '') ? value : null;
+          const deployment = d => d ? {
+            id: /^[a-f0-9-]{36}$/i.test(d.id || '') ? d.id : null,
+            sha: /^[a-f0-9]{40}$/i.test(d.deployment_trigger?.metadata?.commit_hash || '')
+              ? d.deployment_trigger.metadata.commit_hash : null,
+            main: d.deployment_trigger?.metadata?.branch === 'main',
+            environment: known(d.environment), created: date(d.created_on),
+            stage: known(d.latest_stage?.name), status: known(d.latest_stage?.status),
+            stages: (d.stages || []).map(s => ({ name: known(s.name), status: known(s.status),
+              started: date(s.started_on), ended: date(s.ended_on) })),
+          } : null;
+          try {
+            let project = await get('');
+            if (process.env.VERIFIED_PUBLISHER_ONLY === 'true') {
+              if (project.source?.type !== 'github' || project.production_branch !== 'main') throw new Error('Unexpected project source');
+              const response = await fetch(base, {
+                method: 'PATCH', redirect: 'error', signal: AbortSignal.timeout(30000),
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({source:{type:project.source.type,config:{...project.source.config,production_deployments_enabled:false}}}),
+              });
+              const result = await response.json();
+              if (!response.ok || !result.success) throw new Error('Project source update failed');
+              project = await get('');
+              if (project.source?.config?.production_deployments_enabled !== false) throw new Error('Automatic production deploy remains enabled');
+            }
+            const recent = await get('/deployments?per_page=10');
+            console.log(JSON.stringify({ ok: true, productionBranchMain: project.production_branch === 'main',
+              automaticProductionDeploys: project.source?.config?.production_deployments_enabled ?? null,
+              domains: project.domains,
+              production: deployment(project.canonical_deployment), recent: recent.map(deployment) }, null, 2));
+          } catch {
+            // Gli errori di rete possono includere informazioni di richiesta.
+            console.log(JSON.stringify({ ok: false, reason: 'lettura_non_riuscita' }));
+            process.exit(1);
+          }
+          NODE

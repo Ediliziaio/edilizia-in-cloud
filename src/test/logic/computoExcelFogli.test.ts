@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkComputoExtraction } from "../../../supabase/functions/_shared/computoExtractionQuality";
-import { fogliDelComputo, trovaIntestazione, vociDelFoglio } from "../../../supabase/functions/_shared/computoExcel";
+import { fogliDelComputo, trovaIntestazione, vociDelFoglio, vociDelFoglioCondiviso } from "../../../supabase/functions/_shared/computoExcel";
 
 const copertina = [["COMPUTO METRICO ESTIMATIVO"], ["Committente: Mario Rossi"], ["Data: 01/10/2026"]];
 const riepilogo = [["Capitolo", "Importo"], ["Isolamento", 21000], ["Impianti", 18000]];
@@ -106,5 +106,40 @@ describe("il risultato dell'Excel passa il controllo di qualità", () => {
   it("la funzione dichiara completa la lettura dell'Excel", () => {
     const src = readFileSync("supabase/functions/computo-ai-extract/index.ts", "utf8");
     expect(src).toContain("document_coverage: { complete: true, fogli_letti:");
+  });
+});
+
+/**
+ * Il computo del progettista letto dall'edge function con le stesse regole del browser
+ * (29/11/2026): prima l'edge function aveva regole sue e lo stesso file dava due risultati.
+ */
+describe("il motore condiviso col browser", () => {
+  const RIGHE: unknown[][] = [
+    ["COMUNE DI PROVA"],
+    ["VOCE", "rif. DEI", "DESCRIZIONE", "QUANTITA'", null, "COSTO", "COSTO"],
+    [null, null, null, "NUMERO", null, "UNITARIO", "TOTALE"],
+    ["01 - OPERE PROPEDEUTICHE (IMPRESA VULCANO SRL)"],
+    ["1.1", null, "Allestimento cantiere"],
+    ["1.1.1", "n.d.", "Allestimento dell'area di cantiere", 1, "a c.po", 7000],
+    ["02 - DEMOLIZIONI (FUSHA COLOR SNC)"],
+    ["2.1", null, "Rimozione serramenti"],
+    ["2.1.1", "n.d.", "Rimozione di serramenti esistenti", 1, "m2", 55],
+    [null, null, "finestra su via Gallina", 2, "m2"],
+  ];
+
+  it("legge i capitoli scritti nella colonna del numero e non fa una voce di ogni misura", () => {
+    const letto = vociDelFoglioCondiviso(RIGHE, "Generale", 1);
+    expect(letto).not.toBeNull();
+    expect(letto!.voci.map((v) => [v.capitolo_nome, v.codice_voce, v.descrizione_breve, v.unita_misura, v.prezzo_unitario])).toEqual([
+      ["01 - OPERE PROPEDEUTICHE (IMPRESA VULCANO SRL)", "1.1", "Allestimento cantiere", "", null],
+      ["01 - OPERE PROPEDEUTICHE (IMPRESA VULCANO SRL)", "1.1.1", "Allestimento dell'area di cantiere", "a c.po", 7000],
+      ["02 - DEMOLIZIONI (FUSHA COLOR SNC)", "2.1", "Rimozione serramenti", "", null],
+      ["02 - DEMOLIZIONI (FUSHA COLOR SNC)", "2.1.1", "Rimozione di serramenti esistenti", "m2", 55],
+    ]);
+    expect(new Set(letto!.voci.map((v) => v.capitolo_numero)).size).toBe(2);
+  });
+
+  it("un foglio che non è un computo non lo tocca: torna null e decide chi chiama", () => {
+    expect(vociDelFoglioCondiviso([["Nome", "Telefono"], ["Mario", "333"]], "Generale", 1)).toBeNull();
   });
 });

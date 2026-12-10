@@ -1,3 +1,6 @@
+import { ConfrontoImpiantiStudio } from "./ConfrontoImpiantiStudio";
+import { CompletaVoceStudioDialog } from "./CompletaVoceStudioDialog";
+import { aggiornaVoceStudio } from "@/lib/planimetrie/completaVoceStudio";
 import { FabbisognoMateriali } from "./FabbisognoMateriali";
 import { PrevisioneLavori } from "./PrevisioneLavori";
 import { previsioneLavori } from "@/lib/planimetrie/previsioneLavori";
@@ -12,7 +15,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { leggiComputoCloud } from "@/lib/computo/cloudComputo";
-import { differenzeLavorazioni, idComputoStudio, importiLavorazioni, percorsoMisuraSullaPianta, studioVariante, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
+import { differenzeLavorazioni, idComputoStudio, importiLavorazioni, percorsoMisuraSullaPianta, studioDaFonte, studioVariante, type AmbitoComputoImpianti, type FonteStudio, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
 import { apriComputoDaVariante } from "@/lib/planimetrie/computoDaVariante";
 import { useFontiPrezzi } from "@/lib/planimetrie/fontiPrezzi";
 import { conPrezziProposti, tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
@@ -61,14 +64,19 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
     const base = documento.livelli.flatMap(l => l.proposte).find(p => p.id === variante)?.alternativaDi;
     return base && varianti.some(v => v.propostaId === base) ? base : "fatto";
   });
-  const studioGrezzo = useMemo(() => variante ? studioVariante(documento,variante) : null,[documento,variante]);
+  const [modoImpianti, setModoImpianti] = useState<AmbitoComputoImpianti>("integrazione");
+  const chiaveComputo = `${versione}:${variante}:${modoImpianti}`;
+  const studioGrezzo = useMemo(() => variante ? studioVariante(documento,variante,modoImpianti) : null,[documento,variante,modoImpianti]);
   const bilocali = documento.livelli.some(l => l.proposte.some(p => p.id === variante && p.distribuzioneBilocali));
-  const altroGrezzo = useMemo(() => confronto !== variante ? studioVariante(documento,confronto === "fatto" ? null : confronto) : null,[documento,confronto,variante]);
+  const altroGrezzo = useMemo(() => confronto !== variante ? studioVariante(documento,confronto === "fatto" ? null : confronto,modoImpianti) : null,[documento,confronto,variante,modoImpianti]);
   // Le voci senza prezzo nascono quotate (listino dell'azienda, prezzario di zona, prezzo indicativo): solo per chi vede gli importi.
   const tipiPrezzi = useMemo(() => tipiDaCercare([...(studioGrezzo?.righe ?? []), ...(altroGrezzo?.righe ?? [])]),[studioGrezzo,altroGrezzo]);
   const { fonti: fontiPrezzi, pronte: fontiPronte } = useFontiPrezzi(companyId, tipiPrezzi, permessi.canViewPreventivi && effectiveCompany?.id === companyId);
-  const studio = useMemo(() => studioGrezzo && permessi.canViewPreventivi ? { ...studioGrezzo, righe: conPrezziProposti(studioGrezzo.righe, fontiPrezzi) } : studioGrezzo,[studioGrezzo,fontiPrezzi,permessi.canViewPreventivi]);
-  const altro = useMemo(() => altroGrezzo && permessi.canViewPreventivi ? { ...altroGrezzo, righe: conPrezziProposti(altroGrezzo.righe, fontiPrezzi) } : altroGrezzo,[altroGrezzo,fontiPrezzi,permessi.canViewPreventivi]);
+  const puoLeggerePrezzi = !!permessi.canViewPreventivi && effectiveCompany?.id === companyId;
+  const studio = studioGrezzo;
+  const altro = altroGrezzo;
+  const previsionePrezzi = useMemo(() => [studio, altro].map(s => s && puoLeggerePrezzi ? conPrezziProposti(s.righe, fontiPrezzi) : []), [studio, altro, puoLeggerePrezzi, fontiPrezzi]);
+  const [voceAttiva, setVoceAttiva] = useState<RigaStudio | null>(null);
   const accessi = useMemo(()=>accessiDellaVariante(documento,variante),[documento,variante]);
   const [computi, setComputi] = useState<Record<string,string>>({});
   const [occupato, setOccupato] = useState(false);
@@ -86,16 +94,16 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
   // Il prezzo corretto a mano va nel listino dell'azienda: vale anche per le altre piante.
   const puoCorreggerePrezzi = puoComputo && permessi.canViewPreventivi;
   const puoSimulare = abilitata && (permessi.isAdmin || permessi.canViewMargins);
-  const fonte = { planimetriaId, versione, varianteId:variante };
+  const fonte = { planimetriaId, versione, varianteId:variante, modoImpianti };
   const bozzaEsistente = useQuery({
-    queryKey:["computo-studio",companyId,planimetriaId,versione,variante],
+    queryKey:["computo-studio",companyId,planimetriaId,versione,variante,modoImpianti],
     enabled:abilitata && (permessi.canViewPreventivi || puoComputo) && !!variante,
     queryFn:async()=>{
       const id = await idComputoStudio(fonte);
       return await leggiComputoCloud(companyId,id) ? id : null;
     },
   });
-  const idBozza = computi[variante] || bozzaEsistente.data;
+  const idBozza = computi[chiaveComputo] || bozzaEsistente.data;
   // Il computo generato tiene i prezzi del giorno in cui è nato: si confrontano con quelli di oggi.
   const prezziComputo = useQuery({
     queryKey:["computo-studio-prezzi",companyId,idBozza],
@@ -110,19 +118,57 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
   const differenze = useMemo(()=>{
     const d = precedente.data?.documento;
     if (!mostraRevisioni || !studio || !d?.livelli.some(l=>l.proposte.some(p=>p.id===variante))) return null;
-    return differenzeLavorazioni(studioVariante(d,variante).righe,studio.righe);
-  },[precedente.data,mostraRevisioni,studio,variante]);
+    return differenzeLavorazioni(studioVariante(d,variante,modoImpianti).righe,studio.righe);
+  },[precedente.data,mostraRevisioni,studio,variante,modoImpianti]);
+  const scaricaComputo = async (formato: "pdf" | "csv") => {
+    if (inCorso.current || !variante) return;
+    inCorso.current = true;
+    setOccupato(true);
+    setErrore("");
+    try {
+      const { scaricaComputoPlanimetria } = await import("@/lib/planimetrie/computoPlanimetriaExport");
+      await scaricaComputoPlanimetria(documento, { varianteId: variante, versione, modoImpianti, includiPrezzi: !!permessi.canViewPreventivi && effectiveCompany?.id === companyId }, formato);
+    } catch (e) { setErrore(e instanceof Error ? e.message : t("Computo non disponibile.")); }
+    finally { inCorso.current = false; setOccupato(false); }
+  };
   const salva = async () => {
     if (!studio?.righe.length || !puoComputo || !user || inCorso.current) return;
     inCorso.current = true;
     setOccupato(true);
     setErrore("");
     try {
-      const { id, precedente } = await apriComputoDaVariante(companyId,user.id,fonte);
-      if (precedente) setVersioniRiprese(p=>({...p,[variante]:precedente}));
-      setComputi(p => ({ ...p, [variante]:id }));
+      const { id, precedente } = await apriComputoDaVariante(companyId,user.id,fonte, permessi);
+      if (precedente) setVersioniRiprese(p=>({...p,[chiaveComputo]:precedente}));
+      setComputi(p => ({ ...p, [chiaveComputo]:id }));
     } catch (e) { setErrore(e instanceof Error ? e.message : t("Computo non disponibile.")); }
     finally { inCorso.current = false; setOccupato(false); }
+  };
+  const fonteFatto: FonteStudio = { planimetriaId, versione, varianteId: "fatto", lavoroFatto: "pavimenti" };
+  const haPavimenti = useMemo(() => studioDaFonte(documento, { planimetriaId, versione, varianteId: "fatto", lavoroFatto: "pavimenti" }).righe.length > 0,
+    [documento, planimetriaId, versione]);
+  const bozzaFatto = useQuery({
+    queryKey: ["computo-studio-fatto", companyId, planimetriaId, versione, "pavimenti"],
+    enabled: abilitata && (permessi.canViewPreventivi || puoComputo) && haPavimenti,
+    queryFn: async () => {
+      const id = await idComputoStudio(fonteFatto);
+      return await leggiComputoCloud(companyId, id) ? id : null;
+    },
+  });
+  const idBozzaFatto = computi[`fatto:pavimenti:${versione}`] || bozzaFatto.data;
+  const salvaPavimentiFatto = async () => {
+    if (!puoComputo || !user || inCorso.current) return;
+    inCorso.current = true;
+    setOccupato(true);
+    setErrore("");
+    try {
+      const { id } = await apriComputoDaVariante(companyId, user.id, fonteFatto, permessi);
+      setComputi(p => ({ ...p, [`fatto:pavimenti:${versione}`]: id }));
+    } catch (e) {
+      setErrore(e instanceof Error ? e.message : t("Computo non disponibile."));
+    } finally {
+      inCorso.current = false;
+      setOccupato(false);
+    }
   };
   const percorsoSimulatore = (modello: "sviluppo" | "compravendita") => `/azienda/ordini/simulatore?${new URLSearchParams({ planimetria:planimetriaId, versione:String(versione), variante, modello })}`;
   const piano = documento.livelli.find(l=>l.id===livelloId) ?? documento.livelli[0];
@@ -157,15 +203,14 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
     if (studio?.senzaUnita || altro?.senzaUnita) colonne.push({etichetta:t("Superficie da assegnare"),formatta:sup,valori:[studio?.senzaUnita??0,altro?.senzaUnita??0]});
   }
   // Costo completo e durata delle due soluzioni a confronto: solo a chi vede i prezzi.
-  const previsioni = useMemo(() => [studio, altro].map(s => s?.righe.length && permessi.canViewPreventivi ? previsioneLavori(s.righe) : null),
-    [studio, altro, permessi.canViewPreventivi]);
+  const previsioni = useMemo(() => previsionePrezzi.map(righe => righe.length ? previsioneLavori(righe) : null), [previsionePrezzi]);
   const importoVariante = importiLavorazioni(studio?.righe ?? []);
   const importoConfronto = importiLavorazioni(altro?.righe ?? []);
   const costiParziali = [importoVariante, importoConfronto].some(i => i.daQuotare || i.daMisurare);
   if (studio?.righe.length || altro?.righe.length) {
-    colonne.push({etichetta:t("Importo delle voci valorizzate"),formatta:(n:number)=>euro().format(n),
+    if (puoLeggerePrezzi) colonne.push({etichetta:t("Importo delle voci valorizzate"),formatta:(n:number)=>euro().format(n),
       valori:[studio?.righe.length ? importoVariante.importo : null,altro?.righe.length ? importoConfronto.importo : null],parziale:costiParziali});
-    colonne.push({etichetta:t("Voci da quotare"),valori:[importoVariante.daQuotare,importoConfronto.daQuotare]});
+    if (puoLeggerePrezzi) colonne.push({etichetta:t("Voci da quotare"),valori:[importoVariante.daQuotare,importoConfronto.daQuotare]});
     colonne.push({etichetta:t("Quantità da completare"),valori:[importoVariante.daMisurare,importoConfronto.daMisurare]});
     const indicative = (s: typeof studio) => s?.righe.filter(r => r.quantita !== null && r.stimata).length ?? 0;
     const valoriIndicativi: [number,number] = [indicative(studio),indicative(altro)];
@@ -179,9 +224,9 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
     }
   }
   // A che giorno sono i prezzi di ciascuna soluzione, e quali il listino ha cambiato da allora.
-  const datePrezzi = [studio, altro].map((s, i) => s && permessi.canViewPreventivi
+  const datePrezzi = [studio, altro].map((s, i) => s && puoLeggerePrezzi
     ? dataPrezziVariante(documento, [variante, confronto][i] === "fatto" ? null : [variante, confronto][i], s.righe) : null);
-  const daAggiornare = [studio, altro].map(s => s && permessi.canViewPreventivi && fontiPronte ? prezziDaAggiornare(s.righe, fontiPrezzi) : []);
+  const daAggiornare = [studio, altro].map(s => s && puoLeggerePrezzi && fontiPronte ? prezziDaAggiornare(s.righe, fontiPrezzi) : []);
   const computoDaAggiornare = useMemo(() => {
     const bozza = prezziComputo.data;
     if (!bozza || !studioGrezzo || !fontiPronte) return [];
@@ -242,6 +287,17 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
         </Button>}
       </div>
     </div>
+    {voceAttiva && puoComputo && onVarianteSalvata && <CompletaVoceStudioDialog riga={voceAttiva} puoPrezzo={puoCorreggerePrezzi}
+      editor={percorsiPlanimetrie.modifica(planimetriaId, voceAttiva.livelloId, "progetto:" + variante, voceAttiva.riferimento?.tipo === "muro" ? voceAttiva.riferimento.id : undefined)}
+      onClose={() => setVoceAttiva(null)} onVerifica={onFascicolo ? () => { setVoceAttiva(null); onFascicolo("progetto:" + variante); } : undefined}
+      onSalva={async scelte => {
+        if (scelte.prezzo !== undefined && !puoCorreggerePrezzi) throw new Error("Permesso sui prezzi richiesto.");
+        const origine = studioVariante(documento, variante, modoImpianti, false).righe.find(r => r.id === voceAttiva.id && r.livelloId === voceAttiva.livelloId);
+        if (!origine) throw new Error("La lavorazione è cambiata. Riapri il computo.");
+        const aggiornato = aggiornaVoceStudio(documento, variante, modoImpianti, origine, scelte);
+        const numero = await salvaVersione.mutateAsync({ planimetriaId, documento: aggiornato, versioneAttesa: versione, nota: "Computo · " + origine.descrizione });
+        onVarianteSalvata("progetto:" + variante, origine.livelloId, numero);
+      }} />}
     {spostaBagno && onVarianteSalvata && <SpostaBagnoDialog key={piano.id} documento={documento} piano={piano} daVariante={piano.proposte.some(p => p.id === variante) ? variante : undefined}
       onChiudi={() => setSpostaBagno(false)} onSalva={async ({ documento:progetto, id }) => {
         const numero = await salvaVersione.mutateAsync({ planimetriaId, documento:progetto, versioneAttesa:versione, nota:"Spostamento bagno" });
@@ -254,6 +310,18 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
         setSpostaCucina(false);
         onVarianteSalvata(`progetto:${id}`,piano.id,numero);
       }} />}
+    {haPavimenti && (permessi.canViewPreventivi || puoComputo) && <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3" aria-label={t("Computo dello stato di fatto")}>
+      <div>
+        <h3 className="text-sm font-semibold">{t("Pavimenti dello stato di fatto")}</h3>
+        <p className="text-xs text-muted-foreground">{t("Computa la posa del nuovo pavimento negli ambienti interni rilevati.")}</p>
+      </div>
+      {idBozzaFatto && permessi.canViewPreventivi ? <Button asChild size="sm" variant="outline">
+        <Link to={`/azienda/marketing/preventivi/computo?bozza=${idBozzaFatto}&esistente=1&fase=3`}>{t("Apri il computo pavimenti")}</Link>
+      </Button> : puoComputo && <Button size="sm" variant="outline" disabled={occupato || bozzaFatto.isPending} onClick={() => void salvaPavimentiFatto()}>
+        {t("Crea il computo pavimenti")}
+      </Button>}
+      {!studio && errore && <p role="alert" className="w-full text-xs text-destructive">{errore}</p>}
+    </section>}
     {!studio ? <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
       {tavola("fatto",<p className="text-sm font-semibold">{t("Stato di fatto")}</p>)}
       <div className="self-start rounded-2xl border bg-card p-4 shadow-sm">
@@ -326,7 +394,8 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
               </tbody>
             </table>
           </div>
-          {costiParziali && <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("La differenza economica si calcola quando entrambe le soluzioni hanno quantità e prezzi completi.")}</p>}
+          {altro && confronto !== "fatto" && <ConfrontoImpiantiStudio prima={studio.righe} dopo={altro.righe} nomePrima={nome(variante)} nomeDopo={nome(confronto)} prezzi={puoLeggerePrezzi} />}
+          {puoLeggerePrezzi && costiParziali && <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("La differenza economica si calcola quando entrambe le soluzioni hanno quantità e prezzi completi.")}</p>}
           {daAggiornare.some(d => d.length) && <div role="status" className="border-t px-4 py-2 text-xs text-amber-900 dark:text-amber-200">
             <p className="font-medium">{t("Il listino è cambiato dopo la data dei prezzi: riguarda queste voci.")}</p>
             <ul className="mt-1 space-y-0.5">{[...new Map(daAggiornare.flat().map(d => [d.id, d])).values()].slice(0, 6).map(d =>
@@ -353,6 +422,13 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
         </div>
         <div className="space-y-3 self-start rounded-2xl border bg-card p-4 shadow-sm">
           <h3 id="computo-variante" className="flex scroll-mt-20 items-center gap-2 text-sm font-semibold"><Calculator className="h-4 w-4 text-primary" />{t("Computo della variante")}</h3>
+          <label className="block space-y-1 text-xs font-medium">
+            <span>{t("Ambito del computo impianti")}</span>
+            <UniformSelect value={modoImpianti} onChange={e => setModoImpianti(e.target.value === "rifacimento" ? "rifacimento" : "integrazione")}>
+              <option value="integrazione">{t("Solo integrazione delle reti")}</option>
+              <option value="rifacimento">{t("Rifacimento delle reti rappresentate")}</option>
+            </UniformSelect>
+          </label>
           {primoRiscontroDwg && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950" role="status">
             {riscontriDwgAperti.length === 1 ? t("Un locale del computo ha un riscontro DWG aperto.") : t("{n} riscontri DWG aperti sui locali del computo.", { n: riscontriDwgAperti.length })}{" "}
             <Link className="font-medium underline underline-offset-2" to={`/azienda/planimetrie/${planimetriaId}?${new URLSearchParams({
@@ -363,6 +439,8 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
             {permessi.canViewPreventivi && idBozza ? <Button asChild size="sm"><Link to={"/azienda/marketing/preventivi/computo?bozza="+idBozza+"&esistente=1&fase=3"}>{t("Apri il computo modificabile")}</Link></Button> :
               puoComputo && !!studio.righe.length && (
               <Button size="sm" disabled={occupato || bozzaEsistente.isPending || !!localiDaRivedere.length} onClick={() => void salva()}>{occupato ? t("Salvataggio…") : t("Crea il computo metrico")}</Button>)}
+            {(["pdf", "csv"] as const).map(formato => <Button key={formato} size="sm" variant="outline" disabled={occupato}
+              onClick={() => void scaricaComputo(formato)}>{t(formato === "pdf" ? "Scarica computo PDF" : "Scarica computo CSV")}</Button>)}
             {orderId && idBozza && permessi.canViewOrders && <ComputoStudioInCommessa companyId={companyId} orderId={orderId}
               bozzaId={idBozza} puoSalvare={abilitata && permessi.canEditOrders && !permessi.solaLettura} />}
           </div>
@@ -373,18 +451,20 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
               {capitoliStudio(studio.righe).map(({ nome, righe, importo }) => <details key={nome} className="border-b last:border-b-0" open={capitoliStudio(studio.righe).length === 1}>
                 <summary className="flex cursor-pointer items-baseline justify-between gap-3 py-2 text-sm font-medium">
                   <span className="min-w-0">{nome} <span className="font-normal text-muted-foreground">· {righe.length === 1 ? t("1 voce") : t("{n} voci", { n: righe.length })}</span></span>
-                  {importo > 0 && <span className="whitespace-nowrap tabular-nums">{euro().format(importo)}</span>}
+                  {puoLeggerePrezzi && importo > 0 && <span className="whitespace-nowrap tabular-nums">{euro().format(importo)}</span>}
                 </summary>
                 <ul className="divide-y pl-2">
               {righe.map(r=>{
                 const percorso = percorsoMisuraSullaPianta(fonte,r);
                 return <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-2 text-sm">
-                <div><p className="font-medium">{r.descrizione}</p><p className="text-xs text-muted-foreground">{/* senza unità assegnate (un appartamento solo) «Parti comuni» confonde: si omette */}{studio.unita.length && !/^\d\d /.test(r.gruppo) ? `${r.gruppo} · ` : ""}{r.piano} · {r.criterio}</p>
-                  {r.prezzo && <p className="text-xs text-muted-foreground">{euro().format(r.prezzo.importo)}/{r.unita} · {r.prezzo.fonte}{r.prezzo.tariffa && !r.prezzo.fonte.includes(r.prezzo.tariffa) && ` · ${r.prezzo.tariffa}`}</p>}
+                <div>{puoComputo && onVarianteSalvata
+                  ? <button type="button" className="text-left font-medium text-primary hover:underline" aria-label={t("Completa voce") + " · " + r.descrizione} onClick={() => setVoceAttiva(r)}>{r.descrizione}</button>
+                  : <p className="font-medium">{r.descrizione}</p>}<p className="text-xs text-muted-foreground">{/* senza unità assegnate (un appartamento solo) «Parti comuni» confonde: si omette */}{studio.unita.length && !/^\d\d /.test(r.gruppo) ? `${r.gruppo} · ` : ""}{r.piano} · {r.criterio}</p>
+                  {puoLeggerePrezzi && r.prezzo && <p className="text-xs text-muted-foreground">{euro().format(r.prezzo.importo)}/{r.unita} · {r.prezzo.fonte}{r.prezzo.tariffa && !r.prezzo.fonte.includes(r.prezzo.tariffa) && ` · ${r.prezzo.tariffa}`}</p>}
                   {puoCorreggerePrezzi && <CorreggiPrezzoLavorazione companyId={companyId} riga={r} />}
                   {percorso && <Link to={percorso} className="text-xs font-medium text-primary underline-offset-2 hover:underline">{t("Vedi sulla pianta")}</Link>}</div>
                 <p className="whitespace-nowrap text-right text-xs tabular-nums">
-                  {r.quantita === null ? <span className="text-amber-800 dark:text-amber-200">{t("Da completare · {unita}", { unita: String(r.unita ?? "") })}</span> : <>{r.stimata && "≈ "}{num(r.quantita)} {r.unita}</>}
+                  {r.quantita === null ? (puoComputo && onVarianteSalvata ? <button type="button" className="text-amber-800 underline dark:text-amber-200" onClick={() => setVoceAttiva(r)}>{t("Da completare · {unita}", { unita: r.unita })}</button> : <span className="text-amber-800 dark:text-amber-200">{t("Da completare · {unita}", { unita: r.unita })}</span>) : <>{r.stimata && "≈ "}{num(r.quantita)} {r.unita}</>}
                 </p>
               </li>;})}
                 </ul>
@@ -393,7 +473,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
           </> : <p className="text-sm text-muted-foreground">{t("La variante non contiene ancora lavorazioni misurabili.")}</p>}
           {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
           {aperte && <p className="text-xs text-amber-800 dark:text-amber-200">{t("Computo preliminare ·")} {onFascicolo ? <button type="button" onClick={()=>onFascicolo("progetto:"+variante)} className="underline underline-offset-2">{t("verifiche aperte nel fascicolo")}</button> : t("verifiche urbanistiche aperte")}</p>}
-          {versioniRiprese[variante] && <p className="text-xs text-muted-foreground">{t("Prezzi e correzioni ripresi dal computo della planimetria v{valore}.", { valore: String(versioniRiprese[variante] ?? "") })}</p>}
+          {versioniRiprese[chiaveComputo] && <p className="text-xs text-muted-foreground">{t("Prezzi e correzioni ripresi dal computo della planimetria v{valore}.", { valore: String(versioniRiprese[chiaveComputo] ?? "") })}</p>}
           {prezziComputo.data && <p role="status" className="text-xs text-muted-foreground">
             {prezziComputo.data.fontePlanimetria?.prezziAl ? t("Computo con prezzi al {data}", { data: dataItaliana(prezziComputo.data.fontePlanimetria.prezziAl) }) : t("Computo con prezzi senza data")}
             {!!computoDaAggiornare.length && <span className="font-medium text-amber-800 dark:text-amber-200"> · {computoDaAggiornare.length === 1 ? t("prezzi da aggiornare: 1 voce oggi ha un altro prezzo nel listino") : t("prezzi da aggiornare: {n} voci oggi hanno un altro prezzo nel listino", { n: computoDaAggiornare.length })}</span>}
@@ -424,7 +504,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
         </div>
       </div>
       {/* Cambia con la variante: frazionare o spostare un tramezzo aggiorna i materiali. */}
-      {permessi.canViewPreventivi && studio && <PrevisioneLavori key={variante} righe={studio.righe}
+      {puoLeggerePrezzi && studio && <PrevisioneLavori key={variante} righe={previsionePrezzi[0]}
         fonte={orderId && variante ? { companyId, orderId, planimetriaId, versione, varianteId:variante, varianteNome:titolo } : null} />}
       <FabbisognoMateriali documento={documento} ambito={`progetto:${variante}`} titolo={`Materiali da comprare · ${varianti.find(v=>v.propostaId===variante)?.nome ?? "variante"}`} />
       <AccessiProposta accessi={accessi}/>

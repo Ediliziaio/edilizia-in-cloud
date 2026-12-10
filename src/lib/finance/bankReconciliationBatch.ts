@@ -6,6 +6,8 @@ export interface BankProposal extends CandidatoRipartizione {
   incongruenze?: string[];
   data?: string | null;
   controparte?: string | null;
+  /** La controparte è stata riconosciuta dagli abbinamenti fatti a mano (lotto D). */
+  appresa?: boolean;
 }
 export interface BankDraft {
   movement: BankMovement;
@@ -69,7 +71,8 @@ export function draftProblem(d: BankDraft, all: BankDraft[]): string | null {
       : null;
   for (const { candidate: c, amount } of Object.values(d.rows)) {
     const n = leggiImporto(amount);
-    if (n === null || n <= 0 || cents(n) > cents(c.residuo))
+    if (n === null) return "Scrivi un importo valido, per esempio 1.234,50.";
+    if (n <= 0 || cents(n) > cents(c.residuo))
       return `Controlla la quota di ${c.titolo}`;
     const total = all
       .filter((x) => x.mode === "documents")

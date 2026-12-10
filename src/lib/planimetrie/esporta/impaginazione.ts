@@ -8,7 +8,7 @@ export type FormatoFoglio = "A4" | "A3";
 export type Orientamento = "orizzontale" | "verticale";
 
 /** Le scale che un tecnico si aspetta, dalla più grande alla più piccola. */
-export const SCALE_STANDARD = [20, 25, 50, 100, 200, 500] as const;
+export const SCALE_STANDARD = [20, 25, 50, 100, 125, 150, 200, 500] as const;
 
 const FOGLI: Record<FormatoFoglio, { corto: number; lungo: number }> = {
   A4: { corto: 210, lungo: 297 },

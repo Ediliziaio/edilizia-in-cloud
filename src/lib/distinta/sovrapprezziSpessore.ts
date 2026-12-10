@@ -40,6 +40,15 @@ function principale(voci: VoceConMisure[], i: number): number | null {
     if (spessoreCm(testo(w)) == null) continue;
     return k;
   }
+  // Riferimento esplicito abbreviato: ammesso soltanto se individua UNA voce,
+  // nello stesso capitolo. «Sovrapprezzo» da solo non identifica l'opera.
+  if (/^sovrapprezzo al cappotto\b/.test(normalizzaTesto(testo(s)))) {
+    const candidati = voci.slice(0, i).flatMap((w, k) =>
+      SUPERFICIE.test((w.unita_misura ?? "").trim()) && /\bcappotto\b/.test(normalizzaTesto(w.descrizione_breve))
+      && !/sovrapprezz|maggiorazion/.test(normalizzaTesto(testo(w))) && spessoreCm(testo(w)) != null
+      && normalizzaTesto(capitolo(s)) === normalizzaTesto(capitolo(w)) ? [k] : []);
+    if (candidati.length === 1) return candidati[0];
+  }
   return null;
 }
 

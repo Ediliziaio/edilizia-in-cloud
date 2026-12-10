@@ -10,18 +10,20 @@ import { contiDellAzienda, contoDellIban, nomeConto } from "@/lib/fatturazione/c
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { format, parseISO, addDays } from "date-fns";
+import { format, parseISO, addDays, differenceInCalendarDays, isMatch } from "date-fns";
 import { METODI_PAGAMENTO_SDI } from "@/types/fatturazione";
 import { parseDecimalIT } from "@/lib/parseDecimalIT";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { IbanAddebitoCliente } from "@/components/fatturazione/IbanAddebitoCliente";
+import { eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
 import type { ScadenzaPagamento } from "@/types/fatturazione";
-import type { EditorState } from "./useEditorState";
-import { scadenze30_30_40 } from "@/lib/fatturazione/scadenzeFattura";
+import type { Action, EditorState } from "./useEditorState";
+import { scadenze30_30_40, dataScadenzaDaGiorni } from "@/lib/fatturazione/scadenzeFattura";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   state: EditorState;
-  dispatch: React.Dispatch<any>;
+  dispatch: React.Dispatch<Action>;
   disabled?: boolean;
 }
 
@@ -49,6 +51,28 @@ function validateIBAN(iban: string): boolean {
 /** Senza spazi, tabulazioni e a capo (si incollano dall'home banking), in maiuscolo. */
 const pulisciIban = (v: string): string => String(v ?? "").replace(/\s+/g, "").toUpperCase();
 
+function GiorniScadenza({ base, data, numero, disabled, cambia }: {
+  base: string; data: string; numero: number; disabled?: boolean; cambia: (data: string) => void;
+}) {
+  const t = useT();
+  const calcolati = typeof base === "string" && typeof data === "string" && isMatch(base, "yyyy-MM-dd") && isMatch(data, "yyyy-MM-dd")
+    ? String(differenceInCalendarDays(parseISO(data), parseISO(base))) : "";
+  const fonte = `${base}|${data}`;
+  const [bozza, setBozza] = useState<{ fonte: string; valore: string } | null>(null);
+  const giorni = bozza?.fonte === fonte ? bozza.valore : calcolati;
+  return <Input type="number" min="0" max="3650" step="1" value={giorni}
+    disabled={disabled} className="h-8 w-20 text-xs" placeholder={t("Giorni")}
+    aria-label={t("Giorni dalla fattura per la rata {numero}", { numero })}
+    title={t("Giorni dalla data fattura")}
+    onChange={e => {
+      const valore = e.target.value;
+      setBozza({ fonte, valore });
+      const nuovaData = valore.trim() ? dataScadenzaDaGiorni(base, Number(valore)) : null;
+      if (nuovaData) cambia(nuovaData);
+    }}
+    onBlur={() => setBozza(null)} />;
+}
+
 export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   const t = useT();
   const { data: azienda } = useAnagraficaAzienda();
@@ -56,8 +80,12 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   // Il menu mostra «Bonifico» quando il metodo non è scelto: i «Dettagli bancari» devono
   // comparire anche allora. Prima, con il metodo vuoto (tutte le bozze nuove), non c'era
   // modo di inserire l'IBAN e Fabio (Renova) non lo trovava.
-  const metodoEffettivo = state.metodo_pagamento_codice ?? "MP05";
+  const pagamentoDdtDaDefinire = (state.righe || []).some(r => r.origine_ddt_id) && !state.metodo_pagamento_codice;
+  const metodoEffettivo = pagamentoDdtDaDefinire ? "" : state.metodo_pagamento_codice ?? "MP05";
   const isBonifico = metodoEffettivo === "MP05";
+  // RiBa, RID, SDD, domiciliazioni: l'importo è addebitato sul conto del CLIENTE, e l'IBAN che
+  // serve è il suo. Fino al 02/12/2026 scegliendo «MP12 – RIBA» il campo IBAN spariva del tutto.
+  const addebito = eAddebitoSulCliente(metodoEffettivo);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   // Bozza nuova: metodo e coordinate bancarie dell'azienda (Impostazioni → Pagamenti) già
@@ -65,7 +93,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   // l'azienda li aveva impostati, e l'IBAN non finiva nell'XML.
   const precompilato = useRef(false);
   useEffect(() => {
-    if (precompilato.current || disabled || !azienda || !state._initialized || state.stato !== "bozza") return;
+    if (precompilato.current || disabled || !azienda || !state._initialized || state.stato !== "bozza" || pagamentoDdtDaDefinire) return;
     precompilato.current = true;
     const campi: Record<string, unknown> = {};
     if (!state.metodo_pagamento_codice) campi.metodo_pagamento_codice = (azienda as { metodo_pagamento_default?: string | null }).metodo_pagamento_default || "MP05";
@@ -77,7 +105,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       campi.intestatario_conto = String(azienda.intestatario_conto ?? azienda.ragione_sociale ?? "").trim();
     }
     if (Object.keys(campi).length > 0) dispatch({ type: "SET_PAGAMENTO", fields: campi });
-  }, [azienda, state._initialized, state.stato, state.metodo_pagamento_codice, state.iban_pagamento, disabled, dispatch]);
+  }, [azienda, state._initialized, state.stato, state.metodo_pagamento_codice, state.iban_pagamento, disabled, dispatch, pagamentoDdtDaDefinire]);
 
   function setField(field: string, value: unknown) {
     dispatch({ type: "SET_PAGAMENTO", fields: { [field]: value } });
@@ -97,6 +125,27 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
         bic_pagamento: String(c.bic ?? "").trim(),
         nome_banca: String(c.banca ?? c.nome ?? "").trim(),
       },
+    });
+  }
+
+  function cambiaMetodo(value: string) {
+    const metodo = value as ScadenzaPagamento["metodo_pagamento"];
+    const versoBonifico = addebito && metodo === "MP05";
+    const esceDaAddebito = addebito && !eAddebitoSulCliente(metodo);
+    // Una vecchia fattura RiBa poteva conservare il debitore nei campi di
+    // accredito. Per un nuovo bonifico usiamo un conto aziendale riconosciuto.
+    const conto = esceDaAddebito
+      ? (versoBonifico ? contoScelto ?? conti[0] : undefined)
+      : undefined;
+    dispatch({
+      type: "SET_METODO_PAGAMENTO",
+      metodo,
+      conto: esceDaAddebito ? {
+        iban_pagamento: conto?.iban ?? "",
+        bic_pagamento: conto?.bic ?? "",
+        nome_banca: conto?.banca ?? "",
+        intestatario_conto: conto ? azienda?.intestatario_conto ?? azienda?.ragione_sociale ?? "" : "",
+      } : undefined,
     });
   }
 
@@ -138,7 +187,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       scadenza: {
         numero_rata: scadenze.length + 1,
         data_scadenza: format(addDays(baseDate, 30), "yyyy-MM-dd"),
-        importo: state.totale_da_pagare ?? 0,
+        importo: Math.max(0, Math.round(((state.totale_da_pagare ?? 0) - scadenze.reduce((s, r) => s + r.importo, 0)) * 100) / 100),
         metodo_pagamento: (state.metodo_pagamento_codice ?? "MP05") as ScadenzaPagamento["metodo_pagamento"],
         pagato: false,
       },
@@ -169,12 +218,12 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
 
       {/* Metodo pagamento */}
       <Select
-        value={state.metodo_pagamento_codice ?? "MP05"}
-        onValueChange={(v) => setField("metodo_pagamento_codice", v)}
+        value={metodoEffettivo}
+        onValueChange={cambiaMetodo}
         disabled={disabled}
       >
-        <SelectTrigger className="h-7 text-xs">
-          <SelectValue />
+        <SelectTrigger aria-label={t("Metodo di pagamento")} className="h-7 text-xs">
+          <SelectValue placeholder={t("Scegli il metodo di pagamento")} />
         </SelectTrigger>
         <SelectContent>
           {Object.entries(PAYMENT_GROUPS).map(([group, codes]) => (
@@ -190,15 +239,16 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
         </SelectContent>
       </Select>
 
+      {pagamentoDdtDaDefinire && <p className="text-xs text-muted-foreground">{t("Scegli il metodo di pagamento. Dai DDT non è stata importata una condizione condivisa.")}</p>}
       {/* Scadenze preset chips */}
       {!disabled && (
         <div className="flex gap-1 flex-wrap">
           {PRESET_DAYS.map((p) => (
-            <Button key={p.label} variant="outline" size="sm" className="h-5 text-[9px] px-1.5" onClick={() => applyPreset(p.days)}>
+            <Button type="button" key={p.label} variant="outline" size="sm" className="h-7 text-xs px-2" disabled={pagamentoDdtDaDefinire} onClick={() => applyPreset(p.days)}>
               {t(p.label)}
             </Button>
           ))}
-          <Button type="button" variant="outline" size="sm" className="h-5 text-[9px] px-1.5" onClick={() => dispatch({
+          <Button type="button" variant="outline" size="sm" className="h-5 text-[9px] px-1.5" disabled={pagamentoDdtDaDefinire} onClick={() => dispatch({
             type: "SET_SCADENZE",
             scadenze: scadenze30_30_40(
               state.totale_da_pagare ?? 0,
@@ -209,16 +259,22 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
         </div>
       )}
 
+      {!disabled && state.data_emissione && <p className="text-xs text-muted-foreground">
+        {t("Scadenze calcolate dalla data fattura: {data}", { data: format(parseISO(state.data_emissione), "dd/MM/yyyy") })}
+      </p>}
+
       {/* Scadenze rows */}
       {scadenze.length > 0 && (
         <div className="space-y-1">
           {scadenze.map((sc, i) => (
             <div key={sc.numero_rata} className="flex items-center gap-1 text-xs">
+              {state.data_emissione && <GiorniScadenza base={state.data_emissione} data={sc.data_scadenza} numero={i + 1} disabled={disabled}
+                cambia={data => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: { data_scadenza: data } })} />}
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className="h-6 w-[5.5rem] justify-start text-left text-[10px] font-normal px-1.5" disabled={disabled}>
+                  <Button type="button" aria-label={t("Data scadenza rata {numero}", { numero: i + 1 })} variant="outline" className="h-8 w-32 justify-start text-left text-xs font-normal px-2" disabled={disabled}>
                     <CalendarIcon className="mr-0.5 h-2.5 w-2.5" />
-                    {sc.data_scadenza ? format(parseISO(sc.data_scadenza), "dd/MM/yy", { locale: dateFnsCampo() }) : t("Data")}
+                    {sc.data_scadenza ? format(parseISO(sc.data_scadenza), "dd/MM/yyyy", { locale: dateFnsCampo() }) : t("Data")}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -233,14 +289,16 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
               </Popover>
               <Input
                 type="number"
+                aria-label={t("Importo rata {numero}", { numero: i + 1 })}
+                min="0"
                 step="0.01"
                 value={sc.importo}
                 onChange={(e) => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: { importo: parseDecimalIT(e.target.value) } })}
-                className="h-6 w-20 text-[10px] text-right px-1"
+                className="h-8 w-24 text-xs text-right px-2"
                 disabled={disabled}
               />
               {!disabled && (
-                <Button variant="ghost" size="icon" aria-label={t("Rimuovi la scadenza")} className="h-5 w-5" onClick={() => dispatch({ type: "REMOVE_SCADENZA", index: i })}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("Rimuovi la scadenza")} className="h-7 w-7" onClick={() => dispatch({ type: "REMOVE_SCADENZA", index: i })}>
                   <Trash2 className="h-2.5 w-2.5 text-destructive" />
                 </Button>
               )}
@@ -251,7 +309,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
               <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
               <span>{t("Somma ≠ totale")}</span>
               {!disabled && (
-                <button className="ml-auto underline text-[9px]" onClick={distribuisciAutomaticamente}>{t("Correggi")}</button>
+                <button type="button" className="ml-auto underline text-[9px]" onClick={distribuisciAutomaticamente}>{t("Correggi")}</button>
               )}
             </div>
           )}
@@ -259,10 +317,28 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       )}
 
       {!disabled && (
-        <Button variant="ghost" size="sm" className="text-[10px] h-5 px-1.5" onClick={addScadenza}>
+        <Button type="button" variant="ghost" size="sm" className="text-xs h-7 px-2" onClick={addScadenza}>
           <Plus className="h-2.5 w-2.5 mr-0.5" />
           {t("Scadenza")}
         </Button>
+      )}
+
+      {/* RiBa, RID, SDD: il conto addebitato è quello del cliente */}
+      {addebito && (
+        <div className="rounded border bg-muted/30 p-2">
+          <IbanAddebitoCliente
+            metodo={metodoEffettivo}
+            anagraficaId={state.anagrafica_id}
+            iban={state.cliente_snapshot?.coordinate_addebito?.iban}
+            bic={state.cliente_snapshot?.coordinate_addebito?.bic}
+            azienda={azienda}
+            precompila={state._precompilaCoordinateAddebito}
+            onCambia={(coordinate, automatico) => dispatch({
+              type: "SET_COORDINATE_ADDEBITO", clienteId: state.anagrafica_id, coordinate, automatico,
+            })}
+            disabled={disabled || !state.cliente_snapshot}
+          />
+        </div>
       )}
 
       {/* IBAN details (collapsible, only for bonifico) */}

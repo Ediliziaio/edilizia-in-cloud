@@ -22,9 +22,15 @@ const ROTTE_PER_TUTTI = new Set([
   "abbonamento", "impostazioni", "silvio-ai", "chat", "attivita",
   // Si protegge da sola, scheda per scheda (src/lib/manodopera/schede.ts).
   "manodopera",
+  // Si proteggono da sole (verificate il 07/12/2026): Gare solo per l'azienda pilota e per chi ha
+  // un ruolo gare dal database (useGarePilot → gare_pilot_role, altrimenti torna alla home);
+  // Centralino con withCompanyPermission dentro CentralinoRouter, scheda per scheda.
+  "gare/*", "centralino",
+  // Il centro attività del proprio assistente, come «silvio-ai»: cosa legge lo decidono i suoi strumenti.
+  "silvio-ai/attivita",
   // Solo rimandi: la pagina di arrivo ha il suo permesso.
   "commesse/:id", "commesse/:id/diario", "commesse/:id/modifica", "interventi/:id", "interventi/:id/chiudi",
-  "fatturazione", "fatturazione/:id", "acquisti-da-fare",
+  "fatturazione", "fatturazione/:id", "acquisti-da-fare", "marketing/sales-os",
   // Ritorni dai login esterni.
   "impostazioni/integrazioni/email-callback", "impostazioni/integrazioni/calendar-callback",
   "impostazioni/integrazioni/gbp-callback", "impostazioni/integrazioni/google-ads-callback",
@@ -42,8 +48,31 @@ const TABELLE_VERIFICATE: Record<string, string> = {
   order_item_misure_storico: "lettura: user_can_access_company + materiali_puo('can_view_orders')",
   cg_rimanenze_lavori: "lettura: staff d'ufficio dell'azienda, mai clienti esterni né squadre di campo",
   giornale_da_aggiornare: "nessun GRANT ad authenticated: coda interna del giornale",
+  ddt_discordanze_decisioni: "nessun GRANT ad authenticated né ad anon (provato sul database 08/12/2026): la leggono e scrivono solo discordanza_decidi e ddt_discordanze, che controllano costi o acquisti",
   login_lock_resets: "nessun GRANT ad authenticated: la scrive solo la funzione di sblocco",
   contabilita_esercizi: "lettura: contabilita_puo_leggere(company_id)",
+  // 07/12/2026: regola restrittiva permessi_finanza con aziende_area(permessi di finanza) più il
+  // blocco degli utenti bloccati; provata con utenti veri: cliente esterno 0 righe.
+  cg_tfr_movimenti: "lettura: aziende_area(controllo di gestione, costi, tesoreria…), mai clienti esterni",
+  // 07/12/2026, provate con un cliente esterno (0 righe o rifiuto) e con il titolare di un'altra
+  // azienda (nessuna riga estranea). Senza GRANT di lettura ad authenticated: le usa solo il server.
+  tesoreria_iban_verificati: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  bollette_viste: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  ai_crediti_illimitati: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  tesoreria_controparti_apprese: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  listino_fornitore_equivalenze: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  fornitori_conti_generali: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  ops_completezza_storico: "nessun GRANT di lettura ad authenticated: la usa solo il server",
+  sms_checkout_receipts: "nessun GRANT di lettura ad authenticated: ricevute dei pagamenti, solo server",
+  materiali_proposti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  pos_ocr_letture: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  pos_letture_documenti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  // Leggibili dallo staff della propria azienda, mai dai clienti esterni (07/12/2026).
+  ai_debiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: il debito AI dell'azienda",
+  lavori_ai_esiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: esiti dei lavori AI",
+  email_ai_coda_blocchi: "lettura: user_can_access_company: blocchi tecnici della coda email AI, senza contenuti",
+  ritenute_garanzia_avvisi: "lettura: propria azienda; solo id della ritenuta e data dell'avviso, nessun importo",
+  ddt_whatsapp_invii: "lettura: user_can_access_company + campo_e_ufficio, o il lavoro DDT collegato",
 };
 
 /**
@@ -52,6 +81,11 @@ const TABELLE_VERIFICATE: Record<string, string> = {
  */
 const VISTE_CHE_FILTRANO_DENTRO: Record<string, string> = {
   v_appalto_rapportini_da_rendicontare: "puo_vedere_commessa + has_permission_for_company('can_view_order_amounts')",
+  // 20290624100200: sostituisce quella sopra (che viene eliminata lì) ed
+  // estende la rete di sicurezza a voci, mezzi e materiali. Stessi controlli
+  // nel WHERE: la funzione che legge le presenze è SECURITY DEFINER, quindi il
+  // filtro per chi guarda sta nella vista e non si può dimenticare.
+  v_rapportini_da_rendicontare: "puo_vedere_commessa + has_permission_for_company('can_view_order_amounts')",
   // 20290314000002: security_barrier e diritti economici dentro (private.office_*_rights);
   // provate il 12/11/2026 con un cliente esterno: 0 righe in tutte.
   campo_rapportini_visibili: "private.office_order_rights(order_id)",
@@ -59,6 +93,18 @@ const VISTE_CHE_FILTRANO_DENTRO: Record<string, string> = {
   employees_visibili: "private.office_company_rights(company_id)",
   order_installments_visibili: "private.office_order_rights(order_id)",
   order_employees_visibili: "private.office_order_rights(order_id)",
+  // 20290316090000: vista del proprietario di proposito (supera i GRANT per colonna dei saldi),
+  // filtra dentro. Provata il 07/12/2026: cliente esterno 0 conti, staff senza tesoreria né saldi
+  // 0 conti, ogni amministratore solo i conti della sua azienda; i saldi nulli a chi non può vederli.
+  bank_accounts_operativi: "has_permission_for_company(can_view_tesoreria | can_view_bank_balances) o commercialista; saldi via puo_vedere_saldi_bancari",
+  // 20290316090000, gemella della precedente per i movimenti: provata il 07/12/2026, cliente
+  // esterno 0 righe, titolare di un'altra azienda solo i movimenti della sua.
+  bank_transactions_operativi: "stessi controlli di bank_accounts_operativi (tesoreria o saldi, o commercialista)",
+  // La pagina pubblica di prenotazione (CLAUDE.md, «Viste: security_invoker non si mette per
+  // sicurezza»): le legge anon, che non ha SELECT su marketing_calendars; filtrano dentro i soli
+  // calendari con booking_slug attivo e mostrano orari occupati senza titoli.
+  public_booking_calendars: "solo calendari con prenotazione pubblica attiva; letta da anon di proposito",
+  public_calendar_busy_slots: "solo orari occupati dei titolari con prenotazione pubblica, senza titoli; letta da anon di proposito",
 };
 
 function rotteSenzaPermesso(sorgente: string): string[] {
@@ -115,7 +161,11 @@ describe("le novità nascono con un permesso", () => {
         // delle tabelle agganciate a una commessa: `sal_certificati` (20/11)
         // ci costruisce sopra insert, update e delete, e risultava «non dice
         // chi può vederla» solo perché il cancello non era in questo elenco.
-        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso/.test(testo);
+        // 07/12/2026: anche gli altri cancelli di permesso usati dalle migrazioni da aprile in poi
+        // (aree di finanza, contabilità, scadenze, costi, persone, documenti fiscali, importazioni,
+        // ruolo nelle gare, accesso commerciale). Provati sul database con un cliente esterno
+        // (0 righe) e con il titolare di un'altra azienda (nessuna riga estranea).
+        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|\brole_for\(/.test(testo);
         const verificata = m[1] in TABELLE_VERIFICATE;
         expect(dichiarata || controllata || verificata, `${nome}: la tabella ${m[1]} non dice chi può vederla`).toBe(true);
       }

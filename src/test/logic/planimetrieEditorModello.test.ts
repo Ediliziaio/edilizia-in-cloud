@@ -49,6 +49,16 @@ describe("dal documento all'editor e ritorno", () => {
     );
   });
 
+  it("conserva un verso implicito assente se si modificano solo le dotazioni, e registra una rotazione esplicita", () => {
+    const doc=structuredClone(bilocale) as unknown as Planimetria;
+    for(const a of doc.livelli[0].fatto.aperture)delete a.verso;
+    const p=daPlanimetria(doc),dopo=aPlanimetria({...p,elementi:[...p.elementi]},doc);
+    expect(dopo.livelli[0].fatto.aperture.every(a=>a.verso===undefined)).toBe(true);
+    const porta=p.aperture.find(a=>a.tipo==="porta"&&a.manovra==="battente")!;
+    const cambiata=aPlanimetria(giraApertura(p,porta.id),doc);
+    expect(cambiata.livelli[0].fatto.aperture.find(a=>a.id===porta.id)!.verso).toBeDefined();
+  });
+
   it("un verso non letto resta nullo dopo apertura e salvataggio, senza disegnare un arco inventato", () => {
     const doc = structuredClone(bilocale) as unknown as Planimetria;
     const originale = doc.livelli[0].fatto.aperture.find((a) => a.tipo === "porta")!;
@@ -117,6 +127,20 @@ describe("una pianta disegnata nell'editor", () => {
     expect(dopo.locali[0].mq).toBeCloseTo(35.5, 4);
     expect(dopo.locali[0].nome).toBe("Soggiorno");
     expect(doc.livelli[0].proposte[0].muri.find((m) => m.id === comune.id)?.stato).toBe("da_demolire");
+  });
+
+  it("conta le aperture nello stato selezionato e soltanto sui muri attivi", () => {
+    const { p, comune } = bilocaleDisegnato();
+    const progetto = eliminaMuro(p, comune.id, "progetto");
+    const doc = aPlanimetria(progetto);
+    const proposta = doc.livelli[0].proposte[0];
+    const portaSuMuroDemolito = doc.livelli[0].fatto.aperture.find((a) => a.muroId === comune.id)!;
+    proposta.aperture.push({ ...portaSuMuroDemolito, id: "residua", stato: "esistente" });
+    const finestra = proposta.aperture.find((a) => a.tipo === "finestra")!;
+    finestra.stato = "da_demolire";
+    proposta.aperture.push({ ...finestra, id: "sostituzione", tipo: "portafinestra", stato: "nuovo" });
+    expect(datiVista(progetto, doc, "fatto").aperturePerTipo).toEqual({ porta: 2, finestra: 1, portafinestra: 0, varco: 0 });
+    expect(datiVista(progetto, doc, "progetto").aperturePerTipo).toEqual({ porta: 1, finestra: 0, portafinestra: 1, varco: 0 });
   });
 
   it("un tramezzo nuovo nel progetto divide la stanza in due", () => {
@@ -197,4 +221,53 @@ describe("nomi delle stanze nel progetto", () => {
     const oggi = rinominaStanza(p.pianta, id, { nome: "Cucina", destinazione: "cucina" }, { nome: "Cucinotto" }, "fatto");
     expect(oggi.locali[0].nome).toBe("Cucinotto");
   });
+});
+
+it("un tratto isolato non crea locali nei circuiti preesistenti che non ha modificato", () => {
+  let p = piantaVuota();
+  const punti = rettangolo({x: 0, y: 0}, {x: 400, y: 400});
+  for (let i = 0; i < punti.length; i++) p = aggiungiParete(p, punti[i], punti[(i + 1) % punti.length]).pianta;
+  const isolato = aggiungiParete(p, {x: 600, y: 300}, {x: 800, y: 300}, { stato: "nuovo" });
+  const chiusa = chiudiStanze(isolato.pianta, "progetto", isolato.id!);
+  expect(chiusa.locali).toHaveLength(0);
+  const base = aPlanimetria(p);
+  expect(aPlanimetria(chiusa, base, "pt", "A", p).livelli[0].proposte[0].locali).toEqual(base.livelli[0].fatto.locali);
+});
+
+
+it("conserva il rilievo della stanza estranea mentre ricostruisce le due facce effettivamente cambiate", () => {
+  let p = piantaVuota();
+  for (const [nome, x] of [["Camera", 0], ["Ripostiglio", 390], ["Cucina", 900], ["Soggiorno", 1450]] as const) {
+    p = aggiungiStanza(p, rettangolo({ x, y: 0 }, { x: x + 390, y: 400 }), { nome }).pianta;
+  }
+  const base = aPlanimetria(p);
+  const [piano] = base.livelli;
+  const soggiorno = piano.fatto.locali.find(l => l.nome === "Soggiorno")!;
+  // Contorno rilevato in foto, leggermente diverso da quello ricostruito dagli assi.
+  soggiorno.contorno = soggiorno.contorno.map(a => ({ ...a, y: a.y > -80 ? a.y - 2.3 : a.y }));
+  soggiorno.superficieDichiarataMq = 14.25;
+  soggiorno.origineMisure = { contorno: "da_documento" };
+  const pianta = daPlanimetria(base, piano.id);
+  const daDemolire = pianta.muri.find(m => m.p1.x === 390 && m.p2.x === 390)!;
+  const demolita = eliminaMuro(pianta, daDemolire.id, "progetto");
+  const doppiaModifica = aggiungiParete(demolita, { x: 1095, y: 0 }, { x: 1095, y: 400 }, { stato: "nuovo" }).pianta;
+  const salvata = aPlanimetria(doppiaModifica, base, piano.id, "A", pianta);
+  const [proposta] = salvata.livelli[0].proposte;
+  expect(proposta.locali.find(l => l.id === soggiorno.id)).toStrictEqual(soggiorno);
+  expect(proposta.locali.filter(l => l.nome === "Camera" || l.nome === "Ripostiglio")).toHaveLength(1);
+  const localiCucina = proposta.locali.filter(l => l.contorno.every(a => a.x >= 900 && a.x <= 1290));
+  expect(localiCucina).toHaveLength(2);
+
+  const riaperta = daPlanimetria(salvata, piano.id, proposta.id);
+  expect(aPlanimetria(riaperta, salvata, piano.id, proposta.id).livelli[0].proposte[0].locali).toStrictEqual(proposta.locali);
+  const rinominata = { ...riaperta, nomiProgetto: { ...riaperta.nomiProgetto, [soggiorno.id]: {
+    nome: "Soggiorno rinnovato", destinazione: soggiorno.destinazione, finiture: { pavimento: "Gres" },
+  } } };
+  const modificata = aPlanimetria(rinominata, salvata, piano.id, proposta.id, riaperta);
+  expect(modificata.livelli[0].proposte[0].locali.find(l => l.id === soggiorno.id)).toStrictEqual({
+    ...soggiorno, nome: "Soggiorno rinnovato", finiture: { pavimento: "Gres" },
+  });
+  const annullata = aPlanimetria(pianta, base, piano.id, "A", doppiaModifica);
+  expect(annullata.livelli[0].fatto.locali).toStrictEqual(piano.fatto.locali);
+  expect(annullata.livelli[0].proposte).toHaveLength(0);
 });

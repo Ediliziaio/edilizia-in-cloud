@@ -1,4 +1,5 @@
-import { etichettaCausale } from "@/lib/ddt/causaliTrasporto";
+import { righeTrasportoDdt } from "../../../shared/ddtTrasportoStampa";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "@/lib/fatturazione/addebitoCliente";
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
 import type { AnagraficaAzienda } from "@/types/fatturazione";
 import { nativePdfSnapshot } from "../../../supabase/functions/_shared/nativePdfSnapshot";
@@ -60,6 +61,10 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
   const scadenze: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const snap: Dati = doc.cliente_snapshot ?? {};
   const az: Dati = azienda ?? {};
+  const beneficiario = mostraCoordinateBeneficiario(doc.metodo_pagamento_codice, doc.origine);
+  const addebito = doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
+    ? snap.coordinate_addebito
+    : undefined;
   const tema = temaFattura(az.colore_primario);
   const etichetta = etichettaTipoDocumento(doc.tipo ?? "fattura");
   const conSconto = righe.some((r) => (Number(r.sconto_percentuale) || 0) > 0);
@@ -226,10 +231,12 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
               <div className="fd-riquadro fd-pagamento">
                 <div className="fd-etichetta">Pagamento</div>
                 <div className="fd-metodo">{nomeModalitaPagamento(doc.metodo_pagamento_codice, doc.metodo_pagamento_nome)}</div>
-                {doc.iban_pagamento && <div>IBAN <span className="fd-iban">{ibanLeggibile(doc.iban_pagamento)}</span></div>}
-                {doc.intestatario_conto && <div>Intestatario: {doc.intestatario_conto}</div>}
-                {doc.nome_banca && <div>Banca: {doc.nome_banca}</div>}
-                {doc.bic_pagamento && <div>BIC: {doc.bic_pagamento}</div>}
+                {beneficiario && doc.iban_pagamento && <div>IBAN del beneficiario <span className="fd-iban">{ibanLeggibile(doc.iban_pagamento)}</span></div>}
+                {beneficiario && doc.intestatario_conto && <div>Intestatario: {doc.intestatario_conto}</div>}
+                {beneficiario && doc.nome_banca && <div>Banca: {doc.nome_banca}</div>}
+                {beneficiario && doc.bic_pagamento && <div>BIC: {doc.bic_pagamento}</div>}
+                {addebito?.iban && <div>IBAN di addebito <span className="fd-iban">{ibanLeggibile(addebito.iban)}</span></div>}
+                {addebito?.iban && addebito.bic && <div>BIC di addebito: {addebito.bic}</div>}
                 {scadenze.length > 0 && (
                   <table className="fd-rate">
                     <thead><tr><th>Rata</th><th>Scadenza</th><th className="fd-d">Importo</th></tr></thead>
@@ -269,17 +276,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
         {isDdt && (
           <div className="fd-riquadro">
             <div className="fd-etichetta">Trasporto</div>
-            <Righe righe={[
-              `Causale: ${etichettaCausale(doc.ddt_causale_trasporto) || "—"}`,
-              `Aspetto dei beni: ${doc.ddt_aspetto_beni || "—"}`,
-              `Colli: ${doc.ddt_numero_colli ?? "—"}`,
-              `Peso: ${doc.ddt_peso || "—"}`,
-              `Porto: ${doc.ddt_porto || "—"}`,
-              `Mezzo: ${doc.ddt_mezzo_trasporto || "—"}`,
-              `Vettore: ${doc.ddt_vettore?.ragione_sociale || doc.ddt_vettore?.denominazione || doc.ddt_vettore?.descrizione || doc.ddt_vettore?.tipo || "—"}`,
-              `Data consegna: ${doc.ddt_data_ora_consegna ? new Date(doc.ddt_data_ora_consegna).toLocaleString("it-IT") : "—"}`,
-              `Consegna: ${(typeof doc.ddt_indirizzo_consegna === "string" ? doc.ddt_indirizzo_consegna : doc.ddt_indirizzo_consegna?.indirizzo) || "—"}`,
-            ]} />
+            <Righe righe={righeTrasportoDdt(doc)} />
           </div>
         )}
         {isDdt && doc.note_documento && (

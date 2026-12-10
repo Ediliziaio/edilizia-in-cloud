@@ -91,6 +91,9 @@ class DatabaseFinto {
 
   rpc(nome: string): Promise<Risposta> {
     this.rpcChiamate.push(nome);
+    if(nome === "duplica_preventivo_atomic")return Promise.resolve(this.letturaAllegatiRotta
+      ? {data:null,error:{code:"42501",message:"Lettura non riuscita"}}
+      : {data:{id:"q-nuovo-1",numero:"OFF-2026-099",righe:1,riusata:false,nonAllegate:[...this.estranee].map((material_id):SchedaNonAllegata=>({material_id,nome:null,errore:{code:"42501",message:"Scheda non autorizzata"}}))},error:null});
     return Promise.resolve(nome === "generate_quote_number"
       ? { data: "OFF-2026-099", error: null }
       : { data: { ok: true }, error: null });
@@ -228,27 +231,19 @@ describe("avvisoSchedeNonAllegate: cosa legge chi salva", () => {
   });
 });
 
-describe("duplicaPreventivo: le schede rifiutate non si perdono in silenzio", () => {
-  it("la copia prende le schede buone e dice quale è rimasta fuori, senza fallire", async () => {
+describe("duplicaPreventivo: il risultato atomico conserva gli avvisi del server", () => {
+  it("restituisce le schede non autorizzate senza riscrivere allegati dal client", async () => {
     db.estranee.add("m-copiata");
-    const esito = await duplicaPreventivo("q-orig", "az-1", { comeRevisione: false });
-    expect(esito.id).toBe("q-nuovo-1");
-    expect(esito.nonAllegate).toEqual([scheda("m-copiata", "Scheda copiata", dalTrigger)]);
-    expect(db.allegati).toEqual([{ quote_id: "q-nuovo-1", material_id: "m-buona", sort_order: 0 }]);
-    expect(db.preventivi).toHaveLength(1);
+    const esito=await duplicaPreventivo("q-orig","az-1",{comeRevisione:false});
+    expect(esito.nonAllegate).toEqual([{material_id:"m-copiata",nome:null,errore:{code:"42501",message:"Scheda non autorizzata"}}]);
+    expect(db.rpcChiamate).toEqual(["duplica_preventivo_atomic"]);
+    expect(db.inserimentiAllegati).toBe(0);
   });
-
-  it("senza schede rifiutate le copia tutte", async () => {
-    const esito = await duplicaPreventivo("q-orig", "az-1", { comeRevisione: false });
-    expect(esito.nonAllegate).toEqual([]);
-    expect(db.allegati.map((a) => a.material_id)).toEqual(["m-buona", "m-copiata"]);
-  });
-
-  it("se non riesce a leggere le schede si ferma PRIMA di creare la copia: riprovare non fa doppioni", async () => {
-    db.letturaAllegatiRotta = true;
-    await expect(duplicaPreventivo("q-orig", "az-1", { comeRevisione: false })).rejects.toThrow("Lettura non riuscita");
+  it("nessun fallback non atomico quando il backend rifiuta la copia", async () => {
+    db.letturaAllegatiRotta=true;
+    await expect(duplicaPreventivo("q-orig","az-1",{comeRevisione:false})).rejects.toThrow("Lettura non riuscita");
     expect(db.preventivi).toEqual([]);
-    expect(db.rpcChiamate).not.toContain("generate_quote_number");
+    expect(db.inserimentiAllegati).toBe(0);
   });
 });
 

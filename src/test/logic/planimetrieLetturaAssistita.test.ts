@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { aggiungiTracciaSullaTavola, aggiornaLarghezzaTavolaIndicativa, esaminaPropostaTavola } from "@/lib/planimetrie/letturaAssistita";
 import { rilevaSullaTavola } from "@/lib/planimetrie/rilevaTavola";
@@ -20,6 +21,8 @@ describe("lettura assistita della tavola", () => {
       { tipo: "finestra", larghezza: 165, muroId: piano.fatto.muri[0].id },
     ]);
     expect(piano.ricalco?.calibrata).toBe(false);
+    expect(piano.fatto.muri[0].origine).toBe("stimata");
+    expect(piano.fatto.aperture[0].origineMisure?.larghezza).toBe("stimata");
     expect(scalaModelloDaVerificare(piano)).toBe(true);
     expect(validaPlanimetria(risultato).ok).toBe(true);
     expect(() => aggiornaLarghezzaTavolaIndicativa(risultato, "pt", 28)).toThrow(/geometria/);
@@ -49,10 +52,11 @@ describe("lettura assistita della tavola", () => {
     for (const y of [345, 353, 361, 369, 377, 385]) orizzontale(y, 442, 509);
     const elementi = rilevaSullaTavola({ pixel, larghezza, altezza }, [
       {text: "UPPER FAMILY ROOM", confidence: 0.88, bbox: [0.34, 0.44, 0.12, 0.03]},
+      {text: "ENTRY", confidence: 0.94, bbox: [0.2, 0.66, 0.12, 0.03]},
       {text: "SCALE 1:100", confidence: 0.93, bbox: [0.07, 0.92, 0.12, 0.03]},
     ]);
     expect(new Set(elementi.map((e) => e.tipo))).toEqual(new Set(["muro", "porta", "finestra", "scala", "locale"]));
-    expect(elementi.filter((e) => e.tipo === "locale").map((e) => e.nome)).toEqual(["UPPER FAMILY ROOM"]);
+    expect(elementi.filter((e) => e.tipo === "locale").map((e) => e.nome)).toEqual(["UPPER FAMILY ROOM", "ENTRY"]);
     expect(elementi.every((e) => e.stato === "da_verificare")).toBe(true);
     expect(letturaAssistitaValida({percorso: "azienda/ricalco/pdf-1.png", elementi})).toBe(true);
   });
@@ -112,4 +116,69 @@ describe("lettura assistita della tavola", () => {
     expect(confermata.livelli[0].fatto.testi).toMatchObject([{testo: "FOYER"}]);
     expect(validaPlanimetria(confermata).ok).toBe(true);
   });
+});
+
+it("le tre rampe della Foto 1 si distinguono dai ripiani della Foto 2 e dal serramento della Foto 5", async () => {
+  // Maschere dei ritagli reali disposte nell’ordine 1, 2, 5 conservando
+  // risoluzione, posizione e dimensioni delle pagine usate per il rilevamento.
+  const file = "src/test/fixtures/planimetrie/rampe-ripiani-infisso.png";
+  let top = 0;
+  for (const [width, height, attese] of [[750, 960, 3], [740, 651, 0], [870, 652, 0]]) {
+    const pixel = await sharp(file).extract({ left: 0, top, width, height }).greyscale().raw().toBuffer();
+    const rampe = rilevaSullaTavola({ pixel, larghezza: width, altezza: height }, []).filter(e => e.tipo === "scala");
+    expect(rampe).toHaveLength(attese);
+    if (attese) {
+      // Tutte e tre le posizioni della scala reale devono essere coperte.
+      for (const [x, y] of [[199, 646], [174, 78], [403, 99]]) {
+        expect(rampe.some(({ zona: z }) => x / width >= z.x && x / width <= z.x + z.larghezza &&
+          y / height >= z.y && y / height <= z.y + z.altezza)).toBe(true);
+      }
+    }
+    top += height;
+  }
+});
+
+it("una sequenza stretta e profonda con asse di marcia interno resta candidata", () => {
+  const larghezza = 800, altezza = 650;
+  const pixel = new Uint8Array(larghezza * altezza);
+  for (const y of [105, 120, 135, 150, 165, 180]) {
+    for (let x = 410; x <= 433; x++) pixel[y * larghezza + x] = 1;
+  }
+  const trova = () => rilevaSullaTavola({ pixel, larghezza, altezza }, []).filter(e => e.tipo === "scala");
+  expect(trova()).toHaveLength(0);
+  for (let y = 105; y <= 180; y++) pixel[y * larghezza + 422] = 1;
+  expect(trova()).toHaveLength(1);
+});
+
+it("conferma un affaccio con la scala della foto e conserva la scelta sull’altro", () => {
+  const doc = nuovaPlanimetria();
+  const piano = doc.livelli[0];
+  const percorso = "azienda/ricalco/tavola.jpg";
+  piano.ricalco = {percorso, x:30, y:60, larghezzaCm:1000, proporzione:1.2, opacita:.7, calibrata:false};
+  const terrazzo: ElementoLetturaTavola = {id:"affaccio-1", tipo:"terrazzo", stato:"da_verificare", zona:{x:.2,y:.5,larghezza:.4,altezza:.1}};
+  piano.letturaAssistita = {percorso, elementi:[terrazzo,{...terrazzo,id:"affaccio-2",zona:{...terrazzo.zona,y:.1}}]};
+  expect(letturaAssistitaValida(piano.letturaAssistita)).toBe(true);
+  const scartato = esaminaPropostaTavola(doc,piano.id,"affaccio-2","scartato");
+  expect(scartato.livelli[0].fatto.locali).toHaveLength(0);
+  const pronto = esaminaPropostaTavola(scartato,piano.id,terrazzo.id,"inserito",true);
+  expect(pronto.livelli[0].fatto.locali).toMatchObject([{destinazione:"terrazzo",aperto:true,origine:"stimata",
+    contorno:[{x:230,y:-540},{x:630,y:-540},{x:630,y:-660},{x:230,y:-660}]}]);
+  expect(esaminaPropostaTavola(pronto,piano.id,terrazzo.id,"inserito",true)).toBe(pronto);
+  expect(validaPlanimetria(pronto).ok).toBe(true);
+});
+
+it("segnala anche una sovrapposizione parziale di due affacci con centri esterni uno all’altro", () => {
+  const doc = nuovaPlanimetria();
+  const piano = doc.livelli[0];
+  const percorso = "azienda/ricalco/facciata.jpg";
+  piano.ricalco = { percorso, x: 0, y: 0, larghezzaCm: 1000, proporzione: 1, opacita: .8, calibrata: false };
+  const terrazzo: ElementoLetturaTavola = { id: "primo", tipo: "terrazzo", stato: "da_verificare", zona: { x: .2, y: .5, larghezza: .3, altezza: .15 } };
+  piano.letturaAssistita = { percorso, elementi: [
+    terrazzo, { ...terrazzo, id: "uguale" }, { ...terrazzo, id: "parziale", zona: { ...terrazzo.zona, x: .46 } },
+    { ...terrazzo, id: "adiacente", zona: { ...terrazzo.zona, x: .5 } },
+  ] };
+  const primo = esaminaPropostaTavola(doc, piano.id, "primo", "inserito", true);
+  expect(esaminaPropostaTavola(primo, piano.id, "uguale", "inserito", true).livelli[0].fatto.locali).toHaveLength(1);
+  expect(() => esaminaPropostaTavola(primo, piano.id, "parziale", "inserito", true)).toThrow(/sovrappone/);
+  expect(esaminaPropostaTavola(primo, piano.id, "adiacente", "inserito", true).livelli[0].fatto.locali).toHaveLength(2);
 });

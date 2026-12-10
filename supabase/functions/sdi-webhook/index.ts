@@ -1,7 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { LettoreXmlMinimo } from "../_shared/xmlMinimo.ts";
 import { corsHeaders } from "../_shared/headers.ts";
-import { aggiornaStatoDaNotifica, statoDopoEsito } from "../_shared/sdiInvioGuard.ts";
+import { aggiornaStatoDaNotifica, COLONNE_NOTIFICA_SDI, statoDopoEsito, type NotificaDb } from "../_shared/sdiInvioGuard.ts";
+import { esitoSdiAggiornabile } from "../_shared/sdiStatoOpenapi.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -61,20 +62,9 @@ Deno.serve(async (req) => {
       }).then(() => {}, () => {});
       return new Response("Bad request: invalid XML", { status: 400 });
     }
-    const getTag = (tag: string): string | null => {
-      // getElementsByTagName, con fallback che ignora il prefisso namespace
-      // (ns:TipoNotifica). `localName` è una proprietà DOM, NON un attributo,
-      // quindi il vecchio selettore [localName="..."] non matchava mai.
-      let el = xmlDoc.getElementsByTagName(tag)[0];
-      if (!el) {
-        const all = xmlDoc.getElementsByTagName("*");
-        for (let i = 0; i < all.length; i++) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          if ((all[i] as any).localName === tag) { el = all[i]; break; }
-        }
-      }
-      return el?.textContent?.trim() || null;
-    };
+    // LettoreXmlMinimo rimuove i prefissi dei namespace dai nomi dei tag.
+    const getTag = (tag: string): string | null =>
+      xmlDoc.getElementsByTagName(tag)[0]?.textContent?.trim() || null;
 
     const tipoNotifica = getTag("TipoNotifica") || getTag("tipo_notifica") || "";
     const idTrasmissione = getTag("IdentificativoSdI") || getTag("sdi_id") || "";
@@ -93,15 +83,20 @@ Deno.serve(async (req) => {
     // L'identificativo finisce dentro un filtro `or`, dove virgole e parentesi
     // hanno un significato: si tiene solo quello che un identificativo può
     // contenere davvero.
-    const idPulito = String(idTrasmissione).replace(/[^A-Za-z0-9._-]/g, "");
-    const { data: doc } = idPulito
+    // L'identificativo deve coincidere interamente. Rimuovere caratteri
+    // potrebbe trasformare una notifica invalida nell'ID di un'altra fattura.
+    const { data: candidati, error: erroreDocumento } = /^[A-Za-z0-9._-]+$/.test(idTrasmissione)
       ? await supabase
         .from("documenti_fiscali")
-        .select("id, company_id, stato")
-        .or(`sdi_id_trasmissione.eq.${idPulito},sdi_identificativo.eq.${idPulito}`)
-        .limit(1)
-        .maybeSingle()
-      : { data: null };
+        .select(COLONNE_NOTIFICA_SDI)
+        .eq("trasmissione", "sdi")
+        .not("sdi_id_trasmissione", "is", null)
+        .is("deleted_at", null)
+        .or(`sdi_id_trasmissione.eq.${idTrasmissione},sdi_identificativo.eq.${idTrasmissione}`)
+        .limit(2)
+      : { data: null, error: null };
+    if (erroreDocumento) throw erroreDocumento;
+    const doc = candidati?.length === 1 ? candidati[0] : null;
 
     if (!doc) {
       // Log unknown SDI ID
@@ -115,20 +110,19 @@ Deno.serve(async (req) => {
       return new Response("OK", { status: 200 });
     }
 
-    // Map notification type to new stato
-    let newStato: string | null = null;
+    let statoDaEsito: string | null = null;
     const tipo = tipoNotifica.toUpperCase();
+    let esitoSdi: string | null = tipo;
 
     switch (tipo) {
       case "RC":
-        newStato = "consegnata";
+        statoDaEsito = "consegnata";
         break;
       case "NS":
-        newStato = "rifiutata";
+        statoDaEsito = "rifiutata";
         break;
+      case "AT":
       case "MC":
-        // Mancata consegna — SDI deposits in cassetto fiscale, keep current stato
-        newStato = null;
         break;
       case "NE": // la sigla SDI dell'esito committente
       case "EC": {
@@ -137,49 +131,44 @@ Deno.serve(async (req) => {
         // robusto; il vecchio body.includes("EC01"/"EC02") su tutto l'XML poteva
         // matchare la stringa ovunque (es. dentro un id o un riferimento).
         const esito = (getTag("Esito") || "").toUpperCase();
-        if (esito === "EC01") {
-          newStato = "accettata";
-        } else if (esito === "EC02") {
-          newStato = "rifiutata";
-        }
+        esitoSdi = esito === "EC01" || esito === "EC02" ? esito : null;
+        statoDaEsito = esitoSdi === "EC01" ? "accettata" : esitoSdi === "EC02" ? "rifiutata" : null;
         break;
       }
+      case "EC01":
+        statoDaEsito = "accettata";
+        break;
+      case "EC02":
+        statoDaEsito = "rifiutata";
+        break;
       case "DT":
-        newStato = "accettata"; // Tacit acceptance
+        statoDaEsito = "accettata";
         break;
       default:
-        // Unknown type, just log
+        esitoSdi = null;
         break;
     }
 
-    // Se il documento è in trasmissione (claim atomico 'in_invio' di invia-sdi),
-    // NON sovrascrivere lo stato: l'esito sarà impostato da invia-sdi al termine
-    // dell'invio. Registriamo comunque sdi_stato e la notifica per non perderla.
-    // (Fast-path: la vera guardia è atomica, nell'update dello stato più sotto.)
-    if (doc.stato === "in_invio") {
-      newStato = null;
-    }
-    // Una fattura già incassata (o stornata, annullata) resta com'è: l'esito
-    // va in sdi_stato, l'incasso non si perde (24/09/2026).
-    newStato = statoDopoEsito(doc.stato, newStato);
-
-    // Update metadati SDI (sempre, anche durante un invio in corso)
-    const updateData: Record<string, any> = {
-      sdi_stato: tipo || tipoNotifica,
-      sdi_notifica_tipo: tipoNotifica,
-    };
-    if (tipo === "RC") updateData.sdi_data_consegna = new Date().toISOString();
-    if (erroriRaw) updateData.sdi_errori = [{ tipo: tipoNotifica, messaggio: erroriRaw }];
-
-    await supabase.from("documenti_fiscali")
-      .update(updateData)
-      .eq("id", doc.id);
-
-    // Update stato con guardia ATOMICA anti-TOCTOU: se tra la lettura di
-    // doc.stato e questo punto invia-sdi ha fatto il claim ('in_invio'),
-    // il .neq() a livello DB impedisce la sovrascrittura.
-    if (newStato) {
-      await aggiornaStatoDaNotifica(supabase, doc.id, newStato);
+    let statoScritto: unknown;
+    if (esitoSdi) {
+      const esito = esitoSdi;
+      const dataConsegna = new Date().toISOString();
+      const erroreSdi = erroriRaw ? [{ tipo: tipoNotifica, messaggio: erroriRaw }] : null;
+      const risultato = await aggiornaStatoDaNotifica(supabase as unknown as NotificaDb, doc, attuale => {
+        if (attuale.sdi_id_trasmissione !== idTrasmissione && attuale.sdi_identificativo !== idTrasmissione) return null;
+        if (attuale.sdi_stato === esito) {
+          return erroreSdi ? { dati: { sdi_errori: erroreSdi }, esitoCambiato: false } : null;
+        }
+        if (!esitoSdiAggiornabile(attuale.sdi_stato, esito, attuale.tipo_cliente === "PA")) return null;
+        const dati: Record<string, unknown> = { sdi_stato: esito, sdi_notifica_tipo: tipoNotifica };
+        const stato = statoDopoEsito(attuale.stato, statoDaEsito);
+        if (stato) dati.stato = stato;
+        if (tipo === "RC") dati.sdi_data_consegna = dataConsegna;
+        if (erroreSdi) dati.sdi_errori = erroreSdi;
+        return { dati, esitoCambiato: true };
+      });
+      if (risultato.error) throw risultato.error;
+      statoScritto = risultato.patch?.dati.stato;
     }
 
     // Log
@@ -189,7 +178,7 @@ Deno.serve(async (req) => {
       evento: "notifica_sdi",
       sdi_id: idTrasmissione,
       tipo_notifica: tipoNotifica,
-      messaggio: `Notifica ${tipoNotifica}${newStato ? ` → stato: ${newStato}` : ""}`,
+      messaggio: `Notifica ${tipoNotifica}${statoScritto ? ` → stato: ${statoScritto}` : ""}`,
       xml_content: body.slice(0, 5000),
     });
 

@@ -38,6 +38,7 @@ import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
 import { chiaviMateriali } from "@/hooks/useMaterialiPerFase";
 import { generaDistinta, type ConteggioConfermato, type Scomposizione } from "@/lib/distinta/generaDistinta";
 import { catalogoComeScomposizioni } from "@/lib/distinta/scomposizioniStandard";
+import { proposteAiUnaPerCodice } from "@/lib/distinta/proposteAiUnaPerCodice";
 import {
   aliasDaRicordare, articoloDaMateriale, collegaMateriali, prezzoRiga, rigaDaSalvare,
   type AliasMateriale, type ArticoloCatalogo, type DatiCatalogo, type MaterialeCollegato, type MaterialeGiaUsato, type SceltaArticolo, type VoceMagazzino,
@@ -53,7 +54,10 @@ import { ETICHETTA_SERVIZIO, serviziDelComputo } from "@/lib/distinta/serviziCom
 import { ETICHETTA_NATURA, interpretaComputo } from "@/lib/distinta/interpretaVoce";
 import { confrontaRevisione } from "@/lib/distinta/revisioneComputo";
 import { mezziPerNolo } from "@/lib/distinta/mezziPerNolo";
-import { cancellaSospeso, chiaveSospeso, depositoLocale, leggiSospeso, scriviSospeso } from "@/lib/distinta/scelteInSospeso";
+import { archivioRisorseComputo } from "@/hooks/usePianoRisorseComputo";
+import { leggiRettificheFabbisogno, salvaRettificheFabbisogno } from "@/lib/distinta/salvaRettificheFabbisogno";
+import { applicaCorrezioniFabbisogno, improntaOriginiFabbisogno, type CorrezioneFabbisogno } from "@/lib/distinta/rettificheFabbisogno";
+import { cancellaSospeso, leggiCorrezioneFabbisogno, chiaveSospeso, depositoLocale, leggiSospeso, scriviSospeso } from "@/lib/distinta/scelteInSospeso";
 import { useMezziPerNolo } from "@/hooks/useMezziPerNolo";
 import { avvisiCosto as calcolaAvvisiCosto, type VoceConImporto } from "@/lib/distinta/controlloCostiVoci";
 import { capitoloVoce, faseDaTesto, fasiDaCreare, propostaFasi } from "@/lib/distinta/fasiMateriali";
@@ -70,7 +74,7 @@ const SENZA = VALORE_SENZA;
 async function caricaScomposizioni(companyId: string): Promise<{ attive: Scomposizione[]; proposteAI: Scomposizione[] }> {
   const { data, error } = await supabase
     .from("scomposizioni_voce")
-    .select("id, nome, codice_prezzario, codice_standard, parole_chiave, unita_misura, categoria, attiva, origine, componenti:scomposizioni_voce_componenti(descrizione, specifiche, unita_misura, quantita_per_unita, sfrido_percentuale, categoria, article_template_id, supplier_id, ordine)")
+    .select("id, created_at, nome, codice_prezzario, codice_standard, parole_chiave, unita_misura, categoria, attiva, origine, componenti:scomposizioni_voce_componenti(descrizione, specifiche, unita_misura, quantita_per_unita, sfrido_percentuale, categoria, article_template_id, supplier_id, ordine)")
     .eq("company_id", companyId)
     .or("attiva.eq.true,origine.eq.ai");
   if (error) throw error;
@@ -78,7 +82,8 @@ async function caricaScomposizioni(companyId: string): Promise<{ attive: Scompos
     ...s,
     componenti: [...((s as { componenti?: { ordine: number }[] }).componenti ?? [])].sort((a, b) => a.ordine - b.ordine),
   })) as unknown as (Scomposizione & { origine?: string | null })[];
-  return { attive: tutte.filter((s) => s.attiva), proposteAI: tutte.filter((s) => !s.attiva && s.origine === "ai") };
+  const spente = tutte.filter((s) => !s.attiva && s.origine === "ai");
+  return { attive: tutte.filter((s) => s.attiva), proposteAI: proposteAiUnaPerCodice(spente) };
 }
 
 /**
@@ -136,7 +141,7 @@ async function ricordaScelte(companyId: string, r: SceltePerRicordare, alias: Al
 }
 
 /** Articoli, voci dei listini in corso e materiali già comprati: per collegare i materiali proposti. */
-type Catalogo = DatiCatalogo & { fornitori: Map<string, string> };
+type Catalogo = DatiCatalogo & { fornitori: Map<string, string>; incompleto?: boolean };
 
 /** Gli errori di Supabase sono oggetti, non Error: si legge il loro messaggio. */
 const messaggioErrore = (e: unknown) => e instanceof Error ? e.message
@@ -162,7 +167,11 @@ async function caricaCatalogo(companyId: string, orderId: string): Promise<Catal
   // Il catalogo aiuta ma non è indispensabile: se una lettura non riesce, si propone senza collegamenti.
   type RigaListino = { id: string; codice: string | null; descrizione: string; unita: string | null; prezzo: number | null; sconto_pct: number | null;
     listino: { nome: string | null; supplier_id: string | null; attivo: boolean | null; valido_dal: string | null; valido_al: string | null } | null };
+  const incompleto = [articoli, listini, usati, alias, magazzino, fornitori].some(r => !!r.error || r.data == null)
+    || [articoli, listini, alias, magazzino, fornitori].some(r => (r.data?.length ?? 0) >= 5000)
+    || (usati.data?.length ?? 0) >= 2000;
   return {
+    incompleto,
     articoli: ((articoli.data ?? []) as (ArticoloCatalogo & { attivo?: boolean | null })[]).filter((a) => a.attivo !== false),
     listini: ((listini.data ?? []) as unknown as RigaListino[])
       .filter((v) => v.listino && v.listino.attivo !== false && (!v.listino.valido_dal || v.listino.valido_dal <= oggi) && (!v.listino.valido_al || v.listino.valido_al >= oggi))
@@ -193,6 +202,27 @@ function nomeLeggibile(nome: string): string {
   return t && t === t.toUpperCase() && /[A-ZÀ-Ý]{3}/.test(t) ? t.charAt(0) + t.slice(1).toLowerCase() : t;
 }
 
+const stessaSceltaRettifica = (a: CorrezioneFabbisogno, b: CorrezioneFabbisogno) =>
+  JSON.stringify([a.quantita_netta ?? null, a.sfrido_percentuale ?? null, a.fornitura ?? "impresa", a.motivazione.trim(), a.fonte_tecnica?.trim() ?? ""]) ===
+  JSON.stringify([b.quantita_netta ?? null, b.sfrido_percentuale ?? null, b.fornitura ?? "impresa", b.motivazione.trim(), b.fonte_tecnica?.trim() ?? ""]);
+type ConflittoRettifica = { locale: CorrezioneFabbisogno; salvata: CorrezioneFabbisogno };
+
+/** Le fonti si copiano sulle voci di lettura senza mutare la cache del computo. */
+function reidrataProvenienze(voci: ReturnType<typeof useVociComputo>["data"], provenienzeJSON: string) {
+  const provenienzeImportate: NonNullable<import("@/hooks/useComputoCommessa").ComputoCommessa["provenienze_importazione"]> = JSON.parse(provenienzeJSON);
+  return (voci ?? []).filter((v) => !eNonLavoro([v.super_categoria, v.categoria, v.sotto_categoria], v.descrizione_breve)).map(v => {
+    const p = provenienzeImportate.find(p => p.ordine === v.ordine);
+    return p ? { ...v, documento_ref: p.documento_ref, posizione_ref: p.posizione_ref,
+      provenienza_documentale: p.provenienza_documentale ? { ...p.provenienza_documentale,
+        versione: p.provenienza_documentale.versione == null ? undefined : String(p.provenienza_documentale.versione) } : undefined } : v;
+  });
+
+}
+
+function useVociConProvenienze(voci: ReturnType<typeof useVociComputo>["data"], provenienzeJSON: string) {
+  return useMemo(() => reidrataProvenienze(voci, provenienzeJSON), [voci, provenienzeJSON]);
+}
+
 export default function GeneraMaterialiDialog({ orderId, orderCode, computoIniziale, open, onOpenChange, onProposti }: {
   orderId: string; orderCode?: string | null; open: boolean; onOpenChange: (o: boolean) => void;
   computoIniziale?: string;
@@ -212,6 +242,13 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   const preferito = letti.find((c) => c.stato === "contrattuale") ?? letti.find((c) => c.stato === "verificato") ?? letti[0];
   const scelto = letti.find((c) => c.id === computoId) ?? preferito;
   const voci = useVociComputo(scelto?.id, open);
+  const chiaveRettifiche = ["rettifiche-fabbisogno", companyId, orderId, scelto?.id];
+  const rettifiche = useQuery({ queryKey: chiaveRettifiche, enabled: open && !!companyId && !!scelto?.id, retry: false,
+    queryFn: async () => {
+      const ambito = { companyId, orderId, computoId: scelto!.id };
+      return leggiRettificheFabbisogno((await archivioRisorseComputo(companyId, orderId, scelto!.id).leggi()).raw, ambito);
+    },
+  });
   const inLettura = (computi.data ?? []).find(computoInLettura);
   const nonLetto = !letti.length && !inLettura ? (computi.data ?? []).find((c) => c.extraction_status === "failed") : undefined;
   const riprova = useRiprovaLetturaComputo(orderId, companyId);
@@ -221,18 +258,20 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
     queryKey: ["genera-materiali", orderId, companyId],
     enabled: open && !!companyId,
     queryFn: async () => {
-      const [scomposizioni, fasi, conteggi, catalogo, previste] = await Promise.all([
+      const [scomposizioni, fasi, conteggi, catalogo, previste, proposteSalvate] = await Promise.all([
         caricaScomposizioni(companyId),
         supabase.from("order_work_phases").select("id, name, position").eq("order_id", orderId).order("position"),
         supabase.from("planimetrie_conteggi").select("id, simbolo, descrizione_legenda, locale, quantita, documento_id, documento_nome, scomposizione_id, phase_id, unita, metodo, pagina, updated_at")
           .eq("order_id", orderId).eq("confermato", true),
-        caricaCatalogo(companyId, orderId).catch((): Catalogo => ({ articoli: [], listini: [], giaUsati: [], fornitori: new Map() })),
+        caricaCatalogo(companyId, orderId).catch((): Catalogo => ({ articoli: [], listini: [], giaUsati: [], fornitori: new Map(), incompleto: true })),
         // Le lavorazioni previste della commessa: senza, dal computo si creano anche quelle.
         supabase.from("order_work_phase_voci").select("id", { count: "exact", head: true }).eq("order_id", orderId),
+        supabase.rpc("materiali_proposti_elenco", { p_order: orderId }),
       ]);
       if (fasi.error) throw fasi.error;
       if (conteggi.error) throw conteggi.error;
-      return { scomposizioni, fasi: fasi.data ?? [], conteggi: (conteggi.data ?? []) as ConteggioConfermato[], catalogo,
+      return { scomposizioni, rettificheNonLette: !!proposteSalvate?.error, correzioniSalvate: (proposteSalvate?.data ?? []).flatMap(p => Array.isArray(p.origini) ? p.origini.flatMap(o => {
+        const c = o && typeof o === "object" && !Array.isArray(o) ? leggiCorrezioneFabbisogno(o.rettifica_fabbisogno) : null; return c ? [c] : []; }) : []), fasi: fasi.data ?? [], conteggi: (conteggi.data ?? []) as ConteggioConfermato[], catalogo,
         senzaLavorazioni: !previste.error && (previste.count ?? 0) === 0 };
     },
   });
@@ -264,10 +303,10 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
       { voci: c.voci, file: [], totaleDocumento: null, titolo: c.titolo, origine: "preventivo" },
       {
         onSuccess: ({ id }) => { setComputoId(id); toast.info(c.quoteNumber ? tr("Uso il computo del preventivo {numero}", { numero: c.quoteNumber }) : tr("Uso il computo del preventivo"), { description: tr("{n} voci, con misure e capitoli: il file non serve.", { n: c.voci.length }) }); },
-        onError: (e) => toast.error(tr("Computo del preventivo non copiato"), { description: e instanceof Error ? e.message : String(e) }),
+        onError: (e) => toast.error(tr("Computo del preventivo non copiato"), { description: messaggioErrore(e) }),
       },
     );
-  }, [open, senzaComputo, dalPreventivo.data, salvaComputo]);
+  }, [open, senzaComputo, dalPreventivo.data, salvaComputo, tr]);
   const attendoPreventivo = senzaComputo && (dalPreventivo.isLoading || !!dalPreventivo.data?.voci.length);
   const senzaNiente = senzaComputo && !attendoPreventivo && !(dati.data?.conteggi.length);
   const importaAperta = open && !salvaComputo.isPending && (importa || (senzaNiente && !rinunciato));
@@ -284,7 +323,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
     confermato.current = true;
     setImporta(false);
     salvaComputo.mutate(
-      { voci: vociLette, file, totaleDocumento: esito?.totaleDocumento ?? null, sostituisce: importa ? scelto : null },
+      { voci: vociLette, file, totaleDocumento: esito?.totaleDocumento ?? null, sostituisce: importa && scelto ? structuredClone(scelto) : null },
       {
         onSuccess: ({ id, riusato, nonArchiviati }) => {
           setComputoId(id);
@@ -292,16 +331,13 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
           if (nonArchiviati.length) toast.info(tr("Computo salvato con le sue voci"), { description: tr("Il file originale ({file}) non è archiviato: si conservano PDF, Excel, PriMus e foto.", { file: nonArchiviati.join(", ") }) });
           if (riusato) toast.info(tr("Questo computo è già nella commessa: uso quello"), { description: tr("Nessun doppione: i materiali generati prima e non ordinati si aggiornano quando salvi.") });
         },
-        onError: (e) => toast.error(tr("Computo non salvato"), { description: e instanceof Error ? e.message : String(e) }),
+        onError: (e) => toast.error(tr("Computo non salvato"), { description: messaggioErrore(e) }),
       },
     );
   };
 
   // Onorari, casse e IVA dei computi dei bonus non sono lavori: né fasi né materiali (17/11/2026).
-  const vociComputo = useMemo(
-    () => (voci.data ?? []).filter((v) => !eNonLavoro([v.super_categoria, v.categoria, v.sotto_categoria], v.descrizione_breve)),
-    [voci.data],
-  );
+  const vociComputo = useVociConProvenienze(voci.data, JSON.stringify(scelto?.provenienze_importazione ?? []));
   // La proposta automatica; le scelte dell'utente la sovrascrivono capitolo per capitolo.
   const proposta = useMemo(() => {
     const iniziale: Record<string, string> = {};
@@ -317,20 +353,26 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   const perParole = useMemo(() => (dati.data ? propostaFasi(vociComputo, dati.data.fasi) : new Map<string, string | null>()), [dati.data, vociComputo]);
   const sicuri = useMemo(() => new Set([...perParole].filter(([, f]) => !!f).map(([c]) => c)), [perParole]);
   const incerti = useMemo(() => capitoliIncerti(vociComputo, perParole), [vociComputo, perParole]);
+  const contestoFasiAI = JSON.stringify([open, companyId, user?.id, permessi.canEditOrders, orderId, scelto?.id,
+    incerti.slice(0, 40), (dati.data?.fasi ?? []).map(f => [f.id, f.name])]);
+  const [richiestaFasiAI, setRichiestaFasiAI] = useState<{ contesto: string; richiesta: boolean }>({ contesto: contestoFasiAI, richiesta: false });
+  if (richiestaFasiAI.contesto !== contestoFasiAI) setRichiestaFasiAI({ contesto: contestoFasiAI, richiesta: false });
+  const fasiAiRichieste = richiestaFasiAI.contesto === contestoFasiAI && richiestaFasiAI.richiesta;
   const suggerimentiAI = useQuery({
-    queryKey: ["genera-materiali-fasi-ai", orderId, incerti.map((c) => c.nome).join("|"), (dati.data?.fasi ?? []).map((f) => f.id).join("|")],
-    enabled: open && !!dati.data && incerti.length > 0 && !!companyId,
+    queryKey: ["genera-materiali-fasi-ai", companyId, orderId, contestoFasiAI],
+    enabled: open && fasiAiRichieste && !!dati.data && incerti.length > 0 && !!companyId && !!user?.id && permessi.canEditOrders,
     staleTime: Infinity,
     retry: false,
-    queryFn: async (): Promise<SuggerimentoFase[]> => {
+    queryFn: async ({ signal }): Promise<SuggerimentoFase[]> => {
       const { data, error } = await supabase.functions.invoke("distinta-proponi-fasi", {
-        body: { company_id: companyId, order_id: orderId, capitoli: incerti.slice(0, 40) },
+        body: { company_id: companyId, order_id: orderId, capitoli: incerti.slice(0, 40) }, signal,
       });
       if (error) throw error;
+      if (signal.aborted) throw new Error("Richiesta non più attiva");
       return leggiSuggerimentiFase(data, incerti.map((c) => c.nome), dati.data?.fasi ?? []);
     },
   });
-  const suggerimenti = useMemo(() => suggerimentiAI.data ?? [], [suggerimentiAI.data]);
+  const suggerimenti = useMemo(() => fasiAiRichieste && open ? suggerimentiAI.data ?? [] : [], [suggerimentiAI.data, fasiAiRichieste, open]);
   const [scelte, setScelte] = useState<Record<string, string>>({});
   const mappa = useMemo(() => fondiProposte(proposta, suggerimenti, sicuri, scelte), [proposta, suggerimenti, sicuri, scelte]);
   const setMappa = (m: Record<string, string>) => setScelte(m);
@@ -366,19 +408,21 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   }, [dati.data, vociComputo, mappa, scelte, sicuri]);
   // L'articolo scelto a mano nella finestra, per materiale (chiave): vince sulla proposta.
   const [sceltaArticolo, setSceltaArticolo] = useState<Record<string, SceltaArticolo>>({});
+  const [correzioni, setCorrezioni] = useState<Record<string, CorrezioneFabbisogno>>({});
+  const [conflittiRettifiche, setConflittiRettifiche] = useState<Record<string, ConflittoRettifica>>({});
   const materiali = useMemo<MaterialeCollegato[]>(
-    () => (risultato && dati.data ? collegaMateriali(risultato.righe, dati.data.catalogo, sceltaArticolo) : []),
-    [risultato, dati.data, sceltaArticolo],
+    () => (risultato && dati.data ? collegaMateriali(applicaCorrezioniFabbisogno(risultato.righe, correzioni), dati.data.catalogo, sceltaArticolo) : []),
+    [risultato, dati.data, sceltaArticolo, correzioni],
   );
   // Righe spente: le proposte dell'AI da approvare partono spente, le altre si spengono a mano.
   const [accese, setAccese] = useState<Record<string, boolean>>({});
-  const accesa = (m: MaterialeCollegato) => accese[m.chiave] ?? (!m.proposta_ai && m.verifica_acquisto?.stato !== "da_verificare");
+  const accesa = (m: MaterialeCollegato) => m.quantita_calcolata > 0 && m.rettifica_fabbisogno?.stato !== "sospesa" && (accese[m.chiave] ?? (!m.rettifica_fabbisogno && !m.proposta_ai && m.verifica_acquisto?.stato !== "da_verificare"));
   // Materiali che costano più della loro voce nel computo: quantità o resa da controllare.
   const avvisiCosto = useMemo(() => calcolaAvvisiCosto(materiali, vociComputo as unknown as VoceConImporto[]), [materiali, vociComputo]);
   const daSalvare = materiali.filter(accesa);
   // Quello che le scelte di questa commessa insegnano per i prossimi computi.
   const ricordi = useMemo(
-    () => sceltePerRicordare(materiali, (m) => accese[m.chiave] ?? !m.proposta_ai, RISERVA, dati.data?.scomposizioni.proposteAI ?? []),
+    () => sceltePerRicordare(materiali.filter(m => !m.rettifica_fabbisogno), (m) => accese[m.chiave] ?? !m.proposta_ai, RISERVA, dati.data?.scomposizioni.proposteAI ?? []),
     [materiali, accese, dati.data],
   );
   // Gli articoli scelti a mano: il nome del materiale si ricorda (product_aliases).
@@ -392,7 +436,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   ];
   // Ripresa dopo un'interruzione (23/11/2026): le scelte non salvate restano su questo dispositivo,
   // per commessa e computo, e si ritrovano alla riapertura.
-  const chiaveScelte = scelto ? chiaveSospeso(orderId, scelto.id) : null;
+  const chiaveScelte = scelto && companyId && user?.id ? chiaveSospeso(companyId, user.id, orderId, scelto.id) : null;
   const deposito = depositoLocale();
   const [sospesoCaricato, setSospesoCaricato] = useState<string | null>(null);
   const [ripreseDal, setRipreseDal] = useState<string | null>(null);
@@ -400,15 +444,25 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   if (open && chiaveScelte && sospesoCaricato !== chiaveScelte) {
     setSospesoCaricato(chiaveScelte);
     const s = leggiSospeso(deposito, chiaveScelte);
-    if (s) { setScelte(s.scelte); setAccese(s.accese); setSceltaArticolo(s.sceltaArticolo); }
+    setScelte(s?.scelte ?? {}); setAccese(s?.accese ?? {}); setSceltaArticolo(s?.sceltaArticolo ?? {}); setCorrezioni(s?.correzioni ?? {}); setConflittiRettifiche({});
     setRipreseDal(s?.salvato_il ?? null);
   }
   useEffect(() => {
     // Si scrive solo dopo aver letto: altrimenti la prima apertura cancellerebbe ciò che c'era.
     if (!open || !chiaveScelte || sospesoCaricato !== chiaveScelte) return;
-    scriviSospeso(deposito, chiaveScelte, { scelte, accese, sceltaArticolo });
-  }, [open, chiaveScelte, deposito, sospesoCaricato, scelte, accese, sceltaArticolo]);
-  const ricomincia = () => { setScelte({}); setAccese({}); setSceltaArticolo({}); setRipreseDal(null); if (chiaveScelte) cancellaSospeso(deposito, chiaveScelte); };
+    scriviSospeso(deposito, chiaveScelte, { scelte, accese, sceltaArticolo, correzioni });
+  }, [open, chiaveScelte, deposito, sospesoCaricato, scelte, accese, sceltaArticolo, correzioni]);
+  const ricomincia = () => { setCorrezioni(rettifiche.data?.correzioni ?? {}); setConflittiRettifiche({}); setScelte({}); setAccese({}); setSceltaArticolo({}); setRipreseDal(null); if (chiaveScelte) cancellaSospeso(deposito, chiaveScelte); };
+  const [correzioniRiprese, setCorrezioniRiprese] = useState<string | null>(null);
+  const revisioneRipresa = JSON.stringify([chiaveScelte, rettifiche.data?.revisione ?? 0]);
+  if (open && chiaveScelte && dati.data && rettifiche.isSuccess && sospesoCaricato === chiaveScelte && correzioniRiprese !== revisioneRipresa) {
+    setCorrezioniRiprese(revisioneRipresa);
+    const riprese = rettifiche.data?.correzioni ?? Object.fromEntries(dati.data.correzioniSalvate.map(r => [r.chiave, r]));
+    setConflittiRettifiche(Object.fromEntries(Object.entries(riprese).flatMap(([k, salvata]) => correzioni[k] && !stessaSceltaRettifica(correzioni[k], salvata)
+      ? [[k, { locale: correzioni[k], salvata }]] : [])));
+    setCorrezioni(c => ({ ...riprese, ...c }));
+    setAccese(a => ({ ...a, ...Object.fromEntries(Object.keys(riprese).map(k => [k, false])) }));
+  }
   const [ricorda, setRicorda] = useState(true);
   const [conLavorazioni, setConLavorazioni] = useState(true);
   const [passo, setPasso] = useState<Passo | null>(null);
@@ -475,7 +529,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
       qc.invalidateQueries({ queryKey: ["scomposizioni"] });
       qc.invalidateQueries({ queryKey: ["genera-materiali", orderId, companyId] });
     } catch (e) {
-      toast.error(tr("Proposta non riuscita"), { description: e instanceof Error ? e.message : String(e) });
+      toast.error(tr("Proposta non riuscita"), { description: messaggioErrore(e) });
     } finally {
       setProponendo(false);
     }
@@ -497,11 +551,19 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
   };
   const [salvando, setSalvando] = useState(false);
   const salva = async () => {
-    if (!risultato || !materiali.length || bozzaVoce) return;
+    if (!user?.id || !risultato || !materiali.length || bozzaVoce || dati.data?.rettificheNonLette || (scelto && !rettifiche.isSuccess) || Object.keys(conflittiRettifiche).length) return;
     setSalvando(true);
+    let rettificheSalvate = false;
     try {
+      // Anche le esclusioni dagli acquisti devono sopravvivere al dispositivo e alle proposte a zero.
+      if (scelto && user?.id) {
+        const piano = await salvaRettificheFabbisogno(archivioRisorseComputo(companyId, orderId, scelto.id),
+          { companyId, orderId, computoId: scelto.id, userId: user.id }, rettifiche.data?.revisione ?? 0, correzioni);
+        qc.setQueryData(chiaveRettifiche, piano);
+        rettificheSalvate = !!piano;
+      }
       // Le fasi nuove si creano prima, in fondo all'elenco, nell'ordine del computo.
-      const daCreare = [...new Set(materiali.map((r) => r.phase_id).filter((v): v is string => !!v?.startsWith(NUOVA)).map((v) => v.slice(NUOVA.length)))];
+      const daCreare = [...new Set(materiali.filter(m => m.quantita_calcolata > 0).map((r) => r.phase_id).filter((v): v is string => !!v?.startsWith(NUOVA)).map((v) => v.slice(NUOVA.length)))];
       const create = new Map<string, string>();
       if (daCreare.length) {
         const base = Math.max(0, ...(dati.data?.fasi ?? []).map((f) => f.position ?? 0)) + 1;
@@ -514,7 +576,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
       // Dal 17/11/2026 i materiali non entrano subito negli articoli: diventano PROPOSTE, che si
       // confermano nella scheda Articoli («Dal computo: N materiali da confermare»). Quelli spenti
       // qui (le proposte dell'AI da controllare) arrivano senza spunta.
-      const righe = materiali.map((m) => {
+      const righe = materiali.filter(m => m.quantita_calcolata > 0).map((m) => {
         const r = rigaDaSalvare(m);
         return { ...r, consigliata: accesa(m), phase_id: r.phase_id?.startsWith(NUOVA) ? create.get(r.phase_id) ?? null : r.phase_id };
       });
@@ -576,7 +638,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
       onOpenChange(false);
       if (esito.proposti > 0) onProposti?.();
     } catch (e) {
-      toast.error(tr("Materiali non salvati"), { description: messaggioErrore(e) });
+      toast.error(tr("Materiali non salvati"), { description: [rettificheSalvate ? tr("Le rettifiche restano salvate nel computo. Le proposte materiali non sono state completate: puoi riprovare.") : null, messaggioErrore(e)].filter(Boolean).join(" ") });
     } finally {
       setSalvando(false);
     }
@@ -599,20 +661,21 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
     voci: vociComputo as never, scomposizioni: dati.data.scomposizioni.attive, riserva: RISERVA,
     proposteAI: dati.data.scomposizioni.proposteAI, distinta: risultato,
   }) : null), [dati.data, risultato, vociComputo]);
-  const vociDaChiarire = (letto?.daChiarire ?? []).filter((v) => v.esito === "da_chiarire");
+  const vociDaChiarire = letto?.daChiarire ?? [];
   // Le voci senza scomposizione hanno il loro elenco: negli avvisi resterebbero due volte.
   const avvisiAltri = (risultato?.avvisi ?? []).filter((a) => a.tipo !== "senza_scomposizione");
   const totaleComputo = vociComputo.reduce((t, v) => t + (Number((v as { importo_computo?: number | null }).importo_computo) || 0) * ((v as { is_detrazione?: boolean | null }).is_detrazione ? -1 : 1), 0);
+  const controlliRichiesti = daVerificare.length + vociDaChiarire.length + (letto?.sommeDaControllare.length ?? 0);
   const passiVisibili: { id: Passo; etichetta: string; conteggio: number | null; tono: "attenzione" | "ok" | null }[] = [
     ...(scelto ? [{ id: "voci" as const, etichetta: tr("Voci"), conteggio: voci.data?.length ?? 0, tono: null }] : []),
-    { id: "controllo" as const, etichetta: tr("Controllo"), conteggio: daVerificare.length + vociDaChiarire.length + (letto?.sommeDaControllare.length ?? 0), tono: daVerificare.length ? "attenzione" as const : "ok" as const },
+    { id: "controllo" as const, etichetta: tr("Controllo"), conteggio: controlliRichiesti, tono: controlliRichiesti ? "attenzione" as const : "ok" as const },
     ...(capitoli.length ? [{ id: "fasi" as const, etichetta: tr("Fasi"), conteggio: capitoli.length, tono: null }] : []),
     ...(servizi.length ? [{ id: "noli" as const, etichetta: tr("Noli e servizi"), conteggio: servizi.length, tono: null }] : []),
     { id: "materiali" as const, etichetta: tr("Materiali"), conteggio: daSalvare.length, tono: risultato?.senzaScomposizione.length ? "attenzione" as const : null },
     { id: "acquisti" as const, etichetta: tr("Piano acquisti"), conteggio: null, tono: null },
   ];
   // Si apre sul primo passo che chiede attenzione: il controllo se qualcosa non torna, se no i materiali.
-  const passoAttivo: Passo = passo && passiVisibili.some((p) => p.id === passo) ? passo : daVerificare.length ? "controllo" : "materiali";
+  const passoAttivo: Passo = passo && passiVisibili.some((p) => p.id === passo) ? passo : controlliRichiesti ? "controllo" : "materiali";
   const passoDopo = passiVisibili[passiVisibili.findIndex((p) => p.id === passoAttivo) + 1] ?? null;
   const nienteDaLeggere = !caricamento && !letti.length && !(dati.data?.conteggi.length);
   const fasiNuove = dati.data ? fasiDaCreare(vociComputo, propostaFasi(vociComputo, dati.data.fasi)) : [];
@@ -657,7 +720,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
       <DialogContent className="flex max-h-[92vh] max-w-6xl flex-col gap-0 overflow-hidden p-0">
         {/* Testata in una riga: titolo, il computo e le sue azioni. La spiegazione è nel suggerimento. */}
         <DialogHeader className="space-y-1 border-b px-5 pb-3 pt-4 text-left">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-8">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-8 max-sm:flex-col max-sm:items-start">
             <DialogTitle className="text-base">{tr("Genera dal computo")}</DialogTitle>
             {salvaComputo.isPending ? (
               <span className="flex items-center gap-1.5 text-xs text-slate-600"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />{tr("Salvo il computo nella commessa…")}</span>
@@ -665,7 +728,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
               <span className="flex items-center gap-1.5 text-xs text-slate-600"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 {tr("Sto leggendo «{nome}»", { nome: inLettura.titolo || inLettura.file_name })}{inLettura.progresso ? ` (${inLettura.progresso})` : ""}</span>
             ) : scelto ? (
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs max-sm:w-full">
                 <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
                 {letti.length > 1 ? (
                   <Select value={scelto.id} onValueChange={(id) => { setComputoId(id); setScelte({}); setAccese({}); setSceltaArticolo({}); }}>
@@ -721,7 +784,42 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
           </nav>
         )}
 
+        {rettifiche.isError && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs">
+          <p>{tr("Le rettifiche salvate non sono state lette. Riprova prima di sostituire le proposte.")}</p>
+          <Button type="button" size="sm" variant="outline" disabled={rettifiche.isFetching} onClick={() => void rettifiche.refetch()}>{tr("Riprova la lettura")}</Button>
+        </div>}
+        {dati.data?.rettificheNonLette && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs">
+          <p>{tr("Le rettifiche salvate non sono state lette. Riprova prima di sostituire le proposte.")}</p>
+          <Button type="button" size="sm" variant="outline" disabled={dati.isFetching} onClick={() => void dati.refetch()}>{tr("Riprova la lettura")}</Button>
+        </div>}
+        {dati.data?.catalogo.incompleto && <div role="alert" className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+          <p>{tr("Il catalogo è incompleto: alcuni dati non sono stati letti. I materiali restano proposte e le corrispondenze potrebbero mancare.")}</p>
+          <Button type="button" size="sm" variant="outline" className="mt-1" disabled={dati.isFetching} onClick={() => void dati.refetch()}>{tr("Riprova catalogo")}</Button>
+        </div>}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          {Object.keys(conflittiRettifiche).length > 0 && <section aria-label={tr("Rettifiche diverse tra dispositivo e computo")} className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-xs">
+            <h3 className="font-semibold">{tr("Rettifiche diverse tra dispositivo e computo")}</h3>
+            <p>{tr("Confronta le due scelte prima di salvare. Nessuna rettifica salvata è stata sovrascritta.")}</p>
+            <div className="mt-2 max-h-80 space-y-3 overflow-y-auto">
+              {Object.entries(conflittiRettifiche).map(([chiave, c]) => <div key={chiave} className="rounded border bg-white p-2">
+                <p className="font-medium">{risultato?.righe.find(r => r.chiave === chiave)?.descrizione ?? chiave}</p>
+                <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                  {([['locale', c.locale], ['salvata', c.salvata]] as const).map(([tipo, r]) => <div key={tipo}>
+                    <p className="font-semibold">{tipo === "locale" ? tr("Bozza locale") : tr("Rettifica salvata")}</p>
+                    <p>{tr("Quantità tecnica netta")}: {r.quantita_netta ?? "—"}; {tr("Sfrido")}: {r.sfrido_percentuale ?? "—"}%</p>
+                    <p>{tr("Responsabile della fornitura")}: {tr(r.fornitura === "committente" ? "Committente" : r.fornitura === "altra_impresa" ? "Altra impresa" : r.fornitura === "recupero" ? "Materiale di recupero" : "Impresa")}</p>
+                    <p>{tr("Motivazione della rettifica")}: {r.motivazione}</p><p>{tr("Fonte tecnica della rettifica")}: {r.fonte_tecnica || "—"}</p>
+                  </div>)}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {([['salvata', c.salvata], ['locale', c.locale]] as const).map(([tipo, r]) => <Button key={tipo} type="button" size="sm" variant="outline" onClick={() => {
+                    setCorrezioni(a => ({ ...a, [chiave]: r })); setAccese(a => ({ ...a, [chiave]: false }));
+                    setConflittiRettifiche(a => { const copia = { ...a }; delete copia[chiave]; return copia; });
+                  }}>{tipo === "salvata" ? tr("Usa rettifica salvata") : tr("Usa bozza locale")}</Button>)}
+                </div>
+              </div>)}
+            </div>
+          </section>}
           {caricamento && <p className="py-6 text-sm text-slate-500">{tr("Leggo computo, scomposizioni, catalogo e magazzino…")}</p>}
 
           {!caricamento && risultato && !nienteDaLeggere && (
@@ -807,6 +905,10 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
                     {suggerimentiAI.isFetching && <span className="ml-2 inline-flex items-center gap-1 text-violet-700"><Loader2 className="h-3 w-3 animate-spin" aria-hidden />{tr("l'AI propone {n}", { n: incerti.length })}</span>}
                     {suggerimentiAI.isError && <span className="ml-2 text-amber-800">{tr("Proposta dell'AI non disponibile: scegli tu la fase.")}</span>}
                   </p>
+                  {incerti.length > 0 && permessi.canEditOrders && <Button type="button" size="sm" variant="outline" disabled={!user?.id || suggerimentiAI.isFetching}
+                    onClick={() => { if (fasiAiRichieste) void suggerimentiAI.refetch(); else setRichiestaFasiAI({ contesto: contestoFasiAI, richiesta: true }); }}>
+                    <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />{tr("Proponi fasi con l’AI")}
+                  </Button>}
                   <ul className="divide-y rounded-md border bg-white">
                     {capitoli.map((c) => {
                       const s = suggerimenti.find((x) => x.capitolo === c);
@@ -926,6 +1028,13 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
 
               <MaterialiProposti
                 materiali={materiali}
+                onRettifica={permessi.canEditOrders && user?.id ? (chiave, valori) => {
+                  const base = risultato.righe.find(r => r.chiave === chiave); if (!base) return;
+                  const c: CorrezioneFabbisogno = { ...valori, chiave, impronta_origini: improntaOriginiFabbisogno(base), utente: user.id, data: new Date().toISOString() };
+                  try { applicaCorrezioniFabbisogno([base], { [chiave]: c }); setCorrezioni(a => ({ ...a, [chiave]: c })); setAccese(a => ({ ...a, [chiave]: false })); }
+                  catch (e) { toast.error(tr("Rettifica non applicata"), { description: messaggioErrore(e) }); }
+                } : undefined}
+                onResetRettifica={chiave => { setCorrezioni(a => { const copia = { ...a }; delete copia[chiave]; return copia; }); setAccese(a => ({ ...a, [chiave]: false })); }}
                 accesa={accesa}
                 setAccese={setAccese}
                 perFase={perFase}
@@ -977,8 +1086,8 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
         </div>
 
         {/* Piede fisso: quanti, quanto costano, cosa si ricorda, salva. */}
-        <DialogFooter className="flex-row flex-wrap items-center gap-2 border-t bg-slate-50/80 px-5 py-2.5 sm:space-x-0">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+        <DialogFooter style={{ marginInline: 0, marginBottom: 0, bottom: 0 }} className="flex-row flex-wrap items-center gap-2 border-t bg-slate-50/80 px-5 py-2.5 sm:space-x-0">
+          <div style={{ flex: "none" }} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 max-sm:w-full sm:flex-1">
           {risultato && (
             <span className="text-xs tabular-nums text-slate-700">
               <span className="font-semibold text-slate-900">{tr("{proposte} proposte · {preselezionate} preselezionate", { proposte: materiali.length, preselezionate: daSalvare.length })}</span>
@@ -1002,12 +1111,12 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
           )}
           </div>
           {bozzaVoce && <button type="button" className="text-xs font-medium text-amber-800 underline" onClick={() => setPasso("voci")}>{tr("Modifica della voce da salvare o annullare")}</button>}
-          <div className="flex shrink-0 gap-2">
+          <div style={{ flex: "none" }} className="flex shrink-0 gap-2 max-sm:w-full max-sm:flex-wrap max-sm:justify-end">
             <Button variant="ghost" size="sm" onClick={() => { if (bozzaVoce) { setPasso("voci"); toast.info(tr("Salva o annulla la modifica della voce.")); } else onOpenChange(false); }}>{tr("Chiudi")}</Button>
             {passoDopo && (
               <Button size="sm" onClick={() => setPasso(passoDopo.id)}>{tr("Avanti: {passo}", { passo: passoDopo.etichetta })}</Button>
             )}
-            <Button size="sm" variant={passoDopo ? "outline" : "default"} disabled={!materiali.length || salvando || salvaComputo.isPending || bozzaVoce} onClick={salva}>
+            <Button size="sm" variant={passoDopo ? "outline" : "default"} disabled={!user?.id || !materiali.length || salvando || salvaComputo.isPending || bozzaVoce || dati.data?.rettificheNonLette || (!!scelto && !rettifiche.isSuccess) || !!Object.keys(conflittiRettifiche).length} onClick={salva}>
               {salvando ? tr("Salvo…") : tr("Salva le proposte ({n})", { n: materiali.length })}
             </Button>
           </div>

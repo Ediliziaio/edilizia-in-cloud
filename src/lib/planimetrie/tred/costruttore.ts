@@ -65,6 +65,33 @@ export class CostruttoreMesh {
     this.facce++;
   }
 
+  /** Sezioni orizzontali chiuse con lo stesso numero di vertici in ordine orario
+   * nella pianta (x, z). Le normali sono interpolate lungo la sagoma e fra le sezioni. */
+  anelliOrizzontali(punti: V3[][], chiudiEstremita = true): void {
+    const passi = punti[0]?.length ?? 0;
+    if (punti.length < 2 || passi < 3 || punti.some(anello => anello.length !== passi)) return;
+    const normali = punti.map((fascia, k) => fascia.map((_, i): V3 => {
+      const a = fascia[(i + passi - 1) % passi], b = fascia[(i + 1) % passi];
+      const da = punti[Math.max(0, k - 1)][i], a2 = punti[Math.min(punti.length - 1, k + 1)][i];
+      const [tx, ty, tz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+      const [px, py, pz] = [a2[0] - da[0], a2[1] - da[1], a2[2] - da[2]];
+      const n: V3 = [py * tz - pz * ty, pz * tx - px * tz, px * ty - py * tx];
+      const mag = Math.hypot(...n) || 1;
+      return [n[0] / mag, n[1] / mag, n[2] / mag];
+    }));
+    for (let k = 0; k < punti.length - 1; k++) {
+      for (let i = 0; i < passi; i++) {
+        const j = (i + 1) % passi;
+        this.quadLiscio([punti[k][i], punti[k][j], punti[k + 1][j], punti[k + 1][i]],
+          [normali[k][i], normali[k][j], normali[k + 1][j], normali[k + 1][i]]);
+      }
+    }
+    if (chiudiEstremita) {
+      this.poligono(punti[0], [0, -1, 0]);
+      this.poligono(punti[punti.length - 1], [0, 1, 0]);
+    }
+  }
+
   /** Tubo circolare lungo una spezzata. I raccordi seguono la tangente media. */
   tubo(percorso: V3[], raggio: number, passi = 12): void {
     if (percorso.length < 2 || raggio <= 0) return;

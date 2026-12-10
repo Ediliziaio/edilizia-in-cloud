@@ -1,8 +1,13 @@
 /**
- * Quale fattura storna questa nota di credito. Il riferimento dell'XML, se è univoco, si trova già spuntato; se non
- * c'è o non è univoco lo si dice e si sceglie a mano. In ogni caso conferma una persona: qui niente si collega da solo.
+ * Quale fattura storna questa nota di credito.
+ *
+ * La proposta arriva da `nota_credito_proposta`, che legge il riferimento dell'XML e la frase del documento
+ * («STORNO TOTALE FATT. NR. 822 DEL 23/06/26»), e dice con quale PERCORSO l'ha trovata: si mostra, perché una
+ * proposta senza il suo perché non si può controllare. Quando lo storno è totale e provato (un riferimento, una
+ * sola fattura di quel fornitore, importo uguale al centesimo) la trova già pronta da confermare; negli altri
+ * casi si vede la proposta e si sceglie. In ogni caso conferma una persona: qui niente si collega da solo.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,12 +20,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { leggiImporto } from "@/lib/fatturazione/quoteOrdini";
 import {
-  capienza, importoNotaCredito, numeroNormalizzato, problemaQuote, proponiStorno, quotaIniziale, riferimentiDaXml,
+  capienza, importoNotaCredito, numeroNormalizzato, problemaQuote, quotaIniziale,
   type FatturaCandidata,
 } from "@/lib/fatturazione/notaCreditoStorno";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
-import type { LettoreXml } from "../../../supabase/functions/_shared/fatturapaReader";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -36,6 +41,26 @@ export interface NotaDaCollegare {
   iva_totale?: number | string | null;
 }
 
+/** Cosa risponde `nota_credito_proposta`. */
+interface PropostaStorno {
+  fattura_id: string;
+  numero: string | null;
+  importo: number | string;
+  /** «dal riferimento nel file della nota», «dalla frase: STORNO TOTALE FATT. NR. 822». */
+  percorso: string;
+  motivo: "importo_maggiore" | null;
+}
+interface Irrisolto {
+  numero: string | null;
+  motivo: "non_trovata" | "piu_fatture" | "data_diversa" | "niente_da_stornare";
+  percorso: string;
+}
+interface EsitoProposta {
+  certezza: "certa" | "proposta" | "nessuna";
+  proposte: PropostaStorno[];
+  irrisolti: Irrisolto[];
+}
+
 const testoImporto = (n: number) => (Math.round(n * 100) / 100).toString().replace(".", ",");
 
 export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaCollegare; onChiudi: () => void }) {
@@ -45,18 +70,19 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
     queryKey: ["nota-credito-collega", nota.id],
     staleTime: 0,
     queryFn: async () => {
-      const [candidate, doc, storni] = await Promise.all([
+      const [candidate, proposta, doc, storni] = await Promise.all([
         db.rpc("nota_credito_candidate", { p_nota: nota.id }),
-        db.from("fatture_ricevute").select("xml_raw, indice_corpo, ritenuta_importo").eq("id", nota.id).eq("company_id", nota.company_id).maybeSingle(),
+        db.rpc("nota_credito_proposta", { p_nota: nota.id }),
+        db.from("fatture_ricevute").select("ritenuta_importo").eq("id", nota.id).eq("company_id", nota.company_id).maybeSingle(),
         db.from("note_credito_storni").select("fattura_id, importo").eq("nota_id", nota.id).eq("company_id", nota.company_id),
       ]);
       if (candidate.error) throw candidate.error;
+      if (proposta.error) throw proposta.error;
       if (doc.error) throw doc.error;
       if (storni.error) throw storni.error;
       return {
         candidate: (candidate.data ?? []) as FatturaCandidata[],
-        xml: (doc.data?.xml_raw ?? null) as string | null,
-        indiceCorpo: (doc.data?.indice_corpo ?? 0) as number,
+        esito: (proposta.data ?? { certezza: "nessuna", proposte: [], irrisolti: [] }) as EsitoProposta,
         ritenuta: doc.data?.ritenuta_importo as number | null,
         storni: (storni.data ?? []) as { fattura_id: string; importo: number }[],
       };
@@ -64,29 +90,27 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
   });
 
   const importoNota = importoNotaCredito({ ...nota, ritenuta_importo: data?.ritenuta });
-  const riferimenti = useMemo(
-    () => (data?.xml ? riferimentiDaXml(data.xml, new DOMParser() as unknown as LettoreXml, data.indiceCorpo) : []),
-    [data?.xml, data?.indiceCorpo],
-  );
-  const esito = useMemo(
-    () => proponiStorno(riferimenti, data?.candidate ?? [], { importo: importoNota, data: nota.data_fattura }),
-    [riferimenti, data?.candidate, importoNota, nota.data_fattura],
-  );
+  const esito = data?.esito;
+  const proposte = esito?.proposte ?? [];
 
-  const [importi, setImporti] = useState<Record<string, string>>({});
   const [cerca, setCerca] = useState("");
-  const [letto, setLetto] = useState(false);
   const [salvataggio, setSalvataggio] = useState(false);
+  // Quello che ha scritto una persona; finché non scrive niente valgono gli importi
+  // di partenza. Si calcolano, non si copiano in uno stato dentro un effetto: una
+  // copia va aggiornata quando la fonte cambia, e ci si dimentica sempre.
+  const [modifiche, setModifiche] = useState<Record<string, string> | null>(null);
 
-  // Si parte da com'è ora; se non c'è ancora niente, da quello che dice l'XML.
-  useEffect(() => {
-    if (!data || letto) return;
-    setLetto(true);
-    const iniziali = data.storni.length > 0
+  // Si parte da com'è ora; se non c'è ancora niente, da quello che dice la fattura.
+  const iniziali = useMemo(() => {
+    if (!data) return {};
+    const base = data.storni.length > 0
       ? data.storni.map((s) => [s.fattura_id, Number(s.importo)] as const)
-      : esito.proposte.map((p) => [p.fatturaId, p.importo] as const);
-    setImporti(Object.fromEntries(iniziali.map(([id, v]) => [id, testoImporto(v)])));
-  }, [data, letto, esito.proposte]);
+      : data.esito.proposte.map((p) => [p.fattura_id, Number(p.importo)] as const);
+    return Object.fromEntries(base.map(([id, v]) => [id, testoImporto(v)]));
+  }, [data]);
+  const importi = modifiche ?? iniziali;
+  const setImporti = (v: Record<string, string> | ((prima: Record<string, string>) => Record<string, string>)) =>
+    setModifiche(typeof v === "function" ? v(importi) : v);
 
   const collegata = (data?.storni.length ?? 0) > 0;
   const candidate = useMemo(() => data?.candidate ?? [], [data?.candidate]);
@@ -136,7 +160,7 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
       aggiorna();
       onChiudi();
     } catch (e) {
-      toast.error(t("Collegamento non salvato"), { description: e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e) });
+      toast.error(t("Collegamento non salvato"), { description: messaggioErrore(e) });
     } finally {
       setSalvataggio(false);
     }
@@ -154,7 +178,7 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
       aggiorna();
       onChiudi();
     } catch (e) {
-      toast.error(t("Collegamento non tolto"), { description: e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e) });
+      toast.error(t("Collegamento non tolto"), { description: messaggioErrore(e) });
     } finally {
       setSalvataggio(false);
     }
@@ -177,21 +201,38 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
           <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm">{t("Non riesco a leggere le fatture di questo fornitore.")}</p>
         ) : (
           <div className="space-y-3">
-            {!collegata && esito.proposte.length > 0 && (
-              <p className="rounded-md border bg-muted/40 p-2.5 text-sm">
-                {t("Nel file la nota cita {fatture}. L’ho spuntata qui sotto: controlla e conferma.", { fatture: esito.proposte.map((p) => nomeCandidata(p.fatturaId)).join(", ") })}
-              </p>
+            {/* La proposta e il suo PERCORSO: la frase del documento o il riferimento del file,
+                così chi conferma vede su cosa si regge e può cambiarla. */}
+            {!collegata && proposte.length > 0 && (
+              <div className={`rounded-md border p-2.5 text-sm ${esito?.certezza === "certa" ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100" : "bg-muted/40"}`}>
+                <p>
+                  {esito?.certezza === "certa"
+                    ? t("Questa nota storna {fatture} per intero, e gli importi coincidono: l’ho già scelta, controlla e conferma.", { fatture: proposte.map((p) => p.numero ?? nomeCandidata(p.fattura_id)).join(", ") })
+                    : t("Credo che storni {fatture}: l’ho scelta qui sotto, ma decidi tu.", { fatture: proposte.map((p) => p.numero ?? nomeCandidata(p.fattura_id)).join(", ") })}
+                </p>
+                <ul className="mt-1 space-y-0.5 text-xs opacity-80">
+                  {proposte.map((p) => (
+                    <li key={p.fattura_id}>
+                      {p.percorso}
+                      {p.motivo === "importo_maggiore" && ` · ${t("la nota vale più di quella fattura: quello che resta va su un’altra, o è un credito")}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
-            {!collegata && esito.irrisolti.map((x) => (
-              <p key={x.riferimento.numero} role="status" className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900">
+            {!collegata && (esito?.irrisolti ?? []).map((x) => (
+              <p key={`${x.numero}-${x.motivo}`} role="status" className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900">
                 {x.motivo === "non_trovata"
-                  ? t("Il file cita la fattura «{numero}», ma tra quelle di questo fornitore non c’è: scegli qui sotto, se è un’altra.", { numero: x.riferimento.numero ?? "" })
+                  ? t("Il documento cita la fattura «{numero}», ma tra quelle di questo fornitore non c’è: scegli qui sotto, se è un’altra.", { numero: x.numero ?? "" })
                   : x.motivo === "data_diversa"
-                    ? t("Il file cita la fattura «{numero}», ma la data non torna con quella di questo fornitore: può essere un altro anno. Scegli tu.", { numero: x.riferimento.numero ?? "" })
-                    : t("Più fatture di questo fornitore hanno il numero «{numero}»: scegli tu quella giusta.", { numero: x.riferimento.numero ?? "" })}
+                    ? t("Il documento cita la fattura «{numero}», ma la data non torna con quella di questo fornitore: può essere un altro anno. Scegli tu.", { numero: x.numero ?? "" })
+                    : x.motivo === "niente_da_stornare"
+                      ? t("La fattura «{numero}» è già stornata del tutto da un’altra nota: scegli tu di quale si tratta.", { numero: x.numero ?? "" })
+                      : t("Più fatture di questo fornitore hanno il numero «{numero}»: scegli tu quella giusta.", { numero: x.numero ?? "" })}
+                <span className="mt-0.5 block text-xs opacity-80">{x.percorso}</span>
               </p>
             ))}
-            {!collegata && riferimenti.length === 0 && (
+            {!collegata && proposte.length === 0 && (esito?.irrisolti ?? []).length === 0 && (
               <p className="text-sm text-muted-foreground">{t("Il documento non dice quale fattura rettifica: scegli qui sotto.")}</p>
             )}
 
@@ -257,10 +298,15 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
             <Button variant="ghost" disabled={salvataggio} onClick={() => void togli()}>{t("Togli il collegamento")}</Button>
           ) : <span />}
           <div className="flex gap-2">
-            <Button variant="outline" onClick={onChiudi}>{t("Annulla")}</Button>
+            {/* «Lascia stare» chiude senza toccare niente: una proposta si deve poter rifiutare
+                senza prima disfarla a mano. */}
+            <Button variant="outline" onClick={onChiudi}>{collegata || proposte.length === 0 ? t("Annulla") : t("Lascia stare")}</Button>
+            {!collegata && proposte.length > 0 && scelte.length > 0 && (
+              <Button variant="outline" disabled={salvataggio} onClick={() => setImporti({})}>{t("Scegli un’altra")}</Button>
+            )}
             <Button disabled={salvataggio || isLoading || !!problema} onClick={() => void salva()}>
               {salvataggio && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-              {collegata ? t("Salva") : t("Riduci il debito")}
+              {collegata ? t("Salva") : proposte.length > 0 && scelte.length > 0 ? t("Collega e riduci il debito") : t("Riduci il debito")}
             </Button>
           </div>
         </DialogFooter>

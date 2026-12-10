@@ -23,7 +23,7 @@
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
@@ -94,12 +94,15 @@ Deno.serve(async (req: Request) => {
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
     if (paymentBlock) return paymentBlock;
 
-    const effMime = mime_type || mime || "application/pdf";
+    const effMime = (mime_type || mime || "application/pdf").split(";")[0].trim().toLowerCase();
+    const isPdf = effMime === "application/pdf";
     const fileContent = file_base64
       ? `data:${effMime};base64,${file_base64}`
       : image_url!;
     const fingerprint = file_base64
-      ? await buildStableAiIdempotencyKey("bank_stmt_file", [file_base64.slice(0, 4000)])
+      // L'intestazione può essere identica in estratti diversi: l'identità deve
+      // comprendere anche i movimenti nelle pagine successive, non solo il prefisso.
+      ? await buildStableAiIdempotencyKey("bank_stmt_file", [file_base64])
       : image_url!;
     const idempotencyKey = await buildStableAiIdempotencyKey("bank_statement_ocr", [
       company_id,
@@ -107,6 +110,7 @@ Deno.serve(async (req: Request) => {
       userId,
       effMime,
       fingerprint,
+      ...(isPdf ? ["pdf-file-v2"] : []),
     ]);
 
     let aiResult;
@@ -121,7 +125,9 @@ Deno.serve(async (req: Request) => {
             role: "user",
             content: [
               { type: "text", text: "Estrai tutti i movimenti (data, descrizione, importo con segno) da questo estratto conto." },
-              { type: "image_url", image_url: { url: fileContent } },
+              isPdf
+                ? { type: "file", file: { filename: "estratto-conto.pdf", file_data: fileContent } }
+                : { type: "image_url", image_url: { url: fileContent } },
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
             ] as any,
           },

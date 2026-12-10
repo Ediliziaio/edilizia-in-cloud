@@ -22,7 +22,7 @@ export async function quoteDatabase(dataDir?:string){
  create table movimenti_cassa_native(id uuid primary key default gen_random_uuid(),company_id uuid,documento_id uuid,data_movimento date,created_at timestamptz default now(),importo numeric,tipo text,metodo text,note text);
  create table prima_nota_entries(id uuid primary key default gen_random_uuid(),company_id uuid,order_id uuid,installment_id uuid,entry_date date,amount numeric,direction text,reversal_of uuid);
  create table fattura_ordine(company_id uuid,fattura_id uuid,ordine_id uuid,importo_associato numeric);
- create table unita_immobiliari(id uuid,order_id uuid,company_id uuid);create table unita_movimenti(unita_id uuid,tipo text,importo numeric,stornato_at timestamptz);
+ create table unita_immobiliari(id uuid,order_id uuid,company_id uuid,stato_vendita text);create table unita_movimenti(unita_id uuid,tipo text,importo numeric,stornato_at timestamptz);
  create table ordini_variazione(order_id uuid,status text,impatto_economico numeric);
  create function documento_stornato_totale(d uuid) returns numeric language sql set search_path=public as $$select coalesce(credito,0) from documenti_fiscali where id=d$$;
  create function private.office_visible_order(o uuid) returns boolean language sql set search_path=public as $$select public.user_can_access_company(company_id) from orders where id=o$$;
@@ -36,6 +36,7 @@ export async function quoteDatabase(dataDir?:string){
  create function commessa_iva(p_order_id uuid) returns jsonb language sql set search_path=public as $$with o as(select id,company_id from orders where id=p_order_id)
  select jsonb_build_object('vecchie',count(*)) from invoices i join o on o.id=i.order_id where not exists(select 1 from documenti_fiscali df where df.company_id=o.company_id and df.numero = i.invoice_number and df.deleted_at is null)$$;
  `);
+ await db.exec(await readFile('supabase/migrations/20290803090000_fattura_rpc_implementazioni.sql','utf8'));
  for(const name of ['allinea_rata_da_fattura','allinea_fattura_da_rata','scollega_rata_fattura','incassa_fattura_da_rata','rate_incassi','rate_da_incassare'])await db.exec(await readFile(`src/test/fixtures/rate-fattura/public_${name}.sql`,'utf8'));
  await db.exec(`create trigger trg_allinea_fattura_da_rata after update of is_paid,documento_fiscale_id on order_installments for each row execute function allinea_fattura_da_rata();create trigger trg_sync_rata_da_fattura after update of stato,importo_pagato on documenti_fiscali for each row execute function allinea_rata_da_fattura();`);
  await db.exec(await readFile('supabase/migrations/20290418170002_fattura_unica_piu_rate_quote.sql','utf8'));

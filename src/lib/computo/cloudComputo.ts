@@ -1,4 +1,7 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
+import { progressionePubblica, statoCostoProgressivoSchema } from "@/lib/preventivi/progressioneVoce";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { leggiBozzaComputo, type BozzaComputo } from "./editorNativo";
@@ -47,7 +50,7 @@ export function percorsoAllegatoComputo(companyId: string, draftId: string, file
   return `${companyId}/computo-preventivi/${draftId.toLowerCase()}/${fileId.toLowerCase()}`;
 }
 export async function improntaComputo(bozza: BozzaComputo) {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(bozza)));
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(leggiBozzaComputo(JSON.stringify(bozza)))));
   return [...new Uint8Array(bytes)].map(n => n.toString(16).padStart(2, "0")).join("");
 }
 /**
@@ -62,13 +65,18 @@ export async function leggiComputoCloud(companyId: string, id: string, { includi
   if (error) throw new Error("Il gestionale non risponde. La copia su questo computer non è stata toccata.");
   if (!data) return null;
   const bozza = leggiBozzaComputo(JSON.stringify(data.payload));
-  if (!includiCosti) return { id: data.id, revision: data.revision, updatedAt: data.updated_at, bozza };
+  if (!includiCosti) {costiPresenti.delete(id);return { id: data.id, revision: data.revision, updatedAt: data.updated_at, bozza };}
   // Chi non ha il permesso riceve zero righe: la bozza resta senza costi, come deve.
   const { data: riga } = await db.from("computo_preventivo_costi").select("costi").eq("company_id", companyId).eq("draft_id", id).maybeSingle();
   const costi = riga?.costi && typeof riga.costi === "object" && !Array.isArray(riga.costi) ? riga.costi as Record<string, unknown> : null;
-  if (costi) costiPresenti.add(id);
+  if (costi) costiPresenti.add(id);else costiPresenti.delete(id);
   return { id: data.id, revision: data.revision, updatedAt: data.updated_at,
-    bozza: costi ? { ...bozza, voci: bozza.voci.map(v => typeof costi[v.id] === "string" ? { ...v, costo: costi[v.id] as string } : v) } : bozza };
+    bozza: costi ? { ...bozza, voci: bozza.voci.map(v => {
+      const saved=costi[v.id];if(typeof saved==="string")return {...v,costo:saved};
+      if(saved&&typeof saved==="object"&&!Array.isArray(saved)){const record=saved as Record<string,unknown>,stato=statoCostoProgressivoSchema.safeParse(record.stato);
+        return {...v,costo:typeof record.valore==="string"?record.valore:v.costo,...(stato.success&&v.progressione_dati?{progressione_dati:{...v.progressione_dati,costo:stato.data}}:{})};}
+      return v;
+    }) } : bozza };
 }
 
 /** Restituisce il primo riferimento già salvato, nell'ordine indicato dal chiamante. */
@@ -122,28 +130,35 @@ export async function salvaComputoCloud(companyId: string, id: string, scope: st
     const blob = await leggiAllegatoLocale(scope, meta.id);
     if (!blob || blob.size !== meta.dimensione || blob.type !== meta.mime) throw new Error(`File locale mancante o non coerente: ${meta.nome}.`);
     if ((totale += blob.size) > 50 * 1024 * 1024) throw new Error("Gli allegati superano il limite complessivo di 50 MB.");
-    const { error } = await db.storage.from(BUCKET).upload(percorsoAllegatoComputo(companyId, id, meta.id), blob, { contentType: meta.mime, upsert: false });
+    const path = percorsoAllegatoComputo(companyId, id, meta.id);
+    await stageCommercialUpload({companyId,bucket:BUCKET,path,sourceType:revision===0?"personal_upload":"computo_preventivo_drafts",sourceId:revision===0?undefined:id});
+    const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: meta.mime, upsert: false });
     if (error && String(error.statusCode) !== "409") throw new Error(`Non riesco a caricare l'allegato ${meta.nome}. La versione salvata non è stata sostituita.`);
     caricati.add(meta.id);
   }
   allegatiCaricati.set(id, caricati);
   // I costi vanno nella loro tabella riservata, non nella bozza che leggono tutti.
-  const costi = Object.fromEntries(valida.voci.filter(v => (v.costo ?? "").trim()).map(v => [v.id, v.costo.trim()]));
-  const payload = { ...valida, voci: valida.voci.map(v => v.costo ? { ...v, costo: "" } : v) } as unknown as Json;
-  const table = db.from("computo_preventivo_drafts");
-  // Il totale per l'elenco dei preventivi, calcolato sulla bozza con i costi (che non lo cambiano).
+  const costi = Object.fromEntries(valida.voci.filter(v => (v.costo ?? "").trim() || v.progressione_dati?.costo).map(v => [v.id, v.progressione_dati?.costo ? {valore:v.costo.trim(),stato:v.progressione_dati.costo} : v.costo.trim()]));
+  const payload = { ...valida, voci: valida.voci.map(v => ({...v,costo:"",...(v.progressione_dati!==undefined?{progressione_dati:progressionePubblica(v.progressione_dati)}:{})})) } as unknown as Json;
   const total = totaleElencoComputo(valida);
-  const result = revision === 0
-    ? await table.insert({ id, company_id: companyId, payload, revision: 1, total }).select("id,revision,updated_at").single()
-    : await table.update({ payload, revision: revision + 1, total }).eq("company_id", companyId).eq("id", id).eq("revision", revision).select("id,revision,updated_at").maybeSingle();
-  if (result.error?.code === "23505" || (!result.error && !result.data)) throw new ConflittoComputoCloud();
-  if (result.error || !result.data) throw new Error("Salvataggio non riuscito. Dati e allegati restano su questo computer.");
-  if (Object.keys(costi).length || costiPresenti.has(id)) {
-    const { error: erroreCosti } = await db.from("computo_preventivo_costi").upsert({ company_id: companyId, draft_id: id, costi, updated_at: new Date().toISOString() }, { onConflict: "company_id,draft_id" });
-    // Senza il permesso dei costi la scrittura è rifiutata: i costi restano su questo computer, la bozza è salva.
-    if (!erroreCosti) costiPresenti.add(id);
+  const {data,error,status}=await supabase.rpc("computo_preventivo_salva_progressivo" as never,{
+    p_company_id:companyId,p_id:id,p_revision:revision,p_payload:payload,p_total:total,
+    p_costi:Object.keys(costi).length||costiPresenti.has(id)?costi:null,
+  } as never);
+  if(error){
+    // A lost response can follow a committed transaction: verify the same public
+    // revision instead of writing again with an obsolete expected revision.
+    if(status===0||status===408||status>=500){
+      const salvata=await leggiComputoCloud(companyId,id).catch(():null=>null);
+      if(salvata?.revision===revision+1&&await improntaComputo(salvata.bozza)===await improntaComputo(valida))return salvata;
+    }
+    if(error.code==="23505"||error.code==="40001"||error.code==="PT409")throw new ConflittoComputoCloud();
+    throw new Error("Bozza e costi non salvati. I dati restano su questo computer: riprova.");
   }
-  return { id: result.data.id, revision: result.data.revision, bozza: valida, updatedAt: result.data.updated_at };
+  const result=data as unknown as {id?:string;revision?:number;updated_at?:string}|null;
+  if(result?.id!==id||result.revision!==revision+1||typeof result.updated_at!=="string")throw new Error("Conferma di salvataggio non verificabile. Riapri la stessa bozza prima di riprovare.");
+  if(Object.keys(costi).length)costiPresenti.add(id);
+  return {id,revision:result.revision,bozza:valida,updatedAt:result.updated_at};
 }
 
 /** La bozza di partenza è già salvata, con i suoi allegati e costi. */
@@ -155,17 +170,32 @@ export async function confermaProgettoComputo(
   const bozza = leggiBozzaComputo(JSON.stringify(dopo));
   const origine = bozza.piantaOrigine;
   if (!origine || origine.versione !== versioneAttesa + 1) throw new Error("La versione del progetto è cambiata. Rivedi le misure.");
-  const [{ documentoValido }, { calcolaQuantita }] = await Promise.all([
+  const [{ documentoValido, caricaVersione }, { calcolaQuantita }] = await Promise.all([
     import("@/lib/planimetrie/archivio"), import("../../../shared/planimetrie/quantita.ts"),
   ]);
   const valida = documentoValido(documento);
-  const payload = { ...bozza, voci: bozza.voci.map(v => v.costo ? { ...v, costo: "" } : v) };
+  const payload = { ...bozza, voci: bozza.voci.map(v => ({...v,costo:"",...(v.progressione_dati!==undefined?{progressione_dati:progressionePubblica(v.progressione_dati)}:{})})) };
   if (new Blob([JSON.stringify(payload)]).size > 6 * 1024 * 1024) throw new Error("Il computo supera il limite di 6 MB di dati.");
-  const { data, error } = await supabase.rpc("planimetria_computo_conferma" as never, {
+  const { data, error, status } = await supabase.rpc("planimetria_computo_conferma" as never, {
     p_company_id: companyId, p_planimetria_id: origine.id, p_versione_attesa: versioneAttesa,
     p_documento: valida, p_quantita: calcolaQuantita(valida), p_bozza_id: id,
     p_revisione_attesa: revision, p_payload: payload, p_totale: totaleElencoComputo(bozza),
   } as never);
+  // Una risposta persa può seguire il commit. Verifica entrambe le copie senza ripetere la scrittura.
+  if (error && (status === 0 || status === 408 || status >= 500 || error.code === "PT409" || error.code === "40001")) {
+    const [salvata, disegno] = await Promise.all([
+      leggiComputoCloud(companyId, id, { includiCosti: false }),
+      caricaVersione(origine.id, origine.versione),
+    ]).catch((): [null, null] => [null, null]);
+    if (salvata?.revision === revision + 1 && disegno &&
+        replaceEqualDeep(salvata.bozza, payload) === salvata.bozza &&
+        replaceEqualDeep(disegno.documento, valida) === disegno.documento) {
+      return { ...salvata, bozza };
+    }
+    if (status === 0 || status === 408 || status >= 500) {
+      throw new Error("Conferma non verificata. Riapri la stessa bozza per controllare disegno e misure.");
+    }
+  }
   if (error?.code === "PT409" || error?.code === "40001") throw new Error("La pianta o il computo è cambiato in un’altra scheda. Riapri la bozza e rivedi la proposta.");
   const riga = (data as unknown as { versione: number; revisione: number; aggiornato_il: string }[] | null)?.[0];
   if (error || !riga) throw new Error("Salvataggio di progetto e computo non riuscito. Controlla la connessione e riprova.");

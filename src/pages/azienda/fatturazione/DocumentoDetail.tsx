@@ -1,7 +1,10 @@
+import { proiezioneSaldoDocumento } from "@/lib/fatturazione/saldoDocumento";
+import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useParams, Link } from "react-router-dom";
 import { useDentroPopupDocumento, useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
-import { useDocumentoFiscale, useUpdateDocumento, useEmittiDocumento } from "@/hooks/useDocumentiFiscali";
+import { useDocumentoFiscale, useUpdateDocumento, useEmittiDocumento, useDeleteDocumento } from "@/hooks/useDocumentiFiscali";
 import { preparaCopiaDocumento, siPuoDuplicare } from "@/lib/fatturazione/duplicaDocumento";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,7 +12,8 @@ import { useBillingMode } from "@/contexts/BillingModeContext";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
-import { downloadNativePDF, apriDocumentoInScheda } from "@/lib/fatturazione/generatePDF";
+import { downloadNativePDF, apriPdfDocumento, scaricaPdfDocumento } from "@/lib/fatturazione/generatePDF";
+import { AnteprimaPdfDocumento } from "@/components/fatturazione/AnteprimaPdfDocumento";
 import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { faseSdi, motivoSdi } from "@/lib/fatturazione/sdiCassetto";
 import { useInvioSdi, useAggiornaStatoSdi } from "@/hooks/useInvioSdi";
@@ -32,13 +36,14 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, Copy, FileWarning, Loader2, CreditCard, AlertTriangle, CheckCircle, Send, ExternalLink, Mail, Pencil, Printer, Save, FileText, Lock } from "lucide-react";
+import { ArrowLeft, Copy, FileWarning, Loader2, CreditCard, AlertTriangle, CheckCircle, Send, ExternalLink, Mail, Pencil, Printer, Save, FileText, Lock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { TIPI_SDI } from "@/lib/fatturazione/sdiCassetto";
 import type { AnagraficaAzienda, RigaDocumento } from "@/types/fatturazione";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
-import { avvisoEmissione } from "@/lib/fatturazione/emissioneBozza";
+import { avvisoEmissione, emissioneConDataOdierna } from "@/lib/fatturazione/emissioneBozza";
+import { ScegliDataEmissione, oggiIso } from "@/components/fatturazione/ScegliDataEmissione";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { annoDelDocumento } from "@/lib/fatturazione/primaEmissione";
 import { AvvisoNumerazione } from "@/components/fatturazione/AvvisoNumerazione";
@@ -87,12 +92,17 @@ export default function DocumentoDetail() {
   const fatturazioneEsterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
   const updateMutation = useUpdateDocumento();
   const emittiMutation = useEmittiDocumento();
+  const deleteMutation = useDeleteDocumento();
   const [ncLoading, setNcLoading] = useState(false);
+  const permissions = usePermissions();
+  const [fatturaDdtAperta, setFatturaDdtAperta] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfMessaggio, setPdfMessaggio] = useState<string | null>(null);
   const [convertLoading, setConvertLoading] = useState(false);
   const [pagaAperto, setPagaAperto] = useState(false);
   const [emailAperta, setEmailAperta] = useState(false);
+  // La data con cui emettere: oggi, salvo che la si cambi nel dialogo.
+  const [dataEmissione, setDataEmissione] = useState(oggiIso);
   // Invio e esito, gli stessi dell'editor: dopo l'invio la pagina si rilegge da
   // sola e passa a «In elaborazione» (24/09/2026).
   const invioSdi = useInvioSdi();
@@ -118,7 +128,7 @@ export default function DocumentoDetail() {
   const residuo = residuoDaIncassare(doc);
   const credito = creditoCliente(doc);
   const dovuto = doc.totale_da_pagare - (doc.stornato ?? 0);
-  const paymentProgress = dovuto > 0 ? Math.min(100, (doc.importo_pagato / dovuto) * 100) : 0;
+  const paymentProgress = proiezioneSaldoDocumento(dovuto, doc.importo_pagato)?.progresso ?? 0;
   // Emessa ma mai uscita (16/11/2026): niente SDI, niente incassi. Per l'Agenzia non esiste
   // ancora, quindi si corregge come una scartata — numero e data restano quelli.
   const maiUscita = emessaMaiUscita(doc);
@@ -142,17 +152,25 @@ export default function DocumentoDetail() {
     finally { setNcLoading(false); }
   };
 
-  // Stampa nativa del browser: «Salva PDF» e «Stampa» aprono lo stesso dialogo,
-  // da cui si sceglie la stampante o «Salva come PDF» (testo vero, non immagine).
+  /**
+   * «Salva PDF» scarica il file vero, quello che il cliente riceve in allegato
+   * (30/11/2026: «devi mandare esattamente il PDF che si scarica»). «Stampa» resta la
+   * stampa nativa del browser, che è una stampa e non un file.
+   */
   const handleStampa = async (salva: boolean) => {
     if (pdfBusy) return;
     setPdfBusy(true);
     setPdfMessaggio(salva
-      ? t("Preparazione della stampa. Per salvare il PDF scegli «Salva come PDF» nel dialogo del browser: non è un download automatico.")
+      ? t("Preparazione del PDF…")
       : t("Preparazione del documento per la stampa…"));
     try {
-      await downloadNativePDF(doc.id, doc.numero);
-      setPdfMessaggio(t("Stampa richiesta. Se il dialogo non compare nel browser integrato, apri il portale nel browser esterno e riprova. Nessun documento è stato emesso o inviato."));
+      if (salva) {
+        await scaricaPdfDocumento(doc.id, doc.numero);
+        setPdfMessaggio(t("PDF scaricato: è lo stesso file che il cliente riceve in allegato. Nessun documento è stato emesso o inviato."));
+      } else {
+        await downloadNativePDF(doc.id, doc.numero);
+        setPdfMessaggio(t("Stampa richiesta. Se il dialogo non compare nel browser integrato, apri il portale nel browser esterno e riprova. Nessun documento è stato emesso o inviato."));
+      }
     } catch (err: unknown) {
       setPdfMessaggio(t("PDF non preparato: {errore}", { errore: t(getErrorMessage(err)) }));
       toast.error(t("Errore nella preparazione del PDF"), { description: getErrorMessage(err) });
@@ -164,8 +182,8 @@ export default function DocumentoDetail() {
     setPdfBusy(true);
     setPdfMessaggio(t("Apertura del documento in una nuova scheda…"));
     try {
-      await apriDocumentoInScheda(doc.id);
-      setPdfMessaggio(t("Documento aperto nella nuova scheda. Per ottenere un PDF usa la stampa del browser."));
+      await apriPdfDocumento(doc.id);
+      setPdfMessaggio(t("Documento aperto nella nuova scheda: è lo stesso PDF che parte in allegato al cliente."));
     } catch (err: unknown) {
       setPdfMessaggio(t("Documento non aperto: {errore}", { errore: t(getErrorMessage(err)) }));
       toast.error(t("Impossibile aprire il PDF"), { description: getErrorMessage(err) });
@@ -189,9 +207,9 @@ export default function DocumentoDetail() {
   // Emissione dal dettaglio: il documento è già salvato (non in modifica), quindi
   // basta la mutation; a esito riuscito si rilegge e il riquadro SDI avanza a
   // «Da inviare allo SDI». L'esito e gli errori li annuncia useEmittiDocumento.
-  const handleEmetti = () => {
+  const handleEmetti = (data?: string) => {
     if (emittiMutation.isPending) return;
-    emittiMutation.mutate(doc.id, { onSuccess: () => { void refetch(); } });
+    emittiMutation.mutate({ id: doc.id, data: data ?? null }, { onSuccess: () => { void refetch(); } });
   };
 
   const handleConvertToFattura = async () => {
@@ -207,7 +225,16 @@ export default function DocumentoDetail() {
 
   const handleStatoPreventivo = (nuovoStato: "accettata" | "annullata") => {
     if (updateMutation.isPending) return;
-    updateMutation.mutate({ id: doc.id, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
+    updateMutation.mutate({ id: doc.id, version: doc.version, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
+  };
+
+  // Emessa e mai partita (26/11/2026): non c'è niente da stornare, si annulla e il numero
+  // torna alla serie. Dopo, l'elenco: questa scheda non esiste più fuori dal cestino.
+  const handleAnnullaMaiUscita = () => {
+    if (deleteMutation.isPending) return;
+    deleteMutation.mutate(doc.id, {
+      onSuccess: () => navigate("/azienda/documenti"),
+    });
   };
 
   return (
@@ -248,7 +275,7 @@ export default function DocumentoDetail() {
         {!isPreventivo && !isProforma || doc.stato === "bozza" ? (
           modificabile && !fatturazioneEsterna ? (
             <Button size="sm" asChild className="gap-1.5">
-              <Link to={`/azienda/documenti/${doc.id}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
+              <Link to={`/azienda/documenti/${doc.id}${inPopup ? "?modifica=1" : ""}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
             </Button>
           ) : (
             <span title={fatturazioneEsterna ? t("L'editor richiede la fatturazione nativa. Verifica la modalità nelle impostazioni di fatturazione.") : t("Questa fattura è già uscita (inviata allo SDI, incassata o con una nota collegata): non si modifica. Per correggerla emetti una nota di credito.")} className="inline-flex">
@@ -256,6 +283,10 @@ export default function DocumentoDetail() {
             </span>
           )
         ) : null}
+        {doc.tipo === "ddt" && !fatturazioneEsterna && !doc.deleted_at && permissions.canViewBilling && !permissions.solaLettura && (
+          doc.ddt_fattura_id ? <Button asChild size="sm" variant="outline"><Link to={`/azienda/documenti/${doc.ddt_fattura_id}/dettaglio`}>Apri fattura collegata</Link></Button> :
+          <Button size="sm" variant="outline" onClick={() => setFatturaDdtAperta(true)}>Genera fattura da DDT</Button>
+        )}
         {/* Emetti: la bozza fiscale prende il numero definitivo e diventa «Da inviare allo SDI». */}
         {canEmettere && (
           <AlertDialog>
@@ -271,10 +302,14 @@ export default function DocumentoDetail() {
                 <AlertDialogDescription>{t("Emetti questa {tipoLabel}? {doc} L'emissione non può essere annullata.", { tipoLabel: String(tipoLabel ?? ""), doc: String(avvisoEmissione(doc) ?? "") })}</AlertDialogDescription>
                 {/* La numerazione, finché si è in tempo (16/11/2026). */}
                 <AvvisoNumerazione companyId={doc.company_id} tipo={doc.tipo} anno={annoDelDocumento(doc)} />
+                {/* Fine mese: la fattura si data 30/11 anche se la emetti il 1º dicembre. */}
+                {emissioneConDataOdierna(doc) && (
+                  <ScegliDataEmissione valore={dataEmissione} onChange={setDataEmissione} disabled={emittiMutation.isPending} />
+                )}
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                <AlertDialogAction onClick={handleEmetti} disabled={emittiMutation.isPending}>
+                <AlertDialogAction onClick={() => handleEmetti(emissioneConDataOdierna(doc) ? dataEmissione : undefined)} disabled={emittiMutation.isPending}>
                   {emittiMutation.isPending ? t("Emissione in corso…") : t("Emetti documento")}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -282,7 +317,7 @@ export default function DocumentoDetail() {
           </AlertDialog>
         )}
         {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="secondary" className="gap-1.5 max-md:hidden" onClick={handleDuplica}><Copy className="h-4 w-4" />{t("Duplica")}</Button>}
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
         <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
         <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)}><Printer className="h-4 w-4" />{t("Stampa")}</Button>
         {doc.stato !== "bozza" && (
@@ -337,6 +372,36 @@ export default function DocumentoDetail() {
                 </Button>
               </div>
               <AlertDialogFooter><AlertDialogCancel>{t("Annulla")}</AlertDialogCancel></AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+
+        {/* Mai partita: si annulla, non si storna. Il numero torna alla serie (26/11/2026). */}
+        {!fatturazioneEsterna && maiUscita && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" size="sm" disabled={deleteMutation.isPending} className="gap-1.5 text-destructive hover:text-destructive">
+                {deleteMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                {t("Annulla fattura")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("Annullare la fattura n° {numero}?", { numero: String(doc.numero ?? "") })}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("Non è mai stata inviata allo SDI, quindi non serve una nota di credito: va nel cestino e il numero {numero} torna alla serie, lo prenderà la prossima fattura.", { numero: String(doc.numero ?? "") })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={handleAnnullaMaiUscita}
+                  disabled={deleteMutation.isPending}
+                >
+                  {deleteMutation.isPending ? t("Annullamento…") : t("Annulla la fattura")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
         )}
@@ -399,18 +464,24 @@ export default function DocumentoDetail() {
       <section className="max-sm:hidden" aria-label={t("Anteprima del documento")}>
         <div className="mb-3 text-center">
           <h2 className="text-lg font-semibold">{t("Anteprima del documento")}</h2>
-          <p className="text-sm text-muted-foreground">{t("per vedere l'originale premi «Apri PDF»")}</p>
+          <p className="text-sm text-muted-foreground">{t("è il file che parte al cliente")}</p>
         </div>
         <div className="mx-auto flex max-w-4xl justify-end pb-1.5">
           <Link to="/azienda/impostazioni/fatturazione?tab=nativa&sezione=pdf" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
             {t("Personalizza lo stile delle tue fatture")} <Pencil className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <div className="mx-auto flex max-w-4xl justify-center overflow-x-auto rounded-xl border bg-muted/30 p-6 shadow-inner">
-          <PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} scale={0.9} />
+        {/* Il PDF vero, non un disegno somigliante: quello che scarichi e che il
+            cliente riceve in allegato, col logo nella misura scelta. */}
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-xl border bg-muted/30 p-3 shadow-inner">
+          <AnteprimaPdfDocumento
+            documentoId={doc.id}
+            versione={doc.updated_at}
+            riserva={<PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} scale={0.9} />}
+          />
         </div>
         <p className="mx-auto mt-2 max-w-4xl text-center text-xs text-muted-foreground">
-          {t("Questa anteprima può differire leggermente dal PDF generato: premi «Apri PDF» per il documento reale.")}
+          {t("È il documento vero: lo stesso file che scarichi con «Salva PDF» e che il cliente riceve in allegato.")}
         </p>
       </section>
 
@@ -510,6 +581,7 @@ export default function DocumentoDetail() {
           )}
         </div>
       </div>
+    {fatturaDdtAperta && <FatturaDaDdtDialog companyId={doc.company_id} ids={[doc.id]} onClose={() => setFatturaDdtAperta(false)} onCreated={f => {setFatturaDdtAperta(false); navigate(`/azienda/documenti/${f.id}`);}}/>}
     </div>
   );
 }

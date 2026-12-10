@@ -19,6 +19,10 @@ import {
 export type EmailStream = "marketing" | "transactional";
 
 export interface UnifiedEmailArgs {
+  /** Persisted booking effect lease, resolved server-side immediately before sending. */
+  commercialEffectId?: string;
+  commercialEffectLease?: string;
+  commercialQueueId?: string;
   /** NULL means platform-level email (no per-company billing / logging company_id). */
   companyId: string | null;
   stream: EmailStream;
@@ -113,6 +117,24 @@ function adminClientOrBuild(c?: SupabaseClient): SupabaseClient {
 }
 
 /**
+ * I metadati della riga di registro: i nomi dei file allegati, poi quelli del chiamante.
+ *
+ * Nasce dal censimento del 30/11/2026 (`docs/pdf-unico-per-documento.md`): `metadata.allegati`
+ * lo scriveva una funzione sola, quindi «quali invii hanno davvero un allegato» non era una
+ * domanda che il registro potesse rispondere — ed è così che l'email della fattura è partita
+ * senza il PDF per mesi senza che nessuno lo vedesse. Qui lo scrive il mittente comune, per
+ * tutti. Chi passa già un `allegati` suo vince (i metadati del chiamante arrivano dopo).
+ */
+export function metadatiRegistro(
+  args: Pick<UnifiedEmailArgs, "attachments" | "metadata">,
+): Record<string, unknown> {
+  const nomi = (args.attachments ?? [])
+    .map((a) => a?.filename)
+    .filter((n): n is string => typeof n === "string" && n.length > 0);
+  return { ...(nomi.length ? { allegati: nomi } : {}), ...args.metadata };
+}
+
+/**
  * Unified send pipeline — the single entry point used by every edge function
  * that emits email. Responsibilities:
  *
@@ -128,6 +150,19 @@ function adminClientOrBuild(c?: SupabaseClient): SupabaseClient {
  */
 export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedEmailResult> {
   const admin = adminClientOrBuild(args.adminClient);
+  if(args.commercialEffectId){
+    const checked=await admin.rpc("commercial_booking_effect_validate",{p_id:args.commercialEffectId,p_token:args.commercialEffectLease});
+    if(checked.error||!checked.data?.appointment) return {ok:false,status:403,body:{error:"Prenotazione o permessi modificati: invio sospeso"}};
+    const a=checked.data.appointment;
+    args={...args,metadata:{...args.metadata,appointment_id:a.id,_commercial_scope:{pipeline_id:a.commercial_pipeline_id??null,calendar_id:a.calendar_id??null,opportunity_id:a.opportunity_id??null}}};
+  }
+  if(args.commercialQueueId){
+    const checked=await admin.rpc("commercial_automation_queue_guard",{p_company_id:args.companyId,p_queue_id:args.commercialQueueId});
+    if(checked.error||checked.data?.allowed!==true) return {ok:false,status:403,body:{error:"Accesso commerciale revocato: invio sospeso"}};
+    args={...args,metadata:{...args.metadata,_commercial_scope:checked.data.scope}};
+  }
+  // Ogni riga di registro di questo invio, riuscito o no, porta i nomi degli allegati.
+  const metaRegistro = metadatiRegistro(args);
   const normalized = normalizeRecipientList(args.to);
   let recipients = normalized.valid;
 
@@ -157,7 +192,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
       error_message: "Indirizzo email non valido",
       cost_eur:      0,
       charged_eur:   0,
-      metadata:      { invalid_recipient: true, ...args.metadata },
+      metadata:      { invalid_recipient: true, ...metaRegistro },
     });
   }
 
@@ -187,7 +222,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
             suppressed: true,
             suppression_reason: hit.reason,
             suppression_company_id: hit.companyId,
-            ...args.metadata,
+            ...metaRegistro,
           },
         });
       }
@@ -255,7 +290,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
           recipients: recipientCount,
           stream: args.stream,
           template_name: args.templateName ?? null,
-          ...args.metadata,
+          ...metaRegistro,
         },
         adminClient: admin,
       });
@@ -277,7 +312,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
           error_message: `Insufficient credits: ${msg}`,
           cost_eur:      0,
           charged_eur:   0,
-          metadata:      { insufficient_credits: true, ...args.metadata },
+          metadata:      { insufficient_credits: true, ...metaRegistro },
         });
       }
       // Una riga nel log non la legge nessuno: dal lato azienda il preventivo
@@ -389,7 +424,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
           recipients: recipientCount,
           stream: args.stream,
           template_name: args.templateName ?? null,
-          ...args.metadata,
+          ...metaRegistro,
         },
         adminClient: admin,
       });
@@ -448,7 +483,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
           sender_source:       senderSource,
           custom_domain_id:    customDomainId,
           using_custom_domain: usingCustomDomain,
-          ...args.metadata,
+          ...metaRegistro,
         },
       });
     }
@@ -508,7 +543,7 @@ export async function sendEmailUnified(args: UnifiedEmailArgs): Promise<UnifiedE
         using_custom_domain: usingCustomDomain,
         sender_source: senderSource,
         from_address: fromAddress,
-        ...args.metadata,
+        ...metaRegistro,
       },
     });
     if (id) lastLogId = id;

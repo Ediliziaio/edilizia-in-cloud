@@ -62,6 +62,7 @@ import { etichettaAzimut } from "@/lib/fotovoltaico/tetto";
 import { leggiDisegnoCommerciale } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { statoMisureFv } from "../../../../supabase/functions/_shared/fvVerificaMisure";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 const STATI_LABEL = {
   bozza: { label: "Bozza", variant: "default" as const },
   configurato: { label: "Configurato", variant: "navy" as const },
@@ -197,7 +198,7 @@ export default function FotovoltaicoDettaglio() {
       if (progetto.stato === "firmato" && tipo === "vendita") {
         const file = await pdfFirmatoPreventivo({ companyId: progetto.company_id, progettoId: progetto.id, tipo: "fv" });
         if (!file) throw new Error("La copia firmata non è disponibile. Riprova senza rigenerare il documento.");
-        scaricaCopiaPdf(file);
+        await scaricaCopiaPdf(file);
         return;
       }
       const { data, error } = await supabase.storage
@@ -223,7 +224,7 @@ export default function FotovoltaicoDettaglio() {
         a.click();
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(messaggioErrore(e));
     } finally {
       setScaricando(null);
     }
@@ -241,7 +242,7 @@ export default function FotovoltaicoDettaglio() {
       if (progetto.stato === "firmato") {
         const file = await pdfFirmatoPreventivo({ companyId: progetto.company_id, progettoId: progetto.id, tipo: "fv" });
         if (!file) throw new Error("La copia firmata non è disponibile. Riprova senza rigenerare il documento.");
-        scaricaCopiaPdf(file);
+        if (!await scaricaCopiaPdf(file)) { toast.dismiss(tid); return; }
         toast.success(t("Copia firmata scaricata"), { id: tid });
         return;
       }
@@ -263,7 +264,7 @@ export default function FotovoltaicoDettaglio() {
       );
     } catch (e) {
       toast.error(
-        t("Stampa PDF fallita: {errore}", { errore: e instanceof Error ? e.message : String(e) }),
+        t("Stampa PDF fallita: {errore}", { errore: messaggioErrore(e) }),
         { id: tid },
       );
     } finally {
@@ -277,7 +278,7 @@ export default function FotovoltaicoDettaglio() {
       await elimina.mutateAsync(progetto.id);
       navigate("/azienda/marketing/preventivi");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toast.error(messaggioErrore(e));
     }
   };
 

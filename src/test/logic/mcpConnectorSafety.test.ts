@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { argumentError, canonicalJson, domainError, validOAuthClaims, validRpcMessage } from "../../../supabase/functions/platform-mcp/protocol";
 import { assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
 import { REGOLE_STRUMENTI, SOLO_AMMINISTRATORI, motivoNegato } from "../../../supabase/functions/platform-mcp/permessiStrumenti";
+import { assertCommercialServiceSurface } from "../../../supabase/functions/_shared/commercialService";
 
 const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
@@ -77,6 +78,8 @@ function server(options: { companyId?: string | null; superAdmin?: boolean; emai
         if (row) row.response = args.p_response;
         return { data: !!row, error: null };
       }
+      // Il controllo commerciale dei vecchi strumenti del service role (#290): l'utente della chiave è ammesso.
+      if (name === "commercial_service_surface_allowed") return { data: true, error: null };
       if (name === "mcp_superadmin_chiama") return { data: args.p_cosa === "home_aziende" ? [] : { ok: true }, error: null };
       if (name === "silvio_outbound_resolve_recipient") return { data: options.recipient === "missing" ? null : { email: options.recipient ?? "cliente@example.test" }, error: null };
       if (options.rpcFailure) return { data: { ok: false, error: "Errore di dominio simulato" }, error: null };
@@ -96,6 +99,8 @@ function server(options: { companyId?: string | null; superAdmin?: boolean; emai
     avvisaSuperAdmin: async (_admin: unknown, p: Record<string, any>) => { calls.push({ name: "avvisaSuperAdmin", args: p }); return { destinatari: 0, push_inviate: 0, push_fallite: 0, email_inviate: 0 }; },
     planimetriaDaSopralluogo: () => { throw new Error("Plan drawing is not exercised here"); },
     calcolaQuantita: () => ({}),
+    // Gli import si tolgono: la funzione vera si passa qui (dal #290 la chiamano index, silvioTools e aziendaTools).
+    assertCommercialServiceSurface,
     fetch: () => { throw new Error("Network calls are forbidden in this test"); },
     crypto: webcrypto, TextEncoder, TextDecoder, Request, Response, Headers, URL, atob,
     console: { error() {} },

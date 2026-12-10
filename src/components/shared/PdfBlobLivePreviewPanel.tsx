@@ -20,7 +20,12 @@ import { ComandiDocumento } from "./ConfrontoDocumentiLayout";
 import { ZoomDocumento } from "./ZoomDocumento";
 import { scalaDocumento, type AdattamentoDocumento } from "./zoomDocumentoLayout";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { readPdfPreview, revokePdfPreviewUrl } from "@/lib/pdfPreviewSource";
+import { readPdfPreview, readPdfPreviewBlob, revokePdfPreviewUrl } from "@/lib/pdfPreviewSource";
+import { indirizzoWorkerPdf } from "@/lib/pdfjsBrowser";
+import { Capacitor } from "@capacitor/core";
+import { condividiFile } from "@/lib/mobile/condividiFile";
+import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
+import { toast } from "sonner";
 import { edileEditorDestinations, resolveEdileSectionPage, type SectionDestinationDocument } from "@/components/preventivi/pdf/sectionDestinations";
 import { resolvePdfDestination } from "@/lib/pdfDestination";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -97,6 +102,22 @@ function disposePdfDocument(document: PdfDocumentHandle | null) {
   } catch {
     // Il PDF può essere già stato chiuso dalla precedente generazione.
   }
+}
+
+/**
+ * Una riga in italiano al posto del messaggio della libreria.
+ *
+ * Il caso vero (29/11/2026, pagina del contratto col committente): «Failed to fetch dynamically
+ * imported module: http://localhost:56855/node_modules/.vite/deps/pdfjs-dist_build_pdf_worker…».
+ * È il server di sviluppo che ha rifatto i chunk ottimizzati, non il PDF che è rotto: il documento
+ * c'è ed è completo, si scarica. Un errore così non deve restare a schermo come se fosse il PDF.
+ */
+export function messaggioLeggibile(err: unknown): string {
+  const testo = err instanceof Error ? err.message : String(err ?? "");
+  if (/dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(testo)) {
+    return "L'anteprima non si vede qui. Il documento c'è: riprova, o scaricalo.";
+  }
+  return testo || "Non riesco a leggere il PDF generato.";
 }
 
 interface Props {
@@ -220,19 +241,14 @@ export function PdfBlobLivePreviewPanel({
         await Promise.resolve();
         if (cancelled) return;
         setPdfError(null);
-        const [pdfjsLib, workerModule, data] = await Promise.all([
+        // L'indirizzo del worker sta in un posto solo (`lib/pdfjsBrowser`), che conosce i tre modi
+        // in cui Vite lo consegna — compreso l'import che fallisce dopo un riavvio del server.
+        const [pdfjsLib, indirizzoWorker, data] = await Promise.all([
           import("pdfjs-dist"),
-          import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+          indirizzoWorkerPdf(),
           source,
         ]);
         if (cancelled) return;
-        // In produzione `?url` dà l'indirizzo del worker. Il server di sviluppo, quando ha già ottimizzato
-        // pdfjs, a volte restituisce il modulo stesso e pdf.js rifiuta il valore («Invalid workerSrc type»,
-        // 07/11/2026): lì il file si prende direttamente da node_modules, che il server di sviluppo serve.
-        const indirizzoWorker = typeof workerModule.default === "string"
-          ? workerModule.default
-          : import.meta.env.DEV ? "/node_modules/pdfjs-dist/build/pdf.worker.min.mjs" : null;
-        if (!indirizzoWorker) throw new Error("Il visore dei PDF non si è caricato: ricarica la pagina.");
         pdfjsLib.GlobalWorkerOptions.workerSrc = indirizzoWorker;
         const doc = await pdfjsLib.getDocument({ data }).promise;
         ownedDocument = doc as PdfDocumentHandle;
@@ -251,7 +267,7 @@ export function PdfBlobLivePreviewPanel({
       } catch (err) {
         if (cancelled || token !== renderTokenRef.current) return;
         console.error("[live-preview] impossibile leggere il PDF:", err);
-        setPdfError(err instanceof Error ? err.message : "Impossibile leggere il PDF generato");
+        setPdfError(messaggioLeggibile(err));
       }
     })();
 
@@ -391,8 +407,19 @@ export function PdfBlobLivePreviewPanel({
   const previewReady = aggiornato && paintedUrl === url && !error && !pdfError;
   const previewFailed = !!error || !!pdfError;
   const canDownload = !!url && aggiornato && (!requireRenderedDownload || previewReady);
-  const handleDownload = () => {
-    if (!url || !canDownload) return;
+  const [fileActionBusy, setFileActionBusy] = useState(false);
+  const handleDownload = async (ancheSenzaAnteprima = false) => {
+    // `requireRenderedDownload` pretende l'anteprima disegnata prima di permettere il download: giusto
+    // mentre si genera, sbagliato quando il visore ha fallito. Lì il blob c'è e va consegnato.
+    if (!url || (!canDownload && !(ancheSenzaAnteprima && aggiornato))) return;
+    if (fileActionBusy) return;
+    if (Capacitor.isNativePlatform()) {
+      setFileActionBusy(true);
+      try { await condividiFile(await readPdfPreviewBlob(url), downloadFileName, downloadFileName); }
+      catch { toast.error(t("Impossibile scaricare il PDF. Riprova.")); }
+      finally { setFileActionBusy(false); }
+      return;
+    }
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = downloadFileName;
@@ -441,13 +468,16 @@ export function PdfBlobLivePreviewPanel({
           <Button size="icon" variant="ghost" onClick={forceRegen} disabled={loading || !enabled} title={t("Aggiorna ora")} className="h-7 w-7">
             <RefreshCw className={"h-3.5 w-3.5 " + (loading ? "animate-spin" : "")} />
           </Button>
-          {allowOpenInNewTab && <Button size="icon" variant="ghost" onClick={() => aggiornato && url && window.open(url, "_blank")} disabled={!url || !aggiornato} title={t("Apri in nuova scheda")} className="h-7 w-7">
+          {allowOpenInNewTab && <Button size="icon" variant="ghost" onClick={() => {
+            if (aggiornato && url) void apriDocumentoDopoAttesa(async () => url, downloadFileName)
+              .then(aperto => { if (!aperto) toast.error(t("Impossibile aprire il PDF. Riprova.")); });
+          }} disabled={!url || !aggiornato || fileActionBusy} title={t("Apri documento")} className="h-7 w-7 max-sm:h-11 max-sm:w-11">
             <ExternalLink className="h-3.5 w-3.5" />
           </Button>}
           {(!isMobile || showDownloadOnMobile) && (
             <Button size={downloadButtonLabel ? "sm" : "icon"} variant={downloadButtonLabel ? "outline" : "ghost"}
-              onClick={handleDownload} disabled={!canDownload} title={downloadButtonLabel ?? t("Scarica PDF")}
-              className={downloadButtonLabel ? "h-7 gap-1.5 px-2 text-xs" : "h-7 w-7"}>
+              onClick={() => void handleDownload()} disabled={!canDownload || fileActionBusy} title={downloadButtonLabel ?? t("Scarica PDF")}
+              className={downloadButtonLabel ? "h-7 gap-1.5 px-2 text-xs max-sm:h-11" : "h-7 w-7 max-sm:h-11 max-sm:w-11"}>
               <Download className="h-3.5 w-3.5" aria-hidden="true" />{downloadButtonLabel}
             </Button>
           )}
@@ -484,7 +514,12 @@ export function PdfBlobLivePreviewPanel({
             <div className="flex max-w-[280px] flex-col items-center gap-2 text-center">
               <AlertCircle className="h-6 w-6 text-rose-600" />
               <p className="text-[11px] text-muted-foreground">{t(pdfError)}</p>
-              <Button size="sm" variant="outline" onClick={forceRegen} className="mt-1 h-7 text-[11px]">{t("Riprova")}</Button>
+              {/* Due vie d'uscita, non un vicolo chiuso: il PDF è generato, solo il visore non lo disegna. */}
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+                <Button size="sm" variant="outline" onClick={forceRegen} className="h-7 text-[11px]">{t("Riprova")}</Button>
+                <Button size="sm" variant="outline" onClick={() => void handleDownload(true)} disabled={!url || !aggiornato || fileActionBusy}
+                  className="h-7 gap-1.5 text-[11px]"><Download className="h-3.5 w-3.5" aria-hidden="true" />{t("Scarica il PDF")}</Button>
+              </div>
             </div>
           </div>
         )}

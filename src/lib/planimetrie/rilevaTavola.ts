@@ -1,6 +1,7 @@
 import type { PlanText } from "../preventivi/planReading";
 import type { ElementoLetturaTavola, TipoTavola, TrattoTavola } from "../../../shared/planimetrie/letturaAssistita.ts";
 import { zonaFotoValida, type ZonaFotoDocumento } from "../../../shared/planimetrie/letturaTipi.ts";
+import { superficieInMq } from "../../../shared/planimetrie/misureTavola";
 
 interface Tratto {
   verticale: boolean;
@@ -227,6 +228,7 @@ function rampe(q: Quadro, tratti: Tratto[], riferimento: number): Proposta[] {
     }
   }
   const scale: Proposta[] = [];
+  const mediana = (valori: number[]) => valori.sort((a, b) => a - b)[Math.floor(valori.length / 2)];
   for (const sequenza of sequenze.sort((a, b) => b.elementi.length - a.elementi.length)) {
     const [primo] = sequenza.elementi;
     const ultimo = sequenza.elementi[sequenza.elementi.length - 1];
@@ -234,6 +236,41 @@ function rampe(q: Quadro, tratti: Tratto[], riferimento: number): Proposta[] {
     const destra = punto(primo.verticale, ultimo.asse, Math.max(...sequenza.elementi.map((t) => t.fine)));
     const evidenza = zona(q, sinistra.x - 3, sinistra.y - 3, destra.x + 3, destra.y + 3);
     if (scale.some((s) => intersezione(s.zona, evidenza) > 0.55)) continue;
+    const pedate = sequenza.elementi;
+    const passo = (ultimo.asse - primo.asse) / (pedate.length - 1);
+    const larghezza = mediana(pedate.map(lunghezza));
+    // Una rampa diritta conserva almeno un fianco. Il tratto iniziale può
+    // proseguire sul pianerottolo, senza spostare il bordo delle altre pedate.
+    const bordoAllineato = (lato: "inizio" | "fine") => {
+      const bordo = mediana(pedate.map(t => t[lato]));
+      return pedate.filter(t => Math.abs(t[lato] - bordo) <= Math.max(2, passo / 3)).length >= pedate.length * .75;
+    };
+    if (!bordoAllineato("inizio") && !bordoAllineato("fine")) continue;
+    // Passi profondi rispetto alla luce possono corrispondere ai ripiani
+    // di un mobile. In questo caso cerca anche l’asse di marcia interno.
+    if (passo > larghezza / 2) {
+      const asseInterno = [.35, .5, .65].some(frazione => {
+        const lungo = mediana(pedate.map(t => t.inizio + lunghezza(t) * frazione));
+        const attraversati = pedate.slice(1).filter((t, i) => inchiostro(q, primo.verticale, (t.asse + pedate[i].asse) / 2, lungo, 1));
+        return attraversati.length >= (pedate.length - 1) * .75;
+      });
+      if (!asseInterno) continue;
+    }
+    // Il ricercatore prova anche passi multipli: nei tratteggi fitti può
+    // saltare un listello intero fra due supposte pedate. Controlla il raster.
+    let intervalliConListello = 0;
+    for (let i = 1; i < pedate.length; i++) {
+      const a = pedate[i - 1], b = pedate[i];
+      const da = Math.max(a.inizio, b.inizio), aFine = Math.min(a.fine, b.fine);
+      for (let riga = Math.ceil(a.asse + a.spessore / 2 + .5); riga <= b.asse - b.spessore / 2 - .5; riga++) {
+        let pieni = 0;
+        for (let n = 1; n <= 7; n++) {
+          if (inchiostro(q, primo.verticale, riga, da + (aFine - da) * n / 8, 0)) pieni++;
+        }
+        if (pieni >= 6) { intervalliConListello++; break; }
+      }
+    }
+    if (intervalliConListello >= (pedate.length - 1) / 2) continue;
     scale.push(propostaTratto(q, "scala", {
       verticale: !primo.verticale, asse: sequenza.asse, inizio: primo.asse, fine: ultimo.asse, spessore: lunghezza(primo),
     }, evidenza));
@@ -248,11 +285,30 @@ function intersezione(a: ZonaFotoDocumento, b: ZonaFotoDocumento) {
   return w * h / Math.min(a.larghezza * a.altezza, b.larghezza * b.altezza);
 }
 
-const ETICHETTA_LOCALE = /\b(?:cucina|kitchen|breakfast|soggiorno|living|family\s*(?:room)?|dining|bagno|bath(?:room)?|wc|camera|bedroom|master\s*bed|garage|autorimessa|carport|studio|study|office|foyer|ingresso|hall(?:way)?|corridoio|disimpegno|pantry|dispensa|ripostiglio|storage|lavanderia|laundry|utility|terrace|terrazzo|balcony|balcone|chiostrina|cavedio|closet|wardrobe)\b/i;
+const ETICHETTA_LOCALE = /\b(?:cucina|kitchen|breakfast|soggiorno|living|family\s*(?:room)?|dining|bagno|bath(?:room)?|wc|camera|bedroom|master\s*bed|garage|autorimessa|carport|porch|portico|studio|study|office|foyer|ingresso|hall(?:way)?|corridor|entrance|entry|boiler(?:\s+room)?|corridoio|disimpegno|pantry|dispensa|ripostiglio|storage|lavanderia|laundry|utility|terrace|terrazzo|balcony|balcone|chiostrina|cavedio|closet|wardrobe)\b/i;
+
+export function eEtichettaLocale(testo: string): boolean {
+  return ETICHETTA_LOCALE.test(testo);
+}
+
+/** Solo righe con un valore e un'unità esplicita. Le superfici imperiali sono convertite in m². */
+export function superficieDaScritta(testo: string): number | undefined {
+  const forma = testo.normalize("NFKC").trim();
+  const match = /^(?:(m(?:q\.?|2)|sf|sq\.?\s*ft\.?|ft2)\s*(\d{1,5}(?:[.,]\d{1,2})?)|(\d{1,5}(?:[.,]\d{1,2})?)\s*(m(?:q\.?|2)|sf|sq\.?\s*ft\.?|ft2))$/i.exec(forma);
+  if (!match) return undefined;
+  const valore = superficieInMq(`${match[2] ?? match[3]} ${(match[1] ?? match[4]).replace(/^mq\.$/i,"mq")}`, true);
+  return valore !== null && valore > 0 ? valore : undefined;
+}
 
 export function rilevaSullaTavola(q: Quadro, testi: readonly PlanText[], schizzo = false): ElementoLetturaTavola[] {
   const riferimento = Math.max(q.larghezza, q.altezza);
   const proposte: Proposta[] = [];
+  if (!schizzo) for (const { text, confidence, bbox: [x, y, larghezza, altezza] } of testi) {
+    const superficieMq = superficieDaScritta(text);
+    if (confidence >= .7 && superficieMq !== undefined) {
+      proposte.push({ tipo: "superficie", superficieMq, ...(/\b(?:sf|sq\.?\s*ft|ft[²2])\b/i.test(text) ? { nome: text.trim().slice(0,80) } : {}), zona: { x, y, larghezza, altezza } });
+    }
+  }
   for (const verticale of [false, true]) {
     const tratti = linee(q, verticale, Math.max(8, riferimento * 0.014));
     const muri = muriDalleLinee(tratti, riferimento, schizzo);
@@ -261,14 +317,14 @@ export function rilevaSullaTavola(q: Quadro, testi: readonly PlanText[], schizzo
     if (schizzo) proposte.push(...vetriConBordiContinui(q, muri, riferimento));
   }
   for (const { text, confidence, bbox } of testi) {
-    if (confidence < 0.28 || !ETICHETTA_LOCALE.test(text)) continue;
+    if (confidence < 0.28 || !eEtichettaLocale(text)) continue;
     const [x, y, w, h] = bbox;
     proposte.push({ tipo: "locale", nome: text.trim().slice(0, 80),
       zona: zona(q, x * q.larghezza - 3, y * q.altezza - 3, (x + w) * q.larghezza + 3, (y + h) * q.altezza + 3) });
   }
   const riconosciute: Proposta[] = [];
   for (const proposta of proposte) {
-    if (zonaFotoValida(proposta.zona) && !riconosciute.some((p) => p.tipo === proposta.tipo && intersezione(p.zona, proposta.zona) > 0.67)) riconosciute.push(proposta);
+    if (zonaFotoValida(proposta.zona) && !riconosciute.some((p) => p.tipo === proposta.tipo && p.superficieMq === proposta.superficieMq && intersezione(p.zona, proposta.zona) > 0.67)) riconosciute.push(proposta);
   }
   const contatori = new Map<TipoTavola, number>();
   return riconosciute.slice(0, 180).map((p) => {

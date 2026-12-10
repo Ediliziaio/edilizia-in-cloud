@@ -7,6 +7,7 @@ import { righeSocietarie, type DatiSocietari } from "../../../supabase/functions
 import { TITOLO_CONDIZIONI_CONTRATTO, TITOLO_CLAUSOLE_1341 } from "../../../supabase/functions/_shared/condizioniArchivio";
 import { righeDelContratto } from "@/lib/orders/contrattoCommittentePdf";
 import { euroContratto, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
+import { SEZIONI_LISTINO, sezioneDelTipo } from "@/lib/appalto/sezioniListino";
 
 export interface ArticoloCliente { titolo: string; paragrafi: string[]; fascia?: boolean }
 export interface RigaEconomica { label: string; valore: string; forte?: boolean }
@@ -147,9 +148,19 @@ export function datiDaAccordo(a: {
     else if (corrente) corrente.paragrafi.push(blocco);
     else { corrente = { titolo: "Condizioni concordate", paragrafi: [blocco] }; articoli.push(corrente); }
   }
-  const elenco: RigaElencoLavori[] = a.tariffe.filter((t) => t.attivo !== false).map((t) => ({
-    fase: testo(t.tipo).replace(/^./, (x) => x.toUpperCase()) || "Listino", descrizione: testo(t.descrizione), unita: UNITA_LEGGIBILI[testo(t.unita_misura)] ?? (testo(t.unita_misura) || null), quantita: 1, prezzo: num(t.prezzo_unitario), importo: num(t.prezzo_unitario),
-  }));
+  // Le sezioni dello schermo sono anche quelle dell'allegato (29/11/2026): personale, trasporti,
+  // noli, materiali, ciascuno in blocco, nello stesso ordine. Prima le voci uscivano nell'ordine in
+  // cui erano state scritte, e la stessa intestazione tornava tre volte.
+  const ordineSezione = (tipo: string): number => {
+    const i = SEZIONI_LISTINO.findIndex((s) => s.tipo === testo(tipo));
+    return i < 0 ? SEZIONI_LISTINO.length : i;
+  };
+  const elenco: RigaElencoLavori[] = a.tariffe.filter((t) => t.attivo !== false)
+    .map((t, i) => ({ t, i }))
+    .sort((x, y) => ordineSezione(testo(x.t.tipo)) - ordineSezione(testo(y.t.tipo)) || x.i - y.i)
+    .map(({ t }) => ({
+      fase: testo(t.tipo) ? sezioneDelTipo(testo(t.tipo)).titolo : "Listino", descrizione: testo(t.descrizione), unita: UNITA_LEGGIBILI[testo(t.unita_misura)] ?? (testo(t.unita_misura) || null), quantita: 1, prezzo: num(t.prezzo_unitario), importo: num(t.prezzo_unitario),
+    }));
   return {
     titolo: "Contratto d'appalto", numero: null,
     sottotitolo: [testo(c.nome), `valido dal ${giorno(c.valido_dal)}${c.valido_al ? ` al ${giorno(c.valido_al)}` : ""}`].join("  ·  "),

@@ -274,6 +274,8 @@ const SettingsEmailPreferences = lazy(() => import("@/pages/azienda/settings/Set
 const SettingsBranding = lazy(() => import("@/pages/azienda/settings/SettingsBranding"));
 // v8.6.57 — Wrapper unificato Fatturazione (tab provider esterni + nativa SDI)
 const SettingsFatturazioneUnified = lazy(() => import("@/pages/azienda/settings/SettingsFatturazioneUnified"));
+// «Posta inviata» (30/11/2026): i documenti mandati ai clienti, con esito e allegato.
+const PostaInviata = lazy(() => import("@/pages/azienda/fatturazione/PostaInviata"));
 const SettingsBanca = lazy(() => import("@/pages/azienda/settings/SettingsBanca"));
 const SettingsSubscriptionBilling = lazy(() => import("@/pages/azienda/settings/SettingsSubscriptionBilling"));
 // Apple Guideline 3.1.1 — su iOS native (Capacitor) nascondiamo upgrade/billing
@@ -495,6 +497,7 @@ const DragDropEmailBuilder = lazy(() => import("@/pages/azienda/marketing/DragDr
 // MP-CLEANUP: MarketingWhatsApp (legacy) non più referenziata: /azienda/marketing/whatsapp fa redirect al nuovo Hub.
 // MP04 — Hub WhatsApp multi-numero
 const WhatsAppHubPage = lazy(() => import("@/pages/azienda/whatsapp/WhatsAppHubPage"));
+const CompanyWhatsappLocalePage = lazy(() => import("@/pages/azienda/whatsapp/CompanyWhatsappLocalePage"));
 // MP-FINAL — Pagine granulari WhatsApp
 const BroadcastListPage = lazy(() => import("@/pages/azienda/whatsapp/BroadcastListPage"));
 // MP05-FIX — AiModelConfigPage azienda ELIMINATA (ownership SuperAdmin)
@@ -845,6 +848,7 @@ export default function CompanyRoutesContainer() {
         {/* Il dettaglio di una fattura in `invoices` (vecchi link, notifiche, segnalibri):
             porta al dettaglio dell'hub, uguale per tutte le modalità. */}
         <Route path="fatturazione/:id" element={<RimandoFatturaImportata />} />
+        <Route path="documenti/posta-inviata" element={withCompanyPermission("canViewBilling", <PostaInviata />)} />
         {/* Scadenzario: NON legato alla modalita' di fatturazione. Contiene anche
             pagamenti fornitori, costi e scadenze fiscali, che esistono in entrambe
             le modalita'; e sette punti dell'app ci rimandano (cruscotto, previsionale,
@@ -918,8 +922,9 @@ export default function CompanyRoutesContainer() {
         {/* Unified Agenti AI page (2 tabs: custom, platform) — gated: ai_agents */}
         <Route path="agenti-ai" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentiAIPage /></FeatureRoute>)} />
         {LocalLeadTrialPage && <Route path="centralino/collaudo-lead" element={withCompanyPermission("canViewMarketingAiAgent", <LocalLeadTrialPage />)} />}
-        {LocalAssistanceLabPage && <Route path="centralino/collaudo-locale" element={<LocalAssistanceLabPage />} />}
-        {LocalPhoneTrialPage && <Route path="centralino/collaudo-telefonia" element={<LocalPhoneTrialPage />} />}
+        {/* Solo in sviluppo; stesso permesso del collaudo dei lead qui sopra (07/12/2026). */}
+        {LocalAssistanceLabPage && <Route path="centralino/collaudo-locale" element={withCompanyPermission("canViewMarketingAiAgent", <LocalAssistanceLabPage />)} />}
+        {LocalPhoneTrialPage && <Route path="centralino/collaudo-telefonia" element={withCompanyPermission("canViewMarketingAiAgent", <LocalPhoneTrialPage />)} />}
         <Route path="centralino" element={<CentralinoRouter />} />
         <Route path="agenti-ai/:agentId" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentDetailPage /></FeatureRoute>)} />
 
@@ -1022,6 +1027,7 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/whatsapp" element={<Navigate to="/azienda/whatsapp" replace />} />
         {/* MP04 — Hub WhatsApp multi-numero */}
         <Route path="whatsapp" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WhatsAppHubPage /></FeatureRoute>)} />
+        <Route path="whatsapp-locale" element={withCompanyPermission("canViewMarketingWhatsapp", <CompanyWhatsappLocalePage />)} />
         {/* MP-FINAL — Routing granulare */}
         <Route path="whatsapp/numeri/:id" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><WANumberDetailPage /></FeatureRoute>)} />
         <Route path="whatsapp/broadcast" element={withCompanyPermission("canViewMarketingWhatsapp", <FeatureRoute featureKey="whatsapp"><BroadcastListPage /></FeatureRoute>)} />

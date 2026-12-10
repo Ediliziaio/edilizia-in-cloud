@@ -38,17 +38,28 @@ def verifica_geometria(file, oggetti):
         albero.balance()
         return all(albero.find(punto)[2] <= 0.00002 for punto in primi)
 
+    def leggi_accessor(indice):
+        accessor = schema["accessors"][indice]
+        vista = schema["bufferViews"][accessor["bufferView"]]
+        componente = {5121: "B", 5123: "H", 5125: "I", 5126: "f"}[accessor["componentType"]]
+        formato = "<" + componente * {"SCALAR": 1, "VEC3": 3}[accessor["type"]]
+        inizio = binario + vista.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        passo = vista.get("byteStride", struct.calcsize(formato))
+        return [struct.unpack_from(formato, glb, inizio + i * passo) for i in range(accessor["count"])]
+
     for nodo in schema["nodes"]:
         oggetto = mesh[nodo["extras"]["id"]]
         primitiva = schema["meshes"][nodo["mesh"]]["primitives"][0]
-        accessor = schema["accessors"][primitiva["attributes"]["POSITION"]]
-        vista = schema["bufferViews"][accessor["bufferView"]]
-        inizio = binario + vista["byteOffset"] + accessor.get("byteOffset", 0)
+        posizioni = leggi_accessor(primitiva["attributes"]["POSITION"])
+        # I modelli di catalogo possono condividere POSITION tra materiali diversi.
+        # Solo i vertici referenziati dagli indici appartengono alla primitiva
+        # disegnata; l'importatore glTF di Blender scarta gli altri.
+        indici = {i[0] for i in leggi_accessor(primitiva["indices"])} if "indices" in primitiva else range(len(posizioni))
         ha_posa = any(campo in nodo for campo in ("translation", "rotation", "scale"))
         x, y, z, w = nodo.get("rotation", (0, 0, 0, 1))
         posa = Matrix.LocRotScale(Vector(nodo.get("translation", (0, 0, 0))),
                                   Quaternion((w, x, y, z)), Vector(nodo.get("scale", (1, 1, 1))))
-        originali = {chiave(da_gltf(posa @ Vector(v))) for v in struct.iter_unpack("<fff", glb[inizio:inizio + vista["byteLength"]])}
+        originali = {chiave(da_gltf(posa @ Vector(posizioni[i]))) for i in indici}
         importati = {chiave(oggetto.matrix_world @ vertice.co) for vertice in oggetto.data.vertices}
         if originali != importati:
             # La stessa posa applicata prima o dopo la conversione di assi può cambiare
@@ -68,7 +79,11 @@ def imposta_camera(scena, t, rapporto):
     alto = destra.cross(avanti)
     camera.rotation_euler = Matrix((destra, alto, -avanti)).transposed().to_euler()
     dati.sensor_fit = "HORIZONTAL"
-    dati.angle = 2 * math.atan(math.tan(math.radians(t["fov"]) / 2) * rapporto)
+    if "campoVerticale" in t:
+        dati.type = "ORTHO"
+        dati.ortho_scale = t["campoVerticale"] * rapporto
+    else:
+        dati.angle = 2 * math.atan(math.tan(math.radians(t["fov"]) / 2) * rapporto)
     dati.clip_start, dati.clip_end = .05, 500
     scena.camera = camera
 
@@ -558,10 +573,10 @@ def ambiente(scena, tipo, coordinate, inquadratura, ora, con_alberi, sole_proget
     elif finestre:
         _, _, normale, asse, _, _ = finestre[0]
         direzione = normale * .83 + asse * .32 + Vector((0, 0, -.57))
-    if ora in ("diffusa", "sera") or tipo == "tecnico":
+    if ora in ("diffusa", "sera") or tipo in ("tecnico", "presentazione"):
         fondo.inputs["Color"].default_value = (.16, .225, .37, 1) if ora == "sera" else (.72, .8, .91, 1)
         fondo.inputs["Strength"].default_value = .28 if ora == "sera" else .77
-        if tipo != "tecnico":
+        if tipo not in ("tecnico", "presentazione"):
             cielo_diffuso(nodi, links, fondo, ora)
             # La luce indiretta ha colore uniforme. Il cielo visibile non richiede una mappa di importanza.
             scena.world.cycles.sampling_method = "NONE"
@@ -592,10 +607,20 @@ def ambiente(scena, tipo, coordinate, inquadratura, ora, con_alberi, sole_proget
             terreno.materials.append(suolo)
         if con_alberi:
             alberi_di_contesto(limiti)
+    if tipo == "presentazione":
+        punti = [o.matrix_world @ Vector(c) for o in scena.objects if o.type == "MESH" for c in o.bound_box]
+        centro = da_gltf(inquadratura["guarda"])
+        lato = max(10, max((p - centro).length for p in punti) * 12)
+        bpy.ops.mesh.primitive_plane_add(size=lato, location=(centro.x, centro.y, min(p.z for p in punti) - .005))
+        base = bpy.context.object
+        base.name = "Fondo neutro dello spaccato"
+        suolo = bpy.data.materials.new("Fondo opaco")
+        suolo.diffuse_color = (.78, .77, .74, 1)
+        base.data.materials.append(suolo)
     luce = bpy.data.lights.new("Sole", "SUN")
     luce.energy = {"giorno": 2.75 if esterno else 1.85, "diffusa": 1.05 if esterno else .32, "sera": .12}[ora]
     luce.color = (1, .78, .57) if ora == "sera" else (1, .94, .83) if ora == "giorno" else (.87, .93, 1)
-    luce.angle = math.radians(16 if ora == "diffusa" else 3.2)
+    luce.angle = math.radians(16 if ora == "diffusa" else 8 if tipo == "presentazione" else 3.2)
     sole = bpy.data.objects.new(luce.name, luce)
     scena.collection.objects.link(sole)
     sole.rotation_euler = direzione.to_track_quat("-Z", "Y").to_euler()

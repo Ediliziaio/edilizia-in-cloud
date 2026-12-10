@@ -52,19 +52,14 @@ export function tipoImmagine(dati: Uint8Array): LogoCartiglio["tipo"] | null {
  * Scarica il logo per il cartiglio, con un tempo massimo. Nel browser un logo
  * WEBP o SVG passa da un canvas e diventa PNG; se non arriva si va avanti senza.
  */
-export async function caricaLogo(url: string | null | undefined, msMassimi = 6000): Promise<LogoCartiglio | null> {
+export async function caricaLogo(url: string | null | undefined, msMassimi = 6000, latoConversione = 600): Promise<LogoCartiglio | null> {
   if (!url) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), msMassimi);
   try {
     const r = await fetch(url, { signal: ctrl.signal });
     if (!r.ok) return null;
-    const dati = new Uint8Array(await r.arrayBuffer());
-    const tipo = tipoImmagine(dati);
-    if (tipo) return { dati, tipo };
-    if (typeof document === "undefined") return null;
-    const png = await inPng(new Blob([dati], { type: r.headers.get("content-type") ?? "image/webp" }));
-    return png ? { dati: png, tipo: "png" } : null;
+    return await immaginePerPdf(await r.blob(), latoConversione);
   } catch {
     return null;
   } finally {
@@ -72,7 +67,16 @@ export async function caricaLogo(url: string | null | undefined, msMassimi = 600
   }
 }
 
-async function inPng(blob: Blob): Promise<Uint8Array | null> {
+export async function immaginePerPdf(file: Blob, latoConversione: number): Promise<LogoCartiglio | null> {
+  const dati = new Uint8Array(await file.arrayBuffer());
+  const tipo = tipoImmagine(dati);
+  if (tipo) return { dati, tipo };
+  if (typeof document === "undefined") return null;
+  const png = await inPng(file, latoConversione);
+  return png ? { dati: png, tipo: "png" } : null;
+}
+
+async function inPng(blob: Blob, lato: number): Promise<Uint8Array | null> {
   const url = URL.createObjectURL(blob);
   try {
     const img = new Image();
@@ -81,7 +85,6 @@ async function inPng(blob: Blob): Promise<Uint8Array | null> {
       img.onerror = () => ko(new Error("logo"));
       img.src = url;
     });
-    const lato = 600;
     const k = Math.min(1, lato / Math.max(img.naturalWidth || lato, img.naturalHeight || lato));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round((img.naturalWidth || lato) * k));

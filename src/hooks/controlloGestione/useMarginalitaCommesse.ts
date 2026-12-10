@@ -28,11 +28,12 @@ const db = supabase as any;
 export function useMarginalitaCommesse(
   anno: number | null = null,
   statusFilter: string | null = null,
+  enabled = true,
 ) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "commesse", anno, statusFilter, "reconciled-v2", companyId],
-    enabled: !!companyId,
+    enabled: enabled && !!companyId,
     queryFn: async ({ signal }): Promise<MarginalitaCommesseResult> => {
       const [{ data, error }, pesoLetto] = await Promise.all([
         cgRpc<MarginalitaCommesseResult>("cg_get_marginalita_commesse_safe", { p_anno: anno, p_status_filter: statusFilter }),
@@ -56,8 +57,10 @@ export function useMarginalitaCommesse(
       const peso = pesoMediaValido(pesoLetto.data?.peso_media);
       // A blocchi di id e a pagine di righe: PostgREST taglia a mille righe
       // anche dentro un blocco (2.184 righe di manodopera su Demo 2).
-      for (let i = 0; i < ids.length; i += 200) {
-        const chunk = ids.slice(i, i + 200);
+      // I controlli RLS delle ore vengono applicati prima del limite di righe:
+      // 200 cantieri su Demo2 superavano gli 8 secondi anche nella prima pagina.
+      for (let i = 0; i < ids.length; i += 50) {
+        const chunk = ids.slice(i, i + 50);
         const [costi, ore, fasi] = await Promise.all([
           leggiEconomiaCommesse<{ id: string; costo_manodopera: number | string | null }>(chunk, {
             companyId: companyId!, colonne: "id,costo_manodopera", signal,

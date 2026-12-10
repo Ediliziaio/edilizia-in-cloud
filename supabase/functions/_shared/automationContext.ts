@@ -11,7 +11,8 @@ const TABLES: Record<string, string> = {
   rapportino: "rapportini_intervento", subappaltatore: "subappaltatori_sicurezza", contratto_subappalto: "contratti_subappalto",
   sal_subappaltatore: "sal_subappaltatori", costo_aziendale: "company_costs", salesperson: "salespeople",
   external_team: "external_teams", piano_manutenzione: "piani_manutenzione",
-  warehouse:"warehouse_stock",stock_movement:"warehouse_stock_movements",
+  // 07/12/2026: the real table is warehouse_movements (with the wrong name every load was discarded).
+  warehouse:"warehouse_stock",stock_movement:"warehouse_movements",
   quote_sr:"sr_progetti",quote_fv:"fv_progetti",quote_bgn:"bgn_progetti",quote_rst:"rst_progetti",quote_tet:"tet_progetti",quote_clm:"clm_progetti",quote_idr:"idr_progetti",quote_ele:"ele_progetti",quote_pav:"pav_progetti",quote_pis:"pis_progetti",
 };
 
@@ -85,6 +86,8 @@ const TYPES: Record<string, string> = {
   appuntamento: "appointment", ordine: "order", orders: "order", tickets: "ticket", tasks: "task",
   fattura: "invoice", invoices: "invoice", pagamento: "payment", preventivo: "quote",
   stock:"warehouse",dipendente:"employee",employees:"employee",
+  // check-scheduled-triggers emits the maintenance plan as «manutenzione» (07/12/2026).
+  manutenzione:"piano_manutenzione",
 };
 export function automationEntityType(value: string): string { return TYPES[value] ?? value; }
 
@@ -133,6 +136,11 @@ export async function resolveAutomationRecord(db: any, target: string, entityId:
     if (["contact", "opportunity"].includes(type)) query = query.is("deleted_at", null);
     const { data, error } = await query.maybeSingle();
     if (error) throw error;
+    if (["contact","opportunity","appointment","quote","order","task","invoice"].includes(type) && data) {
+      const checked=await db.rpc("commercial_automation_record",{p_company_id:companyId,p_queue_id:queue?.id??null,p_type:type,p_id:data.id});
+      if(checked.error)throw new Error("Ambito del record commerciale non verificabile");
+      return checked.data;
+    }
     return type === "employee" ? completaDipendente(db, data, companyId) : data;
   }
   if (source === target) return byId(target, entityId);
@@ -174,9 +182,10 @@ export async function resolveAutomationRecord(db: any, target: string, entityId:
   if (source === "contact" && ["opportunity", "appointment", "task"].includes(target)) {
     let query = db.from(table).select("*").eq("company_id", companyId).eq("contact_id", entityId);
     if (target === "opportunity") query = query.is("deleted_at", null);
-    const { data, error } = await query.order(target === "opportunity" ? "updated_at" : "created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await query.order(target === "opportunity" ? "updated_at" : "created_at", { ascending: false }).limit(30);
     if (error) throw error;
-    return data;
+    for(const row of data??[]){const result=await byId(target,row.id);if(result)return result;}
+    return null;
   }
   return null;
 }

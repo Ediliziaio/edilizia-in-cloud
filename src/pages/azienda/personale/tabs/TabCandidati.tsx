@@ -862,7 +862,7 @@ export function TabCandidati() {
   const t = useT();
   const p = usePermissions();
   if (p.isLoading) return <p role="status">{t("Verifica accesso…")}</p>;
-  if (p.solaLettura || !(p.isAdmin || p.canViewPersone)) return <CandidatiSolaLettura />;
+  if (p.solaLettura || !(p.isAdmin || p.canEditPersone)) return <CandidatiSolaLettura />;
   return <CandidatiGestione />;
 }
 

@@ -1,9 +1,11 @@
+import { leggiProvenienzaPrezzo } from './provenienzaPrezzo';
+import { progressionePubblicaSchema } from './progressioneVoce';
 import { createStore, getMany, promisifyRequest, type UseStore } from "idb-keyval";
 import { readQuoteDraft, type QuoteDraft } from './quoteDraft';
 import { bagniFlowModel, readLocalBagniDraft, type LocalBagniDraft, type QuoteAiFlow } from './quoteBagniBridge';
 import { readQuoteProject, type QuoteProject } from './quoteProject';
 import { readQuotePriceProvenance } from './quoteProposalReview';
-import { readQuoteChatProposal, readQuoteChatResult, readQuoteChatTurn, type QuoteChatMessage, type QuoteChatTurn, type QuoteChatReference } from "../../../supabase/functions/_shared/quoteConversation";
+import { readQuoteDraftProposal, readQuoteChatProposal, readQuoteChatResult, readQuoteChatTurn, type QuoteChatMessage, type QuoteChatTurn, type QuoteChatReference } from "../../../supabase/functions/_shared/quoteConversation";
 import { readPlanReading, PLAN_MAX_BYTES, type PlanAttachment, type PlanRectangle, type PlanRoom } from "./planReading";
 import type { ChatDocument, ChatLine } from "./quoteChatDocument";
 import { readQuoteScopeFacts, type QuoteScopeFact } from "../../../supabase/functions/_shared/quoteScopeMemory";
@@ -49,7 +51,7 @@ const obj = (v: unknown): Record<string, unknown> => { if (!v || typeof v !== "o
 const str = (v: unknown, max: number): string => { if (typeof v !== "string" || v.length > max) throw new Error("Testo della memoria locale non valido."); return v; };
 const uuid = (v: unknown): string => { const s = str(v, 36); if (!UUID.test(s)) throw new Error("Identità della memoria non valida."); return s; };
 const bounded = (v: unknown, max: number): unknown[] => { if (!Array.isArray(v) || v.length > max) throw new Error("Memoria oltre i limiti consentiti."); return v; };
-const value = (v: unknown) => { if (v === null) return null; if (typeof v !== "number" || !Number.isFinite(v) || v < .01 || v > 1e6) throw new Error("Importo o quantità salvata non validi."); return v; };
+const value = (v: unknown, allowZero = false) => { if (v === null) return null; if (typeof v !== "number" || !Number.isFinite(v) || (v < .01 && !(allowZero && v === 0)) || v > 1e6) throw new Error("Importo o quantità salvata non validi."); return v; };
 function readSavedBudget(v: unknown): SavedQuoteBudget {
   const b = obj(v);
   if (!Number.isSafeInteger(b.budgetRevision) || Number(b.budgetRevision) < 0) throw new Error('Revisione budget non valida.');
@@ -57,8 +59,13 @@ function readSavedBudget(v: unknown): SavedQuoteBudget {
 }
 function line(raw: unknown, selectedSource?: unknown): ChatLine {
   const r = obj(raw); const title = str(r.title, 200);
-  const base = readQuoteChatProposal({ ...r, title: title || "_draft_", description: str(r.description, 6000).slice(0, 3000) });
-  const original = readQuoteChatProposal(r.original);
+  const progress = r.progressione_dati == null ? undefined : progressionePubblicaSchema.parse(r.progressione_dati);
+  const zeroQuantity = progress?.quantita.stato === "confermato";
+  const readStoredProposal = zeroQuantity ? readQuoteDraftProposal : readQuoteChatProposal;
+  const base = readStoredProposal({ ...r, title: title || "_draft_", description: str(r.description, 6000).slice(0, 3000) });
+  // A human row can retain an original zero even after its current quantity is
+  // cleared again. Current-state validation must not invalidate that history.
+  const original = r.manual === true ? readQuoteDraftProposal(r.original) : readQuoteChatProposal(r.original);
   let reference: ChatLine["reference"] = null;
   if (r.reference != null) reference = readQuoteChatResult({ version: 1, turnId: "d2000000-0000-4000-a000-000000000002", revision: 0,
     turn: { version: 1, message: "Snapshot", title: "", questions: [], warnings: [], searches: [], proposals: [] }, references: [r.reference], model: "locale", simulated: true }).references[0];
@@ -74,7 +81,9 @@ function line(raw: unknown, selectedSource?: unknown): ChatLine {
   const estimate = legacyEstimate == null ? undefined : readIndicativeEstimate({ ...legacyEstimate, ...(legacyEstimate.origin === 'catalogue' && legacyEstimate.sourceId == null ? { sourceId: selectedSource } : {}) });
   const pricing = r.pricing == null ? undefined : readQuotePriceProvenance(r.pricing);
   if (calculation && (calculation.result !== r.quantity || calculation.unit !== base.unit || !r.manual) || estimate && (estimate.unit !== base.unit || r.price != null || r.included || !r.manual)) throw new Error('Calcolo o stima della memoria non coerenti con la voce.');
-  return { ...base, title, description: str(r.description, 6000), quantity: value(r.quantity), price: value(r.price), included: r.included, manual: r.manual, reference, original, ...(pricing ? { pricing } : {}), ...(supersededBy ? { supersededBy } : {}), ...(calculation ? { calculation } : {}), ...(estimate ? { estimate } : {}), ...(proposedCalculation ? { proposedCalculation } : {}) };
+  const snapshot = leggiProvenienzaPrezzo(r.provenienza_prezzo);
+  if (r.draftIncluded !== undefined && typeof r.draftIncluded !== 'boolean') throw new Error('Selezione della bozza non valida.');
+  return { ...(r.nativeChapter === undefined ? {} : {nativeChapter:str(r.nativeChapter,200)}), ...(snapshot ? {provenienza_prezzo:snapshot} : {}), ...(progress ? {progressione_dati:progress} : {}), ...(r.draftIncluded === undefined ? {} : {draftIncluded:r.draftIncluded as boolean}), ...base, title, description: str(r.description, 6000), quantity: value(r.quantity, zeroQuantity), price: value(r.price, progress?.vendita.stato === "confermato" || ["omaggio","compreso"].includes(progress?.trattamento ?? "")), included: r.included, manual: r.manual, reference, original, ...(pricing ? { pricing } : {}), ...(supersededBy ? { supersededBy } : {}), ...(calculation ? { calculation } : {}), ...(estimate ? { estimate } : {}), ...(proposedCalculation ? { proposedCalculation } : {}) };
 }
 export function readLocalQuoteSnapshot(raw: unknown): LocalQuoteSnapshot {
   const r = obj(raw); const d = obj(r.document);

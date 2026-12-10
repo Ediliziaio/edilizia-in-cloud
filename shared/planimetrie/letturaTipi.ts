@@ -11,6 +11,7 @@ export interface VerificaLettura {
   tipo: "quota" | "geometria" | "aperture" | "elementi" | "nota";
   descrizione: string;
   riferimento?: RiferimentoVerifica;
+  superficieLegenda?: { mq: number; unitaIncerta: boolean };
   valoriLettiCm?: number[];
   esitoQuota?: "compatibile" | "discordante" | "senza_quota";
   /** Zone indicate sulla foto salvata: coordinate 0–1, indipendenti dallo zoom. Non sono conferme della quota. */
@@ -34,7 +35,7 @@ export interface LetturaDocumento {
   avvisiIniziali: string[];
   superficiScritteMq: Record<string, number>;
   /** Percorso privato nel bucket planimetrie, mai un URL firmato o un blob URL. */
-  sorgente?: { percorso: string; nome: string };
+  sorgente?: { percorso: string; nome: string; foglio?: ZonaFotoDocumento };
   verifiche?: VerificaLettura[];
 }
 
@@ -45,6 +46,7 @@ export function verificheLetturaValide(v: unknown): v is VerificaLettura[] {
     if (!r || typeof r !== "object" || typeof r.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(r.id) || ids.has(r.id)) return false;
     ids.add(r.id);
     if (!["quota", "geometria", "aperture", "elementi", "nota"].includes(r.tipo) || typeof r.descrizione !== "string" || !r.descrizione.trim() || r.descrizione.length > 4000) return false;
+    if (r.superficieLegenda !== undefined && (!r.superficieLegenda || !Number.isFinite(r.superficieLegenda.mq) || r.superficieLegenda.mq <= 0 || typeof r.superficieLegenda.unitaIncerta !== "boolean")) return false;
     if (r.valoriLettiCm !== undefined && (!Array.isArray(r.valoriLettiCm) || r.valoriLettiCm.length > 20 || !r.valoriLettiCm.every((n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 100000))) return false;
     if (r.esitoQuota !== undefined && (r.tipo !== "quota" || !["compatibile", "discordante", "senza_quota"].includes(r.esitoQuota))) return false;
     if (r.zoneFoto !== undefined && (!Array.isArray(r.zoneFoto) || r.zoneFoto.length > 8 || !r.zoneFoto.every(zonaFotoValida))) return false;

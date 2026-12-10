@@ -1,3 +1,4 @@
+import { assertCommercialServiceSurface } from "./commercialService.ts";
 import {toolActorRoleIsCurrent} from "./silvioActorRole.ts";
 import {SILVIO_PERMISSION_CONTRACTS,staffToolRoleAllowed} from "./silvioPermissionContracts.ts";
 import {scopedToolContext,executeAuthorizedRead} from "./silvioAuthorizedTools.ts";
@@ -226,6 +227,10 @@ export async function executeToolWithRouting(
   let executorContext=ctx;
   if(permissionContract){
     try{executorContext=await scopedToolContext(ctx);}catch(e){return{success:false,toolName,durationMs:Date.now()-t0,error:{code:"session_required",message:e instanceof Error?e.message:"Sessione non verificabile"}};}
+  }
+  if (!permissionContract?.adapter) {
+    try { await assertCommercialServiceSurface(ctx.supabase,ctx.companyId,ctx.userId); }
+    catch(e){ return {success:false,toolName,durationMs:Date.now()-t0,error:{code:"commercial_scope_required",message:e instanceof Error?e.message:"Ambito commerciale non verificabile"}}; }
   }
   const runTool=()=>permissionContract?.adapter?executeAuthorizedRead(toolName,input??{},executorContext):tool.executor(input,executorContext);
 

@@ -1,13 +1,12 @@
 /**
  * document-ai-router — Smart Document Router
  *
- * Riceve UN file qualsiasi, lo classifica via AI (Gemini Flash 2.5 PDF native)
+ * Riceve un file autorizzato dallo storage, lo classifica via il router AI configurato
  * e ritorna il tipo doc + i prossimi passi (autoflow per computo, redirect per
  * altri tipi).
  *
  * Input:
- *   FormData: { file: File, hint?: string }
- *   oppure JSON: { storage_bucket, storage_path, file_name, file_size, mime_type, hint? }
+ *   JSON: { company_id, storage_bucket, storage_path, file_name, hint? }
  *
  * Output:
  *   {
@@ -18,6 +17,7 @@
  *     confidence: 0..1,
  *     reasoning: string,
  *     key_fields: { ... fields specific to doc_type ... },
+ *     document_segments?: proposta verificata di confini documentali (vedi shared/documenti/segmentazione.ts),
  *     next_action: {
  *       kind: "autoflow"|"redirect"|"manual",
  *       autoflow_function?: string,    // edge function da invocare
@@ -27,17 +27,23 @@
  *     ai_meta: { model_used, tokens, cost_eur }
  *   }
  *
- * Pipeline tipica: 4-8 secondi (1 sola chiamata Gemini con PDF nativo).
+ * Una sola chiamata di classificazione. Un PDF misto resta manuale: nessuno split né merge automatico.
  */
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { bloccoScritturaAnalisiDocumentale } from "../_shared/accessoAnalisiDocumentale.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { BUCKET_ANALISI_DOCUMENTI, valutaFile } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
+import { testoDentroIlPdf } from "../_shared/documentoTestoPrima.ts";
 import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
 import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
+import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
+import { MAX_DOCUMENTO_OCR_BYTE } from "../../../shared/documenti/formati.ts";
+import { valutaSegmentazioneDocumento } from "../../../shared/documenti/segmentazione.ts";
+import { contaPaginePdfCompleto } from "../_shared/sceltaModelloLettura.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -94,12 +100,29 @@ EXTRA — estrai key_fields rilevanti per il tipo (in italiano, valori veri vist
 - documento_generico: { titolo, autore, data, sintesi_oggetto }
 - altro: { descrizione_libera }
 
+PDF CON PIÙ PAGINE — riconosci i confini dei documenti nella STESSA chiamata:
+- Restituisci document_segments con multiple_documents, uncertain e segments.
+- Ogni segmento indica un documento distinto con start_page/end_page INCLUSIVI, numeri fisici
+  del file a partire da 1 (non i numeri stampati), doc_type, confidence e label breve.
+- Copri tutte le pagine, in ordine, senza sovrapposizioni. Una continuazione dello stesso
+  documento resta nello stesso segmento. DDT con numeri diversi sono documenti separati
+  anche se il tipo e il fornitore coincidono. Non sommare importi o unire le loro righe.
+- Se non è chiaro dove inizi/finisca un documento, uncertain=true. Non inventare confini.
+- Al massimo 32 segmenti: oltre questo limite uncertain=true, segments=[] e revisione umana.
+- Anche per un singolo documento multipagina indica il segmento completo 1..ultima pagina.
+- Questi segmenti sono soltanto una proposta per l'utente, non documenti già estratti o separati.
+
 Ritorna SOLO JSON valido (no markdown):
 {
   "doc_type": "...",
   "confidence": 0.X,
   "reasoning": "...",
-  "key_fields": { ... }
+  "key_fields": { ... },
+  "document_segments": {
+    "multiple_documents": false,
+    "uncertain": false,
+    "segments": [{ "start_page": 1, "end_page": 1, "doc_type": "...", "confidence": 0.9, "label": "..." }]
+  }
 }`;
 
 interface ClassificationResult {
@@ -107,6 +130,7 @@ interface ClassificationResult {
   confidence: number;
   reasoning: string;
   key_fields: Record<string, unknown>;
+  document_segments?: unknown;
 }
 
 // Mapping doc_type → next action
@@ -221,8 +245,6 @@ Deno.serve(async (req) => {
       storage_bucket,
       storage_path,
       file_name,
-      file_size,
-      mime_type,
       company_id,
       hint: _hint,
     } = body as {
@@ -242,6 +264,8 @@ Deno.serve(async (req) => {
       );
     }
     await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+    const writeBlock = await bloccoScritturaAnalisiDocumentale(req, company_id, cors);
+    if (writeBlock) return writeBlock;
 
     // Download con la chiave di servizio di un bucket e un percorso scelti da chi
     // chiama (arrivano da ai-document-analyzer, che inoltra quelli del modale
@@ -250,10 +274,6 @@ Deno.serve(async (req) => {
     if (!fileAmmesso.ok) return errorResponse("Bucket o percorso del file non validi", 400, cors);
     if (!fileAmmesso.conChiaveDiServizio) return errorResponse("File fuori dalle cartelle ammesse", 403, cors);
 
-    if (file_size && file_size > 18 * 1024 * 1024) {
-      return errorResponse("File troppo grande per classifier (max 18MB)", 413, cors);
-    }
-
     // 1. Download file
     const { data: file, error: dlErr } = await supabaseAdmin.storage
       .from(storage_bucket)
@@ -261,17 +281,47 @@ Deno.serve(async (req) => {
     if (dlErr || !file) {
       return errorResponse(`Download fallito: ${dlErr?.message ?? "?"}`, 500, cors);
     }
+    // file_size e mime_type del chiamante sono metadati, non autorizzano una
+    // lettura. Verifica il Blob prima dell'allocazione e i byte prima dell'AI.
+    if (file.size > MAX_DOCUMENTO_OCR_BYTE) return errorResponse("PDF e foto: massimo 18 MB.", 413, cors);
     const buffer = await (file as Blob).arrayBuffer();
-    const base64 = bytesToBase64(buffer);
+    if (buffer.byteLength > MAX_DOCUMENTO_OCR_BYTE) return errorResponse("PDF e foto: massimo 18 MB.", 413, cors);
+    let bytes: Uint8Array = new Uint8Array(buffer);
+    const originalMimeType = tipoFileDdt(bytes);
+    if (!originalMimeType) return errorResponse("Carica un PDF o una foto valida. Per Excel, XPWE e DCF usa l’importazione computi.", 400, cors);
+    // Stesso percorso e dimensione non identificano il contenuto: un upload
+    // sostitutivo non deve riusare la lettura/addebito di un documento diverso.
+    const originalHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)), b => b.toString(16).padStart(2, "0")).join("");
+    let readingMimeType = originalMimeType;
+    try {
+      if (readingMimeType === "image/heic") {
+        const { heicInJpeg } = await import("../_shared/conversioneHeic.ts");
+        bytes = await heicInJpeg(bytes); readingMimeType = "image/jpeg";
+      } else if (readingMimeType === "image/bmp") {
+        const { bmpInPng } = await import("../_shared/conversioneBmp.ts");
+        bytes = await bmpInPng(bytes); readingMimeType = "image/png";
+      }
+    } catch {
+      return errorResponse("Foto non leggibile: salva una copia JPEG o PNG e riprova. L’originale è conservato.", 400, cors);
+    }
+    if (bytes.byteLength > MAX_DOCUMENTO_OCR_BYTE) return errorResponse("La copia per la lettura supera 18 MB: riduci la foto e riprova.", 413, cors);
+    const base64 = bytesToBase64(bytes);
 
     // 2. Build multimodal message — supportiamo PDF e immagini
-    const isImage = (mime_type ?? "").startsWith("image/");
-    const dataUrl = `data:${mime_type ?? (isImage ? "image/jpeg" : "application/pdf")};base64,${base64}`;
+    const isImage = readingMimeType.startsWith("image/");
+    // Conteggio strutturale sul file effettivo; mai usare pagine dichiarate dal chiamante o dall'AI.
+    const pageCount = isImage ? 1 : await contaPaginePdfCompleto(bytes);
+    const dataUrl = `data:${readingMimeType};base64,${base64}`;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const userContent: any[] = [
-      { type: "text", text: `Classifica questo documento. Nome file originale: "${file_name}". Restituisci JSON come specificato.` },
+      { type: "text", text: `Classifica questo documento. Nome file originale: "${file_name}". Pagine fisiche verificate: ${pageCount ?? "non determinabili"}. Restituisci JSON come specificato.` },
     ];
-    if (isImage) {
+    // Per classificare un documento basta leggerlo: se il PDF ha il testo
+    // dentro, la visione non serve (vedi `_shared/documentoTestoPrima.ts`).
+    const testoPdf = isImage ? null : await testoDentroIlPdf(bytes);
+    if (testoPdf) {
+      userContent.push({ type: "text", text: testoPdf });
+    } else if (isImage) {
       userContent.push({ type: "image_url", image_url: { url: dataUrl } });
     } else {
       userContent.push({
@@ -290,8 +340,11 @@ Deno.serve(async (req) => {
         storage_bucket,
         storage_path,
         file_name,
-        mime_type ?? null,
-        file_size ?? buffer.byteLength,
+        originalMimeType,
+        buffer.byteLength,
+        originalHash,
+        "segments-v1",
+        testoPdf ? "testo" : "file",
       ]);
       aiResult = await aiRouterComplete({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -301,7 +354,7 @@ Deno.serve(async (req) => {
           { role: "system", content: conRegoleDocumento(CLASSIFICATION_PROMPT) },
           { role: "user", content: userContent },
         ],
-        params: { temperature: 0.0, max_tokens: 800 },
+        params: { temperature: 0.0, max_tokens: pageCount !== null && pageCount > 1 ? 4000 : 1200 },
         responseFormat: { type: "json_object" },
         companyId: company_id,
         userId,
@@ -334,19 +387,38 @@ Deno.serve(async (req) => {
     if (!allowedTypes.includes(parsed.doc_type)) parsed.doc_type = "altro";
     parsed.confidence = Math.max(0, Math.min(1, Number(parsed.confidence) || 0));
 
-    const next_action = NEXT_ACTION_MAP[parsed.doc_type];
+    const fields = parsed.key_fields && typeof parsed.key_fields === "object" && !Array.isArray(parsed.key_fields)
+      ? { ...parsed.key_fields } : {};
+    // Chiavi di controllo riservate: una stringa nel documento non può autorizzare flussi client.
+    for (const key of Object.keys(fields)) if (key.startsWith("_")) delete fields[key];
+    const segmentazione = !isImage && (parsed.document_segments !== undefined || (pageCount !== null && pageCount > 1))
+      ? valutaSegmentazioneDocumento({ proposta: parsed.document_segments,
+        originale: { storage_bucket, storage_path, file_name, sha256: originalHash, page_count: pageCount },
+        tipiConsentiti: allowedTypes, tipoClassificato: parsed.doc_type })
+      : null;
+    const revisioneSegmenti = segmentazione?.requires_human_decision === true;
+    // Nessun parser verticale sul file misto intero, nessun totale/numero aggregato da collegare.
+    const keyFields = revisioneSegmenti ? { _document_segments: segmentazione } : {
+      ...fields, ...(segmentazione ? { _document_segments: segmentazione } : {}),
+    };
+    const next_action = revisioneSegmenti ? {
+      kind: "manual",
+      hint: "Questo PDF contiene più documenti o confini da verificare. Controlla i gruppi di pagine e separa i documenti prima di importarli. L’originale è conservato.",
+    } : NEXT_ACTION_MAP[parsed.doc_type];
 
     return jsonResponse({
       success: true,
-      doc_type: parsed.doc_type,
+      doc_type: revisioneSegmenti ? "altro" : parsed.doc_type,
       confidence: parsed.confidence,
       reasoning: parsed.reasoning ?? "",
-      key_fields: parsed.key_fields ?? {},
+      key_fields: keyFields,
+      ...(segmentazione ? { document_segments: segmentazione } : {}),
       next_action,
       file: {
         name: file_name,
-        size: file_size ?? buffer.byteLength,
-        mime_type: mime_type ?? null,
+        size: buffer.byteLength,
+        pages_count: isImage ? 1 : pageCount,
+        mime_type: originalMimeType,
         storage_bucket,
         storage_path,
       },

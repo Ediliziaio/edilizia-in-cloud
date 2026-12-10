@@ -311,15 +311,38 @@ export function csvPianoDeiConti(conti: readonly ContoContabile[]): string {
 }
 
 /**
- * Il codice proposto per un conto nuovo sotto un mastro: il successivo dei conti che ha già, con le
- * stesse cifre (4855001153 → 4855001154); senza figli, il codice del mastro seguito da «0001».
+ * Il codice proposto per un conto nuovo sotto un mastro: il successivo dei conti che ha già.
+ *
+ * Due schemi, secondo quello che il mastro usa già coi suoi figli:
+ * - tutto cifre (4855001153 → 4855001154), lo schema di un piano importato da un gestionale esterno;
+ * - «<mastro>.<progressivo>» (30 con figli 30.01…30.40 → 30.41), lo schema del piano standard
+ *   (contabilita_piano_standard). Da riconoscere a parte: un codice con un punto non è «tutto
+ *   cifre», quindi senza questo ramo i figli di «30» non si vedevano mai e si riproponeva sempre
+ *   «30.01» — già preso, da correggere a mano ogni volta.
+ * Un mastro senza figli: il suo codice seguito da «0001» se è lui stesso tutto cifre, altrimenti
+ * dal primo progressivo «.01».
  */
 export function codiceNuovoConto(mastro: Pick<ContoContabile, "id" | "codice">, conti: readonly Pick<ContoContabile, "codice" | "mastro_id">[]): string {
-  const figli = conti.filter((c) => c.mastro_id === mastro.id && /^\d+$/.test(c.codice)).map((c) => c.codice);
-  if (!figli.length) return /^\d+$/.test(mastro.codice) ? `${mastro.codice}0001` : `${mastro.codice}.01`;
-  const lunghezza = Math.max(...figli.map((c) => c.length));
-  const presi = new Set(figli);
-  let n = figli.reduce((m, c) => (BigInt(c) > m ? BigInt(c) : m), 0n) + 1n;
-  while (presi.has(String(n).padStart(lunghezza, "0"))) n += 1n;
-  return String(n).padStart(lunghezza, "0");
+  const successivo = (presi: Iterable<string>, base: bigint, lunghezza: number): string => {
+    const insieme = new Set(presi);
+    let n = base + 1n;
+    while (insieme.has(String(n).padStart(lunghezza, "0"))) n += 1n;
+    return String(n).padStart(lunghezza, "0");
+  };
+  const figli = conti.filter((c) => c.mastro_id === mastro.id);
+  const figliCifre = figli.map((c) => c.codice).filter((c) => /^\d+$/.test(c));
+  if (figliCifre.length) {
+    const lunghezza = Math.max(...figliCifre.map((c) => c.length));
+    const massimo = figliCifre.reduce((m, c) => (BigInt(c) > m ? BigInt(c) : m), 0n);
+    return successivo(figliCifre, massimo, lunghezza);
+  }
+  const prefisso = `${mastro.codice}.`;
+  const progressivi = figli.map((c) => c.codice).filter((c) => c.startsWith(prefisso) && /^\d+$/.test(c.slice(prefisso.length)))
+    .map((c) => c.slice(prefisso.length));
+  if (progressivi.length) {
+    const lunghezza = Math.max(...progressivi.map((s) => s.length));
+    const massimo = progressivi.reduce((m, s) => (BigInt(s) > m ? BigInt(s) : m), 0n);
+    return `${prefisso}${successivo(progressivi, massimo, lunghezza)}`;
+  }
+  return /^\d+$/.test(mastro.codice) ? `${mastro.codice}0001` : `${mastro.codice}.01`;
 }

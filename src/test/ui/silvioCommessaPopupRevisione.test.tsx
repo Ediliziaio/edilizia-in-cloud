@@ -14,6 +14,8 @@ import type { ContestoRisorse } from "../../../shared/silvio-commessa/risorse.ts
 import type { ServiziSilvioCommessa } from "@/components/silvio-commessa/servizi";
 import type { EsitoLettura } from "@/lib/silvio-commessa/leggiDocumento";
 import type { ClientBozze } from "@/lib/silvio-commessa/bozze";
+const staging = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: staging.rpc } }));
 
 const permessi = { canViewOrderAmounts: true, canViewMargins: true, canViewCosts: true };
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
@@ -83,7 +85,7 @@ function dbFinto(o: OpzioniDb = {}) {
       return q;
     };
     for (const k of ["select", "insert", "update", "delete", "eq", "neq", "gt", "order", "limit"]) q[k] = catena(k);
-    q.single = async () => ({ data: { id: "b1", stato: "bozza" }, error: null as unknown });
+    q.single = async () => ({ data: { id: "b1", company_id: AZIENDA, stato: "bozza" }, error: null as unknown });
     q.maybeSingle = async () => (ultimo === "update" && o.update ? o.update() : { data: { id: "b1" }, error: null as unknown });
     q.then = (ok: (r: unknown) => unknown) => Promise.resolve(ok({ data: o.bozze ?? [], error: ultimo === "select" ? o.erroreSelect ?? null : null }));
     return q;
@@ -157,6 +159,11 @@ const pdf = () => new File(["x"], "Contratto.pdf", { type: "application/pdf" });
 vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => {
+  staging.rpc.mockReset();
+  staging.rpc.mockImplementation(async (name: string) => {
+    if (name !== "commercial_storage_stage") throw new Error(`Unexpected RPC: ${name}`);
+    return { data: "stage-demo", error: null };
+  });
   permessi.canViewOrderAmounts = true; permessi.canViewMargins = true; permessi.canViewCosts = true;
 });
 
@@ -285,6 +292,12 @@ describe("D9: la risposta di prima si è persa", () => {
     fireEvent.click(crea());
     await waitFor(() => expect(onCreata).toHaveBeenCalledWith("o1"));
     expect(db.rpc).toHaveBeenCalledWith("commessa_bozza_allega", expect.objectContaining({ p_bozza_id: "b1" }));
+    const registration = db.rpc.mock.calls.find(([name]) => name === "commessa_bozza_allega")!;
+    const [attachment] = registration[1].p_allegati as { path: string }[];
+    expect(staging.rpc).toHaveBeenCalledExactlyOnceWith("commercial_storage_stage", {
+      p_company_id: AZIENDA, p_bucket: "order-attachments", p_path: attachment.path, p_source_type: "order", p_source_id: "o1",
+    });
+    expect(staging.rpc.mock.invocationCallOrder[0]).toBeLessThan(db.rpc.mock.invocationCallOrder[db.rpc.mock.calls.indexOf(registration)]);
     expect(s.registraCorrezioni).not.toHaveBeenCalled();
   });
 

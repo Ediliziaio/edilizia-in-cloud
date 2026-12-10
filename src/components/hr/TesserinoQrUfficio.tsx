@@ -51,7 +51,7 @@ export function TesserinoQrUfficio({ profiloId, nome, puoModificare }: { profilo
         <QrCode className="size-4 text-orange-700" aria-hidden="true" /> {t("Tesserino di cantiere")}
       </h4>
       <p className="mt-1 text-xs text-muted-foreground">
-        {t("Il QR del tesserino mostra a chi controlla in cantiere se la persona è in forza e se formazione sulla sicurezza e visita medica sono valide. Si basa sui documenti di questa scheda.")}
+        {t("Il QR mostra lo stato della scheda e dei documenti caricati. Non sostituisce la verifica dei requisiti della mansione e del cantiere.")}
       </p>
       {puoModificare && (
         <div className="mt-2 flex flex-wrap items-center gap-2">

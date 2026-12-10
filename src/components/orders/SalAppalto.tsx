@@ -21,7 +21,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FileText, Plus, Loader2, Trash2, Send, CheckCircle2, Receipt, Lock,
-  Printer, Link2, Unlink, ExternalLink,
+  Printer, Link2, Unlink, ExternalLink, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -58,7 +58,7 @@ export interface Sal {
   periodo_dal: string; periodo_al: string;
   totale: number; ritenuta: number; netto: number; righe_contate: number;
   order_id: string | null; note: string | null;
-  contratto_id: string;
+  contratto_id: string | null;
   documento_fiscale_id: string | null;
   /** La fattura agganciata, se c'è: serve per dire «quale» e non solo «sì». */
   documenti_fiscali?: { id: string; numero: string; stato: string } | null;
@@ -131,6 +131,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
   const [form, setForm] = useState<{ dal: string; al: string; soloQuesta: boolean; note: string } | null>(null);
   const [daAnnullare, setDaAnnullare] = useState<Sal | null>(null);
+  const [daMandare, setDaMandare] = useState<Sal | null>(null);
   const [daAccettare, setDaAccettare] = useState<Sal | null>(null);
   const [daFirmare, setDaFirmare] = useState<Sal | null>(null);
   const [daCollegare, setDaCollegare] = useState<Sal | null>(null);
@@ -158,6 +159,33 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   });
 
   const firme = useRichiesteFirmaRendiconti((sal.data ?? []).filter((s) => s.stato === "inviato").map((s) => s.id));
+
+  // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
+  // la trattenuta resta solo sul documento e nessuno ricorda di farsela restituire.
+  const nelRegistro = useQuery({
+    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId],
+    enabled: vedeImporti && !!committenteId && !!permessi.isAdmin,
+    queryFn: async (): Promise<Set<string>> => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any).from("ritenute_garanzia")
+        .select("appalto_sal_id").not("appalto_sal_id", "is", null);
+      if (error) throw error;
+      return new Set(((data ?? []) as Array<{ appalto_sal_id: string }>).map((r) => r.appalto_sal_id));
+    },
+  });
+  const registraRitenuta = useMutation({
+    mutationFn: async (salId: string) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any).rpc("appalto_sal_ritenuta_nel_registro", { p_sal: salId });
+      if (error) throw new Error(error.message);
+      if (!data) throw new Error(t("Niente da registrare: questo rendiconto non trattiene nulla."));
+    },
+    onSuccess: () => {
+      toast({ title: t("Ritenuta registrata: la trovi in Ritenute a garanzia, da svincolare.") });
+      void queryClient.invalidateQueries({ queryKey: ["appalto-sal-ritenute-registro"] });
+    },
+    onError: (e: Error) => toast({ title: t("Ritenuta non registrata"), description: e.message, variant: "destructive" }),
+  });
 
   const componi = useMutation({
     mutationFn: async (f: { dal: string; al: string; soloQuesta: boolean; note: string }) => {
@@ -223,11 +251,16 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           .from("appalto_rendiconto_righe")
           .select("id, order_id, data, descrizione, unita_misura, prezzo_unitario, quantita, maggiorazione_pct, importo, extra_contratto, note")
           .eq("sal_id", s.id),
-        (supabase as any)
-          .from("appalto_contratti")
-          .select("regime_iva, ritenuta_pct, riferimento_committente, giorni_pagamento")
-          .eq("id", s.contratto_id)
-          .maybeSingle(),
+        // Un rendiconto di una commessa senza contratto non ha un contratto da
+        // leggere (dal 27/11/2026 il rendiconto vale anche fuori dall'appalto):
+        // senza questa guardia la lettura partirebbe con id nullo.
+        s.contratto_id
+          ? (supabase as any)
+              .from("appalto_contratti")
+              .select("regime_iva, ritenuta_pct, riferimento_committente, giorni_pagamento")
+              .eq("id", s.contratto_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
         supabase
           .from("profiles")
           .select("business_name, first_name, last_name, vat_number, fiscal_code, address, city, postal_code, province")
@@ -448,6 +481,28 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                   </div>
                 </div>
 
+                {/* La ritenuta trattenuta su questo rendiconto: finché non è nel registro, nessuno
+                    ricorda di farsela restituire (29/11/2026). */}
+                {Number(s.ritenuta) > 0 && s.stato !== "bozza" && permessi.isAdmin && nelRegistro.data && (
+                  nelRegistro.data.has(s.id)
+                    ? (
+                      <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+                        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                        {t("{importo} di ritenuta nel registro: tornano allo svincolo.", { importo: euro(s.ritenuta, true) })}
+                      </p>
+                    )
+                    : (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-xs text-amber-900">
+                        <span>{t("{importo} di ritenuta non sono nel registro: senza, nessuno ricorda di farseli restituire.", { importo: euro(s.ritenuta, true) })}</span>
+                        <Button type="button" size="sm" variant="outline" className="h-7 bg-background px-2 text-[11px]"
+                          disabled={registraRitenuta.isPending} onClick={() => registraRitenuta.mutate(s.id)}>
+                          {registraRitenuta.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                          {t("Registra la ritenuta")}
+                        </Button>
+                      </div>
+                    )
+                )}
+
                 {/* Fatturato ma senza fattura agganciata. Due strade portano
                     qui e il sistema non le distingue: l'autofattura del
                     committente («L'ha fatturato lui») e uno «Stacca». In
@@ -506,7 +561,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
                   {puoModificare && s.stato === "bozza" && (
                     <>
-                      <Button size="sm" variant="outline" onClick={() => cambiaStato.mutate({ id: s.id, stato: "inviato" })}>
+                      <Button size="sm" variant="outline" onClick={() => setDaMandare(s)}>
                         <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Mandato al committente")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setDaAnnullare(s)}>
@@ -653,6 +708,32 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ─── Segnare mandato al committente ───
+          Prima bastava un clic: le righe si congelavano e non c'era modo di
+          tornare indietro. E il nome del pulsante faceva pensare a un invio,
+          che non c'è: lo stato cambia e basta. */}
+      <AlertDialog open={!!daMandare} onOpenChange={(o) => !o && setDaMandare(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Segnare il rendiconto n. {numero} come mandato al committente?", { numero: daMandare?.numero ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.", { righe: daMandare?.righe_contate ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Lascia stare")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (daMandare) cambiaStato.mutate({ id: daMandare.id, stato: "inviato" });
+                setDaMandare(null);
+              }}
+            >
+              {t("Segna mandato")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* ─── Annullare una bozza ─── */}
       <AlertDialog open={!!daAnnullare} onOpenChange={(o) => !o && setDaAnnullare(null)}>

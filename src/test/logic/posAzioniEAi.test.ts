@@ -25,7 +25,8 @@ describe("azioni di genera-pos", () => {
     }
   });
   it("ogni azione è classificata", () => {
-    expect(AZIONI_POS.length).toBe(26);
+    expect(AZIONI_POS.length).toBe(27);
+    expect(scriveAzionePos("verifica_variazioni")).toBe(false);
   });
 });
 

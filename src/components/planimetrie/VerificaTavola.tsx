@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useSalvaVersionePlanimetria } from "@/lib/planimetrie/archivio";
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import {
-  aperturaDaVerificare, conAperturaVerificata, conQuotaVerificata, NOMI_APERTURE,
+  aperturaDaVerificare, rilievoPrecedente, conAperturaVerificata, conQuotaVerificata, NOMI_APERTURE,
   nuovaAperturaSullaTavola, posizioneVano, salvaRevisioneTavola, togliDallaTavola, type SelezioneTavola,
 } from "@/lib/planimetrie/verificaTavola";
 import { areaPoligono, distanza, lunghezzaMuro } from "../../../shared/planimetrie/geometria.ts";
@@ -84,9 +84,12 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
   const riscontriDwg = progetto ? undefined : livello.controlloDwg;
   const riscontroDwg = riscontriDwg?.find(r => r.id === idRiscontroDwg);
   const aperture=stato.aperture.flatMap((a,i)=>a.stato!=="da_demolire" ? [{a,nome:`${NOMI_APERTURE[a.tipo]} ${i+1}`}] : []);
-  const stimate=aperture.filter(({a})=>aperturaDaVerificare(a)).length;
+  const vaniDaConfermare=aperture.filter(({a})=>aperturaDaVerificare(a) && stato.muri.some(m=>m.id===a.muroId && m.stato!=="da_demolire"));
+  const stimate=vaniDaConfermare.length;
   const selezione=modifica ? {tipo:modifica.tipo,id:modifica.oggetto.id} : null;
   const muro=modifica?.tipo==="apertura" ? stato.muri.find(m=>m.id===modifica.oggetto.muroId) : undefined;
+  const rilievo = modifica?.tipo === "apertura" && rilievoPrecedente(modifica.oggetto,stato,
+    [livello.fatto,...livello.proposte].filter(s=>s!==originale));
   const haLettura=!!livello.letturaAssistita && livello.letturaAssistita.percorso === livello.ricalco?.percorso;
   const ricalco=sovrapponibile && tavola && livello.ricalco && (livello.ricalco.calibrata!==false || haLettura)
     ? {url:tavola,dati:livello.ricalco,opacita:opacita/100} : undefined;
@@ -201,6 +204,7 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
         },conferma)
         : conQuotaVerificata(stato,modifica.oggetto,daNumero(modifica.lunghezza),daNumero(modifica.scostamento),conferma);
       setStato(nuovo);
+      toast.success(tr("Modifica applicata alla tavola. Salva le correzioni per conservarla."));
       if (modifica.tipo==="apertura") prepara(modificaApertura(nuovo.aperture.find(a=>a.id===modifica.oggetto.id)!));
       else prepara(modificaQuota(nuovo.quote.find(q=>q.id===modifica.oggetto.id)!));
     } catch (e) {setErrore(e instanceof Error ? e.message : tr("Correzione non disponibile."));}
@@ -211,6 +215,14 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
     setErrore("");
     try {
       await salvaVersione.mutateAsync({planimetriaId,documento:bozza,versioneAttesa:versione,nota:`Verifica tavola · ${livello.nome}`});
+      setParams(precedenti=>{
+        const prossimi=new URLSearchParams(precedenti);
+        prossimi.delete("versione");
+        if (modifica?.tipo==="apertura" && stato.aperture.some(a=>a.id===modifica.oggetto.id && a.stato!=="da_demolire")) {
+          prossimi.set("apertura",modifica.oggetto.id);
+        } else prossimi.delete("apertura");
+        return prossimi;
+      },{replace:true});
       toast.success(tr("Correzioni salvate"));
     } catch(e) {setErrore(e instanceof Error ? e.message : tr("Correzioni non salvate."));}
     finally {invio.current=false;}
@@ -343,6 +355,10 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
         </div>
         <fieldset disabled={!puoScrivere || pendente} className="space-y-3">
           {modifica.tipo==="apertura" ? <>
+            {rilievo && <Button type="button" size="sm" variant="outline" onClick={()=>{
+              setModifica(modificaApertura(rilievo));
+              setConferma(false);
+            }}>{tr("Riprendi le misure documentate nelle altre varianti")}</Button>}
             <label className="block space-y-1 text-xs font-medium"><span>{tr("Tipo di apertura")}</span>
               <UniformSelect value={modifica.oggetto.tipo} className="h-8 w-full" onChange={e=>cambiaTipo(e.target.value as TipoApertura)}>
                 {TIPI_APERTURA.map(t=><option key={t} value={t}>{NOMI_APERTURE[t]}</option>)}
@@ -403,6 +419,26 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
           </li>)}
         </ul>
         {sezione==="apertura" && stimate>0 && <p className="mt-2 px-1 text-xs text-muted-foreground">{tr("{stimate} aperture con misure da verificare", { stimate: String(stimate ?? "") })}</p>}
+        {puoScrivere && sezione==="apertura" && stimate>1 && <details className="mt-2 rounded-lg border p-2 text-xs">
+          <summary className="cursor-pointer font-medium">{tr("Conferma più vani dal rilievo")}</summary>
+          <p className="my-2">{tr("Confronta larghezza, altezza, distanza dall’inizio della parete e davanzale con il rilievo. Le misure effettive del serramento si inseriscono su ciascuna apertura.")}</p>
+          <ul className="max-h-52 space-y-1 overflow-auto">{vaniDaConfermare.map(({a,nome})=><li key={a.id}>
+            {nome} · {fmt.format(a.larghezza)} × {fmt.format(a.altezza)} cm · {tr("Distanza")} {fmt.format(a.offset)} cm · {tr("Davanzale")} {fmt.format(a.davanzale)} cm
+          </li>)}</ul>
+          <Button type="button" size="sm" variant="outline" disabled={pendente || !!gesto} className="mt-2" onClick={()=>{
+            try {
+              const nuovo=vaniDaConfermare.reduce((corrente,{a})=>conAperturaVerificata(corrente,a,true),stato);
+              setStato(nuovo);
+              setModifica(m=>{
+                if (m?.tipo!=="apertura") return m;
+                const registrata=nuovo.aperture.find(a=>a.id===m.oggetto.id);
+                return registrata ? {...m,oggetto:{...m.oggetto,origineMisure:registrata.origineMisure}} : m;
+              });
+              setErrore("");
+              toast.success(tr("Misure dei vani confermate. Salva le correzioni per conservarle."));
+            } catch(e) {setErrore(e instanceof Error ? e.message : tr("Correzione non disponibile."));}
+          }}>{tr("Ho verificato le misure di questi {n} vani",{n:stimate})}</Button>
+        </details>}
       </div>
       {errore && <p className="mx-4 mb-2 rounded-lg bg-destructive/10 p-2 text-xs text-destructive" role="alert">{errore}</p>}
       {puoScrivere && stato!==originale && <div className="flex flex-wrap items-center gap-2 border-t p-4">

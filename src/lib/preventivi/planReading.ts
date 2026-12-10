@@ -1,5 +1,5 @@
 export type PlanText = { text: string; confidence: number; bbox: [number, number, number, number] };
-export type PlanReading = { version: 1; engine: "Apple Vision locale" | "Testo PDF nel browser" | "Immagine nel browser"; page: number; pages: number; width: number; height: number; lines: PlanText[] };
+export type PlanReading = { version: 1; engine: "OCR nel browser" | "Apple Vision locale" | "Testo PDF nel browser" | "Immagine nel browser"; page: number; pages: number; width: number; height: number; lines: PlanText[] };
 export type PlanAttachment = { id: string; name: string; mime: string; size: number; reading: PlanReading | null; localFileMissing?: true };
 export type PlanRoom = { id: string; label: string; line: number; manual?: boolean };
 export type PlanRectangle = { roomId: string; a: number; b: number; area: number; perimeter: number; page: number; basis: string };
@@ -11,7 +11,7 @@ const object = (v: unknown): Record<string, unknown> => {
 export function readPlanReading(value: unknown): PlanReading {
   const r = object(value);
   const integer = (v: unknown, max: number) => Number.isInteger(v) && Number(v) > 0 && Number(v) <= max;
-  if (r.version !== 1 || !["Apple Vision locale", "Testo PDF nel browser", "Immagine nel browser"].includes(String(r.engine)) || !integer(r.page, 20) || !integer(r.pages, 20) || Number(r.page) > Number(r.pages)
+  if (r.version !== 1 || !["OCR nel browser", "Apple Vision locale", "Testo PDF nel browser", "Immagine nel browser"].includes(String(r.engine)) || !integer(r.page, 20) || !integer(r.pages, 20) || Number(r.page) > Number(r.pages)
     || !integer(r.width, 4800) || !integer(r.height, 4800) || !Array.isArray(r.lines) || r.lines.length > 500) throw new Error("Lettura fuori dai limiti consentiti.");
   const lines = r.lines.map(value => {
     const l = object(value);
@@ -52,13 +52,23 @@ export function confirmPlanRectangle(text: string, roomId: string, reading: Plan
   return { roomId, a, b, area, perimeter: Math.round(2 * (a + b) * 100) / 100, page: reading.page,
     basis: `Conferma manuale di ambiente rettangolare netto: ${a} × ${b} m = ${a * b} m², quantità esposta ${area} m². Pagina ${reading.page}. Non è la superficie totale dell’abitazione.` };
 }
-export async function readPlanLocally(blob: Blob, page: number, signal: AbortSignal): Promise<PlanReading> {
+export async function readPlanLocally(blob: Blob, page: number, signal: AbortSignal, ocrImmagine = false): Promise<PlanReading> {
   if (!blob.size || blob.size > PLAN_MAX_BYTES) throw new Error("Usa un file non vuoto, massimo 12 MB.");
   signal.throwIfAborted();
+  const letturaBrowser = async () => {
+    const { readPlanInBrowser } = await import('./quoteBrowserPlan');
+    return readPlanReading(await readPlanInBrowser(blob, page, signal, ocrImmagine));
+  };
+  // Preserve embedded PDF text and decimal numbers before considering OCR.
+  // Rasterising a digital quote can reorder columns and turn 105,30 into 10530.
+  const pdf = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer()) === '%PDF-';
+  if (pdf && !ocrImmagine) {
+    const reading = await letturaBrowser();
+    if (reading.lines.some(line => /[\p{L}\d]/u.test(line.text))) return reading;
+  }
   // Apple Vision belongs to the local lab, never to the published web app.
   if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
-    const { readPlanInBrowser } = await import('./quoteBrowserPlan');
-    return readPlanReading(await readPlanInBrowser(blob, page, signal));
+    return letturaBrowser();
   }
   const controller = new AbortController(); const abort = () => controller.abort(signal.reason);
   signal.addEventListener("abort", abort, { once: true });
@@ -79,5 +89,9 @@ export async function readPlanLocally(blob: Blob, page: number, signal: AbortSig
     if (!res.ok) throw new Error(res.status === 404 ? "Servizio OCR locale non avviato. Nessun servizio esterno utilizzato." : res.status === 429 ? "È già in corso una lettura. Attendi e riprova." : "Documento non leggibile: usa PNG, JPEG o PDF non protetto, massimo 12 MB e 20 pagine.");
     const value: unknown = await res.json(); controller.signal.throwIfAborted();
     return readPlanReading(value);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!ocrImmagine) throw error;
+    return letturaBrowser();
   } finally { clearTimeout(timer); signal.removeEventListener("abort", abort); }
 }

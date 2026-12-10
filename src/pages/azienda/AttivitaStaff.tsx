@@ -90,6 +90,7 @@ import { DaApprovareCantieri, DaApprovareChip } from "@/components/campo/DaAppro
 import { DocumentiDaConfermareBox } from "@/components/email-ai/DocumentiDaConfermareBox";
 import { ScadenzeDittaBox } from "@/components/documentiAzienda/ScadenzeDittaBox";
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 // Lazy load delle sotto-pagine
 const TimbraturePersonali = lazy(() => import("@/pages/azienda/TimbraturePersonali"));
 const FeriePersonali = lazy(() => import("@/pages/azienda/FeriePersonali"));
@@ -212,24 +213,20 @@ function MeteoWidget({ compatto = false }: { compatto?: boolean }) {
   // Con keepPreviousData, weatherMap può avere dati placeholder anche quando
   // loadingWeather=true (chiave cambiata) — non nasconderli dietro uno skeleton.
   if (!weatherMap && (loadingLoc || loadingWeather)) {
-    return <Card><CardContent className="p-4"><Skeleton className="h-24 w-full" /></CardContent></Card>;
+    return <Skeleton className="h-9 w-full rounded-lg" />;
   }
+  // Senza previsioni non serve un riquadro: una riga sottile, che non spinge giù le attività.
   if (!todayWeather) {
     return (
-      <Card>
-        <CardContent className="p-4 text-center text-sm text-muted-foreground">
-          <CloudSun className="h-8 w-8 mx-auto mb-1 opacity-40" />
-          <p>{t("Meteo non disponibile")}</p>
-          {weatherError && (
-            <button
-              onClick={() => refetchWeather()}
-              className="mt-2 text-xs text-primary underline hover:no-underline"
-            >
-              {t("Riprova")}
-            </button>
-          )}
-        </CardContent>
-      </Card>
+      <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+        <CloudSun className="h-3.5 w-3.5 opacity-50" aria-hidden="true" />
+        {t("Meteo non disponibile")}
+        {weatherError && (
+          <button onClick={() => refetchWeather()} className="text-primary underline hover:no-underline">
+            {t("Riprova")}
+          </button>
+        )}
+      </p>
     );
   }
 
@@ -454,7 +451,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
       const { error } = await supabase.rpc("attivita_prendi_in_carico" as never, { p_task: id, p_rilascia: release } as never);
       if (error) throw error;
       toast.success(release ? tr("Attività restituita all’area") : tr("Presa in carico confermata"));
-    } catch (error) { toast.error(error instanceof Error ? error.message : String((error as { message?: string })?.message ?? tr("Presa in carico non confermata"))); }
+    } catch (error) { toast.error(messaggioErrore(error, tr("Presa in carico non confermata"))); }
     finally { setClaimingTaskId(null); await invalidate(); }
   };
   const checkWrite = () => { if (!companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
@@ -945,7 +942,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
               { key: "completate", label: "Completate", count: stats.completed },
             ] as const).map(f => (
               <button key={f.key} aria-pressed={!calendarDate && filter === f.key} onClick={() => { onCalendarDateClear?.(); setFilter(f.key); setSelectedIds(new Set()); }}
-                className={`tap-compact inline-flex shrink-0 items-center gap-1 h-8 md:h-7 px-3 sm:px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors active:scale-95 ${!calendarDate && filter === f.key ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted/60 text-muted-foreground hover:bg-muted"}`}>
+                className={`tap-compact inline-flex shrink-0 items-center gap-1 h-8 md:h-7 px-3 sm:px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors active:scale-95 ${!calendarDate && filter === f.key ? "border border-orange-200 bg-orange-50 text-orange-700" : "border border-transparent bg-muted/60 text-muted-foreground hover:bg-muted"}`}>
                 {tr(f.label)}
                 {/* Il totale da tablet è già accanto al titolo: su «Tutte» era un doppione. */}
                 {f.count != null && f.count > 0 && <span className={`text-[10px] ${filter === f.key ? "opacity-80" : ""} ${f.key === "tutte" ? "sm:hidden" : ""}`}>({f.count})</span>}

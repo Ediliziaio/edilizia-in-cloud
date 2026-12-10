@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RiquadroCommessa, TabellaCommessa } from "./TabellaCommessa";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { HrOreFatturabili } from "@/components/personale/HrOreFatturabili";
 
 function Value({ label, value }: { label: string; value: string }) {
   return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-semibold tabular-nums">{value}</dd></div>;
@@ -60,6 +61,7 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
   const aperto = dettaglio ? diCedolino(dettaglio) : null;
   const scostamento = internal.budget == null || internal.cost == null || incomplete || internal.hours === 0 ? "—" : formatCurrency(internal.cost - internal.budget);
   return <div id="section-manodopera-costi" className="scroll-mt-24 space-y-4">
+    <HrOreFatturabili orderId={orderId} />
     <RiquadroCommessa
       icona={<UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />}
       titolo={t("Dipendenti e operai interni")} conteggio={internal.people.length}

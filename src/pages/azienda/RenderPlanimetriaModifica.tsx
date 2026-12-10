@@ -43,7 +43,8 @@ export default function RenderPlanimetriaModifica() {
   const ambito = params.get("ambito") ?? "";
   const proposta = ambito.startsWith("progetto:") ? ambito.slice("progetto:".length) : "";
   const piani = data.versione.documento.livelli;
-  const piano = piani.find(p => p.id === params.get("livello")) ?? piani.find(p => p.proposte.some(v => v.id === proposta));
+  const pianoRichiesto = params.get("livello");
+  const piano = piani.find(p => p.id === pianoRichiesto) ?? piani.find(p => p.proposte.some(v => v.id === proposta));
   const livello = piano?.id;
   const propostaIniziale = piano?.proposte.find(v => v.id === proposta)?.id;
   const muro = params.get("muro");
@@ -52,14 +53,14 @@ export default function RenderPlanimetriaModifica() {
   const muroIniziale = statoIniziale?.muri.find(m => m.id === muro)?.id;
   return (
     <EditorConSalvataggio
-      // una versione nuova (dopo «Ricarica») riapre l'editor da capo
-      key={`${id}:${data.versione.numero}:${livello ?? ""}:${propostaIniziale ?? ""}:${muroIniziale ?? ""}`}
+      key={JSON.stringify([id, pianoRichiesto, ambito, muro])}
       companyId={effectiveCompany.id}
       titoloPagina={data.riga.titolo}
       indietro={percorsiPlanimetrie.pianta(id, livello, propostaIniziale ? ambito : undefined)}
       iniziale={data.versione.documento}
       livelloIniziale={livello}
       propostaIniziale={propostaIniziale}
+      vistaIniziale={ambito === "fatto" ? "fatto" : propostaIniziale ? "progetto" : undefined}
       muroIniziale={muroIniziale}
       planimetriaId={id}
       versioneAttesa={data.versione.numero}

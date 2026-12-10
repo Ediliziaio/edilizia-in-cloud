@@ -8,7 +8,7 @@
  */
 import * as THREE from "three";
 import { costruisciScena, scenaEdificio, metadatiFotogramma, type PianoPer3D, type MetadatiFotogramma, type PiantaPer3D, type Scena3D, type Telecamera3D, type Vista3D } from "@/lib/planimetrie/tred";
-import { adattaAmbiente, attendiTexture, applicaTelecamera, creaGruppo, liberaGruppo, preparaAmbiente } from "./scenaThree";
+import { adattaAmbiente, attendiTexture, cameraPerFotogramma, creaGruppo, liberaGruppo, preparaAmbiente } from "./scenaThree";
 import { creaAspetto, finestraPerLuce } from "./aspetto";
 import type { OpzioniAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import { posizioniArrediInquadrati } from "@/lib/planimetrie/tred/inquadraturaArredi";
@@ -30,7 +30,7 @@ export interface RichiestaFotogramma {
   /** Viste da fuori di un edificio a più piani: tutti, uno sopra l'altro. */
   piani?: PianoPer3D[];
   /** Aspetto realistico (facciata, infissi, ora, alberi…) come nel 3D: per i render degli esterni. Senza, la vista è quella semplice di sempre. */
-  aspetto?: OpzioniAspetto;
+  aspetto?: OpzioniAspetto & { sfondoNeutro?: boolean };
   /** Geometria già costruita, da usare anche nel confronto con un altro motore. */
   scena?: Scena3D;
   quotaPiano?: number;
@@ -87,8 +87,7 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
   adattaAmbiente(ambiente, scena);
   const gruppo = creaGruppo(scena);
   scene.add(gruppo);
-  const camera = new THREE.PerspectiveCamera(r.telecamera.fov, larghezza / altezza, 0.05, 500);
-  applicaTelecamera(camera, r.telecamera);
+  const camera = cameraPerFotogramma(r.telecamera, larghezza / altezza);
   // con l'aspetto scelto (facciata, infissi, cielo, ora, alberi) la vista è quella del 3D realistico
   const aspetto = r.aspetto?.realistico ? creaAspetto({ renderer, scene, camera }) : null;
   try {

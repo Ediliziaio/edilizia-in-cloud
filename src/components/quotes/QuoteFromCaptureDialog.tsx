@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * QuoteFromCaptureDialog — modale unificato 3 tab per generazione preventivo
  * da foto / audio / testo. Dopo l'estrazione AI mostra <CaptureReviewPanel>
@@ -40,6 +41,7 @@ import {
 import { CaptureReviewPanel } from "./CaptureReviewPanel";
 import { AIExtractionProgress } from "./AIExtractionProgress";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 const MAX_AUDIO_SECONDS = 180; // 3 min
 const MAX_IMAGES = 10;
@@ -299,7 +301,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
       }, 1000);
     } catch (e) {
       toast.error(t("Permesso microfono negato"), {
-        description: e instanceof Error ? e.message : String(e),
+        description: messaggioErrore(e),
       });
     }
   };
@@ -379,7 +381,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
         }
       } catch (err) {
         toast.error(t("Errore lettura PDF"), {
-          description: err instanceof Error ? err.message : String(err),
+          description: messaggioErrore(err),
         });
       } finally {
         setPdfProcessing(false);
@@ -429,6 +431,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
         for (const [idx, img] of images.entries()) {
           setProgressMsg(t("Caricamento foto {n}/{totale}…", { n: idx + 1, totale: images.length }));
           const path = `captures/${companyId}/${Date.now()}-${idx}-${safeStorageName(img.name)}`;
+          await stageCommercialUpload({companyId,bucket:"documenti-smart",path,sourceType:"personal_upload"});
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const { error } = await (supabase as any).storage
             .from("documenti-smart")
@@ -447,6 +450,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
       if (audioBlob) {
         setProgressMsg(t("Caricamento audio…"));
         const path = `captures/${companyId}/${Date.now()}-audio.${audioMimeExt}`;
+        await stageCommercialUpload({companyId,bucket:"documenti-smart",path,sourceType:"personal_upload"});
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await (supabase as any).storage
           .from("documenti-smart")
@@ -496,7 +500,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
       setPhase("review");
     } catch (e) {
       toast.error(t("Errore"), {
-        description: e instanceof Error ? e.message : String(e),
+        description: messaggioErrore(e),
       });
       setPhase("input");
     }
@@ -545,7 +549,7 @@ export function QuoteFromCaptureDialog({ open, onOpenChange, onQuoteCreated }: P
       setPhase("review");
     } catch (e) {
       toast.error(t("Errore nella ripetizione"), {
-        description: e instanceof Error ? e.message : String(e),
+        description: messaggioErrore(e),
       });
       setPhase("review");
     }

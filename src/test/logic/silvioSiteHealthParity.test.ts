@@ -1,5 +1,5 @@
-vi.mock("../../../supabase/functions/_shared/silvioActorRole.ts",()=>({toolActorRoleIsCurrent:async()=>true}));
 import { describe, expect, it, vi, afterEach } from "vitest";
+vi.mock("../../../supabase/functions/_shared/silvioActorRole.ts",()=>({toolActorRoleIsCurrent:async()=>true}));
 import { readFileSync } from "node:fs";
 import { DbMinimo } from "../helpers/edgeFinto";
 import { classifySite, isSiteHealthQuestion, romeDay, silvioSiteHealth, siteHealthPreflight, siteHealthDirectAnswer, SITE_HEALTH_TOOL } from "../../../supabase/functions/_shared/silvioSiteHealth";
@@ -16,6 +16,8 @@ const row = (id = "a") => ({ id, company_id: "demo", order_code: `ORD-${id}`, de
 function fixture(channel: "internal_chat" | "whatsapp" = "internal_chat") {
   const db = new DbMinimo(); db.tabelle.orders = [row()];
   db.tabelle.profiles=[{id:"owner",is_blocked:false}];
+  // Explicit authorization of this legacy company's verified actor, through the real guard.
+  db.rpcs.commercial_service_surface_allowed = args => args.p_company_id === "demo" && args.p_actor_id === "owner";
   db.tabelle.v_ordine_marginalita = [{ id: "a", company_id: "demo", preventivo_totale: 10000, consuntivo: 12000 }];
   const ctx: ToolContext = { supabase: db, companyId: "demo", userId: "owner", primaryRole: "company_admin", channel, personaKey: "silvio" };
   return { db, ctx };
@@ -140,9 +142,20 @@ describe("app/WhatsApp: same actual site analysis, not forecasts or unpaid balan
     // Ignore routing duration (telemetry), not data/coverage/definitions.
     expect(JSON.parse(app[1].content!).data).toEqual(JSON.parse(wa[1].content!).data);
     expect(JSON.parse(app[1].content!).data.conteggio_ritardi).toBe(1);
+    expect(a.db.rpcChiamate).toContainEqual({ nome: "commercial_service_surface_allowed", args: { p_company_id: "demo", p_actor_id: "owner" } });
     expect(siteHealthDirectAnswer("Quanti cantierei sono in ritardo?", app)).toBe(siteHealthDirectAnswer("Quanti cantierei sono in ritardo?", wa));
     expect(a.db.scritture.every(s => s.tabella === "tool_execution_log")).toBe(true);
     expect(w.db.scritture.every(s => s.tabella === "tool_execution_log")).toBe(true);
+  });
+  it.each(["internal_chat", "whatsapp"] as const)("commercial service denial blocks registry site reads in %s", async channel => {
+    const { db, ctx } = fixture(channel);
+    db.rpcs.commercial_service_surface_allowed = () => false;
+    const from = vi.spyOn(db, "from");
+    const result = await executeToolWithRouting(SITE_HEALTH_TOOL, {}, ctx);
+    expect(result.success).toBe(false);
+    expect(result.error).toMatchObject({ code: "commercial_scope_required" });
+    expect(from.mock.calls.some(([table]) => table === "orders" || table === "v_ordine_marginalita")).toBe(false);
+    expect(db.scritture).toEqual([]);
   });
   it("simple question returns verified counts without a model reinterpretation", async () => {
     const { ctx } = fixture();

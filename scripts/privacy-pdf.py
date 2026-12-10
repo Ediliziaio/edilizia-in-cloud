@@ -1,9 +1,35 @@
-"""Genera il PDF dalla pagina React esportata da node scripts/privacy-html.mjs.
+"""Genera il PDF di una pagina legale esportata da scripts/privacy-html.mjs.
+
+    node scripts/privacy-html.mjs TerminiServizio
+    python3 scripts/privacy-pdf.py TerminiServizio
+
+Senza argomento fa la Privacy Policy, come prima. La data del pie' di pagina si
+legge dal `lastUpdate` della pagina .tsx: cosi' non puo' piu' disallinearsi dal
+testo (prima era fissa al 26 ottobre mentre la pagina diceva 30 ottobre).
 
 Dipendenze di authoring: beautifulsoup4, reportlab. Nessun accesso al database.
 """
 from pathlib import Path
 import re
+import sys
+
+PAGINE = {
+    "PrivacyPolicy": ("Privacy Policy", "Edilizia-in-Cloud_Privacy-Policy.pdf"),
+    "TerminiServizio": ("Termini e Condizioni", "Edilizia-in-Cloud_Termini-e-Condizioni.pdf"),
+    "CookiePolicy": ("Cookie Policy", "Edilizia-in-Cloud_Cookie-Policy.pdf"),
+    "DPA": ("DPA", "Edilizia-in-Cloud_DPA.pdf"),
+    "AvvisoLegale": ("Avviso Legale", "Edilizia-in-Cloud_Avviso-Legale.pdf"),
+    "CondizioniUtilizzoSito": ("Condizioni Utilizzo Sito", "Edilizia-in-Cloud_Condizioni-Utilizzo-Sito.pdf"),
+}
+pagina = sys.argv[1] if len(sys.argv) > 1 else "PrivacyPolicy"
+if pagina not in PAGINE:
+    raise SystemExit(f"Pagina non riconosciuta: {pagina}. Attese: {', '.join(PAGINE)}")
+etichetta, nome_file = PAGINE[pagina]
+sorgente_tsx = Path(f"src/pages/{pagina}.tsx").read_text()
+trovata = re.search(r'lastUpdate="([^"]+)"', sorgente_tsx)
+if not trovata:
+    raise SystemExit(f"src/pages/{pagina}.tsx non dichiara lastUpdate: il pie\' di pagina non avrebbe data.")
+data_aggiornamento = trovata.group(1)
 from xml.sax.saxutils import escape
 from bs4 import BeautifulSoup
 from reportlab.lib import colors
@@ -34,7 +60,7 @@ for name, size, lead in [("Title", 21, 26), ("Heading2", 14, 19), ("Heading3", 1
     styles[name].spaceAfter = 8
     styles[name].textColor = colors.HexColor("#24344c")
 
-soup = BeautifulSoup(Path("tmp/pdfs/privacy.html").read_text(), "html.parser")
+soup = BeautifulSoup(Path(f"tmp/pdfs/{pagina}.html").read_text(), "html.parser")
 article = soup.find("article")
 assert article
 
@@ -77,6 +103,16 @@ for node in article.children:
                 ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
             ]))
             story.extend([table, Spacer(1, 10)])
+    elif node.name == "blockquote":
+        style = ParagraphStyle(name="QuoteLegal", parent=styles["BodyLegal"], leftIndent=14, rightIndent=8,
+                               borderWidth=0, textColor=colors.HexColor("#2d3748"))
+        figli = [c for c in node.children if getattr(c, "name", None) in ("p", "div")]
+        if figli:
+            for figlio in figli:
+                story.append(Paragraph(inline(figlio), style))
+        else:
+            story.append(Paragraph(inline(node), style))
+        story.append(Spacer(1, 6))
     else:
         raise ValueError(f"Blocco non gestito: {node.name}")
 
@@ -84,11 +120,11 @@ def page(canvas, doc):
     canvas.saveState()
     canvas.setFont(font, 8)
     canvas.setFillColor(colors.HexColor("#667085"))
-    canvas.drawString(46, 29, "Edilizia in Cloud | Privacy Policy | 26 ottobre 2026")
+    canvas.drawString(46, 29, f"Edilizia in Cloud | {etichetta} | {data_aggiornamento}")
     canvas.drawRightString(A4[0] - 46, 29, f"Pagina {doc.page}")
     canvas.restoreState()
 
-target = Path("public/legal/Edilizia-in-Cloud_Privacy-Policy.pdf")
+target = Path("public/legal") / nome_file
 SimpleDocTemplate(str(target), pagesize=A4, leftMargin=46, rightMargin=46, topMargin=42, bottomMargin=48,
-                  title="Edilizia in Cloud - Privacy Policy", author="Domus Group S.r.l.").build(story, onFirstPage=page, onLaterPages=page)
+                  title=f"Edilizia in Cloud - {etichetta}", author="Andriciuc Florin Ovidiu").build(story, onFirstPage=page, onLaterPages=page)
 print(target)

@@ -1,3 +1,4 @@
+import CompanyWhatsappLocalePanel from "@/components/whatsapp-locale/CompanyWhatsappLocalePanel";
 /**
  * SettingsIntegrations — Pagina /azienda/impostazioni/integrazioni.
  *
@@ -744,6 +745,7 @@ export default function SettingsIntegrations() {
 
       {/* Quello che non funziona, prima di tutto il resto */}
       <IntegrazioniDaSistemare voci={daSistemare} conAzioni={canManageIntegrations} />
+      {companyId && <CompanyWhatsappLocalePanel key={companyId} companyId={companyId} canManage={canManageIntegrations} />}
 
       {/* Grid integrazioni: una scheda per integrazione, i dettagli nel popup */}
       <IntegrationsGrid

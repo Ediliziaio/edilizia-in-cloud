@@ -31,7 +31,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { SdiStatoBanner } from "@/components/fatturazione/SdiStatoBanner";
 import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
-import { avvisoEmissione } from "@/lib/fatturazione/emissioneBozza";
+import { avvisoEmissione, emissioneConDataOdierna } from "@/lib/fatturazione/emissioneBozza";
+import { ScegliDataEmissione, oggiIso } from "@/components/fatturazione/ScegliDataEmissione";
 import { AvvisoNumerazione } from "@/components/fatturazione/AvvisoNumerazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const TIPO_LABELS: Record<string, string> = {
@@ -89,7 +90,8 @@ interface Props {
   lastSaved: Date | null;
   bozzaProvvisoria?: boolean;
   onSalva?: () => void;
-  onEmetti: () => void;
+  /** Emette; con una data, il documento prende quella (fine mese). */
+  onEmetti: (data?: string) => void;
   onDelete: () => void;
   onFieldChange: (field: string, value: unknown) => void;
   validationErrorCount?: number;
@@ -137,6 +139,8 @@ export function EditorTopBar({
   const annoEmissione = Number(String(state.data_emissione ?? "").slice(0, 4)) || new Date().getFullYear();
   const companyLogo = (effectiveCompany as Company | null)?.logo_url;
   const [confermaEmissione, setConfermaEmissione] = useState(false);
+  // La data con cui emettere: oggi, salvo che la si cambi nel dialogo.
+  const [dataEmissione, setDataEmissione] = useState(oggiIso);
 
   return (
     <>
@@ -382,10 +386,14 @@ export function EditorTopBar({
                     {/* La numerazione, finché si è in tempo: dopo l'emissione il numero è bloccato
                         (16/11/2026). Fuori dalla descrizione, che è un <p>. */}
                     <AvvisoNumerazione companyId={companyId} tipo={state.tipo} anno={annoEmissione} />
+                    {/* Fine mese: la fattura si data 30/11 anche se la emetti il 1º dicembre. */}
+                    {emissioneConDataOdierna(state) && (
+                      <ScegliDataEmissione valore={dataEmissione} onChange={setDataEmissione} disabled={isEmitting} />
+                    )}
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={onEmetti} disabled={isSaving || isEmitting || (validationErrorCount ?? 0) > 0}>
+                    <AlertDialogAction onClick={() => onEmetti(emissioneConDataOdierna(state) ? dataEmissione : undefined)} disabled={isSaving || isEmitting || (validationErrorCount ?? 0) > 0}>
                       {isEmitting ? t("Emissione in corso…") : t("Emetti documento")}
                     </AlertDialogAction>
                   </AlertDialogFooter>

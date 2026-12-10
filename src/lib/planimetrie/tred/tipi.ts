@@ -81,6 +81,8 @@ export interface LocalePer3D {
 }
 
 export interface ElementoPer3D {
+  /** Quota della base, cm dal pavimento; assente conserva la posa del modello legacy. */
+  quotaDaPavimento?: number;
   id: string;
   /** wc, bidet, lavabo, doccia, vasca, letto, divano, tavolo, sedia, cucina, frigorifero, armadio, comodino, caldaia… */
   tipo: string;
@@ -95,6 +97,7 @@ export interface ElementoPer3D {
   localeId?: string;
   colore?: string;
   modello?: string;
+  trattiSimbolo?: Punto2[][];
   alzateCad?: import("../../../../shared/planimetrie/modello.ts").AlzataCad[];
   /** Ascensore: senza la cabina (ai piani dove non si ferma, resta il vano con la porta di piano). */
   senzaCabina?: boolean;
@@ -114,6 +117,10 @@ export interface AreaPer3D {
 }
 
 export interface PiantaPer3D {
+  interventiEdilizi?: import("../../../../shared/planimetrie/interventiEdilizi").InterventoEdilizio[];
+  statoInterventi?: import("../../../../shared/planimetrie/modello").StatoPianta;
+  /** Zone e facce in coordinate canoniche del documento (Y verso l’alto). */
+  superficiFiniture?: import("../../../../shared/planimetrie/superficiFiniture").SuperficieFinituraProgetto[];
   nord?: number;
   infissiProgetto?: import("../../../../shared/planimetrie/materialiProgetto.ts").InfissiProgetto;
   muri: MuroPer3D[];
@@ -159,7 +166,7 @@ export type GenereMesh = "muro" | "vano" | "tamponamento" | "nodo" | "pavimento"
 
 export type StratoEsploso3D = "fondazioni" | "pavimenti" | "impianti" | "pareti" | "arredi" | "soffitti" | "copertura";
 
-export type ModelloAuto3D = "compatta" | "berlina" | "suv" | "highland";
+export type ModelloAuto3D = "compatta" | "berlina" | "suv" | "highland" | "station_wagon_tevy";
 
 export interface PosizioneModello3D<Modello extends string> {
   modello: Modello;
@@ -203,6 +210,8 @@ export interface Materiale3D {
   opacita: number;
   ruvidita: number;
   metallico?: number;
+  velluto?: { colore: string; ruvidita: number };
+  speculare?: { colore: string; intensita: number };
   emissione?: { colore: string; intensita: number };
   doppioLato?: boolean;
   /** Campione reale, ripetuto in metri (non dipende dalle dimensioni della stanza). */
@@ -229,6 +238,8 @@ export interface Scena3D {
 }
 
 export interface OpzioniScena {
+  /** Pareti aperte verso la camera nello spaccato; esclude il loro battiscopa. */
+  paretiSezionate?: ReadonlySet<string>;
   vista?: Vista3D;
   /** Soffitto dei locali. Predefinito: sì. */
   soffitto?: boolean;
@@ -262,6 +273,8 @@ export interface Telecamera3D {
   guarda: V3;
   /** Direzione "su" dello schermo. Predefinito [0, 1, 0]; dall'alto [0, 0, -1] (nord in cima). */
   alto?: V3;
-  /** Campo visivo verticale in gradi. */
+  /** Altezza in metri di un fotogramma ortografico; assente per le viste prospettiche. */
+  campoVerticale?: number;
+  /** Campo visivo verticale in gradi per le telecamere prospettiche. */
   fov: number;
 }

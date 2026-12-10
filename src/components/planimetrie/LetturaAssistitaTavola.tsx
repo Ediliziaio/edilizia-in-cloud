@@ -7,14 +7,15 @@ import { Input } from "@/components/ui/input";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { cn } from "@/lib/utils";
 import { useSalvaVersionePlanimetria } from "@/lib/planimetrie/archivio";
-import { aggiungiTracciaSullaTavola, aggiornaLarghezzaTavolaIndicativa, esaminaPropostaTavola, ETICHETTE_TAVOLA, leggiTavolaArchiviata, type TipoTracciaTavola } from "@/lib/planimetrie/letturaAssistita";
+import { aggiungiTracciaSullaTavola, aggiornaLarghezzaTavolaIndicativa, esaminaPropostaTavola, ETICHETTE_TAVOLA, leggiTavolaArchiviata, localePerSuperficie, trascriviSuperficieTavola, type TipoTracciaTavola } from "@/lib/planimetrie/letturaAssistita";
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import { TIPI_TAVOLA, type ElementoLetturaTavola, type PuntoTavola, type TipoTavola } from "../../../shared/planimetrie/letturaAssistita.ts";
 import type { Livello, Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RicostruzioneTavolaDialog } from "./RicostruzioneTavolaDialog";
 
-const FILTRI: Record<TipoTavola, string> = { muro: "Muri", porta: "Porte", finestra: "Finestre", scala: "Scale", locale: "Locali" };
-const nomeProposta = (p: ElementoLetturaTavola) => p.nome ?? `${ETICHETTE_TAVOLA[p.tipo]} ${p.id.split("-").at(-1)}`;
+const FILTRI: Record<TipoTavola, string> = { muro: "Muri", porta: "Porte", finestra: "Finestre", scala: "Scale", locale: "Locali", terrazzo: "Terrazzi", superficie: "Superfici" };
+const nomeProposta = (p: ElementoLetturaTavola) => p.tipo === "superficie" ? `${p.nome ? p.nome+" · " : ""}${p.superficieMq?.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m²` : p.nome ?? `${ETICHETTE_TAVOLA[p.tipo]} ${p.id.split("-").at(-1)}`;
 const STRUMENTI_TRACCIA = [{ tipo: "muro", nome: "Traccia muro" }, { tipo: "porta", nome: "Segna porta" }, { tipo: "finestra", nome: "Segna finestra" }] as const;
 
 export function LetturaAssistitaTavola({ documento, livello, tavola, id, versione, puoScrivere, onCorrezioni }: {
@@ -28,6 +29,7 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
 }) {
   const t = useT();
   const [bozza, setBozza] = useState(documento);
+  const [propostaSuperficie, setPropostaSuperficie] = useState("");
   const [attiva, setAttiva] = useState<string>();
   const [filtro, setFiltro] = useState<TipoTavola | "tutti">("tutti");
   const [ingrandita, setIngrandita] = useState(false);
@@ -38,17 +40,21 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
   const [bozzaIndicativa, setBozzaIndicativa] = useState(false);
   const [larghezzaTavola, setLarghezzaTavola] = useState(String((livello.ricalco?.larghezzaCm ?? 1000) / 100));
   const [spessore, setSpessore] = useState("15");
-  const [strumento, setStrumento] = useState<TipoTracciaTavola | null>(null);
+  const [strumento, setStrumento] = useState<TipoTracciaTavola | "superficie" | null>(null);
+  const [mqTrascritti, setMqTrascritti] = useState("");
   const [primoPunto, setPrimoPunto] = useState<PuntoTavola | null>(null);
+  const [ricostruzione, setRicostruzione] = useState(false);
+  const [ultimaRicostruzione, setUltimaRicostruzione] = useState<{ prima: Planimetria; dopo: Planimetria }>();
   const controller = useRef<AbortController | undefined>(undefined);
   const scrittura = useRef(false);
   const salvaVersione = useSalvaVersionePlanimetria();
   const piano = bozza.livelli.find((p) => p.id === livello.id) ?? livello;
   const lettura = piano.letturaAssistita?.percorso === piano.ricalco?.percorso ? piano.letturaAssistita : undefined;
   const elementi = lettura?.elementi ?? [];
-  const riprovaScritte = !!lettura && !(lettura.etichetteLette ?? elementi.some((e) => e.tipo === "locale"));
+  const riprovaScritte = !!lettura && !lettura.superficiLette;
   const visibili = elementi.filter((e) => e.stato !== "scartato" && (filtro === "tutti" || e.tipo === filtro));
   const selezionata = visibili.find((e) => e.id === attiva);
+  const localeSuperficie = selezionata?.tipo === "superficie" ? localePerSuperficie(piano, selezionata, selezionata.stato === "inserito" ? selezionata.propostaId : propostaSuperficie || undefined) : undefined;
   const daVerificare = elementi.filter((e) => e.stato === "da_verificare").length;
   const inseriti = elementi.filter((e) => e.stato === "inserito").length;
   const calibrata = piano.ricalco?.calibrata === true;
@@ -70,11 +76,11 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
       const esito = await leggiTavolaArchiviata(tavola, avvio.signal);
       if (avvio.signal.aborted) return;
       if (!lettura && !esito.elementi.length) { setAvviso(t("Non ho trovato elementi leggibili. Puoi ricalcare la tavola nell’editor.")); return; }
-      if (!esito.etichetteLette) setAvviso(t("Il lettore locale delle scritte non ha risposto. Le proposte grafiche sono disponibili."));
-      if (lettura && !esito.etichetteLette) return;
-      const rilevate = lettura ? [...lettura.elementi, ...esito.elementi.filter((e) => e.tipo === "locale" && !lettura.elementi.some((p) => p.id === e.id))] : esito.elementi;
+      setAvviso([...(!esito.etichetteLette ? [t("Il lettore locale delle scritte non ha risposto. Le proposte grafiche sono disponibili.")] : []), ...esito.avvisi.map(a=>t(a))].join(" "));
+      const soloManuali = lettura?.elementi.every(e => e.puntoTrascritto || e.id.includes("-traccia-"));
+      const rilevate = lettura ? [...lettura.elementi, ...esito.elementi.filter((e) => (soloManuali || e.tipo === "locale" || e.tipo === "terrazzo" || e.tipo === "superficie") && !lettura.elementi.some((p) => p.id === e.id)).slice(0, Math.max(0, 400 - lettura.elementi.length))] : esito.elementi;
       setBozza((d) => ({ ...d, livelli: d.livelli.map((l) => l.id === livello.id ? {
-        ...l, letturaAssistita: { percorso, elementi: rilevate, etichetteLette: esito.etichetteLette },
+        ...l, letturaAssistita: { percorso, elementi: rilevate, etichetteLette: esito.etichetteLette, superficiLette: esito.etichetteLette },
       } : l) }));
     } catch (e) {
       if (!avvio.signal.aborted) setErrore(e instanceof Error ? e.message : t("Lettura della tavola non riuscita."));
@@ -87,7 +93,7 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
   const esamina = (esito: "inserito" | "scartato") => {
     if (!selezionata || occupato || !puoScrivere) return;
     try {
-      setBozza(esaminaPropostaTavola(bozza, livello.id, selezionata.id, esito, bozzaIndicativa));
+      setBozza(esaminaPropostaTavola(bozza, livello.id, selezionata.id, esito, bozzaIndicativa, propostaSuperficie || undefined));
       setErrore("");
       if (esito === "scartato") setAttiva(undefined);
     } catch (e) { setErrore(e instanceof Error ? e.message : t("Proposta non applicata.")); }
@@ -120,7 +126,9 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
   };
 
   const tracciaPunto = (punto: PuntoTavola) => {
-    if (!strumento || !puoTracciare || occupato) return;
+    if (!strumento || !puoScrivere || occupato) return;
+    if (strumento === "superficie") { setPrimoPunto(punto); setErrore(""); return; }
+    if (!puoTracciare) return;
     if (!primoPunto) { setPrimoPunto(punto); setErrore(""); return; }
     try {
       const traccia = aggiungiTracciaSullaTavola(bozza, livello.id, strumento, primoPunto, punto,
@@ -134,6 +142,20 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
       setErrore(e instanceof Error ? e.message : t("Il tratto non si può aggiungere."));
       setPrimoPunto(null);
     }
+  };
+
+  const trascrivi = () => {
+    if (!primoPunto || !puoScrivere || occupato) return;
+    try {
+      const risultato = trascriviSuperficieTavola(bozza, piano.id, primoPunto, mqTrascritti);
+      setBozza(risultato.documento);
+      setAttiva(risultato.id);
+      setFiltro("superficie");
+      setStrumento(null);
+      setPrimoPunto(null);
+      setMqTrascritti("");
+      setErrore("");
+    } catch (e) { setErrore(e instanceof Error ? e.message : t("Trascrizione non riuscita.")); }
   };
 
   const seleziona = (elemento: ElementoLetturaTavola) => { setAttiva(elemento.id); setErrore(""); };
@@ -157,10 +179,25 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
           {inCorso ? t("Analisi in corso…") : lettura ? t("Riprova lettura scritte") : t("Riconosci elementi")}
         </Button>}
         {puoScrivere && (lettura || modifica) && <Button type="button" size="sm" onClick={() => void salva()} disabled={!modifica || occupato}>{inseriti ? t("Salva modello modificabile") : t("Salva verifiche")}</Button>}
+        {puoScrivere && !!daVerificare && <Button type="button" size="sm" variant="outline" disabled={!puoTracciare || occupato} onClick={()=>setRicostruzione(true)}>{t("Ricostruisci selezione")}</Button>}
+        {ultimaRicostruzione && bozza===ultimaRicostruzione.dopo && <Button type="button" size="sm" variant="ghost" disabled={occupato || !puoScrivere}
+          onClick={()=>{setBozza(ultimaRicostruzione.prima);setUltimaRicostruzione(undefined);setAvviso(t("Ricostruzione annullata. Le letture restano disponibili."));}}>{t("Annulla ricostruzione")}</Button>}
       </div>
     </header>
 
+    {ricostruzione && <RicostruzioneTavolaDialog documento={bozza} livelloId={livello.id} scalaIndicativa={bozzaIndicativa} tavola={tavola} onClose={()=>setRicostruzione(false)}
+      onApplica={esito=>{setUltimaRicostruzione({prima:bozza,dopo:esito.documento});setBozza(esito.documento);setAvviso(t("Anteprima applicata alla bozza. Controlla i contorni e salva il modello modificabile."));setErrore("");}}/>}
+
     {puoScrivere && piano.ricalco && <section className="space-y-2 border-b bg-muted/25 p-3" aria-label={t("Ricostruzione modificabile")}>
+      <Button type="button" variant={strumento === "superficie" ? "secondary" : "outline"} size="sm" aria-pressed={strumento === "superficie"} disabled={occupato}
+        onClick={() => { setStrumento(strumento === "superficie" ? null : "superficie"); setPrimoPunto(null); setMqTrascritti(""); setErrore(""); }}>{t("Indica superficie")}</Button>
+      {strumento === "superficie" && <div className="flex flex-wrap items-end gap-2">
+        <p aria-live="polite" className="w-full text-xs text-muted-foreground">{primoPunto ? t("Trascrivi la superficie indicata in questo punto della tavola.") : t("Tocca il centro della scritta sulla tavola. Da tastiera puoi posizionare il punto con le frecce.")}</p>
+        <label className="grid gap-1 text-xs font-medium">{t("Superficie sulla tavola (m²)")}
+          <Input inputMode="decimal" className="h-8 w-28" value={mqTrascritti} disabled={!primoPunto || occupato} onChange={e => setMqTrascritti(e.target.value)} />
+        </label>
+        <Button type="button" size="sm" onClick={trascrivi} disabled={!primoPunto || !mqTrascritti.trim() || occupato}>{t("Verifica trascrizione")}</Button>
+      </div>}
       {!puoTracciare && !propostaBozza && <Button type="button" variant="outline" size="sm" className="gap-2" onClick={() => setPropostaBozza(true)}>
         <PenLine className="h-4 w-4" aria-hidden="true" />{t("Crea una bozza modificabile")}
       </Button>}
@@ -178,10 +215,10 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
           {strumento === "muro" && <label className="flex flex-wrap items-center gap-2 text-xs font-medium" htmlFor="spessore-muro-tavola">{t("Spessore (cm)")}
             <Input id="spessore-muro-tavola" inputMode="decimal" className="h-8 w-20" value={spessore} onChange={e => setSpessore(e.target.value)} />
           </label>}
-          {strumento && <Button type="button" size="sm" variant="ghost" onClick={() => { setStrumento(null); setPrimoPunto(null); }}>{t("Termina ricalco")}</Button>}
+          {strumento && strumento !== "superficie" && <Button type="button" size="sm" variant="ghost" onClick={() => { setStrumento(null); setPrimoPunto(null); }}>{t("Termina ricalco")}</Button>}
         </div>
-        <p aria-live="polite" className="text-xs text-muted-foreground">{strumento ? primoPunto ? t("Seleziona il secondo estremo.") : t("Seleziona il primo estremo sulla tavola.")
-          : t("Traccia gli assi delle pareti, poi posiziona porte e finestre sulle pareti disegnate.")}</p>
+        {strumento !== "superficie" && <p aria-live="polite" className="text-xs text-muted-foreground">{strumento ? primoPunto ? t("Seleziona il secondo estremo.") : t("Seleziona il primo estremo sulla tavola.")
+          : t("Traccia gli assi delle pareti, poi posiziona porte e finestre sulle pareti disegnate.")}</p>}
       </>}
     </section>}
     {avviso && <p role="status" className="border-b bg-muted/30 px-4 py-2 text-sm">{avviso}</p>}
@@ -203,6 +240,14 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
               style={{ left: `${e.zona.x * 100}%`, top: `${e.zona.y * 100}%`, width: `${e.zona.larghezza * 100}%`, height: `${e.zona.altezza * 100}%` }} />)}
             {strumento && <button type="button" className="absolute inset-0 z-30 cursor-crosshair focus-visible:outline focus-visible:outline-primary"
               aria-label={t("Seleziona un punto sul foglio")}
+              onKeyDown={e => {
+                if (strumento !== "superficie" || !["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Enter", " "].includes(e.key)) return;
+                e.preventDefault();
+                const p = primoPunto ?? { x: .5, y: .5 };
+                const passo = e.shiftKey ? .001 : .01;
+                tracciaPunto({ x: Math.max(0, Math.min(1, p.x + passo * (Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft")))),
+                  y: Math.max(0, Math.min(1, p.y + passo * (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp")))) });
+              }}
               onClick={(e) => {
                 if (e.detail === 0) return;
                 const r = e.currentTarget.getBoundingClientRect();
@@ -228,12 +273,24 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
           : t("Puoi impostare una quota nota nell’editor o iniziare una bozza in scala indicativa.")}</p>}
         {selezionata && <div className="space-y-2 rounded-lg border bg-muted/35 p-2.5">
           <p className="break-words text-sm font-semibold">{nomeProposta(selezionata)}</p>
-          {selezionata.stato === "inserito" ? <p className="text-xs text-emerald-700">{t("Aggiunto al disegno")}</p> : <>
-            <p className="text-xs text-muted-foreground">{selezionata.tipo === "locale" ? t("La scritta diventa il nome della stanza se il perimetro è chiuso, oppure un’etichetta sul disegno.")
+          {selezionata.puntoTrascritto && <p className="text-xs text-muted-foreground">{t("Trascritta a mano dalla tavola")}</p>}
+          {selezionata.stato === "inserito" ? <p className="text-xs text-emerald-700">{localeSuperficie ? t("Associata a {nome}", { nome: localeSuperficie.nome }) : t("Aggiunto al disegno")}</p> : <>
+            {selezionata.tipo === "superficie" && piano.proposte.length > 0 && <label className="grid gap-1 text-xs font-medium">
+              {t("Associa nel disegno")}
+              <select className="h-8 rounded-md border bg-background px-2 text-sm" value={propostaSuperficie} onChange={e => { setPropostaSuperficie(e.target.value); setErrore(""); }}>
+                <option value="">{t("Stato di fatto")}</option>
+                {piano.proposte.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              </select>
+            </label>}
+            <p className="text-xs text-muted-foreground">{selezionata.tipo === "superficie"
+              ? localeSuperficie ? t("Associa la superficie indicata a {nome}.", { nome: localeSuperficie.nome }) : t("Verifica il perimetro nell’editor. La scritta deve ricadere in un solo locale.")
+              : selezionata.tipo === "locale" ? t("La scritta diventa il nome della stanza se il perimetro è chiuso, oppure un’etichetta sul disegno.")
+              : selezionata.tipo === "terrazzo" ? t("Controlla che il contorno delimiti uno spazio esterno praticabile. Confermandolo aggiungi un terrazzo modificabile alla pianta.")
               : selezionata.tipo === "scala" ? t("Verifica rampa, verso e dislivello sul disegno.")
               : t("Verifica posizione e dimensioni rispetto alla tavola.")}</p>
+            {localeSuperficie?.superficieDichiarataMq != null && localeSuperficie.superficieDichiarataMq !== selezionata.superficieMq && <p className="text-xs text-amber-800">{t("Sostituisce la superficie indicata di {mq} m².", { mq: localeSuperficie.superficieDichiarataMq.toLocaleString("it-IT") })}</p>}
             {puoScrivere && <div className="flex flex-wrap gap-1.5">
-              <Button type="button" size="sm" onClick={() => esamina("inserito")} disabled={!puoTracciare || occupato}>{bozzaIndicativa ? t("Aggiungi alla bozza") : t("Conferma e aggiungi")}</Button>
+              <Button type="button" size="sm" onClick={() => esamina("inserito")} disabled={(selezionata.tipo === "superficie" ? !localeSuperficie : !puoTracciare) || occupato}>{selezionata.tipo === "superficie" ? t("Conferma superficie") : bozzaIndicativa ? t("Aggiungi alla bozza") : t("Conferma e aggiungi")}</Button>
               <Button type="button" size="sm" variant="outline" onClick={() => esamina("scartato")} disabled={occupato}>{t("Scarta")}</Button>
             </div>}
           </>}

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { ArrowUpRight, Download, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   linkGiornale,
   nomeCantiereGiornale,
@@ -18,6 +19,9 @@ import {
 } from "@/lib/orders/rapportiniMese";
 import { statoGiornale } from "@/lib/campo/statoGiornale";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const STATI: Record<string, { label: string; classe: string }> = {
   inviato: {
@@ -42,80 +46,100 @@ const STATI: Record<string, { label: string; classe: string }> = {
   },
 };
 
+const statoDocumento = (d: DocumentoCantiere) =>
+  STATI[d.tipo === "giornale" ? statoGiornale(d.riga) : statoDi(d.riga)];
+const cantiereDi = (d: DocumentoCantiere) =>
+  [d.tipo === "giornale" ? nomeCantiereGiornale(d.riga) : nomeCantiere(d.riga), d.riga.order?.order_code]
+    .filter(Boolean)
+    .join(" · ");
+const descrizioneDi = (d: DocumentoCantiere) =>
+  (d.tipo === "giornale" ? d.riga.lavorazioni_eseguite : d.riga.descrizione_lavori)?.trim() ?? "";
+const fotoDi = (d: DocumentoCantiere) =>
+  (d.tipo === "giornale" ? d.riga.giornale_foto?.length : d.riga.foto_urls?.length) ?? 0;
+
 export function TabellaDocumentiCantiere({
   righe,
   onApri,
   onPdf,
   pdfInCorso,
   giornoLungo,
+  selezione,
+  azioniRiga,
 }: {
   righe: DocumentoCantiere[];
   onApri: (id: string) => void;
   onPdf: (r: RapportinoRiga) => void;
   pdfInCorso: string | null;
   giornoLungo: (giorno: string) => string;
+  /** Approvazione a lotti: le caselle compaiono solo sulle righe che si possono scegliere. */
+  selezione?: {
+    scelti: ReadonlySet<string>;
+    selezionabile: (r: RapportinoRiga) => boolean;
+    onAlterna: (id: string) => void;
+    onTutti: () => void;
+    tuttiScelti: boolean;
+    alcuniScelti: boolean;
+    quanti: number;
+  };
+  /** Azioni secondarie sulla riga (es. «Elimina»), accanto al PDF. */
+  azioniRiga?: (r: RapportinoRiga) => ReactNode;
 }) {
   const t = useT();
+  /* La colonna «Tipo» distingue rapportino e pagina di giornale. Dove arrivano solo rapportini
+     — l'elenco di Commesse → Rapportini, dal 30/11/2026 — direbbe sempre la stessa parola:
+     si toglie, invece di sprecare larghezza in una tabella già fitta. */
+  const conTipo = righe.some((d) => d.tipo === "giornale");
   const [pagina, setPagina] = useState(0);
   const pagine = Math.max(1, Math.ceil(righe.length / 50));
   const attuale = Math.min(pagina, pagine - 1);
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026, «continua con le altre
+  // tabelle»). Si ordina tutto l'elenco, poi si sfoglia a pagine di 50.
+  const tab = useTabellaAScelta<DocumentoCantiere>("documenti_cantiere", [
+    { chiave: "data", titolo: t("Data"), prima: true, valore: (d) => d.data, classe: "w-[6.5rem] px-3 py-2 font-medium" },
+    { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[6.5rem] px-3 py-2 font-medium" },
+    ...(conTipo ? [{ chiave: "tipo", titolo: t("Tipo"), valore: (d: DocumentoCantiere) => d.tipo, classe: "w-32 px-3 py-2 font-medium" }] : []),
+    { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => cantiereDi(d), classe: "w-44 px-3 py-2 font-medium" },
+    { chiave: "lavori", titolo: t("Lavori eseguiti"), valore: (d) => descrizioneDi(d), classe: "px-3 py-2 font-medium" },
+    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-32 px-3 py-2 font-medium" },
+    { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-16 px-3 py-2 font-medium" },
+    { chiave: "foto", titolo: t("Foto"), destra: true, valore: (d) => fotoDi(d) || null, classe: "w-14 px-3 py-2 font-medium" },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-24" : "w-14", "px-3 py-2 font-medium") },
+  ]);
+  const ordinate = tab.ordina(righe);
   return (
     <>
+      <div className="flex justify-end px-3 pb-2">
+        <SceltaColonne colonne={tab.scelta} compatto />
+      </div>
       <div className="overflow-x-auto">
         <table
           aria-label={t("Elenco rapportini")}
           className="w-full min-w-[1000px] table-fixed border-collapse text-sm"
         >
-          <colgroup>
-            <col className="w-[6.5rem]" />
-            <col className="w-[6.5rem]" />
-            <col className="w-32" />
-            <col className="w-44" />
-            <col />
-            <col className="w-32" />
-            <col className="w-16" />
-            <col className="w-12" />
-            <col className="w-14" />
-          </colgroup>
           <thead className="border-b bg-slate-50 text-xs text-slate-500">
             <tr>
-              {[
-                t("Data"),
-                t("Stato"),
-                t("Tipo"),
-                t("Cantiere"),
-                t("Lavori eseguiti"),
-                t("Persone / presenze"),
-                t("Ore"),
-                t("Foto"),
-                t("Azioni"),
-              ].map((nome) => (
-                <th
-                  key={nome}
-                  scope="col"
-                  title={nome}
-                  className="truncate px-3 py-2 text-left font-medium"
-                >
-                  {nome}
+              {selezione && (
+                <th scope="col" className="w-10 px-3 py-2">
+                  <Checkbox
+                    aria-label={t("Seleziona tutti i rapportini da approvare")}
+                    disabled={selezione.quanti === 0}
+                    checked={selezione.tuttiScelti ? true : selezione.alcuniScelti ? "indeterminate" : false}
+                    onCheckedChange={() => selezione.onTutti()}
+                  />
                 </th>
-              ))}
+              )}
+              {tab.teste("truncate px-3 py-2 font-medium")}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {righe.slice(attuale * 50, (attuale + 1) * 50).map((d) => {
+            {ordinate.slice(attuale * 50, (attuale + 1) * 50).map((d) => {
               const r = d.riga;
               const nome =
                 d.tipo === "giornale"
                   ? nomeCantiereGiornale(d.riga)
                   : nomeCantiere(d.riga);
-              const cantiere = [nome, r.order?.order_code]
-                .filter(Boolean)
-                .join(" · ");
-              const descrizione =
-                (d.tipo === "giornale"
-                  ? d.riga.lavorazioni_eseguite
-                  : d.riga.descrizione_lavori
-                )?.trim() || t("Nessuna descrizione");
+              const cantiere = cantiereDi(d);
+              const descrizione = descrizioneDi(d) || t("Nessuna descrizione");
               const persone =
                 d.tipo === "giornale"
                   ? d.riga.personale_presente == null
@@ -124,12 +148,7 @@ export function TabellaDocumentiCantiere({
                   : personeDi(d.riga)
                       .map((p) => p.nome)
                       .join(", ");
-              const stato =
-                STATI[
-                  d.tipo === "giornale"
-                    ? statoGiornale(d.riga)
-                    : statoDi(d.riga)
-                ];
+              const stato = statoDocumento(d);
               const etichetta = t(d.tipo === "giornale" ? "Apri giornale lavori: {cantiere}, {data}" : "Apri rapportino: {cantiere}, {data}", { cantiere, data: d.data });
               return (
                 <tr
@@ -141,117 +160,137 @@ export function TabellaDocumentiCantiere({
                       : undefined
                   }
                 >
-                  <td className="truncate px-3" title={giornoLungo(d.data)}>
-                    {format(parseISO(d.data), "dd/MM/yyyy")}
-                  </td>
-                  <td className="px-3">
-                    <Badge
-                      variant="outline"
-                      className={`whitespace-nowrap py-0 text-[11px] font-medium ${stato.classe}`}
-                    >
-                      {t(stato.label)}
-                    </Badge>
-                  </td>
-                  <td
-                    className="truncate px-3 text-xs"
-                    title={
-                      d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")
-                    }
-                  >
-                    {d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")}
-                  </td>
-                  <td className="min-w-0 px-3">
-                    {d.tipo === "giornale" ? (
-                      <Link
-                        className="block truncate font-medium text-slate-900 hover:underline"
-                        title={cantiere}
-                        aria-label={etichetta}
-                        to={linkGiornale(d.riga)}
-                      >
-                        {cantiere}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        className="block w-full truncate text-left font-medium text-slate-900 hover:underline"
-                        title={cantiere}
-                        aria-label={etichetta}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onApri(d.riga.id);
-                        }}
-                      >
-                        {cantiere}
-                      </button>
-                    )}
-                  </td>
-                  <td
-                    className="truncate px-3 text-slate-700"
-                    title={descrizione}
-                  >
-                    {descrizione}
-                  </td>
-                  <td
-                    className="truncate px-3 text-xs text-slate-500"
-                    title={persone}
-                  >
-                    {persone}
-                  </td>
-                  <td
-                    className="px-3 text-right tabular-nums"
-                    title={
-                      d.tipo === "giornale"
-                        ? t("Ore conteggiate nei rapportini, senza duplicarle nel giornale")
-                        : undefined
-                    }
-                  >
-                    {d.tipo === "giornale"
-                      ? "—"
-                      : `${oreDi(d.riga).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })} h`}
-                  </td>
-                  <td className="px-3 text-right tabular-nums">
-                    {(d.tipo === "giornale"
-                      ? d.riga.giornale_foto?.length
-                      : d.riga.foto_urls?.length) || "—"}
-                  </td>
-                  <td className="px-1">
-                    {d.tipo === "giornale" ? (
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9"
-                      >
-                        <Link
-                          to={linkGiornale(d.riga)}
-                          aria-label={t("Apri il giornale: {nome}, {data}", { nome, data: giornoLungo(d.data) })}
-                          title={t("Apri il giornale")}
+                  {selezione && (
+                    <td className="px-3" onClick={(e) => e.stopPropagation()}>
+                      {d.tipo === "rapportino" && selezione.selezionabile(d.riga) && (
+                        <Checkbox
+                          aria-label={t("Seleziona il rapportino: {cantiere}, {data}", { cantiere, data: d.data })}
+                          checked={selezione.scelti.has(d.riga.id)}
+                          onCheckedChange={() => selezione.onAlterna(d.riga.id)}
+                        />
+                      )}
+                    </td>
+                  )}
+                  {tab.celle({
+                    data: (
+                      <td className="truncate px-3" title={giornoLungo(d.data)}>
+                        {format(parseISO(d.data), "dd/MM/yyyy")}
+                      </td>
+                    ),
+                    stato: (
+                      <td className="px-3">
+                        <Badge
+                          variant="outline"
+                          className={`whitespace-nowrap py-0 text-[11px] font-medium ${stato.classe}`}
                         >
-                          <ArrowUpRight className="h-4 w-4" />
-                        </Link>
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9"
-                        disabled={pdfInCorso === r.id}
-                        aria-label={t("Scarica il PDF: {nome}, {data}", { nome, data: giornoLungo(d.data) })}
-                        title={t("Scarica PDF")}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (d.tipo === "rapportino") onPdf(d.riga);
-                        }}
+                          {t(stato.label)}
+                        </Badge>
+                      </td>
+                    ),
+                    tipo: (
+                      <td
+                        className="truncate px-3 text-xs"
+                        title={d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")}
                       >
-                        {pdfInCorso === r.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
+                        {d.tipo === "giornale" ? t("Giornale lavori") : t("Rapportino")}
+                      </td>
+                    ),
+                    cantiere: (
+                      <td className="min-w-0 px-3">
+                        {d.tipo === "giornale" ? (
+                          <Link
+                            className="block truncate font-medium text-slate-900 hover:underline"
+                            title={cantiere}
+                            aria-label={etichetta}
+                            to={linkGiornale(d.riga)}
+                          >
+                            {cantiere}
+                          </Link>
                         ) : (
-                          <Download className="h-4 w-4" />
+                          <button
+                            type="button"
+                            className="block w-full truncate text-left font-medium text-slate-900 hover:underline"
+                            title={cantiere}
+                            aria-label={etichetta}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onApri(d.riga.id);
+                            }}
+                          >
+                            {cantiere}
+                          </button>
                         )}
-                      </Button>
-                    )}
-                  </td>
+                      </td>
+                    ),
+                    lavori: (
+                      <td className="truncate px-3 text-slate-700" title={descrizione}>
+                        {descrizione}
+                      </td>
+                    ),
+                    persone: (
+                      <td className="truncate px-3 text-xs text-slate-500" title={persone}>
+                        {persone}
+                      </td>
+                    ),
+                    ore: (
+                      <td
+                        className="px-3 text-right tabular-nums"
+                        title={
+                          d.tipo === "giornale"
+                            ? t("Ore conteggiate nei rapportini, senza duplicarle nel giornale")
+                            : undefined
+                        }
+                      >
+                        {d.tipo === "giornale"
+                          ? "—"
+                          : `${oreDi(d.riga).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })} h`}
+                      </td>
+                    ),
+                    foto: <td className="px-3 text-right tabular-nums">{fotoDi(d) || "—"}</td>,
+                    azioni: (
+                      <td className="px-1" onClick={azioniRiga ? (e) => e.stopPropagation() : undefined}>
+                        {d.tipo === "giornale" ? (
+                          <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9"
+                          >
+                            <Link
+                              to={linkGiornale(d.riga)}
+                              aria-label={t("Apri il giornale: {nome}, {data}", { nome, data: giornoLungo(d.data) })}
+                              title={t("Apri il giornale")}
+                            >
+                              <ArrowUpRight className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                        ) : (
+                          <div className="flex items-center">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9"
+                            disabled={pdfInCorso === r.id}
+                            aria-label={t("Scarica il PDF: {nome}, {data}", { nome, data: giornoLungo(d.data) })}
+                            title={t("Scarica PDF")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (d.tipo === "rapportino") onPdf(d.riga);
+                            }}
+                          >
+                            {pdfInCorso === r.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
+                          </Button>
+                          {azioniRiga?.(d.riga)}
+                          </div>
+                        )}
+                      </td>
+                    ),
+                  })}
                 </tr>
               );
             })}

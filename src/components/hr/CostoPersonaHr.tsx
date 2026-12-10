@@ -1,7 +1,7 @@
 /**
  * Costo della persona per le commesse, nel Personale (26/09/2026, Florin: «il
  * costo dell'operaio non lo devo vedere in Manodopera ma nel Personale, perché
- * lì hanno accesso tutti»). Lo legge e lo scrive solo chi vede il Personale.
+ * lì hanno accesso tutti»). Richiede i permessi Personale e Costi.
  *
  * Non è un <form>: sta dentro il modulo della scheda, che ha il suo «Salva».
  */
@@ -42,11 +42,10 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
   const v = edit?.values ?? server;
   const dirty = !!edit && JSON.stringify(edit.values) !== JSON.stringify(edit.baseline);
   const remoteChange = !!edit && JSON.stringify(server) !== JSON.stringify(edit.baseline);
-  const canEdit = permissions.canViewPersone && !permissions.solaLettura && !permissions.isLoading;
+  const canEdit = permissions.canEditPersone && !permissions.solaLettura && !permissions.isLoading;
   const change = (key: keyof typeof server, value: string) => setEdit(old => ({ baseline: old?.baseline ?? server, values: { ...(old?.values ?? server), [key]: value } }));
 
-  // Chi non vede il Personale non riceve il dato: niente riquadro.
-  if (!permissions.canViewPersone || permissions.isLoading) return null;
+  if (!permissions.canViewPersone || !permissions.canViewCosts || permissions.isLoading) return null;
   if (error) return <p role="alert" className="text-sm text-destructive">{t("Costo della persona non disponibile. Chiudi e riapri la scheda per riprovare.")}</p>;
 
   const campo = (k: keyof typeof v) => ({
@@ -83,7 +82,7 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
           <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
             <Wallet className="h-4 w-4 text-orange-600" aria-hidden="true" />{t("Costo per le commesse")}
           </h4>
-          <p className="text-xs text-muted-foreground">{t("Lo vede solo chi ha accesso al Personale. Serve a dare un costo alle ore sulle commesse.")}</p>
+          <p className="text-xs text-muted-foreground">{t("Serve a dare un costo alle ore sulle commesse.")}</p>
         </div>
         {isLoading ? (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />

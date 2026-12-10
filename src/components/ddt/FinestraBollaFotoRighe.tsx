@@ -1,3 +1,4 @@
+import { formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
 /**
  * «Controlla la bolla» (12/11/2026): a sinistra la foto o il PDF della bolla, sempre
  * aperti e ingrandibili; a destra testata e righe da correggere o scrivere a mano.
@@ -32,10 +33,19 @@ import {
   type TestataBolla,
 } from "@/lib/ddt/righeBolla";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
+import { createPdfPreviewUrl, revokePdfPreviewUrl } from "@/lib/pdfPreviewSource";
+import { toast } from "sonner";
+import { evidenzeLettura, evidenzaPerCampo, indiceFonteRiga, type EvidenzaDocumento } from "@/lib/ddt/evidenzeLettura";
+import { copiaLeggibileDocumento } from "@/lib/files/qualitaDocumento";
+import { trovaCitazionePdf } from "@/lib/ddt/citazionePdf";
+import { QualitaDocumento } from "@/components/documenti/QualitaDocumento";
+import { MemoriaCorrezioniBolla } from "@/components/ddt/MemoriaCorrezioniBolla";
+import { RevisioneLetturaBolla } from "@/components/ddt/RevisioneLetturaBolla";
 
 // ─── L'originale ─────────────────────────────────────────────────────────
 
-type Pagina = { tipo: "immagine"; src: string; nome: string } | { tipo: "pdf"; src: string; nome: string };
+type Pagina = { tipo: "immagine" | "pdf"; src: string; nome: string; file: File; numero: number };
 
 /** Foto come sono; i PDF diventano immagini, una per pagina. Se il PDF non si apre, resta il visore del browser. */
 function usePagine(files: ReadonlyArray<File>): { pagine: Pagina[]; caricamento: boolean } {
@@ -50,16 +60,21 @@ function usePagine(files: ReadonlyArray<File>): { pagine: Pagina[]; caricamento:
           try {
             const immagini = await paginePdfComeImmagini(f);
             if (!immagini.length) throw new Error("vuoto");
-            immagini.forEach((src) => pagine.push({ tipo: "immagine", src, nome: f.name }));
+            immagini.forEach((src, i) => pagine.push({ tipo: "immagine", src, nome: f.name, file: f, numero: i + 1 }));
           } catch {
+            if (!vivo) return;
             const u = URL.createObjectURL(f);
             url.push(u);
-            pagine.push({ tipo: "pdf", src: u, nome: f.name });
+            pagine.push({ tipo: "pdf", src: u, nome: f.name, file: f, numero: 1 });
           }
         } else {
-          const u = URL.createObjectURL(f);
+          // HEIC/BMP: usa la stessa copia già preparata per la lettura; Apri conserva l'originale.
+          let foto = f;
+          try { foto = await copiaLeggibileDocumento(f); } catch { /* L'originale resta apribile. */ }
+          if (!vivo) return;
+          const u = URL.createObjectURL(foto);
           url.push(u);
-          pagine.push({ tipo: "immagine", src: u, nome: f.name });
+          pagine.push({ tipo: "immagine", src: u, nome: f.name, file: f, numero: 1 });
         }
       }
       if (vivo) setStato({ per: files, pagine });
@@ -76,18 +91,50 @@ function usePagine(files: ReadonlyArray<File>): { pagine: Pagina[]; caricamento:
 const ZOOM = [1, 1.5, 2, 3, 4];
 
 /** Il visore: adatta, ingrandisci, sposta trascinando, ruota, pagine. */
-export function VisoreBolla({ files, compatto = false }: { files: ReadonlyArray<File>; compatto?: boolean }) {
+export function VisoreBolla({ files, compatto = false, evidenza }: {
+  files: ReadonlyArray<File>; compatto?: boolean; evidenza?: EvidenzaDocumento & { richiesta?: number };
+}) {
   const tr = useT();
   const { pagine, caricamento } = usePagine(files);
   const [indice, setIndice] = useState(0);
   const [zoom, setZoom] = useState(0);
   const [rotazione, setRotazione] = useState(0);
   const [grande, setGrande] = useState(false);
+  const [dimensione, setDimensione] = useState<{ src: string; l: number; h: number }>();
+  const [verifica, setVerifica] = useState<{ per: EvidenzaDocumento; file: File; box: EvidenzaDocumento["riquadro"] | null }>();
   const area = useRef<HTMLDivElement>(null);
   const trascina = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
   const pagina = pagine[Math.min(indice, pagine.length - 1)];
   const scala = ZOOM[zoom];
   const ridotto = compatto && !grande;
+  // Un PDF che non si rasterizza ha un numero di pagine ignoto. In un gruppo di
+  // file non possiamo attribuire onestamente le pagine successive a un'altra foto.
+  const fonteMappabile = !pagine.some(p => p.tipo === "pdf") || files.length === 1;
+  const fonteVisibile = fonteMappabile && evidenza && (evidenza.pagina === indice + 1 || (pagine.length === 1 && pagina?.tipo === "pdf"));
+  const verificata = !!fonteVisibile && !!evidenza && verifica?.per === evidenza && verifica.file === pagina?.file && !!verifica.box;
+  const box = fonteVisibile ? (verificata ? verifica?.box : evidenza?.riquadro) : undefined;
+  const dimensioni = dimensione?.src === pagina?.src ? dimensione : undefined;
+
+  // Il contesto del visore cambia con il documento o con un clic sulla fonte.
+  // Aggiornamento condizionale prima del commit: nessun fotogramma con la vecchia pagina.
+  const [contesto, setContesto] = useState<{files: ReadonlyArray<File>; evidenza?: EvidenzaDocumento; pagine?: Pagina[]}>({files});
+  if (contesto.files !== files) {
+    setContesto({files}); setIndice(0); setZoom(0); setRotazione(0); setGrande(false);
+  } else if (evidenza && pagine.length && (contesto.evidenza !== evidenza || contesto.pagine !== pagine)) {
+    setContesto({files, evidenza, pagine});
+    if (fonteMappabile && (evidenza.pagina <= pagine.length || pagine.length === 1 && pagina?.tipo === "pdf")) {
+      setIndice(Math.min(evidenza.pagina - 1, pagine.length - 1)); setZoom(0); setRotazione(0);
+      if (compatto) setGrande(true);
+    }
+  }
+  useEffect(() => {
+    if (!evidenza || !fonteVisibile || !pagina || !eUnPdf(pagina.file)) return;
+    const controller = new AbortController();
+    void trovaCitazionePdf(pagina.file, pagina.tipo === "pdf" ? evidenza.pagina : pagina.numero, evidenza.testo, controller.signal)
+      .then(box => { if (!controller.signal.aborted) setVerifica({ per: evidenza, file: pagina.file, box }); })
+      .catch(() => { if (!controller.signal.aborted) setVerifica({ per: evidenza, file: pagina.file, box: null }); });
+    return () => controller.abort();
+  }, [evidenza, fonteVisibile, pagina]);
 
   const vaiA = (i: number) => {
     setIndice(i);
@@ -97,9 +144,11 @@ export function VisoreBolla({ files, compatto = false }: { files: ReadonlyArray<
   const apriOriginale = () => {
     const f = files.find((x) => x.name === pagina?.nome) ?? files[0];
     if (!f) return;
-    const u = URL.createObjectURL(f);
-    window.open(u, "_blank", "noopener");
-    window.setTimeout(() => URL.revokeObjectURL(u), 60_000);
+    const u = createPdfPreviewUrl(f);
+    void apriDocumentoDopoAttesa(async () => u, f.name).then(aperto => {
+      if (!aperto) toast.error(tr("Documento non disponibile. Riprova."));
+    });
+    window.setTimeout(() => revokePdfPreviewUrl(u), 60_000);
   };
 
   const comandi = (
@@ -145,16 +194,22 @@ export function VisoreBolla({ files, compatto = false }: { files: ReadonlyArray<
   );
 
   const immagine = pagina?.tipo === "immagine" && (
+    <div className="relative shrink-0" style={{
+      ...(zoom === 0 ? { width: "100%", height: "100%" } : { width: `${scala * 100}%`, ...(dimensioni ? { aspectRatio: `${dimensioni.l}/${dimensioni.h}` } : {}) }),
+      ...(rotazione ? { transform: `rotate(${rotazione}deg)` } : {}),
+    }}>
     <img
       src={pagina.src}
       alt={`Originale ${pagina.nome}${pagine.length > 1 ? `, pagina ${indice + 1}` : ""}`}
       draggable={false}
-      className={cn("select-none", zoom === 0 ? "mx-auto max-h-full max-w-full object-contain" : "max-w-none")}
-      style={{
-        ...(zoom === 0 ? {} : { width: `${scala * 100}%` }),
-        ...(rotazione ? { transform: `rotate(${rotazione}deg)` } : {}),
-      }}
+      className="block h-full w-full select-none object-contain"
+      onLoad={e => setDimensione({ src: pagina.src, l: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
     />
+    {box && dimensioni && <svg aria-hidden="true" data-testid="area-fonte-documento" className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${dimensioni.l} ${dimensioni.h}`} preserveAspectRatio="xMidYMid meet">
+      <rect x={box[0] * dimensioni.l} y={box[1] * dimensioni.h} width={box[2] * dimensioni.l} height={box[3] * dimensioni.h}
+        fill="rgba(251,146,60,.18)" stroke="#ea580c" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+    </svg>}
+    </div>
   );
 
   return (
@@ -166,6 +221,12 @@ export function VisoreBolla({ files, compatto = false }: { files: ReadonlyArray<
       data-testid="visore-bolla"
     >
       {!ridotto && comandi}
+      {evidenza && <div className="border-b bg-orange-50 px-3 py-2 text-xs text-orange-950" role="status">
+        <p className="font-medium">{tr("Pagina {n}", { n: evidenza.pagina })} · {verificata ? tr("Citazione trovata nel testo del PDF") : tr("Fonte indicata dal lettore, da verificare")}</p>
+        <p className="mt-1 break-words">“{evidenza.testo}”</p>
+        {!fonteVisibile && !caricamento && (fonteMappabile && evidenza.pagina <= pagine.length ? <Button type="button" variant="link" className="h-auto px-0 py-1 text-xs" onClick={() => vaiA(evidenza.pagina - 1)}>{tr("Mostra pagina fonte")}</Button> : <p className="mt-1">{tr("La pagina indicata non è disponibile in questa anteprima. Apri l’originale per controllare.")}</p>)}
+        {box && !verificata && <p className="mt-1 text-[11px]">{tr("Il riquadro è indicativo.")}</p>}
+      </div>}
       <div
         ref={area}
         className={cn(
@@ -192,7 +253,7 @@ export function VisoreBolla({ files, compatto = false }: { files: ReadonlyArray<
         ) : !pagina ? (
           <p className="text-sm text-muted-foreground">{tr("Nessun originale.")}</p>
         ) : pagina.tipo === "pdf" ? (
-          <iframe title={tr("Originale {nome}", { nome: String(pagina.nome ?? "") })} src={pagina.src} className="h-full min-h-[50vh] w-full" />
+          <iframe title={tr("Originale {nome}", { nome: String(pagina.nome ?? "") })} src={`${pagina.src}${fonteVisibile && evidenza ? `#page=${evidenza.pagina}` : ""}`} className="h-full min-h-[50vh] w-full" />
         ) : ridotto ? (
           <button
             type="button"
@@ -235,6 +296,8 @@ export function RigheBollaEditor({
   onChange,
   disabled = false,
   affiancata = false,
+  onFonte,
+  haFonte,
 }: {
   righe: DDTRigaNuova[];
   onChange: (r: DDTRigaNuova[]) => void;
@@ -244,6 +307,8 @@ export function RigheBollaEditor({
    *  e si leggevano tre lettere («Rac», «Cav») — 25/11/2026. Le classi sono scritte per intero
    *  perché Tailwind le trovi. */
   affiancata?: boolean;
+  onFonte?: (indice: number, campo: string) => void;
+  haFonte?: (indice: number) => boolean;
 }) {
   const t = useT();
   const c = affiancata ? CLASSI_RIGA_AFFIANCATA : CLASSI_RIGA;
@@ -274,6 +339,7 @@ export function RigheBollaEditor({
           </span>
         )}
       </div>
+      {righe.length > 0 && <p className="border-b bg-muted/10 px-3 py-2 text-xs" aria-label={t("Quantità per unità")}>{t("Quantità nel documento")}: {formattaQuantitaPerUnita(righe, intlCampo(), t)}</p>}
       {righe.length > 0 && (
         <div className={cn("hidden grid-cols-[6.5rem_minmax(0,1fr)_5rem_4rem_6rem_2rem] gap-1.5 px-2 pt-2 text-[11px] font-medium text-muted-foreground", c.intestazione)} aria-hidden="true">
           <span>{t("Codice")}</span><span>{t("Descrizione")}</span><span className="text-right">{t("Q.tà")}</span><span>UM</span><span className="text-right">{t("Prezzo €/UM")}</span><span />
@@ -293,6 +359,7 @@ export function RigheBollaEditor({
               <Input
                 ref={i === righe.length - 1 ? ultima : undefined}
                 aria-label={t("Descrizione riga {i}", { i: i + 1 })}
+                onFocus={() => onFonte?.(i, "descrizione")}
                 placeholder={t("Descrizione")}
                 value={r.descrizione}
                 onChange={(e) => onChange(correggiRiga(righe, i, { descrizione: e.target.value }))}
@@ -300,6 +367,7 @@ export function RigheBollaEditor({
               />
               <Input
                 aria-label={t("Codice riga {i}", { i: i + 1 })}
+                onFocus={() => onFonte?.(i, "codice_articolo")}
                 placeholder={t("Codice")}
                 value={r.codice_articolo ?? ""}
                 onChange={(e) => onChange(correggiRiga(righe, i, { codice_articolo: e.target.value || null }))}
@@ -307,6 +375,7 @@ export function RigheBollaEditor({
               />
               <Input
                 aria-label={t("Quantità riga {i}", { i: i + 1 })}
+                onFocus={() => onFonte?.(i, "quantita")}
                 placeholder={t("Q.tà")}
                 type="number"
                 min="0"
@@ -318,6 +387,7 @@ export function RigheBollaEditor({
               />
               <Input
                 aria-label={t("UM riga {i}", { i: i + 1 })}
+                onFocus={() => onFonte?.(i, "unita_misura")}
                 placeholder="UM"
                 value={r.unita_misura ?? ""}
                 onChange={(e) => onChange(correggiRiga(righe, i, { unita_misura: e.target.value || null }))}
@@ -325,6 +395,7 @@ export function RigheBollaEditor({
               />
               <Input
                 aria-label={t("Prezzo riga {i}", { i: i + 1 })}
+                onFocus={() => onFonte?.(i, "prezzo_unitario_eur")}
                 placeholder={t("€/UM")}
                 type="number"
                 min="0"
@@ -344,6 +415,7 @@ export function RigheBollaEditor({
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
+              {haFonte?.(i) && <Button type="button" variant="link" size="sm" className="col-span-full justify-start px-0 text-xs lg:order-last" onClick={() => onFonte?.(i, "descrizione")}>{t("Vedi fonte riga {i}", {i: i + 1})}</Button>}
             </li>
           ))}
         </ol>
@@ -372,10 +444,13 @@ export function SpuntaCaricoMagazzino({
 }) {
   const t = useT();
   return (
-    <label className={cn("inline-flex items-center gap-2 text-sm", className)} title={t("Al salvataggio le righe entrano nella giacenza del magazzino di arrivo. Quelle che non possono entrare da sole restano da confermare nella pagina della bolla.")}>
-      <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} aria-label={t("Carica in magazzino")} />
-      {t("Carica in magazzino")}
-    </label>
+    <div className={cn("text-sm", className)}>
+      <label className="inline-flex items-center gap-2">
+        <Checkbox checked={checked} disabled={disabled} onCheckedChange={(v) => onChange(v === true)} aria-label={t("Carica in magazzino")} />
+        {t("Carica in magazzino")}
+      </label>
+      <p className="mt-1 text-xs text-muted-foreground">{t("Spunta solo se la merce è arrivata. Le righe da verificare restano nella bolla.")}</p>
+    </div>
   );
 }
 
@@ -404,6 +479,8 @@ export interface FinestraBollaProps {
   onOpenChange: (v: boolean) => void;
   files: ReadonlyArray<File>;
   testata: TestataBolla;
+  /** Risposta originale del lettore: citazioni, pagine e proposte, mai valori applicati implicitamente. */
+  letturaOriginale?: unknown;
   onTestataChange: (patch: Partial<TestataBolla>) => void;
   righe: DDTRigaNuova[];
   onRigheChange: (r: DDTRigaNuova[]) => void;
@@ -437,10 +514,17 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
     open, incorporata = false, onOpenChange, files, testata, onTestataChange, righe, onRigheChange, companyId,
     fornitoreLetto, ordineAcquisto, commessaFissa, mostraDestinazione, carico, conferma,
     etichettaChiudi = "Chiudi", disabled = false, avvisi = [], stato, testataExtra, children,
-    titolo = "Controlla la bolla",
+    titolo = "Controlla la bolla", letturaOriginale,
   } = props;
   const conOriginale = files.length > 0;
+  const evidenze = useMemo(() => evidenzeLettura(letturaOriginale, righe), [letturaOriginale, righe]);
+  const [selezioneFonte, setSelezioneFonte] = useState<{files: ReadonlyArray<File>; lettura: unknown; evidenza: EvidenzaDocumento & {richiesta: number}}>();
+  const mostraFonte = (evidenza: EvidenzaDocumento) => setSelezioneFonte(s => ({files, lettura: letturaOriginale, evidenza: {...evidenza, richiesta: (s?.evidenza.richiesta ?? 0) + 1}}));
+  const fonte = selezioneFonte?.files === files && selezioneFonte.lettura === letturaOriginale ? selezioneFonte.evidenza : undefined;
+  const fonteCampo = (campo: string) => { const e = evidenzaPerCampo(evidenze, campo); if (e) mostraFonte(e); };
+  const campoRiga = (i: number, campo: string) => { const indice = indiceFonteRiga(letturaOriginale, righe[i]); return indice === null ? "" : `righe_merce.${indice}.${campo}`; };
   const largo = useSchermoLargo();
+  const numeroRef = useRef<HTMLInputElement>(null);
   const problemi = useMemo(() => problemiBolla({ ...testata, righe }), [testata, righe]);
   const bloccata = conferma?.bloccata ?? (problemi.length ? problemi.join(" · ") : null);
   const contenuto = (
@@ -451,23 +535,40 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
           conOriginale && !incorporata && "lg:overflow-hidden")}>
           {conOriginale && (
             <div className={cn("border-b lg:border-b-0 lg:border-r", incorporata ? "h-72 lg:sticky lg:top-4 lg:h-[min(65dvh,42rem)]" : "h-56 lg:h-full")}>
-              <VisoreBolla files={files} compatto={!largo} />
+              <VisoreBolla files={files} compatto={!largo} evidenza={fonte} />
             </div>
           )}
 
           <div className={cn("min-w-0 space-y-3 p-3 sm:p-4", !incorporata && "lg:overflow-y-auto", !conOriginale && "mx-auto max-w-3xl")}>
             {stato}
+            {!conOriginale && <p className="text-xs text-muted-foreground">{t("Nessun originale caricato. Puoi inserire e correggere i dati a mano.")}</p>}
+            {conOriginale && <QualitaDocumento files={files} />}
+            <RevisioneLetturaBolla lettura={letturaOriginale} testata={testata} righe={righe} onTestataChange={onTestataChange} onRigheChange={onRigheChange} onFonte={mostraFonte} disabled={disabled} />
+            {conOriginale && evidenze.some(e => e.campo.startsWith("intestazione.") || e.campo.startsWith("fornitore.")) && <div className="flex flex-wrap gap-1" aria-label={t("Fonti della testata")}>
+              {[["intestazione.numero_ddt", "Numero"], ["intestazione.data_ddt", "Data"], ["fornitore.ragione_sociale", "Fornitore"]].map(([campo, nome]) => evidenzaPerCampo(evidenze, campo) && <Button key={campo} type="button" size="sm" variant="outline" onClick={() => fonteCampo(campo)}>{t("Fonte")} · {t(nome)}</Button>)}
+            </div>}
             {/* Accanto all'originale due colonne (numero e data, poi fornitore e commessa): a quattro
                 il fornitore si leggeva «N.» e la commessa «Faco…». */}
             <fieldset disabled={disabled} className={cn("grid grid-cols-2 gap-2", !conOriginale && "sm:grid-cols-4")}>
               <legend className="sr-only">{t("Testata della bolla")}</legend>
               <label className="space-y-1 text-xs font-medium text-muted-foreground">
                 {t("Numero")}
-                <Input aria-label={t("Numero bolla")} value={testata.numero} className="h-9 text-sm text-foreground" onChange={(e) => onTestataChange({ numero: e.target.value })} />
+                <Input ref={numeroRef} aria-label={t("Numero bolla")} onFocus={() => fonteCampo("intestazione.numero_ddt")} value={testata.numero} className="h-9 text-sm text-foreground" onChange={(e) => onTestataChange({ numero: e.target.value })} />
+                {/* S12: certe bolle non hanno numero. Si identificano per fornitore e data: «S/N 11/09/2026». */}
+                {!testata.numero.trim() && !!testata.data && (
+                  <button type="button" className="text-[11px] font-normal text-primary underline" onClick={() => {
+                    // Il pulsante sparisce appena c'è un numero: se avesse ancora il focus la finestra lo
+                    // perderebbe e si chiuderebbe. Il focus passa prima al campo Numero.
+                    numeroRef.current?.focus();
+                    onTestataChange({ numero: `S/N ${testata.data.split("-").reverse().join("/")}` });
+                  }}>
+                    {t("La bolla non ha numero")}
+                  </button>
+                )}
               </label>
               <label className="space-y-1 text-xs font-medium text-muted-foreground">
                 {t("Data")}
-                <Input aria-label={t("Data bolla")} type="date" value={testata.data} className="h-9 text-sm text-foreground" onChange={(e) => onTestataChange({ data: e.target.value })} />
+                <Input aria-label={t("Data bolla")} onFocus={() => fonteCampo("intestazione.data_ddt")} type="date" value={testata.data} className="h-9 text-sm text-foreground" onChange={(e) => onTestataChange({ data: e.target.value })} />
               </label>
               {ordineAcquisto ? (
                 <p className="col-span-2 self-end rounded-md bg-muted/50 px-3 py-2 text-xs">
@@ -533,7 +634,10 @@ export function FinestraBollaFotoRighe(props: FinestraBollaProps) {
               )}
             </fieldset>
 
-            <RigheBollaEditor righe={righe} onChange={onRigheChange} disabled={disabled} affiancata={conOriginale} />
+            <RigheBollaEditor righe={righe} onChange={onRigheChange} disabled={disabled} affiancata={conOriginale}
+              onFonte={conOriginale ? (i, campo) => fonteCampo(campoRiga(i, campo)) : undefined}
+              haFonte={conOriginale ? i => !!evidenzaPerCampo(evidenze, campoRiga(i, "descrizione")) : undefined} />
+            {companyId && testata.supplierId && <MemoriaCorrezioniBolla companyId={companyId} supplierId={testata.supplierId} righe={righe} onRigheChange={onRigheChange} disabled={disabled} />}
 
             {children}
 

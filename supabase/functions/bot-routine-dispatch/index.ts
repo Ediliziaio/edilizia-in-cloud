@@ -15,6 +15,7 @@ import { componiAvvisi, type DatiAvvisi } from "../_shared/avvisiOperativi.ts";
 import { appuntamentiImminenti, type AppuntamentoRow, componiPromemoriaAppuntamento } from "../_shared/promemoriaAppuntamento.ts";
 import { messaggioProattivoAI } from "../_shared/messaggioProattivoAI.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
+import { processaPromemoriaProgrammazione, processaProgrammazionePeriodica, inviiProgrammazioneEsistenti } from "../_shared/programmazionePromemoria.ts";
 import { commessaAperta } from "../whatsapp-ai-processor/tools/shared/cantieriAperti.ts";
 import { numeroWhatsAppOperativo as cleanPhone } from "../_shared/telefonoE164.ts";
 
@@ -92,7 +93,7 @@ async function invia(
     body: JSON.stringify({ wa_number_id: waNumberId, company_id: companyId, to: phone, text: testo, idempotency_key: idempotencyKey }),
   });
   if (testoRes.ok) return { ok: true };
-  const j = await testoRes.json().catch(() => null) as { code?: string } | null;
+  const j = await testoRes.json().catch((): null => null) as { code?: string } | null;
   // Fuori dalla finestra 24h: serve il modello approvato.
   if (j?.code === "window_closed" && templateNome) {
     const modRes = await fetch(`${base}/functions/v1/whatsapp-send`, {
@@ -319,7 +320,7 @@ async function eseguiTodoOperaio(supabase: DB, r: RoutineRow, oggi: string, forc
     if (!ammesso(r, phone, prova)) continue;
     const chiave = x.user_id ?? null;
     if (!force && await giaMandato(supabase, r.company_id, oggi, "todo_operaio", chiave, phone)) { e.skipped++; continue; }
-    const cantieri: CantiereTodo[] = [...perOrdine.entries()].filter(([oid]) => infoOrdine.has(oid)).map(([oid, fasiNomi]) => {
+    const cantieri: CantiereTodo[] = [...perOrdine.entries()].filter(([oid]) => infoOrdine.has(oid)).map(([oid, fasiNomi]): CantiereTodo => {
       const info = infoOrdine.get(oid)!;
       const conChi = [...(chiSuOrdine.get(oid) ?? [])].filter((id) => id !== empId).map((id) => nomeBreve(empById.get(id) ?? {}));
       return { titolo: info.titolo, indirizzo: info.indirizzo, descrizione: null, fasi: [...fasiNomi], conChi };
@@ -511,6 +512,22 @@ serveConMetricheRapida("bot-routine-dispatch", async (req) => {
 
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({} as { force?: boolean; company_id?: string; anteprima?: boolean; solo_telefono?: string; tipo?: string }));
+  // Ramo periodico dedicato: riusa questo worker e la coda notifications.
+  // Il chiamante interno deve indicare l'azienda; per default simula soltanto.
+  // Nessun nuovo cron è creato dalla migrazione. Il ramo non esegue le routine WhatsApp generiche.
+  if (body?.tipo === "programmazione") {
+    if (!body?.company_id) return new Response(JSON.stringify({ error: "company_id obbligatorio" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    const raw = body as { company_id: string; dry_run?: boolean };
+    try {
+      const risultato = await processaPromemoriaProgrammazione(supabase, { companyId: raw.company_id, dryRun: raw.dry_run !== false }, inviiProgrammazioneEsistenti((nome, options) => supabase.functions.invoke(nome, options)));
+      return new Response(JSON.stringify({ ok: true, ...risultato }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    } catch { return new Response(JSON.stringify({ error: "Promemoria non completati: verificare la coda e gli esiti" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }); }
+  }
+  let programmazionePeriodica:unknown=null;
+  if(!body?.tipo&&body?.anteprima!==true&&!body?.solo_telefono){
+    try{programmazionePeriodica=await processaProgrammazionePeriodica(supabase,inviiProgrammazioneEsistenti((nome,options)=>supabase.functions.invoke(nome,options)),body?.company_id);}
+    catch{programmazionePeriodica={error:"Programmazione periodica non disponibile: verificare aggiornamento e coda"};console.warn("[bot-routine-dispatch] Programmazione periodica non completata");}
+  }
   const force = body?.force === true;
   // Prova (18/10/2026): «anteprima» restituisce i messaggi senza mandarli né
   // registrarli; «solo_telefono» manda solo a quel numero. Servono a provare una
@@ -552,7 +569,7 @@ serveConMetricheRapida("bot-routine-dispatch", async (req) => {
     tot.sent += e.sent; tot.skipped += e.skipped; tot.failed += e.failed;
   }
 
-  return new Response(JSON.stringify({ ok: true, ...tot, ...(prova.anteprima ? { anteprima: prova.messaggi } : {}) }), {
+  return new Response(JSON.stringify({ ok: true, ...tot, programmazione:programmazionePeriodica, ...(prova.anteprima ? { anteprima: prova.messaggi } : {}) }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });

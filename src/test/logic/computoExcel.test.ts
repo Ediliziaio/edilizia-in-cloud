@@ -211,3 +211,54 @@ describe("il foglio nel popup e nell'editor", () => {
     expect(applicaImportComputo(conVoci, esito).sconto?.tipo).toBe("nessuno");
   });
 });
+
+/**
+ * Il computo di un progettista (29/11/2026): la colonna del codice si chiama «VOCE», i capitoli
+ * stanno scritti lì dentro («01 - OPERE…»), l'unità non ha una colonna sua e sotto ogni voce ci
+ * sono le righe di misura. Prima: nessun capitolo, «1.1.1» come descrizione, unità vuota e una
+ * voce per ogni riga di misura.
+ */
+describe("computo scritto a mano dal progettista", () => {
+  const RIGHE: Riga[] = [
+    ["COMUNE DI PROVA", null, null, null, null, null, null],
+    ["VOCE", "rif. DEI", "DESCRIZIONE", "QUANTITA'", null, "COSTO", "COSTO"],
+    [null, null, null, "NUMERO", null, "UNITARIO", "TOTALE"],
+    ["01 - OPERE PROPEDEUTICHE (IMPRESA VULCANO SRL)", null, null, null, null, null, null],
+    ["1.1", null, "Allestimento cantiere", null, null, null, null],
+    ["1.1.1", "n.d.", "Allestimento dell'area di cantiere", 1, "a c.po", 7000, null],
+    ["1.1.2", "n.d.", "Stesura Piano Operativo di Sicurezza", 1, "a c.po", 350, null],
+    ["TOTALE VOCE 1.1", null, null, null, null, null, 7350],
+    ["02 - DEMOLIZIONI (FUSHA COLOR SNC)", null, null, null, null, null, null],
+    ["2.1", null, "Rimozione serramenti", null, null, null, null],
+    ["2.1.1", "n.d.", "Rimozione di serramenti esistenti", 1, "m2", 55, null],
+    [null, null, "finestra su via Gallina", 2, "m2", null, null],
+    [null, null, "porta finestra giardino", 1, "m2", null, null],
+    ["TOTALE VOCE 2.1", null, null, null, null, null, 3025],
+  ];
+
+  it("legge i capitoli scritti nella colonna «VOCE», le descrizioni vere e l'unità dai valori", async () => {
+    const c = await leggiComputoExcel(await foglio(RIGHE));
+    const capitoli = [...new Set(c.voci.map((v) => v.categoria?.nome ?? "—"))];
+    expect(capitoli).toEqual([
+      "01 - OPERE PROPEDEUTICHE (IMPRESA VULCANO SRL)",
+      "02 - DEMOLIZIONI (FUSHA COLOR SNC)",
+    ]);
+    const prezzate = c.voci.filter((v) => v.prezzo_unitario !== null);
+    expect(prezzate.map((v) => [v.numero_ordine, v.descrizione, v.unita_misura, v.quantita, v.prezzo_unitario])).toEqual([
+      ["1.1.1", "Allestimento dell'area di cantiere", "a c.po", 1, 7000],
+      ["1.1.2", "Stesura Piano Operativo di Sicurezza", "a c.po", 1, 350],
+      ["2.1.1", "Rimozione di serramenti esistenti", "m2", 1, 55],
+    ]);
+    expect(c.avvisi.join("\n")).not.toMatch(/non ha capitoli/);
+  });
+
+  it("le righe di misura restano misure della voce, non voci a sé", async () => {
+    const c = await leggiComputoExcel(await foglio(RIGHE));
+    const serramenti = c.voci.find((v) => v.numero_ordine === "2.1.1");
+    expect(serramenti?.misure.map((m) => [m.descrizione, m.parti_uguali])).toEqual([
+      ["finestra su via Gallina", 2],
+      ["porta finestra giardino", 1],
+    ]);
+    expect(c.voci.some((v) => v.descrizione.includes("finestra su via Gallina"))).toBe(false);
+  });
+});

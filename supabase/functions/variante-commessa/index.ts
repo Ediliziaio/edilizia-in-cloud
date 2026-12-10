@@ -1,3 +1,4 @@
+// 29/11/2026: «Accettalo tu» — approve_interno: il lavoro extra entra nel contratto senza documento e senza firma.
 // 10/11/2026: la variante con lo stile unico dei documenti (stileDocumenti.ts: testata col logo su bianco, riquadri, tabelle). Bundle rigenerato.
 // 09/11/2026: il generatore della variante stampa la veste propria dell'azienda (logo). Bundle rigenerato.
 // 06/11/2026: la bozza tiene anche «destinazione» e «chi» (lavoro extra → fase nelle Lavorazioni all'approvazione).
@@ -71,7 +72,7 @@ Deno.serve(async req => {
     }
 
     const {userId,supabaseAdmin:admin} = await requireAuth(req,cors);
-    const actions=["save","load","document","open","publish","upload_evidence","approve_offline","cancel"];
+    const actions=["save","load","document","open","publish","upload_evidence","approve_offline","approve_interno","cancel"];
     if (!actions.includes(body.action) || !uuid(body.order_id) || !uuid(body.id) || (body.revision!==undefined && (!Number.isSafeInteger(body.revision)||body.revision<0))) return errorResponse("Richiesta non valida",400,cors);
     const caller=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:req.headers.get("Authorization")!}},auth:{persistSession:false}});
     // orders_visibili, non orders (14/11/2026): la regola office_financial_select nasconde la lettura diretta a chi non
@@ -87,7 +88,7 @@ Deno.serve(async req => {
       const {data:canView,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_view_orders",_company_id:order.company_id});
       if (error || canView!==true) return errorResponse("Non hai il permesso di consultare la variante",403,cors);
     }
-    if (body.action==="approve_offline") {
+    if (body.action==="approve_offline"||body.action==="approve_interno") {
       const {data:allowed,error} = await caller.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_approve_variations",_company_id:order.company_id});
       if (error || allowed!==true) return errorResponse("Non hai il permesso di registrare approvazioni",403,cors);
     }
@@ -160,6 +161,13 @@ Deno.serve(async req => {
       if(!uuid(body.evidence_id)||body.confirmed!==true||typeof body.signer_name!=="string"||body.signer_name.trim().length<2||body.signer_name.length>200||!validDate||date>today)return errorResponse("Indica firmatario, data reale e conferma la copia firmata",422,cors);
       return jsonResponse({success:true,...await invoke("approve_offline",{evidence_id:body.evidence_id,signer_name:body.signer_name.trim(),signed_on:date,confirmed:true})},200,cors);
     }
+    // «Accettalo tu»: nessun documento, nessuna firma, nessun file (29/11/2026). Resta il permesso
+    // can_approve_variations, la conferma esplicita e il canale «interno» scritto sulla variante.
+    if(body.action==="approve_interno"){
+      const nome=typeof body.signer_name==="string"?body.signer_name.trim():"";
+      if(body.confirmed!==true||nome.length>200)return errorResponse("Conferma l'accettazione del lavoro extra",422,cors);
+      return jsonResponse({success:true,...await invoke("approve_interno",{confirmed:true,signer_name:nome})},200,cors);
+    }
     if(body.action==="document"){
       if(!workspace||variation.status!=="bozza"||workspace.revision!==body.revision)return errorResponse("Bozza modificata. Riaprila prima di preparare il documento",409,cors);
       if(document&&document.source_revision===workspace.revision)return await response(variation,workspace,document);
@@ -181,7 +189,7 @@ Deno.serve(async req => {
           const {data:file,error:downloadError}=await admin.storage.from("variation-template-files").download(source.storage_path);
           if(downloadError||!file||file.size!==source.file_size||file.size>10*1024*1024)throw new Error("Allegato non disponibile o incompleto");
           const fileBytes=await file.arrayBuffer();
-          const {PDFDocument}=await import("npm:pdf-lib@1.17.1");await PDFDocument.load(fileBytes,{ignoreEncryption:false});
+          const {PDFDocument}=await import("../_shared/vendor/pdf/pdfLib.mjs");await PDFDocument.load(fileBytes,{ignoreEncryption:false});
           const id=crypto.randomUUID(),filePath=`${prefix}${id}.pdf`;
           const uploaded=await admin.storage.from(bucket).upload(filePath,fileBytes,{contentType:"application/pdf",upsert:false});
           if(uploaded.error)throw new Error("Caricamento dell'allegato non riuscito");uploads.push(filePath);
@@ -205,7 +213,7 @@ Deno.serve(async req => {
       const binary=atob(body.file_base64);
       if(binary.length<5||binary.length>10*1024*1024||!binary.startsWith("%PDF-"))return errorResponse("Carica un PDF valido fino a 10 MB",422,cors);
       const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-      const {PDFDocument}=await import("npm:pdf-lib@1.17.1");await PDFDocument.load(bytes,{ignoreEncryption:false});
+      const {PDFDocument}=await import("../_shared/vendor/pdf/pdfLib.mjs");await PDFDocument.load(bytes,{ignoreEncryption:false});
       const path=`${scope.company}/${scope.order}/${scope.id}/evidence/${body.evidence_id}.pdf`,hash=await sha(bytes);
       const {data:existing,error:receiptError}=await admin.from("order_variation_evidence").select("*").eq("id",body.evidence_id).eq("variation_id",scope.id).eq("company_id",scope.company).maybeSingle();
       if(receiptError)throw new Error("Esito precedente non verificabile");

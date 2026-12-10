@@ -1,3 +1,6 @@
+import { altezzaPensiliCucina } from "../../../../shared/planimetrie/modelliArredo";
+import { dotazioneCei } from "../../../../shared/planimetrie/dotazioniElettriche.ts";
+export { dotazioneCei } from "../../../../shared/planimetrie/dotazioniElettriche.ts";
 /**
  * «Arreda con un clic»: gli arredi tipici della destinazione della stanza, appoggiati alle pareti,
  * lontani da porte e finestre, senza sovrapporsi né uscire dalla stanza. È una prima proposta da
@@ -7,9 +10,12 @@
  * lato d'attacco del simbolo (schienale, cassetta del WC) guarda in alto.
  */
 import { segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
+import { composizioneCucinaBagno } from "../../../../shared/planimetrie/composizioniCucinaBagno.ts";
+import { modelloArredo, rettangoliIngombroArredo } from "../../../../shared/planimetrie/modelliArredo.ts";
 import type { Destinazione } from "../../../../shared/planimetrie/modello.ts";
-import type { Locale, Pianta, Punto } from "./adattatore";
+import type { ElementoLavoro, Locale, LocaleVista, Pianta, Punto } from "./adattatore";
 import { CATALOGO, type VoceCatalogo } from "./catalogo";
+import { direzione, dist, proiettaSuMuro } from "./geometria";
 import { aggiungiElemento, statoNuovo, visibile, type Vista } from "./comandi";
 
 /** Cosa mettere, nell'ordine in cui conta. `angolo`: meglio in fondo a una parete. */
@@ -17,10 +23,39 @@ interface Richiesta { tipo: string; angolo?: boolean; centro?: boolean; larghezz
 
 /** Con `perNumero` un tipo già presente vale per una richiesta, non per tutte (prese, punti luce). */
 /** `senzaContorno`: solo i mobili principali, senza tappeti, tende, quadri, lampade e piante. */
-export interface OpzioniArreda { programma?: Richiesta[]; perNumero?: boolean; senzaContorno?: boolean }
+export const STILI_ARREDO = {
+  contemporaneo: "Contemporaneo · vetro e imbottiti",
+  organico: "Forme organiche · rovere e tessuto",
+  classico: "Standard",
+} as const;
+
+export type StileArredo = keyof typeof STILI_ARREDO;
+
+const MODELLI_CONTEMPORANEI: Record<string, string> = {
+  divano: "divano-velluto-glam", poltrona: "poltrona-velluto-mango", divano_angolare: "kenney-lounge-design-sofa-corner",
+  mobile_tv: "oled_55", tavolo: "kenney-table-glass", tavolino: "marmo_tondo",
+  letto_matrimoniale: "kenney-bed-double", letto_singolo: "kenney-bed-single", comodino: "tondo_travertino",
+  cucina: "rovere_nicchie", cucina_angolare: "pensili_led", sedia: "kenney-chair-modern-cushion",
+  lavabo: "incasso_rovere", doccia: "walk_in", wc: "sospeso_soft", bidet: "sospeso_soft",
+  specchio_parete: "retroilluminato", vasca: "spa_freestanding",
+  lavatrice: "kenney-washer", frigorifero: "kenney-kitchen-fridge-built-in",
+  scrivania: "kenney-desk", armadio: "rovere_gola", libreria: "kenney-bookcase-open",
+  pianta_vaso: "kenney-potted-plant", lampada_piantana: "arco_metallo",
+};
+
+const MODELLI_ORGANICI: Record<string, string> = {
+  divano: "lino_base_rovere", divano_angolare: "chaise_lino", mobile_tv: "oled_55", tavolo: "ovale_rovere",
+  letto_matrimoniale: "lino_trapuntato", letto_singolo: "testiera_rovere", comodino: "quercia_globo",
+  armadio: "rovere_gola", libreria: "rovere_libri",
+  cassettiera: "rovere_tre_cassetti",
+  lavabo: "ciotola_rovere", doccia: "spa", wc: "filo_muro", bidet: "filo_muro", vasca: "ovale_piedistallo",
+  sedia: "guscio_curvo", tavolino: "pietra_organico", tappeto: "ovale_tessuto", lampada_piantana: "stelo_paralume", pouf: "tondo_tessuto",
+};
+
+export interface OpzioniArreda { stile?: StileArredo; programma?: Richiesta[]; perNumero?: boolean; senzaContorno?: boolean; vicinoA?: Punto }
 
 const PROGRAMMA: Partial<Record<Destinazione, Richiesta[]>> = {
-  bagno: [{ tipo: "doccia", angolo: true }, { tipo: "wc" }, { tipo: "bidet" }, { tipo: "lavabo" }, { tipo: "lavatrice", angolo: true }],
+  bagno: [{ tipo: "doccia", angolo: true }, { tipo: "wc" }, { tipo: "lavabo" }, { tipo: "bidet" }, { tipo: "lavatrice", angolo: true }],
   cucina: [{ tipo: "cucina_angolare", angolo: true }, { tipo: "frigorifero", angolo: true }, { tipo: "tavolo", centro: true }],
   camera: [{ tipo: "letto_matrimoniale" }, { tipo: "armadio", larghezzaMinima: 120 }, { tipo: "scrivania" }],
   soggiorno: [{ tipo: "divano_angolare", angolo: true }, { tipo: "mobile_tv" }, { tipo: "tavolo", centro: true }],
@@ -28,10 +63,12 @@ const PROGRAMMA: Partial<Record<Destinazione, Richiesta[]>> = {
   garage: [{ tipo: "auto" }, { tipo: "scaffale", larghezzaMinima: 150 }],
   lavanderia: [{ tipo: "lavatrice", angolo: true }, { tipo: "lavabo" }],
   // la piscina e la pergola si mettono a mano (dimensioni e posto sono scelte di progetto)
+  terrazzo: [{ tipo: "tavolo_rotondo", centro: true }],
+  balcone: [{ tipo: "tavolo_rotondo", centro: true }],
   giardino: [{ tipo: "barbecue", angolo: true }, { tipo: "tavolo_esterno", centro: true }, { tipo: "siepe", larghezzaMinima: 300 }],
 };
 const CUCINA_SOGGIORNO: Richiesta[] = [
-  { tipo: "cucina", larghezzaMinima: 180 }, { tipo: "divano" }, { tipo: "tavolo", centro: true }, { tipo: "mobile_tv" },
+  { tipo: "cucina", larghezzaMinima: 180 }, { tipo: "divano" }, { tipo: "mobile_tv" }, { tipo: "tavolo", centro: true },
 ];
 
 /** Stanno sotto, sopra o appesi dietro a un altro mobile: il loro ingombro in pianta può coincidere col suo. */
@@ -199,13 +236,34 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
   const dest = destinazione ?? (vista === "progetto" ? pianta.nomiProgetto?.[localeId]?.destinazione : undefined) ?? locale.destinazione;
   const nome = (vista === "progetto" ? pianta.nomiProgetto?.[localeId]?.nome : undefined) ?? locale.nome;
   const cucinaSoggiorno = (dest === "soggiorno" && /\b(cucina|cottura)\b/i.test(nome)) || (dest === "cucina" && /\b(soggiorno|living)\b/i.test(nome));
-  const programma = opzioni.programma ?? (cucinaSoggiorno ? CUCINA_SOGGIORNO : PROGRAMMA[dest]);
+  let programma = opzioni.programma ?? (cucinaSoggiorno ? CUCINA_SOGGIORNO : PROGRAMMA[dest]);
+  const balcone = dest === "balcone" || dest === "terrazzo";
+  if (!opzioni.programma && dest === "camera") {
+    const singola = /singol|cameretta/i.test(nome) || (!/matrimonial|doppia/i.test(nome) && Math.abs(areaConSegno(locale.contorno)) < 110000);
+    if (singola) programma = programma?.map(r => r.tipo === "letto_matrimoniale" ? { tipo: "letto_singolo" } : r);
+  }
+  const bagnoCompatto = dest === "bagno" && Math.abs(areaConSegno(locale.contorno)) < 30_000;
+  if (!opzioni.programma && dest === "bagno" && /\bvasca\b/i.test(nome)) {
+    const conDoccia = /\bdoccia\b/i.test(nome);
+    programma = programma?.flatMap(r => r.tipo === "doccia"
+      ? [{ tipo: "vasca", angolo: true }, ...(conDoccia ? [r] : [])] : [r]);
+  }
+  if (!opzioni.programma && bagnoCompatto && !/\b(doccia|vasca)\b/i.test(nome)) {
+    programma = [{ tipo: "wc" }, { tipo: "lavabo" }, { tipo: "bidet" }];
+  }
+  if (!opzioni.programma && dest === "bagno" && pianta.locali.some(l => {
+    const dati = vista === "progetto" ? pianta.nomiProgetto?.[l.id] : undefined;
+    const unita = vista === "progetto" ? pianta.nomiProgetto?.[localeId]?.unita : undefined;
+    return visibile(l.stato, vista) && (dati?.destinazione ?? l.destinazione) === "lavanderia" && (dati?.unita ?? l.unita) === (unita ?? locale.unita);
+  })) programma = programma?.filter(r => r.tipo !== "lavatrice");
   if (!programma?.length) return vuoto;
 
   const contorno = locale.contorno;
   const { lati, zoneLibere } = latiDellaStanza(pianta, locale, vista);
   const presenti = (pianta.elementi ?? []).filter((e) => visibile(e.stato, vista) && e.stato !== "da_demolire" && dentro(e.centro, contorno));
   const ostacoli: Rett[] = [...zoneLibere, ...presenti.map((e) => ingombro(e.centro, e.larghezza, e.profondita, e.rotazione))];
+  const impedisceLaVista = (tipo: string) => ["armadio", "libreria", "scaffale", "frigorifero", "pilastro"].includes(tipo);
+  const ostacoliVisivi = presenti.filter(e => impedisceLaVista(e.tipo)).map(e => ingombro(e.centro, e.larghezza, e.profondita, e.rotazione));
   const occupatiPerLato = lati.map(() => [] as Array<{ da: number; a: number }>);
   const esito: EsitoArreda = { pianta, aggiunti: [], saltati: [], giaPresenti: [] };
 
@@ -216,19 +274,65 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
       segmentiSiIncrociano(p, angoli[(i + 1) % 4], q, contorno[(j + 1) % contorno.length])));
     return !attraversaBordo && angoli.every(p => dentro(p, contorno)) && !ostacoli.some(o => sovrapposti(o, box)) ? box : null;
   };
+  const vicinoA = opzioni.vicinoA;
+  const distanzaDaClic = (l: Lato) => {
+    if (!vicinoA) return 0;
+    const t = Math.min(l.lunghezza, Math.max(0, (vicinoA.x - l.a.x) * l.u.x + (vicinoA.y - l.a.y) * l.u.y));
+    return Math.hypot(vicinoA.x - l.a.x - l.u.x * t, vicinoA.y - l.a.y - l.u.y * t);
+  };
+  const muriPerLaPosa = pianta.muri.filter(m => visibile(m.stato, vista) && m.stato !== "da_demolire");
+  const appoggiaAlMuro = (l: Lato, t: number, larghezza: number, quotaMinima = 0) => muriPerLaPosa.some(m => {
+    if (m.altezza < quotaMinima) return false;
+    const u = direzione(m);
+    if (Math.abs(u.x * l.u.x + u.y * l.u.y) < .995) return false;
+    const attacco = proiettaSuMuro({ x: l.a.x + l.u.x * t, y: l.a.y + l.u.y * t }, m);
+    const meta = larghezza / 2;
+    return attacco.distanza <= m.spessore / 2 + 3
+      && attacco.tLibero >= meta - 2 && attacco.tLibero <= dist(m.p1, m.p2) - meta + 2;
+  });
   let etichettaCorrente: string | undefined;
   const posa = (voce: VoceCatalogo, centro: Punto, rotazione: number, larghezza = voce.larghezza) => {
     const r = aggiungiElemento(esito.pianta, { ...voce, larghezza, ...(etichettaCorrente ? { etichetta: etichettaCorrente } : {}) }, centro, { stato: statoNuovo(vista), rotazione });
     esito.pianta = r.pianta;
     esito.aggiunti.push(r.id);
-    ostacoli.push(ingombro(centro, larghezza, voce.profondita, rotazione));
+    const box = ingombro(centro, larghezza, voce.profondita, rotazione);
+    ostacoli.push(box);
+    if (impedisceLaVista(voce.tipo)) ostacoliVisivi.push(box);
   };
 
-  /** Prova ad appoggiare a una parete; ritorna dove l'ha messo. */
-  const aParete = (voce: VoceCatalogo, req: Richiesta): { lato: number; t: number; larghezza: number } | null => {
-    const ordine = lati.map((l, i) => ({ l, i })).sort((x, y) => y.l.lunghezza - x.l.lunghezza);
+  const davanti = (gradi: number) => { const a = gradi * Math.PI / 180; return { x: -Math.sin(a), y: Math.cos(a) }; };
+  // Le fasce per usare due sanitari possono coincidere. Il corpo di un mobile deve lasciarle libere.
+  type SagomaBagno = { tipo: string; modello?: string; centro: Punto; rotazione: number; larghezza: number; profondita: number };
+  const fronteBagno = (e: SagomaBagno) => {
+    const walkIn = e.tipo === "doccia" && (e.modello === "walk_in" || e.modello === "spa") && e.larghezza > e.profondita;
+    if (!walkIn && !["lavabo", "wc", "bidet"].includes(e.tipo)) return null;
+    const f = davanti(e.rotazione), passaggio = 52, distanza = (e.profondita + passaggio) / 2;
+    // Nelle walk-in orizzontali il pannello 3D chiude la destra; si entra dal lato libero a sinistra.
+    const varco = Math.min(78, e.larghezza * .55);
+    const laterale = walkIn ? (varco - e.larghezza) / 2 : 0;
+    const centro = { x: e.centro.x + f.x * distanza + f.y * laterale, y: e.centro.y + f.y * distanza - f.x * laterale };
+    return ingombro(centro, walkIn ? varco - 2 : Math.max(44, Math.min(60, e.larghezza)), passaggio, e.rotazione);
+  };
+  const verificaBagno = dest === "bagno" && !opzioni.programma;
+  const corpiBagno = verificaBagno ? presenti.filter(e => !["specchio_parete", "punto_luce", "presa", "scarico", "punto_acqua", "interruttore"].includes(e.tipo)) : [];
+  const distanzeBagno = corpiBagno.flatMap(e => { const r = fronteBagno(e); return r ? [r] : []; });
+  const ingombriBagno = corpiBagno.map(e => ingombro(e.centro, e.larghezza, e.profondita, e.rotazione));
+  const spazioDiUso = (e: SagomaBagno) => {
+    const corpo = ingombro(e.centro, e.larghezza, e.profondita, e.rotazione);
+    if (distanzeBagno.some(f => sovrapposti(f, corpo))) return false;
+    const f = fronteBagno(e);
+    if (!f) return true;
+    const punti = [{x:f.x0+1,y:f.y0+1}, {x:f.x1-1,y:f.y0+1}, {x:f.x1-1,y:f.y1-1}, {x:f.x0+1,y:f.y1-1}];
+    return punti.every(p => dentro(p, contorno)) && !ingombriBagno.some(b => sovrapposti(b, f))
+      && !punti.some((p,i) => contorno.some((q,j) => segmentiSiIncrociano(p,punti[(i+1)%4],q,contorno[(j+1)%contorno.length])));
+  };
+  type PostoParete = { lato: number; t: number; larghezza: number; centro: Punto };
+  function* postiParete(voce: VoceCatalogo, req: Richiesta, bersaglio?: Punto, esplora = false): Generator<PostoParete> {
+    const ordine = lati.map((l, i) => ({ l, i })).sort((x, y) => distanzaDaClic(x.l) - distanzaDaClic(y.l) || y.l.lunghezza - x.l.lunghezza);
+    // La scheda TV riporta l’altezza del mobile. Anche lo schermo deve lasciare libera la finestra.
+    const altezzaIngombro = voce.tipo === "mobile_tv" ? Math.max(voce.altezza, 145) : voce.altezza;
     for (const { l, i } of ordine) {
-      for (const tratto of trattiLiberi(l, voce.altezza, occupatiPerLato[i])) {
+      for (const tratto of trattiLiberi(l, altezzaIngombro, occupatiPerLato[i])) {
         const spazio = tratto.a - tratto.da;
         // la cucina lineare si accorcia fino a starci (a moduli di 60), gli altri no
         const larghezza = req.larghezzaMinima && spazio < voce.larghezza
@@ -241,21 +345,103 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
           : req.angolo
           ? [tratto.da + larghezza / 2, tratto.a - larghezza / 2]
           : [(tratto.da + tratto.a) / 2, tratto.da + larghezza / 2, tratto.a - larghezza / 2];
-        for (const t0 of candidati) {
-          const t = Math.min(Math.max(arrotonda(t0), tratto.da + larghezza / 2), tratto.a - larghezza / 2);
+        if (vicinoA && !req.angolo && !req.tipo.endsWith("_angolare")) {
+          candidati.unshift((vicinoA.x - l.a.x) * l.u.x + (vicinoA.y - l.a.y) * l.u.y);
+        }
+        if (bersaglio) candidati.unshift((bersaglio.x - l.a.x) * l.u.x + (bersaglio.y - l.a.y) * l.u.y);
+        if ((esplora || verificaBagno) && !req.tipo.endsWith("_angolare")) {
+          const passo = Math.max(30, (spazio - larghezza) / 32);
+          for (let t = tratto.da + larghezza / 2; t < tratto.a - larghezza / 2; t += passo) candidati.push(t);
+        }
+        const allineati = candidati.map(t => Math.min(Math.max(arrotonda(t), tratto.da + larghezza / 2), tratto.a - larghezza / 2));
+        for (const t of new Set(allineati)) {
           const prof = voce.profondita / 2 + STACCO;
           const c = { x: arrotonda(l.a.x + l.u.x * t + l.n.x * prof), y: arrotonda(l.a.y + l.u.y * t + l.n.y * prof) };
-          if (!entra(c, larghezza, voce.profondita, l.rotazione)) continue;
-          posa(voce, c, l.rotazione, larghezza);
-          occupatiPerLato[i].push({ da: t - larghezza / 2, a: t + larghezza / 2 });
-          return { lato: i, t, larghezza };
+          if ((vicinoA && !appoggiaAlMuro(l, t, larghezza)) || !entra(c, larghezza, voce.profondita, l.rotazione)) continue;
+          if (verificaBagno && !spazioDiUso({ ...voce, centro: c, larghezza, rotazione: l.rotazione })) continue;
+          yield { lato: i, t, larghezza, centro: c };
         }
       }
     }
-    return null;
+  }
+  const occupaParete = (voce: VoceCatalogo, posto: PostoParete) => {
+    const { centro, lato, t, larghezza } = posto;
+    const rotazione = lati[lato].rotazione;
+    posa(voce, centro, rotazione, larghezza);
+    if (verificaBagno) {
+      ingombriBagno.push(ingombro(centro, larghezza, voce.profondita, rotazione));
+      const fronte = fronteBagno({ ...voce, centro, larghezza, rotazione });
+      if (fronte) distanzeBagno.push(fronte);
+    }
+    occupatiPerLato[lato].push({ da: t - larghezza / 2, a: t + larghezza / 2 });
+    return posto;
   };
+  type Fronte = { centro: Punto; rotazione: number };
+  const vistaSchermo = (seduta: Fronte, schermo: Fronte) => {
+    const d = dist(seduta.centro, schermo.centro);
+    if (d < 170) return -Infinity;
+    const x = (schermo.centro.x - seduta.centro.x) / d, y = (schermo.centro.y - seduta.centro.y) / d;
+    const f = davanti(seduta.rotazione), g = davanti(schermo.rotazione);
+    const angolo = Math.min(f.x*x + f.y*y, -g.x*x - g.y*y);
+    if (angolo < .5 || contorno.some((q, i) => segmentiSiIncrociano(seduta.centro, schermo.centro, q, contorno[(i+1)%contorno.length]))) return -Infinity;
+    if (ostacoliVisivi.some(o => {
+      const vertici = [{x:o.x0,y:o.y0}, {x:o.x1,y:o.y0}, {x:o.x1,y:o.y1}, {x:o.x0,y:o.y1}];
+      return vertici.some((v,i) => segmentiSiIncrociano(seduta.centro, schermo.centro, v, vertici[(i+1)%4]));
+    })) return -Infinity;
+    return angolo - Math.min(.18, Math.abs(d - 300) / 3000);
+  };
+  const aParete = (v: VoceCatalogo, req: Richiesta, alternative: VoceCatalogo[] = []) => {
+    const opposto = !vicinoA && (v.tipo === "mobile_tv" || v.tipo.startsWith("divano"))
+      ? esito.pianta.elementi?.find(e => visibile(e.stato, vista) && e.stato !== "da_demolire" && dentro(e.centro, contorno)
+        && (v.tipo === "mobile_tv" ? e.tipo.startsWith("divano") : e.tipo === "mobile_tv")) : undefined;
+    let migliore: { modello: VoceCatalogo; posto: PostoParete } | undefined, voto = -Infinity;
+    for (const modello of [v, ...alternative]) {
+      for (const posto of postiParete(modello, req, opposto?.centro, !!opposto)) {
+        if (!opposto) return occupaParete(modello, posto);
+        const qualita = vistaSchermo(opposto, { centro: posto.centro, rotazione: lati[posto.lato].rotazione });
+        const punteggio = qualita - (modello === v ? 0 : .035);
+        if (punteggio > voto) { voto = punteggio; migliore = { modello, posto }; }
+      }
+    }
+    return migliore ? occupaParete(migliore.modello, migliore.posto) : null;
+  };
+  const tvCompatta = (): VoceCatalogo => ({ ...voce("mobile_tv"), modello: "sospeso", larghezza: 120, profondita: 32 });
+  function posaZonaTv(divano: VoceCatalogo, req: Richiesta) {
+    const postiDivano = [...postiParete(divano, req, undefined, true)];
+    let migliore: { seduta: PostoParete; schermo: PostoParete; tv: VoceCatalogo } | undefined, voto = -Infinity;
+    for (const tv of [voce("mobile_tv"), tvCompatta()]) {
+      const postiTv = [...postiParete(tv, { tipo: "mobile_tv" }, undefined, true)];
+      for (const seduta of postiDivano) for (const schermo of postiTv) {
+        const rotDivano = lati[seduta.lato].rotazione, rotTv = lati[schermo.lato].rotazione;
+        const qualita = vistaSchermo({ centro: seduta.centro, rotazione: rotDivano }, { centro: schermo.centro, rotazione: rotTv });
+        const punteggio = qualita - (tv.modello === "sospeso" ? .035 : 0);
+        if (punteggio <= voto || sovrapposti(ingombro(seduta.centro, seduta.larghezza, divano.profondita, rotDivano),
+          ingombro(schermo.centro, schermo.larghezza, tv.profondita, rotTv))) continue;
+        voto = punteggio;
+        migliore = { seduta, schermo, tv };
+      }
+    }
+    if (migliore) {
+      occupaParete(divano, migliore.seduta);
+      occupaParete(migliore.tv, migliore.schermo);
+      return true;
+    }
+    return false;
+  }
 
-  const voce = (tipo: string) => CATALOGO.find((v) => v.tipo === tipo)!;
+  const voce = (tipo: string) => {
+    const base = CATALOGO.find(v => v.tipo === tipo)!;
+    const idModello = tipo === "scrivania" ? (dest === "studio" ? "rovere_monitor" : "scrittoio_cannettato")
+      : tipo === "sedia" && dest === "studio" ? "operativa_rete" : MODELLI_ORGANICI[tipo];
+    const modello = bagnoCompatto && tipo === "lavabo" ? "ospiti_compatto"
+      : balcone && tipo === "tavolo_rotondo" ? "tavolo-tondo-legno"
+      : balcone && tipo === "sedia" ? "sgabello-pieghevole"
+      : opzioni.stile === "contemporaneo" ? MODELLI_CONTEMPORANEI[tipo]
+      : opzioni.stile === "organico" ? idModello : undefined;
+    const variante = modelloArredo(tipo, modello);
+    const scheda = variante ? { ...base, ...variante.misure, modello: variante.id } : base;
+    return { ...scheda, origine: "stimata" as const, fonteIngombro: "catalogo" as const };
+  };
   const xs = contorno.map((p) => p.x), ys = contorno.map((p) => p.y);
   const minX = Math.min(...xs), minY = Math.min(...ys), dimX = Math.max(...xs) - minX, dimY = Math.max(...ys) - minY;
   const centroStanza = { x: arrotonda(minX + dimX / 2), y: arrotonda(minY + dimY / 2) };
@@ -267,16 +453,22 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
   const luci = programma.filter((r) => r.tipo === "punto_luce").length;
   let luceN = 0;
 
+  let zonaTvPosata = false;
   for (const req of programma) {
     const v = voce(req.tipo);
     etichettaCorrente = req.etichetta;
     if (opzioni.perNumero) {
       const n = giaContati.get(req.tipo) ?? 0;
       if (n > 0) { giaContati.set(req.tipo, n - 1); esito.giaPresenti.push(v.nome); continue; }
-    } else if (presenti.some((e) => e.tipo === req.tipo || (FAMIGLIE.has(req.tipo.split("_")[0]) && e.tipo.split("_")[0] === req.tipo.split("_")[0]))) {
+    } else if (!vicinoA && presenti.some((e) => e.tipo === req.tipo || (FAMIGLIE.has(req.tipo.split("_")[0]) && e.tipo.split("_")[0] === req.tipo.split("_")[0]))) {
       esito.giaPresenti.push(v.nome);
       continue;
     }
+    if (!opzioni.programma && !vicinoA && req.tipo.startsWith("divano") && !presenti.some(e => e.tipo === "mobile_tv")) {
+      zonaTvPosata = posaZonaTv(v, req) || (req.tipo === "divano_angolare" && posaZonaTv(voce("divano"), { tipo: "divano" }));
+      if (zonaTvPosata) continue;
+    }
+    if (zonaTvPosata && req.tipo === "mobile_tv") continue;
     if (req.tipo === "punto_luce") {
       const largo = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
       const passo = luci > 1 ? ((largo ? Math.max(...xs) - Math.min(...xs) : Math.max(...ys) - Math.min(...ys)) / luci) : 0;
@@ -314,7 +506,7 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
       const sedia = voce("sedia");
       const primaRotazione = dimX >= dimY ? 0 : 90;
       const profonditaConSedie = v.profondita + 2 * (sedia.profondita + PASSO);
-      const entraConSedie = (c: Punto, r: number) => !!entra(c, v.larghezza + 100, profonditaConSedie, r);
+      const entraConSedie = (c: Punto, r: number) => !!entra(c, v.larghezza + (balcone ? 10 : 100), profonditaConSedie, r);
       let scelta = entraConSedie(centroStanza, primaRotazione) ? { c: centroStanza, r: primaRotazione, distanza: 0 } : null;
       if (!scelta) {
         for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) {
@@ -338,7 +530,10 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
       }
       continue;
     }
-    const messo = aParete(v, req);
+    const alternative = !opzioni.programma && req.tipo === "mobile_tv" ? [tvCompatta()] :
+      verificaBagno && req.tipo === "lavabo" && v.modello !== "ospiti_compatto"
+        ? [{ ...v, ...modelloArredo("lavabo", "ospiti_compatto")!.misure, modello: "ospiti_compatto" }] : [];
+    const messo = aParete(v, req, alternative);
     if (!messo) {
       // se non ci sta, la versione più piccola: singolo, divano 3 posti, cucina lineare
       const ripiego = ({ letto_matrimoniale: "letto_singolo", divano_angolare: "divano", cucina_angolare: "cucina" } as Record<string, string>)[req.tipo];
@@ -362,15 +557,13 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
       }
     }
   }
-  if (opzioni.programma || opzioni.senzaContorno) return esito;
+  if (opzioni.programma || opzioni.senzaContorno || balcone) return esito;
 
   // ── Arredo di contorno: ciò che fa sembrare abitata una stanza. Si mette solo dove c'è posto,
   //    con gli stessi controlli dei mobili; se non entra si lascia stare, senza segnalarlo.
   etichettaCorrente = undefined;
   const nellaStanza = () => (esito.pianta.elementi ?? []).filter((e) => visibile(e.stato, vista) && e.stato !== "da_demolire" && dentro(e.centro, contorno));
   const ha = (tipo: string) => nellaStanza().some((e) => e.tipo === tipo);
-  /** Verso in cui guarda un mobile (dalla parete alla stanza). */
-  const davanti = (gradi: number) => { const a = (gradi * Math.PI) / 180; return { x: -Math.sin(a), y: Math.cos(a) }; };
   const altezzaStanza = locale.altezza ?? 270;
   const posaLibera = (v: VoceCatalogo, centro: Punto, rotazione: number) => {
     const r = aggiungiElemento(esito.pianta, v, centro, { stato: statoNuovo(vista), rotazione });
@@ -381,18 +574,99 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
   const appesoDietro = (mobile: { centro: Punto; larghezza: number; profondita: number; rotazione: number }, v: VoceCatalogo) => {
     const f = davanti(mobile.rotazione);
     const c = { x: mobile.centro.x - f.x * (mobile.profondita / 2 + STACCO - v.profondita / 2), y: mobile.centro.y - f.y * (mobile.profondita / 2 + STACCO - v.profondita / 2) };
-    const lato = lati.find((l) => l.rotazione === mobile.rotazione && Math.abs((c.x - l.a.x) * l.n.x + (c.y - l.a.y) * l.n.y) < v.profondita + STACCO + 2);
-    if (!lato || !dentro(c, contorno)) return;
+    const lato = lati.find((l) => (l.rotazione - mobile.rotazione) % 360 === 0 && Math.abs((c.x - l.a.x) * l.n.x + (c.y - l.a.y) * l.n.y) < v.profondita + STACCO + 2);
+    if (!lato) return;
     const t = (c.x - lato.a.x) * lato.u.x + (c.y - lato.a.y) * lato.u.y;
     if (t - v.larghezza / 2 < 0 || t + v.larghezza / 2 > lato.lunghezza) return;
     if (lato.vietati.some((vano) => t + v.larghezza / 2 > vano.da && t - v.larghezza / 2 < vano.a)) return;
-    posaLibera(v, c, mobile.rotazione);
+    const rientro = v.profondita / 2 + 1;
+    const ancoraggio = { x: Math.round(lato.a.x + lato.u.x*t + lato.n.x*rientro), y: Math.round(lato.a.y + lato.u.y*t + lato.n.y*rientro) };
+    if (dentro(ancoraggio, contorno)) posaLibera(v, ancoraggio, mobile.rotazione);
   };
+  // L'accessorio deve poggiare sul muro vero e può sovrapporsi solo al suo apparecchio.
+  const montaAccessorio = (base: ElementoLavoro, v: VoceCatalogo, retro: Punto, rotazione: number, quotaBassa: number) => {
+    if (altezzaStanza < v.altezza) return false;
+    for (const l of lati) {
+      if (Math.cos((l.rotazione - rotazione) * Math.PI / 180) < .999) continue;
+      const dx = retro.x - l.a.x, dy = retro.y - l.a.y, t = dx * l.u.x + dy * l.u.y;
+      if (Math.abs(dx*l.n.x + dy*l.n.y) > 6 || t-v.larghezza/2 < 0 || t+v.larghezza/2 > l.lunghezza) continue;
+      if (!appoggiaAlMuro(l,t,v.larghezza,v.altezza) || l.vietati.some(a => t+v.larghezza/2 > a.da && t-v.larghezza/2 < a.a)) continue;
+      const centro = {x: l.a.x + l.u.x*t + l.n.x*v.profondita/2, y: l.a.y + l.u.y*t + l.n.y*v.profondita/2};
+      const box = ingombro(centro,v.larghezza,v.profondita,l.rotazione);
+      if (!dentro(centro,contorno) || nellaStanza().some(e => e.id !== base.id && (e.altezza ?? 270) >= quotaBassa &&
+        sovrapposti(box,ingombro(e.centro,e.larghezza,e.profondita,e.rotazione)))) continue;
+      posaLibera(v,centro,l.rotazione);
+      return true;
+    }
+    return false;
+  };
+  const attaccoLocale = (e: ElementoLavoro, x: number, y: number) => {
+    const f = davanti(e.rotazione);
+    return { x: e.centro.x + f.y*x + f.x*y, y:e.centro.y - f.x*x + f.y*y };
+  };
+  if (!ha("cappa") && !ha("cappa_integrata")) {
+    const cappa = voce("cappa");
+    for (const cucina of nellaStanza().filter(e => ["cucina", "cucina_lineare", "cucina_angolare"].includes(e.tipo))) {
+      const { modello, larghezza: l, profondita: p } = cucina;
+      if (modello === "basi" || cucina.trattiSimbolo?.length) continue;
+      const composto = composizioneCucinaBagno(cucina.tipo, modello);
+      const moduloSeparato = modello === "kenney-kitchen-stove" || modello === "kenney-kitchen-stove-electric";
+      if (modello && !composto && !moduloSeparato && !["attrezzata", "pensili", "pensili_led", "rovere_nicchie"].includes(modello)) continue;
+      if (!moduloSeparato && !composto && (l < 118 || p < 40 || (cucina.altezza ?? 90) < 55)) continue;
+      let x = moduloSeparato ? 0 : .245*l, y = -p/2, rot = cucina.rotazione;
+      let impedimento = ["pensili", "pensili_led", "rovere_nicchie"].includes(modello ?? "") || (!composto && cucina.tipo === "cucina_angolare");
+      if (composto && (composto.tipo === "cucina" || composto.tipo === "cucina_angolare")) {
+        const [principale, ritorno] = rettangoliIngombroArredo(cucina.tipo,l,p);
+        const ramo = composto.tipo === "cucina_angolare"
+          ? [composto.principale, composto.ritorno].find(b => b.moduli.some(m => m === "induzione" || m === "domino"))
+          : composto;
+        if (!ramo) continue;
+        const laterale = composto.tipo === "cucina_angolare" && ramo === composto.ritorno;
+        const lung = laterale ? ritorno?.profondita : principale.larghezza;
+        if (!lung) continue;
+        const indice = ramo.moduli.findIndex(m => m === "induzione");
+        const i = indice >= 0 ? indice : ramo.moduli.indexOf("domino");
+        if (i < 0) continue;
+        const passo = lung/ramo.moduli.length, offset = (i+.5)*passo-lung/2;
+        impedimento = ramo.mensole > 0 || ramo.moduli.some((m,j) => m === "dispensa" && Math.abs(j-i)*passo < (cappa.larghezza+passo)/2);
+        if (laterale) { x = -l/2; y = ritorno.y-offset; rot -= 90; }
+        else x = principale.x + offset;
+      }
+      const haPensile = !composto && (["pensili", "pensili_led", "rovere_nicchie"].includes(modello ?? "") || cucina.tipo === "cucina_angolare");
+      if (haPensile) {
+        const filtro = altezzaPensiliCucina(cucina.altezza ?? 90) - 2.2;
+        const integrata = { ...voce("cappa_integrata"), altezza: filtro + 6.5 };
+        if (montaAccessorio(cucina,integrata,attaccoLocale(cucina,x,y),rot,filtro)) break;
+        esito.saltati.push("Cappa integrata · verificare pensile e vano disponibile");
+        continue;
+      }
+      const baseCappa = cappa.altezza - 62;
+      if (impedimento || baseCappa < (cucina.altezza ?? 90) + 60 ||
+        !montaAccessorio(cucina,cappa,attaccoLocale(cucina,x,y),rot,baseCappa)) {
+        esito.saltati.push(impedimento ? "Cappa · posizione occupata da pensili o mensole" : "Cappa · supporto o spazio da verificare");
+      } else break;
+    }
+  }
   const soggiorno = dest === "soggiorno" || cucinaSoggiorno;
   const divano = nellaStanza().find((e) => e.tipo.startsWith("divano"));
   const letto = nellaStanza().find((e) => e.tipo.startsWith("letto"));
   const tavolo = nellaStanza().find((e) => e.tipo === "tavolo");
 
+  if (dest === "studio" || dest === "camera") {
+    const sedia = voce("sedia");
+    for (const scrivania of nellaStanza().filter(e => e.tipo === "scrivania")) {
+      const f = davanti(scrivania.rotazione);
+      const distanza = (scrivania.profondita + sedia.profondita) / 2 + 8;
+      const centro = { x: scrivania.centro.x + f.x * distanza, y: scrivania.centro.y + f.y * distanza };
+      const giaServita = nellaStanza().some(e => e.tipo === "sedia" && dist(e.centro, centro) < Math.max(45, scrivania.larghezza / 3));
+      // Riserva anche 30 cm dietro la seduta per scostarla dal piano di lavoro.
+      const manovra = { x: centro.x + f.x * 15, y: centro.y + f.y * 15 };
+      if (!giaServita && entra(manovra, sedia.larghezza, sedia.profondita + 30, scrivania.rotazione)) {
+        posa(sedia, centro, (scrivania.rotazione + 180) % 360);
+        ostacoli.push(ingombro(manovra, sedia.larghezza, sedia.profondita + 30, scrivania.rotazione));
+      }
+    }
+  }
   if (tavolo && (soggiorno || dest === "cucina") && !ha("lampada_sospensione")) {
     const v = voce("lampada_sospensione");
     posaLibera({ ...v, altezza: Math.min(v.altezza, altezzaStanza) }, tavolo.centro, tavolo.rotazione);
@@ -414,6 +688,19 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
       break;
     }
   }
+  if (soggiorno && divano && opzioni.stile === "organico" && !ha("pouf")) {
+    const pouf = voce("pouf");
+    const f = davanti(divano.rotazione);
+    const fianco = (divano.larghezza + pouf.larghezza) / 2 + 15;
+    for (const verso of [-1, 1]) {
+      const c = {x: divano.centro.x + verso * f.y * fianco + f.x * 25,
+        y: divano.centro.y - verso * f.x * fianco + f.y * 25};
+      if (entra(c, pouf.larghezza, pouf.profondita, divano.rotazione)) {
+        posa(pouf, c, divano.rotazione);
+        break;
+      }
+    }
+  }
   if (["soggiorno", "camera", "studio", "cucina"].includes(dest) && !ha("tenda")) {
     const v = voce("tenda");
     lati.forEach((l, i) => l.vietati.filter((vano) => vano.soloAlti != null).forEach((vano) => {
@@ -428,10 +715,46 @@ export function arredaStanza(pianta: Pianta, localeId: string, vista: Vista, des
   }
   const sottoIlQuadro = letto ?? (soggiorno ? divano : undefined);
   if (sottoIlQuadro && !ha("quadro")) appesoDietro(sottoIlQuadro, voce("quadro"));
+  if (dest === "camera" && letto && opzioni.stile === "organico" && !ha("cassettiera")) {
+    aParete(voce("cassettiera"), { tipo: "cassettiera" });
+  }
   if (dest === "bagno") {
+    const doccia = nellaStanza().find(e => e.tipo === "doccia");
+    if (doccia && !ha("cestello_doccia")) {
+      const v = voce("cestello_doccia");
+      const l = doccia.larghezza, p = doccia.profondita;
+      // Lati pieni della cabina. Lascia libero il centro per asta e miscelatore.
+      const margine = v.larghezza/2 + 4;
+      const latiDoccia = [
+        { lunghezza: p, rot: doccia.rotazione - 90, bordo: (u:number) => attaccoLocale(doccia,-l/2,u) },
+        { lunghezza: p, rot: doccia.rotazione + 90, bordo: (u:number) => attaccoLocale(doccia,l/2,u) },
+        { lunghezza: l, rot: doccia.rotazione, bordo: (u:number) => attaccoLocale(doccia,u,-p/2) },
+      ];
+      latiDoccia.some(lato => {
+        const u = lato.lunghezza/2 - margine;
+        return u >= v.larghezza/2 + 4 && [-u,u].some(offset =>
+          montaAccessorio(doccia,v,lato.bordo(offset),lato.rot,v.altezza - 7.5));
+      });
+    }
     const lavabo = nellaStanza().find((e) => e.tipo === "lavabo");
-    if (lavabo && !ha("specchio_parete")) appesoDietro(lavabo, voce("specchio_parete"));
+    if (lavabo && !ha("specchio_parete")) {
+      const specchio = voce("specchio_parete");
+      appesoDietro(lavabo, { ...specchio, larghezza: Math.min(lavabo.larghezza, specchio.larghezza) });
+    }
     if (!ha("scaldasalviette")) aParete(voce("scaldasalviette"), { tipo: "scaldasalviette" });
+    const wc = nellaStanza().find(e => e.tipo === "wc");
+    if (wc && !ha("portarotolo")) {
+      const v = voce("portarotolo");
+      const f = davanti(wc.rotazione);
+      const bersaglio = { x: wc.centro.x + f.x * wc.profondita * .38, y: wc.centro.y + f.y * wc.profondita * .38 };
+      const posti = [...postiParete(v, { tipo: v.tipo }, bersaglio)].filter(p => {
+        const dx = p.centro.x - wc.centro.x, dy = p.centro.y - wc.centro.y;
+        const aLato = Math.abs(dx * f.y - dy * f.x);
+        return aLato >= wc.larghezza / 2 + 3 && dist(bersaglio, p.centro) <= 65;
+      });
+      const posto = posti.sort((a,b) => dist(a.centro, bersaglio) - dist(b.centro, bersaglio))[0];
+      if (posto) occupaParete(v, posto);
+    }
   }
   if ((soggiorno || dest === "camera" || dest === "studio") && !ha("lampada_piantana")) aParete(voce("lampada_piantana"), { tipo: "lampada_piantana", angolo: true });
   if ((soggiorno || dest === "studio") && !ha("pianta_vaso")) aParete(voce("pianta_vaso"), { tipo: "pianta_vaso", angolo: true });
@@ -483,27 +806,6 @@ export function magliaPilastri(pianta: Pianta, localeId: string, vista: Vista, p
 
 // ─── Impianto elettrico e clima con un clic ──────────────────────────────────
 
-/**
- * Dotazione minima per locale dell'impianto elettrico, livello 1 della norma CEI 64-8
- * (cap. 37), arrotondata alla prassi: prese, punti luce e un interruttore per punto luce.
- * È il minimo di legge per le abitazioni nuove o rifatte; il livello 2 e 3 ne chiedono di più.
- */
-export function dotazioneCei(dest: Destinazione, mq: number): { prese: number; luci: number } {
-  switch (dest) {
-    case "soggiorno": case "camera": case "studio":
-      return mq <= 8 ? { prese: 2, luci: 1 } : mq <= 12 ? { prese: 3, luci: 1 } : mq <= 20 ? { prese: 4, luci: 2 } : { prese: 5, luci: 2 };
-    case "cucina": return { prese: 5, luci: 2 };
-    case "bagno": return { prese: 2, luci: 2 };
-    case "lavanderia": return { prese: 3, luci: 1 };
-    case "ingresso": case "disimpegno": case "corridoio": return { prese: 1, luci: mq > 6 ? 2 : 1 };
-    case "ripostiglio": case "cantina": return { prese: 0, luci: 1 };
-    case "garage": return { prese: 2, luci: 1 };
-    case "balcone": case "terrazzo": return mq > 10 ? { prese: 1, luci: 1 } : { prese: 0, luci: 1 };
-    case "giardino": return { prese: 1, luci: 2 };
-    default: return { prese: 1, luci: 1 };
-  }
-}
-
 const mqDi = (c: Punto[]) => Math.abs(c.reduce((t, p, i) => { const q = c[(i + 1) % c.length]; return t + p.x * q.y - q.x * p.y; }, 0)) / 2 / 10_000;
 
 /** Prese, punti luce e interruttori che mancano alla dotazione minima della stanza. */
@@ -517,6 +819,46 @@ export function impiantoElettrico(pianta: Pianta, localeId: string, vista: Vista
     ...Array.from({ length: prese }, () => ({ tipo: "presa" })),
   ];
   return arredaStanza(pianta, localeId, vista, destinazione, { programma, perNumero: true });
+}
+
+/** Appoggia la cucina del catalogo dentro l'ambiente indicato, sul lato libero più vicino. */
+export function posaCucinaLineare(pianta: Pianta, punto: Punto, vista: Vista, localiVisibili?: readonly LocaleVista[]) {
+  const locali = localiVisibili
+    ? localiVisibili.map((l): Locale => ({
+      ...l, alFiloInterno: true, stato: statoNuovo(vista),
+      altezza: pianta.locali.find(x => x.id === l.id)?.altezza ?? 270,
+      origine: l.stimata ? "stimata" : "rilevata",
+    }))
+    : pianta.locali.filter(l => visibile(l.stato, vista) && l.stato !== "da_demolire");
+  const locale = locali.find(l => dentro(punto, l.contorno));
+  if (!locale) return null;
+  const esito = arredaStanza({ ...pianta, locali: [locale] }, locale.id, vista, undefined, {
+    programma: [{ tipo: "cucina" }], vicinoA: punto,
+  });
+  return { ...esito, pianta: { ...esito.pianta, locali: pianta.locali } };
+}
+
+export function consentiImpiantoIdrico({ destinazione, nome }: Pick<Locale, "destinazione" | "nome">): boolean {
+  return ["cucina", "bagno", "lavanderia"].includes(destinazione)
+    || (destinazione === "soggiorno" && /\b(cucina|cottura)\b/i.test(nome));
+}
+
+/** Predisposizione minima. Arredi e sanitari con attacco implicito sono già conteggiati dal modello. */
+export function impiantoIdrico(pianta: Pianta, localeId: string, vista: Vista): EsitoArreda {
+  const locale = pianta.locali.find(l => l.id === localeId);
+  const esito: EsitoArreda = { pianta, aggiunti: [], saltati: [], giaPresenti: [] };
+  if (!locale || !consentiImpiantoIdrico(locale)) return esito;
+  const elementi = (pianta.elementi ?? []).filter(e => e.stato !== "da_demolire" && visibile(e.stato, vista) && dentro(e.centro, locale.contorno));
+  const impliciti = locale.destinazione === "bagno" ? ["lavabo", "doccia", "vasca", "bidet", "wc"]
+    : locale.destinazione === "lavanderia" ? ["lavatrice", "lavabo"] : ["cucina", "cucina_angolare"];
+  const programma = ["punto_acqua", "scarico"].flatMap(tipo => {
+    if (!elementi.some(e => e.tipo === tipo || impliciti.includes(e.tipo))) return [{ tipo }];
+    esito.giaPresenti.push(CATALOGO.find(v => v.tipo === tipo)?.nome ?? tipo);
+    return [];
+  });
+  if (!programma.length) return esito;
+  const posa = arredaStanza(pianta, localeId, vista, undefined, { programma });
+  return { ...posa, giaPresenti: [...esito.giaPresenti, ...posa.giaPresenti] };
 }
 
 /** Uno split (o più, se la stanza è grande) con la taglia in BTU consigliata scritta sopra. */

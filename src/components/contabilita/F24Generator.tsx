@@ -39,8 +39,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Plus, X, Save } from "lucide-react";
+import { Plus, X, Save, Printer, Download, FileSpreadsheet } from "lucide-react";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
+import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
+import { leggiIntestazioneAzienda } from "@/lib/contabilita/documentoContabile";
+import { COLONNE_EXCEL_REGISTRO_F24, csvRegistroF24, htmlRegistroF24, righeExcelRegistroF24 } from "@/lib/contabilita/registroF24";
+import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -59,6 +63,8 @@ interface Props {
   isSalvando: boolean;
   totaleAPagare: number | null;
   scadentiProssimi30gg: F24Entry[];
+  /** «Marzo 2026», «1° trimestre 2026», «Anno 2026»: la testata della stampa e il nome del file. */
+  periodoEtichetta?: string;
 }
 
 const MESI = [
@@ -126,9 +132,11 @@ export function F24Generator({
   periodMonths,
   onAnteprima,
   onSegnaPagato,
+  periodoEtichetta,
 }: Props) {
   const tr = useT();
   const formId = useId();
+  const [stampa, setStampa] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [filter, setFilter] = useState("tutti"),
     [search, setSearch] = useState(""),
@@ -158,6 +166,31 @@ export function F24Generator({
           entry.stato === "da_pagare" &&
           fiscalDue(entry.data_scadenza) === "mancante")),
   );
+  // Il registro esce dalla pagina (30/11/2026): foglio A4 e CSV di quello che si vede, filtri compresi.
+  const filtrato = filter !== "tutti" || !!search.trim();
+  const periodo = periodoEtichetta ?? (entries[0]?.anno ? `Anno ${entries[0].anno}` : "Registro completo");
+  const nomeFile = `registro-f24-${periodo.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+  const apriStampa = async () => {
+    const azienda = await leggiIntestazioneAzienda(entries[0]?.company_id);
+    setStampa(htmlRegistroF24({ azienda, periodo, righe: filtered, filtrato }));
+  };
+  /** Excel degli stessi versamenti: importi come numeri, intestazione dell'azienda sul foglio. */
+  const scaricaExcel = async () => {
+    const azienda = await leggiIntestazioneAzienda(entries[0]?.company_id);
+    await exportXlsx({
+      filename: `${nomeFile}.xlsx`,
+      brand: { company_name: azienda.ragione_sociale || undefined, title: "Registro F24", subtitle: periodo },
+      sheets: [{ name: "Registro F24", rows: righeExcelRegistroF24(filtered) as unknown[], columns: COLONNE_EXCEL_REGISTRO_F24 }] as never,
+    });
+  };
+  const esportaCsv = () => {
+    const url = URL.createObjectURL(new Blob(["﻿" + csvRegistroF24(filtered)], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${nomeFile}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const amount = (rows: F24Entry[]) => {
     const total = fiscalAmountTotal(rows.map((entry) => entry.importo));
     return total === null ? tr("Da verificare") : formatCurrency(total);
@@ -296,7 +329,22 @@ export function F24Generator({
             {tr("Azzera filtri F24")}
           </Button>
         )}
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" disabled={!filtered.length} onClick={() => void apriStampa()}>
+            <Printer className="mr-1 h-4 w-4" />{tr("Stampa registro")}
+          </Button>
+          <Button variant="outline" size="sm" disabled={!filtered.length} onClick={() => void scaricaExcel()}>
+            <FileSpreadsheet className="mr-1 h-4 w-4" />{tr("Excel")}
+          </Button>
+          <Button variant="outline" size="sm" disabled={!filtered.length} onClick={esportaCsv}>
+            <Download className="mr-1 h-4 w-4" />{tr("Esporta CSV")}
+          </Button>
+        </div>
       </div>
+      {stampa && (
+        <PrintPreviewModal open onOpenChange={(v) => { if (!v) setStampa(null); }} htmlContent={stampa}
+          title={tr("Registro F24 — anteprima di stampa")} fileName={nomeFile} soloPdf />
+      )}
       <p className="text-xs text-muted-foreground">
         {tr("Riepiloghi dell’intero periodo selezionato; i filtri cambiano solo l’elenco. Pagamenti e quietanze non vengono certificati da questa vista.")}
       </p>

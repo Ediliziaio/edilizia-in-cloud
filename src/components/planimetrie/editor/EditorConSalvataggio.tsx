@@ -20,7 +20,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import EditorPlanimetria from "./EditorPlanimetria";
 import { archivioRicalco } from "@/lib/planimetrie/ricalco";
 import type { Planimetria } from "./adattatore";
-import { salvaPianta } from "./salvataggio";
+import { useAltreSchede } from "./useAltreSchede";
+import { MESSAGGIO_CONFLITTO, salvaPianta } from "./salvataggio";
 import { usePermissions } from "@/hooks/usePermissions";
 import { EffettoPrezzo } from "../EffettoPrezzo";
 import { CostoProposta } from "../CostoProposta";
@@ -30,7 +31,7 @@ import type { SorgenteDocumentoPianta } from "../ConfrontoDocumentoPianta";
 import { Vista3DPigra } from "../Vista3DPigra";
 import { pianiDaPlanimetria, type PianoPer3D } from "@/lib/planimetrie/tred";
 import type { Vista } from "./comandi";
-import type { VistaChatDisegno } from "./comandiChat";
+import { eVistaClienteChat, type VistaClienteChat, type RenderCasaChat } from "./comandiChat";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const RenderCasaDialog = lazy(() => import("./RenderCasaDialog"));
@@ -45,6 +46,7 @@ interface Props {
   iniziale?: Planimetria;
   livelloIniziale?: string;
   propostaIniziale?: string;
+  vistaIniziale?: Vista;
   muroIniziale?: string;
   /** Pianta già salvata: si aggiunge una versione. Senza: si crea al primo salvataggio. */
   planimetriaId?: string;
@@ -79,6 +81,7 @@ export function EditorConSalvataggio({
   iniziale,
   livelloIniziale,
   propostaIniziale,
+  vistaIniziale,
   muroIniziale,
   planimetriaId,
   versioneAttesa,
@@ -120,31 +123,40 @@ export function EditorConSalvataggio({
   const [salvando, setSalvando] = useState(false);
   const salvataggioInCorso = useRef(false);
   // Schermo intero: sul tablet il menu e la testata della pagina tolgono metà del disegno.
-  const [intero, setIntero] = useState(false);
+  const [intero, setIntero] = useState(() => !!planimetriaId && !nelComputo && window.innerWidth >= 768);
   useEffect(() => {
     if (!intero) return;
-    const esci = (e: KeyboardEvent) => { if (e.key === "Escape") setIntero(false); };
+    const esci = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !(e.target instanceof Element && e.target.closest("input, textarea, select, [role=dialog], [role=listbox], [role=menu], [aria-expanded=true]")) &&
+      !document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], [data-state="open"][role="combobox"]')) setIntero(false); };
     window.addEventListener("keydown", esci);
     return () => window.removeEventListener("keydown", esci);
   }, [intero]);
   // utente in sola lettura: la pianta si guarda, non si salva (il database lo rifiuterebbe comunque)
-  const { solaLettura, canViewPreventivi, canEditPreventivi } = usePermissions();
+  const permessi = usePermissions();
+  const { solaLettura, canViewPreventivi, canEditPreventivi } = permessi;
   const puoModificareDisegno = !solaLettura && (nelComputo?.modifica ?? true);
   const { user } = useAuth();
   const [conflitto, setConflitto] = useState<string | null>(null);
+  const versioneBase = useRef(versioneAttesa);
+  const [versioneSalvata, setVersioneSalvata] = useState(versioneAttesa);
+  const { altraScheda, pubblica } = useAltreSchede(companyId, planimetriaId, versioneBase, () => setConflitto(MESSAGGIO_CONFLITTO));
+  useEffect(() => {
+    if (versioneAttesa !== undefined && versioneAttesa > (versioneBase.current ?? 0)) setConflitto(MESSAGGIO_CONFLITTO);
+  }, [versioneAttesa]);
+  const salvataNellEditor = useRef("");
   const documento = useRef<Planimetria | null>(null);
   const contesto = useRef({ livelloId: livelloIniziale, ambito: propostaIniziale ? `progetto:${propostaIniziale}` : "fatto" });
   // L'ambito serve anche a schermo, per il costo della variante: oltre al riferimento, uno stato.
   const [ambitoPrezzo, setAmbitoPrezzo] = useState(propostaIniziale ? `progetto:${propostaIniziale}` : "fatto");
   const cambiaContesto = useCallback((livelloId: string | undefined, ambito: string) => { contesto.current = { livelloId, ambito }; setAmbitoPrezzo(ambito); }, []);
-  const cambi = useRef(0);
+
   const sorgenteCaricata = useRef<Promise<string> | null>(null);
   const tavoleCaricate = useRef(new Map<string, Promise<string>>());
   const [modificata, setModificata] = useState(!planimetriaId && !!iniziale);
   const [affiancata3D, setAffiancata3D] = useState(false);
   const bottoneAnteprima3D = useRef<HTMLButtonElement>(null);
-  const [anteprima3D, setAnteprima3D] = useState<{ piani: PianoPer3D[]; vista: Vista; livelloId?: string } | null>(null);
-  const [renderCasa, setRenderCasa] = useState<{ documento: Planimetria; vista: Vista; propostaId: string; modo: Exclude<VistaChatDisegno,"3d"> } | null>(null);
+  const [anteprima3D, setAnteprima3D] = useState<{ piani: PianoPer3D[]; vista: Vista; ambito: string; livelloId?: string; cliente?: VistaClienteChat } | null>(null);
+  const [renderCasa, setRenderCasa] = useState<{ documento: Planimetria; vista: Vista; propostaId: string; modo: RenderCasaChat } | null>(null);
   const [anteprimaChat, setAnteprimaChat] = useState(false);
 
   const nuova = !planimetriaId;
@@ -162,17 +174,18 @@ export function EditorConSalvataggio({
   );
   const suCambio = useCallback((p: Planimetria) => {
     if (documento.current === p) return;
+    const apertura = documento.current === null;
     documento.current = p;
     if (attesa.current) clearTimeout(attesa.current);
     attesa.current = setTimeout(() => setPerPrezzo(p), 400);
     setAllApertura((prima) => prima ?? p);
     // il primo arriva all'apertura: non è una modifica
-    cambi.current += 1;
-    if (cambi.current > 1) {
-      setModificata(true);
+    if (apertura) salvataNellEditor.current = JSON.stringify(p);
+    else {
+      setModificata(!planimetriaId && !!iniziale || JSON.stringify(p) !== salvataNellEditor.current);
       onModificaDisegno?.(p);
     }
-  }, [onModificaDisegno]);
+  }, [onModificaDisegno, planimetriaId, iniziale]);
 
   // Protegge anche «Indietro» e le altre voci del menu dell'app.
   useSettingsDraftGuard(!nelComputo && modificata);
@@ -182,16 +195,22 @@ export function EditorConSalvataggio({
     onStatoChat?.(occupata);
   }, [onStatoChat]);
 
+  function apri3DCompleto(corrente: Planimetria, vista: Vista, propostaId: string, livelloId?: string, cliente?: VistaClienteChat) {
+    setAnteprima3D({ piani: pianiDaPlanimetria(corrente, vista === "progetto" ? propostaId : undefined), vista, livelloId,
+      ambito: vista === "progetto" ? "progetto:" + propostaId : "fatto", cliente });
+  }
+
   const chiudiAffiancata3D = () => {
     setAffiancata3D(false);
     bottoneAnteprima3D.current?.focus({ preventScroll: true });
   };
 
   const salva = async (destinazione?: "studio" | "computo") => {
-    if (!documento.current || salvataggioInCorso.current || !puoModificareDisegno || anteprimaChat) return;
+    if (!documento.current || salvataggioInCorso.current || !puoModificareDisegno || anteprimaChat || conflitto) return;
     salvataggioInCorso.current = true;
     setSalvando(true);
-    let daSalvare = documento.current;
+    const fonte = documento.current;
+    let daSalvare = fonte;
     const ambitoSalvato = contesto.current;
     try {
       if (tavoleDaRicalcare) {
@@ -215,7 +234,7 @@ export function EditorConSalvataggio({
         sorgenteCaricata.current ??= ricalcoArchivio.carica(new File([sorgenteDocumento.file], sorgenteDocumento.nome, { type: sorgenteDocumento.file.type }));
         let percorso: string;
         try { percorso = await sorgenteCaricata.current; } catch (e) { sorgenteCaricata.current = null; throw e; }
-        daSalvare = { ...daSalvare, letturaDocumento: { ...daSalvare.letturaDocumento, sorgente: { percorso, nome: sorgenteDocumento.nome.slice(0, 250) } } };
+        daSalvare = { ...daSalvare, letturaDocumento: { ...daSalvare.letturaDocumento, sorgente: { percorso, nome: sorgenteDocumento.nome.slice(0, 250), ...(sorgenteDocumento.foglio ? { foglio: sorgenteDocumento.foglio } : {}) } } };
       }
     } catch (e) { salvataggioInCorso.current = false; setSalvando(false); toast.error(e instanceof Error ? e.message : tr("Tavola non salvata. Riprova.")); return; }
     const esito = await salvaPianta(
@@ -225,7 +244,7 @@ export function EditorConSalvataggio({
         documento: daSalvare,
         planimetriaId,
         titolo,
-        versioneAttesa,
+        versioneAttesa: versioneBase.current,
         // la prima versione dice da dove viene la pianta (a mano, dall'AI…); le successive sono modifiche a mano
         origine: nuova ? origine : "manuale",
         collegamenti,
@@ -238,7 +257,12 @@ export function EditorConSalvataggio({
       else toast.error(esito.messaggio);
       return;
     }
-    setModificata(false);
+    versioneBase.current = esito.versione;
+    setVersioneSalvata(esito.versione);
+    salvataNellEditor.current = JSON.stringify(fonte);
+    const cambiataDurante = documento.current !== fonte && JSON.stringify(documento.current) !== salvataNellEditor.current;
+    setModificata(cambiataDurante);
+    pubblica();
     // non si aspetta il ricaricamento: si torna subito alla scheda, che rilegge da sola i dati segnati come vecchi
     void queryClient.invalidateQueries({ queryKey: chiaviPlanimetrie.tutte });
     const differenza = effetti.reduce((t, e) => t + e.totale, 0);
@@ -247,6 +271,7 @@ export function EditorConSalvataggio({
       duration: 10_000,
     } : undefined);
     try {
+      if (cambiataDurante) return;
       if (onSalvata) {
         onSalvata({ id: esito.id, versione: esito.versione, documento: daSalvare });
         return;
@@ -255,7 +280,7 @@ export function EditorConSalvataggio({
         const fonte = { planimetriaId: esito.id, versione: esito.versione, varianteId: ambitoSalvato.ambito.slice(9) };
         if (destinazione === "computo" && canEditPreventivi && user) {
           try {
-            const { id } = await apriComputoDaVariante(companyId, user.id, fonte);
+            const { id } = await apriComputoDaVariante(companyId, user.id, fonte, permessi);
             navigate(`/azienda/marketing/preventivi/computo?${new URLSearchParams({ bozza: id, esistente: "1", fase: "3" })}`);
             return;
           } catch (error) {
@@ -265,13 +290,25 @@ export function EditorConSalvataggio({
         navigate(percorsoVariantePlanimetria(fonte, { studio: true, livello: ambitoSalvato.livelloId }));
         return;
       }
-      navigate(tornaDopoSalvataggio && tornaDopoSalvataggio!==percorsiPlanimetrie.elenco
-        ? percorsoProgettoAssociato(esito.id,tornaDopoSalvataggio) : percorsiPlanimetrie.pianta(esito.id, ambitoSalvato.livelloId, ambitoSalvato.ambito));
+      if (tornaDopoSalvataggio && tornaDopoSalvataggio !== percorsiPlanimetrie.elenco) {
+        navigate(percorsoProgettoAssociato(esito.id, tornaDopoSalvataggio));
+      } else if (nuova) {
+        navigate(percorsiPlanimetrie.modifica(esito.id, ambitoSalvato.livelloId, ambitoSalvato.ambito), { replace: true });
+      }
     } finally {
       salvataggioInCorso.current = false;
       setSalvando(false);
     }
   };
+
+  const salvaCorrente = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => { salvaCorrente.current = () => {
+    if (modificata && !nuova && !nelComputo && !onSalvata && !tornaDopoSalvataggio && !altraScheda && !conflitto) void salva();
+  }; });
+  useEffect(() => {
+    const t = window.setInterval(() => salvaCorrente.current?.(), 60000);
+    return () => window.clearInterval(t);
+  }, []);
 
   const azioni = (
     <>
@@ -286,7 +323,7 @@ export function EditorConSalvataggio({
           onChange={(e) => setTitolo(e.target.value)}
         />
       )}
-      {!nelComputo && <Button variant="outline" size="icon" className="h-9 w-9 max-md:hidden" aria-label={intero ? tr("Esci da schermo intero") : tr("Schermo intero")} title={intero ? tr("Esci da schermo intero (Esc)") : tr("Schermo intero")} onClick={() => setIntero((v) => !v)}>
+      {!nelComputo && <Button variant="outline" size="icon" className={intero ? "h-9 w-9" : "h-9 w-9 max-md:hidden"} aria-label={intero ? tr("Esci da schermo intero") : tr("Schermo intero")} title={intero ? tr("Esci da schermo intero (Esc)") : tr("Schermo intero")} onClick={() => setIntero((v) => !v)}>
         {intero ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
       </Button>}
       {!nelComputo && <EffettoPrezzo effetti={effetti} collegati={collegate.data?.length ?? 0} />}
@@ -298,7 +335,7 @@ export function EditorConSalvataggio({
         <Box className="h-4 w-4" aria-hidden="true" /> <span className="max-md:hidden">{tr("Anteprima 3D")}</span>
       </Button>
       {nelComputo?.annulla && modificata && <Button type="button" variant="ghost" size="sm" className="max-md:min-h-10" disabled={salvando || anteprimaChat} onClick={nelComputo.annulla}>{tr("Annulla modifiche")}</Button>}
-      {puoModificareDisegno && !nelComputo?.onRivediNelComputo && <Button size="sm" className="max-md:min-h-10" onClick={() => void salva()} disabled={salvando || anteprimaChat || (!modificata && !nuova) || (nuova && !titolo.trim())}
+      {puoModificareDisegno && !nelComputo?.onRivediNelComputo && <Button size="sm" className="max-md:min-h-10" onClick={() => void salva()} disabled={salvando || !!conflitto || anteprimaChat || (!modificata && !nuova) || (nuova && !titolo.trim())}
         title={anteprimaChat ? tr("Applica o scarta la proposta prima di salvare") : undefined}>
         {salvando ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Save className="h-4 w-4" />}
         {nelComputo ? tr("Salva pianta") : tr("Salva")}
@@ -316,6 +353,7 @@ export function EditorConSalvataggio({
           sottotitolo={[sottotitoloPagina, statoPianta].filter(Boolean).join(" · ")} azioni={azioni} />
       </div>}
 
+      {altraScheda && !conflitto && <p role="status" className="rounded-md border bg-amber-50 px-3 py-2 text-sm">{tr("Questo progetto è aperto in un’altra scheda. Il salvataggio automatico è sospeso.")}</p>}
       {conflitto && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -344,22 +382,22 @@ export function EditorConSalvataggio({
 
       {sopra}
 
-      <EditorPlanimetria companyId={companyId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1"} piantaIniziale={iniziale} livelloIniziale={livelloIniziale} propostaIniziale={propostaIniziale}
-        muroIniziale={muroIniziale}
+      <EditorPlanimetria companyId={companyId} planimetriaId={planimetriaId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1"} piantaIniziale={iniziale} livelloIniziale={livelloIniziale} propostaIniziale={propostaIniziale}
+        muroIniziale={muroIniziale} vistaIniziale={vistaIniziale}
+        memoriaVista={planimetriaId && !nelComputo ? "planimetria-vista:" + companyId + ":" + planimetriaId : undefined}
         onChange={suCambio} onContesto={cambiaContesto} onAnteprimaChat={cambiaStatoChat} ricalco={ricalcoEditor} sorgenteDocumento={sorgenteDocumento}
         ambitoComputo={nelComputo?.ambitoComputo} inSilvio={nelComputo?.inSilvio} onSelezione={nelComputo?.onSelezione} controlli={nelComputo?.controlli}
         onPropostaComputo={nelComputo?.onPropostaComputo} onRivediNelComputo={nelComputo?.onRivediNelComputo} puoRivedereNelComputo={nelComputo?.puoRivedereNelComputo}
         anteprima3DAperta={affiancata3D} onChiudiAnteprima3D={chiudiAffiancata3D}
-        onApri3DCompleto={(documento, vista, propostaId, livelloId) => {
-          setAnteprima3D({ piani: pianiDaPlanimetria(documento, vista === "progetto" ? propostaId : undefined), vista, livelloId });
-        }}
+        onApri3DCompleto={apri3DCompleto}
         consentiListinoChat={canViewPreventivi} consentiComputoChat={!nelComputo && canEditPreventivi && !!user}
         onSalvaDaChat={!nelComputo && (!nuova || titolo.trim()) && !salvando ? destinazione => void salva(destinazione) : undefined}
-        onVisteChat={(tipo, documento, vista, propostaId) => {
+        onVisteChat={(tipo, documento, vista, propostaId, livelloId) => {
           if (tipo === "3d") setAffiancata3D(true);
+          else if (eVistaClienteChat(tipo)) apri3DCompleto(documento, vista, propostaId, livelloId, tipo);
           else setRenderCasa({ documento, vista, propostaId, modo:tipo });
         }}
-        soloVista={!puoModificareDisegno || salvando || undefined} />
+        soloVista={!puoModificareDisegno || (salvando && (nuova || !!nelComputo)) || undefined} />
       {anteprima3D?.piani.length ? (
         <Dialog open onOpenChange={(open) => { if (!open) setAnteprima3D(null); }}>
           <DialogContent className="max-h-[94dvh] max-w-6xl overflow-y-auto">
@@ -368,9 +406,13 @@ export function EditorConSalvataggio({
               <DialogDescription>{tr("Esplora la geometria corrente e controlla l’allineamento dei piani.")}</DialogDescription>
             </DialogHeader>
             <Vista3DPigra piante={(anteprima3D.piani.find(p => p.id === anteprima3D.livelloId) ?? anteprima3D.piani[0]).piante}
-              piani={anteprima3D.piani} livelloIniziale={anteprima3D.livelloId} versione={modificata || anteprimaChat ? undefined : versioneAttesa} edificioIniziale
+              piani={anteprima3D.piani} livelloIniziale={anteprima3D.livelloId} versione={modificata || anteprimaChat ? undefined : versioneSalvata} edificioIniziale
+              archivioRender={planimetriaId && versioneSalvata && !modificata && !anteprimaChat
+                ? { planimetriaId, versione: versioneSalvata, ambito: anteprima3D.ambito } : undefined}
               archivioInquadrature={planimetriaId ? { planimetriaId, livelloId: anteprima3D.livelloId ?? anteprima3D.piani[0].id } : undefined}
               nomeFile={titolo.trim() || titoloPagina}
+              vistaClienteRichiesta={anteprima3D.cliente}
+              onChiudiVistaCliente={() => { if (anteprima3D.cliente) setAnteprima3D(null); }}
               vistaIniziale={anteprima3D.vista} />
           </DialogContent>
         </Dialog>

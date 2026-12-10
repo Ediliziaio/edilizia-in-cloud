@@ -11,7 +11,7 @@ import type { FatturaCommessa } from '@/lib/orders/fattureCommessa';
 import type { Installment } from '@/lib/orderUtils';
 import { scadenze30_30_40 } from '@/lib/fatturazione/scadenzeFattura';
 const m=vi.hoisted(()=>({rpc:vi.fn()}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:(...a:unknown[])=>m.rpc(...a)}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:(...a:unknown[])=>a[0]==='quote_incasso_commesse_disponibili' ? Promise.resolve({data:{richiede_quote:false},error:null}) : m.rpc(...a)}}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'c1'}})}));
 vi.mock('@/components/orders/RegistraIncassoPrimaNota',()=>({RegistraIncassoPrimaNota:():null=>null,useIncassiRegistrati:()=>({data:{}})}));
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn(),warning:vi.fn()}}));
@@ -26,14 +26,14 @@ function Flusso() {
  const documenti=useQuery({queryKey:['ordine-fatture','o1','c1','incassi-completi-v2'],queryFn:async()=>[fattura(versamenti.reduce((a,b)=>a+b,0))]});
  const scheda=useQuery({queryKey:['orders','o1'],queryFn:async():Promise<Installment[]>=>[{id:'r1',position:0,label:'Saldo lavoro',type:'deposit',amount:TOTALE,is_paid:versamenti.reduce((a,b)=>a+b,0)>=TOTALE,documento_fiscale_id:'f1',fattura:{id:'f1',numero:'FT-1',stato:'emessa',importo_pagato:versamenti.reduce((a,b)=>a+b,0)}},{id:'r2',position:1,label:'Rata senza fattura',type:'deposit',amount:220,is_paid:false}]});
  if(!documenti.data||!scheda.data)return null;
- return <><FinancialSummaryReadOnly totalAmount={TOTALE + 220} vatRate={0} paymentType="standard" installments={scheda.data} elencoUnificato={piano=><FattureIncassiElenco documents={documenti.data} piano={piano} onRetry={()=>{}} onDownload={()=>{}}/>}/><button onClick={()=>setAperto(true)}>Nuovo versamento</button><SegnaPagataDialog open={aperto} onOpenChange={setAperto} fatture={[documenti.data[0]]}/></>;
+ return <><FinancialSummaryReadOnly totalAmount={TOTALE + 220} vatRate={0} paymentType="standard" installments={scheda.data} elencoUnificato={piano=><FattureIncassiElenco vistaIniziale="schede" documents={documenti.data} piano={piano} onRetry={()=>{}} onDownload={()=>{}}/>}/><button onClick={()=>setAperto(true)}>Nuovo versamento</button><SegnaPagataDialog open={aperto} onOpenChange={setAperto} fatture={[documenti.data[0]]}/></>;
 }
 beforeEach(()=>{
  versamenti=[];attendi=false;termina=undefined;m.rpc.mockReset();
  m.rpc.mockImplementation(async(fn:string,args:Record<string,unknown>)=>{
-  if(fn!=='registra_incasso_atomico')throw new Error(`RPC inattesa: ${fn}`);
+  if(fn!=='registra_incasso_singolo_idempotente')throw new Error(`RPC inattesa: ${fn}`);
   if(attendi)await new Promise<void>(resolve=>{termina=resolve;});
-  versamenti.push(Number(args.p_importo));return {data:null,error:null};
+  versamenti.push(Number(args.p_amount));return {data:null,error:null};
  });
  cliente=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:120000},mutations:{retry:false}}});
 });
@@ -42,6 +42,7 @@ const monta=()=>render(<MemoryRouter><QueryClientProvider client={cliente}><Flus
 async function incassa(importo:string){
  fireEvent.click(await screen.findByRole('button',{name:'Nuovo versamento'}));
  fireEvent.change(screen.getByRole('textbox',{name:'Importo incassato'}),{target:{value:importo}});
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Registra incasso'})).toBeEnabled());
  fireEvent.click(screen.getByRole('button',{name:'Registra incasso'}));
  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
 }
@@ -71,12 +72,13 @@ it('una sola fattura, tre versamenti e una rata senza fattura: totali e residui 
  expect(screen.getAllByRole('link',{name:'Fattura FT-1'})).toHaveLength(1);
  expect(screen.getByText('Rata senza fattura')).toBeInTheDocument();
  expect(versamenti).toEqual([3000,3000,4000]);expect(m.rpc).toHaveBeenCalledTimes(3);
- for(const call of m.rpc.mock.calls)expect(call[1]).toMatchObject({p_documento_id:'f1',p_company_id:'c1'});
+ for(const call of m.rpc.mock.calls)expect(call[1]).toMatchObject({p_doc:'f1',p_company:'c1'});
 });
 it('il doppio clic su un incasso parziale non registra due pagamenti',async()=>{
  attendi=true;monta();fireEvent.click(await screen.findByRole('button',{name:'Nuovo versamento'}));
  fireEvent.change(screen.getByRole('textbox',{name:'Importo incassato'}),{target:{value:'3000'}});
  const button=screen.getByRole('button',{name:'Registra incasso'});
+ await waitFor(()=>expect(button).toBeEnabled());
  fireEvent.click(button);fireEvent.click(button);
  await waitFor(()=>expect(m.rpc).toHaveBeenCalledTimes(1));
  await act(async()=>{termina?.();});

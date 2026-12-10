@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { prezzoSubappalto } from "@/lib/subappaltatori/prezzoDalComputo";
+import { FRASE_FONTI_PREZZO } from "@/lib/subappaltatori/prezziOfferta";
 import { giorniPrevisti, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/formatters";
@@ -76,7 +77,7 @@ function SoloContenutoComputo({ children }: ComponentProps<typeof MacrofasiSubap
   return <>{children}</>;
 }
 
-export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = [], voci, contratti, schede, dittaFissa, partenza, incorporato, suRichiesta, offerte, onCaricaOfferta, onOccupato, onChiudi, onFatto, onContrattoSalvato }: {
+export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = [], voci, contratti, schede, dittaFissa, partenza, incorporato, suRichiesta, offerte, aperte, onCaricaOfferta, onOccupato, onChiudi, onFatto, onContrattoSalvato }: {
   orderId: string; companyId: string;
   fasi: Array<{ id: string; name: string; position?: number | null; start_date?: string | null; end_date?: string | null }>;
   sottofasi?: SottofaseLavoro[];
@@ -86,6 +87,8 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   incorporato?: boolean;
   suRichiesta?: (richiesta: RichiestaDaLavorazioni) => Promise<void>;
   offerte?: readonly RichiestaDaLavorazioni[];
+  /** Le richieste ancora aperte della commessa: servono per non sovrascrivere in silenzio. */
+  aperte?: readonly RichiestaDaLavorazioni[];
   onCaricaOfferta?: (offerta: RichiestaDaLavorazioni) => void;
   onOccupato?: (si: boolean) => void;
   onChiudi: () => void; onFatto: () => void;
@@ -207,7 +210,9 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   const chiavePrezzi = sceltiOrdinati.map((v) => `${v.id}:${tariffaUsata(v.id) ?? ""}`).join(",");
   const proposti = useQuery({
     queryKey: ["affidamento-prezzi-proposti", orderId, ditta, chiavePrezzi],
-    enabled: !soloRichiesta && !!ditta && sceltiOrdinati.length > 0,
+    // Anche per la sola richiesta: non per riempire prezzi (lì non ce ne sono), ma per dire
+    // quanto vale a listino della ditta quello che le stiamo chiedendo di quotare (29/11/2026).
+    enabled: !!ditta && sceltiOrdinati.length > 0,
     queryFn: async (): Promise<Map<string, { prezzo: number | null; origine: string }>> => {
       const { data, error } = await db.rpc("affidamento_prezzi_proposti", {
         p_order: orderId, p_subappaltatore: ditta,
@@ -278,7 +283,10 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
       offerta: r && prezzoOfferto != null ? { prezzo: prezzoOfferto, quantita: r.quantita, comprende: r.comprende ?? "posa" } : undefined,
       quantita: r && (testi[v.id] ?? r.descrizione).trim() !== r.descrizione.trim() ? null : quantitaDi(v), comprende: comprendeDi(v.id), proposta: proposti.data?.get(v.id),
       salvato: salvata ? { prezzo: salvata.prezzo_unitario, origine: salvata.origine_prezzo, comprende: salvata.comprende } : undefined,
-      esigiPrezzoDitta: !!partenza,
+      // Il prezzo di un subappalto lo deve dire la ditta, da qualunque porta si entri
+      // (29/11/2026): prima dipendeva da `partenza`, cioè dalla scheda da cui si arrivava,
+      // e da «Ditte e contratti» una stima nostra riempiva la casella come se fosse sua.
+      esigiPrezzoDitta: true,
     });
   };
   const prezziPerVoce = new Map(sceltiOrdinati.map((v) => [v.id, parametroPrezzo(v)]));
@@ -300,6 +308,20 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
     toast.success(fatte ? tr(fatte === 1 ? "Prezzo scritto in {n} riga." : "Prezzo scritto in {n} righe.", { n: fatte }) : tr("Nessuna riga da cambiare."));
   };
   const conto = contoTabella(righe, voci, residuaRiga, comprende);
+  /** Quanto vale a listino DELLA DITTA quello che le si chiede di quotare: solo `listino_ditta`,
+   *  mai il costo aziendale, che è una stima nostra e non un prezzo suo. */
+  const aListino = righe.reduce((somma, riga) => {
+    const p = proposti.data?.get(riga.voceId);
+    if (!p || p.origine !== "listino_ditta" || p.prezzo == null || !(p.prezzo > 0)) return somma;
+    return { voci: somma.voci + 1, importo: Math.round((somma.importo + (riga.quantita ?? 0) * p.prezzo) * 100) / 100 };
+  }, { voci: 0, importo: 0 });
+  /** Una richiesta già aperta alla stessa ditta su qualcuna di queste voci: si dice, non si
+   *  sovrascrive in silenzio. Chi conferma i prezzi qui non tocca quella richiesta: resta
+   *  nel registro della commessa con le sue voci, e la ditta può ancora risponderle. */
+  const richiestaAperta = ditta
+    ? (aperte ?? []).find((r) => r.dittaId === ditta && !r.offerta
+      && r.righe.some((v) => v.ambito.startsWith("v:") && scelte.has(v.ambito.slice(2))))
+    : undefined;
   const righeStima = righe.map((riga) => ({ ...riga, prezzo: proposto(riga.voceId) }));
   const stimaCompleta = righeStima.length > 0 && righeStima.every((riga) => (riga.prezzo ?? 0) > 0);
   const stima = stimaCompleta ? contoTabella(righeStima, voci, residuaRiga, comprende).costo : null;
@@ -681,6 +703,10 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
             {soloRichiesta && <label htmlFor={idComprende} className="mb-1.5 block text-xs font-medium">{tr("Cosa deve quotare la ditta")}</label>}
             <OfficeSelect label={tr("Cosa comprende il prezzo")} id={soloRichiesta ? idComprende : undefined} className={soloRichiesta ? "h-9" : "h-9 w-44"} value={comprendeScelto ?? (partenza ? comprende : "")} placeholder={tr("Cosa comprende")} onValueChange={(c) => setComprende(c as typeof comprende)}
               options={[{ value: "posa", label: tr("Solo posa") }, { value: "fornitura_e_posa", label: tr("Fornitura e posa") }]} />
+            {/* La scelta finisce scritta accanto a ogni riga del PDF e del foglio Excel: va detto qui cosa cambia. */}
+            {soloRichiesta && <p className="mt-1 text-xs text-muted-foreground">{comprende === "posa"
+              ? tr("I materiali li forniamo noi: la ditta quota la sola manodopera. Lo si legge accanto a ogni riga del documento.")
+              : tr("I materiali li compra la ditta: nel prezzo ci sta tutto. Lo si legge accanto a ogni riga del documento.")}</p>}
           </div>
           {!revisioneVociScelte && <div className="relative min-w-[12rem] flex-1">
             <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -702,13 +728,20 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
         {!soloRichiesta && contrattoAttuale && !contrattoAttuale.firmato_il && <p className="text-xs text-muted-foreground">{tr("La ditta ha già un contratto in bozza su questa commessa: le voci scelte si aggiungono a quello.")}</p>}
         {!soloRichiesta && contrattoAttuale?.firmato_il && <p role="alert" className="text-xs text-amber-800">{tr("La ditta ha già un contratto firmato su questa commessa: le voci in più vanno con «Variante sulle voci».")}</p>}
 
-        {!soloRichiesta && partenza && ditta && <section className="space-y-2 rounded-lg border bg-slate-50 p-3 text-sm">
+        {/* I prezzi del computo: una sola sezione per i due ingressi (la scheda Subappalto e
+            «Ditte e contratti»), così la regola delle fonti si legge uguale nei due posti.
+            Prima c'era solo nel percorso guidato, e da «Ditte e contratti» non si vedeva né
+            la regola né le offerte già ricevute dalla ditta (29/11/2026). */}
+        {!soloRichiesta && ditta && <section className="space-y-2 rounded-lg border bg-slate-50 p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-semibold">{tr("Prezzi del computo")}</h4>
             <Button type="button" variant="outline" size="sm" onClick={() => setMostraListino(true)}>{tr("Vedi listino ditta")}</Button>
           </div>
           {offerta ? <p>{tr("Computo dall’offerta del {data}", { data: offerta.offerta?.data.split("-").reverse().join("/") ?? "" })}{offerta.offerta?.riferimento ? ` · ${offerta.offerta.riferimento}` : ""}.</p>
-            : <p className="text-muted-foreground">{computoOrigine ? `${tr("Voci e quantità riprese dalla richiesta.")} ` : ""}{tr("Le voci di sola posa collegate al listino si precompilano. Per le altre inserisci il prezzo concordato o carica un’offerta.")}</p>}
+            : <p className="text-muted-foreground">{computoOrigine ? `${tr("Voci e quantità riprese dalla richiesta.")} ` : ""}{tr(FRASE_FONTI_PREZZO)}</p>}
+          {richiestaAperta && <p role="alert" className="text-amber-900">{richiestaAperta.inviataIl
+            ? tr("Il {data} a questa ditta è stata chiesta un’offerta su alcune di queste voci: i prezzi che confermi qui non toccano quella richiesta, che resta in attesa.", { data: richiestaAperta.inviataIl.slice(0, 10).split("-").reverse().join("/") })
+            : tr("C’è già una richiesta d’offerta in bozza a questa ditta su alcune di queste voci: i prezzi che confermi qui non la toccano.")}</p>}
           {computoOrigine?.istruzioni && <p className="whitespace-pre-wrap text-muted-foreground">{tr("Istruzioni della richiesta")} · {computoOrigine.istruzioni}</p>}
           {proposti.isError && <p role="alert" className="text-amber-900">{tr("Prezzi del listino non disponibili.")} <Button variant="link" onClick={() => void proposti.refetch()}>{tr("Riprova")}</Button></p>}
           {!offerta && offerte?.some((r) => r.dittaId === ditta) && <div className="flex flex-wrap gap-2" aria-label={tr("Offerte della ditta")}>
@@ -751,6 +784,14 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
             <Input aria-label={tr("Prezzo uguale per le righe")} inputMode="decimal" placeholder="€" value={prezzoUnico} onChange={(e) => setPrezzoUnico(e.target.value)} className="h-7 w-20 text-right" />
             <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!(parseAssignmentAmount(prezzoUnico, 2) ?? 0)}
               onClick={() => applicaPrezzi(() => parseAssignmentAmount(prezzoUnico, 2), false)}>{tr("a quelle senza prezzo")}</Button>
+            {/* La stima nostra non riempie più la casella da sola (il prezzo lo dice la ditta),
+                ma resta a un clic: così chi prima la trovava già scritta non perde la strada,
+                e la riga dice che quel numero l'abbiamo messo noi. */}
+            {sceltiOrdinati.some((v) => (proposto(v.id) ?? 0) > 0 && prezzoDi(v.id) == null) && <>
+            <span className="text-muted-foreground">{tr("oppure le nostre stime")}</span>
+            <Button size="sm" variant="outline" className="h-7 px-2 text-xs"
+              title={tr("Scrive il costo che abbiamo in listino per queste voci: diventa un prezzo nostro, da concordare con la ditta")}
+              onClick={() => applicaPrezzi((v) => proposto(v.id), false)}>{tr("a quelle senza prezzo")}</Button></>}
             {canViewOrderAmounts && <>
             <span className="text-muted-foreground">{tr("oppure il nostro venduto meno")}</span>
             <Input aria-label={tr("Percentuale da togliere al venduto")} inputMode="decimal" placeholder="%" value={sconto} onChange={(e) => setSconto(e.target.value)} className="h-7 w-16 text-right" />
@@ -923,8 +964,12 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
                       onValueChange={sottofaseId => cambiaExtra(voce.id, { sottofaseId })} />
                   )}
                 </div>
-                <Input value={voce.descrizione} aria-label={tr("Descrizione lavoro a corpo {n}", { n: indice + 1 })} placeholder={tr("Descrizione del lavoro")}
-                  onChange={e => cambiaExtra(voce.id, { descrizione: e.target.value })} />
+                <div className="min-w-0 space-y-1">
+                  <Input value={voce.descrizione} aria-label={tr("Descrizione lavoro a corpo {n}", { n: indice + 1 })} placeholder={tr("Descrizione del lavoro")}
+                    onChange={e => cambiaExtra(voce.id, { descrizione: e.target.value })} />
+                  {/* Quantità e unità di un lavoro a corpo non si scrivono: è «1 · a corpo», e va detto. */}
+                  <p className="text-xs text-muted-foreground">{tr("1 · a corpo: la ditta quota il lavoro intero, non a misura.")}</p>
+                </div>
                 {!soloRichiesta && <Input value={voce.importo ?? casella(prezzoACorpo(voce))} aria-label={tr("Importo a corpo {n}", { n: indice + 1 })} inputMode="decimal" placeholder={tr("Importo €")}
                   onChange={e => cambiaExtra(voce.id, { importo: e.target.value })} />}
                 <Button type="button" size="icon" variant="ghost" aria-label={tr("Togli lavoro a corpo {n}", { n: indice + 1 })}
@@ -940,6 +985,16 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-sm">
           <span>{nomeDitta ? tr(conteggio === 1 ? "{n} voce a {ditta}" : "{n} voci a {ditta}", { n: conteggio, ditta: nomeDitta }) : tr(conteggio === 1 ? "{n} voce" : "{n} voci", { n: conteggio })}</span>
+          {soloRichiesta && <>
+            {/* Quanto vale, a listino della ditta, quello che le stiamo chiedendo di quotare: il
+                numero che serve prima di mandare, non dopo. Le voci che il suo listino non ha
+                si contano a parte, perché su quelle il confronto non c'è. */}
+            {aListino.voci > 0 && <span>{tr("A listino di {ditta}", { ditta: nomeDitta ?? "" })} <strong className="tabular-nums">{formatCurrency(aListino.importo)}</strong>
+              <span className="text-xs text-muted-foreground"> {tr("su {n} di {totale} voci", { n: aListino.voci, totale: righe.length })}</span></span>}
+            {!!ditta && aListino.voci === 0 && !proposti.isFetching && righe.length > 0 &&
+              <span className="text-xs text-muted-foreground">{tr("Nessuna di queste voci è nel listino della ditta: il prezzo lo dirà lei.")}</span>}
+            {!nomeDitta && <span className="text-xs text-amber-800">{tr("Scegli la ditta: serve per l’anteprima e per salvare la bozza.")}</span>}
+          </>}
           {soloRichiesta && suRichiesta && troppeVoci && <p role="alert" className="text-xs text-destructive">{tr("Ogni richiesta salvata può contenere fino a {n} voci.", { n: MAX_VOCI_RICHIESTA })}</p>}
           {!soloRichiesta && <>
           {canViewOrderAmounts && conto.venduto > 0 && <span>{tr("Venduto al cliente")} <strong className="tabular-nums">{formatCurrency(conto.venduto)}</strong></span>}
@@ -1001,9 +1056,10 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
  * Lo stesso popup aperto da «Altre azioni» in cima alla commessa (11/11/2026): legge da sé fasi, voci,
  * contratti e schede delle ditte, che nel pannello «Ditte e contratti» arrivano già caricati.
  */
-export function AffidaContrattoDaCommessa({ orderId, companyId, dittaFissa, partenza, incorporato, suRichiesta, offerte, onCaricaOfferta, onOccupato, onChiudi, onContrattoSalvato }: {
+export function AffidaContrattoDaCommessa({ orderId, companyId, dittaFissa, partenza, incorporato, suRichiesta, offerte, aperte, onCaricaOfferta, onOccupato, onChiudi, onContrattoSalvato }: {
   orderId: string; companyId: string; dittaFissa?: DittaContratto;
   partenza?: ComputoDaLavorazioni; incorporato?: boolean; suRichiesta?: (richiesta: RichiestaDaLavorazioni) => Promise<void>;
+  aperte?: readonly RichiestaDaLavorazioni[];
   offerte?: readonly RichiestaDaLavorazioni[]; onCaricaOfferta?: (offerta: RichiestaDaLavorazioni) => void;
   onOccupato?: (si: boolean) => void;
   onChiudi: () => void; onContrattoSalvato?: (id: string) => void;
@@ -1035,7 +1091,7 @@ export function AffidaContrattoDaCommessa({ orderId, companyId, dittaFissa, part
   }
   return (
     <AffidaContrattoDialog orderId={orderId} companyId={companyId} fasi={dati.data.fasi} sottofasi={dati.data.sottofasi} voci={voci.data as VoceAffidabile[]}
-      contratti={dati.data.contratti} schede={dati.data.schede} dittaFissa={dittaFissa} partenza={partenza} incorporato={incorporato} suRichiesta={suRichiesta} offerte={offerte} onCaricaOfferta={onCaricaOfferta} onOccupato={onOccupato} onChiudi={onChiudi} onContrattoSalvato={onContrattoSalvato}
+      contratti={dati.data.contratti} schede={dati.data.schede} dittaFissa={dittaFissa} partenza={partenza} incorporato={incorporato} suRichiesta={suRichiesta} offerte={offerte} aperte={aperte} onCaricaOfferta={onCaricaOfferta} onOccupato={onOccupato} onChiudi={onChiudi} onContrattoSalvato={onContrattoSalvato}
       onFatto={() => {
         void qc.invalidateQueries({ queryKey: ["affida-contratto-commessa", companyId, orderId] });
         void qc.invalidateQueries({ queryKey: ["ditte-contratti-commessa", companyId, orderId] });

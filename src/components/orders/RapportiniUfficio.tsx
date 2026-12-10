@@ -1,22 +1,26 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 // src/components/orders/RapportiniUfficio.tsx
 import { VociRapportinoUfficio } from "@/components/orders/VociRapportinoUfficio";
 import { ArrivoRapportino } from "@/components/orders/ArrivoRapportino";
 import { ARRIVI_VUOTI, mezzoStradale } from "@/lib/campo/arrivoRapportino";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useCatalogoVociRapportino } from "@/hooks/useCatalogoVociRapportino";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, Camera, Check, FileUp, Hammer, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
+import { CalendarRange, Camera, FileUp, Hammer, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { CampiModulo } from "@/components/campo/CampiModulo";
 import { useModuloRapportino } from "@/hooks/useModuliCantiere";
-import { campiPerContesto } from "../../../supabase/functions/_shared/moduliCantiere";
+import { campiDelLivello, campiPerContesto } from "../../../supabase/functions/_shared/moduliCantiere";
+import { sorgenteAmmessa } from "@/lib/campo/rapportinoMaterials";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrderWorkPhases } from "@/hooks/useOrderWorkPhases";
 import { useSottofasi } from "@/hooks/useSottofasi";
@@ -27,12 +31,22 @@ import { refreshRapportinoQueries } from "@/lib/orders/refreshRapportinoQueries"
 import { messaggioErrore } from "@/lib/orders/sottofasi";
 import { giornoLocale } from "@/lib/orders/cronoprogramma";
 import { compressImage } from "@/lib/campo/compressImage";
+import { riferimentoFile } from "@/lib/storage/fileRiservati";
 import { applicaParti, commessaDeiTrasporti, fasiDelGiorno, senzaViaggiVuoti, voceViaggioNuova, type TipoRapportinoUfficio,
   METEO, caricoRapportini, erroriGiorni, giornoDaLetto, giorniDaPeriodo, giornoVuoto,
-  type GiornoUfficio, type PersonaPresenza, type RapportinoLetto,
+  type GiornoUfficio, type PersonaPresenza, type RapportinoLetto, type StatoSottofaseGiorno,
 } from "@/lib/campo/rapportiniUfficio";
+import type { DatoAvanzata } from "@/components/campo/SottofasiRapportino";
+import { TabellaFasiLavorate } from "./TabellaFasiLavorate";
 import { OfficeSelect } from "./OfficeSelect";
+import { Blocco } from "./BloccoTitolato";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const TIPI_DOCUMENTO_ORIGINE: Record<string, string> = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  xlsm: "application/vnd.ms-excel.sheet.macroEnabled.12", csv: "text/csv", txt: "text/plain",
+};
 
 /** Un file in base64, senza il prefisso «data:…;base64,». */
 const inBase64 = (b: Blob) => new Promise<string>((ok, ko) => {
@@ -71,8 +85,14 @@ async function excelInTesto(file: File): Promise<string> {
  * l'app. Entrano da approvare: all'approvazione le ore di ognuno diventano costo
  * col suo costo orario, come per il capocantiere.
  */
-export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onApertaChange, senzaPulsante = false }: {
+export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onApertaChange, senzaPulsante = false, giornoIniziale, tipo, nascondiScelta }: {
   orderId: string; className?: string;
+  /** Il tipo scelto prima di arrivare qui (la finestra «Scrivi rapportini» lo chiede insieme alla commessa). */
+  tipo?: TipoRapportinoUfficio;
+  /** La scelta è già stata fatta fuori: non si ripete dentro la finestra. */
+  nascondiScelta?: boolean;
+  /** Il giorno da cui partire (29/11/2026): dal Giornale dei lavori si scrive il rapportino di QUEL giorno. */
+  giornoIniziale?: string;
   /** Aperto da fuori: il menu «Silvio AI» della commessa porta qui per i rapportini dai documenti. */
   aperta?: boolean; onApertaChange?: (v: boolean) => void;
   /** Solo la finestra: i pulsanti stanno nell'elenco dei rapportini (NuoviRapportiniUfficio). */
@@ -89,7 +109,8 @@ export function RapportiniUfficio({ orderId, className, aperta: apertaFuori, onA
           <NotebookPen className="mr-1.5 h-4 w-4" />{t("Scrivi rapportini")}
         </Button>
       )}
-      <FinestraRapportiniUfficio orderId={orderId} aperta={aperta} onApertaChange={setAperta} />
+      <FinestraRapportiniUfficio orderId={orderId} aperta={aperta} onApertaChange={setAperta} giornoIniziale={giornoIniziale}
+        tipo={tipo} nascondiScelta={nascondiScelta} />
     </>
   );
 }
@@ -117,18 +138,20 @@ export function NuoviRapportiniUfficio({ orderId }: { orderId: string }) {
   );
 }
 
-function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo }: {
-  orderId: string; aperta: boolean; onApertaChange: (v: boolean) => void; tipo?: TipoRapportinoUfficio;
+function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, giornoIniziale, nascondiScelta }: {
+  orderId: string; aperta: boolean; onApertaChange: (v: boolean) => void; tipo?: TipoRapportinoUfficio; giornoIniziale?: string;
+  nascondiScelta?: boolean;
 }) {
   const t = useT();
   return (
     <Dialog open={aperta} onOpenChange={onApertaChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t("Rapportini dall'ufficio")}</DialogTitle>
           <DialogDescription>{t("Come quelli del cantiere, anche più giorni insieme. Entrano da approvare: all'approvazione le ore di ognuno diventano costo.")}</DialogDescription>
         </DialogHeader>
-        {aperta && <Finestra orderId={orderId} tipoIniziale={tipo} onFatto={() => onApertaChange(false)} />}
+        {aperta && <Finestra orderId={orderId} tipoIniziale={tipo} giornoIniziale={giornoIniziale} nascondiScelta={nascondiScelta}
+          onFatto={() => onApertaChange(false)} />}
       </DialogContent>
     </Dialog>
   );
@@ -136,7 +159,7 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo }: {
 
 const dbx = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto: () => void; tipoIniziale?: TipoRapportinoUfficio }) {
+function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScelta }: { orderId: string; onFatto: () => void; tipoIniziale?: TipoRapportinoUfficio; giornoIniziale?: string; nascondiScelta?: boolean }) {
   const tr = useT();
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
@@ -146,9 +169,25 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
   const { schema: moduloCantiere } = useModuloRapportino(orderId);
   const parti = moduloCantiere.blocchi;
   const campiModulo = useMemo(() => campiPerContesto(moduloCantiere, { ruolo: "ufficio", momento: "giornaliero", subappaltatore: false, soloOre: false }), [moduloCantiere]);
+  // Le scelte dell'azienda sul blocco materiali: dall'ufficio i materiali sono sempre articoli del computo, quindi
+  // il blocco si vede solo se quella provenienza è ammessa. Senza configurazione è ammessa, come oggi.
+  const configMateriali = moduloCantiere.materiali;
+  const materialiDalComputo = sorgenteAmmessa(configMateriali, "computo");
+  const campiDiRigaMateriale = useMemo(() => campiDelLivello(campiModulo, "riga_materiale"), [campiModulo]);
   const oggi = giornoLocale(new Date().toISOString());
   const { phases, unassigned, employees } = useOrderWorkPhases(orderId);
   const { perFase: sottofasiDi } = useSottofasi(orderId);
+  // Quantità e unità delle sottofasi, come in cantiere: con un computo si dichiara quanto si è fatto
+  // oggi, senza si dice la percentuale (SottofasiRapportino).
+  const quantitaSottofasi = useQuery({
+    queryKey: ["campo-quantita-sottofasi", orderId],
+    queryFn: async () => {
+      const { data, error } = await (supabase as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }> })
+        .rpc("campo_quantita_sottofasi", { p_order_id: orderId });
+      if (error || !Array.isArray(data)) return new Map<string, { quantita: number; unita: string | null }>();
+      return new Map((data as Array<{ subphase_id: string; quantita: number; unita: string | null }>).map((r) => [r.subphase_id, { quantita: Number(r.quantita), unita: r.unita }]));
+    },
+  });
   const { data: accessi = [] } = useAccessiCommessa(orderId);
   const mezziQuery = useMezzi();
   const tuttiMezzi = mezziQuery.data ?? [];
@@ -170,7 +209,7 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
   });
   const articoli = useQuery({
     queryKey: ["rapportini-ufficio-articoli", companyId, orderId],
-    enabled: !!companyId,
+    enabled: !!companyId && materialiDalComputo,
     queryFn: async () => {
       const { data, error } = await dbx.from("order_items").select("id, name, unita_misura").eq("order_id", orderId).order("name").limit(500);
       if (error) throw error;
@@ -193,7 +232,11 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
   const mezzi = [...tuttiMezzi.filter((m) => idQui.has(m.id)), ...tuttiMezzi.filter((m) => !idQui.has(m.id))]
     .map((m) => ({ id: m.id, nome: `${m.nome}${m.targa ? ` · ${m.targa}` : ""}`, qui: idQui.has(m.id) }));
 
-  const [giorni, setGiorni] = useState<GiornoUfficio[]>(() => [giornoVuoto(oggi, "g0")]);
+  // Dal Giornale dei lavori si parte dal giorno che si sta scrivendo, non da oggi (29/11/2026).
+  const [giorni, setGiorni] = useState<GiornoUfficio[]>(() => {
+    const g = giornoVuoto(oggi, "g0");
+    return [giornoIniziale && /^\d{4}-\d{2}-\d{2}$/.test(giornoIniziale) && giornoIniziale <= oggi ? { ...g, data: giornoIniziale } : g];
+  });
   // Commessa dei trasporti (24/11/2026): ogni giorno parte con la voce del viaggio, coi prezzi del catalogo.
   const commessa = useQuery({
     queryKey: ["rapportini-ufficio-commessa", orderId],
@@ -223,11 +266,44 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
   const [periodo, setPeriodo] = useState<{ dal: string; al: string; feriali: boolean } | null>(null);
   const [lettura, setLettura] = useState<{ stato: "legge" } | { stato: "letto"; n: number; avvisi: string[] } | null>(null);
   // Il primo giorno ancora vuoto si sostituisce, invece di restare lì in cima.
-  const soloVuoto = giorni.length === 1 && !giorni[0].descrizione.trim() && !Object.keys(giorni[0].presenze ?? {}).length;
+  const soloVuoto = giorni.length === 1 && !giorni[0].descrizione.trim() && !Object.keys(giorni[0].presenze ?? {}).length && !giorni[0].ore_aggregate?.length;
   const nomiFasi = useMemo(() => new Map(phases.map((p) => [p.id, p.name])), [phases]);
   const giorniDaSalvare = useMemo(() => giorni.map((g) => applicaParti(g, parti)), [giorni, parti]);
-  const errori = erroriGiorni(giorniDaSalvare, oggi, campiModulo, nomiFasi);
+  const errori = erroriGiorni(giorniDaSalvare, oggi, campiModulo, nomiFasi, { config: configMateriali, articoli: articoli.data ?? [] });
   const cambia = (chiave: string, patch: Partial<GiornoUfficio>) => setGiorni((gs) => gs.map((g) => (g.chiave === chiave ? { ...g, ...patch } : g)));
+
+  async function caricaDocumentiOrigine(files: File[]) {
+    const riferimenti: string[] = [];
+    let falliti = 0;
+    if (!companyId) return { riferimenti, falliti: files.length };
+    const storage = supabase.storage.from("campo-rapportini");
+    for (const file of files.slice(0, 5)) {
+      const estensione = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const contentType = TIPI_DOCUMENTO_ORIGINE[estensione];
+      if (!contentType || file.size > 15 * 1024 * 1024) { falliti++; continue; }
+      const path = `${companyId}/${orderId}/originale-${crypto.randomUUID()}.${estensione}`;
+      const { error } = await storage.upload(path, file, { contentType, upsert: false });
+      if (error) falliti++;
+      else riferimenti.push(riferimentoFile("campo-rapportini", path));
+    }
+    return { riferimenti, falliti };
+  }
+
+  async function allegaOriginali(g: GiornoUfficio, files: FileList | null) {
+    if (!files?.length) return;
+    setCaricando(g.chiave);
+    try {
+      const { riferimenti, falliti } = await caricaDocumentiOrigine(Array.from(files));
+      setGiorni(current => current.map(day => day.chiave === g.chiave
+        ? { ...day, documenti_origine: [...(day.documenti_origine ?? []), ...riferimenti].slice(0, 5) }
+        : day));
+      if (falliti) toast.error(tr("Alcuni documenti originali non sono stati caricati."));
+    } catch {
+      toast.error(tr("Impossibile caricare il documento originale."));
+    } finally {
+      setCaricando(null);
+    }
+  }
 
   const caricaFoto = async (g: GiornoUfficio, files: FileList | null) => {
     if (!files?.length || !companyId) return;
@@ -240,6 +316,7 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
         const blob = (await compressImage(file).catch((): null => null)) ?? file;
         // La stessa cartella delle foto del cantiere: il database accetta solo queste.
         const path = `${companyId}/${orderId}/${crypto.randomUUID()}.jpg`;
+        await stageCommercialUpload({companyId:companyId!,bucket:"campo-rapportini",path,sourceType:"order",sourceId:orderId});
         const { error } = await supabase.storage.from("campo-rapportini").upload(path, blob, { contentType: "image/jpeg", upsert: false });
         if (error) throw error;
         nuove.push(supabase.storage.from("campo-rapportini").getPublicUrl(path).data.publicUrl);
@@ -291,6 +368,15 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
       const letti = ((data as { rapportini?: RapportinoLetto[] })?.rapportini ?? []);
       const avvisi = ((data as { avvisi?: string[] })?.avvisi ?? []);
       const nuovi = letti.map((r, i) => giornoDaLetto(r, `ai-${Date.now()}-${i}`));
+      const conOrigineDaCollegare = nuovi.filter(g => g.ore_aggregate?.length || Object.keys(g.persone_a_mano ?? {}).length);
+      // Con un solo documento la provenienza è univoca. Con più documenti la conferma la fa l'ufficio.
+      if (conOrigineDaCollegare.length && files.length === 1) {
+        const { riferimenti, falliti } = await caricaDocumentiOrigine(Array.from(files));
+        for (const giorno of conOrigineDaCollegare) giorno.documenti_origine = riferimenti;
+        if (falliti) avvisi.push(tr("Carica il documento originale delle ore senza nominativi prima di salvare."));
+      } else if (conOrigineDaCollegare.length) {
+        avvisi.push(tr("Allega il documento originale a ogni rapporto con ore senza nominativi."));
+      }
       if (nuovi.length) setGiorni((gs) => (soloVuoto ? nuovi : [...gs, ...nuovi]).slice(0, 31));
       setLettura({ stato: "letto", n: nuovi.length, avvisi });
     } catch (e) {
@@ -299,12 +385,17 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
     }
   };
 
+  const idRichieste = useRef(new Map<string, string>());
   const salva = useMutation({
     mutationFn: async () => {
       const carico = caricoRapportini(giorniDaSalvare, phases.map((p) => ({ id: p.id, percentuale: p.percentuale })), sottofasiDi,
         { persone, mezzi, materiali: articoli.data ?? [], campi: campiModulo, nomiFasi });
       const { data, error } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)(
-        "ufficio_crea_rapportini", { p_order_id: orderId, p_rapportini: carico });
+        "ufficio_crea_rapportini", { p_order_id: orderId, p_rapportini: carico.map((r, i) => {
+          const chiave = giorniDaSalvare[i].chiave;
+          if (!idRichieste.current.has(chiave)) idRichieste.current.set(chiave, crypto.randomUUID());
+          return { ...r, id: idRichieste.current.get(chiave) };
+        }) });
       if (error) throw error;
       return Number(data) || 0;
     },
@@ -320,22 +411,32 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label={tr("Tipo di rapportino")} className="grid gap-2 sm:grid-cols-2">
-        {([
-          { v: "lavori" as const, icona: Hammer, titolo: tr("Rapportino lavori"), sotto: tr("Lavori, ore, mezzi e materiali della giornata") },
-          { v: "trasporti" as const, icona: Truck, titolo: tr("Rapportino trasporti"),
+      {nascondiScelta ? null : (() => {
+        const voci = [
+          { v: "lavori" as const, icona: Hammer, corto: tr("Lavori"), titolo: tr("Rapportino lavori"), sotto: tr("Lavori, ore, mezzi e materiali della giornata") },
+          { v: "trasporti" as const, icona: Truck, corto: tr("Trasporti"), titolo: tr("Rapportino trasporti"),
             sotto: canViewCosts ? tr("Ogni giorno un viaggio: carico, scarico, mezzo, DDT, km") : tr("Serve il permesso Costi o Acquisti") },
-        ]).map(({ v, icona: Icona, titolo, sotto }) => (
-          <button key={v} type="button" role="radio" aria-checked={tipo === v} disabled={v === "trasporti" && !canViewCosts}
-            onClick={() => setTipoScelto(v)}
-            className={cn("flex items-start gap-2 rounded-lg border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60",
-              tipo === v ? "border-blue-600 bg-blue-50 text-blue-950" : "border-border hover:bg-slate-50")}>
-            <Icona className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="min-w-0"><span className="block text-sm font-medium">{titolo}</span>
-              <span className="block text-xs text-muted-foreground">{sotto}</span></span>
-          </button>
-        ))}
-      </div>
+        ];
+        return (
+          <div className="space-y-1.5">
+            <div role="radiogroup" aria-label={tr("Tipo di rapportino")} className={RIGA_PILLOLE}>
+              {voci.map(({ v, icona: Icona, corto, titolo, sotto }) => (
+                <button key={v} type="button" role="radio" aria-checked={tipo === v} aria-label={titolo} title={sotto}
+                  disabled={v === "trasporti" && !canViewCosts} onClick={() => setTipoScelto(v)}
+                  className={cn(PILLOLA, "disabled:cursor-not-allowed disabled:opacity-60", tipo === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
+                  <Icona className="mr-1 inline h-3 w-3" />{corto}
+                  {/* Il motivo sta sul comando spento, per chi legge con lo schermo e per il test. */}
+                  {v === "trasporti" && !canViewCosts && <span className="sr-only"> — {sotto}</span>}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {voci.find((x) => x.v === tipo)?.sotto}
+              {!canViewCosts && tipo !== "trasporti" && <span className="ml-1 text-amber-700">{tr("I trasporti servono il permesso Costi o Acquisti.")}</span>}
+            </p>
+          </div>
+        );
+      })()}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" className="h-8" aria-expanded={!!periodo}
           onClick={() => setPeriodo(periodo ? null : { dal: giorni[giorni.length - 1].data, al: oggi, feriali: true })}>
@@ -410,84 +511,124 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
                 placeholder={tr("Es. smontaggio manto lato nord, posa guaina")} aria-label={tr("Cosa si è fatto, rapportino {n}", { n: i + 1 })} />
             </label>
 
-            {parti.fasi && phases.length > 0 && (
-              <Blocco titolo={tr("Fasi lavorate")}>
-                <div className="flex flex-wrap gap-1.5">
-                  {phases.map((p) => {
-                    const si = g.fasi.includes(p.id);
-                    return (
-                      <button key={p.id} type="button" aria-pressed={si} onClick={() => cambia(g.chiave, { fasi: si ? g.fasi.filter((x) => x !== p.id) : [...g.fasi, p.id] })}
-                        className={cn("rounded-full border px-2.5 py-1 text-xs", si ? "border-blue-600 bg-blue-50 font-medium text-blue-900" : "border-border text-muted-foreground hover:bg-slate-50")}>
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                </div>
-                {g.fasi.map((id) => {
-                  const fase = phases.find((p) => p.id === id);
-                  const sotto = (sottofasiDi.get(id) ?? []).filter((s) => !s.fatta);
-                  return (
-                    <div key={id} className="rounded-md bg-slate-50 p-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-medium">{fase?.name}</p>
-                        {!sotto.length && (
-                          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{tr("Avanzamento")}
-                            <Input type="number" min={0} max={100} className="h-8 w-20" aria-label={tr("Avanzamento di {nome}", { nome: fase?.name ?? "" })}
-                              value={g.percentuali?.[id] ?? fase?.percentuale ?? 0}
-                              onChange={(e) => cambia(g.chiave, { percentuali: { ...g.percentuali, [id]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } })} />%
-                          </label>
-                        )}
-                      </div>
-                      {sotto.length > 0 && (
-                        <ul className="mt-1 space-y-1">
-                          {sotto.map((s) => {
-                            const stato = g.sottofasi[s.id];
-                            const imposta = (v: "lavorata" | "finita") => {
-                              const nuove = { ...g.sottofasi };
-                              if (stato === v) delete nuove[s.id]; else nuove[s.id] = v;
-                              cambia(g.chiave, { sottofasi: nuove });
-                            };
-                            return (
-                              <li key={s.id} className="flex flex-wrap items-center gap-2 text-xs">
-                                <span className="min-w-0 flex-1">{s.name}</span>
-                                <button type="button" aria-pressed={stato === "lavorata"} aria-label={tr("{nome}: lavorata", { nome: s.name })} onClick={() => imposta("lavorata")}
-                                  className={cn("flex items-center gap-1 rounded-md border px-2 py-1", stato === "lavorata" ? "border-blue-600 bg-blue-50 text-blue-900" : "border-border text-muted-foreground")}>
-                                  <Hammer className="h-3.5 w-3.5" />{tr("Lavorata")}
-                                </button>
-                                <button type="button" aria-pressed={stato === "finita"} aria-label={tr("{nome}: finita", { nome: s.name })} onClick={() => imposta("finita")}
-                                  className={cn("flex items-center gap-1 rounded-md border px-2 py-1", stato === "finita" ? "border-emerald-600 bg-emerald-50 text-emerald-900" : "border-border text-muted-foreground")}>
-                                  <Check className="h-3.5 w-3.5" />{tr("Finita")}
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                  );
-                })}
-              </Blocco>
-            )}
+            {parti.fasi && phases.length > 0 && (() => {
+              // Aggiorna lo stato della SOTTOFASE, dalla versione più recente del giorno: la griglia
+              // può chiamare onSpunta e poi onLavorata/onAvanzata per lo stesso clic, e i due
+              // aggiornamenti non devono correre sulla stessa chiusura di `g` (altrimenti il secondo
+              // cancella il primo).
+              const cambiaStato = (sottofaseId: string, valore: StatoSottofaseGiorno | undefined) =>
+                setGiorni((gs) => gs.map((x) => {
+                  if (x.chiave !== g.chiave) return x;
+                  const nuove = { ...x.sottofasi };
+                  if (valore) nuove[sottofaseId] = valore; else delete nuove[sottofaseId];
+                  return { ...x, sottofasi: nuove };
+                }));
+              const cambiaAvanzata = (sottofaseId: string, dato: DatoAvanzata | null) =>
+                setGiorni((gs) => gs.map((x) => {
+                  if (x.chiave !== g.chiave) return x;
+                  const { [sottofaseId]: _via, ...resto } = x.sottofasiAvanzate ?? {};
+                  return { ...x, sottofasiAvanzate: dato ? { ...resto, [sottofaseId]: dato } : resto };
+                }));
+              const spunte = Object.entries(g.sottofasi).filter(([, s]) => s === "finita").map(([sid]) => sid);
+              const lavorate = Object.entries(g.sottofasi).filter(([, s]) => s === "lavorata").map(([sid]) => sid);
+              const tutteLeFasi = phases.map((p) => ({ id: p.id, nome: p.name, percentuale: p.percentuale ?? 0, sottofasi: sottofasiDi.get(p.id) ?? [] }));
+              return (
+                <Blocco titolo={tr("Fasi lavorate")}>
+                  <TabellaFasiLavorate
+                    fasi={tutteLeFasi}
+                    selezionate={g.fasi}
+                    onSeleziona={(id, si) => cambia(g.chiave, { fasi: si ? [...g.fasi, id] : g.fasi.filter((x) => x !== id) })}
+                    spunte={spunte} onSpunta={(sid, si) => cambiaStato(sid, si ? "finita" : undefined)}
+                    lavorate={lavorate} onLavorata={(sid, si) => cambiaStato(sid, si ? "lavorata" : undefined)}
+                    quantitaDi={quantitaSottofasi.data} avanzate={g.sottofasiAvanzate ?? {}}
+                    onAvanzata={(sid, dato) => cambiaAvanzata(sid, dato)}
+                    percentuali={g.percentuali ?? {}}
+                    onPercentualeFase={(id, value) => cambia(g.chiave, { percentuali: { ...g.percentuali, [id]: value } })}
+                  />
+                </Blocco>
+              );
+            })()}
 
             <Blocco titolo={tr("Chi ha lavorato")} destra={oreTotali > 0 ? tr("{n} ore", { n: oreTotali.toLocaleString(intlCampo()) }) : undefined}>
               <RigheConValore
                 etichetta={tr("persona")}
-                voci={persone.map((p) => ({ id: p.chiave, nome: p.nome, gruppo: p.subappaltatore_id ? tr("Ditte") : p.employee_id && assegnati.has(p.employee_id) ? tr("Su questa commessa") : tr("Altri dipendenti") }))}
+                voci={[
+                  ...persone.map((p) => ({ id: p.chiave, nome: p.nome, gruppo: p.subappaltatore_id ? tr("Ditte") : p.employee_id && assegnati.has(p.employee_id) ? tr("Su questa commessa") : tr("Altri dipendenti") })),
+                  // Chi è stato scritto a mano in questo giorno: la riga lo mostra come gli altri.
+                  ...Object.entries(g.persone_a_mano ?? {}).map(([chiave, nome]) => ({ id: chiave, nome, gruppo: tr("Scritti a mano") })),
+                ]}
                 valori={presenze}
                 segnaposto={tr("ore")}
                 valoreNuovo="8"
-                onCambia={(v) => cambia(g.chiave, { presenze: v })}
-                extra={proposti.length > 0 && (
-                  <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => cambia(g.chiave, {
-                    presenze: { ...presenze, ...Object.fromEntries(proposti.map((p) => [p.chiave, "8"])) },
-                  })}>
-                    <Users className="mr-1 h-3.5 w-3.5" />{sulleFasi.size ? tr("Chi lavora sulle fasi scelte") : tr("Tutti quelli della commessa")} ({proposti.length})
+                onCambia={(v) => cambia(g.chiave, {
+                  presenze: v,
+                  // Chi è stato tolto dalle presenze non resta fra i nomi scritti a mano.
+                  persone_a_mano: Object.fromEntries(Object.entries(g.persone_a_mano ?? {}).filter(([k]) => k in v)),
+                })}
+                // Il nome di chi è stato scritto a mano si corregge dalla riga stessa.
+                nomeModificabile={(id) => id in (g.persone_a_mano ?? {})}
+                onNome={(id, nome) => cambia(g.chiave, { persone_a_mano: { ...(g.persone_a_mano ?? {}), [id]: nome } })}
+                extra={<>
+                  {proposti.length > 0 && (
+                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => cambia(g.chiave, {
+                      presenze: { ...presenze, ...Object.fromEntries(proposti.map((p) => [p.chiave, "8"])) },
+                    })}>
+                      <Users className="mr-1 h-3.5 w-3.5" />{sulleFasi.size ? tr("Chi lavora sulle fasi scelte") : tr("Tutti quelli della commessa")} ({proposti.length})
+                    </Button>
+                  )}
+                  {/* Chi non è a registro (29/11/2026): interinale, operaio di una ditta, chi passa
+                      per un giorno. Ore sì, costo no: non c'è un'anagrafica da cui prenderlo. */}
+                  <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => {
+                    const chiave = `n:${crypto.randomUUID()}`;
+                    cambia(g.chiave, {
+                      presenze: { ...presenze, [chiave]: "8" },
+                      persone_a_mano: { ...(g.persone_a_mano ?? {}), [chiave]: "" },
+                    });
+                  }}>
+                    <Plus className="mr-1 h-3.5 w-3.5" />{tr("Scrivi un nome")}
                   </Button>
-                )}
+                </>}
               />
+              <div className="space-y-2 pt-2">
+                {(g.ore_aggregate ?? []).map(gruppo => (
+                  <div key={gruppo.id} className="flex flex-wrap items-end gap-2 rounded-md border p-2 text-sm">
+                    <label className="grid gap-1">{tr("Numero persone senza nominativo")}
+                      <Input type="number" min={1} max={60} value={gruppo.persone} onChange={e => cambia(g.chiave, {
+                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, persone: e.target.value } : item),
+                      })} />
+                    </label>
+                    <label className="grid gap-1">{tr("Ore per persona")}
+                      <Input inputMode="decimal" value={gruppo.ore} onChange={e => cambia(g.chiave, {
+                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, ore: e.target.value } : item),
+                      })} />
+                    </label>
+                    <span className="pb-2">{tr("{ore} h da attribuire", { ore: (Number(gruppo.persone) * Number(gruppo.ore.replace(",", ".")) || 0).toLocaleString(intlCampo()) })}</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { ore_aggregate: g.ore_aggregate?.filter(item => item.id !== gruppo.id) })}>{tr("Rimuovi gruppo")}</Button>
+                  </div>
+                ))}
+                <Button type="button" variant="outline" size="sm" onClick={() => cambia(g.chiave, {
+                  ore_aggregate: [...(g.ore_aggregate ?? []), { id: crypto.randomUUID(), persone: "", ore: "" }],
+                })}>{tr("Aggiungi ore senza nominativi")}</Button>
+                {!!g.ore_aggregate?.length && <div>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-sm">
+                    <FileUp className="h-4 w-4" />{caricando === g.chiave ? tr("Carico…") : tr("Allega documento originale")}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xlsm,.csv,.txt" multiple className="sr-only"
+                      disabled={caricando === g.chiave} onChange={e => { void allegaOriginali(g,e.target.files); e.target.value = ""; }} />
+                  </label>
+                  {(g.documenti_origine ?? []).map((documento, indice) => (
+                    <div className="flex items-center gap-2 text-sm" key={documento}>
+                      {tr("Documento originale {n}", { n: indice + 1 })}
+                      <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { documenti_origine: g.documenti_origine?.filter(item => item !== documento) })}>{tr("Rimuovi")}</Button>
+                    </div>
+                  ))}
+                </div>}
+              </div>
+              {Object.keys(g.persone_a_mano ?? {}).length > 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">{tr("Di chi è scritto a mano si contano le ore, non il costo: non è in anagrafica.")}</p>
+              )}
             </Blocco>
 
-            {parti.mezzi && <ArrivoRapportino valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
+            {parti.mezzi && <ArrivoRapportino compatto valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
               mezzi={tuttiMezzi.filter(mezzoStradale)} suggeriti={tuttiMezzi.filter(m =>
                 Object.hasOwn(g.mezzi ?? {}, m.id) || (g.data === oggi && idQui.has(m.id))).map(m => m.id)}
               caricamento={mezziQuery.isLoading} errore={mezziQuery.isError}
@@ -498,10 +639,33 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
                 valori={g.mezzi ?? {}} segnaposto={tr("ore (facolt.)")} valoreNuovo="" onCambia={(v) => cambia(g.chiave, { mezzi: v })} />
             </Blocco>}
 
-            {parti.materiali && (articoli.data?.length ?? 0) > 0 && (
+            {parti.materiali && materialiDalComputo && (articoli.data?.length ?? 0) > 0 && (
               <Blocco titolo={tr("Materiali usati")}>
                 <RigheConValore etichetta={tr("materiale")} voci={(articoli.data ?? []).map((a) => ({ id: a.id, nome: a.nome, coda: a.unita ?? undefined }))}
-                  valori={g.materiali ?? {}} segnaposto={tr("quantità")} valoreNuovo="1" onCambia={(v) => cambia(g.chiave, { materiali: v })} />
+                  valori={g.materiali ?? {}} segnaposto={tr("quantità")} valoreNuovo="1"
+                  onCambia={(v) => cambia(g.chiave, { materiali: v,
+                    // Una riga togliata porta via anche i suoi campi propri.
+                    materiali_campi: Object.fromEntries(Object.entries(g.materiali_campi ?? {}).filter(([k]) => k in v)),
+                    materiali_fase: Object.fromEntries(Object.entries(g.materiali_fase ?? {}).filter(([k]) => k in v)) })} />
+                {/* La fase di ogni materiale (serve solo con più fasi scelte: con una sola va lì da sé) e i campi
+                    propri che l'azienda chiede su ogni riga di materiale: stanno dentro la riga. */}
+                {(campiDiRigaMateriale.length > 0 || g.fasi.length > 1) && Object.keys(g.materiali ?? {}).map((id) => (
+                  <div key={id} className="mt-2 space-y-1.5 rounded-md border p-2">
+                    <p className="text-xs font-medium">{(articoli.data ?? []).find((a) => a.id === id)?.nome ?? tr("Materiale")}</p>
+                    {g.fasi.length > 1 && (
+                      <label className="flex items-center gap-2 text-xs text-muted-foreground">{tr("Fase")}
+                        <UniformSelect aria-label={tr("Fase del materiale")} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+                          value={g.materiali_fase?.[id] ?? ""}
+                          onChange={(e) => cambia(g.chiave, { materiali_fase: { ...(g.materiali_fase ?? {}), [id]: e.target.value } })}>
+                          <option value="">{tr("Nessuna fase")}</option>
+                          {g.fasi.map((f) => <option key={f} value={f}>{nomiFasi.get(f) ?? tr("Lavorazione")}</option>)}
+                        </UniformSelect>
+                      </label>
+                    )}
+                    {campiDiRigaMateriale.length > 0 && <CampiModulo campi={campiDiRigaMateriale} valori={g.materiali_campi?.[id] ?? {}} mostraErrori={tentato}
+                      onChange={(k, v) => cambia(g.chiave, { materiali_campi: { ...(g.materiali_campi ?? {}), [id]: { ...(g.materiali_campi?.[id] ?? {}), [k]: v } } })} />}
+                  </div>
+                ))}
               </Blocco>
             )}
 
@@ -510,11 +674,11 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
                 <VociRapportinoUfficio companyId={companyId} orderId={orderId} giorno={g.data} voci={g.voci ?? []} onCambia={(voci) => setGiorni((p) => p.map((x) => (x.chiave === g.chiave ? { ...x, voci } : x)))} />
               </Blocco>
             )}
-            {campiModulo.length > 0 && <Blocco titolo={tr("Altre informazioni")}>
+            {campiModulo.some((c) => c.livello !== "riga_materiale") && <Blocco titolo={tr("Altre informazioni")}>
               <div className="space-y-3">
-                <CampiModulo campi={campiModulo.filter((c) => c.livello !== "fase" || !parti.fasi || g.fasi.length === 0)} valori={g.campi ?? {}} mostraErrori={tentato}
+                <CampiModulo campi={campiModulo.filter((c) => c.livello === "rapportino" || (c.livello === "fase" && (!parti.fasi || g.fasi.length === 0)))} valori={g.campi ?? {}} mostraErrori={tentato}
                   onChange={(k, v) => cambia(g.chiave, { campi: { ...(g.campi ?? {}), [k]: v } })} />
-                {campiModulo.some((c) => c.livello === "fase") && fasiDelGiorno(applicaParti(g, parti), nomiFasi).map((f) => (
+                {campiModulo.some((c) => c.livello === "fase") && parti.fasi && fasiDelGiorno(applicaParti(g, parti), nomiFasi).map((f) => (
                   <div key={f.id} className="space-y-1.5 rounded-md border p-2">
                     <p className="text-xs font-medium">{f.nome}</p>
                     <CampiModulo campi={campiModulo.filter((c) => c.livello === "fase")} phaseId={f.id} valori={g.campi ?? {}} mostraErrori={tentato}
@@ -563,20 +727,8 @@ function Finestra({ orderId, onFatto, tipoIniziale }: { orderId: string; onFatto
   );
 }
 
-function Blocco({ titolo, destra, children }: { titolo: string; destra?: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-muted-foreground">{titolo}</p>
-        {destra && <p className="text-xs tabular-nums text-muted-foreground">{destra}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 /** Un elenco di righe «nome + valore»: si aggiunge da una tendina, si scrive il valore, si toglie. */
-function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCambia, extra }: {
+function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCambia, extra, nomeModificabile, onNome }: {
   etichetta: string;
   voci: Array<{ id: string; nome: string; gruppo?: string; coda?: string }>;
   valori: Record<string, string>;
@@ -584,6 +736,9 @@ function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCa
   valoreNuovo: string;
   onCambia: (v: Record<string, string>) => void;
   extra?: ReactNode;
+  /** Le righe scritte a mano (29/11/2026): il nome si corregge qui, non si sceglie da una tendina. */
+  nomeModificabile?: (id: string) => boolean;
+  onNome?: (id: string, nome: string) => void;
 }) {
   const t = useT();
   const libere = voci.filter((v) => !(v.id in valori));
@@ -596,7 +751,10 @@ function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCa
             const voce = voci.find((x) => x.id === id);
             return (
               <li key={id} className="flex items-center gap-2 px-2 py-0.5">
-                <span className="min-w-0 flex-1 truncate text-sm">{voce?.nome ?? "—"}</span>
+                {nomeModificabile?.(id) && onNome
+                  ? <Input aria-label={t("Nome di chi ha lavorato")} placeholder={t("Nome e cognome")} className="h-7 min-w-0 flex-1 text-sm"
+                      value={voce?.nome ?? ""} onChange={(e) => onNome(id, e.target.value)} />
+                  : <span className="min-w-0 flex-1 truncate text-sm">{voce?.nome ?? "—"}</span>}
                 <Input value={v} inputMode="decimal" placeholder={segnaposto} aria-label={`${voce?.nome ?? etichetta}: ${segnaposto}`}
                   onChange={(e) => onCambia({ ...valori, [id]: e.target.value })} className="h-7 w-20 text-right" />
                 {voce?.coda && <span className="w-8 text-xs text-muted-foreground">{voce.coda}</span>}

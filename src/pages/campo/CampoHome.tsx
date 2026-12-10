@@ -3,6 +3,8 @@
  * Timbratura integrata, cantieri assegnati, attività e accesso rapido.
  * Condizionale per operaio vs subappaltatore.
  */
+import { InterventiDelGiorno } from "@/components/campo/InterventiDelGiorno";
+import { giornoRoma } from "@/lib/campo/interventi";
 import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -25,9 +27,11 @@ import { AzioniAlVolo } from "@/components/campo/AzioniAlVolo";
 import { FineGiornataCaposquadra } from "@/components/campo/FineGiornataCaposquadra";
 import { useCampoMagazzinoConfig } from "@/hooks/campo/useCampoPrelievo";
 import { InterventiCampo } from "@/components/campo/InterventiCampo";
+import { MioProgramma } from "@/components/campo/MioProgramma";
+import { MieiCantieriProgrammati } from "@/components/campo/MieiCantieriProgrammati";
 import { useMiaGiornata } from "@/hooks/campo/useCampoGiornata";
 import { CampoTimbroCard } from "@/components/campo/CampoTimbroCard";
-import { useMyHrProfilo } from "@/hooks/useTimbratura";
+import { useTimbraDallApp } from "@/hooks/campo/useTimbraDallApp";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -101,9 +105,9 @@ interface CampoAiTask {
 export default function CampoHome() {
   const { profile, user, effectiveCompany } = useAuth();
   const { t, lingua } = useLinguaCampo();
-  const { isOperaio, isSubappaltatore } = useIsCampo();
+  const { isOperaio, isSubappaltatore, isTecnico } = useIsCampo();
   const magazzino = useCampoMagazzinoConfig(isOperaio);
-  const { data: mioProfiloHr } = useMyHrProfilo();
+  const timbraApp = useTimbraDallApp();
   const azienda = effectiveCompany?.id ?? profile?.company_id;
   // Sul telefono i blocchi nascosti col CSS (`hidden md:block`) erano comunque montati: ognuno faceva le sue
   // richieste a vuoto a ogni apertura della Home. Qui non si montano proprio.
@@ -123,14 +127,11 @@ export default function CampoHome() {
     },
   });
 
-  // «Oggi» e l'elenco dei cantieri dicono la stessa cosa: sul telefono, se «Oggi» c'è, l'elenco sta in «Lavori».
-  // Stessa richiesta di CampoOggi (stessa chiave): non costa niente in più.
+  // La squadra di oggi determina le azioni di fine giornata.
   const giornata = useMiaGiornata(14);
   const dayTime = useCampoDayTime(user?.id, profile?.company_id ?? null);
   const giorni = giornata.data?.giorni ?? [];
   const isCaposquadra = giorni.some(g => g.cantieri.some(c => c.squadra?.sono_caposquadra));
-  const oggiVisibile = giornata.isLoading
-    || (!giornata.isError && !!giorni[0] && (giorni[0].cantieri.length > 0 || giorni.slice(1).some(g => g.cantieri.length > 0)));
 
   const ora = new Date().getHours();
   const saluto = t(ora < 12 ? "Buongiorno" : ora < 18 ? "Buon pomeriggio" : "Buonasera");
@@ -163,8 +164,11 @@ export default function CampoHome() {
 
       {/* Timbratura: l'azione di ogni mattina, in cima. Un tocco per iniziare, un tocco per ogni posto. */}
       {/* Chi non timbra dall'app (scelta dell'ufficio nella scheda persona) non vede il riquadro: una riga lo dice. */}
-      {isOperaio && (mioProfiloHr?.timbra_dall_app === false
-        ? <p className="px-1 text-xs text-muted-foreground">{t("Non timbri dall'app: le tue ore le segna il caposquadra o l'ufficio.")}</p>
+      {/* Azienda e persona: una regola sola (useTimbraDallApp, 26/11/2026). */}
+      {isOperaio && (!timbraApp.timbra
+        ? <p className="px-1 text-xs text-muted-foreground">{timbraApp.motivo === "azienda"
+            ? t("In questa azienda non si timbra dall'app: le ore le segna il caposquadra o l'ufficio.")
+            : t("Non timbri dall'app: le tue ore le segna il caposquadra o l'ufficio.")}</p>
         : <CampoTimbroCard />)}
 
       {/* Visita medica, corsi, patentini scaduti o in scadenza: solo se c'è qualcosa (collaudo 23/11). */}
@@ -177,8 +181,11 @@ export default function CampoHome() {
 
       {/* A fine giornata il rapportino è la cosa che aspetta: sta sopra, non in fondo alla pagina. */}
       {/* La sera il caposquadra vede la fine giornata guidata (24/11): rapportino, materiale, uscita. */}
-      {isOperaio && sera && (isCaposquadra || isCapocantiere) && <FineGiornataCaposquadra timbra={mioProfiloHr?.timbra_dall_app !== false} />}
+      {isOperaio && sera && (isCaposquadra || isCapocantiere) && <FineGiornataCaposquadra timbra={timbraApp.timbra} />}
       {isOperaio && sera && <RapportiniDaCompilareOggi />}
+
+      {/* Gli interventi brevi di oggi (manutenzioni, assistenze), in ordine di orario: prima dei cantieri lunghi. */}
+      {(isOperaio || isSubappaltatore) && <InterventiDelGiorno giorno={giornoRoma(new Date().toISOString())} />}
 
       {/* Oggi: dove vai, cosa fai, con chi e chi chiamare — le TUE date */}
       {(isOperaio || isSubappaltatore) && <CampoOggi memoria={azienda && user?.id ? `${azienda}:${user.id}` : undefined}
@@ -194,6 +201,12 @@ export default function CampoHome() {
       <div className="space-y-3 md:space-y-6">
         {isOperaio && !sera && <RapportiniDaCompilareOggi />}
         {isOperaio && <RapportiniSospesi />}
+        {/* La giornata pubblicata dall'ufficio in Commesse → Programmazione (26/11/2026).
+            Anche ai tecnici: la Programmazione assegna loro sopralluoghi e assistenze
+            e `programmazione_pubblica` li avvisa, ma la scheda era montata solo per
+            gli operai — notifica sì, pagina vuota (29/11/2026). La funzione SQL
+            filtra già per persona, quindi non serve altro. */}
+        {(isOperaio || isTecnico) && <MioProgramma />}
         {(isOperaio || isSubappaltatore) && <InterventiCampo />}
         {isOperaio && <MioMezzoCampoCard />}
         {isSubappaltatore && <CantieriSub />}
@@ -202,12 +215,11 @@ export default function CampoHome() {
       {/* Niente griglia «Azioni rapide»: ripeteva il menu Altro (e la sidebar da desktop).
           La Home dice solo: timbra, dove vai oggi, cosa aspetta te. */}
 
-      {/* Sul telefono bastano Oggi e Da fare: l'elenco dei cantieri è in «Lavori», il calendario
-          e l'assistente da tablet in su. Quando «Oggi» non c'è, l'elenco dei cantieri resta. */}
+      {/* Incarichi propri, anche futuri: le azioni operative restano nelle schede autorizzate. */}
       <div className="grid grid-cols-1 gap-3 md:gap-6 lg:grid-cols-2">
-        {!(isMobile && oggiVisibile) && (
+        {(isOperaio || isTecnico) && (
           <div className="space-y-3 md:space-y-6">
-            {isOperaio && <CantieriAssegnati />}
+            <MieiCantieriProgrammati fallback={isOperaio ? <CantieriAssegnati /> : null} />
           </div>
         )}
         <div className="space-y-3 md:space-y-6">
@@ -224,6 +236,7 @@ export default function CampoHome() {
 // Assistente Campo Operaio — guida pratica con dati già presenti
 // ─────────────────────────────────────────────────────────────────────────────
 function AssistenteCampoOperaio() {
+  const timbraQui = useTimbraDallApp().timbra;
   const t = useT();
   const navigate = useNavigate();
   const { user, profile } = useAuth();
@@ -380,7 +393,7 @@ function AssistenteCampoOperaio() {
               {t("Lavoro")}
             </Button>
           )}
-          {focusOrder && (
+          {focusOrder && timbraQui && (
             <Button
               type="button"
               variant="outline"

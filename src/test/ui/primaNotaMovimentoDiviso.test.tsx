@@ -8,7 +8,8 @@ const documenti = [
   { tipo: "invoice", id: "i1", numero: "FT/40", data: "2026-10-01", controparte: "Rossi Costruzioni", totale: 2500.5, residuo: 2500.5, order_id: null, order_code: null },
   { tipo: "documento", id: "d2", numero: "13", data: "2026-10-05", controparte: "Bianchi", totale: 700, residuo: 700, order_id: null, order_code: null },
 ];
-const rpc = vi.fn(async (fn: string, _args?: unknown): Promise<{ data: unknown; error: null }> => {
+let rispostaPersa = false;
+const rpc = vi.fn(async (fn: string, _args?: unknown): Promise<{ data: unknown; error: { message: string } | null }> => {
   if (fn === "prima_nota_documenti_aperti") return { data: documenti, error: null };
   if (fn === "prima_nota_dipendenti") return { data: [
     { id: "e1", nome: "Rossi Mario", netto_proposto: 1500, origine: "cedolino", cedolino_id: "c1", pagato_il: null },
@@ -16,7 +17,10 @@ const rpc = vi.fn(async (fn: string, _args?: unknown): Promise<{ data: unknown; 
     { id: "e3", nome: "Neri Anna", netto_proposto: 1400, origine: "scheda", cedolino_id: null, pagato_il: "2026-11-10" },
   ], error: null };
   if (fn === "banca_registra_divisa") return { data: { gruppo_id: "g2", righe: [] as unknown[] }, error: null };
-  if (fn === "prima_nota_registra_divisa") return { data: { gruppo_id: "g1", righe: [] }, error: null };
+  if (fn === "prima_nota_registra_divisa") return rispostaPersa
+    ? { data: null, error: { message: "Risposta persa" } }
+    : { data: { gruppo_id: "g1", righe: [] }, error: null };
+  if (fn === "recupera_prima_nota_divisa") return { data: "registrato", error: null };
   return { data: [], error: null };
 });
 vi.mock("@/hooks/useContiPrimaNota", () => ({ useContiPrimaNota: () => ({ data: [] as unknown[], isError: false, isPending: false }) }));
@@ -26,7 +30,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (fn: string,
   const q = { select: () => q, eq: () => q, order: () => q, not: () => q, is: () => q, limit: () => q, then: (r: unknown) => Promise.resolve({ data: [], error: null }).then(r as never) };
   return q;
 } } }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); rispostaPersa = false; });
 Element.prototype.scrollIntoView ??= () => {};
 
 it("un bonifico in entrata diviso su due fatture dello stesso cliente: proposta esatta, barra e salvataggio unico", async () => {
@@ -42,10 +46,38 @@ it("un bonifico in entrata diviso su due fatture dello stesso cliente: proposta 
   fireEvent.click(screen.getByRole("button", { name: "Registra 2 quote" }));
   await waitFor(() => expect(rpc).toHaveBeenCalledWith("prima_nota_registra_divisa", expect.objectContaining({
     p_company: "demo",
+    p_richiesta: expect.any(String),
     p_testata: expect.objectContaining({ direction: "entrata", importo: 3500.5 }),
     p_quote: [{ tipo: "documento", id: "d1", importo: 1000 }, { tipo: "invoice", id: "i1", importo: 2500.5 }],
   })));
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+});
+
+it("riusa la chiave dopo il rimontaggio e verifica il movimento precedente se cambiano le quote", async () => {
+  const mostra = async (importo: string) => {
+    render(<QueryClientProvider client={new QueryClient()}><NewEntryDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} isPending={false} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "↓ Entrata" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText("Importo"), { target: { value: importo } });
+    fireEvent.change(screen.getByLabelText("Cerca cliente o fattura"), { target: { value: "bianchi" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Bianchi/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra" }));
+  };
+  const invii = () => rpc.mock.calls.filter(([nome]) => nome === "prima_nota_registra_divisa");
+  rispostaPersa = true;
+  await mostra("200");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Verifica il movimento precedente" })).not.toBeDisabled());
+  cleanup();
+  await mostra("200");
+  await waitFor(() => expect(invii()).toHaveLength(2));
+  expect(invii()[0][1]).toEqual(invii()[1][1]);
+  const { p_richiesta } = invii()[0][1] as { p_richiesta: string };
+  await waitFor(() => expect(screen.getByRole("button", { name: "Verifica il movimento precedente" })).not.toBeDisabled());
+  cleanup();
+  await mostra("201");
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("recupera_prima_nota_divisa", { p_company: "demo", p_tx: null, p_richiesta }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Verifica il movimento precedente" })).not.toBeInTheDocument());
+  expect(invii()).toHaveLength(2);
 });
 
 it("cercando il cliente la quota propone quello che manca (acconto) e la voce senza fattura chiude il resto", async () => {

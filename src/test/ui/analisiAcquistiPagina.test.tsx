@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 
 const stato = vi.hoisted(() => ({ errore: false, refetch: vi.fn() }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canEditSettingsSuppliers: true }) }));
 vi.mock("@/hooks/useProcurementAnalysis", async () => {
   const { calcolaAnalisiAcquisti: calcola } = await import("@/lib/procurement/spendAnalysis");

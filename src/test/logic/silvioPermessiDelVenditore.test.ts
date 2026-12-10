@@ -66,9 +66,12 @@ describe("Silvio col venditore di serie", () => {
     for (const nome of ["get_orders_summary", "search_orders"]) {
       const tool = SILVIO_TOOLS[nome];
       expect(tool, nome).toBeDefined();
-      // Il ruolo li ammette: è il permesso a toglierli.
-      expect(senzaPermessi.has(tool), `${nome} ammesso al venditore dal ruolo`).toBe(true);
+      // Dal 12/11/2026 (permessi per contratto) il venditore senza riga di permessi non riceve
+      // niente per ruolo: senza permessi non si legge. Con i suoi permessi (commesse spente) neppure.
+      expect(senzaPermessi.has(tool), `${nome} senza permessi`).toBe(false);
       expect(offerti.has(tool), nome).toBe(false);
+      // Con il permesso delle commesse sì.
+      expect(new Set(getToolsForChannel({ channel: "internal_chat", role: "salesperson", staffPermissions: { ...venditore, can_view_orders: true } })).has(tool), `${nome} col permesso`).toBe(true);
     }
     expect([...offerti].some((t) => t.domain === "crm")).toBe(true);
   });

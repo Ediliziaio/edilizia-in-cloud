@@ -156,12 +156,12 @@ export async function assertNoOverlappingRequest({
   }
 }
 
-export function useRichieste(filters?: { stato?: RichiestaStato; meseAnno?: string }) {
+export function useRichieste(filters?: { stato?: RichiestaStato; meseAnno?: string }, options?: { enabled?: boolean }) {
   const companyId = useEffectiveCompanyId();
 
   return useQuery({
     queryKey: ["hr-richieste", companyId, filters],
-    enabled: !!companyId,
+    enabled: !!companyId && options?.enabled !== false,
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => {
       let q = supabase
@@ -285,6 +285,7 @@ export function useCreateRichiesta() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
       toast.success("Richiesta creata con successo");
     },
     onError: (error: unknown) => toast.error("Errore: " + getErrorMessage(error)),
@@ -306,6 +307,7 @@ export function useUpdateRichiestaStato() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
       qc.invalidateQueries({ queryKey: ["hr-giornate"] });
       qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
       toast.success("Stato richiesta aggiornato");

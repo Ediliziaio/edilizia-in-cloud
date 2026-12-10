@@ -1,7 +1,8 @@
+import { caricaPdfJsBrowser } from '@/lib/pdfjsBrowser';
 import { readQuoteAdvanced, type QuoteVision } from '../../../supabase/functions/_shared/quoteAdvanced';
 /** Some WebKit decoders reject createImageBitmap with a misleading "network
  * error" for a local PNG. Fall back to the same local image decoder as preview. */
-async function decodeLocalImage(blob: Blob, signal: AbortSignal): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
+export async function decodeLocalImage(blob: Blob, signal: AbortSignal): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
   try {
     const bitmap = await createImageBitmap(blob);
     if (signal.aborted) { bitmap.close(); signal.throwIfAborted(); }
@@ -44,9 +45,15 @@ export async function prepareQuoteVision(blob: Blob, attachmentId: string, page:
     const canvas = document.createElement('canvas'); canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
     const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Preparazione immagine non disponibile.');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height);
-    for (const quality of [.85, .72, .6]) {
-      signal.throwIfAborted(); const dataUrl = canvas.toDataURL('image/jpeg', quality);
-      if (dataUrl.length <= 180_000) return readQuoteAdvanced({ model: 'anthropic/claude-sonnet-5.5', mode: 'conversation', vision: { attachmentId, page, dataUrl } }).vision!;
+    for (const reduction of [1, .8, .64, .5]) {
+      if (reduction !== 1) {
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale * reduction)); canvas.height = Math.max(1, Math.round(bitmap.height * scale * reduction));
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bitmap.source, 0, 0, canvas.width, canvas.height);
+      }
+      for (const quality of [.85, .72, .6]) {
+        signal.throwIfAborted(); const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= 180_000) return readQuoteAdvanced({ model: 'anthropic/claude-sonnet-5.5', mode: 'conversation', vision: { attachmentId, page, dataUrl } }).vision!;
+      }
     }
     throw new Error('Immagine troppo pesante: esporta una pagina più leggera mantenendo leggibili le quote.');
   } finally { bitmap.close(); }
@@ -55,8 +62,8 @@ export async function prepareQuoteVision(blob: Blob, attachmentId: string, page:
 /** PDF.js runs locally. Only the selected page is rasterized; no document
  * scripts, remote PDF URL or original file are sent to the model. */
 async function preparePdfPageVision(blob: Blob, attachmentId: string, page: number, signal: AbortSignal): Promise<QuoteVision> {
-  const [{ getDocument, GlobalWorkerOptions }, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-  signal.throwIfAborted(); GlobalWorkerOptions.workerSrc = worker.default;
+  const { getDocument } = await caricaPdfJsBrowser();
+  signal.throwIfAborted();
   const pdfSource = { data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false };
   const task = getDocument(pdfSource);
   let rendering: { cancel: () => void } | undefined;

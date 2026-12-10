@@ -1,3 +1,10 @@
+import { useQuoteInputHydration } from "@/hooks/useQuoteInputHydration";
+import { unitaCompatibili } from "@/lib/prezzario/confronto";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { ProgressioneVoceEditor, DaCompletarePreventivo, RiepilogoProgressivo } from "@/components/preventivi/ProgressioneVoceEditor";
+import { progressioneIniziale, aggiornaProgressioneDaValore, leggiProgressione, progressionePubblica, identitaVoceProgressiva, voceProgressivaInclusa, validaProgressioni, numeroProgressivo } from "@/lib/preventivi/progressioneVoce";
+import { leggiProvenienzaPrezzo } from "@/lib/preventivi/provenienzaPrezzo";
+import { leggiStatiCostiProgressivi } from "@/hooks/useAnalisiCostiPreventivo";
 import { QuoteDescriptionFields } from "@/components/quotes/QuoteDescriptionFields";
 import { QuoteMisureRiga } from "@/components/quotes/QuoteMisureRiga";
 import { aggiornaMisurePreventivo, descrizioneConMisure, rileggiMisurePreventivo, salvaMisurePreventivo, righeConMisureIncomplete, righePreventivoDaComputo, type MisurePreventivo } from "@/lib/preventivi/misurePreventivo";
@@ -9,7 +16,7 @@ import { avvisiDatiFiscali, type TipoCliente } from "@/lib/preventivatore/datiFi
 import { SceltaTipoCliente } from "@/components/preventivatore/DatiFiscaliCliente";
 import { QuoteCustomFieldsPanel } from "@/components/shared/QuoteCustomFieldsPanel";
 import { QuoteLineKindFields } from "@/components/marketing/preventivi/QuoteLineKindFields";
-import { useState, useId, useEffect, useLayoutEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
+import { useState, useId, useEffect, useLayoutEffect, useRef, useCallback, useMemo, lazy, Suspense, type SetStateAction } from "react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const ImportaVociPreventivo = lazy(() => import("@/components/computo/ImportaVociDialog"));
 import type { QuoteWizardProjectContext } from '@/components/quotes/dev/QuoteWizardProjectPanel';
@@ -23,7 +30,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate, Json } from "@/integrations/supabase/types";
-import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/formatters";
 import { esitoUpdateConGuardia, isConflittoModifica } from "@/lib/concorrenza";
@@ -94,6 +100,8 @@ import { quoteWriteVersion } from "@/lib/preventivi/quoteWriteVersion";
 import { ProductSearchDialog } from "@/components/marketing/preventivi/ProductSearchDialog";
 import { QuoteDiscountControl } from "@/components/preventivi/QuoteDiscountControl";
 import { PrezzoPreventivoAMano } from "@/components/preventivi/PrezzoPreventivoAMano";
+import { QuoteIvaMista } from "@/components/orders/QuoteIvaMista";
+import { IVA_MISTA, calcolaIvaContratto, calcolaQuoteIva, quoteIvaVuote, serializzaIvaMista, cambiaModalitaQuote, type QuoteIvaMista as QuoteIvaMistaDraft } from "@/lib/orders/ivaMista";
 import { SceltaRenderDialog, type RenderScelto } from "@/components/preventivi/SceltaRenderDialog";
 // mp-preventivi-v2: slider sconto limitato integrato nello step 1 per preventivi esistenti
 import { isPreventivatoreUnifiedOn } from "@/lib/featureFlags";
@@ -118,16 +126,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ChevronsUpDown, Check, GripVertical } from "lucide-react";
+
+
+import { GripVertical } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -285,6 +286,7 @@ const CONTACT_SELECT =
 // MP-MKT-001: STEPS estratto in ./QuoteBuilder/constants.ts
 import { STEPS } from "./QuoteBuilder/constants";
 import { SedeSelect } from "@/components/sedi/SedeSelect";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 /**
  * Le griglie prezzi delle famiglie «a griglia» scelte dall'AI (05/10/2026):
@@ -350,6 +352,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // Prima usava il ruolo GLOBALE, che non cambia con lo switch azienda → un admin
   // multi-azienda vedeva i margini anche dove è solo staff marketing.
   const canViewImpresa = !localEditor && (permissions.canViewMargins || permissions.canViewCosts);
+  const progressioneFeatures=useFeatureFlags();
+  const canEditCostProgression=canViewImpresa&&!permissions.isLoading&&!permissions.loadError&&!progressioneFeatures.isLoading&&permissions.canViewCosts&&permissions.canViewMargins&&progressioneFeatures.isFeatureEnabled("preventivi_analisi_costi");
   const canEditPreventivi = permissions.canEditPreventivi;
   // #40 Governance — soglie per-azienda (fallback a default su errore/tabella assente).
   const { data: governanceCfg } = useGovernanceThresholds(companyId);
@@ -409,7 +413,29 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   const [approvalStatus, setApprovalStatus] = useState<"not_required" | "pending" | "approved" | "rejected" | "counter_proposed">("not_required");
 
   // Step 1: Items
-  const [items, setItems] = useState<QuoteItemPro[]>([]);
+  const [items, updateItems] = useState<QuoteItemPro[]>([]);
+  // Normalizza al confine di scrittura: nessun secondo render per assegnare
+  // identità e stati alle righe appena aggiunte o ripristinate.
+  const setItems = useCallback((update: SetStateAction<QuoteItemPro[]>) => {
+    updateItems(prev => {
+      const next = typeof update === "function" ? update(prev) : update;
+      if (!next.some(r => !r.analisi_riga_id)) return next;
+      return next.map(r => r.analisi_riga_id ? r : {
+        ...r,
+        analisi_riga_id: identitaVoceProgressiva(r) || crypto.randomUUID(),
+        ...(!r.id && !['nota', 'subtotale', 'sconto'].includes(r.item_category) && !r.progressione_dati ? {
+          quantity: r.quantity > 0 ? r.quantity : null,
+          unit_price: r.unit_price > 0 ? r.unit_price : null,
+          prezzo_acquisto: r.prezzo_acquisto > 0 ? r.prezzo_acquisto : null,
+          progressione_dati: progressioneIniziale({
+            quantita: r.quantity > 0 ? r.quantity : null,
+            vendita: r.unit_price > 0 ? r.unit_price : null,
+            ...(canViewImpresa ? { costo: r.prezzo_acquisto > 0 ? r.prezzo_acquisto : null } : {}),
+          }),
+        } : {}),
+      });
+    });
+  }, [canViewImpresa]);
   const [importaComputo, setImportaComputo] = useState(false);
   const [discountPercent, setDiscountPercent] = useState(0);
   // Prezzo scritto a mano (21/09/2026): sostituisce la somma delle righe per
@@ -417,6 +443,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // per riga (aliquote miste): serve un'aliquota esplicita solo per questo caso.
   const [prezzoManuale, setPrezzoManuale] = useState<number | null>(null);
   const [prezzoManualeIvaPct, setPrezzoManualeIvaPct] = useState<number | null>(null);
+  // IVA mista a mano sul prezzo dell'offerta: le due quote 10%/22% (come la
+  // commessa). null = aliquota unica (prezzoManualeIvaPct).
+  const [prezzoManualeIvaMista, setPrezzoManualeIvaMista] = useState<QuoteIvaMistaDraft | null>(null);
   // FASE 11 Serramentisti — Margine Lordo Atteso:
   // provvigione commerciale (%) da sottrarre al margine in preview.
   // Sessione-only, non persistita in DB (preview calcolo per il venditore).
@@ -424,6 +453,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
 
   // P03: Search dialog
   const [searchOpen, setSearchOpen] = useState(false);
+  const [catalogTarget,setCatalogTarget]=useState<number|null>(null);
+  const [misureAperte,setMisureAperte]=useState<ReadonlySet<number>>(()=>new Set());
   const [smaltimentoAsk, setSmaltimentoAsk] = useState<{ parentIdx: number } | null>(null);
 
   // IMP09: Bundle dialog
@@ -455,8 +486,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // Ponte render→preventivo: arriva da `?render_url=…` (wizard render) o dal
   // preventivo esistente. Se presente, il PDF esce con la pagina finale
   // "Anteprima render AI".
-  const [renderUrl, setRenderUrl] = useState<string | null>(null);
-  const [renderSessionId, setRenderSessionId] = useState<string | null>(null);
+  const [renderUrl, setRenderUrl] = useState<string | null>(() => isEdit ? null : searchParams.get("render_url"));
+  const [renderSessionId, setRenderSessionId] = useState<string | null>(() => isEdit ? null : searchParams.get("render_session_id"));
   // Foto di partenza del render scelto: serve al confronto prima/dopo, che è
   // la cosa che convince il cliente più del render da solo.
   const [renderOriginalUrl, setRenderOriginalUrl] = useState<string | null>(null);
@@ -510,21 +541,13 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // restano disponibili, ma chiusi finché non servono.
   const [dettagliLavoroAperti, setDettagliLavoroAperti] = useState(false);
 
-  useEffect(() => {
-    if (!localEditor && defaultTemplate && !selectedTemplateId && !isEdit && !modelloDocumento.isLoading) {
-      const modelloComune = modelloDocumento.data?.modello.modelloOffertaId;
-      setSelectedTemplateId(offerTemplates.some(t => t.id === modelloComune) ? modelloComune! : defaultTemplate.id);
-    }
-    // Intenzionale: pre-selezione template SOLO al primo caricamento di `defaultTemplate`.
-    // `isEdit` e `selectedTemplateId` non devono ri-triggerare: la selezione manuale
-    // dell'utente non va sovrascritta, e in modalità edit il template viene impostato
-    // altrove da `existingQuote.template_id`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultTemplate, modelloDocumento.isLoading]);
-
-  const effectiveSelectedTemplateId = offerTemplates.some((template) => template.id === selectedTemplateId)
-    ? selectedTemplateId
-    : (defaultTemplate?.id ?? offerTemplates[0]?.id ?? null);
+  // Derive the default until a manual choice or restored quote supplies one.
+  const modelloComune = !localEditor && !isEdit && !modelloDocumento.isLoading
+    ? modelloDocumento.data?.modello.modelloOffertaId : null;
+  const defaultTemplateId = offerTemplates.some(template => template.id === modelloComune)
+    ? modelloComune : (defaultTemplate?.id ?? offerTemplates[0]?.id ?? null);
+  const effectiveSelectedTemplateId = offerTemplates.some(template => template.id === selectedTemplateId)
+    ? selectedTemplateId : defaultTemplateId;
   const selectedTemplate =
     offerTemplates.find((t) => t.id === effectiveSelectedTemplateId) ?? defaultTemplate;
   const [layoutOverride, setLayoutOverride] = useState<QuoteTemplateLayout | null>(null);
@@ -700,8 +723,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     },
   });
 
-  const { data: existingItems = [], isSuccess: existingItemsLoaded } = useQuery({
-    queryKey: queryKeys.quotes.items(id),
+  const { data: existingItemsData, isSuccess: existingItemsLoaded } = useQuery({
+    queryKey: [...queryKeys.quotes.items(id),companyId,user?.id,canEditCostProgression],
     enabled: isEdit,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -712,11 +735,14 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
         .eq("quote_id", id!)
         .order("sort_order");
       if (error) throw error;
-      return data;
+      const stati=canEditCostProgression&&companyId ? await leggiStatiCostiProgressivi(companyId,"preventivo",id!) : {};
+      return data?.map(r=>{const extra=r as unknown as {analisi_riga_id?:string;progressione_dati?:unknown};const p=leggiProgressione(extra.progressione_dati),costo=stati[extra.analisi_riga_id??r.id];return p&&costo?{...r,progressione_dati:{...p,costo}}:r;});
     },
   });
 
-  const { data: existingAttachments = [], isSuccess: existingAttachmentsLoaded } = useQuery({
+  const existingItems = useMemo(() => existingItemsData ?? [], [existingItemsData]);
+
+  const { data: existingAttachmentsData, isSuccess: existingAttachmentsLoaded } = useQuery({
     queryKey: queryKeys.quotes.attachments(id),
     enabled: isEdit,
     refetchOnWindowFocus: false,
@@ -731,6 +757,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       return data.map((a) => a.material_id);
     },
   });
+
+  const existingAttachments = useMemo(() => existingAttachmentsData ?? [], [existingAttachmentsData]);
 
   // P1-4: idratazione form delegata a useQuoteFormHydration hook.
   // Prima era un blocco inline di ~50 righe con cast `as unknown as {...}`.
@@ -758,6 +786,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     setDiscountPercent,
     setPrezzoManuale,
     setPrezzoManualeIvaPct,
+    setPrezzoManualeIvaMista,
     setSelectedTemplateId,
     setTipoLavoro,
     setIndirizzoLavori,
@@ -792,7 +821,10 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     if (versioneCaricataRef.current === null) {
       versioneCaricataRef.current = (existingQuote as { updated_at?: string | null }).updated_at ?? null;
     }
-    const q = existingQuote as unknown as {
+  }, [existingQuote]);
+  useQuoteInputHydration(existingQuote, (quote) => {
+    if (!quote) return;
+    const q = quote as unknown as {
       salesperson_id: string | null;
       approval_status: "not_required" | "pending" | "approved" | "rejected" | "counter_proposed" | null;
       sede_id?: string | null;
@@ -801,12 +833,12 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     if (q.approval_status) setApprovalStatus(q.approval_status);
     // v8.6.42 — hydrate sede_id (analytics per sede)
     if (q.sede_id !== undefined) setSedeId(q.sede_id);
-  }, [existingQuote]);
+  });
 
   // MP-preventivi-v2: hydrate PDF override da quote esistente (edit mode)
-  useEffect(() => {
-    if (!existingQuote || !isEdit) return;
-    const q = existingQuote as unknown as Record<string, unknown>;
+  useQuoteInputHydration(existingQuote, (quote) => {
+    if (!quote || !isEdit) return;
+    const q = quote as unknown as Record<string, unknown>;
     const custom = q.custom_field_values as Record<string, unknown> | null;
     setTemplateValues(leggiValoriContratto(custom?._template_values));
     if (q.pdf_mostra_prezzi_per_riga != null) setPdfPrezziRiga(q.pdf_mostra_prezzi_per_riga as boolean);
@@ -844,7 +876,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
         },
       });
     }
-  }, [existingQuote, isEdit]);
+  });
 
   // Edit mode: se il preventivo non si carica (id errato / RLS), non lasciare un form
   // vuoto "fantasma" → avvisa l'utente e torna alla lista (niente dead-end silenzioso).
@@ -853,7 +885,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       toast.error(tr("Preventivo non trovato o non più accessibile."));
       navigate("/azienda/marketing/preventivi");
     }
-  }, [isEdit, quoteError, navigate]);
+  }, [isEdit, quoteError, navigate, tr]);
 
   // Fetch lista commerciali attivi (per picker)
   const { data: salespeople = [] } = useQuery({
@@ -871,13 +903,18 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     },
   });
 
-  useEffect(() => {
-    if (existingItems.length > 0) {
+  const loadedItems = useMemo(() => ({ rows: existingItems, custom: existingQuote?.custom_field_values }),
+    [existingItems, existingQuote?.custom_field_values]);
+  useQuoteInputHydration(loadedItems, ({ rows, custom }) => {
+    if (rows.length > 0) {
       setItems(
-        existingItems.map((i, posizione): QuoteItemPro => {
+        rows.map((i, posizione): QuoteItemPro => {
           // Una riga «Sconto» salvata in positivo (prima del 05/10/2026) torna in negativo.
           return normalizzaRigaSconto<QuoteItemPro>(rileggiMisurePreventivo({
             id: i.id,
+            analisi_riga_id:(i as unknown as {analisi_riga_id?:string}).analisi_riga_id??i.id,
+            progressione_dati:leggiProgressione((i as unknown as {progressione_dati?:unknown}).progressione_dati),
+            provenienza_prezzo:leggiProvenienzaPrezzo((i as unknown as {provenienza_prezzo?:unknown}).provenienza_prezzo),
             item_type: i.item_type === "service" ? "service" : "product",
             item_category: (i.item_category || "prodotto") as QuoteItemPro["item_category"],
             name: i.name,
@@ -909,17 +946,15 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
             parent_item_id: (i as { parent_item_id?: string | null }).parent_item_id ?? null,
             client_temp_id: i.id,
             parent_temp_id: (i as { parent_item_id?: string | null }).parent_item_id ?? null,
-          }, posizione, existingQuote?.custom_field_values));
+          }, posizione, custom));
         })
       );
     }
-  }, [existingItems, existingQuote?.custom_field_values]);
+  });
 
-  useEffect(() => {
-    if (existingAttachments.length > 0) {
-      setSelectedMaterials(existingAttachments);
-    }
-  }, [existingAttachments]);
+  useQuoteInputHydration(existingAttachments, (attachments) => {
+    if (attachments.length > 0) setSelectedMaterials(attachments);
+  });
 
   // ── Cliente passato dalla scheda cliente (?customer_id) ───────────────────
   // "Nuovo preventivo" dalla scheda cliente passava l'identificativo del cliente
@@ -959,62 +994,43 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   const { data: listinoCommittente } = useListinoCommittente(customerId, companyId);
   const vociDalContratto = listinoCommittente?.tariffe ?? [];
 
-  // Auto-select contact from URL param
-  const contattoDaUrlApplicatoRef = useRef(false);
-  useEffect(() => {
-    if (!isEdit && companyId && !contactId && !contattoDaUrlApplicatoRef.current) {
-      const urlContactId = searchParams.get("contact_id");
-      if (urlContactId) {
-        contattoDaUrlApplicatoRef.current = true;
-        void handleContactSelect(urlContactId);
-      }
-    }
-    // Intenzionale: pre-compila contatto da `?contact_id=...` SOLO al primo render con
-    // contacts caricati. `contactId` e `handleContactSelect` fuori dalle deps perché
-    // includere `contactId` ri-triggererebbe ad ogni selezione, e `handleContactSelect`
-    // è definita dopo l'effect (hoisting function → stabile per render).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId, isEdit, searchParams]);
-
-  // Ponte render→preventivo: solo alla creazione (in edit si idrata dal DB).
-  useEffect(() => {
-    if (isEdit) return;
-    const url = searchParams.get("render_url");
-    if (url) {
-      setRenderUrl(url);
-      setRenderSessionId(searchParams.get("render_session_id"));
-    }
-    // Intenzionale: run-once al mount, come il prefill contatto sopra.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Contact selection
+  const applyContact = (c: ContactOption) => {
+    setContactId(c.id);
+    setClientName(`${c.first_name || ""} ${c.last_name || ""}`.trim());
+    setClientEmail(c.email || "");
+    setClientPhone(c.phone || "");
+    setClientCompany(c.company_name || "");
+    setClientFiscalCode(c.fiscal_code || "");
+    setClientVatNumber(c.vat_number || "");
+    setTipoClienteScelto(null);
+    const addressParts = [c.address, c.postal_code, c.city, c.province].filter(Boolean);
+    if (addressParts.length > 0) setClientAddress(addressParts.join(", "));
+  };
+  // Manual selection is an event; URL selections are query data adopted once.
   const handleContactSelect = async (cId: string) => {
     setContactId(cId);
-    let c: ContactOption | undefined = contacts.find((x) => x.id === cId);
+    let c: ContactOption | undefined = contacts.find(x => x.id === cId);
     if (!c && companyId) {
-      const { data } = await supabase
-        .from("marketing_contacts")
-        .select(CONTACT_SELECT)
-        .eq("id", cId)
-        .eq("company_id", companyId)
-        .maybeSingle();
+      const { data } = await supabase.from("marketing_contacts").select(CONTACT_SELECT)
+        .eq("id", cId).eq("company_id", companyId).maybeSingle();
       c = (data as ContactOption | null) ?? undefined;
     }
-    if (c) {
-      setClientName(`${c.first_name || ""} ${c.last_name || ""}`.trim());
-      setClientEmail(c.email || "");
-      setClientPhone(c.phone || "");
-      setClientCompany(c.company_name || "");
-      setClientFiscalCode(c.fiscal_code || "");
-      setClientVatNumber(c.vat_number || "");
-      setTipoClienteScelto(null); // privato o azienda: lo dice il contatto scelto
-      const addressParts = [c.address, c.postal_code, c.city, c.province].filter(Boolean);
-      if (addressParts.length > 0) {
-        setClientAddress(addressParts.join(", "));
-      }
-    }
+    if (c) applyContact(c);
   };
+  const prefillContactId = searchParams.get("contact_id") || clienteDaUrl?.marketing_contact_id;
+  const { data: prefillContact } = useQuery({
+    queryKey: ["quote-prefill-contact", companyId, prefillContactId],
+    enabled: !isEdit && customerIdScelto === undefined && !!companyId && !!prefillContactId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("marketing_contacts").select(CONTACT_SELECT)
+        .eq("id", prefillContactId!).eq("company_id", companyId!).maybeSingle();
+      if (error) throw error;
+      return data as ContactOption | null;
+    },
+  });
+  useQuoteInputHydration(prefillContact, (contact) => {
+    if (!isEdit && contact && !contactId && customerIdScelto === undefined) applyContact(contact);
+  });
 
   // «Seleziona cliente» (14/11/2026): un contatto del CRM si collega come prima (`contact_id`); un cliente o
   // committente dell'anagrafica si collega con `customer_id` e ne copia i dati. Una scelta toglie l'altra.
@@ -1037,20 +1053,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     if (indirizzo) setClientAddress(indirizzo);
   };
 
-  const clienteDaUrlApplicatoRef = useRef(false);
-  useEffect(() => {
-    if (isEdit || !clienteDaUrl || clienteDaUrlApplicatoRef.current) return;
-    if (contactId) return; // scelta già fatta: non la sovrascriviamo
-    const collegato = clienteDaUrl.marketing_contact_id;
-    if (collegato) {
-      clienteDaUrlApplicatoRef.current = true;
-      void handleContactSelect(collegato);
-      return;
-    }
-    // Nessun contatto collegato: i dati del cliente riempiono comunque il preventivo.
-    // Un committente senza referente ha «—» come nome e un'email segnaposto: non finiscono nel preventivo.
-    clienteDaUrlApplicatoRef.current = true;
-    const dati = datiClienteDaProfilo(clienteDaUrl);
+  useQuoteInputHydration(clienteDaUrl, (cliente) => {
+    if (isEdit || !cliente || contactId || customerIdScelto !== undefined || cliente.marketing_contact_id) return;
+    const dati = datiClienteDaProfilo(cliente);
     if (dati.clientName) setClientName(dati.clientName);
     if (dati.clientEmail) setClientEmail(dati.clientEmail);
     if (dati.clientPhone) setClientPhone(dati.clientPhone);
@@ -1058,10 +1063,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     if (dati.clientFiscalCode) setClientFiscalCode(dati.clientFiscalCode);
     if (dati.clientVatNumber) setClientVatNumber(dati.clientVatNumber);
     if (dati.clientAddress) setClientAddress(dati.clientAddress);
-    // `handleContactSelect` è dichiarata più sotto nel corpo: l'effect gira dopo
-    // il render, quindi al momento della chiamata esiste.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clienteDaUrl, contacts, contactId, isEdit]);
+  });
 
 
   // Items management
@@ -1372,6 +1374,12 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       my
     );
     const upv = qty > 0 ? prezzo_vendita / qty : prezzo_vendita;
+    if(catalogTarget!==null){
+      const target=items[catalogTarget];
+      if(!target||!unitaCompatibili(target.unit_of_measure,prodotto.unit_of_measure||"pz")){toast.error(tr("Unità diverse: scegli una voce con la stessa unità."));return;}
+      setItems(prev=>prev.map((r,i)=>i===catalogTarget?{...r,unit_price:upv,article_template_id:prodotto.id,progressione_dati:{...(r.progressione_dati??progressioneIniziale({quantita:r.quantity,vendita:r.unit_price})),vendita:{stato:'confermato'}}}:r));
+      setCatalogTarget(null);setSearchOpen(false);return;
+    }
     const upa = qty > 0 ? prezzo_acquisto / qty : prezzo_acquisto;
     const newItems: QuoteItemPro[] = [...items];
     const newItem: QuoteItemPro = {
@@ -1443,7 +1451,11 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
         if (field === 'unit_of_measure' && value !== item.unit_of_measure) Object.assign(next, { quantity: 0, unit_price: 0, ai_missing_quantity: true, ai_missing_price: true, is_optional: true });
         if (field === 'quantity') Object.assign(next, { ai_missing_quantity: typeof value !== 'number' || value <= 0 });
         if (field === 'unit_price') Object.assign(next, { ai_missing_price: typeof value !== 'number' || value <= 0 });
-        if (next.quantity <= 0 || next.unit_price <= 0) next.is_optional = true;
+        if (next.progressione_dati) {
+          if(field==='quantity'||field==='unit_price') next.progressione_dati=aggiornaProgressioneDaValore(next.progressione_dati,field==='quantity'?'quantita':'vendita',value);
+          next.is_optional=!voceProgressivaInclusa(next.progressione_dati);
+          Object.assign(next,{ai_missing_quantity:next.quantity==null,ai_missing_price:next.unit_price==null});
+        } else if (next.quantity <= 0 || next.unit_price <= 0) next.is_optional = true;
         return next;
       }));
       return;
@@ -1472,7 +1484,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       const ratio = value / current.quantity;
       setItems(
         items.map((it, i) => {
-          if (i === index) return { ...it, [field]: value };
+          if (i === index) return { ...it, [field]: value,progressione_dati:aggiornaProgressioneDaValore(it.progressione_dati,"quantita",value) };
           const isChildByTemp = !!parentTempId && it.parent_temp_id === parentTempId;
           const isChildByDb = !!parentDbId && it.parent_item_id === parentDbId;
           if (isChildByTemp || isChildByDb) {
@@ -1483,7 +1495,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       );
       return;
     }
-    setItems(items.map((it, i) => (i === index ? { ...it, [field]: value } : it)));
+    setItems(items.map((it, i) => (i === index ? { ...it, [field]: value,progressione_dati:field==='quantity'||field==='unit_price'?aggiornaProgressioneDaValore(it.progressione_dati,field==='quantity'?'quantita':'vendita',value):it.progressione_dati } : it)));
   };
 
   const aggiornaMisureRiga = (index: number, misure: MisurePreventivo) => {
@@ -1723,16 +1735,16 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     step, contactId, clientName, clientEmail, clientPhone, clientCompany,
     clientAddress, clientFiscalCode, clientVatNumber, clientCodiceUnivoco, tipoClienteScelto, title, description, validityDays,
     notes, internalNotes, tipoLavoro, indirizzoLavori, pianoInstallazione, kmCantiere,
-    salespersonId, sedeId, discountPercent, prezzoManuale, prezzoManualeIvaPct, provvigionePct,
+    salespersonId, sedeId, discountPercent, prezzoManuale, prezzoManualeIvaPct, prezzoManualeIvaMista, provvigionePct,
     items, paymentMethod, paymentPhases, cronoprogramma, bonusLines, selectedRenders, selectedMaterials,
-    renderUrl, renderSessionId, renderOriginalUrl, selectedTemplateId, templateValues, layoutOverride, financingProposal,
+    renderUrl, renderSessionId, renderOriginalUrl, selectedTemplateId: effectiveSelectedTemplateId, templateValues, layoutOverride, financingProposal,
     pdfPrezziRiga, pdfSoloTotale, pdfSconti, pdfImmagini, pdfSchedeTecniche, pdfFirma,
     pdfMisure, pdfAttributi, pdfNoteCliente, pdfCondizioni, pdfWatermarkText, pdfCopiaDestinatario,
     condizioniTesto,
   };
   const draftSerialized = JSON.stringify(draftSnapshot);
   const latestDraftSerializedRef = useRef(draftSerialized);
-  latestDraftSerializedRef.current = draftSerialized;
+  useLayoutEffect(() => { latestDraftSerializedRef.current = draftSerialized; }, [draftSerialized]);
   const draftReady = !isEdit || !!existingQuote && existingItemsLoaded && existingAttachmentsLoaded;
   const isDirty = draftReady && (isEdit
     ? !!lastSavedHash && lastSavedHash !== draftSerialized
@@ -1770,7 +1782,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [draftReady, quoteDraftKey, draftSerialized, isEdit]);
+  }, [draftReady, quoteDraftKey, draftSerialized, isEdit, tr]);
 
   const persistLocalDraft = () => {
     if (!draftReady || draftHandedOffRef.current || !quoteDraftKey || recoverableDraft || draftReadFailedRef.current || draftCheckedRef.current !== quoteDraftKey) return;
@@ -1850,6 +1862,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     if (d.discountPercent !== undefined) setDiscountPercent(d.discountPercent);
     if (d.prezzoManuale !== undefined) setPrezzoManuale(d.prezzoManuale);
     if (d.prezzoManualeIvaPct !== undefined) setPrezzoManualeIvaPct(d.prezzoManualeIvaPct);
+    if (d.prezzoManualeIvaMista !== undefined) setPrezzoManualeIvaMista(d.prezzoManualeIvaMista ?? null);
     if (d.provvigionePct !== undefined) setProvvigionePct(d.provvigionePct);
     // Le bozze di prima del 05/10/2026 possono avere righe «Sconto» in positivo.
     if (d.items !== undefined) setItems(d.items.map((it) => normalizzaRigaSconto(it)));
@@ -1937,7 +1950,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     impostazioni.overhead_percentuale ?? 0,
     discountPercent,
     prezzoManuale,
-    prezzoManualeIvaPct
+    prezzoManualeIvaPct,
+    prezzoManualeIvaMista
   );
   const subtotal = totaliPro.subtotale;
   const discountAmt = Math.round((subtotal - totaliPro.subtotale_netto) * 100) / 100;
@@ -1952,6 +1966,17 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // Le righe del preventivo possono avere aliquote diverse: qui serve solo una
   // media per stimare il lordo dei bonifici, non un dato fiscale.
   const imponibilePreventivo = totaliPro.subtotale_netto;
+  // IVA mista a mano sul prezzo dell'offerta: il controllo somma-quote = prezzo,
+  // come sul contratto della commessa. L'errore blocca il salvataggio.
+  const ivaMistaFiscal = prezzoManuale && prezzoManualeIvaMista
+    ? calcolaIvaContratto(prezzoManuale, IVA_MISTA, prezzoManualeIvaMista)
+    : null;
+  const ivaMistaError = ivaMistaFiscal?.error ?? null;
+  // Le righe IVA da mostrare in economia (ripartizione per aliquota).
+  const ivaRighe = Object.entries(totaliPro.iva_breakdown)
+    .map(([aliquota, valore]) => ({ aliquota: Number(aliquota), valore }))
+    .filter((r) => r.valore > 0.0049)
+    .sort((a, b) => a.aliquota - b.aliquota);
   const livePreviewProps: QuoteLivePreviewProps = {
     ...localPreviewProps,
     template: haTesto(condizioniTesto)
@@ -1970,13 +1995,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     imponibilePreventivo > 0 ? ((total / imponibilePreventivo) - 1) * 100 : 22;
 
   // #40 Governance — valutazione (non bloccante) doppia approvazione sul netto.
-  const approvazioneEsito = useMemo(
-    () =>
-      governanceCfg
-        ? valutaApprovazionePreventivo(governanceCfg, totaliPro.subtotale_netto)
-        : null,
-    [governanceCfg, totaliPro.subtotale_netto],
-  );
+  const approvazioneEsito = governanceCfg
+    ? valutaApprovazionePreventivo(governanceCfg, totaliPro.subtotale_netto)
+    : null;
 
   // La testata del preventivo com'è sullo schermo: la salva `handleSave` e la stampa il PDF vero a destra
   // (07/11/2026), così i due non possono dire cose diverse.
@@ -2014,6 +2035,13 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       discount_percent: discountPercent,
       prezzo_manuale: prezzoManuale,
       prezzo_manuale_iva_pct: prezzoManualeIvaPct,
+      // IVA mista a mano sul prezzo dell'offerta: si salva solo se le due quote
+      // sono valide (stesso formato di orders.vat_breakdown). Altrimenti null =
+      // aliquota unica.
+      prezzo_manuale_iva_mista:
+        prezzoManualeIvaMista && !calcolaQuoteIva(prezzoManualeIvaMista).error
+          ? (serializzaIvaMista(prezzoManualeIvaMista) as unknown as Json)
+          : null,
       // L'autore resta chi l'ha creato: le notifiche di firma e scadenza vanno a lui.
       ...(isEdit ? {} : { created_by: user?.id }),
       template_id: effectiveSelectedTemplateId || null,
@@ -2085,6 +2113,10 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // Le righe come le salva `save_quote_items_atomic`: la riga «Sconto» col prezzo negativo (05/10/2026).
   const righeDaSalvare = () => items.map((voce) => normalizzaRigaSconto(voce)).map((it, idx) => ({
     sort_order: idx,
+    analisi_riga_id:identitaVoceProgressiva(it)||crypto.randomUUID(),
+    progressione_dati:progressionePubblica(it.progressione_dati),
+    provenienza_prezzo:it.provenienza_prezzo??null,
+    ...(canEditCostProgression&&it.progressione_dati?.costo ? {progressione_costo:it.progressione_dati.costo}:{}),
     client_temp_id: it.client_temp_id ?? null,
     parent_temp_id: it.parent_temp_id ?? null,
     item_type: it.item_type,
@@ -2098,7 +2130,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     article_template_id: it.article_template_id ?? null,
     item_category: it.item_category ?? "prodotto",
     tariffa_id: it.tariffa_id ?? null,
-    prezzo_acquisto: it.prezzo_acquisto ?? 0,
+    prezzo_acquisto: it.progressione_dati ? it.prezzo_acquisto : it.prezzo_acquisto ?? 0,
     mostra_nel_pdf: it.mostra_nel_pdf ?? true,
     is_optional: it.is_optional ?? false,
     misura_x: it.misura_x ?? null,
@@ -2138,6 +2170,10 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     }
     if ((opts?.anteprima || opts?.complete || status !== "bozza") && !prezziVenditaCompleti(items, prezzoManuale)) {
       toast.error(tr("Completa i prezzi di vendita"), { description: tr("I costi d’acquisto non sono prezzi cliente. Puoi comunque salvare una bozza.") });
+      return;
+    }
+    if ((opts?.anteprima || opts?.complete || status !== "bozza") && ivaMistaError) {
+      toast.error(tr("La ripartizione IVA mista non quadra"), { description: ivaMistaError });
       return;
     }
     if (isEdit && (!existingQuote || !existingItemsLoaded || !existingAttachmentsLoaded)) {
@@ -2180,6 +2216,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       const salvaRigheAtomiche = async (idPreventivo: string) => {
         {
           const payload = righeDaSalvare();
+          const problemi=validaProgressioni(payload.map(r=>({id:r.analisi_riga_id,progressione:leggiProgressione(r.progressione_dati)})));
+          if(problemi.length)throw new Error(problemi.join(" "));
           const { data: rpcData, error: rpcErr } = await supabase.rpc("save_quote_items_atomic", {
             p_quote_id: idPreventivo,
             p_company_id: companyId,
@@ -2334,7 +2372,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           if (!isEdit) setPendingEditNavId(quoteId);
         } catch (ePrev: unknown) {
           toast.error(tr("Anteprima non riuscita"), {
-            description: ePrev instanceof Error ? ePrev.message : String(ePrev),
+            description: messaggioErrore(ePrev),
           });
           navigate(`/azienda/marketing/preventivi/${quoteId}`);
         } finally {
@@ -2391,7 +2429,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   const productLines = items.filter((item) => !["nota", "subtotale", "sconto"].includes(item.item_category));
   const productsReady = productLines.length > 0 && productLines.every((item) => !!item.name.trim());
   const paymentError = paymentPlanError(paymentPhases);
-  const quoteReady = clientReady && productsReady && !paymentError && !righeConMisureIncomplete(items) && prezziVenditaCompleti(items, prezzoManuale);
+  const quoteReady = clientReady && productsReady && !paymentError && !righeConMisureIncomplete(items) && prezziVenditaCompleti(items, prezzoManuale) && !ivaMistaError;
 
   // Prima le voci, poi la definizione del prezzo: stessa sequenza in modifica e riepilogo.
   const priceAndDiscountPanel = productLines.length > 0 ? (
@@ -2412,18 +2450,54 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
               <div className="space-y-2">
                 <PrezzoPreventivoAMano id="quote-prezzo-manuale" companyId={companyId} value={prezzoManuale} sommaVoci={totaliPro.somma_voci} showDisabledHint onCommit={(v) => {
                   setPrezzoManuale(v);
-                  if (v && prezzoManualeIvaPct == null) setPrezzoManualeIvaPct(ivaPredefinita());
-                  if (!v) setPrezzoManualeIvaPct(null);
+                  if (v && prezzoManualeIvaPct == null && !prezzoManualeIvaMista) setPrezzoManualeIvaPct(ivaPredefinita());
+                  if (!v) { setPrezzoManualeIvaPct(null); setPrezzoManualeIvaMista(null); }
                 }} />
-                {totaliPro.prezzo_manuale && <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="quote-prezzo-manuale-iva">{tr("IVA sul prezzo manuale (%)")}</Label>
-                  <Input id="quote-prezzo-manuale-iva" type="number" min={0} max={100} step={0.5} className="w-20" value={prezzoManualeIvaPct ?? 0} onChange={(e) => setPrezzoManualeIvaPct(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))} />
+                {totaliPro.prezzo_manuale && <div className="space-y-2">
+                  {/* Aliquota unica o IVA mista 10%/22% scritte a mano (come la commessa). */}
+                  <div className="flex items-center gap-2 text-xs">
+                    <button type="button" onClick={() => setPrezzoManualeIvaMista(null)} className={`rounded-full border px-2.5 py-1 font-medium ${!prezzoManualeIvaMista ? "border-primary bg-primary/10 text-primary" : "border-slate-200 text-slate-600"}`}>{tr("Aliquota unica")}</button>
+                    <button type="button" onClick={() => { setPrezzoManualeIvaMista(prezzoManualeIvaMista ?? quoteIvaVuote("net")); setPrezzoManualeIvaPct(null); }} className={`rounded-full border px-2.5 py-1 font-medium ${prezzoManualeIvaMista ? "border-primary bg-primary/10 text-primary" : "border-slate-200 text-slate-600"}`}>{tr("IVA mista · 10% e 22%")}</button>
+                  </div>
+                  {!prezzoManualeIvaMista ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <Label htmlFor="quote-prezzo-manuale-iva">{tr("IVA sul prezzo manuale (%)")}</Label>
+                      <Input id="quote-prezzo-manuale-iva" type="number" min={0} max={100} step={0.5} className="w-20" value={prezzoManualeIvaPct ?? 0} onChange={(e) => setPrezzoManualeIvaPct(Math.min(100, e.target.value.trim() ? Math.max(0, Number(e.target.value)) : null))} />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="text-slate-500">{tr("Le quote sono:")}</span>
+                        {(["net", "gross"] as const).map((m) => (
+                          <button key={m} type="button" onClick={() => setPrezzoManualeIvaMista((d) => d ? cambiaModalitaQuote(d, m) : d)} className={`rounded-full border px-2 py-0.5 ${prezzoManualeIvaMista.mode === m ? "border-primary bg-primary/10 text-primary" : "border-slate-200 text-slate-600"}`}>{m === "net" ? tr("IVA esclusa") : tr("IVA inclusa")}</button>
+                        ))}
+                      </div>
+                      <QuoteIvaMista
+                        value={prezzoManualeIvaMista}
+                        onChange={setPrezzoManualeIvaMista}
+                        error={ivaMistaError}
+                        onUseTotal={() => { const s = calcolaQuoteIva(prezzoManualeIvaMista!); if (!s.error) setPrezzoManuale(s.net); }}
+                      />
+                    </div>
+                  )}
                 </div>}
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm max-sm:gap-1 max-sm:px-3 max-sm:py-2 max-sm:text-xs">
-              <span className="text-slate-500">{tr("Imponibile {imponibilePreventivo} + IVA {vatAmount}", { imponibilePreventivo: formatCurrency(imponibilePreventivo), vatAmount: formatCurrency(vatAmount) })}</span>
-              <span className="font-semibold">{tr("Totale IVA inclusa")} <strong className="ml-2 text-lg text-primary">{formatCurrency(total)}</strong></span>
+            <div className="rounded-lg bg-slate-50 p-3 text-sm max-sm:px-3 max-sm:py-2 max-sm:text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 max-sm:gap-1">
+                <span className="text-slate-500">{tr("Imponibile {imponibilePreventivo} + IVA {vatAmount}", { imponibilePreventivo: formatCurrency(imponibilePreventivo), vatAmount: formatCurrency(vatAmount) })}</span>
+                <span className="font-semibold">{tr(totaliPro.progressivo.totaleCompleto?"Totale IVA inclusa":"Subtotale valorizzato IVA inclusa")} <strong className="ml-2 text-lg text-primary">{formatCurrency(total)}</strong></span>
+              </div>
+              {/* Ripartizione dell'IVA per aliquota: compare quando ci sono più
+                  aliquote (IVA mista), così si vede la quota al 10% e al 22%. */}
+              {ivaRighe.length > 1 && (
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-xs text-slate-600 tabular-nums">
+                  {ivaRighe.map((r) => (
+                    <span key={r.aliquota}>{tr("IVA {aliquota}%", { aliquota: String(r.aliquota) })}: <strong className="font-medium text-slate-800">{formatCurrency(r.valore)}</strong></span>
+                  ))}
+                </div>
+              )}
+              {ivaMistaError && <p className="mt-2 border-t border-amber-200 pt-2 text-xs font-medium text-amber-700">{ivaMistaError}</p>}
             </div>
             {/* Margine per chi lo può vedere (05/10/2026). Con una riga venduta
                 senza costo non si mostra: contava zero quel costo, fino al 100%.
@@ -2472,7 +2546,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   }
 
   return (
-    <div className="preventivo-touch space-y-4 pb-24 [&_label]:text-xs sm:[&_label]:text-sm">
+    <div className="preventivo-touch space-y-2 pb-24 [&_label]:text-xs sm:[&_label]:text-sm">
       {localEditor && <p role="note" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{tr("Stessa bozza della chat, solo su questo browser. Le modifiche tornano a Silvio AI. Le voci incomplete restano opzionali, fuori dal totale. Nessun salvataggio nel gestionale o PDF remoto.")}</p>}
       {/* Recupero bozza locale, anche per un preventivo in modifica. */}
       {paymentError && step === 2 && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{tr("{paymentError} Correggi il piano prima di salvare o aprire il PDF. Le modifiche restano nella pagina.", { paymentError: String(paymentError ?? "") })}</div>}
@@ -2498,24 +2572,14 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
         </div>
       )}
       {/* Header (replica FvPageHeader) — telefono: senza riquadro né icona. */}
-      <QuotePageHeader
+      <QuotePageHeader compatta
         className="testata-pagina"
         title={localEditor ? tr("Editor classico · bozza AI locale") : isEdit ? tr("Modifica preventivo") : tr("Nuovo preventivo")}
         subtitle={!isEdit && localDraftSaved && !localDraftFailed ? tr("Bozza su questo dispositivo") : undefined}
-        icon={<FileCheck className="h-5 w-5" />}
+        leading={<Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" onClick={() => localEditor ? localEditor.onBack() : navigate("/azienda/marketing/preventivi")}
+          aria-label={localEditor ? tr("Torna alla chat") : tr("Torna ai preventivi")} title={localEditor ? tr("Torna alla chat") : tr("Preventivi")}><ArrowLeft className="h-4 w-4" /></Button>}
         actions={
           <>
-            {/* Telefono no: la freccia per tornare c'è già nella barra in alto. */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 max-sm:hidden"
-              onClick={() => localEditor ? localEditor.onBack() : navigate("/azienda/marketing/preventivi")}
-              title={localEditor ? tr("Torna alla chat") : tr("Torna alla lista")}
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {localEditor ? 'Torna alla chat' : 'Lista'}
-            </Button>
             {/* Live totals badge */}
             {total > 0 && (
               <div className="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs">
@@ -2560,7 +2624,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       )}
 
       {/* Stepper (replica FvTabBar) */}
-      <QuoteStepper
+      <QuoteStepper compatta
         steps={stepperSteps}
         current={step}
         completedSteps={[
@@ -2889,6 +2953,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
               <CardHeader className="max-sm:p-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="max-sm:text-base">{tr("Prodotti e lavori")}</CardTitle>
+                    <DaCompletarePreventivo documento={title||"Preventivo"} voci={items.map((r,i)=>({id:identitaVoceProgressiva(r)||String(i),nome:r.name,progressione:r.progressione_dati}))} vediCosti={canViewImpresa} onApri={(id,campo)=>{const node=document.getElementById('quote-progress-'+id);node?.scrollIntoView?.({block:'center'});node?.querySelector<HTMLElement>('[data-progress-field="'+campo+'"] select')?.focus();}}/>
                   <Button type="button" size="sm" variant="outline" className="max-lg:hidden" onClick={() => addItemPro("nota")}><StickyNote className="mr-2 h-4 w-4" />{tr("Aggiungi descrizione")}</Button>
                   {preventivatoreUnifiedOn ? (
                     // Sprint A: entry point unificato. Le azioni secondarie
@@ -3124,7 +3189,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                           index={!isChild && !isNota && !isSubtotale && !isSconto ? idx : undefined}
                         >
                           {(dragHandle) => (
-                        <div
+                        <div id={"quote-progress-"+(identitaVoceProgressiva(item)||String(idx))}
                           className={`group/row border rounded-lg p-2.5 flex gap-1.5 items-start transition-all hover:border-primary/40 hover:shadow-sm ${
                             isChild
                               ? "ml-6 bg-muted/20 border-dashed"
@@ -3205,6 +3270,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                                   );
                                 })()}
                                 <div className="flex-1 min-w-0">
+                              {!isSconto && !isNota && !isSubtotale && <ProgressioneVoceEditor voceId={identitaVoceProgressiva(item)||String(idx)} onMisura={()=>setMisureAperte(prev=>new Set([...prev,idx]))} onListino={()=>{setCatalogTarget(idx);setSearchOpen(true);}} unita={item.unit_of_measure} onCostoDaOfferta={(costo,stato)=>setItems(prev=>prev.map((r,i)=>i===idx?{...r,prezzo_acquisto:costo,progressione_dati:{...(r.progressione_dati??progressioneIniziale({quantita:r.quantity,vendita:r.unit_price})),costo:stato}}:r))} value={item.progressione_dati} quantita={item.quantity} vendita={item.unit_price} costo={item.prezzo_acquisto} vediCosti={canEditCostProgression} voci={items.map((r,i)=>({id:identitaVoceProgressiva(r)||String(i),nome:r.name,progressione:r.progressione_dati}))} onChange={p=>setItems(prev=>prev.map((r,i)=>i===idx?{...r,analisi_riga_id:identitaVoceProgressiva(r)||crypto.randomUUID(),progressione_dati:p,is_optional:!voceProgressivaInclusa(p)}:r))}/>}
                               {!isSconto && <QuoteLineKindFields item={item} onChange={patch => setItems(prev => prev.map((r, i) => i === idx ? { ...r, ...patch } : r))} />}
                               {!isSconto && item.unit_price === 0 && <Button type="button" variant="ghost" size="sm" onClick={() => updateItem(idx, "item_category", "nota")}>{tr("Usa come descrizione senza prezzo")}</Button>}
                               {/* Nome a larghezza piena: i campi numerici restano leggibili anche con l'anteprima a destra. */}
@@ -3221,7 +3287,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                                     </span>
                                     {/* Telefono: il totale della riga sta qui, sotto c'è posto per i campi. */}
                                     <span className={`sm:hidden text-[13px] font-semibold tabular-nums ${isSconto ? "text-red-600" : "text-foreground"}`}>
-                                      {formatCurrency(importoRiga(item))}
+                                      {importoRiga(item)===null?tr("Da definire"):formatCurrency(importoRiga(item))}
                                     </span>
                                   </Label>
                                   <Input
@@ -3258,7 +3324,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                                     step={0.01}
                                     aria-label={`Quantità: ${item.name || "riga"}`}
                                     disabled={item.misureComputo?.attive}
-                                    value={localEditor && (item as QuoteItemPro & { ai_missing_quantity?: boolean }).ai_missing_quantity ? '' : item.quantity}
+                                    value={item.quantity==null || localEditor && (item as QuoteItemPro & { ai_missing_quantity?: boolean }).ai_missing_quantity ? '' : item.quantity}
                                     onChange={(e) =>
                                       updateItem(
                                         idx,
@@ -3278,9 +3344,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                                     min={0}
                                     step={0.01}
                                     aria-label={isSconto ? tr("Importo sconto: {nome}", { nome: item.name || tr("riga") }) : tr("Prezzo unitario: {nome}", { nome: item.name || tr("riga") })}
-                                    value={localEditor && (item as QuoteItemPro & { ai_missing_price?: boolean }).ai_missing_price ? '' : isSconto ? Math.abs(item.unit_price) : item.unit_price}
+                                    value={item.unit_price==null || localEditor && (item as QuoteItemPro & { ai_missing_price?: boolean }).ai_missing_price ? '' : isSconto ? Math.abs(item.unit_price) : item.unit_price}
                                     onChange={(e) => {
-                                      const valore = parseFloat(e.target.value) || 0;
+                                      const valore = numeroProgressivo(e.target.value);
                                       updateItem(idx, "unit_price", isSconto ? prezzoRigaSconto(valore) : valore);
                                     }}
                                     className={isSconto ? "text-red-600" : ""}
@@ -3326,7 +3392,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                                       isSconto ? "text-red-600" : ""
                                     }`}
                                   >
-                                    {localEditor && ((item as QuoteItemPro & { ai_missing_price?: boolean; ai_missing_quantity?: boolean }).ai_missing_price || (item as QuoteItemPro & { ai_missing_quantity?: boolean }).ai_missing_quantity) ? tr("Da definire") : formatCurrency(importoRiga(item))}
+                                    {importoRiga(item)===null || localEditor && ((item as QuoteItemPro & { ai_missing_price?: boolean; ai_missing_quantity?: boolean }).ai_missing_price || (item as QuoteItemPro & { ai_missing_quantity?: boolean }).ai_missing_quantity) ? tr("Da definire") : formatCurrency(importoRiga(item))}
                                   </p>
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -3382,9 +3448,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                                 </div>
                               </div>
                               {/* MP-preventivi-v2: dettagli riga (misure + assi + descrizione) */}
-                              {!isSconto && !isNota && (item.misura_x || item.misura_y || (item.axis_selections && Object.keys(item.axis_selections).length > 0)) && (
+                              {!isSconto && !isNota && (misureAperte.has(idx) || item.misura_x || item.misura_y || (item.axis_selections && Object.keys(item.axis_selections).length > 0)) && (
                                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                                  {(item.misura_x || item.misura_y) && (
+                                  {(misureAperte.has(idx) || item.misura_x || item.misura_y) && (
                                     <div className="flex items-center gap-1.5">
                                       <span className="font-medium text-foreground/70">{tr("Misure:")}</span>
                                       <Input
@@ -3499,6 +3565,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           className="max-sm:p-3"
         >
           <div className="space-y-6 max-sm:space-y-4">
+                    <RiepilogoProgressivo riepilogo={totaliPro.progressivo} vediCosti={canViewImpresa}/>
             {!prezziVenditaCompleti(items, prezzoManuale) && (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 <span>{tr("Completa i prezzi di vendita prima di preparare l’offerta. I costi d’acquisto restano interni; puoi salvare una bozza.")}</span>
@@ -3593,10 +3660,10 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                               {it.quantity}
                             </TableCell>
                             <TableCell className="text-right">
-                              {formatCurrency(it.unit_price)}
+                              {it.unit_price==null?tr("Da definire"):formatCurrency(it.unit_price)}
                             </TableCell>
                             <TableCell className="text-right font-medium">
-                              {formatCurrency(importoRiga(it))}
+                              {importoRiga(it)===null?tr("Da definire"):formatCurrency(importoRiga(it))}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -3618,11 +3685,11 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                             )}
                           </p>
                           <p className="shrink-0 font-semibold text-sm tabular-nums text-slate-900">
-                            {formatCurrency(importoRiga(it))}
+                            {importoRiga(it)===null?tr("Da definire"):formatCurrency(importoRiga(it))}
                           </p>
                         </div>
                         <div className="mt-1.5 text-xs text-muted-foreground tabular-nums">
-                          {it.quantity} × {formatCurrency(it.unit_price)}
+                          {it.quantity} × {it.unit_price==null?tr("Da definire"):formatCurrency(it.unit_price)}
                           {it.discount_percent > 0 ? ` · −${it.discount_percent}%` : ""}
                         </div>
                       </div>
@@ -4204,7 +4271,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
               <AnteprimaPdfVero genera={async () => anteprimaPdf.blob} chiave="preventivo-salvato" attivo
                 className="h-auto min-h-0 flex-1 xl:h-auto xl:min-h-0" />
               <DialogFooter className="shrink-0">
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path)}>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => void downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path).catch(() => toast.error(tr("Impossibile salvare il PDF. Riprova.")))}>
                   {tr("Scarica PDF")}
                 </Button>
                 {canEditPreventivi && (!existingQuote || ["bozza", "inviata"].includes(existingQuote.status)) && (
@@ -4222,7 +4289,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
 
       <ProductSearchDialog
         open={searchOpen}
-        onClose={() => setSearchOpen(false)}
+        onClose={() => {setSearchOpen(false);setCatalogTarget(null);}}
         articoli={articoli}
         categorie={categorie}
         calcolaPrezzoProdotto={calcolaPrezzoProdotto}

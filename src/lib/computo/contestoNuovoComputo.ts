@@ -16,7 +16,7 @@ export function datiComputoDaCliente(c: ClienteScelto): Partial<BozzaComputo> {
 
 /** Il nuovo ingresso conserva il contesto CRM. Le bozze già salvate hanno sempre la precedenza. */
 export async function leggiContestoNuovoComputo(companyId: string, params: URLSearchParams,
-  permessi: PermessiScelta & { canViewMarketingOpportunities?: boolean }): Promise<Partial<BozzaComputo>> {
+  permessi: PermessiScelta & { canViewMarketingOpportunities?: boolean }, opzioni: { saltaDestinatarioAssente?: boolean } = {}): Promise<Partial<BozzaComputo>> {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   let contatto = params.get("contact_id");
   const cliente = params.get("customer_id"), opportunita = params.get("opportunity_id");
@@ -33,19 +33,23 @@ export async function leggiContestoNuovoComputo(companyId: string, params: URLSe
   if (cliente) {
     if (!fonti.clienti) throw new Error("Non hai accesso al cliente indicato.");
     const { data, error } = await supabase.from("profiles").select("id, first_name, last_name, email, phone, business_name, is_business, address, city, province, postal_code, fiscal_code, vat_number").eq("company_id", companyId).eq("id", cliente).maybeSingle();
+    if (!error && !data && opzioni.saltaDestinatarioAssente) return dati;
     if (error || !data) throw new Error("Il cliente non è disponibile in questa azienda.");
     if (fonti.soloMieiClienti) {
       // La stessa RPC del selettore applica in database sia il permesso sia «solo assegnati».
       const ricerca = data.fiscal_code || data.email || data.business_name || data.last_name || data.first_name;
+      if (!ricerca && opzioni.saltaDestinatarioAssente) return dati;
       if (!ricerca) throw new Error("Seleziona il cliente dal pulsante «Cerca contatto o cliente».");
       const { data: elenco, error: erroreElenco } = await supabase.rpc("get_customers_paginated", { p_company_id: companyId, p_search: ricerca, p_limit: 100, p_offset: 0 });
       const righe = (elenco as { rows?: RigaClienteAnagrafica[] } | null)?.rows ?? [];
+      if (!erroreElenco && opzioni.saltaDestinatarioAssente && !righe.some(r => r.id === cliente)) return dati;
       if (erroreElenco || !righe.some(r => r.id === cliente)) throw new Error("Il cliente non è tra quelli assegnati a te.");
     }
     Object.assign(dati, datiComputoDaCliente(daCliente(data)));
   } else if (contatto) {
     if (!fonti.contatti) throw new Error("Non hai accesso al contatto indicato.");
     const { data, error } = await supabase.from("marketing_contacts").select("id, first_name, last_name, email, phone, address, city, province, postal_code, company_name, fiscal_code, vat_number").eq("company_id", companyId).eq("id", contatto).is("deleted_at", null).maybeSingle();
+    if (!error && !data && opzioni.saltaDestinatarioAssente) return dati;
     if (error || !data) throw new Error("Il contatto non è disponibile in questa azienda.");
     Object.assign(dati, datiComputoDaCliente(daContatto(data)));
   }

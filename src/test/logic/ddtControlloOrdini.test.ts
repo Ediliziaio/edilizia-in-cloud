@@ -9,18 +9,18 @@ it("la quantità di una bolla ripartita fra ordini non viene attribuita due volt
   ];
   const c = controllaOrdini(
     ordini,
-    [{ id: "b1", purchase_order_item_id: "clima", quantita: 10 }],
+    [{ id: "b1", purchase_order_item_id: "clima", quantita: 10, unita_misura: "pz" }],
     [
       {
         riga_id: "b1",
         purchase_order_item_id: "clima",
-        quantita: 6,
+        quantita: 6, unita_misura: "pz",
         tipo: "ingresso",
       },
       {
         riga_id: "b1",
         purchase_order_item_id: "clima2",
-        quantita: 4,
+        quantita: 4, unita_misura: "pz",
         tipo: "ingresso",
       },
     ],
@@ -50,8 +50,8 @@ const righe: RigaOrdine[] = [
 it("10 condizionatori consegnati lasciano visibili le 2 tapparelle assenti dalla bolla", () => {
   const c = controllaOrdini(
     righe,
-    [{ purchase_order_item_id: "clima", quantita: 10 }],
-    [{ purchase_order_item_id: "clima", quantita: 10, tipo: "ingresso" }],
+    [{ purchase_order_item_id: "clima", quantita: 10, unita_misura: "pz" }],
+    [{ purchase_order_item_id: "clima", quantita: 10, unita_misura: "pz", tipo: "ingresso" }],
   );
   expect(c.map((r) => [r.id, r.daRicevere, r.stato])).toEqual([
     ["clima", 0, "completa"],
@@ -66,8 +66,8 @@ it("10 condizionatori consegnati lasciano visibili le 2 tapparelle assenti dalla
 it("il secondo DDT completa soltanto il residuo e non duplica il primo", () => {
   const c = controllaOrdini(
     righe.map((r) => ({ ...r, quantity_received: r.quantity })),
-    [{ purchase_order_item_id: "tapp", quantita: 2 }],
-    [{ purchase_order_item_id: "tapp", quantita: 2, tipo: "ingresso" }],
+    [{ purchase_order_item_id: "tapp", quantita: 2, unita_misura: "pz" }],
+    [{ purchase_order_item_id: "tapp", quantita: 2, unita_misura: "pz", tipo: "ingresso" }],
   );
   expect(c.map((r) => r.accettataQui)).toEqual([0, 2]);
   expect(progressoOrdine(c).percentuale).toBe(100);
@@ -79,7 +79,7 @@ it("un reso riapre il residuo e un'eccedenza non cancella la merce mancante su u
       { ...righe[1], quantity_received: 1 },
     ],
     [],
-    [{ purchase_order_item_id: "tapp", quantita: 1, tipo: "reso" }],
+    [{ purchase_order_item_id: "tapp", quantita: 1, unita_misura: "pz", tipo: "reso" }],
   );
   expect(c.map((r) => [r.stato, r.daRicevere, r.eccedenza])).toEqual([
     ["eccedenza", 0, 1],

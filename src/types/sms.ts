@@ -2,7 +2,6 @@
  * @file sms.ts
  * @description Tipi TypeScript per il modulo SMS Transazionale (messaggi individuali + automazioni).
  *              Separato da sms-marketing.ts che gestisce le campagne bulk.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 
@@ -97,6 +96,10 @@ export interface SmsAutomationLog {
 // ─── Form data ────────────────────────────────────────────────
 
 export interface SmsComposeFormData {
+  commercialOpportunityId?: string;
+  commercialCalendarId?: string;
+  contact_id?: string;
+  reply_to_id?: string;
   to_number: string;
   body: string;
   trigger_entity?: SmsTriggerEntity;

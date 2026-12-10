@@ -1,6 +1,7 @@
+import { provenienzaDaChat, riferimentoDaProvenienza, leggiProvenienzaPrezzo, pricingDaProvenienza } from './provenienzaPrezzo';
 import type { QuoteItemPro } from '@/types/quoteItem';
 import type { QuoteDraft } from './quoteDraft';
-import { chatLineIssue, type ChatDocument, type ChatLine } from './quoteChatDocument';
+import { chatLineIssue, chatLineProgression, type ChatDocument, type ChatLine } from './quoteChatDocument';
 import type { QuoteChatProposal } from '../../../supabase/functions/_shared/quoteConversation';
 import { readQuoteProject, type QuoteProject } from './quoteProject';
 
@@ -13,9 +14,10 @@ export function aiEditorDraft(document: ChatDocument, metadata?: QuoteDraft, pro
       item_type: 'service', item_category: 'posa', discount_percent: 0, vat_rate: null,
       prezzo_acquisto: 0, mostra_nel_pdf: true, ...previous.get(line.id),
       id: undefined, client_temp_id: line.id, name: line.title, description: line.description,
-      quantity: line.quantity ?? 0, unit_price: line.price ?? 0, unit_of_measure: line.unit,
-      sort_order: index, is_optional: !line.included || !!chatLineIssue(line),
+      quantity: line.quantity, unit_price: line.price, unit_of_measure: line.unit,
+      sort_order: index, is_optional: !(line.draftIncluded ?? line.included),
       ai_missing_quantity: line.quantity == null, ai_missing_price: line.price == null,
+      provenienza_prezzo: provenienzaDaChat(line), progressione_dati: chatLineProgression(line),
     }));
   // Notes, subtotals and explicit discount rows belong to the classic editor,
   // not to the LLM's list of billable works. Keep them in the same local draft.
@@ -41,21 +43,29 @@ export function applyAiEditorDraft(document: ChatDocument, draft: QuoteDraft, pr
     if (ids.has(id)) throw new Error('Identità duplicate nell’editor: nessuna modifica applicata.');
     ids.add(id);
     const prior = old.get(id);
+    const storedReference = riferimentoDaProvenienza(item.provenienza_prezzo);
+    const storedPricing = pricingDaProvenienza(item.provenienza_prezzo);
     const previousItem = previous?.items?.find(item => item.client_temp_id === id);
-    const quantity = !item.ai_missing_quantity && Number.isFinite(item.quantity) && item.quantity >= .01 && item.quantity <= 1_000_000 ? item.quantity : null;
-    const price = !item.ai_missing_price && Number.isFinite(item.unit_price) && item.unit_price >= .01 && item.unit_price <= 1_000_000 ? item.unit_price : null;
+    const quantity = Number.isFinite(item.quantity) && (item.quantity >= .01 || item.quantity === 0 && item.progressione_dati?.quantita.stato === 'confermato') && item.quantity <= 1_000_000 ? item.quantity : null;
+    const price = Number.isFinite(item.unit_price) && (item.unit_price >= .01 || item.unit_price === 0 && (item.progressione_dati?.vendita.stato === 'confermato' || ['omaggio','compreso'].includes(item.progressione_dati?.trattamento ?? ''))) && item.unit_price <= 1_000_000 ? item.unit_price : null;
     const proposal: QuoteChatProposal = { id, title: item.name.slice(0, 200), description: item.description.slice(0, 6000),
       unit: (item.unit_of_measure ?? '').slice(0, 24), quantity, quantityBasis: `Quantità inserita nell’editor ${editorLabel}.`, referenceId: null };
     const measuresChanged = !prior || prior.title !== proposal.title || prior.description !== proposal.description || prior.quantity !== quantity || prior.unit !== proposal.unit;
     const changed = measuresChanged || prior?.price !== price
       || !!previousItem && (previousItem.discount_percent !== item.discount_percent || previousItem.vat_rate !== item.vat_rate || previousItem.item_category !== item.item_category);
-    const next: ChatLine = { ...proposal, ...prior, ...proposal, referenceId: prior?.referenceId ?? null,
-      reference: prior?.reference ?? null, original: prior?.original ?? proposal, price,
+    const next: ChatLine = { ...proposal, ...prior, ...proposal, referenceId: prior?.referenceId ?? storedReference?.id ?? null,
+      reference: prior?.reference ?? storedReference, provenienza_prezzo: leggiProvenienzaPrezzo(item.provenienza_prezzo), progressione_dati: item.progressione_dati, original: prior?.original ?? proposal, price,
       quantityBasis: changed ? proposal.quantityBasis : prior!.quantityBasis,
-      manual: changed || prior?.manual === true, included: !item.is_optional };
+      ...(storedPricing ? {pricing:storedPricing} : {}), manual: changed || prior?.manual === true, included: !item.is_optional, draftIncluded: !item.is_optional };
     if (measuresChanged) { delete next.calculation; delete next.proposedCalculation; }
     if (measuresChanged || prior?.price !== price) delete next.estimate;
     if (prior && prior.price !== price) next.pricing = { origin: 'manual', basis: `Prezzo modificato nell’editor ${editorLabel}; non è una nuova verifica del prezzario.` };
+    if (prior && next.progressione_dati && (prior.quantity !== quantity || prior.price !== price)) {
+      next.progressione_dati = structuredClone(next.progressione_dati);
+      if (prior.quantity !== quantity) next.progressione_dati.quantita = {stato:quantity === null ? 'da_definire':'confermato'};
+      if (prior.price !== price) next.progressione_dati.vendita = {stato:price === null ? 'da_definire':'confermato'};
+    }
+    next.provenienza_prezzo = provenienzaDaChat(next, prior?.provenienza_prezzo);
     if (chatLineIssue(next)) next.included = false;
     return next;
   });

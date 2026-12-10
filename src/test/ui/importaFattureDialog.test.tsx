@@ -95,7 +95,7 @@ function files(...f: File[]): File[] {
 
 const xmlFile = (nome: string, contenuto: string) => new File([contenuto], nome, { type: "text/xml" });
 
-function apri() {
+function apri(onPdfAMano?: (file: File) => void) {
   return render(
     <ImportaFattureDialog
       aperto
@@ -103,11 +103,28 @@ function apri() {
       partitaIvaAzienda={MIA_PIVA}
       onChiudi={vi.fn()}
       onImportate={vi.fn()}
+      onPdfAMano={onPdfAMano}
     />,
   );
 }
 
 describe("Popup «Importa fatture»", () => {
+  it("mostra i corpi di un file emesso e distingue due fatture da un file", async () => {
+    finto.invoke.mockImplementationOnce(async () => ({ data: { success: true, ids: ["f1", "f2"] }, error: null }));
+    const xml = fattura().replace(FORNITORE_PIVA, "PIVA_TEMP").replace(MIA_PIVA, FORNITORE_PIVA).replace("PIVA_TEMP", MIA_PIVA);
+    const corpo = xml.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const multicorpo = xml.replace("</p:FatturaElettronica>", corpo.replace("2026/114", "2026/115") + "</p:FatturaElettronica>");
+    apri();
+    scegli([xmlFile("lotto.xml", multicorpo)]);
+    fireEvent.click(await screen.findByRole("button", { name: /Leggi 1 file/ }));
+    expect(await screen.findByText(/2026\/114/)).toBeInTheDocument();
+    expect(screen.getByText(/2026\/115/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Importa 2 fatture/ }));
+    expect(await screen.findByText("2 importate")).toBeInTheDocument();
+    expect(screen.getByText("1 file importati")).toBeInTheDocument();
+    expect(finto.invoke).toHaveBeenCalledOnce();
+  });
+
   it("prende più file insieme, mostra nome peso e tipo, e ne lascia togliere uno", async () => {
     apri();
     expect(screen.getByTestId("area-trascinamento")).toBeInTheDocument();
@@ -202,7 +219,7 @@ describe("Popup «Importa fatture» — i PDF", () => {
       if (nome !== "ai-fattura-ricevuta-ocr") return { data: { success: true }, error: null };
       const quante = finto.invoke.mock.calls.filter((c) => c[0] === "ai-fattura-ricevuta-ocr").length;
       return quante === 1
-        ? { data: { ok: true, extracted: { numero_fattura: "A/7", data_fattura: "2026-05-04", cedente: { ragione_sociale: "Serramenti Prova Srl" }, imponibile_totale: 500, iva_totale: 110, totale_documento: 610 } }, error: null }
+        ? { data: { ok: true, extracted: { numero_fattura: "A/7", data_fattura: "2026-05-04", cedente: { ragione_sociale: "Serramenti Prova Srl" }, imponibile_totale: 500, iva_totale: 110, totale_documento: 610, revisione: { completa: true } } }, error: null }
         : { data: { ok: true, extracted: { numero_fattura: null, data_fattura: null } }, error: null };
     });
     apri();
@@ -240,7 +257,7 @@ describe("Popup «Importa fatture» — quello che non si deve perdere", () => {
     let sblocca: (() => void) | null = null;
     finto.invoke.mockImplementation(async (nome: string) => {
       if (nome === "ai-fattura-ricevuta-ocr") {
-        return { data: { ok: true, extracted: { numero_fattura: "B/1", data_fattura: "2026-06-01", cedente: { ragione_sociale: "Ferramenta Prova Srl" }, imponibile_totale: 100, iva_totale: 22, totale_documento: 122 } }, error: null };
+        return { data: { ok: true, extracted: { numero_fattura: "B/1", data_fattura: "2026-06-01", cedente: { ragione_sociale: "Ferramenta Prova Srl" }, imponibile_totale: 100, iva_totale: 22, totale_documento: 122, revisione: { completa: true } } }, error: null };
       }
       await new Promise<void>((ok) => { sblocca = ok; });
       return { data: { success: true }, error: null };
@@ -267,5 +284,39 @@ describe("Popup «Importa fatture» — quello che non si deve perdere", () => {
     expect(await screen.findByText("1 importata")).toBeInTheDocument();
     await waitFor(() => expect(finto.rimuovi).toHaveBeenCalled());
     expect(finto.rimuovi.mock.calls.at(-1)![0][0]).toMatch(/import-fatture/);
+  });
+});
+
+describe("PDF OCR — controlli prima dell'importazione", () => {
+  const letta = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({ numero_fattura: "AI/1", data_fattura: "2026-11-27", cedente: { ragione_sociale: "Fornitore" },
+    imponibile_totale: "1.000,50", iva_totale: "220,11", totale_documento: "1.220,61", revisione: { completa: true }, ...extra });
+  it("importa importi italiani normalizzati, senza NaN o zero inventato", async () => {
+    finto.invoke.mockResolvedValue({ data: { ok: true, extracted: letta() }, error: null }); apri();
+    scegli([new File(["%PDF"], "italiano.pdf", { type: "application/pdf" })]); fireEvent.click(screen.getByRole("button", { name: /Leggi 1 file/ }));
+    expect(await screen.findByRole("checkbox", { name: "Importa italiano.pdf" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Importa 1 fattura" })); await screen.findByText("1 importata");
+    expect(finto.inserisci.mock.calls[0][0]).toMatchObject({ imponibile_totale: 1000.5, iva_totale: 220.11, totale_documento: 1220.61 });
+  });
+  it.each([
+    { revisione: { completa: false, problemi: [{ messaggio: "Pagina non letta" }] } },
+    { revisione: { completa: true, proposte: [{ campo: "totale_documento", dopo: 500 }] } },
+    { iva_totale: null },
+  ])("una lettura dubbia passa al modulo manuale senza poter essere spuntata: %j", async extra => {
+    const manuale = vi.fn(); finto.invoke.mockResolvedValue({ data: { ok: true, extracted: letta(extra) }, error: null }); apri(manuale);
+    const pdf = new File(["%PDF"], "verifica.pdf", { type: "application/pdf" }); scegli([pdf]); fireEvent.click(screen.getByRole("button", { name: /Leggi 1 file/ }));
+    const spunta = await screen.findByRole("checkbox", { name: "Importa verifica.pdf" }); expect(spunta).not.toBeChecked(); expect(spunta).toBeDisabled();
+    expect(screen.getByText(/Campo modificato o da verificare manualmente/)).toBeInTheDocument(); expect(screen.getByRole("button", { name: "Importa" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Inseriscila a mano" })); expect(manuale).toHaveBeenCalledWith(pdf); expect(finto.inserisci).not.toHaveBeenCalled();
+  });
+  it("mantiene duplicata una fattura già registrata anche con avviso di doppione", async () => {
+    finto.invoke.mockResolvedValue({ data: { ok: true, extracted: letta(), gia_registrata: { id: "gia" }, controlli: { da_verificare: ["numero_fattura"], warnings: [{ code: "fattura_gia_registrata", severity: "warn", message: "Già registrata" }] } }, error: null });
+    apri(); scegli([new File(["%PDF"], "doppione.pdf", { type: "application/pdf" })]); fireEvent.click(screen.getByRole("button", { name: /Leggi 1 file/ }));
+    expect(await screen.findByRole("checkbox", { name: "Importa doppione.pdf" })).not.toBeChecked(); expect(screen.getByText("già a sistema")).toBeInTheDocument();
+    expect(screen.queryByText("non importabile")).toBeNull(); expect(finto.inserisci).not.toHaveBeenCalled();
+  });
+  it("un semplice controllo informativo non impedisce la preselezione", async () => {
+    finto.invoke.mockResolvedValue({ data: { ok: true, extracted: letta(), controlli: { da_verificare: [] as string[], warnings: [{ severity: "info", message: "Fornitore estero" }] } }, error: null });
+    apri(); scegli([new File(["%PDF"], "estera.pdf", { type: "application/pdf" })]); fireEvent.click(screen.getByRole("button", { name: /Leggi 1 file/ }));
+    expect(await screen.findByRole("checkbox", { name: "Importa estera.pdf" })).toBeChecked();
   });
 });

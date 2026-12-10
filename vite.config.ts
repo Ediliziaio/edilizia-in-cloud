@@ -1,8 +1,11 @@
+import { ufficioLocale } from "./dev/ufficio-locale/plugin";
+import { personaleLocale } from "./dev/personale-local/plugin.mts";
+import { clonedPublic } from "./scripts/build-memory/clonedPublic.mjs";
 import { localWarehousePlugin } from "./dev/magazzino-local/plugin.mts";
 import { gareLocalProxy } from "./dev/gare-local/proxy.mts";
 import { gareLocalSandbox } from "./dev/gare-local/sandbox.mts";
 import { pipelineCommesseDev } from "./dev/pipeline-commesse/plugin.mts";
-import { defineConfig } from "vite";
+import { defineConfig, type ResolvedConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
@@ -12,6 +15,9 @@ import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { join } from "node:path";
 import { viteLocalCacheKey } from "./config/viteLocalCache";
+import { viteBuildMemoryProfile } from "./config/viteBuildMemory";
+import { viteNamedImports } from "./config/viteNamedImports";
+import { vitePrebuiltBrowserAssets } from "./config/vitePrebuiltBrowserAssets";
 import { localPlanOcrPlugin } from "./dev/preventivatore-ai/planOcrPlugin.mts";
 import { localQuoteChatProxy } from "./dev/preventivatore-ai/chatProxyPlugin.mts";
 import { PERCORSO_MIMIT, rispostaPrezziMimit } from "./shared/carburanti/mimit";
@@ -19,6 +25,7 @@ import { localCadPlugin } from "./dev/preventivatore-ai/cadPlugin.mts";
 import { cadPreviewPlugin } from "./dev/planimetria-editor/cadPreviewPlugin.mts";
 import { renderFotorealisticoPlugin } from "./dev/planimetria-editor/renderFotorealisticoPlugin.mts";
 import { dizionarioDaSorgente } from "./scripts/dizionarioInJson.mjs";
+import { isolatedTailwind } from "./scripts/build-memory/isolatedTailwind.mjs";
 
 /**
  * I dizionari delle lingue (10 lingue, 50 MB di TypeScript) nella build si pubblicano come JSON e si
@@ -99,10 +106,17 @@ export default defineConfig(({ command, mode }) => {
   },
   plugins: [
     ...gareSandbox.plugins,
+    ufficioLocale(),
+    isolatedTailwind(__dirname),
+    clonedPublic(),
     dizionariComeJson(),
+    ...vitePrebuiltBrowserAssets(__dirname),
+    viteNamedImports(__dirname),
+    viteBuildMemoryProfile(process.env.EIC_BUILD_PROFILE, __dirname),
     localWarehousePlugin(),
     react(),
     pipelineCommesseDev(),
+    personaleLocale(),
     localPlanOcrPlugin(),
     localCadPlugin(),
     {
@@ -120,8 +134,8 @@ export default defineConfig(({ command, mode }) => {
     },
     process.env.VITE_PLANIMETRIE_DWG_LOCALE === "1" && cadPreviewPlugin(),
     command === "serve" && process.env.VITE_PLANIMETRIE_CYCLES_LOCALE === "1"
-      && process.env.PLANIMETRIE_CYCLES_BIN && process.env.PLANIMETRIE_CYCLES_CACHE
-      && renderFotorealisticoPlugin(process.env.PLANIMETRIE_CYCLES_BIN, process.env.PLANIMETRIE_CYCLES_CACHE),
+      && Boolean(process.env.PLANIMETRIE_CYCLES_BIN && process.env.PLANIMETRIE_CYCLES_CACHE)
+      && renderFotorealisticoPlugin(process.env.PLANIMETRIE_CYCLES_BIN ?? "", process.env.PLANIMETRIE_CYCLES_CACHE ?? ""),
     // Explicitly authorized Demo 2 trial. Dev-only, fixed function, tenant checked twice.
     localQuoteChatProxy({ allowDemoRemote: true }),
     // v8.6.109 — Defer del CSS principale per migliorare FCP/LCP mobile.
@@ -186,12 +200,16 @@ export default defineConfig(({ command, mode }) => {
     // generato e le INLINE nello <style> dell'<head>. Il bundle CSS principale
     // (388KB) resta async (preload+onload→stylesheet via defer-non-critical-css).
     // Effetto atteso: -2s su LCP mobile, +10-15 punti PageSpeed.
-    {
+    ((): Plugin => {
+      let buildFailed = false;
+      let outputDirectory = path.resolve(__dirname, "dist");
+      return {
       name: "beasties-critical-css",
       apply: "build",
       enforce: "post" as const,
+      configResolved(config: ResolvedConfig) { outputDirectory = path.resolve(config.root, config.build.outDir); },
       buildStart() { buildFailed = false; },
-      buildEnd(error) { buildFailed = Boolean(error); },
+      buildEnd(error?: Error) { buildFailed = Boolean(error); },
       async closeBundle() {
         if (buildFailed) return;
         try {
@@ -200,7 +218,7 @@ export default defineConfig(({ command, mode }) => {
           // (le regole Tailwind effettivamente usate nel DOM completo prerender),
           // gonfiando HTML a 194KB. Ora pruneSource: true + critical only.
           const beasties = new Beasties({
-            path: path.resolve(__dirname, "dist"),
+            path: outputDirectory,
             publicPath: "/",
             preload: "swap",
             inlineFonts: false,
@@ -251,7 +269,7 @@ export default defineConfig(({ command, mode }) => {
             }
           }
 
-          const distDir = path.resolve(__dirname, "dist");
+          const distDir = outputDirectory;
           let processed = 0;
           let bytesSaved = 0;
           for (const htmlFile of findHtmlFiles(distDir)) {
@@ -291,7 +309,8 @@ export default defineConfig(({ command, mode }) => {
           console.error(`[beasties] failed: ${(e as Error).message}`);
         }
       },
-    },
+      };
+    })(),
     ...(isMobile ? [] : [VitePWA({
       registerType: "autoUpdate",
       // Do not inject /registerSW.js. With the current Vite/Rolldown build the
@@ -472,6 +491,15 @@ export default defineConfig(({ command, mode }) => {
     exclude: [
       "@tiptap/extension-color",
       "@tiptap/extension-font-family",
+      // 2026-12-01 (pagine che non caricano in locale): il worker di pdf.js è
+      // importato come asset (`pdfjs-dist/build/pdf.worker.min.mjs?url`). Quando
+      // Vite ri-ottimizza le dipendenze a caldo — dopo un import nuovo o una
+      // cache ripulita — ci inciampa con «optimized info should be defined» e
+      // l'intera ri-ottimizzazione fallisce: da lì ogni modulo risponde 504
+      // (Outdated Optimize Dep) e la pagina resta sullo scheletro, ricaricandosi
+      // da sola senza mai arrivare in fondo. Fuori dal pre-bundle il worker è
+      // servito com'è e il problema non si presenta.
+      "pdfjs-dist",
     ],
   },
   // 2026-05-27 (code quality audit): drop console/debugger nei build di
@@ -487,6 +515,9 @@ export default defineConfig(({ command, mode }) => {
   // Solo console.log / console.debug / console.info / console.trace vengono
   // strippate — quelle sono i candidati "rumore" dell'audit. Errori restano.
   esbuild: {
+    // Final production sourcemaps are disabled: avoid retaining intermediate
+    // transform maps for all 13k modules; keep development debugging unchanged.
+    ...(command === "build" ? { sourcemap: false } : {}),
     pure: process.env.NODE_ENV === "production"
       ? ["console.log", "console.debug", "console.info", "console.trace"]
       : [],
@@ -524,6 +555,10 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     rollupOptions: {
+      // Molte letture/trasformazioni concorrenti possono trattenere sorgenti e
+      // AST insieme sui portatili. Il grafo e il tree-shaking restano completi;
+      // si limita soltanto il lavoro contemporaneo, senza escludere moduli.
+      maxParallelFileOps: 32,
       output: {
         // Consolidate date-fns and react-day-picker into a single named chunk.
         // Previously these were split into dozens of tiny per-function files

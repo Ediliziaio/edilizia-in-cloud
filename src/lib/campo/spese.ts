@@ -2,7 +2,7 @@
  * Spese dell'operaio (24/11/2026): lo scontrino del carburante, del pedaggio, del parcheggio.
  * Una spesa = una foto + un importo. L'ufficio la approva, la rifiuta o la segna rimborsata (`campo_spese`).
  */
-export type TipoSpesa = "carburante" | "pedaggio" | "parcheggio" | "pasto" | "materiale" | "altro";
+export type TipoSpesa = "carburante" | "pedaggio" | "parcheggio" | "pasto" | "alloggio" | "indennita_trasferta" | "materiale" | "altro";
 export type StatoSpesa = "inviata" | "approvata" | "rifiutata" | "rimborsata";
 export type PagataCon = "soldi_miei" | "carta_aziendale";
 
@@ -11,6 +11,8 @@ export const TIPI_SPESA: { value: TipoSpesa; label: string }[] = [
   { value: "pedaggio", label: "Pedaggio" },
   { value: "parcheggio", label: "Parcheggio" },
   { value: "pasto", label: "Pasto" },
+  { value: "alloggio", label: "Alloggio" },
+  { value: "indennita_trasferta", label: "Indennità di trasferta" },
   { value: "materiale", label: "Materiale" },
   { value: "altro", label: "Altro" },
 ];
@@ -23,9 +25,25 @@ export const STATI_SPESA: Record<StatoSpesa, string> = {
 };
 
 export const COLONNE_SPESA =
-  "id, company_id, user_id, order_id, giorno, tipo, importo, descrizione, foto_path, pagata_con, stato, nota_ufficio, deciso_il, created_at, company_cost_id, expense_report_id";
+  "id, company_id, user_id, order_id, order_id_partenza, minuti_spostamento, km_spostamento, giorno, tipo, importo, descrizione, foto_path, pagata_con, stato, nota_ufficio, deciso_il, created_at, company_cost_id, expense_report_id";
 
-export interface Spesa {
+export interface SpostamentoSpesa {
+  order_id_partenza?: string | null;
+  minuti_spostamento?: number | null;
+  km_spostamento?: number | null;
+}
+
+export function leggiSpostamentoSpesa(minuti: string, km: string) {
+  const durata = minuti.trim();
+  const distanza = km.trim();
+  const minuti_spostamento = durata === "" ? null : Number(durata);
+  const km_spostamento = distanza === "" ? null : Number(distanza.replace(",", "."));
+  if (minuti_spostamento !== null && (!/^\d+$/.test(durata) || minuti_spostamento < 1 || minuti_spostamento > 1440)) return null;
+  if (km_spostamento !== null && (!/^\d+([.,]\d)?$/.test(distanza) || km_spostamento < 0.1 || km_spostamento > 9999999.9)) return null;
+  return { minuti_spostamento, km_spostamento };
+}
+
+export interface Spesa extends SpostamentoSpesa {
   id: string;
   company_id: string;
   user_id: string;
@@ -85,4 +103,34 @@ export function totaliSpese(spese: Pick<Spesa, "stato" | "importo" | "pagata_con
     inAttesa: somma(s => s.stato === "inviata"),
     daRimborsare: somma(s => s.stato === "approvata" && s.pagata_con === "soldi_miei"),
   };
+}
+
+/** Una segnalazione (ticket dal cantiere) fatta senza rete, con le foto (piano campo completo 1.7). */
+export interface SegnalazioneInCoda {
+  company_id: string;
+  user_id: string;
+  riga: Record<string, unknown> & { id: string };
+  foto: Array<{ path: string; blob: Blob; contentType: string; nome: string }>;
+}
+
+/** Una riga con le foto da caricare prima, fatta senza rete (sicurezza e mezzi, piano campo completo 1.7).
+ * `bucket` e `fotoTabella` dicono dove vanno le foto e (per i mezzi) la tabella che le collega. */
+export interface RigaConFotoInCoda {
+  company_id: string;
+  user_id: string;
+  riga: Record<string, unknown> & { id: string };
+  bucket: string;
+  foto: Array<{ path: string; blob: Blob; contentType: string }>;
+}
+
+/** Una spesa fatta senza rete, in coda sul telefono (piano campo completo 1.7). `user_id` e `company_id` in cima:
+ * la coda li usa per sapere di chi è e di quale azienda (syncItemScope). */
+export interface SpesaInCoda {
+  company_id: string;
+  user_id: string;
+  riga: SpostamentoSpesa & {
+    id: string; company_id: string; user_id: string; order_id: string | null; tipo: string; importo: number;
+    descrizione: string | null; pagata_con: string; giorno: string;
+  };
+  foto?: { path: string; blob: Blob; contentType: string };
 }

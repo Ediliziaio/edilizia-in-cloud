@@ -1,88 +1,104 @@
-/** Le note interne di una fattura: si cercano dalla lista, non finiscono né nell'XML né sul PDF. */
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+/** Le note gestionali non modificano il documento fiscale, il PDF o l'XML. */
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { userErrorMessage } from "@/lib/userErrorMessage";
+import { useAuth } from "@/contexts/AuthContext";
+import { AutosalvaNota, type BozzaNota } from "@/lib/fatturazione/autosalvaNota";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+// Il controller sopravvive a una chiusura/riapertura finché l'invio è pendente.
+// Due istanze temporanee dello stesso documento condividono la coda delle scritture.
+const editorAttivi = new Map<string, { editor: AutosalvaNota; chiavi: Set<string> }>();
 
 type Props = {
   tabella: "fatture_ricevute" | "invoices" | "documenti_fiscali";
-  id: string;
-  companyId: string;
-  valore: string | null | undefined;
-  puoModificare: boolean;
-  chiaviDaAggiornare: string[];
+  id: string; companyId: string; valore: string | null | undefined;
+  puoModificare: boolean; chiaviDaAggiornare: string[];
 };
 
 export function NoteInterneFattura(props: Props) {
-  return <EditorNota key={JSON.stringify([props.tabella, props.companyId, props.id])} {...props} />;
+  const { user } = useAuth();
+  return <EditorNota key={JSON.stringify([user?.id, props.tabella, props.companyId, props.id])} {...props} utente={user?.id ?? ""} />;
 }
 
-function EditorNota({ tabella, id, companyId, valore, puoModificare, chiaviDaAggiornare }: Props) {
+function EditorNota({ tabella, id, companyId, valore, puoModificare, chiaviDaAggiornare, utente }: Props & { utente: string }) {
   const t = useT();
-  const queryClient = useQueryClient();
-  const letto = valore ?? null;
-  const [versione, setVersione] = useState({ letto, salvato: letto });
-  const [bozza, setBozza] = useState<{ base: string | null; testo: string } | null>(null);
-  const salvato = versione.letto === letto ? versione.salvato : letto;
-  if (versione.letto !== letto) setVersione({ letto, salvato: letto });
-  const testo = bozza?.testo ?? salvato ?? "";
-  const conflitto = bozza !== null && bozza.base !== salvato;
-  const rileggi = () => Promise.all(chiaviDaAggiornare.map(k => queryClient.invalidateQueries({ queryKey: [k] })));
-  const salva = useMutation({
-    mutationFn: async (modifica: NonNullable<typeof bozza>) => {
-      const pulito = modifica.testo.trim() || null;
-      const query = supabase.from(tabella).update({ note_interne: pulito }).eq("id", id).eq("company_id", companyId);
-      const { data, error } = await (modifica.base === null
-        ? query.is("note_interne", null)
-        : query.eq("note_interne", modifica.base)).select("id").maybeSingle();
+  const qc = useQueryClient();
+  const chiave = `nota-fattura:${utente}:${companyId}:${tabella}:${id}`;
+  const [controllo] = useState(() => {
+    const esistente = editorAttivi.get(chiave);
+    if (esistente) {
+      chiaviDaAggiornare.forEach(k => esistente.chiavi.add(k));
+      return esistente;
+    }
+    const chiavi = new Set(chiaviDaAggiornare);
+    let bozza: BozzaNota | null = null;
+    try {
+      const letta = JSON.parse(sessionStorage.getItem(chiave) ?? "null");
+      if (puoModificare && letta && typeof letta.testo === "string" && letta.testo.length <= 4000
+        && (letta.base === null || typeof letta.base === "string")) bozza = letta;
+    } catch { /* Lo storage del browser può essere disabilitato. */ }
+    const editor = new AutosalvaNota(valore ?? null, async modifica => {
+      const query = supabase.from(tabella).update({ note_interne: modifica.testo === "" ? null : modifica.testo })
+        .eq("id", id).eq("company_id", companyId);
+      const { data, error } = await (modifica.base === null ? query.is("note_interne", null) : query.eq("note_interne", modifica.base))
+        .select("id").maybeSingle();
       if (error) throw error;
-      return { modificata: !!data, testo: pulito };
-    },
-    onSuccess: async ({ modificata, testo: nuovoTesto }) => {
-      if (!modificata) {
-        toast.error(t("La nota è cambiata o non è più modificabile. La tua bozza è ancora qui."));
-        await rileggi();
-        return;
-      }
-      setVersione(v => ({ ...v, salvato: nuovoTesto }));
-      setBozza(null);
-      toast.success(t("Nota salvata"));
-      await rileggi();
-    },
-    onError: (e) => toast.error(t("Nota non salvata"), { description: userErrorMessage(e, t("Riprova tra poco. La tua bozza è ancora qui.")) }),
+      if (data) return true;
+      // Una riapertura durante l'invio può ritrovare lo stesso testo già salvato.
+      const attuale = await supabase.from(tabella).select("note_interne").eq("id", id).eq("company_id", companyId).maybeSingle();
+      if (attuale.error) throw attuale.error;
+      const identica = !!attuale.data && (attuale.data.note_interne ?? "") === modifica.testo;
+      return identica;
+    }, modifica => {
+      try {
+        if (modifica) sessionStorage.setItem(chiave, JSON.stringify(modifica));
+        else sessionStorage.removeItem(chiave);
+      } catch { /* Il salvataggio sul server resta disponibile. */ }
+    }, bozza, () => { void Promise.all([...chiavi].map(k => qc.invalidateQueries({ queryKey: [k] }))); });
+    const nuovo = { editor, chiavi };
+    editorAttivi.set(chiave, nuovo);
+    return nuovo;
   });
-  const cambiata = testo.trim() !== (salvato ?? "").trim();
-  if (!puoModificare && !salvato) return null;
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={`note-interne-${id}`}>{t("Note interne")}</Label>
-      <Textarea id={`note-interne-${id}`} value={puoModificare ? testo : salvato ?? ""}
-        onChange={(e) => {
-          const base = bozza ? bozza.base : salvato;
-          const nuovo = e.target.value;
-          setBozza(nuovo === (base ?? "") ? null : { base, testo: nuovo });
-        }}
-        readOnly={!puoModificare || salva.isPending} maxLength={4000} rows={3}
-        placeholder={t("Le vedete solo voi: si cercano dalla lista e non finiscono sul documento.")} />
-      {puoModificare && conflitto && <div role="status" className="space-y-2 rounded-md border p-2.5 text-sm">
-        <p>{t("La nota è cambiata mentre la stavi modificando.")}</p>
-        <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{salvato || t("La nota salvata è vuota.")}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={salva.isPending} onClick={() => setBozza(null)}>{t("Usa la nota salvata")}</Button>
-          <Button type="button" size="sm" variant="outline" disabled={salva.isPending} onClick={() => setBozza({ base: salvato, testo })}>{t("Tieni la mia bozza")}</Button>
-        </div>
-      </div>}
-      {puoModificare && !conflitto && (cambiata || salva.isPending) && (
-        <Button type="button" size="sm" disabled={salva.isPending} onClick={() => { if (bozza) salva.mutate(bozza); }}>
-          {salva.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}{t("Salva la nota")}
-        </Button>
-      )}
-    </div>
-  );
+  const { editor } = controllo;
+  const nota = useSyncExternalStore(editor.subscribe, editor.getSnapshot);
+  useEffect(() => { editor.osserva(valore ?? null); }, [editor, valore]);
+  useEffect(() => {
+    editorAttivi.set(chiave, controllo);
+    if (puoModificare) void editor.flush();
+    const inUscita = (event: BeforeUnloadEvent) => {
+      void editor.flush();
+      if (editor.getSnapshot().stato !== "salvato") { event.preventDefault(); event.returnValue = ""; }
+    };
+    if (puoModificare) window.addEventListener("beforeunload", inUscita);
+    return () => {
+      window.removeEventListener("beforeunload", inUscita);
+      void (puoModificare ? editor.flush() : Promise.resolve()).finally(() => {
+        if (!editor.inUso() && editorAttivi.get(chiave) === controllo) editorAttivi.delete(chiave);
+      });
+    };
+  }, [editor, controllo, chiave, puoModificare]);
+  if (!puoModificare && !nota.salvato) return null;
+  return <div className="space-y-1.5">
+    <Label htmlFor={`note-interne-${id}`}>{t("Note interne")}</Label>
+    <Textarea id={`note-interne-${id}`} value={puoModificare ? nota.testo : nota.salvato ?? ""}
+      onChange={e => editor.modifica(e.target.value)} onBlur={() => { if (puoModificare) void editor.flush(); }}
+      readOnly={!puoModificare} maxLength={4000} rows={3}
+      placeholder={t("Le vedete solo voi: si cercano dalla lista e non finiscono sul documento.")} />
+    {puoModificare && <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+      {t(nota.stato === "salvato" ? "Salvato" : nota.stato === "errore" ? "Nota non salvata. La tua bozza è ancora qui."
+        : nota.stato === "conflitto" ? "La nota è cambiata o non è più modificabile. La tua bozza è ancora qui." : "Salvataggio…")}
+    </p>}
+    {puoModificare && nota.stato === "errore" && <Button type="button" size="sm" variant="outline" onClick={() => void editor.flush()}>{t("Riprova")}</Button>}
+    {puoModificare && nota.stato === "conflitto" && <div className="space-y-2 rounded-md border p-2.5 text-sm">
+      <p className="max-h-32 overflow-auto whitespace-pre-wrap break-words">{nota.salvato || t("La nota salvata è vuota.")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => editor.risolvi(false)}>{t("Usa la nota salvata")}</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => editor.risolvi(true)}>{t("Tieni la mia bozza")}</Button>
+      </div>
+    </div>}
+  </div>;
 }

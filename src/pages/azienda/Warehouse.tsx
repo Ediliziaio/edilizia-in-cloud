@@ -90,7 +90,8 @@ import type { InventoryFilter } from "@/lib/magazzino/filtriInventario";
 import { OperationalSummary } from "@/components/shared/OperationalSummary";
 import WarehouseStats, { type WarehouseOrderMetricKey } from "@/components/warehouse/WarehouseStats";
 import { useMagazzinoRiepilogo } from "@/hooks/useMagazzinoRiepilogo";
-import WarehouseInventoryStats, { type WarehouseInventoryMetricKey } from "@/components/warehouse/WarehouseInventoryStats";
+import { useBolleNonFatturate, useDiscordanzeBolle, usePuoVedereControlliBolle } from "@/hooks/useControlliBolle";
+import WarehouseInventoryStats, { type ControlliBolleRiepilogo, type WarehouseInventoryMetricKey } from "@/components/warehouse/WarehouseInventoryStats";
 import WarehouseKanbanView from "@/components/warehouse/WarehouseKanbanView";
 import WarehouseCalendarView from "@/components/warehouse/WarehouseCalendarView";
 import WarehouseListView from "@/components/warehouse/WarehouseListView";
@@ -170,6 +171,8 @@ type MetricPreferences = {
   order: WarehouseOrderMetricKey[];
   inventory: WarehouseInventoryMetricKey[];
   materialCards: MaterialMetricCard[];
+  /** L8: i riquadri dei controlli bolla/fattura sono già stati proposti a questa scelta. */
+  controlliBolle?: boolean;
 };
 
 const DEFAULT_ORDER_METRICS: WarehouseOrderMetricKey[] = [
@@ -184,7 +187,13 @@ const DEFAULT_INVENTORY_METRICS: WarehouseInventoryMetricKey[] = [
   "stock_items",
   "low_stock",
   "incoming_7d",
+  "non_fatturate",
+  "non_tornano",
 ];
+
+// L8 (07/12/2026): i due controlli bolla/fattura entrano anche nelle scelte già salvate,
+// una volta sola; chi poi li toglie non se li ritrova.
+const CONTROLLI_BOLLE_METRICS: WarehouseInventoryMetricKey[] = ["non_fatturate", "non_tornano"];
 
 // «Quantità totale», «Materiali critici» e «In esaurimento» tolti il 22/10:
 // la prima sommava pezzi, metri e chili; le altre due ripetevano «sotto
@@ -198,6 +207,7 @@ const DEFAULT_METRIC_PREFERENCES: MetricPreferences = {
   order: DEFAULT_ORDER_METRICS,
   inventory: DEFAULT_INVENTORY_METRICS,
   materialCards: [],
+  controlliBolle: true,
 };
 
 const ORDER_METRIC_LABELS: Record<WarehouseOrderMetricKey, string> = {
@@ -213,6 +223,8 @@ const INVENTORY_METRIC_LABELS: Record<WarehouseInventoryMetricKey, string> = {
   low_stock: "Sotto scorta",
   incoming_7d: "In arrivo",
   missing_cost: "Senza costo",
+  non_fatturate: "Arrivata, non fatturata",
+  non_tornano: "Bolla e fattura non tornano",
 };
 
 const LocalWarehouseShell = import.meta.env.DEV ? lazy(() => import("../../../dev/magazzino-local/LocalWarehouseShell")) : null;
@@ -290,6 +302,20 @@ function WarehousePage() {
     effectiveCompany,
   } = useWarehouseData();
   // i riquadri si contano nel database su tutti i dati, non sulla pagina mostrata
+  // L8: arrivata e non fatturata, bolla e fattura che non tornano (di tutta l'azienda).
+  const puoControlliBolle = usePuoVedereControlliBolle();
+  const bolleNonFatturate = useBolleNonFatturate();
+  const discordanzeBolle = useDiscordanzeBolle();
+  const controlliBolle = useMemo<ControlliBolleRiepilogo | undefined>(() => {
+    if (!puoControlliBolle) return undefined;
+    const nf = bolleNonFatturate.data ? [...bolleNonFatturate.data.values()] : [];
+    const nt = discordanzeBolle.data ?? [];
+    return {
+      nonFatturate: bolleNonFatturate.isError ? null : { bolle: nf.length, valore: nf.reduce((s, b) => s + Number(b.valore ?? 0), 0) },
+      nonTornano: discordanzeBolle.isError ? null : { righe: nt.length, euro: nt.reduce((s, r) => s + Math.abs(Number(r.differenza_euro ?? 0)), 0) },
+      isLoading: bolleNonFatturate.isLoading || discordanzeBolle.isLoading,
+    };
+  }, [puoControlliBolle, bolleNonFatturate.data, bolleNonFatturate.isError, bolleNonFatturate.isLoading, discordanzeBolle.data, discordanzeBolle.isError, discordanzeBolle.isLoading]);
   const { data: riepilogo, isLoading: riepilogoLoading, isError: riepilogoError, isFetching: riepilogoFetching, refetch: refetchRiepilogo } = useMagazzinoRiepilogo(warehouseFilter ?? null);
   // Mobile: lista, da comprare, inventario e movimenti.
   const isMobile = useIsMobile();
@@ -350,9 +376,11 @@ function WarehousePage() {
             ALL_INVENTORY_METRICS.includes(key as WarehouseInventoryMetricKey),
           );
           // chi aveva scelto solo riquadri tolti non deve ritrovarsi senza numeri
-          return scelti && scelti.length > 0 ? scelti : DEFAULT_INVENTORY_METRICS;
+          if (!scelti || scelti.length === 0) return DEFAULT_INVENTORY_METRICS;
+          return parsed.controlliBolle ? scelti : [...scelti, ...CONTROLLI_BOLLE_METRICS.filter((k) => !scelti.includes(k))];
         })(),
         materialCards: Array.isArray(parsed.materialCards) ? parsed.materialCards : [],
+        controlliBolle: true,
       };
   });
 
@@ -515,6 +543,11 @@ function WarehousePage() {
 
   // Ogni numero apre l'elenco corrispondente; il riordino resta un'azione esplicita.
   const handleInventoryCardClick = (key: WarehouseInventoryMetricKey) => {
+    // i controlli bolla/fattura si guardano sull'elenco dei DDT, già filtrato
+    if (key === "non_fatturate" || key === "non_tornano") {
+      navigate(`/azienda/ordini?tab=ddt&ddt_focus=${key}`);
+      return;
+    }
     setStockMetricFilter(viewMode === "stock" && stockMetricFilter === key ? "all" : key);
     setViewMode("stock");
   };
@@ -731,14 +764,15 @@ function WarehousePage() {
       {isReadOnly ? <Badge variant="outline" className="h-10 px-3">{t("Sola lettura")}</Badge> : <>
         <Button className="h-8 max-sm:h-11 gap-1.5 px-3 text-xs bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-500 [&_svg]:h-3.5 [&_svg]:w-3.5" onClick={() => apriArrivoMerce()} aria-label={t("Carica merce")}><ArrowDownToLine className="h-4 w-4" aria-hidden="true" />{t("Carica")}</Button>
         <Button className="h-8 max-sm:h-11 gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5" variant="outline" onClick={() => openStockAction("ship")} aria-label={t("Preleva merce")}><ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />{t("Preleva")}</Button>
-        {/* Telefono: «Reso» sta in «Altro» (Carica, Preleva, Altro su una riga — collaudo 23/11/2026). */}
-        {permissions.canEditOrders && <Button className="h-8 max-sm:hidden gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5" variant="outline" onClick={() => setReturnOpen(true)} aria-label={t("Reso da cantiere")}><Undo2 className="h-4 w-4" aria-hidden="true" />{t("Reso")}</Button>}
+        {/* «Reso» sta in «Altro» sotto i 1536px (26/11/2026: prima solo da telefono): così ricerca, filtri
+            e comandi stanno su una riga anche a 1280. */}
+        {permissions.canEditOrders && <Button className="h-8 max-2xl:hidden gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5" variant="outline" onClick={() => setReturnOpen(true)} aria-label={t("Reso da cantiere")}><Undo2 className="h-4 w-4" aria-hidden="true" />{t("Reso")}</Button>}
       </>}
     </>
   );
   const warehouseMenuItems = <>
                   {!isReadOnly && permissions.canEditOrders && (
-                    <DropdownMenuItem className="sm:hidden" onClick={() => setReturnOpen(true)}>
+                    <DropdownMenuItem className="2xl:hidden" onClick={() => setReturnOpen(true)}>
                       <Undo2 className="h-4 w-4 mr-2" />
                       {t("Reso da cantiere")}
                     </DropdownMenuItem>
@@ -848,8 +882,6 @@ function WarehousePage() {
       {/* Prelievi dal cantiere: impostazione (libero/conferma) + coda da confermare. */}
       <div className="space-y-3 print:hidden">
         {!isReadOnly && <PrelieviCampoCard />}
-        {/* Chi ha ritirato cosa, per quale cantiere, dall'app degli operai (24/11). */}
-        <RitiriDalCantiere />
         <AcquistiCampoCard />
         <div className="max-md:hidden"><RigheDaAbbinareCard /></div>
       </div>
@@ -859,6 +891,7 @@ function WarehousePage() {
             riga intera sopra i numeri per un bottone. */}
         <OperationalSummary
           compatto
+          fascia
           inLinea
           label={t("Riepilogo magazzino")}
           title={activeWarehouse?.name ?? t("Tutti i magazzini")}
@@ -866,11 +899,11 @@ function WarehousePage() {
           error={riepilogoError}
           note={<>{riepilogoFetching ? t("Aggiornamento del riepilogo…") : t("Totali del magazzino selezionato, indipendenti dai filtri dell’elenco.")}{riepilogoError && <Button variant="ghost" size="sm" className="ml-2 text-white hover:bg-white/10 hover:text-white" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>}</>}
         >
-        <div className="col-span-full space-y-3">
+        <div className="col-span-full min-w-0 flex-1 space-y-3">
           {gruppoAttivo === "preparare" ? (
             <WarehouseStats riepilogo={riepilogo?.righe} activeFilter={activeStatsFilter} onCardClick={handleStatsCardClick} isLoading={riepilogoLoading} canViewCosts={canViewCosts} visibleCards={metricPreferences.order} />
           ) : (
-            <WarehouseInventoryStats riepilogo={riepilogo} visibleCards={metricPreferences.inventory} onCardClick={handleInventoryCardClick} activeKey={viewMode === "stock" && stockMetricFilter !== "all" ? stockMetricFilter : null} isLoading={riepilogoLoading} canViewCosts={canViewCosts} />
+            <WarehouseInventoryStats riepilogo={riepilogo} visibleCards={metricPreferences.inventory} onCardClick={handleInventoryCardClick} activeKey={viewMode === "stock" && stockMetricFilter !== "all" ? stockMetricFilter : null} isLoading={riepilogoLoading} canViewCosts={canViewCosts} controlli={controlliBolle} />
           )}
           {!isStockLoading && !isStockError && materialMetricCards.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -1055,7 +1088,7 @@ function WarehousePage() {
 
               {viewMode === "list" && (
                 <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
-                  <SelectTrigger className="w-full sm:w-[180px] max-sm:hidden">
+                  <SelectTrigger className="h-8 w-full text-xs sm:w-[170px] max-sm:hidden" aria-label={t("Raggruppa per")}>
                     <SelectValue placeholder={t("Raggruppa per")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -1068,84 +1101,10 @@ function WarehousePage() {
               )}
             </div>
 
+            {/* 26/11/2026: magazzino, ricerca, filtri e comandi su una riga (prima tre righe). */}
             {viewMode !== "stock" && <div className="flex flex-wrap items-center gap-2">
               {warehouseSelect}
-              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{warehouseActions}
-                <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" className="h-10 max-sm:h-11 gap-1.5" aria-label={t("Altre azioni del magazzino")}><MoreHorizontal className="h-4 w-4" />{t("Altro")}</Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64">{warehouseMenuItems}</DropdownMenuContent></DropdownMenu>
-              </div>
-            </div>}
-
-            {/* Quick filters — solo workflow commesse (sono filtri commessa-related:
-                Da Lavorare, Urgenti, In Ritardo, Questa/Prox. sett. di lavori). Su
-                Inventario sono inerti e occupano spazio inutilmente. */}
-            {isOrderView && (
-            <div className="flex gap-2 overflow-x-auto scrollbar-none pb-1 sm:flex-wrap sm:pb-0 max-sm:gap-1.5 max-sm:pb-0 [&>button]:max-sm:h-8 [&>button]:max-sm:rounded-full [&>button]:max-sm:px-3 [&>button]:max-sm:text-xs">
-              <Button
-                variant={quickFilter === "all" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setQuickFilter("all")}
-                className="tap-compact shrink-0"
-              >
-                {t("Tutti")}
-              </Button>
-              <Button
-                variant={quickFilter === "active" ? "secondary" : "outline"}
-                size="sm"
-                onClick={() => setQuickFilter("active")}
-                className="tap-compact gap-1 shrink-0"
-              >
-                <WarehouseIcon className="h-4 w-4" />
-                {t("Da Lavorare")}
-                {activeItemsCount > 0 && (
-                  <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">
-                    {activeItemsCount}
-                  </Badge>
-                )}
-              </Button>
-              <Button
-                variant={quickFilter === "urgent" ? "destructive" : "outline"}
-                size="sm"
-                onClick={() => setQuickFilter("urgent")}
-                className="tap-compact gap-1 shrink-0"
-              >
-                <AlertTriangle className="h-4 w-4" />
-                {t("Urgenti")}
-                {urgentItemsCount > 0 && (
-                  <span className="ml-1 bg-destructive-foreground text-destructive rounded-full px-1.5 py-0.5 text-xs font-bold">
-                    {urgentItemsCount}
-                  </span>
-                )}
-              </Button>
-              {/* "In Ritardo" pill rimosso — duplicato della KPI card cliccabile sopra. */}
-              <Button
-                variant={quickFilter === "thisWeek" ? "secondary" : "outline"}
-                size="sm"
-                onClick={() => setQuickFilter("thisWeek")}
-                className="tap-compact gap-1 shrink-0"
-                title={t("Articoli con la posa in questa settimana (lunedì–domenica)")}
-              >
-                <Clock className="h-4 w-4" />
-                {t("Questa settimana")}
-              </Button>
-              <Button
-                variant={quickFilter === "nextWeek" ? "secondary" : "outline"}
-                size="sm"
-                onClick={() => setQuickFilter("nextWeek")}
-                className="gap-1 shrink-0 max-sm:hidden"
-                title={t("Articoli con la posa nella prossima settimana")}
-              >
-                <Clock className="h-4 w-4" />
-                {t("Prossima settimana")}
-              </Button>
-            </div>
-            )}
-
-            {/* Filtri compatti — solo workflow commesse.
-                In Inventario (Giacenze/Lotti/DDT) ogni sub-tab ha i suoi filtri
-                propri (vedi WarehouseStockTab toolbar QR), evitiamo doppione confondente.
-                I Select (Stato/Ordine/Fornitore/Zona) sono dentro lo Sheet sidebar. */}
-            {isOrderView && (
-            <div className="flex gap-2">
+              {isOrderView && (<>
               <div className={RICERCA_BARRA}>
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
@@ -1167,7 +1126,7 @@ function WarehousePage() {
               <Button
                 variant="outline"
                 onClick={() => setFiltersSheetOpen(true)}
-                className="tap-compact shrink-0 gap-2 max-sm:h-9 max-sm:px-2.5"
+                className="tap-compact h-8 shrink-0 gap-1.5 px-2.5 text-xs max-sm:h-9 [&_svg]:h-3.5 [&_svg]:w-3.5"
                 title={t("Apri filtri avanzati")}
               >
                 <SlidersHorizontal className="h-4 w-4" />
@@ -1187,14 +1146,88 @@ function WarehousePage() {
               <Button
                 variant="outline"
                 onClick={() => setSerialsSheetOpen(true)}
-                className="shrink-0 gap-2 max-sm:hidden"
+                className="h-8 shrink-0 gap-1.5 px-2.5 text-xs max-sm:hidden [&_svg]:h-3.5 [&_svg]:w-3.5"
                 title={t("Cerca tra tutti i seriali del magazzino")}
               >
                 <Package className="h-4 w-4" />
                 <span className="hidden sm:inline">{t("Seriali")}</span>
               </Button>
+              </>)}
+              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{warehouseActions}
+                <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" className="h-8 max-sm:h-11 gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5" aria-label={t("Altre azioni del magazzino")}><MoreHorizontal className="h-4 w-4" />{t("Altro")}</Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64">{warehouseMenuItems}</DropdownMenuContent></DropdownMenu>
+              </div>
+            </div>}
+
+            {/* Quick filters — solo workflow commesse (sono filtri commessa-related:
+                Da Lavorare, Urgenti, In Ritardo, Questa/Prox. sett. di lavori). Su
+                Inventario sono inerti e occupano spazio inutilmente. */}
+            {isOrderView && (
+            <div className="flex gap-1.5 overflow-x-auto scrollbar-none pb-1 sm:flex-wrap sm:pb-0 max-sm:pb-0 [&>button]:h-7 [&>button]:rounded-full [&>button]:px-3 [&>button]:text-xs [&>button]:font-medium [&_svg]:h-3.5 [&_svg]:w-3.5 [&>button[aria-pressed=true]]:border-orange-200 [&>button[aria-pressed=true]]:bg-orange-50 [&>button[aria-pressed=true]]:text-orange-700 [&>button[aria-pressed=true]]:shadow-none">
+              <Button
+                variant="outline"
+                aria-pressed={quickFilter === "all"}
+                size="sm"
+                onClick={() => setQuickFilter("all")}
+                className="tap-compact shrink-0"
+              >
+                {t("Tutti")}
+              </Button>
+              <Button
+                variant="outline"
+                aria-pressed={quickFilter === "active"}
+                size="sm"
+                onClick={() => setQuickFilter("active")}
+                className="tap-compact gap-1 shrink-0"
+              >
+                <WarehouseIcon className="h-4 w-4" />
+                {t("Da Lavorare")}
+                {activeItemsCount > 0 && (
+                  <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-[10px]">
+                    {activeItemsCount}
+                  </Badge>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                aria-pressed={quickFilter === "urgent"}
+                size="sm"
+                onClick={() => setQuickFilter("urgent")}
+                className="tap-compact gap-1 shrink-0"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                {t("Urgenti")}
+                {urgentItemsCount > 0 && (
+                  <span className="ml-0.5 rounded-full bg-red-100 px-1.5 text-[10px] font-bold text-red-700">
+                    {urgentItemsCount}
+                  </span>
+                )}
+              </Button>
+              {/* "In Ritardo" pill rimosso — duplicato della KPI card cliccabile sopra. */}
+              <Button
+                variant="outline"
+                aria-pressed={quickFilter === "thisWeek"}
+                size="sm"
+                onClick={() => setQuickFilter("thisWeek")}
+                className="tap-compact gap-1 shrink-0"
+                title={t("Articoli con la posa in questa settimana (lunedì–domenica)")}
+              >
+                <Clock className="h-4 w-4" />
+                {t("Questa settimana")}
+              </Button>
+              <Button
+                variant="outline"
+                aria-pressed={quickFilter === "nextWeek"}
+                size="sm"
+                onClick={() => setQuickFilter("nextWeek")}
+                className="gap-1 shrink-0 max-sm:hidden"
+                title={t("Articoli con la posa nella prossima settimana")}
+              >
+                <Clock className="h-4 w-4" />
+                {t("Prossima settimana")}
+              </Button>
             </div>
             )}
+
           </div>
         </CardContent>
       </Card>
@@ -1358,6 +1391,8 @@ function WarehousePage() {
         <WarehouseLottiTab readOnly={isReadOnly} />
       ) : viewMode === "valuation" ? (
         <WarehouseValorizzazionePanel warehouseId={warehouseFilter ?? null} />
+      ) : viewMode === "ritiri" ? (
+        <RitiriDalCantiere />
       ) : viewMode === "movements" ? (
         <WarehouseMovementsTab companyId={effectiveCompany.id} warehouseFilter={warehouseFilter} />
       ) : viewMode === "stock" ? (

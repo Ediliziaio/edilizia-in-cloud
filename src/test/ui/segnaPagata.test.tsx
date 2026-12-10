@@ -4,7 +4,7 @@
  * Prima il dettaglio, l'elenco e la selezione multipla aggiornavano la fattura
  * a mano (stato 'pagata', importo pagato): nessun movimento di cassa, niente
  * prima nota, scadenza scoperta. Qui il dialog vero, con Supabase finto:
- * deve chiamare registra_incasso_atomico e mai scrivere sulla tabella.
+ * deve chiamare registra_incasso_singolo_idempotente e mai scrivere sulla tabella.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -12,9 +12,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 
 const rpc = vi.fn();
+const quoteRpc = vi.fn();
 const from = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: (...a: unknown[]) => rpc(...a), from: (...a: unknown[]) => from(...a) },
+  supabase: { rpc: (...a: unknown[]) => a[0] === "quote_incasso_commesse_disponibili" ? quoteRpc(...a) : rpc(...a), from: (...a: unknown[]) => from(...a) },
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -42,22 +43,25 @@ function monta(fatture: DocumentoFiscale[], onFatto?: () => void) {
 
 beforeEach(() => {
   rpc.mockReset();
+  quoteRpc.mockReset();
   from.mockReset();
   rpc.mockResolvedValue({ error: null });
+  quoteRpc.mockResolvedValue({ data: { richiede_quote: false }, error: null });
   vi.mocked(toast.warning).mockClear();
 });
 
-describe("«Segna pagata» chiama registra_incasso_atomico, non aggiorna la fattura a mano", () => {
+describe("«Segna pagata» chiama registra_incasso_singolo_idempotente, non aggiorna la fattura a mano", () => {
   it("una fattura: l'incasso per il residuo, col metodo della fattura e la data di oggi", async () => {
     const { onOpenChange } = monta([fattura({ importo_pagato: 220 })]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Registra incasso" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Registra incasso" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
-    expect(rpc).toHaveBeenCalledWith("registra_incasso_atomico", expect.objectContaining({
-      p_company_id: "azienda-1",
-      p_documento_id: "f1",
-      p_importo: 1000,
+    expect(rpc).toHaveBeenCalledWith("registra_incasso_singolo_idempotente", expect.objectContaining({
+      p_company: "azienda-1",
+      p_doc: "f1",
+      p_amount: 1000,
       p_metodo: "contanti",
-      p_data_movimento: new Date().toLocaleDateString("en-CA"),
+      p_data: new Date().toLocaleDateString("en-CA"),
     }));
     expect(from).not.toHaveBeenCalled();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
@@ -72,7 +76,7 @@ describe("«Segna pagata» chiama registra_incasso_atomico, non aggiorna la fatt
     monta([fattura({ id: "a", numero: "1" }), fattura({ id: "b", numero: "2" }), fattura({ id: "c", numero: "3" })], onFatto);
     fireEvent.click(screen.getByRole("button", { name: "Registra 3 incassi" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(3));
-    expect(rpc.mock.calls.map((c) => (c[1] as { p_documento_id: string }).p_documento_id)).toEqual(["a", "b", "c"]);
+    expect(rpc.mock.calls.map((c) => (c[1] as { p_doc: string }).p_doc)).toEqual(["a", "b", "c"]);
     expect(from).not.toHaveBeenCalled();
     await waitFor(() => expect(onFatto).toHaveBeenCalled());
     expect(toast.warning).toHaveBeenCalledWith(
@@ -87,9 +91,10 @@ describe("«Segna pagata» chiama registra_incasso_atomico, non aggiorna la fatt
     expect(importo.value).toBe("1000.00");
     fireEvent.change(importo, { target: { value: "400,50" } });
     expect(screen.getByText(/Incasso parziale: restano/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Registra incasso" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Registra incasso" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
-    expect(rpc).toHaveBeenCalledWith("registra_incasso_atomico", expect.objectContaining({ p_documento_id: "f1", p_importo: 400.5 }));
+    expect(rpc).toHaveBeenCalledWith("registra_incasso_singolo_idempotente", expect.objectContaining({ p_doc: "f1", p_amount: 400.5 }));
   });
 
   it("una fattura: oltre il residuo, o zero, non si registra", () => {
@@ -99,6 +104,31 @@ describe("«Segna pagata» chiama registra_incasso_atomico, non aggiorna la fatt
     expect((screen.getByRole("button", { name: "Registra incasso" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(importo, { target: { value: "0" } });
     expect((screen.getByRole("button", { name: "Registra incasso" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("una fattura su più commesse richiede quote esplicite e le invia una volta", async () => {
+    quoteRpc.mockResolvedValue({ data: { richiede_quote: true, da_verificare: false, quote: [
+      { ordine_id: "a", nome: "Commessa A", totale: 800, incassato: 0 },
+      { ordine_id: "b", nome: "Commessa B", totale: 420, incassato: 0 },
+    ] }, error: null });
+    monta([fattura()]);
+    fireEvent.change(await screen.findByLabelText("Commessa A"), { target: { value: "800" } });
+    expect(screen.getByRole("button", { name: "Registra incasso" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Commessa B"), { target: { value: "420" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registra incasso" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("registra_incasso_quote_commesse", expect.objectContaining({
+      p_doc: "f1", p_amount: 1220,
+      p_quote: [{ ordine_id: "a", centesimi: 80000 }, { ordine_id: "b", centesimi: 42000 }],
+      p_key: expect.any(String),
+    })));
+  });
+
+  it("non registra se le quote non sono verificabili", async () => {
+    quoteRpc.mockResolvedValue({ data: { richiede_quote: true, da_verificare: true, quote: [] }, error: null });
+    monta([fattura()]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Verifica le quote");
+    expect(screen.getByRole("button", { name: "Registra incasso" })).toBeDisabled();
     expect(rpc).not.toHaveBeenCalled();
   });
 

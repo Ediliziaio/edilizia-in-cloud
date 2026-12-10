@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {beforeAll,afterAll,it,expect} from 'vitest';
@@ -55,8 +56,31 @@ it('un salvataggio valido continua ad aggiornare i dati una sola volta',async()=
  expect((await db.query(`select version,payload from graphs`)).rows).toEqual([{version:3,payload:'Dati nuovi'}]);
 });
 
+// Applied history is immutable. This single historical exception is pinned to its
+// exact SHA-256 and must have the tested forward fix; it is not a pattern exemption.
+const storicoPosApplicato = {
+ file: '20290802110000_pos_fonti_integrali_guardia.sql',
+ sha256: '52a6b07459941ba2f828b9d23c3056d19b76d084ca94390b44991057608677cd',
+ forward: '20290802121337_pos_fonti_integrali_guardia_no_retry.sql',
+};
+
+it('l’unica eccezione storica già applicata è immutabile e ha una correzione forward senza retry',()=>{
+ const storico=readFileSync(`supabase/migrations/${storicoPosApplicato.file}`,'utf8');
+ expect(createHash('sha256').update(storico).digest('hex')).toBe(storicoPosApplicato.sha256);
+ const forward=readFileSync(`supabase/migrations/${storicoPosApplicato.forward}`,'utf8');
+ expect(storicoPosApplicato.forward.slice(0,14)>storicoPosApplicato.file.slice(0,14)).toBe(true);
+ expect(forward).toContain('create or replace function public.pos_fonti_integrali_guardia()');
+ expect(forward).not.toMatch(/\berrcode\s*=\s*'40001'/i);
+ expect(forward).toMatch(/\berrcode\s*=\s*'PT409'/i);
+});
+
 it('le nuove migrazioni non reintroducono conflitti applicativi ritentati dal gateway',()=>{
  for(const file of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&f.slice(0,14)>'20281216150000')){
-  expect(readFileSync(`supabase/migrations/${file}`,'utf8'),file).not.toMatch(/\berrcode\s*=\s*'40001'/i);
+  const fonte=readFileSync(`supabase/migrations/${file}`,'utf8');
+  if(file===storicoPosApplicato.file){
+   expect(createHash('sha256').update(fonte).digest('hex'),file).toBe(storicoPosApplicato.sha256);
+   continue;
+  }
+  expect(fonte,file).not.toMatch(/\berrcode\s*=\s*'40001'/i);
  }
 });

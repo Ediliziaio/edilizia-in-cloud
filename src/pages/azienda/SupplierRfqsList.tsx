@@ -1,3 +1,6 @@
+import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
+import { rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
+import { PurchasingSearchError, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
@@ -12,6 +15,8 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { usePipelineTransition } from "@/hooks/usePipelineTransition";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -137,6 +142,8 @@ export default function SupplierRfqsList() {
     (perm.canManagePurchasing || perm.canEditOrders || perm.isAdmin);
   const view = params.get("rdo_vista") === "pipeline" ? "pipeline" : "elenco";
   const search = params.get("rdo_cerca") ?? "";
+  const ricercaDocumento = useMemo(() => compileDocumentSearch(search), [search]);
+  const ricercaAttiva = !!search.trim();
   const archive = useOperationalArchive(
     "rdo_ambito",
     params.has("rdo_stato") || view === "elenco" ? "all" : "active",
@@ -224,15 +231,7 @@ export default function SupplierRfqsList() {
   );
   const invited = new Set(Object.values(contatori).flatMap((c) => c.fornitori));
   const availableSuppliers = suppliers.filter((s) => invited.has(s.id));
-  const base = rfqs.filter((r) => {
-    const q = search.trim().toLocaleLowerCase("it");
-    if (
-      q &&
-      ![r.rfq_number, r.titolo, r.descrizione, r.orders?.order_code].some((v) =>
-        v?.toLocaleLowerCase("it").includes(q),
-      )
-    )
-      return false;
+  const metadataBase = rfqs.filter((r) => {
     if (
       order === "none" ? !!r.order_id : order !== "all" && r.order_id !== order
     )
@@ -241,6 +240,12 @@ export default function SupplierRfqsList() {
       return false;
     return inOperationalPeriod(r.created_at, period, undefined, {da:dateFrom,a:dateTo});
   });
+  const matchesStatus = (r: SupplierRfq, value: string) => value === "tutti" || (value === "aperte" ? OPEN.includes(r.status) : r.status === value);
+  const matchesFocus = (r: SupplierRfq) => !focus || (focus === "scadute" ? overdue(r) : OPEN.includes(r.status) && (focus === "risposte" ? (contatori[r.id]?.risposte ?? 0) > 0 : (contatori[r.id]?.inAttesa ?? 0) > 0));
+  const candidates = metadataBase.filter(r => matchesStatus(r, status) && matchesFocus(r) && inOperationalScope(!OPEN.includes(r.status), archive.scope));
+  const contenutiRicerca = useSupplierRfqSearchContents(candidates.map(r => r.id), !!search.trim() && !ricercaDocumento.errors.length);
+  const documentiPreparati = useMemo(() => new Map((ricercaAttiva ? rfqs : []).map(r => [r.id, prepareDocumentSearchFields(rfqSearchFields(r, contenutiRicerca.data?.get(r.id)))])), [rfqs, contenutiRicerca.data, ricercaAttiva]);
+  const base = (search.trim() ? candidates : metadataBase).filter(r => !ricercaDocumento.errors.length && (!search.trim() || (!!contenutiRicerca.data && ricercaDocumento.matchesPrepared(documentiPreparati.get(r.id)!))));
   const kpis = {
     aperte: base.filter((r) => OPEN.includes(r.status)).length,
     risposte: base.filter(
@@ -251,9 +256,6 @@ export default function SupplierRfqsList() {
     ).length,
     aggiudicate: base.filter((r) => r.status === "aggiudicata").length,
   };
-  const matchesStatus = (r: SupplierRfq, value: string) =>
-    value === "tutti" ||
-    (value === "aperte" ? OPEN.includes(r.status) : r.status === value);
   const focused = base.filter(
     (r) =>
       !focus ||
@@ -274,8 +276,21 @@ export default function SupplierRfqsList() {
       if (overdue(a) !== overdue(b)) return overdue(a) ? -1 : 1;
       return b.created_at.localeCompare(a.created_at);
     });
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026): senza un ordine scelto
+  // resta quello di sempre (prima le scadute, poi le più recenti).
+  const tab = useTabellaAScelta<SupplierRfq>("richieste_offerta", [
+    { chiave: "numero", titolo: t("N° richiesta"), prima: true, valore: (r) => r.rfq_number },
+    { chiave: "oggetto", titolo: t("Oggetto"), valore: (r) => r.titolo },
+    { chiave: "commessa", titolo: t("Commessa"), valore: (r) => r.orders?.order_code ?? null },
+    { chiave: "risposta_entro", titolo: t("Risposta entro"), valore: (r) => r.scadenza_offerte },
+    { chiave: "serve_entro", titolo: t("Serve entro"), valore: (r) => r.data_fabbisogno },
+    { chiave: "risposte", titolo: t("Risposte"), valore: (r) => contatori[r.id]?.risposte ?? 0 },
+    ...(perm.canViewCosts ? [{ chiave: "migliore", titolo: t("Migliore offerta"), destra: true, valore: (r: SupplierRfq) => contatori[r.id]?.migliore ?? null }] : []),
+    { chiave: "stato", titolo: t("Stato"), valore: (r) => t(RDO_STATUS_LABELS[r.status] ?? r.status) },
+  ]);
+  const ordinate = tab.ordina(filtered);
   const page = operationalPage(params.get("rdo_pagina"), filtered.length);
-  const visible = filtered.slice((page - 1) * 25, page * 25);
+  const visible = ordinate.slice((page - 1) * 25, page * 25);
   const selection = useOperationalDeletion("rfq", visible.map(r => ({
     id: r.id, label: r.rfq_number, href: `/azienda/richieste-offerta/${r.id}`,
     phase: { id: r.id, label: r.rfq_number, href: `/azienda/richieste-offerta/${r.id}`, status: r.status, stage: r.status, responses: contatori[r.id]?.risposte ?? 0 },
@@ -403,7 +418,7 @@ export default function SupplierRfqsList() {
         altre={filtered.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
         nuovo={{ etichetta: t("Nuova richiesta"), onClick: () => setNewOpen(true), disabled: !canCreate }}
       />
-      <OperationalSummary compatto label={t("Riepilogo richieste d’offerta")} title={t("Le richieste ai fornitori")} icon={FileQuestion} error={isError} note={t("Richieste aperte, risposte e aggiudicazioni nel perimetro corrente.")}>
+      <OperationalSummary compatto fascia label={t("Riepilogo richieste d’offerta")} title={t("Le richieste ai fornitori")} icon={FileQuestion} error={isError} note={t("Richieste aperte, risposte e aggiudicazioni nel perimetro corrente.")}>
         <OperationalSummaryMetric
           icon={FileQuestion}
           label={t("Aperte")}
@@ -450,7 +465,7 @@ export default function SupplierRfqsList() {
             <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca richieste d’offerta")}
-              placeholder={t("Cerca richiesta, oggetto o commessa…")}
+              placeholder={t("Cerca richiesta, articoli o note…")}
               value={search}
               onChange={(e) => update({ cerca: e.target.value })}
               className="h-8 pl-9 text-xs"
@@ -555,7 +570,7 @@ export default function SupplierRfqsList() {
         </div>
       </div></OperationalExtraFilters></div>
       </section>
-      {isError ? (
+      {ricercaDocumento.errors.length ? <p role="alert" className="text-sm text-destructive">{ricercaDocumento.errors.map(error => t(error)).join(' ')}</p> : contenutiRicerca.isSearching ? <Skeleton className="h-60 w-full" /> : contenutiRicerca.isError ? <div role="alert" className="rounded border p-3 text-sm">{t(contenutiRicerca.error instanceof PurchasingSearchError ? contenutiRicerca.error.message : "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.")} {!(contenutiRicerca.error instanceof PurchasingSearchError && contenutiRicerca.error.kind === "too-broad") && <Button variant="link" size="sm" onClick={() => void contenutiRicerca.refetch()}>{t("Riprova")}</Button>}</div> : isError ? (
         <div role="alert" className="rounded-xl border p-6 text-sm">
           {t("Impossibile caricare le richieste d’offerta. Riprova ricaricando la pagina.")}
         </div>
@@ -627,33 +642,22 @@ export default function SupplierRfqsList() {
         <>
           {selection.toolbar}
           {selection.confirmation}
+          <div className="flex justify-end">
+            <SceltaColonne colonne={tab.scelta} compatto />
+          </div>
           <OperationalTable label={t("Elenco richieste d’offerta")}>
             <thead className="border-b bg-muted/50 text-left">
               <tr>
                 {selection.enabled && <th scope="col">{selection.header}</th>}
-                {[
-                  "N° richiesta",
-                  "Oggetto",
-                  "Commessa",
-                  "Risposta entro",
-                  "Serve entro",
-                  "Risposte",
-                  ...(perm.canViewCosts ? ["Migliore offerta"] : []),
-                  "Stato",
-                ].map((v) => (
-                  <th
-                    key={v}
-                    className="whitespace-nowrap p-3 text-xs font-medium"
-                  >
-                    {t(v)}
-                  </th>
-                ))}
+                {tab.teste()}
               </tr>
             </thead>
             <tbody>
               {visible.map((r) => (
                 <tr key={r.id} className="border-b hover:bg-muted/30">
                   {selection.enabled && <td>{selection.checkbox(r.id, r.rfq_number)}</td>}
+                  {tab.celle({
+                    numero: (
                   <td className="p-3">
                     <Link
                       to={`/azienda/richieste-offerta/${r.id}`}
@@ -662,6 +666,8 @@ export default function SupplierRfqsList() {
                       {r.rfq_number}
                     </Link>
                   </td>
+                    ),
+                    oggetto: (
                   <td>
                     <Link
                       to={`/azienda/richieste-offerta/${r.id}`}
@@ -671,6 +677,8 @@ export default function SupplierRfqsList() {
                       {r.titolo}
                     </Link>
                   </td>
+                    ),
+                    commessa: (
                   <td className="whitespace-nowrap p-3 text-muted-foreground">
                     {r.order_id ? (
                       <Link
@@ -683,6 +691,8 @@ export default function SupplierRfqsList() {
                       "—"
                     )}
                   </td>
+                    ),
+                    risposta_entro: (
                   <td
                     className={cn(
                       "p-3 whitespace-nowrap",
@@ -692,17 +702,23 @@ export default function SupplierRfqsList() {
                     {dataIt(r.scadenza_offerte)}
                     {overdue(r) && <p className="text-xs">{t("Scaduta")}</p>}
                   </td>
+                    ),
+                    serve_entro: (
                   <td className="whitespace-nowrap p-3 text-muted-foreground">
                     {dataIt(r.data_fabbisogno)}
                   </td>
+                    ),
+                    risposte: (
                   <td className="p-3">{response(r)}</td>
-                  {perm.canViewCosts && (
+                    ),
+                    migliore: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
                       {contatori[r.id]?.migliore != null
                         ? formatCurrency(contatori[r.id].migliore!)
                         : "—"}
                     </td>
-                  )}
+                    ),
+                    stato: (
                   <td className="p-3">
                     <Badge
                       className={cn(
@@ -713,6 +729,8 @@ export default function SupplierRfqsList() {
                       {t(RDO_STATUS_LABELS[r.status] ?? r.status)}
                     </Badge>
                   </td>
+                    ),
+                  })}
                 </tr>
               ))}
             </tbody>

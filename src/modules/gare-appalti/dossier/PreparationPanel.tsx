@@ -15,6 +15,7 @@ import { activeTenderDocuments } from '../tender-ux';
 import type{AiJob,Citation,GareDocument,Participation,PreparationRun}from'../types';
 import{toast}from'sonner';
 import{inProgress,preparationLeaseExpired,useJobRequest}from'../ai/job-recovery';
+import { messaggioErrore } from "@/lib/messaggioErrore";
 const stepNames={inventory:'Originali',analysis:'Lettura AI',models:'Moduli',forms:'Valori e citazioni',dgue:'Operatori DGUE',matching:'Patrimonio e richieste',technical:'Struttura e controlli'};
 type LeasedPreparation=PreparationRun & {lease_expires_at?:string|null};
 export function PreparationPanel({participation:p}:{participation:Participation}){
@@ -63,7 +64,7 @@ export function PreparationPanel({participation:p}:{participation:Participation}
   actionPending.current=true;
   setBusy(true);setRequested(startsRun);setError('');
   try{await task();await runs.refetch();await refresh();}
-  catch(e){setError(e instanceof Error?e.message:String(e));}
+  catch(e){setError(messaggioErrore(e));}
   finally{actionPending.current=false;setBusy(false);setRequested(false);}
  }
 

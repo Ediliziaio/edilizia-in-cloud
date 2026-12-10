@@ -134,7 +134,7 @@ describe("Cantiere della commessa generale", () => {
 
   it("mantiene il collegamento storico alle forniture e apre il nuovo OdA sulla generale", async () => {
     apri("&vista-cantiere=forniture");
-    expect(screen.getByRole("tab", { name: /^Ordini d’acquisto$/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Ordini$/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: /^DDT$/ })).toHaveAttribute("aria-selected", "false");
     fireEvent.click(screen.getByRole("button", { name: "Nuovo OdA sulla generale" }));
     expect(await screen.findByRole("dialog", { name: "Nuovo OdA" })).toHaveTextContent("generale · Cemento");

@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { luogoConsegnaDDT } from "@/lib/ddt/luogoConsegna";
+import { caricaIntestazioneAzienda } from "../../supabase/functions/_shared/datiSocietari";
 // PERF: import SOLO i type (tree-shakable, niente runtime). Il modulo
 // pesante @react-pdf/renderer + ShipmentDDTPDF component viene caricato
 // dinamicamente al primo click su "Scarica/Salva PDF" — vedi loadPdfModule().
@@ -71,21 +72,6 @@ interface DdtRecord {
   ddt_indirizzo_consegna: Record<string, unknown> | null;
   ddt_vettore: Record<string, unknown> | null;
   note_documento: string | null;
-}
-
-interface CompanyRecord {
-  id: string;
-  name: string;
-  vat_number: string | null;
-  fiscal_code: string | null;
-  address: string | null;
-  city: string | null;
-  postal_code: string | null;
-  province: string | null;
-  phone: string | null;
-  email: string | null;
-  pec: string | null;
-  logo_url: string | null;
 }
 
 interface RawRiga {
@@ -178,28 +164,21 @@ export function useShipmentDDTPDF() {
       if (!ddt) throw new Error("DDT non trovato");
       const ddtRec = ddt as unknown as DdtRecord & { company_id: string };
 
-      const { data: comp, error: compErr } = await supabase
-        .from("companies")
-        .select(
-          "id, name, vat_number, fiscal_code, address, city, postal_code, province, phone, email, pec, logo_url",
-        )
-        .eq("id", companyId)
-        .maybeSingle();
-      if (compErr) throw compErr;
-      const company = (comp ?? { id: companyId, name: companyName ?? "—" }) as unknown as CompanyRecord;
-
+      // `companies` non ha address/city/postal_code/province: chiederli faceva fallire la lettura con un
+      // 400 e, col throw, ogni PDF del DDT (08/12/2026). La lettura unica delle testate non lancia.
+      const az = await caricaIntestazioneAzienda(supabase, companyId, companyName ?? "—");
       const mittente: DDTCompanyMittente = {
-        name: company.name ?? "—",
-        vat_number: company.vat_number,
-        fiscal_code: company.fiscal_code,
-        address: company.address,
-        city: company.city,
-        postal_code: company.postal_code,
-        province: company.province,
-        phone: company.phone,
-        email: company.email,
-        pec: company.pec,
-        logo_url: company.logo_url,
+        name: az.nome,
+        vat_number: az.partitaIva,
+        fiscal_code: az.codiceFiscale,
+        address: az.via,
+        city: az.citta,
+        postal_code: az.cap,
+        province: az.provincia,
+        phone: az.telefono,
+        email: az.email,
+        pec: az.pec,
+        logo_url: az.logo,
         company_id: ddtRec.company_id,
       };
 

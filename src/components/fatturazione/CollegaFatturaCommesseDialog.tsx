@@ -27,9 +27,12 @@ import { formatCurrency } from "@/lib/formatters";
 import { leggiImporto } from "@/lib/fatturazione/quoteOrdini";
 import { leggiXmlRicevuta } from "@/lib/fatturazione/originaleRicevuta";
 import { leggiRiferimentiFattura } from "../../../shared/acquisti/riferimentiFattura";
+import { avvisoMerceVoce, vociMerce, type AvvisoMerce, type MerceVoce } from "@/lib/fatturazione/ripartizioneFattura";
+import { tipoRigaFattura } from "../../../supabase/functions/_shared/tipoRigaFattura";
 import { aperturaDallaCommessa, bolleDellaFattura, DESTINAZIONE_MAGAZZINO, magazzinoDaVoci, magazzinoInNetto, problemaRipartizione, quotaMagazzinoDelCosto, righeMagazzinoDelCosto, quoteDaVoci, quoteDelCosto, quoteLordeInNette, residuoDaAssegnare, vociFattura, type QuotaCommessa, type RigaFatturaXml } from "@/lib/fatturazione/ripartizioneFattura";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -100,6 +103,23 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
   });
   const voci = useMemo(() => vociFattura(data?.righe), [data?.righe]);
   const salvate = useMemo(() => quoteDelCosto(data?.costo), [data?.costo]);
+  // Voce per voce, che fine ha fatto la merce: di quale bolla è e se la bolla l'ha messa in
+  // magazzino o in cantiere. Per la merce comanda la bolla (FR4): qui lo si dice, non lo si decide.
+  const { data: merceGrezza } = useQuery({
+    queryKey: ["fattura-voci-merce", fattura.id],
+    enabled: !suOrdine,
+    staleTime: 0,
+    queryFn: async () => {
+      const { data: m, error } = await db.rpc("fattura_voci_merce", { p_fattura: fattura.id });
+      if (error) throw error;
+      return m as { voci?: MerceVoce[]; bolle?: number } | null;
+    },
+  });
+  const merce = useMemo(() => vociMerce(data?.righe, merceGrezza, (r) => tipoRigaFattura({
+    descrizione: r.descrizione as string | null, quantita: r.quantita as number | null, unita_misura: r.unita_misura as string | null,
+    prezzo_unitario: r.prezzo_unitario as number | null, imponibile: (r.prezzo_totale ?? r.imponibile) as number | null,
+  })), [data?.righe, merceGrezza]);
+  const nessunaBolla = (merceGrezza?.bolle ?? 0) === 0;
   const [perVoci, setPerVoci] = useState(false);
   const [vistaBolle, setVistaBolle] = useState(true);
   const gruppi = data?.bolle ?? { bolle: [], vociSenzaBolla: [] };
@@ -178,6 +198,13 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
     ? residuoDaAssegnare(dasalvare, imponibile, magazzinoNetto) * (imponibile ? totale / imponibile : 1)
     : residuoDaAssegnare(lorde, totale, magazzinoLordo);
   const mostraImporti = righe.length > 1 || soloUnaParte || magazzinoLordo > 0;
+  // B16: merce mandata a magazzino senza una bolla che la porti. Il costo va dove dici, ma in
+  // giacenza non entra niente finché non c'è una bolla confermata: la si crea dalla fattura.
+  const vociMerceSenzaBolla = voci.filter((v) => merce.get(v.numero)?.stato === "senza_bolla");
+  const magazzinoSenzaBolla = nessunaBolla && vociMerceSenzaBolla.length > 0 && bolleDaRegistrare.length === 0 && (perVoci
+    ? vociMerceSenzaBolla.some((v) => scelte[v.numero] === DESTINAZIONE_MAGAZZINO)
+    : magazzinoLordo > 0);
+  const [creaBollaMagazzino, setCreaBollaMagazzino] = useState(true);
 
   // Di quale operazione fa parte ogni commessa scelta: per proporre di spostare il costo su tutta l'operazione.
   const scelteIds = righe.map((r) => r.order_id).filter(Boolean).sort();
@@ -238,6 +265,16 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
         p_magazzino_righe: righeMagazzino.length ? righeMagazzino : null,
       });
       if (error) throw error;
+      if (magazzinoSenzaBolla && creaBollaMagazzino) {
+        const { data: esito, error: errBolla } = await db.rpc("fattura_crea_bolle", { p_fattura: fattura.id });
+        if (errBolla) toast.error(t("Bolla non creata"), { description: messaggioErrore(errBolla) });
+        else {
+          const e = (esito ?? {}) as { creati?: Array<{ numero: string }>; collegati?: Array<{ numero: string }> };
+          const numeri = [...(e.creati ?? []), ...(e.collegati ?? [])].map((x) => x.numero).join(", ");
+          if (numeri) toast.success(t("Bolla {numeri} dalla fattura", { numeri }), { description: t("La merce entra in magazzino quando confermi la consegna sulla bolla.") });
+          for (const k of ["ddt-ricezione", "fattura-ddt-riepilogo", "fattura-voci-merce"]) void queryClient.invalidateQueries({ queryKey: [k] });
+        }
+      }
       if (registraBolle && bolleDaRegistrare.length > 0) {
         const { data: esito, error: errBolle } = await db.rpc("fattura_crea_bolle", { p_fattura: fattura.id, p_bolle: bolleDaRegistrare });
         if (errBolle) toast.error(t("Bolle non registrate"), { description: errBolle.message });
@@ -258,21 +295,39 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
         : t("Fattura divisa su {n} commesse", { n: quote.length }),
       );
       refreshFinancialQueries(queryClient);
-      for (const k of ["fattura-collega-commesse", "fatture-ricevute", "fatture-costi-commesse", "fattura-ricevuta-riepilogo", "margin"]) void queryClient.invalidateQueries({ queryKey: [k] });
+      for (const k of ["fattura-collega-commesse", "fattura-voci-merce", "fatture-ricevute", "fatture-costi-commesse", "fattura-ricevuta-riepilogo", "margin"]) void queryClient.invalidateQueries({ queryKey: [k] });
       onChiudi();
     } catch (e) {
-      toast.error(t("Collegamento non salvato"), { description: e instanceof Error ? e.message : String(e) });
+      toast.error(t("Collegamento non salvato"), { description: messaggioErrore(e) });
     } finally {
       setSalvataggio(false);
     }
   };
 
+  const tonoAvviso: Record<AvvisoMerce["tono"], string> = {
+    ok: "text-emerald-700 dark:text-emerald-400",
+    attesa: "text-sky-700 dark:text-sky-400",
+    attenzione: "text-amber-700 dark:text-amber-400",
+    neutro: "text-muted-foreground",
+  };
+  const avvisoVoce = (numeri: number[], aMagazzino: boolean) => {
+    const avvisi = numeri.map((n) => avvisoMerceVoce(merce.get(n), aMagazzino)).filter((a): a is AvvisoMerce => !!a);
+    if (!avvisi.length) return null;
+    // In una bolla le voci dicono quasi sempre la stessa cosa: una riga per testo.
+    const unici = [...new Map(avvisi.map((a) => [t(a.testo, a.valori), a])).entries()];
+    return unici.map(([testo, a]) => (
+      <p key={testo} className={`flex items-center gap-1 text-xs ${tonoAvviso[a.tono]}`} data-avviso-merce={a.tono}>
+        <Package className="h-3 w-3 shrink-0" aria-hidden="true" />{testo}
+      </p>
+    ));
+  };
   const rigaVoce = (v: RigaFatturaXml) => (
                 <li key={v.numero} className="space-y-1.5 p-2 text-sm">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0">{v.descrizione}</span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">{formatCurrency(v.imponibile * (imponibile ? totale / imponibile : 1))}</span>
                   </div>
+                  {avvisoVoce([v.numero], scelte[v.numero] === DESTINAZIONE_MAGAZZINO)}
                   {scelte[v.numero] === DESTINAZIONE_MAGAZZINO ? (
                     <div className="flex items-center gap-2">
                       <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-dashed px-3 py-1.5 text-sm">
@@ -341,6 +396,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
                           </span>
                           <span className="shrink-0 tabular-nums text-muted-foreground">{formatCurrency(b.imponibile * (imponibile ? totale / imponibile : 1))}</span>
                         </div>
+                        {scelteBolla.length === 1 && avvisoVoce(b.voci, unica === DESTINAZIONE_MAGAZZINO)}
                         {scelteBolla.length > 1 ? (
                           <p className="text-xs text-muted-foreground">{t("Voci divise su più destinazioni.")} <button type="button" className="underline" onClick={() => assegna(undefined)}>{t("Ricomincia")}</button></p>
                         ) : unica === DESTINAZIONE_MAGAZZINO ? (
@@ -499,6 +555,12 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
               ? (magazzinoNetto > 0 ? t("Restano {valore} fuori dalle commesse e dal magazzino: vanno nelle spese generali.", { valore: formatCurrency(residuo) }) : t("Restano {valore} fuori dalle commesse: vanno nelle spese generali.", { valore: formatCurrency(residuo) }))
               : t("Hai assegnato {valore} di troppo.", { valore: formatCurrency(-residuo) })}
           </p>
+        )}
+        {!suOrdine && !data?.condiviso && magazzinoSenzaBolla && (
+          <label className="flex items-start gap-2 rounded-md bg-muted/40 p-2 text-xs">
+            <input type="checkbox" className="mt-0.5" checked={creaBollaMagazzino} onChange={(e) => setCreaBollaMagazzino(e.target.checked)} />
+            <span>{t("Crea anche la bolla dalla fattura: la merce entra in magazzino quando confermi la consegna. Senza bolla a magazzino va solo il costo.")}</span>
+          </label>
         )}
         {/* Una riga ancora vuota non è un errore: basta che «Salva» aspetti. */}
         {problema && dasalvare.every((q) => q.order_id) && <p role="alert" className="text-sm text-destructive">{problema}</p>}

@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { StoricoEmailDocumento } from "@/components/fatturazione/StoricoEmailDocumento";
 
 /**
  * «Stampa PDF» e «Invia per e-mail» di una fattura importata da un altro gestionale.
@@ -32,7 +34,10 @@ export interface FatturaDaInviare {
 
 const ETICHETTA: Record<string, string> = { nota_credito: "Nota di credito", proforma: "Proforma" };
 
-export function AzioniInvioImportata({ fattura, nomeAzienda }: { fattura: FatturaDaInviare; nomeAzienda?: string | null }) {
+export function AzioniInvioImportata(
+  { fattura, nomeAzienda, senzaRighe = false }:
+  { fattura: FatturaDaInviare; nomeAzienda?: string | null; /** Documento dello storico, senza righe: si avvisa prima di spedirlo. */ senzaRighe?: boolean },
+) {
   const t = useT();
   const isMobile = useIsMobile();
   const [aperto, setAperto] = useState(false);
@@ -67,16 +72,27 @@ export function AzioniInvioImportata({ fattura, nomeAzienda }: { fattura: Fattur
   }, [aperto, fattura, etichetta, nomeAzienda]);
 
   const stampaPdf = async () => {
+    if (stampa) return;
+    // L'apertura deve appartenere al clic: dopo l'attesa Safari può bloccarla.
+    const finestra = window.open("", "_blank");
+    if (!finestra) {
+      toast.error(t("PDF non preparato"), { description: t("Abilita i popup per questo sito nelle impostazioni del browser e riprova.") });
+      return;
+    }
+    finestra.opener = null;
     setStampa(true);
     try {
       const { data, error } = await supabase.functions.invoke("generate-invoice-pdf", { body: { invoice_id: fattura.id } });
       if (error) throw error;
       const html = data?.html;
       if (!html) throw new Error("Il PDF è arrivato vuoto");
-      const w = window.open("", "_blank");
-      if (w) { w.document.write(html); w.document.close(); setTimeout(() => w.print(), 500); }
+      if (finestra.closed) return;
+      finestra.document.write(html);
+      finestra.document.close();
+      setTimeout(() => { if (!finestra.closed) finestra.print(); }, 500);
     } catch (e) {
-      toast.error(t("PDF non preparato"), { description: e instanceof Error ? e.message : String(e) });
+      if (!finestra.closed) finestra.close();
+      toast.error(t("PDF non preparato"), { description: messaggioErrore(e) });
     } finally {
       setStampa(false);
     }
@@ -95,7 +111,7 @@ export function AzioniInvioImportata({ fattura, nomeAzienda }: { fattura: Fattur
       setAperto(false);
       setMessaggio("");
     } catch (e) {
-      toast.error(t("Email non inviata"), { description: e instanceof Error ? e.message : String(e) });
+      toast.error(t("Email non inviata"), { description: messaggioErrore(e) });
     } finally {
       setInvio(false);
     }
@@ -103,8 +119,8 @@ export function AzioniInvioImportata({ fattura, nomeAzienda }: { fattura: Fattur
 
   return (
     <>
-      {/* Niente stampa da telefono. */}
-      <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={stampa} onClick={() => void stampaPdf()}>
+      {/* Il PDF resta accessibile anche dal dettaglio degli incassi su telefono. */}
+      <Button size="sm" variant="secondary" className="gap-1.5" disabled={stampa} onClick={() => void stampaPdf()}>
         {stampa ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}{t("Stampa PDF")}
       </Button>
       <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setAperto(true)}>
@@ -114,8 +130,19 @@ export function AzioniInvioImportata({ fattura, nomeAzienda }: { fattura: Fattur
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("Invia {etichetta} per e-mail", { etichetta: t(etichetta).toLowerCase() })}</DialogTitle>
-            <DialogDescription className="max-sm:sr-only">{t("Il cliente riceve un'email con il riepilogo del documento.")}</DialogDescription>
+            <DialogDescription className="max-sm:sr-only">{t("Il cliente riceve il documento in PDF, allegato, con il riepilogo nel testo.")}</DialogDescription>
           </DialogHeader>
+          {/* Le email già partite per questa fattura: a chi, quando, con quale allegato. */}
+          <StoricoEmailDocumento id={fattura.id} importata />
+          {/* Le fatture dello storico (ricostruite dalla contabilità del gestionale di
+              prima) non hanno righe: al cliente arriverebbe un documento col solo totale. */}
+          {senzaRighe && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300">
+              <span>
+                {t("Questo documento viene dallo storico e non ha il dettaglio delle righe: il cliente riceverà la causale e il totale, con l'avviso che l'originale è quello emesso allora. Se ti serve il documento completo, recupera l'originale dal gestionale di prima o dal Cassetto SDI.")}
+              </span>
+            </div>
+          )}
           <div className="space-y-4 py-2 max-sm:space-y-3 max-sm:py-0">
             <div>
               <Label>{t("Email destinatario *")}</Label>

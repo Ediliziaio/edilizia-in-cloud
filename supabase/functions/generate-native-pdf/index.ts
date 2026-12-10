@@ -6,6 +6,7 @@ import { getBrandingForCompany } from "../_shared/getBranding.ts";
 import { logoDiRiserva } from "../_shared/logoAzienda.ts";
 // La pagina del documento (contenuto e aspetto) sta in documentoHtml.ts.
 import { documentoHtml } from "./documentoHtml.ts";
+import { allegatoFatturaPdf, datiPdfDaDocumento, leggiLogoDocumento } from "../_shared/fatturaPdfAllegato.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
@@ -28,7 +29,9 @@ Deno.serve(async (req) => {
     }
     const userId = user.id;
 
-    const { documento_id, upload } = await req.json();
+    // `formato: "pdf"` restituisce il PDF vero (base64), lo stesso file che parte in
+    // allegato al cliente: il titolare, 30/11/2026, «deve essere lo stesso, non un altro».
+    const { documento_id, upload, formato } = await req.json();
     if (!documento_id) {
       return new Response(JSON.stringify({ error: "documento_id obbligatorio" }), { status: 400, headers: getCorsHeaders(req) });
     }
@@ -108,6 +111,14 @@ Deno.serve(async (req) => {
       }
 
       return new Response(JSON.stringify({ html, pdf_url: filePath }), {
+        headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+      });
+    }
+
+    if (formato === "pdf") {
+      const logo = await leggiLogoDocumento(supabase, azienda.logo_url ?? null, Deno.env.get("SUPABASE_URL") ?? "");
+      const allegato = await allegatoFatturaPdf(datiPdfDaDocumento(doc, azienda), logo);
+      return new Response(JSON.stringify({ pdf_base64: allegato.content, filename: allegato.filename }), {
         headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
       });
     }

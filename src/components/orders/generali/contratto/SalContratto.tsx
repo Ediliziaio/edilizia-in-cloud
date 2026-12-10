@@ -10,9 +10,6 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DialogContentGenerale as DialogContent } from "@/components/orders/generali/design/DialogGenerale";
-import { Input } from "@/components/ui/input";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { BottoneFattura } from "@/components/orders/generali/fatture/BottoneFattura";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,15 +18,24 @@ import type { FigliaGenerale } from "@/lib/orders/commesseGenerali";
 import { STATI_SAL, messaggioContratto, salEmesso, totaliSal, type DatiContratto, type SalContratto as Sal } from "@/lib/orders/generali/contratto";
 import { cn } from "@/lib/utils";
 import { NuovoSalDialog } from "./NuovoSalDialog";
+import { BottoneLettera, LetteraSalContratto } from "./LetteraTrasmissione";
+import { InviaLinkFirmaSal } from "@/components/orders/InviaLinkFirmaSal";
+import type { CommessaLettera } from "@/lib/orders/generali/letteraTrasmissione";
 import { ProssimoPasso } from "./campi";
 import { dataIt, euro, numeroIt, percentoIt } from "./formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
-export function SalContratto({ generaleId, dati, figlie, puoModificare, apriContratto }: {
+export function SalContratto({ generaleId, dati, figlie, puoModificare, apriContratto, commessa }: {
   generaleId: string; dati: DatiContratto; figlie: FigliaGenerale[]; puoModificare: boolean; apriContratto: () => void;
+  /** Per la lettera di trasmissione: codice, nome e committente della generale. */
+  commessa: CommessaLettera;
 }) {
   const tr = useT();
   const [nuovo, setNuovo] = useState(false);
+  // Appena creato il SAL si apre la sua lettera di trasmissione.
+  const [letteraDi, setLetteraDi] = useState<string | null>(null);
   const [parametri, setParametri] = useSearchParams();
   const soloEmessi = parametri.get("stato-sal") === "emessi";
   const rimuoviFiltro = () => { const p = new URLSearchParams(parametri); p.delete("stato-sal"); setParametri(p, { replace: true }); };
@@ -67,13 +73,15 @@ export function SalContratto({ generaleId, dati, figlie, puoModificare, apriCont
       ) : (
         <ul className="space-y-3">
           {ordinati.map((s, i) => (
-            <SchedaSal key={s.id} generaleId={generaleId} sal={s} perFiglia={perFiglia} puoModificare={puoModificare} apertoDiPartenza={i === 0} />
+            <SchedaSal key={s.id} generaleId={generaleId} sal={s} perFiglia={perFiglia} puoModificare={puoModificare} apertoDiPartenza={i === 0} dati={dati} commessa={commessa} />
           ))}
         </ul>
       )}
       {puoModificare && (
-        <NuovoSalDialog open={nuovo} onOpenChange={setNuovo} generaleId={generaleId} contratto={dati.contratto} figlie={figlie} ultimoAl={t.ultimoAl} />
+        <NuovoSalDialog open={nuovo} onOpenChange={setNuovo} generaleId={generaleId} contratto={dati.contratto} figlie={figlie} ultimoAl={t.ultimoAl} onCreato={setLetteraDi} />
       )}
+      <LetteraSalContratto generaleId={generaleId} sal={dati.sal.find((x) => x.id === letteraDi) ?? null} dati={dati}
+        commessa={commessa} puoModificare={puoModificare} onChiusa={() => setLetteraDi(null)} />
     </section>
   );
 }
@@ -84,8 +92,9 @@ function StatoSal({ s }: { s: Sal }) {
   return <Badge variant={tono} className="font-normal">{STATI_SAL[s.stato] ? t(STATI_SAL[s.stato]) : s.stato}</Badge>;
 }
 
-function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiPartenza }: {
+function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiPartenza, dati, commessa }: {
   generaleId: string; sal: Sal; perFiglia: Map<string, FigliaGenerale>; puoModificare: boolean; apertoDiPartenza: boolean;
+  dati: DatiContratto; commessa: CommessaLettera;
 }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
@@ -94,20 +103,32 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
   const annulla = useAnnullaSal(generaleId);
   const registra = useRegistraRitenuta(generaleId);
   const [aperto, setAperto] = useState(apertoDiPartenza);
+  type VoceSal = Sal["voci"][number];
+  const daChi = (v: VoceSal) => { const f = v.figliaId ? perFiglia.get(v.figliaId) : undefined; return f ? f.codice ?? f.nome : v.tipo === "sicurezza" ? t("Contratto") : null; };
+  const tab = useTabellaAScelta<VoceSal>("contratto_voci_sal", [
+    { chiave: "voce", titolo: t("Voce"), prima: true, classe: "px-4", valore: (v) => v.descrizione },
+    { chiave: "da", titolo: t("Da"), valore: daChi },
+    { chiave: "contrattuale", titolo: t("Contrattuale"), destra: true, valore: (v) => v.importoContrattuale },
+    { chiave: "avanzamento", titolo: t("Avanzamento"), destra: true, valore: (v) => (v.tipo === "misure" && v.quantita !== null ? v.quantita : v.percentuale) },
+    { chiave: "importo", titolo: t("Importo"), destra: true, classe: "px-4", valore: (v) => v.importo },
+  ]);
   const [documento, setDocumento] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
-  const [inCorso, setInCorso] = useState<"documento" | "link" | null>(null);
+  const [inFirma, setInFirma] = useState(false);
+  const periodoLink = s.dal && s.al ? `dal ${dataIt(s.dal)} al ${dataIt(s.al)}` : null;
+  // Ognuno il suo (08/12/2026): prima un «in corso» unico spegneva tutti e due i pulsanti mentre la
+  // funzione preparava il documento, e sembrava che il secondo non funzionasse.
+  const [inCorso, setInCorso] = useState(false);
 
-  const chiediDocumento = async (firma: boolean) => {
+  const chiediDocumento = async () => {
     if (!effectiveCompany?.id || inCorso) return;
-    setInCorso(firma ? "link" : "documento");
+    setInCorso(true);
     try {
-      const r = await documentoSal(s.id, effectiveCompany.id, firma);
-      if (firma) setLink(r.link); else setDocumento(r.html);
+      const r = await documentoSal(s.id, effectiveCompany.id, false);
+      setDocumento(r.html);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("Il documento del SAL non è disponibile."));
     } finally {
-      setInCorso(null);
+      setInCorso(false);
     }
   };
 
@@ -180,12 +201,13 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
             </Button>
           </>
         )}
-        <Button size="sm" variant="outline" onClick={() => void chiediDocumento(false)} disabled={inCorso !== null}>
-          {inCorso === "documento" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />} {t("Documento")}
+        <Button size="sm" variant="outline" onClick={() => void chiediDocumento()} disabled={inCorso} aria-busy={inCorso}>
+          {inCorso ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileText className="mr-1.5 h-3.5 w-3.5" />} {t("Documento")}
         </Button>
+        {s.diContratto && <BottoneLettera generaleId={generaleId} sal={s} dati={dati} commessa={commessa} puoModificare={puoModificare} />}
         {puoModificare && ["emesso", "approvato"].includes(s.stato) && (
-          <Button size="sm" variant="outline" onClick={() => void chiediDocumento(true)} disabled={inCorso !== null}>
-            {inCorso === "link" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1.5 h-3.5 w-3.5" />} {t("Link per il committente")}
+          <Button size="sm" variant="outline" onClick={() => setInFirma(true)}>
+            <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("Manda in firma")}
           </Button>
         )}
         {s.diContratto && salEmesso(s) && <BottoneFattura generaleId={generaleId} origine="sal" id={s.id} crea={puoModificare} />}
@@ -222,34 +244,29 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
 
       {aperto && s.voci.length > 0 && (
         <div className="overflow-x-auto border-t">
+          <div className="flex justify-end px-4 py-1.5"><SceltaColonne colonne={tab.scelta} compatto /></div>
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="px-4 py-2 font-medium">{t("Voce")}</th>
-                <th className="px-2 py-2 font-medium">{t("Da")}</th>
-                <th className="px-2 py-2 text-right font-medium">{t("Contrattuale")}</th>
-                <th className="px-2 py-2 text-right font-medium">{t("Avanzamento")}</th>
-                <th className="px-4 py-2 text-right font-medium">{t("Importo")}</th>
-              </tr>
+              <tr className="border-b text-left text-xs text-muted-foreground">{tab.teste("px-2 py-2 font-medium")}</tr>
             </thead>
             <tbody className="divide-y">
-              {s.voci.map((v) => {
+              {tab.ordina(s.voci).map((v) => {
                 const f = v.figliaId ? perFiglia.get(v.figliaId) : undefined;
                 return (
-                  <tr key={v.id}>
-                    <td className="max-w-[26rem] px-4 py-1.5">{v.descrizione}</td>
-                    <td className="px-2 py-1.5 text-xs">
+                  <tr key={v.id}>{tab.celle({
+                    voce: <td className="max-w-[26rem] px-4 py-1.5">{v.descrizione}</td>,
+                    da: <td className="px-2 py-1.5 text-xs">
                       {f ? <Link to={`/azienda/ordini/${f.id}`} className="hover:underline">{f.codice ?? f.nome}</Link>
                         : v.tipo === "sicurezza" ? <span className="text-muted-foreground">{t("Contratto")}</span>
                           : v.figliaId ? <span className="text-muted-foreground">{t("Ordine tolto dal contratto")}</span>
                             : <span className="text-muted-foreground">—</span>}
-                    </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{euro(v.importoContrattuale)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">
+                    </td>,
+                    contrattuale: <td className="px-2 py-1.5 text-right tabular-nums">{euro(v.importoContrattuale)}</td>,
+                    avanzamento: <td className="px-2 py-1.5 text-right tabular-nums">
                       {v.tipo === "misure" && v.quantita !== null ? `${numeroIt(v.quantita, 3)} ${v.unita ?? ""}` : percentoIt(v.percentuale)}
-                    </td>
-                    <td className="px-4 py-1.5 text-right font-medium tabular-nums">{euro(v.importo)}</td>
-                  </tr>
+                    </td>,
+                    importo: <td className="px-4 py-1.5 text-right font-medium tabular-nums">{euro(v.importo)}</td>,
+                  })}</tr>
                 );
               })}
             </tbody>
@@ -266,19 +283,14 @@ function SchedaSal({ generaleId, sal: s, perFiglia, puoModificare, apertoDiParte
           onOpenChange={(o) => { if (!o) setDocumento(null); }}
         />
       )}
-      <Dialog open={!!link} onOpenChange={(o) => { if (!o) setLink(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("Link per il committente")}</DialogTitle>
-            <DialogDescription>{t("Con questo link il committente legge e approva il SAL n. {numero}. Vale 7 giorni; non è stata mandata nessuna email.", { numero: s.numero })}</DialogDescription>
-          </DialogHeader>
-          <Input readOnly aria-label={t("Link per approvare il SAL")} value={link ?? ""} onFocus={(e) => e.currentTarget.select()} />
-          <Button onClick={async () => {
-            try { await navigator.clipboard.writeText(link!); toast.success(t("Link copiato")); }
-            catch { toast.error(t("Copia non riuscita: seleziona e copia il link dal campo.")); }
-          }}>{t("Copia il link")}</Button>
-        </DialogContent>
-      </Dialog>
+      <InviaLinkFirmaSal
+        richiesta={inFirma ? { salId: s.id, numeroSal: s.numero, riepilogo: {
+          periodo: periodoLink, aTuttoIlSal: s.cumulativo, lavoriDelSal: s.lordo, ritenuta: s.ritenuta, ritenutaPct: s.ritenutaPct, anticipazione: s.recupero, netto: s.netto,
+        } } : null}
+        onClose={() => setInFirma(false)}
+        orderId={generaleId}
+        companyId={effectiveCompany?.id ?? ""}
+      />
     </li>
   );
 }

@@ -1,3 +1,7 @@
+import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../../../supabase/functions/_shared/operationsApprovals";
+import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../../../supabase/functions/_shared/operationsAutomationPolicy";
+import {createCommercialScopedDatabase,commercialDatabaseMode} from "../../../supabase/functions/_shared/commercialScopedDatabase";
+import {costruisciVariabiliCommessa,scegliFatturaDaAllegare} from "../../../supabase/functions/_shared/variabiliCommessa";
 // Extract real worker functions without starting Deno. Every query uses memory;
 // all network access is forbidden unless a test installs an explicit response stub.
 import { describe, expect, it } from "vitest";
@@ -9,7 +13,7 @@ import { evaluateAutomationFilters, matchesAutomationTriggerConfig } from "../..
 import { resolveAutomationRecord, automationEntityType, loadAutomationCustomFields, automationEventEntity, automationEventPayload } from "../../../supabase/functions/_shared/automationContext";
 import { minutiAllApertura } from "../../../supabase/functions/_shared/finestraFlusso";
 import { calendarioDelGiorno, giornoAmmesso, leggiPeriodi, leggiSettimane } from "../../../supabase/functions/_shared/attesaCalendario";
-import { numeroWhatsApp } from "../../../supabase/functions/_shared/sequenzaContatto";
+import { numeroWhatsApp,senzaSpazioPrimaDellaVirgola } from "../../../supabase/functions/_shared/sequenzaContatto";
 import { romaVersoUtc } from "../../../supabase/functions/_shared/appuntamentiPubblici";
 import { pickOpenWaNumber } from "../../../supabase/functions/_shared/openwaPickNumber";
 import { automationEmailDelayMs } from "../../../supabase/functions/_shared/automationEmail";
@@ -24,6 +28,10 @@ import { readAutomationCustomField, resolveAutomationCustomConfig, writeAutomati
 import { AUTOMATION_NATIVE_FIELDS,customFieldId } from "../../../supabase/functions/_shared/automationFieldContract";
 import { platformSubscriptionPlan } from "../../../supabase/functions/_shared/platformSubscriptionPlan";
 import { confrontoConOggi, eOperatoreData } from "../../../supabase/functions/_shared/condizioniData";
+import { matchesCompanyWhatsappWait } from "../../../supabase/functions/_shared/automationWhatsappWait";
+import { prendiInCarico } from "../../../supabase/functions/_shared/presaInCarico";
+import { commercialWorkflowTransition } from "../../../supabase/functions/_shared/commercialWorkflowTransitions";
+import { authorizeAutomationTrigger } from "../../../supabase/functions/_shared/automationTriggerAccess";
 
 const engine = fs.readFileSync("supabase/functions/process-automation/index.ts", "utf8");
 // Load the real opt-in bridge in the same isolated VM; never stub its tenant guard.
@@ -34,7 +42,20 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
   const fn = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name)!;
   if (!fn) throw new Error(`Missing worker function ${name}`);
   const code = ts.transpileModule(fn.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-  return vm.runInNewContext(`${solariaCompat}\n${code}; ${name}`, {
+  const loaded = vm.runInNewContext(`${solariaCompat}\n${code}; ${name}`, {
+    // Authorized legacy fixtures exercise action behavior; SQL integration tests
+    // separately execute real resource decisions and revocation without stubs.
+    createCommercialScopedDatabase:async(db:any)=>db,
+    commercialDatabaseMode:async()=>({restricted:false}),commercialWorkflowTransition,
+    commercialRenderFence:async()=>({legacy_fixture:true}),assertCommercialRenderFence:async()=>{},
+    commercialFlowPayload:async(_db:any,_company:any,_flow:any,_scope:any,payload:any)=>payload,
+    commercialActionAllowed:async()=>true,commercialRecipientAllowed:async()=>true,
+    // Historical fixtures exercise legacy flows without OS policy. New governed tests below use the real fresh-read guard.
+    operationsTriggerDecision, readOperationsPolicy, prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval, checkOperationsExecution:async()=>({allowed:true,governed:false,reason:""}),
+    commercialQueueGuard:async()=>({allowed:true,scope:null as null}),resolveCommercialEventScope:async()=>null as null,
+    commercialCandidateFlows:async(_db:any,_company:any,ids:string[])=>new Set(ids),
+    sameCommercialScope:(a:any,b:any)=>JSON.stringify(a)===JSON.stringify(b),
+    filterCommercialEvidence:async(_db:any,_company:any,_queue:any,_table:any,rows:any)=>rows,
     exports: {}, console: { log() {}, warn() {}, error() {} }, Date, Set, Map, Number, String, Response, TextEncoder,
     crypto: webcrypto, fetch: () => { throw new Error("NETWORK FORBIDDEN IN TEST"); },
     UUID_RE: /^[0-9a-f-]{36}$/i, PLATFORM_ACTION_IDS: new Set(), COMPANY_ONLY_ACTION_IDS: new Set(),
@@ -45,18 +66,42 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     readAutomationCustomField,resolveAutomationCustomConfig,writeAutomationCustomField,AUTOMATION_NATIVE_FIELDS,customFieldId,
     actionConfigErrors, conditionConfigErrors, delayConfigErrors,
     automationWebhookUrl,
-    automationNextContext,
+    automationNextContext,senzaSpazioPrimaDellaVirgola,
+    matchesCompanyWhatsappWait,
     nomeOpportunitaPulito,
     completeEnrollmentIfIdle: (...args: any[]) => load("completeEnrollmentIfIdle")(...args),
     markQueueItem: (...args: any[]) => load("markQueueItem")(...args),
+    pauseCommercialEmailReview:(...args:any[])=>load("pauseCommercialEmailReview")(...args),
     failWaitingTransition: (...args: any[]) => load("failWaitingTransition")(...args),
     canaleDelFreno, LIMITE_AL_MINUTO, riprovaDopoFreno, confrontoConOggi, eOperatoreData, ...globals,
   });
+  if(name==="executeAction") return (...args:any[])=>{args[4]??={};args[4].id??="authorized-legacy-queue";return loaded(...args)};
+  return loaded;
 }
 type Call = { table: string; steps: any[][] };
 function db(resolver: (q: Call) => any = () => ({ data: [], error: null })) {
   const calls: Call[] = [];
   return { calls, async rpc(table: string, args: Record<string, unknown>) {
+    if(table==="commercial_automation_trigger_candidates") {
+      calls.push({table,steps:[["rpc",args]]});
+      return resolver({table:"automation_trigger_events",steps:[["select","*"],["eq","processed",false],["order","created_at",{ascending:true}],["limit",args.p_limit]]});
+    }
+    if(["commercial_automation_trigger_claim","commercial_automation_trigger_renew","commercial_automation_trigger_finish","commercial_automation_trigger_retry"].includes(table)) {
+      calls.push({table,steps:[["rpc",args]]});
+      return {data:true,error:null};
+    }
+    if(table==="commercial_automation_event_wait_candidates") {
+      calls.push({table,steps:[["rpc",args]]});
+      return resolver({table:"automation_queue",steps:[["select","*"],["eq","entity_id",args.p_entity],["eq","company_id",args.p_company],["eq","status","waiting"],["limit",args.p_limit]]});
+    }
+    if(table==="commercial_automation_wait_candidates") {
+      calls.push({table,steps:[["rpc",args]]});
+      return resolver({table:"automation_queue",steps:[["select","*"],["eq","status","waiting"],...(args.p_timeout?[["lte","execute_at",new Date().toISOString()]]:[]),["limit",args.p_limit]]});
+    }
+    if(table==="commercial_automation_record") {
+      const tables:Record<string,string>={contact:"marketing_contacts",opportunity:"marketing_opportunities",appointment:"appointments",quote:"quotes",order:"orders",invoice:"invoices",task:"tasks"};
+      return resolver({table:tables[String(args.p_type)],steps:[["select","*"],["eq","id",args.p_id],["eq","company_id",args.p_company_id],["is","deleted_at",null]]});
+    }
     const call = { table, steps: [["rpc", args]] };
     calls.push(call);
     return resolver(call);
@@ -100,7 +145,7 @@ function triggerDb(configs: any[], existing: any[] = [], connections: any[] = []
 }
 describe("automation runtime regressions (isolated)", () => {
   it.each(["issued","paid","sent_to_sdi",""])("generic field updates cannot alter a non-draft invoice: %s", async status=>{
-    const mock=db(q=>({data:q.table==="invoices"?{id,status}:[],error:null}));
+    const mock=db(q=>({data:q.table==="invoices"?{id,status}:[],error:null as null}));
     const result=await action(mock,{item_id:"aggiorna_campo",tabella:"invoices",campo:"notes",valore:"new"},id,"company",{entity_type:"invoice"});
     expect(result.success).toBe(false);expect(mock.calls.some(q=>has(q,"update"))).toBe(false);
   });
@@ -179,72 +224,28 @@ describe("automation runtime regressions (isolated)", () => {
     expect(cleared).toBe(1);
   });
   describe.each(["resolveWaitingEnrollments", "processWaitingTimeouts"])("%s transition safety", name => {
-    it.each([false, true])("holds the atomic claim until successors exist, insert failure=%s", async failed => {
-      const item = { id: "queue", flow_id: "flow", enrollment_id: "enrollment", company_id: "company", entity_id: id, current_node_id: "next", context_json: { waiting_for: "contact_updated", wait_node_id: "wait" } };
-      const mock = db(q => {
-        if (has(q, "insert")) return failed && q.table === "automation_queue" ? { error: new Error("enqueue unavailable") } : { data: [] };
-        if (has(q, "update")) return { data: [{ id: "updated" }] };
-        if (q.table === "automation_enrollments") return { data: { status: "waiting" } };
-        if (q.table === "automation_queue") return { data: [item] };
-        return { data: [{ from_node_id: "wait", to_node_id: "next", label: "event" }] };
-      });
-      const claims: any[] = [];
-      await load(name, {
-        canResumeAutomationEnrollment: load("canResumeAutomationEnrollment"),
-        prendiInCarico: async (...args: any[]) => { claims.push(args[5]); return { presa: true }; },
-      })(mock, { entity_id: id, company_id: "company", trigger_event: "contact_updated" });
-      expect(claims[0].status).toBe("processing");
-      const insertion = mock.calls.findIndex(q => has(q, "insert"));
-      const finalization = mock.calls.findIndex(q => q.table === "automation_queue" && has(q, "update") && eq(q, "id") === "queue");
-      expect(insertion).toBeGreaterThan(-1);
-      expect(finalization).toBeGreaterThan(insertion);
-      if (failed) {
-        expect(mock.calls.some(q => q.table === "automation_enrollments" && q.steps.some(s => s[0] === "update" && s[1].status === "failed"))).toBe(true);
-        expect(mock.calls.some(q => q.table === "automation_dead_letter" && has(q, "insert"))).toBe(true);
-        const queueFailure = mock.calls.find(q => q.table === "automation_queue" && eq(q, "id") === "queue")!;
-        expect(queueFailure.steps.find(s => s[0] === "update")![1].last_error).toBe("enqueue unavailable");
-      }
-      if (name === "resolveWaitingEnrollments") {
-        const canceled = mock.calls.find(q => q.table === "automation_queue" && eq(q, "status") === "waiting" && has(q, "update"))!;
-        expect(eq(canceled, "context_json->>wait_node_id")).toBe("wait");
-        expect(eq(canceled, "company_id")).toBe("company");
-        expect(eq(canceled, "flow_id")).toBe("flow");
-      }
+    it.each([false,true])("delegates the complete transition atomically without client writes, RPC failure=%s",async failed=>{
+      const item={id:"queue",flow_id:"flow",enrollment_id:"enrollment",company_id:"company",entity_id:id,current_node_id:"next",context_json:{waiting_for:"contact_updated",wait_node_id:"wait"}};
+      const mock=db(q=>q.table==="automation_queue"?{data:[item]}:q.table==="automation_enrollments"?{data:{status:"waiting"}}:q.table==="commercial_automation_resolve_wait"?failed?{error:Error("transaction rolled back")}: {data:{resolved:true,queued:1}}:{data:[]});
+      const attempt=load(name,{canResumeAutomationEnrollment:load("canResumeAutomationEnrollment"),prendiInCarico:async()=>{throw Error("Nontransactional claim forbidden");}})(mock,{id:"persisted-event",entity_id:id,company_id:"company",trigger_event:"contact_updated"});
+      if(failed)await expect(attempt).rejects.toThrow("transaction rolled back");else await attempt;
+      expect(mock.calls.find(q=>q.table==="commercial_automation_resolve_wait")?.steps[0][1]).toEqual({p_company:"company",p_wait:"queue",p_event:name==="resolveWaitingEnrollments"?"persisted-event":null,p_timeout:name==="processWaitingTimeouts"});
+      expect(mock.calls.some(q=>has(q,"insert")||has(q,"update"))).toBe(false);
     });
   });
   describe.each(["resolveWaitingEnrollments", "processWaitingTimeouts"])("%s respects enrollment state", name => {
-    it.each(["active", "waiting", "paused", "removed", "canceled", "completed", "failed", null, "read-error"])("resumes only active/waiting, status=%s", async status => {
-      const item = { id: "queue", flow_id: "flow", enrollment_id: "enrollment", company_id: "company", entity_id: id, current_node_id: "next", context_json: { waiting_for: "contact_updated", wait_node_id: "wait" } };
-      const mock = db(q => {
-        if (has(q, "update")) return { data: [{ id: "enrollment" }] };
-        if (has(q, "insert")) return { data: [{ id: "next" }] };
-        if (q.table === "automation_enrollments") return status === "read-error" ? { error: new Error("database unavailable") } : { data: status ? { status } : null };
-        if (q.table === "automation_queue") return { data: [item] };
-        if (q.table === "automation_connections") return { data: [{ from_node_id: "wait", to_node_id: "next", label: "event" }] };
-        throw new Error(`Unexpected query ${q.table}`);
-      });
-      let claims = 0;
-      const worker = load(name, { canResumeAutomationEnrollment: load("canResumeAutomationEnrollment"), prendiInCarico: async () => { claims++; return { presa: true }; } });
-      const attempt = worker(mock, { entity_id: id, company_id: "company", trigger_event: "contact_updated" });
-      if (status === "read-error") await expect(attempt).rejects.toThrow("database unavailable"); else await attempt;
-      const allowed = status === "active" || status === "waiting";
-      expect(claims).toBe(allowed ? 1 : 0);
-      expect(mock.calls.filter(q => has(q, "insert"))).toHaveLength(allowed ? 1 : 0);
-      if (name === "resolveWaitingEnrollments") expect(eq(mock.calls[0], "company_id")).toBe("company");
-      if (allowed) {
-        const update = mock.calls.find(q => q.table === "automation_enrollments" && has(q, "update"))!;
-        expect(update.steps).toContainEqual(["in", "status", ["active", "waiting"]]);
-      } else expect(mock.calls.some(q => has(q, "update"))).toBe(false);
+    it.each(["active","waiting","paused","removed","canceled","completed","failed",null,"read-error"])("resumes only active/waiting, status=%s",async status=>{
+      const item={id:"queue",flow_id:"flow",enrollment_id:"enrollment",company_id:"company",entity_id:id,current_node_id:"next",context_json:{waiting_for:"contact_updated",wait_node_id:"wait"}};
+      const mock=db(q=>q.table==="automation_queue"?{data:[item]}:q.table==="automation_enrollments"?status==="read-error"?{error:Error("database unavailable")}:{data:status?{status}:null}:q.table==="commercial_automation_resolve_wait"?{data:{resolved:true}}:{data:[]});
+      const attempt=load(name,{canResumeAutomationEnrollment:load("canResumeAutomationEnrollment")})(mock,{id:"persisted-event",entity_id:id,company_id:"company",trigger_event:"contact_updated"});
+      if(status==="read-error")await expect(attempt).rejects.toThrow("database unavailable");else await attempt;
+      expect(mock.calls.filter(q=>q.table==="commercial_automation_resolve_wait")).toHaveLength(status==="active"||status==="waiting"?1:0);
+      expect(mock.calls.some(q=>has(q,"insert")||has(q,"update"))).toBe(false);
     });
-    it("does not enqueue an action if pause/removal wins during resumption", async () => {
-      const mock = db(q => {
-        if (has(q, "update")) return { data: [] };
-        if (q.table === "automation_enrollments") return { data: { status: "waiting" } };
-        if (q.table === "automation_queue") return { data: [{ id: "queue", flow_id: "flow", enrollment_id: "enrollment", company_id: "company", entity_id: id, context_json: { waiting_for: "contact_updated", wait_node_id: "wait" } }] };
-        return { data: [{ from_node_id: "wait", to_node_id: "next", label: "event" }] };
-      });
-      await load(name, { canResumeAutomationEnrollment: load("canResumeAutomationEnrollment"), prendiInCarico: async () => ({ presa: true }) })(mock, { entity_id: id, company_id: "company", trigger_event: "contact_updated" });
-      expect(mock.calls.some(q => has(q, "insert"))).toBe(false);
+    it("does not write or retry if the transaction reports that pause/removal won",async()=>{
+      const mock=db(q=>q.table==="automation_queue"?{data:[{id:"queue",flow_id:"flow",enrollment_id:"enrollment",company_id:"company",entity_id:id,context_json:{waiting_for:"contact_updated",wait_node_id:"wait"}}]}:q.table==="automation_enrollments"?{data:{status:"waiting"}}:q.table==="commercial_automation_resolve_wait"?{data:{resolved:false}}:{data:[]});
+      await load(name,{canResumeAutomationEnrollment:load("canResumeAutomationEnrollment")})(mock,{id:"persisted-event",entity_id:id,company_id:"company",trigger_event:"contact_updated"});
+      expect(mock.calls.filter(q=>q.table==="commercial_automation_resolve_wait")).toHaveLength(1);expect(mock.calls.some(q=>has(q,"insert")||has(q,"update"))).toBe(false);
     });
   });
   it.each(["paused", "removed", "canceled", "completed", "failed", null, "read-error"])("does not execute a queued action when enrollment is %s", async status => {
@@ -282,7 +283,7 @@ describe("automation runtime regressions (isolated)", () => {
       if (q.table === "marketing_opportunities") return { data: won ? {id:chosen} : null };
       if (["email_inbox","openwa_messages","whatsapp_messages","marketing_opportunity_stage_history"].includes(q.table)) throw new Error("Replies must not be checked when stop_on_reply is false");
       if (q.table === "automation_nodes") return { data: {id:"node",node_type:"action",config_json:{item_id:"crea_task"}} };
-      return {data:null};
+      return {data:null as null};
     });
     let executed=0;
     await load("processQueue", { OPENWA_PLATFORM_COMPANY_ID:"platform",prendiInCarico:async()=>({presa:true}),dentroLaFinestra:(date:Date)=>date,executeNode:async()=>{executed++;return {success:true};},markQueueItem:async()=>{},queueNextNodes:async()=>{} })(mock);
@@ -299,7 +300,7 @@ describe("automation runtime regressions (isolated)", () => {
       if (q.table === "automation_flows") return { data: has(q,"in") ? [{ id:"flow",status:"published" }] : {} };
       if (q.table === "automation_enrollments") return { data: { status: "active" } };
       if (q.table === "automation_nodes") return { data: { id:"email",node_type:"action",config_json:{item_id:"invia_email",ritardo_valore:2,ritardo_unita:"ore"} } };
-      return {data:null};
+      return {data:null as null};
     });
     let executed=0;
     await load("processQueue", { automationEmailDelayMs, prendiInCarico:async()=>({presa:true}), dentroLaFinestra:(date:Date)=>date, executeNode:async()=>{executed++;return {success:true};},markQueueItem:async()=>{},queueNextNodes:async()=>{} })(mock);
@@ -312,7 +313,7 @@ describe("automation runtime regressions (isolated)", () => {
     const item = { id: "queue", current_node_id: "email", flow_id: "flow", enrollment_id: "enrollment", entity_id: id, entity_type: "contact", company_id: "company", context_json: {} };
     const mock = db(q => {
       if (q.table === "freno_invii_prenota") return slot === "unavailable"
-        ? { data: null, error: { message: "temporarily unavailable" } }
+        ? { data:null as null, error: { message: "temporarily unavailable" } }
         : { data: slot, error: null };
       if (has(q, "update") || has(q, "insert")) return { data: [{ id: "updated" }] };
       if (q.table === "automation_queue") return { data: [item] };
@@ -349,7 +350,7 @@ describe("automation runtime regressions (isolated)", () => {
   });
   it.each([0, "0", undefined, ""])("task deadline preserves zero without inventing a missing deadline (%s)", async scadenza_giorni => {
     const mock = db();
-    const execute = load("executeAction", { resolveTaskAssignee: async (): Promise<null> => null, collegamentiDelFlusso: load("collegamentiDelFlusso") });
+    const execute = load("executeAction", { resolveTaskAssignee: async (): Promise<null> =>null as null, collegamentiDelFlusso: load("collegamentiDelFlusso") });
     expect((await execute(mock, { item_id: "crea_task", scadenza_giorni }, id, "company", {})).success).toBe(true);
     const row = mock.calls.find(q=>q.table === "tasks")!.steps.find(s=>s[0] === "insert")![1];
     expect(row.due_date).toBe(scadenza_giorni === 0 || scadenza_giorni === "0" ? new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }) : null);
@@ -402,6 +403,7 @@ describe("automation runtime regressions (isolated)", () => {
     const recipient = { id: chosen, optout_whatsapp: scenario === "optout" };
     const mock = db(q => {
       if (q.table === "marketing_contacts") return { data: has(q,"in") ? scenario === "ambiguous" ? [recipient, { id: "other" }] : scenario === "missing" ? [] : [recipient] : { id, phone: "+393331234567" } };
+      if (q.table === "whatsapp_messages") return { data: { id: "persisted-message", created_at: "2026-12-01T10:00:00Z", wa_number_id: chosen } };
       return { data: [] };
     });
     const send = load("executeSendWhatsApp", {
@@ -431,7 +433,7 @@ describe("automation runtime regressions (isolated)", () => {
       if (q.table === "automation_flows") return { data: has(q,"in") ? [{ id: "flow", status: "published" }] : { stop_on_reply: true } };
       if (q.table === "automation_enrollments") return { data: { status: "active", created_at: "2026-09-01" } };
       if (q.table === "marketing_contacts") return { data: { id, email: "test@example.invalid" } };
-      if (q.table === "whatsapp_messages") return replied ? { data: { id: "reply" } } : { error: new Error("temporary read failure") };
+      if (q.table === "commercial_automation_whatsapp_reply") return replied ? { data: true } : { error: new Error("temporary read failure") };
       return { data: null };
     });
     await load("processQueue", { OPENWA_PLATFORM_COMPANY_ID: "platform", executeNode: () => { throw new Error("Must not execute any action"); } })(mock);
@@ -532,7 +534,7 @@ describe("automation runtime regressions (isolated)", () => {
     expect(update.table).toBe("marketing_opportunities"); expect(eq(update,"id")).toBe(chosen);
   });
   it("does not report success after score read error", async () => {
-    const result = await action(db(() => ({ data: null, error: { message: "read failed" } })), { item_id: "aggiorna_punteggio", score_value: 10 }, id, "company", {});
+    const result = await action(db(() => ({ data:null as null, error: { message: "read failed" } })), { item_id: "aggiorna_punteggio", score_value: 10 }, id, "company", {});
     expect(result.success).toBe(false); expect(result.error).toBe("read failed");
   });
   it("does not report success when zero records are changed", async () => {
@@ -591,6 +593,24 @@ describe("automation runtime regressions (isolated)", () => {
   });
 });
 
+it('lets a valid trigger progress after a full batch of permanently failing older events',async()=>{
+ const events=Array.from({length:101},(_,i)=>({id:String(i),company_id:'company',entity_id:'contact',entity_type:'contact',trigger_event:'contact_created',payload:{},processed:false,retry_at:0}));
+ let handled=0;
+ const mock=db(q=>{
+  if(q.table!=='automation_trigger_events')return {data:[],error:null as null};
+  if(has(q,'update')){const event=events.find(e=>e.id===eq(q,'id'))!;event.processed=false;return {data:[event],error:null as null};}
+  return {data:events.filter(e=>!e.processed&&e.retry_at<=Date.now()).slice(0,100),error:null as null};
+ });
+ const originalRpc=mock.rpc.bind(mock);mock.rpc=async(name:string,args:Record<string,unknown>)=>{
+  if(name==='commercial_automation_trigger_claim'){const event=events.find(e=>e.id===args.p_event)!;if(event.processed)return {data:false,error:null as null};event.processed=true;return {data:true,error:null as null};}
+  if(name==='commercial_automation_trigger_retry'){const event=events.find(e=>e.id===args.p_event)!;event.processed=false;event.retry_at=Date.now()+120000;return {data:true,error:null as null};}
+  return originalRpc(name,args);
+ };
+ const run=load('processTriggerEvents',{CommercialScopeDenied:class extends Error{},processWaitingTimeouts:async()=>{},resolveWaitingEnrollments:async()=>{},prendiInCarico:async(_db:unknown,_table:string,eventId:string)=>{const event=events.find(e=>e.id===eventId)!;if(event.processed)return {presa:false};event.processed=true;return {presa:true};},handleTrigger:async(_db:unknown,event:{source_event_id:string})=>{if(event.source_event_id!=='100')throw Error('Persistent malformed trigger');handled++;}});
+ await run(mock);await run(mock);
+ expect(handled).toBe(1);expect(events[100].processed).toBe(true);expect(events.slice(0,100).every(e=>!e.processed&&e.retry_at>Date.now())).toBe(true);
+});
+
 describe("automation audit regressions", () => {
   const item = { id: "queue", enrollment_id: "enrollment", flow_id: "flow", company_id: "company", entity_id: id, entity_type: "contact", context_json: { payload: {} } };
   it("worker and scheduler parse without syntax errors", () => {
@@ -605,7 +625,7 @@ describe("automation audit regressions", () => {
     const mock = db(q => {
       if (q.table === "automation_flows") return { data: [{ id: "bad", company_id: "company" }, { id: "good", company_id: "company" }] };
       if (q.table === "automation_nodes") return { data: [{ id: eq(q, "flow_id"), config_json: { trigger_event: eq(q, "flow_id") === "bad" ? trigger : "appointment_reminder", minutes_before: 60 } }] };
-      if (q.table === table) return { data: null, error: { message: "database unavailable" } };
+      if (q.table === table) return { data:null as null, error: { message: "database unavailable" } };
       if (q.table === "appointments" && q.steps.some(s => s[0] === "select" && String(s[1]).includes("calendar_id"))) return { data: [{ id: chosen, contact_id: id, appointment_date: "2030-01-01", appointment_time: "10:00" }] };
       return { data: [] };
     });
@@ -788,7 +808,7 @@ describe("automation audit regressions", () => {
     const mock = db(q => ({
       data: q.table === "marketing_contacts" ? { id, first_name: "Mario", email: "mario@example.it" }
         : q.table === "ai_agents_v2" ? { id: chosen, system_prompt: "Sei Giusy del bagno." }
-        : null,
+        :null as null,
     }));
     const worker = load("executeAction", {
       aiRouterComplete: async (params: any) => { router = params; return { content: "SUBJECT: Prova\nBODY: Testo" }; },
@@ -825,7 +845,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
     flowAuthorIsAllowedSuperAdmin: async () => true,
     resolveUserEmail: async () => "admin@example.it",
     escapeEmailValue, generateTempPassword: () => "test-password-never-sent",
-    swallow: async (p: Promise<unknown>) => { try { await p; } catch {} },
+    swallow: async (p: Promise<unknown>) => { try { await p; } catch { /* Optional test side effects deliberately ignore rejected promises. */ } },
     emitPlatformEvent: async () => true,
     creaFasiCommessa: async () => ({ fasi: 4 }),
     platformCompanyAdmin: async () => ({ userId: actorId, email: "admin@example.it" }),
@@ -853,7 +873,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
     expect((await fn(db(), { item_id: "invia_whatsapp_locale" }, id, id, queue)).success).toBe(false);
   });
   it("local WhatsApp cannot read a foreign or trashed contact", async () => {
-    const mock = db(() => ({ data: null, error: { message: "not found" } }));
+    const mock = db(() => ({ data:null as null, error: { message: "not found" } }));
     const wa = load("executeSendWhatsAppLocale", { OPENWA_PLATFORM_COMPANY_ID: PLATFORM_ADMIN_COMPANY_ID });
     expect((await wa(mock, {}, id, PLATFORM_ADMIN_COMPANY_ID)).success).toBe(false);
     expect(eq(mock.calls[0], "company_id")).toBe(PLATFORM_ADMIN_COMPANY_ID);
@@ -861,7 +881,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
   });
   it("requires the current role as well as the email allowlist and platform-owned flow", async () => {
     const guard = load("flowAuthorIsAllowedSuperAdmin", { PLATFORM_ADMIN_COMPANY_ID, resolveUserEmail: async () => "allowed@example.it", isSuperAdminEmailAllowed: () => true });
-    const missingRole = db(q => ({ data: q.table === "automation_flows" ? { created_by: actorId } : null, error: null }));
+    const missingRole = db(q => ({ data: q.table === "automation_flows" ? { created_by: actorId } :null as null, error: null }));
     expect(await guard(missingRole, "flow")).toBe(false);
     expect(eq(missingRole.calls[0], "company_id")).toBe(PLATFORM_ADMIN_COMPANY_ID);
     const allowed = db(q => ({ data: q.table === "automation_flows" ? { created_by: actorId } : { user_id: actorId }, error: null }));
@@ -888,7 +908,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
   it("failed team notifications or role reads cannot report green success", async () => {
     const mock = platformDb(q => q.table === "user_roles" ? { data: [{ user_id: actorId }], error: null } : undefined);
     expect((await run(mock, { item_id: "invia_notifica_team_admin", canale: "email" }, { sendEmailUnified: async () => ({ ok: false }) })).success).toBe(false);
-    const broken = platformDb(q => q.table === "user_roles" ? { data: null, error: { message: "read failed" } } : undefined);
+    const broken = platformDb(q => q.table === "user_roles" ? { data:null as null, error: { message: "read failed" } } : undefined);
     expect((await run(broken, { item_id: "invia_notifica_team_admin" })).success).toBe(false);
   });
   it("CS tasks and notes record the actual flow author", async () => {
@@ -902,7 +922,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
   });
   it("a missing provisioning plan fails before an auth user is created", async () => {
     let created = false;
-    const mock: any = platformDb(q => q.table === "subscription_plans" ? { data: null, error: null } : undefined);
+    const mock: any = platformDb(q => q.table === "subscription_plans" ? { data:null as null, error: null } : undefined);
     mock.auth = { admin: { createUser: async () => { created = true; } } };
     expect((await run(mock, { item_id: "crea_account_azienda", piano: "missing", email: "new@example.it" })).success).toBe(false);
     expect(created).toBe(false);
@@ -910,7 +930,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
   const provisioning = (roleFails = false) => {
     const mock: any = db(q => {
       if (q.table === "subscription_plans") return { data: { id: chosen, trial_days: 14 }, error: null };
-      if (q.table === "user_roles" && roleFails) return { data: null, error: { message: "role failed" } };
+      if (q.table === "user_roles" && roleFails) return { data:null as null, error: { message: "role failed" } };
       return { data: { id: chosen }, error: null };
     });
     let deleted = 0;
@@ -959,7 +979,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
   });
   it("invoice email failure is not swallowed and the email does not pretend to be a fiscal invoice", async () => {
     let email: any;
-    const result = await run(platformDb(q => q.table === "subscription_invoices" ? { data: has(q, "insert") ? { id: chosen } : null, error: null } : undefined),
+    const result = await run(platformDb(q => q.table === "subscription_invoices" ? { data: has(q, "insert") ? { id: chosen } :null as null, error: null } : undefined),
       { item_id: "invia_fattura", importo: 12, descrizione: "<script>x</script>" },
       { sendEmailUnified: async (input: any) => { email = input; return { ok: false }; } });
     expect(result.success).toBe(false); expect(email.html).toContain("non è una fattura fiscale");
@@ -987,7 +1007,7 @@ describe("superadmin actions: real handlers with isolated providers", () => {
     expect(await run(mock, { item_id: "attiva_onboarding", sequenza: chosen })).toMatchObject({ success: true, output: { "onboarding.id": chosen } });
   });
   it.each(["crea_cs_task", "invia_fattura", "attiva_onboarding"])("a write without a persisted ID cannot appear successful: %s", item_id => {
-    const mock = platformDb(q => has(q, "insert") ? { data: null, error: null } : q.table === "onboarding_templates" ? { data: { id: chosen } } : { data: null });
+    const mock = platformDb(q => has(q, "insert") ? { data:null as null, error: null } : q.table === "onboarding_templates" ? { data: { id: chosen } } : { data: null });
     return run(mock, { item_id, titolo: "Prova", importo: 12, invia_email: "no", sequenza: chosen }).then((result: any) => expect(result.success).toBe(false));
   });
   it("paid charges succeed without reading an email or sending another notice", async () => {
@@ -1014,7 +1034,7 @@ describe("Solaria bridge is wired into the real worker", () => {
   const queue = { id, flow_id: flowId, current_node_id: chosen, entity_type: "contact", context_json: { payload: { message: "Sì, mi interessa" } } };
   const migration = { migration_source_node_id: "source-node" };
   it("executes a migrated note through executeAction rather than the unknown-action fallback", async () => {
-    const mock = db(q => ({ data: q.table === "automation_flows" ? { id: flowId, company_id: company, created_by: chosen } : null, error: null }));
+    const mock = db(q => ({ data: q.table === "automation_flows" ? { id: flowId, company_id: company, created_by: chosen } :null as null, error: null }));
     const execute = load("executeAction", { resolveAutomationRecord: async () => ({ id, company_id: company }), resolveContactText: async (_db: unknown, text: string) => text });
     const result = await execute(mock, { ...migration, item_id: "squadd_add_notes", migration_note_text: "Nota di collaudo" }, id, company, queue);
     expect(result).toMatchObject({ success: true, output: { action: "add_contact_note", note_id: id } });
@@ -1035,8 +1055,8 @@ describe("Solaria bridge is wired into the real worker", () => {
     const mock = db(q => {
       if (q.table === "automation_flows") return { data: { id: flowId, created_by: chosen }, error: null };
       if (q.table === "marketing_custom_fields") return { data: { id: chosen, company_id: company, object_type: "contact", field_type: "date", deleted_at: null }, error: null };
-      if (q.table === "marketing_contact_field_values") return { data: has(q, "upsert") ? q.steps.find(s => s[0] === "upsert")![1] : null, error: null };
-      if(q.table === "automation_write_custom_field")return {data:chosen,error:null};
+      if (q.table === "marketing_contact_field_values") return { data: has(q, "upsert") ? q.steps.find(s => s[0] === "upsert")![1] :null as null, error: null };
+      if(q.table === "automation_write_custom_field")return {data:chosen,error:null as null};
       throw new Error("Unexpected database access: " + q.table);
     });
     const execute = load("executeAction", { resolveAutomationRecord: async () => ({ id, company_id: company }) });
@@ -1059,4 +1079,307 @@ describe("authenticated incoming webhook routing",()=>{
   const mock=db();const result=await load("handleTrigger")(mock,{trigger_event:"webhook_received",company_id:id,entity_id:chosen,payload:{}});expect(result.status).toBe(400);expect(mock.calls).toHaveLength(0);
  });
  it("matches only the selected endpoint",()=>{expect(matchesAutomationTriggerConfig({webhook_endpoint_id:id},{webhook_endpoint_id:chosen})).toBe(false);expect(matchesAutomationTriggerConfig({webhook_endpoint_id:id},{webhook_endpoint_id:id})).toBe(true);});
+});
+
+
+describe.each([
+  ["Locale", "company_whatsapp_locale_message_received", "openwa"],
+  ["Meta", "company_whatsapp_meta_message_received", "meta"],
+])("existing provider-specific %s waits retain their legacy transitions", (_label, canonical, provider) => {
+  const start = "2026-12-01T10:00:00.000Z";
+  function waiting(eventPatch: Record<string, unknown> = {}, payloadPatch: Record<string, unknown> = {}) {
+    const item = { id: "queue", flow_id: "flow", enrollment_id: "enrollment", company_id: "company", entity_id: id, current_node_id: "next", context_json: { waiting_for: canonical, await_event: canonical, await_session_id: chosen, wait_started_at: start, wait_node_id: "wait" } };
+    const mock = db(q => {
+      if(q.table==="commercial_automation_resolve_wait")return {data:{resolved:true},error:null as null};
+      if (has(q, "insert")) return { data: [{ id: "successor" }], error: null as null };
+      if (has(q, "update")) return { data: [{ id: "updated" }], error: null as null };
+      if (q.table === "automation_queue") return { data: eq(q,"status") === "waiting" ? [item] : [{ id: "successor" }], error: null as null };
+      if (q.table === "automation_enrollments") return { data: { status: "waiting" }, error: null as null };
+      if (q.table === "automation_connections") return { data: [{ from_node_id: "wait", to_node_id: "next", label: "event" }], error: null as null };
+      throw new Error(`Unexpected waiting query ${q.table}`);
+    });
+    const event = { id:"persisted-event", entity_id: id, company_id: "company", trigger_event: canonical, created_at: "2026-12-01T10:00:01.000Z", ...eventPatch, payload: { provider, ...(provider === "openwa" ? { session_id: chosen } : { wa_number_id: chosen }), ...payloadPatch } };
+    const run = () => load("resolveWaitingEnrollments", { canResumeAutomationEnrollment: load("canResumeAutomationEnrollment"), prendiInCarico })(mock, event);
+    return { mock, run };
+  }
+  it.each([
+    ["matching reply", {}, {}, true],
+    ["reply exactly at lower time bound", { created_at: start }, {}, true],
+    ["wrong provider", {}, { provider: "other" }, false],
+    ["wrong session/number", {}, { session_id: id, wa_number_id: id }, false],
+    ["reply predating this wait", { created_at: "2026-12-01T09:59:59.999Z" }, {}, false],
+    ["missing event time", { created_at: undefined }, {}, false],
+    ["invalid event time", { created_at: "invalid" }, {}, false],
+    ["legacy event", { trigger_event: "whatsapp_message_received" }, {}, false],
+    ["redacted source", {}, { redacted: true }, false],
+    ["STOP before this wait", { created_at: "2026-12-01T09:00:00.000Z" }, { optout: true }, false],
+  ])("%s uses the real matching helper before any claim or successor", async (_scenario, eventPatch, payloadPatch, matches) => {
+    const { mock, run } = waiting(eventPatch as Record<string, unknown>, payloadPatch as Record<string, unknown>);
+    await run();
+    expect(mock.calls[0].steps[0][1].p_company).toBe("company");
+    expect(mock.calls[0].steps[0][1].p_entity).toBe(id);
+    expect(mock.calls.filter(q => q.table === "commercial_automation_resolve_wait")).toHaveLength(matches ? 1 : 0);
+    expect(mock.calls.some(q => has(q,"insert") || has(q,"update"))).toBe(false);
+    if (!matches) expect(mock.calls.some(q => has(q,"update"))).toBe(false);
+  });
+  it("a current scoped STOP cancels early without claiming or loading the event branch", async () => {
+    const { mock, run } = waiting({}, { optout: true });
+    await run();
+    expect(mock.calls.some(q => q.table === "automation_connections")).toBe(false);
+    expect(mock.calls.some(q => has(q,"insert"))).toBe(false);
+    expect(mock.calls.some(q => q.steps.some(s => s[0] === "update" && s[1].status === "processing"))).toBe(false);
+    expect(mock.calls.find(q=>q.table==="commercial_automation_resolve_wait")?.steps[0][1]).toMatchObject({p_company:"company",p_wait:"queue",p_event:"persisted-event",p_timeout:false});
+    expect(mock.calls.some(q=>has(q,"insert")||has(q,"update"))).toBe(false);
+  });
+});
+
+
+describe.each(["company_whatsapp_locale_message_received", "company_whatsapp_meta_message_received"])("atomic %s waits", canonical => {
+  it("delegates reply, cancellation and timeout races to the persisted transactional RPC", async () => {
+    const item = { id: "waiting", company_id: "company", entity_id: id, context_json: { waiting_for: canonical, whatsapp_wait_source_id: "source" } };
+    const mock = db(q => q.table === "automation_queue" ? { data: [item] } : q.table === "commercial_automation_whatsapp_wait" ? { data: { resolved: true, branch: "event" } } : { data: [] });
+    await load("resolveWaitingEnrollments")(mock, { company_id: "company", entity_id: id, trigger_event: canonical });
+    expect(mock.calls.find(q => q.table === "commercial_automation_whatsapp_wait")?.steps[0][1]).toEqual({ p_company_id: "company", p_wait_id: "waiting", p_timeout: false });
+    expect(mock.calls.some(q => has(q,"insert") || has(q,"update"))).toBe(false);
+  });
+  it("does not fall back to nontransactional writes if authorization fails", async () => {
+    const mock = db(q => q.table === "automation_queue" ? { data: [{ id: "waiting", company_id: "company", context_json: { waiting_for: canonical, whatsapp_wait_source_id: "source" } }] } : { error: new Error("revoked") });
+    await expect(load("resolveWaitingEnrollments")(mock, { company_id: "company", entity_id: id, trigger_event: canonical })).rejects.toThrow("revoked");
+    expect(mock.calls.some(q => has(q,"insert") || has(q,"update"))).toBe(false);
+  });
+});
+
+describe("restricted commercial workflow transitions use atomic queue-bound RPCs",()=>{
+ const company="10000000-0000-4000-a000-000000000001",opp="10000000-0000-4000-a000-000000000002",stage="10000000-0000-4000-a000-000000000003",flow="10000000-0000-4000-a000-000000000004";
+ const restricted=()=>load("executeAction",{commercialDatabaseMode:async()=>({restricted:true})});
+ it.each([['iscrivi_in_automazione','commercial_automation_start_flow'],['rimuovi_da_automazione','commercial_automation_stop_flow'],['remove_from_automation','commercial_automation_stop_flow']])("%s never uses generic enrollment CRUD",async(action_type,rpc)=>{
+  const mock=db(()=>({data:{step_avviati:1,iscrizioni_rimosse:1},error:null as null}));const queue={id:'source-queue',flow_id:'source-flow',entity_type:'opportunity',context_json:{payload:{}}};
+  const result=await restricted()(mock,{action_type,flow_id:flow,target_flow_id:flow},opp,company,queue);
+  expect(result.success).toBe(true);expect(mock.calls.map(q=>q.table)).toEqual([rpc]);expect(mock.calls[0].steps[0][1]).toMatchObject({p_company_id:company,p_queue_id:'source-queue',p_target_flow_id:flow});
+ });
+ it('updates the live context with the atomic MOVE result before the next node persists it',async()=>{
+  const context={payload:{opportunity_id:opp,pipeline_id:'destination'},_commercial_scope:{pipeline_id:'destination',opportunity_id:opp},source_event_id:'transition-event'};
+  const mock=db(()=>({data:{opportunity_id:opp,scope:context._commercial_scope,context_json:context},error:null as null}));const queue:any={id:'source-queue',entity_type:'opportunity',context_json:{payload:{old_private_value:900},_commercial_scope:{pipeline_id:'source'}}};
+  const result=await restricted()(mock,{action_type:'move_opportunity',target_stage_id:stage},opp,company,queue);
+  expect(result.success).toBe(true);expect(mock.calls.map(q=>q.table)).toEqual(['commercial_automation_move_opportunity']);expect(queue.context_json).toBe(context);expect(queue.commercial_pipeline_id).toBe('destination');expect(queue.context_json.payload).not.toHaveProperty('old_private_value');
+ });
+ it('does not bulk-select contact opportunities when restricted MOVE has no explicit source',async()=>{
+  const mock=db();const result=await restricted()(mock,{action_type:'move_opportunity',target_stage_id:stage},opp,company,{id:'source-queue',entity_type:'contact',context_json:{payload:{}}});expect(result.success).toBe(false);expect(mock.calls).toEqual([]);
+ });
+ it('fails closed without falling back to legacy CRUD when the transition is revoked',async()=>{
+  const mock=db(()=>({data:null as null,error:{code:'42501'}}));await expect(restricted()(mock,{action_type:'iscrivi_in_automazione',flow_id:flow},opp,company,{id:'source-queue',context_json:{payload:{}}})).rejects.toThrow('Transizione automazione negata');expect(mock.calls.map(q=>q.table)).toEqual(['commercial_automation_start_flow']);
+ });
+});
+it('loads order email context through the real restricted adapter with flat files and only their folder IDs',async()=>{
+ const company='10000000-0000-4000-a000-000000000001',order='10000000-0000-4000-a000-000000000002',folder='10000000-0000-4000-a000-000000000003';
+ const native=db(q=>({data:q.table==='order_document_folders'?[{id:folder,nome:'Fatture e pagamenti'}]:q.table==='companies'?{name:'Isolated'}:null as null,error:null as null}));const raw:any={...native,rpc:async(name:string,args:any)=>{
+  if(name==='commercial_automation_database_mode')return{data:{restricted:true,tables:['orders','order_attachments'],flow_id:'flow',scope:null as null},error:null as null};
+  if(name==='commercial_automation_database'){expect(args.p_query.select).not.toContain('(');return{data:{data:args.p_table==='orders'?{id:order,company_id:company,client_name:'Client',client_email:'client@example.invalid'}:[{id:'attachment',folder_id:folder,file_name:'Fattura.pdf',file_url:'orders/'+order+'/invoice.pdf',file_type:'application/pdf'}],error:null as null},error:null as null};}throw new Error('Unexpected RPC');
+ }};const scoped=await createCommercialScopedDatabase(raw,{companyId:company,queueId:'queue'});
+ const context=await load('caricaContestoCommessa',{costruisciVariabiliCommessa,scegliFatturaDaAllegare})(scoped,order,company);
+ expect(context.contatto.email).toBe('client@example.invalid');expect(context.fattura?.file_url).toBe('orders/'+order+'/invoice.pdf');const query=native.calls.find(q=>q.table==='order_document_folders')!;expect(eq(query,'company_id')).toBe(company);expect(query.steps.find(s=>s[0]==='in')).toEqual(['in','id',[folder]]);
+});
+it('does not initiate unadapted voice calls in restricted server mode',async()=>{let attempted=false;const result=await load('executeAction',{commercialDatabaseMode:async()=>({restricted:true}),fetch:async()=>{attempted=true;throw new Error('forbidden');}})(db(),{action_type:'call_with_ai_agent',ai_agent_id:'10000000-0000-4000-a000-000000000005'},'entity','company',{id:'queue',context_json:{payload:{}}});expect(result.success).toBe(false);expect(attempted).toBe(false);});
+describe('queue-bound OAuth outbox retries through the real adapter',()=>{
+ const company='10000000-0000-4000-a000-000000000001',queue='10000000-0000-4000-a000-000000000002',mailbox='10000000-0000-4000-a000-000000000003';
+ async function fixture(initialStatus='queued',unknown=false,providerUnknown=false){let row:any=null;let created=0,attempted=0;const calls:any[]=[];const native=db(q=>({data:q.table==='email_oauth_connections'?{id:mailbox,company_id:company,user_id:'actual-owner',email_address:'mailbox@example.invalid',status:'active'}:null,error:null as null}));
+  const raw={...native,rpc:async(name:string,args:any)=>{calls.push({name,args});if(name==='commercial_automation_database_mode')return{data:{restricted:true,tables:['email_outbox'],flow_id:'flow',scope:null as null},error:null as null};if(name==='commercial_automation_email_outbox'){if(!row){created++;row={id:'stable-outbox',status:initialStatus,commercial_delivery_unknown:unknown};}return{data:{...row},error:null as null};}throw new Error('Unexpected raw RPC');}};
+  const scoped=await createCommercialScopedDatabase(raw,{companyId:company,queueId:queue});const fn=load('inviaDaCasellaAzienda',{commercialDatabaseMode,logEmailDelivery:async()=>{},Deno:{env:{get:()=> 'isolated-local'}},fetch:async(_url:string,options:any)=>{attempted++;expect(JSON.parse(options.body)).toEqual({outbox_id:'stable-outbox'});row.status=providerUnknown?'sending':'sent';row.commercial_delivery_unknown=providerUnknown;return{ok:!providerUnknown,status:providerUnknown?500:200,json:async()=>({ok:!providerUnknown,commercial_delivery_unknown:providerUnknown})};}});
+  return{run:()=>fn(scoped,{casellaId:mailbox,companyId:company,toAddress:'actual@example.invalid',subject:'Captured',html:'Private body',cc:[],fattura:null,orderId:null,commercialQueueId:'forged-queue',commercialRenderFence:{captured:true}}),calls,native,counts:()=>({created,attempted}),row:()=>row};
+ }
+ it('reuses one outbox for two queue retries after the provider accepted and never sends it twice',async()=>{const f=await fixture();expect((await f.run()).success).toBe(true);expect((await f.run()).output.alreadySent).toBe(true);expect((await f.run()).output.alreadySent).toBe(true);expect(f.counts()).toEqual({created:1,attempted:1});const rpc=f.calls.filter(c=>c.name==='commercial_automation_email_outbox');expect(rpc).toHaveLength(3);for(const call of rpc){expect(call.args.p_queue_id).toBe(queue);expect(call.args.p_input).not.toHaveProperty('user_id');expect(call.args.p_input).not.toHaveProperty('company_id');expect(call.args.p_input.commercial_render_fence).toEqual({captured:true});}expect(f.native.calls.some(c=>c.table==='email_outbox')).toBe(false);});
+ it.each([['sending',false],['unknown',true],['failed',true]])('holds %s delivery instead of creating or sending another row',async(status,unknown)=>{const f=await fixture(String(status),Boolean(unknown));const first=await f.run(),retry=await f.run();expect(first.success).toBe(false);expect(retry.output.requires_review).toBe(true);expect(f.counts()).toEqual({created:1,attempted:0});});
+ it('holds the very first uncertain provider response and does not send again on retry',async()=>{const f=await fixture('queued',false,true);expect((await f.run()).manualReviewRequired).toBe(true);expect((await f.run()).manualReviewRequired).toBe(true);expect(f.counts()).toEqual({created:1,attempted:1});});
+ it('reuses an explicitly confirmed failed draft without minting another outbox',async()=>{const f=await fixture('failed',false);expect((await f.run()).success).toBe(true);expect((await f.run()).output.alreadySent).toBe(true);expect(f.counts()).toEqual({created:1,attempted:1});});
+});
+it('pauses an uncertain email before continue-on-failure and retries without advancing or consuming attempts',async()=>{
+ const item={id:'queue',current_node_id:'node',flow_id:'flow',enrollment_id:'enrollment',entity_id:'entity',entity_type:'contact',company_id:'company',attempts:0,max_attempts:3,context_json:{}};
+ const mock=db(q=>{if(has(q,'update')||has(q,'insert'))return{data:[{id:'updated'}],error:null as null};if(q.table==='automation_queue')return{data:[item]};if(q.table==='automation_flows')return{data:has(q,'in')?[{id:'flow',status:'published'}]:{}};if(q.table==='automation_enrollments')return{data:{status:'active'}};if(q.table==='automation_nodes')return{data:{id:'node',node_type:'action',config_json:{item_id:'crea_task',continua_se_fallisce:true}}};return{data:null as null};});let advanced=0;
+ await load('processQueue',{OPENWA_PLATFORM_COMPANY_ID:'platform',prendiInCarico:async()=>({presa:true}),dentroLaFinestra:(date:Date)=>date,executeNode:async()=>({success:false,manualReviewRequired:true,error:'Delivery unknown',output:{held:true}}),queueNextNodes:async()=>{advanced++;},markQueueItem:async()=>{throw new Error('Must not mark failed/completed automatically');}})(mock);
+ expect(advanced).toBe(0);const enrollment=mock.calls.find(q=>q.table==='automation_enrollments'&&has(q,'update'))!;expect(enrollment.steps.find(s=>s[0]==='update')[1].status).toBe('paused');const pending=mock.calls.find(q=>q.table==='automation_queue'&&q.steps.some(s=>s[0]==='update'&&s[1].status==='pending'))!;expect(eq(pending,'status')).toBe('processing');const update=pending.steps.find(s=>s[0]==='update')[1];expect(update).not.toHaveProperty('attempts');expect(new Date(update.execute_at).getTime()).toBeGreaterThan(Date.now());
+});
+it('holds an uncertain SMS provider outcome instead of advancing the automation',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?{id,phone:'+393331234567',optout_sms:false}:[],error:null as null}));const result=await load('executeAction',{resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:false,status:409,json:async()=>({commercial_delivery_unknown:true,error:'Delivery unknown'})})})(mock,{action_type:'send_sms',sms_body:'Private SMS'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
+it('holds an uncertain Meta operation receipt instead of advancing or silently retrying',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?(has(q,'in')?[{id:chosen,optout_whatsapp:false}]:{id,phone:'+393331234567'}):[],error:null as null}));const send=load('executeSendWhatsApp',{numeroWhatsApp,resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:false,status:409,json:async()=>({success:false,code:'operation_unknown'})})});const result=await send(mock,{whatsapp_to:'+393339876543',whatsapp_body:'Private Meta',modello_whatsapp_numero:'number'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
+it.each(['email','sms'])('does not send an unadapted external staff %s notification in restricted mode',async(tipo)=>{let providerCalls=0;const mock=db(q=>({data:q.table==='marketing_contacts'?{id,first_name:'Private'}:q.table==='profiles'?[{id:chosen,email:'staff@example.invalid',phone:'+393331234567'}]:[],error:null as null}));const result=await load('executeAction',{commercialDatabaseMode:async()=>({restricted:true}),resolveContactText:async(_db:any,text:string)=>text,loadProviderSettings:async()=>{providerCalls++;throw new Error('Must not contact provider');},fetch:async()=>{providerCalls++;throw new Error('Must not contact provider');}})(mock,{action_type:'internal_notification',tipo,messaggio:'Private staff message',destinatari_utenti:[chosen]},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.success).toBe(false);expect(result.error).toContain('canale commerciale compatibile');expect(providerCalls).toBe(0);});
+it('passes the resolved contact for an opportunity-triggered SMS, preserving the actual source queue',async()=>{let request:any;const result=await load('executeAction',{resolveAutomationRecord:async()=>({id:chosen,phone:'+393331234567',optout_sms:false}),resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async(_url:string,options:any)=>{request=JSON.parse(options.body);return{ok:true,json:async()=>({success:true,message_id:'provider-receipt'})};}})(db(),{action_type:'send_sms',sms_body:'Private source SMS'},id,'company',{id:'actual-queue',entity_type:'opportunity',context_json:{payload:{}}});expect(result.success).toBe(true);expect(request.commercialQueueId).toBe('actual-queue');expect(request.payload.contact_id).toBe(chosen);expect(request.payload.contact_id).not.toBe(id);});
+describe('standalone and sender-bound Meta wait compatibility',()=>{
+ it('keeps standalone Meta as a future wildcard wait without a send receipt',async()=>{
+  const mock=db(q=>q.table==='automation_connections'?{data:[{from_node_id:'wait',to_node_id:'after',label:'event'}]}:{data:[]});
+  const queue={id:'wait-source',company_id:'company',flow_id:'flow',enrollment_id:'enrollment',entity_id:id,entity_type:'contact',context_json:{payload:{}}};
+  const start=Date.now();const result=await action(mock,{item_id:'wait_for_event',await_event:'company_whatsapp_meta_message_received',timeout_days:7},id,'company',queue);
+  expect(result).toMatchObject({success:true,isWaiting:true,output:{await_session_id:null,sent_message_id:null,provider_wait_bound:false}});
+  expect(Date.parse(result.output.wait_started_at)).toBeGreaterThanOrEqual(start);
+  await load('queueNextNodes')(mock,queue,{id:'wait',node_type:'action'},result);
+  expect(mock.calls.some(q=>q.table==='commercial_automation_begin_whatsapp_wait')).toBe(false);
+  const inserted=mock.calls.find(q=>q.table==='automation_queue'&&has(q,'insert'))?.steps.find(s=>s[0]==='insert')?.[1];
+  expect(inserted).toMatchObject({status:'waiting',context_json:{await_session_id:null,waiting_for:'company_whatsapp_meta_message_received'}});
+  expect(inserted.context_json.whatsapp_wait_source_id).toBeUndefined();
+ });
+ it('uses the atomic path for Meta when its sender comes from the actual receipt',async()=>{
+  const queue={id:'wait-source',company_id:'company',flow_id:'flow',enrollment_id:'enrollment',entity_id:id,entity_type:'contact',context_json:{payload:{},whatsapp_last_send:{provider:'meta',message_id:chosen,session_id:id,sent_at:'2026-12-01T10:00:00Z'}}};
+  const mock=db(()=>({data:{registered:true}}));const result=await action(mock,{item_id:'wait_for_event',await_event:'company_whatsapp_meta_message_received',timeout_days:7},id,'company',queue);
+  expect(result).toMatchObject({success:true,isWaiting:true,output:{await_session_id:id,sent_message_id:chosen,provider_wait_bound:true,wait_started_at:'2026-12-01T10:00:00Z'}});
+  await load('queueNextNodes')(mock,queue,{id:'wait',node_type:'action'},result);
+  expect(mock.calls.find(q=>q.table==='commercial_automation_begin_whatsapp_wait')?.steps[0][1].p_wait.await_session_id).toBe(id);
+  expect(mock.calls.some(q=>has(q,'insert')||has(q,'update'))).toBe(false);
+ });
+});
+it('keeps the real legacy Meta sender receipt for the next sender-bound wait',async()=>{
+ const graph='10000000000001',at='2026-12-01T10:00:00Z';
+ const mock=db(q=>({data:q.table==='marketing_contacts'?{id,phone:'393331234567'}:q.table==='whatsapp_messages'?{id:chosen,created_at:at,wa_number_id:null,from_phone:graph}:[]}));
+ const send=load('executeSendWhatsApp',{numeroWhatsApp,numeroWhatsAppPredefinito:async():Promise<null>=>null,resolveContactText:async(_db:unknown,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:true,status:200,json:async()=>({success:true,meta_message_id:'wamid.synthetic-legacy'})})});
+ const sent=await send(mock,{whatsapp_body:'Synthetic'},id,'company',{id:'source',context_json:{payload:{}}});expect(sent.success).toBe(true);
+ const context=automationNextContext({payload:{}},sent.output);
+ expect(context.whatsapp_last_send).toMatchObject({provider:'meta',message_id:chosen,session_id:null,sender_graph_id:graph,sent_at:at});
+ const result=await action(mock,{item_id:'wait_for_event',await_event:'company_whatsapp_meta_message_received',timeout_days:7},id,'company',{id:'wait',context_json:context});
+ expect(result).toMatchObject({success:true,isWaiting:true,output:{provider_wait_bound:true,await_session_id:null,await_sender_graph_id:graph,sent_message_id:chosen}});
+});
+
+it.each([true,false])('worker uses eligibility-before-limit selection for timeout=%s',async timeout=>{
+ const mock=db();
+ if(timeout)await load('processWaitingTimeouts')(mock);
+ else await load('processTriggerEvents',{processWaitingTimeouts:async()=>{}})(mock);
+ expect(mock.calls.find(q=>q.table==='commercial_automation_wait_candidates')?.steps[0][1]).toEqual({p_timeout:timeout,p_limit:timeout?50:100});
+});
+
+it.each([1,125])('delivers an event to all %s live generic waits behind unrelated paused waits',async count=>{
+ const rowId=(n:number)=>`94000000-0000-4000-a000-${String(n).padStart(12,'0')}`;
+ const live=Array.from({length:count},(_,n)=>({id:rowId(1000+n),flow_id:'flow',enrollment_id:rowId(2000+n),company_id:'company',entity_id:id,current_node_id:'wait',context_json:{waiting_for:'contact_updated',wait_node_id:'wait'}}));
+ const unrelated=Array.from({length:60},(_,n)=>({...live[0],id:rowId(n+1),context_json:{waiting_for:'other_event',wait_node_id:'wait'}}));
+ const resolved:string[]=[];
+ const mock=db(q=>q.table==='automation_queue'?{data:[...unrelated,...live].slice(0,50)}:q.table==='automation_enrollments'?{data:[{id:'resumed'}]}:{data:[]});
+ const originalRpc=mock.rpc.bind(mock);
+ mock.rpc=async(name:string,args:Record<string,unknown>)=>{if(name==='commercial_automation_resolve_wait'){resolved.push(String(args.p_wait));return{data:{resolved:true},error:null};}return name==='commercial_automation_event_wait_candidates'?{data:live.filter(row=>!args.p_after||row.id>String(args.p_after)).slice(0,Number(args.p_limit)),error:null}:originalRpc(name,args);};
+ await load('resolveWaitingEnrollments',{
+  canResumeAutomationEnrollment:async()=>true,prendiInCarico:async(_db:unknown,_table:string,queueId:string)=>{resolved.push(queueId);return{presa:true};},
+  markQueueItem:async()=>{},completeEnrollmentIfIdle:async()=>{},
+ })(mock,{entity_id:id,company_id:'company',trigger_event:'contact_updated'});
+ expect(resolved).toEqual(live.map(row=>row.id));
+});
+
+it.each(['success','lost','error','quarantine'])('uses fenced trigger leases and finalizes only after all event work: %s',async mode=>{
+ class ScopeDenied extends Error{}
+ const event={id:'event',company_id:'company',entity_id:id,entity_type:'contact',trigger_event:'contact_created',payload:{},processed:false};
+ const steps:string[]=[];const calls:{name:string;args:Record<string,unknown>}[]=[];let token:unknown;let lease=false;let deferred=false;
+ const mock={async rpc(name:string,args:Record<string,unknown>){calls.push({name,args});
+  if(name==='commercial_automation_wait_candidates')return {data:[],error:null as null};
+    if(name==='commercial_automation_trigger_is_direct')return {data:false,error:null as null};
+  if(name==='commercial_automation_trigger_candidates')return {data:event.processed||deferred?[]:[event],error:null as null};
+  if(name==='commercial_automation_trigger_claim'){token=args.p_token;lease=true;event.processed=true;steps.push('claim');return {data:true,error:null as null};}
+  expect(args.p_token).toBe(token);
+  if(name==='commercial_automation_trigger_renew'){steps.push('renew');if(mode==='lost'){lease=false;return {data:false,error:null as null};}return {data:lease,error:null as null};}
+  if(name==='commercial_automation_trigger_finish'){steps.push('finish');expect(steps).toContain(mode==='quarantine'?'waits':'trigger');lease=false;return {data:true,error:null as null};}
+  if(name==='commercial_automation_trigger_retry'){steps.push('retry');if(lease){event.processed=true;lease=false;deferred=true;}return {data:deferred,error:null as null};}
+  throw Error('Unexpected RPC '+name);
+ }};
+ const worker=load('processTriggerEvents',{CommercialScopeDenied:ScopeDenied,processWaitingTimeouts:async()=>{},resolveWaitingEnrollments:async(_db:unknown,_event:unknown,guard:()=>Promise<void>)=>{await guard();steps.push('waits');if(mode==='quarantine')throw new ScopeDenied();},handleTrigger:async(_db:unknown,body:any)=>{await body._triggerLeaseGuard();expect(body._triggerLeaseToken).toBe(token);steps.push('trigger');if(mode==='error')throw Error('Temporary error');}});
+ await worker(mock);await worker(mock);
+ if(mode==='success'){expect(steps.at(-1)).toBe('finish');expect(event.processed).toBe(true);expect(steps.filter(s=>s==='trigger')).toHaveLength(1);}
+ if(mode==='error'){expect(steps.at(-1)).toBe('retry');expect(event.processed).toBe(true);expect(deferred).toBe(true);}
+ if(mode==='lost'){expect(steps).not.toContain('trigger');expect(steps).not.toContain('finish');expect(event.processed).toBe(true);}
+ if(mode==='quarantine'){expect(steps.at(-1)).toBe('finish');expect(steps).not.toContain('trigger');expect(event.processed).toBe(true);}
+ expect(calls.some(c=>c.name==='commercial_automation_trigger_retry')).toBe(['error','lost'].includes(mode));
+});
+it('delegates persisted trigger enrollment and first nodes to its lease-bound atomic RPC',async()=>{
+ const mock=triggerDb([{item_id:'contatto_creato'}]);const rpc=mock.rpc.bind(mock);let captured:any;let renewals=0;
+ mock.rpc=async(name:string,args:Record<string,unknown>)=>{if(name==='commercial_automation_trigger_enroll'){captured=args;return {data:{enrolled:true,enrollment_id:'atomic-enrollment'},error:null as null};}return rpc(name,args);};
+ const result=await load('handleTrigger')(mock,{...base,source_event_id:'source-event',_triggerLeaseToken:'lease-token',_triggerLeaseGuard:async()=>{renewals++;}});
+ expect(result.body.enrolled).toBe(1);expect(captured).toMatchObject({p_company:'company',p_event:'source-event',p_token:'lease-token',p_flow:'flow',p_input:{flow_version:1,trigger_node:'trigger0',scope:null}});
+ expect(renewals).toBeGreaterThan(0);expect(mock.calls.some(q=>has(q,'insert'))).toBe(false);
+});
+
+it('delegates a matching revoked generic wait for terminal cancellation without client writes',async()=>{
+ const item={id:'wait',company_id:'company',flow_id:'flow',enrollment_id:'enrollment',entity_id:id,context_json:{waiting_for:'contact_updated',wait_node_id:'parent'}};
+ const mock=db(q=>q.table==='automation_queue'?{data:[item]}:q.table==='commercial_automation_resolve_wait'?{data:{resolved:true,branch:'revoked',queued:0}}:{data:[]});
+ await load('resolveWaitingEnrollments',{commercialQueueGuard:async()=>({allowed:false,scope:null as null}),resolveCommercialEventScope:async()=>({pipeline_id:chosen,calendar_id:null as null,opportunity_id:null as null}),canResumeAutomationEnrollment:async()=>true})(mock,{id:'event',company_id:'company',entity_id:id,trigger_event:'contact_updated'});
+ expect(mock.calls.find(q=>q.table==='commercial_automation_resolve_wait')?.steps[0][1]).toMatchObject({p_company:'company',p_wait:'wait',p_event:'event',p_timeout:false});expect(mock.calls.some(q=>has(q,'insert')||has(q,'update'))).toBe(false);
+});
+
+function directHttpFixture(mode:'success'|'queue-failure'|'cached'='success',internal=false){
+ const flow=chosen,contact='00000000-0000-4000-a000-000000000003',company='00000000-0000-4000-a000-000000000004',eventId='00000000-0000-4000-a000-000000000005';
+ const registered:any[]=[];const enrollments:any[]=[];
+ const mock=db(q=>{
+  if(['utente_bloccato','utente_sola_lettura'].includes(q.table))return {data:false,error:null as null};
+  if(q.table==='has_permission_for_company')return {data:true,error:null as null};
+  if(q.table==='automation_flows')return {data:has(q,'maybeSingle')?{id:flow}:[{id:flow,version:1,config_json:{}}],error:null as null};
+  if(q.table==='marketing_contacts')return {data:{id:contact,first_name:'Verified',last_name:'Person',email:'verified@example.invalid',phone:'393330000000'},error:null as null};
+  if(q.table==='automation_nodes')return {data:[{id:'00000000-0000-4000-a000-000000000007',flow_id:flow,config_json:{trigger_event:'contact_created'}}],error:null as null};
+  return {data:[],error:null as null};
+ });
+ const rpc=mock.rpc.bind(mock);mock.rpc=async(name:string,args:Record<string,unknown>)=>{
+  if(name==='commercial_automation_register_trigger'){
+   registered.push(args);const input=args.p_input as any;
+   return {data:mode==='cached'?{result:{completed:true,enrolled:1,enrollment_id:'original',enrollment_ids:['original']}}:{claimed:true,result:null,event:{id:eventId,company_id:company,entity_id:contact,entity_type:'contact',trigger_event:'contact_created',payload:{...input.payload,...(input.manual_flow_id?{_automation_flow_id:input.manual_flow_id}:{}),avviato_da:args.p_actor}}},error:null as null};
+  }
+  if(name==='commercial_automation_trigger_enroll'){enrollments.push(args);return mode==='queue-failure'?{data:null as null,error:new Error('initial queue insert failed')}:{data:{enrolled:true,enrollment_id:'original'},error:null as null};}
+  return rpc(name,args);
+ };
+ class ScopeDenied extends Error{}
+ const globals={CommercialScopeDenied:ScopeDenied,jsonResponse:(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})};
+ const trigger=load('handleTrigger',globals);const direct=load('handleDirectTrigger',{...globals,handleTrigger:trigger});
+ const ast=ts.createSourceFile('worker.ts',engine,ts.ScriptTarget.Latest,true);
+ const statement=ast.statements.find(n=>ts.isExpressionStatement(n)&&ts.isCallExpression(n.expression)&&n.expression.expression.getText(ast)==='serveConMetricheRapida') as ts.ExpressionStatement;
+ const callback=(statement.expression as ts.CallExpression).arguments[1].getText(ast);
+ const code=ts.transpileModule(`const handler=${callback};`,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
+ const handler=vm.runInNewContext(`${code};handler`,{Response,console:{error(){}},getCorsHeaders:()=>({}),Deno:{env:{get:()=> 'isolated-local'}},createClient:()=>mock,isInternalRequest:()=>internal,requireAuth:async()=>({userId:id,supabaseAdmin:mock}),requireCompanyAccess:async()=>{},authorizeAutomationTrigger,handleTrigger:trigger,handleDirectTrigger:direct});
+ const body={action:'trigger',company_id:company,flow_id:flow,entity_id:contact,entity_type:'contact',trigger_event:'contact_created',request_key:'00000000-0000-4000-a000-000000000006',payload:{avviato_da:'forged',first_name:'Untrusted'},actor_id:'forged',manual_flow_id:'forged',source_event_id:'forged',_triggerLeaseToken:'forged'};
+ const call=(extra:Record<string,unknown>={})=>handler(new Request('https://fixture.invalid',{method:'POST',headers:{Authorization:'Bearer synthetic'},body:JSON.stringify({...body,...extra})})) as Promise<Response>;
+ return {call,mock,registered,enrollments,flow,contact,company};
+}
+it('the authorized manual HTTP route reports failure when its atomic initial queue cannot be persisted',async()=>{
+ const fixture=directHttpFixture('queue-failure');const response=await fixture.call();expect(response.status).toBe(500);expect((await response.json()).error).toContain('initial queue insert failed');
+ expect(fixture.registered).toHaveLength(1);expect(fixture.enrollments).toHaveLength(1);expect(fixture.mock.calls.some(q=>has(q,'insert'))).toBe(false);
+});
+it('the manual HTTP route registers the authenticated starter and authorized target, ignoring caller identities and business payload',async()=>{
+ const fixture=directHttpFixture();const response=await fixture.call();expect(response.status).toBe(200);expect(await response.json()).toMatchObject({completed:true,enrolled:1,enrollment_id:'original'});
+ expect(fixture.registered[0]).toMatchObject({p_actor:id,p_company:fixture.company,p_input:{manual_flow_id:fixture.flow,entity_id:fixture.contact,payload:{first_name:'Verified'}}});
+ expect(fixture.registered[0].p_input.payload).not.toHaveProperty('avviato_da');expect(fixture.enrollments[0].p_flow).toBe(fixture.flow);expect(fixture.enrollments[0].p_token).toBe(fixture.registered[0].p_token);
+});
+it.each([{test_mode:true},{payload:{dry_run:true}}])('the manual HTTP preview is rejected before durable registration: %s',async extra=>{
+ const fixture=directHttpFixture();const response=await fixture.call(extra);expect(response.status).toBe(400);expect(fixture.registered).toHaveLength(0);expect(fixture.enrollments).toHaveLength(0);
+});
+it('old manual browser requests without an operation key cannot create an uncertain duplicate',async()=>{
+ const fixture=directHttpFixture();expect((await fixture.call({request_key:null})).status).toBe(400);expect(fixture.registered).toHaveLength(0);
+});
+it('a lost manual HTTP receipt is acknowledged from the original durable outcome without creating more work',async()=>{
+ const fixture=directHttpFixture('cached');const response=await fixture.call();expect(response.status).toBe(200);expect(await response.json()).toMatchObject({enrolled:1,enrollment_id:'original',enrollment_ids:['original']});expect(fixture.enrollments).toHaveLength(0);
+});
+it('trusted internal direct triggers without a browser operation key remain supported with a server-generated key',async()=>{
+ const fixture=directHttpFixture('success',true);const response=await fixture.call({request_key:undefined,manual_flow_id:undefined,payload:{}});expect(response.status).toBe(200);expect(fixture.registered[0].p_actor).toBeNull();expect(fixture.registered[0].p_key).toMatch(/^[a-f0-9-]{36}$/i);
+});
+it('background recovery of a registered direct request preserves its target and does not wake unrelated event waits',async()=>{
+ let waiting=0,handled=0;const company='company',flow='target-flow';
+ const event={id:'event',company_id:company,entity_id:id,entity_type:'contact',trigger_event:'contact_created',payload:{_automation_flow_id:flow}};
+ const mock={async rpc(name:string,args:Record<string,unknown>){if(name==='commercial_automation_wait_candidates')return {data:[],error:null as null};if(name==='commercial_automation_trigger_candidates')return {data:[event],error:null as null};if(name==='commercial_automation_trigger_is_direct')return {data:true,error:null as null};expect(args.p_event).toBe(event.id);return {data:true,error:null as null};}};
+ await load('processTriggerEvents',{processWaitingTimeouts:async()=>{},resolveWaitingEnrollments:async()=>{waiting++;},handleTrigger:async(_db:unknown,body:any)=>{handled++;expect(body.payload._automation_flow_id).toBe(flow);expect(body.source_event_id).toBe(event.id);}})(mock);
+ expect(waiting).toBe(0);expect(handled).toBe(1);
+});
+
+it.each(["off", "simulation", "approval", "stale", "locale", "automatic", "throttle_error", "throttle_invalid", "approval_granted", "approval_claim_lost"])("governed worker checks persisted policy before effects and ignores continue-on-error: %s", async mode => {
+  const policy={schema_version:1,mode:mode.startsWith("approval_")?"approval":["stale","locale","throttle_error","throttle_invalid"].includes(mode)?"automatic":mode,channel:"whatsapp_meta",allowed_actions:["crea_task","invia_whatsapp"]};
+  const item={id:"queue",current_node_id:"task",flow_id:"flow",enrollment_id:"enrollment",entity_id:id,entity_type:"contact",company_id:"company",context_json:{payload:{operations_policy:{mode:"automatic"}}}};
+  const mock=db(q=>{
+    if(q.table==="operations_approval_prepare")return {data:{state:mode.startsWith("approval_")?"approved":"pending",proposal_id:id,hash:"hash"}};
+    if(q.table==="operations_approval_claim")return {data:{claimed:mode!=="approval_claim_lost",snapshot:{source:{id},node_config:{item_id:"crea_task",titolo:"Frozen"}}}};
+    if(q.table==="operations_approval_finish")return {data:true};
+    if(q.table==="freno_invii_prenota")return {data:null,error:mode==="throttle_error"?new Error("quota offline"):null};
+    if(has(q,"update")||has(q,"insert"))return {data:[{id:"updated"}]};
+    if(q.table==="automation_queue")return {data:[item]};
+    if(q.table==="automation_flows")return {data:has(q,"in")?[{id:"flow",status:"published"}]:{status:"published",version:2,config_json:{operations_policy:policy}}};
+    if(q.table==="automation_enrollments")return {data:{status:"active",flow_version:mode==="stale"?1:2}};
+    if(q.table==="automation_nodes")return {data:{id:"task",node_type:"action",config_json:{item_id:mode==="locale"?"invia_whatsapp_locale_azienda":mode.startsWith("throttle_")?"invia_whatsapp":"crea_task",continua_se_fallisce:true}}};
+    return {data:null};
+  });
+  let effects=0,next=0;
+  await load("processQueue",{checkOperationsExecution,prendiInCarico:async()=>({presa:true}),dentroLaFinestra:(date:Date)=>date,
+    executeNode:async()=>{effects++;return {success:true};},markQueueItem:async()=>{},queueNextNodes:async()=>{next++;}})(mock);
+  expect(effects).toBe(["automatic","approval_granted"].includes(mode)?1:0);
+  expect(next).toBe(["automatic","approval_granted"].includes(mode)?1:0);
+  const pauses=mock.calls.filter(q=>q.table==="automation_enrollments"&&has(q,"update")).map(q=>q.steps.find(s=>s[0]==="update")![1]);
+  if(!["automatic","approval","approval_granted","approval_claim_lost"].includes(mode)&&!mode.startsWith("throttle_"))expect(pauses).toContainEqual(expect.objectContaining({status:"paused"}));
+  if(mode.startsWith("throttle_")){
+    const queued=mock.calls.filter(q=>q.table==="automation_queue"&&has(q,"update")).map(q=>q.steps.find(s=>s[0]==="update")![1]);
+    expect(queued).toContainEqual(expect.objectContaining({status:"pending",last_error:expect.stringContaining("Quota invii Operations OS non verificabile")}));
+    expect(pauses).toHaveLength(0);
+  }
 });

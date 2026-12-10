@@ -8,6 +8,7 @@ import type { DDTRigaNuova } from "@/hooks/useDDTRicezione";
 import { leggiDDTdaAI, type LetturaDDT } from "@/lib/ddt/letturaAI";
 import { normalizzaPiva, abbinaFornitore, type FornitoreInRubrica } from "@/lib/ddt/abbinaFornitore";
 import { problemiBolla } from "@/lib/ddt/righeBolla";
+import { revisioneLettura } from "@/lib/ddt/revisioneLettura";
 import { confrontaNumeri, giorniFra, numeroDocumento } from "../../../shared/acquisti/normalizza";
 import type { PossibileDuplicatoDDT } from "@/lib/ddt/documentiPersistenti";
 
@@ -31,6 +32,7 @@ export interface BollaLetta {
   /** Identifica la riga nella finestra, non la bolla. */
   id: string;
   file: File;
+  pagineAggiuntive?: File[];
   stato: "da_leggere" | "in_lettura" | "letta" | "non_letta";
   errore: string | null;
   numero: string;
@@ -51,6 +53,8 @@ export interface BollaLetta {
   confidenza: number | null;
   avvisi: string[];
   grezzo: Record<string, unknown> | null;
+  /** Attestazione locale della conferma nell'editor; ogni nuova lettura la revoca. */
+  letturaControllata?: boolean;
   trasportoACuraDi: LetturaDDT["trasportoACuraDi"];
   porto: LetturaDDT["porto"];
   corriere: string | null;
@@ -90,6 +94,7 @@ export function conLettura(b: BollaLetta, letta: LetturaDDT, grezzo: unknown, ru
     confidenza: letta.confidenza,
     avvisi: letta.avvisi,
     grezzo: grezzo && typeof grezzo === "object" ? (grezzo as Record<string, unknown>) : null,
+    letturaControllata: false,
     trasportoACuraDi: letta.trasportoACuraDi,
     porto: letta.porto,
     corriere: letta.corriere,
@@ -135,9 +140,19 @@ export function doppioni(bolle: ReadonlyArray<BollaLetta>, esistenti: ReadonlySe
   return esito;
 }
 
+/** I vecchi inserimenti senza revisione restano utilizzabili. Aprire o editare non attesta il controllo. */
+export function richiedeControlloLettura(b: BollaLetta): boolean {
+  if (b.letturaControllata === true) return false;
+  const raw = b.grezzo?.revisione;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const r = raw as Record<string, unknown>;
+  return r.completa === false || Array.isArray(r.problemi) && r.problemi.length > 0
+    || Array.isArray(r.proposte) && r.proposte.length > 0;
+}
+
 /** Cosa manca per poterla salvare: finché c'è qualcosa, la riga non parte. */
 export function problemiBloccanti(b: BollaLetta): string[] {
-  return problemiBolla(b);
+  return [...problemiBolla(b), ...(richiedeControlloLettura(b) ? ["controlla la bolla con l'originale e conferma i dati"] : [])];
 }
 
 /**
@@ -158,7 +173,10 @@ export function dubbi(b: BollaLetta): string[] {
   if (!b.supplierId) d.push(b.fornitoreLetto ? `fornitore «${b.fornitoreLetto}» non riconosciuto` : "fornitore non riconosciuto");
   if (b.righe.length === 0) d.push("nessuna riga merce letta");
   if (b.confidenza != null && b.confidenza < SICUREZZA_MINIMA) d.push("lettura poco sicura");
-  return d;
+  const revisione = revisioneLettura(b.grezzo);
+  d.push(...revisione.problemi.map(p => p.messaggio));
+  if (revisione.proposte.length) d.push("proposte da verificare sull'originale");
+  return [...new Set(d)];
 }
 
 /** I problemi in cima, poi i dubbi: chi controlla comincia da lì. L'ordine dei file resta a parità. */

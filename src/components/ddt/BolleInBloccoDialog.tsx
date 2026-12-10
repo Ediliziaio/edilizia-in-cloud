@@ -1,3 +1,4 @@
+import { quantitaRicevutaLegacy } from "@/lib/ddt/quantitaPerUnita";
 /**
  * Caricare tante bolle insieme (05/11/2026): si scelgono i file, ognuno viene letto, e prima di salvare
  * si vede una riga per bolla con quello che il sistema ha capito. Niente entra senza conferma.
@@ -49,7 +50,7 @@ import {
 } from "@/lib/ddt/documentiPersistenti";
 import { ACCEPT_DOCUMENTI_DDT } from "@/lib/ddt/preparaDocumento";
 import { inParallelo } from "@/lib/fatturazione/importMassivo";
-import { leggiDDTdaAI, quantitaTotale } from "@/lib/ddt/letturaAI";
+import { leggiDDTdaAI } from "@/lib/ddt/letturaAI";
 import {
   scansioneComeFoto,
   contaPagine,
@@ -88,11 +89,13 @@ import {
   motivoScartoFile,
   perAttenzione,
   problemiBloccanti,
+  richiedeControlloLettura,
   pronte,
   type BollaLetta,
   type BollaSenzaOriginale,
 } from "@/lib/ddt/importBolle";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -186,7 +189,7 @@ function BolleAperte({
   const [finestraPer, setFinestraPer] = useState<string | null>(null);
   const giaAperte = useRef(new Set<string>());
   const puoMagazzino = !permissions.solaLettura && Boolean(permissions.canEditWarehouse);
-  const [caricaMagazzino, setCaricaMagazzino] = useState(!incorporata);
+  const [caricaMagazzino, setCaricaMagazzino] = useState(false);
 
   const {
     data: rubrica = [],
@@ -440,7 +443,7 @@ function BolleAperte({
     [bolle, doppi, selezionate],
   );
   const modificabili = bolle.filter(
-    (b) => b.stato === "letta" && b.esito !== "salvata" && !b.ddtCreatoId,
+    (b) => b.stato === "letta" && b.esito !== "salvata" && !b.ddtCreatoId && !richiedeControlloLettura(b),
   );
   const selezioneAttiva = new Set(
     modificabili.filter((b) => selezionate.has(b.id)).map((b) => b.id),
@@ -490,10 +493,13 @@ function BolleAperte({
 
   const conferma = async (lista: BollaLetta[] = daSalvare) => {
     if (salvataggioAttivo.current) return;
+    // Anche il percorso della finestra singola e i retry devono rispettare la revisione.
+    const idonee = pronte(lista, doppi);
+    if (!idonee.length) return;
     salvataggioAttivo.current = true;
     setSalvando(true);
     daAbbinare.current = 0;
-    await inParallelo(lista, QUANTE_INSIEME, async (b) => {
+    await inParallelo(idonee, QUANTE_INSIEME, async (b) => {
       try {
         const completa = b.ddtCreatoId ? null : daCompletare.get(b.id);
         if (completa) {
@@ -564,8 +570,8 @@ function BolleAperte({
                 ai_avvisi: b.avvisi,
                 numero_ddt: b.numero.trim(),
                 data_ricezione: b.data,
-                quantita_ricevuta: quantitaTotale(b.righe),
-                stato: "ricevuto",
+                quantita_ricevuta: quantitaRicevutaLegacy(b.righe),
+                stato: "atteso",
                 note: b.note,
                 warehouse_id: b.warehouseId ?? warehouseId ?? null,
                 corriere: b.corriere,
@@ -582,6 +588,11 @@ function BolleAperte({
             file: b.file,
             silenzioso: true,
           });
+        if ("righeIncomplete" in creata && creata.righeIncomplete) {
+          cambia(b.id, { esito: "errore", motivoEsito: "DDT incompleto: apri la testata salvata e aggiungi le righe prima di registrare la merce." });
+          setSelezionate((ids) => new Set([...ids].filter((id) => id !== b.id)));
+          return;
+        }
         // Resi, noleggi e destinazioni miste non entrano da soli: si confermano dalla bolla.
         if (
           caricoVisibile &&
@@ -661,6 +672,19 @@ function BolleAperte({
       }}
     />
   );
+  const usaDatiBolla = () => {
+    if (!bollaInFinestra || salvando) return;
+    const controllata = { ...bollaInFinestra, letturaControllata: true };
+    cambia(controllata.id, { letturaControllata: true });
+    if (!incorporata) setFinestraPer(null);
+    else void conferma([controllata]);
+  };
+  const bloccoEditor = bollaInFinestra
+    ? inLettura ? t("aspetta la fine delle letture")
+      : doppi.get(bollaInFinestra.id) && !bollaInFinestra.caricaComunque
+        ? t("Conferma che si tratta di una versione distinta")
+        : problemiBloccanti({ ...bollaInFinestra, letturaControllata: true }).join(" · ") || null
+    : null;
   const editorBolla = bollaInFinestra && (
     <FinestraBollaFotoRighe
       open
@@ -670,6 +694,7 @@ function BolleAperte({
       incorporata={incorporata}
       titolo={incorporata ? t("Verifica la bolla") : undefined}
       files={originaliEditor}
+      letturaOriginale={bollaInFinestra.grezzo}
       companyId={companyId}
       testata={bollaInFinestra}
       onTestataChange={(patch) =>
@@ -685,6 +710,9 @@ function BolleAperte({
       stato={incorporata && bollaInFinestra.motivoEsito ? <p role="alert" className="text-sm text-destructive">{bollaInFinestra.motivoEsito}</p> : undefined}
       disabled={salvando || !!bollaInFinestra.ddtCreatoId}
       avvisi={[
+        ...(richiedeControlloLettura(bollaInFinestra)
+          ? [t("Lettura da controllare: confronta i dati con l'originale prima di confermarli.")]
+          : []),
         ...(doppi.get(bollaInFinestra.id) && !bollaInFinestra.caricaComunque
           ? [t("Stesso numero, data e fornitore già presenti")]
           : []),
@@ -698,22 +726,20 @@ function BolleAperte({
         valore: caricaMagazzino,
         onChange: setCaricaMagazzino,
       }}
-      conferma={{
-        etichetta: t("Registra la bolla"),
+      conferma={bollaInFinestra.ddtCreatoId ? undefined : {
+        etichetta: t(incorporata ? "Registra la bolla" : "Usa questi dati"),
         inCorso: salvando,
-        bloccata:
-          inLettura
-            ? t("aspetta la fine delle letture")
-            : doppi.get(bollaInFinestra.id) && !bollaInFinestra.caricaComunque
-              ? t("Conferma che si tratta di una versione distinta")
-              : incorporata ? problemiBloccanti(bollaInFinestra).join(" · ") || null : null,
-        onConferma: () => {
-          const b = bollaInFinestra;
-          if (!incorporata) setFinestraPer(null);
-          void conferma([b]);
-        },
+        bloccata: bloccoEditor,
+        onConferma: usaDatiBolla,
       }}
     >
+      {bollaInFinestra.ddtCreatoId && (
+        <div className="space-y-2 rounded-lg border p-3 text-sm">
+          <p>{t("La bolla è già registrata: i dati restano invariati. Controlla l'originale prima di riprovare il completamento.")}</p>
+          <Button type="button" disabled={salvando || !!bloccoEditor} title={bloccoEditor ?? undefined}
+            onClick={usaDatiBolla}>{t(incorporata ? "Riprova registrazione" : "Usa questi dati")}</Button>
+        </div>
+      )}
       {incorporata && (
         <>
           {!bollaInFinestra.supplierId && bollaInFinestra.fornitoreLetto && puoCreareFornitore && (
@@ -987,7 +1013,8 @@ function BolleAperte({
                           salvando ||
                           b.stato !== "letta" ||
                           b.esito === "salvata" ||
-                          !!b.ddtCreatoId
+                          !!b.ddtCreatoId ||
+                          richiedeControlloLettura(b)
                         }
                         checked={selezionate.has(b.id)}
                         onCheckedChange={(v) =>
@@ -1121,7 +1148,7 @@ function BolleAperte({
                             })
                             .catch((e: unknown) =>
                               toast.error(t("Bolla non scartata"), {
-                                description: e instanceof Error ? e.message : String(e),
+                                description: messaggioErrore(e),
                               }),
                             );
                         }}
@@ -1130,7 +1157,7 @@ function BolleAperte({
                       </Button>
                     </div>
 
-                    {b.esito === "salvata" && b.ddtCreatoId && (
+                    {b.ddtCreatoId && (
                       <a
                         className="inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-2"
                         href={`/azienda/ddt/${b.ddtCreatoId}`}
@@ -1336,7 +1363,7 @@ function BolleAperte({
                           type="button"
                           size="sm"
                           variant={b.righe.length ? "outline" : "default"}
-                          disabled={salvando || !!b.ddtCreatoId}
+                          disabled={salvando}
                           onClick={() => setFinestraPer(b.id)}
                         >
                           {b.righe.length
@@ -1387,7 +1414,7 @@ function BolleAperte({
                           </label>
                         )}
                         {b.esito === "errore" && (
-                          <p className="text-xs text-destructive">{t("Non salvata: {motivoEsito}", { motivoEsito: String(b.motivoEsito ?? "") })}</p>
+                          <p className="text-xs text-destructive">{b.ddtCreatoId ? b.motivoEsito : t("Non salvata: {motivoEsito}", { motivoEsito: String(b.motivoEsito ?? "") })}</p>
                         )}
                       </>
                     )}

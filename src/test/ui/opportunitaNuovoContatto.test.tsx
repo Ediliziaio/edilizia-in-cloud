@@ -1,3 +1,4 @@
+// This suite exercises contact creation with resource creation explicitly authorized.
 /**
  * «Nuova opportunità» con un contatto che non esiste ancora (17/09/2026).
  *
@@ -13,6 +14,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/hooks/useCommercialAccess",()=>({useCommercialCapabilities:()=>({can:()=>true})}));
+
 
 const inserimenti: Array<Record<string, unknown>> = [];
 

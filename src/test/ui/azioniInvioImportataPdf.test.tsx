@@ -1,0 +1,34 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AzioniInvioImportata, type FatturaDaInviare } from "@/components/fatturazione/AzioniInvioImportata";
+const m=vi.hoisted(()=>({invoke:vi.fn(),error:vi.fn()}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{functions:{invoke:(...args:unknown[])=>m.invoke(...args)}}}));
+vi.mock("sonner",()=>({toast:{error:m.error,success:vi.fn()}}));
+vi.mock("@/components/fatturazione/StoricoEmailDocumento",()=>({StoricoEmailDocumento:():null=>null}));
+vi.mock("@/hooks/use-mobile",()=>({useIsMobile:()=>true}));
+const f:FatturaDaInviare={id:"fattura",numero:"123",tipo:"fattura",cliente:"Cliente",emailCliente:null,dataEmissione:"2026-12-01",dataScadenza:null,totale:100};
+function finestra(){return {closed:false,opener:window,document:{write:vi.fn(),close:vi.fn()},print:vi.fn(),close:vi.fn()};}
+beforeEach(()=>{vi.clearAllMocks();m.invoke.mockResolvedValue({data:{html:"<html>Fattura</html>"},error:null});});
+afterEach(()=>{cleanup();vi.restoreAllMocks();});
+it("apre la finestra nel clic, prima della richiesta asincrona",async()=>{
+ const w=finestra();const open=vi.spyOn(window,"open").mockReturnValue(w as unknown as Window);
+ render(<AzioniInvioImportata fattura={f}/>);fireEvent.click(screen.getByRole("button",{name:"Stampa PDF"}));
+ expect(open).toHaveBeenCalledOnce();expect(open.mock.invocationCallOrder[0]).toBeLessThan(m.invoke.mock.invocationCallOrder[0]);
+ await waitFor(()=>expect(w.document.write).toHaveBeenCalledWith("<html>Fattura</html>"));expect(w.opener).toBeNull();
+});
+it("un popup bloccato mostra come riprovare e non avvia la generazione",()=>{
+ vi.spyOn(window,"open").mockReturnValue(null);render(<AzioniInvioImportata fattura={f}/>);fireEvent.click(screen.getByRole("button",{name:"Stampa PDF"}));
+ expect(m.error).toHaveBeenCalledWith("PDF non preparato",expect.objectContaining({description:expect.stringContaining("popup")}));expect(m.invoke).not.toHaveBeenCalled();
+});
+it.each(["errore","vuoto"])("chiude la pagina vuota quando il server restituisce %s",async(tipo)=>{
+ const w=finestra();vi.spyOn(window,"open").mockReturnValue(w as unknown as Window);m.invoke.mockResolvedValue({data:null,error:tipo==="errore"?new Error("Rete assente"):null});
+ render(<AzioniInvioImportata fattura={f}/>);fireEvent.click(screen.getByRole("button",{name:"Stampa PDF"}));
+ await waitFor(()=>expect(w.close).toHaveBeenCalledOnce());expect(m.error).toHaveBeenCalled();expect(w.document.write).not.toHaveBeenCalled();
+ expect(screen.getByRole("button",{name:"Stampa PDF"})).toBeEnabled();
+});
+it("se l'utente chiude la scheda durante il caricamento non vi scrive",async()=>{
+ const w=finestra();vi.spyOn(window,"open").mockReturnValue(w as unknown as Window);
+ let termina!:(v:unknown)=>void;m.invoke.mockImplementation(()=>new Promise(r=>{termina=r;}));
+ render(<AzioniInvioImportata fattura={f}/>);fireEvent.click(screen.getByRole("button",{name:"Stampa PDF"}));w.closed=true;termina({data:{html:"<html>Fattura</html>"},error:null});
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Stampa PDF"})).toBeEnabled());expect(w.document.write).not.toHaveBeenCalled();
+});

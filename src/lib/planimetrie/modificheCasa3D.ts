@@ -1,7 +1,7 @@
 import { PAVIMENTI_STANZA } from "../../../shared/planimetrie/finiture";
 import { puntoNelPoligono } from "../../../shared/planimetrie/geometria";
 import { eAmbienteInterno, validaPlanimetria, type Elemento, type Locale, type Planimetria } from "../../../shared/planimetrie/modello";
-import { modelloArredo } from "../../../shared/planimetrie/modelliArredo";
+import { misureCambioModello, modelloArredo } from "../../../shared/planimetrie/modelliArredo";
 
 export const STILI_ARREDI = {
   lino: { nome: "Lino e rovere", tessile: "#dfd0ba", mobile: "#b88a5f" },
@@ -9,8 +9,8 @@ export const STILI_ARREDI = {
   terracotta: { nome: "Terracotta e sabbia", tessile: "#b77962", mobile: "#c2a88b" },
 } as const;
 
-const TESSILI = new Set(["divano", "divano_angolare", "poltrona", "letto", "letto_singolo", "letto_matrimoniale", "tappeto"]);
-const MOBILI = new Set(["tavolo", "tavolo_rotondo", "armadio", "comodino", "scrivania", "libreria", "mobile_tv", "cucina", "cucina_angolare", "isola_cucina"]);
+const TESSILI = new Set(["divano", "divano_angolare", "poltrona", "pouf", "letto", "letto_singolo", "letto_matrimoniale", "tappeto"]);
+const MOBILI = new Set(["tavolo", "tavolo_rotondo", "armadio", "comodino", "cassettiera", "scrivania", "libreria", "mobile_tv", "cucina", "cucina_angolare", "isola_cucina"]);
 const LOCALI_UMIDI = new Set(["bagno", "lavanderia"]);
 
 export type ModificaCasa3D =
@@ -46,7 +46,7 @@ function cambiaArredo(elemento: Elemento, modifica: Exclude<ModificaCasa3D, { ti
     else if (modifica.modello && modelloArredo(elemento.tipo, modifica.modello)) modello = modifica.modello;
     if (modifica.colore !== undefined) colore = modifica.colore ?? undefined;
   }
-  return colore === elemento.colore && modello === elemento.modello ? elemento : { ...elemento, colore, modello };
+  return colore === elemento.colore && modello === elemento.modello ? elemento : { ...elemento, ...misureCambioModello(elemento, modello), colore, modello };
 }
 
 interface AnteprimaCasa3D {

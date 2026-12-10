@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import ts from "typescript";
 
 const leggi = (percorso: string) => readFileSync(resolve(process.cwd(), percorso), "utf8");
 
@@ -38,13 +39,34 @@ describe("sposta opportunità in un'altra pipeline", () => {
 
 describe("scheda opportunità: cambio pipeline", () => {
   const scheda = leggi("src/components/opportunities/OpportunityDetailDialog.tsx");
+  const ast = ts.createSourceFile("OpportunityDetailDialog.tsx", scheda, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  function findNode<T extends ts.Node>(node: ts.Node, predicate: (node: ts.Node) => node is T): T | undefined {
+    if (predicate(node)) return node;
+    return ts.forEachChild(node, child => findNode(child, predicate));
+  }
 
   it("«Sequenza» è una scelta, non più una casella grigia", () => {
     // Il popup della scheda è la strada che usano davvero: lì la pipeline era
     // solo scritta, e non c'era modo di spostare l'opportunità (Il Bagno
     // Group, 18/09/2026).
     expect(scheda).toContain("const [pipelineId, setPipelineId]");
-    expect(scheda).toMatch(/(?:Sequenza|\{(?:t|tr|tTesto)\("Sequenza"\)\})<\/Label>\s*\n\s*\{canEditOpportunity && pipelines\.length > 1 \?/);
+    const choice = findNode(ast, (node): node is ts.ConditionalExpression => ts.isConditionalExpression(node)
+      && node.whenTrue.getText(ast).includes("value={pipelineId}"))!;
+    expect(choice).toBeDefined();
+    // The move capability controls this choice independently of content editing.
+    expect(choice.condition.getText(ast)).toContain("canMoveOpportunity");
+    const visible = new Function("canMoveOpportunity", "pipelines", `return ${choice.condition.getText(ast)};`);
+    for (const canMove of [false, true]) for (const count of [0, 1, 2]) {
+      expect(visible(canMove, Array.from({ length: count }))).toBe(canMove && count > 1);
+    }
+  });
+
+  it("il permesso di spostamento richiede il modulo e la capability move, senza dipendere da edit", () => {
+    const permission = findNode(ast, (node): node is ts.VariableDeclaration => ts.isVariableDeclaration(node) && node.name.getText(ast) === "canMoveOpportunity")!;
+    const allowed = new Function("baseEditOpportunity", "opportunity", `return ${permission.initializer!.getText(ast)};`);
+    expect(allowed(true, { commercial_access: { move: true, edit: false } })).toBe(true);
+    expect(allowed(true, { commercial_access: { move: false, edit: true } })).toBe(false);
+    expect(allowed(false, { commercial_access: { move: true, edit: true } })).toBe(false);
   });
 
   it("cambiando pipeline le fasi diventano quelle nuove", () => {

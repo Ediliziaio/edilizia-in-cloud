@@ -52,3 +52,7 @@ it("non collega bozze né documenti senza credito, e anon non può usare la RPC"
 it("la commessa mostra incassato e residuo solo per la sua quota, sottraendo gli storni",()=>{
  expect(incassoQuotaCommessa({totale_da_pagare:1220,importo_pagato:400,importo_associato:610})).toEqual({incassato:200,residuo:410});expect(incassoQuotaCommessa({totale_da_pagare:1220,importo_pagato:1400,stornato:100})).toEqual({incassato:1120,residuo:0});
 });
+
+it('ripartisce incassi e residuo sulla quota del totale documento, non sul netto da pagare', () => {
+ expect(incassoQuotaCommessa({totale_documento:122, totale_da_pagare:100, importo_pagato:40, importo_associato:61})).toEqual({incassato:20,residuo:30});
+});

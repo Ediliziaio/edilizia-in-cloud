@@ -11,6 +11,7 @@ import type {
   CalcoloSal, CertificatoPagamento, ConfrontoVariante, ProgressivoRegistrazione, RigaElencoPrezzi, Registro, RigaMisura,
 } from "./contabilitaLavori";
 import { quantitaRiga } from "./contabilitaLavori";
+import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva";
 
 export interface IntestazioneContabilita {
   lavori: string;
@@ -309,7 +310,7 @@ export async function stampaCertificato(c: CertificatoPagamento & { numero: numb
   doc.setFont("helvetica", "normal"); doc.setFontSize(9);
   const W = doc.internal.pageSize.getWidth();
   const testo = c.split_payment
-    ? `Scissione dei pagamenti (art. 17-ter D.P.R. 633/1972): la stazione appaltante paga all'impresa l'imponibile di ${euro(c.da_pagare_impresa)} € e versa l'IVA di ${euro(c.iva)} € direttamente all'Erario.`
+    ? `Scissione dei pagamenti${(() => { const n = normaAllaData("split_payment", c.data); return n ? ` (${n})` : ""; })()}: la stazione appaltante paga all'impresa l'imponibile di ${euro(c.da_pagare_impresa)} € e versa l'IVA di ${euro(c.iva)} € direttamente all'Erario.`
     : `Si certifica che all'impresa può essere pagata la somma di ${euro(c.da_pagare_impresa)} €, IVA compresa.`;
   const linee = doc.splitTextToSize(testo, W - 72) as string[];
   linee.forEach((l, k) => doc.text(l, 36, y + 8 + k * 11));

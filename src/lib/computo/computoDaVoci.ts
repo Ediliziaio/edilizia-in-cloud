@@ -16,7 +16,7 @@
 import { calcolaVoce, numeroEditor, quantitaMisura } from "./editorNativo";
 import type { VoceImportata } from "./importaVoci";
 
-export interface FileOrigine { nome: string; formato: string; via: "browser" | "server"; dimensione: number }
+export interface FileOrigine { nome: string; formato: string; via: "browser" | "server"; dimensione: number; sha256?: string }
 
 /** Valori ammessi dai CHECK di computo_uploads. */
 export type TipoFileComputo = "pdf" | "xlsx" | "xls" | "xpwe" | "image";

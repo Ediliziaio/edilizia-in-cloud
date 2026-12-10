@@ -1,11 +1,17 @@
+import { COLUMNS, DEFAULT_VISIBLE } from "@/components/marketing/colonneContatti";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { filtroSoloMiei, usePipelines } from "@/hooks/useOpportunitiesData";
 import { refreshCrmContacts } from "@/lib/refreshCrmContacts";
 import { useContactsLive } from "@/hooks/useContactsLive";
-import { useDebounce } from "@/hooks/useDebounce";
 import { useURLFilters } from "@/hooks/useURLFilters";
+import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
+import { useRicercaUrl } from "@/hooks/useRicercaUrl";
+import { leggiFiltriContatti, scriviFiltriContatti } from "@/lib/marketing/filtriContattiUrl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Upload, Plus, Download, Filter, ArrowUpDown, Settings2, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
+import { Search, Upload, Plus, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -19,7 +25,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ContactsTable, type MarketingContact, type SortField, type SortDirection, loadVisibleColumns, saveVisibleColumns, getStorageKey } from "@/components/marketing/ContactsTable";
+import { ContactsTable, type MarketingContact, type SortField, type SortDirection, getStorageKey } from "@/components/marketing/ContactsTable";
 import { getInitials, getAvatarColor, formatContactDate } from "@/lib/contactUtils";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
 import { cleanPhone } from "@/lib/contactUtils";
@@ -38,7 +44,6 @@ import { syncTagsToOpportunities, removeTagFromOpportunities } from "@/hooks/use
 import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { messaggioEsportazioneNonRiuscita, registraEsportazioneCrm } from "@/lib/export/esportazioniCrm";
 import { useContactCustomFields } from "@/hooks/useOpportunityDetailData";
-import { ContactFieldsSheet } from "@/components/marketing/ContactFieldsSheet";
 import { ContactFiltersSheet, type ContactFilters, EMPTY_CONTACT_FILTERS, countActiveContactFilters } from "@/components/marketing/ContactFiltersSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { queryKeys } from "@/lib/queryKeys";
@@ -57,6 +62,12 @@ import { cn } from "@/lib/utils";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+const traduciColonneContatti: TraduciPreferenza = valore => {
+  if (!Array.isArray(valore) || !valore.every(v => typeof v === "string")) return null;
+  const visibili = new Set<string>(valore);
+  return { ordine: [...visibili], nascoste: COLUMNS.filter(c => c.key !== "name" && !visibili.has(c.key)).map(c => c.key) };
+};
 // Map filter field keys to actual DB columns
 const CSV_FIELDS: ImportField[] = [
   { key: "first_name", label: "Nome", required: true, oppure: ["fullname"] },
@@ -107,8 +118,8 @@ function isQualityFilter(value: string): value is ContactQualityFilter {
 }
 
 // Applica il filtro qualità/contattabilità alla query PostgREST.
-// Unica fonte di verità per lista, export e conteggi globali: la logica
-// deve restare identica nei tre punti. NB: due .or() concatenati vengono
+// Lista ed export: mantenere gli stessi predicati della RPC
+// marketing_contatti_contattabilita. NB: due .or() concatenati vengono
 // ANDati da PostgREST (parametri or= ripetuti), è il modo per esprimere
 // "manca email E manca telefono".
 function applyQualityToQuery(query: any, quality: ContactQualityFilter) {
@@ -543,7 +554,22 @@ export default function MarketingContacts() {
     meseFilter: { key: "mese", defaultValue: "" },
     // Drill-down dalla reportistica CRM-vendite: ?source=<fonte>
     source: { key: "source", defaultValue: "" },
+    // Il pannello dei filtri (gruppi di regole), in JSON: vedi `filtriContattiUrl`.
+    filtri: { key: "filtri", defaultValue: "" },
   });
+  /**
+   * E si ricordano per questa scheda del browser (01/12/2026): «filtro i contatti, apro una
+   * scheda, torno indietro e devo rifare tutto». L'indirizzo li aveva già quasi tutti, ma il
+   * ritorno dal menu va all'indirizzo nudo. Le deviazioni da cui si entra — il preset del
+   * cruscotto, il mese di un grafico, la fonte della reportistica — stanno nell'indirizzo ma
+   * non in memoria: chi arriva da un grafico deve vedere quel taglio e nient'altro, se no il
+   * numero del grafico e quello dell'elenco non tornano.
+   */
+  useOperationalViewMemory(
+    "contatti",
+    ["tab", "q", "ordina", "dir", "qualita", "filtri", "pagina", "per_pagina", "filter", "mese", "source"],
+    { nonRicordare: ["filter", "mese", "source"] },
+  );
 
   const normalizedUrl = useMemo(
     () => normalizeContactsUrlState({
@@ -567,8 +593,13 @@ export default function MarketingContacts() {
     }
   }, [activeTab, setURLParam, urlFilters.activeTab]);
 
-  const [searchInput, setSearchInput] = useState(urlFilters.searchInput);
-  const search = useDebounce(searchInput, 350);
+  // La ricerca: il campo risponde a ogni lettera, l'indirizzo si scrive a dita ferme, e il
+  // campo segue l'indirizzo quando cambia da fuori (ripristino, indietro, un link).
+  const { testo: searchInput, scriviTesto: setSearchInput, fermo: search } = useRicercaUrl(
+    urlFilters.searchInput,
+    (testo) => setURLParam("searchInput", testo),
+    350,
+  );
   const page = normalizedUrl.page;
   const setPage = useCallback((v: number) => setURLParam("page", Math.max(1, Math.floor(v))), [setURLParam]);
   const pageSize = normalizedUrl.pageSize;
@@ -586,10 +617,22 @@ export default function MarketingContacts() {
   const setSortField = useCallback((v: SortField) => setURLParam("sortField", v), [setURLParam]);
   const sortDirection = normalizedUrl.sortDirection as SortDirection;
   const setSortDirection = useCallback((v: SortDirection) => setURLParam("sortDirection", v), [setURLParam]);
-  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => loadVisibleColumns(columnsStorageKey));
-  const [fieldsSheetOpen, setFieldsSheetOpen] = useState(false);
+  const definizioneColonne = useMemo(() => [
+    ...COLUMNS.map(c => ({ chiave: c.key, etichetta: c.label, fissa: c.key === "name", spentaDiSerie: !DEFAULT_VISIBLE.includes(c.key as typeof DEFAULT_VISIBLE[number]) })),
+    ...contactCustomFields.map(c => ({ chiave: `cf_${c.id}`, etichetta: c.name, spentaDiSerie: true })),
+  ], [contactCustomFields]);
+  const vecchieColonne = useMemo(() => [columnsStorageKey, "contacts-visible-columns"], [columnsStorageKey]);
+  const colonneContatti = useColonneTabella("contatti", definizioneColonne, vecchieColonne, traduciColonneContatti);
+  const visibleColumns = colonneContatti.visibili;
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
-  const [filters, setFilters] = useState<ContactFilters>(EMPTY_CONTACT_FILTERS);
+  // Il pannello sta nell'indirizzo: prima era l'unico filtro rimasto in `useState`, e usciva
+  // dalla pagina con la pagina. L'oggetto è lo stesso finché l'indirizzo non cambia, perché
+  // mezza pagina lo guarda per identità (chiavi delle query, effetti, conteggi).
+  const filters = useMemo<ContactFilters>(() => leggiFiltriContatti(urlFilters.filtri), [urlFilters.filtri]);
+  const setFilters = useCallback(
+    (f: ContactFilters) => setURLParam("filtri", scriviFiltriContatti(f)),
+    [setURLParam],
+  );
   const [exporting, setExporting] = useState(false);
   // Conserva la selezione, non una copia della riga: l'anteprima deve seguire
   // i dati aggiornati dopo salvataggi e riconciliazioni in background.
@@ -633,7 +676,7 @@ export default function MarketingContacts() {
       setSalvaListaOpen(false);
       setNomeListaDinamica("");
     },
-    onError: (e) => toast.error(t("Lista non salvata"), { description: e instanceof Error ? e.message : String(e) }),
+    onError: (e) => toast.error(t("Lista non salvata"), { description: messaggioErrore(e) }),
   });
   const qualityFilter = isQualityFilter(urlFilters.quality) ? urlFilters.quality : "all";
   const setQualityFilter = useCallback((value: ContactQualityFilter) => {
@@ -668,19 +711,6 @@ export default function MarketingContacts() {
   const sourceFilter = (urlFilters.source || "").trim();
   const clearSourceFilter = useCallback(() => setURLParam("source", ""), [setURLParam]);
 
-  useEffect(() => {
-    setSearchInput(urlFilters.searchInput);
-  }, [urlFilters.searchInput]);
-
-  useEffect(() => {
-    if (search !== urlFilters.searchInput) {
-      setURLParam("searchInput", search);
-    }
-  }, [search, setURLParam, urlFilters.searchInput]);
-
-  useEffect(() => {
-    setVisibleColumns(loadVisibleColumns(columnsStorageKey));
-  }, [columnsStorageKey]);
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -979,41 +1009,21 @@ export default function MarketingContacts() {
   // un indirizzo con ?tab=lists mostra la prima.
   const senzaListeMobile = isMobile && listCount === 0;
 
-  // Contattabilità sull'INTERO database azienda: count esatti head-only in
-  // parallelo (mai fetch-e-conta). Su decine di migliaia di contatti i KPI
-  // calcolati sulla pagina corrente erano fuorvianti: qui i numeri dicono
-  // davvero quanti contatti hanno un recapito utilizzabile per le campagne.
+  // Un unico aggregato sulle righe visibili dell'azienda, senza scaricarle:
+  // evita cinque scansioni e cinque valutazioni delle stesse RLS.
   const { data: reachStats } = useQuery({
     queryKey: queryKeys.marketingContacts.reachability(companyId, permissions.onlyAssigned ? idAgente : null),
     staleTime: 5 * 60 * 1000,
     enabled: !!companyId,
     queryFn: async () => {
-      const base = () => {
-        let q = supabase
-          .from("marketing_contacts")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!)
-          .is("deleted_at", null);
-        if (permissions.onlyAssigned && idAgente) q = q.or(filtroSoloMiei(idAgente));
-        return q;
-      };
-      const results = await Promise.all([
-        base(),
-        applyQualityToQuery(base(), "has_email"),
-        applyQualityToQuery(base(), "has_phone"),
-        applyQualityToQuery(base(), "contactable"),
-        applyQualityToQuery(base(), "no_contact"),
-      ]);
-      const failed = results.find((r) => r.error);
-      if (failed?.error) throw failed.error;
-      const [totalRes, emailRes, phoneRes, reachableRes, unreachableRes] = results;
-      return {
-        total: totalRes.count || 0,
-        withEmail: emailRes.count || 0,
-        withPhone: phoneRes.count || 0,
-        reachable: reachableRes.count || 0,
-        unreachable: unreachableRes.count || 0,
-      };
+      const { data, error } = await supabase
+        .rpc("marketing_contatti_contattabilita", {
+          p_company_id: companyId!,
+          p_assigned_user_id: permissions.onlyAssigned && idAgente ? idAgente : undefined,
+        })
+        .single();
+      if (error) throw error;
+      return data;
     },
   });
 
@@ -1404,10 +1414,6 @@ export default function MarketingContacts() {
     setDialogOpen(true);
   };
 
-  const handleApplyColumns = (cols: Set<string>) => {
-    setVisibleColumns(cols);
-    saveVisibleColumns(cols, columnsStorageKey);
-  };
 
   const handleApplyFilters = (f: ContactFilters) => {
     setFilters(f);
@@ -1517,7 +1523,7 @@ export default function MarketingContacts() {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 max-lg:hidden">
             <ContactRound className="h-4 w-4" />
           </div>
-          <h1 className="text-lg font-bold text-slate-950 sm:text-xl">{t("Contatti")}</h1>
+          <h1 className="text-lg font-bold text-slate-950 sm:text-xl">{t("Lead / Potenziali Clienti")}</h1>
           {!isLoading && (activeTab === "all" || senzaListeMobile) && (
             <Badge className="bg-orange-100 tabular-nums text-orange-700 hover:bg-orange-100">{totalCount.toLocaleString(intlCampo())}</Badge>
           )}
@@ -1722,7 +1728,7 @@ export default function MarketingContacts() {
               {/* Una riga sola: ricerca, filtri e viste rapide. Prima le viste
                   stavano su una riga tutta loro, vuota per metà schermo, e la
                   tabella partiva più in basso. */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 {/* Desktop: la ricerca per prima, è il gesto più frequente.
                     Elastica: per andare a capo conta 180 px, poi si allarga
                     fino a 280 se c'è spazio. A larghezza fissa era lei a
@@ -1750,36 +1756,13 @@ export default function MarketingContacts() {
                   <ArrowUpDown className="h-3.5 w-3.5" />
                   {t("Ordina")}
                 </Button>
-                {/* Icona sola accanto a «Ordina»: in fondo a destra finiva da
-                    sola su una riga nuova appena le viste la riempivano. */}
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="hidden h-8 w-8 sm:inline-flex"
-                  onClick={() => setFieldsSheetOpen(true)}
-                  title={t("Gestisci campi")}
-                  aria-label={t("Gestisci campi")}
-                >
-                  <Settings2 className="h-3.5 w-3.5" />
-                </Button>
+                <span className="hidden sm:inline-flex"><SceltaColonne colonne={colonneContatti} /></span>
 
                 {/* Viste rapide: filtrano l'intero database, non la pagina. */}
-                {QUALITY_FILTERS.map((filter) => (
-                  <button
-                    key={filter.value}
-                    type="button"
-                    aria-pressed={qualityFilter === filter.value}
-                    className={`hidden h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors sm:inline-block ${
-                      qualityFilter === filter.value
-                        ? "border-orange-300 bg-orange-50 text-orange-700"
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
-                    title={t(filter.description)}
-                    onClick={() => setQualityFilter(filter.value)}
-                  >
-                    {t(filter.label)}
-                  </button>
-                ))}
+                <UniformSelect aria-label={t("Qualità contatti")} value={qualityFilter} onChange={e => setQualityFilter(e.target.value as ContactQualityFilter)} className="hidden h-8 w-auto min-w-[150px] text-xs sm:inline-flex">
+                  {QUALITY_FILTERS.map(filter => <option key={filter.value} value={filter.value}>{t(filter.label)}</option>)}
+                  {EXTRA_QUALITY_FILTERS.map(value => <option key={value} value={value}>{t(({ missing_contact: "Dati di contatto incompleti", has_email: "Con email", has_phone: "Con telefono", contactable: "Contattabili", no_contact: "Non contattabili" })[value])}</option>)}
+                </UniformSelect>
                 {qualityStats.duplicates > 0 && (
                   <span className="hidden shrink-0 items-center gap-1 text-[11px] text-amber-700 sm:inline-flex" title={t("Stessa email o stesso telefono di un altro contatto di questa pagina")}>
                     <Copy className="h-3 w-3" /> {qualityStats.duplicates} {t("possibili doppioni in questa pagina")}
@@ -1912,6 +1895,7 @@ export default function MarketingContacts() {
                 </div>
               }
               visibleColumns={visibleColumns}
+              columnOrder={colonneContatti.colonne.map(c => c.chiave)}
               customFields={contactCustomFields}
               customFieldValues={customFieldValues}
               canEdit={canEditContacts}
@@ -1923,13 +1907,6 @@ export default function MarketingContacts() {
       )}
 
       {/* Sheets */}
-      <ContactFieldsSheet
-        open={fieldsSheetOpen}
-        onOpenChange={setFieldsSheetOpen}
-        visibleColumns={visibleColumns}
-        onApply={handleApplyColumns}
-        customFields={contactCustomFields}
-      />
       <Dialog open={salvaListaOpen} onOpenChange={(o) => { setSalvaListaOpen(o); if (!o) setNomeListaDinamica(""); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

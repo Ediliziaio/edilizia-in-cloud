@@ -3,8 +3,8 @@
  *
  * OCR specializzato per fatture passive (fatture_ricevute):
  *   1. Riceve PDF/immagine fattura via storage_path
- *   2. Vision (gpt-4o) estrae i dati strutturati in JSON
- *   3. Inserisce/aggiorna `fatture_ricevute` (idempotente per numero+cedente)
+ *   2. Router AI estrae JSON e rilegge una sola volta eventuali problemi
+ *   3. Solo se richiesto e completo, inserisce `fatture_ricevute` (idempotente per numero+cedente)
  *   4. Ritorna anteprima per conferma utente
  *
  * Lo stesso file non si legge due volte (14/11/2026): la risposta del modello si ricorda per
@@ -21,21 +21,45 @@
  */
 
 import { puoCaricareFatturaRicevuta } from "../_shared/permessoDocumentoFiscale.ts";
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
-import { aiRouterComplete } from "../_shared/aiRouter.ts";
+import { aiOcrComplete as aiRouterComplete, chiaveModelloOcr } from "../_shared/modelloOcr.ts";
 import { BUCKET_OCR_FATTURA, valutaFile } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
-import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
 import { controllaDocumento, conAvvisi } from "../_shared/controlliDocumento.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
-import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
+import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { chiaveLetturaFile, improntaFile } from "../_shared/improntaFile.ts";
+import { sha256Hex } from "../_shared/improntaDocumento.ts";
+import { normalizzaNumeriFattura } from "../../../shared/documenti/fattura.ts";
+import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
+import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncompleta } from "../_shared/letturaDocumentoVerificata.ts";
+import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
+import { MODELLO_OCR as MODELLO_LETTURA_ACCURATA } from "../_shared/modelloOcr.ts";
 
-const SYSTEM_PROMPT = `Estrai da fattura passiva italiana i seguenti campi in JSON.
+/** La fattura senza P.IVA già registrata (stesso fornitore, numero normalizzato, data), se c'è. */
+async function fatturaSenzaPivaGiaRegistrata(
+  // deno-lint-ignore no-explicit-any
+  admin: any, companyId: string, ragioneSociale: unknown, numero: unknown, data: unknown,
+): Promise<{ id: string; stato: string | null } | null> {
+  const { data: righe, error } = await admin.rpc("fattura_ricevuta_doppione_senza_piva", {
+    p_company: companyId,
+    p_escludi: null,
+    p_fornitore: null,
+    p_ragione: typeof ragioneSociale === "string" ? ragioneSociale : null,
+    p_numero: String(numero),
+    p_data: String(data),
+  });
+  if (error) {
+    console.error("[ai-fattura-ocr] controllo doppione senza P.IVA:", error.message);
+    return null;
+  }
+  const r = Array.isArray(righe) ? righe[0] : null;
+  return r ? { id: r.id as string, stato: (r.stato as string | null) ?? null } : null;
+}
+
+const SYSTEM_PROMPT = `Estrai da una fattura fornitore, italiana o estera, i seguenti campi in JSON.
 
 Output SCHEMA (no commenti, no markdown):
 {
@@ -45,7 +69,7 @@ Output SCHEMA (no commenti, no markdown):
   "tipo_documento": "TD01 (fattura) | TD04 (nota credito) | TD05 (nota debito) | other",
   "cedente": {
     "ragione_sociale": "string",
-    "piva": "IT00000000000 | null",
+    "piva": "identificativo IVA come scritto sul documento | null",
     "cf": "string | null",
     "indirizzo": "string | null",
     "cap": "string | null",
@@ -67,7 +91,11 @@ Output SCHEMA (no commenti, no markdown):
 
 Se un campo non è leggibile → null.
 Numeri come number (no stringhe). Decimali con punto.
-Lingua italiano. Se è una NOTA CREDITO usa numeri positivi e segna tipo_documento='TD04'.`;
+Conserva esattamente il prefisso nazionale della partita IVA del fornitore: per esempio DE123456789 resta DE123456789. Non aggiungere IT agli identificativi esteri e non sostituire il paese del fornitore con quello del destinatario. Se il prefisso non è scritto, non inventarlo.
+Lingua italiano. Se è una NOTA CREDITO usa numeri positivi e segna tipo_documento='TD04'.
+Quantità è soltanto il numero nella sua colonna: non ricavarlo da misure, confezioni, peso nella descrizione o dall'importo. Non convertire confezioni in pezzi e conserva i decimali.
+Controlla tutte le pagine e tutte le righe, comprese continuazioni. Aggiungi "lettura":{"completa":true/false,"pagine_lette":[1],"righe_rilevate":numero delle righe viste,"problemi":[]}. Se una parte resta illeggibile, completa=false.
+Aggiungi "evidenze":[{"campo":"numero_fattura oppure righe.0.quantita (indici da zero)","pagina":1,"testo":"citazione ESATTA del documento","riquadro":[0,0,1,1]}]. Coordinate facoltative 0..1 dall'angolo alto sinistro: omettile se non localizzabili. Se sul foglio è stampato un totale pagine (es.1di2), riporta anche lettura.pagine_totali_dichiarate=2; null se non indicato. Non inventare citazioni né coordinate. Usa i numeri di pagina ORIGINALI indicati nella rilettura.`;
 
 interface OcrPayload {
   storage_path: string;
@@ -79,7 +107,8 @@ interface OcrPayload {
   auto_create?: boolean;
 }
 
-serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
+  const scadenza = Date.now() + 135_000;
   const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (req.method !== "POST") return errorResponse("Method not allowed", 405, corsHeaders);
@@ -153,31 +182,55 @@ serve(async (req: Request) => {
       .createSignedUrl(storagePath, 600);
     const previewUrl = signed?.signedUrl ?? null;
 
-    const aiResult = await aiRouterComplete({
-      supabase: supabaseAdmin,
-      taskKey: "fattura_ricevuta_ocr",
-      messages: [
-        { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
-        { role: "user", content: userContent },
-      ],
-      params: { max_tokens: 3500, temperature: 0.0 },
-      responseFormat: { type: "json_object" },
-      companyId,
-      userId,
-      idempotencyKey: `ocr_fattura_${companyId}_${impronta}`,
-      estimatedCostEur: 0.12,
-      // Stesso contenuto = stessa lettura: la chiave è l'impronta del file, non il percorso.
-      cacheTtlDays: 365,
-      cacheKey: chiaveLetturaFile("fattura_ricevuta_ocr", impronta),
-      motivo: "lettura di un file mai letto (nessun XML)",
+    const originali = [{ bytes: new Uint8Array(buffer), mime: mimeType, nome: body?.file_name ?? storagePath.split("/").pop() ?? "fattura.pdf" }];
+    const pagineAttese = await pagineDegliOriginali(originali);
+    const cacheLetture = new WeakMap<object, string>();
+    const verifica = await leggiDocumentoVerificato<Awaited<ReturnType<typeof aiRouterComplete>>>({
+      tipo: "fattura", pagineAttese, scadenza,
+      rimborsa: async (r, motivo) => {
+        const rimborso = await rimborsaAddebitoAi(supabaseAdmin, { ledgerId: r.ledgerId, motivo });
+        // Il router mette in cache le risposte terminate. Un JSON malformato con
+        // finish_reason=stop deve poter essere riletto al prossimo caricamento.
+        const chiave = cacheLetture.get(r);
+        if (chiave) try {
+          const inputHash = await sha256Hex(new TextEncoder().encode(`fattura_ricevuta_ocr|${chiave}|${JSON.stringify({ type: "json_object" })}`));
+          const { error } = await supabaseAdmin.from("ai_response_cache").delete()
+            .eq("task_key", "fattura_ricevuta_ocr").eq("company_id", companyId).eq("input_hash", inputHash);
+          if (error) console.warn("[ai-fattura-ricevuta-ocr] cache incompleta non rimossa");
+        } catch { console.warn("[ai-fattura-ricevuta-ocr] cache incompleta non rimossa"); }
+        return rimborso;
+      },
+      leggi: async passo => {
+        const selezionate = passo.tentativo ? await partiPerRilettura(originali, passo.pagine) : [];
+        const cacheKey = chiaveModelloOcr(chiaveLetturaFile(`fattura_ricevuta_ocr_verificata_v2_${passo.tentativo}_${passo.modalita}`, impronta));
+        const risposta = await aiRouterComplete({
+          supabase: supabaseAdmin,
+          taskKey: "fattura_ricevuta_ocr",
+          messages: [
+            { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
+            { role: "user", content: [...(selezionate.length ? selezionate : userContent), ...(passo.tentativo ? [{ type: "text", text: istruzioniRilettura(passo) }] : [])] },
+          ],
+          turnControl: passo.controlloTempo,
+      ...(passo.tentativo ? { forceModel: MODELLO_LETTURA_ACCURATA, disableModelFallback: true } : {}),
+          params: { max_tokens: passo.tentativo && passo.modalita === "completa" ? 16000 : 10000, temperature: 0.0,
+            timeoutMs: Math.max(1, Math.min(passo.timeoutMs, scadenza - Date.now())) },
+          responseFormat: { type: "json_object" },
+          companyId,
+          userId,
+          idempotencyKey: `ocr_fattura_${companyId}_${impronta}:verificata-v1:${passo.tentativo}:${passo.modalita}`,
+          estimatedCostEur: 0.12,
+          // Stesso contenuto = stessa lettura: la chiave è l'impronta del file, non il percorso.
+          cacheTtlDays: 365,
+          cacheSoloSeFinita: true,
+          cacheKey,
+          motivo: "lettura di un file mai letto (nessun XML)",
+        });
+        cacheLetture.set(risposta, cacheKey);
+        return risposta;
+      },
     });
-    // Prima un JSON.parse nudo: alla prima recinzione ```json la lettura finiva in errore.
-    const parsed = leggiJsonDalModello(aiResult.content);
-    if (!parsed) {
-      console.error("[ai-fattura-ricevuta-ocr] risposta del modello non leggibile:", String(aiResult.content ?? "").slice(0, 200));
-      const e = letturaNonRiuscita();
-      return jsonResponse(e.body, e.status, corsHeaders);
-    }
+    const aiResult = verifica.risposta;
+    const parsed = normalizzaNumeriFattura(verifica.dati);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const cedente = (parsed.cedente ?? {}) as any;
@@ -199,6 +252,12 @@ serve(async (req: Request) => {
         .maybeSingle();
       if (gia) giaRegistrata = { id: gia.id as string, stato: (gia.stato as string | null) ?? null };
     }
+    // Senza P.IVA (fornitore estero, P.IVA non letta) l'indice univoco non vale: il 24/11/2026 la stessa
+    // fattura è entrata tre volte. Si cerca per ragione sociale e numero normalizzati e data, come fa il
+    // trigger trg_fattura_ricevuta_doppione_senza_piva (migrazione 20290816110000).
+    if (!pivaLetta && parsed.numero_fattura && parsed.data_fattura) {
+      giaRegistrata = await fatturaSenzaPivaGiaRegistrata(supabaseAdmin, companyId, cedente.ragione_sociale, parsed.numero_fattura, parsed.data_fattura);
+    }
     const controlli = conAvvisi(
       controllaDocumento("fattura", parsed),
       giaRegistrata
@@ -217,7 +276,10 @@ serve(async (req: Request) => {
     if (autoCreate && !giaRegistrata && !(await puoCaricareFatturaRicevuta(tokenUtente, companyId, req.headers.get("x-azienda-scheda")))) {
       return errorResponse("Per caricare una fattura ricevuta serve il permesso su fatture, costi o commesse.", 403, corsHeaders);
     }
-    if (autoCreate && !giaRegistrata) {
+    const revisione = parsed.revisione as { completa?: boolean; proposte?: Array<{ campo?: string }>; problemi?: Array<{ campo?: string }> };
+    const autoCreateSospeso = autoCreate && !giaRegistrata && (revisione?.completa !== true || !!revisione?.proposte?.length
+      || controlli.warnings.some(w => w.severity === "error" || /^(missing_|data_non_valida)/.test(w.code)));
+    if (autoCreate && !giaRegistrata && !autoCreateSospeso) {
       const { data: ins, error: insErr } = await supabaseAdmin
         .from("fatture_ricevute")
         .insert({
@@ -249,7 +311,9 @@ serve(async (req: Request) => {
         // (company_id, cedente_piva, numero_fattura, data_fattura). Le upsert via PostgREST
         // non possono inferire un indice parziale (manca il predicato) → 42P10. Come
         // ricevi-sdi: insert semplice + recupero dell'id esistente se già registrata.
-        if ((insErr as { code?: string }).code === "23505") {
+        if ((insErr as { code?: string }).code === "23505" && !pivaLetta) {
+          createdId = (await fatturaSenzaPivaGiaRegistrata(supabaseAdmin, companyId, cedente.ragione_sociale, parsed.numero_fattura, parsed.data_fattura))?.id ?? null;
+        } else if ((insErr as { code?: string }).code === "23505") {
           const { data: existing } = await supabaseAdmin
             .from("fatture_ricevute")
             .select("id")
@@ -270,22 +334,29 @@ serve(async (req: Request) => {
     return jsonResponse({
       ok: true,
       extracted: parsed,
-      cost_real_eur: aiResult.costRealEur,
-      duration_ms: aiResult.durationMs,
+      cost_real_eur: verifica.tentativi.reduce((s, r) => s + (r.costRealEur ?? 0), 0),
+      duration_ms: verifica.tentativi.reduce((s, r) => s + (r.durationMs ?? 0), 0),
       model_used: aiResult.modelUsed,
       ledger_id: aiResult.ledgerId ?? null,
       // Stesso file già letto: risposta dalla cache, nessuna nuova lettura AI.
-      letta_da_cache: aiResult.prechargeReason === "cache_hit",
+      letta_da_cache: verifica.tentativi.every(r => r.prechargeReason === "cache_hit"),
+      letture: verifica.tentativi.length,
       impronta_file: impronta,
       created_invoice_id: createdId,
+      auto_create_sospeso: autoCreateSospeso,
       preview_url: previewUrl,
       file_ref: { bucket, storage_path: storagePath },
       // Cosa non torna nella lettura (P.IVA, totali, riepilogo IVA, date, doppione) e quali campi guardare.
-      controlli: { warnings: controlli.warnings, score: controlli.score, da_verificare: controlli.daVerificare },
+      controlli: { warnings: controlli.warnings, score: controlli.score, da_verificare: [...new Set([
+        ...controlli.daVerificare,
+        ...(revisione?.problemi ?? []).map(p => p.campo).filter((p): p is string => typeof p === "string"),
+        ...(revisione?.proposte ?? []).map(p => p.campo).filter((p): p is string => typeof p === "string"),
+      ])] },
       gia_registrata: giaRegistrata,
     }, 200, corsHeaders);
   } catch (err) {
     if (err instanceof Response) return err;
+    if (err instanceof LetturaDocumentoIncompleta) return errorResponse(err.message, 502, corsHeaders);
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[ai-fattura-ricevuta-ocr] error:", msg);
     const e = erroreAiPerUtente(err);

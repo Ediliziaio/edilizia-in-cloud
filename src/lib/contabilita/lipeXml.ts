@@ -36,12 +36,36 @@ export interface ComunicazioneLipe {
   impegnoPresentazione?: 1 | 2;
   /** yyyy-mm-dd */
   dataImpegno?: string | null;
+  /**
+   * Codice fiscale di chi ha prodotto il software che scrive il file (frontespizio,
+   * `IdentificativoProdSoftware`, facoltativo). È di chi produce il programma, non del
+   * contribuente né dell'intermediario: per i file usciti da qui è uno solo per tutta la
+   * piattaforma, e sta in `platform_settings.lipe_identificativo_software` invece che
+   * nelle impostazioni IVA di ogni azienda e di ogni anno, dove ciascuna dovrebbe
+   * scrivere un numero che non la riguarda. Vuoto: l'elemento non si scrive, e lo
+   * schema lo ammette.
+   */
+  identificativoProdSoftware?: string | null;
   moduli: ModuloLipe[];
 }
 
 const cifre = (n: number) => Math.sign(n) * Math.round((Math.abs(n) + Number.EPSILON) * 100);
-const RIGHI_FIRMATI = ["vp2", "vp3", "vp4", "vp5", "vp9"] as const;
-const RIGHI_POSITIVI = ["vp6_debito", "vp6_credito", "vp7", "vp8", "vp10", "vp11", "vp12", "vp13", "vp14_debito", "vp14_credito"] as const;
+/**
+ * I righi su cui il TRACCIATO ammette il segno, e quelli su cui non lo ammette.
+ * Esportati perché la regola dei segni sia una nozione sola:
+ * `public.lipe_rigo_motivo` — il controllo dei righi scritti a mano nella via
+ * manuale — rilegge questi nomi, e il test `lipeRighiSegni` controlla che i due
+ * posti non si contraddicano.
+ *
+ * Attenzione a non stringere qui: che un VP2 negativo esca valido contro lo
+ * `fornituraIvp_2018_v1.xsd` ufficiale lo prova `lipeSchema` («persona fisica,
+ * imponibile negativo»). Nella via manuale VP2–VP5 sono invece rifiutati se
+ * negativi, perché lì sono ammontari che una persona trascrive dal registro: è
+ * un controllo più stretto del tracciato, per scelta (P0-3 dell'audit del
+ * 30/11/2026), e sta in SQL, dove si conferma la liquidazione.
+ */
+export const RIGHI_FIRMATI = ["vp2", "vp3", "vp4", "vp5", "vp9"] as const;
+export const RIGHI_POSITIVI = ["vp6_debito", "vp6_credito", "vp7", "vp8", "vp10", "vp11", "vp12", "vp13", "vp14_debito", "vp14_credito"] as const;
 const RIGHI_IMPORTO = [...RIGHI_FIRMATI, ...RIGHI_POSITIVI] as const;
 const codicePulito = (cf: string) => cf.replace(/\s/g, "").toUpperCase();
 
@@ -76,7 +100,15 @@ export function controlliLipe(c: ComunicazioneLipe, ora = new Date()): string[] 
   if (!/^[0-7]\d{10}$/.test(partitaIva) || !validaPartitaIva(partitaIva).valida || partitaIva === "00000000000")
     e.push("Partita IVA non valida.");
   if (!Number.isInteger(c.anno) || c.anno < annoInvio - 1 || c.anno > annoInvio) e.push("Anno d'imposta non ammesso per la trasmissione LIPE.");
-  if (cf.length !== 16 && !dichiarante) e.push("Manca il codice fiscale di chi firma (dichiarante).");
+  // Il dichiarante NON è obbligatorio, nemmeno per una società (30/11/2026). Fino a oggi qui
+  // c'era un controllo che lo pretendeva quando il codice fiscale del contribuente non era di
+  // 16 caratteri, e bloccava la generazione del file per ogni SRL. Tre riscontri dicono che era
+  // più stretto del tracciato: `comunicazioneIvp_2018_v1.xsd` dà `CFDichiarante` e
+  // `CodiceCaricaDichiarante` con `minOccurs="0"` (obbligatoria è solo `FirmaDichiarazione`);
+  // il file che lo studio di Edilizia Scavolo ha trasmesso per il I trimestre 2026
+  // (`IT01827210707_LI_E2610.xml`, SRL, codice fiscale di 11 cifre) non li contiene; e quel file
+  // valida contro lo schema ufficiale. Se il dichiarante c'è resta controllato, riga per riga,
+  // dai tre controlli qui sotto.
   if (dichiarante && (dichiarante.length !== 16 || !validaCodiceFiscale(dichiarante).valida))
     e.push("Indica il codice fiscale di 16 caratteri della persona fisica dichiarante.");
   if (dichiarante && dichiarante === cf) e.push("Compila il dichiarante solo quando è diverso dal contribuente.");
@@ -92,6 +124,11 @@ export function controlliLipe(c: ComunicazioneLipe, ora = new Date()): string[] 
       e.push("Indica la data effettiva dell'impegno dell'intermediario.");
   } else if (c.impegnoPresentazione || c.dataImpegno) {
     e.push("Indica il codice fiscale dell'intermediario per usare i dati dell'impegno.");
+  }
+  if (c.identificativoProdSoftware) {
+    const prod = codicePulito(c.identificativoProdSoftware);
+    if (!validaCodiceFiscale(prod).valida || prod === "00000000000")
+      e.push("Identificativo del produttore del software non valido: serve il suo codice fiscale.");
   }
   if (c.moduli.length === 0 || c.moduli.length > 3) e.push("Servono fino a tre moduli mensili oppure un modulo trimestrale.");
 
@@ -204,6 +241,8 @@ export function xmlLipe(c: ComunicazioneLipe, ora?: Date): string {
           tag("FirmaIntermediario", "1"),
         ]
       : []),
+    // Ultimo del frontespizio, dopo FlagConferma (che non scriviamo): ordine dello schema.
+    ...(c.identificativoProdSoftware ? [tag("IdentificativoProdSoftware", codicePulito(c.identificativoProdSoftware))] : []),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<iv:Fornitura xmlns:iv="${NS_IVP}">`
     + `<iv:Intestazione>${tag("CodiceFornitura", "IVP18")}${dichiarante ? tag("CodiceFiscaleDichiarante", dichiarante) + tag("CodiceCarica", c.codiceCarica!) : ""}</iv:Intestazione>`

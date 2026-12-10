@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import type { StoredContractFile } from "./contractPreparation";
@@ -18,6 +19,7 @@ export async function conservaOriginaleAi(file: File, companyId: string): Promis
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))).map(b => b.toString(16).padStart(2, "0")).join("");
   const nome = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]/g, "-").slice(-100);
   const path = `${companyId}/ai-contratti/${hash.slice(0, 32)}-${nome || "documento.pdf"}`;
+  await stageCommercialUpload({companyId,bucket:BUCKET_ORIGINALI_AI,path,sourceType:"personal_upload"});
   const { error } = await supabase.storage.from(BUCKET_ORIGINALI_AI).upload(path, file, { upsert: false });
   if (error && !/already exists|duplicate/i.test(error.message)) throw error;
   return { bucket: BUCKET_ORIGINALI_AI, path, name: file.name, mime: file.type || "application/pdf", size: file.size, hash };
@@ -60,6 +62,7 @@ export async function collegaOriginaleAi(db: typeof supabase, orderId: string, c
     const { data: blob, error: eGiu } = await db.storage.from(BUCKET_ORIGINALI_AI).download(source.path);
     if (eGiu || !blob) throw new Error("Dati salvati; originale non recuperato. Riprova per completare lo stesso documento.", { cause: eGiu });
     size = blob.size;
+    await stageCommercialUpload({companyId,bucket:"order-attachments",path,sourceType:"order",sourceId:orderId});
     const { error: eSu } = await db.storage.from("order-attachments").upload(path, blob, { upsert: false, contentType: source.mime });
     if (eSu && !/already exists|duplicate/i.test(eSu.message)) throw new Error("Dati salvati; originale non copiato nei documenti. Riprova per completare senza duplicare.", { cause: eSu });
   }

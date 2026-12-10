@@ -4,13 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 vi.mock("@/components/orders/ControlloDocumentoCard", () => ({ ControlloDocumentoCard: (): null => null }));
 vi.mock("@/components/acquisti/StoricoAcquistiCard",()=>({StoricoAcquistiCard:():null=>null}));
-const m = vi.hoisted(() => ({conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
+const m = vi.hoisted(() => ({conferma:vi.fn(), cambiaStato:vi.fn(), ricevuti:0,vociListino:[] as Array<Record<string, unknown>>, status:"confermato", canEdit:true, canWarehouse:true, orderId:"commessa-1" as string | null, orderUpdate:vi.fn(), update:vi.fn().mockResolvedValue(undefined), pdf:vi.fn(), download:vi.fn(), error:vi.fn()}));
 vi.mock("@/lib/documentiOperativi/pdf", () => ({generaPdfOperativo:m.pdf}));
 vi.mock("@/components/orders/generali/vendita/scarica", () => ({scaricaBlob:m.download}));
 vi.mock("@/components/ui/confirm-dialog", () => ({useConfirm: () => m.conferma}));
 vi.mock("sonner", () => ({toast:{error:m.error,success:vi.fn()}}));
-vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({effectiveCompany:{id:"vulcano",name:"Impresa Vulcano"}})}));
-vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canEditOrders:m.canEdit})}));
+vi.mock("@/contexts/AuthContext", () => ({useAuth: () => ({user:{id:"utente"},effectiveCompany:{id:"vulcano",name:"Impresa Vulcano"}})}));
+vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canEditOrders:m.canEdit,canEditWarehouse:m.canWarehouse})}));
+vi.mock("@/components/warehouse/CollegaRicezioneDdt", () => ({CollegaRicezioneDdt: (p: {abilitato:boolean; odaId:string}) => p.abilitato ? <button>Collega DDT {p.odaId}</button> : null}));
 vi.mock("@/hooks/useListinoFornitore", () => ({useVociListinoFornitore: () => ({voci:m.vociListino})}));
 vi.mock("@tanstack/react-query", () => ({useQuery: () => ({data:[] as unknown[]}),useQueryClient: () => ({invalidateQueries:vi.fn()})}));
 vi.mock("@/hooks/usePurchaseOrders", () => ({
@@ -32,45 +33,59 @@ vi.mock("@/components/orders/OdaDocumentoCard", () => ({OdaDocumentoCard: (): nu
 vi.mock("@/components/documentiOperativi/DocumentoInvioDialog", () => ({DocumentoInvioDialog: (): null => null}));
 import PurchaseOrderDetail from "@/pages/azienda/PurchaseOrderDetail";
 afterEach(cleanup);
-beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
+beforeEach(() => {m.ricevuti=0;m.vociListino=[];m.status="confermato";m.canEdit=true;m.canWarehouse=true;m.orderId="commessa-1";m.orderUpdate.mockReset();m.cambiaStato.mockClear();m.update.mockClear();m.pdf.mockReset().mockResolvedValue(new Blob(["%PDF-test"],{type:"application/pdf"}));m.download.mockReset();m.error.mockReset();});
 const apri = () => render(<MemoryRouter><PurchaseOrderDetail /></MemoryRouter>);
+function azioneMenu(nome:string){
+ fireEvent.keyDown(screen.getByRole('button',{name:'Altre azioni'}),{key:'ArrowDown'});
+ fireEvent.click(screen.getByRole('menuitem',{name:nome}));
+}
+
 it.each(["inviato","confermato","parziale"])("l’ordine %s si può modificare dal dettaglio senza tornare in bozza", (status) => {
  m.status = status;
  apri();
  expect(screen.queryByLabelText("Quantità", {exact:true})).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole("button", {name:"Modifica ordine"}));
+ azioneMenu("Modifica ordine");
  expect(screen.getByLabelText("Quantità", {exact:true})).toHaveValue(2880);
  expect(screen.getByLabelText("Prezzo di acquisto")).toHaveValue(1.81);
  expect(screen.getByRole("button", {name:/Aggiungi/})).toBeInTheDocument();
- fireEvent.click(screen.getByRole("button", {name:"Termina modifica"}));
+ fireEvent.click(screen.getByRole("button", {name:"Torna all’ordine"}));
  expect(screen.queryByLabelText("Quantità", {exact:true})).not.toBeInTheDocument();
 });
-it.each(["ricevuto","annullato"])("l’ordine %s resta chiuso", (status) => {
+it.each(["annullato"])("l’ordine %s resta chiuso", (status) => {
  m.status=status;apri();expect(screen.queryByRole("button",{name:"Modifica ordine"})).not.toBeInTheDocument();
+});
+it("un ordine ricevuto permette il collegamento DDT senza nuova ricezione", () => {
+ m.status="ricevuto";m.ricevuti=2880;apri();
+ expect(screen.getByRole("button",{name:"Collega DDT oda-vulcano"})).toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Arrivata merce"})).not.toBeInTheDocument();
+});
+it("non offre il collegamento DDT a chi non può modificare il magazzino", () => {
+ m.status="ricevuto";m.canWarehouse=false;apri();
+ expect(screen.queryByRole("button",{name:"Collega DDT oda-vulcano"})).not.toBeInTheDocument();
 });
 it("chi non ha il permesso di modifica non può attivare l’editor", () => {
  m.canEdit=false;apri();expect(screen.queryByRole("button",{name:"Modifica ordine"})).not.toBeInTheDocument();
 });
 
 it("l’ordine della segnalazione salva la nuova quantità dalla schermata di dettaglio", async () => {
- apri();fireEvent.click(screen.getByRole("button",{name:"Modifica ordine"}));
+ apri();azioneMenu("Modifica ordine");
  const field=screen.getByLabelText("Quantità",{exact:true});
  fireEvent.change(field,{target:{value:"3000"}});fireEvent.blur(field);
  await waitFor(() => expect(m.update).toHaveBeenCalledWith({id:"riga",updates:{quantity:3000}}));
 });
 
 it.each(["bozza","confermato"])("scarica il PDF dell’ordine %s senza inviare email", async (status) => {
- m.status=status;apri();fireEvent.click(screen.getByRole("button",{name:"Scarica PDF"}));
+ m.status=status;apri();azioneMenu("Scarica PDF");
  await waitFor(() => expect(m.download).toHaveBeenCalledWith(expect.any(Blob),expect.stringContaining("ODA-2026-0005")));
  expect(m.pdf).toHaveBeenCalledWith(expect.objectContaining({tipo:"materiali",numero:"ODA-2026-0005",righe:[expect.objectContaining({quantita:2880,prezzo:1.81})]}),expect.objectContaining({id:"vulcano"}));
  expect(screen.queryByRole("button",{name:"Prepara email"})).not.toBeInTheDocument();
- expect(screen.getByRole("button",{name:"Scarica PDF"})).toBeEnabled();
+ expect(screen.getByRole("button",{name:"Altre azioni"})).toBeEnabled();
 });
 it("se la generazione fallisce mostra l’errore e permette di riprovare", async () => {
  m.pdf.mockRejectedValueOnce(new Error("Modello non disponibile"));apri();
- fireEvent.click(screen.getByRole("button",{name:"Scarica PDF"}));
+ azioneMenu("Scarica PDF");
  await waitFor(() => expect(m.error).toHaveBeenCalledWith("Impossibile scaricare il PDF",{description:"Modello non disponibile"}));
- expect(m.download).not.toHaveBeenCalled();expect(screen.getByRole("button",{name:"Scarica PDF"})).toBeEnabled();
+ expect(m.download).not.toHaveBeenCalled();expect(screen.getByRole("button",{name:"Altre azioni"})).toBeEnabled();
 });
 
 it("l’acquisto per magazzino può essere scollegato dalla commessa dal riquadro info",()=>{
@@ -78,7 +93,7 @@ it("l’acquisto per magazzino può essere scollegato dalla commessa dal riquadr
  expect(m.orderUpdate).toHaveBeenCalledWith({id:"oda-vulcano",updates:{order_id:null,delivery_address:null,document_details:{destinazioneTipo:"magazzino"}}},expect.any(Object));
 });
 it("un ordine senza commessa è un acquisto generico valido",()=>{
- m.orderId=null;apri();expect(screen.getByText("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Scarica PDF"})).toBeEnabled();
+ m.orderId=null;apri();expect(screen.getByText("Nessuna commessa necessaria. Potrai collegarla anche in seguito.")).toBeInTheDocument();expect(screen.getByRole("button",{name:"Altre azioni"})).toBeEnabled();
 });
 
 const voceListino = (prezzo: number, listinoScadutoIl: string | null) => ([{
@@ -89,7 +104,7 @@ const voceListino = (prezzo: number, listinoScadutoIl: string | null) => ([{
 it("il prezzo di un listino in vigore si propone senza riserve", () => {
   m.vociListino = voceListino(1.5, null);
   apri();
-  fireEvent.click(screen.getByRole("button", {name:"Modifica ordine"}));
+  azioneMenu("Modifica ordine");
   expect(screen.getByRole("button", {name: /Usa listino/})).toHaveTextContent("Usa listino: 1,50");
   expect(screen.getByRole("button", {name: /Usa listino/})).not.toHaveTextContent("non aggiornato");
   expect(screen.queryByText(/Listino scaduto il/)).not.toBeInTheDocument();
@@ -100,7 +115,7 @@ it("il prezzo di un listino scaduto si propone lo stesso, ma detto chiaramente",
   // chi compra ha comunque un punto di partenza.
   m.vociListino = voceListino(1.5, "2026-11-30");
   apri();
-  fireEvent.click(screen.getByRole("button", {name:"Modifica ordine"}));
+  azioneMenu("Modifica ordine");
   expect(screen.getByRole("button", {name: /Usa listino/})).toHaveTextContent("Usa listino: 1,50 € (non aggiornato)");
   expect(screen.getByText("Listino scaduto il 30/11/2026: controlla il prezzo col fornitore.")).toBeInTheDocument();
 });
@@ -133,4 +148,15 @@ it("registra la conferma dell’ordine inviato solo dopo la scelta esplicita", a
   await waitFor(() => expect(m.cambiaStato).toHaveBeenCalledWith(
     { id: "oda-vulcano", status: "confermato" }, expect.anything(),
   ));
+});
+
+it("un ordine ricevuto permette di correggere il prezzo senza cambiare la ricezione",async()=>{
+ m.status="ricevuto";m.ricevuti=2880;apri();
+ azioneMenu("Modifica ordine");
+ expect(screen.getByLabelText("Quantità",{exact:true})).toBeDisabled();
+ expect(screen.queryByRole("button",{name:/^Aggiungi/})).not.toBeInTheDocument();
+ fireEvent.change(screen.getByLabelText("Prezzo di acquisto"),{target:{value:"2"}});
+ fireEvent.blur(screen.getByLabelText("Prezzo di acquisto"));
+ await waitFor(()=>expect(m.update).toHaveBeenCalledWith({id:"riga",updates:{unit_price:2,price_pending:false}}));
+ expect(m.cambiaStato).not.toHaveBeenCalled();
 });

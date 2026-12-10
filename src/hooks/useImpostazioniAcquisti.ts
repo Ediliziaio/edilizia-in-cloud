@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 /**
  * Impostazioni → Acquisti e materiali (tabella company_acquisti_impostazioni,
@@ -66,7 +67,7 @@ export function useImpostazioniAcquisti() {
       toast.success("Impostazioni degli acquisti salvate");
     },
     onError: (e: unknown) => {
-      toast.error("Non riesco a salvare", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
     },
   });
 
@@ -82,7 +83,7 @@ export function useImpostazioniAcquisti() {
       toast.success("Impostazioni degli acquisti salvate");
     },
     onError: (e: unknown) => {
-      toast.error("Non riesco a salvare", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
     },
   });
 
@@ -143,6 +144,128 @@ export function useLetturaBolleTelefono(companyId: string | null | undefined) {
   });
 }
 
+/**
+ * La quadratura dello scadenzario: da quando suona, e se suona (30/11/2026,
+ * migrazioni da 20290708400000 a 20290708600000).
+ *
+ * Uno scarto dello 0,7% su una distinta Ri.Ba. è arrotondamento, uno dell'8% è
+ * un problema. Le due soglie vanno superate INSIEME sullo stesso addebito (la
+ * percentuale sola grida sui piccoli, l'importo solo sui grandi), e
+ * `quadratura_soglie` è l'unica fonte: la leggono questa pagina e il controllo
+ * del canarino, così la pagina e l'email non dicono due cose diverse. A soglia
+ * vuota vale quella di piattaforma.
+ */
+export interface SoglieQuadratura {
+  attiva: boolean;
+  /** Le soglie che valgono adesso (sue, oppure di piattaforma). */
+  scarto_pct: number;
+  scarto_euro: number;
+  /** Ogni quante ore il promemoria, se non è sistemato (di piattaforma). */
+  promemoria_ore: number;
+  /** Quelle scritte da questa azienda: null = vale quella di piattaforma. */
+  sua_pct: number | null;
+  sua_euro: number | null;
+}
+
+export const chiaveSoglieQuadratura = (companyId: string | null | undefined) =>
+  ["impostazioni-quadratura", companyId] as const;
+
+export function useSoglieQuadratura(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: chiaveSoglieQuadratura(companyId),
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<SoglieQuadratura> => {
+      const { data, error } = await db.rpc("quadratura_soglie", { p_company_id: companyId });
+      if (error) throw new Error(error.message);
+      return data as SoglieQuadratura;
+    },
+  });
+}
+
+export function useSalvaSoglieQuadratura() {
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (nuove: { attiva: boolean; pct: number | null; euro: number | null }) => {
+      const { data, error } = await db.rpc("quadratura_impostazioni_salva", {
+        p_company: companyId,
+        p_avvisi: nuove.attiva,
+        p_scarto_pct: nuove.pct,
+        p_scarto_euro: nuove.euro,
+      });
+      if (error) throw new Error(error.message);
+      return data as SoglieQuadratura;
+    },
+    onSuccess: (soglie) => {
+      qc.setQueryData(chiaveSoglieQuadratura(companyId), soglie);
+      toast.success("Avvisi della quadratura salvati");
+    },
+    onError: (e: unknown) => {
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
+    },
+  });
+}
+
+/**
+ * Bolla e fattura che non tornano (L5, 07/12/2026): sotto quali scarti una differenza è
+ * arrotondamento, e dopo quanti giorni una bolla senza fattura diventa «mai fatturata».
+ * `discordanze_soglie` le restituisce già risolte (sue → piattaforma → 2% / 5 € / 60 giorni).
+ */
+export interface SoglieDiscordanze {
+  scarto_pct: number;
+  scarto_euro: number;
+  attesa_giorni: number;
+  /** Quelle scritte da questa azienda: null = vale quella di piattaforma. */
+  sua_pct: number | null;
+  sua_euro: number | null;
+  sue_giorni: number | null;
+}
+
+export const chiaveSoglieDiscordanze = (companyId: string | null | undefined) =>
+  ["impostazioni-discordanze", companyId] as const;
+
+export function useSoglieDiscordanze(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: chiaveSoglieDiscordanze(companyId),
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<SoglieDiscordanze> => {
+      const { data, error } = await db.rpc("discordanze_soglie", { p_company: companyId });
+      if (error) throw new Error(error.message);
+      return data as SoglieDiscordanze;
+    },
+  });
+}
+
+export function useSalvaSoglieDiscordanze() {
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const qc = useQueryClient();
+  return useMutation({
+    // La funzione scrive tutte e tre: null riporta quella di piattaforma.
+    mutationFn: async (nuove: { pct: number | null; euro: number | null; giorni: number | null }) => {
+      const { data, error } = await db.rpc("discordanze_impostazioni_salva", {
+        p_company: companyId,
+        p_scarto_pct: nuove.pct,
+        p_scarto_euro: nuove.euro,
+        p_attesa_giorni: nuove.giorni,
+      });
+      if (error) throw new Error(error.message);
+      return data as SoglieDiscordanze;
+    },
+    onSuccess: (soglie) => {
+      qc.setQueryData(chiaveSoglieDiscordanze(companyId), soglie);
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ddt-ricezione" && (q.queryKey[1] === "discordanze" || q.queryKey[1] === "non-fatturate") });
+      toast.success("Soglie dei controlli bolla e fattura salvate");
+    },
+    onError: (e: unknown) => {
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
+    },
+  });
+}
+
 export function useSalvaLetturaBolleTelefono() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -158,7 +281,58 @@ export function useSalvaLetturaBolleTelefono() {
       toast.success("Impostazioni degli acquisti salvate");
     },
     onError: (e: unknown) => {
-      toast.error("Non riesco a salvare", { description: e instanceof Error ? e.message : String(e) });
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
+    },
+  });
+}
+
+/**
+ * Le fatture ricevute non ancora registrate a costo entrano nello scadenzario?
+ * (30/11/2026, migrazioni 20290714100000 e 20290714100200.)
+ *
+ * Su chi registra i costi è esattamente quello che serve: una fattura arrivata
+ * si vede subito, anche senza scadenza. Su chi NON li registra «senza costo»
+ * non vuol dire «non pagata», e l'archivio importato da Fatture in Cloud
+ * diventerebbe debito aperto: su Best Infissi 6.770 fatture per 8.045.554 €,
+ * sei milioni dei quali di anni chiusi. Per questo nasce spento.
+ */
+export const chiaveFattureNelloScadenzario = (companyId: string | null | undefined) =>
+  ["impostazioni-fatture-scadenzario", companyId] as const;
+
+export function useFattureNelloScadenzario(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: chiaveFattureNelloScadenzario(companyId),
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await db.rpc("scadenzario_fatture_non_registrate_stato", { p_company: companyId });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+  });
+}
+
+export function useSalvaFattureNelloScadenzario() {
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (attivo: boolean) => {
+      const { error } = await db.rpc("scadenzario_fatture_impostazione_salva", {
+        p_company: companyId, p_attivo: attivo,
+      });
+      if (error) throw new Error(error.message);
+      return attivo;
+    },
+    onSuccess: (attivo) => {
+      qc.setQueryData(chiaveFattureNelloScadenzario(companyId), attivo);
+      qc.invalidateQueries({ queryKey: ["scadenzario"] });
+      toast.success(attivo
+        ? "Le fatture non registrate entrano nello scadenzario"
+        : "Le fatture non registrate restano fuori dallo scadenzario");
+    },
+    onError: (e: unknown) => {
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
     },
   });
 }

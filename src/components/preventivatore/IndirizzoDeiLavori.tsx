@@ -77,7 +77,6 @@ export function IndirizzoDeiLavori({
               value={lavori.indirizzo ?? ""}
               onChange={(v) => onScrivi("indirizzo", v)}
               onScegli={(a) => riempiCampi(a, (campo, valore) => onScrivi(campo === "via" ? "indirizzo" : campo, valore))}
-              placeholder="Via Roma 12"
               className="h-9"
             />
           </div>
@@ -87,7 +86,6 @@ export function IndirizzoDeiLavori({
               id={`${id}-citta`}
               value={lavori.citta ?? ""}
               onChange={(e) => onScrivi("citta", e.target.value)}
-              placeholder="Torino"
               autoComplete="off"
               className="h-9"
             />
@@ -98,7 +96,6 @@ export function IndirizzoDeiLavori({
               id={`${id}-cap`}
               value={lavori.cap ?? ""}
               onChange={(e) => onScrivi("cap", e.target.value)}
-              placeholder="10121"
               inputMode="numeric"
               autoComplete="off"
               className="h-9 max-sm:px-2"
@@ -110,7 +107,6 @@ export function IndirizzoDeiLavori({
               id={`${id}-provincia`}
               value={lavori.provincia ?? ""}
               onChange={(e) => onScrivi("provincia", e.target.value)}
-              placeholder="TO"
               maxLength={2}
               autoComplete="off"
               className="h-9 uppercase"

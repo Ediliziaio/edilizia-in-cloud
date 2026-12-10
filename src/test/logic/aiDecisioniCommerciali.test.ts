@@ -106,7 +106,8 @@ describe("2. errore nostro dopo che il provider ha lavorato: si rimborsa", () =>
     const f = leggi("ai-fattura-classify/index.ts");
     expect(f).toMatch(/motivo: "risposta JSON non leggibile"/);
     expect(f).toMatch(/if \(erroreSalvataggio\) \{\s*await rimborsaAddebitoAi/);
-    expect(leggi("ddt-ai-extract/index.ts")).toMatch(/rimborsaAddebitoAi\(supabaseAdmin as any, \{ ledgerId: aiResult\.ledgerId/);
+    expect(leggi("ddt-ai-extract/index.ts")).toMatch(/rimborsa:\s*\(r, motivo\) => rimborsaAddebitoAi\(supabaseAdmin, \{ ledgerId: r\.ledgerId, motivo/);
+    expect(leggi("_shared/letturaDocumentoVerificata.ts")).toContain('await rimborsa(risposta, "lettura JSON incompleta")');
   });
 
   it("nel database: la riga resta, il rimborso è una riga nuova (refunded, importo negativo)", () => {

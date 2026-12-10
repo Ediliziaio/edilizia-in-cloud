@@ -104,7 +104,7 @@ function ostacolo(taglio: Segmento, base: StatoPianta): string | null {
   return null;
 }
 
-export type EsitoFrazionamento = { ok: true; parti: Punto[][]; tagli: Segmento[]; superficieMuri: number } | { ok: false; motivo: string };
+export type EsitoFrazionamento = { ok: true; parti: Punto[][]; tagli: Segmento[]; superficieMuri: number } | { ok: false; motivo: string; tagli?: Segmento[] };
 
 /** Tagli ortogonali del perimetro con riscontro del filo netto su entrambi i lati. */
 export function frazionaContorno(base: StatoPianta, locale: Locale, asse: AsseFrazionamento, percentuali: number[]): EsitoFrazionamento {
@@ -122,8 +122,6 @@ export function frazionaContorno(base: StatoPianta, locale: Locale, asse: AsseFr
     if (!taglio || !attraversamento(contorno, asse, q - SPESSORE / 2) || !attraversamento(contorno, asse, q + SPESSORE / 2)) {
       return { ok: false, motivo: "Questo taglio attraversa più porzioni del perimetro. Cambia la posizione o disegna i confini a mano." };
     }
-    const impedimento = ostacolo(taglio, base);
-    if (impedimento) return { ok: false, motivo: impedimento };
     tagli.push(taglio);
   }
   const parti = Array.from({ length: quote.length + 1 }, (_, i) => {
@@ -132,6 +130,10 @@ export function frazionaContorno(base: StatoPianta, locale: Locale, asse: AsseFr
   });
   if (parti.some(p => p.length < 3 || contornoIncrociato(p) || areaPoligono(p) <= 1)) {
     return { ok: false, motivo: "I tramezzi sono troppo vicini per chiudere tutte le zone." };
+  }
+  for (const taglio of tagli) {
+    const impedimento = ostacolo(taglio, base);
+    if (impedimento) return { ok: false, motivo: impedimento, tagli };
   }
   return { ok: true, parti, tagli, superficieMuri: (areaPoligono(contorno) - parti.reduce((s,p) => s + areaPoligono(p), 0)) / 10000 };
 }
@@ -154,7 +156,12 @@ export function inserisciFrazionamento(proposta: Proposta, locale: Locale, esito
     id: `${baseId}-m${i + 1}`, p1,p2, spessore: SPESSORE, altezza: locale.altezza, tipo: "tramezzo", stato: "nuovo",
     origine: origineMisura(locale, "contorno"), origineMisure: { altezza: origineMisura(locale, "altezza") },
   }));
-  return { ...proposta, locali: [...proposta.locali.filter(l => l.id !== locale.id), ...parti],
+  const prezziLavorazioni = proposta.prezziLavorazioni ? { ...proposta.prezziLavorazioni } : undefined;
+  if (prezziLavorazioni) for (const campo of ["pavimento", "rivestimento"] as const) {
+    const prezzo = prezziLavorazioni[`${locale.id}-${campo}`];
+    if (prezzo) for (const parte of parti) prezziLavorazioni[`${parte.id}-${campo}`] = prezzo;
+  }
+  return { ...proposta, ...(prezziLavorazioni ? { prezziLavorazioni } : {}), locali: [...proposta.locali.filter(l => l.id !== locale.id), ...parti],
     muri: [...proposta.muri, ...muri],
     elementi:proposta.elementi.map(e=>e.localeId===locale.id ? {...e,localeId:parti.find(p=>puntoNelPoligono(e.posizione,p.contorno))?.id ?? null} : e),
     // Il radiante della stanza divisa passa a ogni parte (stesso passo, area esclusa in

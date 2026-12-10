@@ -1,3 +1,4 @@
+import { leggiRiepilogoOpereChat, type RiepilogoOpereChat } from "./contestoOpere.ts";
 import { PAVIMENTI_STANZA } from "./finiture.ts";
 import { DESTINAZIONI, type Destinazione, type Origine } from "./modello.ts";
 import { validaAlternative, type AlternativaFrazionamento } from "./assistenzaStudio.ts";
@@ -15,13 +16,14 @@ export interface RispostaChatProgetto {
   modifiche: ModificaAmbiente[];
 }
 
-export interface ContestoAmbienteChat {
+export interface ContestoAmbienteChat extends RiepilogoOpereChat {
   piano: string;
   ambiente: {
     nome: string;
     destinazione: Destinazione;
     superficieMq: number;
     superficieTavolaMq?: number;
+    valoreLegendaUnitaDaVerificare?: number;
     origineSuperficie: Origine;
     altezzaCm: number;
     origineAltezza: Origine;
@@ -59,7 +61,10 @@ function leggiAmbiente(valore: unknown): ContestoAmbienteChat | null {
   if (!testo(a.nome, 160) || !DESTINAZIONI.includes(a.destinazione as Destinazione)
     || !misura(a.superficieMq) || !origine(a.origineSuperficie) || !misura(a.altezzaCm) || !origine(a.origineAltezza)) return null;
   if (!Array.isArray(valore.alternative) || (valore.alternative.length > 0 && !validaAlternative(valore.alternative))) return null;
+  const opere = leggiRiepilogoOpereChat(valore);
+  if (!opere) return null;
   return {
+    ...opere,
     piano: valore.piano,
     ambiente: {
       nome: a.nome,
@@ -68,6 +73,7 @@ function leggiAmbiente(valore: unknown): ContestoAmbienteChat | null {
       origineSuperficie: a.origineSuperficie,
       altezzaCm: a.altezzaCm,
       origineAltezza: a.origineAltezza,
+      ...(misura(a.valoreLegendaUnitaDaVerificare) ? {valoreLegendaUnitaDaVerificare:a.valoreLegendaUnitaDaVerificare} : {}),
       ...(misura(a.superficieTavolaMq) ? {superficieTavolaMq: a.superficieTavolaMq} : {}),
       ...(testo(a.unita, 40) ? {unita: a.unita} : {}),
       ...(testo(a.pavimento, 220) ? {pavimento: a.pavimento} : {}),

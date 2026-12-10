@@ -1,3 +1,4 @@
+import { authoritativeBookingInstant } from "@/lib/commercial/booking";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -21,9 +22,15 @@ interface Appuntamento {
   id: string;
   appointment_date: string;
   appointment_time: string;
+  appointment_start_at?: string;
   status: string;
+  is_completed?: boolean;
   title: string;
-  calendar_id: string;
+  calendar_id?: string;
+  timezone?: string;
+  cancel_notice_minutes?: number;
+  reschedule_notice_minutes?: number;
+  pending_assignment?: boolean;
   calendar_name: string;
   calendar_description: string | null;
   duration_minutes: number;
@@ -34,6 +41,11 @@ interface Appuntamento {
 const GIORNI_AVANTI = 60;
 
 export default function PublicAppointmentManage() {
+  const { token } = useParams<{ token: string }>();
+  return <AppointmentManageForm key={token} />;
+}
+
+function AppointmentManageForm() {
   const { token } = useParams<{ token: string }>();
   const [modo, setModo] = useState<"vista" | "sposta" | "disdici">("vista");
   const [giorno, setGiorno] = useState<Date | undefined>();
@@ -51,6 +63,9 @@ export default function PublicAppointmentManage() {
     queryKey: ["appuntamento-gestione", token],
     queryFn: async () => {
       if (!token) return null;
+      const advanced=await supabase.functions.invoke("public-booking-gestisci",{body:{action:"view",token}});
+      if(!advanced.error&&advanced.data?.advanced===true)return advanced.data.appointment as Appuntamento;
+      if(advanced.error){const status=(advanced.error as {context?:Response}).context?.status;if(status===400){const reason=await (advanced.error as {context?:Response}).context?.clone().json().catch(():null=>null);if(reason?.error!=="Azione non riconosciuta.")throw advanced.error;}else if(status!==404)throw advanced.error;}
       // Un solo appuntamento, e solo col suo codice. Prima si leggeva la vista
       // public_appointment_manage filtrandola qui: ma la vista era aperta a
       // chiunque, e senza filtro restituiva email e codici di tutte le
@@ -82,7 +97,7 @@ export default function PublicAppointmentManage() {
     staleTime: 15_000,
     refetchInterval: 60_000,
   });
-  const oggiRoma = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(adesso);
+  const oggiRoma = new Intl.DateTimeFormat("en-CA", { timeZone: app?.timezone??"Europe/Rome" }).format(adesso);
   const ultimoGiorno = format(addDays(new Date(`${oggiRoma}T12:00:00`), GIORNI_AVANTI), "yyyy-MM-dd");
 
   const azione = useMutation({
@@ -120,6 +135,10 @@ export default function PublicAppointmentManage() {
 
   const ora = String(app.appointment_time).slice(0, 5);
   const quando = `${format(new Date(`${app.appointment_date}T${ora}:00`), "EEEE d MMMM yyyy", { locale: it })} alle ${ora}`;
+  const instant=authoritativeBookingInstant(app.appointment_start_at,app.appointment_date,ora,app.timezone??"Europe/Rome");
+  const minutesUntil=instant?(instant.getTime()-adesso)/60000:-1;
+  const canCancel=minutesUntil>=(app.cancel_notice_minutes??0);
+  const canReschedule=minutesUntil>=(app.reschedule_notice_minutes??0);
   const disdetto = ["annullato", "cancelled"].includes(app.status) || esito === "annullato";
 
   if (esito === "spostato") {
@@ -136,6 +155,10 @@ export default function PublicAppointmentManage() {
     );
   }
 
+  if (app.is_completed === true || ["completato", "completed"].includes(app.status)) {
+    return <Schermo><CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" /><h1 className="mt-3 text-lg font-semibold">Appuntamento completato</h1></Schermo>;
+  }
+
   return (
     <div className="min-h-screen bg-background px-4 py-10">
       <div className="mx-auto max-w-xl space-y-6">
@@ -145,14 +168,16 @@ export default function PublicAppointmentManage() {
             <CalendarDays className="h-4 w-4" /> {quando}
           </p>
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Clock className="h-4 w-4" /> {app.duration_minutes} minuti
+            <Clock className="h-4 w-4" /> {app.duration_minutes} minuti · {app.timezone??"Europe/Rome"}
           </p>
         </header>
 
+        {app.pending_assignment&&<p role="status">Richiesta ricevuta, assegnazione in attesa di conferma.</p>}
+        {(!canCancel||!canReschedule)&&<p className="text-sm text-muted-foreground">Il preavviso necessario per modificare l’appuntamento è terminato. Contatta l’azienda.</p>}
         {modo === "vista" && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setModo("sposta")}>Sposta l'appuntamento</Button>
-            <Button variant="outline" onClick={() => setModo("disdici")}>Disdici</Button>
+            <Button disabled={!canReschedule} onClick={() => setModo("sposta")}>Sposta l'appuntamento</Button>
+            <Button disabled={!canCancel} variant="outline" onClick={() => setModo("disdici")}>Disdici</Button>
           </div>
         )}
 

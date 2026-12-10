@@ -4,6 +4,7 @@ import { calcolaVoce, leggiBozzaComputo, voceVuota } from "@/lib/computo/editorN
 import { importoLavoriDaComputo, ipotesiDaPlanimetria } from "@/lib/orders/generali/ipotesiDaPlanimetria";
 import { calcolaIpotesi } from "@/lib/orders/generali/simulatore";
 import { creaVarianteSpostamentoBagno } from "@/lib/planimetrie/spostamentoBagno";
+import { proponiPrezzo } from "@/lib/planimetrie/prezziProposti";
 import { computoStudio, studioVariante } from "@/lib/planimetrie/studioImmobiliare";
 import { nuovaPlanimetria, statoVuoto, validaPlanimetria, type Locale } from "../../../shared/planimetrie/modello";
 
@@ -70,6 +71,31 @@ describe("Spostamento bagno dalla planimetria", () => {
     const voce = bozza.voci.find(v=> v.descrizione.startsWith("Impermeabilizzazione"))!;
     expect([voce.misure.length,calcolaVoce(voce).quantita,voce.prezzo]).toEqual([1,7.5,""]);
     expect(bozza.voci.find(v=>v.descrizione.startsWith("Nuovi scarichi"))?.daQuantificare).toBe(true);
+  });
+
+  it("nel ripristino dell’ex bagno conteggia il battiscopa solo se previsto", () => {
+    const { documento, id } = creaVarianteSpostamentoBagno(casa(), richiesta);
+    const righeBattiscopa = () => studioVariante(documento,id).righe.filter(r => r.id.endsWith("-battiscopa"));
+    expect(righeBattiscopa()).toEqual([]);
+    const ex = documento.livelli[0].proposte.find(p => p.id === id)!.locali.find(l => l.id === "bagno")!;
+    ex.finiture = { battiscopa: { materiale: "rovere", altezza: 7, spessore: 1.3 } };
+    expect(righeBattiscopa()).toMatchObject([{ id: "locale-bagno-battiscopa", unita: "m", quantita: 9 }]);
+  });
+
+  it("stima e quota i tubi del nuovo bagno quando collettore e colonna sono in pianta", () => {
+    const originale = casa();
+    originale.livelli[0].fatto.elementi.push(...["collettore", "colonna_scarico"].map(tipo => ({
+      id: tipo, tipo, posizione: { x: 15, y: 20 }, larghezza: 20, profondita: 20, rotazione: 0, origine: "rilevata" as const,
+    })));
+    const { documento, id } = creaVarianteSpostamentoBagno(originale, richiesta);
+    const { righe } = studioVariante(documento, id);
+    const adduzioni = righe.find(r => r.descrizione === "Nuove adduzioni acqua")!;
+    const scarichi = righe.find(r => r.descrizione === "Nuovi scarichi")!;
+    expect(adduzioni.quantita).toBeGreaterThan(0);
+    expect(scarichi.quantita).toBeGreaterThan(0);
+    expect(proponiPrezzo(adduzioni)?.importo).toBeGreaterThan(0);
+    expect(proponiPrezzo(scarichi)?.importo).toBeGreaterThan(0);
+    expect(righe.some(r => r.descrizione === "Tubi acqua sanitaria" || r.descrizione === "Tubi di scarico")).toBe(false);
   });
 
   it("richiede conferma quando il DWG non ha riconosciuto il bagno e attende la scala", () => {

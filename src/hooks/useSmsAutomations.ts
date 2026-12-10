@@ -1,7 +1,6 @@
 /**
  * @file useSmsAutomations.ts
  * @description Hook CRUD per le automazioni SMS transazionali.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

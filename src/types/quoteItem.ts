@@ -1,4 +1,6 @@
 export interface QuoteItemPro {
+  progressione_dati?: import("@/lib/preventivi/progressioneVoce").ProgressioneVoce | null;
+  provenienza_prezzo?: import("@/lib/preventivi/provenienzaPrezzo").ProvenienzaPrezzo | null;
   /** Dettaglio metrico facoltativo. Il prezzo e l'IVA restano quelli della normale riga preventivo. */
   misureComputo?: import("@/lib/preventivi/misurePreventivo").MisurePreventivo;
   id?: string;
@@ -16,15 +18,15 @@ export interface QuoteItemPro {
     | 'sconto';
   name: string;
   description: string;
-  quantity: number;
-  unit_price: number;
+  quantity: number | null;
+  unit_price: number | null;
   discount_percent: number;
   vat_rate: number;
   unit_of_measure: string;
   sort_order: number;
   article_template_id?: string | null;
   tariffa_id?: string | null;
-  prezzo_acquisto: number;
+  prezzo_acquisto: number | null;
   mostra_nel_pdf: boolean;
   is_optional: boolean;
   misura_x?: number | null;

@@ -204,6 +204,9 @@ export async function sincronizzaCalendariEsterni(args: {
   appointmentId: string;
   companyId: string;
   userId: string | null;
+  strict?: boolean;
+  commercialEffectId?: string;
+  commercialEffectLease?: string;
 }, admin: any): Promise<void> {
   const base = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -211,12 +214,13 @@ export async function sincronizzaCalendariEsterni(args: {
   let providers: Awaited<ReturnType<typeof providersAppuntamento>>;
   try { providers = await providersAppuntamento(admin,args); }
   catch (e) {
+    if(args.strict)throw new Error("Destinazione calendario non verificabile");
     console.warn("[appuntamentiPubblici] destinazione calendario non verificabile:", e instanceof Error ? e.message : String(e));
     return;
   }
   const funzioni = {google:"google-calendar-sync",apple:"apple-calendar-sync",outlook:"outlook-calendar-booking-sync"};
-  const body = JSON.stringify({ action: args.azione, appointmentId: args.appointmentId, companyId: args.companyId, userId: args.userId });
-  await Promise.allSettled(
+  const body = JSON.stringify({ action: args.azione, appointmentId: args.appointmentId, companyId: args.companyId, userId: args.userId,commercialEffectId:args.commercialEffectId,commercialEffectLease:args.commercialEffectLease });
+  const risultati=await Promise.allSettled(
     providers.map(async (provider) => {
       const fn = funzioni[provider];
       try {
@@ -226,12 +230,16 @@ export async function sincronizzaCalendariEsterni(args: {
           body,
           signal: AbortSignal.timeout(12000),
         });
+        if(args.strict&&res.ok){const result=await res.clone().json().catch(()=>null as null);if(result?.skipped||result?.error)throw new Error("Sincronizzazione calendario sospesa");}
         if (!res.ok) {
+          if(args.strict)throw new Error("Sincronizzazione calendario fallita");
           console.warn(`[appuntamentiPubblici] ${fn} ${args.azione}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
         }
       } catch (e) {
+        if(args.strict)throw e;
         console.warn(`[appuntamentiPubblici] ${fn} ${args.azione}:`, e instanceof Error ? e.message : String(e));
       }
     }),
   );
+  if(args.strict&&risultati.some(r=>r.status==="rejected"))throw new Error("Sincronizzazione calendario non completata");
 }

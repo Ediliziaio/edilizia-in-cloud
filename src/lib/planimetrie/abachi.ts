@@ -10,7 +10,7 @@ import { funzionePareteDaVerificare, type Apertura, type Locale, type Planimetri
 import { distanzaDalContorno, facceDellApertura, TOLLERANZA_LOCALE_CM } from "../../../shared/planimetrie/geometria.ts";
 import { calcolaQuantita, type MappaQuantita } from "../../../shared/planimetrie/quantita.ts";
 import { statoPerAmbito } from "../../../shared/render-planimetria/vincoli.ts";
-import { anteDi, misureOscurante, misureSerramento, misureZanzariera, NOMI_CASSONETTO, NOMI_OSCURANTE, NOMI_SISTEMA, NOMI_ZANZARIERA, sistemaDi } from "../../../shared/planimetrie/serramenti.ts";
+import { aperturaDaVerificare, anteDi, misureOscurante, misureSerramento, misureZanzariera, NOMI_CASSONETTO, NOMI_OSCURANTE, NOMI_SISTEMA, NOMI_ZANZARIERA, sistemaDi } from "../../../shared/planimetrie/serramenti.ts";
 
 export const PREFISSO_CODICE: Record<TipoApertura, string> = { porta: "P", finestra: "F", portafinestra: "PF", varco: "V" };
 const NOME_TIPO: Record<TipoApertura, string> = { porta: "Porta", finestra: "Finestra", portafinestra: "Portafinestra", varco: "Varco" };
@@ -42,6 +42,9 @@ export interface RigaSerramento {
   larghezza: number;
   altezza: number;
   davanzale: number;
+  superficieApribileMq?: number;
+  superficieIlluminanteMq?: number;
+  luceNettaCm?: number;
   /** m² del vano */
   superficieMq: number;
   stanze: string;
@@ -161,10 +164,11 @@ export function abacoSerramenti(p: Planimetria, livelloId: string, ambito: strin
       larghezza: r2(a.larghezza),
       altezza: r2(a.altezza),
       davanzale: r2(a.davanzale),
+      superficieApribileMq:a.superficieApribileMq, superficieIlluminanteMq:a.superficieIlluminanteMq, luceNettaCm:a.luceNettaCm,
       superficieMq: r2(a.larghezza * a.altezza / 10_000),
       stanze: stanze.length ? stanze.join(" / ") : "—",
       stato: NOME_STATO[a.stato] ?? a.stato,
-      stimata: stimata(a),
+      stimata: aperturaDaVerificare(a),
     };
   });
 }
@@ -229,8 +233,8 @@ export function inCsv(intestazioni: string[], righe: Array<Array<string | number
 
 export function csvSerramenti(righe: RigaSerramento[]): string {
   return inCsv(
-    ["Codice", "Tipo", "Sistema", "Ante", "Larghezza cm", "Altezza cm", "Davanzale cm", "Controtelaio L cm", "Controtelaio H cm", "Larghezza anta cm", "Superficie m²", "Oscurante", "Cassonetto", "Zanzariera", "Stanze", "Stato", "Misure"],
-    righe.map((r) => [r.codice, r.tipo, r.sistema === "—" ? r.manovra : r.sistema, r.ante || null, r.larghezza, r.altezza, r.davanzale, r.controtelaio.larghezza || null, r.controtelaio.altezza || null, r.anta || null, r.superficieMq, r.oscurante === "—" ? null : r.oscurante, r.cassonetto === "—" ? null : r.cassonetto, r.zanzariera === "—" ? null : r.zanzariera, r.stanze, r.stato, r.stimata ? "stimate" : "rilevate"]),
+    ["Codice", "Tipo", "Sistema", "Ante", "Larghezza cm", "Altezza cm", "Davanzale cm", "Controtelaio L cm", "Controtelaio H cm", "Larghezza anta cm", "Vano lordo m²", "Apribile m²", "Illuminante m²", "Luce netta cm", "Oscurante", "Cassonetto", "Zanzariera", "Stanze", "Stato", "Misure"],
+    righe.map((r) => [r.codice, r.tipo, r.sistema === "—" ? r.manovra : r.sistema, r.ante || null, r.larghezza, r.altezza, r.davanzale, r.controtelaio.larghezza || null, r.controtelaio.altezza || null, r.anta || null, r.superficieMq, r.superficieApribileMq ?? null, r.superficieIlluminanteMq ?? null, r.luceNettaCm ?? null, r.oscurante === "—" ? null : r.oscurante, r.cassonetto === "—" ? null : r.cassonetto, r.zanzariera === "—" ? null : r.zanzariera, r.stanze, r.stato, r.stimata ? "stimate" : "rilevate"]),
   );
 }
 

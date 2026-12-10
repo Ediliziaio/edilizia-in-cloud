@@ -1,6 +1,8 @@
-import { scalaModelloDaVerificare, type Planimetria } from "./modello.ts";
+import { ambitiDi, scalaModelloDaVerificare, type Planimetria } from "./modello.ts";
 import type { VerificaLettura } from "./letturaTipi.ts";
+import { areaPoligono } from "./geometria.ts";
 import { controllaPlanimetria } from "./controllo.ts";
+import { controlliTecniciInterventoEdilizio } from "./interventiEdilizi.ts";
 
 export type UsoPlanimetria = "3d" | "render" | "computo" | "pdf";
 export const NOMI_USO_PIANTA: Record<UsoPlanimetria, string> = { "3d": "Vista 3D", render: "Render AI", computo: "Computo", pdf: "PDF e fascicolo" };
@@ -16,7 +18,24 @@ export function verificheDelDocumento(doc: Planimetria): VerificaLettura[] {
   const scritte = doc.letturaDocumento.verifiche ?? [];
   const base = BASE.filter((b) => !scritte.some((s) => s.id === b.id));
   const precedenti: VerificaLettura[] = !scritte.length && doc.letturaDocumento.avvisiIniziali.length ? [{ id: "quote-lettura-precedente", tipo: "nota", descrizione: "Ho verificato tutte le quote e le incongruenze nelle osservazioni della lettura iniziale, correggendo il disegno dove necessario." }] : [];
-  return [...scritte, ...precedenti, ...base];
+  const precedentiConSuperficie = scritte.map(v => {
+    // Le prime letture salvavano il valore della legenda soltanto nella frase.
+    if (v.superficieLegenda || !v.id.startsWith("legenda-area-") || v.riferimento?.campo !== "contorno") return v;
+    const match = /^Legenda: .+, ([\d.]+(?:,\d+)?)((?: m²)|(?: \(unità di superficie da confermare sul foglio\)))\./.exec(v.descrizione);
+    if (!match) return v;
+    return { ...v, superficieLegenda: { mq: Number(match[1].replace(/\./g, "").replace(",", ".")), unitaIncerta: match[2] !== " m²" } };
+  });
+  const riscontri = doc.livelli.flatMap(l => l.fatto.locali.flatMap(c => {
+    const mq = doc.letturaDocumento!.superficiScritteMq[c.id];
+    if (!mq || Math.abs(areaPoligono(c.contorno) / 10000 - mq) <= Math.max(.1, mq * .05)
+      || scritte.some(v => v.riferimento?.livelloId === l.id && v.riferimento.oggettoId === c.id && v.riferimento.campo === "contorno")) return [];
+    const id = `area-${l.id}-${c.id}`;
+    if (id.length > 100) return [];
+    return [{ id, tipo: "nota", descrizione: `${c.nome} · superficie indicata ${mq.toLocaleString("it-IT")} m²`,
+      riferimento: { livelloId: l.id, oggettoId: c.id, tipo: "locale", campo: "contorno" },
+      superficieLegenda: { mq, unitaIncerta: false } } satisfies VerificaLettura];
+  }));
+  return [...precedentiConSuperficie, ...riscontri.slice(0, Math.max(0, 500 - scritte.length - precedenti.length - base.length)), ...precedenti, ...base];
 }
 
 /** Solo dati geometrici: cambiare titolo o materiali non annulla una verifica del rilievo. */
@@ -25,7 +44,7 @@ function geometria(doc: Planimetria, tipo: VerificaLettura["tipo"]): unknown {
     muri: s.muri.map((m) => [m.id, m.p1, m.p2, m.spessore, m.altezza, m.stato]),
     locali: s.locali.map((c) => [c.id, c.contorno, c.altezza]),
     ...(tipo !== "geometria" ? { aperture: s.aperture.map((a) => [a.id, a.muroId, a.tipo, a.offset, a.larghezza, a.altezza, a.davanzale, a.ante, a.manovra, a.verso, a.stato]) } : {}),
-    ...(tipo === "elementi" || tipo === "nota" ? { elementi: s.elementi.map((e) => [e.id, e.tipo, e.posizione, e.rotazione, e.larghezza, e.profondita, e.stato]) } : {}),
+    ...(tipo === "elementi" || tipo === "nota" ? { elementi: s.elementi.map((e) => [e.id, e.tipo, e.posizione, e.rotazione, e.larghezza, e.profondita, e.stato, ...(e.quotaDaPavimento !== undefined ? [e.quotaDaPavimento] : [])]) } : {}),
   })) }));
 }
 
@@ -91,15 +110,38 @@ export function revocaVerifica(doc: Planimetria, id: string): Planimetria {
   return { ...doc, letturaDocumento: { ...doc.letturaDocumento, verifiche: verificheDelDocumento(doc).map((v) => v.id === id ? { ...v, conferma: undefined } : v) } };
 }
 
-export function controlloPrimaDellUso(doc: Planimetria, uso: UsoPlanimetria): { ok: boolean; uso: UsoPlanimetria; problemi: string[]; daVerificare: VerificaLettura[] } {
-  const problemi = controllaPlanimetria(doc).filter((p) => p.gravita === "errore" || (doc.letturaDocumento && ["parete_staccata", "locale_non_chiuso"].includes(p.codice))).map((p) => p.messaggio);
+interface CorrezioneDisegno {
+  descrizione: string;
+  livelloId?: string;
+  ambito?: string;
+  muroId?: string;
+}
+
+export function controlloPrimaDellUso(doc: Planimetria, uso: UsoPlanimetria) {
+  const correzioni: CorrezioneDisegno[] = controllaPlanimetria(doc).filter(p => p.gravita === "errore").map(p => {
+    const piano = doc.livelli.find(l => l.id === p.livelloId);
+    const ambito = ambitiDi(doc).find(a => a.chiave === p.ambito);
+    return { descrizione:[piano?.nome,ambito?.nome,p.messaggio].filter(Boolean).join(" · "),
+      livelloId:p.livelloId, ambito:p.ambito, muroId:p.codice.startsWith("paret") ? p.oggettoId : undefined };
+
+  });
   for (const livello of doc.livelli) {
     if ((livello.fatto.muri.length || livello.fatto.locali.length || livello.proposte.length) && scalaModelloDaVerificare(livello)) {
-      problemi.push(`${livello.nome} · riscontra la scala del modello nell’editor.`);
+      correzioni.push({descrizione:`${livello.nome} · riscontra la scala del modello nell’editor.`, livelloId:livello.id});
+    }
+  }
+  if (uso === "pdf" || uso === "computo") {
+    for (const livello of doc.livelli) for (const proposta of livello.proposte) for (const intervento of proposta.interventiEdilizi ?? []) {
+      const controlli = controlliTecniciInterventoEdilizio(intervento, proposta);
+      for (const controllo of controlli) correzioni.push({
+        descrizione: `${livello.nome} · ${proposta.nome} · ${intervento.titolo} · ${controllo}`,
+        livelloId: livello.id, ambito: `progetto:${proposta.id}`,
+      });
     }
   }
   const daVerificare = verificheDelDocumento(doc).filter((v) => !verificaConfermata(doc, v));
-  return { ok: !problemi.length && !daVerificare.length, uso, problemi, daVerificare };
+  const problemi = correzioni.map(c=>c.descrizione);
+  return { ok: !problemi.length && !daVerificare.length, uso, problemi, correzioni, daVerificare };
 }
 
 export function esigiVerificaDocumento(doc: Planimetria, uso: UsoPlanimetria): void {

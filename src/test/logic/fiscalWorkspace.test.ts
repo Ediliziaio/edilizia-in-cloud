@@ -230,3 +230,10 @@ describe("fiscal navigation", () => {
     expect(fiscalSection(new URLSearchParams("sezione=wrong"))).toBe("iva");
   });
 });
+
+
+it("conta separatamente le origini di vendita e gli acquisti con lo stesso UUID", () => {
+  const rows = fiscalRows([sale({ origine: "nativa", protocollo_ambiguo: true }), sale({ origine: "importata", protocollo_ambiguo: true })], [sale()]);
+  expect(fiscalTotals(rows).count).toBe(3);
+  expect(rows.filter(r => r.side === "vendite").every(r => r.protocolAmbiguous)).toBe(true);
+});

@@ -24,7 +24,9 @@ const COLONNE = new Set("id company_id ragione_sociale partita_iva codice_fiscal
  */
 const CON_LETTORE = new Set("ragione_sociale partita_iva codice_fiscale forma_giuridica pec email telefono sito_web indirizzo_via indirizzo_numero_civico indirizzo_cap indirizzo_comune indirizzo_provincia indirizzo_nazione regime_fiscale rea_ufficio codice_rea capitale_sociale stato_liquidazione durc_expiry_date logo_url colore_primario metodo_pagamento_default iban_principale bic_swift nome_banca intestatario_conto prefisso_fattura ultimo_numero_fattura prefisso_nc ultimo_numero_nc prefisso_ddt ultimo_numero_ddt formato_numero nc_serie_condivisa iva_per_cassa split_payment_pa socio_unico bollo_virtuale_auto conservazione_ade_aderito_il conti_fatturazione".split(" "));
 
-for (const campo of ["scala_logo", "allineamento_logo"]) {
+// Il testo dell'email con cui il documento va al cliente (30/11/2026): la pagina li
+// scrive e le funzioni d'invio li leggono (`send-documento-email`, `send-invoice-email`).
+for (const campo of ["scala_logo", "allineamento_logo", "email_oggetto_default", "email_messaggio_default"]) {
   COLONNE.add(campo);
   CON_LETTORE.add(campo);
 }
@@ -298,10 +300,10 @@ describe("la pagina ha solo impostazioni che le fatture leggono", () => {
     expect(screen.getByText("Bollo da 2 € automatico")).toBeInTheDocument();
   });
 
-  it("le schede hanno nomi da ufficio e sono otto", () => {
+  it("le schede hanno nomi da ufficio e sono nove", () => {
     vai();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Azienda", "Dati fiscali", "Fattura elettronica", "Aspetto", "Conto e pagamenti", "Numerazione", "IVA e bollo", "Per il commercialista",
+      "Azienda", "Dati fiscali", "Fattura elettronica", "Aspetto", "Email al cliente", "Conto e pagamenti", "Numerazione", "IVA e bollo", "Per il commercialista",
     ]);
   });
 });

@@ -1,3 +1,4 @@
+import {calendarDestinationChanged,migrateCalendarDestination} from '../../../supabase/functions/_shared/calendarDestinationMigration';
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -223,6 +224,7 @@ describe("Mapping paging and checked CRM acknowledgements", () => {
 // Exercise the actual entrypoint functions, without Google requests or real DB writes.
 const source = readFileSync(process.env.GCAL_TEST_ENTRYPOINT ?? "supabase/functions/google-calendar-sync/index.ts", "utf8");
 function entryFunction(name: string, endMarker: string, dependencies: Record<string, unknown>) {
+  dependencies={assertCommercialProviderWrite:async()=>{},appointmentCalendarTimezone:async()=>'Europe/Rome',...dependencies};
   const code = source.slice(source.indexOf(`async function ${name}(`), source.indexOf(endMarker, source.indexOf(`async function ${name}(`)));
   const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   return new Function(...Object.keys(dependencies), `${compiled};return ${name}`)(...Object.values(dependencies));
@@ -251,7 +253,7 @@ describe("Production calendar wiring", () => {
   it("a failed Google DELETE cannot remove a mapping or local availability", async () => {
     const x = database();
     const remove = entryFunction("deleteEvent", "// Il ritorno da Google", {
-      getSupabaseAdmin: () => x.db, getConnection: async () => ({ id: "connection" }), getValidAccessToken: async () => "test",
+      getSupabaseAdmin: () => x.db, getConnection: async () => ({ id: "connection",company_id:"company" }), getValidAccessToken: async () => "test",
       deleteGoogleAppointmentEvent: async () => { throw new Error("Google unavailable"); }, json: Response.json,
     });
     await expect(remove("user", "company", "apt")).rejects.toThrow("Google unavailable");
@@ -319,3 +321,6 @@ describe("Production calendar wiring", () => {
     expect(list).not.toHaveBeenCalled(); expect(deletion).not.toHaveBeenCalled();
   });
 });
+
+it('moves an updated Google booking by deleting the old mapping target before creating its new destination',async()=>{const x=database();const operations:string[]=[];const update=entryFunction('updateEvent','// ---- DELETE EVENT',{getSupabaseAdmin:()=>x.db,explicitBookingProvider:async()=>'google',risolviBersaglio:async()=>({ok:true,bersaglio:{conn:{id:'new-connection'},userId:'new-user',calendarId:'new-calendar'}}),calendarDestinationChanged,migrateCalendarDestination,deleteEvent:async()=>{operations.push('delete-old');return new Response(null,{status:204})},pushEvent:async()=>{operations.push('create-new');return new Response(null,{status:201})},json:Response.json});expect((await update('new-user','company','apt',{effectId:'lease',action:'update-event'})).status).toBe(201);expect(operations).toEqual(['delete-old','create-new']);});
+it('uses a fresh deterministic event generation after booking version changes, avoiding deleted-event tombstones',async()=>{expect(await googleAppointmentEventId('company','apt','2')).not.toBe(await googleAppointmentEventId('company','apt','1'));expect(await googleAppointmentEventId('company','apt','2')).toBe(await googleAppointmentEventId('company','apt','2'));});

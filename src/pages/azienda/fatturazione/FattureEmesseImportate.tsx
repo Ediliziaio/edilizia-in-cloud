@@ -1,4 +1,8 @@
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, CreditCard, FileCode, Search } from "lucide-react";
@@ -9,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { raggruppaPerMese, type EmessaImportata } from "@/lib/fatturazione/emesseImportate";
 import { EmessaImportataDettaglio } from "@/components/fatturazione/EmessaImportataDettaglio";
 import { RecuperaClientiImportati } from "@/components/fatturazione/RecuperaClientiImportati";
@@ -64,6 +68,7 @@ export default function FattureEmesseImportate() {
 
   // Cosa si può incassare lo dice la stessa vista del registro incassi: stato e dovuto al
   // netto delle note di credito collegate, che gli importi dell'elenco non sanno.
+  const contiDocumenti = useContiDocumenti(companyId, { emesse: data.map(f => f.id) });
   const { data: daIncassareElenco = [] } = useQuery({
     queryKey: ["incassi-importate", "aperte", companyId],
     enabled: !!companyId,
@@ -89,6 +94,20 @@ export default function FattureEmesseImportate() {
   }, [data, cerca, soloSenzaIncasso, senzaIncasso]);
   const mesi = useMemo(() => raggruppaPerMese(filtrate), [filtrate]);
   const totale = useMemo(() => mesi.reduce((s, m) => s + m.totale, 0), [mesi]);
+  // Colonne a scelta e ordinamento col clic sulla testa, dentro ogni mese (07/12/2026).
+  const tab = useTabellaAScelta<EmessaImportata>("fatture_emesse_importate", [
+    { chiave: "numero", titolo: t("Numero"), valore: (f) => f.invoice_number, prima: true },
+    { chiave: "cliente", titolo: t("Cliente"), valore: (f) => f.client_company_name },
+    { chiave: "conto", titolo: t("Conto di ricavo") },
+    { chiave: "descrizione", titolo: t("Descrizione"), valore: (f) => f.invoice_lines?.[0]?.description },
+    { chiave: "date", titolo: t("Emissione / scadenza"), valore: (f) => f.issue_date },
+    { chiave: "imponibile", titolo: t("Imponibile"), destra: true, valore: (f) => importoConSegno(f.document_type, f.subtotal) },
+    { chiave: "iva", titolo: "IVA", destra: true, valore: (f) => importoConSegno(f.document_type, f.tax_amount) },
+    { chiave: "totale", titolo: t("Totale"), destra: true, valore: (f) => importoConSegno(f.document_type, f.total) },
+    { chiave: "incassato", titolo: t("Incassato"), destra: true, valore: (f) => Number(f.paid_amount ?? 0) },
+    { chiave: "xml", titolo: t("XML originale") },
+    { chiave: "dettagli", titolo: t("Dettagli"), ultima: true, nascosta: true },
+  ]);
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
@@ -124,6 +143,7 @@ export default function FattureEmesseImportate() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
             <p className="text-sm text-muted-foreground">{t("{n} collegati a commesse · {n2} da verificare. Incassi storici non certificati dall’XML.", { n: filtrate.filter(f => f.order_id).length, n2: filtrate.filter(f => !f.order_id).length })}</p>
             {companyId && <RecuperaClientiImportati key={companyId} companyId={companyId} invoiceIds={filtrate.map(f => f.id)} />}
+            <SceltaColonne colonne={tab.scelta} compatto />
           </div>
           {mesi.map((m, i) => (
             <details key={m.chiave} open={i < 3 || !!cerca} className="rounded-xl border bg-card">
@@ -137,26 +157,21 @@ export default function FattureEmesseImportate() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t("Numero")}</TableHead>
-                      <TableHead>{t("Cliente")}</TableHead>
-                      <TableHead>{t("Descrizione")}</TableHead>
-                      <TableHead>{t("Emissione / scadenza")}</TableHead>
-                      <TableHead className="text-right">{t("Imponibile")}</TableHead>
-                      <TableHead className="text-right">IVA</TableHead>
-                      <TableHead className="text-right">{t("Totale")}</TableHead>
-                      <TableHead className="text-right">{t("Incassato")}</TableHead>
-                      <TableHead>{t("XML originale")}</TableHead>
-                      <TableHead><span className="sr-only">{t("Dettagli")}</span></TableHead>
+                      {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {m.fatture.map((f) => (
+                    {tab.ordina(m.fatture).map((f) => (
                       <TableRow key={f.id}>
+                        {tab.celle({
+                          numero: (
                         <TableCell className="whitespace-nowrap font-mono text-xs font-semibold text-orange-600">
                           <button type="button" onClick={() => apriDettaglio(f.id)} className="rounded underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t("Apri fattura {invoice_number}", { invoice_number: String(f.invoice_number ?? "") })}>
                             {f.invoice_number}{isNotaCredito(f.document_type) ? ` ${t("· NC")}` : ""}
                           </button>
                         </TableCell>
+                          ),
+                          cliente: (
                         <TableCell className="min-w-56 max-w-80 text-xs">
                           <div className="font-medium break-words">{f.client_company_name || "—"}</div>
                           <div className="mt-1 space-y-0.5 text-muted-foreground">
@@ -167,19 +182,34 @@ export default function FattureEmesseImportate() {
                               <div className="break-words">{[f.client_address, [f.client_zip, f.client_city].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}</div>}
                           </div>
                         </TableCell>
+                          ),
+                          conto: (
+                        <TableCell><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === f.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>
+                          ),
+                          descrizione: (
                         <TableCell className="min-w-52 max-w-72 text-xs">
                           {f.invoice_lines?.[0]?.description ? <>
                             <p className="line-clamp-2 whitespace-pre-wrap break-words">{f.invoice_lines[0].description.slice(0, 200)}{f.invoice_lines[0].description.length > 200 ? "…" : ""}</p>
                             <button type="button" className="mt-1 rounded text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => apriDettaglio(f.id)} aria-label={t("Vedi tutte le righe della fattura {invoice_number}", { invoice_number: String(f.invoice_number ?? "") })}>{t("Vedi tutte le righe")}</button>
                           </> : <span className="text-muted-foreground">{t("Descrizione non archiviata")}</span>}
                         </TableCell>
+                          ),
+                          date: (
                         <TableCell className="whitespace-nowrap text-xs">
                           <div>{dataBreve(f.issue_date)}</div>
                           <div className="mt-1 text-muted-foreground">{f.due_date ? t("Scad. {due_date}", { due_date: String(dataBreve(f.due_date) ?? "") }) : t("Scadenza non archiviata")}</div>
                         </TableCell>
+                          ),
+                          imponibile: (
                         <TableCell className="text-right text-xs tabular-nums">{formatCurrency(importoConSegno(f.document_type, f.subtotal))}</TableCell>
+                          ),
+                          iva: (
                         <TableCell className="text-right text-xs tabular-nums">{formatCurrency(importoConSegno(f.document_type, f.tax_amount))}</TableCell>
+                          ),
+                          totale: (
                         <TableCell className="text-right text-xs font-medium tabular-nums">{formatCurrency(importoConSegno(f.document_type, f.total))}</TableCell>
+                          ),
+                          incassato: (
                         <TableCell className="text-right text-xs tabular-nums">
                           {senzaIncasso.has(f.id) ? (
                             <button
@@ -217,11 +247,17 @@ export default function FattureEmesseImportate() {
                             </span>
                           ) : Number(f.paid_amount ?? 0) > 0 ? formatCurrency(Number(f.paid_amount)) : "—"}
                         </TableCell>
+                          ),
+                          xml: (
                         <TableCell className="whitespace-nowrap">
                           {f.external_xml_url ? <Button variant="outline" size="sm" onClick={() => apriDettaglio(f.id, true)} aria-label={t("Visualizza XML della fattura {invoice_number}", { invoice_number: String(f.invoice_number ?? "") })}><FileCode className="mr-1.5 h-4 w-4" />XML</Button> :
                             <span className="text-xs text-muted-foreground">{t("Non archiviato")}</span>}
                         </TableCell>
+                          ),
+                          dettagli: (
                         <TableCell><Button variant="outline" size="sm" onClick={() => apriDettaglio(f.id)} aria-label={t("Dettagli della fattura {invoice_number}", { invoice_number: String(f.invoice_number ?? "") })}>{t("Dettagli")}</Button></TableCell>
+                          ),
+                        })}
                       </TableRow>
                     ))}
                   </TableBody>

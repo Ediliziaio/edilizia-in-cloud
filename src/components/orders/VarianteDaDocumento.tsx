@@ -1,3 +1,4 @@
+import { stageCommercialUpload } from "@/lib/commercial/storage";
 /**
  * «Leggi con l'AI» nei Lavori extra e varianti (15/11/2026, proposta 2 delle idee sull'AI).
  *
@@ -22,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { VariationContext } from "./VariationEditor";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 const MAX_FILE = 18 * 1024 * 1024;
 const MAX_TESTO = 30000;
@@ -33,8 +35,9 @@ function nomePulito(name: string): string {
   return `${base || "documento"}${ext}`;
 }
 
-export function VarianteDaDocumento({ companyId, context, onBozza }: {
+export function VarianteDaDocumento({ companyId, orderId, context, onBozza }: {
   companyId: string;
+  orderId: string;
   context: VariationContext;
   onBozza: (bozza: VariationDraft) => void;
 }) {
@@ -56,6 +59,7 @@ export function VarianteDaDocumento({ companyId, context, onBozza }: {
       const hash = await crypto.subtle.digest("SHA-256", await daLeggere.arrayBuffer());
       const sha = Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
       const path = `${companyId}/ai-varianti/${sha}-${nomePulito(daLeggere.name)}`;
+      await stageCommercialUpload({companyId,bucket:BUCKET_ORIGINALI_AI,path,sourceType:"order",sourceId:orderId});
       const { error: eUp } = await supabase.storage.from(BUCKET_ORIGINALI_AI).upload(path, daLeggere, { upsert: false, contentType: daLeggere.type || undefined });
       if (eUp && !/already exists|duplicate/i.test(eUp.message)) throw new Error(t("Caricamento: {errore}", { errore: eUp.message }));
       const { data, error } = await supabase.functions.invoke("generic-doc-ai-extract", {
@@ -81,7 +85,7 @@ export function VarianteDaDocumento({ companyId, context, onBozza }: {
         ? { description: avvisi.join(" "), duration: 15000 }
         : { description: t("Chiudendo resta come bozza: al cliente parte solo quando la mandi tu.") });
     } catch (e) {
-      setErrore(e instanceof Error ? e.message : String(e));
+      setErrore(messaggioErrore(e));
       setLeggo(false);
     }
   };

@@ -26,7 +26,7 @@ import { chargeDirectAiCall, estimateEmbeddingUsage } from "./directAiLedger.ts"
 import { normalizzaStatoPreventivo } from "./statoPreventivo.ts";
 import { buildDdtCarico } from "./ddtCarico.ts";
 import { silvioOrderReport } from "./silvioOrderReport.ts";
-import { silvioCalcolaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
+import { silvioCalcolaPiano, silvioApplicaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
 import { compattaCarico } from "./allocazioneOperai.ts";
 import { silvioQuadroCommessa } from "./silvioQuadroCommessa.ts";
 import { silvioSiteHealth } from "./silvioSiteHealth.ts";
@@ -102,6 +102,8 @@ export interface ToolContext {
   companyId: string;
   userId: string;
   primaryRole: string;
+  /** Il client è quello della sessione dell'utente (scopedToolContext): le regole del database filtrano già. */
+  sessioneUtente?: boolean;
   /**
    * Track 1 Cervello Supremo: array di area_id KB universale a cui la persona corrente
    * ha accesso (es. ["02-finanza-cashflow","05-fiscale-compliance"]).
@@ -293,6 +295,31 @@ async function callRpc(supabase: SupabaseClient, fn: string, args: Record<string
   return data;
 }
 
+/**
+ * «Rossi via Manzoni» non trovava niente: la ricerca vuole la frase intera dentro un campo (08/12/2026,
+ * il titolare su WhatsApp). Se la frase è vuota, si cerca parola per parola e si tengono le commesse che
+ * le contengono tutte; se nessuna le ha tutte, quelle della parola più precisa.
+ */
+const PAROLE_GENERICHE = new Set(["via", "viale", "piazza", "corso", "vicolo", "strada", "cantiere", "commessa", "lavori", "lavoro", "della", "delle", "dello", "degli", "del", "dei", "per", "con", "signor", "signora", "famiglia"]);
+export async function cercaCommessePerParole(supabase: SupabaseClient, companyId: string, query: string) {
+  const intera = await callRpc(supabase, "silvio_tool_search_orders", { p_company_id: companyId, p_query: query });
+  const righe = (r: unknown) => (r && typeof r === "object" && Array.isArray((r as { risultati?: unknown }).risultati)
+    ? (r as { risultati: Array<{ order_id: string }> }).risultati : null);
+  if ((righe(intera)?.length ?? 1) > 0) return intera;
+  const parole = [...new Set(query.toLowerCase().split(/[\s,;.]+/).filter((p) => p.length >= 3 && !PAROLE_GENERICHE.has(p)))].slice(0, 4);
+  if (parole.length < 2) return intera;
+  const perParola: Array<Array<{ order_id: string }>> = [];
+  for (const parola of parole) {
+    const trovate = righe(await callRpc(supabase, "silvio_tool_search_orders", { p_company_id: companyId, p_query: parola }));
+    if (trovate?.length) perParola.push(trovate);
+  }
+  if (perParola.length === 0) return intera;
+  const comuni = perParola.reduce((acc, lista) => acc.filter((r) => lista.some((x) => x.order_id === r.order_id)));
+  const risultati = comuni.length > 0 ? comuni : perParola.reduce((a, b) => (b.length < a.length ? b : a));
+  return { ...(intera as Record<string, unknown>), risultati, totale_match: risultati.length,
+    ricerca_per_parole: comuni.length > 0 ? `commesse che contengono: ${parole.join(", ")}` : "nessuna commessa le contiene tutte: risultati della parola più precisa" };
+}
+
 // ─── TOOL DEFINITIONS ───────────────────────────────────────────────────────
 
 export const SILVIO_TOOLS: Record<string, SilvioTool> = {
@@ -352,7 +379,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "get_manutenzione_overview",
-        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (totali, in lavorazione, urgenti + lista con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
+        description: "Panoramica MANUTENZIONE / ASSISTENZA: ticket aperti (ticket.aperti = TUTTI i non chiusi; in_lavorazione e urgenti sono PARTE di aperti, non si sommano; lista dei primi 15 con cliente e priorità), contratti di manutenzione in scadenza nei prossimi 90 giorni (con canone), garanzie impianti in scadenza. Usa per 'ticket aperti', 'assistenza', 'interventi da fare o da pianificare', 'contratti manutenzione in scadenza', 'garanzie impianti', 'come va l'assistenza/manutenzione'.",
         parameters: { type: "object", properties: {}, required: [] },
       },
     },
@@ -626,6 +653,63 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     resultContract: "Mostra calendario operativo per giorno: lavori/pose, merce in arrivo, sopralluoghi, blocchi e cosa preparare prima.",
   },
 
+  // L5/A6 (07/12/2026): i controlli fra bolle e fatture ricevute, per il brief del mattino e la chat.
+  // Le funzioni SQL rispondono al service role; il permesso dell'utente lo controlla l'executor:
+  // ci sono importi, quindi serve «Costi» o «Acquisti» (come nella pagina delle bolle).
+  controlli_bolle_fatture: {
+    schema: {
+      type: "function",
+      function: {
+        name: "controlli_bolle_fatture",
+        description: "Controlli fra bolle (DDT fornitori) e fatture ricevute: righe dove bolla e fattura non tornano (quantità fatturate in più o in meno, prezzi sopra l'ordine) con la differenza in euro, e bolle arrivate e mai fatturate oltre i giorni di attesa. Usa per 'cosa non torna con i fornitori', 'bolle non fatturate', 'rincari dei fornitori'.",
+        parameters: { type: "object", properties: {}, required: [] },
+      },
+    },
+    executor: async (_args, ctx) => {
+      const admin = ["super_admin", "company_admin"].includes(ctx.primaryRole);
+      const p = ctx.staffPermissions ?? {};
+      if (!admin && p.can_view_costs !== true && p.can_manage_purchasing !== true) {
+        return { error: "Servono i permessi Costi o Acquisti" };
+      }
+      const [disc, nonFatt] = await Promise.all([
+        ctx.supabase.rpc("ddt_discordanze", { p_company: ctx.companyId, p_ddt: null }),
+        ctx.supabase.rpc("ddt_arrivate_non_fatturate", { p_company: ctx.companyId }),
+      ]);
+      if (disc.error) return { error: disc.error.message };
+      if (nonFatt.error) return { error: nonFatt.error.message };
+      const d = (disc.data ?? []) as Array<Record<string, unknown>>;
+      const n = (nonFatt.data ?? []) as Array<Record<string, unknown>>;
+      const euro = (x: unknown) => Math.round(Number(x ?? 0) * 100) / 100;
+      return {
+        count: d.length + n.length,
+        non_tornano: {
+          righe: d.length,
+          totale_euro: euro(d.reduce((t, r) => t + Number(r.differenza_euro ?? 0), 0)),
+          principali: [...d].sort((a, b) => Math.abs(Number(b.differenza_euro)) - Math.abs(Number(a.differenza_euro))).slice(0, 8).map((r) => ({
+            fornitore: r.fornitore, fattura: r.numero_fattura, articolo: r.descrizione, tipo: r.tipo,
+            quantita_bolla: r.quantita_bolla, quantita_fattura: r.quantita_fattura,
+            prezzo_fattura: r.prezzo_fattura, prezzo_atteso: r.prezzo_riferimento, da: r.fonte_riferimento,
+            differenza_euro: euro(r.differenza_euro),
+          })),
+        },
+        mai_fatturate: {
+          bolle: n.length,
+          valore_euro: euro(n.reduce((t, r) => t + Number(r.valore ?? 0), 0)),
+          principali: [...n].sort((a, b) => Number(b.giorni) - Number(a.giorni)).slice(0, 8).map((r) => ({
+            fornitore: r.fornitore, bolla: r.numero_ddt, giorni: r.giorni, valore_euro: euro(r.valore),
+            fattura_che_la_cita_da_collegare: r.fattura_citata ?? null,
+          })),
+        },
+      };
+    },
+    allowedRoles: ["super_admin", "company_admin", "company_staff"],
+    allowedPersonas: ["silvio", "acquisti", "controller", "amministrazione", "assistente_imprenditore", "*"],
+    allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram"],
+    riskLevel: "safe",
+    domain: "filiera",
+    resultContract: "Per ogni bolla che non torna: fornitore, fattura, articolo e differenza in euro, con l'azione (nota di credito, correggere la bolla, aggiornare l'ordine). Per le bolle mai fatturate: giorni e valore; se una fattura la cita, va solo collegata.",
+  },
+
   get_revenue_forecast: {
     schema: {
       type: "function",
@@ -729,10 +813,19 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         },
       },
     },
-    executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_cashflow_status", {
-      p_company_id: ctx.companyId,
-      p_days_back: args?.days_back ?? 30,
-    }),
+    // 28/11/2026: anche i movimenti aperti da oltre 30 giorni (tesoreria_aperti_vecchi), in testa
+    // al risultato perché il brief del mattino tronca questo blocco a 1.500 caratteri. Se la
+    // lettura non riesce (permessi, funzione non ancora pubblicata) il cashflow resta com'era.
+    executor: async (args, ctx) => {
+      const base = await callRpc(ctx.supabase, "silvio_tool_cashflow_status", {
+        p_company_id: ctx.companyId,
+        p_days_back: args?.days_back ?? 30,
+      });
+      if (!base || typeof base !== "object" || Array.isArray(base) || "error" in base) return base;
+      const { data: vecchi, error } = await ctx.supabase.rpc("tesoreria_aperti_vecchi", { p_company: ctx.companyId, p_giorni: 30 });
+      if (error || !vecchi || Number((vecchi as { numero?: number }).numero ?? 0) === 0) return base;
+      return { movimenti_da_riconciliare_aperti_da_oltre_30_giorni: vecchi, ...base };
+    },
     allowedRoles: ["super_admin", "company_admin"],
     allowedPersonas: ["silvio", "cfo", "controller", "amministrazione"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram"],
@@ -819,10 +912,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         },
       },
     },
-    executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_search_orders", {
-      p_company_id: ctx.companyId,
-      p_query: args?.query ?? "",
-    }),
+    executor: (args, ctx) => cercaCommessePerParole(ctx.supabase, ctx.companyId, String(args?.query ?? "")),
       allowedRoles: ["super_admin", "company_admin", "company_staff", "salesperson"],
       allowedPersonas: ["silvio", "pm_cantiere", "capocantiere", "assistente_imprenditore", "sales", "*"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram", "voice"],
@@ -1156,7 +1246,9 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     allowedPersonas: ["silvio", "pm_cantiere", "capocantiere", "acquisti", "tecnico"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "telegram"],
     riskLevel: "safe",
-    domain: "cantiere",
+    // Area «magazzino» (07/12/2026): caricando il magazzino Silvio trovava solo gli strumenti
+    // di scrittura e diceva «non esiste un riepilogo del magazzino».
+    domain: "warehouse",
   },
 
   get_suppliers_summary: {
@@ -3847,20 +3939,14 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       // vuoto (auth.uid() null) → query dirette: profili azienda ∩ ruolo customer.
       const { data: companyProfiles } = await ctx.supabase
         .from("profiles")
-        .select("id, first_name, last_name, site_address, site_city, site_postal_code, site_province, address, city, postal_code, province, site_lat, site_lng")
+        .select("id, first_name, last_name, site_address, site_city, site_postal_code, site_province, address, city, postal_code, province, site_lat, site_lng, user_roles!inner(role)")
         .eq("company_id", ctx.companyId)
-        .limit(2000);
-      const profili = (companyProfiles ?? []) as Array<{ id: string; first_name: string | null; last_name: string | null;
+        .eq("user_roles.role", "customer");
+      const clienti = (companyProfiles ?? []) as Array<{ id: string; first_name: string | null; last_name: string | null;
         site_address: string | null; site_city: string | null; site_postal_code: string | null; site_province: string | null;
         address: string | null; city: string | null; postal_code: string | null; province: string | null;
         site_lat: number | null; site_lng: number | null }>;
-      const ids = profili.map((p) => p.id);
-      const { data: roleRows } = ids.length > 0
-        ? await ctx.supabase.from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids)
-        : { data: [] as Array<{ user_id: string }> };
-      const customerIds = new Set(((roleRows ?? []) as Array<{ user_id: string }>).map((r) => r.user_id));
       const needle = clienteNome.toLowerCase();
-      const clienti = profili.filter((p) => customerIds.has(p.id));
       const matches = clienti.filter((p) =>
         `${p.first_name ?? ""} ${p.last_name ?? ""}`.toLowerCase().includes(needle) ||
         needle.includes(`${p.first_name ?? ""}`.toLowerCase().trim()) && `${p.last_name ?? ""}`.toLowerCase() !== "" && needle.includes(`${p.last_name ?? ""}`.toLowerCase().trim())
@@ -4015,25 +4101,27 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         orderCode = ord.order_code ?? null;
       }
 
-      // Assegnatario opzionale per nome: solo persone del team (esclusi i clienti).
+      // Assegnatario opzionale per nome: solo staff interno (stessa definizione
+      // di useCompanyStaffUsers/STAFF_ROLES). Prima leggeva 300 profili
+      // dell'azienda senza ordinamento ed escludeva i clienti DOPO: con più di
+      // 300 profili (clienti compresi) un dipendente vero poteva restare fuori
+      // dal taglio e risultare "non trovato" — visto su un'azienda con 837
+      // profili e solo 34 di staff reale (09/12/2026).
       let assignedTo: string | null = null;
       let assignedName: string | null = null;
       const assegnaA = String(args?.assegna_a ?? "").trim();
       if (assegnaA) {
         const { data: people } = await ctx.supabase
-          .from("profiles").select("id, first_name, last_name")
-          .eq("company_id", ctx.companyId).limit(300);
-        const ids = (people ?? []).map((p: any) => p.id);
-        const customerIds = new Set<string>();
-        if (ids.length > 0) {
-          const { data: roles } = await ctx.supabase
-            .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-          for (const r of roles ?? []) customerIds.add(r.user_id);
-        }
+          .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+          .eq("company_id", ctx.companyId)
+          .in("user_roles.role", [
+            "super_admin", "company_admin", "company_staff",
+            "employee", "worker", "subcontractor", "salesperson", "call_center",
+          ]);
         const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
         const q = norm(assegnaA);
         const matches = (people ?? []).filter(
-          (p: any) => !customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
+          (p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
         );
         if (matches.length === 0) return { error: `Nessun membro del team trovato con nome simile a "${assegnaA}".` };
         if (matches.length > 1) {
@@ -4090,7 +4178,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
           "in Prima Nota (entrata, categoria 'incasso'). FLUSSO: identifica la commessa per codice, mostra il riepilogo " +
           "(rata/importo/data/metodo) e chiedi conferma PRIMA di chiamare il tool. Se l'importo non corrisponde a nessuna " +
           "rata da pagare, il tool elenca le rate aperte: puoi indicare rata_numero, oppure registra_comunque=true per " +
-          "registrare un incasso libero senza toccare il piano rate.",
+          "registrare un incasso libero senza toccare il piano rate. Le rate collegate a una fattura si incassano dalla fattura, scegliendo importo, metodo e quote.",
         parameters: {
           type: "object",
           properties: {
@@ -4136,7 +4224,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
 
       const { data: rate } = await ctx.supabase
         .from("order_installments")
-        .select("id, position, label, type, amount, is_paid, paid_date")
+        .select("id, position, label, type, amount, is_paid, paid_date, documento_fiscale_id")
         .eq("order_id", order.id)
         .order("position", { ascending: true });
       const aperte = (rate ?? []).filter((r: any) => !r.is_paid);
@@ -4157,6 +4245,17 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         }
       } else if (aperte.length === 1) {
         rata = aperte[0];
+      }
+
+      // La rata nativa genera già l'incasso e la Prima Nota tramite trigger.
+      // Qui importo e metodo possono differire dal residuo/metodo fiscale:
+      // serve il flusso della fattura, senza una seconda PN o compensazioni.
+      if (rata?.documento_fiscale_id) {
+        const link = `/azienda/documenti/${rata.documento_fiscale_id}/dettaglio`;
+        return {
+          error: `La rata è collegata a una fattura: registra l’incasso dalla fattura, scegliendo importo, metodo e quote per commessa. [Apri la fattura](${link}).`,
+          link,
+        };
       }
 
       if (!rata && !args?.registra_comunque) {
@@ -4452,21 +4551,17 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const perUtente = String(args?.per_utente_nome ?? "").trim();
       if (perUtente) {
         const { data: people, error: peopleError } = await ctx.supabase
-          .from("profiles").select("id, first_name, last_name")
-          .eq("company_id", ctx.companyId).limit(300);
+          .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+          .eq("company_id", ctx.companyId)
+          .in("user_roles.role", [
+            "super_admin", "company_admin", "company_staff",
+            "employee", "worker", "subcontractor", "salesperson", "call_center",
+          ]);
         if (peopleError) return { error: "Verifica del team non disponibile. Nessun rapportino registrato." };
-        const ids = (people ?? []).map((p: any) => p.id);
-        const customerIds = new Set<string>();
-        if (ids.length > 0) {
-          const { data: roles, error: roleError } = await ctx.supabase
-            .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-          if (roleError) return { error: "Verifica ruoli non disponibile. Nessun rapportino registrato." };
-          for (const r of roles ?? []) customerIds.add(r.user_id);
-        }
         const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
         const q = norm(perUtente);
         const matches = (people ?? []).filter(
-          (p: any) => !customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
+          (p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
         );
         if (matches.length === 0) return { error: `Nessun membro del team trovato con nome simile a "${perUtente}".` };
         if (matches.length > 1) {
@@ -4562,7 +4657,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "calcola_piano_cantiere",
-        description: "Calcola per UNA commessa quante ore e quanti operai servono per fase per finire entro una data, chi è libero, quali mezzi, quanto margine resta e quando finirà al ritmo attuale, con la fonte di ogni numero. Usalo SEMPRE per 'quanti operai servono', 'chi metto', 'ce la faccio entro', 'quanto margine faccio'. Non assegna nessuno.",
+        description: "Calcola per UNA commessa quante ore e quanti operai servono per fase per finire entro una data, chi è libero, quali mezzi, quanto margine resta e quando finirà al ritmo attuale, con la fonte di ogni numero. Usalo SEMPRE per 'quanti operai servono', 'chi metto', 'ce la faccio entro', 'quanto margine faccio'. Non assegna nessuno: per mettere date e persone sulla commessa, dopo il sì dell'utente, usa applica_piano_cantiere.",
         parameters: {
           type: "object",
           properties: {
@@ -4580,6 +4675,36 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
     allowedPersonas: ["silvio", "cfo", "controller", "pm_cantiere", "assistente_imprenditore", "titolare"],
     allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "voice"],
     riskLevel: "safe",
+    domain: "cantiere",
+  },
+
+  applica_piano_cantiere: {
+    schema: {
+      type: "function",
+      function: {
+        name: "applica_piano_cantiere",
+        description:
+          "Applica a UNA commessa il piano calcolato con calcola_piano_cantiere: mette le date nuove sulle fasi non finite e assegna le persone proposte (come «Assegna le persone proposte» nell'app). " +
+          "Usalo quando l'utente, dopo aver visto il piano, dice di procedere ('ok procedi', 'applicalo', 'metti le date', 'assegnali'). " +
+          "Passa gli STESSI argomenti usati per calcola_piano_cantiere (commessa e, se dati, data_fine, ore_giorno, costo_orario): il piano si ricalcola uguale. " +
+          "Non creare un'attività per fase al posto di questo: le date e le assegnazioni vanno sulla commessa.",
+        parameters: {
+          type: "object",
+          properties: {
+            commessa_codice: { type: "string", description: "Codice della commessa (es. O-0002)" },
+            order_id: { type: "string", description: "Id della commessa, se lo conosci" },
+            data_fine: { type: "string", format: "date", description: "La stessa data di fine usata nel calcolo, se c'era" },
+            costo_orario: { type: "number", description: "Solo se usato nel calcolo" },
+            ore_giorno: { type: "number", description: "Solo se usato nel calcolo" },
+          },
+        },
+      },
+    },
+    executor: (args, ctx) => silvioApplicaPiano(args, ctx),
+    allowedRoles: ["super_admin", "company_admin"],
+    allowedPersonas: ["silvio", "pm_cantiere", "assistente_imprenditore", "titolare"],
+    allowedChannels: ["internal_chat", "web_persona", "mobile", "whatsapp", "voice"],
+    riskLevel: "yellow",
     domain: "cantiere",
   },
 
@@ -4700,17 +4825,22 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       }
 
       // Cliente e tecnico: stessa logica degli altri tool (clienti = role customer,
-      // tecnici = team, clienti esclusi).
+      // tecnici = team, clienti esclusi). Lettura filtrata per ruolo (non più
+      // "prime 3000 righe dell'azienda filtrate dopo": con più di 3000 profili
+      // (clienti compresi) un cliente o un tecnico vero poteva restare fuori
+      // dal taglio — stesso difetto trovato il 09/12/2026 su crea_commessa).
       const { data: people } = await ctx.supabase
-        .from("profiles").select("id, first_name, last_name")
-        .eq("company_id", ctx.companyId).limit(3000);
-      const ids = (people ?? []).map((p: any) => p.id);
-      const customerIds = new Set<string>();
-      if (ids.length > 0) {
-        const { data: roles } = await ctx.supabase
-          .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-        for (const r of roles ?? []) customerIds.add(r.user_id);
-      }
+        .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+        .eq("company_id", ctx.companyId)
+        .in("user_roles.role", [
+          "customer", "super_admin", "company_admin", "company_staff",
+          "employee", "worker", "subcontractor", "salesperson", "call_center",
+        ]);
+      const customerIds = new Set<string>(
+        (people ?? [])
+          .filter((p: any) => (p.user_roles ?? []).some((r: any) => r.role === "customer"))
+          .map((p: any) => p.id),
+      );
       const cerca = (nome: string, soloClienti: boolean) => {
         const q = norm(nome);
         return (people ?? []).filter((p: any) =>
@@ -4830,19 +4960,13 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       }
 
       const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-      // Cliente: solo chi ha ruolo customer (come negli altri tool).
+      // Cliente: solo chi ha ruolo customer (come negli altri tool). Filtrato
+      // per ruolo nella query, non più "prime 3000 righe filtrate dopo".
       const { data: people } = await ctx.supabase
-        .from("profiles").select("id, first_name, last_name")
-        .eq("company_id", ctx.companyId).limit(3000);
-      const ids = (people ?? []).map((p: any) => p.id);
-      const customerIds = new Set<string>();
-      if (ids.length > 0) {
-        const { data: roles } = await ctx.supabase
-          .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-        for (const r of roles ?? []) customerIds.add(r.user_id);
-      }
+        .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+        .eq("company_id", ctx.companyId).eq("user_roles.role", "customer");
       const q = norm(clienteNome);
-      const matches = (people ?? []).filter((p: any) => customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q));
+      const matches = (people ?? []).filter((p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q));
       if (matches.length === 0) return { error: `Nessun CLIENTE trovato con nome simile a "${clienteNome}". Se è nuovo, crealo prima con crea_cliente.` };
       if (matches.length > 1) {
         return { error: `Più clienti corrispondono a "${clienteNome}": ${matches.slice(0, 5).map((p: any) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).join(", ")}. Specifica meglio.` };
@@ -4958,17 +5082,10 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
 
       const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
       const { data: people } = await ctx.supabase
-        .from("profiles").select("id, first_name, last_name")
-        .eq("company_id", ctx.companyId).limit(3000);
-      const ids = (people ?? []).map((p: any) => p.id);
-      const customerIds = new Set<string>();
-      if (ids.length > 0) {
-        const { data: roles } = await ctx.supabase
-          .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-        for (const r of roles ?? []) customerIds.add(r.user_id);
-      }
+        .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+        .eq("company_id", ctx.companyId).eq("user_roles.role", "customer");
       const q = norm(clienteNome);
-      const matches = (people ?? []).filter((p: any) => customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q));
+      const matches = (people ?? []).filter((p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q));
       if (matches.length === 0) return { error: `Nessun CLIENTE trovato con nome simile a "${clienteNome}".` };
       if (matches.length > 1) {
         return { error: `Più clienti corrispondono a "${clienteNome}": ${matches.slice(0, 5).map((p: any) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).join(", ")}. Specifica meglio.` };
@@ -5188,8 +5305,12 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
           personaNome = `${dm[0].first_name ?? ""} ${dm[0].last_name ?? ""}`.trim();
         } else {
           const { data: people } = await ctx.supabase
-            .from("profiles").select("id, first_name, last_name")
-            .eq("company_id", ctx.companyId).limit(500);
+            .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+            .eq("company_id", ctx.companyId)
+            .in("user_roles.role", [
+              "super_admin", "company_admin", "company_staff",
+              "employee", "worker", "subcontractor", "salesperson", "call_center",
+            ]);
           const pm = (people ?? []).filter((p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q));
           if (pm.length === 0) return { error: `Nessuna persona trovata con nome simile a "${persona}".` };
           if (pm.length > 1) return { error: `Più persone corrispondono a "${persona}": ${pm.slice(0, 5).map((p: any) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).join(", ")}. Specifica meglio.` };
@@ -5436,19 +5557,16 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const assegnaA = String(args?.assegna_a ?? "").trim();
       if (assegnaA) {
         const { data: people } = await ctx.supabase
-          .from("profiles").select("id, first_name, last_name")
-          .eq("company_id", ctx.companyId).limit(300);
-        const ids = (people ?? []).map((p: any) => p.id);
-        const customerIds = new Set<string>();
-        if (ids.length > 0) {
-          const { data: roles } = await ctx.supabase
-            .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-          for (const r of roles ?? []) customerIds.add(r.user_id);
-        }
+          .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+          .eq("company_id", ctx.companyId)
+          .in("user_roles.role", [
+            "super_admin", "company_admin", "company_staff",
+            "employee", "worker", "subcontractor", "salesperson", "call_center",
+          ]);
         const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
         const q = norm(assegnaA);
         const matches = (people ?? []).filter(
-          (p: any) => !customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
+          (p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
         );
         if (matches.length === 0) return { error: `Nessun membro del team trovato con nome simile a "${assegnaA}".` };
         if (matches.length > 1) {
@@ -5631,17 +5749,14 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const assegnaA = String(args?.assegna_a ?? "").trim();
       if (assegnaA) {
         const { data: people } = await ctx.supabase
-          .from("profiles").select("id, first_name, last_name")
-          .eq("company_id", ctx.companyId).limit(300);
-        const ids = (people ?? []).map((p: any) => p.id);
-        const customerIds = new Set<string>();
-        if (ids.length > 0) {
-          const { data: roles } = await ctx.supabase
-            .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-          for (const r of roles ?? []) customerIds.add(r.user_id);
-        }
+          .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+          .eq("company_id", ctx.companyId)
+          .in("user_roles.role", [
+            "super_admin", "company_admin", "company_staff",
+            "employee", "worker", "subcontractor", "salesperson", "call_center",
+          ]);
         const pm = (people ?? []).filter(
-          (p: any) => !customerIds.has(p.id) && normC(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(normC(assegnaA)),
+          (p: any) => normC(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(normC(assegnaA)),
         );
         if (pm.length === 0) return { error: `Nessun membro del team trovato con nome simile a "${assegnaA}".` };
         if (pm.length > 1) return { error: `Più persone corrispondono a "${assegnaA}": ${pm.slice(0, 5).map((p: any) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).join(", ")}. Specifica meglio.` };
@@ -5966,18 +6081,11 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const clienteNome = String(args?.cliente_nome ?? "").trim();
       if (clienteNome) {
         const { data: people } = await ctx.supabase
-          .from("profiles").select("id, first_name, last_name")
-          .eq("company_id", ctx.companyId).limit(3000);
-        const ids = (people ?? []).map((p: any) => p.id);
-        const customerIds = new Set<string>();
-        if (ids.length > 0) {
-          const { data: roles } = await ctx.supabase
-            .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-          for (const r of roles ?? []) customerIds.add(r.user_id);
-        }
+          .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+          .eq("company_id", ctx.companyId).eq("user_roles.role", "customer");
         const q = norm(clienteNome);
         const matches = (people ?? []).filter(
-          (p: any) => customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
+          (p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(q),
         );
         if (matches.length === 0) return { error: `Nessun CLIENTE trovato con nome simile a "${clienteNome}". Se è nuovo, crealo prima con crea_cliente.` };
         if (matches.length > 1) {
@@ -6007,17 +6115,14 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const assegnaA = String(args?.assegna_a ?? "").trim();
       if (assegnaA) {
         const { data: people } = await ctx.supabase
-          .from("profiles").select("id, first_name, last_name")
-          .eq("company_id", ctx.companyId).limit(300);
-        const ids = (people ?? []).map((p: any) => p.id);
-        const customerIds = new Set<string>();
-        if (ids.length > 0) {
-          const { data: roles } = await ctx.supabase
-            .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-          for (const r of roles ?? []) customerIds.add(r.user_id);
-        }
+          .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+          .eq("company_id", ctx.companyId)
+          .in("user_roles.role", [
+            "super_admin", "company_admin", "company_staff",
+            "employee", "worker", "subcontractor", "salesperson", "call_center",
+          ]);
         const pm = (people ?? []).filter(
-          (p: any) => !customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(norm(assegnaA)),
+          (p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(norm(assegnaA)),
         );
         if (pm.length === 0) return { error: `Nessun tecnico trovato con nome simile a "${assegnaA}".` };
         if (pm.length > 1) return { error: `Più persone corrispondono a "${assegnaA}": ${pm.slice(0, 5).map((p: any) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).join(", ")}. Specifica meglio.` };
@@ -6559,17 +6664,14 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const assegnaA = String(args?.assegna_a ?? "").trim();
       if (assegnaA) {
         const { data: people } = await ctx.supabase
-          .from("profiles").select("id, first_name, last_name")
-          .eq("company_id", ctx.companyId).limit(300);
-        const ids = (people ?? []).map((p: any) => p.id);
-        const customerIds = new Set<string>();
-        if (ids.length > 0) {
-          const { data: roles } = await ctx.supabase
-            .from("user_roles").select("user_id").eq("role", "customer").in("user_id", ids);
-          for (const r of roles ?? []) customerIds.add(r.user_id);
-        }
+          .from("profiles").select("id, first_name, last_name, user_roles!inner(role)")
+          .eq("company_id", ctx.companyId)
+          .in("user_roles.role", [
+            "super_admin", "company_admin", "company_staff",
+            "employee", "worker", "subcontractor", "salesperson", "call_center",
+          ]);
         const pm = (people ?? []).filter(
-          (p: any) => !customerIds.has(p.id) && norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(norm(assegnaA)),
+          (p: any) => norm(`${p.first_name ?? ""} ${p.last_name ?? ""}`).includes(norm(assegnaA)),
         );
         if (pm.length === 0) return { error: `Nessun tecnico trovato con nome simile a "${assegnaA}".` };
         if (pm.length > 1) return { error: `Più persone corrispondono a "${assegnaA}": ${pm.slice(0, 5).map((p: any) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).join(", ")}. Specifica meglio.` };
@@ -8988,7 +9090,9 @@ export const AREE_CARICABILI: Record<string, { etichetta: string; domini: ToolDo
   preventivi: { etichetta: "preventivi, offerte, listini", domini: ["preventivi", "sales"] },
   fatture: { etichetta: "fatture, scadenze, incassi", domini: ["fattura"] },
   banca: { etichetta: "banca, cassa, anomalie di spesa", domini: ["banking", "finance", "anomalie"] },
-  cantieri: { etichetta: "cantieri, commesse, squadre, pose", domini: ["cantiere", "operations"] },
+  // «commesse generali» nell'etichetta (07/12/2026): chiesto delle generali, Silvio rispondeva
+  // con le commesse normali perché non sapeva che i loro strumenti stanno in quest'area.
+  cantieri: { etichetta: "cantieri, commesse, commesse generali (appalti e operazioni immobiliari), squadre, pose", domini: ["cantiere", "operations"] },
   mezzi: { etichetta: "mezzi, attrezzi e ponteggi: dove sono e chi li ha", domini: ["mezzi"] },
   posta: { etichetta: "posta aziendale", domini: ["email"] },
   campagne: { etichetta: "campagne e marketing", domini: ["marketing"] },
@@ -9275,7 +9379,12 @@ export function getToolsForChannel(opts: {
     // Domain-set filter (token-opt): tool senza domain = sempre incluso
     if (opts.gruppoFisso) {
       const ricaricato = !!(domainSet && tool.domain && domainSet.has(tool.domain));
-      if (!ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !SILVIO_PERMISSION_CONTRACTS[tool.schema.function.name]) continue;
+      // Fuori dal gruppo entrano da soli solo gli strumenti di servizio con contratto (attività
+      // d'area, lettura dei dati consentiti: area «meta», che non si carica). Gli altri con
+      // contratto hanno la loro area e arrivano con `carica_strumenti`, come tutti (07/12/2026):
+      // prima entravano tutti e il gruppo fisso era salito a ~13.400 token, oltre il tetto di 10.000.
+      const diServizio = !!SILVIO_PERMISSION_CONTRACTS[tool.schema.function.name] && (!tool.domain || tool.domain === "meta");
+      if (!ricaricato && !opts.gruppoFisso.has(tool.schema.function.name) && !diServizio) continue;
     } else if (domainSet && tool.domain && !domainSet.has(tool.domain)) continue;
     // RBAC granulare per-utente (MVP): esclude il tool SOLO se il permesso
     // staff mappato sul suo dominio è esplicitamente false.

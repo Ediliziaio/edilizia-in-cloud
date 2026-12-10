@@ -21,29 +21,8 @@ import { avvisaSuperAdmin } from "./avvisaSuperAdmin.ts";
 export const OPENWA_PLATFORM_COMPANY_ID = "00000000-0000-0000-0000-000000000001";
 
 // Path REST del gateway OpenWA (fonte: openapi.json del progetto).
-export const OWA_PATHS = {
-  createSession: () => `/api/sessions`,
-  startSession: (id: string) => `/api/sessions/${encodeURIComponent(id)}/start`,
-  // Lette dal bundle della dashboard del gateway (non stanno nell'openapi):
-  // `stop` spegne il motore lasciando la sessione agganciata al numero (niente
-  // nuovo QR), `forceKill` lo ammazza, `logout` scollega il telefono.
-  stopSession: (id: string) => `/api/sessions/${encodeURIComponent(id)}/stop`,
-  forceKillSession: (id: string) => `/api/sessions/${encodeURIComponent(id)}/force-kill`,
-  logoutSession: (id: string) => `/api/sessions/${encodeURIComponent(id)}/logout`,
-  getQr: (id: string) => `/api/sessions/${encodeURIComponent(id)}/qr`,
-  pairingCode: (id: string) => `/api/sessions/${encodeURIComponent(id)}/pairing-code`,
-  status: (id: string) => `/api/sessions/${encodeURIComponent(id)}`,
-  deleteSession: (id: string) => `/api/sessions/${encodeURIComponent(id)}`,
-  createWebhook: (id: string) => `/api/sessions/${encodeURIComponent(id)}/webhooks`,
-  sendText: (id: string) => `/api/sessions/${encodeURIComponent(id)}/messages/send-text`,
-  sendImage: (id: string) => `/api/sessions/${encodeURIComponent(id)}/messages/send-image`,
-  sendDocument: (id: string) => `/api/sessions/${encodeURIComponent(id)}/messages/send-document`,
-  typing: (id: string) => `/api/sessions/${encodeURIComponent(id)}/chats/typing`,
-  // Valida un numero prima dell'invio: ritorna { number, exists, whatsappId }.
-  // Serve per i numeri "freddi" (chatId numero@c.us non canonico → falliscono).
-  checkNumber: (id: string, number: string) =>
-    `/api/sessions/${encodeURIComponent(id)}/contacts/check/${encodeURIComponent(number)}`,
-};
+export { OWA_PATHS } from "./openwaPaths.ts";
+import { OWA_PATHS } from "./openwaPaths.ts";
 
 /** Minuti dalla mezzanotte, ora di Roma (per la precisione sui minuti: "7:30"). */
 export function romeMinuti(): number {
@@ -375,7 +354,7 @@ export async function sendOpenWaMessage(admin: Admin, params: SendParams): Promi
     await owaFetch(cfg, OWA_PATHS.typing(chosen.session_id), {
       method: "POST",
       body: JSON.stringify({ chatId: sendChatId, state: "typing" }),
-    }).catch(() => null);
+    }).catch((): null => null);
     await sleep(humanDelayMs(text.length));
   }
 

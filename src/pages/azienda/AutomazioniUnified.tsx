@@ -1,5 +1,6 @@
+import CompanyWhatsappLocalAutomations from "@/components/whatsapp-locale/CompanyWhatsappLocalAutomations";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus, Search, LayoutTemplate, FolderPlus, Sparkles,
+  Plus, Search, FolderPlus, Sparkles,
   Users, Megaphone, ClipboardList, Coins, Package, HardHat,
   Headphones, Warehouse, UserCog, CheckSquare, Bell, Settings, Zap, MoreHorizontal,
 } from "lucide-react";
@@ -48,6 +49,11 @@ const CATEGORIE: { value: CategoriaFiltro; label: string; icon: ReactNode }[] = 
 ];
 
 export default function AutomazioniUnified() {
+  return import.meta.env.DEV && import.meta.env.VITE_COMPANY_OPENWA_LOCAL === "1"
+    ? <CompanyWhatsappLocalAutomations />
+    : <HostedAutomazioniUnified />;
+}
+function HostedAutomazioniUnified() {
   const t = useT();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -56,7 +62,11 @@ export default function AutomazioniUnified() {
   const routePrefix = useMarketingRoutePrefix();
   const [categoriaAttiva, setCategoriaAttiva] = useState<CategoriaFiltro>("tutte");
   const [searchQuery, setSearchQuery] = useState("");
-  const [vistaTemplates, setVistaTemplates] = useState(false);
+  // 07/12/2026: two clear tabs, «Le mie automazioni» and «Modelli pronti», remembered in the address.
+  const [parametri, setParametri] = useSearchParams();
+  // Templates are for creating: on the phone only the list exists, even when arriving from a link.
+  const vistaTemplates = !isMobile && parametri.get("vista") === "modelli";
+  const setVistaTemplates = (modelli: boolean) => setParametri(p => { const n = new URLSearchParams(p); if (modelli) n.set("vista", "modelli"); else n.delete("vista"); return n; }, { replace: true });
   const [cercaTemplate, setCercaTemplate] = useState("");
   const [livelloTemplate, setLivelloTemplate] = useState("tutti");
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
@@ -143,6 +153,17 @@ export default function AutomazioniUnified() {
         </div>
       </div>
 
+      {!isMobile && (
+        <div role="tablist" aria-label={t("Automazioni")} className="flex items-center gap-1 border-b">
+          {[{ id: false, label: t("Le mie automazioni") }, { id: true, label: t("Modelli pronti") }].map(tab => (
+            <button key={String(tab.id)} type="button" role="tab" aria-selected={vistaTemplates === tab.id} onClick={() => setVistaTemplates(tab.id)}
+              className={cn("-mb-px border-b-2 px-3 py-2 text-sm transition-colors", vistaTemplates === tab.id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Filters row — vale anche per i template: ricerca, categoria e livello
           stanno in questa riga. Prima la galleria aggiungeva sotto un secondo
           titolo, una frase e un'altra casella di ricerca. */}
@@ -196,19 +217,7 @@ export default function AutomazioniUnified() {
         )}
         <div className="flex-1" />
 
-        <button
-          onClick={() => setVistaTemplates(!vistaTemplates)}
-          className={`
-            flex h-8 items-center gap-1.5 px-2.5 rounded-md text-xs border transition-colors flex-shrink-0 max-md:hidden
-            ${vistaTemplates
-              ? "border-primary/30 bg-primary/10 text-primary"
-              : "border-border text-muted-foreground hover:bg-muted"
-            }
-          `}
-        >
-          <LayoutTemplate className="h-3.5 w-3.5" />
-          {t("Template")}
-        </button>
+
       </div>
 
       {/* Content — i modelli servono a creare: sul telefono resta l'elenco */}

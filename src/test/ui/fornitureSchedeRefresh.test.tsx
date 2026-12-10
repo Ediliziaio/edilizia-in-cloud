@@ -1,5 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
+import { waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FinancialRefreshBridge } from '@/components/orders/FinancialRefreshBridge';
 import { refreshMaterialQueries } from '@/lib/orders/refreshMaterialQueries';
@@ -29,4 +30,38 @@ it('propaga un salvataggio alle altre schede senza rimbalzi o dati personali', (
   refreshMaterialQueries(client);
   expect(post).toHaveBeenCalledExactlyOnceWith({ event: 'purchasing' });
   client.clear();
+});
+
+it('rilegge le rate del portale cliente dopo un salvataggio finanziario in un’altra scheda', async () => {
+  class Channel {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    constructor() { channels.push(this); }
+    postMessage(data: unknown) { post(data); }
+    close() {}
+  }
+  vi.stubGlobal('BroadcastChannel', Channel);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 120000 } } });
+  const keys = [
+    ['customer-installments', 'azienda', 'cliente'],
+    ['customer-installments-due', 'azienda', 'cliente'],
+    ['customer-order-installments', 'cliente', 'commessa'],
+  ];
+  const reload = vi.fn().mockResolvedValue({ daVerificare: true });
+  const subscriptions = keys.map(queryKey => {
+    client.setQueryData(queryKey, { daVerificare: false });
+    return new QueryObserver(client, { queryKey, queryFn: reload, staleTime: 120000 }).subscribe(() => {});
+  });
+  client.setQueryData(['calendar'], []);
+  render(<QueryClientProvider client={client}><FinancialRefreshBridge /></QueryClientProvider>);
+  try {
+    expect(reload).not.toHaveBeenCalled();
+    act(() => channels[0].onmessage?.({ data: { event: 'commit' } }));
+    await waitFor(() => keys.forEach(key => expect(client.getQueryData(key)).toEqual({ daVerificare: true })));
+    expect(reload).toHaveBeenCalledTimes(3);
+    expect(client.getQueryState(['calendar'])?.isInvalidated).toBe(false);
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    subscriptions.forEach(unsubscribe => unsubscribe());
+    client.clear();
+  }
 });

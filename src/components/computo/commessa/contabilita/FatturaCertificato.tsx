@@ -24,6 +24,7 @@ import { bozzaFatturaCertificato, type AnagraficaFatturazione } from "@/lib/comp
 import type { ComputoCommessa } from "@/hooks/useComputoCommessa";
 import { dataIt, euro } from "./comune";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface Props {
   certificato: CertificatoDb;
@@ -72,12 +73,12 @@ export default function FatturaCertificato({ certificato, sal, computo, orderId,
       try {
         await collega.mutateAsync({ certificatoId: certificato.id, documentoId: doc.id });
       } catch (e) {
-        toast.warning(t("Fattura creata, ma non collegata al certificato"), { description: e instanceof Error ? e.message : String(e) });
+        toast.warning(t("Fattura creata, ma non collegata al certificato"), { description: messaggioErrore(e) });
       }
       try {
         await collegaOrdine.mutateAsync({ fatturaId: doc.id, ordineId: orderId, importoAssociato: certificato.totale, companyId });
       } catch (e) {
-        toast.warning(t("Fattura creata, ma non collegata alla commessa"), { description: e instanceof Error ? e.message : String(e) });
+        toast.warning(t("Fattura creata, ma non collegata alla commessa"), { description: messaggioErrore(e) });
       }
       if (!anagrafica) {
         toast.info(t("Completa i dati della stazione appaltante nella fattura"), {
@@ -123,8 +124,10 @@ export default function FatturaCertificato({ certificato, sal, computo, orderId,
         </Button>
       ) : fatture.isLoading ? (
         <Loader2 className="h-4 w-4 animate-spin text-slate-500" aria-label={t("Carico le fatture")} />
+      ) : fatture.isError ? (
+        <span role="alert" className="text-xs text-red-700">{t("Fatture non disponibili. Riprova.")} <Button type="button" size="sm" variant="outline" onClick={() => void fatture.refetch()}>{t("Riprova")}</Button></span>
       ) : (fatture.data ?? []).length === 0 ? (
-        <span className="text-xs text-slate-600">{t("Nessuna fattura della commessa da collegare.")}</span>
+        <span className="text-xs text-slate-600">{t("Nessuna fattura intera della commessa da collegare. Verifica le ripartizioni delle fatture condivise.")}</span>
       ) : (
         <UniformSelect aria-label={t("Fattura del certificato n. {numero}", { numero: certificato.numero })} className="h-7 rounded-md border bg-background px-1 text-xs"
           defaultValue="" disabled={collega.isPending}
