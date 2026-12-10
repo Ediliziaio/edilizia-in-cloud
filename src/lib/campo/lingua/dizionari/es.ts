@@ -72448,5 +72448,6 @@ const dizionario: Dizionario = {
   "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "El TFR es la suma de las cuotas calculadas por el asesor en las nóminas. Con la fórmula de un trece y medio avo de las retribuciones brutas ({retribuzioni}) sería {formula}.",
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "Las nóminas de {anno} cubren solo {n} de {attesi} meses: el coste de personal, las cuotas y el TFR son parciales. Importa las nóminas de los meses que faltan antes de cerrar.",
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} asientos activos ({totale} con anulaciones y anulados)",
+  "ins. n. {numero}": "n.º de alta {numero}",
 };
 export default dizionario;

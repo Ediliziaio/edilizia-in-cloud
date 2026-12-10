@@ -72448,5 +72448,6 @@ const dizionario: Dizionario = {
   "Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.": "التي إف آر هو مجموع الحصص اللي حسبها المستشار فـ بطاقات الأجر. بالصيغة ديال جزء من ثلاطاش ونص من الأجور الإجمالية ({retribuzioni}) غادي يكون {formula}.",
   "I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.": "بطاقات الأجر ديال {anno} كتغطي غير {n} من {attesi} شهور: تكلفة الموظفين والاشتراكات و TFR ناقصين. استورد بطاقات الشهور اللي ناقصة قبل الإغلاق.",
   "{anno}: {n} scritture attive ({totale} con storni e annullate)": "{anno}: {n} قيود نشيطة ({totale} مع العكوس والملغاة)",
+  "ins. n. {numero}": "رقم الإدخال {numero}",
 };
 export default dizionario;
