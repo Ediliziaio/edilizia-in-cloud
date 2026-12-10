@@ -778,6 +778,14 @@ jobs:
         if: matrix.group == 'access'
         run: bun run test:fotovoltaico
 
+      - name: Verify native estimate editing and deletion confirmations
+        if: matrix.group == 'wizard'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/ui/edili/duplicaVoceDelComputo.test.tsx
+          src/test/ui/edili/eliminaCapitoloDelComputo.test.tsx
+          src/test/ui/costiPerRigaConPermesso.test.tsx
+
       - name: Run catalogue and selected-company regressions
         if: matrix.group == 'economics'
         run: >-
@@ -1290,6 +1298,8 @@ jobs:
           src/test/logic/duplicaLavorazioniStoriche.test.ts
           src/test/ui/phaseNotesMaterials.test.tsx
           src/test/ui/orderWorkPlanning.test.tsx
+          src/test/ui/distintaLavorazioni.test.tsx
+          src/test/ui/sottofasiFase.test.tsx
           src/test/ui/economiaFasi.test.tsx
           src/test/ui/squadreReadOnlyQuery.test.tsx
           src/test/ui/orderSerialsDisclosure.test.tsx
@@ -1321,6 +1331,18 @@ jobs:
           src/test/logic/applyBundleIvaCosti.test.tsx
           src/test/ui/addressAutocompleteCommessa.test.tsx
           src/test/logic/smartDocumentImport.test.ts
+
+      - name: Run certificate and invoice collection regressions
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/incassiFattureImportateRate.test.ts
+          src/test/logic/quoteFatturaRate.test.ts
+          src/test/logic/orderActualCollections.test.ts
+          src/test/ui/fattureIncassiCommessa.test.tsx
+          src/test/ui/tabellaIncassi.test.tsx
+          src/test/ui/financialSummaryEventi.test.tsx
+          src/test/ui/financialSummarySalIntermedi.test.tsx
 
       - name: Run commesse scope and filter regressions
         if: matrix.group == 'economics'

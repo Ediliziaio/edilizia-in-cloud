@@ -77,7 +77,7 @@ const monta = () => render(<QueryClientProvider client={new QueryClient({ defaul
 const barra = () => screen.findByRole("navigation", { name: "Fasi del preventivo termoidraulico" });
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 
-beforeEach(() => { stato.id = "p1"; stato.margini = true; localStorage.clear(); salvaComputo.mockClear(); });
+beforeEach(() => { stato.id = "p1"; stato.margini = true; localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); salvaComputo.mockClear(); });
 afterEach(() => cleanup());
 
 describe("Termoidraulico nel guscio comune", () => {

@@ -39,7 +39,11 @@ function SceltaPrezzi({ label, value, onChange, placeholder, items, width }: { l
 type Result = { id: string; refs: QuoteChatReference[]; error?: string };
 type Scelta = { mode: string; region: string; source: string };
 
-export default function AbbinaPrezziPis({ companyId, voci, onChange, azioni }: { companyId: string; voci: PisComputoVoce[]; onChange: (v: PisComputoVoce[]) => void; azioni?: ReactNode }) {
+export default function AbbinaPrezziPis(props: { companyId: string; voci: PisComputoVoce[]; onChange: (v: PisComputoVoce[]) => void; azioni?: ReactNode }) {
+  return <AbbinamentoPrezzi key={props.companyId} {...props} />;
+}
+
+function AbbinamentoPrezzi({ companyId, voci, onChange, azioni }: { companyId: string; voci: PisComputoVoce[]; onChange: (v: PisComputoVoce[]) => void; azioni?: ReactNode }) {
   const fonti = usePrezzarioFonti(!!companyId);
   const [scelta, setScelta] = useState<Scelta>({ mode: "regional", region: "", source: "" });
   const { mode, region, source } = scelta;
@@ -58,12 +62,17 @@ export default function AbbinaPrezziPis({ companyId, voci, onChange, azioni }: {
   const sources = fonti.data ?? [];
   const regions = [...new Set(sources.map((f) => f.regione))];
 
-  useEffect(() => {
+  useEffect(() => () => {
     request.current?.abort();
     generation.current++;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- azzera la ricerca precedente quando cambia fonte/azienda, non deriva dal render
-    setResults([]); setSelected({}); setError(""); setBusy(false);
-  }, [companyId, mode, region, source]);
+  }, []);
+
+  const cambiaScelta = (prossima: Scelta) => {
+    request.current?.abort();
+    generation.current++;
+    setScelta(prossima);
+    setResults([]); setSelected({}); setError(""); setBusy(false); setReviewOpen(false);
+  };
 
   const run = async () => {
     const ctrl = new AbortController();
@@ -116,11 +125,11 @@ export default function AbbinaPrezziPis({ companyId, voci, onChange, azioni }: {
   return (
     <section aria-label="Prezzario" className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
       <div className="flex flex-wrap items-end gap-2 text-xs">
-        <SceltaPrezzi label="Fonte prezzi" value={mode} onChange={(mode) => setScelta({ mode, region: "", source: "" })} placeholder="Scegli fonte" width="w-56" items={[{ value: "regional", label: "Prezzario regionale" }, { value: "company", label: "Il mio listino" }]} />
+        <SceltaPrezzi label="Fonte prezzi" value={mode} onChange={(mode) => cambiaScelta({ mode, region: "", source: "" })} placeholder="Scegli fonte" width="w-56" items={[{ value: "regional", label: "Prezzario regionale" }, { value: "company", label: "Il mio listino" }]} />
         {mode === "regional" && (
           <>
-            <SceltaPrezzi label="Regione prezzi" value={region} onChange={(region) => setScelta({ mode, region, source: "" })} placeholder="Scegli regione" width="w-44" items={regions.map((r) => ({ value: r, label: r }))} />
-            <SceltaPrezzi label="Edizione prezzi" value={source} onChange={(source) => setScelta({ mode, region, source })} placeholder="Scegli anno" width="w-40" items={sources.filter((f) => f.regione === region).map((f) => ({ value: f.id, label: `${f.anno}${f.versione ? ` · ${f.versione}` : ""}` }))} />
+            <SceltaPrezzi label="Regione prezzi" value={region} onChange={(region) => cambiaScelta({ mode, region, source: "" })} placeholder="Scegli regione" width="w-44" items={regions.map((r) => ({ value: r, label: r }))} />
+            <SceltaPrezzi label="Edizione prezzi" value={source} onChange={(source) => cambiaScelta({ mode, region, source })} placeholder="Scegli anno" width="w-40" items={sources.filter((f) => f.regione === region).map((f) => ({ value: f.id, label: `${f.anno}${f.versione ? ` · ${f.versione}` : ""}` }))} />
           </>
         )}
         <button type="button" className="h-9 whitespace-nowrap rounded bg-blue-950 px-3 text-xs text-white disabled:opacity-50" disabled={!companyId || busy || !voci.length || voci.length > 100 || (mode === "regional" && !source)} onClick={() => void run()}>

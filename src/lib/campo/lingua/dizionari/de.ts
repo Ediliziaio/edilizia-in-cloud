@@ -72479,5 +72479,21 @@ const dizionario: Dizionario = {
   "Gestisci contratto, orario e saldi": "Vertrag, Arbeitszeit und Salden verwalten",
   "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "Saldo und Kalender werden bei der Genehmigung geprüft. Verfügbare Stunden finden Sie unter Vertrag und Salden.",
   "Giornate lavorative del periodo selezionato": "Arbeitstage im ausgewählten Zeitraum",
+  // Terminologia del valore delle commesse: acquisito.
+  "Acquisito": "Auftragswert",
+  "Costi sul totale acquisito": "Kosten am Auftragswert",
+  "Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.": "Der Kreis ist der Anteil des Auftragswerts, der bei Fertigstellung in direkte Kosten geht, bei {n} Aufträgen; der Rest ist die Baustellenmarge, siehe Auftragswert. Bei abgeschlossenen Aufträgen beträgt die Marge {margine} · {percentuale}.",
+  "Incassato sul totale acquisito": "Eingegangen vom Auftragswert",
+  "Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.": "Baustellenmarge bei Fertigstellung (Deckungsbeitrag): Erlöse minus direkte Kosten, vor Fixkosten; nicht das EBITDA. Von 100 € Auftragswert (ohne MwSt.) bleiben {m}. Offene Baustellen zählen mit den geplanten Kosten der Phasen (oder den erfassten, falls höher); abgeschlossene mit den echten Kosten. Berechnet auf {n} Aufträge.",
+  "Quanto manca da incassare, con la quota sul totale acquisito.": "Wie viel noch einzunehmen ist, mit dem Anteil am Auftragswert.",
+  "Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.": "Von Kunden erhaltenes Geld inkl. MwSt. Der Kreis ist der eingegangene Anteil am Auftragswert. Ohne MwSt.: eingegangen {incassato}, offen {residuo}.",
+  "Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.": "Von 100 € Auftragswert (inkl. MwSt.) sind bereits {n} eingegangen.",
+  "Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.": "Von 100 € Auftragswert (ohne MwSt.) gehen bei Fertigstellung {n} in direkte Kosten: Material, Firmen, Personal. Offene Baustellen zählen mit den geplanten Kosten. Berechnet auf {commesse} Aufträge.",
+  "Totale acquisito": "Gesamter Auftragswert",
+  "Totale acquisito diviso per il numero di commesse.": "Auftragswert geteilt durch die Anzahl der Aufträge.",
+  "Totale acquisito sulle commesse del periodo, IVA inclusa.": "Gesamter Auftragswertswert der Aufträge des Zeitraums, inkl. IVA.",
+  "Totale acquisito {periodo}": "Gesamter Auftragswert {periodo}",
+  "Variazione acquisito": "Änderung des Auftragswerts",
+  "il {n}% del totale acquisito": "{n} % des Auftragswerts",
 };
 export default dizionario;

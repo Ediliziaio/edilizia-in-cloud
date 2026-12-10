@@ -1045,6 +1045,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       onParallelo={(id, insieme) => paralleloSottofase.mutate({ id, in_parallelo: insieme })}
       onRinomina={(id, nome) => rinominaSottofase.mutate({ id, nome })}
       onElimina={(id) => eliminaSottofase.mutate(id)}
+      onEliminaFase={(id) => deletePhase.mutateAsync(id)}
       onRiordina={(ids) => riordinaSottofasi.mutate(ids)}
       lavorativo={calendario.lavorativo}
       onApriScheda={setFaseAperta}

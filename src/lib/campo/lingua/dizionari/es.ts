@@ -72479,5 +72479,21 @@ const dizionario: Dizionario = {
   "Gestisci contratto, orario e saldi": "Gestionar contrato, horario y saldos",
   "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "El saldo y el calendario se comprobarán al aprobar. Consulta Contrato y saldos para ver las horas disponibles.",
   "Giornate lavorative del periodo selezionato": "Días laborables del período seleccionado",
+  // Terminologia del valore delle commesse: acquisito.
+  "Acquisito": "Importe contratado",
+  "Costi sul totale acquisito": "Costes sobre el importe contratado",
+  "Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.": "El círculo es la parte del importe contratado que se va en costes directos a fin de trabajos, sobre {n} encargos; el resto es el margen de obras, que está en Importe contratado. En los encargos terminados el margen es {margine} · {percentuale}.",
+  "Incassato sul totale acquisito": "Cobrado sobre el importe contratado",
+  "Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.": "Margen de obras a fin de trabajos (primer margen): ingresos menos costes directos, antes de los costes fijos; no es el EBITDA. De cada 100 € contratados (sin IVA) quedan {m}. Para las obras abiertas cuenta el coste previsto en las fases (o el registrado, si es mayor); para las terminadas, los costes reales. Calculado sobre {n} encargos.",
+  "Quanto manca da incassare, con la quota sul totale acquisito.": "Cuánto falta por cobrar, con la proporción sobre el importe contratado.",
+  "Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.": "Dinero recibido de los clientes, IVA incluido. El círculo es la parte cobrada del importe contratado. Sin IVA: cobrado {incassato}, por cobrar {residuo}.",
+  "Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.": "De cada 100 € contratados (IVA incluido) ya has cobrado {n}.",
+  "Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.": "De cada 100 € contratados (sin IVA) {n} se van en costes directos a fin de trabajos: materiales, empresas, personal. Para las obras abiertas cuenta el coste previsto. Calculado sobre {commesse} encargos.",
+  "Totale acquisito": "Total contratado",
+  "Totale acquisito diviso per il numero di commesse.": "Importe contratado dividido por el número de encargos.",
+  "Totale acquisito sulle commesse del periodo, IVA inclusa.": "Total contratado en los encargos del periodo, IVA incluido.",
+  "Totale acquisito {periodo}": "Total contratado {periodo}",
+  "Variazione acquisito": "Variación del importe contratado",
+  "il {n}% del totale acquisito": "el {n}% del importe contratado",
 };
 export default dizionario;

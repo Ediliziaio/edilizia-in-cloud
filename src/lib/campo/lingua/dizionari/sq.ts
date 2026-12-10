@@ -72771,5 +72771,21 @@ const dizionario: Dizionario = {
   "Gestisci contratto, orario e saldi": "Menaxho kontratën, orarin dhe gjendjet",
   "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "Gjendja dhe kalendari do të kontrollohen gjatë miratimit. Shihni Kontrata dhe gjendjet për orët e disponueshme.",
   "Giornate lavorative del periodo selezionato": "Ditët e punës në periudhën e zgjedhur",
+  // Terminologia del valore delle commesse: acquisito.
+  "Acquisito": "Vlera e kontraktuar",
+  "Costi sul totale acquisito": "Kosto mbi kontratat",
+  "Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.": "Rrethi është pjesa e kontratave që shkon në kosto direkte në fund të punës, mbi {n} punë; pjesa tjetër është marzhi i kantiereve, te Vlera e kontraktuar. Në punët e përfunduara marzhi është {margine} · {percentuale}.",
+  "Incassato sul totale acquisito": "Arkëtuar mbi vlerën e kontraktuar",
+  "Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.": "Marzh kantieresh në fund të punës (marzhi i parë): të ardhurat minus kostot direkte, para kostove fikse; nuk është EBITDA. Nga 100 € të kontraktuara (pa TVSH) mbeten {m}. Për kantieret e hapura llogaritet kosto e parashikuar në faza (ose e regjistruara, nëse është më e lartë); për të përfunduarat, kostot reale. Llogaritur mbi {n} punë.",
+  "Quanto manca da incassare, con la quota sul totale acquisito.": "Sa mbetet për t'u arkëtuar, me pjesën mbi të kontraktuarin.",
+  "Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.": "Para të marra nga klientët, me TVSH. Rrethi është pjesa e arkëtuar e të kontraktuarave. Pa TVSH: arkëtuar {incassato}, për t'u arkëtuar {residuo}.",
+  "Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.": "Nga 100 € të kontraktuara (me TVSH) ke arkëtuar tashmë {n}.",
+  "Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.": "Nga 100 € të kontraktuara (pa TVSH) {n} shkojnë në kosto direkte në fund të punës: materiale, firma, persona. Për kantieret e hapura llogaritet kosto e parashikuar. Llogaritur mbi {commesse} punë.",
+  "Totale acquisito": "Vlera totale e kontraktuar",
+  "Totale acquisito diviso per il numero di commesse.": "E kontraktuara e pjesëtuar me numrin e porosive të punës.",
+  "Totale acquisito sulle commesse del periodo, IVA inclusa.": "Totali i kontraktuar në porositë e punës të periudhës, me TVSH të përfshirë.",
+  "Totale acquisito {periodo}": "Vlera totale e kontraktuar {periodo}",
+  "Variazione acquisito": "Ndryshimi i vlerës së kontraktuar",
+  "il {n}% del totale acquisito": "{n}% e kontratave",
 };
 export default dizionario;

@@ -72479,5 +72479,21 @@ const dizionario: Dizionario = {
   "Gestisci contratto, orario e saldi": "Manage contract, schedule and balances",
   "Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili.": "The balance and calendar will be checked upon approval. See Contract and balances for available hours.",
   "Giornate lavorative del periodo selezionato": "Working days in the selected period",
+  // Terminologia del valore delle commesse: acquisito.
+  "Acquisito": "Contract value",
+  "Costi sul totale acquisito": "Costs on contract value",
+  "Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.": "The circle is the share of contract value that goes to direct costs at completion, on {n} jobs; the rest is the job margin, shown on Contract value. On completed jobs the margin is {margine} · {percentuale}.",
+  "Incassato sul totale acquisito": "Collections as a share of contract value",
+  "Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.": "Job margin at completion (gross margin): revenue minus direct costs, before fixed costs; it is not EBITDA. Out of €100 in contracts (excl. VAT) {m} remain. Open jobs count with the cost planned in the work phases (or the recorded one, if higher); finished jobs with their real costs. Calculated on {n} jobs.",
+  "Quanto manca da incassare, con la quota sul totale acquisito.": "How much is still to be collected, with the share of contract value.",
+  "Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.": "Money received from customers, VAT included. The circle is the collected share of contract value. Excl. VAT: collected {incassato}, to collect {residuo}.",
+  "Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.": "Out of €100 in contracts (VAT included) you have already collected {n}.",
+  "Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.": "Out of €100 in contracts (excl. VAT) {n} go to direct costs at completion: materials, contractors, staff. Open jobs count with the planned cost. Calculated on {commesse} jobs.",
+  "Totale acquisito": "Total contract value",
+  "Totale acquisito diviso per il numero di commesse.": "Total contract value divided by the number of jobs.",
+  "Totale acquisito sulle commesse del periodo, IVA inclusa.": "Total value of contracts acquired during the period, including VAT.",
+  "Totale acquisito {periodo}": "Total contract value {periodo}",
+  "Variazione acquisito": "Change in contract value",
+  "il {n}% del totale acquisito": "{n}% of contract value",
 };
 export default dizionario;
