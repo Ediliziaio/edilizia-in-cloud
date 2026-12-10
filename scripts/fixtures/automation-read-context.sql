@@ -35,8 +35,17 @@ SELECT ('ac960000-0000-4000-a000-'||lpad((1000+i)::text,12,'0'))::uuid,'ac960000
  'ac960000-0000-4000-a000-000000000041','success',
  CASE WHEN i<=4 OR i>100 THEN '2026-12-10T10:00:00Z'::timestamptz ELSE '2026-12-01T10:00:00Z'::timestamptz END
 FROM generate_series(1,200)i;
+INSERT INTO public.whatsapp_messages(id,company_id,wa_message_id,direction,from_phone,to_phone,message_type,contact_id,commercial_pipeline_id)
+SELECT ('ac970000-0000-4000-a000-'||lpad(i::text,12,'0'))::uuid,
+ CASE WHEN i=4 THEN 'ac960000-0000-4000-a000-000000000002'::uuid ELSE 'ac960000-0000-4000-a000-000000000001'::uuid END,
+ 'qa-wa-'||i,'outbound','synthetic-from','synthetic-to','text',
+ CASE WHEN i=4 THEN 'ac960000-0000-4000-a000-000000000034'::uuid ELSE 'ac960000-0000-4000-a000-000000000031'::uuid END,
+ CASE WHEN i=3 THEN 'ac960000-0000-4000-a000-000000000020'::uuid END
+FROM generate_series(1,200)i;
 SET LOCAL session_replication_role=origin;
 SET LOCAL request.jwt.claims='{"role":"service_role"}';
+-- Keep invented rows, but allow a fresh request cache before testing revocation.
+SAVEPOINT before_read_request;
 SET LOCAL ROLE service_role;
 DO $test$ DECLARE r jsonb;BEGIN
  r:=public.commercial_automation_database('ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000043','marketing_contacts','select','{"select":"id","count":"exact"}');
@@ -57,6 +66,26 @@ DO $test$ DECLARE r jsonb;before_calls bigint;after_calls bigint;BEGIN
  SELECT coalesce(sum(calls),0) INTO after_calls FROM pg_stat_xact_user_functions WHERE funcid='private.commercial_database_project_read(uuid,text,jsonb,public.automation_queue,jsonb,uuid)'::regprocedure;
  IF after_calls-before_calls<>4 THEN RAISE EXCEPTION 'Execution history projected % rows for four matches',after_calls-before_calls;END IF;
 END $test$;
+DO $test$ DECLARE r jsonb;before_calls bigint;after_calls bigint;identifier text;BEGIN
+ SELECT coalesce(sum(calls),0) INTO before_calls FROM pg_stat_xact_user_functions WHERE funcid='private.commercial_database_project_read(uuid,text,jsonb,public.automation_queue,jsonb,uuid)'::regprocedure;
+ SET LOCAL ROLE service_role;
+ r:=public.commercial_automation_database('ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000043','whatsapp_messages','select',
+  '{"select":"id,created_at,wa_number_id,from_phone","cardinality":"maybeSingle","filters":[{"field":"company_id","op":"eq","value":"ac960000-0000-4000-a000-000000000001"},{"field":"wa_message_id","op":"eq","value":"qa-wa-1"},{"field":"direction","op":"eq","value":"outbound"}]}');
+ RESET ROLE;
+ IF r->'data'->>'id'<>'ac970000-0000-4000-a000-000000000001' OR r->'error'<>'null'::jsonb THEN RAISE EXCEPTION 'WhatsApp send confirmation changed';END IF;
+ SELECT coalesce(sum(calls),0) INTO after_calls FROM pg_stat_xact_user_functions WHERE funcid='private.commercial_database_project_read(uuid,text,jsonb,public.automation_queue,jsonb,uuid)'::regprocedure;
+ IF after_calls-before_calls<>1 THEN RAISE EXCEPTION 'WhatsApp lookup projected % rows for one identifier',after_calls-before_calls;END IF;
+ SET LOCAL ROLE service_role;
+ FOREACH identifier IN ARRAY ARRAY['qa-wa-3','qa-wa-4'] LOOP
+  r:=public.commercial_automation_database('ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000043','whatsapp_messages','select',
+   jsonb_build_object('filters',jsonb_build_array(jsonb_build_object('field','wa_message_id','op','eq','value',identifier))));
+  IF r->'data'<>'[]'::jsonb THEN RAISE EXCEPTION 'Identifier filter exposed private or foreign WhatsApp message';END IF;
+ END LOOP;
+ RESET ROLE;
+END $test$;
+-- commercial_member caches only within a transaction. Drop the warmed request
+-- state before changing membership; separate HTTP requests do not share it.
+ROLLBACK TO before_read_request;
 SET LOCAL session_replication_role=replica;
 UPDATE public.profiles SET company_id='ac960000-0000-4000-a000-000000000002' WHERE id='ac960000-0000-4000-a000-000000000010';
 SET LOCAL session_replication_role=origin;
@@ -64,6 +93,9 @@ SET LOCAL ROLE service_role;
 DO $test$ DECLARE r jsonb;BEGIN
  r:=public.commercial_automation_database('ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000043','marketing_contacts','select','{"count":"exact"}');
  IF r->'data'<>'[]'::jsonb OR r->>'count'<>'0' THEN RAISE EXCEPTION 'Revoked member retained access';END IF;
+ r:=public.commercial_automation_database('ac960000-0000-4000-a000-000000000001','ac960000-0000-4000-a000-000000000043','whatsapp_messages','select',
+  '{"filters":[{"field":"wa_message_id","op":"eq","value":"qa-wa-1"}]}');
+ IF r->'data'<>'[]'::jsonb THEN RAISE EXCEPTION 'Revoked member retained WhatsApp identifier access';END IF;
 END $test$;
 RESET ROLE;
 UPDATE public.automation_queue SET status='completed' WHERE id='ac960000-0000-4000-a000-000000000043';
