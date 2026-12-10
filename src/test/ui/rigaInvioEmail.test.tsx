@@ -20,7 +20,7 @@ const invio = (p: Partial<InvioEmailScheda> = {}): InvioEmailScheda => ({
   area: "Preventivi",
   collegamento: null,
   collegamento_id: null,
-  mittente: "no-reply@notifiche.ediliziaincloud.it",
+  mittente: "no-reply@notifiche.ediliziaincloud.com",
   ...p,
 });
 
@@ -68,7 +68,7 @@ describe("La riga di un'email partita dal gestionale", () => {
 
   it("dice da quale casella è uscita, e nel dettaglio quando è stata aperta", () => {
     mostra(invio({ consegnata_il: "2026-12-01T11:05:00Z", aperta_il: "2026-12-01T13:00:00Z" }));
-    expect(screen.getByText("da no-reply@notifiche.ediliziaincloud.it")).toBeInTheDocument();
+    expect(screen.getByText("da no-reply@notifiche.ediliziaincloud.com")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Dettagli" }));
     expect(screen.getByText("Consegnata")).toBeInTheDocument();
     expect(screen.getAllByText(/1 dicembre 2026 alle/).length).toBeGreaterThanOrEqual(2);

@@ -24,7 +24,6 @@ import { BlogCover } from "@/components/blog/BlogCover";
 const OWN_BRAND_HOSTS = [
   "numerinedilizia.com",
   "aedix.it",
-  "edilizia.io",
   "guidaedile.it",
   "guidaserramenti.it",
   "imprenditoredile.it",

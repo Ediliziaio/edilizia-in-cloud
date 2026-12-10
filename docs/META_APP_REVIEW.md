@@ -22,10 +22,10 @@ admin/developer/tester), serve passare la **App Review** di Meta:
 
 | Campo | Valore atteso |
 |---|---|
-| Privacy Policy URL | `https://ediliziaincloud.it/privacy` |
-| Terms of Service URL | `https://ediliziaincloud.it/termini` |
-| Data Deletion Instructions URL | `https://ediliziaincloud.it/privacy/cancellazione-dati` |
-| App Domain | `ediliziaincloud.it` |
+| Privacy Policy URL | `https://ediliziaincloud.com/privacy` |
+| Terms of Service URL | `https://ediliziaincloud.com/termini` |
+| Data Deletion Instructions URL | `https://ediliziaincloud.com/privacy/cancellazione-dati` |
+| App Domain | `ediliziaincloud.com` |
 | Privacy Policy URL (Privacy Center) | come sopra |
 
 Verifica che ognuna di queste URL **risponda 200** in produzione prima del submit.
@@ -65,13 +65,13 @@ Video 1-3 minuti che dimostra:
 
 **Script narrazione** (da preparare):
 - Pronuncia chiara, italiano (o inglese se reviewer non IT)
-- Mostra esplicitamente l'URL `ediliziaincloud.it` quando appare
+- Mostra esplicitamente l'URL `ediliziaincloud.com` quando appare
 - Niente musica forte di sottofondo (reviewer ascolta)
 
 ### 5. Pagina demo per reviewer
 
 Pubblicare in produzione (o staging accessibile):
-- `https://ediliziaincloud.it/demo-fb-lead` — pagina pubblica che spiega
+- `https://ediliziaincloud.com/demo-fb-lead` — pagina pubblica che spiega
   l'integrazione, con video embed dello screencast + screenshot dei flow
 - Stessa URL inserita nel form App Review come "Demo URL"
 

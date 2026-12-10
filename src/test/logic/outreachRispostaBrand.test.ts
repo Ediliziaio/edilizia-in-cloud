@@ -72,13 +72,13 @@ describe("a quale brand ha risposto", () => {
       [invio({ brand_id: EIC, sender_account_id: "c1", sent_at: "2026-09-17T08:00:00Z" })],
       { casellaId: "c1", brandCasella: EIC },
     );
-    expect(testoInvito(perCasella, "info@ediliziaincloud.it")).toBe("sì, scritta il 17/09/2026 da info@ediliziaincloud.it");
-    expect(testoInvito(null, "info@ediliziaincloud.it")).toContain("nessuna email risulta inviata");
+    expect(testoInvito(perCasella, "info@ediliziaincloud.com")).toBe("sì, scritta il 17/09/2026 da info@ediliziaincloud.com");
+    expect(testoInvito(null, "info@ediliziaincloud.com")).toContain("nessuna email risulta inviata");
     const altroBrand = scegliInvio(
       [invio({ brand_id: TDM, sender_account_id: "c2", sent_at: "2026-09-17T08:00:00Z" })],
       { casellaId: "c1", brandCasella: EIC },
     );
-    expect(testoInvito(altroBrand, "info@ediliziaincloud.it")).toContain("un altro brand");
+    expect(testoInvito(altroBrand, "info@ediliziaincloud.com")).toContain("un altro brand");
   });
 
   // 18/09/2026, decisione del titolare: «non deve fermarsi anche negli altri

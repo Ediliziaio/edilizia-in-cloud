@@ -7800,7 +7800,7 @@ function PixelConfigCard({ companyId, integrationId }: { companyId?: string; int
           test_event_code: code,
           action_source: "system_generated",
           user_data: {
-            email: "test@ediliziaincloud.it",
+            email: "test@ediliziaincloud.com",
             phone: "+39 320 0000000",
             first_name: "Test",
             last_name: "EiC",

@@ -140,9 +140,9 @@ describe("mittente rifiutato dal provider", () => {
   });
 
   it("il mittente di riserva tiene il nome e cambia solo l'indirizzo", () => {
-    expect(mittenteDiRiserva("Filippo di EdiliziaInCloud", "Edilizia in Cloud <noreply@notifiche.ediliziaincloud.it>"))
-      .toBe("Filippo di EdiliziaInCloud <noreply@notifiche.ediliziaincloud.it>");
-    expect(mittenteDiRiserva("", "noreply@notifiche.ediliziaincloud.it")).toBe("noreply@notifiche.ediliziaincloud.it");
+    expect(mittenteDiRiserva("Filippo di EdiliziaInCloud", "Edilizia in Cloud <noreply@notifiche.ediliziaincloud.com>"))
+      .toBe("Filippo di EdiliziaInCloud <noreply@notifiche.ediliziaincloud.com>");
+    expect(mittenteDiRiserva("", "noreply@notifiche.ediliziaincloud.com")).toBe("noreply@notifiche.ediliziaincloud.com");
     expect(soloIndirizzo("Filippo di EdiliziaInCloud <Flo@MKT.EdiliziaInCloud.com>")).toBe("flo@mkt.ediliziaincloud.com");
     expect(soloIndirizzo("flo@mkt.ediliziaincloud.com")).toBe("flo@mkt.ediliziaincloud.com");
   });

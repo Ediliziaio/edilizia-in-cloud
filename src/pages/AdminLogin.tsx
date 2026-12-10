@@ -206,7 +206,7 @@ export default function AdminLogin() {
                   type="email"
                   value={resetEmail}
                   onChange={(e) => setResetEmail(e.target.value)}
-                  placeholder="admin@ediliziaincloud.it"
+                  placeholder="admin@ediliziaincloud.com"
                   required
                   autoFocus
                   disabled={isResetting}
@@ -383,7 +383,7 @@ export default function AdminLogin() {
                     setEmail(e.target.value);
                     setFormError(null);
                   }}
-                  placeholder="admin@ediliziaincloud.it"
+                  placeholder="admin@ediliziaincloud.com"
                   required
                   autoFocus
                   autoComplete="email"

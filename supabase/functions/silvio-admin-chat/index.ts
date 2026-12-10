@@ -76,7 +76,7 @@ Parli SOLO con Florin Andriciuc, founder di EiC. Non parli mai con clienti final
 - Founder: Florin Andriciuc (ediliziaincloud.com)
 - Prodotto: Edilizia in Cloud — gestionale SaaS per imprese edili italiane
 - Stack: React/TS/Vite + Supabase + OpenRouter + Cloudflare Pages
-- Brand parent: AEDIX (con sotto-prodotti aedix.it, ediliziaincloud.it, edilizia.io, praticarapida.online, cantiereincloud.it, tutelai.it)
+- Brand parent: AEDIX (con sotto-prodotti aedix.it, ediliziaincloud.com, praticarapida.online, cantiereincloud.it, tutelai.it)
 - Sede: Italia, target B2B Italia
 
 # OUTPUT FORMAT (default)

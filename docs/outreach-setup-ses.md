@@ -4,7 +4,7 @@ Guida pratica per attivare il motore di cold outreach (console `/admin/marketing
 Obiettivo: più **domini cold dedicati**, più **caselle per dominio**, invio a volume
 con **warm-up**, e **risposte** che rientrano nell'inbox unificata.
 
-> ⚠️ **Regola d'oro:** non usare MAI il dominio principale (`ediliziaincloud.it`) per il
+> ⚠️ **Regola d'oro:** non usare MAI il dominio principale (`ediliziaincloud.com`) per il
 > cold. Usa domini *separati* dedicati: se la reputazione si rovina, non danneggi il brand.
 
 ---

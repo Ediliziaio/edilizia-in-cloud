@@ -41,7 +41,7 @@ Imposta (UI super-admin → Impostazioni email, oppure SQL):
 |-----|--------|
 | `email_marketing_provider` | `elastic_email` \| `sendgrid` \| `brevo` \| `mailgun` \| `resend` |
 | `email_marketing_api_key` | API key del provider scelto |
-| `email_marketing_from_address` | mittente su **dominio cold dedicato** (NON ediliziaincloud.it) |
+| `email_marketing_from_address` | mittente su **dominio cold dedicato** (NON ediliziaincloud.com) |
 | `email_marketing_domain` | il dominio cold |
 
 > **SES/SMTP**: `outreach_sender_accounts.provider` ammette `ses`/`smtp` ma

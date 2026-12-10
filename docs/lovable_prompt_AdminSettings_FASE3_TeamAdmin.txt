@@ -397,7 +397,7 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: "no-reply@ediliziaincloud.it",
+          from: "no-reply@ediliziaincloud.com",
           to: [email],
           subject: "Sei stato invitato come Super Admin",
           html: `

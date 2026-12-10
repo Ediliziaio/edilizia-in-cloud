@@ -77,13 +77,13 @@ describe("isValidSenderPrefix", () => {
 
 describe("isValidEmail", () => {
   it("accetta email semplici", () => {
-    expect(isValidEmail("info@ediliziaincloud.it")).toBe(true);
+    expect(isValidEmail("info@ediliziaincloud.com")).toBe(true);
     expect(isValidEmail("support+ticket@example.com")).toBe(true);
     expect(isValidEmail("a@b.c")).toBe(true);
   });
 
   it("rifiuta email senza @", () => {
-    expect(isValidEmail("info-ediliziaincloud.it")).toBe(false);
+    expect(isValidEmail("info-ediliziaincloud.com")).toBe(false);
   });
 
   it("rifiuta email senza TLD", () => {

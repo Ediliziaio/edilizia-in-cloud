@@ -60,13 +60,13 @@ async function loadPlatformDefaults(
       fromName: map.get("email_default_from_name") || "EdiliziaInCloud",
       footerText: map.get("email_default_footer_text") || "",
       supportMail:
-        map.get("email_default_support_mail") || "support@ediliziaincloud.it",
+        map.get("email_default_support_mail") || "support@ediliziaincloud.com",
     };
   } catch {
     return {
       fromName: "EdiliziaInCloud",
       footerText: "",
-      supportMail: "support@ediliziaincloud.it",
+      supportMail: "support@ediliziaincloud.com",
     };
   }
 }

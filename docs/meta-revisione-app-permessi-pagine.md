@@ -132,7 +132,7 @@ vedono i dati letti.
 
 ## Reviewer instructions
 
-1. Open https://ediliziaincloud.it and log in with
+1. Open https://ediliziaincloud.com and log in with
    Email: `<email utente di prova>` — Password: `<password>`.
 2. Go to Settings → Integrations → Facebook and Instagram → Connect, and log in
    with your Facebook test user. Keep all permissions selected.

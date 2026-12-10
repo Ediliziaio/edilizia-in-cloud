@@ -634,7 +634,7 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
       { key: "recipientName", label: "Nome destinatario", example: "Marco", required: true, category: "destinatario" },
       { key: "changedDate", label: "Data del cambio", example: "12/04/2026", required: true, category: "contenuto" },
       { key: "changedTime", label: "Ora del cambio", example: "14:32", required: true, category: "contenuto" },
-      { key: "supportEmail", label: "Email di supporto", example: "support@ediliziaincloud.it", required: true, category: "contenuto" },
+      { key: "supportEmail", label: "Email di supporto", example: "support@ediliziaincloud.com", required: true, category: "contenuto" },
       ...BRANDING_PLACEHOLDERS,
     ],
     mockProps: { recipientName: "Marco", changedDate: "12/04/2026", changedTime: "14:32", supportEmail: "supporto@ediliziaincloud.com", ...BRANDING_MOCK },

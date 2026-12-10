@@ -25,7 +25,7 @@ const invio: InvioEmailScheda = {
   area: "Preventivi",
   collegamento: "preventivo",
   collegamento_id: "q1",
-  mittente: "no-reply@notifiche.ediliziaincloud.it",
+  mittente: "no-reply@notifiche.ediliziaincloud.com",
 };
 
 const filo = () =>

@@ -99,10 +99,10 @@ In **Settings → Basic** assicurati siano configurati:
 
 | Campo | Valore |
 |---|---|
-| Privacy Policy URL | `https://ediliziaincloud.it/privacy` |
-| Terms of Service URL | `https://ediliziaincloud.it/termini` |
-| **Data Deletion Instructions URL** | `https://ediliziaincloud.it/privacy/cancellazione-dati` |
-| App Domain | `ediliziaincloud.it` |
+| Privacy Policy URL | `https://ediliziaincloud.com/privacy` |
+| Terms of Service URL | `https://ediliziaincloud.com/termini` |
+| **Data Deletion Instructions URL** | `https://ediliziaincloud.com/privacy/cancellazione-dati` |
+| App Domain | `ediliziaincloud.com` |
 | Category | `Business and Pages` |
 
 ### 2.6 — Business Verification (1–3 giorni)
@@ -114,7 +114,7 @@ Va fatta UNA volta sul tuo Business Manager (non dell'app):
 - Carica visura camerale
 - Carica P.IVA
 - Indirizzo legale che combaci con la visura
-- Sito ufficiale verificabile (`ediliziaincloud.it`)
+- Sito ufficiale verificabile (`ediliziaincloud.com`)
 
 Senza Business Verification non puoi attivare WhatsApp in produzione.
 

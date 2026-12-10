@@ -74,7 +74,7 @@ describe("isSuperAdminEmailAllowed — reject path", () => {
   });
 
   it("blocca email comuni corp/test che potrebbero finire per sbaglio in user_roles", () => {
-    expect(isSuperAdminEmailAllowed("admin@edilizia.io")).toBe(false);
+    expect(isSuperAdminEmailAllowed("admin@example.com")).toBe(false);
     expect(isSuperAdminEmailAllowed("test@test.com")).toBe(false);
     expect(isSuperAdminEmailAllowed("root@localhost")).toBe(false);
     expect(isSuperAdminEmailAllowed("admin@admin.com")).toBe(false);

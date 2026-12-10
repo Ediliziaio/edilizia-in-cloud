@@ -266,7 +266,7 @@ const ADMIN_SYSTEM_PLACEHOLDERS: PlaceholderDef[] = [
   {
     key: "platform.support_email",
     label: "Email supporto piattaforma",
-    example: "supporto@ediliziaincloud.it",
+    example: "supporto@ediliziaincloud.com",
     required: false,
     category: "platform",
   },
