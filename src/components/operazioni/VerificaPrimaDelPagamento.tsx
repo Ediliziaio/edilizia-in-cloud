@@ -47,14 +47,16 @@ export function VerificaPrimaDelPagamento({ companyId, fatturaId }: { companyId:
       </p>
       {e.bloccata ? <DettagliVerificaPagamento esito={e} /> : e.nota && <p className="text-sm">{e.nota}</p>}
       {e.bloccata && e.puo_approvare && e.puo_confermare !== false && (
-        aperta ? <form className="space-y-2" onSubmit={ev => { ev.preventDefault(); conferma.mutate(e.impronta); }}>
+        <div className="sticky bottom-0 -mx-3 -mb-3 rounded-b-lg border-t bg-muted/95 px-3 py-2">
+        {aperta ? <form className="space-y-2" onSubmit={ev => { ev.preventDefault(); conferma.mutate(e.impronta); }}>
           <label className="block text-sm" htmlFor="motivo-verifica-pagamento">{t("Motivo della verifica")}</label>
           <Textarea id="motivo-verifica-pagamento" value={nota} onChange={ev => setNota(ev.target.value)} rows={2} maxLength={1000} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" disabled={nota.trim().length < 3 || conferma.isPending}>{t("Salva verifica")}</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setAperta(false)}>{t("Annulla")}</Button>
           </div>
-        </form> : <Button type="button" size="sm" variant="outline" onClick={() => setAperta(true)}>{t("Conferma verifica")}</Button>
+        </form> : <Button type="button" size="sm" variant="outline" onClick={() => setAperta(true)}>{t("Conferma verifica")}</Button>}
+        </div>
       )}
     </section>
   );

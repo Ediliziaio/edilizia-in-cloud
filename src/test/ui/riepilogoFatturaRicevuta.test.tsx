@@ -288,6 +288,12 @@ describe("riepilogo della fattura ricevuta", () => {
     expect(box.getByRole("row", { name: /Commessa · C-1.*50%.*50,00/ })).toBeVisible();
   });
 
+  it("riassume lo stato in una riga di chip sotto la testata (11/12/2026)", async () => {
+    apri();
+    const chip = await screen.findByRole("list", { name: "Stato" });
+    expect(within(chip).getByText("Nei costi: Non ancora contabilizzata")).toBeInTheDocument();
+    expect(within(chip).getByText(/^Verifica: /)).toBeInTheDocument();
+  });
   it("mostra la prima rata ancora aperta, anche se scaduta, con importo e Ri.Ba.", async () => {
     finto.dati["rate_fornitori[]"] = [
       { numero: 1, stato: "pagata", scadenza: "2026-09-10", pagata_il: "2026-09-12" },

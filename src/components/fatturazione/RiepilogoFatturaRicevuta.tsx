@@ -1,3 +1,4 @@
+import { StatoFatturaChip, type ChipStato } from "./StatoFatturaChip";
 import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
 import { saldoRicevutaConfermato, statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
 import { PagaRataDialog, type RataDaPagare } from "../scadenzario/PagaRataDialog";
@@ -504,6 +505,15 @@ function ContenutoRiepilogo({
         .join(", ")
     : "";
 
+  const statoPagamentoTesto = statoSaldoRicevuta(saldoFattura);
+  const chipStato: ChipStato[] = f && d ? [
+    ...(permessi.canViewCosts ? [{ chiave: "verifica", tono: fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? "ok" as const : "avviso" as const,
+      testo: `${t("Verifica")}: ${fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? t("Verificata") : t("Da verificare")}` },
+      { chiave: "costi", tono: d.costo ? "ok" as const : "avviso" as const, testo: `${t("Nei costi")}: ${d.costo ? t("Sì, contabilizzata") : t("Non ancora contabilizzata")}` }] : []),
+    ...(siPagaNelPannello && !nota && !nonSiPaga(String(f.tipo_documento ?? "")) ? [{ chiave: "pagamento", tono: saldata ? "ok" as const : "avviso" as const, testo: `${t("Pagamento")}: ${t(statoPagamentoTesto)}` }] : []),
+    ...(siPagaNelPannello && !nota && !saldata && scadenza?.data ? [{ chiave: "scadenza", tono: "neutro" as const, testo: `${t("Scadenza pagamento")}: ${formatDateShort(scadenza.data)}` }] : []),
+  ] : [];
+
   return (
     <>
     {vistaCompleta && <FatturaRicevutaCompletaDialog vista={vistaCompleta} onClose={() => setVistaCompleta(null)} onScaricaOriginale={scaricaOriginale} />}
@@ -543,6 +553,7 @@ function ContenutoRiepilogo({
             {f ? <>{nomeTipoDocumento(String(f.tipo_documento ?? ""))} n. {String(f.numero_fattura ?? "—")} · {t("emessa il {data}", { data: formatDateShort(String(f.data_fattura ?? "")) })}
               {f.data_ricezione_sdi ? ` · ${t("arrivata dallo SDI il {data}", { data: formatDateShort(String(f.data_ricezione_sdi)) })}` : ""}</> : t("Caricamento del documento")}
           </SheetDescription>
+          <StatoFatturaChip chip={chipStato} etichetta={t("Stato")} />
         </SheetHeader>
         <div className="commessa-modal-body">
         {isLoading || !f ? (
