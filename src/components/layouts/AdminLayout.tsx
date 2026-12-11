@@ -176,6 +176,7 @@ const allNavItems: AdminNavItem[] = [
   // Salute piattaforma: job falliti, errori ed elementi che richiedono
   // attenzione. Prima un guasto si scopriva quando chiamava il cliente.
   { title: "Salute piattaforma", url: "/admin/salute", icon: Activity, permission: "can_view_platform_stats", subcategory: "sa_operazioni" },
+  { title: "Consumi per azienda", url: "/admin/consumi", icon: Activity, permission: "super_admin", subcategory: "sa_operazioni" },
   // Connessioni: integrazioni, chiavi API e webhook. Prima nessuna schermata
   // diceva quale integrazione avesse smesso di funzionare, né quali chiavi
   // fossero vive ma inutilizzate.

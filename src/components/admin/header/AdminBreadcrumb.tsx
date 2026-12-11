@@ -50,6 +50,7 @@ const ROUTE_MAP: Record<string, string> = {
   "/admin/manodopera-tariffe": "Manodopera (costo orario)",
   "/admin/coefficienti-tfr": "Coefficienti TFR (ISTAT)",
   "/admin/salute": "Salute piattaforma",
+  "/admin/consumi": "Consumi per azienda",
   "/admin/sito": "Traffico sito",
   "/admin/siti": "Siti e Google",
   "/admin/connessioni": "Connessioni",
