@@ -90,3 +90,17 @@ per colonna.
 Un PR per lotto (1, poi 2, poi 3, 4 se serve). Ogni frase nuova in `t("…")` in tutte le otto
 lingue; `typecheck:ci` e `lint:ci` verdi prima di ogni push. Nessun dato di aziende vere toccato:
 le prove SQL su Demo Azienda 2, in transazioni annullate.
+
+## Stato a fine lavoro (11/12/2026)
+
+Fatto: dettaglio completo e modificabile (batch 1), filtri, ricerca, azioni in blocco e CSV (batch 2),
+scorrimento tra le uscite e «dai il conto anche alle simili».
+
+**Non fatto di proposito: «Collega a una fattura arrivata dopo».** Le uscite nate dalla banca sono già
+pagate, con un movimento collegato e una riga in prima nota. Collegarle alla fattura vuol dire spostare
+quel pagamento sul costo della fattura e annullare l'uscita senza contarla due volte, cioè toccare
+`prima_nota_entries`, `bank_transactions.linked_cost_id` e le riconciliazioni. Esiste già
+`costo_sostituisci_con_fattura`, ma funziona solo per costi **non pagati** di una commessa e **cancella**
+il costo a mano (l'annullamento logico `costo_annulla` si ferma proprio davanti a un movimento di banca
+collegato). Serve una RPC nuova, con prova da utente vero in transazione annullata (anche con RETURNING),
+e va in un PR a parte: non si fa a occhio su soldi veri.
