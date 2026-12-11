@@ -886,6 +886,27 @@
         "src/test/ui/whatsappHubSemplice.test.tsx",
         "src/test/logic/actionPermissionsWhatsAppNavigation.test.ts"
       ]
+    },
+    {
+      "id": "management_control",
+      "actions": [
+        "can_view_controllo_gestione.1",
+        "can_view_controllo_gestione.2",
+        "can_view_controllo_gestione.3"
+      ],
+      "migration": "supabase/migrations/20290914400000_action_permissions_controllo_gestione.sql",
+      "surfaces": [
+        "src/lib/authorization/controlloGestioneAccess.ts",
+        "src/hooks/useControlloGestioneAuthorization.ts",
+        "src/pages/azienda/ControlloGestione.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsControlloGestioneAccess.test.ts",
+        "scripts/fixtures/action-permissions-controllo-gestione-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
     }
   ]
 }

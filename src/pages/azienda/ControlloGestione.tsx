@@ -50,6 +50,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useControlloGestioneAuthorization } from "@/hooks/useControlloGestioneAuthorization";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /**
@@ -128,6 +129,7 @@ const TAB_TO_URL: Record<CGTab, string> = {
 export default function ControlloGestione() {
   const t = useT();
   const permissions = usePermissions();
+  const cg = useControlloGestioneAuthorization();
   const { isFeatureEnabled, isLoading: flagsLoading } = useFeatureFlags();
   const location = useLocation();
   const navigate = useNavigate();
@@ -164,7 +166,7 @@ export default function ControlloGestione() {
   }, [filters.periodo, filters.mese]);
 
   if (permissions.isLoading) return null;
-  if (!permissions.canViewControlloGestione) {
+  if (!permissions.canViewControlloGestione || !cg.any) {
     return <Navigate to="/azienda" replace />;
   }
 
@@ -178,7 +180,9 @@ export default function ControlloGestione() {
     );
   }
 
-  const tabVisibile: CGTab = isMobile && !TAB_MOBILE.includes(activeTab) ? "dash" : activeTab;
+  const tabRichiesta: CGTab = isMobile && !TAB_MOBILE.includes(activeTab) ? "dash" : activeTab;
+  // Un «no» su un'attività del controllo di gestione toglie le sue schede, non il resto.
+  const tabVisibile: CGTab = cg.tab(tabRichiesta) ? tabRichiesta : (SCHEDE_DESKTOP.find((s) => cg.tab(s.tab))?.tab ?? "dash");
   const anniDisponibili = [0, 1, 2, 3].map((d) => new Date().getFullYear() - 2 + d);
   // «Scarica tutto»: le sezioni che le schede mostrano a questo utente (senza il permesso sui
   // saldi bancari restano fuori quelle che li contengono, come nelle schede).
@@ -186,7 +190,8 @@ export default function ControlloGestione() {
     (k) => permissions.canViewBankBalances || !SEZIONI_CON_SALDI.includes(k));
   // «Altro» si accende (e prende il nome della scheda) quando la scheda aperta
   // è fra quelle che a questa larghezza stanno nel menu.
-  const schedaAttiva = SCHEDE_DESKTOP.find((s) => s.tab === tabVisibile);
+  const schedeVisibili = SCHEDE_DESKTOP.filter((s) => cg.tab(s.tab));
+  const schedaAttiva = schedeVisibili.find((s) => s.tab === tabVisibile);
   const fasciaAttiva: VisScheda = schedaAttiva?.vis ?? "sempre";
 
   return (
@@ -236,14 +241,14 @@ export default function ControlloGestione() {
           {/* Mobile: scroll orizzontale con min-w sui trigger per evitare
               overlap del testo. Desktop: layout flex naturale. */}
           {isMobile ? (
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="dash">{t("Riepilogo")}</TabsTrigger>
-              <TabsTrigger value="cashflow">{t("Cassa")}</TabsTrigger>
-              <TabsTrigger value="commesse">{t("Commesse")}</TabsTrigger>
+            <TabsList className="flex w-full">
+              {cg.tab("dash") && <TabsTrigger className="flex-1" value="dash">{t("Riepilogo")}</TabsTrigger>}
+              {cg.tab("cashflow") && <TabsTrigger className="flex-1" value="cashflow">{t("Cassa")}</TabsTrigger>}
+              {cg.tab("commesse") && <TabsTrigger className="flex-1" value="commesse">{t("Commesse")}</TabsTrigger>}
             </TabsList>
           ) : (
           <TabsList className="max-w-full justify-start gap-1">
-            {SCHEDE_DESKTOP.filter((s) => s.vis !== "menu").map((s) => (
+            {schedeVisibili.filter((s) => s.vis !== "menu").map((s) => (
               <TabsTrigger key={s.tab} value={s.tab} className={CLASSE_SCHEDA[s.vis]}>{t(s.label)}</TabsTrigger>
             ))}
             <DropdownMenu>
@@ -265,7 +270,7 @@ export default function ControlloGestione() {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="min-w-[200px]">
-                {SCHEDE_DESKTOP.filter((s) => s.vis !== "sempre").map((s) => (
+                {schedeVisibili.filter((s) => s.vis !== "sempre").map((s) => (
                   <DropdownMenuItem
                     key={s.tab}
                     className={cn(CLASSE_VOCE_ALTRO[s.vis], s.tab === tabVisibile && "font-semibold text-foreground")}
