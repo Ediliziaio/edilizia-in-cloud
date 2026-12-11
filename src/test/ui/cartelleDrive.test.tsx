@@ -36,7 +36,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: {
     rpc: (nome: string, args: unknown) => {
       scritture.rpc.push({ nome, args });
-      const risposta = Promise.resolve({ error: null, data: nome === "drive_allegati_commesse" ? scritture.files : nome !== "drive_documenti_clienti" ? [] : [
+      const risposta = Promise.resolve({ error: null, data: nome === "drive_allegati_commesse_pagina" ? scritture.files : nome !== "drive_documenti_clienti" ? [] : [
       { cliente_chiave: "c1", cliente: "Rossi Mario", order_id: "o1", order_code: "C-001", commessa: "Villa al mare", cartella: "ddt", id: "ddt:1", nome: "DDT 12", bucket: "ddt-documenti", path: "a/b.pdf", link: null, data: "2026-11-01" },
       { cliente_chiave: "c1", cliente: "Rossi Mario", order_id: "o1", order_code: "C-001", commessa: "Villa al mare", cartella: "fatture_fornitori", id: "fattura-ricevuta:1", nome: "Fattura 7", bucket: "documenti-smart", path: "a/f.pdf", link: null, data: "2026-11-02" },
       { cliente_chiave: "c1", cliente: "Rossi Mario", order_id: "o3", order_code: "C-003", commessa: "Bagno", cartella: "ddt", id: "ddt:2", nome: "DDT 40", bucket: "ddt-documenti", path: "a/c.pdf", link: null, data: "2026-11-20" },
@@ -168,7 +168,7 @@ it("carica i documenti commessa con la pagina autorizzata e conserva il codice d
   </QueryClientProvider></MemoryRouter>);
   fireEvent.click(await screen.findByText("Verbale commessa.pdf"));
   await screen.findByText("Commessa C-077");
-  expect(scritture.rpc).toContainEqual({ nome: "drive_allegati_commesse", args: {
-    p_company_id: "demo", p_offset: 0, p_limit: 80,
+  expect(scritture.rpc).toContainEqual({ nome: "drive_allegati_commesse_pagina", args: {
+    p_company_id: "demo", p_prima_data: null, p_dopo_id: null, p_limit: 80,
   } });
 });

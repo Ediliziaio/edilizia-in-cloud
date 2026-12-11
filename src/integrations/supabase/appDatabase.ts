@@ -95,6 +95,12 @@ export type AppDatabase = Omit<Database, "public"> & {
           "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
         > & { order_code: string | null })[];
       };
+      drive_allegati_commesse_pagina: {
+        Args: { p_company_id: string; p_prima_data?: string | null; p_dopo_id?: string | null; p_limit?: number };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
       registra_dispositivo_push: { Args: { p_utente: string; p_chiave: string; p_token: string; p_piattaforma: "ios" | "android" }; Returns: undefined };
       disattiva_dispositivo_push: { Args: { p_utente: string; p_chiave: string }; Returns: undefined };
       campo_cantieri_tecnici: { Args: { p_azienda: string }; Returns: CantiereTecnico[] };
