@@ -288,7 +288,7 @@ describe("Dettaglio di un'uscita senza fattura", () => {
 });
 
 describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
-  const riga = (id: string, name: string, category: string, extra: Record<string, unknown> = {}) => ({ id, name, category, amount: 10, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null, ...extra });
+  const riga = (id: string, name: string, category: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id, name, category, amount: 10, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null, ...extra });
   const apriElenco = async () => {
     stato.uscite = [riga("a", "Bollo furgone", "tasse_imposte"), riga("b", "Commissioni bonifico", "altro"), riga("c", "Imposta di bollo", "altro")];
     render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
