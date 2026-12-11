@@ -72576,5 +72576,15 @@ const dizionario: Dizionario = {
   "{n} righe senza fattura registrata restano fuori: usa «Riapri».": "{n} صفوف من غير فاتورة مسجلة بتتساب: استخدم «افتح تاني».",
   "{n} scelte sono nascoste dai filtri e non si toccano": "{n} مختارة مخبّية بالفلاتر ومش هتتلمس",
   "{n} scelte su {tot} · {importo}": "{n} مختارة من {tot} · {importo}",
+  "Alla data già scritta sulla fattura (se manca, alla scadenza)": "في التاريخ المكتوب أصلاً على الفاتورة (لو مش موجود، في الاستحقاق)",
+  "Data scritta sulla fattura": "التاريخ المكتوب على الفاتورة",
+  "Import senza utente": "استيراد من غير مستخدم",
+  "Metodo {metodo} ({n})": "الطريقة {metodo} ({n})",
+  "Nomina il fornitore": "فيها اسم المورد",
+  "Più movimenti": "أكتر من حركة",
+  "Scegli il movimento della banca": "اختار حركة البنك",
+  "Segnata da": "اتعلّمت من",
+  "Serve anche a un'altra fattura": "كمان بيتطابق مع فاتورة تانية",
+  "{n} movimenti possibili: scegli quale": "{n} حركة محتملة: اختار أنهي",
 };
 export default dizionario;

@@ -159,6 +159,24 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(chiamateRiapri()).toHaveLength(0);
   });
 
+  it("con più movimenti si sceglie quale abbinare da una finestra", async () => {
+    const m = (id: string, nome: boolean) => ({
+      fattura_id: "f-1", movimento_id: id, data: "2026-11-02", importo: 1263.42, controparte: nome ? "FORNITORE A SPA" : "ALTRO",
+      descrizione: null, conto_id: "conto", n_movimenti: 2, n_fatture: 1, nome_combacia: false,
+    });
+    stato.candidati = [m("m-1", false), m("m-2", true)];
+    mostra();
+    const dialogo = await apri();
+    elencoPiatto(dialogo);
+    fireEvent.click(await within(dialogo).findByRole("button", { name: /2 movimenti possibili/ }));
+    const scelta = await screen.findByRole("heading", { name: /Scegli il movimento della banca/ });
+    expect(scelta).toBeInTheDocument();
+    const bottoni = screen.getAllByRole("button", { name: "Abbina" });
+    fireEvent.click(bottoni[1]);
+    await waitFor(() => expect(chiamate("riconcilia_movimento_su_documenti")).toHaveLength(1));
+    expect((chiamate("riconcilia_movimento_su_documenti")[0] as { p_transazione: string }).p_transazione).toBe("m-2");
+  });
+
   it("«Nessuna» toglie la scelta e il comando si spegne", async () => {
     mostra();
     const dialogo = await apri();

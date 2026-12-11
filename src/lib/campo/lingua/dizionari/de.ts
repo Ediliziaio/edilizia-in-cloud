@@ -72576,5 +72576,15 @@ const dizionario: Dizionario = {
   "{n} righe senza fattura registrata restano fuori: usa «Riapri».": "{n} Zeilen ohne erfasste Rechnung bleiben außen vor: nutze „Wieder öffnen“.",
   "{n} scelte sono nascoste dai filtri e non si toccano": "{n} Gewählte sind durch die Filter ausgeblendet und bleiben unberührt",
   "{n} scelte su {tot} · {importo}": "{n} von {tot} gewählt · {importo}",
+  "Alla data già scritta sulla fattura (se manca, alla scadenza)": "Zum bereits auf der Rechnung vermerkten Datum (sonst zum Fälligkeitsdatum)",
+  "Data scritta sulla fattura": "Auf der Rechnung vermerktes Datum",
+  "Import senza utente": "Import ohne Benutzer",
+  "Metodo {metodo} ({n})": "Methode {metodo} ({n})",
+  "Nomina il fornitore": "Nennt den Lieferanten",
+  "Più movimenti": "Mehrere Buchungen",
+  "Scegli il movimento della banca": "Bankbuchung auswählen",
+  "Segnata da": "Markiert von",
+  "Serve anche a un'altra fattura": "Passt auch zu einer anderen Rechnung",
+  "{n} movimenti possibili: scegli quale": "{n} mögliche Buchungen: wähle eine",
 };
 export default dizionario;

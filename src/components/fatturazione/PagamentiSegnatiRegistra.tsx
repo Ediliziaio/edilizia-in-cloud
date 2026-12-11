@@ -20,7 +20,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { registraSaldoRicevuta } from "@/lib/fatturazione/saldoRapidoRicevuta";
 import { dataAllaScadenza, eseguiInBlocco } from "@/lib/fatturazione/azioniInBlocco";
-import { argomentiRiapri, fatturePerRegistrazione, sommaResiduo, type RigaDaSistemare } from "@/lib/fatturazione/pagamentiSegnatiLogica";
+import { argomentiRiapri, fatturePerRegistrazione, giornoDelPagamento, metodoComune, sommaResiduo, type RigaArricchita } from "@/lib/fatturazione/pagamentiSegnatiLogica";
 import { SceltaPagamentoRicevuta, pagamentoCompleto, useContoEffettivo } from "@/components/fatturazione/SceltaPagamentoRicevuta";
 
 const oggi = () => new Date().toLocaleDateString("en-CA");
@@ -32,20 +32,21 @@ export interface EsitoRegistrazione {
 
 export function PagamentiSegnatiRegistra({ companyId, righe, onClose, onFatto }: {
   companyId: string;
-  righe: RigaDaSistemare[];
+  righe: RigaArricchita[];
   onClose: () => void;
   onFatto: (e: EsitoRegistrazione) => void;
 }) {
   const t = useT();
-  const [modoData, setModoData] = useState<"data" | "scadenza">("scadenza");
+  const { fatture, senzaFattura } = useMemo(() => fatturePerRegistrazione(righe), [righe]);
+  const dichiarate = fatture.filter((f) => f.dichiarata).length;
+  const [modoData, setModoData] = useState<"dichiarata" | "data" | "scadenza">(dichiarate > 0 ? "dichiarata" : "scadenza");
   const [data, setData] = useState(oggi);
-  const [metodo, setMetodo] = useState("bonifico");
+  const [metodo, setMetodo] = useState(() => metodoComune(fatture) ?? "bonifico");
   const [contoScelto, setConto] = useState("");
   const [fatte, setFatte] = useState<number | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const effettivo = useContoEffettivo(companyId, metodo, contoScelto);
   const pagamento = pagamentoCompleto(metodo, effettivo.conto, effettivo.disponibili);
-  const { fatture, senzaFattura } = useMemo(() => fatturePerRegistrazione(righe), [righe]);
   const registrabili = useMemo(() => righe.filter((r) => r.fattura_id), [righe]);
   const inCorso = fatte !== null;
   const dataValida = modoData === "scadenza" || (/^\d{4}-\d{2}-\d{2}$/.test(data) && data <= oggi());
@@ -73,7 +74,7 @@ export function PagamentiSegnatiRegistra({ companyId, righe, onClose, onFatto }:
     const giorno = oggi();
     const esito = await eseguiInBlocco(fatture, async (f) => {
       const id = await registraSaldoRicevuta(
-        f.fattura_id, modoData === "scadenza" ? dataAllaScadenza(f.scadenze, giorno) : data, pagamento);
+        f.fattura_id, giornoDelPagamento(f, modoData, data, giorno, dataAllaScadenza), pagamento);
       if (!id) throw new Error(t("Risulta ancora segnata pagata: aprila dall'elenco delle fatture e controlla"));
     }, setFatte);
     setFatte(null);
@@ -101,7 +102,13 @@ export function PagamentiSegnatiRegistra({ companyId, righe, onClose, onFatto }:
               {t("{n} righe senza fattura registrata restano fuori: usa «Riapri».", { n: senzaFattura })}
             </p>
           )}
-          <RadioGroup value={modoData} onValueChange={(v) => setModoData(v as "data" | "scadenza")} className="space-y-2">
+          <RadioGroup value={modoData} onValueChange={(v) => setModoData(v as "dichiarata" | "data" | "scadenza")} className="space-y-2">
+            {dichiarate > 0 && (
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value="dichiarata" id="segnati-dichiarata" />
+                <Label htmlFor="segnati-dichiarata" className="font-normal">{t("Alla data già scritta sulla fattura (se manca, alla scadenza)")}</Label>
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <RadioGroupItem value="scadenza" id="segnati-scadenza" />
               <Label htmlFor="segnati-scadenza" className="font-normal">{t("Ognuna alla sua scadenza (se è futura o manca, oggi)")}</Label>

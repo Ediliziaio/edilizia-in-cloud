@@ -72576,5 +72576,15 @@ const dizionario: Dizionario = {
   "{n} righe senza fattura registrata restano fuori: usa «Riapri».": "{n} filas sin factura registrada se quedan fuera: usa «Reabrir».",
   "{n} scelte sono nascoste dai filtri e non si toccano": "{n} elegidas están ocultas por los filtros y no se tocan",
   "{n} scelte su {tot} · {importo}": "{n} elegidas de {tot} · {importo}",
+  "Alla data già scritta sulla fattura (se manca, alla scadenza)": "En la fecha ya anotada en la factura (si falta, en el vencimiento)",
+  "Data scritta sulla fattura": "Fecha anotada en la factura",
+  "Import senza utente": "Importación sin usuario",
+  "Metodo {metodo} ({n})": "Método {metodo} ({n})",
+  "Nomina il fornitore": "Nombra al proveedor",
+  "Più movimenti": "Varios movimientos",
+  "Scegli il movimento della banca": "Elige el movimiento del banco",
+  "Segnata da": "Marcada por",
+  "Serve anche a un'altra fattura": "También encaja con otra factura",
+  "{n} movimenti possibili: scegli quale": "{n} movimientos posibles: elige cuál",
 };
 export default dizionario;

@@ -22,7 +22,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, Banknote, ChevronDown, ChevronRight, Landmark, Loader2, Search } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Banknote, ChevronDown, ChevronRight, Download, Landmark, Loader2, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,11 +33,13 @@ import {
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { eseguiInBlocco } from "@/lib/fatturazione/azioniInBlocco";
+import { exportToCSV } from "@/lib/csvExport";
 import {
-  FILTRI_VUOTI, anniDisponibili, argomentiRiapri, arricchisci, contaPerBanca, contaPerOrigine, filtra,
+  FILTRI_VUOTI, anniDisponibili, argomentiRiapri, arricchisci, contaPerBanca, contaPerMetodo, contaPerOrigine, filtra,
   ordinaRighe, raggruppaPerFornitore, righeAbbinabili, sommaResiduo,
-  type ChiaveOrdine, type Filtri, type MovimentoCandidato, type RigaArricchita, type RigaDaSistemare,
+  type ChiaveOrdine, type DettaglioFattura, type Filtri, type MovimentoCandidato, type RigaArricchita, type RigaDaSistemare,
 } from "@/lib/fatturazione/pagamentiSegnatiLogica";
+import { PagamentiSegnatiMovimenti } from "@/components/fatturazione/PagamentiSegnatiMovimenti";
 import { PagamentiSegnatiRegistra, type EsitoRegistrazione } from "@/components/fatturazione/PagamentiSegnatiRegistra";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -82,6 +84,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   const [aperti, setAperti] = useState<Set<string>>(new Set());
   const [limite, setLimite] = useState(PAGINA);
   const [registra, setRegistra] = useState(false);
+  const [scegliMovimento, setScegliMovimento] = useState<RigaArricchita | null>(null);
   const [esito, setEsito] = useState<{ titolo: string; fallite: { numero: string; motivo: string }[] } | null>(null);
 
   const elenco = useQuery({
@@ -103,7 +106,19 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
         []) as MovimentoCandidato[],
   });
 
-  const righe = useMemo(() => arricchisci(elenco.data ?? [], candidati.data ?? []), [elenco.data, candidati.data]);
+  const dettagli = useQuery({
+    queryKey: ["pagamenti-segnati-dettagli", companyId],
+    enabled: !!companyId && (elenco.data?.length ?? 0) > 0,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () =>
+      ((await chiamata("pagamenti_segnati_dettagli", { p_company: companyId })) ?? []) as DettaglioFattura[],
+  });
+
+  const righe = useMemo(
+    () => arricchisci(elenco.data ?? [], candidati.data ?? [], dettagli.data ?? []),
+    [elenco.data, candidati.data, dettagli.data],
+  );
   const mostrate = useMemo(() => filtra(righe, filtri), [righe, filtri]);
   const gruppi = useMemo(
     () => (raggruppa ? raggruppaPerFornitore(mostrate, ordine.chiave, ordine.verso) : []),
@@ -116,7 +131,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
 
   const aggiorna = () => {
     refreshFinancialQueries(qc);
-    for (const k of ["pagamenti-segnati-da-sistemare", "pagamenti-segnati-candidati", "fatture-ricevute", "fatture-ricevute-pagamento"]) {
+    for (const k of ["pagamenti-segnati-da-sistemare", "pagamenti-segnati-candidati", "pagamenti-segnati-dettagli", "fatture-ricevute", "fatture-ricevute-pagamento"]) {
       void qc.invalidateQueries({ queryKey: [k] });
     }
   };
@@ -147,18 +162,18 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   });
 
   const abbina = useMutation({
-    mutationFn: async (rr: RigaArricchita[]) =>
-      eseguiInBlocco(rr, async (r) => {
-        const m = r.movimento!;
+    mutationFn: async (aa: { fatturaId: string; numero: string; movimento: MovimentoCandidato }[]) =>
+      eseguiInBlocco(aa, async (x) => {
         await chiamata("riconcilia_movimento_su_documenti", {
-          p_transazione: m.movimento_id,
-          p_righe: [{ tipo: "prova_ricevuta", id: r.fattura_id, importo: m.importo }],
+          p_transazione: x.movimento.movimento_id,
+          p_righe: [{ tipo: "prova_ricevuta", id: x.fatturaId, importo: x.movimento.importo }],
           p_nota: "Abbinato dall'elenco dei pagamenti da sistemare",
         });
       }),
     onSuccess: (e) => {
       aggiorna();
       setScelte(new Set());
+      setScegliMovimento(null);
       if (e.riuscite.length > 0) {
         toast.success(
           e.riuscite.length === 1
@@ -168,7 +183,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
       }
       setEsito(e.fallite.length > 0
         ? { titolo: t("{n} non abbinate: restano nell'elenco.", { n: e.fallite.length }),
-            fallite: e.fallite.map((f) => ({ numero: f.riga.numero_fattura ?? "—", motivo: f.motivo })) }
+            fallite: e.fallite.map((f) => ({ numero: f.riga.numero, motivo: f.motivo })) }
         : null);
     },
     onError: (e: Error) => toast.error(t("Non sono riuscito ad abbinarle"), { description: e.message }),
@@ -181,6 +196,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   const fatture = new Set(righe.map((r) => r.fattura_id ?? `costo:${r.costo_id}`)).size;
   const perBanca = contaPerBanca(righe);
   const perOrigine = contaPerOrigine(righe);
+  const perMetodo = contaPerMetodo(righe);
   const anni = anniDisponibili(righe);
 
   const scelta = (r: RigaArricchita) => scelte.has(r.chiave);
@@ -235,10 +251,10 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
             </span>
           )}
           {r.banca === "piu" && (
-            <span className="mt-0.5 flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-400">
+            <button type="button" className="mt-0.5 flex items-center gap-1 text-[10px] text-amber-700 hover:underline dark:text-amber-400" onClick={() => setScegliMovimento(r)}>
               <Landmark className="h-3 w-3 shrink-0" aria-hidden="true" />
-              {t("Più movimenti possibili: scegli dalla tesoreria")}
-            </span>
+              {t("{n} movimenti possibili: scegli quale", { n: r.movimenti.length })}
+            </button>
           )}
         </td>
         {conFornitore && (
@@ -248,6 +264,22 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
         <td className="whitespace-nowrap px-3 py-1 text-right">{formatCurrency(Number(r.residuo || 0))}</td>
       </tr>
     );
+  };
+
+  const esporta = () => {
+    const colonneCsv = [
+      { key: "fattura", label: t("Fattura") }, { key: "fornitore", label: t("Fornitore") },
+      { key: "scadenza", label: t("Scadenza") }, { key: "residuo", label: t("Residuo") },
+      { key: "pagata_il", label: t("Data scritta sulla fattura") }, { key: "metodo", label: t("Metodo") },
+      { key: "banca", label: t("Movimento in banca") }, { key: "origine", label: t("Segnata da") },
+    ];
+    const rr = mostrate.map((r) => ({
+      fattura: r.numero_fattura ?? "", fornitore: r.fornitore ?? "", scadenza: r.scadenza ?? "",
+      residuo: String(Number(r.residuo || 0).toFixed(2)).replace(".", ","), pagata_il: r.pagata_il ?? "", metodo: r.metodo ?? "",
+      banca: r.banca === "unico" ? `${r.movimento?.data ?? ""} ${r.movimento?.importo ?? ""}`.trim() : r.banca === "piu" ? t("Più movimenti") : t("Nessuno"),
+      origine: r.da_persona === false ? t("Import senza utente") : r.da_persona ? t("Una persona") : "",
+    }));
+    exportToCSV(rr, colonneCsv, `pagamenti-da-sistemare-${new Date().toLocaleDateString("en-CA")}.csv`);
   };
 
   const colonne = raggruppa ? 4 : 5;
@@ -316,6 +348,9 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
               <Button size="sm" variant="ghost" className="h-8 max-sm:px-2 max-sm:text-xs" onClick={() => setScelte(new Set())} disabled={scelte.size === 0}>
                 {t("Nessuna")}
               </Button>
+              <Button size="sm" variant="ghost" className="h-8 max-sm:px-2" onClick={esporta} disabled={mostrate.length === 0} aria-label={t("Esporta CSV")} title={t("Esporta CSV")}>
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
               <Button size="sm" variant="outline" className="h-8 max-sm:px-2 max-sm:text-xs" aria-pressed={raggruppa} onClick={() => { setRaggruppa((v) => !v); setLimite(PAGINA); }}>
                 {raggruppa ? t("Vista: per fornitore") : t("Vista: elenco")}
               </Button>
@@ -328,6 +363,14 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
               <span className="mx-1 w-px shrink-0 bg-border" aria-hidden="true" />
               <Chip attivo={filtri.origine === "import"} onClick={() => filtro({ origine: filtri.origine === "import" ? "tutte" : "import" })}>{t("Da un import, senza utente ({n})", { n: perOrigine.import })}</Chip>
               <Chip attivo={filtri.origine === "persona"} onClick={() => filtro({ origine: filtri.origine === "persona" ? "tutte" : "persona" })}>{t("Segnate da una persona ({n})", { n: perOrigine.persona })}</Chip>
+              {perMetodo.length > 1 && (
+                <>
+                  <span className="mx-1 w-px shrink-0 bg-border" aria-hidden="true" />
+                  {perMetodo.map(([m, n]) => (
+                    <Chip key={m} attivo={filtri.metodo === m} onClick={() => filtro({ metodo: filtri.metodo === m ? "" : m })}>{t("Metodo {metodo} ({n})", { metodo: m.toUpperCase(), n })}</Chip>
+                  ))}
+                </>
+              )}
               {anni.length > 1 && (
                 <>
                   <span className="mx-1 w-px shrink-0 bg-border" aria-hidden="true" />
@@ -438,7 +481,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
               {nascoste > 0 ? ` · ${t("{n} scelte sono nascoste dai filtri e non si toccano", { n: nascoste })}` : ""}
             </span>
             <Button variant="ghost" size="sm" className="max-sm:hidden" onClick={chiudi}>{t("Chiudi")}</Button>
-            <Button size="sm" variant="outline" className="max-sm:flex-1" disabled={occupato || abbinabili.length === 0} onClick={() => abbina.mutate(abbinabili)}>
+            <Button size="sm" variant="outline" className="max-sm:flex-1" disabled={occupato || abbinabili.length === 0} onClick={() => abbina.mutate(abbinabili.map((r) => ({ fatturaId: r.fattura_id!, numero: r.numero_fattura ?? "—", movimento: r.movimento! })))}>
               {abbina.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Landmark className="mr-1.5 h-4 w-4" />}
               {t("Abbina alla banca ({n})", { n: abbinabili.length })}
             </Button>
@@ -455,6 +498,15 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {scegliMovimento && (
+        <PagamentiSegnatiMovimenti
+          riga={scegliMovimento}
+          occupato={abbina.isPending}
+          onClose={() => setScegliMovimento(null)}
+          onScegli={(m) => abbina.mutate([{ fatturaId: scegliMovimento.fattura_id!, numero: scegliMovimento.numero_fattura ?? "—", movimento: m }])}
+        />
+      )}
 
       {registra && (
         <PagamentiSegnatiRegistra

@@ -72868,5 +72868,15 @@ const dizionario: Dizionario = {
   "{n} righe senza fattura registrata restano fuori: usa «Riapri».": "{n} rreshta pa faturë të regjistruar mbeten jashtë: përdor «Rihap».",
   "{n} scelte sono nascoste dai filtri e non si toccano": "{n} të zgjedhura janë fshehur nga filtrat dhe nuk preken",
   "{n} scelte su {tot} · {importo}": "{n} të zgjedhura nga {tot} · {importo}",
+  "Alla data già scritta sulla fattura (se manca, alla scadenza)": "Në datën e shënuar tashmë te fatura (nëse mungon, në afat)",
+  "Data scritta sulla fattura": "Data e shënuar te fatura",
+  "Import senza utente": "Import pa përdorues",
+  "Metodo {metodo} ({n})": "Metoda {metodo} ({n})",
+  "Nomina il fornitore": "Përmend furnitorin",
+  "Più movimenti": "Disa lëvizje",
+  "Scegli il movimento della banca": "Zgjidh lëvizjen e bankës",
+  "Segnata da": "Shënuar nga",
+  "Serve anche a un'altra fattura": "Përputhet edhe me një faturë tjetër",
+  "{n} movimenti possibili: scegli quale": "{n} lëvizje të mundshme: zgjidh cilën",
 };
 export default dizionario;

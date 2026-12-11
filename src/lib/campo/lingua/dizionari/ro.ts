@@ -72888,5 +72888,15 @@ const dizionario: Dizionario = {
   "{n} righe senza fattura registrata restano fuori: usa «Riapri».": "{n} rânduri fără factură înregistrată rămân pe dinafară: folosește „Redeschide”.",
   "{n} scelte sono nascoste dai filtri e non si toccano": "{n} alese sunt ascunse de filtre și nu se ating",
   "{n} scelte su {tot} · {importo}": "{n} alese din {tot} · {importo}",
+  "Alla data già scritta sulla fattura (se manca, alla scadenza)": "La data deja scrisă pe factură (dacă lipsește, la scadență)",
+  "Data scritta sulla fattura": "Data scrisă pe factură",
+  "Import senza utente": "Import fără utilizator",
+  "Metodo {metodo} ({n})": "Metodă {metodo} ({n})",
+  "Nomina il fornitore": "Numește furnizorul",
+  "Più movimenti": "Mai multe mișcări",
+  "Scegli il movimento della banca": "Alege mișcarea din bancă",
+  "Segnata da": "Marcată de",
+  "Serve anche a un'altra fattura": "Se potrivește și cu altă factură",
+  "{n} movimenti possibili: scegli quale": "{n} mișcări posibile: alege care",
 };
 export default dizionario;

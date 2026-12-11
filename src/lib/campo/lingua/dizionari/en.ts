@@ -72576,5 +72576,15 @@ const dizionario: Dizionario = {
   "{n} righe senza fattura registrata restano fuori: usa «Riapri».": "{n} rows without a registered invoice stay out: use “Reopen”.",
   "{n} scelte sono nascoste dai filtri e non si toccano": "{n} chosen are hidden by the filters and are left alone",
   "{n} scelte su {tot} · {importo}": "{n} chosen of {tot} · {importo}",
+  "Alla data già scritta sulla fattura (se manca, alla scadenza)": "On the date already written on the invoice (if missing, on the due date)",
+  "Data scritta sulla fattura": "Date written on the invoice",
+  "Import senza utente": "Import, no user",
+  "Metodo {metodo} ({n})": "Method {metodo} ({n})",
+  "Nomina il fornitore": "Names the supplier",
+  "Più movimenti": "Several transactions",
+  "Scegli il movimento della banca": "Choose the bank transaction",
+  "Segnata da": "Marked by",
+  "Serve anche a un'altra fattura": "It also fits another invoice",
+  "{n} movimenti possibili: scegli quale": "{n} possible transactions: choose which",
 };
 export default dizionario;
