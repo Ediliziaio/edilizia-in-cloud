@@ -361,7 +361,10 @@ function ScadenzarioContenuto() {
   const escludiCoperti = useMemo(() => (tab === "scadute" && copertiQuery.data?.length ? copertiQuery.data : null), [tab, copertiQuery.data]);
   const [daChiudere, setDaChiudere] = useState<EffettoLetto | null>(null);
   const serverFilters: ScadenzarioFilters = useMemo(() => ({
-    includiSenzaData: !datePreset || tab === "senza_data",
+    // Le righe senza scadenza contano solo quando il periodo non ha un intervallo di
+    // date vero (es. «tutti gli anni»): «anno» ha datePreset vuoto ma un intervallo
+    // concreto (yearFilter), e non deve inghiottire righe che non lo riguardano.
+    includiSenzaData: !periodoRange || tab === "senza_data",
     soloSenzaData: tab === "senza_data",
     direction: tabDirection,
     status: tabStatus,
@@ -513,7 +516,7 @@ function ScadenzarioContenuto() {
     // In arretrato i riquadri restano quelli del periodo di partenza: l'elenco cambia, i numeri no.
     dateFrom: (inArretrato ? ritornoPeriodo!.from : periodoRange?.from) ?? null,
     dateTo: (inArretrato ? ritornoPeriodo!.to : periodoRange?.to) ?? null,
-    includiSenzaData: !(inArretrato ? ritornoPeriodo!.preset : datePreset), annoGrafico: null,
+    includiSenzaData: !(inArretrato || periodoRange), annoGrafico: null,
   }), [serverFilters, periodoRange, datePreset, inArretrato, ritornoPeriodo]);
   // «Personalizzato» senza date è «tutto il tempo»: non si legge, i riquadri aspettano le date.
   const senzaDatePersonalizzato = !filtriRiepilogo.dateFrom && !filtriRiepilogo.dateTo && (inArretrato ? ritornoPeriodo!.preset : datePreset) === "custom";

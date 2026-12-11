@@ -72528,5 +72528,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "شركة المرحلة بالكامل {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "اسند أنشطة وأسعار منفصلة لبنود المرحلة",
   "Aggiungi prima una voce dal computo o dal listino": "ضيف الأول بند من جدول الكميات أو قائمة الأسعار",
+  "Il residuo è {importo}: non puoi registrare più di così in questo pagamento. Se la fattura è stata saldata con qualcosa in più (arrotondamenti, piccole differenze), correggi l'importo della fattura o registra la differenza come anticipo.": "المتبقي هو {importo}: مش ممكن تسجل أكتر من ده في الدفعة دي. لو الفاتورة اتدفعت بزيادة شوية (تقريب، فروق صغيرة)، صحح قيمة الفاتورة أو سجل الفرق كدفعة مقدمة.",
+  "Le macro-commesse esistenti — non un suggerimento per questa fattura": "الماكرو-أوردرز الموجودة — مش اقتراح للفاتورة دي",
+  "Scegline una solo se il costo riguarda tutta l’operazione: si divide tra le unità.": "اختار واحدة بس لو التكلفة بتخص العملية كلها: بتتقسم على الوحدات.",
+  "Prime {n} di {tot}: scrivi per cercare le altre.": "أول {n} من {tot}: اكتب علشان تدور على الباقي.",
 };
 export default dizionario;

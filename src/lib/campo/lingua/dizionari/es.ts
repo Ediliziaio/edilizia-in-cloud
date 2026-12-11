@@ -72528,5 +72528,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Empresa para toda la fase {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Asignar actividades y precios separados a las partidas de la fase",
   "Aggiungi prima una voce dal computo o dal listino": "Añade primero una partida de las mediciones o de la tarifa",
+  "Il residuo è {importo}: non puoi registrare più di così in questo pagamento. Se la fattura è stata saldata con qualcosa in più (arrotondamenti, piccole differenze), correggi l'importo della fattura o registra la differenza come anticipo.": "El saldo pendiente es {importo}: no puedes registrar más que eso en este pago. Si la factura se pagó con un poco más (redondeos, pequeñas diferencias), corrige el importe de la factura o registra la diferencia como anticipo.",
+  "Le macro-commesse esistenti — non un suggerimento per questa fattura": "Las macro-órdenes existentes — no es una sugerencia para esta factura",
+  "Scegline una solo se il costo riguarda tutta l’operazione: si divide tra le unità.": "Elige una solo si el costo corresponde a toda la operación: se divide entre las unidades.",
+  "Prime {n} di {tot}: scrivi per cercare le altre.": "Primeros {n} de {tot}: escribe para buscar los demás.",
 };
 export default dizionario;

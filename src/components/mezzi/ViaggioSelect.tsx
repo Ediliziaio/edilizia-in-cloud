@@ -37,9 +37,14 @@ export function ViaggioSelect({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const selected = options.find((o) => o.value === value);
+  // Senza niente digitato, cmdk mostra comunque OGNI opzione nel DOM (il suo filtro
+  // nasconde, non rimuove): con centinaia di commesse/unità si scrolla a vuoto prima
+  // di poter cercare. Un limite solo quando la ricerca è vuota non tocca il filtro vero.
+  const opzioniMostrate = query.trim() ? options : options.slice(0, 50);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) setQuery(""); }}>
       <PopoverTrigger asChild>
         <Button
           id={id}
@@ -89,11 +94,18 @@ export function ViaggioSelect({
           <CommandInput
             aria-label={t("Cerca {label}", { label: String(label ?? "") })}
             placeholder={t("Cerca tra le opzioni…")}
+            value={query}
+            onValueChange={setQuery}
           />
           <CommandList label={label} className="max-h-60">
             <CommandEmpty>{t(emptyMessage)}</CommandEmpty>
+            {!query.trim() && options.length > opzioniMostrate.length && (
+              <p className="px-3 py-2 text-xs text-muted-foreground">
+                {t("Prime {n} di {tot}: scrivi per cercare le altre.", { n: opzioniMostrate.length, tot: options.length })}
+              </p>
+            )}
             <CommandGroup>
-              {options.map((option) => (
+              {opzioniMostrate.map((option) => (
                 <CommandItem
                   key={option.value || "__vuoto__"}
                   value={option.value || "__vuoto__"}

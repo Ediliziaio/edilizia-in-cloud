@@ -72528,5 +72528,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Entreprise pour toute la phase {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Affecter des activités et prix distincts aux postes de la phase",
   "Aggiungi prima una voce dal computo o dal listino": "Ajoutez d’abord un poste du métré ou du tarif",
+  "Il residuo è {importo}: non puoi registrare più di così in questo pagamento. Se la fattura è stata saldata con qualcosa in più (arrotondamenti, piccole differenze), correggi l'importo della fattura o registra la differenza come anticipo.": "Le solde restant est de {importo} : vous ne pouvez pas enregistrer plus que cela dans ce paiement. Si la facture a été réglée avec un petit plus (arrondis, petites différences), corrigez le montant de la facture ou enregistrez la différence comme un acompte.",
+  "Le macro-commesse esistenti — non un suggerimento per questa fattura": "Les macro-commandes existantes — pas une suggestion pour cette facture",
+  "Scegline una solo se il costo riguarda tutta l’operazione: si divide tra le unità.": "Choisis-en une seulement si le coût concerne toute l'opération : il est réparti entre les unités.",
+  "Prime {n} di {tot}: scrivi per cercare le altre.": "Premiers {n} sur {tot} : tapez pour rechercher les autres.",
 };
 export default dizionario;

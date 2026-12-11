@@ -72840,5 +72840,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Firma pentru întreaga fază {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Atribuie activități și prețuri distincte pozițiilor fazei",
   "Aggiungi prima una voce dal computo o dal listino": "Adaugă mai întâi o poziție din deviz sau din lista de prețuri",
+  "Il residuo è {importo}: non puoi registrare più di così in questo pagamento. Se la fattura è stata saldata con qualcosa in più (arrotondamenti, piccole differenze), correggi l'importo della fattura o registra la differenza come anticipo.": "Restul de plată este {importo}: nu poți înregistra mai mult decât atât în această plată. Dacă factura a fost achitată cu puțin mai mult (rotunjiri, diferențe mici), corectează suma facturii sau înregistrează diferența ca avans.",
+  "Le macro-commesse esistenti — non un suggerimento per questa fattura": "Macro-comenzile existente — nu este o sugestie pentru această factură",
+  "Scegline una solo se il costo riguarda tutta l’operazione: si divide tra le unità.": "Alege una doar dacă costul se referă la întreaga operațiune: se împarte între unități.",
+  "Prime {n} di {tot}: scrivi per cercare le altre.": "Primele {n} din {tot}: scrie pentru a căuta restul.",
 };
 export default dizionario;
