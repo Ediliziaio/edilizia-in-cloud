@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FILTRI_VUOTI, argomentiRiapri, arricchisci, contaPerBanca, filtra, fatturePerRegistrazione,
-  contaPerMetodo, giornoDelPagamento, metodoComune, ordinaMovimenti, ordinaRighe, raggruppaPerFornitore, righeAbbinabili, type MovimentoCandidato, type RigaDaSistemare,
+  contaPerMetodo, filtriAttivi, giornoDelPagamento, intervalloChiavi, leggiVista, suggerisci, metodoComune, ordinaMovimenti, ordinaRighe, raggruppaPerFornitore, righeAbbinabili, type MovimentoCandidato, type RigaDaSistemare,
 } from "@/lib/fatturazione/pagamentiSegnatiLogica";
 
 const riga = (id: string, fornitore: string, residuo: number, extra: Partial<RigaDaSistemare> = {}): RigaDaSistemare => ({
@@ -99,5 +99,32 @@ describe("pagamenti segnati: logica del popup", () => {
   it("movimenti ordinati: prima chi nomina il fornitore", () => {
     const m = [{ ...mov("f-1", 2), data: "2026-01-01" }, { ...mov("f-1", 2), movimento_id: "x", data: "2026-02-01", nome_combacia: true }];
     expect(ordinaMovimenti(m)[0].movimento_id).toBe("x");
+  });
+
+  it("suggerimenti: abbina il sicuro, riapre solo RiBa/RID senza movimento, il resto non si tocca", () => {
+    const a = arricchisci([riga("1", "A", 10), riga("2", "B", 20), riga("3", "C", 30), riga("4", "D", 40)],
+      [mov("f-1")],
+      [{ fattura_id: "f-2", pagata_il: null, metodo: "riba" }, { fattura_id: "f-3", pagata_il: null, metodo: "bonifico" }]);
+    const s = suggerisci(a);
+    expect(s.abbina.map((r) => r.fattura_id)).toEqual(["f-1"]);
+    expect(s.riapri.map((r) => r.fattura_id)).toEqual(["f-2"]);
+    expect(s.lascia.map((r) => r.fattura_id).sort()).toEqual(["f-3", "f-4"]);
+  });
+
+  it("intervallo di chiavi per Maiusc+clic, in entrambi i versi", () => {
+    const o = ["a", "b", "c", "d"];
+    expect(intervalloChiavi(o, "b", "d")).toEqual(["b", "c", "d"]);
+    expect(intervalloChiavi(o, "d", "b")).toEqual(["b", "c", "d"]);
+    expect(intervalloChiavi(o, "zz", "c")).toEqual(["c"]);
+  });
+
+  it("vista salvata: legge il buono, scarta il guasto", () => {
+    expect(leggiVista(null)).toBeNull();
+    expect(leggiVista("{rotto")).toBeNull();
+    expect(leggiVista(JSON.stringify({ raggruppa: "si" }))).toBeNull();
+    const v = leggiVista(JSON.stringify({ raggruppa: false, ordine: { chiave: "scadenza", verso: 1 }, filtri: { anno: "2026", metodo: "", banca: "strano", origine: "import" } }));
+    expect(v).toEqual({ raggruppa: false, ordine: { chiave: "scadenza", verso: 1 }, filtri: { anno: "2026", metodo: "", banca: "tutte", origine: "import" } });
+    expect(filtriAttivi(FILTRI_VUOTI)).toBe(false);
+    expect(filtriAttivi({ ...FILTRI_VUOTI, metodo: "riba" })).toBe(true);
   });
 });

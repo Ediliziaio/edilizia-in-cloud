@@ -19,11 +19,10 @@
  *    e «Riapri» (toglie la dichiarazione, mai un movimento);
  *  - con i filtri accesi i comandi toccano solo le righe mostrate; si passano sempre gli id.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, Banknote, ChevronDown, ChevronRight, Download, Landmark, Loader2, Search } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -33,10 +32,12 @@ import {
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { eseguiInBlocco } from "@/lib/fatturazione/azioniInBlocco";
+import { abbinaMovimento, CHIAVI_DA_RINFRESCARE, chiamataRpc as chiamata, riapriPagamenti } from "@/lib/fatturazione/pagamentiSegnatiAzioni";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { exportToCSV } from "@/lib/csvExport";
 import {
-  FILTRI_VUOTI, anniDisponibili, argomentiRiapri, arricchisci, contaPerBanca, contaPerMetodo, contaPerOrigine, filtra,
-  ordinaRighe, raggruppaPerFornitore, righeAbbinabili, sommaResiduo,
+  FILTRI_VUOTI, anniDisponibili, arricchisci, contaPerBanca, contaPerMetodo, contaPerOrigine, filtra,
+  filtriAttivi, intervalloChiavi, leggiVista, ordinaRighe, raggruppaPerFornitore, righeAbbinabili, sommaResiduo, suggerisci,
   type ChiaveOrdine, type DettaglioFattura, type Filtri, type MovimentoCandidato, type RigaArricchita, type RigaDaSistemare,
 } from "@/lib/fatturazione/pagamentiSegnatiLogica";
 import { PagamentiSegnatiMovimenti } from "@/components/fatturazione/PagamentiSegnatiMovimenti";
@@ -46,14 +47,6 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type { RigaDaSistemare } from "@/lib/fatturazione/pagamentiSegnatiLogica";
-
-const chiamata = async (fn: string, args: Record<string, unknown>) => {
-  const { data, error } = await (supabase.rpc.bind(supabase) as unknown as (
-    f: string, a: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: { message: string } | null }>)(fn, args);
-  if (error) throw new Error(error.message);
-  return data;
-};
 
 const PAGINA = 100;
 
@@ -77,13 +70,19 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   const t = useT();
   const qc = useQueryClient();
   const [aperto, setAperto] = useState(false);
-  const [filtri, setFiltri] = useState<Filtri>(FILTRI_VUOTI);
+  const chiaveVista = `pagamenti-segnati-vista:${companyId ?? ""}`;
+  const vista = useMemo(() => {
+    try { return leggiVista(localStorage.getItem(chiaveVista)); } catch { return null; }
+  }, [chiaveVista]);
+  const [filtri, setFiltri] = useState<Filtri>(vista ? { ...FILTRI_VUOTI, ...vista.filtri } : FILTRI_VUOTI);
   const [scelte, setScelte] = useState<Set<string>>(new Set());
-  const [raggruppa, setRaggruppa] = useState(true);
-  const [ordine, setOrdine] = useState<{ chiave: ChiaveOrdine; verso: 1 | -1 }>({ chiave: "residuo", verso: -1 });
+  const [raggruppa, setRaggruppa] = useState(vista?.raggruppa ?? true);
+  const [ordine, setOrdine] = useState<{ chiave: ChiaveOrdine; verso: 1 | -1 }>(vista?.ordine ?? { chiave: "residuo", verso: -1 });
   const [aperti, setAperti] = useState<Set<string>>(new Set());
   const [limite, setLimite] = useState(PAGINA);
   const [registra, setRegistra] = useState(false);
+  const ultimaSpunta = useRef<string | null>(null);
+  const [conferma, setConferma] = useState(false);
   const [scegliMovimento, setScegliMovimento] = useState<RigaArricchita | null>(null);
   const [esito, setEsito] = useState<{ titolo: string; fallite: { numero: string; motivo: string }[] } | null>(null);
 
@@ -129,25 +128,26 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     [raggruppa, mostrate, ordine],
   );
 
+  // Vista ricordata per azienda: filtri, vista, ordine (non la ricerca né la scelta delle righe).
+  useEffect(() => {
+    if (!companyId) return;
+    const { cerca: _cerca, ...f } = filtri;
+    try { localStorage.setItem(chiaveVista, JSON.stringify({ raggruppa, ordine, filtri: f })); } catch { /* spazio finito: pazienza */ }
+  }, [companyId, chiaveVista, filtri, raggruppa, ordine]);
+
   const aggiorna = () => {
     refreshFinancialQueries(qc);
-    for (const k of ["pagamenti-segnati-da-sistemare", "pagamenti-segnati-candidati", "pagamenti-segnati-dettagli", "fatture-ricevute", "fatture-ricevute-pagamento"]) {
+    for (const k of CHIAVI_DA_RINFRESCARE) {
       void qc.invalidateQueries({ queryKey: [k] });
     }
   };
   const chiudi = () => {
-    setAperto(false); setScelte(new Set()); setFiltri(FILTRI_VUOTI); setEsito(null); setLimite(PAGINA);
+    setAperto(false); setScelte(new Set()); setEsito(null); setLimite(PAGINA);
+    setFiltri((f) => ({ ...f, cerca: "" }));
   };
 
   const riapri = useMutation({
-    mutationFn: async (rr: RigaDaSistemare[]) => {
-      const a = argomentiRiapri(rr);
-      return (await chiamata("riapri_pagamenti_segnati", {
-        p_company: companyId,
-        p_costi: a.costi,
-        ...(a.rate.length > 0 ? { p_rate: a.rate } : {}),
-      })) as number;
-    },
+    mutationFn: async (rr: RigaDaSistemare[]) => riapriPagamenti(companyId!, rr),
     onSuccess: (quanti) => {
       toast.success(
         quanti === 1
@@ -161,15 +161,33 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     onError: (e: Error) => toast.error(t("Non sono riuscito a riaprirli"), { description: e.message }),
   });
 
+  // «Applica i suggerimenti»: abbina dove la banca ha un movimento sicuro, riapre le RiBa/RID senza
+  // movimento (le chiude la distinta). Il resto non si tocca: lo decide una persona.
+  const applica = useMutation({
+    mutationFn: async (s: ReturnType<typeof suggerisci>) => {
+      const e = await eseguiInBlocco(
+        s.abbina.map((r) => ({ fatturaId: r.fattura_id!, numero: r.numero_fattura ?? "—", movimento: r.movimento! })),
+        async (x) => { await abbinaMovimento(x.fatturaId, x.movimento); },
+      );
+      const riaperte = s.riapri.length > 0 ? await riapriPagamenti(companyId!, s.riapri) : 0;
+      return { e, riaperte };
+    },
+    onSuccess: ({ e, riaperte }) => {
+      aggiorna();
+      setScelte(new Set());
+      setConferma(false);
+      toast.success(t("{a} abbinate alla banca, {r} riaperte", { a: e.riuscite.length, r: riaperte }));
+      setEsito(e.fallite.length > 0
+        ? { titolo: t("{n} non abbinate: restano nell'elenco.", { n: e.fallite.length }),
+            fallite: e.fallite.map((f) => ({ numero: f.riga.numero, motivo: f.motivo })) }
+        : null);
+    },
+    onError: (e: Error) => { setConferma(false); toast.error(t("Non sono riuscito ad applicare i suggerimenti"), { description: e.message }); },
+  });
+
   const abbina = useMutation({
     mutationFn: async (aa: { fatturaId: string; numero: string; movimento: MovimentoCandidato }[]) =>
-      eseguiInBlocco(aa, async (x) => {
-        await chiamata("riconcilia_movimento_su_documenti", {
-          p_transazione: x.movimento.movimento_id,
-          p_righe: [{ tipo: "prova_ricevuta", id: x.fatturaId, importo: x.movimento.importo }],
-          p_nota: "Abbinato dall'elenco dei pagamenti da sistemare",
-        });
-      }),
+      eseguiInBlocco(aa, async (x) => { await abbinaMovimento(x.fatturaId, x.movimento); }),
     onSuccess: (e) => {
       aggiorna();
       setScelte(new Set());
@@ -190,6 +208,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   });
 
   if (!companyId || elenco.isLoading || righe.length === 0) return null;
+
 
   const totale = sommaResiduo(righe);
   // Le righe sono rate o fatture: una fattura a due rate conta una volta sola nel titolo.
@@ -212,7 +231,9 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     setLimite(PAGINA);
     setAperto(true);
   };
-  const occupato = riapri.isPending || abbina.isPending;
+  const sugg = suggerisci(righe);
+  const nSugg = sugg.abbina.length + sugg.riapri.length;
+  const occupato = riapri.isPending || abbina.isPending || applica.isPending;
 
   const imposta = (rr: RigaArricchita[], si: boolean) =>
     setScelte((prima) => {
@@ -233,12 +254,25 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     </th>
   );
 
+  const visibiliPiatte = piatte.slice(0, limite);
+  const visibiliGruppi = gruppi.slice(0, limite);
   const rigaFattura = (r: RigaArricchita, conFornitore: boolean) => {
     const numero = r.numero_fattura ?? "—";
     return (
       <tr key={r.chiave} className={cn("border-t border-border/60 hover:bg-muted/40", scelta(r) && "bg-primary/5")}>
         <td className="px-3 py-1">
-          <Checkbox aria-label={t("Seleziona {numero}", { numero })} checked={scelta(r)} onCheckedChange={(v) => imposta([r], v === true)} />
+          <Checkbox aria-label={t("Seleziona {numero}", { numero })} checked={scelta(r)}
+            onClick={(e) => {
+              // Maiusc+clic: spunta (o toglie) tutte le righe fra l'ultima toccata e questa, come in una casella di posta.
+              const prima = ultimaSpunta.current;
+              ultimaSpunta.current = r.chiave;
+              if (!e.shiftKey || !prima) return;
+              e.preventDefault();
+              const ordineVisibile = (raggruppa ? visibiliGruppi.flatMap((g) => (aperti.has(g.chiave) ? g.righe : [])) : visibiliPiatte).map((x) => x.chiave);
+              const fra = new Set(intervalloChiavi(ordineVisibile, prima, r.chiave));
+              imposta(mostrate.filter((x) => fra.has(x.chiave)), !scelta(r));
+            }}
+            onCheckedChange={(v) => imposta([r], v === true)} />
         </td>
         <td className={cn("whitespace-nowrap px-2 py-1", !conFornitore && "pl-8")}>
           {r.fattura_id ? (
@@ -292,8 +326,6 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   };
 
   const colonne = raggruppa ? 4 : 5;
-  const visibiliPiatte = piatte.slice(0, limite);
-  const visibiliGruppi = gruppi.slice(0, limite);
   const restanti = raggruppa ? gruppi.length - visibiliGruppi.length : piatte.length - visibiliPiatte.length;
 
   return (
@@ -345,6 +377,18 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
             </DialogDescription>
           </DialogHeader>
 
+          {nSugg > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-t bg-emerald-50 px-4 py-2 text-xs dark:bg-emerald-950/20 max-sm:px-2">
+              <span className="min-w-0 flex-1">
+                {t("Suggerimento: {a} da abbinare alla banca, {r} RiBa/RID da riaprire (le chiude la distinta). {x} le decidi tu.", { a: sugg.abbina.length, r: sugg.riapri.length, x: righe.length - nSugg })}
+              </span>
+              <Button size="sm" disabled={occupato} onClick={() => setConferma(true)}>
+                {applica.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                {t("Applica i suggerimenti ({n})", { n: nSugg })}
+              </Button>
+            </div>
+          )}
+
           <div className="space-y-2 border-y bg-muted/30 px-4 py-2 max-sm:px-2">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[12rem] flex-1">
@@ -360,6 +404,11 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
               <Button size="sm" variant="ghost" className="h-8 max-sm:px-2 max-sm:text-xs" onClick={() => imposta(mostrate, true)} disabled={mostrate.length === 0}>
                 {t("Seleziona tutte le {n} mostrate", { n: mostrate.length })}
               </Button>
+              {filtriAttivi(filtri) && (
+                <Button size="sm" variant="ghost" className="h-8 max-sm:px-2 max-sm:text-xs" onClick={() => filtro(FILTRI_VUOTI)}>
+                  {t("Togli i filtri")}
+                </Button>
+              )}
               <Button size="sm" variant="ghost" className="h-8 max-sm:px-2 max-sm:text-xs" onClick={() => setScelte(new Set())} disabled={scelte.size === 0}>
                 {t("Nessuna")}
               </Button>
@@ -513,6 +562,23 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={conferma} onOpenChange={setConferma}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Applicare i suggerimenti?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Abbino {a} fatture al movimento della banca (restano pagate) e riapro {r} RiBa/RID senza movimento. Non si cancella niente. Le altre {x} non si toccano.", { a: sugg.abbina.length, r: sugg.riapri.length, x: righe.length - nSugg })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction disabled={applica.isPending} onClick={(e) => { e.preventDefault(); applica.mutate(sugg); }}>
+              {t("Applica")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {scegliMovimento && (
         <PagamentiSegnatiMovimenti

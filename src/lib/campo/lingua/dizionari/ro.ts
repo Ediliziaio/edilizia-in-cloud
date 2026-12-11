@@ -72899,5 +72899,14 @@ const dizionario: Dizionario = {
   "Serve anche a un'altra fattura": "Se potrivește și cu altă factură",
   "{n} movimenti possibili: scegli quale": "{n} mișcări posibile: alege care",
   "Abbina {n} alla banca": "Asociază {n} cu banca",
+  "Abbina alla banca: {data} · {importo}": "Asociază cu banca: {data} · {importo}",
+  "Abbino {a} fatture al movimento della banca (restano pagate) e riapro {r} RiBa/RID senza movimento. Non si cancella niente. Le altre {x} non si toccano.": "Asociez {a} facturi cu mișcarea din bancă (rămân plătite) și redeschid {r} RiBa/RID fără mișcare. Nu se șterge nimic. Celelalte {x} nu se ating.",
+  "Applica i suggerimenti ({n})": "Aplică sugestiile ({n})",
+  "Applicare i suggerimenti?": "Aplici sugestiile?",
+  "Fattura {numero} abbinata al movimento della banca": "Factura {numero} asociată cu mișcarea din bancă",
+  "Non sono riuscito ad abbinarla": "Nu am reușit să o asociez",
+  "Non sono riuscito ad applicare i suggerimenti": "Nu am reușit să aplic sugestiile",
+  "Suggerimento: {a} da abbinare alla banca, {r} RiBa/RID da riaprire (le chiude la distinta). {x} le decidi tu.": "Sugestie: {a} de asociat cu banca, {r} RiBa/RID de redeschis (le închide lista). Pe celelalte {x} le decizi tu.",
+  "{a} abbinate alla banca, {r} riaperte": "{a} asociate cu banca, {r} redeschise",
 };
 export default dizionario;

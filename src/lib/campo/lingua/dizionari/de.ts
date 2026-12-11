@@ -72587,5 +72587,14 @@ const dizionario: Dizionario = {
   "Serve anche a un'altra fattura": "Passt auch zu einer anderen Rechnung",
   "{n} movimenti possibili: scegli quale": "{n} mögliche Buchungen: wähle eine",
   "Abbina {n} alla banca": "{n} mit der Bank abgleichen",
+  "Abbina alla banca: {data} · {importo}": "Mit der Bank abgleichen: {data} · {importo}",
+  "Abbino {a} fatture al movimento della banca (restano pagate) e riapro {r} RiBa/RID senza movimento. Non si cancella niente. Le altre {x} non si toccano.": "Ich gleiche {a} Rechnungen mit der Bankbuchung ab (sie bleiben bezahlt) und öffne {r} RiBa/RID ohne Buchung wieder. Nichts wird gelöscht. Die übrigen {x} bleiben unberührt.",
+  "Applica i suggerimenti ({n})": "Vorschläge anwenden ({n})",
+  "Applicare i suggerimenti?": "Vorschläge anwenden?",
+  "Fattura {numero} abbinata al movimento della banca": "Rechnung {numero} mit der Bankbuchung abgeglichen",
+  "Non sono riuscito ad abbinarla": "Der Abgleich ist nicht gelungen",
+  "Non sono riuscito ad applicare i suggerimenti": "Die Vorschläge konnten nicht angewendet werden",
+  "Suggerimento: {a} da abbinare alla banca, {r} RiBa/RID da riaprire (le chiude la distinta). {x} le decidi tu.": "Vorschlag: {a} mit der Bank abgleichen, {r} RiBa/RID wieder öffnen (der Sammelauftrag schließt sie). Über die übrigen {x} entscheiden Sie.",
+  "{a} abbinate alla banca, {r} riaperte": "{a} mit der Bank abgeglichen, {r} wieder geöffnet",
 };
 export default dizionario;

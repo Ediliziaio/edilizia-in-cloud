@@ -72587,5 +72587,14 @@ const dizionario: Dizionario = {
   "Serve anche a un'altra fattura": "También encaja con otra factura",
   "{n} movimenti possibili: scegli quale": "{n} movimientos posibles: elige cuál",
   "Abbina {n} alla banca": "Conciliar {n} con el banco",
+  "Abbina alla banca: {data} · {importo}": "Conciliar con el banco: {data} · {importo}",
+  "Abbino {a} fatture al movimento della banca (restano pagate) e riapro {r} RiBa/RID senza movimento. Non si cancella niente. Le altre {x} non si toccano.": "Concilio {a} facturas con el movimiento del banco (siguen pagadas) y reabro {r} RiBa/RID sin movimiento. No se borra nada. Las otras {x} no se tocan.",
+  "Applica i suggerimenti ({n})": "Aplicar las sugerencias ({n})",
+  "Applicare i suggerimenti?": "¿Aplicar las sugerencias?",
+  "Fattura {numero} abbinata al movimento della banca": "Factura {numero} conciliada con el movimiento del banco",
+  "Non sono riuscito ad abbinarla": "No he podido conciliarla",
+  "Non sono riuscito ad applicare i suggerimenti": "No he podido aplicar las sugerencias",
+  "Suggerimento: {a} da abbinare alla banca, {r} RiBa/RID da riaprire (le chiude la distinta). {x} le decidi tu.": "Sugerencia: {a} para conciliar con el banco, {r} RiBa/RID para reabrir (las cierra la remesa). Las otras {x} las decides tú.",
+  "{a} abbinate alla banca, {r} riaperte": "{a} conciliadas con el banco, {r} reabiertas",
 };
 export default dizionario;

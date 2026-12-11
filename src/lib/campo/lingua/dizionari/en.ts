@@ -72587,5 +72587,14 @@ const dizionario: Dizionario = {
   "Serve anche a un'altra fattura": "It also fits another invoice",
   "{n} movimenti possibili: scegli quale": "{n} possible transactions: choose which",
   "Abbina {n} alla banca": "Match {n} to the bank",
+  "Abbina alla banca: {data} · {importo}": "Match to the bank: {data} · {importo}",
+  "Abbino {a} fatture al movimento della banca (restano pagate) e riapro {r} RiBa/RID senza movimento. Non si cancella niente. Le altre {x} non si toccano.": "I will match {a} invoices to the bank transaction (they stay paid) and reopen {r} RiBa/RID with no transaction. Nothing is deleted. The other {x} are left alone.",
+  "Applica i suggerimenti ({n})": "Apply the suggestions ({n})",
+  "Applicare i suggerimenti?": "Apply the suggestions?",
+  "Fattura {numero} abbinata al movimento della banca": "Invoice {numero} matched to the bank transaction",
+  "Non sono riuscito ad abbinarla": "I couldn't match it",
+  "Non sono riuscito ad applicare i suggerimenti": "I couldn't apply the suggestions",
+  "Suggerimento: {a} da abbinare alla banca, {r} RiBa/RID da riaprire (le chiude la distinta). {x} le decidi tu.": "Suggestion: {a} to match to the bank, {r} RiBa/RID to reopen (the batch closes them). You decide the other {x}.",
+  "{a} abbinate alla banca, {r} riaperte": "{a} matched to the bank, {r} reopened",
 };
 export default dizionario;

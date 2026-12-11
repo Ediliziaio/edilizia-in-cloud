@@ -72879,5 +72879,14 @@ const dizionario: Dizionario = {
   "Serve anche a un'altra fattura": "Përputhet edhe me një faturë tjetër",
   "{n} movimenti possibili: scegli quale": "{n} lëvizje të mundshme: zgjidh cilën",
   "Abbina {n} alla banca": "Përputh {n} me bankën",
+  "Abbina alla banca: {data} · {importo}": "Përputh me bankën: {data} · {importo}",
+  "Abbino {a} fatture al movimento della banca (restano pagate) e riapro {r} RiBa/RID senza movimento. Non si cancella niente. Le altre {x} non si toccano.": "Përputh {a} fatura me lëvizjen e bankës (mbeten të paguara) dhe rihap {r} RiBa/RID pa lëvizje. Nuk fshihet asgjë. {x} të tjerat nuk preken.",
+  "Applica i suggerimenti ({n})": "Zbato sugjerimet ({n})",
+  "Applicare i suggerimenti?": "T'i zbatoj sugjerimet?",
+  "Fattura {numero} abbinata al movimento della banca": "Fatura {numero} u përputh me lëvizjen e bankës",
+  "Non sono riuscito ad abbinarla": "Nuk arrita ta përputh",
+  "Non sono riuscito ad applicare i suggerimenti": "Nuk arrita t'i zbatoj sugjerimet",
+  "Suggerimento: {a} da abbinare alla banca, {r} RiBa/RID da riaprire (le chiude la distinta). {x} le decidi tu.": "Sugjerim: {a} për t'u përputhur me bankën, {r} RiBa/RID për t'u rihapur (i mbyll lista). {x} të tjerat i vendos ti.",
+  "{a} abbinate alla banca, {r} riaperte": "{a} të përputhura me bankën, {r} të rihapura",
 };
 export default dizionario;

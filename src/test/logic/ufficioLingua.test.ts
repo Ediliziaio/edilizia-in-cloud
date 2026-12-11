@@ -1924,6 +1924,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/PagamentiSegnatiDaSistemare.tsx",
     "src/components/fatturazione/PagamentiSegnatiRegistra.tsx",
     "src/components/fatturazione/PagamentiSegnatiMovimenti.tsx",
+    "src/components/fatturazione/AbbinaPagamentoSegnato.tsx",
     "src/components/fatturazione/PagamentoRicevuta.tsx",
     "src/components/fatturazione/PartnerReconciliationPanel.tsx",
     "src/components/fatturazione/PdfRigaConfronto.tsx",

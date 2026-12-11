@@ -63,6 +63,7 @@ const chiamate = (nome: string) => stato.rpc.mock.calls.filter(([n]) => n === no
 const elencoPiatto = (d: HTMLElement) => fireEvent.click(within(d).getByRole("button", { name: /Vista: per fornitore/ }));
 
 beforeEach(() => {
+  localStorage.clear();
   stato.candidati = [];
   stato.dettagli = [];
   stato.registra.mockClear();
@@ -218,6 +219,44 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(date["f-1"]).toBe("2026-02-20");
     expect(date["f-2"]).toBe("2026-10-31");
     expect(stato.registra.mock.calls[0][2]).toEqual({ metodo: "riba", contoBanca: null, contoLiquidita: null });
+  });
+
+  it("ricorda la vista scelta: alla riapertura l'elenco è ancora piatto", async () => {
+    mostra();
+    const dialogo = await apri();
+    elencoPiatto(dialogo);
+    fireEvent.keyDown(dialogo, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /Mostra l'elenco/ }));
+    const di_nuovo = await screen.findByRole("dialog");
+    expect(within(di_nuovo).getByRole("button", { name: /Vista: elenco/ })).toBeInTheDocument();
+  });
+
+  it("Maiusc+clic spunta tutte le righe fra due caselle", async () => {
+    mostra();
+    const dialogo = await apri();
+    elencoPiatto(dialogo);
+    const caselle = within(dialogo).getAllByRole("checkbox").filter((c) => /^Seleziona (?!tutte)/u.test(c.getAttribute("aria-label") ?? ""));
+    expect(caselle.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(caselle[0]);
+    fireEvent.click(caselle[caselle.length - 1], { shiftKey: true });
+    await waitFor(() => expect(within(dialogo).getByText(new RegExp(`${caselle.length} scelte su`))).toBeInTheDocument());
+  });
+
+  it("i suggerimenti abbinano e riaprono le RiBa senza movimento, dopo conferma", async () => {
+    stato.candidati = [{
+      fattura_id: "f-1", movimento_id: "m-1", data: "2026-11-02", importo: 1263.42, controparte: "X",
+      descrizione: null, conto_id: "conto", n_movimenti: 1, n_fatture: 1,
+    }];
+    stato.dettagli = [{ fattura_id: "f-2", pagata_il: null, metodo: "riba" }];
+    mostra();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Applica i suggerimenti \(2\)/ }));
+    const conferma = await screen.findByRole("alertdialog");
+    fireEvent.click(within(conferma).getByRole("button", { name: "Applica" }));
+    await waitFor(() => expect(chiamate("riconcilia_movimento_su_documenti")).toHaveLength(1));
+    await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
+    expect(chiamateRiapri()[0]).toMatchObject({ p_rate: ["r-2"] });
   });
 
   it("«Nessuna» toglie la scelta e il comando si spegne", async () => {

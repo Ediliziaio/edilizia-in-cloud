@@ -24,6 +24,7 @@ import { DialogContentOperativo as DialogContent, SheetContentOperativo as Sheet
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { VerificaFatturaPill } from "@/components/fatturazione/VerificaFatturaPill";
+import { AbbinaPagamentoSegnato } from "@/components/fatturazione/AbbinaPagamentoSegnato";
 import { PagamentoRicevutaCella, TogliSaldoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { useContabilizzaPerPagare } from "@/hooks/useContabilizzaPerPagare";
@@ -770,6 +771,7 @@ function ContenutoRiepilogo({
                   {statoSaldoRicevuta(saldoFattura) === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
                   {puoTogliereSaldo && <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-amber-800 dark:text-amber-300">{t("Risulta pagata, ma nessun pagamento è registrato.")}</span>
+                    {companyId && <AbbinaPagamentoSegnato companyId={companyId} fatturaId={String(f.id)} numero={String(f.numero_fattura ?? "")} />}
                     <TogliSaldoRicevuta id={String(f.id)} numero={String(f.numero_fattura ?? "")} tipo={String(f.tipo_documento ?? "")} />
                   </div>}
                   {!nonSiPaga(String(f.tipo_documento ?? "")) && rateRegistrate.length > 0 && <div className="space-y-1">

@@ -10,7 +10,7 @@
  */
 import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { riapriPagamenti } from "@/lib/fatturazione/pagamentiSegnatiAzioni";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +20,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { registraSaldoRicevuta } from "@/lib/fatturazione/saldoRapidoRicevuta";
 import { dataAllaScadenza, eseguiInBlocco } from "@/lib/fatturazione/azioniInBlocco";
-import { argomentiRiapri, fatturePerRegistrazione, giornoDelPagamento, metodoComune, sommaResiduo, type RigaArricchita } from "@/lib/fatturazione/pagamentiSegnatiLogica";
+import { fatturePerRegistrazione, giornoDelPagamento, metodoComune, sommaResiduo, type RigaArricchita } from "@/lib/fatturazione/pagamentiSegnatiLogica";
 import { SceltaPagamentoRicevuta, pagamentoCompleto, useContoEffettivo } from "@/components/fatturazione/SceltaPagamentoRicevuta";
 
 const oggi = () => new Date().toLocaleDateString("en-CA");
@@ -57,15 +57,7 @@ export function PagamentiSegnatiRegistra({ companyId, righe, onClose, onFatto }:
     setErrore(null);
     setFatte(0);
     try {
-      const a = argomentiRiapri(registrabili);
-      const { error } = await (supabase.rpc.bind(supabase) as unknown as (
-        f: string, p: Record<string, unknown>,
-      ) => Promise<{ error: { message: string } | null }>)("riapri_pagamenti_segnati", {
-        p_company: companyId,
-        p_costi: a.costi,
-        ...(a.rate.length > 0 ? { p_rate: a.rate } : {}),
-      });
-      if (error) throw new Error(error.message);
+      await riapriPagamenti(companyId, registrabili);
     } catch (e) {
       setFatte(null);
       setErrore(e instanceof Error ? e.message : t("Non sono riuscito a riaprirle"));

@@ -72587,5 +72587,14 @@ const dizionario: Dizionario = {
   "Serve anche a un'altra fattura": "كيتطابق حتى مع فاتورة أخرى",
   "{n} movimenti possibili: scegli quale": "{n} د الحركات ممكنين: اختار شناهوا",
   "Abbina {n} alla banca": "ربط {n} مع البنك",
+  "Abbina alla banca: {data} · {importo}": "ربط مع البنك: {data} · {importo}",
+  "Abbino {a} fatture al movimento della banca (restano pagate) e riapro {r} RiBa/RID senza movimento. Non si cancella niente. Le altre {x} non si toccano.": "غادي نربط {a} د الفاتورات مع حركة البنك (كيبقاو مخلصين) ونعاود نفتح {r} RiBa/RID بلا حركة. والو ما كيتمسح. {x} الأخرين ما كيتلمسوش.",
+  "Applica i suggerimenti ({n})": "طبّق الاقتراحات ({n})",
+  "Applicare i suggerimenti?": "واش نطبّق الاقتراحات؟",
+  "Fattura {numero} abbinata al movimento della banca": "الفاتورة {numero} تربطات مع حركة البنك",
+  "Non sono riuscito ad abbinarla": "ما قدرتش نربطها",
+  "Non sono riuscito ad applicare i suggerimenti": "ما قدرتش نطبّق الاقتراحات",
+  "Suggerimento: {a} da abbinare alla banca, {r} RiBa/RID da riaprire (le chiude la distinta). {x} le decidi tu.": "اقتراح: {a} نربطوهم مع البنك، {r} RiBa/RID نعاودو نفتحوهم (اللائحة كتسدهم). {x} الأخرين نتا لي كتقرر.",
+  "{a} abbinate alla banca, {r} riaperte": "{a} تربطات مع البنك، {r} تفتحات من جديد",
 };
 export default dizionario;

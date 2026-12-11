@@ -248,3 +248,66 @@ export function giornoDelPagamento(
 export function ordinaMovimenti(m: readonly MovimentoCandidato[]): MovimentoCandidato[] {
   return [...m].sort((a, b) => Number(!!b.nome_combacia) - Number(!!a.nome_combacia) || (a.data ?? "").localeCompare(b.data ?? ""));
 }
+
+export interface Suggerimenti {
+  /** Movimento sicuro: la fattura resta pagata, il movimento fa da prova. */
+  abbina: RigaArricchita[];
+  /** RiBa/RID senza movimento: le chiude la distinta, non una spunta. Si riaprono. */
+  riapri: RigaArricchita[];
+  /** Più movimenti possibili: sceglie una persona. */
+  scegli: RigaArricchita[];
+  /** Segnata da una persona, senza movimento: potrebbe essere pagata in contanti o con carta. Decide chi la conosce. */
+  lascia: RigaArricchita[];
+}
+
+export function suggerisci(righe: readonly RigaArricchita[]): Suggerimenti {
+  const abbina = righeAbbinabili(righe);
+  const fatteAbbina = new Set(abbina.map((r) => r.chiave));
+  const s: Suggerimenti = { abbina, riapri: [], scegli: [], lascia: [] };
+  for (const r of righe) {
+    if (fatteAbbina.has(r.chiave)) continue;
+    if (r.banca === "unico") s.lascia.push(r);
+    else if (r.banca === "piu") s.scegli.push(r);
+    else if (r.metodo === "riba" || r.metodo === "rid") s.riapri.push(r);
+    else s.lascia.push(r);
+  }
+  return s;
+}
+
+/** Chiavi comprese fra due righe (estremi inclusi) nell'ordine mostrato. */
+export function intervalloChiavi(ordine: readonly string[], da: string, a: string): string[] {
+  const i = ordine.indexOf(da), j = ordine.indexOf(a);
+  if (i < 0 || j < 0) return [a];
+  return ordine.slice(Math.min(i, j), Math.max(i, j) + 1);
+}
+
+export interface VistaSalvata {
+  raggruppa: boolean;
+  ordine: { chiave: ChiaveOrdine; verso: 1 | -1 };
+  filtri: Omit<Filtri, "cerca">;
+}
+
+const CHIAVI_ORDINE: ChiaveOrdine[] = ["fattura", "fornitore", "scadenza", "residuo"];
+
+/** Rilegge la vista salvata; ciò che non torna si scarta, mai un errore. */
+export function leggiVista(grezzo: string | null): VistaSalvata | null {
+  if (!grezzo) return null;
+  try {
+    const v = JSON.parse(grezzo) as Partial<VistaSalvata>;
+    if (typeof v.raggruppa !== "boolean" || !v.ordine || !CHIAVI_ORDINE.includes(v.ordine.chiave)
+        || (v.ordine.verso !== 1 && v.ordine.verso !== -1) || !v.filtri) return null;
+    const f = v.filtri;
+    return {
+      raggruppa: v.raggruppa,
+      ordine: v.ordine,
+      filtri: {
+        anno: typeof f.anno === "string" ? f.anno : "",
+        metodo: typeof f.metodo === "string" ? f.metodo : "",
+        banca: ["tutte", "unico", "piu", "nessuno"].includes(f.banca) ? f.banca : "tutte",
+        origine: ["tutte", "import", "persona"].includes(f.origine) ? f.origine : "tutte",
+      },
+    };
+  } catch { return null; }
+}
+
+export const filtriAttivi = (f: Filtri) => !!(f.cerca.trim() || f.anno || f.metodo || f.banca !== "tutte" || f.origine !== "tutte");
