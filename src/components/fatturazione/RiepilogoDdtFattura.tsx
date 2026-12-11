@@ -170,15 +170,14 @@ export function RiepilogoDdtFattura({ companyId, fatturaId, puoModificare, onCol
     prezzi?.riga && t("riga {n} della fattura", { n: prezzi.riga }),
   ].filter(Boolean).join(" · ");
   return <div className="basis-full space-y-1.5 pt-1 text-xs [overflow-wrap:anywhere]" aria-label={t("Verifica DDT e commesse")}>
-    {ddt.length > 0 && <div className="space-y-1 text-muted-foreground">
-      <p>{t("{trovati} di {n} DDT collegati", { trovati, n: ddt.length })}</p>
-      {puoModificare && ddt.some(d => d.ddt_id && d.esito !== "non_disponibile") && <>
-        <div className="flex flex-wrap gap-x-3 gap-y-1">{ddt.filter(d => d.ddt_id && d.esito !== "non_disponibile").map(d =>
+    {ddt.length > 0 && <details className="text-muted-foreground">
+      <summary className="cursor-pointer">{t("{trovati} di {n} DDT collegati", { trovati, n: ddt.length })}</summary>
+      {puoModificare && ddt.some(d => d.ddt_id && d.esito !== "non_disponibile") &&
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{ddt.filter(d => d.ddt_id && d.esito !== "non_disponibile").map(d =>
           <Link key={d.id ?? d.ddt_id} className="text-primary underline underline-offset-2" to={percorsoBolla(d.ddt_id!, "consegna")}>
             {t("Apri DDT")} {d.numero}
-          </Link>)}</div>
-      </>}
-    </div>}
+          </Link>)}</div>}
+    </details>}
     {mancantiSenzaAvvisoPrezzi.length > 0 && (mancantiSenzaAvvisoPrezzi.length > 3
       ? <details role="alert" className="text-amber-800 dark:text-amber-300">
           <summary className="cursor-pointer">{t("{n} DDT da collegare", { n: mancantiSenzaAvvisoPrezzi.length })}</summary>
