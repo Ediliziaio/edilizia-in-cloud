@@ -22,7 +22,7 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 // solo con bonifico.
 // ============================================================================
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -62,7 +62,7 @@ function etichettaStato(r: RibaFornitore, t: ReturnType<typeof useT>): { testo: 
   }
   if (r.stato === "passata") {
     return {
-      testo: t("Passata: addebitata?"),
+      testo: t("Scaduta, senza prova di pagamento"),
       classe: "border-rose-300 bg-rose-100 text-rose-700 dark:border-rose-900 dark:bg-rose-900/30 dark:text-rose-300",
     };
   }
@@ -146,41 +146,6 @@ export function RibaFornitoriCard({
 
   const r = useMemo(() => riepilogoRiba(righe, liquidita), [righe, liquidita]);
 
-  // Le passate, viste addebitate sull'estratto conto, si segnano pagate tutte insieme (01/11/2026):
-  // ognuna alla SUA data di scadenza, che è il giorno in cui la banca le ha addebitate.
-  const [confermaPassate, setConfermaPassate] = useState(false);
-  const pagaPassate = useMutation({
-    mutationFn: async () => {
-      const perData = new Map<string, string[]>();
-      for (const x of r.passate) {
-        if (!x.rata_id || !x.scadenza) continue;
-        perData.set(x.scadenza, [...(perData.get(x.scadenza) ?? []), x.rata_id]);
-      }
-      let segnate = 0;
-      for (const [data, ids] of perData) {
-        const { data: fatte, error } = await db
-          .from("rate_fornitori")
-          .update({ stato: "pagata", pagata_il: data })
-          .in("id", ids)
-          // Solo quelle ancora attese: un'insoluta o una richiamata segnata altrove non diventa pagata.
-          .in("stato", ["da_pagare", "avvisata"])
-          .select("id");
-        if (error) throw error;
-        segnate += fatte?.length ?? 0;
-      }
-      if (segnate === 0) throw new Error(t("Nessuna RiBa aggiornata: non hai il permesso di modificare i costi."));
-      return segnate;
-    },
-    onSuccess: (n) => {
-      toast.success(n === 1 ? t("Una RiBa segnata pagata") : t("{n} RiBa segnate pagate", { n: String(n ?? "") }));
-      setConfermaPassate(false);
-      refreshFinancialQueries(queryClient);
-      queryClient.invalidateQueries({ queryKey: ["riba-fornitori", companyId] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.costs.all });
-    },
-    onError: (e: Error) => toast.error(e.message || t("RiBa non aggiornate")),
-  });
-
   // Prima quelle che stanno per partire, poi le passate da verificare, poi le altre.
   const ordine = {
     insoluta: 0, da_bloccare: 1, in_arrivo: 2, avvisata: 2, passata: 3,
@@ -210,7 +175,7 @@ export function RibaFornitoriCard({
       </CardHeader>
       <details><summary className="cursor-pointer px-6 pb-3 text-xs font-medium text-primary">{t("Apri le scadenze RiBa e le azioni")}</summary>
       <CardContent className="space-y-3">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2">
           {/* In arrivo: la finestra in cui va garantita la provvista */}
           <div className="rounded-xl border p-3">
             <p className="text-xs text-muted-foreground flex items-center gap-1.5">
@@ -234,38 +199,6 @@ export function RibaFornitoriCard({
             )}
           </div>
 
-          {/* Passate e non registrate: da verificare sull'estratto conto */}
-          <div className={cn("rounded-xl border p-3", r.passate.length > 0 && "border-rose-200 bg-rose-50/50 dark:border-rose-900/50 dark:bg-rose-950/20")}>
-            <p className="text-xs text-muted-foreground">{t("Passate, non registrate")}</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums">
-              {formatCurrency(r.totalePassate)}
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("{n} RiBa", { n: r.passate.length })}</span>
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              {r.passate.length > 0
-                ? t("Addebitate o insolute? Lo dice l'estratto conto.")
-                : t("Nessuna: tutte le RiBa passate sono registrate.")}
-            </p>
-            {r.passate.some((x) => x.rata_id && x.scadenza) && (
-              confermaPassate ? (
-                <div className="mt-2 space-y-1.5">
-                  <p className="text-[11px] text-rose-800 dark:text-rose-200">{t("Segni pagate {n} RiBa per {totalePassate}, ognuna alla sua scadenza. Fallo solo se le hai viste addebitate sull'estratto conto.", { n: r.passate.length, totalePassate: formatCurrency(r.totalePassate) })}</p>
-                  <div className="flex gap-2">
-                    <Button size="sm" className="h-7 text-xs" disabled={pagaPassate.isPending} onClick={() => pagaPassate.mutate()}>
-                      {t("Sì, sono addebitate")}
-                    </Button>
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setConfermaPassate(false)}>
-                      {t("Annulla")}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={() => setConfermaPassate(true)}>
-                  {t("Segna pagate le passate")}
-                </Button>
-              )
-            )}
-          </div>
         </div>
 
         {r.insolute.length > 0 && (

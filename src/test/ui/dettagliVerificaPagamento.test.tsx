@@ -21,3 +21,19 @@ describe("bolle da collegare prima del pagamento (23/11/2026)", () => {
     expect(screen.getByText(/DDT A2.*da collegare/)).toBeInTheDocument();
   });
 });
+
+describe("righe da verificare (11/12/2026)", () => {
+  const quantita = (riga: number, descrizione: string, fatturata: number) => ({ tipo: "quantita", riga, descrizione, fatturata, ricevuta: 0, mancante: fatturata, unita: "pz", ddt_id: "d" + riga });
+  const render2 = (problemi: unknown[]) => render(<MemoryRouter><DettagliVerificaPagamento esito={{ stato: "da_verificare", bloccata: true, impronta: "x", problemi } as never} /></MemoryRouter>);
+  it("righe con stessa descrizione e unità diventano una voce che si apre, con i totali", () => {
+    render2([quantita(3, "SPESE IMBALLO", 38), quantita(5, "SPESE IMBALLO", 34), quantita(13, "SPESE IMBALLO", 8), quantita(2, "BLOCCO", 2280)]);
+    expect(screen.getByText(/SPESE IMBALLO ×3/)).toBeInTheDocument();
+    expect(screen.getByText(/80 in fattura, 0 ricevuti, 80 da verificare pz/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Apri DDT" })).toHaveLength(4);
+  });
+  it("una riga sola resta com'era", () => {
+    render2([quantita(2, "BLOCCO", 2280)]);
+    expect(screen.queryByText(/×/)).toBeNull();
+    expect(screen.getByText(/2280 in fattura, 0 ricevuti, 2280 da verificare pz/)).toBeInTheDocument();
+  });
+});

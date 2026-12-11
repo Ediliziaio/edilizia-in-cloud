@@ -1,3 +1,4 @@
+import { StatoFatturaChip, type ChipStato } from "./StatoFatturaChip";
 import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
 import { saldoRicevutaConfermato, statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
 import { PagaRataDialog, type RataDaPagare } from "../scadenzario/PagaRataDialog";
@@ -24,6 +25,7 @@ import { DialogContentOperativo as DialogContent, SheetContentOperativo as Sheet
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { VerificaFatturaPill } from "@/components/fatturazione/VerificaFatturaPill";
+import { AbbinaPagamentoSegnato } from "@/components/fatturazione/AbbinaPagamentoSegnato";
 import { PagamentoRicevutaCella, TogliSaldoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { useContabilizzaPerPagare } from "@/hooks/useContabilizzaPerPagare";
@@ -504,6 +506,16 @@ function ContenutoRiepilogo({
         .join(", ")
     : "";
 
+  const statoPagamentoTesto = statoSaldoRicevuta(saldoFattura);
+  const chipStato: ChipStato[] = f && d ? [
+    ...(permessi.canViewCosts ? [{ chiave: "verifica", tono: fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? "ok" as const : "avviso" as const,
+      testo: `${t("Verifica")}: ${fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? t("Verificata") : t("Da verificare")}` },
+      { chiave: "costi", tono: d.costo ? "ok" as const : "avviso" as const, testo: `${t("Nei costi")}: ${d.costo ? t("Sì, contabilizzata") : t("Non ancora contabilizzata")}` }] : []),
+    ...(siPagaNelPannello && !nota && !nonSiPaga(String(f.tipo_documento ?? "")) ? [{ chiave: "pagamento", tono: saldata ? "ok" as const : "avviso" as const, testo: `${t("Pagamento")}: ${t(statoPagamentoTesto)}` }] : []),
+    ...(siPagaNelPannello && !nota && !saldata && scadenza?.data ? [{ chiave: "scadenza", tono: scadenza.data.slice(0, 10) < new Date().toISOString().slice(0, 10) ? "critico" as const : "neutro" as const,
+      testo: `${t("Scadenza pagamento")}: ${formatDateShort(scadenza.data)}${scadenza.data.slice(0, 10) < new Date().toISOString().slice(0, 10) ? ` · ${t("Scaduta")}` : ""}` }] : []),
+  ] : [];
+
   return (
     <>
     {vistaCompleta && <FatturaRicevutaCompletaDialog vista={vistaCompleta} onClose={() => setVistaCompleta(null)} onScaricaOriginale={scaricaOriginale} />}
@@ -543,6 +555,7 @@ function ContenutoRiepilogo({
             {f ? <>{nomeTipoDocumento(String(f.tipo_documento ?? ""))} n. {String(f.numero_fattura ?? "—")} · {t("emessa il {data}", { data: formatDateShort(String(f.data_fattura ?? "")) })}
               {f.data_ricezione_sdi ? ` · ${t("arrivata dallo SDI il {data}", { data: formatDateShort(String(f.data_ricezione_sdi)) })}` : ""}</> : t("Caricamento del documento")}
           </SheetDescription>
+          <StatoFatturaChip chip={chipStato} etichetta={t("Stato")} />
         </SheetHeader>
         <div className="commessa-modal-body">
         {isLoading || !f ? (
@@ -770,6 +783,7 @@ function ContenutoRiepilogo({
                   {statoSaldoRicevuta(saldoFattura) === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
                   {puoTogliereSaldo && <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-amber-800 dark:text-amber-300">{t("Risulta pagata, ma nessun pagamento è registrato.")}</span>
+                    {companyId && <AbbinaPagamentoSegnato companyId={companyId} fatturaId={String(f.id)} numero={String(f.numero_fattura ?? "")} />}
                     <TogliSaldoRicevuta id={String(f.id)} numero={String(f.numero_fattura ?? "")} tipo={String(f.tipo_documento ?? "")} />
                   </div>}
                   {!nonSiPaga(String(f.tipo_documento ?? "")) && rateRegistrate.length > 0 && <div className="space-y-1">
