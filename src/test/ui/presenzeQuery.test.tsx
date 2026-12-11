@@ -14,7 +14,7 @@ vi.mock("@/hooks/useEffectiveCompanyId", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: async () => ({data:0,error:null}),
+    rpc: async (): Promise<{data:number;error:null}> => ({data:0,error:null}),
     from(table: string) {
       const steps: unknown[][] = [];
       const q = new Proxy(
