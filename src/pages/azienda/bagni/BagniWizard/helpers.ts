@@ -25,8 +25,8 @@ export interface BgnWizardStepDef {
 export const BGN_WIZARD_STEPS: readonly BgnWizardStepDef[] = [
   { key: "cliente", label: "Cliente" },
   { key: "immobile", label: "Dati bagno" },
-  { key: "computo", label: "Computo" },
   { key: "media", label: "Foto" },
+  { key: "computo", label: "Computo" },
   { key: "economia", label: "Economia" },
   { key: "pdf", label: "PDF" },
 ];

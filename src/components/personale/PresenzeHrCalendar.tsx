@@ -18,6 +18,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
+import { coperturaGiornata } from "@/lib/personale/assenzePresenze";
+
 type Giornata = GiornataWithProfilo & { source?: string | null };
 const EMPTY_ROWS: Giornata[] = [];
 const PAGE_SIZE = 15;
@@ -38,7 +40,7 @@ const ore = (value: number | null | undefined) => value == null ? "—" : orePre
 const percorsoTimbrature = (giorno: string, profilo?: string) =>
   `/azienda/personale?${new URLSearchParams({ tab: "timbrature", hr_giorno: giorno, ...(profilo ? { hr_profilo: profilo } : {}) })}`;
 
-export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string }) {
+export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: string; oggi: string; giornoSelezionato?: string }) {
   const t = useT();
   const [ricerca, setRicerca] = useState("");
   const [reparto, setReparto] = useState("");
@@ -51,17 +53,17 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
   const apertura = useRef<HTMLButtonElement | null>(null);
   const ricercaRef = useRef<HTMLInputElement | null>(null);
   const giorni = useMemo(() => giorniMese(mese).filter((day): day is string => day !== null), [mese]);
-  const query = useGiornate(giorni[0], giorni.at(-1)!);
+  const query = useGiornate(giornoSelezionato ?? giorni[0], giornoSelezionato ?? giorni.at(-1)!);
   const rows = query.data ?? EMPTY_ROWS;
   const reparti = useMemo(() => [...new Set(rows.map(g => g.profilo_reparto?.trim() || "Non indicato"))]
     .sort((a, b) => a.localeCompare(b, "it")), [rows]);
   const stati = useMemo(() => [...new Set([...Object.keys(STATI_PRESENZA), ...rows.map(g => g.stato)])], [rows]);
   const filtered = useMemo(() => filtraPresenze(rows, ricerca, reparto, stato, anomalie, oggi)
-    .filter(g => !giorno || g.data === giorno)
+    .filter(g => giornoSelezionato ? g.data === giornoSelezionato : !giorno || g.data === giorno)
     .sort((a, b) => b.data.localeCompare(a.data)
       || a.profilo_cognome.localeCompare(b.profilo_cognome, "it")
       || a.profilo_nome.localeCompare(b.profilo_nome, "it") || a.id.localeCompare(b.id)),
-  [rows, ricerca, reparto, stato, anomalie, oggi, giorno]);
+  [rows, ricerca, reparto, stato, anomalie, oggi, giorno, giornoSelezionato]);
   const summary = riepilogoPresenze(filtered, oggi);
   const persone = new Set(filtered.map(g => g.profilo_id)).size;
   const pagine = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -94,7 +96,7 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
         <div className="flex items-center justify-between gap-2 lg:contents">
           <h3 className="text-sm font-semibold tracking-tight lg:shrink-0">{t("Giornate consolidate")}</h3>
           <Link className="inline-flex min-h-11 shrink-0 items-center rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:min-h-8 lg:order-last"
-            to={percorsoTimbrature(giorno || (oggi.startsWith(mese) ? oggi : giorni[0]))}>
+            to={percorsoTimbrature(giornoSelezionato || giorno || (oggi.startsWith(mese) ? oggi : giorni[0]))}>
             {t("Apri timbrature")}
           </Link>
         </div>
@@ -115,11 +117,11 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
 
       <div id="presenze-filtri" hidden={!filtriAperti}
         className={cn("gap-2 border-t border-slate-100 px-3 py-2 sm:px-4", filtriAperti && "grid sm:grid-cols-3 2xl:grid-cols-[1fr_1fr_1fr_auto]")}>
-        <UniformSelect aria-label={t("Giorno delle presenze")} value={giorno}
+        {!giornoSelezionato && <UniformSelect aria-label={t("Giorno delle presenze")} value={giorno}
           onChange={event => cambiaFiltro(setGiorno, event.target.value)} className="h-11 w-full bg-white lg:h-9">
           <option value="">{t("Tutti i giorni")}</option>
           {giorni.map(g => <option key={g} value={g}>{dataEstesa(g)}</option>)}
-        </UniformSelect>
+        </UniformSelect>}
         <UniformSelect aria-label={t("Reparto presenze")} value={reparto}
           onChange={event => cambiaFiltro(setReparto, event.target.value)} className="h-11 w-full bg-white lg:h-9">
           <option value="">{t("Tutti i reparti")}</option>
@@ -158,6 +160,8 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
             {([
               [t("Giornate"), filtered.length],
               [t("Ore HR"), orePresenze(summary.ore)],
+              [t("Ore di assenza"), filtered.some(g => g.ore_assenza == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (g.ore_assenza??0),0))],
+              [t("Da coprire"), filtered.some(g => mancanti(g) == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (mancanti(g)??0),0))],
               [t("Da verificare"), summary.anomalie],
             ] as const).map(([label, value]) => (
               <div key={label} className="flex items-baseline gap-1.5">
@@ -168,7 +172,7 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
           </dl>
           {filtered.length === 0 ? (
             <p role="status" className="p-4 text-sm text-muted-foreground">
-              {rows.length ? t("Nessuna presenza corrisponde ai filtri selezionati.") : t("Nessuna presenza HR registrata in questo mese.")}
+              {rows.length ? t("Nessuna presenza corrisponde ai filtri selezionati.") : t(giornoSelezionato ? "Nessuna presenza HR registrata in questo giorno." : "Nessuna presenza HR registrata in questo mese.")}
             </p>
           ) : (
             <>
@@ -182,6 +186,8 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
                       <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Causale")}</th>
                       <th scope="col" className="hidden px-3 py-2 lg:table-cell">{t("Fonte")}</th>
                       <th scope="col" className="w-16 whitespace-nowrap px-2 py-2 text-right sm:w-24">{t("Ore HR")}</th>
+                      <th scope="col" className="hidden px-2 py-2 text-right lg:table-cell">{t("Ore di assenza")}</th>
+                      <th scope="col" className="hidden px-2 py-2 text-right lg:table-cell">{t("Da coprire")}</th>
                       <th scope="col" className="w-14 px-1 py-2 text-right sm:pr-3"><span className="sr-only">{t("Dettaglio")}</span></th>
                     </tr>
                   </thead>
@@ -205,6 +211,8 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
                           </td>
                           <td className="hidden px-3 py-2 text-xs text-slate-600 lg:table-cell">{t(fonte(row))}</td>
                           <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums">{ore(row.ore_lavorate)}</td>
+                          <td className="hidden px-2 py-2 text-right tabular-nums lg:table-cell">{ore(row.ore_assenza)}</td>
+                          <td className="hidden px-2 py-2 text-right tabular-nums lg:table-cell">{ore(mancanti(row))}</td>
                           <td className="px-1 text-right sm:pr-3">
                             <Button size="icon" variant="ghost" className="h-11 w-11 lg:h-9 lg:w-9"
                               aria-label={t(verifica ? "Verifica {nome}, {giorno}" : "Apri {nome}, {giorno}", {
@@ -258,6 +266,9 @@ export function PresenzeHrCalendar({ mese, oggi }: { mese: string; oggi: string 
   );
 }
 
+function mancanti(row: Giornata) {
+  return row.ore_assenza == null || row.ore_lavorate == null ? null : coperturaGiornata(row.ore_previste,row.ore_lavorate,row.ore_assenza,row.ore_straordinario??0).mancanti;
+}
 function DettaglioGiornata({ row, oggi }: { row: Giornata; oggi: string }) {
   const t = useT();
   const info = statoPresenzaHr(row.stato);
@@ -266,6 +277,8 @@ function DettaglioGiornata({ row, oggi }: { row: Giornata; oggi: string }) {
     [t("Ultima uscita"), row.ultima_uscita?.slice(0, 5) || "—"],
     [t("Ore registrate"), ore(row.ore_lavorate)],
     [t("Ore previste"), ore(row.ore_previste)],
+    [t("Ore di assenza"), ore(row.ore_assenza)],
+    [t("Ore ancora da coprire"), ore(mancanti(row))],
     [t("Straordinario"), ore(row.ore_straordinario)],
   ];
   return (

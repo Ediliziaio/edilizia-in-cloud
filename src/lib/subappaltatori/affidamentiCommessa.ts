@@ -1,7 +1,8 @@
 /**
  * «Chi fa cosa» (10/11/2026, lotto 4 di docs/piano-subappalto-computo-listino.md): i conti della vista.
  *
- * Una voce della commessa si affida a una o più ditte per quote di quantità (subappalto_affidamenti).
+ * Una voce della commessa si affida a una o più ditte per attività e quote di quantità (subappalto_affidamenti).
+ * Le quantità di attività differenti non si sommano; il ricavo della voce resta unico.
  * Qui, senza rete: quanto resta di ogni voce, il venduto e il costo di ciò che è affidato, il margine
  * e cosa resta senza ditta. Il venduto si divide in proporzione alla quantità.
  * Il margine tiene conto di cosa comprende il prezzo della ditta: con «solo posa» i materiali della
@@ -23,6 +24,8 @@ export interface VoceChiFaCosa {
 export interface AffidamentoChiFaCosa {
   id: string;
   voce_id: string;
+  /** Attività eseguita sulla voce; vuoto per gli affidamenti precedenti. */
+  attivita?: string;
   subappaltatore_id: string;
   quantita: number;
   prezzo_unitario: number | null;
@@ -35,6 +38,19 @@ export interface AffidamentoChiFaCosa {
 
 /** La chiave della cache degli affidamenti di una commessa. */
 export const chiaveAffidamenti = (orderId: string) => ["subappalto-affidamenti", orderId] as const;
+
+export const chiaveAttivita = (nome?: string | null) => (nome ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("it");
+export const quoteAttivita = <T extends { attivita?: string | null }>(quote: readonly T[], attivita = ""): T[] =>
+  quote.filter(a => chiaveAttivita(a.attivita) === chiaveAttivita(attivita));
+export const descrizioneAttivita = (descrizione: string, attivita?: string | null) =>
+  attivita?.trim() && !descrizione.endsWith(` · ${attivita.trim()}`) ? `${descrizione} · ${attivita.trim()}` : descrizione;
+
+/** Le quantità di attività differenti riguardano la stessa voce, non si sommano. */
+export function quantitaCoperta(quote: readonly Pick<AffidamentoChiFaCosa, "attivita" | "quantita">[]): number {
+  const gruppi = new Map<string, number>();
+  for (const a of quote) { const k = chiaveAttivita(a.attivita); gruppi.set(k, (gruppi.get(k) ?? 0) + num(a.quantita)); }
+  return Math.max(0, ...gruppi.values());
+}
 
 const cent = (n: number) => Math.round(n * 100) / 100;
 const num = (n: unknown) => (Number.isFinite(Number(n)) ? Number(n) : 0);
@@ -57,24 +73,27 @@ export interface StatoVoce {
   materialiNostri: number;
   /** Venduto affidato − costo ditte − materiali nostri. null se non c'è niente di affidato. */
   margine: number | null;
+  attivitaDistinte: boolean;
 }
 
 export function statoVoce(v: VoceChiFaCosa, affidamenti: ReadonlyArray<AffidamentoChiFaCosa>): StatoVoce {
   const quote = affidamenti.filter((a) => a.voce_id === v.id);
   const totale = Math.max(0, num(v.quantita));
-  const affidata = quote.reduce((t, a) => t + num(a.quantita), 0);
+  const affidata = quantitaCoperta(quote);
   const residua = Math.max(0, Math.round((totale - affidata) * 1000) / 1000);
   const venduto = num(v.importo);
   const unitVenduto = totale > 0 ? venduto / totale : 0;
   const vendutoAffidato = cent(unitVenduto * Math.min(affidata, totale));
   const costoDitte = cent(quote.reduce((t, a) => t + num(a.quantita) * num(a.prezzo_unitario), 0));
-  const materialiNostri = cent(quote.filter((a) => a.comprende === "posa").reduce((t, a) => t + num(a.quantita) * num(v.costo_materiali), 0));
+  const attivitaDistinte = quote.some(a => !!chiaveAttivita(a.attivita));
+  const materialiNostri = attivitaDistinte ? 0 : cent(quote.filter((a) => a.comprende === "posa").reduce((t, a) => t + num(a.quantita) * num(v.costo_materiali), 0));
   return {
     affidata, residua, piena: totale > 0 && residua <= 0.0005, quote,
     oltre: Math.max(0, Math.round((affidata - totale) * 1000) / 1000),
     vendutoAffidato, vendutoResiduo: cent(venduto - vendutoAffidato),
     costoDitte, senzaPrezzo: quote.filter((a) => a.prezzo_unitario == null).length, materialiNostri,
-    margine: quote.length ? cent(vendutoAffidato - costoDitte - materialiNostri) : null,
+    attivitaDistinte,
+    margine: quote.length && !attivitaDistinte ? cent(vendutoAffidato - costoDitte - materialiNostri) : null,
   };
 }
 
@@ -85,7 +104,8 @@ export interface RiepilogoChiFaCosa {
   costoDitte: number;
   materialiNostri: number;
   /** Margine sulla parte affidata. */
-  margine: number;
+  margine: number | null;
+  attivitaDistinte: boolean;
   marginePct: number | null;
   voci: number;
   vociSenzaDitta: number;
@@ -105,11 +125,13 @@ export function riepilogoChiFaCosa(voci: ReadonlyArray<VoceChiFaCosa>, affidamen
     quoteSenzaPrezzo += s.senzaPrezzo;
     if (!s.piena) vociSenzaDitta += 1;
   }
-  const margine = cent(vendutoAffidato - costoDitte - materialiNostri);
+  const attivitaDistinte = affidamenti.some(a => !!chiaveAttivita(a.attivita));
+  const margine = attivitaDistinte ? null : cent(vendutoAffidato - costoDitte - materialiNostri);
   return {
+    attivitaDistinte,
     venduto: cent(venduto), vendutoAffidato: cent(vendutoAffidato), vendutoSenzaDitta: cent(vendutoSenzaDitta),
     costoDitte: cent(costoDitte), materialiNostri: cent(materialiNostri), margine,
-    marginePct: vendutoAffidato > 0 ? Math.round((margine / vendutoAffidato) * 1000) / 10 : null,
+    marginePct: margine != null && vendutoAffidato > 0 ? Math.round((margine / vendutoAffidato) * 1000) / 10 : null,
     voci: voci.length, vociSenzaDitta, quoteSenzaPrezzo,
     ditte: new Set(affidamenti.map((a) => a.subappaltatore_id)).size,
   };
@@ -118,14 +140,17 @@ export function riepilogoChiFaCosa(voci: ReadonlyArray<VoceChiFaCosa>, affidamen
 /** Per ditta: quante voci, venduto e costo affidati, per il riepilogo in testa. */
 export function perDitta(voci: ReadonlyArray<VoceChiFaCosa>, affidamenti: ReadonlyArray<AffidamentoChiFaCosa>) {
   const perId = new Map(voci.map((v) => [v.id, v]));
+  const contate = new Map<string, Set<string>>();
+  const vociConAttivita = new Set(affidamenti.filter(a => !!chiaveAttivita(a.attivita)).map(a => a.voce_id));
   const out = new Map<string, { voci: number; venduto: number; costo: number; aContratto: number }>();
   for (const a of affidamenti) {
     const v = perId.get(a.voce_id);
     if (!v) continue;
     const r = out.get(a.subappaltatore_id) ?? { voci: 0, venduto: 0, costo: 0, aContratto: 0 };
     const tot = Math.max(0, num(v.quantita));
-    r.voci += 1;
-    r.venduto = cent(r.venduto + (tot > 0 ? (num(v.importo) / tot) * num(a.quantita) : 0));
+    const ids = contate.get(a.subappaltatore_id) ?? new Set<string>();
+    ids.add(a.voce_id); contate.set(a.subappaltatore_id, ids); r.voci = ids.size;
+    r.venduto = cent(r.venduto + (!vociConAttivita.has(v.id) && tot > 0 ? (num(v.importo) / tot) * num(a.quantita) : 0));
     r.costo = cent(r.costo + num(a.quantita) * num(a.prezzo_unitario));
     if (a.stato === "a_contratto") r.aContratto += 1;
     out.set(a.subappaltatore_id, r);

@@ -618,6 +618,21 @@ async function reconcileCalendario(
   const googleEvents = (await listGoogleAppointmentEvents(calId, accessToken, timeMin, timeMax))
     .filter((event) => event.status !== "cancelled");
 
+  // La connessione Google può appartenere a un amministratore diverso dal
+  // responsabile del calendario aziendale. Gli eventi importati appartengono
+  // al calendario e vanno assegnati al suo responsabile.
+  let appointmentOwnerId = userId;
+  if (marketingCalendarId) {
+    const { data: linkedCalendar, error: calendarError } = await admin
+      .from("marketing_calendars")
+      .select("owner_id")
+      .eq("id", marketingCalendarId)
+      .eq("company_id", companyId)
+      .single();
+    if (calendarError || !linkedCalendar?.owner_id) throw new Error("Calendario marketing collegato non disponibile");
+    appointmentOwnerId = linkedCalendar.owner_id;
+  }
+
   // Load all existing mappings for this user
   const scope = { companyId, userId, calendarId: calId };
   const existingMappings = await loadGoogleAppointmentMappings(admin, scope);
@@ -733,10 +748,7 @@ async function reconcileCalendario(
       const imported = await importGoogleAppointment(admin, scope, googleEventId, {
           company_id: companyId,
           created_by: userId,
-          // L'evento è sull'agenda di questa persona: l'appuntamento è suo.
-          // Senza assegnatario, chi vede «solo i propri» non vedrebbe in EiC
-          // nemmeno gli eventi importati dal proprio calendario.
-          assigned_to: userId,
+          assigned_to: appointmentOwnerId,
           title: fields.title || "Evento Google",
           appointment_date: fields.date,
           appointment_time: fields.time,

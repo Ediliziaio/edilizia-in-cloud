@@ -110,7 +110,7 @@ export function useHrScadenzeAzienda() {
 /** Upload file nel bucket privato hr-documenti → ritorna { path, name }. */
 export async function uploadHrFile(companyId: string, profiloId: string, file: File, consentiOffice = false): Promise<{ path: string; name: string;leggibilita?:"leggibile"|"protetto"|"da_verificare" }> {
   file = preparaFilePersonale(file, consentiOffice);
-  if(import.meta.env.DEV)return personaleLocaleApi(companyId,profiloId,"upload",undefined,file);
+  if((import.meta.env.DEV && import.meta.env.VITE_PERSONALE_LOCALE === "true"))return personaleLocaleApi(companyId,profiloId,"upload",undefined,file);
   const leggibilita=await verificaLeggibilitaPersonale(file);
   const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
   const path = `${companyId}/${profiloId}/${crypto.randomUUID()}-${safe}`;
@@ -181,7 +181,7 @@ async function salvaDocumentoRegistro(company:string,profile:string,doc:Partial<
  const cmd=richiesteDocumenti.get(key)?.cmd??{tipo:'documento',entita:id,attesa:registro_revisione??0,richiesta:crypto.randomUUID(),dati};
  richiesteDocumenti.set(key,{at:Date.now(),cmd});
  if(richiesteDocumenti.size>100)richiesteDocumenti.delete(richiesteDocumenti.keys().next().value!);
- if(import.meta.env.DEV){const result=await personaleLocaleApi(company,profile,'registro',cmd);richiesteDocumenti.delete(key);return result;}
+ if((import.meta.env.DEV && import.meta.env.VITE_PERSONALE_LOCALE === "true")){const result=await personaleLocaleApi(company,profile,'registro',cmd);richiesteDocumenti.delete(key);return result;}
  const rpc=supabase.rpc.bind(supabase) as unknown as (name:string,body:object)=>PromiseLike<{error:{message:string}|null}>;
  const {error}=await rpc('hr_scrivi_registro_personale',{p_company:company,p_profilo:profile,p_comando:cmd});if(error)throw new Error(error.message);richiesteDocumenti.delete(key);
 }

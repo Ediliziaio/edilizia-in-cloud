@@ -6,7 +6,7 @@ import type { Installment } from "@/lib/orderUtils";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
 vi.mock("@/components/orders/RegistraIncassoPrimaNota", () => ({
-  RegistraIncassoPrimaNota: (): null => null,
+  RegistraIncassoPrimaNota: () => <button>Registra in Prima Nota</button>,
   useIncassiRegistrati: () => ({ data: {} }),
 }));
 vi.mock("@/components/orders/RiconciliaRateBancaDialog", () => ({ RiconciliaRateBancaDialog: (): null => null }));
@@ -67,6 +67,18 @@ describe("le rate a evento nel riepilogo della commessa", () => {
 });
 
 describe("incassi dal cliente (01/11/2026): prima lo stato delle rate", () => {
+  it.each([false, true])('una rata con fattura importata non propone un secondo incasso (pagata: %s)', is_paid => {
+    render(<MemoryRouter><FinancialSummaryReadOnly
+      totalAmount={1000} vatRate={0} paymentType="standard" orderId="o1" conPrimaNota
+      installments={[rata({ invoice_id: 'f1', is_paid })]}
+      onInstallmentPaidToggle={vi.fn()} onInstallmentDateChange={vi.fn()}
+    /></MemoryRouter>);
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Segna incassata' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registra in Prima Nota' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Data incasso')).not.toBeInTheDocument();
+  });
+
   it("l'azienda incassa: «Incassata» e «Da incassare», mai «Pagato»", () => {
     mostra([
       rata({ id: "a", position: 0, label: "Acconto 30%", is_paid: true, paid_date: "2025-08-06" }),

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { computoFileType } from "./uploadFileType";
+import { riconosciFile } from "@/lib/storage/fileRiservati";
 import type { ComputoExtractionStatus, ComputoVoceEstratta } from "@/types/computo";
 
 /**
@@ -26,23 +27,11 @@ export interface OpzioniServer {
 
 const interrotto = () => new DOMException("Lettura annullata.", "AbortError");
 
-export async function estraiSulServer(file: File, o: OpzioniServer): Promise<ComputoVoceEstratta[]> {
-  const fileType = computoFileType(file);
-  o.onStato({ stato: "uploading" });
-  const percorso = `${o.companyId}/${Date.now()}-${file.name.replace(/[^\w.\- ]+/g, "_")}`;
-  const { error: erroreFile } = await supabase.storage.from("computi").upload(percorso, file);
-  if (erroreFile) throw new Error("Il file non si è caricato: controlla la connessione e riprova.");
-  if (o.segnale?.aborted) throw interrotto();
-
-  const { data: riga, error: erroreRiga } = await supabase.from("computo_uploads").insert({
-    company_id: o.companyId, uploaded_by: o.userId, file_name: file.name, file_type: fileType,
-    file_size: file.size, storage_path: percorso, extraction_status: "uploading",
-  }).select("id").single();
-  if (erroreRiga || !riga) throw new Error("La lettura non è partita: riprova tra poco.");
-
+/** Invoca `computo-ai-extract` sulla riga appena creata e aspetta l'esito, con lo stesso polling per entrambe le sorgenti. */
+async function estraiDallaRiga(rigaId: string, o: OpzioniServer): Promise<ComputoVoceEstratta[]> {
   // La funzione può rispondere tardi (o andare in timeout) anche dopo aver finito: conta lo stato salvato.
   let finita = false;
-  const chiamata = supabase.functions.invoke("computo-ai-extract", { body: { computoUploadId: riga.id } })
+  const chiamata = supabase.functions.invoke("computo-ai-extract", { body: { computoUploadId: rigaId } })
     .finally(() => { finita = true; });
   chiamata.catch((): void => undefined);
 
@@ -51,7 +40,7 @@ export async function estraiSulServer(file: File, o: OpzioniServer): Promise<Com
     if (o.segnale?.aborted) throw interrotto();
     const { data } = await supabase.from("computo_uploads")
       .select("extraction_status, extraction_error, raw_extracted_json")
-      .eq("id", riga.id).eq("company_id", o.companyId).maybeSingle();
+      .eq("id", rigaId).eq("company_id", o.companyId).maybeSingle();
     if (data) {
       const stato = data.extraction_status as ComputoExtractionStatus;
       const json = data.raw_extracted_json as { progress?: unknown } | null;
@@ -66,7 +55,57 @@ export async function estraiSulServer(file: File, o: OpzioniServer): Promise<Com
   }
 
   const { data: voci, error } = await supabase.from("computo_voci_estratte").select("*")
-    .eq("computo_upload_id", riga.id).order("ordine");
+    .eq("computo_upload_id", rigaId).order("ordine");
   if (error) throw new Error("Le voci lette non si sono potute scaricare: riprova.");
   return (voci ?? []) as ComputoVoceEstratta[];
+}
+
+export async function estraiSulServer(file: File, o: OpzioniServer): Promise<ComputoVoceEstratta[]> {
+  const fileType = computoFileType(file);
+  o.onStato({ stato: "uploading" });
+  const percorso = `${o.companyId}/${Date.now()}-${file.name.replace(/[^\w.\- ]+/g, "_")}`;
+  const { error: erroreFile } = await supabase.storage.from("computi").upload(percorso, file);
+  if (erroreFile) throw new Error("Il file non si è caricato: controlla la connessione e riprova.");
+  if (o.segnale?.aborted) throw interrotto();
+
+  const { data: riga, error: erroreRiga } = await supabase.from("computo_uploads").insert({
+    company_id: o.companyId, uploaded_by: o.userId, file_name: file.name, file_type: fileType,
+    file_size: file.size, storage_path: percorso, extraction_status: "uploading",
+  }).select("id").single();
+  if (erroreRiga || !riga) throw new Error("La lettura non è partita: riprova tra poco.");
+
+  return estraiDallaRiga(riga.id, o);
+}
+
+/** Una foto o un allegato già caricato nella galleria del progetto (StepMedia), scelto per "Importa voci". */
+export interface MediaGalleria {
+  /** Percorso salvato in `<pfx>_progetti_media.url`: "progetti-media/<path>" o un indirizzo firmato/pubblico. */
+  url: string;
+  caption?: string | null;
+}
+
+/**
+ * Come `estraiSulServer`, ma parte da una foto già nel bucket `progetti-media`
+ * invece di un file scelto ora: nessun nuovo upload, nessuna copia di byte.
+ */
+export async function estraiDaGalleria(media: MediaGalleria, o: OpzioniServer): Promise<ComputoVoceEstratta[]> {
+  const riferimento = riconosciFile(media.url);
+  if (!riferimento) throw new Error("Riferimento alla foto non valido.");
+  o.onStato({ stato: "uploading" });
+  if (o.segnale?.aborted) throw interrotto();
+
+  const nomeFile = riferimento.path.split("/").pop() || riferimento.path;
+  const cartella = riferimento.path.split("/").slice(0, -1).join("/");
+  const { data: elenco } = await supabase.storage.from(riferimento.bucket).list(cartella || undefined, { search: nomeFile });
+  const dimensione = elenco?.find(e => e.name === nomeFile)?.metadata?.size ?? 0;
+  const fileType = computoFileType({ name: nomeFile, type: "" });
+
+  const { data: riga, error: erroreRiga } = await supabase.from("computo_uploads").insert({
+    company_id: o.companyId, uploaded_by: o.userId,
+    file_name: media.caption?.trim() || nomeFile, file_type: fileType, file_size: dimensione,
+    storage_path: riferimento.path, source_bucket: riferimento.bucket, extraction_status: "uploading",
+  }).select("id").single();
+  if (erroreRiga || !riga) throw new Error("La lettura non è partita: riprova tra poco.");
+
+  return estraiDallaRiga(riga.id, o);
 }

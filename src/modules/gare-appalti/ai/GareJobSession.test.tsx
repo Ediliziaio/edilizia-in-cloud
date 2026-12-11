@@ -40,7 +40,7 @@ it('se il servizio manca mostra il collegamento in attesa e permette una nuova v
   mock.ai.mockResolvedValue({ available: true });
   act(() => document.querySelector<HTMLButtonElement>('button')!.click());
   await settle();
-  expect(mock.ai).toHaveBeenLastCalledWith('status');
+  expect(mock.ai.mock.calls.filter(([route]) => route === 'status')).toHaveLength(2);
   expect(document.querySelector('[role="status"]')).toBeNull();
 });
 
@@ -56,4 +56,5 @@ it('con il servizio disponibile mostra direttamente il fascicolo', async () => {
   mount();
   await settle();
   expect(document.querySelector('[role="status"]')).toBeNull();
+  expect(mock.ai.mock.calls.filter(([route]) => route === 'renew')).toEqual([['renew', {}]]);
 });

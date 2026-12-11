@@ -25,8 +25,8 @@ export interface PisWizardStepDef {
 export const PIS_WIZARD_STEPS: readonly PisWizardStepDef[] = [
   { key: "cliente", label: "Cliente" },
   { key: "immobile", label: "Dati piscina" },
-  { key: "computo", label: "Computo" },
   { key: "media", label: "Foto" },
+  { key: "computo", label: "Computo" },
   { key: "economia", label: "Economia" },
   { key: "pdf", label: "PDF" },
 ];

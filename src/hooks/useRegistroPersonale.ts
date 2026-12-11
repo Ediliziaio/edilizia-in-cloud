@@ -22,7 +22,7 @@ export function useRegistroPersonale(company: string, profile: string | null) {
   });
   const save = useMutation({
     mutationFn: async (cmd: ComandoPersonale) => {
-      if (import.meta.env.DEV)
+      if ((import.meta.env.DEV && import.meta.env.VITE_PERSONALE_LOCALE === "true"))
         return personaleLocaleApi(
           company,
           profile,

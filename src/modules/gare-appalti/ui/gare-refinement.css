@@ -1,0 +1,132 @@
+/* Shared reading rhythm for Gare. Source files and document previews keep their layout. */
+.gare-app {
+  --ga-space-sm: 8px;
+  --ga-space-md: 12px;
+  --ga-space-lg: 16px;
+  --ga-copy: #334155;
+  --ga-caption: #64748b;
+  line-height: 1.5;
+}
+.gare-app :where(.text-xs) { line-height: 1.5; }
+.gare-app :where(button,input,select,textarea) { line-height: 1.4; }
+.gare-app :where(h1,h2,h3,h4) { text-wrap: pretty; }
+.gare-app .ga-workspace--pages .ga-workspace-heading { padding: 8px 2px 10px; }
+.gare-app .ga-workspace--pages h1 { font-size: 21px; line-height: 1.3; font-weight: 750; }
+.gare-app .ga-local-trial-banner { padding: 6px 10px; font-size: 12px; line-height: 1.45; }
+.gare-app .ga-tender-heading { padding: 12px 16px 10px; }
+.gare-app .ga-tender-header--compact h2 { font-size: 19px; line-height: 1.4; letter-spacing: -.02em; }
+.gare-app .ga-tender-meta { padding: 8px 16px; font-size: 12px; }
+.gare-app .ga-expert-tools { margin-bottom: var(--ga-space-md); }
+.gare-app .ga-expert-tools>summary { min-height: 38px; padding: 8px 12px; }
+.gare-app .ga-desk-title { height: auto; min-height: 32px; margin: 0 0 10px; gap: var(--ga-space-md); }
+.gare-app :is(.ga-desk-title,.ga-title,.ga-review-heading,.ga-office-heading)>h2,
+.gare-app .ga-title h2,.gare-app .ga-review-heading h2 { font-size: 21px; font-weight: 700; line-height: 1.35; letter-spacing: -.025em; }
+.gare-app .ga-desk-title>.ga-text-action { height: auto; min-height: 32px; padding: 4px 0; font-size: 12px; }
+.gare-app .ga-desk-phases button { min-height: 52px; padding: 8px; }
+.gare-app .ga-desk-phases strong { font-size: 13px; line-height: 1.3; font-weight: 700; }
+.gare-app .ga-desk-phases small { font-size: 11px; margin-top: 2px; line-height: 1.4; }
+.gare-app .ga-desk-delivery { padding: 8px 2px; gap: 6px 16px; }
+.gare-app .ga-desk-layout { gap: var(--ga-space-md); }
+.gare-app .ga-desk-prepare-nav { margin-bottom: var(--ga-space-md); padding: 4px; }
+.gare-app .ga-desk-prepare-nav button { min-height: 36px; padding: 8px 10px; font-size: 12.5px; }
+.gare-app .ga-panel-heading { padding: 12px 14px 10px; gap: var(--ga-space-sm); }
+.gare-app .ga-panel-heading h2 { font-size: 15px; line-height: 1.35; font-weight: 700; }
+.gare-app .ga-panel-heading p { max-width: 76ch; font-size: 12.5px; line-height: 1.5; }
+.gare-app .ga-panel-body { padding: 12px 14px; }
+.gare-app .ga-fold-panel>summary { min-height: 40px; padding: 9px 12px; }
+.gare-app .ga-fold-content { padding: var(--ga-space-md); }
+.gare-app .ga-preparation-summary { max-width: 860px; padding: 2px 0; }
+.gare-app .ga-preparation-finished { margin-bottom: 8px; }
+.gare-app .ga-preparation-summary h3 { font-size: 18px; line-height: 1.4; font-weight: 650; letter-spacing: -.015em; }
+.gare-app .ga-preparation-summary>p { max-width: 68ch; margin-top: 5px; line-height: 1.5; color: var(--ga-caption); }
+.gare-app .ga-preparation-summary-actions { margin: 12px 0 8px; gap: 8px 16px; }
+.gare-app .ga-preparation-scope-note { font-size: 12px; line-height: 1.45; color: var(--ga-caption); }
+.gare-app :is(.ga-section-nav,.ga-search-tabs) { margin-bottom: var(--ga-space-md); }
+.gare-app .ga-search-tabs>a { font-size: 12.5px; }
+.gare-app .ga-discovery-hero { padding: 18px 20px 14px; margin-bottom: 14px; }
+.gare-app .ga-discovery-hero-heading { margin-bottom: var(--ga-space-md); }
+.gare-app .ga-discovery-hero h2 { font-size: 24px; font-weight: 700; line-height: 1.3; }
+.gare-app .ga-discovery-hero-heading p { font-size: 13px; line-height: 1.5; }
+.gare-app .ga-discovery-results { margin-bottom: var(--ga-space-lg); }
+.gare-app .ga-discovery-results h2 { font-size: 15px; font-weight: 700; }
+.gare-app .ga-discovery-results>header p { font-size: 12px; color: var(--ga-caption); }
+.gare-app .ga-discovery-result-card { padding: 12px 14px; }
+.gare-app .ga-discovery-result-card h3 { font-size: 14px; line-height: 1.45; font-weight: 700; }
+.gare-app .ga-discovery-result-card>p { font-size: 12px; color: var(--ga-caption); }
+.gare-app :is(.ga-discovery-result-data>span,.ga-discovery-result-card footer,.ga-discovery-recorded-stage) { font-size: 12px; }
+.gare-app .ga-portfolio-stats>div { padding: 8px 10px; }
+.gare-app .ga-portfolio-stats span { font-size: 12px; line-height: 1.35; }
+.gare-app .ga-portfolio-toolbar { padding: 8px; gap: 8px; }
+.gare-app :is(.ga-portfolio-views>button,.ga-portfolio-toolbar>select,.ga-portfolio-search input,.ga-portfolio-filters>summary,.ga-portfolio-summary-button) { min-height: 36px; height: auto; font-size: 12px; }
+.gare-app .ga-crm-lane h3>button { font-size: 13px; font-weight: 700; }
+.gare-app .ga-crm-lane header p { font-size: 11.5px; color: var(--ga-caption); }
+.gare-app .ga-crm-card-title>a { font-size: 13px; line-height: 1.45; font-weight: 700; -webkit-line-clamp: 3; }
+.gare-app :is(.ga-crm-card-authority,.ga-crm-card-data>span) { font-size: 12px; color: var(--ga-caption); }
+.gare-app .ga-crm-card-data strong { font-size: 13px; }
+.gare-app .ga-crm-card-progress>span { font-size: 11px; color: #52647d; padding: 2px 5px; }
+.gare-app .ga-crm-card-actions { gap: 4px; padding-top: 6px; }
+.gare-app .ga-crm-card-actions>:is(a,button) { min-width: 28px; min-height: 28px; }
+.gare-app .ga-crm-card-actions b { font-size: 10px; }
+.gare-app .ga-review-heading { height: auto; min-height: 0; padding: 0; gap: 10px; margin-bottom: 12px; }
+.gare-app .ga-desk-work .ga-review-heading h2 { font-size: 18px; }
+.gare-app .ga-review-heading>div>p:last-child { max-width: 72ch; margin-top: 4px; }
+.gare-app .ga-review-summary { padding: 10px 12px; font-size: 13px; gap: 8px 16px; }
+.gare-app .ga-review-toolbar { padding: var(--ga-space-md); gap: var(--ga-space-sm); }
+.gare-app .ga-review-row { padding: 12px 14px; gap: var(--ga-space-md); }
+.gare-app .ga-review-file-name { font-size: 12px; line-height: 1.45; }
+.gare-app .ga-review-group-heading { padding: 10px 14px; }
+.gare-app .ga-review-footer { padding: 10px 14px; gap: 8px; line-height: 1.5; }
+.gare-app .ga-office-fields { padding: 14px; }
+.gare-app .ga-office-fields h4 { font-size: 15px; line-height: 1.4; font-weight: 650; }
+.gare-app .ga-saved-forms { padding: 12px; border: 1px solid #dce5df; border-radius: 9px; background: #fbfdfb; }
+.gare-app .ga-saved-forms>header { min-height: 0; height: auto; margin-bottom: 10px; }
+.gare-app .ga-saved-forms h4 { font-size: 14px; font-weight: 700; }
+.gare-app .ga-saved-forms p { margin-top: 3px; color: var(--ga-caption); font-size: 12px; line-height: 1.5; }
+.gare-app .ga-saved-forms ul { display: grid; gap: 8px; }
+.gare-app .ga-saved-forms li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid #e0e6e7; border-radius: 7px; background: #fff; }
+.gare-app .ga-saved-forms li>div:first-child { min-width: 0; flex: 1 1 240px; }
+.gare-app .ga-saved-forms li strong { font-size: 13px; overflow-wrap: anywhere; }
+.gare-app .ga-saved-forms li>div:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
+.gare-app .ga-saved-form-file { margin-top: 4px; font-size: 11px; color: var(--ga-caption); }
+.gare-app .ga-saved-form-file summary { cursor: pointer; }
+.gare-app .ga-saved-form-file p { overflow-wrap: anywhere; }
+.gare-app .ga-form-working { margin-top: 12px; border: 1px solid #e0e5ec; border-radius: 8px; }
+.gare-app .ga-form-working>summary { padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.gare-app .ga-form-working[open] { padding: 0 12px 12px; }
+.gare-app .ga-form-working[open]>summary { margin: 0 -12px 12px; border-bottom: 1px solid #e0e5ec; }
+.gare-app .ga-form-working-note { margin-bottom: 12px; color: var(--ga-caption); font-size: 12px; line-height: 1.5; }
+.gare-app .ga-preparation-summary>.ga-preparation-portal-note { color: #865a20; font-size: 12px; }
+.gare-app .ga-delivery-doc>strong { font-size: 14px; line-height: 1.45; }
+.gare-app .ga-delivery-doc p { font-size: 12px; line-height: 1.5; }
+.gare-app .ga-delivery-file { padding: 12px 0; gap: 10px 16px; }
+.gare-app .ga-assessment-head h3 { font-size: 14px; line-height: 1.5; font-weight: 650; }
+.gare-app .ga-assessment-rows article { padding: 12px; }
+.gare-app .ga-assessment-pair { gap: var(--ga-space-md); }
+.gare-app .ga-inline-tabs { gap: 4px; padding: 4px; }
+.gare-app .ga-inline-tabs button { min-height: 36px; padding: 7px 10px; border-radius: 6px; font-size: 12.5px; }
+.gare-app .ga-inline-tabs button[aria-pressed=true] { background: var(--ga-action-fill); color: #fff; box-shadow: var(--ga-action-shadow); }
+.gare-app .ga-inline-tabs button[aria-pressed=true]:hover { background: var(--ga-action-hover); }
+.gare-app.ga-dialog { padding: 20px; gap: var(--ga-space-md); }
+.gare-app.ga-dialog :is(h2,.ga-review-dialog-top h2) { font-size: 21px; line-height: 1.35; font-weight: 700; }
+.gare-app .ga-review-dialog-top { padding-bottom: var(--ga-space-md); }
+.gare-app .ga-review-control-pane { gap: var(--ga-space-md); }
+@media(max-width:760px) {
+  .gare-app .ga-desk-title { flex-wrap: wrap; gap: 4px 10px; }
+  .gare-app .ga-desk-title h2 { font-size: 20px; }
+  .gare-app .ga-desk-title>.ga-text-action { min-height: 36px; }
+  .gare-app .ga-panel-body { padding: var(--ga-space-md); }
+  .gare-app .ga-discovery-hero { padding: 16px; }
+  .gare-app .ga-discovery-hero h2 { font-size: 22px; }
+  .gare-app .ga-review-summary { flex-wrap: wrap; }
+  .gare-app .ga-review-row { padding: 12px; }
+  .gare-app.ga-dialog { padding: 16px; }
+}
+@media(max-width:600px) {
+  .gare-app :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px; min-height: 40px; }
+  .gare-app :is(.ga-desk-prepare-nav,.ga-section-nav,.ga-search-tabs,.ga-inline-tabs,.ga-filter-pills) :is(button,a),
+  .gare-app [data-ui=button] { min-height: 40px; }
+  .gare-app .ga-crm-card-actions>:is(a,button) { min-width: 36px; min-height: 36px; }
+  .gare-app .ga-tender-heading { padding: 12px; }
+  .gare-app .ga-tender-meta { padding: 8px 12px; }
+  .gare-app .ga-tender-header--compact h2 { font-size: 18px; }
+}

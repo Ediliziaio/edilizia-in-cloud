@@ -26,13 +26,14 @@ export function GareJobSession() {
         pending = false;
       }
     }
+    void renew();
     const interval = window.setInterval(renew, 45_000);
     return () => window.clearInterval(interval);
   }, [api]);
   if (!status.isError && status.data?.available !== false) return null;
 
   return (
-    <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+    <div role="status" className="ga-service-status">
       <p><strong>Elaborazioni automatiche da collegare.</strong> Gare, fascicolo e documenti disponibili.</p>
       <Button size="sm" variant="outline" disabled={status.isFetching} onClick={() => status.refetch()}>
         {status.isFetching ? 'Verifica…' : 'Verifica collegamento'}

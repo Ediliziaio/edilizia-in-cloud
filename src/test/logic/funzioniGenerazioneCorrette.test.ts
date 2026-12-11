@@ -15,7 +15,7 @@ const leggi = (prefisso: string) => {
  * da una versione vecchia le cancellerebbe in silenzio: questo test la fa fallire.
  */
 describe("Funzioni di generazione delle scritture: correzioni da non perdere", () => {
-  const PATCH_FINE = "20290901270000";
+  const PATCH_FINE = "20290901320000";
   const files = readdirSync(DIR).filter((f) => f.endsWith(".sql"));
 
   it("nessuna migrazione dopo le correzioni ridefinisce le copie raw/rls", () => {
@@ -26,7 +26,7 @@ describe("Funzioni di generazione delle scritture: correzioni da non perdere", (
   });
 
   it("le migrazioni di correzione saltano le copie che non esistono (database nuovo)", () => {
-    for (const p of ["20290901190000", "20290901210000", "20290901220000", "20290901270000"]) {
+    for (const p of ["20290901190000", "20290901210000", "20290901220000", "20290901270000", "20290901320000"]) {
       expect(leggi(p)).toMatch(/to_regprocedure\(v_firma\) IS NULL/);
     }
   });

@@ -1,5 +1,6 @@
 import{assetProofs}from'../gare-preparation/proofs.mjs';
 import{sessionContexts}from'./session-context.mjs';
+import { createJobQueue } from './job-queue.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createHash,randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -7,7 +8,7 @@ import { pilotCompanyId } from './runtime.mjs';
 import {scopeSourcePages} from './source-scope.mjs';
 import { analyzeSegments, INTEGRAL_SEGMENT_CHARS, planAnalysisSegments } from './analysis-segments.mjs';
 import { extractDocuments,READER_REVISION } from './extract.mjs';
-import { contextText,contextLimit,groundResult,infer,modelStatus,missingMarkers,MODEL,privateInference,AI_BACKEND,operationalPassages,retrieveContext } from './inference.mjs';
+import { ANALYSIS_REVISION,contextText,contextLimit,groundResult,infer,modelStatus,missingMarkers,MODEL,privateInference,AI_BACKEND,operationalPassages,retrieveContext } from './inference.mjs';
 import { installGareTemplates } from '../gare-templates/service.mjs';
 import{installGarePreparation}from'../gare-preparation/service.mjs';
 import{selectKnowledge}from'../gare-preparation/knowledge.mjs';
@@ -22,6 +23,8 @@ import { previewDraft } from './preview.mjs';
 
 const inputSchema=z.object({participation_id:z.string().uuid(),action:z.enum(['analizza','rispondi','bozza','confronta']),document_ids:z.array(z.string().uuid()).max(12).default([]),question:z.string().max(4000).default(''),goal:z.string().max(5000).default(''),category:z.enum(['amministrativa','tecnica','economica']).default('tecnica'),deep:z.boolean().default(true),analysis_scope:z.enum(['operativa','integrale']).default('integrale'),force:z.boolean().default(false),source_scope:z.object({unit_key:z.string().regex(/^(?:p|s):[1-9]\d{0,4}$/),extracted_sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional()}).strict().superRefine((v,c)=>{if(v.source_scope&&(v.action!=='rispondi'||v.document_ids.length!==1))c.addIssue({code:z.ZodIssueCode.custom,message:'La domanda sul testo richiede una sola fonte'});});
 const latest=currentDocuments;
+const operationIdSchema=z.string().uuid().optional();
+const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 async function ok(p){const{data,error}=await p;if(error)throw Error(error.message);return data;}
 function fail(message,status=400){const e=Error(message);e.status=status;throw e;}
 const sumUsage=(a,b)=>({input_tokens:(a.input_tokens||0)+(b.input_tokens||0),output_tokens:(a.output_tokens||0)+(b.output_tokens||0),duration_ms:(a.duration_ms||0)+(b.duration_ms||0),
@@ -31,9 +34,8 @@ export function installGareAI(middlewares, config){
  const service=createClient(config.API_URL,config.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  installGareOffice(middlewares,{auth,service});installGareReview(middlewares,{auth,service});installGareJourney(middlewares,{auth});installGareTemplates(middlewares,{auth,service});installGareSources(middlewares,{auth,service});
  installGareIntake(middlewares,{auth,service});
- const pending=[],active=new Map();let draining=false,filterRunning=false;
- installGarePreparation(middlewares,{auth,service,createJob});
- void service.from('gare_ai_jobs').update({status:'interrupted',message:'Servizio riavviato: riprendi con Riprova.',updated_at:new Date().toISOString()}).eq('company_id',pilotCompanyId).in('status',['queued','running']).then(()=>{});
+ const queue=createJobQueue(service,{run,backend:AI_BACKEND,model:MODEL});
+ const preparation=installGarePreparation(middlewares,{auth,service,createJob,readJob:queue.read,cancelJob:queue.cancel});
  async function auth(req){
   const token=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
   if(!token)fail('Sessione richiesta',401);
@@ -45,12 +47,13 @@ export function installGareAI(middlewares, config){
   const company=await ok(client.from('gare_companies').select('*').eq('id',pilotCompanyId).single());
   return sessions.accept({client,service,token,userId:data.user.id,companyId:pilotCompanyId,role,company,config});
  }
- async function createJob(ctx,raw,{resume}={}){
-  if(filterRunning)fail('Il motore sta preparando filtri: riprova fra pochi secondi.',409);
-  const input=inputSchema.parse(raw);if(input.action!=='rispondi'&&!['admin','editor'].includes(ctx.role))fail('Il tuo ruolo non può avviare elaborazioni che preparano dati o documenti.',403);
+ async function loadJobInputs(ctx,input,{snapshot}={}){
+  if(input.action!=='rispondi'&&!['admin','editor'].includes(ctx.role))fail('Il tuo ruolo non può avviare elaborazioni che preparano dati o documenti.',403);
   const p=await ok(ctx.client.from('gare_participations').select('*').eq('id',input.participation_id).eq('company_id',ctx.companyId).single());
   const documents=await ok(ctx.client.from('gare_documents').select('*').eq('company_id',ctx.companyId).eq('tender_id',p.tender_id).eq('category','fonte'));
-  const selected=input.document_ids.length?documents.filter(d=>input.document_ids.includes(d.id)):latest(documents);
+  const selected=snapshot?snapshot.map(s=>documents.find(d=>d.id===s.id&&d.sha256===s.sha256&&d.version===s.version))
+   :input.document_ids.length?documents.filter(d=>input.document_ids.includes(d.id)):latest(documents);
+  if(selected.some(d=>!d))fail('Le fonti salvate sono cambiate: scegli le versioni da elaborare.',409);
   if(input.document_ids.length&&selected.length!==new Set(input.document_ids).size)fail('Uno dei documenti non appartiene a questa procedura.');
   if(!selected.length)fail('Carica e seleziona almeno un documento sorgente.');
   if(input.source_scope){if(!await ok(ctx.client.rpc('gare_source_current',{did:selected[0].id})))fail('La fonte è storica: apri la versione corrente',409);const cached=await ok(ctx.client.from('gare_document_texts').select('pages,coverage').eq('document_id',selected[0].id).eq('sha256',selected[0].sha256).maybeSingle());if(cached?.coverage?.reader_revision!==READER_REVISION)fail('Completa la lettura corrente prima di chiedere alla pagina',409);try{scopeSourcePages(input.source_scope,{pages:cached.pages,coverage:[cached.coverage]},selected);}catch(e){fail(e.message,409);}}
@@ -58,28 +61,51 @@ export function installGareAI(middlewares, config){
   if(input.action==='rispondi'&&input.question.trim().length<5)fail('Scrivi una domanda di almeno cinque caratteri.');
   if(!(await modelStatus(ctx)).available)fail('Modello AI Gare non disponibile o diverso dalla configurazione del worker.',503);
   const evidence=await ok(ctx.client.from('gare_evidence').select('*').eq('company_id',ctx.companyId));
-  const snapshot=selected.map(d=>({id:d.id,sha256:d.sha256,version:d.version,name:d.name}));
+  const sources=selected.map(d=>({id:d.id,sha256:d.sha256,version:d.version,name:d.name}));
   const economicRevisions=await ok(ctx.client.from('gare_economic_scenarios').select('id,revision').eq('participation_id',p.id));
   const criterionRevisions=await ok(ctx.client.from('gare_technical_criteria').select('id,revision').eq('participation_id',p.id));
   const reusableFacts=await ok(ctx.client.from('gare_company_facts').select('id,revision').eq('company_id',ctx.companyId).order('id'));const journeysForCache=await ok(ctx.client.from('gare_journeys').select('configuration').eq('participation_id',p.id));const scopeForCache=journeysForCache[0]?.configuration;const journeyScope=scopeForCache&&['bozza','rispondi'].includes(input.action)?{kind:scopeForCache.kind,phase:scopeForCache.phase,form:scopeForCache.form,parties:scopeForCache.parties}:null;
   const libraryRevisions=await ok(ctx.client.from('gare_technical_library').select('id,revision').eq('company_id',ctx.companyId).order('id'));
   const assetRevisions=await ok(ctx.client.from('gare_company_assets').select('id,revision').eq('company_id',ctx.companyId).order('id'));
-  const dependsOnCompany=['bozza','rispondi'].includes(input.action)&&!input.source_scope;const hash=createHash('sha256').update(JSON.stringify({company:ctx.companyId,backend:AI_BACKEND,pipeline_revision:input.action==='analizza'?15:13,model:MODEL,input:{...input,force:false},sources:snapshot,...(dependsOnCompany?{libraryRevisions,assetRevisions,reusableFacts,journeyScope,economicRevisions,criterionRevisions,evidence:evidence.map(e=>[e.id,e.revision]),profile:ctx.company.profile,participation_revision:p.revision}:{})})).digest('hex');
-  if(!input.force){const existing=await ok(ctx.client.from('gare_ai_jobs').select('*').eq('request_hash',hash).in('status',['queued','running','done']).order('created_at',{ascending:false}).limit(1));if(existing[0])return existing[0];}
-  const saved = input.action==='analizza' && resume?.request_hash===hash
-   && ['error','interrupted','cancelled'].includes(resume.status) ? resume.result?.analysis_checkpoint : null;
-  const job=await ok(service.from('gare_ai_jobs').insert({company_id:ctx.companyId,participation_id:p.id,created_by:ctx.userId,action:input.action,model:MODEL,input,request_hash:hash,source_snapshot:snapshot,...(saved?{result:{analysis_checkpoint:saved}}:{}),message:'In coda per l’elaborazione locale'}).select().single());
-  const controller=new AbortController();active.set(job.id,controller);pending.push({ctx,job,input,documents:selected,participation:p,evidence,controller});void drain();return job;
+  const dependsOnCompany=['bozza','rispondi'].includes(input.action)&&!input.source_scope;const hash=digest({company:ctx.companyId,backend:AI_BACKEND,pipeline_revision:input.action==='analizza'?ANALYSIS_REVISION:13,model:MODEL,input:{...input,force:false},sources,...(dependsOnCompany?{libraryRevisions,assetRevisions,reusableFacts,journeyScope,economicRevisions,criterionRevisions,evidence:evidence.map(e=>[e.id,e.revision]),profile:ctx.company.profile,participation_revision:p.revision}:{})});
+  return { hash, sources, documents:selected, participation:p, evidence };
  }
- async function drain(){if(draining)return;draining=true;try{while(pending.length){const item=pending.shift();await run(item);active.delete(item.job.id);}}finally{draining=false;}}
- async function run({ctx,job,input,documents,participation,evidence,controller}){
-  let progressValue=1,lastMessage='Avvio analisi locale',usage={};
-  const update=async(progress,message)=>{progressValue=progress;lastMessage=message;await ok(service.from('gare_ai_jobs').update({status:'running',progress,message,updated_at:new Date().toISOString()}).eq('id',job.id).eq('company_id',ctx.companyId));};
-  const heartbeat=setInterval(()=>{void service.from('gare_ai_jobs').update({updated_at:new Date().toISOString(),progress:progressValue,message:lastMessage}).eq('id',job.id).eq('company_id',ctx.companyId).then(()=>{});},4000);heartbeat.unref();
-  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(30*60*1000)]);
+ async function createJob(ctx,raw,{resume,operationId,preparation}={}){
+  const input=inputSchema.parse(raw);
+  const request={
+   participation_id:input.participation_id,
+   operation_id:operationIdSchema.parse(operationId),
+   operation_key:digest({input,retry:resume?.id??null,preparation:preparation?.id??null}),
+   retry_id:resume?.id,
+   preparation_id:preparation?.id,
+   preparation_token:preparation?.token,
+  };
+  if(request.operation_id||request.retry_id){
+   const replay=await queue.request(ctx,request,preparation);
+   if(replay)return replay;
+  }
+  const {hash,sources}=await loadJobInputs(ctx,input);
+  return await queue.request(ctx,{
+   ...request,input,model:MODEL,backend:AI_BACKEND,source_snapshot:sources,
+   request_hash:preparation?digest({preparation:preparation.id,hash}):hash,
+   legacy_hash:hash,
+  },preparation);
+ }
+ async function run(ctx,job,lease){
+  const signal=AbortSignal.any([lease.signal,AbortSignal.timeout(30*60*1000)]);
+  const update=(progress,message)=>lease.write('progress',{progress,message});
+  let usage=job.usage||{};
+  let draft;
   try{
-   if(signal.aborted)throw Error('Annullata');await update(2,'Verifica degli originali e delle versioni');
-   const extracted=await extractDocuments(ctx,documents,job.id,{signal,progress:update});
+   signal.throwIfAborted();
+   const input=inputSchema.parse(job.input);
+   const {hash,documents,participation,evidence}=await loadJobInputs(ctx,input,{snapshot:job.source_snapshot});
+   if((job.preparation_run_id?digest({preparation:job.preparation_run_id,hash}):hash)!==job.request_hash)
+    fail('I dati o le fonti dell’elaborazione sono cambiati. Scegli Riprova per aggiornare il perimetro.',409);
+   signal.throwIfAborted();
+   const extracted=await extractDocuments(ctx,documents,job.id,{
+    signal,progress:update,saveReading:row=>lease.write('reading',row),fingerprintReading:input.action==='analizza',
+   });
    if(!extracted.pages.length)throw Error('Nessun testo analizzabile. I documenti richiedono lettura manuale o un formato supportato.');
    const tender=await ok(ctx.client.from('gare_tenders').select('*').eq('id',participation.tender_id).single());
    const scenarios=await ok(ctx.client.from('gare_economic_scenarios').select('id,title,input,revision').eq('participation_id',participation.id));
@@ -118,7 +144,7 @@ export function installGareAI(middlewares, config){
      async onSplit(){await update(currentProgress,`${segmentLabel} · analizzo in parti più brevi`);},
      accountFailed(spent){usage=sumUsage(usage,spent);},
      async save(checkpoint){
-      await ok(service.from('gare_ai_jobs').update({result:{analysis_checkpoint:checkpoint},usage}).eq('id',job.id).eq('company_id',ctx.companyId));
+      await lease.write('checkpoint',{checkpoint,usage});
      },
     });
     if(operational)extracted.warnings.push('Riepilogo operativo dai passaggi selezionati. Per esaminare tutto il testo, apri gli originali o avvia l’analisi approfondita.');
@@ -132,14 +158,23 @@ export function installGareAI(middlewares, config){
     const response=await infer(input.action,`${metadata}\n${contextText(selected)}`,input.action==='bozza'?`Prepara una bozza LIBERA nella busta ${input.category}. ${input.goal} Se un modello ufficiale è richiesto, segnala che questa bozza non lo sostituisce. Ogni nuovo impegno deve restare da approvare.`:input.action==='confronta'?'Confronta le due fonti selezionate, identifica cambiamenti, scadenze e requisiti potenzialmente coinvolti. Non applicare modifiche.':input.question,{ctx,signal,deep:input.deep});usage=sumUsage(usage,response.usage);result=groundResult(input.action,response.result,input.source_scope?availablePages:extracted.pages,documents,evidence);
     if(input.action==='bozza'){
      const body=result.sections.map(s=>`${s.heading}\n${s.text}`).join('\n\n')+(result.missing_fields.length?'\n\nDATI DA COMPLETARE\n'+result.missing_fields.map(f=>/\[DA (?:COMPLETARE|CONFERMARE|APPROVARE)/i.test(f)?f:`[DA COMPLETARE: ${f}]`).join('\n'):'')+(result.commitments.length?'\n\nIMPEGNI DA APPROVARE\n'+result.commitments.map(f=>/\[DA (?:COMPLETARE|CONFERMARE|APPROVARE)/i.test(f)?f:`[DA APPROVARE: ${f}]`).join('\n'):'');
-     const draft=await ok(service.from('gare_ai_drafts').insert({company_id:ctx.companyId,participation_id:participation.id,job_id:job.id,title:result.title,category:input.category,body,source_snapshot:job.source_snapshot,missing_fields:missingMarkers(body),fact_snapshot:facts}).select().single());result={...result,draft_id:draft.id};
+     draft={title:result.title,body,missing_fields:missingMarkers(body),facts};
     }
    }
    const warnings=[...extracted.warnings];if(!privateInference&&input.action==='bozza')warnings.push('Bozza generata dagli estratti della procedura. Aggiungi i dati aziendali nel fascicolo e verifica prima della consegna interna.');if(privateInference&&['bozza','rispondi'].includes(input.action)&&!input.source_scope&&knowledge.omitted)warnings.push(`Contesto aziendale selezionato per pertinenza: ${knowledge.selected.length} schede utilizzate, ${knowledge.omitted} schede confermate escluse dal limite di contesto. Consultare il patrimonio completo.`);if(!documents.some(d=>d.document_kind==='disciplinare'))warnings.push('Disciplinare non presente tra le fonti selezionate: analisi parziale.');
    await update(98,'Verifica delle citazioni e salvataggio dei risultati');
-   await ok(service.from('gare_ai_jobs').update({status:'done',progress:100,message:'Elaborazione completata: revisione umana richiesta',result:{...result,warnings,coverage:extracted.coverage,source_snapshot:job.source_snapshot},usage:{...usage,extraction_ms:extracted.duration_ms,vision_pages:extracted.vision_pages},updated_at:new Date().toISOString()}).eq('id',job.id).eq('company_id',ctx.companyId));
-  }catch(error){await service.from('gare_ai_jobs').update({status:controller.signal.aborted?'cancelled':/JWT expired|sessione.*scadut/i.test(error.message||'')?'interrupted':'error',error:controller.signal.aborted?'Elaborazione annullata dall’utente':String(error.message||error).slice(0,1200),message:'Elaborazione non completata',usage,updated_at:new Date().toISOString()}).eq('id',job.id).eq('company_id',ctx.companyId);}
-  finally{clearInterval(heartbeat);}
+   await lease.write('finish',{
+    result:{...result,warnings,coverage:extracted.coverage,source_snapshot:job.source_snapshot,
+     ...(input.action==='analizza'?{reading_hash:extracted.reading_hash,analysis_revision:ANALYSIS_REVISION}:{})},
+    usage:{...usage,extraction_ms:extracted.duration_ms,vision_pages:extracted.vision_pages},draft,
+   });
+  }catch(error){
+   if(lease.signal.aborted)return;
+   const interrupted=signal.aborted||/JWT expired|sessione.*scadut/i.test(error.message||'');
+   await lease.write('stop',{
+    status:interrupted?'interrupted':'error',error:String(error.message||error).slice(0,1200),usage,
+   }).catch(()=>{});
+  }
  }
  async function exportDraft(ctx,body){
   if(!['admin','editor'].includes(ctx.role))fail('Permesso di compilazione richiesto',403);
@@ -164,21 +199,28 @@ export function installGareAI(middlewares, config){
     try{result=await modelStatus(ctx);}catch(e){result={available:false,model:MODEL,backend:AI_BACKEND,private_inference:privateInference,error:e.message};}
    }else if(req.method==='POST'){
     let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>100_000)fail('Richiesta troppo grande',413);}let body;try{body=JSON.parse(raw);}catch{fail('JSON non valido');}
-    if(pathname==='/renew')result={renewed:true};
+    if(pathname==='/renew'){await queue.renew(ctx);result={renewed:true};}
     else if(pathname==='/filters'){
-     if(draining||filterRunning)fail('Il motore sta elaborando documenti: riprova al termine del lavoro.',409);
      const input=z.object({text:z.string().trim().min(5).max(600)}).strict().parse(body);
      const tenders=await ok(ctx.client.from('gare_tenders').select('territory').eq('company_id',ctx.companyId));const territories=[...new Set(tenders.map(t=>t.territory))];
      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome'}).format(new Date());
-     filterRunning=true;const response=await infer('filtri',`Territori presenti nell’archivio: ${JSON.stringify(territories)}. Oggi: ${today}. La ricerca riguarda solo l’archivio locale.`,`${input.text}\nConverti la richiesta in filtri. Inserisci solo condizioni esplicite, null per dati non indicati. min_amount e max_amount in euro; territorio uguale a una voce esistente quando corrisponde. q contiene soltanto parole sull’oggetto o sull’ente, senza territorio, importi, date o aggettivi generici. Non dichiarare di avere trovato gare. Se ambiguo lascia null e spiega in notes.`,{ctx,signal:AbortSignal.timeout(105_000),deep:false}).finally(()=>{filterRunning=false;});
+     const response=await queue.filters(ctx,signal=>infer('filtri',`Territori presenti nell’archivio: ${JSON.stringify(territories)}. Oggi: ${today}. La ricerca riguarda solo l’archivio locale.`,`${input.text}\nConverti la richiesta in filtri. Inserisci solo condizioni esplicite, null per dati non indicati. min_amount e max_amount in euro; territorio uguale a una voce esistente quando corrisponde. q contiene soltanto parole sull’oggetto o sull’ente, senza territorio, importi, date o aggettivi generici. Non dichiarare di avere trovato gare. Se ambiguo lascia null e spiega in notes.`,{ctx,signal:AbortSignal.any([signal,AbortSignal.timeout(105_000)]),deep:false}));
      if(response.result.min_amount!==null&&response.result.max_amount!==null&&response.result.min_amount>response.result.max_amount)fail('Intervallo importi ambiguo: specifica minimo e massimo.');
      result={filters:response.result,usage:response.usage,backend:AI_BACKEND};
     }
-    else if(pathname==='/jobs')result=await createJob(ctx,body);
-    else if(pathname==='/cancel'){
-     const job=await ok(ctx.client.from('gare_ai_jobs').select('*').eq('id',z.string().uuid().parse(body.id)).single());if(job.created_by!==ctx.userId&&ctx.role!=='admin')fail('Non puoi annullare questo lavoro',403);active.get(job.id)?.abort();result={cancelled:true};
+    else if(pathname==='/jobs'){
+     const {operation_id,...input}=z.record(z.unknown()).parse(body);
+     result=await createJob(ctx,input,{operationId:operation_id});
+    }else if(pathname==='/cancel'){
+     const {id}=z.object({id:z.string().uuid()}).strict().parse(body);
+     result=await queue.cancel(ctx,id);
+    }else if(pathname==='/job-status'){
+     const {id}=z.object({id:z.string().uuid()}).strict().parse(body);
+     result=await queue.read(ctx,id);
     }else if(pathname==='/retry'){
-     const job=await ok(ctx.client.from('gare_ai_jobs').select('*').eq('id',z.string().uuid().parse(body.id)).single());result=await createJob(ctx,{...job.input,force:true},{resume:job});
+     const {id,operation_id}=z.object({id:z.string().uuid(),operation_id:operationIdSchema}).strict().parse(body);
+     const job=await queue.read(ctx,id);
+     result=await createJob(ctx,{...job.input,force:true},{resume:job,operationId:operation_id});
     }else if(pathname==='/preview-draft')result=await previewDraft(ctx,body);
     else if(pathname==='/export-draft')result=await exportDraft(ctx,body);
     else return next();
@@ -186,4 +228,5 @@ export function installGareAI(middlewares, config){
    res.statusCode=200;res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(result));
   }catch(error){res.statusCode=error.status||400;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:error instanceof z.ZodError?'Dati della richiesta non validi.':error.message||'Operazione non riuscita'}));}
  });
+ return {async stop(){await Promise.allSettled([queue.stop(),preparation?.stop?.()]);}};
 }

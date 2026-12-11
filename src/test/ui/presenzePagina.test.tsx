@@ -92,6 +92,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("pagina presenze: una vista alla volta", () => {
+  it("shows one day, crosses month boundaries and preserves unrelated filters", () => {
+    mount("/azienda/personale?tab=presenze&mese=2026-10&keep=yes&periodo_presenze=giorno&presenze_giorno=2026-10-31");
+    expect(state.query).toHaveBeenLastCalledWith("2026-10-31", "2026-10-31");
+    fireEvent.click(screen.getByRole("button", { name: "Giorno successivo" }));
+    expect(state.query).toHaveBeenLastCalledWith("2026-11-01", "2026-11-01");
+    expect(screen.getByTestId("url")).toHaveTextContent("keep=yes");
+    fireEvent.click(screen.getByRole("button", { name: "Oggi", exact: true }));
+    expect(screen.getByLabelText("Giorno delle presenze")).toHaveValue("2026-10-26");
+    fireEvent.click(screen.getByRole("button", { name: "Mese", exact: true }));
+    expect(state.query).toHaveBeenLastCalledWith("2026-10-01", "2026-10-31");
+  });
+  it("daily view excludes other dates and handles malformed date parameters", () => {
+    mount("/azienda/personale?tab=presenze&mese=2026-10&periodo_presenze=giorno&presenze_giorno=2026-10-05");
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(screen.queryByRole("rowheader", {name:/Carla/})).toBeNull();
+    expect(screen.queryByRole("button", {name:"Registra presenza"})).toBeNull();
+  });
+
   it("starts with the calendar and does not mount the huge site ledger", () => {
     mount();
     expect(

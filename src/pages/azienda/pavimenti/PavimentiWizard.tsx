@@ -589,6 +589,7 @@ export default function PavimentiWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "pavimenti", title: model?.title ?? "Pavimenti", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

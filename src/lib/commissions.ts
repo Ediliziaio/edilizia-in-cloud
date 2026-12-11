@@ -22,6 +22,9 @@ export interface CommissionCalculationInput {
 }
 
 export interface InstallmentLike {
+  /** Fattura importata: distinta dalla fattura interna anche a parità di UUID. */
+  invoice_id?: string | null;
+  documento_fiscale_id?: string | null;
   documento_quota_lorda?: number | null;
   position?: number;
   type?: string | null;

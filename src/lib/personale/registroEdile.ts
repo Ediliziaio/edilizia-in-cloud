@@ -1,4 +1,4 @@
-import { CAUSALI_EDILI, type CausaleEdile } from "./contrattoApplicabile.ts";
+import { CAUSALI_EDILI, contrattoAllaData, type ContrattoApplicabile, type CausaleEdile } from "./contrattoApplicabile.ts";
 export type TipoRegistro =
   | "cassa"
   | "movimento"
@@ -272,6 +272,12 @@ export function preparaExportEdile(snapshot: SnapshotEdile) {
     codiceDestinazione: string;
     fonte: string;
     straordinarioMinuti: number | null;
+    qualifica: string;
+    ccnl: string;
+    versioneCcnl: string;
+    livello: string;
+    integrativoTerritoriale: string;
+    motivoNonApplicabile: string;
   }[] = [];
   const anomalie = new Set<string>(snapshot.avvisi ?? []);
   const aggiungi = (
@@ -283,6 +289,23 @@ export function preparaExportEdile(snapshot: SnapshotEdile) {
     fonte: string,
     extra: number | null = null,
   ) => {
+    let contratto: ContrattoApplicabile | null = null;
+    try {
+      const configurazioni = snapshot.contratti as {
+        id: string; company_id: string; profilo_id: string | null;
+        valido_dal: string; revisione: number; dati: ContrattoApplicabile;
+      }[];
+      const aziende = new Set(configurazioni.map(r => r.company_id));
+      if (aziende.size > 1) throw new Error("Contratti di aziende diverse nella copia storica");
+      const company = configurazioni[0]?.company_id;
+      if (company) contratto = contrattoAllaData(configurazioni.map((r): ContrattoApplicabile => ({
+        ...r.dati, id: r.id, companyId: r.company_id, profiloId: r.profilo_id,
+        dal: r.valido_dal, al: null, revisione: r.revisione,
+      })), company, snapshot.persona, data);
+      if (!contratto) anomalie.add("Contratto e calendario non configurati per " + data);
+    } catch (e) {
+      anomalie.add("Contratto da verificare per " + data + ": " + (e as Error).message);
+    }
     let c: CassaConfigurata | null = null;
     try {
       c = cassaPerGiorno(snapshot.casse, data, commessa);
@@ -293,10 +316,11 @@ export function preparaExportEdile(snapshot: SnapshotEdile) {
     if (
       c &&
       !c.nonApplicabile &&
-      (!c.piattaforma ||
-        !c.versione ||
-        !c.matricolaLavoratore ||
-        !c.mappatura[causale])
+      (!c.nome?.trim() || !c.codice?.trim() || !c.matricolaAzienda?.trim() ||
+        !c.piattaforma?.trim() ||
+        !c.versione?.trim() ||
+        !c.matricolaLavoratore?.trim() ||
+        !c.mappatura?.[causale]?.trim())
     )
       anomalie.add(
         "Completa piattaforma, versione, matricola lavoratore e causale per " +
@@ -305,6 +329,8 @@ export function preparaExportEdile(snapshot: SnapshotEdile) {
           causale +
           ")",
       );
+    if (c?.nonApplicabile && !c.motivo?.trim())
+      anomalie.add("Motivazione Cassa non applicabile mancante per " + data);
     if (minuti === null)
       anomalie.add("Durata da verificare: " + data + " · " + causale);
     righe.push({
@@ -323,6 +349,12 @@ export function preparaExportEdile(snapshot: SnapshotEdile) {
       codiceDestinazione: c?.mappatura[causale] ?? "",
       fonte,
       straordinarioMinuti: extra,
+      qualifica: contratto?.qualifica ?? "",
+      ccnl: contratto?.ccnl ?? "",
+      versioneCcnl: contratto?.versioneCcnl ?? "",
+      livello: contratto?.livello ?? "",
+      integrativoTerritoriale: contratto?.integrativoTerritoriale ?? "",
+      motivoNonApplicabile: c?.nonApplicabile ? c.motivo : "",
     });
   };
   const covered = new Set<string>();
@@ -465,6 +497,7 @@ export function csvEdile(snapshot: SnapshotEdile) {
     "codiceDestinazione",
     "fonte",
     "straordinarioMinuti",
+    "qualifica", "ccnl", "versioneCcnl", "livello", "integrativoTerritoriale", "motivoNonApplicabile",
   ] as const;
   const cell = (v: unknown) => {
     let s = String(v ?? "");

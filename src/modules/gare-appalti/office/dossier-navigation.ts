@@ -26,7 +26,7 @@ export function dossierReturn(params: URLSearchParams, participationIds: Readonl
  const id = params.get('gara');
  const view = params.get('riprendi');
  if (!id || !participationIds.has(id) || (view !== 'fascicolo' && view !== 'moduli' && view !== 'ufficio' && view !== 'dgue')) return null;
- const context = new URLSearchParams(view === 'moduli' || view === 'fascicolo'
+ const context = new URLSearchParams(view === 'moduli' || view === 'fascicolo' || view === 'dgue'
   ? { tab: 'panoramica', fase_lavoro: 'prepara', prepara_vista: view }
   : { tab: 'documenti', documenti_vista: view, ...(view === 'ufficio' ? { ufficio: 'moduli' } : {}) });
  carryContext(view, params, context);

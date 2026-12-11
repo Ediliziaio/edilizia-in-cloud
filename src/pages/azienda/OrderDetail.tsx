@@ -691,6 +691,7 @@ function OrderDetailInner() {
         termine_fine_mese: i.termine_fine_mese ?? null,
         importo_da_misurare: i.importo_da_misurare ?? null,
         documento_fiscale_id: i.documento_fiscale_id ?? null,
+        invoice_id: i.invoice_id ?? null,
         documento_quota_lorda: i.documento_quota_lorda,
         documento_quota_offset: i.documento_quota_offset,
         quota_fattura_esigibile: i.quota_fattura_esigibile,

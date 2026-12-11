@@ -79,7 +79,11 @@ export function CalendarioEsternoPicker({
   if (!caricoCaselle && caselle.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        {t("Nessun account calendario collegato. Collegane uno da")} <strong>{t("Il mio profilo → Calendari")}</strong> {t("(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.")}
+        {value.external_connection_id && value.external_calendar_id ? (
+          <>{t("Gli appuntamenti finiscono in")} <strong>{value.external_calendar_name || t("questo calendario")}</strong>. {t("L'account collegato non è disponibile nel tuo profilo; il collegamento resta attivo e può essere gestito dal profilo di chi l'ha configurato.")}</>
+        ) : (
+          <>{t("Nessun account calendario collegato. Collegane uno da")} <strong>{t("Il mio profilo → Calendari")}</strong> {t("(Google, Outlook o Apple), poi torna qui a scegliere in quale calendario finiscono gli appuntamenti.")}</>
+        )}
       </p>
     );
   }

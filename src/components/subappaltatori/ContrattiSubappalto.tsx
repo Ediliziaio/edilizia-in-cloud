@@ -51,6 +51,8 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface ContrattoCompleto {
   id: string;
+  /** Creato per registrare i SAL di una ditta che lavora senza contratto scritto (10/12/2026). */
+  senza_documento?: boolean | null;
   company_id: string;
   subappaltatore_id: string;
   order_id: string;
@@ -855,7 +857,7 @@ export function ContrattiSubappalto({
                       <FileText aria-hidden="true" className="size-5" />
                     </div>
                     <div className="min-w-0 space-y-1">
-                      <DialogTitle className="break-words text-lg sm:text-xl">{c.numero_contratto || t("Contratto di subappalto")}</DialogTitle>
+                      <DialogTitle className="break-words text-lg sm:text-xl">{c.numero_contratto || (c.senza_documento ? t("Senza contratto scritto") : t("Contratto di subappalto"))}</DialogTitle>
                       <DialogDescription className="break-words">
                         {[c.commessa?.order_code, c.commessa?.description].filter(Boolean).join(" · ") || t("Contratto di subappalto")}
                       </DialogDescription>

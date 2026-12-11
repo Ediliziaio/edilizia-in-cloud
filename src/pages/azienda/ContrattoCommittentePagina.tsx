@@ -19,7 +19,7 @@ import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
 import { useToast } from "@/hooks/use-toast";
 import { oggiISO } from "@/lib/appalto/contratti";
 import { TIPI_VOCE } from "@/lib/appalto/listinoExcel";
-import { SEZIONI_LISTINO, dividiPerSezione, rigaTrovata, type SezioneListino } from "@/lib/appalto/sezioniListino";
+import { SEZIONI_LISTINO, dividiPerSezione, rigaTrovata, righeScollegate, voceGeneraleDellaRiga, type SezioneListino } from "@/lib/appalto/sezioniListino";
 import { datiDaAccordo } from "@/lib/contratti/contrattoCliente";
 import { testoDelModello } from "@/lib/condizioni/archivio";
 import { formatDecimalIT, parseDecimalIT } from "@/lib/parseDecimalIT";
@@ -185,6 +185,13 @@ export default function ContrattoCommittentePagina() {
   // Le sezioni si rifanno solo quando cambiano le righe: su una copia, così il compilatore di
   // React sa che l'elenco qui sopra non viene toccato.
   const gruppi = useMemo(() => dividiPerSezione([...visibili]), [visibili]);
+  // Le righe che non danno il prezzo a nessuna voce del listino generale (10/12/2026): a Techbau erano
+  // 19 noli su 20, e i mezzi prendevano il prezzo generale senza che niente lo dicesse.
+  const scollegate = useMemo(() => new Set(righeScollegate(visibili, vociGenerali).map((r) => r.chiave)), [visibili, vociGenerali]);
+  // «Mostra solo queste» fissa l'elenco al momento del clic: una riga che si sistema mentre la si scrive
+  // non sparisce sotto il cursore, e una riga aggiunta dopo si vede.
+  const [filtro, setFiltro] = useState<{ solo: Set<string>; tutte: Set<string> } | null>(null);
+  const mostra = (r: RigaTariffa) => rigaTrovata(r, cerca) && (!filtro || filtro.solo.has(r.chiave) || !filtro.tutte.has(r.chiave));
   const cambiaRiga = (chiave: string, p: Partial<RigaTariffa>): void => setRighe(righe.map((r) => (r.chiave === chiave ? { ...r, ...p } : r)));
   // Una voce nuova nasce nella sezione da cui l'hanno chiesta, con l'unità che quel tipo usa.
   const aggiungi = (sezione?: SezioneListino): void => setRighe([...righe, rigaVuota(sezione)]);
@@ -345,11 +352,23 @@ export default function ContrattoCommittentePagina() {
                       e una voce nuova nasce nella sezione da cui la si chiede, con la sua unità. */}
                   {/* Mentre si cerca restano solo le sezioni che hanno qualcosa: le altre tornano
                       appena la casella è vuota. */}
-                  {cerca.trim() && gruppi.every(({ righe: d }) => !d.some((r) => rigaTrovata(r, cerca))) && (
+                  {cerca.trim() && gruppi.every(({ righe: d }) => !d.some(mostra)) && (
                     <p className="rounded-md border px-2 py-1.5 text-xs text-muted-foreground">{tr("Nessuna voce con «{testo}».", { testo: cerca.trim() })}</p>
                   )}
-                  {gruppi.filter(({ righe: d }) => !cerca.trim() || d.some((r) => rigaTrovata(r, cerca))).map(({ sezione, righe: dentro }) => {
-                    const trovate = dentro.filter((r) => rigaTrovata(r, cerca));
+                  {vociGenerali.length > 0 && (scollegate.size > 0 || filtro) && (
+                    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+                      <p>
+                        <span className="font-medium">{tr("Voci non collegate al listino generale: {n}", { n: scollegate.size })}</span>{" "}
+                        {tr("Mezzi, materiali e voci presi dal listino generale non useranno il loro prezzo nei rendiconti e nei rapportini. Collegale in «Voce del listino generale».")}
+                      </p>
+                      <Button size="sm" variant="outline" className="h-7 bg-background text-xs"
+                        onClick={() => setFiltro((f) => (f ? null : { solo: new Set(scollegate), tutte: new Set(visibili.map((r) => r.chiave)) }))}>
+                        {filtro ? tr("Mostra tutte") : tr("Mostra solo queste")}
+                      </Button>
+                    </div>
+                  )}
+                  {gruppi.filter(({ righe: d }) => d.some(mostra)).map(({ sezione, righe: dentro }) => {
+                    const trovate = dentro.filter(mostra);
                     const prezzi = dentro.map((r) => parseDecimalIT(r.prezzo)).filter((p) => p > 0);
                     return (
                       <section key={`${sezione.tipo}-${sezione.titolo}`} aria-label={tr(sezione.titolo)} className="rounded-lg border">
@@ -488,6 +507,7 @@ function VoceDelListino({ indice, riga, voci, disabled, onScegli }: {
 }) {
   const tr = useT();
   const scelta = voci.find((v) => v.id === riga.tariffa_id) ?? null;
+  const trovata = voceGeneraleDellaRiga(riga, voci);
   const [testo, setTesto] = useState<string | null>(null);
   const valore = testo ?? (scelta ? nomeVoce(scelta) : "");
   const idLista = `voci-listino-${riga.chiave}`;
@@ -505,6 +525,9 @@ function VoceDelListino({ indice, riga, voci, disabled, onScegli }: {
         onBlur={() => setTesto(null)} />
       <datalist id={idLista}>{voci.map((v) => <option key={v.id} value={nomeVoce(v)} />)}</datalist>
       {riga.tariffa_id && !scelta && voci.length > 0 && <span className="text-amber-700">{tr("voce non più attiva")}</span>}
+      {/* Senza collegamento: il nome uguale a una voce generale basta (il database la trova da sé). */}
+      {!riga.tariffa_id && trovata?.per === "nome" && <span className="truncate">{tr("vale per «{voce}», stesso nome", { voce: trovata.voce.nome })}</span>}
+      {!riga.tariffa_id && !trovata && riga.descrizione.trim() && voci.length > 0 && <span className="shrink-0 font-medium text-amber-700">{tr("non collegata")}</span>}
     </div>
   );
 }

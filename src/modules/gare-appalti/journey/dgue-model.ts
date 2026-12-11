@@ -2,7 +2,7 @@ export type DgueAnswer=string|{value?:string;currency?:string;unit?:string;start
 export interface DgueQuestion{id:string;label:string;criterion:string;criterion_id:string;criterion_description?:string;group_key:string;type:string;supported:boolean;conditions:{id:string;value:string}[];condition?:string}
 export interface DgueGroup{key:string;criterion:string;criterion_id:string;question_ids:string[];repeatable:boolean;instructions:string[]}
 export interface DgueDraft{document_id:string;created_at:string;identity:DgueIdentity;answers:Record<string,DgueAnswer>;repetitions?:Record<string,Record<string,DgueAnswer>[]>;lot_ids:string[]}
-export interface DgueIdentity{name:string;tax_id:string;signer:string;country:string}
+export interface DgueIdentity{name:string;tax_id:string;signer:string;country:string;company_size?:''|'MICRO'|'SMALL'|'MEDIUM'|'SME'|'LARGE'}
 export interface DgueRequest{drafts?:DgueDraft[];document_id:string;request_id:string;profile:string;ubl_version:string;questions:DgueQuestion[];groups:DgueGroup[];lots:{id:string;label:string}[];warnings:string[];can_generate:boolean;request_xsd:boolean}
 export const answerText=(a:DgueAnswer|undefined)=>typeof a==='string'?a:a?.value||'';
 export function questionState(q:DgueQuestion,answers:Record<string,DgueAnswer>):'active'|'inactive'|'pending'{let pending=false;for(const c of q.conditions||[]){const value=answerText(answers[c.id]);if(!['true','false'].includes(value))pending=true;else if(value!==c.value)return'inactive';}return pending?'pending':'active';}

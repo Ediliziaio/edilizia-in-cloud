@@ -1,4 +1,5 @@
 import type { Participation, Tender, Workspace } from '../types';
+import { tenderFollowUpHref } from '../navigation';
 
 export interface BlockerTarget { label: string; tab?: string; modal?: string; url?: string; area: string }
 export function blockerTarget(message: string, p: Participation, tender: Tender, data: Workspace, canEdit: boolean): BlockerTarget {
@@ -8,7 +9,7 @@ export function blockerTarget(message: string, p: Participation, tender: Tender,
   if (/requisit/i.test(message) && requirements.length === 1) return { label: 'Apri requisito', area: 'Requisiti', url: `${base}?tab=requisiti&requisito=${encodeURIComponent(requirements[0].id)}` };
   const files = data.documents.filter(d => d.participation_id === p.id && !d.archived && !data.documents.some(n => n.previous_id === d.id) && message.endsWith(d.name));
   if (/document|bozza/i.test(message) && files.length === 1) return { label: 'Apri documento', area: 'Documenti', url: `${base}?tab=documenti&documenti_vista=preparazione&revisiona=${encodeURIComponent(files[0].id)}` };
-  if (/comunicazione/i.test(message)) return { label: 'Apri richiesta', area: 'Comunicazioni', url: `${base}/prepara?vista=comunicazioni` };
+  if (/comunicazione/i.test(message)) return { label: 'Apri comunicazioni', area: 'Comunicazioni', url: tenderFollowUpHref(p.id) };
   if (/decisione/i.test(message)) return canEdit ? { label: 'Conferma decisione', area: 'Decisione', modal: 'decision' } : { label: 'Consulta requisiti', area: 'Decisione', tab: 'requisiti' };
   if (/selezionare.*lott|lotti.*selezion/i.test(message)) return canEdit ? { label: 'Scegli lotti', area: 'Lotti', modal: 'lots' } : { label: 'Consulta lotti', area: 'Lotti', tab: 'panoramica' };
   if (/data e ora|termine.*scadut/i.test(message)) return { label: 'Verifica termine', area: 'Scadenza', ...(canEdit ? { url: `/azienda/gare/procedure/${tender.id}/modifica` } : { tab: 'panoramica' }) };
