@@ -7,7 +7,9 @@ BEGIN
  FOR spec IN SELECT * FROM (VALUES
   ('public.change_order_status(uuid,uuid,uuid)',ARRAY['0edd339bed6133859935e25fd1ef58c9','cfdd7e1b67bfb815108a01a743c0ccba'],
    'public.authorization_orders_legacy_fence(NULL,p_order_id,''status'',jsonb_build_object(''current_status_id'',p_new_status_id))'),
-  ('public.commessa_salva(uuid,jsonb,jsonb,jsonb,jsonb,jsonb,integer)',ARRAY['3a21f3a707bc958cbe95d436a543de83'],
+  ('public.commessa_salva(uuid,jsonb,jsonb,jsonb,jsonb,jsonb,integer)',ARRAY['3a21f3a707bc958cbe95d436a543de83',
+   -- main 20290901280000: sede_id fra i campi salvabili (09/12/2026).
+   '08b4bd4b70a37d6cb5411fdbff175824'],
    'public.authorization_orders_legacy_fence(NULL,p_commessa,''save'',p_campi,p_rate IS NOT NULL OR p_bonus IS NOT NULL OR p_voci IS NOT NULL OR p_venditore IS NOT NULL)'),
   ('public.create_order_atomic(jsonb,jsonb,jsonb,uuid,jsonb)',ARRAY['262b896f418788420a6f0ec2febf6c46'],
    'public.authorization_orders_legacy_fence((p_order_data->>''company_id'')::uuid,NULL,''create'')'),

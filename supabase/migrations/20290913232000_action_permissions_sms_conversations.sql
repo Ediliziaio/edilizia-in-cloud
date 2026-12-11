@@ -11,7 +11,8 @@ DO $native$
 DECLARE target record;entry record;raw record;definition text;body text;view_source text;original_acl aclitem[];
 BEGIN
  SELECT pg_get_viewdef('public.v_conversazioni_messaggi'::regclass,true)INTO view_source;
- IF md5(view_source)<>'1a812df95d8f7d36c2d0adc381ca8f20'THEN RAISE EXCEPTION'SMS conversation view source drift'USING ERRCODE='55000';END IF;
+ -- 1e619ab5…: la vista dopo le letture dei partner di main (20290826170000-190000, 20290901653000).
+ IF md5(view_source)<>ALL(ARRAY['1a812df95d8f7d36c2d0adc381ca8f20','1e619ab5cb3b70299b2715fc745f430a'])THEN RAISE EXCEPTION'SMS conversation view source drift'USING ERRCODE='55000';END IF;
  FOR target IN SELECT * FROM(VALUES
  ('public.conversazioni_non_lette(uuid)','e0bfe1440a4aff3d2319eed77d5bd9b8'),
  ('public.conversazioni_lista(uuid)','e333c6206c1ca00e0f6715683d3a8982'),

@@ -49,7 +49,7 @@ DECLARE entry_oid oid:=to_regprocedure('public.commessa_salva(uuid,jsonb,jsonb,j
 BEGIN
  SELECT p.oid,p.proname,p.prosrc,p.prosecdef,p.prokind,p.prorettype,pg_get_functiondef(p.oid) AS definition INTO native
  FROM pg_proc p WHERE p.pronamespace='private'::regnamespace AND p.proname='commercial_raw_rpc_'||entry_oid::text;
- IF native.oid IS NULL OR NOT native.prosecdef OR native.prokind<>'f' OR native.prorettype<>'jsonb'::regtype OR md5(native.prosrc)<>'3a21f3a707bc958cbe95d436a543de83'
+ IF native.oid IS NULL OR NOT native.prosecdef OR native.prokind<>'f' OR native.prorettype<>'jsonb'::regtype OR md5(native.prosrc)<>ALL(ARRAY['3a21f3a707bc958cbe95d436a543de83','08b4bd4b70a37d6cb5411fdbff175824'])
   OR (length(native.prosrc)-length(replace(native.prosrc,old_check,'')))/length(old_check)<>1 THEN
   RAISE EXCEPTION 'Sorgente nativa del salvataggio commessa cambiata.';END IF;
  patched:=replace(native.prosrc,old_check,new_check);
