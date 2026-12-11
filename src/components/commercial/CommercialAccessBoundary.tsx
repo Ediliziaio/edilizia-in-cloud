@@ -34,10 +34,11 @@ function dimenticaPurga(){
 export function CommercialAccessBoundary({children}:{children:ReactNode}){
  const t=useT();const {effectiveCompany,user}=useAuth();const companyId=effectiveCompany?.id;const flags=useFeatureFlags();const advanced=flags.isFeatureEnabled('crm_advanced_access');const cache=useQueryClient();const location=useLocation();const relevant=COMMERCIAL_PATH.test(location.pathname);
  const identityKey=`${companyId??''}:${user?.id??''}`;const activeIdentity=useRef(identityKey);useLayoutEffect(()=>{activeIdentity.current=identityKey;},[identityKey]);
+ const completedVerifications=useRef(0);const recovery=useRef<{identity:string;busy:boolean;after:number}|null>(null);
  const [acceptedIdentity,setAcceptedIdentity]=useState<string|null>(null);const [epoch,setEpoch]=useState(0);const [blocked,setBlocked]=useState(false);const [checking,setChecking]=useState(false);const seenRevision=useRef<{companyId:string;userId:string;revision:number}|null>(null);
  const schema=useQuery({queryKey:['commercial-revision-schema',companyId,user?.id,advanced],enabled:!!companyId&&!!user?.id,retry:false,staleTime:0,refetchInterval:30000,refetchOnWindowFocus:'always',queryFn:async({signal})=>{
   const isCurrent=()=>activeIdentity.current===identityKey&&!signal.aborted;const assertCurrent=()=>{if(!isCurrent())throw new DOMException('Stale commercial identity','AbortError');};
-  const accept=()=>{assertCurrent();setAcceptedIdentity(identityKey);};
+  const accept=()=>{assertCurrent();completedVerifications.current++;setAcceptedIdentity(identityKey);};
   try{
    const {data,error}=await supabase.from('commercial_access_revisions' as never).select('*').eq('company_id',companyId!).abortSignal(signal).maybeSingle();assertCurrent();
    if(error){if(!advanced&&['PGRST205','42P01'].includes(error.code)){const resolved=await commercialRpc<{feature_key:string;is_enabled:boolean}[]>('resolve_company_features',{p_company_id:companyId});assertCurrent();if(!resolved.some(flag=>flag.feature_key==='crm_advanced_access'&&flag.is_enabled)){accept();return {supported:false,revision:0};}}throw error;}
@@ -75,12 +76,12 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
    // If another event arrives during a read, confirm a snapshot started after it.
    for(;;){const generation=revisionEvents;const result=await cache.fetchQuery<{supported:boolean;revision:number}>({queryKey:['commercial-revision-schema',companyId,user.id,advanced],staleTime:0});if(!isCurrent()||generation===revisionEvents)return result;}
   };
-  const purge=()=>{if(!isCurrent()||purging)return;purging=true;setBlocked(true);dimenticaPurga();const cancellazione=removeIdentityQueryCache(user.id);
+  const purge=()=>{if(!isCurrent()||purging)return;purging=true;recovery.current={identity:identityKey,busy:true,after:completedVerifications.current};setBlocked(true);dimenticaPurga();const cancellazione=removeIdentityQueryCache(user.id);
    // Abort an older revision read too: its snapshot must not reopen an own/global revocation.
    void cache.cancelQueries().then(async()=>{
     if(!isCurrent())return;cache.removeQueries({predicate:q=>q.queryKey[0]!=='commercial-revision-schema'});setEpoch(e=>e+1);
     const cancellata=await cancellazione;if(!isCurrent())return;
-    void verify().then(result=>{purging=false;if(isCurrent()){if(cancellata&&result.supported)ricordaPurga(improntaPurga(user.id,companyId,result.revision));setBlocked(false);}},()=>{purging=false;/* Keep sensitive views closed until a successful retry. */});
+    void verify().then(result=>{purging=false;if(isCurrent()){if(cancellata&&result.supported)ricordaPurga(improntaPurga(user.id,companyId,result.revision));recovery.current=null;setBlocked(false);}},()=>{purging=false;if(isCurrent())recovery.current={identity:identityKey,busy:false,after:completedVerifications.current};});
    });
   };
   const onRevoke=(event:Event)=>{if((event as CustomEvent<{companyId?:string}>).detail?.companyId===companyId)purge();};
@@ -99,6 +100,14 @@ export function CommercialAccessBoundary({children}:{children:ReactNode}){
   const channel=supabase.channel(`commercial-revocation:${companyId}:${user.id}:${crypto.randomUUID()}`).on('postgres_changes',{event:'*',schema:'public',table:'commercial_access_revisions',filter:`company_id=eq.${companyId}`},onRevision).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')onChannelLost();});
   return()=>{closed=true;window.removeEventListener(COMMERCIAL_REVOKED_EVENT,onRevoke);window.removeEventListener('focus',onFocus);void supabase.removeChannel(channel);};
  },[companyId,user?.id,schema.data?.supported,cache,advanced,identityKey]);
+ useEffect(()=>{
+  // A later poll/focus read may recover a failed purge verification. Never reopen
+  // from cached success, or while a newer revocation is still being processed.
+  const pending=recovery.current;
+  if(blocked&&acceptedIdentity===identityKey&&schema.isSuccess&&!schema.isFetching&&pending?.identity===identityKey&&!pending.busy&&completedVerifications.current>pending.after){
+   recovery.current=null;setBlocked(false);setChecking(false);
+  }
+ },[blocked,acceptedIdentity,identityKey,schema.isSuccess,schema.isFetching,schema.dataUpdatedAt]);
  const status=schema.isError?<section role="alert" className="mx-auto mt-10 max-w-sm space-y-3 rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground shadow-sm"><p>{t('Impossibile verificare le autorizzazioni. Riprova.')}</p><Button type="button" onClick={()=>void schema.refetch().then(result=>{if(!result.isError){setBlocked(false);setChecking(false);}})}>{t('Riprova')}</Button></section>:<div role="status" aria-label={t('Caricamento...')} className="space-y-4 p-6"><div className="h-8 w-48 animate-pulse rounded bg-muted"/><div className="h-32 animate-pulse rounded-xl bg-muted"/><div className="h-64 animate-pulse rounded-xl bg-muted"/></div>;
  if(relevant&&(schema.isError||schema.isPending||blocked||acceptedIdentity!==identityKey))return status;
  // Al ritorno nella scheda si conserva la pagina già autorizzata, rendendola
