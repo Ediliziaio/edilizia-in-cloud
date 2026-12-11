@@ -72847,6 +72847,7 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Adaugă mai întâi o poziție din deviz sau din lista de prețuri",
   "RID": "RID",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "RiBa este închisă de borderoul băncii: marcheaz-o manual doar dacă banca nu este conectată.",
+  "imponibile netto dopo la nota di credito": "bază impozabilă netă după nota de credit",
   "Scegli il conto da cui è partito il pagamento.": "Alege contul din care a plecat plata.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Cu ce ai plătit? Contul ajută la găsirea mișcării în bancă.",
 };

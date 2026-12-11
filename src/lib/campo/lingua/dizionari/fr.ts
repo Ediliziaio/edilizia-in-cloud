@@ -72535,6 +72535,7 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Ajoutez d’abord un poste du métré ou du tarif",
   "RID": "Prélèvement (RID)",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "La RiBa est clôturée par le bordereau de la banque : ne la marquez à la main que si la banque n'est pas connectée.",
+  "imponibile netto dopo la nota di credito": "base imposable nette après l'avoir",
   "Scegli il conto da cui è partito il pagamento.": "Choisissez le compte d'où est parti le paiement.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Avec quoi avez-vous payé ? Le compte sert à retrouver le mouvement en banque.",
 };

@@ -72535,6 +72535,7 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "ضيف الأول بند من جدول الكميات أو قائمة الأسعار",
   "RID": "RID",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "الريبا بتقفلها كشف البنك: علّمها بإيدك بس لو البنك مش متوصل.",
+  "imponibile netto dopo la nota di credito": "المبلغ الخاضع للضريبة الصافي بعد إشعار الخصم",
   "Scegli il conto da cui è partito il pagamento.": "اختار الحساب اللي خرج منه الدفع.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "دفعت بإيه؟ الحساب بيساعد نلاقي الحركة في البنك.",
 };

@@ -72827,6 +72827,7 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Shto fillimisht një zë nga preventivi ose lista e çmimeve",
   "RID": "RID",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "RiBa mbyllet nga distinta e bankës: shënoje me dorë vetëm nëse banka nuk është e lidhur.",
+  "imponibile netto dopo la nota di credito": "tatueshmja neto pas notës së kreditit",
   "Scegli il conto da cui è partito il pagamento.": "Zgjidh llogarinë nga e cila u krye pagesa.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Me çfarë pagove? Llogaria shërben për të gjetur lëvizjen në bankë.",
 };

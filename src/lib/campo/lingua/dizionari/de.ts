@@ -72535,6 +72535,7 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Fügen Sie zuerst eine Position aus dem Leistungsverzeichnis oder der Preisliste hinzu",
   "RID": "Lastschrift (RID)",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "Die RiBa wird durch die Sammelliste der Bank abgeschlossen: nur manuell markieren, wenn die Bank nicht verbunden ist.",
+  "imponibile netto dopo la nota di credito": "Nettobetrag nach der Gutschrift",
   "Scegli il conto da cui è partito il pagamento.": "Wähle das Konto, von dem die Zahlung ausging.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Womit hast du bezahlt? Das Konto hilft, die Buchung bei der Bank wiederzufinden.",
 };
