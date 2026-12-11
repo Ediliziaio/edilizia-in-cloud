@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS public.admin_client_owner_audit (
 ALTER TABLE public.admin_client_owner_audit ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_client_owner_audit FROM PUBLIC,anon,authenticated;
 CREATE OR REPLACE FUNCTION public.admin_client_owner_save(p_company_id uuid,p_owner_id uuid,p_revision integer)
-RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET lock_timeout = '3s' AS $$
 DECLARE previous public.admin_client_owners; next_revision integer;
 BEGIN
  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(),'super_admin'::public.app_role) THEN RAISE EXCEPTION 'Accesso negato' USING ERRCODE='42501'; END IF;
