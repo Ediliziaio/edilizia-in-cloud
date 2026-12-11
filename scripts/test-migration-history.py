@@ -356,6 +356,7 @@ try:
         sql((ROOT/'scripts/fixtures/employee-block-check-once.sql').read_text())
         sql((ROOT/'scripts/fixtures/bollette-riconoscimento-server.sql').read_text())
         sql((ROOT/'scripts/fixtures/consumi-aziende-superadmin.sql').read_text())
+        sql((ROOT/'scripts/fixtures/backup-servizio-aziende-configurate.sql').read_text())
         sql((ROOT/'scripts/fixtures/office-area-tasks.sql').read_text())
         # Controllo di gestione: numeri fissi di CE e Stato patrimoniale (TFR, patrimonio, crediti, debiti).
         # Le prove usano solo dati inventati: il messaggio d'errore si può stampare (le migrazioni no).
