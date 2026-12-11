@@ -7,8 +7,8 @@ let distinte: Record<string, unknown> = {};
 let rate: Array<{ id: string }> = [{ id: "r1" }, { id: "r2" }];
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => ({ select: () => ({ eq: async () => ({ data: rate, error: null }) }) }),
-    rpc: vi.fn(async () => ({ data: distinte, error: null })),
+    from: () => ({ select: () => ({ eq: async () => ({ data: rate, error: null as unknown }) }) }),
+    rpc: vi.fn(async () => ({ data: distinte, error: null as unknown })),
   },
 }));
 

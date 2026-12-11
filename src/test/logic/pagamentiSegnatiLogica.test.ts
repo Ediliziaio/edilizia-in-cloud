@@ -68,11 +68,11 @@ describe("pagamenti segnati: logica del popup", () => {
   });
 
   it("fra più movimenti vale quello che nomina il fornitore, se è uno solo", () => {
-    const a = arricchisci([riga("1", "A")], [{ ...mov("f-1", 2), nome_combacia: true }, { ...mov("f-1", 2), movimento_id: "m-altro" }]);
+    const a = arricchisci([riga("1", "A", 10)], [{ ...mov("f-1", 2), nome_combacia: true }, { ...mov("f-1", 2), movimento_id: "m-altro" }]);
     expect(a[0].banca).toBe("unico");
     expect(a[0].movimento?.nome_combacia).toBe(true);
     expect(a[0].movimenti).toHaveLength(2);
-    const due = arricchisci([riga("1", "A")], [
+    const due = arricchisci([riga("1", "A", 10)], [
       { ...mov("f-1", 2), nome_combacia: true }, { ...mov("f-1", 2), movimento_id: "m-2", nome_combacia: true }]);
     expect(due[0].banca).toBe("piu");
   });

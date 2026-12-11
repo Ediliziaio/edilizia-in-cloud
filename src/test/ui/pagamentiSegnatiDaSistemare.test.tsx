@@ -19,7 +19,7 @@ vi.mock("@/lib/fatturazione/saldoRapidoRicevuta", () => ({
 }));
 vi.mock("@/components/fatturazione/SceltaPagamentoRicevuta", () => ({
   SceltaPagamentoRicevuta: () => null,
-  pagamentoCompleto: (metodo: string) => ({ metodo, contoBanca: null, contoLiquidita: null }),
+  pagamentoCompleto: (metodo: string): { metodo: string; contoBanca: string | null; contoLiquidita: string | null } => ({ metodo, contoBanca: null, contoLiquidita: null }),
   useContoEffettivo: () => ({ valore: "", conto: undefined, disponibili: 0, pronto: true }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -174,7 +174,7 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
   it("con più movimenti si sceglie quale abbinare da una finestra", async () => {
     const m = (id: string, nome: boolean) => ({
       fattura_id: "f-1", movimento_id: id, data: "2026-11-02", importo: 1263.42, controparte: nome ? "FORNITORE A SPA" : "ALTRO",
-      descrizione: null, conto_id: "conto", n_movimenti: 2, n_fatture: 1, nome_combacia: false,
+      descrizione: null as string | null, conto_id: "conto", n_movimenti: 2, n_fatture: 1, nome_combacia: false,
     });
     stato.candidati = [m("m-1", false), m("m-2", true)];
     mostra();
