@@ -7,7 +7,7 @@ export function useAdminClientOwners(ids: string[], enabled: boolean) {
   const query = useQuery({
     queryKey: ["admin-client-owner-labels", companyIds], enabled: enabled && companyIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("admin_client_owners" as never)
+      const { data, error } = await supabase.from("admin_client_owners")
         .select("company_id,owner_id").in("company_id", companyIds);
       if (error) throw error;
       const owners = (data ?? []) as { company_id: string; owner_id: string | null }[];

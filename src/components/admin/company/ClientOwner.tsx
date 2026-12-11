@@ -12,7 +12,7 @@ export function ClientOwner({ companyId }: { companyId: string }) {
   const current = useQuery({
     queryKey: ["admin-client-owner", companyId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("admin_client_owners" as never)
+      const { data, error } = await supabase.from("admin_client_owners")
         .select("owner_id,revision").eq("company_id", companyId).maybeSingle();
       if (error) throw error;
       return data as Owner | null;
@@ -34,11 +34,11 @@ export function ClientOwner({ companyId }: { companyId: string }) {
   const save = useMutation({
     mutationFn: async () => {
       if (!draft || current.isError || current.isPending) throw Error("Ricarica il responsabile");
-      const { data, error } = await supabase.rpc("admin_client_owner_save" as never, {
+      const { data, error } = await supabase.rpc("admin_client_owner_save", {
         p_company_id: companyId, p_owner_id: draft.ownerId || null, p_revision: draft.revision,
-      } as never);
+      });
       if (error) throw error;
-      return { owner_id: draft.ownerId || null, revision: data as number };
+      return { owner_id: draft.ownerId || null, revision: data };
     },
     onSuccess: (owner) => {
       client.setQueryData(["admin-client-owner", companyId], owner);
