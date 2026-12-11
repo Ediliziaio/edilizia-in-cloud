@@ -24,13 +24,15 @@ export const TOKEN_RIPRESA_BACKUP = new RegExp(
 // (256 MB). Il peso di una riga cambia di mille volte da una tabella all'altra:
 // 5.000 note sono 2 MB, 5.000 email con il corpo HTML sono 137 MB. Quindi si
 // parte bassi e ci si regola sul peso del blocco appena letto.
-export const BLOCCO_INIZIALE = 500;
-export const BLOCCO_MINIMO = 50;
+// Il primo blocco di fatture può già superare 43 MB con 500 righe.
+// Si misura prima un campione piccolo; anche una singola riga può essere grande.
+export const BLOCCO_INIZIALE = 50;
+export const BLOCCO_MINIMO = 1;
 export const BLOCCO_MASSIMO = 5000;
 /** Sotto questo peso (caratteri) il prossimo blocco raddoppia. */
-export const BLOCCO_LEGGERO = 4_000_000;
+export const BLOCCO_LEGGERO = 1_000_000;
 /** Sopra questo peso il prossimo blocco si dimezza. */
-export const BLOCCO_PESANTE = 20_000_000;
+export const BLOCCO_PESANTE = 4_000_000;
 
 /**
  * Quanto testo scrive una chiamata prima di passare la mano. Il limite vero è la CPU: l'area super admin moriva

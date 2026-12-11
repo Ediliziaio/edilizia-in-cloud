@@ -30,19 +30,20 @@ const leggi = (f: string) => readFileSync(join(ROOT, f), "utf8");
 
 describe("quanto è grande un blocco", () => {
   it("si parte bassi: il primo blocco di una tabella di email non deve pesare 137 MB", () => {
-    expect(BLOCCO_INIZIALE).toBeLessThanOrEqual(500);
+    expect(BLOCCO_INIZIALE * 86_000).toBeLessThan(5_000_000);
   });
 
   it("blocchi leggeri → si raddoppia fino al tetto", () => {
     let limite = BLOCCO_INIZIALE;
     const passi = [limite];
-    for (let i = 0; i < 6; i++) { limite = prossimoLimite(limite, 1_000_000); passi.push(limite); }
-    expect(passi).toEqual([500, 1000, 2000, 4000, 5000, 5000, 5000]);
+    for (let i = 0; i < 8; i++) { limite = prossimoLimite(limite, 500_000); passi.push(limite); }
+    expect(passi).toEqual([50, 100, 200, 400, 800, 1600, 3200, 5000, 5000]);
   });
 
   it("blocco pesante → il prossimo si dimezza, fino al minimo", () => {
     expect(prossimoLimite(500, BLOCCO_PESANTE + 1)).toBe(250);
-    expect(prossimoLimite(60, BLOCCO_PESANTE + 1)).toBe(BLOCCO_MINIMO);
+    expect(prossimoLimite(50, BLOCCO_PESANTE + 1)).toBe(25);
+    expect(prossimoLimite(2, BLOCCO_PESANTE + 1)).toBe(BLOCCO_MINIMO);
     expect(prossimoLimite(BLOCCO_MINIMO, 500_000_000)).toBe(BLOCCO_MINIMO);
   });
 
@@ -64,7 +65,9 @@ describe("quanto è grande un blocco", () => {
   it("un blocco non passato si riprova con un quarto delle righe, e al minimo ci si arrende", () => {
     expect(limiteDopoErrore(5000)).toBe(1250);
     expect(limiteDopoErrore(500)).toBe(125);
-    expect(limiteDopoErrore(125)).toBe(BLOCCO_MINIMO);
+    expect(limiteDopoErrore(125)).toBe(31);
+    expect(limiteDopoErrore(50)).toBe(13);
+    expect(limiteDopoErrore(2)).toBe(BLOCCO_MINIMO);
     expect(limiteDopoErrore(BLOCCO_MINIMO)).toBe(null);
   });
 });
