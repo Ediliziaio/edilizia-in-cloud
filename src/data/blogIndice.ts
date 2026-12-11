@@ -1214,7 +1214,7 @@ export const blogIndice: BlogPostScheda[] = [
       "busta paga operai"
     ],
     "publishedAt": "2026-01-24",
-    "readTime": 17,
+    "readTime": 23,
     "updatedAt": "2026-12-11",
     "author": {
       "name": "Florin Andriciuc",
