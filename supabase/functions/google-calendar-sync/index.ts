@@ -350,7 +350,7 @@ async function risolviBersaglio(
 
 // ---- PUSH EVENT ----
 async function pushEvent(userId: string, companyId: string, appointmentId: string, giro?: LettureGiro, proof?:CommercialProviderProof): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
 
   // Fetch appointment PRIMA della connessione: serve per risolvere owner_id
@@ -391,7 +391,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
   const scheda = await schedaPerEvento(admin, apt);
   const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda, timezone:await appointmentCalendarTimezone(admin,apt,companyId) });
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   const res = await insertGoogleAppointmentEvent(
     buildGoogleEventUrl(calendarioDestinazione, undefined, meetRequested),
     accessToken, googleEvent, companyId, appointmentId,fetch,(apt.commercial_pipeline_id||apt.commercial_calendar_id)?String(apt.booking_version??1):undefined,
@@ -445,7 +445,7 @@ async function pushEvent(userId: string, companyId: string, appointmentId: strin
 
 // ---- UPDATE EVENT ----
 async function updateEvent(userId: string, companyId: string, appointmentId: string,proof?:CommercialProviderProof): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
   // L'evento sta sul calendario dell'account che lo ha creato: lo dice la
   // mappa, non chi sta cliccando adesso ne' il responsabile del calendario
@@ -472,7 +472,7 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
   const destination=await risolviBersaglio(admin,apt,userId,companyId);if(!destination.ok)return json({error:destination.errore},destination.status);
   const {conn,userId:effectiveUserId,calendarId}=destination.bersaglio;
   if((mapping.connection_id&&mapping.connection_id!==conn.id)||calendarDestinationChanged({userId:mapping.user_id,calendarId:mapping.google_calendar_id},{userId:effectiveUserId,calendarId})){
-    return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,undefined,undefined,proof),create:async()=>{
+    return migrateCalendarDestination({verify:()=>assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof}),remove:()=>deleteEvent(userId,companyId,appointmentId,undefined,undefined,proof),create:async()=>{
       if(apt.meeting_provider==='google_meet'){const clear=await admin.from('appointments').update({meeting_url:null,meeting_status:'pending'}).eq('id',appointmentId).eq('company_id',companyId);if(clear.error)throw new Error('Collegamento video precedente non rimosso');}
       return pushEvent(userId,companyId,appointmentId,undefined,proof);
     }});
@@ -483,7 +483,7 @@ async function updateEvent(userId: string, companyId: string, appointmentId: str
   const scheda = await schedaPerEvento(admin, apt);
   const googleEvent = buildGoogleEvent(apt, { createMeet: meetRequested && !apt.meeting_url, scheda, timezone:await appointmentCalendarTimezone(admin,apt,companyId) });
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   const res = await fetch(
     buildGoogleEventUrl(mapping.google_calendar_id!, mapping.google_event_id, meetRequested),
     {
@@ -549,7 +549,7 @@ async function deleteEvent(
   hintCalendarId?: string,
   proof?:CommercialProviderProof,
 ): Promise<Response> {
-  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(getSupabaseAdmin(),{companyId,appointmentId,actorId:userId,...proof});
   const admin = getSupabaseAdmin();
   // Prova prima il mapping, poi i parametri esplicit "hint" (trigger DB).
   const { data: mapping, error: mappingError } = await admin
@@ -574,7 +574,7 @@ async function deleteEvent(
     return json({ success: true, message: "No mapping or hint found" });
   }
 
-  await assertCommercialProviderWrite(admin,{companyId,appointmentId,...proof});
+  await assertCommercialProviderWrite(admin,{companyId,appointmentId,actorId:userId,...proof});
   await deleteGoogleAppointmentEvent(googleCalendarId, googleEventId, accessToken);
 
   // Cleanup busy_slot orfano locale per quel google_event_id
