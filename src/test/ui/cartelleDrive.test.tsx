@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 
-const scritture = vi.hoisted(() => ({ insert: [] as object[], delete: [] as string[] }));
+const scritture = vi.hoisted(() => ({ insert: [] as object[], delete: [] as string[], rpc: [] as { nome: string; args: unknown }[], files: [] as object[] }));
 import ContenutiMultimediali from "@/pages/azienda/ContenutiMultimediali";
 
 vi.mock("@/contexts/AuthContext", () => ({
@@ -34,12 +34,16 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 
   return { supabase: {
-    rpc: (nome: string) => Promise.resolve({ error: null, data: nome !== "drive_documenti_clienti" ? [] : [
+    rpc: (nome: string, args: unknown) => {
+      scritture.rpc.push({ nome, args });
+      const risposta = Promise.resolve({ error: null, data: nome === "drive_allegati_commesse_pagina" ? scritture.files : nome !== "drive_documenti_clienti" ? [] : [
       { cliente_chiave: "c1", cliente: "Rossi Mario", order_id: "o1", order_code: "C-001", commessa: "Villa al mare", cartella: "ddt", id: "ddt:1", nome: "DDT 12", bucket: "ddt-documenti", path: "a/b.pdf", link: null, data: "2026-11-01" },
       { cliente_chiave: "c1", cliente: "Rossi Mario", order_id: "o1", order_code: "C-001", commessa: "Villa al mare", cartella: "fatture_fornitori", id: "fattura-ricevuta:1", nome: "Fattura 7", bucket: "documenti-smart", path: "a/f.pdf", link: null, data: "2026-11-02" },
       { cliente_chiave: "c1", cliente: "Rossi Mario", order_id: "o3", order_code: "C-003", commessa: "Bagno", cartella: "ddt", id: "ddt:2", nome: "DDT 40", bucket: "ddt-documenti", path: "a/c.pdf", link: null, data: "2026-11-20" },
       { cliente_chiave: "c2", cliente: "Bianchi Srl", order_id: "o2", order_code: "C-002", commessa: null, cartella: "ordini_acquisto", id: "oda:1", nome: "Ordine ODA-1", bucket: null, path: null, link: "/azienda/ordini-acquisto/1", data: "2026-11-03" },
-    ] }),
+    ] });
+      return Object.assign(risposta, { abortSignal: () => risposta });
+    },
     from: (table: string) => {
       const query = {
         select: () => query, eq: () => query, order: () => query, range: () => query,
@@ -56,7 +60,7 @@ vi.mock("@/integrations/supabase/client", () => {
   } };
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); scritture.files = []; scritture.rpc = []; });
 
 it("apre una cartella manuale e Mostra tutti azzera cartella e ricerca", async () => {
   render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
@@ -152,4 +156,19 @@ it("Clienti: una cartella per cliente, dentro le commesse e le cartelle standard
   await screen.findByText("3 risultati");
   fireEvent.click(within(screen.getByRole("navigation", { name: "Percorso" })).getByRole("button", { name: "Drive" }));
   await screen.findByText("3 risultati");
+});
+
+
+it("carica i documenti commessa con la pagina autorizzata e conserva il codice della commessa", async () => {
+  scritture.files = [{ id: "file-commessa", order_id: "ordine-1", file_name: "Verbale commessa.pdf",
+    file_type: "application/pdf", file_size: 100, file_url: "https://example.test/verbale.pdf",
+    created_at: "2026-03-01", uploaded_by: null, access_scope: "operativo", order_code: "C-077" }];
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <ContenutiMultimediali />
+  </QueryClientProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByText("Verbale commessa.pdf"));
+  await screen.findByText("Commessa C-077");
+  expect(scritture.rpc).toContainEqual({ nome: "drive_allegati_commesse_pagina", args: {
+    p_company_id: "demo", p_prima_data: null, p_dopo_id: null, p_limit: 80,
+  } });
 });

@@ -116,7 +116,7 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
           min={0}
           max={100}
           step="0.5"
-          value={Number.isFinite(mostrato) ? String(mostrato) : "0"}
+          value={Number.isFinite(mostrato) ? String(Math.round(mostrato * 100) / 100) : "0"}
           onChange={(e) => scrivi(e.target.value)}
           disabled={!sconti.imposta}
           aria-invalid={bloccato}

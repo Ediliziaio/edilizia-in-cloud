@@ -21,6 +21,20 @@ const mostra = (rates: Installment[], documents: FatturaCommessa[]) => render(<M
 afterEach(cleanup);
 
 describe('Fatture e incassi in colonna', () => {
+  it('un certificato con fattura importata compare una volta e rimanda gli incassi al documento', () => {
+    mostra([rata({ invoice_id: 'f1', documento_fiscale_id: null, fattura: null })],
+      [fattura({ origine: 'importata', stato: 'parzialmente_pagata', importo_pagato: 120 })]);
+    const tabella = screen.getByRole('table', { name: 'Rate e fatture del cliente' });
+    const righe = within(tabella).getAllByRole('row').slice(1);
+    expect(righe).toHaveLength(1);
+    expect(righe[0]).toHaveTextContent('120,00');
+    expect(righe[0]).toHaveTextContent('180,00');
+    fireEvent.click(within(righe[0]).getByRole('button', { name: 'Gestisci' }));
+    const finestra = screen.getByRole('dialog');
+    expect(within(finestra).queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(within(finestra).getByRole('link', { name: 'Registra incasso' })).toHaveAttribute('href', '/azienda/documenti/importata/f1');
+  });
+
   it('data della fattura per prima, poi stato, incassato e quanto resta; le più recenti in cima', () => {
     mostra([
       rata(),

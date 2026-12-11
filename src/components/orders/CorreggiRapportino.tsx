@@ -245,7 +245,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                   }}><option value="">{t("Aggiungi mezzo…")}</option>{mezzi.data?.filter((x) => !b.mezzi.some((m) => m.mezzo_id === x.id)).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</UniformSelect>}
                   <p className="text-xs text-muted-foreground">{t("Per sostituire un mezzo, rimuovilo e aggiungi quello corretto. Ore vuote o pari a zero: si usa la stima prevista dal sistema. Togli i mezzi non utilizzati.")}</p>
                 </div>
-                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
+                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino compatto valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
                   mezzi={(mezzi.data ?? []).filter(mezzoStradale)} caricamento={mezzi.isLoading} errore={mezzi.isError}
                   riprova={() => void mezzi.refetch()} />}
                 <div><p className={titolo}>{t("Note")}</p><Textarea aria-label={t("Note del rapportino")} rows={2} className="mt-1 text-[13px]" value={b.note} onChange={(e) => setB({ ...b, note: e.target.value })} /></div>

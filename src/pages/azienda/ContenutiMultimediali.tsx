@@ -79,6 +79,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { DriveFileRow, DriveFolderMode } from "@/integrations/supabase/appDatabase";
 import { leggiPagineDrive } from "@/lib/leggiPagineDrive";
+import { leggiAllegatiDrive } from "@/lib/leggiAllegatiDrive";
 import { cartelleDelCliente, clientiDrive, commesseDelCliente, nomeCartellaCliente, nomeCommessa, righeDelCliente, type ClienteDrive, type CommessaDrive, type RigaDriveCliente } from "@/lib/driveClienti";
 import { cartellaArchiviabile, cartellaEliminabile, cartelleInOrdineAlbero, percorsoCartella, sottocartelle } from "@/lib/driveCartelle";
 import type { Database } from "@/integrations/supabase/types";
@@ -753,10 +754,7 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
     fonte((da, a) => supabase.from("media_library_files")
       .select("id,company_id,folder_id,name,mime_type,size_bytes,storage_path,shared,created_by,created_at")
       .eq("company_id", companyId).order("created_at", { ascending: false }).order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase.from("order_attachments")
-      .select("id,order_id,file_name,file_type,file_size,file_url,created_at,uploaded_by,access_scope,orders!inner(company_id,order_code)")
-      .eq("orders.company_id", companyId).is("orders.deleted_at", null)
-      .order("created_at", { ascending: false }).order("id").range(da, a).abortSignal(options.signal), 80),
+    leggiAllegatiDrive(companyId, options.completa ?? false, options.signal),
   ]);
 
   // FIX P1: log errori di ogni fonte invece di silenziarli — utile in produzione
@@ -1222,7 +1220,7 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
   }));
   const ordineItems = orderFilesResult.data.map(row => {
     const { bucket, path } = attachmentStorage(row.file_url);
-    const codice = Array.isArray(row.orders) ? row.orders[0]?.order_code : row.orders?.order_code;
+    const codice = row.order_code;
     return buildMediaLibraryItem({
       id: `order-file:${row.id}`, source: "attachment", fileName: row.file_name, status: "attached",
       docType: row.access_scope === "riservato" || row.access_scope === "personale" ? "documento_riservato" : "documento_commessa",

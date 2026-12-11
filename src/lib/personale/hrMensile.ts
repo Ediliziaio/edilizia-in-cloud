@@ -124,7 +124,9 @@ export function anomalieCella(cella: CellaMensile, oggi: string): string[] {
   if (!giornata && timbrature.length && timbrature[0].data_evento < oggi) {
     anomalie.push("Timbratura senza giornata consolidata");
   }
-  const assenzaIntera = giornata && ["assente", "ferie", "malattia", "infortunio", "maternita", "paternita", "lutto"].includes(giornata.stato);
+  const ferieParziali = giornata?.stato === "ferie" && cella.richieste.some(r => r.tipo === "ferie" && r.stato === "approvata"
+    && r.data_inizio === giornata.data && r.data_fine === giornata.data && Number(r.ore_richieste) > 0 && Number(r.ore_richieste) < Number(giornata.ore_previste));
+  const assenzaIntera = giornata && !ferieParziali && ["assente", "ferie", "malattia", "infortunio", "maternita", "paternita", "lutto"].includes(giornata.stato);
   if (assenzaIntera && oreCantiere.length) anomalie.push("Ore di cantiere su giornata di assenza");
   return anomalie;
 }
@@ -140,8 +142,8 @@ export function permessoParzialeCompatibile({ giornata: g, richieste }: CellaMen
 
 /** Una rettifica manuale non può cancellare un conflitto matematico con assenze approvate. */
 export function conflittoPermessoParziale({giornata: g, richieste}: CellaMensile) {
-  if (!g || !["permesso","rol"].includes(g.stato) || !(Number(g.ore_previste)>0)) return false;
-  const ore = richieste.filter(r=>["permesso","rol"].includes(r.tipo) && r.stato==="approvata" &&
+  if (!g || !["ferie","permesso","rol"].includes(g.stato) || !(Number(g.ore_previste)>0)) return false;
+  const ore = richieste.filter(r=>["ferie","permesso","rol"].includes(r.tipo) && r.stato==="approvata" &&
     r.data_inizio===g.data && r.data_fine===g.data && Number(r.ore_richieste)>0)
     .reduce((sum,r)=>sum+Number(r.ore_richieste),0);
   return Number(g.ore_lavorate)-Number(g.ore_straordinario ?? 0)+ore>Number(g.ore_previste);

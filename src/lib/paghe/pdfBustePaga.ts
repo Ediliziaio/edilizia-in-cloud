@@ -3,7 +3,7 @@
  * estrae il testo di ogni pagina con pdfjs e ritaglia ogni documento in un PDF
  * suo con pdf-lib. Tutto resta sul computer di chi carica finché non si salva.
  */
-import { completaNomi, leggiPagina, raggruppaPagine, riconosciProgramma, type DocumentoLetto } from "./lettoreBustePaga";
+import { completaNomi, leggiF24, leggiPagine, raggruppaPagine, riconosciProgramma, type DocumentoLetto } from "./lettoreBustePaga";
 
 async function pdfjs() {
   const lib = await import("pdfjs-dist");
@@ -71,7 +71,9 @@ export interface DocumentoDaFile extends DocumentoLetto {
 /** Legge un file intero: un documento per ogni gruppo di pagine. */
 export async function leggiFile(file: FilePaghe): Promise<{ documenti: DocumentoDaFile[]; pagine: number; programma: string | null }> {
   const righe = await righePerPagina(file.byte);
-  const documenti = completaNomi(raggruppaPagine(righe.map((r, i) => leggiPagina(r, i))));
+  const documenti = completaNomi(raggruppaPagine(righe.flatMap((r, i) => leggiPagine(r, i))))
+    // Un F24 si legge per intero (tutte le facciate): le righe dei versamenti, controllate sui totali stampati.
+    .map((d) => (d.tipo === "f24" ? { ...d, f24: leggiF24(d.pagine.map((indice) => ({ righe: righe[indice], indice }))) } : d));
   return {
     documenti: documenti.map((d) => ({ ...d, chiave: `${file.nome}#${d.pagine.join("-")}`, file })),
     pagine: righe.length,

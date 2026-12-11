@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BottoneFattura } from "@/components/orders/generali/fatture/BottoneFattura";
-import { dataBreve, euro, leggiCampo, oggi } from "@/components/orders/generali/unita/aspetto";
+import { dataBreve, euroPreciso as euro, leggiCampo, oggi } from "@/components/orders/generali/unita/aspetto";
 import { messaggioGenerale } from "@/hooks/useCommesseGenerali";
 import { useAggiungiMovimento, useEliminaMovimento, useContabilizzaIncassoUnita } from "@/hooks/useGeneraleUnita";
 import { errorePagamentoUnita, NOMI_MOVIMENTO, prezzoConVarianti, tipiMovimentoAmmessi, type MovimentoUnita, type TipoMovimento, type UnitaGenerale } from "@/lib/orders/generali/unita";

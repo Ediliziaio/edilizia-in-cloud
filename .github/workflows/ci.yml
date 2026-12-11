@@ -91,7 +91,7 @@ jobs:
           retention-days: 7
   programmazione:
     name: Scheduling, Campo and notification authorization regression
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -124,7 +124,7 @@ jobs:
 
   ocr-documents:
     name: OCR quantities, isolation and Haiku routing
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -136,7 +136,7 @@ jobs:
 
   mobile-documents:
     name: Mobile document upload, preview and permissions
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -148,7 +148,7 @@ jobs:
 
   chat-health:
     name: Chat delivery and health retry regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -197,7 +197,7 @@ jobs:
 
   treasury-personnel:
     name: Treasury privacy and personnel account regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -296,6 +296,14 @@ jobs:
           src/test/logic/hrRegistroBatch.test.ts
           src/test/logic/hrRegistroDatabase.test.ts
           src/test/logic/hrRequestCalendarDatabase.test.ts
+          src/test/logic/hrPausaDatabase.test.ts
+          src/test/logic/hrSaldoUnicoDatabase.test.ts
+          src/test/logic/orarioLavoro.test.ts
+          src/test/logic/statoContratto.test.ts
+          src/test/logic/registroEdileSimulazioni.test.ts
+          src/test/ui/hrProfiloOrario.test.tsx
+          src/test/ui/saldiCassaConfigurazione.test.tsx
+          src/test/ui/contrattoPersonaConfigurazione.test.tsx
           src/test/logic/hrRuoloTaskKpi.test.ts
           src/test/logic/laborCostReview.test.ts
           src/test/logic/rendicontiGiornalieri.test.ts
@@ -427,7 +435,7 @@ jobs:
 
   commercial-access:
     name: Commercial privacy and booking / PostgreSQL17
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
       # Match the hosted project's verified OLTP configuration. Every fixture
@@ -495,7 +503,7 @@ jobs:
 
   migration-history:
     name: Complete offline database reconstruction
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -506,7 +514,7 @@ jobs:
 
   integrations:
     name: Bank pagination and calendar/email authorization regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -534,7 +542,7 @@ jobs:
 
   lint-regressions:
     name: No new lint errors
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -554,6 +562,8 @@ jobs:
         run: node --test scripts/tests/eslintRatchet.test.mjs scripts/tests/prerenderPreview.test.mjs
       - name: Verify inbox selection and financial dialog recovery
         run: bun run test:stabilizzazione-ui
+      - name: Verify superadmin navigation, ownership and daily activities without real data
+        run: bunx vitest run --config vitest.admin-local.config.ts
       - name: Reject new errors by file and rule
         run: bun run lint:ci
 
@@ -636,7 +646,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   typecheck:
     name: TypeScript check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
     # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
     timeout-minutes: 20
@@ -681,7 +691,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   critical-tests:
     name: Critical tests / ${{ matrix.group }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -824,6 +834,14 @@ jobs:
       - name: Verify photovoltaic quotes, PDF templates and rental isolation
         if: matrix.group == 'access'
         run: bun run test:fotovoltaico
+
+      - name: Verify native estimate editing and deletion confirmations
+        if: matrix.group == 'wizard'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/ui/edili/duplicaVoceDelComputo.test.tsx
+          src/test/ui/edili/eliminaCapitoloDelComputo.test.tsx
+          src/test/ui/costiPerRigaConPermesso.test.tsx
 
       - name: Run catalogue and selected-company regressions
         if: matrix.group == 'economics'
@@ -1154,6 +1172,12 @@ jobs:
           src/test/ui/lavoroAppaltatoreRipresa.test.tsx
           src/test/ui/caricaDocumentiRecupero.test.tsx
           src/test/ui/generalePianoMutazioni.test.tsx
+          src/test/ui/generaleUnita.test.tsx
+          src/test/ui/commesseGenerali.test.tsx
+          src/test/ui/immobiliareGestioneGlobale.test.tsx
+          src/test/logic/generaleUnita.test.ts
+          src/test/logic/incassiUnitaGenerali.test.ts
+          src/test/security/unitaOrdineManuale.test.ts
 
       - name: Run subcontractor assignment, amounts and atomic bridge regressions
         if: matrix.group == 'economics'
@@ -1337,6 +1361,8 @@ jobs:
           src/test/logic/duplicaLavorazioniStoriche.test.ts
           src/test/ui/phaseNotesMaterials.test.tsx
           src/test/ui/orderWorkPlanning.test.tsx
+          src/test/ui/distintaLavorazioni.test.tsx
+          src/test/ui/sottofasiFase.test.tsx
           src/test/ui/economiaFasi.test.tsx
           src/test/ui/squadreReadOnlyQuery.test.tsx
           src/test/ui/orderSerialsDisclosure.test.tsx
@@ -1368,6 +1394,18 @@ jobs:
           src/test/logic/applyBundleIvaCosti.test.tsx
           src/test/ui/addressAutocompleteCommessa.test.tsx
           src/test/logic/smartDocumentImport.test.ts
+
+      - name: Run certificate and invoice collection regressions
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/incassiFattureImportateRate.test.ts
+          src/test/logic/quoteFatturaRate.test.ts
+          src/test/logic/orderActualCollections.test.ts
+          src/test/ui/fattureIncassiCommessa.test.tsx
+          src/test/ui/tabellaIncassi.test.tsx
+          src/test/ui/financialSummaryEventi.test.tsx
+          src/test/ui/financialSummarySalIntermedi.test.tsx
 
       - name: Run commesse scope and filter regressions
         if: matrix.group == 'economics'
@@ -1527,7 +1565,7 @@ jobs:
       - name: Verify atomic payments and supplier orders with PostgreSQL locks
         if: matrix.group == 'invoices'
         run: |
-          for script in test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore test-commission-ledger-compatibility test-imported-view-acl-compatibility; do
+          for script in test-unita-prezzo-pagamenti test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore test-commission-ledger-compatibility test-imported-view-acl-compatibility; do
             docker run --rm --network none --user postgres \
               -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
               -e EIC_QA_CLUSTER_ROOT=/tmp \
@@ -1961,7 +1999,7 @@ jobs:
 
   document-search:
     name: Document search and invoice index regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     env:
       SEARCH_TEST_PARTIAL: "1"
     timeout-minutes: 15
@@ -1986,7 +2024,7 @@ jobs:
 
   test:
     name: Critical tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     needs: [critical-tests, document-search]
     if: always()
     steps:
@@ -2002,7 +2040,7 @@ jobs:
 
   cad-container:
     name: CAD container validation (no hosting)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Build isolated CAD image
@@ -2067,7 +2105,7 @@ jobs:
 
   deploy-functions:
     name: Deploy edge functions
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
     needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, programmazione, edge-pdf-packages]

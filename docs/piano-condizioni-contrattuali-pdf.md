@@ -59,7 +59,7 @@ Tutto da due file. **[V]**
 | «PREVENTIVO N. PRV-2026-001 · data» | Stessa funzione, numero d'esempio fisso (`anteprimaPdf.tsx:22`) |
 | «ALLEGATO» e «Condizioni *contrattuali*.» | `DocumentoEdilePDF.tsx:1929-1930`, corpo 21 |
 | Pagina «ACCETTAZIONE PROPOSTA», con «Preventivo PRV-…» | `paginaAccettazione`, stesso file |
-| Piè di pagina: nome e «emesso tramite EdiliziaInCloud · Domus Group S.r.l.» | `PieDiPagina`. P.IVA e recapiti escono solo con `show_footer_legal === true`, che l'anteprima non imposta |
+| Piè di pagina: nome e «emesso tramite EdiliziaInCloud · <titolare>» | `PieDiPagina`. P.IVA e recapiti escono solo con `show_footer_legal === true`, che l'anteprima non imposta |
 
 `anteprimaCondizioniUrl` riceve anche il tipo di documento (`ambito`), ma non lo usa. Per questo varianti e contratto escono uguali.
 

@@ -589,6 +589,7 @@ export default function ElettricoWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "elettrico", title: model?.title ?? "Elettrico", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

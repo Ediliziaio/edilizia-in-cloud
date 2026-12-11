@@ -8,34 +8,44 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  * Un campo che ha già dati non cambia tipo e, eliminandolo, si archivia: i documenti scritti restano leggibili.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useModuliAzienda, useSalvaModulo, useUsoModulo, type ModuloAzienda, type TipoModulo } from "@/hooks/useModuliCantiere";
+import { useAssegnazioniModuli, useModuliAzienda, useSalvaModulo, useUsoModulo, type ModuloAzienda, type TipoModulo } from "@/hooks/useModuliCantiere";
+import { AssegnazioniModulo, ElencoModuli } from "@/components/settings/ModuliCantiereElenco";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { CampiModulo } from "@/components/campo/CampiModulo";
+import { RimandoRegistroCampi } from "@/components/settings/RimandoRegistroCampi";
+import { TraduzioniModuloConfig } from "@/components/settings/TraduzioniModuloConfig";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { PRESET_RAPPORTINO, PRESET_VERBALE, type PresetModulo } from "@/lib/campo/moduliPreset";
+import { presetPerSettore, type PresetModulo } from "@/lib/campo/moduliPreset";
+import { useLibreriaModuli } from "@/hooks/useLibreriaModuli";
+import { AnteprimaModuloDialog } from "@/components/settings/AnteprimaModuloDialog";
+import { NOMI_BLOCCHI } from "@/lib/campo/anteprimaModulo";
 import {
-  BLOCCHI_STANDARD, SCHEMA_COME_OGGI, campiPerContesto, chiaveDaEtichetta, validaModifica, validaSchema,
-  type BloccoStandard, type CampoModulo, type ModuloSchema, type TipoCampo,
+  BLOCCHI_STANDARD, AVANZAMENTO_COME_OGGI, MATERIALI_COME_OGGI, MAX_UNITA_MATERIALE, SCHEMA_COME_OGGI, SORGENTI_MATERIALE, UNITA_MATERIALE_STANDARD,
+  campiPerContesto, chiaveDaEtichetta, validaModifica, validaSchema,
+  type BloccoStandard, type CampoModulo, type ConfigMateriali, type ModuloSchema, type SorgenteMateriale, type TipoCampo,
 } from "../../../supabase/functions/_shared/moduliCantiere";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useLingueAzienda } from "@/lib/campo/lingua/useLingueAzienda";
+import type { Lingua } from "@/lib/campo/lingua/lingue";
 
 const PARTI: Record<BloccoStandard, { nome: string; conseguenza?: string }> = {
-  fasi: { nome: "Fasi e lavorazioni", conseguenza: "Avanzamento fasi e cronoprogramma non si aggiornano più dai rapportini." },
-  avanzamento: { nome: "Avanzamento", conseguenza: "La percentuale di avanzamento non si aggiorna più dai rapportini." },
-  materiali: { nome: "Materiali", conseguenza: "Il consumo materiali della commessa non si aggiorna più dai rapportini." },
-  mezzi: { nome: "Mezzi e attrezzi", conseguenza: "Le giornate e i costi dei mezzi non si registrano più dai rapportini." },
-  foto: { nome: "Foto" },
-  straordinario: { nome: "Straordinario" },
+  fasi: { nome: NOMI_BLOCCHI.fasi, conseguenza: "Avanzamento fasi e cronoprogramma non si aggiornano più dai rapportini." },
+  avanzamento: { nome: NOMI_BLOCCHI.avanzamento, conseguenza: "La percentuale di avanzamento non si aggiorna più dai rapportini." },
+  materiali: { nome: NOMI_BLOCCHI.materiali, conseguenza: "Il consumo materiali della commessa non si aggiorna più dai rapportini." },
+  mezzi: { nome: NOMI_BLOCCHI.mezzi, conseguenza: "Le giornate e i costi dei mezzi non si registrano più dai rapportini." },
+  foto: { nome: NOMI_BLOCCHI.foto },
+  straordinario: { nome: NOMI_BLOCCHI.straordinario },
 };
 const TIPI: Array<{ value: TipoCampo; label: string }> = [
   { value: "text", label: "Testo" }, { value: "textarea", label: "Testo lungo" }, { value: "number", label: "Numero" },
@@ -56,14 +66,18 @@ function Scelta<T extends string>({ etichetta, aria, value, opzioni, disabled, o
   );
 }
 
-function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
+/** Esportato anche per la libreria di settore dell'area superadmin (AdminSettingsModuliCantiere). */
+export function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
   tipoModulo: TipoModulo; campi: CampoModulo[]; uso: Record<string, number>; bloccato: boolean; onChange: (c: CampoModulo[]) => void;
 }) {
   const tr = useT();
+  const [apertoCampo, setApertoCampo] = useState<string | null>(null);
   const attivi = campi.filter(c => !c.archiviato);
   const archiviati = campi.filter(c => c.archiviato);
   const delRapportino = tipoModulo === "rapportino";
   const riscrivi = (nuoviAttivi: CampoModulo[]) => onChange([...nuoviAttivi, ...archiviati]);
+  // Cambiato il nome italiano, le sue traduzioni non valgono più e si tolgono: tradurrebbero un'altra cosa.
+  // Opzioni e voci non hanno bisogno di questo: le loro traduzioni sono legate al testo, quindi decadono da sé.
   const cambia = (i: number, parte: Partial<CampoModulo>) => riscrivi(attivi.map((c, k) => k === i ? { ...c, ...parte } : c));
   const sposta = (i: number, d: number) => {
     const n = [...attivi]; const [c] = n.splice(i, 1); n.splice(i + d, 0, c); riscrivi(n);
@@ -76,21 +90,37 @@ function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
       onChange([...attivi.filter((_, k) => k !== i), ...archiviati, { ...c, archiviato: true }]);
     } else onChange([...attivi.filter((_, k) => k !== i), ...archiviati]);
   };
-  const aggiungi = () => riscrivi([...attivi, {
+  const aggiungi = () => { const chiave = `nuovo_${campi.reduce((max, c) => Math.max(max, Number(c.chiave.replace("nuovo_", "")) || 0), 0) + 1}`;
+    setApertoCampo(chiave); return riscriviNuovo(chiave); };
+  const riscriviNuovo = (chiave: string) => riscrivi([...attivi, {
     // La chiave vera si fissa al salvataggio, dal nome scritto: qui serve solo a riconoscere il campo nuovo.
-    chiave: `nuovo_${campi.reduce((max, c) => Math.max(max, Number(c.chiave.replace("nuovo_", "")) || 0), 0) + 1}`, etichetta: "", tipo: "text", obbligatorio: false,
+    chiave, etichetta: "", tipo: "text", obbligatorio: false,
     chi: "tutti", ditte: "tutti", quando: "sempre", livello: "rapportino", stampa: delRapportino ? "interno" : "cliente",
   }]);
+  // Con trenta campi la pagina era un muro: ogni campo teneva aperte sette tendine. Fuori restano il nome, il tipo e
+  // l'obbligo — quello che si guarda — e le altre scelte si aprono sul campo che si sta cambiando, riassunte in una riga.
+  const riassunto = (c: CampoModulo): string => [
+    delRapportino && c.livello === "fase" ? tr("per ogni fase") : null,
+    delRapportino && c.livello === "riga_materiale" ? tr("su ogni materiale") : null,
+    delRapportino && c.chi === "capo" ? tr("solo il capo") : null,
+    delRapportino && c.ditte === "dipendenti" ? tr("solo dipendenti") : null,
+    delRapportino && c.ditte === "subappaltatori" ? tr("solo subappaltatori") : null,
+    delRapportino && c.quando === "giornaliero" ? tr("ogni giorno") : null,
+    delRapportino && c.quando === "fine_lavori" ? tr("a fine lavori") : null,
+    c.tipo === "number" && c.unita ? c.unita : null,
+    c.stampa === "cliente" ? tr("anche per il cliente") : c.stampa === "mai" ? tr("non stampato") : null,
+  ].filter(Boolean).join(" · ");
   return (
     <div className="space-y-3">
       {attivi.map((c, i) => {
         const n = i + 1;
+        const aperto = apertoCampo === c.chiave;
         const usato = uso[c.chiave] ?? 0;
         return (
           <div key={c.chiave} className="space-y-2 rounded-lg border p-3">
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid min-w-48 flex-1 gap-1 text-xs text-muted-foreground">{tr("Nome")}
-                <Input aria-label={tr("Nome del campo {n}", { n: String(n ?? "") })} value={c.etichetta} maxLength={80} disabled={bloccato} onChange={e => cambia(i, { etichetta: e.target.value })} className="h-9" />
+                <Input aria-label={tr("Nome del campo {n}", { n: String(n ?? "") })} value={c.etichetta} maxLength={80} disabled={bloccato} onChange={e => cambia(i, { etichetta: e.target.value, etichette: undefined })} className="h-9" />
               </label>
               <div className="w-36"><Scelta etichetta={tr("Tipo")} aria={tr("Tipo del campo {n}", { n: String(n) })} value={c.tipo} disabled={bloccato || usato > 0}
                 opzioni={TIPI.map(t => [t.value, t.label])} onChange={tipo => cambia(i, { tipo })} /></div>
@@ -104,14 +134,25 @@ function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
                 <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-rose-600" aria-label={tr("Elimina il campo {n}", { n: String(n ?? "") })} onClick={() => elimina(i)}><Trash2 className="h-4 w-4" /></Button>
               </div>}
             </div>
-            {usato > 0 && <p className="text-xs text-muted-foreground">{tr("Il tipo non si cambia: {usato} documenti contengono già questo campo.", { usato: String(usato ?? "") })}</p>}
+            {usato > 0 && <p className="text-xs text-muted-foreground">{usato === 1
+              ? tr("Il tipo non si cambia: un documento contiene già questo campo.")
+              : tr("Il tipo non si cambia: {usato} documenti contengono già questo campo.", { usato: String(usato) })}</p>}
             {(c.tipo === "select" || c.tipo === "multiselect") && (
               <label className="grid gap-1 text-xs text-muted-foreground">{tr("Opzioni, separate da virgola")}
                 <Input aria-label={tr("Opzioni del campo {n}", { n: String(n ?? "") })} defaultValue={(c.opzioni ?? []).join(", ")} disabled={bloccato}
                   onChange={e => cambia(i, { opzioni: e.target.value.split(",").map(o => o.trim()).filter(Boolean) })} className="h-9" />
               </label>
             )}
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs"
+                aria-expanded={aperto} aria-label={tr("Altre scelte del campo {n}", { n: String(n) })}
+                onClick={() => setApertoCampo(aperto ? null : c.chiave)}>
+                {aperto ? <ChevronDown className="mr-1 h-3.5 w-3.5" /> : <ChevronRight className="mr-1 h-3.5 w-3.5" />}
+                {tr("Altre scelte")}
+              </Button>
+              {!aperto && riassunto(c) && <span className="text-xs text-muted-foreground">{riassunto(c)}</span>}
+            </div>
+            {aperto && <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
               {c.tipo === "number" && <label className="grid gap-1 text-xs text-muted-foreground">{tr("Unità")}
                 <Input aria-label={tr("Unità del campo {n}", { n: String(n ?? "") })} value={c.unita ?? ""} maxLength={12} disabled={bloccato} onChange={e => cambia(i, { unita: e.target.value || undefined })} className="h-9" />
               </label>}
@@ -119,10 +160,11 @@ function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
                 <Scelta etichetta={tr("Chi lo compila")} aria={tr("Chi lo compila, campo {n}", { n: String(n) })} value={c.chi} disabled={bloccato} opzioni={[["tutti", "Tutti"], ["capo", "Solo il capo"]]} onChange={chi => cambia(i, { chi })} />
                 <Scelta etichetta={tr("Quali ditte")} aria={tr("Quali ditte, campo {n}", { n: String(n) })} value={c.ditte} disabled={bloccato} opzioni={[["tutti", "Tutte"], ["dipendenti", "Dipendenti"], ["subappaltatori", "Subappaltatori"]]} onChange={ditte => cambia(i, { ditte })} />
                 <Scelta etichetta={tr("Quando")} aria={tr("Quando, campo {n}", { n: String(n) })} value={c.quando} disabled={bloccato} opzioni={[["sempre", "Sempre"], ["giornaliero", "Ogni giorno"], ["fine_lavori", "A fine lavori"]]} onChange={quando => cambia(i, { quando })} />
-                <Scelta etichetta={tr("Dove")} aria={tr("Dove, campo {n}", { n: String(n) })} value={c.livello} disabled={bloccato || usato > 0} opzioni={[["rapportino", "Sul rapportino"], ["fase", "Per ogni fase"]]} onChange={livello => cambia(i, { livello })} />
+                <Scelta etichetta={tr("Dove")} aria={tr("Dove, campo {n}", { n: String(n) })} value={c.livello} disabled={bloccato || usato > 0}
+                  opzioni={[["rapportino", "Sul rapportino"], ["fase", "Per ogni fase"], ["riga_materiale", "Su ogni materiale"]]} onChange={livello => cambia(i, { livello })} />
               </>}
               <Scelta etichetta={tr("Nel PDF")} aria={tr("Nel PDF, campo {n}", { n: String(n) })} value={c.stampa} disabled={bloccato} opzioni={[["mai", "Mai"], ["interno", "Solo interno"], ["cliente", "Anche per il cliente"]]} onChange={stampa => cambia(i, { stampa })} />
-            </div>
+            </div>}
           </div>
         );
       })}
@@ -145,11 +187,101 @@ function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
   );
 }
 
-function Anteprima({ schema }: { schema: ModuloSchema }) {
+const SORGENTI: Record<SorgenteMateriale, { nome: string; aiuto: string }> = {
+  computo: { nome: "Articoli del computo", aiuto: "I materiali della commessa, quelli del computo metrico." },
+  magazzino: { nome: "Consegnati dal magazzino", aiuto: "Il materiale già scaricato su questa commessa." },
+  libero: { nome: "Altro materiale, scritto a mano", aiuto: "Testo libero, proposto dal listino prodotti." },
+};
+
+/**
+ * Le scelte sul blocco materiali. Senza toccare niente resta MATERIALI_COME_OGGI: tutte le provenienze, le unità di
+ * sempre e nessun obbligo, cioè come si lavorava prima.
+ */
+function EditorMateriali({ config, bloccato, onChange }: {
+  config: ConfigMateriali; bloccato: boolean; onChange: (c: ConfigMateriali) => void;
+}) {
+  const tr = useT();
+  const [nuova, setNuova] = useState("");
+  const proprie = config.unita.length > 0;
+  const togliSorgente = (s: SorgenteMateriale) => config.sorgenti.filter(x => x !== s);
+  const aggiungiUnita = () => {
+    const u = nuova.trim().slice(0, 12);
+    if (!u || config.unita.includes(u) || config.unita.length >= MAX_UNITA_MATERIALE) return;
+    onChange({ ...config, unita: [...config.unita, u] });
+    setNuova("");
+  };
+  return (
+    <fieldset className="grid gap-3 rounded-lg border px-3 pb-3 pt-1">
+      <legend className="px-1 text-sm font-medium">{tr("Come si compilano i materiali")}</legend>
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">{tr("Da dove l’operaio li sceglie")}</p>
+        {SORGENTI_MATERIALE.map(s => {
+          const acceso = config.sorgenti.includes(s);
+          // Spegnere l'ultima provenienza lascerebbe un blocco che non si può compilare.
+          const ultima = acceso && config.sorgenti.length === 1;
+          return (
+            <label key={s} className="flex min-h-10 items-center justify-between gap-3 text-sm">
+              <span>{tr(SORGENTI[s].nome)}<span className="block text-xs text-muted-foreground">{tr(SORGENTI[s].aiuto)}</span></span>
+              <Switch aria-label={tr(SORGENTI[s].nome)} checked={acceso} disabled={bloccato || ultima}
+                onCheckedChange={v => onChange({ ...config, sorgenti: v ? [...SORGENTI_MATERIALE].filter(x => x === s || config.sorgenti.includes(x)) : togliSorgente(s) })} />
+            </label>
+          );
+        })}
+      </div>
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">
+          {proprie ? tr("Unità ammesse: solo queste.") : tr("Unità ammesse: quelle di sempre ({elenco}). Aggiungine una per decidere tu l’elenco.", { elenco: [...UNITA_MATERIALE_STANDARD].join(", ") })}
+        </p>
+        {proprie && <ul className="flex flex-wrap gap-1.5">
+          {config.unita.map(u => (
+            <li key={u} className="flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 text-sm">
+              {u}
+              {!bloccato && <Button type="button" variant="ghost" size="icon" className="h-6 w-6 text-rose-600" aria-label={tr("Togli l’unità {u}", { u })}
+                onClick={() => onChange({ ...config, unita: config.unita.filter(x => x !== u) })}><Trash2 className="h-3.5 w-3.5" /></Button>}
+            </li>
+          ))}
+        </ul>}
+        {!bloccato && <div className="flex flex-wrap items-center gap-2">
+          <Input aria-label={tr("Unità di misura nuova")} value={nuova} maxLength={12} className="h-9 w-32"
+            placeholder={tr("es. ml")} onChange={e => setNuova(e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); aggiungiUnita(); } }} />
+          <Button type="button" variant="outline" size="sm" disabled={!nuova.trim()} onClick={aggiungiUnita}>
+            <Plus className="mr-1.5 h-4 w-4" />{tr("Aggiungi unità")}
+          </Button>
+          {!proprie && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...config, unita: [...UNITA_MATERIALE_STANDARD] })}>
+            {tr("Parti dalle unità di sempre")}
+          </Button>}
+          {proprie && <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...config, unita: [] })}>
+            {tr("Torna alle unità di sempre")}
+          </Button>}
+        </div>}
+      </div>
+      <div className="grid gap-1 sm:grid-cols-2">
+        <label className="flex min-h-10 items-center justify-between gap-3 text-sm">
+          {tr("Quantità obbligatoria")}
+          <Switch aria-label={tr("Quantità obbligatoria")} checked={config.quantita_obbligatoria} disabled={bloccato}
+            onCheckedChange={quantita_obbligatoria => onChange({ ...config, quantita_obbligatoria })} />
+        </label>
+        <label className="flex min-h-10 items-center justify-between gap-3 text-sm">
+          {tr("Fase obbligatoria")}
+          <Switch aria-label={tr("Fase obbligatoria")} checked={config.fase_obbligatoria} disabled={bloccato}
+            onCheckedChange={fase_obbligatoria => onChange({ ...config, fase_obbligatoria })} />
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">{tr("La fase si chiede solo quando il rapportino dichiara più di una fase: con una sola, il materiale va lì da sé.")}</p>
+    </fieldset>
+  );
+}
+
+function Anteprima({ schema, lingue }: { schema: ModuloSchema; lingue: readonly Lingua[] }) {
   const t = useT();
   const [ruolo, setRuolo] = useState<"operaio" | "capo">("operaio");
+  const [lingua, setLingua] = useState("it");
   const [valori, setValori] = useState<Record<string, unknown>>({});
-  const campi = campiPerContesto(schema, { ruolo, momento: "giornaliero", subappaltatore: false, soloOre: false });
+  const tutti = campiPerContesto(schema, { ruolo, momento: "giornaliero", subappaltatore: false, soloOre: false });
+  // Qui si vede il rapportino: i campi di fase e quelli della riga di materiale compaiono dentro le loro righe.
+  const campi = tutti.filter(c => c.livello === "rapportino");
+  const diRiga = tutti.filter(c => c.livello === "riga_materiale");
   const parti = BLOCCHI_STANDARD.filter(b => schema.blocchi[b]).map(b => t(PARTI[b].nome));
   return (
     <section role="region" aria-label={t("Anteprima del modulo")} className="space-y-3 rounded-lg border bg-muted/20 p-3">
@@ -164,7 +296,21 @@ function Anteprima({ schema }: { schema: ModuloSchema }) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">{t("Ore, descrizione")}{parti.length ? `, ${parti.join(", ").toLowerCase()}` : ""}.</p>
-      <CampiModulo campi={campi} valori={valori} onChange={(k, v) => setValori(p => ({ ...p, [k]: v }))} />
+      {lingue.length > 0 && (
+        <label className="grid max-w-56 gap-1 text-xs text-muted-foreground">{t("Come la vede chi lavora in")}
+          <UniformSelect aria-label={t("Lingua dell’anteprima")} className={SELECT} value={lingua} onChange={e => setLingua(e.target.value)}>
+            <option value="it">{t("Italiano")}</option>
+            {lingue.map(l => <option key={l.codice} value={l.codice}>{l.nomeItaliano}</option>)}
+          </UniformSelect>
+        </label>
+      )}
+      <CampiModulo campi={campi} lingua={lingua} valori={valori} onChange={(k, v) => setValori(p => ({ ...p, [k]: v }))} />
+      {diRiga.length > 0 && (
+        <div className="space-y-1.5 rounded-md border bg-background p-2">
+          <p className="text-xs font-medium">{t("Su ogni riga di materiale")}</p>
+          <CampiModulo campi={diRiga} lingua={lingua} valori={valori} onChange={(k, v) => setValori(p => ({ ...p, [k]: v }))} />
+        </div>
+      )}
     </section>
   );
 }
@@ -205,6 +351,12 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
   const puoModificare = !permessi.isLoading && (role === "company_admin" || role === "super_admin" || !!permessi.canEditSettingsOrders);
   const { data: moduli = [], isLoading, isError, refetch } = useModuliAzienda(companyId, tipo);
   const { data: uso = {} } = useUsoModulo(companyId, tipo);
+  const { data: assegnazioni = [] } = useAssegnazioniModuli(companyId, tipo);
+  const { data: lingueAzienda = [] } = useLingueAzienda(companyId);
+  // I modelli di partenza: dalla libreria di piattaforma, quelli del settore dichiarato in anagrafica in testa.
+  const { data: libreria = [] } = useLibreriaModuli(tipo);
+  const modelli = useMemo(() => presetPerSettore(libreria, effectiveCompany?.sector), [libreria, effectiveCompany?.sector]);
+  const [parametri, setParametri] = useSearchParams();
   const salva = useSalvaModulo(companyId);
   const [bozza, setBozza] = useState<Bozza | null>(null);
   const [apertoId, setApertoId] = useState<string | null>(null);
@@ -215,8 +367,10 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
     onStato?.({ modificato, inCorso: salva.isPending, salva: () => salvaOra.current(), annulla: () => setBozza(null) });
   }, [onStato, modificato, salva.isPending]);
 
-  const salvatoRapportino = moduli[0] as ModuloAzienda | undefined;
-  const aperto = tipo === "rapportino" ? salvatoRapportino : moduli.find(m => m.id === apertoId);
+  // Quale modulo si sta modificando. Per il rapportino, finché nessuno ne apre un altro, è il predefinito: con un solo
+  // modulo è esattamente quello che si apriva prima del 08/12/2026.
+  const scelto = moduli.find(m => m.id === apertoId);
+  const aperto = tipo === "rapportino" ? (scelto ?? moduli.find(m => m.predefinito) ?? (moduli[0] as ModuloAzienda | undefined)) : scelto;
   const base: Bozza | null = useMemo(() => {
     if (aperto) return { id: aperto.id, nome: aperto.nome, schema: aperto.schema, attivo: aperto.attivo };
     return tipo === "rapportino" ? { id: null, nome: "Rapportino", schema: SCHEMA_COME_OGGI, attivo: true } : null;
@@ -235,6 +389,42 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
     setBozza({ ...corrente, schema: { ...p.schema, rilevazioni_mezzi: corrente.schema.rilevazioni_mezzi, campi: [...p.schema.campi, ...daTenere] } });
   };
 
+  // Un modulo nuovo accanto a quelli che ci sono: resta una bozza finché non si salva.
+  const nuovoDaPreset = (p: PresetModulo) => {
+    setApertoId(null);
+    setBozza({ id: null, nome: p.nome, schema: p.schema, attivo: true });
+  };
+  const duplica = (m: ModuloAzienda) => {
+    setApertoId(null);
+    setBozza({ id: null, nome: `${m.nome} (copia)`.slice(0, 80), schema: m.schema, attivo: true });
+  };
+  const elenco = moduli.length > 0 && (
+    <>
+      <ElencoModuli tipo={tipo} moduli={moduli} assegnazioni={assegnazioni} companyId={companyId} apertoId={aperto?.id ?? null}
+        puoModificare={puoModificare} bloccato={bloccato} preset={modelli}
+        onApri={id => { setBozza(null); setApertoId(id); }} onNuovo={nuovoDaPreset} onDuplica={duplica} />
+      {bozza?.id === null && <p className="text-xs text-amber-700 dark:text-amber-400">{t("Modulo nuovo, non ancora salvato.")}</p>}
+    </>
+  );
+
+  // Arrivo dalla proposta («Parti dal modello Serramenti»): il modello si carica nella bozza, non si
+  // salva. Nessuna squadra cambia modulo finché il titolare non preme Salva.
+  const chiesto = parametri.get("modello");
+  useEffect(() => {
+    if (!chiesto || !corrente || bloccato) return;
+    const m = modelli.find(x => x.id === chiesto);
+    if (!m) return;
+    const nuove = new Set(m.schema.campi.map(c => c.chiave));
+    const daTenere = corrente.schema.campi.filter(c => (uso[c.chiave] ?? 0) > 0 && !nuove.has(c.chiave)).map(c => ({ ...c, archiviato: true }));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincronizza la bozza col parametro `?modello=` all'arrivo, una volta sola (vedi sotto)
+    setBozza({ ...corrente, schema: { ...m.schema, rilevazioni_mezzi: corrente.schema.rilevazioni_mezzi, campi: [...m.schema.campi, ...daTenere] } });
+    const resto = new URLSearchParams(parametri);
+    resto.delete("modello");
+    setParametri(resto, { replace: true });
+    // Una volta sola, all'arrivo: le dipendenze mutevoli (bozza, uso) non devono rilanciarlo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chiesto, modelli.length, bloccato]);
+
   const conferma = async (): Promise<boolean> => {
     if (!corrente || bloccato) return false;
     const schema = fissaChiavi(corrente.schema);
@@ -246,7 +436,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
     if (errori.length) { toast.error(t(errori[0])); return false; }
     try {
       const id = await salva.mutateAsync({ id: corrente.id, tipo, nome: corrente.nome.trim(), schema, attivo: corrente.attivo });
-      if (tipo === "verbale") setApertoId(id);
+      setApertoId(id);
       setBozza(null);
       if (!onStato) toast.success(t("Modello salvato"));
       return true;
@@ -276,8 +466,21 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
         <SezioneImpostazione id="parti" titolo={t("Parti del rapportino")} evidenziata={evidenziate?.parti}
           descrizione={t("Spegnere nasconde solo l’inserimento: quello che è già scritto resta nei rapportini.")}>
           <div className="space-y-3 p-4">
+            {elenco}
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="grid min-w-56 flex-1 gap-1 text-xs text-muted-foreground">{t("Nome del modulo")}
+                <Input aria-label={t("Nome del modulo")} value={corrente.nome} maxLength={80} disabled={bloccato} onChange={e => setBozza({ ...corrente, nome: e.target.value })} className="h-9" />
+              </label>
+              <label className="flex h-9 items-center gap-2 text-xs">{t("Modulo attivo")}
+                <Switch aria-label={t("Modulo attivo")} checked={corrente.attivo} disabled={bloccato} onCheckedChange={attivo => setBozza({ ...corrente, attivo })} />
+              </label>
+            </div>
+            {aperto && <AssegnazioniModulo companyId={companyId} modulo={aperto} assegnazioni={assegnazioni} bloccato={bloccato} />}
             {puoModificare && <div className="flex flex-wrap items-center gap-2">
-              {PRESET_RAPPORTINO.map(p => <Button key={p.id} type="button" variant="outline" size="sm" className="h-8" aria-label={t("Parti dal modello {nome}", { nome: t(p.nome) })} onClick={() => prendiPreset(p)}>{t(p.nome)}</Button>)}
+              <span className="text-xs text-muted-foreground">{t("Parti da un modello:")}</span>
+              {modelli.map(p => <Button key={p.id} type="button" variant="outline" size="sm" className="h-8"
+                title={p.descrizione} aria-label={t("Parti dal modello {nome}", { nome: t(p.nome) })} onClick={() => prendiPreset(p)}>{t(p.nome)}</Button>)}
+              <span className="ml-auto"><AnteprimaModuloDialog schema={corrente.schema} nome={corrente.nome} /></span>
             </div>}
             <ul className="grid gap-x-6 md:grid-cols-2">
               <li className="flex min-h-11 items-center justify-between gap-3 border-b text-sm"><span>{t("Ore")}</span><span className="text-xs text-muted-foreground">{t("Sempre")}</span></li>
@@ -293,6 +496,26 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
                 </li>
               ))}
             </ul>
+            {corrente.schema.blocchi.materiali && <EditorMateriali config={corrente.schema.materiali ?? MATERIALI_COME_OGGI} bloccato={bloccato}
+              onChange={materiali => cambiaSchema({ materiali })} />}
+            {/* Dichiarare quanto si è fatto non è obbligatorio: c'è chi segna una volta a settimana e chi
+                fa scrivere i metri quadri tutti i giorni. L'azienda decide quale delle due è. */}
+            {corrente.schema.blocchi.avanzamento && (
+              <fieldset className="grid gap-1 rounded-lg border px-3 pb-3 pt-1">
+                <legend className="px-1 text-sm font-medium">{t("Quanto si è fatto delle lavorazioni")}</legend>
+                <label className="flex min-h-10 items-center justify-between gap-3 text-sm">
+                  <span>
+                    {t("Obbligatorio dichiararlo")}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {t("Chi dice di aver lavorato su una lavorazione deve anche dire quanto, su almeno una delle sue voci. Dove non c'è niente da misurare non si chiede.")}
+                    </span>
+                  </span>
+                  <Switch aria-label={t("Obbligatorio dichiarare quanto si è fatto")} disabled={bloccato}
+                    checked={(corrente.schema.avanzamento ?? AVANZAMENTO_COME_OGGI).quantita_obbligatoria}
+                    onCheckedChange={quantita_obbligatoria => cambiaSchema({ avanzamento: { quantita_obbligatoria } })} />
+                </label>
+              </fieldset>
+            )}
             {corrente.schema.blocchi.mezzi && <fieldset className="grid gap-2 rounded-lg border px-3 pb-2 sm:grid-cols-2 xl:grid-cols-3">
               <legend className="px-1 text-sm font-medium">{t("Rilevazioni dei mezzi da cantiere")}</legend>
               {RILEVAZIONI_MEZZI.map(campo => <label key={campo.chiave} className="flex min-h-10 items-center justify-between gap-3 text-sm">
@@ -307,8 +530,15 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
         <SezioneImpostazione id="campi-propri" titolo={t("Campi propri")} evidenziata={evidenziate?.["campi-propri"]}
           descrizione={t("I dati che servono alla tua azienda, in app, dall’ufficio e nel PDF.")}>
           <div className="space-y-4 p-4">
+            <RimandoRegistroCampi etichette={corrente.schema.campi.filter(c => !c.archiviato).map(c => c.etichetta)} />
             <EditorCampi tipoModulo="rapportino" campi={corrente.schema.campi} uso={uso} bloccato={bloccato} onChange={campi => cambiaSchema({ campi })} />
-            <Anteprima schema={corrente.schema} />
+            <Anteprima schema={corrente.schema} lingue={lingueAzienda} />
+          </div>
+        </SezioneImpostazione>
+        <SezioneImpostazione id="lingue-campi" titolo={t("Campi propri nelle lingue del cantiere")} evidenziata={evidenziate?.["lingue-campi"]}
+          descrizione={t("L’app degli operai è tradotta; i campi che aggiungi tu no, finché non li traduci qui.")}>
+          <div className="p-4">
+            <TraduzioniModuloConfig companyId={companyId} schema={corrente.schema} bloccato={bloccato} onChange={cambiaSchema} />
           </div>
         </SezioneImpostazione>
         {barraSalva && <div className="sticky bottom-2 z-10 rounded-lg border bg-card/95 p-2 shadow-sm backdrop-blur">{barraSalva}</div>}
@@ -320,18 +550,15 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
     <SezioneImpostazione id="verbali" titolo={t("Verbali di collaudo")} evidenziata={evidenziate?.verbali}
       descrizione={t("Modelli di partenza: controllali e adattali al tuo lavoro. Il verbale non è un documento a norma di per sé.")}>
       <div className="space-y-4 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {moduli.map(m => (
-            <Button key={m.id} type="button" size="sm" className="h-8" variant={apertoId === m.id ? "secondary" : "outline"}
-              aria-label={t("Apri il modello {nome}", { nome: String(m.nome ?? "") })} onClick={() => { setBozza(null); setApertoId(m.id); }}>
-              {m.nome}{m.attivo ? "" : ` · ${t("spento")}`}
-            </Button>
-          ))}
-          {puoModificare && PRESET_VERBALE.map(p => (
-            <Button key={p.id} type="button" size="sm" className="h-8" variant="ghost" aria-label={t("Nuovo verbale da {nome}", { nome: t(p.nome) })}
-              onClick={() => setBozza({ id: null, nome: p.nome, schema: p.schema, attivo: true })}><Plus className="mr-1 h-3.5 w-3.5" />{t(p.nome)}</Button>
-          ))}
-        </div>
+        {elenco || (
+          <div className="flex flex-wrap items-center gap-2">
+            {puoModificare && modelli.map(p => (
+              <Button key={p.id} type="button" size="sm" className="h-8" variant="ghost" title={p.descrizione}
+                aria-label={t("Nuovo verbale da {nome}", { nome: t(p.nome) })}
+                onClick={() => nuovoDaPreset(p)}><Plus className="mr-1 h-3.5 w-3.5" />{t(p.nome)}</Button>
+            ))}
+          </div>
+        )}
         {corrente && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-end gap-3">
@@ -344,7 +571,9 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
               <label className="flex h-9 items-center gap-2 text-xs">{t("Compilabile dal capo in cantiere")}
                 <Switch aria-label={t("Compilabile dal capo in cantiere")} checked={corrente.schema.dal_cantiere === true} disabled={bloccato} onCheckedChange={dal_cantiere => cambiaSchema({ dal_cantiere })} />
               </label>
+              <AnteprimaModuloDialog schema={corrente.schema} nome={corrente.nome} />
             </div>
+            {aperto && <AssegnazioniModulo companyId={companyId} modulo={aperto} assegnazioni={assegnazioni} bloccato={bloccato} />}
             <div className="space-y-2">
               <p className="text-sm font-semibold">{t("Voci da controllare")}</p>
               {(corrente.schema.voci ?? []).map((v, i) => (
@@ -359,8 +588,10 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
             </div>
             <div className="space-y-2">
               <p className="text-sm font-semibold">{t("Dati del collaudo")}</p>
+              <RimandoRegistroCampi etichette={corrente.schema.campi.filter(c => !c.archiviato).map(c => c.etichetta)} />
               <EditorCampi tipoModulo="verbale" campi={corrente.schema.campi} uso={uso} bloccato={bloccato} onChange={campi => cambiaSchema({ campi })} />
             </div>
+            <TraduzioniModuloConfig companyId={companyId} schema={corrente.schema} bloccato={bloccato} onChange={cambiaSchema} />
             {barraSalva}
           </div>
         )}

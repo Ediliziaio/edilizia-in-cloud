@@ -78,7 +78,7 @@ export function useAdminUsers(filters: AdminUsersFilters) {
       return { rows, total: rows[0]?.totale ?? 0 };
     },
     staleTime: 30_000,
-    placeholderData: (prev) => prev,
+    // Do not expose actionable accounts from the previous filter while loading.
   });
 }
 

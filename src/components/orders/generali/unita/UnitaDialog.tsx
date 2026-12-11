@@ -13,7 +13,7 @@ import { DatiUnita } from "@/components/orders/generali/unita/DatiUnita";
 import { MargineUnita } from "@/components/orders/generali/unita/MargineUnita";
 import { PagamentiUnita } from "@/components/orders/generali/unita/PagamentiUnita";
 import { VariantiUnita } from "@/components/orders/generali/varianti/VariantiUnita";
-import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
+import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
 import { MaterialeUnita } from "@/components/orders/generali/vendita/MaterialeUnita";
 import { SchedaVendita } from "@/components/orders/generali/vendita/SchedaVendita";
 import { NOMI_STATO, etichettaPiano, prezzoConVarianti, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
@@ -137,10 +137,11 @@ function IntestazioneUnita({ u, vedeImporti }: { u: UnitaGenerale; vedeImporti: 
   const posizione = [u.edificio, u.piano ? etichettaPiano(u.piano) : null, u.mq !== null ? `${formattaNumero(u.mq)} m²` : null,
     u.millesimi !== null ? `${formattaNumero(u.millesimi)} ‰` : null].filter(Boolean).join(" · ");
   const libera = u.stato === "libera";
+  const soloListino = u.rogito === null && u.trattato === null;
   const prezzo = prezzoConVarianti(u);
   const pag = pagamentiUnita(u);
   const cifre = [
-    { titolo: u.variantiAccettate ? "Prezzo con varianti" : libera ? "Listino" : u.stato === "rogitata" ? "Prezzo di rogito" : "Prezzo trattato", valore: prezzo },
+    { titolo: u.variantiAccettate ? "Prezzo con varianti" : libera || soloListino ? "Listino" : u.stato === "rogitata" ? "Prezzo di rogito" : "Prezzo trattato", valore: prezzo },
     ...(!libera ? [{ titolo: "Pagato", valore: pag.pagato }, { titolo: "Da incassare", valore: pag.residuo }] : []),
   ].filter(c => c.valore !== null);
   return <DialogHeader className="unita-dettaglio-testata flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3 space-y-0 bg-muted/20 px-4 py-4 pr-12 sm:px-6 sm:py-5 sm:pr-14">

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { adminTasksQueryKey, fetchAdminTasks, type AdminTask as CSTask } from "@/lib/adminTasks";
@@ -21,7 +21,7 @@ import { format, startOfDay, addDays, isToday, isTomorrow, isPast } from "date-f
 import { it } from "date-fns/locale";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
@@ -41,7 +41,11 @@ export default function AdminCSTasks() {
   const [filterStatus, setFilterStatus] = useState<string>("active");
   const [filterPriority, setFilterPriority] = useState<string>("all");
   const [filterDate, setFilterDate] = useState<DateRangePreset>("all");
-  const [filterCompany, setFilterCompany] = useState<string>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filterCompany = searchParams.get("company") || "all";
+  const setFilterCompany = useCallback((value: string) => {
+    setSearchParams(previous => { const next = new URLSearchParams(previous); if (value === "all") next.delete("company"); else next.set("company", value); return next; });
+  }, [setSearchParams]);
   const [search, setSearch] = useState("");
   const [groupBy, setGroupBy] = useState<GroupBy>("none");
 
@@ -194,7 +198,12 @@ export default function AdminCSTasks() {
   }, [tasks, isOverdue]);
 
   // Evita azioni collettive su righe nascoste dopo un cambio filtro.
-  useEffect(() => { setSelected(new Set()); }, [filterStatus, filterPriority, filterDate, filterCompany, search]);
+  const selectionScope = JSON.stringify([filterStatus, filterPriority, filterDate, filterCompany, search]);
+  const [previousSelectionScope, setPreviousSelectionScope] = useState(selectionScope);
+  if (previousSelectionScope !== selectionScope) {
+    setPreviousSelectionScope(selectionScope);
+    setSelected(new Set());
+  }
 
   // Group tasks by selected key
   const groupedTasks = useMemo(() => {

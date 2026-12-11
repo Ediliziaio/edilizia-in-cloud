@@ -12,6 +12,7 @@ import {
   accentoDocumento, colore, pagina, riquadro, sezione, tabella, testata,
 } from "../../../supabase/functions/_shared/stileDocumenti";
 import { margineInferiorePiede, misurePiede, personalizzazioneDocumento } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
+import { normalizzaAllineamentoLogo, normalizzaScalaLogo, type AllineamentoLogo } from "../../../supabase/functions/_shared/dimensioniLogo";
 
 export { colore, pagina, riquadro, sezione, tabella, testata };
 
@@ -76,11 +77,14 @@ export const st = StyleSheet.create({
 // Niente sillabazione automatica: spezzava titoli e nomi a metà parola («ap-palto», «Stac-chetti», 15/11/2026).
 Font.registerHyphenationCallback((word) => [word]);
 
-function misureLogo(companyId: string | null | undefined): { altezza: number; larghezza: number } {
+function misureLogo(companyId: string | null | undefined, scala?: number): { altezza: number; larghezza: number } {
   const veste = personalizzazioneDocumento(companyId);
+  // La scala dei Modelli PDF moltiplica la misura di serie (o quella della veste) conservando le
+  // proporzioni, come `dimensioniLogo` fa su jsPDF. 100% = misura di serie.
+  const fattore = normalizzaScalaLogo(scala ?? 100) / 100;
   return {
-    altezza: veste.logoAltezza ?? testata.logoAltezza,
-    larghezza: veste.logoLarghezzaMax ?? testata.logoLarghezzaMax,
+    altezza: (veste.logoAltezza ?? testata.logoAltezza) * fattore,
+    larghezza: (veste.logoLarghezzaMax ?? testata.logoLarghezzaMax) * fattore,
   };
 }
 
@@ -88,7 +92,7 @@ function misureLogo(companyId: string | null | undefined): { altezza: number; la
  * La testata: a sinistra il logo su bianco (o, senza logo, la ragione sociale), a destra titolo e sotto numero ·
  * data, l'eventuale etichetta di stato; sotto, a tutta larghezza, il filetto d'accento.
  */
-export function TestataDocumento({ logo, ragioneSociale, titolo, sotto, stato, accento, companyId, fixed }: {
+export function TestataDocumento({ logo, ragioneSociale, titolo, sotto, stato, accento, companyId, fixed, scalaLogo, allineamentoLogo, carattereGrassetto, corpoTitolo }: {
   logo?: string | null;
   ragioneSociale: string;
   titolo: string;
@@ -99,28 +103,50 @@ export function TestataDocumento({ logo, ragioneSociale, titolo, sotto, stato, a
   companyId?: string | null;
   /** Ripetuta su ogni foglio. */
   fixed?: boolean;
+  /** Dai Modelli PDF: la misura del logo in percentuale della misura di serie (100 = di serie). */
+  scalaLogo?: number;
+  /**
+   * Dai Modelli PDF: dove sta il logo. `left` (di serie) logo a sinistra e titolo a destra;
+   * `right` logo a destra e titolo a sinistra; `center` logo centrato e titolo centrato sotto.
+   */
+  allineamentoLogo?: AllineamentoLogo;
+  /** Il grassetto del carattere scelto nei Modelli PDF («Helvetica-Bold» di serie). */
+  carattereGrassetto?: string;
+  /** Il corpo del titolo, quando il modello cambia la dimensione dei testi. */
+  corpoTitolo?: number;
 }) {
-  const m = misureLogo(companyId);
+  const m = misureLogo(companyId, scalaLogo);
+  const allineamento = normalizzaAllineamentoLogo(allineamentoLogo);
+  const grassetto = carattereGrassetto ?? "Helvetica-Bold";
   // «N. 1  ·  del 09/11» → «N. 1 · del 09/11»: gli spazi doppi andavano a capo male sotto il titolo.
   const righe = (sotto ?? []).filter((r): r is string => !!r).map((r) => r.replace(/\s+·\s+/g, " · "));
+  const centro = allineamento === "center";
+  const allineaTesto = centro ? "center" : allineamento === "right" ? "left" : "right";
+  const blocco = (
+    <View style={{ maxWidth: centro ? undefined : m.larghezza, flexShrink: 0, alignItems: centro ? "center" : "flex-start" }}>
+      {logo
+        ? <Image src={logo} style={{ maxHeight: m.altezza, maxWidth: m.larghezza, objectFit: "contain", objectPositionX: centro ? undefined : 0 }} />
+        : <Text style={{ fontSize: testata.ragioneSocialeCorpo, fontFamily: grassetto, color: colore.inchiostro }}>{ragioneSociale}</Text>}
+    </View>
+  );
+  const testo = (
+    <View style={{ flex: 1, alignItems: centro ? "center" : allineamento === "right" ? "flex-start" : "flex-end" }}>
+      <Text style={{ fontSize: corpoTitolo ?? testata.titoloCorpo, fontFamily: grassetto, color: colore.inchiostro, textAlign: allineaTesto, lineHeight: 1.2 }}>{titolo}</Text>
+      {righe.map((r, i) => (
+        <Text key={i} style={{ fontSize: testata.sottotitoloCorpo, color: colore.testoTenue, textAlign: allineaTesto, marginTop: i === 0 ? 3 : 1, lineHeight: 1.3 }}>{r}</Text>
+      ))}
+      {stato ? <View style={{ marginTop: 4 }}><Etichetta testo={stato} /></View> : null}
+    </View>
+  );
+  const cornice = {
+    paddingBottom: testata.filettoDistanza, borderBottomWidth: testata.filettoSpessore, borderBottomColor: accento,
+    marginBottom: testata.spazioDopo,
+  };
+  // Logo centrato: il titolo va sotto, centrato anche lui, come fa `disponiLogoTestata` su jsPDF.
+  if (centro) return <View fixed={fixed} style={{ ...cornice, alignItems: "center", gap: 8 }}>{blocco}{testo}</View>;
   return (
-    <View fixed={fixed} style={{
-      flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 16,
-      paddingBottom: testata.filettoDistanza, borderBottomWidth: testata.filettoSpessore, borderBottomColor: accento,
-      marginBottom: testata.spazioDopo,
-    }}>
-      <View style={{ maxWidth: m.larghezza, flexShrink: 0 }}>
-        {logo
-          ? <Image src={logo} style={{ maxHeight: m.altezza, maxWidth: m.larghezza, objectFit: "contain", objectPositionX: 0 }} />
-          : <Text style={{ fontSize: testata.ragioneSocialeCorpo, fontFamily: "Helvetica-Bold", color: colore.inchiostro }}>{ragioneSociale}</Text>}
-      </View>
-      <View style={{ flex: 1, alignItems: "flex-end" }}>
-        <Text style={{ fontSize: testata.titoloCorpo, fontFamily: "Helvetica-Bold", color: colore.inchiostro, textAlign: "right", lineHeight: 1.2 }}>{titolo}</Text>
-        {righe.map((r, i) => (
-          <Text key={i} style={{ fontSize: testata.sottotitoloCorpo, color: colore.testoTenue, textAlign: "right", marginTop: i === 0 ? 3 : 1, lineHeight: 1.3 }}>{r}</Text>
-        ))}
-        {stato ? <View style={{ marginTop: 4 }}><Etichetta testo={stato} /></View> : null}
-      </View>
+    <View fixed={fixed} style={{ ...cornice, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 16 }}>
+      {allineamento === "right" ? <>{testo}{blocco}</> : <>{blocco}{testo}</>}
     </View>
   );
 }
@@ -170,16 +196,23 @@ function cimaPiedeSerie(righe: number): number {
  * Il piè di ogni foglio: quello della veste (Vulcano) o le righe societarie centrate 7 pt tenui, e «Pag. n / m».
  * `riferimento`: impronta, edizione, «stampato il»: una sola riga 6,5 pt sopra il piè.
  */
-export function PiedeDocumento({ righe, companyId, riferimento }: { righe: string[]; companyId?: string | null; riferimento?: string | null }) {
+export function PiedeDocumento({ righe, companyId, riferimento, numerazione = true, margine }: {
+  righe: string[]; companyId?: string | null; riferimento?: string | null;
+  /** «Pag. n / m»: i Modelli PDF la possono spegnere. */
+  numerazione?: boolean;
+  /** Il margine laterale scelto nei Modelli PDF, in punti; senza, quello dello stile. */
+  margine?: number;
+}) {
   const veste = personalizzazioneDocumento(companyId);
   const m = misurePiede(veste, LARGHEZZA_UTILE);
   const cima = m ? m.ingombro : cimaPiedeSerie(righe.length);
+  const lato = margine ?? pagina.margineLaterale;
   return (
     <>
-      <PieSocietario righe={righe} margine={pagina.margineLaterale} colore={colore.testoTenue} companyId={companyId} />
+      <PieSocietario righe={righe} margine={lato} colore={colore.testoTenue} companyId={companyId} numerazione={numerazione} />
       {riferimento ? (
         <Text fixed style={{
-          position: "absolute", top: A4_ALTEZZA - cima - 12, left: pagina.margineLaterale, right: pagina.margineLaterale,
+          position: "absolute", top: A4_ALTEZZA - cima - 12, left: lato, right: lato,
           fontSize: 6.5, color: colore.testoTenue, textAlign: "center",
         }}>{riferimento}</Text>
       ) : null}

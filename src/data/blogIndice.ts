@@ -1214,8 +1214,8 @@ export const blogIndice: BlogPostScheda[] = [
       "busta paga operai"
     ],
     "publishedAt": "2026-01-24",
-    "readTime": 15,
-    "updatedAt": "2026-11-04",
+    "readTime": 23,
+    "updatedAt": "2026-12-11",
     "author": {
       "name": "Florin Andriciuc",
       "role": "Co-fondatore di Edilizia in Cloud",

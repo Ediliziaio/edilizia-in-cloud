@@ -1,0 +1,37 @@
+import { beforeEach, expect, it, vi } from "vitest";
+const mock = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mock.rpc } }));
+import { leggiAllegatiDrive } from "@/lib/leggiAllegatiDrive";
+const righe = Array.from({ length: 80 }, (_, i) => ({ id: `id-${i}`, created_at: "2026-12-11T12:00:00.123456+00:00" }));
+const risposta = (data: typeof righe | null, error: { message: string } | null = null) => ({ abortSignal: () => Promise.resolve({ data, error }) });
+beforeEach(() => vi.resetAllMocks());
+it("prosegue dalla data e dall’id dell’ultima riga senza offset né perdita di precisione", async () => {
+  mock.rpc.mockReturnValueOnce(risposta(righe)).mockReturnValueOnce(risposta([{ ...righe[0], id: "ultima" }]));
+  const result = await leggiAllegatiDrive("azienda", true, new AbortController().signal);
+  expect(result.data).toHaveLength(81);
+  expect(mock.rpc).toHaveBeenNthCalledWith(2, "drive_allegati_commesse_pagina", {
+    p_company_id: "azienda", p_limit: 80, p_prima_data: righe[79].created_at, p_dopo_id: "id-79",
+  });
+  expect(result.altre).toBe(false);
+});
+it("la vista iniziale legge soltanto la prima pagina", async () => {
+  mock.rpc.mockReturnValue(risposta(righe));
+  const result = await leggiAllegatiDrive("azienda", false, new AbortController().signal);
+  expect(result.data).toHaveLength(80); expect(result.altre).toBe(true); expect(mock.rpc).toHaveBeenCalledTimes(1);
+});
+it("conserva le pagine riuscite quando la successiva fallisce", async () => {
+  mock.rpc.mockReturnValueOnce(risposta(righe)).mockReturnValueOnce(risposta(null, { message: "timeout" }));
+  const result = await leggiAllegatiDrive("azienda", true, new AbortController().signal);
+  expect(result.data).toHaveLength(80); expect(result.error?.message).toBe("timeout");
+});
+it("si ferma se il server ripete la stessa pagina", async () => {
+  mock.rpc.mockReturnValue(risposta(righe));
+  const result = await leggiAllegatiDrive("azienda", true, new AbortController().signal);
+  expect(result.data).toHaveLength(80); expect(result.error?.message).toContain("non è avanzata"); expect(mock.rpc).toHaveBeenCalledTimes(2);
+});
+it("non avvia altre pagine dopo l’annullamento", async () => {
+  const controller = new AbortController();
+  mock.rpc.mockImplementation(() => ({ abortSignal: () => { controller.abort(); return Promise.resolve({ data: righe, error: null }); } }));
+  await expect(leggiAllegatiDrive("azienda", true, controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+  expect(mock.rpc).toHaveBeenCalledTimes(1);
+});

@@ -71,6 +71,9 @@ __pycache__/
 # File temporaneo delle verifiche di tipo (tsconfig.tmp-*.json): si crea e si cancella da sé.
 tsconfig.tmp-*.json
 
+# cache analisi (graphify)
+graphify-out/
+
 # Private local WhatsApp state, device credentials and compiled runtime
 /work/company-openwa-local-data/
 /work/company-openwa-local-runtime/
@@ -101,3 +104,7 @@ tsconfig.tmp-*.json
 /work/build-memory/
 /work/conversazioni-locali/
 /work/local-build-dist/
+
+# Pacchetto del deposito: lo produce scripts/deposito/prepara-deposito.sh e
+# pesa mezzo giga. Si rifà con un comando, non si versiona.
+/deposito/

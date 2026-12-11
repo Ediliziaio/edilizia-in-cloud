@@ -34,4 +34,22 @@ describe("filtri dei rapportini della commessa", () => {
     expect(filtriAttivi({ ...FILTRI_VUOTI, cerca: "   " })).toBe(false);
     expect(filtriAttivi({ ...FILTRI_VUOTI, tipo: "lavori" })).toBe(true);
   });
+
+  it("filtra per valore di un campo proprio, e una regola a metà non conta", () => {
+    const conCampi = [
+      { ...righe[0], campi_extra: [{ chiave: "mq", etichetta: "Mq", tipo: "number", valore: 12, stampa: "interno" }] },
+      { ...righe[1], campi_extra: [{ chiave: "mq", etichetta: "Mq", tipo: "number", valore: 80, stampa: "interno" }] },
+      { ...righe[2], campi_extra: [] },
+    ];
+    const tipo = (k: string) => (k === "mq" ? ("number" as const) : undefined);
+    const tra = { ...FILTRI_VUOTI, campi: [{ chiave: "mq", operatore: "tra" as const, valore: "10", valore2: "20" }] };
+    expect(filtraRapportini(conCampi, tra, stato, viaggi, tipo).map((r) => r.id)).toEqual(["a"]);
+    expect(filtriAttivi(tra, tipo)).toBe(true);
+    // Senza il tipo del campo la regola non si applica: l'elenco non si dice filtrato.
+    expect(filtraRapportini(conCampi, tra, stato, viaggi).map((r) => r.id)).toEqual(["a", "b", "c"]);
+    expect(filtriAttivi(tra)).toBe(false);
+    const mezza = { ...FILTRI_VUOTI, campi: [{ chiave: "mq", operatore: "tra" as const, valore: "", valore2: "" }] };
+    expect(filtriAttivi(mezza, tipo)).toBe(false);
+    expect(filtraRapportini(conCampi, mezza, stato, viaggi, tipo).map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
 });

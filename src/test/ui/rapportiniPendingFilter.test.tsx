@@ -18,15 +18,27 @@ vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canEditOrders: false, canViewCosts: false }),
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-// La lettura del modulo è una rpc: qui `rpc` conta solo le scritture.
-vi.mock("@/components/orders/TotaliCampiCommessa", () => ({ TotaliCampiCommessa: (): null => null, EsportaRapportiniExcel: (): null => null }));
+vi.mock("@/components/orders/TotaliCampiCommessa", () => ({ TotaliCampiCommessa: (): null => null }));
+vi.mock("@/components/orders/EsportaRapportiniExcel", () => ({ EsportaRapportiniExcel: (): null => null }));
 vi.mock("@/hooks/useModuliCantiere", async () => {
   const { SCHEMA_COME_OGGI } = await import("../../../supabase/functions/_shared/moduliCantiere");
-  return { useModuloRapportino: () => ({ schema: SCHEMA_COME_OGGI, isLoading: false, isError: false }) };
+  // `ModuloRapportinoCommessa` sulla scheda della commessa legge anche questi tre: senza, il finto manda in errore
+  // tutta la pagina. Nessun modulo e niente di scelto = il selettore non compare, come in un'azienda che non li usa.
+  return {
+    useModuloRapportino: () => ({ schema: SCHEMA_COME_OGGI, isLoading: false, isError: false }),
+    useModuliAzienda: () => ({ data: [] as unknown[], isLoading: false }),
+    useModuloScelto: () => ({ data: null as string | null, isLoading: false }),
+    useScegliModulo: () => ({ mutate: vi.fn(), isPending: false }),
+  };
 });
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: state.writes,
+    // Anche le letture passano da `rpc`: `modulo_cantiere_proposta` è la proposta della libreria dei moduli, e non
+    // scrive niente. Se finisse in `writes`, il controllo «aprire un rapportino non scrive» non proverebbe più nulla.
+    rpc: (nome: string, args?: unknown) => {
+      if (nome === "modulo_cantiere_proposta") return Promise.resolve({ data: null, error: null });
+      return state.writes(nome, args);
+    },
     from: (table: string) => {
       const read = { table, filters: [] as [string, unknown][] };
       const q: Record<string, unknown> = {};

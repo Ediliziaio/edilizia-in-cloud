@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, Sparkles, X } from "lucide-react";
+import { Clock, X, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface FilterPreset {
@@ -20,13 +21,16 @@ interface CompanyFilterPresetsProps {
 }
 
 export function CompanyFilterPresets({ activePreset, onClearPreset, presets }: CompanyFilterPresetsProps) {
-  const visiblePresets = presets.filter((p) => p.count > 0);
+  const [expanded, setExpanded] = useState(false);
+  const available = presets.filter(preset => preset.count > 0 || preset.key === activePreset);
+  const visiblePresets = available.filter((preset, index) => expanded || index < 4 || preset.key === activePreset);
+  const remaining = available.length - visiblePresets.length;
   if (visiblePresets.length === 0) return null;
 
   return (
-    <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-1 sm:flex-wrap sm:overflow-x-visible sm:pb-0 [&::-webkit-scrollbar]:hidden">
-      <Sparkles className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-      <span className="hidden text-xs font-medium text-muted-foreground shrink-0 sm:inline">Filtri rapidi:</span>
+    <section aria-label="Priorità aziende" className="flex flex-wrap items-center gap-2">
+    <h2 className="mr-1 shrink-0 text-sm font-medium text-muted-foreground">Da controllare</h2>
+    <div className="flex min-w-0 items-center gap-2 overflow-x-auto flex-nowrap sm:flex-wrap sm:overflow-x-visible [&::-webkit-scrollbar]:hidden">
       {visiblePresets.map((preset) => {
         const Icon = preset.icon;
         const isActive = activePreset === preset.key;
@@ -41,6 +45,7 @@ export function CompanyFilterPresets({ activePreset, onClearPreset, presets }: C
             )}
             onClick={isActive ? onClearPreset : preset.apply}
             title={preset.description}
+            aria-pressed={isActive}
           >
             <Icon className="h-3 w-3" />
             {preset.label}
@@ -56,11 +61,9 @@ export function CompanyFilterPresets({ activePreset, onClearPreset, presets }: C
           </Button>
         );
       })}
-      {activePreset && (
-        <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={onClearPreset}>
-          <X className="h-3 w-3" /> Rimuovi filtro
-        </Button>
-      )}
+      {(available.length > 4 && (remaining > 0 || expanded)) && <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? "Mostra meno priorità" : `Altre ${remaining} priorità`}<ChevronDown aria-hidden="true" className="h-3 w-3" /></Button>}
+      {activePreset && <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={onClearPreset}><X className="h-3 w-3" />Rimuovi filtro</Button>}
     </div>
+    </section>
   );
 }

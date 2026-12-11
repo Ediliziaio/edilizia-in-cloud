@@ -8,6 +8,7 @@ import { OfficeSelect } from './OfficeSelect';
 import { TabellaCommessa } from './TabellaCommessa';
 import { formatCurrency } from '@/lib/formatters';
 import { incassoQuotaCommessa } from '@/lib/fatturazione/incassoQuotaCommessa';
+import { documentoDellaRata } from '@/lib/orders/documentoRata';
 import { documentoAnnullato, documentoConIncassi, importoFatturaCommessa, riepilogoFattureCommessa, statoIncassoDocumento, type FatturaCommessa } from '@/lib/orders/fattureCommessa';
 import { isDocumentoScartatoSdi, isNotaCredito, isTipoVendita } from '@/lib/fatturazione/registroVendite';
 import type { Installment } from '@/lib/orderUtils';
@@ -29,7 +30,7 @@ export function FattureCommessaCard({ documents, installments, loading, error, o
   const deltaPiano = incassatoPiano == null || stats.incassato == null ? 0 : Math.round((incassatoPiano - stats.incassato) * 100) / 100;
   const arrotondamento = Math.abs(deltaPiano) === 0.01 && installments.length > 0 && installments.every(i => i.is_paid && i.documento_fiscale_id);
   const copies = documents.reduce((n,f)=>n+(f.copie_importate?.length ?? 0),0);
-  const rateCollegate = (f: FatturaCommessa) => f.origine === 'importata' ? [] : installments.filter(i => i.documento_fiscale_id === f.id);
+  const rateCollegate = (f: FatturaCommessa) => installments.filter(i => documentoDellaRata(i, documents) === f);
   const statoVisibile = (f: FatturaCommessa) => {
     if (isDocumentoScartatoSdi(f.sdi_stato)) return statoIncassoDocumento(f);
     if (soloNative && documentoConIncassi(f) && !f.quota_da_verificare) return 'Emessa';

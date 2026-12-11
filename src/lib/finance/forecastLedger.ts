@@ -217,6 +217,8 @@ export interface PayrollRow {
   ritenute_irpef?: Money;
   contributi_dipendente?: Money;
   contributi_datore?: Money;
+  /** La scadenza dello stipendio nello Scadenzario: se è aperta, l'uscita c'è già lì. */
+  scadenza_id?: string | null;
 }
 /** Un mutuo o finanziamento (cg_loans). */
 export interface MutuoCG {
@@ -1809,6 +1811,8 @@ export function buildForecastLedger(
   const employeesById = new Map(s.employees.map((e) => [e.id, e]));
   for (const p of s.payroll) {
     if (p.stato === "bozza" || p.stato === "pagato") continue;
+    // Lo stipendio ha la sua scadenza aperta nello Scadenzario: contarlo due volte raddoppierebbe l'uscita.
+    if (p.scadenza_id && s.deadlines.some((d) => d.id === p.scadenza_id && !closed(d.status))) continue;
     const date = validDay(p.data_pagamento);
     const employee = employeesById.get(p.employee_id);
     const residual = payrollResidual(

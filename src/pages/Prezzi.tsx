@@ -257,11 +257,11 @@ export default function Prezzi() {
         "name": "Edilizia in Cloud",
         "description": "Software gestionale completo per imprese edili italiane",
         "image": [
-          "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/7a5d2f3f-4a52-4b31-81c9-fc593d582ee7/id-preview-b70db1cf--c34c07f6-5aea-4505-b4c7-9b00cd75679c.lovable.app-1771279786357.png",
+          "https://www.ediliziaincloud.com/og/eic-prezzi.png",
           "https://www.ediliziaincloud.com/icons/icon-512.png"
         ],
         "brand": { "@type": "Brand", "name": "Edilizia in Cloud" },
-        "seller": { "@type": "Organization", "name": "Domus Group S.r.l.", "url": "https://www.ediliziaincloud.com" },
+        "seller": { "@type": "Organization", "name": "Andriciuc Florin Ovidiu", "url": "https://www.ediliziaincloud.com" },
         "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.9", "reviewCount": "127", "bestRating": "5" },
         "review": [
           {
@@ -1079,7 +1079,7 @@ export default function Prezzi() {
             "name": "I prezzi includono l'IVA?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "I prezzi sono sempre IVA esclusa (22%). Le fatture vengono emesse da Domus Group S.r.l. con regolare partita IVA italiana. Per le aziende con partita IVA il costo è interamente deducibile come spesa aziendale."
+              "text": "I prezzi sono sempre IVA esclusa (22%). Le fatture vengono emesse da Andriciuc Florin Ovidiu con regolare partita IVA italiana. Per le aziende con partita IVA il costo è interamente deducibile come spesa aziendale."
             }
           },
           {
@@ -1139,7 +1139,7 @@ export default function Prezzi() {
       <section className="py-10 px-4 bg-gray-50 border-t border-gray-200">
         <div className="max-w-4xl mx-auto text-center">
           <p className="text-sm text-gray-600 leading-relaxed">
-            <strong className="text-[#111111]">Domus Group S.r.l.</strong> — P.IVA IT13132010961 — Sede legale: Lombardia.
+            <strong className="text-[#111111]">Andriciuc Florin Ovidiu</strong> — P.IVA IT02010390439 — San Donato Milanese (MI).
             <br />
             Per condizioni complete:{" "}
             <Link to="/termini-e-condizioni/" className="text-eic-orange hover:text-eic-orange-deep underline font-semibold">

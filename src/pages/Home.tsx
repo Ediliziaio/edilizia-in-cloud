@@ -76,10 +76,10 @@ export default function Home() {
         "@type": "Organization",
         "@id": "https://www.ediliziaincloud.com/#organization",
         "name": "Edilizia in Cloud",
-        "legalName": "Domus Group S.r.l.",
+        "legalName": "Andriciuc Florin Ovidiu",
         "url": "https://www.ediliziaincloud.com",
         "logo": "https://www.ediliziaincloud.com/icons/icon-512.png",
-        "vatID": "IT13132010961",
+        "vatID": "IT02010390439",
         "address": {
           "@type": "PostalAddress",
           "addressCountry": "IT",

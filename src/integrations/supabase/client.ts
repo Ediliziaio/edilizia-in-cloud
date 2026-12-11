@@ -91,7 +91,7 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
   const metodo = init?.method ?? (originale instanceof Request ? originale.method : "GET");
   // Fasi e voci: importi e costi solo dalle viste. Vedi lib/orders/protectedPhaseRequests.
   // SAL: importi solo dalle viste (15/11/2026). Vedi lib/orders/protectedSalRequests.
-  const projected = protectedBankUrl(protectedSalUrl(protectedPhaseUrl(protectedOrderUrl(urlDi(originale)), metodo), metodo), metodo);
+  const projected = protectedBankUrl(protectedSalUrl(protectedPhaseUrl(protectedOrderUrl(urlDi(originale), metodo), metodo), metodo), metodo);
   const moneyProjected = protectedOrderMoneyUrl(projected, metodo);
   const compatible = letturaSenzaPrezzi() ? urlSenzaPrezzi(moneyProjected, init?.method) : moneyProjected;
   const input = originale instanceof Request ? new Request(compatible, originale) : compatible;

@@ -1,6 +1,6 @@
 import type { Company } from "@/types/auth";
 import { dicituraAllaData, type FattispecieIva } from "../../../shared/fiscale/riferimentiNormativiIva";
-import type { SceltaClausola } from "../../../supabase/functions/_shared/modelliPdfOperativi";
+import type { SceltaClausola, TipoModelloPdf } from "../../../supabase/functions/_shared/modelliPdfOperativi";
 import { unitaChilometro } from "../campo/viaggiRapportino";
 export type { SceltaClausola };
 export type TipoDocumentoOperativo =
@@ -68,6 +68,13 @@ export interface DocumentoOperativo {
   referenteConsegna?: string | null;
 
   tipo: TipoDocumentoOperativo;
+  /**
+   * Quale modello dei Modelli PDF personalizza questo documento, quando non è quello del suo
+   * `tipo` (08/12/2026). I rendiconti al committente sono documenti di tipo `economia` — titolo,
+   * tabella e totali sono quelli —, ma l'azienda li personalizza sotto «Rendiconto giornaliero» e
+   * «Rendiconto di periodo», non sotto «Lavori in economia».
+   */
+  modelloPdf?: TipoModelloPdf;
   numero: string;
   data?: string | null;
   destinatario: {
@@ -105,6 +112,9 @@ export interface DocumentoOperativo {
   totali?: { imponibile: number; iva: number; totale: number };
   riepilogoSconti?: {lordo:number;scontiRiga:number;subtotale:number;scontoFinale:number;risparmio:number};
 }
+/** Il tipo di modello PDF da leggere per questo documento: unico punto per PDF, email e anteprima. */
+export const tipoModelloDocumento = (d: Pick<DocumentoOperativo, "tipo" | "modelloPdf">): TipoModelloPdf =>
+  d.modelloPdf ?? d.tipo;
 export const TESTO_BOZZA_NON_APPROVATI = "BOZZA – contiene rapportini non approvati";
 export const TESTO_BOZZA_RENDICONTO = "BOZZA – rendiconto non ancora confermato";
 export const testoBozza = (d: Pick<DocumentoOperativo, "rendicontoGiornaliero">) =>

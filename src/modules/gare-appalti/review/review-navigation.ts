@@ -6,13 +6,20 @@ export function correctionUrl(doc: GareDocument, field = '') {
   const snapshot = doc.generation_snapshot || {};
   const params = new URLSearchParams({ tab: 'documenti' });
   if (snapshot.dgue_case_id || snapshot.answers) {
-    params.set('documenti_vista', 'dgue');
+    params.set('tab','panoramica');
+    params.set('fase_lavoro','prepara');
+    params.set('prepara_vista','dgue');
     if (typeof snapshot.source_id === 'string') params.set('request', snapshot.source_id);
     if (typeof snapshot.dgue_case_id === 'string') params.set('caso', snapshot.dgue_case_id);
     if (field) params.set('domanda', field);
   } else if (doc.template_contract_id) {
-    params.set('documenti_vista', (snapshot.subject_snapshot as { id?: string } | undefined)?.id ? 'ufficio' : 'modelli');
-    params.set('ufficio', 'moduli');
+    if ((snapshot.subject_snapshot as { id?: string } | undefined)?.id) {
+      params.set('tab', 'panoramica');
+      params.set('fase_lavoro', 'prepara');
+      params.set('prepara_vista', 'moduli');
+    } else {
+      params.set('documenti_vista', 'modelli');
+    }
     params.set('correggi_documento', doc.id);
     if (field) params.set('campo', field);
   } else {

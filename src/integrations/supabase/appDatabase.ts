@@ -84,7 +84,23 @@ export type SicurezzaEvento = {
 export type AppDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Views" | "Tables"> & {
     Functions: Database["public"]["Functions"] & {
+      admin_client_owner_save: {
+        Args: { p_company_id: string; p_owner_id: string | null; p_revision: number };
+        Returns: number;
+      };
       drive_documenti_clienti: { Args: Record<string, never>; Returns: RigaDriveCliente[] };
+      drive_allegati_commesse: {
+        Args: { p_company_id: string; p_offset?: number; p_limit?: number };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
+      drive_allegati_commesse_pagina: {
+        Args: { p_company_id: string; p_prima_data?: string | null; p_dopo_id?: string | null; p_limit?: number };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
       registra_dispositivo_push: { Args: { p_utente: string; p_chiave: string; p_token: string; p_piattaforma: "ios" | "android" }; Returns: undefined };
       disattiva_dispositivo_push: { Args: { p_utente: string; p_chiave: string }; Returns: undefined };
       campo_cantieri_tecnici: { Args: { p_azienda: string }; Returns: CantiereTecnico[] };
@@ -246,6 +262,12 @@ export type AppDatabase = Omit<Database, "public"> & {
       };
     };
     Tables: Omit<Database["public"]["Tables"], "staff_permissions" | "tasks" | "order_attachments" | "media_library_folders" | "quotes" | "mezzi_giornate"> & {
+      admin_client_owners: {
+        Row: { company_id: string; owner_id: string | null; revision: number; updated_at: string; updated_by: string | null };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       mezzi_giornate: Omit<GiornataMezzo,"Row"> & { Row: GiornataMezzo["Row"] & { ore_lavorate: number | null; litri_riforniti: number | null; litri_consumati: number | null } };
       tasks: Tasks & { Row: Tasks["Row"] & { fish_call_id: string | null } };
       ai_fish_assistance: { Row: { [K in keyof FishAssistanceCase]: FishAssistanceCase[K] }; Insert: never; Update: never; Relationships: [] };

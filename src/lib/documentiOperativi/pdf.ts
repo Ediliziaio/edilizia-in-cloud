@@ -29,6 +29,7 @@ import {
   documentoIncompleto,
   haImportiDocumento,
   importiIvaEsclusa,
+  tipoModelloDocumento,
   NOTA_TOTALE_ECONOMIA,
 } from "./modello";
 
@@ -62,7 +63,7 @@ export function creaPdfOperativo(
   personalizzazione?: ModelloPdf,
 ): jsPDF {
   const rendiconto = d.rendicontoTrasporti;
-  const modello = normalizzaModelloPdf(d.tipo, rendiconto
+  const modello = normalizzaModelloPdf(tipoModelloDocumento(d), rendiconto
     ? { ...personalizzazione, titolo: "", introduzione: "", conclusione: "", notaPagina: "", etichettaFirma: "" }
     : personalizzazione);
   d = applicaModelloAlDocumento(d, modello);
@@ -129,7 +130,12 @@ export function creaPdfOperativo(
     pdf.text(safe(t).toUpperCase(), x, base, { align, charSpace: mm(0.5) });
   };
   // Il titolo personalizzato del rapporto in economia non vale per il rendiconto giornaliero.
-  const titolo = safe((d.rendicontoGiornaliero ? "" : modello.titolo) || standard.titoloPdf) + (d.bozza ? " (BOZZA)" : "");
+  // Il titolo scelto nel modello vale se il documento punta al modello del rendiconto (08/12/2026):
+  // prima un rendiconto leggeva il modello «Lavori in economia», e un titolo scritto là avrebbe
+  // ribattezzato il rendiconto di qualcun altro. Dai tipi `rendiconto_*` in poi il titolo è suo, ed
+  // è l'unico modo per chiamare «Rendiconto di periodo» il documento del periodo.
+  const titoloDelModello = d.rendicontoGiornaliero && !d.modelloPdf ? "" : modello.titolo;
+  const titolo = safe(titoloDelModello || standard.titoloPdf) + (d.bozza ? " (BOZZA)" : "");
   const sottotitolo = [`N. ${safe(d.numero)}`, d.data ? dataIt(d.data) : "", d.bozza ? safe(testoBozza(d)) : ""].filter(Boolean).join(" · ");
   let y = mm(pagina.margineAlto);
 
@@ -921,7 +927,7 @@ export async function generaPdfOperativo(
     personalizzazione ??
     (await (
       await import("@/lib/modelliPdf/repository")
-    ).leggiModelloPdf(a.id, d.tipo));
+    ).leggiModelloPdf(a.id, tipoModelloDocumento(d)));
   let logo: string | undefined;
   if (a.logo_url && modello.mostraLogo) {
     const response = await fetch(a.logo_url, {

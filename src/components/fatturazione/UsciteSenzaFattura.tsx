@@ -20,7 +20,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { COLONNE_GERARCHIA, eGenerale, raggruppaPerGenerale, type RigaGerarchia } from "@/lib/orders/generali/gerarchiaScelta";
-import { CATEGORIE_DI_BASE } from "@/lib/fatturazione/contoPerRiga";
+import { CATEGORIE_DI_BASE, contiDaCreare } from "@/lib/fatturazione/contoPerRiga";
 import { ViaggioSelect } from "@/components/mezzi/ViaggioSelect";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +32,7 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 const NESSUNO = "__nessuno__";
+const VOCE_NUOVO_CONTO = "__nuovo_conto__";
 
 interface Uscita {
   category: string | null;
@@ -152,6 +153,26 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
     },
   });
   const conti = [...new Set([...(categorie.length ? categorie.map(c => c.name) : CATEGORIE_DI_BASE), ...(form.categoria ? [form.categoria] : [])])];
+  // Un conto che non c'è, creato qui senza passare dalle impostazioni, come nella scheda della fattura.
+  const [nuovoConto, setNuovoConto] = useState<string | null>(null);
+  const aggiungiConto = useMutation({
+    mutationFn: async (nome: string) => {
+      const righe = contiDaCreare(nome, categorie.length ? categorie.map((c: { name: string }) => c.name) : []);
+      const gia = conti.find((c) => c.trim().toLowerCase() === nome.trim().toLowerCase());
+      if (righe.length > 0) {
+        const { error } = await supabase.from("cost_categories").insert(righe.map((name) => ({ company_id: companyId, name })));
+        if (error) throw error;
+        await qc.invalidateQueries({ queryKey: queryKeys.costCategories.list(companyId) });
+      }
+      return gia ?? nome.trim();
+    },
+    onSuccess: (nome) => { setNuovoConto(null); set("categoria", nome); },
+    onError: (e) => toast.error(t("Conto non aggiunto"), {
+      description: e instanceof Error && /permission|policy|row-level/i.test(e.message)
+        ? t("Per creare un conto di costo serve il permesso Costi o Gestione acquisti.")
+        : messaggioErrore(e),
+    }),
+  });
   const opzioniCommesse = useMemo(() => {
     const righe = [...(scelte?.commesse ?? [])].sort((a,b) => Number(eGenerale(b)) - Number(eGenerale(a)));
     const nomi = new Map(righe.map(r => [r.id, r.order_code || r.description]));
@@ -278,9 +299,25 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
               ))}
               <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={aggiungiCommessa}><Plus className="mr-1 h-3 w-3" />{t("Dividi su un'altra commessa")}</Button>
             </div>
-            <div className="space-y-1"><Label>{t("Conto di costo")}</Label><ViaggioSelect label={t("Conto di costo")}
-              value={form.categoria ?? ""} onValueChange={v => set("categoria", v)}
-              options={conti.map(c => ({ value: c, label: c }))} emptyMessage={t("Nessun conto trovato.")} /></div>
+            <div className="space-y-1">
+              <Label>{t("Conto di costo")}</Label>
+              {nuovoConto !== null ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input autoFocus value={nuovoConto} onChange={(e) => setNuovoConto(e.target.value)} placeholder={t("Nome del conto, per esempio Leasing")}
+                    aria-label={t("Nome del conto di costo nuovo")}
+                    onKeyDown={(e) => { if (e.key === "Enter" && nuovoConto.trim()) aggiungiConto.mutate(nuovoConto); if (e.key === "Escape") setNuovoConto(null); }} />
+                  <Button type="button" size="sm" disabled={!nuovoConto.trim() || aggiungiConto.isPending} onClick={() => aggiungiConto.mutate(nuovoConto)}>
+                    {aggiungiConto.isPending ? t("Aggiungo…") : t("Aggiungi")}
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setNuovoConto(null)}>{t("Annulla")}</Button>
+                </div>
+              ) : (
+                <ViaggioSelect label={t("Conto di costo")}
+                  value={form.categoria ?? ""} onValueChange={v => v === VOCE_NUOVO_CONTO ? setNuovoConto("") : set("categoria", v)}
+                  options={[...conti.map(c => ({ value: c, label: c })), { value: VOCE_NUOVO_CONTO, label: t("+ Nuovo conto di costo…") }]}
+                  emptyMessage={t("Nessun conto trovato.")} />
+              )}
+            </div>
             <Scelta etichetta={t("Mezzo")} valore={form.mezzoId} cambia={(v) => set("mezzoId", v)} opzioni={(scelte?.mezzi ?? []).map((x) => [x.id, x.targa ? `${x.nome} · ${x.targa}` : x.nome])} />
             <div className="space-y-1 sm:col-span-2"><Label htmlFor="us-note">{t("Note")}</Label><Textarea id="us-note" rows={2} maxLength={2000} value={form.note} onChange={(e) => set("note", e.target.value)} placeholder={t("A cosa si riferisce, chi l'ha pagata…")} /></div>
             <div className="space-y-1 sm:col-span-2">

@@ -44,7 +44,7 @@ export function LotDelivery({ participation, tender, onLots }: { participation: 
   ...(lot?{lotto_richiesta:lot.id}:{}),...(id?{richiesta:id}:{}),
  });
 
- return <Panel className="ga-lot-delivery" title="Checklist per lotto" description="Controlla file, firma richiesta e destinazione prevista."
+ return <Panel className="ga-lot-delivery" title="Checklist per lotto" description="File, firme richieste e caricamento per lotto."
   action={canEdit&&<Button variant="outline" size="sm" onClick={onLots}>Gestisci lotti</Button>}>
   {deadline.expired&&<Notice>Termine registrato trascorso. La checklist è consultabile per la revisione d’archivio.</Notice>}
   {!lot||!delivery ? <p className="py-3 text-sm text-muted-foreground">Seleziona un lotto per vedere la relativa consegna.</p> : <>
@@ -55,7 +55,8 @@ export function LotDelivery({ participation, tender, onLots }: { participation: 
     <Upload size={17}/><div><strong>Destinazione sul portale</strong><p>{portal ? new URL(portal).hostname : 'Collegamento ufficiale da confermare in Dati gara'}{instructions&&` · ${instructions}`}</p></div>
     {portal&&<Button variant="outline" size="sm" asChild><a href={portal} target="_blank" rel="noopener noreferrer">{deadline.expired?'Consulta procedura':'Apri procedura'} <ArrowUpRight size={13}/></a></Button>}
    </div>
-   {delivery.requests===0&&<p className="ga-delivery-note">Richieste del lotto da censire. Qui compaiono i file già salvati e i loro stati.</p>}
+   {delivery.unmatchedFiles.length>0&&<Notice><strong>Codici lotto da allineare · {delivery.unmatchedFiles.length} documenti</strong><p>Questi file non corrispondono ai codici dei lotti registrati. Confrontali con la Request originale prima di assegnarli.</p>{delivery.unmatchedFiles.map(doc=><p key={doc.id}><Link className="underline" to={`${base}?${new URLSearchParams({tab:'panoramica',fase_lavoro:'revisiona',revisiona:doc.id,lotto_consegna:lot.id})}`}>{reviewTitle(doc)} · apri revisione</Link></p>)}</Notice>}
+   {delivery.requests===0&&<p className="ga-delivery-note">Le richieste del lotto sono da definire. Qui trovi i file già salvati.</p>}
    {delivery.unassignedSubmissions&&<p className="ga-delivery-note">Ci sono registrazioni di presentazione con lotto da verificare.</p>}
    {sections.map(category=>{
     const rows=delivery.rows.filter(row=>row.category===category);
@@ -67,6 +68,7 @@ export function LotDelivery({ participation, tender, onLots }: { participation: 
        {row.request&&<p>{row.request.lot_id?'Specifico del lotto':'Comune ai lotti selezionati'} · {row.request.mandatory?'Obbligatorio':'Facoltativo'}</p>}
        {row.document&&<p>{row.request?row.document.name+' · ':''}v{row.document.version}{reviewOperator(row.document).key!=='participation'&&` · ${reviewOperator(row.document).name}`}</p>}
        {row.sourceChanged&&<Status tone="warning">Fonte da aggiornare</Status>}
+       {row.draftPackage&&<p>Nel pacchetto di prova {row.draftPackage.slice(0,8)} · bozza, non caricato sul portale</p>}
       </div>
       <dl className="ga-delivery-status">
        <div><dt>File</dt><dd><Status tone={row.file==='approvato'?'success':'warning'}>{files[row.file]}</Status></dd></div>

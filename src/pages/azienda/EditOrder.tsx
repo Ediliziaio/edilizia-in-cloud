@@ -59,6 +59,7 @@ import { OrderAttachments } from "@/components/orders/OrderAttachments";
 import { SalespersonSelect } from "@/components/salespeople/SalespersonSelect";
 import { AssignedToSelect } from "@/components/orders/AssignedToSelect";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
+import { SedeSelect } from "@/components/sedi/SedeSelect";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
@@ -130,6 +131,7 @@ interface OrderData {
   financing_cost_mode?: ModalitaCostoFinanziaria | null;
   has_building_bonus: boolean;
   destination_warehouse_id?: string | null;
+  sede_id?: string | null;
   assigned_to: string | null;
 }
 
@@ -230,6 +232,9 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   const [assignedTo, setAssignedTo] = useState("");
   // Magazzino di competenza: dove arriva la merce e quindi chi la gestisce.
   const [destinationWarehouseId, setDestinationWarehouseId] = useState<string | null>(null);
+  // v8.6.42 — Sede operativa: si poteva scegliere solo alla creazione, in
+  // modifica non c'era né il campo né il salvataggio (09/12/2026).
+  const [sedeId, setSedeId] = useState<string | null>(null);
 
   const { loadDraft, saveDraft, clearDraft, draftRestored, setDraftRestored, dateToIso, isoToDate } = useOrderDraft(effectiveCompany?.id, id);
   const [dataLoaded, setDataLoaded] = useState(false);
@@ -467,6 +472,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       // altrimenti al salvataggio verrebbero azzerati (assegnazione persa, tipo→cliente).
       setAssignedTo(draft.assignedTo ?? order.assigned_to ?? "");
       setDestinationWarehouseId(draft.destinationWarehouseId === undefined ? order.destination_warehouse_id ?? null : draft.destinationWarehouseId);
+      setSedeId(draft.sedeId === undefined ? order.sede_id ?? null : draft.sedeId);
       setOrderTypeState(order.order_type === "appaltatore_lavoro" ? "appaltatore_lavoro" : "cliente");
       setWorkAddress(order.work_address?.trim() || order.indirizzo_lavori || "");
       setWorkDescription(order.work_description || "");
@@ -502,6 +508,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     if (dbBonusLines.length > 0) setBonusLines(dbBonusLines);
     setAssignedTo(order.assigned_to || "");
     setDestinationWarehouseId(order.destination_warehouse_id ?? null);
+    setSedeId(order.sede_id ?? null);
     // Modulo Appaltatori
     setOrderTypeState(order.order_type === "appaltatore_lavoro" ? "appaltatore_lavoro" : "cliente");
     setWorkAddress(order.work_address?.trim() || order.indirizzo_lavori || "");
@@ -600,6 +607,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       financingCost,
       financingCostMode,
       destinationWarehouseId,
+      sedeId,
       hasBuildingBonus,
       bonusLines,
       orderItems,
@@ -619,7 +627,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   }, [customerId, orderCode, description, internalNotes, salespersonId, salespersonData,
       expectedDate, warehouseArrivalDate, workStartDate, workEndDate,
       paymentType, totalAmount, vatRate, vatSplit, salPayment,
-      installments, financingCost, financingCostMode, destinationWarehouseId,
+      installments, financingCost, financingCostMode, destinationWarehouseId, sedeId,
       hasBuildingBonus, bonusLines,
       orderItems, dataLoaded, saveDraft, dateToIso, order?.customer_id]);
 
@@ -721,17 +729,21 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         ...(financingCostMode ? { financing_cost_mode: financingCostMode } : {}),
         has_building_bonus: hasBuildingBonus,
         destination_warehouse_id: destinationWarehouseId || null,
+        sede_id: sedeId || null,
         assigned_to: assignedTo || null,
       };
+      // L'indirizzo cantiere si modifica per ogni tipo di commessa (campo
+      // visibile anche per il cliente standard, 09/12/2026): solo i campi
+      // specifici dell'appalto restano no-op per gli ordini cliente.
+      campi.work_address = workAddress.trim() || null;
+      if (workAddress.trim() !== (order?.work_address?.trim() || order?.indirizzo_lavori?.trim() || "")) {
+        campi.work_lat = workCoords?.testo === workAddress.trim() ? workCoords.lat : null;
+        campi.work_lng = workCoords?.testo === workAddress.trim() ? workCoords.lng : null;
+      }
       // Modulo Appaltatori — persistiamo solo se l'ordine è già di tipo
       // appaltatore_lavoro: per ordini cliente standard manteniamo i campi
       // a NULL (no-op silenzioso anche se l'utente li avesse riempiti).
       if (orderTypeState === "appaltatore_lavoro") {
-        campi.work_address = workAddress.trim() || null;
-        if (workAddress.trim() !== (order?.work_address?.trim() || order?.indirizzo_lavori?.trim() || "")) {
-          campi.work_lat = workCoords?.testo === workAddress.trim() ? workCoords.lat : null;
-          campi.work_lng = workCoords?.testo === workAddress.trim() ? workCoords.lng : null;
-        }
         campi.work_description = workDescription.trim() || null;
         campi.materials_location = materialsLocation.trim() || null;
         /* Il tetto e il loro numero d'ordine si correggono anche dopo: alla
@@ -1172,6 +1184,31 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
               </div>
               )}
 
+              {/* Indirizzo cantiere per le commesse cliente standard: in
+                  creazione si poteva scegliere, in modifica il campo non
+                  c'era e il salvataggio lo azzerava in silenzio anche se
+                  compilato (09/12/2026). Per l'appalto il campo è nella
+                  sua card più sotto, con gli altri dati del lavoro. */}
+              {orderTypeState !== "appaltatore_lavoro" && (
+                <div className="space-y-2">
+                  <Label htmlFor="workAddressCliente" className="flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {t("Indirizzo cantiere / luogo dei lavori")}
+                  </Label>
+                  <CampoIndirizzo
+                    id="workAddressCliente"
+                    value={workAddress}
+                    onChange={setWorkAddress}
+                    onScegli={(a) => {
+                      setWorkAddress(a.testo);
+                      setWorkCoords(a.lat != null && a.lng != null ? { testo: a.testo, lat: a.lat, lng: a.lng } : null);
+                    }}
+                    placeholder={t("Via del cantiere, 5 — 20100 Milano")}
+                    maxLength={250}
+                  />
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="description">{t("Descrizione Lavoro *")}</Label>
                 <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("Descrivi il lavoro da eseguire...")} rows={4} />
@@ -1208,20 +1245,19 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
                   placeholder={t("Magazzino predefinito")}
                 />
               </div>
+
+              {/* v8.6.42 — Sede operativa: si poteva scegliere solo alla
+                  creazione, in modifica non c'era né il campo né il
+                  salvataggio (09/12/2026). */}
+              <SedeSelect
+                label={t("Sede operativa")}
+                placeholder={t("Sede operativa (opzionale)")}
+                value={sedeId}
+                onChange={setSedeId}
+                className="space-y-2"
+              />
             </div>
           </QuoteCard>
-
-          {!headerOnly && bozzeRiferimentiPa && (
-            <SezioneRiferimentiPa
-              clientePa={!!clientePaModifica}
-              attivo={!!riferimentiPaAttivi}
-              onAttivoChange={setRiferimentiPaAttivi}
-              bozze={bozzeRiferimentiPa}
-              onChange={setBozzeRiferimentiPa}
-              fonti={riferimentiPa.data?.fonti}
-              disabilitato={updateOrderMutation.isPending}
-            />
-          )}
 
           {/* A misura l'importo e' una STIMA e le rate non esistono: il wizard
               di creazione lo dice e le toglie, la modifica invece mostrava
@@ -1330,6 +1366,21 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
             </p>
           )}
         </div>
+
+        {/* Fuori dalla griglia a due colonne: dentro occupava tutta la colonna
+            di destra al posto del riepilogo economico, che finiva spinto
+            sotto i Dettagli Commessa invece di stargli accanto (09/12/2026). */}
+        {!headerOnly && bozzeRiferimentiPa && (
+          <SezioneRiferimentiPa
+            clientePa={!!clientePaModifica}
+            attivo={!!riferimentiPaAttivi}
+            onAttivoChange={setRiferimentiPaAttivi}
+            bozze={bozzeRiferimentiPa}
+            onChange={setBozzeRiferimentiPa}
+            fonti={riferimentiPa.data?.fonti}
+            disabilitato={updateOrderMutation.isPending}
+          />
+        )}
 
         {/* Customer Dates Card */}
         <QuoteCard

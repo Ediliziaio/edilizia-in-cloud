@@ -149,7 +149,7 @@ describe("Verbale di verifica e consegna", () => {
       "supabase/functions/collaudo-commessa/index.ts",
       "utf8",
     ).replace(/\s+/g, "").replaceAll('"', "'");
-    expect(code).toContain("caller.from('orders')");
+    expect(code).toContain("caller.from('orders_visibili')");
     expect(code).toContain("caller.rpc('has_permission_for_company'");
     expect(code).toContain(".eq('version',body.version)");
     expect(code).toContain(

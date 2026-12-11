@@ -9,6 +9,7 @@ import { calculateOrderStructureImpact } from "@/lib/controlloGestione/struttura
 import { fmtMesi, mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { useCostiDirettiPerTipo } from "@/hooks/useCostiDirettiPerTipo";
+import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { contoEconomicoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
@@ -18,7 +19,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
 import { materialCostVariance } from "@/lib/orders/materialCostVariance";
-import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
+import { formatCurrency, formatCurrencyCompact, percentualeSincera } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,7 +74,7 @@ interface OrderEconomicsSummaryProps {
 }
 
 /** Percentuale it-IT a 1 decimale: 36,1 (virgola, non punto). */
-const pct1 = (n: number) => n.toFixed(1).replace(".", ",");
+const pct1 = percentualeSincera;
 
 const CHART = {
   articoli: "hsl(var(--chart-1))",
@@ -116,6 +117,7 @@ export function OrderEconomicsSummary({
   } = useOrderEconomicsBase(orderId, totalAmount, items);
   const previsto = useCostoPrevistoCommessa(orderId, true);
   const direttiPerTipo = useCostiDirettiPerTipo(orderId, true);
+  const { data: daFatturare } = useMerceDaFatturare(orderId);
   const structure = useCompanyStructure();
   const structureImpact = useMemo(
     () => calculateOrderStructureImpact({
@@ -382,12 +384,17 @@ export function OrderEconomicsSummary({
     [],
   );
 
+  // Col verde su dati parziali il numero grosso rassicurava proprio quando i conti non ci sono
+  // (Demo 2, 09/12/2026: 99,9 % in verde con zero costi previsti e 692 € registrati). Il badge
+  // qui accanto già si spegne quando la qualità è parziale: il numero fa lo stesso.
   const marginColor =
-    actual.marginPct >= 30
-      ? "text-emerald-600 dark:text-emerald-400"
-      : actual.marginPct >= 20
-        ? "text-amber-600 dark:text-amber-400"
-        : "text-red-600 dark:text-red-400";
+    quality.status === "missing" || quality.status === "unavailable" || quality.status === "partial"
+      ? "text-slate-600 dark:text-slate-300"
+      : actual.marginPct >= 30
+        ? "text-emerald-600 dark:text-emerald-400"
+        : actual.marginPct >= 20
+          ? "text-amber-600 dark:text-amber-400"
+          : "text-red-600 dark:text-red-400";
   const marginBadge =
     quality.status === "missing" || quality.status === "unavailable"
       ? "bg-slate-100 text-slate-700 border-slate-300"
@@ -559,6 +566,39 @@ export function OrderEconomicsSummary({
               />
             </div>
 
+            {/* Merce consegnata e non ancora fatturata: fuori dal margine di proposito.
+                È una spesa già certa che il consuntivo non conosce finché la fattura non arriva. */}
+            {!!daFatturare && (daFatturare.importo > 0 || daFatturare.righeSenzaValore > 0) && (
+              <p className="text-xs text-muted-foreground">
+                {t("Consegnato in cantiere, fattura non ancora arrivata:")}{" "}
+                <strong className="text-foreground">{formatCurrency(daFatturare.importo)}</strong>
+                {" "}<span>{daFatturare.bolle === 1
+                  ? t("(1 bolla, fuori dal margine)")
+                  : t("({n} bolle, fuori dal margine)", { n: daFatturare.bolle })}</span>
+                {daFatturare.righeSenzaValore > 0 && (
+                  <>{" "}<span className="text-amber-700 dark:text-amber-400">
+                    {daFatturare.righeSenzaValore === 1
+                      ? t("1 riga senza prezzo: il totale è per difetto.")
+                      : t("{n} righe senza prezzo: il totale è per difetto.", { n: daFatturare.righeSenzaValore })}
+                  </span></>
+                )}
+              </p>
+            )}
+
+            {/* La fattura è arrivata ma il suo costo non è su questa commessa: quasi sempre una
+                fattura che copre più cantieri, che un costo solo non sa dividere. Senza questa riga
+                il materiale spariva da tutte e due le parti — non nel margine, non nell'attesa
+                (simulato su Demo 2 il 09/12/2026; sui dati veri erano 15 fatture, circa 21.300 €). */}
+            {!!daFatturare && daFatturare.importoFuori > 0 && (
+              <p className="text-xs text-amber-700 dark:text-amber-400">
+                {t("Fattura arrivata, ma il costo non è su questa commessa:")}{" "}
+                <strong>{formatCurrency(daFatturare.importoFuori)}</strong>
+                {" "}<span>{daFatturare.bolleFuori === 1
+                  ? t("(1 bolla da sistemare)")
+                  : t("({n} bolle da sistemare)", { n: daFatturare.bolleFuori })}</span>
+              </p>
+            )}
+
             {actual.approvedVariations !== 0 && (
               <p className="text-xs text-muted-foreground max-sm:hidden">
                 {t("Varianti approvate incluse nei ricavi:")}{" "}
@@ -624,7 +664,7 @@ export function OrderEconomicsSummary({
                 animationDuration={0.9}
                 activeLabel={hoverSeg?.label ?? null}
                 onSegmentHover={handleSegmentHover}
-                aria-label={quality.canShowMargin ? t("Margine diretto {percentuale}%", { percentuale: Math.round(actual.marginPct) }) : quality.label}
+                aria-label={quality.canShowMargin ? t("Margine diretto {percentuale}%", { percentuale: pct1(actual.marginPct) }) : quality.label}
                 centerContent={
                   hoverSeg ? (
                     <div className="flex flex-col items-center text-center">
@@ -708,15 +748,6 @@ export function OrderEconomicsSummary({
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function StructureKpi({ label, value, valueClass = "text-foreground" }: { label: string; value: string; valueClass?: string }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-white/80 bg-white/70 p-2.5 shadow-sm dark:border-white/10 dark:bg-background/50">
-      <p className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`mt-0.5 truncate text-sm font-semibold tabular-nums ${valueClass}`} title={value}>{value}</p>
-    </div>
   );
 }
 

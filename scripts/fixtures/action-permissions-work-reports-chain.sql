@@ -193,8 +193,12 @@ DO $whatsapp$
 DECLARE receipt jsonb;ctx text;
 BEGIN
  receipt:=public.authorization_work_report_whatsapp_save('af220000-0000-4000-a000-000000000001','af220000-0000-4000-a000-000000000011','af220000-0000-4000-a000-000000000030',NULL,NULL,
- jsonb_build_object('data_lavoro',current_date-1,'role_type','employee','stato','inviato','ore_lavorate',2,'descrizione_lavori','Synthetic native WhatsApp report'));
+ jsonb_build_object('data_lavoro',current_date-1,'role_type','employee','stato','inviato','ore_lavorate',2,'descrizione_lavori','Synthetic native WhatsApp report',
+  -- Campi propri dell'azienda (main, 10/12/2026): la strada WhatsApp li deve salvare.
+  'campi_extra',jsonb_build_array(jsonb_build_object('chiave','mq_oggi','etichetta','Metri quadri','tipo','numero','valore',12,'stampa',true))));
  IF nullif(receipt->>'id','') IS NULL THEN RAISE EXCEPTION 'WhatsApp receipt absent';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.campo_rapportini r WHERE r.id=(receipt->>'id')::uuid AND r.campi_extra->0->>'chiave'='mq_oggi') THEN
+  RAISE EXCEPTION 'WhatsApp company fields not saved';END IF;
  IF public.authorization_work_diary_service_check('af220000-0000-4000-a000-000000000001','af220000-0000-4000-a000-000000000012') THEN RAISE EXCEPTION 'Journal denial bypassed by export service';END IF;
 EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS ctx=PG_EXCEPTION_CONTEXT;RAISE EXCEPTION '%',pg_temp.work_report_chain_diagnostic('whatsapp',SQLSTATE,ctx);
 END $whatsapp$;

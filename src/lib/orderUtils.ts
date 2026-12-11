@@ -54,6 +54,8 @@ export interface Installment {
    * insieme alla rata, per mostrarla.
    */
   documento_fiscale_id?: string | null;
+  /** Fattura importata collegata al pagamento storico. */
+  invoice_id?: string | null;
   documento_quota_lorda?: number | null;
   documento_quota_offset?: number | null;
   quota_fattura_esigibile?: number;

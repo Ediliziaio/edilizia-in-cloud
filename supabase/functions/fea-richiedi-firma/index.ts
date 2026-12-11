@@ -1,3 +1,4 @@
+// 09/12/2026: il verbale SAL si firma col codice (tipo «sal»); senza_email lascia l'invio al compositore dell'app.
 // Tocco del 31/10/2026: clausole del contratto di subappalto nuove (_shared/clausoleFirma.ts, testo standard
 // di Dimora reso generico). Il deploy guarda solo la cartella della funzione: senza questa riga resterebbero le vecchie.
 // Tocco del 27/10/2026: il documento congelato del fotovoltaico non accetta piu' la versione senza condizioni
@@ -61,7 +62,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (!["order", "quote", "sessione", "odv", "fv", "subappalto", "rendiconto"].includes(tipo_documento)) {
+    if (!["order", "quote", "sessione", "odv", "fv", "subappalto", "rendiconto", "sal"].includes(tipo_documento)) {
       return new Response(
         JSON.stringify({ error: "tipo_documento non valido" }),
         { status: 400, headers: { ...corsH, "Content-Type": "application/json" } }
@@ -117,6 +118,8 @@ Deno.serve(async (req: Request) => {
       odv: "ordini_variazione",
       // Rendiconto al committente (09/11/2026): il PDF congelato è in appalto_sal.pdf_path.
       rendiconto: "appalto_sal",
+      // Verbale del SAL (09/12/2026): il PDF congelato è in sal_records.firma_pdf_path.
+      sal: "sal_records",
     };
     let company_id: string | null = (profile.company_id as string | null) ?? null;
     const tabella = tabellaDocumento[tipo_documento];
@@ -168,6 +171,18 @@ Deno.serve(async (req: Request) => {
       const { data: s } = await supabaseAdmin.from("appalto_sal").select("stato").eq("id", documento_id).eq("company_id", company_id).maybeSingle();
       if (s?.stato !== "inviato") {
         return new Response(JSON.stringify({ error: "Si manda in firma un rendiconto già mandato e non ancora accettato." }), { status: 409, headers: { ...corsH, "Content-Type": "application/json" } });
+      }
+    }
+    if (tipo_documento === "sal") {
+      try {
+        await verificaPermessoAzienda(supabaseAdmin, userId, company_id, ["can_edit_orders"], "mandare il verbale SAL per la firma");
+      } catch {
+        return new Response(JSON.stringify({ error: "Non hai il permesso di mandare in firma i SAL." }), { status: 403, headers: { ...corsH, "Content-Type": "application/json" } });
+      }
+      // Solo un SAL emesso e non ancora firmato.
+      const { data: s } = await supabaseAdmin.from("sal_records").select("stato").eq("id", documento_id).eq("company_id", company_id).maybeSingle();
+      if (!["emesso", "approvato"].includes(String(s?.stato))) {
+        return new Response(JSON.stringify({ error: "Si manda in firma un SAL emesso e non ancora firmato." }), { status: 409, headers: { ...corsH, "Content-Type": "application/json" } });
       }
     }
     if (tipo_documento === "odv") {
@@ -310,6 +325,13 @@ Deno.serve(async (req: Request) => {
       insertPayload.contratto_subappalto_id = documento_id;
     } else if (tipo_documento === "rendiconto") {
       insertPayload.appalto_sal_id = documento_id;
+    } else if (tipo_documento === "sal") {
+      insertPayload.sal_id = documento_id;
+      // Il verbale ha un solo link vivo: le richieste ancora aperte e i vecchi link «col solo nome» si ritirano.
+      await supabaseAdmin.from("signature_requests").update({ status: "cancelled" })
+        .eq("sal_id", documento_id).in("status", ["pending", "otp_verified"]);
+      await supabaseAdmin.from("sal_signature_tokens").update({ expires_at: new Date().toISOString() })
+        .eq("sal_id", documento_id).is("signed_at", null).gte("expires_at", new Date().toISOString());
     } else if (tipo_documento === "odv") {
       // La variante, e la sua commessa: l'avviso al titolare passa da order_id (fea-completa-firma).
       insertPayload.odv_id = documento_id;
@@ -391,13 +413,16 @@ Deno.serve(async (req: Request) => {
 
     // Un'email sola: l'invito a firmare. Il codice parte quando chi firma lo
     // chiede dalla pagina (prima partiva subito e dopo 10 minuti era scaduto).
+    // Per il SAL l'email la scrive chi manda, dal compositore dell'app: qui si crea solo la richiesta e il link.
+    const saltaEmail = tipo_documento === "sal" && body.senza_email === true;
     let emailInviata = false;
-    try {
+    if (!saltaEmail) try {
       const documento = await titoloDelDocumento(supabaseAdmin, {
         tipo_documento, quote_id: null, fv_progetto_id: tipo_documento === "fv" ? documento_id : null,
         sessione_id: tipo_documento === "sessione" ? documento_id : null,
         contratto_subappalto_id: tipo_documento === "subappalto" ? documento_id : null,
         appalto_sal_id: tipo_documento === "rendiconto" ? documento_id : null,
+        sal_id: tipo_documento === "sal" ? documento_id : null,
         order_id: tipo_documento === "order" ? documento_id : null, categoria,
       });
       let importo: number | null = null;
@@ -405,6 +430,10 @@ Deno.serve(async (req: Request) => {
         const { data: c } = await supabaseAdmin.from("contratti_subappalto")
           .select("importo_contrattuale, oneri_sicurezza").eq("id", documento_id).maybeSingle();
         importo = c ? (Number(c.importo_contrattuale) || 0) + (Number(c.oneri_sicurezza) || 0) : null;
+      }
+      if (tipo_documento === "sal") {
+        const { data: s } = await supabaseAdmin.from("sal_records").select("importo_totale").eq("id", documento_id).maybeSingle();
+        importo = s ? Number(s.importo_totale) || 0 : null;
       }
       if (tipo_documento === "rendiconto") {
         const { data: s } = await supabaseAdmin.from("appalto_sal").select("totale").eq("id", documento_id).maybeSingle();

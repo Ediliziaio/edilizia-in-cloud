@@ -4,8 +4,8 @@ export default function DPA() {
   return (
     <LegalLayout
       title="Data Processing Agreement (DPA)"
-      metaDescription="Accordo sul trattamento dei dati ex art. 28 GDPR tra cliente (titolare) ed Edilizia in Cloud (responsabile). Domus Group S.r.l."
-      lastUpdate="30 ottobre 2026"
+      metaDescription="Accordo sul trattamento dei dati ex art. 28 GDPR tra cliente (titolare) ed Edilizia in Cloud (responsabile). Andriciuc Florin Ovidiu"
+      lastUpdate="8 dicembre 2026"
       downloadHref="/legal/Edilizia-in-Cloud_DPA.pdf"
       currentPath="/dpa"
     >
@@ -16,7 +16,7 @@ export default function DPA() {
       </p>
 
       <p>
-        <strong>Versione:</strong> 1.2 — <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026.
+        <strong>Versione:</strong> 1.3 — <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026.
       </p>
 
       <blockquote>
@@ -61,14 +61,14 @@ export default function DPA() {
           del Servizio &quot;Edilizia in Cloud&quot; (di seguito anche il &quot;Titolare&quot;); e
         </li>
         <li>
-          <strong>Domus Group S.r.l.</strong>, con sede in Via Aurelio Saffi 29, 20123 Milano (MI), P.IVA 13132010961
-          (di seguito &quot;Edilizia in Cloud&quot;, la &quot;Società&quot; o il &quot;Responsabile&quot;);
+          <strong>Andriciuc Florin Ovidiu</strong>, con sede in Via 1° Maggio 7F, 20097 San Donato Milanese (MI), P.IVA 02010390439
+          (di seguito &quot;Edilizia in Cloud&quot;, la &quot;Fornitore&quot; o il &quot;Responsabile&quot;);
         </li>
       </ul>
       <p>(congiuntamente le &quot;Parti&quot; e singolarmente la &quot;Parte&quot;).</p>
       <p>
         <strong>1.2</strong> Il presente DPA è stipulato ai sensi dell&apos;art. 28 del Regolamento (UE) 2016/679
-        (&quot;GDPR&quot;) e disciplina il trattamento dei Dati Personali eseguito dalla Società per conto del Cliente
+        (&quot;GDPR&quot;) e disciplina il trattamento dei Dati Personali eseguito dal Fornitore per conto del Cliente
         nell&apos;ambito dell&apos;erogazione del servizio software-as-a-service &quot;Edilizia in Cloud&quot; (il
         &quot;Servizio&quot;).
       </p>
@@ -96,7 +96,7 @@ export default function DPA() {
           <strong>&quot;Interessato&quot;:</strong> la persona fisica cui si riferiscono i Dati Personali;
         </li>
         <li>
-          <strong>&quot;Sub-responsabile&quot;:</strong> il fornitore terzo nominato dalla Società ai sensi
+          <strong>&quot;Sub-responsabile&quot;:</strong> il fornitore terzo nominato dal Fornitore ai sensi
           dell&apos;art. 28, par. 2 e 4, GDPR;
         </li>
         <li>
@@ -111,14 +111,14 @@ export default function DPA() {
         <li>
           <strong>&quot;Istruzioni Documentate&quot;:</strong> le istruzioni del Titolare, contenute nel presente DPA,
           nei Termini e Condizioni del Servizio, nelle configurazioni della Piattaforma operate dal Cliente, e in
-          eventuali ulteriori istruzioni scritte impartite dal Cliente alla Società.
+          eventuali ulteriori istruzioni scritte impartite dal Cliente al Fornitore.
         </li>
       </ul>
 
       <h2>3. Oggetto e durata del DPA</h2>
       <p>
         <strong>3.1</strong> Il presente DPA disciplina i diritti e gli obblighi delle Parti in relazione al
-        Trattamento dei Dati Personali eseguito dalla Società in qualità di Responsabile per conto del Cliente in
+        Trattamento dei Dati Personali eseguito dal Fornitore in qualità di Responsabile per conto del Cliente in
         qualità di Titolare, in occasione dell&apos;erogazione del Servizio.
       </p>
       <p>
@@ -133,7 +133,7 @@ export default function DPA() {
       </p>
       <p>
         <strong>3.4</strong> Le previsioni del presente DPA restano altresì efficaci, anche dopo la cessazione del
-        contratto, limitatamente ai dati che la Società continua a conservare per conto del Cliente in forza di un
+        contratto, limitatamente ai dati che il Fornitore continua a conservare per conto del Cliente in forza di un
         obbligo di legge, e in particolare alle evidenze della Firma Elettronica Avanzata (FEA) conservate per 20 anni ai
         sensi dell&apos;art. 57 del DPCM 22 febbraio 2013 (v. art. 13.5), per tutta la durata di tale conservazione.
       </p>
@@ -148,18 +148,18 @@ export default function DPA() {
           GDPR;
         </li>
         <li>
-          la <strong>Società</strong> agisce in qualità di Responsabile del trattamento ai sensi dell&apos;art. 4, n.
+          la <strong>Fornitore</strong> agisce in qualità di Responsabile del trattamento ai sensi dell&apos;art. 4, n.
           8), GDPR.
         </li>
       </ul>
       <p>
         <strong>4.2</strong> Resta inteso che, per i Dati Personali relativi alla gestione del rapporto contrattuale
         tra le Parti (registrazione del Cliente, fatturazione, supporto tecnico, comunicazioni commerciali) e per i
-        dati di navigazione del Sito, la Società agisce in qualità di Titolare autonomo, secondo le modalità descritte
+        dati di navigazione del Sito, il Fornitore agisce in qualità di Titolare autonomo, secondo le modalità descritte
         nella propria Privacy Policy.
       </p>
       <p>
-        <strong>4.3</strong> Nel caso in cui la Società determini autonomamente le finalità e i mezzi del trattamento
+        <strong>4.3</strong> Nel caso in cui il Fornitore determini autonomamente le finalità e i mezzi del trattamento
         di taluni Dati Personali (ad esempio per la sicurezza informatica del Servizio o per la generazione di dati
         aggregati e anonimi), agirà in qualità di Titolare autonomo per detti specifici trattamenti.
       </p>
@@ -186,7 +186,7 @@ export default function DPA() {
         dei tempi di lavoro), aver previamente concluso l&apos;accordo collettivo con le rappresentanze sindacali
         aziendali ovvero ottenuto la previa autorizzazione dell&apos;Ispettorato Nazionale del Lavoro, ai sensi
         dell&apos;art. 4 della L. 300/1970 (&quot;Statuto dei Lavoratori&quot;), come modificato dal D.Lgs. 151/2015.
-        Tali adempimenti restano di esclusiva responsabilità del Cliente, il quale tiene la Società indenne da ogni
+        Tali adempimenti restano di esclusiva responsabilità del Cliente, il quale tiene il Fornitore indenne da ogni
         pretesa di terzi connessa alla loro mancata o incompleta esecuzione.
       </p>
       <p>
@@ -208,17 +208,17 @@ export default function DPA() {
       </p>
       <p>
         <strong>5.7</strong> Adottare, all&apos;interno della propria organizzazione, adeguate misure di sicurezza
-        tecniche e organizzative complementari a quelle adottate dalla Società (a titolo esemplificativo: gestione
+        tecniche e organizzative complementari a quelle adottate dal Fornitore (a titolo esemplificativo: gestione
         corretta delle credenziali di accesso, formazione del personale autorizzato, attivazione
         dell&apos;autenticazione a due fattori, gestione tempestiva della disabilitazione di account di personale che
         cessa l&apos;attività).
       </p>
       <p>
         <strong>5.8</strong> Riscontrare direttamente le richieste degli Interessati relative ai Dati Personali
-        trattati nella Piattaforma, avvalendosi del supporto della Società ai sensi dell&apos;art. 11 del presente DPA.
+        trattati nella Piattaforma, avvalendosi del supporto del Fornitore ai sensi dell&apos;art. 11 del presente DPA.
       </p>
       <p>
-        <strong>5.9</strong> Notificare prontamente alla Società qualsiasi violazione di Dati Personali di cui venga a
+        <strong>5.9</strong> Notificare prontamente al Fornitore qualsiasi violazione di Dati Personali di cui venga a
         conoscenza e che possa coinvolgere l&apos;infrastruttura del Servizio.
       </p>
       <p>
@@ -229,17 +229,17 @@ export default function DPA() {
         verificare gli output prima di ogni utilizzo. Il Titolare prende atto che, per l&apos;erogazione delle
         Funzionalità AI, i dati strettamente necessari alla singola richiesta possono essere trasmessi ai Fornitori
         AI indicati nell&apos;Allegato 3, in qualità di Sub-responsabili, anche al di fuori dello Spazio Economico
-        Europeo (v. art. 8). La Società utilizza i Fornitori AI esclusivamente tramite API commerciali, le cui
+        Europeo (v. art. 8). Il Fornitore utilizza i Fornitori AI esclusivamente tramite API commerciali, le cui
         condizioni contrattuali escludono l&apos;utilizzo dei dati inviati per l&apos;addestramento dei modelli [DA
         COMPLETARE: verificare per ciascun fornitore instradato da OpenRouter, in particolare DeepSeek].
       </p>
 
       <h2>6. Obblighi del Responsabile (Edilizia in Cloud)</h2>
-      <p>La Società, in qualità di Responsabile del trattamento, si impegna a:</p>
+      <p>Il Fornitore, in qualità di Responsabile del trattamento, si impegna a:</p>
       <p>
         <strong>6.1</strong> Trattare i Dati Personali esclusivamente sulla base delle Istruzioni Documentate del
         Cliente, anche per quanto riguarda il trasferimento di Dati Personali verso un paese terzo, salvo che il trattamento sia richiesto dal diritto dell&apos;Unione o di uno Stato membro applicabile
-        alla Società. In tale caso, la Società informerà il Cliente di tale obbligo prima del trattamento, salvo che il
+        al Fornitore. In tale caso, il Fornitore informerà il Cliente di tale obbligo prima del trattamento, salvo che il
         diritto applicabile lo vieti per importanti motivi di interesse pubblico.
       </p>
       <p>
@@ -279,7 +279,7 @@ export default function DPA() {
         modalità di cui all&apos;art. 12 del presente DPA.
       </p>
       <p>
-        <strong>6.10</strong> Informare immediatamente il Cliente qualora, a parere della Società, un&apos;istruzione
+        <strong>6.10</strong> Informare immediatamente il Cliente qualora, a parere del Fornitore, un&apos;istruzione
         del Titolare violi il GDPR o altre disposizioni in materia di protezione dei dati.
       </p>
       <p>
@@ -288,7 +288,7 @@ export default function DPA() {
       </p>
       <p>
         <strong>6.12</strong> Nominare, ove richiesto dalla normativa, un Responsabile della Protezione dei Dati (DPO)
-        ai sensi degli artt. 37-39 GDPR. [DA COMPLETARE: indicare se la Società ha nominato un DPO e i relativi
+        ai sensi degli artt. 37-39 GDPR. [DA COMPLETARE: indicare se il Fornitore ha nominato un DPO e i relativi
         contatti; in mancanza, il punto di contatto privacy è{" "}
         <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a>.]
       </p>
@@ -300,12 +300,12 @@ export default function DPA() {
 
       <h2>7. Sub-responsabili del trattamento</h2>
       <p>
-        <strong>7.1</strong> Il Cliente autorizza espressamente la Società ad avvalersi di Sub-responsabili per
+        <strong>7.1</strong> Il Cliente autorizza espressamente il Fornitore ad avvalersi di Sub-responsabili per
         l&apos;erogazione del Servizio, ai sensi dell&apos;art. 28, par. 2, GDPR. L&apos;elenco dei Sub-responsabili
         autorizzati al momento dell&apos;accettazione del presente DPA è riportato nell&apos;Allegato 3.
       </p>
       <p>
-        <strong>7.2</strong> La Società si impegna a:
+        <strong>7.2</strong> Il Fornitore si impegna a:
       </p>
       <ul>
         <li>
@@ -322,9 +322,9 @@ export default function DPA() {
         </li>
       </ul>
       <p>
-        <strong>7.3</strong> La Società si riserva il diritto di modificare l&apos;elenco dei Sub-responsabili in
+        <strong>7.3</strong> Il Fornitore si riserva il diritto di modificare l&apos;elenco dei Sub-responsabili in
         qualsiasi momento, ad esempio per aggiungere nuovi fornitori, sostituire fornitori esistenti o cessare il
-        rapporto con uno di essi. La Società notificherà tali modifiche al Cliente con un preavviso di almeno 30
+        rapporto con uno di essi. Il Fornitore notificherà tali modifiche al Cliente con un preavviso di almeno 30
         giorni, mediante:
       </p>
       <ul>
@@ -350,10 +350,10 @@ export default function DPA() {
         l&apos;accettazione tacita del nuovo Sub-responsabile.
       </p>
       <p>
-        <strong>7.6</strong> La Società può avvalersi di Sub-responsabili del trattamento senza preavviso
+        <strong>7.6</strong> Il Fornitore può avvalersi di Sub-responsabili del trattamento senza preavviso
         esclusivamente nei seguenti casi: (i) variazioni della denominazione sociale o trasferimenti di ramo
         d&apos;azienda di un Sub-responsabile esistente; (ii) sostituzione urgente di un Sub-responsabile per ragioni
-        di sicurezza, continuità del Servizio o altre cause di forza maggiore. In tali casi, la Società ne darà
+        di sicurezza, continuità del Servizio o altre cause di forza maggiore. In tali casi, il Fornitore ne darà
         comunicazione al Cliente nel più breve tempo possibile.
       </p>
 
@@ -366,7 +366,7 @@ export default function DPA() {
         all&apos;erogazione del Servizio.
       </p>
       <p>
-        <strong>8.2</strong> Per ogni trasferimento extra-UE, la Società garantisce la presenza di idonee garanzie ai
+        <strong>8.2</strong> Per ogni trasferimento extra-UE, il Fornitore garantisce la presenza di idonee garanzie ai
         sensi degli artt. 44-49 GDPR, in particolare:
       </p>
       <ul>
@@ -400,7 +400,7 @@ export default function DPA() {
 
       <h2>9. Misure di sicurezza tecniche e organizzative</h2>
       <p>
-        <strong>9.1</strong> La Società adotta misure di sicurezza tecniche e organizzative adeguate ai sensi
+        <strong>9.1</strong> Il Fornitore adotta misure di sicurezza tecniche e organizzative adeguate ai sensi
         dell&apos;art. 32 GDPR, tenendo conto dello stato dell&apos;arte, dei costi di attuazione, della natura,
         dell&apos;oggetto, del contesto e delle finalità del trattamento, nonché del rischio di varia probabilità e
         gravità per i diritti e le libertà delle persone fisiche.
@@ -408,13 +408,13 @@ export default function DPA() {
       <p>
         <strong>9.2</strong> Le misure di sicurezza adottate sono dettagliate nell&apos;Allegato 2. Tali misure sono
         soggette a revisione e aggiornamento periodici per riflettere l&apos;evoluzione tecnologica e dei rischi, fermo
-        restando che la Società non ridurrà unilateralmente il livello complessivo di sicurezza durante la vigenza del
+        restando che il Fornitore non ridurrà unilateralmente il livello complessivo di sicurezza durante la vigenza del
         presente DPA.
       </p>
 
       <h2>10. Notifica delle violazioni di dati personali</h2>
       <p>
-        <strong>10.1</strong> Qualora la Società venga a conoscenza di una Violazione di Dati Personali che riguardi i
+        <strong>10.1</strong> Qualora il Fornitore venga a conoscenza di una Violazione di Dati Personali che riguardi i
         Dati Personali trattati per conto del Cliente, ne darà notifica al Cliente senza ingiustificato ritardo e, ove
         possibile, <strong>entro 48 ore</strong> dalla scoperta della Violazione.
       </p>
@@ -438,20 +438,20 @@ export default function DPA() {
         </li>
       </ul>
       <p>
-        <strong>10.3</strong> La Società collaborerà ragionevolmente con il Cliente per assisterlo
+        <strong>10.3</strong> Il Fornitore collaborerà ragionevolmente con il Cliente per assisterlo
         nell&apos;adempimento dei propri obblighi di notifica all&apos;Autorità di controllo (art. 33 GDPR) e di
         comunicazione agli Interessati (art. 34 GDPR), restando inteso che tali obblighi di notifica e comunicazione
         gravano sul Cliente in qualità di Titolare.
       </p>
       <p>
         <strong>10.4</strong> La notifica al Cliente di una Violazione non costituisce, di per sé, ammissione di
-        responsabilità o colpa da parte della Società.
+        responsabilità o colpa da parte del Fornitore.
       </p>
 
       <h2>11. Assistenza al Titolare</h2>
       <p>
-        <strong>11.1</strong> Tenendo conto della natura del trattamento e nella misura in cui ciò sia possibile, la
-        Società assiste il Cliente con misure tecniche e organizzative adeguate per:
+        <strong>11.1</strong> Tenendo conto della natura del trattamento e nella misura in cui ciò sia possibile, il
+        Fornitore assiste il Cliente con misure tecniche e organizzative adeguate per:
       </p>
       <ul>
         <li>
@@ -473,24 +473,24 @@ export default function DPA() {
         <strong>11.2</strong> La Piattaforma mette a disposizione del Cliente strumenti self-service (consultazione,
         modifica, esportazione e cancellazione dei dati, gestione degli utenti e dei relativi permessi, esportazione dei
         dati dell&apos;azienda) che consentono al Cliente di rispondere autonomamente a gran parte delle richieste degli
-        Interessati. La Società fornirà supporto manuale solo ove tali
+        Interessati. Il Fornitore fornirà supporto manuale solo ove tali
         strumenti non consentano di soddisfare la richiesta.
       </p>
       <p>
         <strong>11.3</strong> Qualora la richiesta del Cliente di assistenza richieda un impegno significativo
-        eccedente l&apos;ordinaria assistenza connessa all&apos;erogazione del Servizio, la Società potrà richiedere il
+        eccedente l&apos;ordinaria assistenza connessa all&apos;erogazione del Servizio, il Fornitore potrà richiedere il
         rimborso dei costi ragionevolmente sostenuti, secondo le tariffe orarie comunicate al Cliente prima
         dell&apos;esecuzione delle attività.
       </p>
       <p>
-        <strong>11.4</strong> Qualora la Società riceva direttamente una richiesta di esercizio di diritti da parte di
+        <strong>11.4</strong> Qualora il Fornitore riceva direttamente una richiesta di esercizio di diritti da parte di
         un Interessato, la trasmetterà tempestivamente al Cliente, senza darvi seguito autonomamente, e indicherà
         all&apos;Interessato di rivolgersi al Cliente.
       </p>
 
       <h2>12. Audit e ispezioni</h2>
       <p>
-        <strong>12.1</strong> La Società mette a disposizione del Cliente, su richiesta scritta, tutte le informazioni
+        <strong>12.1</strong> Il Fornitore mette a disposizione del Cliente, su richiesta scritta, tutte le informazioni
         ragionevolmente necessarie a dimostrare il rispetto degli obblighi previsti dall&apos;art. 28 GDPR e dal
         presente DPA. Tali informazioni includono, in via prioritaria:
       </p>
@@ -501,7 +501,7 @@ export default function DPA() {
         <li>
           le certificazioni e i rapporti di audit dei principali Sub-responsabili infrastrutturali (ad es. il rapporto
           SOC 2 di Supabase e le certificazioni ISO/IEC 27001 di Amazon Web Services e Cloudflare), nei limiti in cui
-          tali fornitori ne consentano la condivisione. La Società non dispone, alla data del presente DPA, di
+          tali fornitori ne consentano la condivisione. Il Fornitore non dispone, alla data del presente DPA, di
           certificazioni di sicurezza proprie;
         </li>
         <li>
@@ -516,7 +516,7 @@ export default function DPA() {
       </p>
       <ul>
         <li>
-          l&apos;audit è condotto a spese del Cliente, salvo che riveli inadempimenti significativi della Società;
+          l&apos;audit è condotto a spese del Cliente, salvo che riveli inadempimenti significativi del Fornitore;
         </li>
         <li>
           il Cliente fornisce un preavviso scritto di almeno 30 giorni, salvo nei casi di Violazione di Dati Personali
@@ -525,35 +525,35 @@ export default function DPA() {
         <li>l&apos;audit non può svolgersi più di una volta all&apos;anno, salvo nei casi di cui sopra;</li>
         <li>
           l&apos;audit è condotto durante l&apos;orario lavorativo, in modo da minimizzare l&apos;impatto sul Servizio,
-          e nel rispetto delle policy di sicurezza e riservatezza della Società;
+          e nel rispetto delle policy di sicurezza e riservatezza del Fornitore;
         </li>
         <li>
           il Cliente o il revisore incaricato sono tenuti alla riservatezza di tutte le informazioni acquisite durante
           l&apos;audit;
         </li>
-        <li>l&apos;audit non può comprendere l&apos;accesso a dati o sistemi di altri clienti della Società.</li>
+        <li>l&apos;audit non può comprendere l&apos;accesso a dati o sistemi di altri clienti del Fornitore.</li>
       </ul>
       <p>
-        <strong>12.3</strong> In alternativa all&apos;audit diretto, la Società potrà mettere a disposizione del
+        <strong>12.3</strong> In alternativa all&apos;audit diretto, il Fornitore potrà mettere a disposizione del
         Cliente i risultati di audit indipendenti già condotti da soggetti terzi qualificati (es. revisori, organismi
         di certificazione), nei limiti consentiti dagli accordi con tali terzi.
       </p>
 
       <h2>13. Restituzione e cancellazione dei dati</h2>
       <p>
-        <strong>13.1</strong> Al termine del rapporto contrattuale, per qualunque causa, la Società consente al
+        <strong>13.1</strong> Al termine del rapporto contrattuale, per qualunque causa, il Fornitore consente al
         Cliente di esportare i propri Dati Personali dalla Piattaforma in formati strutturati e di uso comune (ad es.
         JSON e CSV; XML per le fatture elettroniche; PDF per i documenti generati) per un periodo di{" "}
         <strong>30 giorni</strong> dalla data di cessazione.
       </p>
       <p>
-        <strong>13.2</strong> Decorsi 30 giorni, la Società procederà alla cancellazione definitiva dei Dati Personali
+        <strong>13.2</strong> Decorsi 30 giorni, il Fornitore procederà alla cancellazione definitiva dei Dati Personali
         dell&apos;azienda Cliente dai sistemi di produzione, mediante una procedura automatica di eliminazione, fatti
         salvi:
       </p>
       <ul>
         <li>
-          i dati che la Società è tenuta a conservare in forza di un obbligo di legge gravante su di essa, per il tempo
+          i dati che il Fornitore è tenuto a conservare in forza di un obbligo di legge gravante su di essa, per il tempo
           strettamente necessario;
         </li>
         <li>le evidenze della Firma Elettronica Avanzata, disciplinate dall&apos;art. 13.5;</li>
@@ -564,17 +564,17 @@ export default function DPA() {
         <li>i dati strettamente necessari alla difesa di un diritto in giudizio.</li>
       </ul>
       <p>
-        <strong>13.3</strong> Su richiesta scritta del Cliente, la Società rilascerà un&apos;attestazione formale di
+        <strong>13.3</strong> Su richiesta scritta del Cliente, il Fornitore rilascerà un&apos;attestazione formale di
         avvenuta cancellazione dei Dati Personali.
       </p>
       <p>
-        <strong>13.4</strong> In alternativa alla cancellazione, su espressa richiesta del Cliente, la Società può
+        <strong>13.4</strong> In alternativa alla cancellazione, su espressa richiesta del Cliente, il Fornitore può
         procedere alla restituzione dei Dati Personali in formato strutturato e di uso comune. Eventuali servizi
         professionali di assistenza alla migrazione potranno essere oggetto di tariffazione separata.
       </p>
       <p>
         <strong>13.5</strong> <strong>Firma Elettronica Avanzata.</strong> Se il Cliente ha attivato la FEA (funzione
-        facoltativa, disattivata di default), la Società conserva per suo conto, per <strong>20 anni</strong> ai sensi
+        facoltativa, disattivata di default), il Fornitore conserva per suo conto, per <strong>20 anni</strong> ai sensi
         dell&apos;art. 57, comma 1, del DPCM 22 febbraio 2013, i dati identificativi dei firmatari, le copie dei
         documenti di riconoscimento, la dichiarazione di accettazione e le evidenze del processo di firma (codici OTP
         inviati e verificati, indirizzi IP, date e ore, impronte dei documenti firmati). Tale conservazione prosegue
@@ -598,14 +598,14 @@ export default function DPA() {
       </p>
       <p>
         <strong>14.2-bis</strong> Le Parti danno atto che il Cliente, in qualità di Titolare, determina autonomamente
-        finalità e mezzi del trattamento e che la Società, in qualità di Responsabile, agisce esclusivamente sulla base
-        delle istruzioni documentate del Cliente. Conseguentemente, qualora la Società sia tenuta a corrispondere a un
+        finalità e mezzi del trattamento e che il Fornitore, in qualità di Responsabile, agisce esclusivamente sulla base
+        delle istruzioni documentate del Cliente. Conseguentemente, qualora il Fornitore sia tenuto a corrispondere a un
         Interessato o all&apos;Autorità un risarcimento o una sanzione per una violazione imputabile, in tutto o in
-        parte, alle istruzioni, alle scelte o agli inadempimenti del Cliente, quest&apos;ultimo rimborserà alla Società
+        parte, alle istruzioni, alle scelte o agli inadempimenti del Cliente, quest&apos;ultimo rimborserà al Fornitore
         la quota di responsabilità ad esso ascrivibile ai sensi dell&apos;art. 82, par. 5, GDPR.
       </p>
       <p>
-        <strong>14.3</strong> Il Cliente tiene indenne la Società da ogni richiesta di risarcimento, sanzione o pretesa
+        <strong>14.3</strong> Il Cliente tiene indenne il Fornitore da ogni richiesta di risarcimento, sanzione o pretesa
         proveniente da Interessati, Autorità di controllo o terzi, derivante da:
       </p>
       <ul>
@@ -623,7 +623,7 @@ export default function DPA() {
 
       <h2>15. Modifiche al DPA</h2>
       <p>
-        <strong>15.1</strong> La Società si riserva il diritto di aggiornare il presente DPA per riflettere modifiche
+        <strong>15.1</strong> Il Fornitore si riserva il diritto di aggiornare il presente DPA per riflettere modifiche
         normative, organizzative o tecniche, nonché per recepire indicazioni delle Autorità di controllo o orientamenti
         del Comitato Europeo per la Protezione dei Dati (EDPB).
       </p>
@@ -837,7 +837,7 @@ export default function DPA() {
           limita l&apos;accesso in base al ruolo dell&apos;utente;
         </li>
         <li>
-          Accessi amministrativi all&apos;infrastruttura limitati al personale autorizzato della Società.
+          Accessi amministrativi all&apos;infrastruttura limitati al personale autorizzato del Fornitore.
         </li>
       </ul>
 
@@ -848,7 +848,7 @@ export default function DPA() {
           distribuito tramite la rete CDN di Cloudflare, con la relativa protezione da attacchi DDoS;
         </li>
         <li>Registro (audit log) delle operazioni rilevanti eseguite nella Piattaforma;</li>
-        <li>Controllo automatico dello stato dei servizi ogni 5 minuti, con avvisi al personale della Società;</li>
+        <li>Controllo automatico dello stato dei servizi ogni 5 minuti, con avvisi al personale del Fornitore;</li>
         <li>
           Funzioni del database eseguibili da utenti non autenticati ridotte a quelle necessarie (ad es. firma tramite
           link, prenotazioni pubbliche) e censite con il relativo motivo.
@@ -945,7 +945,7 @@ export default function DPA() {
           </tr>
           <tr>
             <td>DigitalOcean, LLC</td>
-            <td>Server che ospita il gateway WhatsApp gestito dalla Società, se il Cliente collega un numero tramite tale canale</td>
+            <td>Server che ospita il gateway WhatsApp gestito dal Fornitore, se il Cliente collega un numero tramite tale canale</td>
             <td>UE (Germania, Francoforte)</td>
             <td>Trattamento UE; DPF + SCC per la società statunitense</td>
           </tr>
@@ -1019,7 +1019,7 @@ export default function DPA() {
             <td>Stripe Payments Europe Ltd.</td>
             <td>
               Pagamento dell&apos;abbonamento al Servizio. Riguarda i dati di pagamento dell&apos;azienda Cliente, per i
-              quali la Società agisce come titolare autonomo (art. 4.2); è indicato qui per completezza
+              quali il Fornitore agisce come titolare autonomo (art. 4.2); è indicato qui per completezza
             </td>
             <td>UE (Irlanda) / USA</td>
             <td>DPF + SCC</td>
@@ -1067,20 +1067,13 @@ export default function DPA() {
       <h3>Per il Responsabile (Edilizia in Cloud)</h3>
       <ul>
         <li>
-          <strong>Ragione sociale:</strong> Domus Group S.r.l.
+          <strong>Ragione sociale:</strong> Andriciuc Florin Ovidiu
         </li>
         <li>
-          <strong>Sede legale:</strong> Via Aurelio Saffi 29, 20123 Milano (MI)
+          <strong>Sede legale:</strong> Via 1° Maggio 7F, 20097 San Donato Milanese (MI)
         </li>
         <li>
-          <strong>P.IVA:</strong> 13132010961
-        </li>
-        <li>
-          <strong>Rappresentante legale:</strong> [DA COMPLETARE: nome e cognome del legale rappresentante]
-        </li>
-        <li>
-          <strong>PEC:</strong>{" "}
-          <a href="mailto:domusgroupsrl@legalmail.it">domusgroupsrl@legalmail.it</a>
+          <strong>P.IVA:</strong> 02010390439
         </li>
         <li>
           <strong>Contatto privacy:</strong>{" "}
@@ -1092,7 +1085,7 @@ export default function DPA() {
       </ul>
 
       <p>
-        <em>© 2026 Domus Group S.r.l. — Tutti i diritti riservati. P.IVA 13132010961.</em>
+        <em>© 2026 Andriciuc Florin Ovidiu — Tutti i diritti riservati. P.IVA 02010390439.</em>
       </p>
     </LegalLayout>
   );

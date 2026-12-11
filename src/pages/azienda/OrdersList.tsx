@@ -106,6 +106,7 @@ import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
 import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
 import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
 import {
@@ -1550,10 +1551,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       commesse: { titolo: t("Commesse {anno}", { anno: String(periodo ?? "") }), valore: String(quanteCommesse), icona: ShoppingBag,
         nota: selectedMonthLabel ? t("Per data di creazione") : t("media mese {n}", { n: ordersPerMonth.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) }) },
       // 07/12/2026: i soldi del cliente IVA inclusa, come la tabella sotto; l'imponibile sta nella «i».
-      venduto: { titolo: t("Venduto {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.sold), icona: Euro, nota: t("{n} commesse", { n: String(quanteCommesse ?? "") }) },
+      venduto: { titolo: t("Totale acquisito {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.sold), icona: Euro, nota: t("{n} commesse", { n: String(quanteCommesse ?? "") }) },
       incassato: { titolo: t("Incassato {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.collected), icona: TrendingUp,
         // Il cerchio si spiega qui sotto la cifra: una parola dentro il cerchio usciva dal bordo.
-        nota: quotaIncassata == null ? "" : t("il {n}% del venduto", { n: String(Math.round(quotaIncassata)) }) },
+        nota: quotaIncassata == null ? "" : t("il {n}% del totale acquisito", { n: String(Math.round(quotaIncassata)) }) },
       da_incassare: { titolo: t("Da incassare {periodo}", { periodo: String(periodo ?? "") }), valore: euro(riepilogoPeriodo?.gross.pending ?? 0), icona: AlertCircle,
         nota: t("residuo sulle commesse") },
       ticket_medio: { titolo: t("Valore medio commessa"), valore: euro(quanteCommesse ? (riepilogoPeriodo?.gross.sold ?? 0) / quanteCommesse : 0), icona: Coins, nota: t("su {n} commesse · IVA inclusa", { n: String(quanteCommesse ?? "") }) },
@@ -1936,25 +1937,25 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
                 const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
                   : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
-                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul venduto"), color: "green" as const, didascalia: t("incassato"),
-                    spiegazione: t("Su 100 € venduti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
+                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "green" as const, didascalia: t("incassato"),
+                    spiegazione: t("Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
                   // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.
-                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul venduto"), color: "amber" as const,
-                    spiegazione: t("Su 100 € venduti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
+                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul totale acquisito"), color: "amber" as const,
+                    spiegazione: t("Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
                 const aliquoteMancanti = riepilogoPeriodo?.vat.missing ?? 0;
                 const euro0 = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
                 const avvisoAliquote = aliquoteMancanti ? " " + t("{n} commesse senza aliquota IVA: l'imponibile è da verificare.", { n: String(aliquoteMancanti) }) : "";
-                const pct1 = (n: number | null) => n == null ? "—" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`;
+                const pct1 = (n: number | null) => n == null ? "—" : `${percentualeSincera(n)}%`;
                 const info = id === "venduto"
                   ? t("Valore dei contratti, IVA inclusa. Senza IVA: {importo}.", { importo: euro0(riepilogoPeriodo?.vat.sold) }) + avvisoAliquote
-                    + (orderPerms.canViewMargins && margineAFine?.percentage != null ? " " + t("Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € venduti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.", { m: String(Math.round(margineAFine.percentage)), n: String(margineAFine.count) })
+                    + (orderPerms.canViewMargins && margineAFine?.percentage != null ? " " + t("Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.", { m: String(Math.round(margineAFine.percentage)), n: String(margineAFine.count) })
                       + (margineAFine.senzaPrevisto ? " " + t("{n} commesse aperte senza costo previsto completo sono escluse.", { n: String(margineAFine.senzaPrevisto) }) : "")
                       + (margineConseguito.percentage != null ? " " + t("Sulle commesse completate: {perc}.", { perc: pct1(margineConseguito.percentage) }) : "") : "")
                   : id === "incassato"
-                    ? t("Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del venduto. Senza IVA: incassato {incassato}, da incassare {residuo}.", { incassato: euro0(nettoIncassato), residuo: euro0(nettoResiduo) }) + avvisoAliquote
+                    ? t("Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.", { incassato: euro0(nettoIncassato), residuo: euro0(nettoResiduo) }) + avvisoAliquote
                   : id === "costi"
                     ? t("Costi registrati sulle commesse, senza IVA (l'IVA sui costi si recupera). Non comprendono i costi fissi dell'azienda. «Da pagare» sono fatture ancora aperte, IVA compresa se dovuta: non vanno sommate ai costi.")
-                      + (orderPerms.canViewMargins ? " " + t("Il cerchio è la parte del venduto che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Venduto. Sulle commesse completate il margine è {margine} · {percentuale}.", {
+                      + (orderPerms.canViewMargins ? " " + t("Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.", {
                         n: String(margineAFine?.count ?? 0), margine: euro0(margineConseguito.margin), percentuale: pct1(margineConseguito.percentage) }) : "")
                   : id === "fatturato"
                     ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: euro0(kpiFatturazione?.fatturato_ytd) })
@@ -1962,7 +1963,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}
                   // Il margine sta sul Venduto (07/12/2026): è la parte del venduto che resta, non un dato dei costi.
                   note={id === "costi" && incidenzaVariabili != null
-                    ? t("il {n}% del venduto", { n: String(Math.round(incidenzaVariabili)) })
+                    ? t("il {n}% del totale acquisito", { n: String(Math.round(incidenzaVariabili)) })
                     : id === "venduto" && orderPerms.canViewMargins && margineAFine?.percentage != null
                       ? t("{testo} · margine cantieri {m}%", { testo: v.nota, m: String(Math.round(margineAFine.percentage)) })
                       : v.nota}

@@ -1,7 +1,6 @@
 /**
  * @file useSmsMessages.ts
  * @description Hook per la lista messaggi SMS transazionali con filtri e paginazione.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

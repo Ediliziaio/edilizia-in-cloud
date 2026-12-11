@@ -1,3 +1,5 @@
+// 09/12/2026: riquadro «Firma elettronica avanzata» e sezione Sottoscrizioni nel verbale mandato in firma con codice.
+// 09/12/2026: il verbale dice lo stato (emesso = in attesa di approvazione) e, a firma avvenuta, chi ha firmato online e quando.
 // 08/12/2026: ripubblicata a mano col commit che toglie esm.sh dal controllo dei PDF: il deploy del commit della lettera SAL (#323) era stato saltato.
 // 10/11/2026: le sottofasi sotto ogni fase (sal_voci_sottofasi), con la % del SAL precedente per sottofase; «dettaglio_sottofasi: false» per il verbale breve.
 // 10/11/2026: stile unico dei documenti (_shared/stileDocumenti.ts): testata col logo a sinistra e il titolo a destra, filetto d'accento, tabelle e riquadri tenui, dati societari nel piè; accento dal colore della veste o del marchio (_shared/coloreMarchioAzienda.ts).
@@ -12,6 +14,7 @@ import { leggiColoreMarchio } from "../_shared/coloreMarchioAzienda.ts";
 import {buildSalHtml,chiaveVoce,type ContrattoSal,type SalExtra,type SalRecord} from "./render.ts";
 import {maturatoPrecedente} from "../_shared/salNetto.ts";
 import {valoreContrattoSal,variantiAlVerbale} from "./contract.ts";
+import {fotovoltaicoPdfOriginale} from "../_shared/fotovoltaicoPdfOriginale.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
@@ -41,7 +44,7 @@ Deno.serve(async (req) => {
     }
     const userId = user.id;
 
-    const { sal_id, company_id, prepare_signature=false, foto_ids, allegati, dettaglio_sottofasi, formato } = await req.json();
+    const { sal_id, company_id, prepare_signature=false, congela_fea=false, foto_ids, allegati, dettaglio_sottofasi, formato } = await req.json();
     if (formato != null && formato !== "completo" && formato !== "periodo" && formato !== "sintetico") {
       return new Response(JSON.stringify({ error: "Versione del verbale non valida" }), {
         status: 400,
@@ -66,7 +69,7 @@ Deno.serve(async (req) => {
     }
     const {data:permitted,error:permissionError}=await supabase.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_view_order_amounts",_company_id:company_id});
     if(permissionError || permitted!==true)return new Response(JSON.stringify({error:"Non hai il permesso di gestire questo documento SAL"}),{status:403,headers:{...getCorsHeaders(req),"Content-Type":"application/json"}});
-    if(prepare_signature===true){
+    if(prepare_signature===true || congela_fea===true){
       const edit=await supabase.rpc("has_permission_for_company",{_user_id:userId,_permission:"can_edit_orders",_company_id:company_id});
       if(edit.error || edit.data!==true)return new Response(JSON.stringify({error:"Non hai il permesso di preparare il link SAL"}),{status:403,headers:{...getCorsHeaders(req),"Content-Type":"application/json"}});
     }
@@ -102,7 +105,7 @@ Deno.serve(async (req) => {
         headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
       });
     }
-    if (prepare_signature === true) {
+    if (prepare_signature === true || congela_fea === true) {
       const { data: modificabile, error: editError } = await caller.rpc("puo_modificare_commessa", { p_order_id: riferimentoSal.order_id });
       if (editError || modificabile !== true) {
         return new Response(JSON.stringify({ error: "Non hai il permesso di preparare il link per questa commessa" }), {
@@ -197,6 +200,9 @@ Deno.serve(async (req) => {
       if(firmaError)throw new Error("Foto del verbale non disponibili");
       extra.foto=inOrdine.flatMap((f,i)=>{const url=firmate?.[i]?.signedUrl;return url ? [{url,data:f.taken_at,didascalia:f.descrizione}] : [];});
     }
+    // La firma online del committente (09/12/2026): nel verbale stampato dopo la firma si legge chi e quando.
+    {const {data:firmaRiga}=await supabase.from("sal_signature_tokens").select("signed_by_name,signed_at").eq("sal_id",sal_id).eq("company_id",company_id).not("signed_at","is",null).order("signed_at",{ascending:false}).limit(1).maybeSingle();
+    if(firmaRiga?.signed_at)extra.firma={nome:firmaRiga.signed_by_name ?? null,il:firmaRiga.signed_at};}
     if(Array.isArray(allegati))extra.allegati=allegati.filter((x:unknown):x is string=>typeof x==="string" && !!x.trim()).map((x:string)=>x.trim().slice(0,200)).slice(0,20);
     // SAL di contratto di una commessa generale: periodo, ritenuta, anticipazione e netto.
     // Per i SAL di commessa non c'è la riga e il documento resta com'era.
@@ -279,7 +285,21 @@ Deno.serve(async (req) => {
       ? `${branding.siteUrl}/firma-sal/${signToken.token}`
       : null;
 
+    if(congela_fea===true)extra.firmaElettronica=true;
     const html = buildSalHtml(salWithVoci, orderForPrint, azienda, signatureUrl, brandFooter,previous,contratto,extra);
+    // Firma elettronica avanzata (09/12/2026): il verbale si congela in PDF e la richiesta di firma lo punta.
+    if(congela_fea===true){
+      if(!["emesso","approvato"].includes(sal.stato))return new Response(JSON.stringify({error:"Emetti e verifica il SAL prima di mandarlo in firma"}),{status:409,headers:{...getCorsHeaders(req),"Content-Type":"application/json"}});
+      let pdf:Uint8Array;
+      try{pdf=await fotovoltaicoPdfOriginale(new TextEncoder().encode(html));}
+      catch(e){return new Response(JSON.stringify({error:e instanceof Error?e.message.replace(/ ?Nessuna richiesta di firma è stata creata\.?/,"").trim():"Il PDF del verbale non è stato generato. Riprova."}),{status:502,headers:{...getCorsHeaders(req),"Content-Type":"application/json"}});}
+      const path=`${company_id}/sal-firma/${sal_id}-${Date.now()}.pdf`;
+      const up=await supabase.storage.from("quote-pdfs").upload(path,pdf,{contentType:"application/pdf",upsert:false});
+      if(up.error)throw new Error("Verbale PDF non salvato");
+      const reg=await supabase.from("sal_records").update({firma_pdf_path:path}).eq("id",sal_id).eq("company_id",company_id);
+      if(reg.error)throw new Error("Verbale PDF non registrato");
+      return new Response(JSON.stringify({ok:true,pdf_path:path}),{headers:{...getCorsHeaders(req),"Content-Type":"application/json"}});
+    }
     const filename = `sal-${sal.numero_sal}-${sal.data_emissione}.html`;
 
     return new Response(JSON.stringify({ html, filename, signature_url: signatureUrl, signature_token: signToken?.token }), {

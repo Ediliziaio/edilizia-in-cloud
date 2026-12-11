@@ -32,6 +32,9 @@ import { format } from "date-fns";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { queryKeys } from "@/lib/queryKeys";
 import { FederatedFieldCatalogue } from "@/components/settings/FederatedFieldCatalogue";
+import { RegistroCampiModuli } from "@/components/settings/RegistroCampiModuli";
+import { useRegistroCampi } from "@/hooks/useRegistroCampi";
+import { OGGETTI_MODULO, nomiDoppiAltroImpianto } from "@/lib/custom-fields/registroCampi";
 import { readDefinitionPages } from "@/lib/custom-fields/federatedCatalogue";
 import { fieldObjectType, customFieldKey, customFieldCapabilities, GROUP_OPTIONS, OBJECT_NAME_MAP, isObjectRendered, toSnakeCase } from "@/lib/custom-fields/objects";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -1540,6 +1543,19 @@ export function CustomFieldsConfig() {
     setDialogOpen(true);
   };
 
+  // Il registro unico: serve alla scheda «Rapportini e verbali» e, in questa pagina, ad avvisare che un
+  // nome esiste già nei moduli di cantiere. Avvisa, non blocca: a volte lo stesso nome è voluto.
+  // Si legge sempre: il numero sulla scheda è il modo in cui l'azienda scopre che quei campi esistono.
+  const registro = useRegistroCampi(true);
+  const nomiDoppi = useMemo(
+    () => nomiDoppiAltroImpianto(registro.data ?? [], name, "custom_field", (o) => OGGETTI_MODULO[o] ?? OBJECT_NAME_MAP[o] ?? o),
+    [registro.data, name],
+  );
+  const campiModuliCount = useMemo(
+    () => (registro.data ?? []).filter((c) => c.provenienza === "modulo_cantiere" && !c.archiviato).length,
+    [registro.data],
+  );
+
   const needsOptions = OPTION_FIELD_TYPES.has(fieldType);
   const normalizedOptions = needsOptions ? normalizeOptions(optionsInput) : [];
   const normalizedName = normalizeName(name);
@@ -1747,6 +1763,15 @@ export function CustomFieldsConfig() {
                 </span>
               )}
             </TabsTrigger>
+            {/* Lo stesso registro, dal lato del cantiere: i campi dei moduli di rapportino e verbale. */}
+            <TabsTrigger value="moduli" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:shadow-none data-[state=active]:bg-transparent px-3 sm:px-4 pb-2.5 pt-1 shrink-0 max-md:min-h-11">
+              {tr("Rapportini e verbali")}
+              {campiModuliCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                  {campiModuliCount}
+                </span>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="models" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-2.5 pt-1 shrink-0 max-md:min-h-11">{tr("Modelli e schede tecniche")}</TabsTrigger>
           </TabsList>
         </Tabs>
@@ -1761,6 +1786,7 @@ export function CustomFieldsConfig() {
       </div>
 
       {activeTab === "models" && <FederatedFieldCatalogue key={companyId} />}
+      {activeTab === "moduli" && <RegistroCampiModuli key={companyId} />}
 
       {!puoModificare && (
         <div className="pt-3">
@@ -2126,6 +2152,19 @@ export function CustomFieldsConfig() {
                 maxLength={100}
                 className="max-md:h-11"
               />
+              {/* Un nome che esiste già nei moduli di cantiere: si avvisa, non si blocca. Serve a non far
+                  nascere tre «Metri posati» che significano cose diverse. */}
+              {nomiDoppi.length > 0 && (
+                <p role="status" className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {nomiDoppi.length === 1
+                      ? tr("Esiste già un campo «{nome}» su «{oggetto}».", { nome: nomiDoppi[0].nome, oggetto: tr(nomiDoppi[0].oggetto) })
+                      : tr("Esiste già un campo «{nome}» su: {oggetti}.", { nome: nomiDoppi[0].nome, oggetti: nomiDoppi.map((d) => tr(d.oggetto)).join(", ") })}
+                    {" "}{tr("Puoi usarlo comunque: controlla che significhi la stessa cosa.")}
+                  </span>
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cf-type">{tr("Tipo")}</Label>

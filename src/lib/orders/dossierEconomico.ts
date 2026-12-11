@@ -70,7 +70,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     righe<Record<string, unknown>>(db.from("order_work_phase_voci").select("phase_id, quantita, costo_manodopera, costo_materiali").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("purchase_order_items").select("order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
       .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null)).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("warehouse_movements").select("order_item_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
+    righe<Record<string, unknown>>(db.from("warehouse_movements").select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
       .eq("order_id", orderId).in("movement_type", ["carico", "scarico"])).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("company_costs").select(campiCosto).eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }]))).catch((): Record<string, unknown>[] => []),
@@ -96,7 +96,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     })) as RigaContrattoFase[],
     assegnazioni,
     acquisti: acquisti.map((a) => ({ order_item_id: (a.order_item_id as string) ?? null, quantity: n(a.quantity), line_total: a.line_total == null ? null : n(a.line_total) })),
-    movimenti: movimenti.map((m) => ({ order_item_id: (m.order_item_id as string) ?? null, movement_type: String(m.movement_type), quantity: n(m.quantity),
+    movimenti: movimenti.map((m) => ({ order_item_id: (m.order_item_id as string) ?? null, phase_id: (m.phase_id as string) ?? null, movement_type: String(m.movement_type), quantity: n(m.quantity),
       unit_cost: m.unit_cost == null ? null : n(m.unit_cost), rientro_commessa: (m.rientro_commessa as boolean) ?? null, notes: (m.notes as string) ?? null })),
     vociPreviste: voci.map((v) => ({ phase_id: v.phase_id as string, quantita: n(v.quantita), costo_manodopera: n(v.costo_manodopera), costo_materiali: n(v.costo_materiali) })),
   });

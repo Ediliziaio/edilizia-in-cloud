@@ -31,7 +31,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { TabellaDocumentiCantiere } from "@/components/orders/TabellaDocumentiCantiere";
 import { documentiCantiere } from "@/lib/orders/documentiCantiere";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useNomiFasiCommessa, useRapportiniMese, type RapportinoCompleto } from "@/hooks/useRapportiniMese";
+import { useNomiFasiCommessa, useNomiVociCommessa, useRapportiniMese, type RapportinoCompleto } from "@/hooks/useRapportiniMese";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
 import { Badge } from "@/components/ui/badge";
@@ -832,6 +832,7 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
 function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: { navigazione?: ReactNode; r: RapportinoCompleto | null; conCosti: boolean; onChiudi: () => void; onDeciso: () => void }) {
   const t = useT();
   const { data: nomiFasi } = useNomiFasiCommessa(r?.order_id);
+  const { data: nomiVoci } = useNomiVociCommessa(r?.order_id);
   const [foto, setFoto] = useState<string | null>(null);
   const stato = r ? statoDi(r) : null;
   const mezzi = r && Array.isArray(r.mezzi_usati) ? (r.mezzi_usati as Array<{ nome?: string; ore?: number }>).filter((m) => m?.nome) : [];
@@ -887,7 +888,7 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
                     <p className="text-slate-800">{mezzi.map((m) => (m.ore ? `${m.nome} (${ore(m.ore)})` : m.nome)).join(", ")}</p>
                   </section>
                 )}
-                <RapportinoBlocchi report={r} nomiFasi={nomiFasi} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFoto(u)); }} />
+                <RapportinoBlocchi report={r} nomiFasi={nomiFasi} nomiSottofasi={nomiVoci} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFoto(u)); }} />
                 {(meteo || r.note?.trim() || (conCosti && r.costo_manodopera != null)) && (
                   <dl className="space-y-1 text-slate-700">
                     {meteo && <div className="flex gap-2"><dt className="text-slate-500">{t("Meteo")}</dt><dd>{t(meteo)}</dd></div>}

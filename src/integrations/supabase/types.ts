@@ -18921,6 +18921,8 @@ export type Database = {
           perimetro_ml: number | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -18987,6 +18989,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -19053,6 +19057,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -27175,6 +27181,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -27241,6 +27249,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -27307,6 +27317,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -34898,6 +34910,7 @@ export type Database = {
           ribasso_percentuale: number | null
           ripartito: boolean
           ripartizione_origine_id: string | null
+          source_bucket: string
           stato: string
           stazione_appaltante: string | null
           storage_path: string
@@ -34939,6 +34952,7 @@ export type Database = {
           ribasso_percentuale?: number | null
           ripartito?: boolean
           ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path: string
@@ -34980,6 +34994,7 @@ export type Database = {
           ribasso_percentuale?: number | null
           ripartito?: boolean
           ripartizione_origine_id?: string | null
+          source_bucket?: string
           stato?: string
           stazione_appaltante?: string | null
           storage_path?: string
@@ -44663,6 +44678,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -44729,6 +44746,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -44795,6 +44814,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -67364,6 +67385,7 @@ export type Database = {
           orario_tipo: string | null
           ore_giornaliere: number | null
           ore_settimanali: number | null
+          presenze_da_orario_dal: string | null
           pausa_pranzo_minuti: number | null
           permessi_anno_ore: number | null
           permessi_residui_ore: number | null
@@ -67428,6 +67450,7 @@ export type Database = {
           orario_tipo?: string | null
           ore_giornaliere?: number | null
           ore_settimanali?: number | null
+          presenze_da_orario_dal?: string | null
           pausa_pranzo_minuti?: number | null
           permessi_anno_ore?: number | null
           permessi_residui_ore?: number | null
@@ -67492,6 +67515,7 @@ export type Database = {
           orario_tipo?: string | null
           ore_giornaliere?: number | null
           ore_settimanali?: number | null
+          presenze_da_orario_dal?: string | null
           pausa_pranzo_minuti?: number | null
           permessi_anno_ore?: number | null
           permessi_residui_ore?: number | null
@@ -67601,6 +67625,8 @@ export type Database = {
           approvata_il: string | null
           company_id: string
           consumo_calendario: string[] | null
+          consumo_minuti: Json | null
+          consumo_registro: boolean
           consumo_ferie: number | null
           consumo_permessi: number | null
           consumo_rol: number | null
@@ -67623,6 +67649,8 @@ export type Database = {
           approvata_il?: string | null
           company_id: string
           consumo_calendario?: string[] | null
+          consumo_minuti?: Json | null
+          consumo_registro?: boolean
           consumo_ferie?: number | null
           consumo_permessi?: number | null
           consumo_rol?: number | null
@@ -67645,6 +67673,8 @@ export type Database = {
           approvata_il?: string | null
           company_id?: string
           consumo_calendario?: string[] | null
+          consumo_minuti?: Json | null
+          consumo_registro?: boolean
           consumo_ferie?: number | null
           consumo_permessi?: number | null
           consumo_rol?: number | null
@@ -69147,6 +69177,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -69215,6 +69247,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -69283,6 +69317,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -96417,6 +96453,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -96483,6 +96521,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -96549,6 +96589,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -97975,6 +98017,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -98041,6 +98085,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -98107,6 +98153,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -113770,6 +113818,8 @@ export type Database = {
           origine_quote_revision: string | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           template_id: string | null
@@ -113838,6 +113888,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -113906,6 +113958,8 @@ export type Database = {
           origine_quote_revision?: string | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           template_id?: string | null
@@ -131508,6 +131562,7 @@ export type Database = {
       }
       subappalto_affidamenti: {
         Row: {
+          attivita: string
           aggiornato_il: string
           company_id: string
           comprende: string
@@ -131526,6 +131581,7 @@ export type Database = {
           voce_id: string
         }
         Insert: {
+          attivita?: string
           aggiornato_il?: string
           company_id: string
           comprende?: string
@@ -131544,6 +131600,7 @@ export type Database = {
           voce_id: string
         }
         Update: {
+          attivita?: string
           aggiornato_il?: string
           company_id?: string
           comprende?: string
@@ -138214,6 +138271,8 @@ export type Database = {
           perimetro_ml: number | null
           piano_pagamento: Json | null
           prezzo_manuale: number | null
+          prezzo_manuale_iva_mista: Json | null
+          bonus_lines: Json | null
           sconto_pct: number
           stato: string
           superficie_pianta_mq: number | null
@@ -138279,6 +138338,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           superficie_pianta_mq?: number | null
@@ -138344,6 +138405,8 @@ export type Database = {
           perimetro_ml?: number | null
           piano_pagamento?: Json | null
           prezzo_manuale?: number | null
+          prezzo_manuale_iva_mista?: Json | null
+          bonus_lines?: Json | null
           sconto_pct?: number
           stato?: string
           superficie_pianta_mq?: number | null
@@ -168024,6 +168087,16 @@ export type Database = {
           stato: string
           tipo: string
           totale: number
+        }[]
+      }
+      marketing_contatti_contattabilita: {
+        Args: { p_company_id: string; p_assigned_user_id?: string }
+        Returns: {
+          total: number
+          withEmail: number
+          withPhone: number
+          reachable: number
+          unreachable: number
         }[]
       }
       marketing_contatti_dei_gruppi: {

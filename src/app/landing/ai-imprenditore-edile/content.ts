@@ -469,7 +469,7 @@ export const footer = {
   ],
   product: ["Funzionalità", "Prezzi", "Confronti competitor", "Casi studio", "Migrazione assistita", "Integrazioni"],
   resources: ["Blog", "Glossario edilizia", "Manuale AI riservato", "Newsletter settimanale", "Silvio (chat AI)"],
-  contacts: ["+39 350 178 0908", "info@ediliziaincloud.com", "Via Aurelio Saffi 29, Milano", "WhatsApp diretto"],
+  contacts: ["+39 350 178 0908", "info@ediliziaincloud.com", "Via 1° Maggio 7F, San Donato Milanese (MI)", "WhatsApp diretto"],
   bottom: "© 2026 EdiliziaInCloud · ediliziaincloud.com · Privacy · Termini",
   social: "Instagram · Facebook · LinkedIn · YouTube",
 };

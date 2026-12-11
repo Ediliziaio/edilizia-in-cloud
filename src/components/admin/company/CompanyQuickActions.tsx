@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { MoreHorizontal, RefreshCw, CheckCircle, Pause, XCircle, Clock, Mail } from "lucide-react";
+import { MoreHorizontal, RefreshCw, CheckCircle, Pause, XCircle, Clock, Mail, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -20,6 +20,7 @@ import type { SuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 interface QuickActionsProps {
   company: { id: string; name: string; email: string; status: string; trial_ends_at: string | null };
   permissions: SuperAdminPermissions;
+  onDelete?: () => void;
 }
 
 const statusLabels: Record<string, string> = {
@@ -29,7 +30,7 @@ const statusLabels: Record<string, string> = {
   expired: "Scaduto",
 };
 
-export function CompanyQuickActions({ company, permissions }: QuickActionsProps) {
+export function CompanyQuickActions({ company, permissions, onDelete }: QuickActionsProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [confirmDialog, setConfirmDialog] = useState<{ status: string; label: string } | null>(null);
@@ -126,7 +127,7 @@ export function CompanyQuickActions({ company, permissions }: QuickActionsProps)
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => e.stopPropagation()}>
+          <Button aria-label={`Azioni per ${company.name}`} variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => e.stopPropagation()}>
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
@@ -161,6 +162,7 @@ export function CompanyQuickActions({ company, permissions }: QuickActionsProps)
           <DropdownMenuItem className="text-xs" onClick={() => { window.open(`mailto:${company.email}`); toast.success(`Email aperta per ${company.name}`); }}>
             <Mail className="h-3.5 w-3.5 mr-2" />Invia email
           </DropdownMenuItem>
+          {permissions.super_admin && onDelete && <><DropdownMenuSeparator /><DropdownMenuItem className="text-xs text-destructive focus:text-destructive" onSelect={onDelete}><Trash2 className="mr-2 h-3.5 w-3.5" aria-hidden="true" />Sposta nel cestino</DropdownMenuItem></>}
         </DropdownMenuContent>
       </DropdownMenu>
 

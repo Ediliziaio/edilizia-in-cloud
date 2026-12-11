@@ -6,8 +6,11 @@ const base = { ricavo: 120_689.89, costoPrevistoLavorazioni: 80_000, lavorazioni
 describe("numeri della commessa: previsto e reale", () => {
   it("il previsto è lavorazioni più provvigioni, il reale arriva com'è dal conto della commessa", () => {
     const n = numeriCommessa(base);
-    expect(n.previsto).toMatchObject({ costo: 85_000, margine: 35_689.89, marginePct: 29.6 });
-    expect(n.reale).toEqual({ costi: 85_533, margine: 35_156.89, marginePct: 29.1 });
+    expect(n.previsto).toMatchObject({ costo: 85_000, margine: 35_689.89 });
+    expect(n.previsto?.marginePct).toBeCloseTo(29.57, 2);
+    expect(n.reale.costi).toBe(85_533);
+    expect(n.reale.margine).toBe(35_156.89);
+    expect(n.reale.marginePct).toBeCloseTo(29.13, 2);
     expect(n.scostamento).toBe(533);
   });
 
@@ -30,11 +33,21 @@ describe("numeri della commessa: previsto e reale", () => {
 
   it("a metà lavori la stima a fine lavori conta il previsto, non il margine ottimista di oggi", () => {
     const n = numeriCommessa({ ...base, costiReali: 30_000, margineReale: 90_689.89 });
-    expect(n.aFinire).toEqual({ costo: 85_000, margine: 35_689.89, marginePct: 29.6, residuo: 55_000, spesoPct: 35 });
+    expect(n.aFinire).toMatchObject({ costo: 85_000, margine: 35_689.89, residuo: 55_000, spesoPct: 35 });
+    expect(n.aFinire?.marginePct).toBeCloseTo(29.57, 2);
   });
 
   it("oltre il previsto la stima a fine lavori segue i costi veri", () => {
     const n = numeriCommessa(base);
     expect(n.aFinire).toMatchObject({ costo: 85_533, margine: 35_156.89, residuo: 0, spesoPct: 101 });
+  });
+
+  // 09/12/2026: su DEMO2-0025 la scheda diceva «100,0%» con 692 € di costi registrati.
+  // pct arrotondava a un decimale PRIMA di mostrare il numero, e 99,9645 diventava 100:
+  // nessun formattatore poteva più accorgersene. Ora la percentuale esce com'è.
+  it("non arrotonda la percentuale alla fonte: 99,96 non deve diventare 100", () => {
+    const n = numeriCommessa({ ...base, ricavo: 1_948_331.82, costiReali: 692, margineReale: 1_947_639.82 });
+    expect(n.reale.marginePct).toBeLessThan(100);
+    expect(n.reale.marginePct).toBeCloseTo(99.9645, 3);
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DistintaLavorazioni } from "@/components/orders/DistintaLavorazioni";
 import type { Sottofase } from "@/lib/orders/sottofasi";
 import { setupRadixMenus, scegliNelMenu } from "@/test/helpers/radixMenus";
@@ -28,6 +28,68 @@ const riepilogo = () => screen.getByText("Avanzamento").closest("dl")!;
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Tabella delle lavorazioni", () => {
+  it("il menu della fase permette di eliminarla, con conferma distinta dalle sottofasi", async () => {
+    const eliminaFase = vi.fn().mockResolvedValue(undefined);
+    mostra({ onEliminaFase: eliminaFase });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altro per Murature" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Elimina fase" }));
+    const conferma = await screen.findByRole("alertdialog");
+    expect(conferma).toHaveTextContent("Murature");
+    expect(conferma).toHaveTextContent("sottofasi");
+    expect(eliminaFase).not.toHaveBeenCalled();
+    fireEvent.click(within(conferma).getByRole("button", { name: "Elimina" }));
+    expect(eliminaFase).toHaveBeenCalledExactlyOnceWith("f1");
+    expect(azioni.onElimina).not.toHaveBeenCalled();
+  });
+
+  it("annullare la conferma mantiene la fase e senza permesso il comando non compare", async () => {
+    const eliminaFase = vi.fn();
+    mostra({ onEliminaFase: eliminaFase });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altro per Murature" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Elimina fase" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Annulla" }));
+    expect(eliminaFase).not.toHaveBeenCalled();
+    cleanup();
+    mostra({ puoModificare: false, onEliminaFase: eliminaFase });
+    expect(screen.queryByRole("button", { name: "Altro per Murature" })).not.toBeInTheDocument();
+  });
+
+  it("se il database rifiuta l'eliminazione mantiene la conferma e permette di riprovare", async () => {
+    const eliminaFase = vi.fn().mockRejectedValueOnce(new Error("Fase collegata a documenti")).mockResolvedValue(undefined);
+    mostra({ onEliminaFase: eliminaFase });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altro per Murature" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Elimina fase" }));
+    const conferma = await screen.findByRole("alertdialog");
+    fireEvent.click(within(conferma).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(within(conferma).getByRole("button", { name: "Elimina" })).toBeEnabled());
+    expect(conferma).toBeInTheDocument();
+    fireEvent.click(within(conferma).getByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(eliminaFase).toHaveBeenCalledTimes(2);
+  });
+
+  it("elimina una sottofase dai tre puntini solo dopo la conferma", async () => {
+    mostra();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altro per Controparete" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Elimina" }));
+    const conferma = await screen.findByRole("alertdialog");
+    expect(azioni.onElimina).not.toHaveBeenCalled();
+    expect(conferma).toHaveTextContent("La voce con quantità e importo resta nella fase.");
+    fireEvent.click(within(conferma).getByRole("button", { name: "Elimina" }));
+    expect(azioni.onElimina).toHaveBeenCalledExactlyOnceWith("s1");
+  });
+
+  it("il menu della scheda sottofase apre la conferma di eliminazione", async () => {
+    mostra();
+    fireEvent.click(screen.getByRole("button", { name: /^Controparete/ }));
+    const scheda = screen.getByRole("dialog");
+    fireEvent.keyDown(within(scheda).getByRole("button", { name: "Altro per questa voce" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Elimina" }));
+    const conferma = await screen.findByRole("alertdialog");
+    fireEvent.click(within(conferma).getByRole("button", { name: "Elimina" }));
+    expect(azioni.onElimina).toHaveBeenCalledExactlyOnceWith("s1");
+  });
+
   const elenco = () => within(screen.getByRole("navigation", { name: "Fasi" }));
   const apriImpianti = () => fireEvent.click(screen.getByRole("button", { name: "Apri le voci di Impianti" }));
   it("una fase si apre sulle sue voci: quelle in corso partono aperte", () => {

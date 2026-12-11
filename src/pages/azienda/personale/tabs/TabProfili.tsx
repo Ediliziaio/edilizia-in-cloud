@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, Users, UserCheck, UserX, Briefcase, Mail, Phone, AlertTriangle, KeyRound } from "lucide-react";
+import { FileUp, Plus, Search, Users, UserCheck, UserX, Briefcase, Mail, Phone, AlertTriangle, KeyRound } from "lucide-react";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -18,6 +18,7 @@ import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { accessoPiattaforma, ETICHETTA_ACCESSO, type EsitoAccesso, type StatoAccesso, type UtenteDiAzienda } from "@/lib/hr/accessoPiattaforma";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { ImportaContrattiDialog } from "./ImportaContrattiDialog";
 
 type ScadCount = { scaduti: number; inScadenza: number };
 const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagraficheControllo").then(module => ({ default: module.HrAnagraficheControllo })));
@@ -51,6 +52,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [search, setSearch] = useState("");
+  const [contrattiOpen, setContrattiOpen] = useState(false);
   const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati">("attivi");
   const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">("tutti");
   const [filterReparto, setFilterReparto] = useState<string>("tutti");
@@ -195,6 +197,12 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
               </SelectContent>
             </Select>
           )}
+          {canEdit && permissions.isAdmin && companyId && (
+            <Button size="sm" variant="outline" onClick={() => setContrattiOpen(true)} className="shrink-0">
+              <FileUp className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline ml-1">Importa contratti</span>
+            </Button>
+          )}
           <Button disabled={!canEdit} size="sm" onClick={handleNew} className="shrink-0">
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline ml-1">{t("Nuovo Profilo")}</span>
@@ -223,6 +231,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
       )}
       {!isError && <HrPager total={filtered.length} page={currentPage} onPage={setPage} />}
 
+      {companyId && <ImportaContrattiDialog companyId={companyId} open={contrattiOpen} onOpenChange={setContrattiOpen} />}
       <HrProfiloSheet open={sheetOpen || !!profiloDiretto} onOpenChange={open => {
         setSheetOpen(open);
         if (!open) rimuoviProfiloIniziale?.();

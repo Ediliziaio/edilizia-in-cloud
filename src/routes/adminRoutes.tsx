@@ -35,6 +35,7 @@ const CompanyDetail = lazy(() => import("@/pages/admin/CompanyDetail"));
 const AuditUnifiedPage = lazy(() => import("@/pages/admin/AuditUnifiedPage"));
 const UsersList = lazy(() => import("@/pages/admin/UsersList"));
 const PlatformHealthPage = lazy(() => import("@/pages/admin/PlatformHealthPage"));
+const ConsumiAziendePage = lazy(() => import("@/pages/admin/ConsumiAziendePage"));
 const SiteTrafficPage = lazy(() => import("@/pages/admin/SiteTrafficPage"));
 const SitiGooglePage = lazy(() => import("@/pages/admin/SitiGooglePage"));
 const InsolutiPage = lazy(() => import("@/pages/admin/InsolutiPage"));
@@ -44,6 +45,7 @@ const ConnessioniPage = lazy(() => import("@/pages/admin/ConnessioniPage"));
 // profilo redirige a /mio-profilo per back-compat.
 const AdminSettingsPlatform = lazy(() => import("@/pages/admin/settings/AdminSettingsPlatform"));
 const AdminSettingsCustomFields = lazy(() => import("@/pages/admin/settings/AdminSettingsCustomFields"));
+const AdminSettingsModuliCantiere = lazy(() => import("@/pages/admin/settings/AdminSettingsModuliCantiere"));
 const AdminSettingsProductLines = lazy(() => import("@/pages/admin/settings/AdminSettingsProductLines"));
 const AdminSettingsNotifications = lazy(() => import("@/pages/admin/settings/AdminSettingsNotifications"));
 const AdminSettingsSuperAdmins = lazy(() => import("@/pages/admin/settings/AdminSettingsSuperAdmins"));
@@ -237,6 +239,7 @@ export default function AdminRoutesContainer() {
         {/* Salute piattaforma: job, errori e latenza. Prima un guasto si
             scopriva quando chiamava il cliente. */}
         <Route path="salute" element={<RequireAdminPermission permission="can_view_platform_stats"><PlatformHealthPage /></RequireAdminPermission>} />
+        <Route path="consumi" element={<RequireSuperAdmin><ConsumiAziendePage /></RequireSuperAdmin>} />
         <Route path="sito" element={<RequireAdminPermission permission="can_view_platform_stats"><SiteTrafficPage /></RequireAdminPermission>} />
         <Route path="siti" element={<RequireAdminPermission permission="can_view_platform_stats"><SitiGooglePage /></RequireAdminPermission>} />
         {/* La voce di menu si chiama «Siti e Google»: è l'indirizzo che viene naturale scrivere. */}
@@ -254,6 +257,7 @@ export default function AdminRoutesContainer() {
         <Route path="impostazioni/piattaforma" element={<RequireSuperAdmin><AdminSettingsPlatform /></RequireSuperAdmin>} />
         <Route path="impostazioni/campi-personalizzati" element={<RequireSuperAdmin><AdminSettingsCustomFields /></RequireSuperAdmin>} />
         <Route path="impostazioni/prodotti-servizi" element={<RequireSuperAdmin><AdminSettingsProductLines /></RequireSuperAdmin>} />
+        <Route path="impostazioni/modelli-cantiere" element={<RequireSuperAdmin><AdminSettingsModuliCantiere /></RequireSuperAdmin>} />
         {/* solo super admin: la tabella delle preferenze accetta scritture solo da loro */}
         <Route path="impostazioni/notifiche" element={<RequireSuperAdmin><AdminSettingsNotifications /></RequireSuperAdmin>} />
         <Route path="impostazioni/super-admin" element={<RequireSuperAdmin><AdminSettingsSuperAdmins /></RequireSuperAdmin>} />

@@ -12,11 +12,21 @@ describe("Sottofasi nel rapportino", () => {
     render(<SottofasiRapportino nomeFase="F" sottofasi={[sf("a")]} spunte={[]} lavorate={["a"]} quantitaDi={new Map([["a", { quantita: 306, unita: "mq" }]])} {...azioni} />);
     fireEvent.change(screen.getByLabelText("Lavorazione a: quantità fatta oggi"), { target: { value: "76,5".replace(",", ".") } });
     expect(azioni.onAvanzata).toHaveBeenCalledExactlyOnceWith("a", { quantita: 76.5 });
-    expect(screen.getByText(/su 306 mq/)).toBeInTheDocument();
+    // La lingua del verbale SAL: obiettivo, già fatto, resta. Senza l'obiettivo accanto, «76,5» non dice se si sfora.
+    expect(screen.getByText("Obiettivo")).toBeInTheDocument();
+    expect(screen.getAllByText("306 mq").length).toBeGreaterThan(0);
+    expect(screen.getByText("Resta")).toBeInTheDocument();
   });
-  it("mostra la percentuale che avrà la sottofase, sommando a quanto già fatto", () => {
+  it("dichiarare una quantità vale come averci lavorato", () => {
+    render(<SottofasiRapportino nomeFase="F" sottofasi={[sf("a")]} spunte={[]} quantitaDi={new Map([["a", { quantita: 306, unita: "mq" }]])} {...azioni} />);
+    fireEvent.change(screen.getByLabelText("Lavorazione a: quantità fatta oggi"), { target: { value: "10" } });
+    expect(azioni.onLavorata).toHaveBeenCalledExactlyOnceWith("a", true);
+  });
+  it("mostra la percentuale che avrà la sottofase, e quanto resta col dichiarato di oggi", () => {
     render(<SottofasiRapportino nomeFase="F" sottofasi={[sf("a", { percentuale: 25, quantita_fatta: 76.5 })]} spunte={[]} lavorate={["a"]} avanzate={{ a: { quantita: 76.5 } }} quantitaDi={new Map([["a", { quantita: 306, unita: "mq" }]])} {...azioni} />);
     expect(within(screen.getByRole("list")).getByText("50%")).toBeInTheDocument();
+    // 306 obiettivo, 76,5 già fatti, 76,5 oggi: ne restano 153.
+    expect(screen.getByText("153 mq")).toBeInTheDocument();
   });
   it("senza quantità si sceglie a che punto è, e non si torna indietro", () => {
     render(<SottofasiRapportino nomeFase="F" sottofasi={[sf("a", { percentuale: 50 })]} spunte={[]} lavorate={["a"]} {...azioni} />);

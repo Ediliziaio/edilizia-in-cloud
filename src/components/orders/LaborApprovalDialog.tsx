@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { loadLaborReview, type LaborReviewRequest } from "@/lib/campo/loadLaborReview";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AvanzamentoDaApprovare } from "@/components/orders/AvanzamentoDaApprovare";
-import { DettagliRapportino } from "@/components/orders/DettagliRapportino";
+import { DettagliRapportino, useRapportinoDettagli } from "@/components/orders/DettagliRapportino";
+import { CampiDaCompletare, campiMancanti, rapportinoSenzaAvviso, type Rapportino } from "@/components/orders/CampiDaCompletare";
+import { useModuloRapportino } from "@/hooks/useModuliCantiere";
+import { usePermissions } from "@/hooks/usePermissions";
 import { QuadroEconomicoRapportino } from "@/components/orders/QuadroEconomicoRapportino";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -21,7 +24,17 @@ interface Props extends LaborReviewRequest {
 }
 export function LaborApprovalDialog({busy, onClose, onApprove, onInspect, onReject, testata, ...request}: Props) {
   const t = useT();
+  const qc = useQueryClient();
+  const { canEditOrders } = usePermissions();
   const [acknowledgedFingerprint, setAcknowledgedFingerprint] = useState<string | null>(null);
+  // Il paracadute per i rapportini arrivati da WhatsApp o dal vocale: chi approva vede cosa manca e lo può riempire
+  // qui, senza uscire dal popup. Non blocca niente — l'approvazione resta possibile anche con dei campi vuoti.
+  const { schema: moduloCantiere } = useModuloRapportino(request.orderId);
+  const { data: rapportino } = useRapportinoDettagli(request.companyId, request.orderId, request.reportId);
+  // Solo sui rapportini ancora da approvare: su uno chiuso (approvato, rifiutato o annullato) non è un difetto di quel
+  // rapportino — vedi `rapportinoSenzaAvviso`.
+  const manca = rapportino && !rapportinoSenzaAvviso(rapportino as Rapportino)
+    ? campiMancanti(rapportino as Rapportino, moduloCantiere) : [];
   const query = useQuery({
     queryKey: ["campo-labor-review", request.companyId, request.orderId, request.reportId, request.showCosts],
     queryFn: () => loadLaborReview(request), staleTime: 0, retry: false, refetchOnWindowFocus: false,
@@ -30,13 +43,15 @@ export function LaborApprovalDialog({busy, onClose, onApprove, onInspect, onReje
   const acknowledged = !!review && acknowledgedFingerprint === review.fingerprint;
   const ready = !!review && !query.isFetching && !query.isError && !review.blockers.length && (!review.warnings.length || acknowledged);
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
-    <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl">
+    <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-6xl">
       {testata}
       <DialogHeader>
         <DialogTitle className="max-md:text-base">{t("Controlla e approva il rapportino")}</DialogTitle>
         <DialogDescription className="max-md:hidden">{t("Verifica persone, ore e possibili sovrapposizioni prima di registrare il consuntivo.")}</DialogDescription>
       </DialogHeader>
       <DettagliRapportino companyId={request.companyId} orderId={request.orderId} reportId={request.reportId} onRimosso={onClose} />
+      {rapportino && <CampiDaCompletare report={rapportino as Rapportino} schema={moduloCantiere} puoModificare={canEditOrders}
+        onSalvato={() => void qc.invalidateQueries({ queryKey: ["campo-rapportino-dettagli", request.reportId] })} />}
       {request.showCosts && <QuadroEconomicoRapportino rapportinoId={request.reportId} puoModificare />}
       {query.isPending && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin"/>{t("Controllo della giornata…")}</p>}
       {query.isError && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm">
@@ -95,6 +110,11 @@ export function LaborApprovalDialog({busy, onClose, onApprove, onInspect, onReje
         </div>}
       </div>}
       <DialogFooter className="flex-wrap gap-2">
+        {!!manca.length && <p className="mr-auto w-full text-xs text-amber-800 sm:w-auto sm:text-left">
+          {manca.length === 1
+            ? t("Manca 1 campo che la tua azienda chiede: {campi}. Puoi approvare lo stesso.", { campi: manca.join(", ") })
+            : t("Mancano {quanti} campi che la tua azienda chiede: {campi}. Puoi approvare lo stesso.", { quanti: manca.length, campi: manca.join(", ") })}
+        </p>}
         <Button variant="outline" className="max-md:hidden" disabled={busy || query.isFetching} onClick={() => { setAcknowledgedFingerprint(null); void query.refetch(); }}>{t("Aggiorna controllo")}</Button>
         <Button variant="outline" className={onReject ? "hidden" : undefined} disabled={busy} onClick={onClose}>{t("Annulla")}</Button>
         {onReject && <Button variant="destructive" disabled={busy} onClick={onReject}>{t("Rifiuta")}</Button>}

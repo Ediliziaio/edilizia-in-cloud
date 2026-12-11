@@ -56,15 +56,18 @@ it('un salvataggio valido continua ad aggiornare i dati una sola volta',async()=
  expect((await db.query(`select version,payload from graphs`)).rows).toEqual([{version:3,payload:'Dati nuovi'}]);
 });
 
-// Applied history is immutable. This single historical exception is pinned to its
+// Applied history is immutable. Each historical exception is pinned to its
 // exact SHA-256 and must have the tested forward fix; it is not a pattern exemption.
+// The owner migration was installed before its frontend release; preserve its exact
+// applied source and require the dedicated, natively tested forward repair as well.
+const storicoOwnerApplicato = { file: '20290901620000_superadmin_client_owner.sql', sha256: '7825ef456958369dbe1fe6624090024177cf8bed523882a69c687f7751cab39e', forward: '20290901630000_superadmin_owner_conflict_no_retry.sql' };
 const storicoPosApplicato = {
  file: '20290802110000_pos_fonti_integrali_guardia.sql',
  sha256: '52a6b07459941ba2f828b9d23c3056d19b76d084ca94390b44991057608677cd',
  forward: '20290802121337_pos_fonti_integrali_guardia_no_retry.sql',
 };
 
-it('l’unica eccezione storica già applicata è immutabile e ha una correzione forward senza retry',()=>{
+it('l’eccezione POS storica già applicata è immutabile e ha una correzione forward senza retry',()=>{
  const storico=readFileSync(`supabase/migrations/${storicoPosApplicato.file}`,'utf8');
  expect(createHash('sha256').update(storico).digest('hex')).toBe(storicoPosApplicato.sha256);
  const forward=readFileSync(`supabase/migrations/${storicoPosApplicato.forward}`,'utf8');
@@ -77,6 +80,16 @@ it('l’unica eccezione storica già applicata è immutabile e ha una correzione
 it('le nuove migrazioni non reintroducono conflitti applicativi ritentati dal gateway',()=>{
  for(const file of readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&f.slice(0,14)>'20281216150000')){
   const fonte=readFileSync(`supabase/migrations/${file}`,'utf8');
+  if(file===storicoOwnerApplicato.file){
+   expect(createHash('sha256').update(fonte).digest('hex'),file).toBe(storicoOwnerApplicato.sha256);
+   for (const repair of [`supabase/migrations/${storicoOwnerApplicato.forward}`, process.env.OWNER_NO_RETRY_MIGRATION ?? 'supabase/migrations/20290901630147_superadmin_client_owner_no_retry.sql']) {
+   const fix=readFileSync(repair,'utf8');
+   expect(fix).toContain('CREATE OR REPLACE FUNCTION public.admin_client_owner_save');
+   expect(fix).toMatch(/\berrcode\s*=\s*'PT409'/i);
+   expect(fix).not.toMatch(/\berrcode\s*=\s*'40001'/i);
+   }
+   continue;
+  }
   if(file===storicoPosApplicato.file){
    expect(createHash('sha256').update(fonte).digest('hex'),file).toBe(storicoPosApplicato.sha256);
    continue;

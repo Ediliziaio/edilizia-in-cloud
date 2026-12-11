@@ -194,8 +194,8 @@ function JsonLd() {
       "@context": "https://schema.org",
       "@type": "Organization",
       name: "Edilizia in Cloud",
-      legalName: "Domus Group S.r.l.",
-      vatID: "IT13132010961",
+      legalName: "Andriciuc Florin Ovidiu",
+      vatID: "IT02010390439",
       url: SITE_URL,
     },
   ];

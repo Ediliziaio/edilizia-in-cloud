@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bilancioPosa, consumiPerArticolo } from "@/lib/distinta/consumiMateriali";
+import { bilancioPosa, consumiPerArticolo, STATI_DICHIARATI } from "@/lib/distinta/consumiMateriali";
 
 const unita = new Map<string, string | null>([["cem", "sacco"], ["corpo", "a corpo"], ["pz", null]]);
 const r = (stato: string, ...mat: Record<string, unknown>[]) => ({ stato, materiali_usati: mat });
@@ -126,5 +126,25 @@ describe("costo per fase: i casi della revisione del 30/10", () => {
       posaPerFase: new Map([["r", new Map<string | null, number>([["B", 5]])]]) });
     expect(e.perFase.get("B")!.consuntivo.materiali).toBe(50);
     expect(e.perFase.get("A")!.consuntivo.materiali).toBe(0);
+  });
+});
+
+describe("quali rapportini contano (09/12/2026)", () => {
+  const articoli = new Map([["r", { unita: "sacchi", stock: null }]]);
+  const righe = [
+    { stato: "approvato", materiali_usati: [{ order_item_id: "r", quantita: 10, unita: "sacchi" }] },
+    { stato: "inviato", materiali_usati: [{ order_item_id: "r", quantita: 4, unita: "sacchi" }] },
+    { stato: "rifiutato", materiali_usati: [{ order_item_id: "r", quantita: 99, unita: "sacchi" }] },
+  ];
+
+  // L'ufficio conta solo gli approvati: su quel numero si calcola un costo. Era così e resta così.
+  it("senza dire niente contano solo gli approvati", () => {
+    expect(consumiPerArticolo(righe, articoli).get("r")!.posati).toBe(10);
+  });
+
+  // Il cantiere che sta dichiarando adesso vedrebbe zero fino all'approvazione, che in molte
+  // imprese arriva una volta a settimana.
+  it("il cantiere conta anche gli inviati, mai i rifiutati", () => {
+    expect(consumiPerArticolo(righe, articoli, STATI_DICHIARATI).get("r")!.posati).toBe(14);
   });
 });

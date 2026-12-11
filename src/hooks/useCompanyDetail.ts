@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { requestCompanyDeletion, refreshAfterCompanyDeletion } from "@/lib/admin/companyDeletion";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -111,7 +112,7 @@ export function useCompanyDetail(id: string | undefined) {
         openTicketsCountRes,
         customersCountRes,
       ] = await Promise.all([
-        supabase.from("companies").select("*").eq("id", id).single(),
+        supabase.from("companies").select("*").eq("id", id).is("deleted_at", null).single(),
         // Count orders senza payload
         supabase.from("orders").select("id", { count: "exact", head: true }).eq("company_id", id),
         // Per la sum: solo la colonna numerica, limite di sicurezza
@@ -816,12 +817,12 @@ export function useCompanyDetail(id: string | undefined) {
 
   const handleDeleteCompany = async () => {
     assertCanManage();
-    if (!id || !company) return;
-    const { data, error } = await supabase.functions.invoke("manage-super-admins", {
+    if (!saPermissions.super_admin) throw new Error("Solo un superadmin può cancellare un’azienda.");
+    if (!id || !company || company.id !== id) throw new Error("Azienda non disponibile: aggiorna la scheda.");
+    await requestCompanyDeletion(id, () => supabase.functions.invoke("manage-super-admins", {
       body: { action: "delete-company", companyId: id },
-    });
-    if (error) throw error;
-    if (data?.error) throw new Error(data.error);
+    }));
+    await refreshAfterCompanyDeletion(queryClient, id);
   };
 
   const handleExportCompany = () => {

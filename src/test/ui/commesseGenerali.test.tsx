@@ -200,6 +200,9 @@ describe("la pagina della commessa generale", () => {
     m.unita = { unita: [{ mq: 600 }, { mq: 400 }, { mq: null }] };
     disegna();
     expect(screen.getByRole("table", { name: "Previsionale e reale" })).toBeVisible();
+    expect(screen.getAllByRole("link", { name: "Unità e vendite" })[0]).toHaveAttribute("href", "/azienda/ordini/g?scheda=unita&vista-unita=tabella");
+    expect(screen.getByRole("link", { name: "Fatture e costi" })).toHaveAttribute("href", "/azienda/ordini/g?scheda=cantiere&vista-cantiere=contabilita");
+    expect(screen.getByRole("link", { name: "Piano economico" })).toHaveAttribute("href", "/azienda/ordini/g?scheda=piano&vista-piano=voci");
     // 1.000 m² da due unità; la terza non ha la superficie e lo si dice.
     expect(screen.getByText(/1000 m²/, { selector: ".quadro-prev-mq" })).toBeVisible();
     expect(screen.getByText(/2 unità, 1 senza metri quadri/)).toBeVisible();

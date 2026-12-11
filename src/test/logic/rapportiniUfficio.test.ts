@@ -32,6 +32,16 @@ describe("rapportini dall'ufficio", () => {
     }]);
   });
 
+  it("sottofase con quantità: quanto si dichiara oggi va nel carico come le lavorazioni del cantiere", () => {
+    const giorno = {
+      ...giornoVuoto(oggi, "a"), data: "2026-10-30", descrizione: "Posa", fasi: ["f1"],
+      sottofasiAvanzate: { s2: { quantita: 12 } },
+    };
+    const sottofasi = new Map([["f1", [{ id: "s1", peso: 1, fatta: false }, { id: "s2", peso: 1, fatta: false }]]]);
+    const [r] = caricoRapportini([giorno], [{ id: "f1", percentuale: 0 }], sottofasi);
+    expect(r.fasi_lavorate).toEqual([{ phase_id: "f1", percentuale: 0, sottofasi_fatte: [], sottofasi_lavorate: ["s2"], sottofasi_avanzate: [{ id: "s2", quantita: 12 }] }]);
+  });
+
   it("chi non è a registro: il nome scritto a mano va nel carico con le sue ore (29/11/2026)", () => {
     const giorno = {
       ...giornoVuoto(oggi, "a"), data: "2026-10-30", descrizione: "Getto",
@@ -57,7 +67,8 @@ describe("rapportini dall'ufficio", () => {
     expect(r.fasi_lavorate).toEqual([{ phase_id: "f2", percentuale: 70 }]);
     expect(r.presenze).toEqual([{ employee_id: "1", nome: "Mario Rossi", ore: 7.5 }, { subappaltatore_id: "9", nome: "Edil Savoca", ore: 8 }]);
     expect(r.mezzi_usati).toEqual([{ mezzo_id: "m1", nome: "Betoniera", ore: 3 }, { mezzo_id: "m2", nome: "Furgone" }]);
-    expect(r.materiali_usati).toEqual([{ nome: "Cemento", quantita: 2.5, unita: "q", order_item_id: "i1" }]);
+    // Il materiale va alla fase del giorno: con una sola dichiarata ci va da sé, come dal telefono (lotto 4, 08/12/2026).
+    expect(r.materiali_usati).toEqual([{ nome: "Cemento", quantita: 2.5, unita: "q", order_item_id: "i1", fase_id: "f2" }]);
     expect(r).toMatchObject({ foto_urls: ["https://x/campo-rapportini/c/o/a.jpg"], meteo: "pioggia" });
   });
 

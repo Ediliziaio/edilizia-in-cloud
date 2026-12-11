@@ -81,7 +81,7 @@ describe("Viste separate e dati accessibili dell’andamento", () => {
       "true",
     );
     expect(screen.getAllByTestId("series").map((el) => el.textContent)).toEqual(
-      ["Venduto", "Incassato"],
+      ["Acquisito", "Incassato"],
     );
     fireEvent.click(screen.getByRole("button", { name: "Numero commesse" }));
     expect(
@@ -208,7 +208,7 @@ describe("Confronto facoltativo del grafico", () => {
     );
     expect(
       screen.getAllByTestId("series").map((el) => el.textContent),
-    ).toContain("Venduto 2025");
+    ).toContain("Acquisito 2025");
     expect(screen.getByText(/Stesso periodo:/)).toHaveTextContent("16 ottobre");
     fireEvent.click(screen.getByTestId("plot"));
     expect(select).toHaveBeenLastCalledWith("2026-10");

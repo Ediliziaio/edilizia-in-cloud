@@ -1,6 +1,8 @@
 import { afterEach, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { PagheWorkspace } from "@/components/personale/PagheWorkspace";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PagheWorkspace as PagheWorkspaceSenzaCache } from "@/components/personale/PagheWorkspace";
+import type { ComponentProps } from "react";
 const s = vi.hoisted(() => ({
   allowed: true,
   canEdit: true,
@@ -9,6 +11,17 @@ const s = vi.hoisted(() => ({
   config: false,
   mutate: vi.fn(),
 }));
+// La sezione «TFR dai cedolini» legge i documenti del mese: qui non ce ne sono, e non si va in rete.
+vi.mock("@/lib/paghe/accantonamentiCedolini", () => ({
+  cedoliniDelMese: async (): Promise<unknown[]> => [],
+  registraQuoteTfr: vi.fn(),
+  rileggiAccantonamenti: vi.fn(),
+}));
+const PagheWorkspace = (props: ComponentProps<typeof PagheWorkspaceSenzaCache>) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <PagheWorkspaceSenzaCache {...props} />
+  </QueryClientProvider>
+);
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-10-26" }));
 vi.mock("@/hooks/usePayrollWorkspace", () => ({
   usePayrollWorkspace: () => {

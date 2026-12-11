@@ -4,8 +4,8 @@ export default function CondizioniUtilizzoSito() {
   return (
     <LegalLayout
       title="Condizioni di Utilizzo del Sito"
-      metaDescription="Condizioni di utilizzo del sito Edilizia in Cloud — regole di navigazione, contenuti, account e responsabilità. Domus Group S.r.l."
-      lastUpdate="30 ottobre 2026"
+      metaDescription="Condizioni di utilizzo del sito Edilizia in Cloud — regole di navigazione, contenuti, account e responsabilità. Andriciuc Florin Ovidiu"
+      lastUpdate="8 dicembre 2026"
       downloadHref="/legal/Edilizia-in-Cloud_Condizioni-Utilizzo-Sito.pdf"
       currentPath="/condizioni-utilizzo"
     >
@@ -17,8 +17,8 @@ export default function CondizioniUtilizzoSito() {
       </p>
 
       <p>
-        <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026 &middot; <strong>Versione:</strong>{" "}
-        1.1
+        <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026 &middot; <strong>Versione:</strong>{" "}
+        1.2
       </p>
 
       <p>
@@ -59,7 +59,7 @@ export default function CondizioniUtilizzoSito() {
         composto (collettivamente, i &laquo;Contenuti&raquo;).
       </p>
       <p>
-        <strong>1.2</strong> Il Sito ha la finalità di presentare al pubblico la Società, i prodotti
+        <strong>1.2</strong> Il Sito ha la finalità di presentare al pubblico il Titolare, i prodotti
         e i servizi offerti, ivi compreso il software-as-a-service &laquo;Edilizia in Cloud&raquo;
         (i &laquo;Servizi&raquo;), e di mettere a disposizione degli Utenti, gratuitamente, risorse
         documentali, articoli, guide, casi studio e altri materiali informativi sul settore delle
@@ -78,9 +78,9 @@ export default function CondizioniUtilizzoSito() {
 
       <h2>2. Editore del Sito</h2>
       <p>
-        Il Sito è di proprietà ed è pubblicato da <strong>Domus Group S.r.l.</strong>, con sede
-        legale in Via Aurelio Saffi 29, 20123 Milano (MI), P.IVA e C.F. 13132010961 (la
-        &laquo;Società&raquo;). Per i dati anagrafici completi, l&apos;identificazione
+        Il Sito è di proprietà ed è pubblicato da <strong>Andriciuc Florin Ovidiu</strong>, con sede
+        legale in Via 1° Maggio 7F, 20097 San Donato Milanese (MI), P.IVA 02010390439 — C.F. NDRFRN97D10Z129M (la
+        &laquo;Titolare&raquo;). Per i dati anagrafici completi, l&apos;identificazione
         dell&apos;editore, del responsabile dei contenuti e dei fornitori di hosting, si rinvia
         all&apos;<a href="/avviso-legale">Avviso Legale</a>.
       </p>
@@ -100,7 +100,7 @@ export default function CondizioniUtilizzoSito() {
       </p>
       <p>
         <strong>3.3</strong> Il Sito è ottimizzato per i principali browser desktop e mobili nelle
-        versioni recenti. La Società non garantisce la perfetta compatibilità con configurazioni
+        versioni recenti. Il Titolare non garantisce la perfetta compatibilità con configurazioni
         hardware e software obsolete o non standard.
       </p>
 
@@ -118,7 +118,7 @@ export default function CondizioniUtilizzoSito() {
         <li>utilizzare il Sito per commettere reati, illeciti civili o violazioni amministrative;</li>
         <li>
           utilizzare i Contenuti, in tutto o in parte, per finalità commerciali, lucrative o
-          concorrenziali, in mancanza di espresso consenso scritto della Società;
+          concorrenziali, in mancanza di espresso consenso scritto del Titolare;
         </li>
         <li>
           riprodurre, copiare, scaricare massivamente, archiviare in modo permanente, ridistribuire
@@ -134,8 +134,8 @@ export default function CondizioniUtilizzoSito() {
           tramite tecniche di benchmarking, comparazione strutturata o data mining;
         </li>
         <li>
-          denigrare, screditare o ledere l&apos;immagine del Sito, della Società, dei prodotti, dei
-          servizi o del personale della Società;
+          denigrare, screditare o ledere l&apos;immagine del Sito, del Titolare, dei prodotti, dei
+          servizi o del personale del Titolare;
         </li>
         <li>
           tentare di indirizzare gli Utenti del Sito verso piattaforme concorrenti, anche mediante
@@ -144,7 +144,7 @@ export default function CondizioniUtilizzoSito() {
         <li>
           esportare, integrare, incorporare o richiamare il Sito o i Contenuti, in tutto o in parte,
           all&apos;interno di altri software, applicazioni, programmi o piattaforme, salvo espresso
-          consenso scritto della Società;
+          consenso scritto del Titolare;
         </li>
         <li>
           effettuare attività automatizzate non autorizzate, quali scraping, crawling, data
@@ -154,7 +154,7 @@ export default function CondizioniUtilizzoSito() {
         </li>
         <li>
           utilizzare strumenti software o hardware in grado di disturbare, alterare, sovraccaricare
-          o pregiudicare il corretto funzionamento del Sito o dell&apos;infrastruttura della Società
+          o pregiudicare il corretto funzionamento del Sito o dell&apos;infrastruttura del Titolare
           (a titolo esemplificativo: attacchi DDoS, scanner di vulnerabilità non autorizzati,
           fuzzing, brute-forcing);
         </li>
@@ -166,7 +166,7 @@ export default function CondizioniUtilizzoSito() {
         <li>
           introdurre, trasmettere o caricare nel Sito virus, codice nocivo, malware, trojan,
           ransomware o qualsiasi altro elemento idoneo a danneggiare il Sito,
-          l&apos;infrastruttura della Società o i dispositivi di altri Utenti;
+          l&apos;infrastruttura del Titolare o i dispositivi di altri Utenti;
         </li>
         <li>
           vendere, dare in sublicenza, distribuire o mettere a disposizione di terzi il Sito o i
@@ -174,7 +174,7 @@ export default function CondizioniUtilizzoSito() {
         </li>
       </ul>
       <p>
-        <strong>4.3</strong> L&apos;Utente si impegna inoltre a informare prontamente la Società
+        <strong>4.3</strong> L&apos;Utente si impegna inoltre a informare prontamente il Titolare
         qualora venga a conoscenza di un utilizzo illecito, abusivo o non autorizzato del Sito o
         dei Contenuti, scrivendo all&apos;indirizzo{" "}
         <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a>.
@@ -182,13 +182,13 @@ export default function CondizioniUtilizzoSito() {
 
       <h2>5. Sospensione e revoca dell&apos;accesso</h2>
       <p>
-        <strong>5.1</strong> La Società si riserva il diritto, in qualsiasi momento, a propria
+        <strong>5.1</strong> Il Titolare si riserva il diritto, in qualsiasi momento, a propria
         esclusiva discrezione e senza obbligo di preavviso, di:
       </p>
       <ul>
         <li>
           sospendere o revocare l&apos;accesso al Sito a uno o più Utenti, anche tramite blocco
-          dell&apos;indirizzo IP o di altre tecniche di filtraggio, qualora la Società ritenga,
+          dell&apos;indirizzo IP o di altre tecniche di filtraggio, qualora il Titolare ritenga,
           anche solo sulla base di indizi, che tali Utenti abbiano violato le presenti Condizioni o
           utilizzino il Sito in modo lesivo dei propri diritti o di terzi;
         </li>
@@ -203,7 +203,7 @@ export default function CondizioniUtilizzoSito() {
         </li>
       </ul>
       <p>
-        <strong>5.2</strong> Resta in ogni caso impregiudicato il diritto della Società di adire le
+        <strong>5.2</strong> Resta in ogni caso impregiudicato il diritto del Titolare di adire le
         competenti autorità giudiziarie e amministrative per la tutela dei propri diritti e di
         richiedere il risarcimento del danno.
       </p>
@@ -213,8 +213,8 @@ export default function CondizioniUtilizzoSito() {
         <strong>6.1</strong> L&apos;accesso al Sito conferisce all&apos;Utente esclusivamente un
         diritto personale, non esclusivo, non trasferibile e revocabile di consultare i Contenuti
         per uso personale e non commerciale. Nessun ulteriore diritto (licenza, titolarità,
-        sfruttamento commerciale, ecc.) sui diritti di proprietà intellettuale e industriale della
-        Società è concesso all&apos;Utente, salvo espresso consenso scritto della Società o salvo
+        sfruttamento commerciale, ecc.) sui diritti di proprietà intellettuale e industriale del
+        Titolare è concesso all&apos;Utente, salvo espresso consenso scritto del Titolare o salvo
         quanto diversamente previsto dai Termini e Condizioni del Servizio (per i Clienti).
       </p>
       <p>
@@ -224,12 +224,12 @@ export default function CondizioniUtilizzoSito() {
         forma di riproduzione, trasmissione, distribuzione, utilizzo, adattamento, modifica,
         incorporazione, traduzione o commercializzazione, totale o parziale, dei Contenuti, con
         qualsiasi procedimento e su qualsiasi supporto (cartaceo, digitale, audiovisivo, ecc.), è
-        vietata in assenza del previo consenso scritto della Società.
+        vietata in assenza del previo consenso scritto del Titolare.
       </p>
       <p>
         <strong>6.3</strong> &laquo;Edilizia in Cloud&raquo;, &laquo;EiC&raquo;, &laquo;AEDIX&raquo;,
-        &laquo;Marketing Edile&raquo; e i relativi loghi sono marchi d&apos;uso di titolarità della
-        Società o di società del medesimo gruppo. Per i dettagli sui marchi e segni distintivi si rinvia all&apos;Avviso Legale,
+        &laquo;Marketing Edile&raquo; e i relativi loghi sono marchi d&apos;uso di titolarità del
+        Titolare. Per i dettagli sui marchi e segni distintivi si rinvia all&apos;Avviso Legale,
         paragrafo 4.
       </p>
       <p>
@@ -243,7 +243,7 @@ export default function CondizioniUtilizzoSito() {
 
       <h2>7. Trattamento dei dati personali e cookie</h2>
       <p>
-        <strong>7.1</strong> La Società, in qualità di Titolare del trattamento, raccoglie e tratta
+        <strong>7.1</strong> Il Titolare, in qualità di Titolare del trattamento, raccoglie e tratta
         i dati personali degli Utenti del Sito nel rispetto del Regolamento (UE) 2016/679 (GDPR),
         del D.Lgs. 196/2003 e delle ulteriori normative applicabili. Le condizioni del trattamento,
         le finalità, le basi giuridiche, i destinatari, i periodi di conservazione e i diritti
@@ -260,7 +260,7 @@ export default function CondizioniUtilizzoSito() {
       <h2>8. Link a siti di terzi</h2>
       <p>
         <strong>8.1</strong> Il Sito può contenere collegamenti ipertestuali verso siti web di
-        terzi, forniti come servizio di consultazione agli Utenti. La Società non esercita alcun
+        terzi, forniti come servizio di consultazione agli Utenti. Il Titolare non esercita alcun
         controllo editoriale, gestionale o di sicurezza su tali siti e non è responsabile dei loro
         contenuti, della loro disponibilità, delle loro pratiche commerciali o delle loro politiche
         sulla privacy.
@@ -269,7 +269,7 @@ export default function CondizioniUtilizzoSito() {
         <strong>8.2</strong> L&apos;Utente è invitato a consultare le condizioni di utilizzo e le
         informative privacy dei siti di terzi prima di interagire con essi. La presenza di un link
         non implica alcun rapporto societario, di sponsorizzazione, di endorsement o di
-        approvazione tra la Società e il sito collegato, salvo espressa indicazione contraria.
+        approvazione tra il Titolare e il sito collegato, salvo espressa indicazione contraria.
       </p>
       <p>
         <strong>8.3</strong> I link verso il Sito da parte di siti di terzi sono in linea generale
@@ -278,25 +278,25 @@ export default function CondizioniUtilizzoSito() {
       <ul>
         <li>non producano confusione sull&apos;identità o sull&apos;origine dei Contenuti;</li>
         <li>
-          non presentino il Sito, la Società o i suoi prodotti in modo distorto, lesivo,
+          non presentino il Sito, il Titolare o i suoi prodotti in modo distorto, lesivo,
           denigratorio o ingannevole;
         </li>
         <li>
           non utilizzino tecniche di framing, deep linking non autorizzato o riproduzione di marchi
-          e loghi della Società in modo improprio;
+          e loghi del Titolare in modo improprio;
         </li>
         <li>
           non si trovino in pagine con contenuti illeciti, offensivi, osceni o contrari al buon
           costume.
         </li>
       </ul>
-      <p>La Società si riserva il diritto di richiederne in ogni momento la rimozione.</p>
+      <p>Il Titolare si riserva il diritto di richiederne in ogni momento la rimozione.</p>
 
       <h2>9. Esclusione di garanzie</h2>
       <p>
         <strong>9.1</strong> Il Sito e i Contenuti sono forniti &laquo;allo stato&raquo; e
         &laquo;come disponibili&raquo;, senza alcuna garanzia espressa o implicita di alcun tipo.
-        La Società non garantisce, in particolare:
+        Il Titolare non garantisce, in particolare:
       </p>
       <ul>
         <li>
@@ -307,7 +307,7 @@ export default function CondizioniUtilizzoSito() {
         <li>la continua, ininterrotta e tempestiva accessibilità del Sito;</li>
         <li>
           l&apos;assenza di virus, malware o altri elementi nocivi nei file scaricabili dal Sito
-          (sebbene la Società adotti adeguate misure di sicurezza);
+          (sebbene il Titolare adotti adeguate misure di sicurezza);
         </li>
         <li>
           il funzionamento del Sito su tutte le combinazioni hardware/software/browser/rete
@@ -325,7 +325,7 @@ export default function CondizioniUtilizzoSito() {
 
       <h2>10. Limitazione di responsabilità</h2>
       <p>
-        <strong>10.1</strong> Nei limiti consentiti dalla legge applicabile, la Società non sarà
+        <strong>10.1</strong> Nei limiti consentiti dalla legge applicabile, il Titolare non sarà
         responsabile per:
       </p>
       <ul>
@@ -341,8 +341,8 @@ export default function CondizioniUtilizzoSito() {
           fornitori terzi;
         </li>
         <li>
-          errori di trasmissione dei dati o problemi di sicurezza non imputabili a colpa della
-          Società;
+          errori di trasmissione dei dati o problemi di sicurezza non imputabili a colpa del
+          Titolare;
         </li>
         <li>
           danni indiretti, consequenziali o speciali, ivi inclusi mancato guadagno, perdita di
@@ -352,20 +352,20 @@ export default function CondizioniUtilizzoSito() {
         <li>danni derivanti dall&apos;utilizzo dei link a siti di terzi.</li>
       </ul>
       <p>
-        <strong>10.2</strong> Resta salva la responsabilità della Società nei casi di dolo, colpa
+        <strong>10.2</strong> Resta salva la responsabilità del Titolare nei casi di dolo, colpa
         grave o di violazione di norme inderogabili di legge.
       </p>
       <p>
         <strong>10.3</strong> Eventuali reclami relativi al Sito possono essere comunicati per
         iscritto all&apos;indirizzo{" "}
         <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a>, preferibilmente entro
-        30 giorni dal verificarsi dell&apos;evento, così da consentire alla Società di verificarlo
+        30 giorni dal verificarsi dell&apos;evento, così da consentire al Titolare di verificarlo
         tempestivamente.
       </p>
 
       <h2>11. Forza maggiore</h2>
       <p>
-        <strong>11.1</strong> La Società non sarà responsabile per inadempimenti, ritardi o
+        <strong>11.1</strong> Il Titolare non sarà responsabile per inadempimenti, ritardi o
         malfunzionamenti del Sito dovuti a cause di forza maggiore o a circostanze imprevedibili e
         non imputabili (a titolo esemplificativo: scioperi, sommosse, guerre, atti di terrorismo,
         pandemie, restrizioni autoritative, calamità naturali, indisponibilità prolungata delle
@@ -375,10 +375,10 @@ export default function CondizioniUtilizzoSito() {
 
       <h2>12. Modifiche al Sito e alle Condizioni</h2>
       <p>
-        <strong>12.1</strong> La Società si riserva il diritto di modificare in qualsiasi momento,
+        <strong>12.1</strong> Il Titolare si riserva il diritto di modificare in qualsiasi momento,
         in tutto o in parte, le presenti Condizioni, senza obbligo di comunicazione preventiva agli
         Utenti. Le modifiche entrano in vigore al momento della pubblicazione della nuova versione
-        sul Sito. La Società indicherà la data dell&apos;ultimo aggiornamento all&apos;inizio del
+        sul Sito. Il Titolare indicherà la data dell&apos;ultimo aggiornamento all&apos;inizio del
         documento e invita gli Utenti a consultare periodicamente le Condizioni per verificarne la
         versione vigente.
       </p>
@@ -396,7 +396,7 @@ export default function CondizioniUtilizzoSito() {
 
       <h2>13. Legge applicabile e foro competente</h2>
       <p>
-        <strong>13.1</strong> Le presenti Condizioni e il rapporto tra Società e Utenti relativo al
+        <strong>13.1</strong> Le presenti Condizioni e il rapporto tra Titolare e Utenti relativo al
         Sito sono regolati dalla legge italiana, con esclusione delle norme di diritto
         internazionale privato che potrebbero comportare l&apos;applicazione di un diverso
         ordinamento.
@@ -411,31 +411,30 @@ export default function CondizioniUtilizzoSito() {
       <h2>14. Contatti</h2>
       <p>
         Per qualsiasi domanda, segnalazione o richiesta relativa al Sito o alle presenti
-        Condizioni, l&apos;Utente può contattare la Società ai seguenti recapiti:
+        Condizioni, l&apos;Utente può contattare il Titolare ai seguenti recapiti:
       </p>
       <ul>
         <li>
-          <strong>Domus Group S.r.l.</strong>
+          <strong>Andriciuc Florin Ovidiu</strong>
         </li>
         <li>
-          <strong>Sede legale:</strong> Via Aurelio Saffi 29, 20123 Milano (MI)
+          <strong>Sede legale:</strong> Via 1° Maggio 7F, 20097 San Donato Milanese (MI)
         </li>
         <li>
           <strong>Email:</strong>{" "}
           <a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a>
         </li>
         <li>
-          <strong>P.IVA e C.F.:</strong> 13132010961 &middot; <strong>REA:</strong> [DA COMPLETARE:
-          numero REA]
+          <strong>P.IVA:</strong> 02010390439 &middot; <strong>C.F.:</strong> NDRFRN97D10Z129M
         </li>
         <li>
-          <strong>PEC (per comunicazioni con valore legale):</strong>{" "}
-          <a href="mailto:domusgroupsrl@legalmail.it">domusgroupsrl@legalmail.it</a>
+          <strong>Comunicazioni con valore legale:</strong> raccomandata A/R all&apos;indirizzo
+          sopra indicato
         </li>
       </ul>
 
       <p>
-        <em>&copy; 2026 Domus Group S.r.l. — Tutti i diritti riservati.</em>
+        <em>&copy; 2026 Andriciuc Florin Ovidiu — Tutti i diritti riservati.</em>
       </p>
     </LegalLayout>
   );

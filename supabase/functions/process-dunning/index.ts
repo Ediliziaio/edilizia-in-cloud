@@ -393,7 +393,8 @@ Deno.serve(async (req) => {
 
   // Mittente: la PIATTAFORMA, non l'azienda. resolveSender, se gli passi il
 // companyId, sceglie l'identita' del cliente: il sollecito di pagamento
-// arrivava cosi' "da Domus Group" a Domus Group, con Reply-To a Domus Group.
+// arrivava cosi' dall'azienda cliente all'azienda cliente stessa, con il
+// Reply-To sul suo stesso indirizzo.
 // companyId resta valorizzato per il log e l'associazione, ma il From lo
 // forziamo su quello di piattaforma.
   const mittente = await resolveSender(null, "transactional", supabase);
@@ -605,7 +606,7 @@ Deno.serve(async (req) => {
         // Passato il periodo di grazia senza incasso e senza annullamento
         // automatico, la sequenza verso il cliente e' finita (ultimo avviso al
         // giorno 7) e prima qui non succedeva NIENTE: l'account restava attivo
-        // a tempo indeterminato e nessuno decideva. Domus Group e' rimasta
+        // a tempo indeterminato e nessuno decideva: un'azienda e' rimasta
         // cosi' 19 giorni.
         //
         // La sospensione resta una scelta umana (interruttore spento per

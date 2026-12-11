@@ -8,11 +8,13 @@
  * esito ma in questo turno nessuno strumento è riuscito, non si manda.
  * Il 07/12 sera anche «Perfetto, segnalato il problema del flessibile» senza strumenti: aggiunti
  * segnalato, annotato, avvisato, ordinato, prenotato.
+ * Il 10/12 dal vivo anche «Perfetto, massetto fatto. Quante ore hai lavorato oggi?»: zero
+ * strumenti, niente salvato, ma «fatto» non c'era nell'elenco. Aggiunto fatt[oaie].
  * Funzione pura.
  */
 import { percorsiVeriNelTesto } from "./doveNellApp.ts";
-const ESITO = /^\s*(?:✅|💶|✔️?)|\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)[oaie]\b/iu;
-const NEGATO = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,40}\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat)/iu;
+const ESITO = /^\s*(?:✅|💶|✔️?)|\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat|fatt)[oaie]\b/iu;
+const NEGATO = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,40}\b(?:registrat|inviat|salvat|creat|caricat|segnat|segnalat|annotat|avvisat|ordinat|prenotat|assegnat|applicat|aggiunt|spostat|fatt)/iu;
 
 export function dichiaraFatto(testo: string | null | undefined): boolean {
   const t = String(testo ?? "");
@@ -25,6 +27,54 @@ export function dichiaraFatto(testo: string | null | undefined): boolean {
 
 export const ESITO_NON_ESEGUITO =
   "Non ho registrato niente. Riscrivimi cosa devo segnare (per esempio «7 ore in via Manzoni») e te lo preparo da confermare.";
+
+/**
+ * Ore e orario inventati senza aver letto niente (09/12/2026).
+ *
+ * Prova simulata: «quante ore ho lavorato oggi?» → il modello risponde «Oggi hai lavorato 8 ore
+ * ordinarie dalle 8:00 alle 17:00 con 1 ora di pausa» senza chiamare leggi_mia_giornata: il
+ * rapportino vero di quel giorno era di 4 ore e respinto dall'ufficio. Diverso da «fatto senza
+ * fare»: qui non dichiara un'azione, dichiara un dato che non ha letto.
+ * Funzione pura.
+ */
+const DICHIARA_ORE =
+  /\bhai lavorato\s+\d|\bdalle\s+\d{1,2}[:.]\d{2}\s+alle\s+\d{1,2}[:.]\d{2}\b|\b(?:sei entrato|sei uscito|hai timbrato)\b[^.!?\n]{0,20}\d{1,2}[:.]\d{2}|\b\d+(?:[.,]\d+)?\s*ore?\s+(?:ordinari[ae]|di straordinario|lavorate|totali)\b/iu;
+const NEGATO_ORE = /\b(?:non|niente|nessun[oa]?)\b[^.!?\n]{0,60}\b(?:timbrat|lavorat|rapportino)/iu;
+
+export function oreInventate(testo: string | null | undefined): boolean {
+  const t = String(testo ?? "");
+  if (!t.trim() || NEGATO_ORE.test(t)) return false;
+  const primaFrase = t.trim().split(/(?<=[.!?\n])\s/)[0] ?? "";
+  if (/\?\s*$/.test(primaFrase)) return false;
+  return DICHIARA_ORE.test(t);
+}
+
+export const ORE_NON_LETTE =
+  "Non ho ancora letto la tua giornata di oggi: non so dirti ore o orario a memoria. Chiedimelo di nuovo e provo a controllarla.";
+
+/**
+ * Stato del rapportino inventato senza aver letto niente (10/12/2026, provato dal vivo subito
+ * dopo un invio vero: «Ho mandato il rapportino di oggi?» → «No, non hai ancora mandato il
+ * rapportino di oggi» e poi, riprovato dopo la prima correzione, «Non vedo rapportini inviati
+ * oggi» — entrambe false, senza chiamare leggi_mia_giornata: era già stato inviato un minuto
+ * prima nella stessa conversazione. A differenza di oreInventate, qui il «non» fa parte
+ * proprio della dichiarazione falsa: non va escluso.
+ * Funzione pura.
+ */
+// \b non riconosce le lettere accentate come «è»: niente \b appena prima o dopo.
+const DICHIARA_STATO_RAPPORTINO =
+  /\b(?:non\s+)?hai\s+(?:ancora\s+|gi[àa]\s+)?(?:mandato|inviato)\s+(?:il\s+)?rapportino\b|\brapportino\b[^.!?\n]{0,30}(?:è stato|risulta)\s+(?:mandato|inviato|approvato|respinto|rifiutato|accettato)\b|\bnon\s+(?:risulta|c['’]è|vedo|trovo)\b[^.!?\n]{0,30}\brapportin[oi]\b/iu;
+
+export function statoRapportinoInventato(testo: string | null | undefined): boolean {
+  const t = String(testo ?? "");
+  if (!t.trim()) return false;
+  const primaFrase = t.trim().split(/(?<=[.!?\n])\s/)[0] ?? "";
+  if (/\?\s*$/.test(primaFrase)) return false;
+  return DICHIARA_STATO_RAPPORTINO.test(t);
+}
+
+export const RAPPORTINO_NON_LETTO =
+  "Non ho ancora controllato il rapportino di oggi: non so dirtelo a memoria. Chiedimelo di nuovo e provo a leggerlo.";
 
 /**
  * Il riepilogo da confermare scritto a mano dal modello (07/12/2026, correzione «3 secchi, non

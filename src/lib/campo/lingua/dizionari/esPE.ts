@@ -3,8 +3,19 @@ import es from "./es";
 
 /** Spagnolo peruviano: lo spagnolo, con le frasi che qui si dicono diverse. Da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
-  ...es,
-  "Carica altre fasi": "Cargar más fases",
+  "{n} previsti": "{n} previstos",
+  "usati {n}": "usados {n}",
+  "Cerca fra i {n} materiali": "Busca entre los {n} materiales",
+  "Cerca un materiale": "Busca un material",
+  "Nessun materiale con questo nome.": "Ningún material con ese nombre.",
+  "Previsto {n}": "Previsto {n}",
+  "già usati {n}": "ya usados {n}",
+  "usato con unità diverse: il totale non si somma": "usado con unidades distintas: el total no se suma",
+  "restano {n}": "quedan {n}",
+  "sforato di {n}": "excedido en {n}",
+  "tutto usato": "todo usado",
+  "· restano {n}": "· quedan {n}",
+  "Già fatto": "Ya hecho",
   "Costi e incassi": "Costos y cobros",
   "Costi contabilizzati": "Costos contabilizados",
   "Ricavi contabilizzati": "Ingresos contabilizados",
@@ -16,6 +27,8 @@ const dizionario: Dizionario = {
   "Aggiornamento contabile non riuscito": "Error al actualizar la contabilidad",
   "Le scritture già registrate restano consultabili; l'ultimo aggiornamento non è stato completato.": "Los asientos existentes siguen disponibles; la última actualización no se completó.",
 
+  ...es,
+  "Carica altre fasi": "Cargar más fases",
   "Trasferisci proposte nella bozza da completare": "Pasa las propuestas al borrador para completarlo",
   "Incasso senza scadenza": "Cobro sin vencimiento",
   "Dati fiscali non disponibili: riprova prima di proseguire.": "Datos fiscales no disponibles: vuelve a intentarlo antes de continuar.",

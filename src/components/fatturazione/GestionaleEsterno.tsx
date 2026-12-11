@@ -274,6 +274,18 @@ export function importataPagabile(doc: DocumentoFiscale): boolean {
 }
 
 /**
+ * Su questa fattura importata si può creare una Nota di Credito NATIVA (09/12/2026):
+ * nasce come documento vero di questo sistema, va allo SDI come qualunque NC. Non su
+ * bozze (il gestionale esterno non le manda), annullate o già stornate del tutto.
+ */
+export function ncImportataDisponibile(doc: DocumentoFiscale): boolean {
+  return doc.origine === "importata"
+    && doc.tipo !== "nota_credito" && doc.tipo !== "proforma"
+    && !["bozza", "annullata", "stornata"].includes(doc.stato)
+    && !doc.deleted_at;
+}
+
+/**
  * Un incasso su una fattura importata: il saldo o un acconto. Scrive in
  * `invoice_payments`; `paid_amount` e lo stato li ricalcolano i trigger. Se la fattura
  * arriva da Fatture in Cloud, il pagamento si registra anche lì (best effort).

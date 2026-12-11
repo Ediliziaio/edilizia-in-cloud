@@ -53,7 +53,7 @@ export function OrderMonthDetails({
         {month.current && ` · ${t("in corso")}`}
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 tabular-nums">
-        <dt className="text-blue-700">{t("Venduto")}</dt>
+        <dt className="text-blue-700">{t("Acquisito")}</dt>
         <dd className="text-right font-semibold">
           {chartMoney(month.venduto)}
         </dd>
@@ -74,7 +74,7 @@ export function OrderMonthDetails({
             {t("Confronto {anno} · stesso periodo", { anno: month.comparison.year })}
           </p>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 tabular-nums">
-            <dt>{t("Venduto")}</dt>
+            <dt>{t("Acquisito")}</dt>
             <dd className="text-right">
               {chartMoney(month.comparison.venduto)}
             </dd>
@@ -88,7 +88,7 @@ export function OrderMonthDetails({
             </dd>
             <dt>{t("Commesse")}</dt>
             <dd className="text-right">{month.comparison.commesse}</dd>
-            <dt>{t("Variazione venduto")}</dt>
+            <dt>{t("Variazione acquisito")}</dt>
             <dd className="text-right font-semibold">
               {month.comparison.venduto > 0
                 ? `${new Intl.NumberFormat(intlCampo(), { style: "percent", maximumFractionDigits: 1, signDisplay: "always" }).format((month.venduto - month.comparison.venduto) / month.comparison.venduto)}`
@@ -531,7 +531,7 @@ export function OrdersMonthlyChart({
                 <tr>
                   {[
                     "Mese",
-                    "Venduto",
+                    "Acquisito",
                     "Incassato",
                     "Da incassare",
                     "Commesse",

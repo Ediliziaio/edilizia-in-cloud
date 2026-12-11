@@ -7,9 +7,13 @@
  * specifico (scontrino/computo prima di fattura/ddt).
  */
 
-export type TipoDocumento = "ddt" | "fattura" | "computo" | "scontrino" | "altro";
+export type TipoDocumento = "ddt" | "fattura" | "computo" | "scontrino" | "rapportino" | "altro";
 
 const REGOLE: { tipo: Exclude<TipoDocumento, "altro">; parole: string[] }[] = [
+  // Prima di "ddt": un rapportino con la riga Fornitore/Materiale/DDT compilata ha
+  // anche la parola "ddt", ma le sue intestazioni proprie pesano di più (10/12/2026).
+  { tipo: "rapportino", parole: ["rapportino giornaliero", "rapportino di cantiere", "descrizione lavori",
+    "macchine operatrici", "orario arrivo in cantiere", "orario inizio lavori", "ore lavorate", "dipendenti"] },
   { tipo: "scontrino", parole: ["scontrino", "ricevuta", "scontrino fiscale", "pagato", "contanti"] },
   { tipo: "computo", parole: ["computo metrico", "computo", "estimativo", "voci di capitolato", "capitolato", "e.p.u", "elenco prezzi"] },
   { tipo: "fattura", parole: ["imponibile", "iva 22", "iva 10", "aliquota", "n. fattura", "fattura n", "partita iva", "totale fattura"] },

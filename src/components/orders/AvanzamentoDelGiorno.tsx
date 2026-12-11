@@ -23,6 +23,7 @@
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Loader2, Save, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -79,6 +80,13 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
   const [cerca, setCerca] = useState("");
   const [fase, setFase] = useState<string | null>(null);
   const [aperte, setAperte] = useState<Record<string, boolean>>({});
+  // Lo scorrimento di sistema (macOS) è sovrapposto e sparisce: senza una barra sempre visibile
+  // non si capisce che a destra c'è altro da vedere (segnalato il 09/12/2026).
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  // I soldi stanno dove si parla col committente — il rendiconto, la rettifica dell'ufficio. Sul rapportino di
+  // cantiere il lavoro si misura in quantità: Contrattuale ed Eseguito lì non compaiono, non si chiedono alle
+  // viste protette, e la preferenza delle colonne ha una chiave sua (un solo elenco per chiave, o si confonde).
+  const coiSoldi = origine === "rendiconto" || origine === "ufficio";
 
   const lavorazioni = useQuery({
     queryKey: ["avanzamento-del-giorno", orderId, origine, documentoId, data],
@@ -86,6 +94,7 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
   });
   // Gli importi sono un contorno: se le viste protette non rispondono la griglia funziona comunque.
   const importi = useQuery({
+    enabled: coiSoldi,
     queryKey: ["avanzamento-del-giorno-importi", orderId],
     queryFn: () => leggiImportiLavorazioni(orderId).catch(() => new Map<string, number>()),
   });
@@ -202,14 +211,16 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
   };
 
   // Colonne a scelta (07/12/2026): nome e campo di oggi restano sempre, le altre si spengono.
-  const colonne = useColonneTabella("avanzamento_del_giorno", [
+  const colonne = useColonneTabella(coiSoldi ? "avanzamento_del_giorno" : "avanzamento_del_giorno_cantiere", [
     { chiave: "nome", etichetta: t("Fase / lavorazione"), fissa: true, ancorata: "inizio" },
     { chiave: "oggi", etichetta: t("Oggi"), fissa: true, ancorata: "inizio" },
     { chiave: "qta", etichetta: t("Quantità a oggi") },
     { chiave: "pct", etichetta: t("% a oggi") },
     { chiave: "residuo", etichetta: t("Residuo") },
-    { chiave: "contrattuale", etichetta: t("Contrattuale €") },
-    { chiave: "eseguito", etichetta: t("Eseguito €") },
+    ...(coiSoldi ? [
+      { chiave: "contrattuale", etichetta: t("Contrattuale €") },
+      { chiave: "eseguito", etichetta: t("Eseguito €") },
+    ] : []),
   ]);
   const chiavi = colonne.colonne.map((c) => c.chiave);
   const inOrdine = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k] ?? <td />}</Fragment>);
@@ -272,7 +283,7 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
                 <span title={f.nome}>{f.nome || t("Fase senza nome")}</span>
                 <small>
                   {t("{pct}% a oggi", { pct: f.pct })}
-                  <b>{f.eseguito == null ? t("{n} lav.", { n: f.quante }) : formatCurrency(f.eseguito)}</b>
+                  <b>{!coiSoldi || f.eseguito == null ? t("{n} lav.", { n: f.quante }) : formatCurrency(f.eseguito)}</b>
                 </small>
               </button>
             ))}
@@ -293,10 +304,13 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
                   : daSalvare === 1 ? t("Salva 1 lavorazione") : t("Salva {n} lavorazioni", { n: daSalvare })}
               </Button>
             )}
+            {/* La scelta delle colonne sta nella barra, accanto a ricerca e salvataggio: da sola si prendeva
+                una riga intera per un'icona. */}
+            <SceltaColonne colonne={colonne} compatto />
           </div>
-          <div className="flex justify-end"><SceltaColonne colonne={colonne} compatto /></div>
           {cerca.trim() && <p className="text-xs text-muted-foreground">{t("{visibili} di {totale} lavorazioni", { visibili: visibili.length, totale: righe.length })}</p>}
-          <div className="sal-phase-table-scroll" role="region" aria-label={t("Lavorazioni del giorno, tabella scorribile")} tabIndex={0}>
+          <BarraScorrimentoOrizzontale contenitore={scrollEl} className="px-0 pt-0 pb-1" />
+          <div ref={setScrollEl} className="sal-phase-table-scroll" role="region" aria-label={t("Lavorazioni del giorno, tabella scorribile")} tabIndex={0}>
             <table className="sal-phase-table" data-giorno="true">
               <caption className="sr-only">{t("Quanto si è fatto oggi di ogni lavorazione, e quanto risulta fatto a oggi")}</caption>
               <colgroup>

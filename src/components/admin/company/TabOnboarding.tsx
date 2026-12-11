@@ -36,6 +36,7 @@ import {
   useOnboardingTask,
   type OnboardingTask,
 } from "@/hooks/useOnboardingTask";
+import { CopiaModuloCantiere } from "@/components/admin/company/CopiaModuloCantiere";
 
 interface TabOnboardingProps {
   companyId: string;
@@ -314,6 +315,9 @@ export function TabOnboarding({ companyId }: TabOnboardingProps) {
           )}
         </CardContent>
       </Card>
+
+      {/* Affiancamento: il modulo di cantiere di un'altra impresa, copiato qui (lotto 7). */}
+      <CopiaModuloCantiere companyId={companyId} />
 
       {/* Dialog nuovo task */}
       <Dialog open={nuovoOpen} onOpenChange={setNuovoOpen}>

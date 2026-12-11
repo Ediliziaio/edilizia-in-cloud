@@ -24,7 +24,9 @@ AS $fn$
 DECLARE previous public.campo_rapportini;proposed public.campo_rapportini;patch jsonb;columns text;values_sql text;confirmed uuid;
  operation text:=CASE WHEN _id IS NULL THEN 'INSERT' ELSE 'UPDATE' END;part jsonb;previous_materials jsonb;ordinal bigint;context jsonb;assignment jsonb;
  allowed text[]:=ARRAY['ore_lavorate','ore_straordinario','descrizione_lavori','materiali_usati','meteo','note','source',
-  'whatsapp_message_id','role_type','data_lavoro','stato','presenze','motivo_rifiuto','updated_at'];
+  'whatsapp_message_id','role_type','data_lavoro','stato','presenze','motivo_rifiuto','updated_at',
+  -- Campi propri dell'azienda (main, 10/12/2026): crea_rapportino e aggiungi_attivita li scrivono.
+  'campi_extra'];
 BEGIN
  IF _actor IS NULL OR NOT private.authorization_target_in_company(_company,_actor)
   OR NOT EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=_actor AND NOT coalesce(p.is_blocked,false))
@@ -46,7 +48,7 @@ BEGIN
   -- Inviato e non approvato (main, 07/12/2026): si aggiunge soltanto. Attività e nota allungano
   -- il testo che c'era, i materiali si accodano (controllo più sotto); ore e presenze non si toccano.
   IF previous.stato='inviato' AND(
-   EXISTS(SELECT 1 FROM jsonb_object_keys(_patch)k WHERE k<>ALL(ARRAY['descrizione_lavori','materiali_usati','note','stato','updated_at']))
+   EXISTS(SELECT 1 FROM jsonb_object_keys(_patch)k WHERE k<>ALL(ARRAY['descrizione_lavori','materiali_usati','note','campi_extra','stato','updated_at']))
    OR _patch ? 'descrizione_lavori' AND coalesce(previous.descrizione_lavori,'')<>'' AND left(_patch->>'descrizione_lavori',length(previous.descrizione_lavori))<>previous.descrizione_lavori
    OR _patch ? 'note' AND coalesce(previous.note,'')<>'' AND left(coalesce(_patch->>'note',''),length(previous.note))<>previous.note) THEN
    RAISE EXCEPTION 'A un rapportino inviato si aggiunge soltanto.' USING ERRCODE='22023';END IF;

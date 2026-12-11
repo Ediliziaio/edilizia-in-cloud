@@ -38,8 +38,16 @@ const VERIFICATE_SUL_DATABASE = new Set([
   "public_appointment_slots",
 ]);
 
+/**
+ * Il censimento legge tutte le migrazioni: si fa una volta sola per file di prova. Finché lo
+ * chiamavano tutti e due i test, il lavoro era doppio e con la suite intera in parallelo si
+ * superavano i 5 secondi di timeout (08/12/2026).
+ */
+let memoria: ReturnType<typeof leggiCensimento> | null = null;
+const censimento = () => (memoria ??= leggiCensimento());
+
 /** Per ogni vista: in quali file è (ri)creata e in quali le si dà l'impostazione. */
-function censimento() {
+function leggiCensimento() {
   const definita = new Map<string, number[]>();
   const invoker = new Map<string, number[]>();
   files.forEach((f, i) => {
@@ -59,7 +67,9 @@ function censimento() {
 }
 
 describe("Viste che leggono coi permessi di chi chiede", () => {
-  it("non perdono l'impostazione quando vengono riscritte", () => {
+  // Legge tutte le migrazioni (oltre mille file): coi 5 secondi di default la prova diventa rossa
+  // quando la suite intera gira in parallelo, e un rosso così non dice niente sulle viste.
+  it("non perdono l'impostazione quando vengono riscritte", { timeout: 60_000 }, () => {
     const { definita, invoker } = censimento();
     const perse: string[] = [];
     for (const [vista, volte] of definita) {
@@ -73,7 +83,7 @@ describe("Viste che leggono coi permessi di chi chiede", () => {
     expect(perse).toEqual([]);
   });
 
-  it("i costi del Controllo di Gestione si leggono coi permessi di chi chiede", () => {
+  it("i costi del Controllo di Gestione si leggono coi permessi di chi chiede", { timeout: 60_000 }, () => {
     const { definita, invoker } = censimento();
     expect(Math.max(...(invoker.get("v_cg_costi_classificati") ?? [-1]))).toBeGreaterThanOrEqual(
       Math.max(...(definita.get("v_cg_costi_classificati") ?? [])),

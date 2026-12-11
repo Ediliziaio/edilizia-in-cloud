@@ -3041,7 +3041,7 @@ export default function CityLanding() {
         "geo": { "@type": "GeoCoordinates", "latitude": config.lat, "longitude": config.lon },
         "address": {
           "@type": "PostalAddress",
-          "streetAddress": "Via Aurelio Saffi 29",
+          "streetAddress": "Via 1° Maggio 7F",
           "postalCode": "20123",
           "addressLocality": "Milano",
           "addressCountry": "IT",

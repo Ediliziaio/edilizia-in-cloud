@@ -32,6 +32,23 @@ const CONTEGGIO_IT = new Intl.NumberFormat("it-IT", {
 
 /** Conteggi col punto delle migliaia anche a quattro cifre: «2.243», non
  *  «2243» (stessa ragione di formatCurrency qui sopra). */
+/** Una percentuale con un decimale, che non arrotonda fino a mentire.
+ *
+ * `99,96 %` scritto come «100,0 %» dice una cosa falsa: un margine del 100 % vuol dire costi
+ * zero, e quella commessa ne aveva 692 € (visto su Demo 2 il 09/12/2026, dove il numero grosso
+ * e verde diceva 100 % su dati che la pagina stessa chiamava «parziali»). Stessa cosa all'altro
+ * capo: `0,04 %` non è «0,0 %», e una perdita piccola non è un pareggio. Gli estremi si
+ * scrivono solo quando sono veri.
+ */
+export function percentualeSincera(n: number): string {
+  const arrotondato = Number(n.toFixed(1));
+  const sincero = arrotondato >= 100 && n < 100 ? 99.9
+    : arrotondato === 0 && n > 0 ? 0.1
+    : arrotondato === 0 && n < 0 ? -0.1
+    : arrotondato;
+  return sincero.toFixed(1).replace(".", ",");
+}
+
 export function formatCount(n: number | null | undefined): string {
   const v = Number(n);
   return CONTEGGIO_IT.format(Number.isFinite(v) ? v : 0);

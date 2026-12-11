@@ -16,7 +16,7 @@ vi.mock("@tanstack/react-query", () => ({
 afterEach(cleanup);
 describe("Attività: collegamenti e ambito dei conteggi", () => {
   it("apre la gestione completa dal collegamento della dashboard nella stessa pagina", async () => {
-    render(<MemoryRouter initialEntries={["/admin/attivita/"]}><AdminAttivita /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/admin/attivita/?tab=dashboard"]}><AdminAttivita /></MemoryRouter>);
     expect(screen.getByText("Richiamare il cliente e verificare la richiesta")).toBeInTheDocument();
     expect(screen.getByRole("region", {name:"Riepilogo degli altri membri del team"})).toHaveTextContent("escludono le tue attività");
     fireEvent.click(screen.getByRole("link", {name:/Apri gestione completa/}));

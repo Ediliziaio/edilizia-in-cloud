@@ -223,6 +223,8 @@ interface Props {
   onParallelo?: (id: string, insieme: boolean) => void;
   onRinomina: (id: string, nome: string) => void;
   onElimina: (id: string) => void;
+  /** Elimina la fase con i controlli del gestionale, dopo la conferma. */
+  onEliminaFase?: (id: string) => Promise<unknown>;
   onRiordina: (ids: string[]) => void;
   /** I giorni di lavoro del cantiere, per mettere le righe in fila. */
   lavorativo?: GiornoLavorativo;
@@ -241,7 +243,7 @@ type Elemento =
 
 export function DistintaLavorazioni({
   orderId, fasi, sottofasiDi, voci, economiaDi, consuntivoSenzaFase = 0, onCostiSenzaFase, apriSottofase, onSottofaseAperta, chiSottofasi, onAggiungiChi, onTogliChi, iva, chiDi, squadre, persone, ditte, puoSquadre, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi,
-  onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onRiordina, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
+  onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onEliminaFase, onRiordina, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
 }: Props) {
   const tr = useT();
   // Il consuntivo si legge già sotto il nome della fase: in colonna è spento di serie, perché
@@ -280,6 +282,8 @@ export function DistintaLavorazioni({
   }, [nuovaIn]);
   const [nuova, setNuova] = useState("");
   const [daEliminare, setDaEliminare] = useState<RigaDistinta | null>(null);
+  const [faseDaEliminare, setFaseDaEliminare] = useState<FaseTabella | null>(null);
+  const [eliminandoFase, setEliminandoFase] = useState(false);
   const [divisione, setDivisione] = useState<string | null>(null);
   const [assegnaA, setAssegnaA] = useState<string[] | null>(null);
   const apriVoce = (id: string) => onOrganizza ? onOrganizza([id], false) : setAperta(id);
@@ -545,6 +549,7 @@ export function DistintaLavorazioni({
                 <DropdownMenuItem onClick={() => { setAperte((a) => new Set(a).add(f.id)); setNuovaIn(f.id); }}><Plus className="mr-2 h-3.5 w-3.5" />{tr("Aggiungi sottofase")}</DropdownMenuItem>
                 {senzaSottofase > 0 && <DropdownMenuItem onClick={() => (pct > 0 ? setDivisione(f.id) : onDalleVoci(f.id))}><ListChecks className="mr-2 h-3.5 w-3.5" />{tr("Crea {n} sottofasi dalle voci", { n: senzaSottofase })}</DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => onApriScheda(f.id)}><ExternalLink className="mr-2 h-3.5 w-3.5" />{tr("Apri la scheda")}</DropdownMenuItem>
+                {onEliminaFase && <DropdownMenuItem className="text-rose-700" onSelect={() => setFaseDaEliminare(f)}><Trash2 className="mr-2 h-3.5 w-3.5" />{tr("Elimina fase")}</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -863,6 +868,33 @@ export function DistintaLavorazioni({
         onChiudi={() => setAssegnaA(null)}
         onAssegna={(s, fatto) => onAssegna({ fasi: assegnaA ?? [], ...s }, () => { fatto(); setAssegnaA(null); setScelteFasi(new Set()); })}
       />
+
+      <AlertDialog open={!!faseDaEliminare} onOpenChange={(aperto) => { if (!aperto && !eliminandoFase) setFaseDaEliminare(null); }}>
+        <AlertDialogContent onEscapeKeyDown={(e) => { if (eliminandoFase) e.preventDefault(); }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Eliminare la fase?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("Eliminare la fase «{fase}»? Persone, ditte e materiali restano nella commessa, senza fase. Con la fase se ne vanno anche le sue sottofasi, le voci previste (e con loro il previsto della ditta calcolato dalle voci), la validazione dei materiali, le squadre e le note.", { fase: faseDaEliminare?.name ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={eliminandoFase}>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction disabled={eliminandoFase} className="bg-rose-600 hover:bg-rose-700" onClick={async (e) => {
+              e.preventDefault();
+              if (!faseDaEliminare || !onEliminaFase || eliminandoFase || !puoModificare) return;
+              setEliminandoFase(true);
+              try {
+                await onEliminaFase(faseDaEliminare.id);
+                setFaseDaEliminare(null);
+              } catch {
+                // La mutazione mostra il motivo del rifiuto; la conferma resta aperta per riprovare.
+              } finally {
+                setEliminandoFase(false);
+              }
+            }}>{tr(eliminandoFase ? "Eliminazione…" : "Elimina")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!daEliminare} onOpenChange={(aperto) => { if (!aperto) setDaEliminare(null); }}>
         <AlertDialogContent>

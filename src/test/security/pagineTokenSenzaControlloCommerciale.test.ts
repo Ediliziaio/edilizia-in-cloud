@@ -38,7 +38,12 @@ function ultimaDefinizione(nome: string): { file: string; corpo: string } {
     if (trovati.length === 0) continue;
     const da = trovati[trovati.length - 1].index ?? 0;
     const dopo = testo.slice(da + 10).search(/to_regprocedure\('public\.|\$migr\$;/i);
-    return { file, corpo: testo.slice(da, dopo === -1 ? undefined : da + 10 + dopo) };
+    const corpo = testo.slice(da, dopo === -1 ? undefined : da + 10 + dopo);
+    // Una migrazione che cerca la funzione solo per cambiare il CORPO originale (commercial_raw_rpc_*,
+    // come 20290829100000 per la pagina di firma) non riscrive il wrapper: la definizione del wrapper
+    // resta quella della migrazione precedente.
+    if (!/create\s+or\s+replace\s+function\s+(?:public|private)\.commercial_(?:guard|rls)_rpc_%1\$s\(/i.test(corpo)) continue;
+    return { file, corpo };
   }
   throw new Error(`nessuna migrazione cerca public.${nome}`);
 }
