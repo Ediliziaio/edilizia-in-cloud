@@ -230,6 +230,19 @@ function entryFunction(name: string, endMarker: string, dependencies: Record<str
   return new Function(...Object.keys(dependencies), `${compiled};return ${name}`)(...Object.values(dependencies));
 }
 describe("Production calendar wiring", () => {
+  it.each([undefined, null, "", "   "])("updates untitled Google events without a null CRM title (%s)", async (summary) => {
+    const start = source.indexOf("function parseGoogleEventToCrmFields(");
+    const code = source.slice(start, source.indexOf("// Gli appuntamenti nati", start));
+    const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    const parse = new Function("extractMeetUrl", "RIGA_LINK_FISSO", "senzaSchedaCliente", `${compiled};return parseGoogleEventToCrmFields`)(() => null, /Link video: (.+)/, (s: string) => s);
+    const fields = parse({ summary, start: { date: "2026-12-11" } });
+    expect(fields.title).toBe("Evento Google");
+    const x = database();
+    await applyGoogleAppointmentChange(x.db, scope, mapping, fields, "untitled");
+    expect(x.state.rows.appointments[0].title).toBe("Evento Google");
+    expect(x.state.rows.google_calendar_event_map[0].etag).toBe("untitled");
+    expect(parse({ summary: "Visita cantiere", start: { date: "2026-12-11" } }).title).toBe("Visita cantiere");
+  });
   it("does not acknowledge unapplied Google edits when a previous POST is recovered", async () => {
     const x = database(); x.state.rows.google_calendar_event_map = [];
     const save = vi.fn();

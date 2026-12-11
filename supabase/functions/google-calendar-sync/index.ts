@@ -1475,7 +1475,7 @@ function extractCrmAppointmentId(gEvent: any): string | null {
 }
 
 function parseGoogleEventToCrmFields(gEvent: any): {
-  title: string | null;
+  title: string;
   date: string;
   time: string | null;
   endTime: string | null;
@@ -1485,7 +1485,9 @@ function parseGoogleEventToCrmFields(gEvent: any): {
   meetingUrl: string | null;
   meetingStatus: "none" | "ready";
 } {
-  const title = gEvent.summary || null;
+  // Google allows untitled events; both inserts and updates require a CRM title.
+  const title = typeof gEvent.summary === "string" && gEvent.summary.trim()
+    ? gEvent.summary : "Evento Google";
   const meetUrl = extractMeetUrl(gEvent);
   // Il link fisso torna dalla descrizione: prima un appuntamento spostato su
   // Google rientrava nel CRM senza link, e i promemoria partivano senza.
