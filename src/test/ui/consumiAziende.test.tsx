@@ -6,7 +6,7 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 import ConsumiAziendePage from "@/pages/admin/ConsumiAziendePage";
 afterEach(() => { cleanup(); rpc.mockReset(); });
-const base = { fonte:"AI", errori:0,durata_media_ms:null,costo_eur:null,tokens:null };
+const base = { fonte:"AI", errori:0,durata_media_ms:null as number | null,costo_eur:null as number | null,tokens:null as number | null };
 function open(data: unknown, error: unknown = null) {
   rpc.mockReturnValue({ abortSignal: () => Promise.resolve({data,error}) });
   render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{gcTime:0}}})}><ConsumiAziendePage /></QueryClientProvider>);
