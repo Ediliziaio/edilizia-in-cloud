@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILTRO_VUOTO, conteggiPerStato, filtraRegistro, ordinaRegistro, type RigaRegistro,
+  FILTRO_VUOTO, abbinabiInBlocco, conteggiPerStato, filtraRegistro, ordinaRegistro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 
 const r = (o: Partial<RigaRegistro>): RigaRegistro => ({
@@ -32,5 +32,11 @@ describe("registro distinte", () => {
     expect(c.tutte.quante).toBe(3);
     expect(c.da_abbinare.importo).toBeCloseTo(148321.05, 2);
     expect(ordinaRegistro(RIGHE).map((x) => x.movimento_id)).toEqual(["a", "c", "b"]);
+  });
+  it("filtra per conto e sceglie quelle abbinabili in blocco", () => {
+    const conti = new Map([["a", "c1"], ["b", "c2"], ["c", "c1"]]);
+    expect(filtraRegistro(RIGHE, { ...FILTRO_VUOTO, conto: "c1" }, conti).map((x) => x.movimento_id)).toEqual(["a", "c"]);
+    expect(abbinabiInBlocco(RIGHE).map((x) => x.movimento_id)).toEqual(["a"]);
+    expect(abbinabiInBlocco([r({ movimento_id: "z", scarto: 481.67 }), r({ movimento_id: "y", senza_rate: true })])).toHaveLength(0);
   });
 });

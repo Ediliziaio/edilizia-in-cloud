@@ -72863,5 +72863,10 @@ const dizionario: Dizionario = {
   "Disfà l'abbinamento": "Zhbëj përputhjen",
   "Scaduta, senza prova di pagamento": "E skaduar, pa provë pagese",
   "{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.": "{n} debitime dërgesash Ri.Ba. janë te «Dërgesa dhe debitime», më sipër.",
+  "{ok} abbinate, {ko} da guardare a mano": "{ok} të përputhura, {ko} për t'u parë me dorë",
+  "Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.": "Po përputh {n} dërgesa: secila vetëm nëse shuma e kësteve të saj përputhet deri në cent.",
+  "Sì, abbina": "Po, përputh",
+  "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} dërgesa përputhen: këstet e gjetura bëjnë debitimin.",
+  "Abbinale tutte": "Përputhi të gjitha",
 };
 export default dizionario;

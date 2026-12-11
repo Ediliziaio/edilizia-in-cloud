@@ -72883,5 +72883,10 @@ const dizionario: Dizionario = {
   "Disfà l'abbinamento": "Anulează asocierea",
   "Scaduta, senza prova di pagamento": "Scadentă, fără dovadă de plată",
   "{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.": "{n} debitări de remiteri Ri.Ba. sunt în «Remiteri și debitări», mai sus.",
+  "{ok} abbinate, {ko} da guardare a mano": "{ok} asociate, {ko} de verificat manual",
+  "Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.": "Asociez {n} remiteri: fiecare doar dacă suma ratelor ei se potrivește la cent.",
+  "Sì, abbina": "Da, asociază",
+  "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remiteri se potrivesc: ratele găsite fac debitarea.",
+  "Abbinale tutte": "Asociază-le pe toate",
 };
 export default dizionario;

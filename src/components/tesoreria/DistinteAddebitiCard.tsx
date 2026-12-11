@@ -11,7 +11,8 @@
  * del rapporto del mattino. Senza distinte il riquadro non c'è.
  */
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Landmark, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,9 +22,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
-  FILTRO_VUOTO, conteggiPerStato, filtraRegistro, ordinaRegistro,
+  FILTRO_VUOTO, abbinabiInBlocco, conteggiPerStato, filtraRegistro, ordinaRegistro,
   type FiltroRegistro, type Registro, type RigaRegistro, type StatoDistinta,
 } from "@/lib/finance/distinteRegistro";
+import { impedimento, sceltePredefinite, type PropostaDistinta } from "@/lib/finance/distintaRiba";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { DistintaRibaDialog } from "./DistintaRibaDialog";
 import { DistintaLetturaDialog } from "./DistintaLetturaDialog";
@@ -52,14 +55,68 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
   });
 
   const righe = useMemo(() => registro.data?.righe ?? [], [registro.data]);
+  const queryClient = useQueryClient();
+  const [confermaBlocco, setConfermaBlocco] = useState(false);
+
+  // Il registro non dice su che conto è l'addebito: lo si chiede ai movimenti.
+  const idMovimenti = useMemo(() => righe.map((r) => r.movimento_id).filter((x): x is string => !!x), [righe]);
+  const conti = useQuery<{ perMovimento: Map<string, string>; nomi: Map<string, string> }>({
+    queryKey: ["distinte-conti", companyId, idMovimenti.length],
+    enabled: idMovimenti.length > 0,
+    staleTime: 300_000,
+    queryFn: async () => {
+      const perMovimento = new Map<string, string>();
+      for (let i = 0; i < idMovimenti.length; i += 150) {
+        const { data, error } = await db.from("bank_transactions").select("id, account_id").in("id", idMovimenti.slice(i, i + 150));
+        if (error) throw new Error(error.message);
+        for (const x of (data ?? []) as Array<{ id: string; account_id: string | null }>) if (x.account_id) perMovimento.set(x.id, x.account_id);
+      }
+      const nomi = new Map<string, string>();
+      const { data } = await db.from("bank_accounts_operativi").select("id, display_name, account_name, iban").eq("company_id", companyId);
+      for (const a of (data ?? []) as Array<{ id: string; display_name: string | null; account_name: string | null; iban: string | null }>)
+        nomi.set(a.id, a.display_name || a.account_name || (a.iban ? `…${a.iban.slice(-6)}` : a.id.slice(0, 6)));
+      return { perMovimento, nomi };
+    },
+  });
+  const contoDi = conti.data?.perMovimento;
+  const contiUsati = useMemo(
+    () => [...new Set(contoDi?.values() ?? [])].filter((id) => conti.data?.nomi.has(id)),
+    [contoDi, conti.data],
+  );
   // I chip contano sull'elenco filtrato per tutto TRANNE lo stato, così il numero
   // sul chip è quello che si vedrà cliccandolo.
   const senzaStato = useMemo(
-    () => filtraRegistro(righe, { ...filtro, stato: "tutte" }),
-    [righe, filtro],
+    () => filtraRegistro(righe, { ...filtro, stato: "tutte" }, contoDi),
+    [righe, filtro, contoDi],
   );
   const conteggi = useMemo(() => conteggiPerStato(senzaStato), [senzaStato]);
-  const visibili = useMemo(() => ordinaRegistro(filtraRegistro(righe, filtro)), [righe, filtro]);
+  const visibili = useMemo(() => ordinaRegistro(filtraRegistro(righe, filtro, contoDi)), [righe, filtro, contoDi]);
+  const quadrano = useMemo(() => abbinabiInBlocco(visibili), [visibili]);
+
+  // Ogni distinta è riprovata sulla proposta fresca: si abbina solo se la somma
+  // delle rate torna al centesimo. Le altre restano da guardare a mano.
+  const abbinaBlocco = useMutation({
+    mutationFn: async () => {
+      let fatte = 0; let rimaste = 0;
+      for (const r of quadrano) {
+        const { data: p, error: e1 } = await db.rpc("distinta_proposta", { p_movimento: r.movimento_id });
+        if (e1) { rimaste += 1; continue; }
+        const prop = p as PropostaDistinta;
+        const scelte = sceltePredefinite(prop);
+        if (impedimento(prop, new Set(scelte)) !== null) { rimaste += 1; continue; }
+        const { error } = await db.rpc("distinta_abbina", { p_movimento: r.movimento_id, p_rate: scelte });
+        if (error) rimaste += 1; else fatte += 1;
+      }
+      return { fatte, rimaste };
+    },
+    onSuccess: ({ fatte, rimaste }) => {
+      toast.success(t("{ok} abbinate, {ko} da guardare a mano", { ok: String(fatte), ko: String(rimaste) }));
+      setConfermaBlocco(false);
+      refreshFinancialQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
+    },
+    onError: (e: Error) => toast.error(e.message || t("Abbinamento non riuscito")),
+  });
 
   if (registro.isError)
     return (
@@ -136,6 +193,13 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               </button>
             ))}
           </div>
+          {contiUsati.length > 1 && (
+            <select value={filtro.conto} onChange={(e) => imposta({ conto: e.target.value })}
+              aria-label={t("Tutti i conti")} className="h-8 rounded-md border bg-background px-2 text-xs">
+              <option value="">{t("Tutti i conti")}</option>
+              {contiUsati.map((id) => <option key={id} value={id}>{conti.data?.nomi.get(id)}</option>)}
+            </select>
+          )}
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             {t("Dal")}
             <Input type="date" value={filtro.dal} onChange={(e) => imposta({ dal: e.target.value })} className="h-8 w-[130px] text-xs" />
@@ -145,6 +209,29 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
             <Input type="date" value={filtro.al} onChange={(e) => imposta({ al: e.target.value })} className="h-8 w-[130px] text-xs" />
           </label>
         </div>
+
+        {quadrano.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/20">
+            {confermaBlocco ? (
+              <>
+                <span>{t("Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.", { n: String(quadrano.length) })}</span>
+                <Button size="sm" className="h-7 text-xs" disabled={abbinaBlocco.isPending} onClick={() => abbinaBlocco.mutate()}>
+                  {t("Sì, abbina")}
+                </Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={abbinaBlocco.isPending} onClick={() => setConfermaBlocco(false)}>
+                  {t("Annulla")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <span>{t("{n} distinte quadrano: le rate trovate fanno l'addebito.", { n: String(quadrano.length) })}</span>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setConfermaBlocco(true)}>
+                  {t("Abbinale tutte")}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
 
         {visibili.length === 0 ? (
           <p className="rounded-xl border px-3 py-6 text-center text-sm text-muted-foreground">

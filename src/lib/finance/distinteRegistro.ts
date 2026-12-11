@@ -37,21 +37,26 @@ export interface FiltroRegistro {
   cerca: string;
   dal: string;
   al: string;
+  /** Id del conto bancario; vuoto = tutti. */
+  conto: string;
 }
 
-export const FILTRO_VUOTO: FiltroRegistro = { stato: "tutte", strumento: "tutti", cerca: "", dal: "", al: "" };
+export const FILTRO_VUOTO: FiltroRegistro = { stato: "tutte", strumento: "tutti", cerca: "", dal: "", al: "", conto: "" };
 
 /** Cifre di un importo in centesimi, per cercare «148321» o «148.321,05» nello stesso modo. */
 function centesimi(n: number | null | undefined): string {
   return String(Math.round(Math.abs(Number(n ?? 0)) * 100));
 }
 
-export function filtraRegistro(righe: RigaRegistro[], f: FiltroRegistro): RigaRegistro[] {
+export function filtraRegistro(
+  righe: RigaRegistro[], f: FiltroRegistro, contoDi?: ReadonlyMap<string, string>,
+): RigaRegistro[] {
   const testo = f.cerca.trim().toLowerCase();
   const cifre = testo.replace(/[^0-9]/g, "");
   return righe.filter((r) => {
     if (f.stato !== "tutte" && r.stato !== f.stato) return false;
     if (f.strumento !== "tutti" && r.strumento !== f.strumento) return false;
+    if (f.conto && (!r.movimento_id || contoDi?.get(r.movimento_id) !== f.conto)) return false;
     if (f.dal && (!r.data || r.data < f.dal)) return false;
     if (f.al && (!r.data || r.data > f.al)) return false;
     if (testo) {
@@ -83,5 +88,16 @@ const PESO: Record<StatoDistinta, number> = { da_abbinare: 0, con_scarto: 1, abb
 export function ordinaRegistro(righe: RigaRegistro[]): RigaRegistro[] {
   return [...righe].sort(
     (a, b) => PESO[a.stato] - PESO[b.stato] || String(b.data ?? "").localeCompare(String(a.data ?? "")),
+  );
+}
+
+/**
+ * Le distinte che si possono abbinare in un colpo: da abbinare, con rate nostre
+ * e scarto zero. L'abbinamento vero lo decide poi `impedimento` sulla proposta
+ * fresca (somma al centesimo): questo è solo il filtro per non provarle tutte.
+ */
+export function abbinabiInBlocco(righe: RigaRegistro[]): RigaRegistro[] {
+  return righe.filter(
+    (r) => r.stato === "da_abbinare" && !!r.movimento_id && !r.senza_rate && Math.abs(Number(r.scarto ?? 0)) < 0.005,
   );
 }

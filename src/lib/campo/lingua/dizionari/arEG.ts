@@ -72571,5 +72571,10 @@ const dizionario: Dizionario = {
   "Disfà l'abbinamento": "إلغاء المطابقة",
   "Scaduta, senza prova di pagamento": "مستحق، بدون إثبات الدفع",
   "{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.": "{n} خصومات كشوف Ri.Ba. موجودة في «كشوف وخصومات» أعلاه.",
+  "{ok} abbinate, {ko} da guardare a mano": "تمت مطابقة {ok}، و{ko} للمراجعة يدوياً",
+  "Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.": "أطابق {n} كشوف: كل كشف فقط إذا طابق مجموع أقساطه السنتيم بالضبط.",
+  "Sì, abbina": "نعم، طابق",
+  "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} كشوف متطابقة: الأقساط الموجودة تساوي الخصم.",
+  "Abbinale tutte": "طابقها كلها",
 };
 export default dizionario;

@@ -72571,5 +72571,10 @@ const dizionario: Dizionario = {
   "Disfà l'abbinamento": "Deshacer la conciliación",
   "Scaduta, senza prova di pagamento": "Vencido, sin prueba de pago",
   "{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.": "{n} adeudos de remesas Ri.Ba. están en «Remesas y adeudos», arriba.",
+  "{ok} abbinate, {ko} da guardare a mano": "{ok} conciliadas, {ko} para revisar a mano",
+  "Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.": "Concilio {n} remesas: cada una solo si la suma de sus vencimientos cuadra al céntimo.",
+  "Sì, abbina": "Sí, conciliar",
+  "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remesas cuadran: los vencimientos encontrados igualan el adeudo.",
+  "Abbinale tutte": "Conciliarlas todas",
 };
 export default dizionario;

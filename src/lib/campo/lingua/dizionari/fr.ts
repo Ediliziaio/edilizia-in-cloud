@@ -72571,5 +72571,10 @@ const dizionario: Dizionario = {
   "Disfà l'abbinamento": "Défaire le rapprochement",
   "Scaduta, senza prova di pagamento": "Échue, sans preuve de paiement",
   "{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.": "{n} débits de remises Ri.Ba. sont dans « Remises et prélèvements », ci-dessus.",
+  "{ok} abbinate, {ko} da guardare a mano": "{ok} rapprochées, {ko} à vérifier à la main",
+  "Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.": "Je rapproche {n} remises : chacune seulement si la somme de ses échéances est exacte au centime.",
+  "Sì, abbina": "Oui, rapprocher",
+  "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remises sont équilibrées : les échéances trouvées égalent le débit.",
+  "Abbinale tutte": "Toutes les rapprocher",
 };
 export default dizionario;

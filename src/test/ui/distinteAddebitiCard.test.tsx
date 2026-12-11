@@ -14,7 +14,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         documenti: [], correzioni: [] }, error: null };
       return { data: null, error: null };
     }),
-    from: vi.fn(() => ({ select: () => ({ eq: () => ({ is: async () => ({ data: [], error: null }) }) }) })),
+    from: vi.fn(),
   },
 }));
 

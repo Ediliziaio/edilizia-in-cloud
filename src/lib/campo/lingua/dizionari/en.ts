@@ -72571,5 +72571,10 @@ const dizionario: Dizionario = {
   "Disfà l'abbinamento": "Undo the match",
   "Scaduta, senza prova di pagamento": "Overdue, no proof of payment",
   "{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.": "{n} Ri.Ba. slip debits are in «Slips and debits», above.",
+  "{ok} abbinate, {ko} da guardare a mano": "{ok} matched, {ko} to check by hand",
+  "Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.": "Matching {n} slips: each only if the sum of its instalments is exact to the cent.",
+  "Sì, abbina": "Yes, match",
+  "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} slips balance: the instalments found equal the debit.",
+  "Abbinale tutte": "Match them all",
 };
 export default dizionario;

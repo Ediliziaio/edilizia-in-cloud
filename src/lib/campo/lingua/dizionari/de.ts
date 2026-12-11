@@ -72571,5 +72571,10 @@ const dizionario: Dizionario = {
   "Disfà l'abbinamento": "Zuordnung aufheben",
   "Scaduta, senza prova di pagamento": "Überfällig, ohne Zahlungsnachweis",
   "{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.": "{n} Abbuchungen von Ri.Ba.-Einreichungen stehen oben in «Einreichungen und Abbuchungen».",
+  "{ok} abbinate, {ko} da guardare a mano": "{ok} zugeordnet, {ko} von Hand prüfen",
+  "Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.": "Ich ordne {n} Einreichungen zu: jede nur, wenn die Summe ihrer Raten auf den Cent stimmt.",
+  "Sì, abbina": "Ja, zuordnen",
+  "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} Einreichungen stimmen: die gefundenen Raten ergeben die Abbuchung.",
+  "Abbinale tutte": "Alle zuordnen",
 };
 export default dizionario;
