@@ -31,3 +31,17 @@ decide ancora il vecchio permesso, quindi nessuno perde accesso. Il controllo re
 
 Per ogni modulo: contratto, prova su PostgreSQL vero con INSERT…RETURNING, **piano delle query prima/dopo** (nessun
 peggioramento di RLS sulle tabelle grandi), poi replay completo e CI.
+
+## Controllo di gestione: mappa del server (letta in produzione, sola lettura, 11/12/2026)
+
+- ~46 funzioni `cg_*` (conto economico, stato patrimoniale, BEP, aging, PFN, rating, cash flow, marginalità, simulazioni…).
+  Il cancello è `public._cg_assert_lettura` / `cg_puo_leggere` / `_cg_assert_enabled`, che accetta chi ha UNO fra
+  `can_view_controllo_gestione`, `can_view_cruscotto`, `can_view_billing`, `can_view_costs`, `can_view_financial_reports`
+  o il commercialista.
+- Tabelle finanziarie con policy `permessi_finanza` → `puo_vedere_finanza`: unione di 10 permessi (CdG, cruscotto,
+  billing, costi, report, prima nota, tesoreria, scadenzario, pagamenti, previsionale): bank_reconciliations, cespiti,
+  cg_budget, cg_cash_flow_manuali, cg_loans, cg_tfr_*, customer_ltv_snapshots, documenti_fiscali_storico,
+  movimenti_cassa_native, patrimonio_netto. Più `puo_vedere_metrica`, `puo_vedere_scadenze`, `financial_context` (ricerca).
+- Conseguenza di progetto: sono UNIONI. Un diniego esplicito su un'attività CdG non deve togliere l'accesso che l'utente
+  ha per un altro permesso (costi, tesoreria…): quelle tabelle le governano i contratti dei rispettivi moduli.
+  Il contratto CdG governa il cancello `cg_*` e la schermata CdG; negazione sola, su `_cg_assert_lettura`.
