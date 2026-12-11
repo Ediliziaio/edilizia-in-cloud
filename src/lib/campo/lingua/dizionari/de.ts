@@ -72576,5 +72576,6 @@ const dizionario: Dizionario = {
   "Sì, abbina": "Ja, zuordnen",
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} Einreichungen stimmen: die gefundenen Raten ergeben die Abbuchung.",
   "Abbinale tutte": "Alle zuordnen",
+  "Pagata dalla distinta del {data}": "Bezahlt durch die Einreichung vom {data}",
 };
 export default dizionario;

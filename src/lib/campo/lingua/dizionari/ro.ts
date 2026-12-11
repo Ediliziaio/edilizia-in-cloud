@@ -72888,5 +72888,6 @@ const dizionario: Dizionario = {
   "Sì, abbina": "Da, asociază",
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remiteri se potrivesc: ratele găsite fac debitarea.",
   "Abbinale tutte": "Asociază-le pe toate",
+  "Pagata dalla distinta del {data}": "Plătită prin remiterea din {data}",
 };
 export default dizionario;

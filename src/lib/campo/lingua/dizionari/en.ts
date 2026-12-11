@@ -72576,5 +72576,6 @@ const dizionario: Dizionario = {
   "Sì, abbina": "Yes, match",
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} slips balance: the instalments found equal the debit.",
   "Abbinale tutte": "Match them all",
+  "Pagata dalla distinta del {data}": "Paid by the slip of {data}",
 };
 export default dizionario;

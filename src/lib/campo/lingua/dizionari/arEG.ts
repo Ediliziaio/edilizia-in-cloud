@@ -72576,5 +72576,6 @@ const dizionario: Dizionario = {
   "Sì, abbina": "نعم، طابق",
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} كشوف متطابقة: الأقساط الموجودة تساوي الخصم.",
   "Abbinale tutte": "طابقها كلها",
+  "Pagata dalla distinta del {data}": "مدفوعة بكشف {data}",
 };
 export default dizionario;

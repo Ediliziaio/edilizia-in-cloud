@@ -1990,6 +1990,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tesoreria/UsciteSenzaDocumentoCard.tsx",
     "src/components/tesoreria/DistinteAddebitiCard.tsx",
     "src/components/tesoreria/DistintaLetturaDialog.tsx",
+    "src/components/tesoreria/PagataDallaDistinta.tsx",
     "src/components/tesoreria/ChiediFatturaDialog.tsx",
     "src/pages/azienda/fatturazione/AnagraficaDetail.tsx",
     "src/pages/azienda/fatturazione/AnagraficheList.tsx",
