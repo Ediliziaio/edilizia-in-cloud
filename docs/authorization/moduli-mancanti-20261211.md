@@ -45,3 +45,13 @@ peggioramento di RLS sulle tabelle grandi), poi replay completo e CI.
 - Conseguenza di progetto: sono UNIONI. Un diniego esplicito su un'attività CdG non deve togliere l'accesso che l'utente
   ha per un altro permesso (costi, tesoreria…): quelle tabelle le governano i contratti dei rispettivi moduli.
   Il contratto CdG governa il cancello `cg_*` e la schermata CdG; negazione sola, su `_cg_assert_lettura`.
+
+## Avanzamento (11/12/2026, sera)
+
+- Controllo di gestione: contratto registrato, verifica CI 62 verde (`15095dfee`).
+- Costi e margini: **parziale, NON registrato nel registro dei contratti** (verifica CI 63 verde, `c7ac1c452`).
+  Fatto: diritti economici centrali (`costs`, `personal`, `margins`) per viste e funzioni delle commesse/rapportini.
+  Da fare prima di registrarlo: tabelle di dettaglio dei costi (company_costs, cost_budgets, cost_categories,
+  ordini fornitore/RDO con prezzi, ddt valorizzazioni…) che passano da `puo_vedere_costi` (unione con acquisti);
+  funzioni margine (`ordine_margine_valuta`, `contract_cost_snapshot`, analisi preventivo); schermate.
+- Prossimi: previsionale, report finanziari, cruscotto (`puo_vedere_metrica`), tesoreria/scadenzario/pagamenti/fornitori.
