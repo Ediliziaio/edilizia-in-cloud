@@ -86,7 +86,7 @@ it('le nuove migrazioni non reintroducono conflitti applicativi ritentati dal ga
   // adminClientOwnerDatabase.test.ts, including the actual PT409 SQLSTATE.
   if(file==='20290901620000_superadmin_client_owner.sql'){
    expect(createHash('sha256').update(fonte).digest('hex')).toBe('7825ef456958369dbe1fe6624090024177cf8bed523882a69c687f7751cab39e');
-   const forward=readFileSync(process.env.OWNER_NO_RETRY_MIGRATION ?? 'supabase/migrations/20290901630000_superadmin_client_owner_no_retry.sql','utf8');
+   const forward=readFileSync(process.env.OWNER_NO_RETRY_MIGRATION ?? 'supabase/migrations/20290901630147_superadmin_client_owner_no_retry.sql','utf8');
    expect(forward).toContain('CREATE OR REPLACE FUNCTION public.admin_client_owner_save');
    expect(forward).toMatch(/\berrcode\s*=\s*'PT409'/i);
    expect(forward).not.toMatch(/\berrcode\s*=\s*'40001'/i);

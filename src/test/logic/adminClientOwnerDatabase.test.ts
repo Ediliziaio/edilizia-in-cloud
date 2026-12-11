@@ -14,7 +14,7 @@ it('isolates owners, preserves companies/tasks, rejects stale saves and records 
  create table companies(id uuid primary key,deleted_at timestamptz,name text); insert into companies values('${company}',null,'Originale');
  create table cs_tasks(id int, assigned_to uuid); insert into cs_tasks values(1,'${outsider}');`);
  const sql=readFileSync('supabase/migrations/20290901620000_superadmin_client_owner.sql','utf8'); await db.exec(sql); await db.exec(sql);
- const forward=readFileSync(process.env.OWNER_NO_RETRY_MIGRATION ?? 'supabase/migrations/20290901630000_superadmin_client_owner_no_retry.sql','utf8');
+ const forward=readFileSync(process.env.OWNER_NO_RETRY_MIGRATION ?? 'supabase/migrations/20290901630147_superadmin_client_owner_no_retry.sql','utf8');
  await db.exec(forward); await db.exec(forward);
  expect((await db.query('select * from admin_client_owners')).rows).toHaveLength(0);
  await db.exec(`set role authenticated; set test.uid='${outsider}'`);
