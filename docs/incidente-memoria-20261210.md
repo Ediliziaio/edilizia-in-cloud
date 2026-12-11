@@ -195,3 +195,22 @@ con una migrazione e rimuovere l'adattatore privato; nessun dato è trasformato 
 migrazione. Ripristino monitor: corpo in 20290423122200. Backup: ripristinare il
 precedente handler solo se la catena seriale presenta regressioni; non eseguire
 in parallelo una nuova esportazione completa mentre una catena è attiva.
+
+
+### Consumi per azienda
+
+Nuova pagina `/admin/consumi`, riservata al superadmin sia nella rotta sia nella
+RPC. Usa esclusivamente registri esistenti: AI (`ai_call_ledger` e
+`ai_model_usage_log`, come le fonti della vista consumi), API integrazioni e
+passaggi di automazione. Confronti per categoria, ultimi 1 o 7 giorni, ricerca,
+ordinamento per operazioni/errori/durata/costo. Misure mancanti mostrate con
+«—», categorie non sommate, copertura e limiti espliciti. Nessuna pretesa di
+misurare RAM, CPU, richieste dirette al database, backup o spazio per tenant.
+Aggiornamento manuale e cache di cinque minuti; nessun nuovo cron o logging.
+
+La lettura a 7 giorni in produzione ha impiegato 637 ms senza spill temporanei.
+Fixture sullo schema completo: company_admin respinto, superadmin autorizzato,
+superadmin bloccato respinto, finestra massima imposta, righe fuori periodo
+escluse, errori/durate/costi/token corretti. Due test UI verificano ordinamento,
+separazione categorie, misure mancanti e errore distinto da assenza di attività.
+Lint dei due file nuovi passato. Nessuna modifica ai dati aziendali.

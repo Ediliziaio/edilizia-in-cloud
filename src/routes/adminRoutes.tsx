@@ -35,6 +35,7 @@ const CompanyDetail = lazy(() => import("@/pages/admin/CompanyDetail"));
 const AuditUnifiedPage = lazy(() => import("@/pages/admin/AuditUnifiedPage"));
 const UsersList = lazy(() => import("@/pages/admin/UsersList"));
 const PlatformHealthPage = lazy(() => import("@/pages/admin/PlatformHealthPage"));
+const ConsumiAziendePage = lazy(() => import("@/pages/admin/ConsumiAziendePage"));
 const SiteTrafficPage = lazy(() => import("@/pages/admin/SiteTrafficPage"));
 const SitiGooglePage = lazy(() => import("@/pages/admin/SitiGooglePage"));
 const InsolutiPage = lazy(() => import("@/pages/admin/InsolutiPage"));
@@ -238,6 +239,7 @@ export default function AdminRoutesContainer() {
         {/* Salute piattaforma: job, errori e latenza. Prima un guasto si
             scopriva quando chiamava il cliente. */}
         <Route path="salute" element={<RequireAdminPermission permission="can_view_platform_stats"><PlatformHealthPage /></RequireAdminPermission>} />
+        <Route path="consumi" element={<RequireSuperAdmin><ConsumiAziendePage /></RequireSuperAdmin>} />
         <Route path="sito" element={<RequireAdminPermission permission="can_view_platform_stats"><SiteTrafficPage /></RequireAdminPermission>} />
         <Route path="siti" element={<RequireAdminPermission permission="can_view_platform_stats"><SitiGooglePage /></RequireAdminPermission>} />
         {/* La voce di menu si chiama «Siti e Google»: è l'indirizzo che viene naturale scrivere. */}
