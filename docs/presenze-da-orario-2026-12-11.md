@@ -22,4 +22,4 @@ Verifica effettuata dall’interfaccia localhost e confermata con lettura del da
 Test database con PostgreSQL PGlite: giorni lavorativi, 8 ore, part-time di 4 ore sabato/domenica, festività, idempotenza, approvazione/revoca, prevalenza manuale, timbrature, disattivazione, nessuna generazione futura, mesi chiusi e autorizzazione configurazione.
 Test UI/query: caricamento completo, sottrazione automatica delle assenze e conservazione della variazione esplicita. 13 test mirati superati, inclusi salvataggio dei giorni lavorativi e protezione della modalità durante il salvataggio dell’anagrafica. ESLint senza errori (avvisi già presenti in HrProfiloSheet).
 
-Migrazione 20290901463000 applicata. Frontend disponibile in localhost 8097; questa estensione non è stata ancora pubblicata sul frontend di produzione.
+Migrazione 20290901463000 applicata. Frontend verificato in localhost 8097. Il rilascio in produzione segue i controlli della pipeline su main, incluso TypeScript.
