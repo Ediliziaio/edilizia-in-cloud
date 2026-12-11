@@ -457,7 +457,8 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
             </div>}
             {generali.length > 0 && righe.length === 1 && !righe[0].order_id && (
               <div className="space-y-1.5 rounded-md border bg-muted/30 p-2.5">
-                <p className="text-xs font-medium text-muted-foreground">{t("Su tutta l’operazione (costo comune, si divide tra le unità)")}</p>
+                <p className="text-xs font-medium text-muted-foreground">{t("Le macro-commesse esistenti — non un suggerimento per questa fattura")}</p>
+                <p className="text-xs text-muted-foreground">{t("Scegline una solo se il costo riguarda tutta l’operazione: si divide tra le unità.")}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {generali.map((g) => (
                     <Button key={g.id} type="button" variant="outline" size="sm" className="h-auto max-w-full justify-start gap-1.5 py-1 text-left"

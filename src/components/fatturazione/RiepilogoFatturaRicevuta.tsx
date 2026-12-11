@@ -2,6 +2,7 @@ import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
 import { saldoRicevutaConfermato, statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
 import { PagaRataDialog, type RataDaPagare } from "../scadenzario/PagaRataDialog";
 import { ScadenzaAMano } from "./ScadenzaAMano";
+import { MetodoRataAMano } from "./MetodoRataAMano";
 import { statoConsentePagamentoRata } from "@/lib/fatturazione/rateFornitoriScadenzario";
 import { percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
 import { nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
@@ -775,8 +776,9 @@ function ContenutoRiepilogo({
                   {!nonSiPaga(String(f.tipo_documento ?? "")) && rateRegistrate.length > 0 && <div className="space-y-1">
                     {!saldoFattura && <div className="font-medium">{t("Residuo fattura")} · {t("Da verificare")}</div>}
                     {!saldata && rateNonSaldate.map(r => <div key={r.id || r.numero} className="flex flex-wrap items-center gap-2 text-xs">
-                      <span>{t("Rata {numero}", { numero: String(r.numero ?? "") })} · {r.scadenza ? formatDateShort(r.scadenza) : <span className="text-amber-800 dark:text-amber-300">{t("senza scadenza")}</span>}{r.importo != null && ` · ${formatCurrency(r.importo)}`}</span>
+                      <span>{t("Rata {numero}", { numero: String(r.numero ?? "") })} · {r.scadenza ? formatDateShort(r.scadenza) : <span className="text-amber-800 dark:text-amber-300">{t("senza scadenza")}</span>}{r.importo != null && ` · ${formatCurrency(r.importo)}`}{r.metodo && ` · ${r.metodo}`}</span>
                       {puoCambiareScadenza && <ScadenzaAMano fatturaId={String(f.id)} rata={Number(r.numero)} scadenza={r.scadenza} />}
+                      {puoCambiareScadenza && <MetodoRataAMano fatturaId={String(f.id)} rata={Number(r.numero)} metodo={r.metodo} />}
                       {r.stato === "da_bloccare" && <span className="text-muted-foreground">{t("Da bloccare")}</span>}
                       {r.stato === "richiamata" && <span className="text-muted-foreground">{t("Richiamata")}</span>}
                       {!d.costo && !siPagaNelPannello && permessi.canViewCosts && !permessi.solaLettura && r.id && r.importo != null && r.updated_at && statoConsentePagamentoRata(r.stato) &&
