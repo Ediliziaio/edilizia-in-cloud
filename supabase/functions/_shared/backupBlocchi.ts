@@ -20,14 +20,6 @@ export const TOKEN_RIPRESA_BACKUP = new RegExp(
   `^(?:${GIORNO_BACKUP}|(${GENERAZIONE_BACKUP})/ripresa-${ID_BACKUP}\\.json)$`,
 );
 
-/** Oltre queste righe il dump unico non si tenta nemmeno: si va a blocchi. */
-export const SOGLIA_RIGHE_A_BLOCCHI = 25_000;
-
-/** Un'azienda con tante righe va a blocchi; le altre provano prima il dump unico. */
-export function vaABlocchi(righeTotali: number | null | undefined): boolean {
-  return Number(righeTotali ?? 0) > SOGLIA_RIGHE_A_BLOCCHI;
-}
-
 // Un blocco è un file, e passa tutto intero dalla memoria della funzione
 // (256 MB). Il peso di una riga cambia di mille volte da una tabella all'altra:
 // 5.000 note sono 2 MB, 5.000 email con il corpo HTML sono 137 MB. Quindi si

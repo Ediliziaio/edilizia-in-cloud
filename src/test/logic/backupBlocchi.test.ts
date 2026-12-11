@@ -21,31 +21,12 @@ import {
   BLOCCO_MASSIMO,
   BLOCCO_MINIMO,
   BLOCCO_PESANTE,
-  SOGLIA_RIGHE_A_BLOCCHI,
   limiteDopoErrore,
   prossimoLimite,
-  vaABlocchi,
 } from "../../../supabase/functions/_shared/backupBlocchi";
 
 const ROOT = join(__dirname, "../../..");
 const leggi = (f: string) => readFileSync(join(ROOT, f), "utf8");
-
-describe("chi va a blocchi", () => {
-  it("le aziende del 20/09: le tre grandi sì, Green Energy (18 MB, passava) no", () => {
-    expect(vaABlocchi(90_463)).toBe(true); // BeMade
-    expect(vaABlocchi(37_236)).toBe(true); // Best Infissi
-    expect(vaABlocchi(32_111)).toBe(true); // Il Bagno Group
-    expect(vaABlocchi(20_386)).toBe(false); // Green Energy Group
-    expect(vaABlocchi(10_031)).toBe(false); // Demo: poche righe ma pesanti → ci arriva dal ripiego
-  });
-
-  it("la soglia è esclusa, e un conto che non arriva non manda a blocchi", () => {
-    expect(vaABlocchi(SOGLIA_RIGHE_A_BLOCCHI)).toBe(false);
-    expect(vaABlocchi(SOGLIA_RIGHE_A_BLOCCHI + 1)).toBe(true);
-    expect(vaABlocchi(null)).toBe(false);
-    expect(vaABlocchi(undefined)).toBe(false);
-  });
-});
 
 describe("quanto è grande un blocco", () => {
   it("si parte bassi: il primo blocco di una tabella di email non deve pesare 137 MB", () => {
@@ -91,16 +72,9 @@ describe("quanto è grande un blocco", () => {
 describe("company-backup", () => {
   const funzione = leggi("supabase/functions/company-backup/index.ts");
 
-  it("decide la strada dal numero di righe, prima di tentare il dump unico", () => {
-    expect(funzione).toContain('admin.rpc("admin_tabelle_con_dati", { p_company_id: azienda.id })');
-    expect(funzione.indexOf("vaABlocchi(righe)")).toBeLessThan(funzione.indexOf('admin.rpc("admin_esporta_azienda"'));
-  });
-
-  // Dal 23/11 il ripiego ha una lista sua (`ripiego`): la catena delle grandi è
-  // già partita prima dei dump, quindi non si può più accodare lì.
-  it("se il dump unico fallisce non si resta senza copia: si ripiega sui blocchi", () => {
-    expect(funzione).toMatch(/catch \(e\) \{[\s\S]{0,400}ripiego\.push\(\{ id: azienda\.id, nome: azienda\.name \}\)/);
-    expect(funzione).toContain("avviaBackupABlocchi(ripiego[0].id, ripiego.slice(1).map((a) => a.id))");
+  it("non tenta più un dump unico, nemmeno per aziende con poche righe pesanti", () => {
+    expect(funzione).not.toContain('admin.rpc("admin_esporta_azienda"');
+    expect(funzione).not.toContain('admin.rpc("admin_tabelle_con_dati", { p_company_id: azienda.id })');
   });
 
   it("un'azienda per volta: parte la prima, e ognuna fa partire la successiva", () => {
