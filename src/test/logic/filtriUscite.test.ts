@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { FILTRI_VUOTI, SENZA_COMMESSA, chiaveSimile, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
+
+const riga = (o: Partial<RigaUscitaFiltrabile>): RigaUscitaFiltrabile => ({ name: "x", amount: 1, category: "altro", documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, order_id: null, allocations: null, documento_riferimento: null, ...o });
+const B = "[BANCA:e4369482-b849-4099-b156-fdd0a95778a6]";
+const dati = [
+  riga({ name: "Commissioni bonifico", amount: 0.5, category: "spese_bancarie", notes: B }),
+  riga({ name: "Bollo furgone", amount: 16, category: "tasse_imposte", documento_data: "2025-03-01", due_date: "2025-03-01", is_paid: false, order_id: "o1", mezzi: { nome: "Furgone Ducato" } }),
+  riga({ name: "Imposta di bollo", amount: 9.83, category: "altro", notes: B, documento_data: "2026-11-30", due_date: "2026-11-30", allocations: [{ order_id: "o1" }, { order_id: "o2" }] }),
+];
+const f = (o: Partial<typeof FILTRI_VUOTI>) => ({ ...FILTRI_VUOTI, ...o });
+
+describe("filtri delle uscite senza fattura", () => {
+  it("senza filtri tutto, dalla più recente", () => expect(filtraUscite(dati, FILTRI_VUOTI).map((r) => r.name)).toEqual(["Commissioni bonifico", "Imposta di bollo", "Bollo furgone"]));
+  it("anno e mese", () => {
+    expect(filtraUscite(dati, f({ anno: "2025" }))).toHaveLength(1);
+    expect(filtraUscite(dati, f({ anno: "2026", mese: "11" })).map((r) => r.name)).toEqual(["Imposta di bollo"]);
+  });
+  it("conto e «da classificare»", () => {
+    expect(filtraUscite(dati, f({ conto: "spese_bancarie" }))).toHaveLength(1);
+    expect(filtraUscite(dati, f({ soloDaClassificare: true })).map((r) => r.name)).toEqual(["Imposta di bollo"]);
+  });
+  it("commessa: una, divisa su più, nessuna", () => {
+    expect(filtraUscite(dati, f({ commessa: "o1" }))).toHaveLength(2);
+    expect(filtraUscite(dati, f({ commessa: "o2" }))).toHaveLength(1);
+    expect(filtraUscite(dati, f({ commessa: SENZA_COMMESSA })).map((r) => r.name)).toEqual(["Commissioni bonifico"]);
+  });
+  it("origine e pagamento", () => {
+    expect(filtraUscite(dati, f({ origine: "banca" }))).toHaveLength(2);
+    expect(filtraUscite(dati, f({ origine: "mano" }))).toHaveLength(1);
+    expect(filtraUscite(dati, f({ pagamento: "da_pagare" })).map((r) => r.name)).toEqual(["Bollo furgone"]);
+  });
+  it("ricerca per parole, senza accenti né maiuscole, anche sul nome della commessa", () => {
+    expect(filtraUscite(dati, f({ cerca: "BOLLO furgone" }))).toHaveLength(1);
+    expect(filtraUscite(dati, f({ cerca: "ducato" }))).toHaveLength(1);
+    expect(filtraUscite(dati, f({ cerca: "villa" }), (id) => (id === "o2" ? "Villa Rossi" : ""))).toHaveLength(1);
+    expect(filtraUscite(dati, f({ cerca: "e4369482" }))).toHaveLength(0);
+  });
+  it("ordinamenti", () => {
+    expect(filtraUscite(dati, f({ ordine: "importo_desc" })).map((r) => r.amount)).toEqual([16, 9.83, 0.5]);
+    expect(filtraUscite(dati, f({ ordine: "nome" }))[0].name).toBe("Bollo furgone");
+  });
+  it("totale al centesimo, conteggio filtri, opzioni", () => {
+    expect(totaleUscite(dati)).toBe(26.33);
+    expect(filtriAttivi(f({ anno: "2026", cerca: " " }))).toBe(1);
+    expect(opzioniUscite(dati)).toMatchObject({ anni: ["2026", "2025"], daClassificare: 1, senzaCommessa: 1 });
+  });
+  it("il CSV ha le colonne giuste e gli importi all'italiana", () => {
+    const righe = csvUscite(filtraUscite(dati, f({ origine: "banca" })), (id) => id).split("\r\n");
+    expect(righe[0]).toBe("Data;Descrizione;Conto di costo;Imponibile;Fornitore o ente;Commesse;Mezzo;Riferimento;Origine;Pagamento");
+    expect(righe).toHaveLength(3);
+    expect(righe[1]).toBe("2026-12-10;Commissioni bonifico;spese_bancarie;0,50;;;;;Banca;Pagata");
+    expect(righe[2]).toContain("o1 + o2");
+  });
+  it("le commissioni di banca con codici diversi sono «simili»", () => {
+    expect(chiaveSimile("Comm. richiesta incasso SEPA B2C · e4369482")).toBe("comm. richiesta incasso sepa bc");
+    const a = { ...riga({ name: "Comm. richiesta incasso SEPA B2C · e4369482", category: "spese_bancarie" }), id: "a" };
+    const b = { ...riga({ name: "Comm. richiesta incasso SEPA B2C · 51f81715" }), id: "b" };
+    const c = { ...riga({ name: "Comm. richiesta incasso SEPA B2C · 603dced3", category: "tasse_imposte" }), id: "c" };
+    const d = { ...riga({ name: "Bollo furgone" }), id: "d" };
+    expect(usciteSimili([a, b, c, d], a).map((r) => r.id)).toEqual(["b"]);
+  });
+});
