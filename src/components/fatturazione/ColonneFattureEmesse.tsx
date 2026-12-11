@@ -168,6 +168,7 @@ function CommesseEmessa({ doc, collega }: { doc: DocumentoFiscale; collega?:()=>
   </button></PopoverTrigger><PopoverContent onClick={e => e.stopPropagation()} className="max-h-[60vh] overflow-y-auto">
     <p className="mb-2 text-sm font-semibold">{t("Commesse collegate")}</p>
     {commesse.map(c => <Link key={c.id} to={`/azienda/ordini/${c.id}`} className="block rounded p-2 text-sm hover:bg-muted"><strong>{c.codice || t("Commessa")}</strong><span className="mt-1 block text-xs text-muted-foreground">{c.descrizione}</span></Link>)}
+    {collega && commesse.length === 1 && <button type="button" onClick={e=>{e.stopPropagation();collega();}} className="mt-2 block text-xs text-primary hover:underline" aria-label={t("Correggi la commessa della fattura {numero}", { numero: doc.numero ?? "" })}>{t("Caricata nel cliente sbagliato? Correggi commessa")}</button>}
   </PopoverContent></Popover>;
 }
 
