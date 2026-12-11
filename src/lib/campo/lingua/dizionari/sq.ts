@@ -72859,5 +72859,9 @@ const dizionario: Dizionario = {
   "Uscite non aggiornate": "Shpenzime të papërditësuara",
   "{n} di {tot} uscite · {totale}": "{n} nga {tot} shpenzime · {totale}",
   "{n} uscite aggiornate": "{n} shpenzime të përditësuara",
+  "Applica a tutte": "Zbato për të gjitha",
+  "Dai «{conto}» anche alle altre {n} simili?": "Ia japim «{conto}» edhe {n} të tjerave të ngjashme?",
+  "Uscita precedente": "Shpenzimi i mëparshëm",
+  "Uscita successiva": "Shpenzimi tjetër",
 };
 export default dizionario;

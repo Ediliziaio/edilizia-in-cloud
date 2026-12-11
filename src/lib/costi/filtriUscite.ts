@@ -106,3 +106,18 @@ export function csvUscite(righe: readonly RigaUscitaFiltrabile[], nomeCommessa: 
     { label: "Pagamento", valore: (r) => (r.is_paid ? "Pagata" : "Da pagare") },
   ]);
 }
+
+/**
+ * Le commissioni di banca nascono a decine con lo stesso nome e un codice diverso in coda
+ * («Comm. richiesta incasso SEPA B2C · e4369482»): la chiave toglie il codice e le cifre.
+ */
+export function chiaveSimile(nome: string): string {
+  return nome.split(" · ")[0].toLowerCase().replace(/\b[0-9a-f]{6,}\b/g, "").replace(/[0-9]+/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** Le altre uscite con lo stesso nome-tipo e ancora da classificare: candidate a prendere lo stesso conto. */
+export function usciteSimili<T extends RigaUscitaFiltrabile & { id: string }>(righe: readonly T[], base: T): T[] {
+  const chiave = chiaveSimile(base.name);
+  if (!chiave) return [];
+  return righe.filter((r) => r.id !== base.id && daClassificare(r.category) && chiaveSimile(r.name) === chiave);
+}

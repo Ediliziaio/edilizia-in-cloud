@@ -317,4 +317,13 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     fireEvent.click(popup.getByRole("button", { name: "Applica conto" }));
     await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
   });
+
+  it("nel dettaglio si scorre da un'uscita all'altra senza chiudere", async () => {
+    const popup = await apriElenco();
+    fireEvent.click(await popup.findByRole("button", { name: /Bollo furgone/ }));
+    const dettaglio = within(await screen.findByRole("dialog", { name: "Bollo furgone" }));
+    expect(dettaglio.getByText("1/3")).toBeVisible();
+    fireEvent.click(dettaglio.getByRole("button", { name: "Uscita successiva" }));
+    expect(await screen.findByRole("dialog", { name: "Commissioni bonifico" })).toBeVisible();
+  });
 });

@@ -4,14 +4,14 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Paperclip, Plus, Receipt, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Paperclip, Plus, Receipt, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { erroreUscita, formDaUscita, meseMostrato, partiUguali, quoteInEuro, quoteInPercentuale, rigaUscita, type FormUscita } from "@/lib/costi/usciteSenzaFattura";
 import { scaricaCsv } from "@/lib/csv";
-import { FILTRI_VUOTI, csvUscite, SENZA_COMMESSA, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
+import { FILTRI_VUOTI, csvUscite, usciteSimili, SENZA_COMMESSA, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
 import { leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
 import { DettaglioUscitaSenzaFattura } from "@/components/fatturazione/DettaglioUscitaSenzaFattura";
 import { caricaAllegati, dimensioneLeggibile } from "@/components/fatturazione/AllegatiFattura";
@@ -198,6 +198,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const nFiltri = filtriAttivi(filtri);
   const [selezionate, setSelezionate] = useState<Set<string>>(new Set());
   const idVisibili = visibili.map((u) => u.id);
+  const posizione = dettaglio ? idVisibili.indexOf(dettaglio) : -1;
   const tutteSelezionate = idVisibili.length > 0 && idVisibili.every((id) => selezionate.has(id));
   const attivaSelezione = (id: string) => setSelezionate((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [bloccoConto, setBloccoConto] = useState("");
@@ -205,8 +206,8 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const [bloccoMezzo, setBloccoMezzo] = useState("");
   // In blocco: a lotti da 100, sempre dentro l'azienda e solo uscite senza fattura.
   const applicaInBlocco = useMutation({
-    mutationFn: async (patch: Record<string, unknown>) => {
-      const ids = [...selezionate];
+    mutationFn: async ({ patch, ids: idsScelti }: { patch: Record<string, unknown>; ids?: string[] }) => {
+      const ids = idsScelti ?? [...selezionate];
       let fatte = 0;
       for (let i = 0; i < ids.length; i += 100) {
         const { data, error } = await db.from("company_costs").update(patch).in("id", ids.slice(i, i + 100)).eq("company_id", companyId).eq("senza_fattura", true).select("id");
@@ -271,16 +272,16 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
             <select aria-label={t("Assegna conto di costo")} className={campoSel} value={bloccoConto} onChange={(e) => setBloccoConto(e.target.value)}>
               <option value="">{t("Assegna conto…")}</option>{conti.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <Button size="sm" className="h-8" disabled={!bloccoConto || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ category: bloccoConto })}>{t("Applica conto")}</Button>
+            <Button size="sm" className="h-8" disabled={!bloccoConto || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ patch: { category: bloccoConto } })}>{t("Applica conto")}</Button>
             <select aria-label={t("Assegna commessa")} className={`${campoSel} max-w-[14rem]`} value={bloccoCommessa} onChange={(e) => setBloccoCommessa(e.target.value)}>
               <option value="">{t("Assegna commessa…")}</option><option value={SENZA_COMMESSA}>{t("Costo generale (nessuna commessa)")}</option>
               {opzioniCommesse.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <Button size="sm" className="h-8" disabled={!bloccoCommessa || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ order_id: bloccoCommessa === SENZA_COMMESSA ? null : bloccoCommessa, allocations: null })}>{t("Applica commessa")}</Button>
+            <Button size="sm" className="h-8" disabled={!bloccoCommessa || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ patch: { order_id: bloccoCommessa === SENZA_COMMESSA ? null : bloccoCommessa, allocations: null } })}>{t("Applica commessa")}</Button>
             <select aria-label={t("Assegna mezzo")} className={campoSel} value={bloccoMezzo} onChange={(e) => setBloccoMezzo(e.target.value)}>
               <option value="">{t("Assegna mezzo…")}</option>{(scelte?.mezzi ?? []).map((m) => <option key={m.id} value={m.id}>{m.targa ? `${m.nome} · ${m.targa}` : m.nome}</option>)}
             </select>
-            <Button size="sm" className="h-8" disabled={!bloccoMezzo || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ mezzo_id: bloccoMezzo })}>{t("Applica mezzo")}</Button>
+            <Button size="sm" className="h-8" disabled={!bloccoMezzo || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ patch: { mezzo_id: bloccoMezzo } })}>{t("Applica mezzo")}</Button>
           </div>
           <p className="text-muted-foreground">{t("La commessa scelta sostituisce eventuali ripartizioni già inserite.")}</p>
         </div>
@@ -314,10 +315,20 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
     <>
       {costo && <Dialog open={!dialogo} onOpenChange={open => { if (!open) setDettaglio(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
-          <DialogHeader><DialogTitle>{costo.name}</DialogTitle><DialogDescription>{t("Costo senza fattura · {data}", { data: formatDateShort(costo.documento_data ?? costo.due_date) })}</DialogDescription></DialogHeader>
-          <DettaglioUscitaSenzaFattura costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
+          <DialogHeader>
+            <div className="flex items-start justify-between gap-2 pr-6">
+              <div className="min-w-0"><DialogTitle>{costo.name}</DialogTitle><DialogDescription>{t("Costo senza fattura · {data}", { data: formatDateShort(costo.documento_data ?? costo.due_date) })}</DialogDescription></div>
+              {posizione >= 0 && visibili.length > 1 && <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <Button size="icon" variant="outline" className="h-8 w-8" aria-label={t("Uscita precedente")} disabled={posizione === 0} onClick={() => setDettaglio(visibili[posizione - 1].id)}><ChevronLeft className="h-4 w-4" /></Button>
+                <span className="tabular-nums">{posizione + 1}/{visibili.length}</span>
+                <Button size="icon" variant="outline" className="h-8 w-8" aria-label={t("Uscita successiva")} disabled={posizione === visibili.length - 1} onClick={() => setDettaglio(visibili[posizione + 1].id)}><ChevronRight className="h-4 w-4" /></Button>
+              </div>}
+            </div>
+          </DialogHeader>
+          <DettaglioUscitaSenzaFattura key={costo.id} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
             mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
-            onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} aggiorna={aggiornaCosti} />
+            onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} aggiorna={aggiornaCosti}
+            simili={usciteSimili(uscite, costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
         </DialogContent>
       </Dialog>}
       <Dialog open={dialogo} onOpenChange={(v) => (v ? setDialogo(true) : chiudi())}>

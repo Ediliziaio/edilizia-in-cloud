@@ -72567,5 +72567,9 @@ const dizionario: Dizionario = {
   "Uscite non aggiornate": "Expenses not updated",
   "{n} di {tot} uscite · {totale}": "{n} of {tot} expenses · {totale}",
   "{n} uscite aggiornate": "{n} expenses updated",
+  "Applica a tutte": "Apply to all",
+  "Dai «{conto}» anche alle altre {n} simili?": "Give «{conto}» to the other {n} similar ones too?",
+  "Uscita precedente": "Previous expense",
+  "Uscita successiva": "Next expense",
 };
 export default dizionario;

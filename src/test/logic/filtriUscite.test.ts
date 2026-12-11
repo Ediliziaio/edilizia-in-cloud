@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILTRI_VUOTI, SENZA_COMMESSA, csvUscite, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
+import { FILTRI_VUOTI, SENZA_COMMESSA, chiaveSimile, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
 
 const riga = (o: Partial<RigaUscitaFiltrabile>): RigaUscitaFiltrabile => ({ name: "x", amount: 1, category: "altro", documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, order_id: null, allocations: null, documento_riferimento: null, ...o });
 const B = "[BANCA:e4369482-b849-4099-b156-fdd0a95778a6]";
@@ -51,5 +51,13 @@ describe("filtri delle uscite senza fattura", () => {
     expect(righe).toHaveLength(3);
     expect(righe[1]).toBe("2026-12-10;Commissioni bonifico;spese_bancarie;0,50;;;;;Banca;Pagata");
     expect(righe[2]).toContain("o1 + o2");
+  });
+  it("le commissioni di banca con codici diversi sono «simili»", () => {
+    expect(chiaveSimile("Comm. richiesta incasso SEPA B2C · e4369482")).toBe("comm. richiesta incasso sepa bc");
+    const a = { ...riga({ name: "Comm. richiesta incasso SEPA B2C · e4369482", category: "spese_bancarie" }), id: "a" };
+    const b = { ...riga({ name: "Comm. richiesta incasso SEPA B2C · 51f81715" }), id: "b" };
+    const c = { ...riga({ name: "Comm. richiesta incasso SEPA B2C · 603dced3", category: "tasse_imposte" }), id: "c" };
+    const d = { ...riga({ name: "Bollo furgone" }), id: "d" };
+    expect(usciteSimili([a, b, c, d], a).map((r) => r.id)).toEqual(["b"]);
   });
 });

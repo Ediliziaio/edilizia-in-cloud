@@ -41,10 +41,12 @@ export interface UscitaDettaglio {
 
 export interface OpzioneScelta { value: string; label: string }
 
-export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, conti, opzioniCommesse, nomiCommesse, mezzi, onModifica, onElimina, aggiorna }: {
+export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, conti, opzioniCommesse, nomiCommesse, mezzi, onModifica, onElimina, aggiorna, simili = [], onApplicaASimili }: {
   costo: UscitaDettaglio; companyId: string; puoModificare: boolean;
   conti: string[]; opzioniCommesse: OpzioneScelta[]; nomiCommesse: Map<string, string>; mezzi: OpzioneScelta[];
   onModifica: () => void; onElimina: () => void; aggiorna: () => void;
+  /** Le altre uscite con lo stesso nome-tipo ancora da classificare: dopo aver scelto il conto, si offre di dargli lo stesso. */
+  simili?: Array<{ id: string }>; onApplicaASimili?: (ids: string[], conto: string) => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -122,7 +124,9 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
 
           <dt className="text-muted-foreground">{t("Conto di costo")}</dt>
           <dd>{modifica
-            ? <ViaggioSelect label={t("Conto di costo")} value={costo.category ?? ""} onValueChange={(v) => v !== costo.category && salva.mutate({ category: v })}
+            ? <ViaggioSelect label={t("Conto di costo")} value={costo.category ?? ""} onValueChange={(v) => v !== costo.category && salva.mutate({ category: v }, { onSuccess: () => {
+                if (simili.length > 0 && onApplicaASimili) toast(t("Dai «{conto}» anche alle altre {n} simili?", { conto: v, n: simili.length }), { duration: 12000, action: { label: t("Applica a tutte"), onClick: () => onApplicaASimili(simili.map((x) => x.id), v) } });
+              } })}
                 options={conti.map((c) => ({ value: c, label: c }))} emptyMessage={t("Nessun conto trovato.")} />
             : <span>{costo.category || t("Da scegliere")}</span>}</dd>
 

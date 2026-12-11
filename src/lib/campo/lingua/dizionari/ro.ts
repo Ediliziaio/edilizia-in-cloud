@@ -72879,5 +72879,9 @@ const dizionario: Dizionario = {
   "Uscite non aggiornate": "Cheltuieli neactualizate",
   "{n} di {tot} uscite · {totale}": "{n} din {tot} cheltuieli · {totale}",
   "{n} uscite aggiornate": "{n} cheltuieli actualizate",
+  "Applica a tutte": "Aplică la toate",
+  "Dai «{conto}» anche alle altre {n} simili?": "Atribui «{conto}» și celorlalte {n} similare?",
+  "Uscita precedente": "Cheltuiala anterioară",
+  "Uscita successiva": "Cheltuiala următoare",
 };
 export default dizionario;

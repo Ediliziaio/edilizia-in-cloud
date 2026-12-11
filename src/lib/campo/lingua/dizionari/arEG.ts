@@ -72567,5 +72567,9 @@ const dizionario: Dizionario = {
   "Uscite non aggiornate": "مصروفات لم تُحدَّث",
   "{n} di {tot} uscite · {totale}": "{n} من {tot} مصروفات · {totale}",
   "{n} uscite aggiornate": "تم تحديث {n} مصروفات",
+  "Applica a tutte": "تطبيق على الكل",
+  "Dai «{conto}» anche alle altre {n} simili?": "هل تعطي «{conto}» أيضاً للمصروفات الأخرى المشابهة وعددها {n}؟",
+  "Uscita precedente": "المصروف السابق",
+  "Uscita successiva": "المصروف التالي",
 };
 export default dizionario;

@@ -72567,5 +72567,9 @@ const dizionario: Dizionario = {
   "Uscite non aggiornate": "Ausgaben nicht aktualisiert",
   "{n} di {tot} uscite · {totale}": "{n} von {tot} Ausgaben · {totale}",
   "{n} uscite aggiornate": "{n} Ausgaben aktualisiert",
+  "Applica a tutte": "Auf alle anwenden",
+  "Dai «{conto}» anche alle altre {n} simili?": "«{conto}» auch den anderen {n} ähnlichen zuweisen?",
+  "Uscita precedente": "Vorherige Ausgabe",
+  "Uscita successiva": "Nächste Ausgabe",
 };
 export default dizionario;
