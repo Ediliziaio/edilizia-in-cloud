@@ -6,7 +6,12 @@ import type { RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
 
 type EsitoRpc = { data?: { annullamento: string }; error: { message: string } | null };
 const finto = vi.hoisted(() => ({ rpc: vi.fn(async (_f: string, a: Record<string, unknown>): Promise<EsitoRpc> => ({ data: { annullamento: `saldo-${a.p_id}` }, error: null })) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: finto.rpc } }));
+// Un solo conto corrente: «Segna pagate» lo sceglie da sé (11/12/2026).
+const tabelle: Record<string, unknown[]> = { bank_accounts_operativi: [{ id: "b1", display_name: "Conto Intesa", currency: "EUR" }], contabilita_conti: [] };
+const lettura = (righe: unknown[]): unknown => new Proxy({}, {
+  get: (_o, k) => k === "then" ? (ok: (v: unknown) => void) => ok({ data: righe, error: null }) : () => lettura(righe),
+});
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: finto.rpc, from: (t: string) => lettura(tabelle[t] ?? []) } }));
 vi.mock("@/components/warehouse/OrderSelectCombobox", () => ({ OrderSelectCombobox: (): null => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -32,11 +37,13 @@ describe("barra delle modifiche in blocco", () => {
     const onSvuota = monta([riga({ id: "a" }), riga({ id: "b", numero: "2" }), riga({ id: "n", tipo: "TD04" })]);
     fireEvent.click(screen.getByRole("button", { name: /Segna pagate \(2\)/ }));
     expect(await screen.findByText(/1 fattura: non si paga/)).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Segna pagate" }).at(-1)).toBeEnabled());
     fireEvent.click(screen.getAllByRole("button", { name: "Segna pagate" }).at(-1)!);
     await waitFor(() => expect(onSvuota).toHaveBeenCalled());
     expect(finto.rpc).toHaveBeenCalledTimes(2);
     expect(finto.rpc.mock.calls.map((c) => c[1].p_id).sort()).toEqual(["a", "b"]);
-    expect(finto.rpc.mock.calls[0][0]).toBe("registra_saldo_fattura_ricevuta");
+    expect(finto.rpc.mock.calls[0][0]).toBe("registra_saldo_fattura_ricevuta_con_conto");
+    expect(finto.rpc.mock.calls[0][1]).toMatchObject({ p_metodo: "bonifico", p_conto_banca: "b1", p_conto_liquidita: null });
     const action = vi.mocked(toast.success).mock.lastCall?.[1]?.action;
     expect(action).toMatchObject({ label: "Annulla" });
     if (action && typeof action === "object" && "onClick" in action) {
@@ -44,8 +51,8 @@ describe("barra delle modifiche in blocco", () => {
       fireEvent.click(screen.getByRole("button", { name: "Annulla saldi" }));
     }
     await waitFor(() => expect(finto.rpc.mock.calls.slice(2)).toEqual([
-      ["annulla_saldo_fattura_ricevuta", { p_id: "a", p_richiesta: "saldo-a" }],
-      ["annulla_saldo_fattura_ricevuta", { p_id: "b", p_richiesta: "saldo-b" }],
+      ["annulla_saldo_fattura_ricevuta_con_banca", { p_id: "a", p_richiesta: "saldo-a" }],
+      ["annulla_saldo_fattura_ricevuta_con_banca", { p_id: "b", p_richiesta: "saldo-b" }],
     ]));
   });
 

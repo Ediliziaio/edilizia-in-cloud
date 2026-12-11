@@ -72533,5 +72533,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Empresa para toda la fase {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Asignar actividades y precios separados a las partidas de la fase",
   "Aggiungi prima una voce dal computo o dal listino": "Añade primero una partida de las mediciones o de la tarifa",
+  "RID": "Domiciliación (RID)",
+  "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "La RiBa la cierra la remesa del banco: márcala a mano solo si el banco no está conectado.",
+  "Scegli il conto da cui è partito il pagamento.": "Elige la cuenta desde la que salió el pago.",
+  "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "¿Con qué pagaste? La cuenta sirve para encontrar el movimiento en el banco.",
 };
 export default dizionario;

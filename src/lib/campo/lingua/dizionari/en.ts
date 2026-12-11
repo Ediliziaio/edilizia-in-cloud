@@ -72533,5 +72533,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Contractor for the entire phase {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Assign separate activities and prices to phase items",
   "Aggiungi prima una voce dal computo o dal listino": "First add an item from the bill of quantities or price list",
+  "RID": "Direct debit (RID)",
+  "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "The RiBa is closed by the bank's batch: mark it by hand only if the bank is not connected.",
+  "Scegli il conto da cui è partito il pagamento.": "Choose the account the payment was made from.",
+  "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "What did you pay with? The account is used to find the transaction at the bank.",
 };
 export default dizionario;

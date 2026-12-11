@@ -159313,6 +159313,10 @@ export type Database = {
         Args: { p_id: string; p_richiesta?: string }
         Returns: boolean
       }
+      annulla_saldo_fattura_ricevuta_con_banca: {
+        Args: { p_id: string; p_richiesta?: string }
+        Returns: boolean
+      }
       annulla_stato_attivita: {
         Args: {
           p_completata_il: string
@@ -171570,6 +171574,17 @@ export type Database = {
       }
       registra_saldo_fattura_ricevuta: {
         Args: { p_data?: string; p_id: string; p_richiesta: string }
+        Returns: Json
+      }
+      registra_saldo_fattura_ricevuta_con_conto: {
+        Args: {
+          p_conto_banca?: string | null
+          p_conto_liquidita?: string | null
+          p_data: string | null
+          p_id: string
+          p_metodo: string
+          p_richiesta: string
+        }
         Returns: Json
       }
       registra_sessione_app: {

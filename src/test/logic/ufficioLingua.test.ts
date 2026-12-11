@@ -1941,6 +1941,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/SceltaContoIncasso.tsx",
     "src/components/fatturazione/ScegliDataEmissione.tsx",
     "src/components/fatturazione/ScegliMezzoFattura.tsx",
+    "src/components/fatturazione/SceltaPagamentoRicevuta.tsx",
     "src/components/fatturazione/SdiStatoBanner.tsx",
     "src/components/fatturazione/SegnaPagataDialog.tsx",
     "src/components/fatturazione/SimulazioniRiconciliazioneAI.tsx",

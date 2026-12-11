@@ -72825,5 +72825,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Firma për të gjithë fazën {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Cakto aktivitete dhe çmime të veçanta për zërat e fazës",
   "Aggiungi prima una voce dal computo o dal listino": "Shto fillimisht një zë nga preventivi ose lista e çmimeve",
+  "RID": "RID",
+  "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "RiBa mbyllet nga distinta e bankës: shënoje me dorë vetëm nëse banka nuk është e lidhur.",
+  "Scegli il conto da cui è partito il pagamento.": "Zgjidh llogarinë nga e cila u krye pagesa.",
+  "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Me çfarë pagove? Llogaria shërben për të gjetur lëvizjen në bankë.",
 };
 export default dizionario;

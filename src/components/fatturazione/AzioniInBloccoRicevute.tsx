@@ -18,6 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { OrderSelectCombobox } from "@/components/warehouse/OrderSelectCombobox";
 import { dataAllaScadenza, dividiPerAzione, eseguiInBlocco, type AzioneRicevute, type Esito, type RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { SceltaPagamentoRicevuta, pagamentoCompleto, useContoEffettivo } from "@/components/fatturazione/SceltaPagamentoRicevuta";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -67,6 +68,11 @@ export function AzioniInBloccoRicevute({ companyId, righe, filtrate, onSeleziona
   const [modoData, setModoData] = useState<"data" | "scadenza">("data");
   const [data, setData] = useState(oggi);
   const [commessa, setCommessa] = useState<string | undefined>();
+  // Con cosa si è pagato (11/12/2026): un metodo e un conto per tutta la selezione.
+  const [metodo, setMetodo] = useState("bonifico");
+  const [contoScelto, setConto] = useState("");
+  const effettivo = useContoEffettivo(azione === "pagate" ? companyId : undefined, metodo, contoScelto);
+  const pagamento = pagamentoCompleto(metodo, effettivo.conto, effettivo.disponibili);
   const [fatte, setFatte] = useState<number | null>(null);
   const [fallite, setFallite] = useState<Esito<RicevutaInBlocco>["fallite"]>([]);
   const mezziConfermati = useRef(0);
@@ -85,13 +91,13 @@ export function AzioniInBloccoRicevute({ companyId, righe, filtrate, onSeleziona
   };
 
   const apri = (a: AzioneRicevute) => {
-    setFallite([]); setCommessa(undefined); setModoData("data"); setData(oggi()); setAzione(a);
+    setFallite([]); setCommessa(undefined); setModoData("data"); setData(oggi()); setMetodo("bonifico"); setConto(""); setAzione(a);
   };
 
   const lavoro = (a: AzioneRicevute, annullamenti: Map<string, string>) => async (r: RicevutaInBlocco): Promise<void> => {
     switch (a) {
       case "pagate": {
-        const id = await registraSaldoRicevuta(r.id, modoData === "scadenza" ? dataAllaScadenza(r.scadenze, oggi()) : data);
+        const id = await registraSaldoRicevuta(r.id, modoData === "scadenza" ? dataAllaScadenza(r.scadenze, oggi()) : data, pagamento ?? undefined);
         if (id) annullamenti.set(r.id, id);
         return;
       }
@@ -149,7 +155,8 @@ export function AzioniInBloccoRicevute({ companyId, righe, filtrate, onSeleziona
   };
 
   const dataValida = azione !== "pagate" || modoData === "scadenza" || (/^\d{4}-\d{2}-\d{2}$/.test(data) && data <= oggi());
-  const pronta = !!selezione?.idonee.length && !inCorso && dataValida && (azione !== "commessa" || !!commessa) && !fallite.length;
+  const pagamentoPronto = azione !== "pagate" || (!!pagamento && effettivo.pronto);
+  const pronta = !!selezione?.idonee.length && !inCorso && dataValida && pagamentoPronto && (azione !== "commessa" || !!commessa) && !fallite.length;
 
   return (
     <>
@@ -203,6 +210,9 @@ export function AzioniInBloccoRicevute({ companyId, righe, filtrate, onSeleziona
                   <Label htmlFor="blocco-scadenza" className="font-normal">{t("Ognuna alla sua scadenza (se è futura o manca, oggi)")}</Label>
                 </div>
               </RadioGroup>
+            )}
+            {azione === "pagate" && (
+              <SceltaPagamentoRicevuta companyId={companyId} metodo={metodo} onMetodo={setMetodo} conto={effettivo.valore} onConto={setConto} idPrefisso="blocco-pagamento" />
             )}
             {azione === "commessa" && (
               <OrderSelectCombobox filtroIniziale="all" generaliSempre companyId={companyId} value={commessa} placeholder={t("Cerca la commessa…")} onChange={(id) => setCommessa(id)} />

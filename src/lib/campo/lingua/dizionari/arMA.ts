@@ -72533,5 +72533,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "الشركة للمرحلة كاملة {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "سند أنشطة وأثمنة منفصلة لبنود المرحلة",
   "Aggiungi prima una voce dal computo o dal listino": "زيد أولاً بند من جدول الكميات أو لائحة الأثمنة",
+  "RID": "RID",
+  "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "الريبا كتسدها لائحة البنك: علّمها بيديك غير إلا كان البنك ماشي مربوط.",
+  "Scegli il conto da cui è partito il pagamento.": "ختار الحساب اللي خرج منو الخلاص.",
+  "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "بأش خلّصتي؟ الحساب كيعاون باش نلقاو الحركة فالبنك.",
 };
 export default dizionario;
