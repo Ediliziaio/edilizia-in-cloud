@@ -3,12 +3,13 @@ import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { ClientOwner } from '@/components/admin/company/ClientOwner';
+import { useAdminClientOwners } from '@/hooks/useAdminClientOwners';
 import { TodayTasks } from '@/components/admin/tasks/TodayTasks';
 const state=vi.hoisted(()=>({owner:null as null|{owner_id:string;revision:number},fail:false,conflict:false,rpc:vi.fn(),tasks:[] as Record<string,unknown>[],patch:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'me'}})}));
 vi.mock('@/components/admin/tasks/NewTaskDialog',()=>({NewTaskDialog:({open}:{open:boolean})=>open?<p>Nuova attività aperta</p>:null}));
 vi.mock('@/lib/adminTasks',()=>({adminTasksQueryKey:['cs-tasks','admin-overview-v2'],fetchAdminTasks:async()=>{if(state.fail)throw Error('offline');return state.tasks;}}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:async(name:string,args:unknown)=>{state.rpc(name,args);return {data:((args as {p_revision:number}).p_revision+1),error:state.conflict?new Error('Responsabile modificato da un altro operatore: ricarica'):null};},from:(table:string)=>{const q={select:()=>q,eq:()=>q,in:()=>q,update:(value:unknown)=>{state.patch(value);return q;},maybeSingle:async()=>({data:table==='cs_tasks'?{id:'one'}:state.owner,error:state.fail?new Error('offline'):null}),then:(resolve:(x:unknown)=>unknown)=>Promise.resolve({data:table==='user_roles'?[{user_id:'me'}]:table==='profiles'?[{id:'me',first_name:'Anna',last_name:'Rossi',email:'a@example.test'}]:[{id:'company',name:'Cliente sintetico'}],error:null}).then(resolve)};return q;}}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:async(name:string,args:unknown)=>{state.rpc(name,args);return {data:((args as {p_revision:number}).p_revision+1),error:state.conflict?new Error('Responsabile modificato da un altro operatore: ricarica'):null};},from:(table:string)=>{const q={select:()=>q,eq:()=>q,in:()=>q,update:(value:unknown)=>{state.patch(value);return q;},maybeSingle:async()=>({data:table==='cs_tasks'?{id:'one'}:state.owner,error:state.fail?new Error('offline'):null}),then:(resolve:(x:unknown)=>unknown)=>Promise.resolve({data:table==='admin_client_owners'?(state.owner?[{company_id:'company',...state.owner}]:[]):table==='user_roles'?[{user_id:'me'}]:table==='profiles'?[{id:'me',first_name:'Anna',last_name:'Rossi',email:'a@example.test'}]:[{id:'company',name:'Cliente sintetico'}],error:state.fail?new Error('offline'):null}).then(resolve)};return q;}}}));
 function mount(element:React.ReactNode){const client=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});return {...render(<QueryClientProvider client={client}><MemoryRouter>{element}</MemoryRouter></QueryClientProvider>),client};}
 afterEach(()=>{cleanup();vi.clearAllMocks();state.owner=null;state.fail=false;state.conflict=false;state.tasks=[];});
 describe('Responsabile stabile',()=>{
@@ -24,3 +25,7 @@ describe('Oggi',()=>{
  });
  it('offre riprova al posto di un falso elenco vuoto',async()=>{state.fail=true;mount(<TodayTasks/>);expect(await screen.findByRole('alert')).toHaveTextContent('non disponibili');expect(screen.queryByText('Nessuna attività in questa sezione.')).not.toBeInTheDocument();});
 });
+
+function Labels(){const label=useAdminClientOwners(['company','empty'],true);return <><p>A: {label('company')}</p><p>B: {label('empty')}</p></>;}
+it('elenco clienti: distingue responsabile stabile e cliente non assegnato',async()=>{state.owner={owner_id:'me',revision:1};mount(<Labels/>);expect(await screen.findByText('A: Anna Rossi')).toBeInTheDocument();expect(screen.getByText('B: Non assegnato')).toBeInTheDocument();});
+it('elenco clienti: non trasforma errori di lettura in assenza del responsabile',async()=>{state.fail=true;mount(<Labels/>);expect(await screen.findByText('A: Non disponibile')).toBeInTheDocument();});
