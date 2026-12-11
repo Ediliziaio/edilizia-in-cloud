@@ -13,12 +13,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * migrazione 20290717100000) viaggiano come `p_costi`.
  */
 
-const stato = vi.hoisted(() => ({ righe: [] as unknown[], rpc: vi.fn() }));
+const stato = vi.hoisted(() => ({ righe: [] as unknown[], candidati: [] as unknown[], rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: async (n: string, a: unknown) => {
       stato.rpc(n, a);
-      return { data: n === "riapri_pagamenti_segnati" ? 1 : stato.righe, error: null as unknown };
+      const data = n === "riapri_pagamenti_segnati" ? 1
+        : n === "pagamenti_segnati_movimenti_candidati" ? stato.candidati
+        : n === "riconcilia_movimento_su_documenti" ? {} : stato.righe;
+      return { data, error: null as unknown };
     },
   },
 }));
@@ -47,7 +50,11 @@ const apri = async () => {
 };
 const chiamateRiapri = () => stato.rpc.mock.calls.filter(([n]) => n === "riapri_pagamenti_segnati").map(([, a]) => a);
 
+const chiamate = (nome: string) => stato.rpc.mock.calls.filter(([n]) => n === nome).map(([, a]) => a);
+const elencoPiatto = (d: HTMLElement) => fireEvent.click(within(d).getByRole("button", { name: /Vista: per fornitore/ }));
+
 beforeEach(() => {
+  stato.candidati = [];
   stato.rpc.mockClear();
   stato.righe = [riga("1", "FT-1", "FORNITORE A", 1263.42), riga("2", "FT-2", "FORNITORE B", 3500, 2)];
 });
@@ -58,6 +65,7 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     mostra();
     expect(await screen.findByText(/2 fatture risultano pagate/)).toBeInTheDocument();
     const dialogo = await apri();
+    elencoPiatto(dialogo);
     expect(within(dialogo).getByRole("link", { name: "FT-1" }))
       .toHaveAttribute("href", "/azienda/documenti/fatture-ricevute?fattura=f-1");
     expect(within(dialogo).getByText("FORNITORE B")).toBeInTheDocument();
@@ -66,9 +74,18 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(within(dialogo).getByText(/1\.263,42/)).toBeInTheDocument();
   });
 
-  it("sono già spuntate tutte: il comando dice quante e per quanto, e le riapre", async () => {
+  it("non parte con niente spuntato: il comando Riapri è spento finché non si sceglie", async () => {
     mostra();
     const dialogo = await apri();
+    elencoPiatto(dialogo);
+    expect(within(dialogo).getByText(/0 scelte su 2/)).toBeInTheDocument();
+    expect(within(dialogo).getByRole("button", { name: /Riapri 0 fatture/ })).toBeDisabled();
+  });
+
+  it("«Seleziona tutte le mostrate» e poi Riapri: il comando dice quante e per quanto", async () => {
+    mostra();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Seleziona tutte le 2 mostrate/ }));
     const comando = within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ });
     expect(comando).toBeEnabled();
     expect(comando).toHaveTextContent(/4\.763,42/);
@@ -77,10 +94,11 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-1", "r-2"] });
   });
 
-  it("togliendo la spunta riapre solo le altre", async () => {
+  it("spuntando una riga riapre solo quella", async () => {
     mostra();
     const dialogo = await apri();
-    fireEvent.click(within(dialogo).getByRole("checkbox", { name: "Seleziona FT-1" }));
+    elencoPiatto(dialogo);
+    fireEvent.click(within(dialogo).getByRole("checkbox", { name: "Seleziona FT-2" }));
     fireEvent.click(within(dialogo).getByRole("button", { name: /Riapri una fattura/ }));
     await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
     expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-2"] });
@@ -90,6 +108,7 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     stato.righe = [senzaRata("3", "FT-3", "FORNITORE C", 536.5)];
     mostra();
     const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Seleziona tutte le 1 mostrate/ }));
     fireEvent.click(within(dialogo).getByRole("button", { name: /Riapri una fattura/ }));
     await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
     expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: ["c-3"] });
@@ -98,23 +117,55 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
   it("con la ricerca accesa riapre solo quello che si vede", async () => {
     mostra();
     const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Seleziona tutte le 2 mostrate/ }));
     fireEvent.change(within(dialogo).getByRole("textbox", { name: /Cerca fornitore o numero/ }), { target: { value: "fornitore b" } });
-    expect(within(dialogo).queryByRole("link", { name: "FT-1" })).toBeNull();
-    expect(within(dialogo).getByRole("link", { name: "FT-2" })).toBeInTheDocument();
-    // Restano scelte tutte e due, ma il comando tocca solo la riga mostrata.
-    expect(within(dialogo).getByText(/2 scelte su 2/)).toBeInTheDocument();
+    expect(within(dialogo).getByText(/1 scelte sono nascoste|1 scelte su 1/)).toBeInTheDocument();
     fireEvent.click(within(dialogo).getByRole("button", { name: /Riapri una fattura/ }));
     await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
     expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-2"] });
   });
 
-  it("«Nessuna» spegne tutto e il comando non parte a vuoto", async () => {
+  it("raggruppa per fornitore: il gruppo si apre e la spunta di gruppo sceglie le sue righe", async () => {
+    stato.righe = [riga("1", "FT-1", "ALFA", 100), riga("2", "FT-2", "ALFA", 50, 2), riga("3", "FT-3", "BETA", 70)];
     mostra();
     const dialogo = await apri();
+    expect(within(dialogo).queryByRole("link", { name: "FT-1" })).toBeNull();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Apri tutti/ }));
+    expect(within(dialogo).getByRole("link", { name: "FT-1" })).toBeInTheDocument();
+    fireEvent.click(within(dialogo).getByRole("checkbox", { name: "Seleziona tutte le fatture di ALFA" }));
+    expect(within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ })).toHaveTextContent(/150,00/);
+  });
+
+  it("con un movimento unico in banca: filtro, badge e «Abbina alla banca» senza riaprire", async () => {
+    stato.candidati = [{
+      fattura_id: "f-1", movimento_id: "m-1", data: "2026-11-02", importo: 1263.42, controparte: "FORNITORE A",
+      descrizione: "BONIFICO", conto_id: "conto", n_movimenti: 1, n_fatture: 1,
+    }];
+    mostra();
+    expect(await screen.findByText(/Per 1 la banca ha già un movimento/)).toBeInTheDocument();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Con movimento in banca \(1\)/ }));
+    elencoPiatto(dialogo);
+    expect(within(dialogo).getByText(/Banca: 2 nov 2026/)).toBeInTheDocument();
+    expect(within(dialogo).queryByRole("link", { name: "FT-2" })).toBeNull();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Seleziona tutte le 1 mostrate/ }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Abbina alla banca \(1\)/ }));
+    await waitFor(() => expect(chiamate("riconcilia_movimento_su_documenti")).toHaveLength(1));
+    expect(chiamate("riconcilia_movimento_su_documenti")[0]).toEqual({
+      p_transazione: "m-1",
+      p_righe: [{ tipo: "prova_ricevuta", id: "f-1", importo: 1263.42 }],
+      p_nota: "Abbinato dall'elenco dei pagamenti da sistemare",
+    });
+    expect(chiamateRiapri()).toHaveLength(0);
+  });
+
+  it("«Nessuna» toglie la scelta e il comando si spegne", async () => {
+    mostra();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Seleziona tutte le 2 mostrate/ }));
+    expect(within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ })).toBeEnabled();
     fireEvent.click(within(dialogo).getByRole("button", { name: "Nessuna" }));
     expect(within(dialogo).getByRole("button", { name: /Riapri 0 fatture/ })).toBeDisabled();
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Seleziona tutto" }));
-    expect(within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ })).toBeEnabled();
   });
 
   it("il titolo conta le fatture, non le rate", async () => {
