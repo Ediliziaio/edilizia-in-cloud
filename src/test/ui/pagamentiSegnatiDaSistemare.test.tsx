@@ -18,9 +18,9 @@ vi.mock("@/lib/fatturazione/saldoRapidoRicevuta", () => ({
   registraSaldoRicevuta: async (...a: unknown[]) => { stato.registra(...a); return "annullo"; },
 }));
 vi.mock("@/components/fatturazione/SceltaPagamentoRicevuta", () => ({
-  SceltaPagamentoRicevuta: () => null,
+  SceltaPagamentoRicevuta: (): null => null,
   pagamentoCompleto: (metodo: string): { metodo: string; contoBanca: string | null; contoLiquidita: string | null } => ({ metodo, contoBanca: null, contoLiquidita: null }),
-  useContoEffettivo: () => ({ valore: "", conto: undefined, disponibili: 0, pronto: true }),
+  useContoEffettivo: () => ({ valore: "", conto: undefined as string | undefined, disponibili: 0, pronto: true }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
