@@ -51,7 +51,6 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
   const t = useT();
   const queryClient = useQueryClient();
   const imponibile = Math.abs(Number(fattura.imponibile ?? fattura.totale ?? 0));
-  const totale = suImponibile ? imponibile : Math.abs(Number(fattura.totale ?? imponibile));
   const [percentuali, setPercentuali] = useState(false);
   const [percentualeEditata, setPercentualeEditata] = useState<{ chiave: number; testo: string } | null>(null);
   const suOrdine = !!fattura.purchaseOrderId || !!fattura.suOrdini;
@@ -62,10 +61,10 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
       const [{ data: f, error: e1 }, costo, altreFatture] = await Promise.all([
         db.from("fatture_ricevute").select("righe, xml_raw, xml_url, indice_corpo").eq("id", fattura.id).eq("company_id", companyId).maybeSingle(),
         fattura.companyCostId
-          ? db.from("company_costs").select("order_id, allocations, quota_magazzino, quota_magazzino_righe").eq("id", fattura.companyCostId).eq("company_id", companyId).maybeSingle()
+          ? db.from("company_costs").select("amount, order_id, allocations, quota_magazzino, quota_magazzino_righe").eq("id", fattura.companyCostId).eq("company_id", companyId).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
         fattura.companyCostId
-          ? db.from("fatture_ricevute").select("id").eq("company_id", companyId).eq("company_cost_id", fattura.companyCostId).neq("id", fattura.id).limit(1)
+          ? db.from("fatture_ricevute").select("id, tipo_documento").eq("company_id", companyId).eq("company_cost_id", fattura.companyCostId).neq("id", fattura.id)
           : Promise.resolve({ data: [], error: null }),
       ]);
       if (altreFatture.error) throw altreFatture.error;
@@ -86,9 +85,21 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
       } catch {
         /* resta la divisione per importi o voce per voce */
       }
-      return { righe: f?.righe ?? null, costo: costo.data, condiviso: !!altreFatture.data?.length, bolle };
+      const linkNote = fattura.companyCostId
+        ? await db.from("note_credito_storni").select("nota_id").eq("company_id", companyId).eq("fattura_id", fattura.id).eq("company_cost_id", fattura.companyCostId)
+        : { data: [], error: null };
+      if (linkNote.error) throw linkNote.error;
+      const noteCollegate = new Set((linkNote.data ?? []).map((x: { nota_id: string }) => x.nota_id));
+      const soloNoteCollegate = !!altreFatture.data?.length && altreFatture.data.every((x: { id: string; tipo_documento?: string | null }) => noteCollegate.has(x.id) && /^(TD04|TD08)$/i.test(x.tipo_documento ?? ""));
+      return { righe: f?.righe ?? null, costo: costo.data, condiviso: !!altreFatture.data?.length && !soloNoteCollegate, soloNoteCollegate, bolle };
     },
   });
+  // Se una nota di credito collegata ha già ridotto il costo condiviso, la ripartizione
+  // deve lavorare sul residuo contabile effettivo, non sull'imponibile originario.
+  const totale = data?.soloNoteCollegate
+    ? Math.abs(Number(data.costo?.amount ?? 0))
+    : suImponibile ? imponibile : Math.abs(Number(fattura.totale ?? imponibile));
+  const baseQuote = data?.soloNoteCollegate ? totale : imponibile;
   // Le operazioni dell'azienda (commesse generali): la scelta rapida in cima e il nome nell'avviso.
   const { data: generali = [] } = useQuery({
     queryKey: ["collega-fattura-generali", companyId],
@@ -153,7 +164,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
     setLetto(true);
     const giaInMagazzino = quotaMagazzinoDelCosto(data.costo);
     const righeInMagazzino = righeMagazzinoDelCosto(data.costo);
-    if (giaInMagazzino > 0) setMagazzino(testoImporto(imponibile ? (giaInMagazzino * totale) / imponibile : giaInMagazzino));
+    if (giaInMagazzino > 0) setMagazzino(testoImporto(baseQuote ? (giaInMagazzino * totale) / baseQuote : giaInMagazzino));
     // Aperta dalla commessa: la fattura arriva già impostata per lei (lotto 3, vedi aperturaDallaCommessa).
     const apertura = aperturaDallaCommessa(commessaIniziale, data.bolle, salvate, vociFattura(data.righe));
     setApertura(apertura.modo);
@@ -168,19 +179,19 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
     if (apertura.modo === "aggiungi_riga" && commessaIniziale) {
       // Il resto della fattura, tolto quello già sulle altre commesse e a magazzino, va proposto a questa.
       const gia = giaSalvate.reduce((somma, r) => somma + (leggiImporto(r.importo) || 0), 0)
-        + (imponibile ? (giaInMagazzino * totale) / imponibile : giaInMagazzino);
+        + (baseQuote ? (giaInMagazzino * totale) / baseQuote : giaInMagazzino);
       giaSalvate.push({ chiave: giaSalvate.length, order_id: commessaIniziale, importo: testoImporto(Math.max(0, Math.round((totale - gia) * 100) / 100)) });
     }
     setRighe(giaSalvate.length ? giaSalvate : [{ chiave: 0, order_id: "", importo: "" }]);
     if (salvate.length === 1 && salvate[0].pct < 99.99) setSoloUnaParte(true);
-    if (salvate.some((q) => q.righe?.length) || righeInMagazzino.length > 0) {
+    if (!data.soloNoteCollegate && (salvate.some((q) => q.righe?.length) || righeInMagazzino.length > 0)) {
       setPerVoci(true);
       setScelte({
         ...Object.fromEntries(salvate.flatMap((q) => (q.righe ?? []).map((n) => [n, q.order_id]))),
         ...Object.fromEntries(righeInMagazzino.map((n) => [n, DESTINAZIONE_MAGAZZINO])),
       });
     }
-  }, [data, letto, salvate, totale, imponibile, suImponibile, commessaIniziale]);
+  }, [data, letto, salvate, totale, imponibile, baseQuote, suImponibile, commessaIniziale]);
 
   // `leggiImporto` dà NaN per la casella vuota o scritta a metà: senza questo filtro
   // il NaN si propagherebbe negli importi delle commesse e le svuoterebbe.
@@ -188,14 +199,14 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
   const magazzinoLordo = Number.isFinite(scrittoAMagazzino) && scrittoAMagazzino > 0 ? scrittoAMagazzino : 0;
   // Voce per voce la quota a magazzino è la somma delle voci mandate lì; dividendo per
   // importi è la casella «A magazzino», che si scrive col lordo come tutte le altre.
-  const magazzinoNetto = perVoci ? magazzinoDaVoci(voci, scelte) : magazzinoInNetto(magazzinoLordo, totale, imponibile);
+  const magazzinoNetto = perVoci ? magazzinoDaVoci(voci, scelte) : magazzinoInNetto(magazzinoLordo, totale, baseQuote);
   const lorde: QuotaCommessa[] = righe.map((r) => ({ order_id: r.order_id, importo: leggiImporto(r.importo) }));
-  const dasalvare = perVoci ? quoteDaVoci(voci, scelte) : quoteLordeInNette(lorde, totale, imponibile, magazzinoLordo);
+  const dasalvare = perVoci ? quoteDaVoci(voci, scelte) : quoteLordeInNette(lorde, totale, baseQuote, magazzinoLordo);
   const problema = perVoci
-    ? problemaRipartizione(dasalvare, imponibile, magazzinoNetto)
+    ? problemaRipartizione(dasalvare, baseQuote, magazzinoNetto)
     : problemaRipartizione(lorde, totale, magazzinoLordo);
   const residuo = perVoci
-    ? residuoDaAssegnare(dasalvare, imponibile, magazzinoNetto) * (imponibile ? totale / imponibile : 1)
+    ? residuoDaAssegnare(dasalvare, baseQuote, magazzinoNetto) * (baseQuote ? totale / baseQuote : 1)
     : residuoDaAssegnare(lorde, totale, magazzinoLordo);
   const mostraImporti = righe.length > 1 || soloUnaParte || magazzinoLordo > 0;
   // B16: merce mandata a magazzino senza una bolla che la porti. Il costo va dove dici, ma in
@@ -358,7 +369,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
       <DialogContent ampiezza="conferma" struttura="scorrevole" className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("A quale commessa va?")}</DialogTitle>
-          <DialogDescription>{fattura.fornitore ?? t("Fornitore")} · n. {fattura.numero ?? "—"} · <span className="font-medium text-foreground">{formatCurrency(totale)}</span> {suImponibile ? t("imponibile") : t("IVA inclusa")}</DialogDescription>
+        <DialogDescription>{fattura.fornitore ?? t("Fornitore")} · n. {fattura.numero ?? "—"} · <span className="font-medium text-foreground">{formatCurrency(totale)}</span> {data?.soloNoteCollegate ? t("imponibile netto dopo la nota di credito") : suImponibile ? t("imponibile") : t("IVA inclusa")}</DialogDescription>
         </DialogHeader>
         {!suOrdine && apertura !== "come_sempre" && (
           <p role="status" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
@@ -482,7 +493,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
                   <div className="relative w-28 shrink-0">
                     <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{percentuali ? "%" : "€"}</span>
                     <Input aria-label={percentuali ? t("Percentuale della commessa {i}", { i: i + 1 }) : t("Importo della commessa {i}", { i: i + 1 })} inputMode="decimal" className="pl-6 text-right" value={percentuali
-                      ? percentualeEditata?.chiave === r.chiave ? percentualeEditata.testo : imponibile && r.importo ? testoImporto(leggiImporto(r.importo) * 100 / imponibile) : ""
+                    ? percentualeEditata?.chiave === r.chiave ? percentualeEditata.testo : baseQuote && r.importo ? testoImporto(leggiImporto(r.importo) * 100 / baseQuote) : ""
                       : r.importo}
                       onBlur={() => setPercentualeEditata(null)}
                       onChange={(e) => {
@@ -490,7 +501,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
                         if (!percentuali) return cambiaImporto(r.chiave, testo);
                         setPercentualeEditata({ chiave: r.chiave, testo });
                         const pct = leggiImporto(testo);
-                        cambiaImporto(r.chiave, Number.isFinite(pct) && pct >= 0 && pct <= 100 ? testoImporto(imponibile * pct / 100) : "");
+                        cambiaImporto(r.chiave, Number.isFinite(pct) && pct >= 0 && pct <= 100 ? testoImporto(baseQuote * pct / 100) : "");
                       }} />
                   </div>
                 )}
@@ -543,8 +554,8 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
                   {t("Una parte resta in magazzino")}
                 </button>
               )}
-              {gruppi.bolle.length > 0 && <button type="button" className={linkDiscreto} onClick={apriPerBolla}>{t("Bolla per bolla ({n})", { n: gruppi.bolle.length })}</button>}
-              {voci.length > 1 && <button type="button" className={linkDiscreto} onClick={() => { setVistaBolle(false); setPerVoci(true); }}>{t("Voce per voce")}</button>}
+              {!data?.soloNoteCollegate && gruppi.bolle.length > 0 && <button type="button" className={linkDiscreto} onClick={apriPerBolla}>{t("Bolla per bolla ({n})", { n: gruppi.bolle.length })}</button>}
+              {!data?.soloNoteCollegate && voci.length > 1 && <button type="button" className={linkDiscreto} onClick={() => { setVistaBolle(false); setPerVoci(true); }}>{t("Voce per voce")}</button>}
               {righe.length === 1 && !soloUnaParte && <button type="button" className={linkDiscreto} onClick={() => setSoloUnaParte(true)}>{t("Solo una parte")}</button>}
             </div>
           </div>
