@@ -1,3 +1,4 @@
+import { useAdminClientOwners } from "@/hooks/useAdminClientOwners";
 import { ClientListViews } from "@/components/admin/company/ClientListViews";
 import { changeClientView, clientDetailHref } from "@/lib/admin/clientNavigation";
 import { decodeCompanyOrders, decodeCompanyAccess, loadCompanyUserCounts } from "@/lib/admin/companySecondaryReads";
@@ -860,6 +861,7 @@ export default function CompaniesList() {
     return sorted.slice(from, from + SERVER_PAGE_SIZE);
   }, [ordinatoDalServer, filteredCompanies, sortKey, sortDir, orderStats,
       userCounts, customerCounts, lastAccessData, currentPage]);
+  const clientOwnerLabel = useAdminClientOwners(pagedCompanies.map(company => company.id), permissions.super_admin);
 
   // ID della PAGINA visibile (dopo sort/paginazione client): tags e note
   // vengono caricate solo per queste righe.
@@ -1676,6 +1678,7 @@ export default function CompaniesList() {
                         <ChevronRightIcon className="h-4 w-4 text-muted-foreground shrink-0" />
                       </div>
                       <p className="text-xs text-muted-foreground truncate">{company.email}</p>
+                        {permissions.super_admin && <p className="text-xs text-muted-foreground truncate">Responsabile: {clientOwnerLabel(company.id)}</p>}
                       <div className="flex items-center gap-2 mt-2 flex-wrap">
                         <Badge variant={cfg.variant} className="text-[10px] px-1.5 py-0">{cfg.label}</Badge>
                         {resellerIdSet.has(company.id) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 bg-violet-50 text-violet-700">Rivenditore{parentNameByChild[company.id] ? ` · ${parentNameByChild[company.id]}` : ""}</Badge>}
@@ -1769,6 +1772,7 @@ export default function CompaniesList() {
                           {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
                         </div>
                         <p className="text-xs text-muted-foreground truncate">{company.email}</p>
+                        {permissions.super_admin && <p className="text-xs text-muted-foreground truncate">Responsabile: {clientOwnerLabel(company.id)}</p>}
                       </div>
                       <div onClick={(e) => e.stopPropagation()}>
                         <Select
@@ -1928,6 +1932,7 @@ export default function CompaniesList() {
                                 {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
                               </div>
                               <p className="text-xs text-muted-foreground">{company.email}</p>
+                              {permissions.super_admin && <p className="text-xs text-muted-foreground">Responsabile: {clientOwnerLabel(company.id)}</p>}
                             </div>
                           </div>
                         </TableCell>

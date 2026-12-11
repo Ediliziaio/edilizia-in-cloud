@@ -1,3 +1,4 @@
+import { ClientOwner } from "@/components/admin/company/ClientOwner";
 import { CompanyFollowUp } from "@/components/admin/company/CompanyFollowUp";
 import { clientListHref } from "@/lib/admin/clientNavigation";
 import CompanyWhatsappLocaleAdmin from "@/components/whatsapp-locale/CompanyWhatsappLocaleAdmin";
@@ -479,6 +480,7 @@ export default function CompanyDetail() {
             resta montato in cache → switching back/forward gratis. Questo
             riduce le query parallele iniziali da ~15 a 1-2 (-90%). */}
         <TabsContent value="panoramica" className="space-y-4">
+          <ClientOwner key={h.company.id + "-owner"} companyId={h.company.id} />
           <CompanyFollowUp key={h.company.id} companyId={h.company.id} email={h.company.email} phone={h.company.phone} />
           <CompanyNextActions
             status={h.company.status}
