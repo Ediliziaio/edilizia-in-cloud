@@ -1,5 +1,5 @@
 -- Magazzino: sei azioni finite (consultare, carico, scarico, trasferimento,
--- rettifica, catalogo). Base del dominio, come 20290903250000 per i materiali:
+-- rettifica, catalogo). Base del dominio, come 20290913250000 per i materiali:
 -- idoneità, contesto e decisione. Nessun aggancio è attivo qui: i comandi
 -- nativi e le letture si legano in migrazioni successive, dopo le prove.
 --

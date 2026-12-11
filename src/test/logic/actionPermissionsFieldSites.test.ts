@@ -147,7 +147,7 @@ beforeAll(async () => {
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290901${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );
@@ -218,13 +218,13 @@ beforeAll(async () => {
   }
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901230000_action_permissions_field_mutation_fence.sql",
+      "supabase/migrations/20290911230000_action_permissions_field_mutation_fence.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902010000_action_permissions_field_atomic_photos.sql",
+      "supabase/migrations/20290912010000_action_permissions_field_atomic_photos.sql",
       "utf8",
     ),
   );

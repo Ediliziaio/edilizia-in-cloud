@@ -23,7 +23,8 @@ INSERT INTO public.orders(id,company_id,description,order_code,total_amount,vat_
 INSERT INTO public.order_installments(order_id,position,amount,is_paid)
  VALUES('af250000-0000-4000-a000-000000000030',0,400,false),('af250000-0000-4000-a000-000000000030',1,820,false);
 INSERT INTO public.order_items(id,order_id,name,quantity,unit_price,discount_percent,purchase_price,vat_rate)
- VALUES('af250000-0000-4000-a000-000000000060','af250000-0000-4000-a000-000000000030','Native item',2,125,10,40,22);
+ VALUES('af250000-0000-4000-a000-000000000060','af250000-0000-4000-a000-000000000030','Native item',2,125,10,40,22),
+ ('af250000-0000-4000-a000-000000000061','af250000-0000-4000-a000-000000000031','Foreign item',1,777,0,500,22);
 INSERT INTO public.ordini_variazione(id,company_id,order_id,numero_odv,titolo,descrizione,impatto_economico,status,created_by)
  VALUES('af250000-0000-4000-a000-000000000040','af250000-0000-4000-a000-000000000001','af250000-0000-4000-a000-000000000030',1,'Native extra','Approved synthetic extra',50,'approvato','af250000-0000-4000-a000-000000000010');
 SET LOCAL session_replication_role=origin;
@@ -45,7 +46,27 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.order_items WHERE id='af250000-0000-4000-a000-000000000060' AND unit_price=125 AND purchase_price=40) THEN
   RAISE EXCEPTION 'Inherited raw item visibility changed';END IF;
 END $inherited_money$;
+-- authorization_order_items is an owner view that filters its own rows: a row of
+-- another company never appears, and a user of no company sees nothing at all.
+DO $owner_view_rows$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.authorization_order_items WHERE id='af250000-0000-4000-a000-000000000061') THEN
+  RAISE EXCEPTION 'Owner item view disclosed another company row';END IF;
+END $owner_view_rows$;
 RESET ROLE;
+SET LOCAL request.headers='{}';
+SET LOCAL request.jwt.claim.sub='af250000-0000-4000-a000-0000000000ff';
+SET LOCAL request.jwt.claims='{"sub":"af250000-0000-4000-a000-0000000000ff","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $owner_view_outsider$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.authorization_order_items) THEN
+  RAISE EXCEPTION 'Owner item view disclosed rows to a user of no company';END IF;
+END $owner_view_outsider$;
+RESET ROLE;
+SET LOCAL request.headers='{"x-azienda-scheda":"af250000-0000-4000-a000-000000000001"}';
+SET LOCAL request.jwt.claim.sub='af250000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claims='{"sub":"af250000-0000-4000-a000-000000000010","role":"authenticated"}';
 UPDATE public.staff_permissions SET can_view_order_amounts=false,can_view_costs=false,can_view_margins=false,can_manage_payments=false,
  action_permissions='{"version":1,"actions":{"can_view_order_amounts.1":{"decision":"allow","scope":"company"}}}'
  WHERE user_id='af250000-0000-4000-a000-000000000010';

@@ -123,7 +123,7 @@ export default function SubappaltatoreDetail() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? '';
   const permessi = usePermissions();
-  // Consultazioni dei Subappaltatori (20290904120000): conta solo il «nega».
+  // Consultazioni dei Subappaltatori (20290914120000): conta solo il «nega».
   const azioniSub = useSubappaltatoriAuthorization();
   const queryClient = useQueryClient();
   const confirm = useConfirm();

@@ -32,5 +32,5 @@ CREATE FUNCTION private.fattura_rpc_implementazioni(rpc regprocedure)RETURNS TAB
  ('public.documento_ripristina(uuid)','private.commercial_raw_rpc_1153026(uuid)',false),('public.documento_ripristina(uuid)','private.commercial_rls_rpc_1153026(uuid)',true),
  ('public.documento_fattura_mai_uscita(public.documenti_fiscali)','private.commercial_raw_rpc_1425278(public.documenti_fiscali)',false))f(original,sig,restricted)
  WHERE rpc=f.original::regprocedure$$;
-`+readFileSync("supabase/migrations/20290903204000_action_permissions_billing_delete_commands.sql","utf8");
+`+readFileSync("supabase/migrations/20290913204000_action_permissions_billing_delete_commands.sql","utf8");
 }

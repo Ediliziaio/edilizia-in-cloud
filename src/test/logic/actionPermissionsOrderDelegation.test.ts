@@ -64,15 +64,15 @@ beforeAll(async () => {
   } else db = new PGlite();
   await db.exec(authorizationDatabaseFixture());
   await db.exec(authorizationLocationsFixture);
-  for (const [version, name] of [["20290901010000", "compatibility"], ["20290901020000", "runtime"], ["20290901030000", "delegation"], ["20290901040000", "resource_bindings"]])
+  for (const [version, name] of [["20290911010000", "compatibility"], ["20290911020000", "runtime"], ["20290911030000", "delegation"], ["20290911040000", "resource_bindings"]])
     await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
-  const source = readFileSync("supabase/migrations/20290902120000_action_permissions_orders.sql", "utf8");
+  const source = readFileSync("supabase/migrations/20290912120000_action_permissions_orders.sql", "utf8");
   for (const name of ["authorization_orders_snapshot", "authorization_order_allowed"]) {
     const definition = `CREATE FUNCTION private.${name}` + source.split(`CREATE FUNCTION private.${name}`)[1].split(`REVOKE ALL ON FUNCTION private.${name}`)[0];
     await db.exec(definition.replace("_action IN('can_view_orders.5','can_view_orders.6')", "_action IN('can_view_orders.4','can_view_orders.5','can_view_orders.6')"));
   }
-  await db.exec(readFileSync("supabase/migrations/20290902162000_action_permissions_order_consultation_dependency.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290902163000_action_permissions_order_delegation_capacity.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912162000_action_permissions_order_consultation_dependency.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912163000_action_permissions_order_delegation_capacity.sql", "utf8"));
   expect(await scalar("SELECT count(*)::int FROM private.authorization_actions WHERE action_id=ANY($1) AND binding_ready", [ids])).toBe(0);
   // Only this synthetic laboratory activates the unfinished order contract.
   await query("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id=ANY($1)", [ids]);

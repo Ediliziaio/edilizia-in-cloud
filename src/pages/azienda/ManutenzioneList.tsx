@@ -77,7 +77,7 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
   const azioniTicket = useTicketsAuthorization();
   const azioniIntervento = useInterventiAuthorization();
   // «Pianifica» apre un intervento e sposta la scadenza; «Completa» registra
-  // l'esecuzione e sposta la scadenza (20290904081000, 20290904071000).
+  // l'esecuzione e sposta la scadenza (20290914081000, 20290914071000).
   const puoCompletare = azioniManutenzione.programma;
   const puoPianificare = puoCompletare && azioniTicket.apri && azioniIntervento.programma;
   const queryClient = useQueryClient();

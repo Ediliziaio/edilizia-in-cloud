@@ -39,7 +39,7 @@ const semina=async()=>{await db.exec('RESET ROLE');
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  await db.exec(`
   CREATE TABLE public.portal_courses(id text,company_id uuid,title text,description text DEFAULT '',status text DEFAULT 'bozza',published_at timestamptz,enrolled_count int DEFAULT 0,completion_percent int DEFAULT 0,updated_at timestamptz,UNIQUE(company_id,id));
@@ -59,7 +59,7 @@ beforeAll(async()=>{
     SELECT m->>'id',p_company_id,v_id,m->>'title' FROM jsonb_array_elements(coalesce(p_course->'modules','[]'))m;
   END $f$;
   GRANT EXECUTE ON FUNCTION public.upsert_portal_course(uuid,jsonb) TO authenticated;`);
- await db.exec(readFileSync('supabase/migrations/20290904290000_action_permissions_portale.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914290000_action_permissions_portale.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

@@ -61,5 +61,5 @@ CREATE FUNCTION private.fattura_rpc_implementazioni(rpc regprocedure)RETURNS TAB
  WHERE rpc=f.original::regprocedure$$;
 -- Come 20290823151000 (main): gli aiuti di private chiusi ad authenticated tornano eseguibili.
 GRANT EXECUTE ON FUNCTION private.bank_operativa_access(uuid,boolean),private.bank_reverse_difference(uuid) TO authenticated;
-`+readFileSync("supabase/migrations/20290902178000_action_permissions_ledger_bank_callbacks.sql","utf8");
+`+readFileSync("supabase/migrations/20290912178000_action_permissions_ledger_bank_callbacks.sql","utf8");
 }

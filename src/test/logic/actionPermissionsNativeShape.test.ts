@@ -7,10 +7,10 @@ import { readFileSync } from "node:fs";
 // delle azioni riconoscono quelle forme con le funzioni qui provate, copiate in testa a ognuna:
 // la stessa definizione ovunque, e un ramo cambiato davvero resta rifiutato.
 const USERS = [
-  "20290901120000_action_permissions_field_existing_phase_rpc",
-  "20290902020000_action_permissions_native_quantity_command",
-  "20290902165000_action_permissions_order_payment_status",
-  "20290903251000_action_permissions_bom_commands",
+  "20290911120000_action_permissions_field_existing_phase_rpc",
+  "20290912020000_action_permissions_native_quantity_command",
+  "20290912165000_action_permissions_order_payment_status",
+  "20290913251000_action_permissions_bom_commands",
 ];
 const helper = (file: string, name: string) => {
   const text = readFileSync(`supabase/migrations/${file}.sql`, "utf8");
@@ -109,22 +109,22 @@ describe("forma verificata dei rami nativi", () => {
     for (const name of ["authorization_native_unqualified", "authorization_native_branch_reviewed"]) {
       const ref = helper(USERS[2], name);
       for (const file of [
-        "20290902166500_action_permissions_order_generic_read_gate",
-        "20290902181000_action_permissions_email_rpc_dependencies",
-        "20290902189000_action_permissions_email_cleanup_commands",
-        "20290902189100_action_permissions_marketing_email_context",
-        "20290903251000_action_permissions_bom_commands",
-        "20290903253000_action_permissions_bom_native_fences",
+        "20290912166500_action_permissions_order_generic_read_gate",
+        "20290912181000_action_permissions_email_rpc_dependencies",
+        "20290912189000_action_permissions_email_cleanup_commands",
+        "20290912189100_action_permissions_marketing_email_context",
+        "20290913251000_action_permissions_bom_commands",
+        "20290913253000_action_permissions_bom_native_fences",
       ])
         expect(helper(file, name)).toBe(ref);
     }
     const shape = helper(USERS[1], "authorization_native_dispatch_shape");
     for (const file of [
       USERS[0],
-      "20290901130000_action_permissions_field_existing_quantities_rpc",
-      "20290901140000_action_permissions_field_existing_role_rpc",
-      "20290902030000_action_permissions_native_quantity_total",
-      "20290902050000_action_permissions_native_quantity_basis",
+      "20290911130000_action_permissions_field_existing_quantities_rpc",
+      "20290911140000_action_permissions_field_existing_role_rpc",
+      "20290912030000_action_permissions_native_quantity_total",
+      "20290912050000_action_permissions_native_quantity_basis",
     ])
       expect(helper(file, "authorization_native_dispatch_shape")).toBe(shape);
     for (const file of USERS) {

@@ -23,14 +23,14 @@ const visibili=async()=>{const r:Record<string,number>={};for(const t of Object.
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_subappaltatori=true WHERE user_id=$1',[U]);
  const tabelle=Object.keys(TABELLE);
  await db.exec(tabelle.map(t=>`CREATE TABLE public.${t}(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,nota text);
   ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT ALL ON public.${t} TO authenticated;
   CREATE POLICY nativa ON public.${t} FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id());
   INSERT INTO public.${t}(company_id) VALUES('${A}');`).join('\n'));
- await db.exec(readFileSync('supabase/migrations/20290904120000_action_permissions_subappaltatori.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914120000_action_permissions_subappaltatori.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

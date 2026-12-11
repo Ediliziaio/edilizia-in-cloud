@@ -3,7 +3,7 @@
 --   can_view_cruscotto (3), can_view_controllo_gestione (3), can_view_costs (3),
 --   can_view_financial_reports (3), can_view_forecast (2), can_view_formazione (3).
 --
--- Stessa regola di 20290904300000: si rendono soltanto conferibili (ambito azienda, non
+-- Stessa regola di 20290914300000: si rendono soltanto conferibili (ambito azienda, non
 -- delegabili). Il «nega» di .1 lo applica l'interfaccia, che spegne il permesso nativo del
 -- dominio (rotte, menu, riquadri). Le letture del database non cambiano: costi, conto
 -- economico e indicatori li leggono anche commesse, tesoreria e fatturazione, e una regola

@@ -273,7 +273,7 @@ export default function SettingsBundle() {
   // chi vedeva la pagina poteva creare, cambiare ed eliminare i kit.
   const permissions = usePermissions();
   const nativoModifica = permissions.isAdmin || permissions.canEditSettingsBundle;
-  // Sopra il permesso, i «nega» dei Kit (20290904200000): creare, modificare, archiviare.
+  // Sopra il permesso, i «nega» dei Kit (20290914200000): creare, modificare, archiviare.
   const kit = useKitAuthorization();
   const puoCreare = nativoModifica && kit.crea;
   const puoCambiare = nativoModifica && kit.modifica;

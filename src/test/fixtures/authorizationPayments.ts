@@ -15,7 +15,7 @@ CREATE OR REPLACE FUNCTION public.puo_vedere_costi(u uuid,c uuid)RETURNS boolean
 CREATE OR REPLACE FUNCTION public.contabilita_puo_leggere(c uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT public.has_permission_for_company(auth.uid(),'can_view_prima_nota',c)$$;
 ALTER FUNCTION private.puo_gestire_pagamenti_costi(uuid,boolean)RENAME TO payments_fixture_previous_cost_gate;
 `+cost.definition+";\n"+receive.definition+";\n"
- +migration("20290903210000_action_permissions_payments_context")
- +migration("20290903210500_action_permissions_payments_sources")
- +migration("20290903210600_action_permissions_payments_grants");
+ +migration("20290913210000_action_permissions_payments_context")
+ +migration("20290913210500_action_permissions_payments_sources")
+ +migration("20290913210600_action_permissions_payments_grants");
 }

@@ -29,7 +29,7 @@ beforeAll(async()=>{
   db={exec:sql=>client.query(sql),query:async<T extends Record<string,unknown>>(sql:string,args?:unknown[])=>await client.query(sql,args)as{rows:T[]},close:()=>client.end()};
  }else db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await db.exec(authorizationBomFixture);
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_orders=true,can_edit_orders=true,can_validate_bom=true WHERE user_id=$1',[U]);
  await q('INSERT INTO orders(id,company_id,order_code) VALUES($1,$2,\'LAB\')',[O,A]);
@@ -37,11 +37,11 @@ beforeAll(async()=>{
  await q('INSERT INTO order_work_phases(id,company_id,order_id,name) VALUES($1,$2,$3,\'Native phase\')',[P,A,O]);
  await q("INSERT INTO order_items(id,order_id,phase_id,name,quantity,unit_price,discount_percent,specifiche) VALUES($1,$2,$3,'Native material',1,100,15,'Original specifications')",[I,O,P]);
  await q("INSERT INTO scomposizioni_voce(id,company_id,nome,origine,attiva,parole_chiave) VALUES($1,$2,'Proposed decomposition','ai',false,ARRAY['sample'])",[S,A]);
- await db.exec(readFileSync('supabase/migrations/20290903250000_action_permissions_bom.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290903251000_action_permissions_bom_commands.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290903252000_action_permissions_bom_reads.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290903253000_action_permissions_bom_native_fences.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290903254000_action_permissions_bom_decomposition_reader.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290913250000_action_permissions_bom.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290913251000_action_permissions_bom_commands.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290913252000_action_permissions_bom_reads.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290913253000_action_permissions_bom_native_fences.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290913254000_action_permissions_bom_decomposition_reader.sql','utf8'));
  await db.exec("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'can_validate_bom.%'");
 },60000);
 afterAll(async()=>{await db?.close();if(control){await control.query('DROP DATABASE IF EXISTS authorization_bom_fixture');await control.end();}});

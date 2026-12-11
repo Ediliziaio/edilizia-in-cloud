@@ -3,7 +3,7 @@ export const SUBAPPALTATORI_ACTIONS={scheda:'can_view_subappaltatori.1',contratt
 type Key=keyof typeof SUBAPPALTATORI_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Le quattro consultazioni dei Subappaltatori. Come sul server
- * (20290904120000): le fonti native restano quelle di oggi, conta solo il
+ * (20290914120000): le fonti native restano quelle di oggi, conta solo il
  * «nega»; la scheda negata toglie anche contratti, SAL e verbali. */
 export function subappaltatoriAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[SUBAPPALTATORI_ACTIONS[key]]?.decision;

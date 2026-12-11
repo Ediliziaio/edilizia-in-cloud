@@ -59,7 +59,7 @@ const semina=async()=>{await db.exec('RESET ROLE');
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  const tabelle:Record<string,string>={
   internal_chat_channels:'id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,created_by uuid,dm_user_ids uuid[]',
@@ -84,7 +84,7 @@ beforeAll(async()=>{
   const azienda=c.includes('company_id')?'company_id=public.get_my_company_id()':'true';
   await db.exec(`DROP TABLE IF EXISTS public.${t};CREATE TABLE public.${t}(${c});ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON public.${t} TO authenticated;CREATE POLICY nativa ON public.${t} FOR ALL TO authenticated USING(${azienda}) WITH CHECK(${azienda});`);
  }
- for(const f of['20290904290000_action_permissions_portale','20290904320000_action_permissions_chat_silvio_corsi','20290904330000_action_permissions_commerciali'])
+ for(const f of['20290914290000_action_permissions_portale','20290914320000_action_permissions_chat_silvio_corsi','20290914330000_action_permissions_commerciali'])
   await db.exec(readFileSync(`supabase/migrations/${f}.sql`,'utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});

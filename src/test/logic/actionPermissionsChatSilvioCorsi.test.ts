@@ -47,7 +47,7 @@ const CORSO={crea:"INSERT INTO public.portal_courses(company_id,id,title) VALUES
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  await db.exec(`
   CREATE TABLE public.internal_chat_channels(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,name text,description text,type text,created_by uuid,is_dm boolean DEFAULT false,is_system boolean DEFAULT false,is_private boolean DEFAULT false,dm_user_ids uuid[],updated_at timestamptz DEFAULT now());
@@ -60,8 +60,8 @@ beforeAll(async()=>{
   DO $d$ DECLARE t text;BEGIN FOREACH t IN ARRAY ARRAY['internal_chat_channels','internal_chat_members','internal_chat_messages','portal_courses','portal_course_modules','portal_course_assets','portal_course_enrollments'] LOOP
    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON public.%I TO authenticated;CREATE POLICY nativa ON public.%I FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id())',t,t,t);
   END LOOP;END $d$;`);
- await db.exec(readFileSync('supabase/migrations/20290904290000_action_permissions_portale.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290904320000_action_permissions_chat_silvio_corsi.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914290000_action_permissions_portale.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914320000_action_permissions_chat_silvio_corsi.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

@@ -1,7 +1,7 @@
 -- Mezzi e attrezzature: sei azioni finite (consultare, creare, modificare,
 -- assegnare, registrare manutenzione, archiviare). Base del dominio, come
--- 20290904040000 per il magazzino: idoneità, contesto e decisione. Nessun
--- aggancio è attivo qui: scritture e letture si legano in 20290904051000.
+-- 20290914040000 per il magazzino: idoneità, contesto e decisione. Nessun
+-- aggancio è attivo qui: scritture e letture si legano in 20290914051000.
 --
 -- I controlli nativi restano identici e restano il tetto: can_view_mezzi e
 -- can_edit_mezzi nelle regole per riga delle tabelle mezzi_*, e le strade del

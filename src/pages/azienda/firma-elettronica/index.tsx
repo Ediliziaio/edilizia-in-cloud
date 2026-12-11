@@ -177,7 +177,7 @@ export default function FirmaElettronicaHub() {
   const location = useLocation();
   const companyId = useEffectiveCompanyId();
   const { user } = useAuth();
-  // Azioni della Firma elettronica (20290904111000): contano solo i «nega».
+  // Azioni della Firma elettronica (20290914111000): contano solo i «nega».
   const azioniFirma = useFirmaElettronicaAuthorization();
   const puoRichiedere = azioniFirma.prepara && azioniFirma.invia;
   const colonneFirme = useColonneFirme(`firma-colonne-v1:${user?.id}:${companyId}`);

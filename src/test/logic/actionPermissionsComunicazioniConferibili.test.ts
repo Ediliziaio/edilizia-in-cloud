@@ -5,12 +5,12 @@ import {authorizationDatabaseFixture,AUTH_COMPANY_A as A,AUTH_STAFF as U} from '
 import {authorizationLocationsFixture} from '../fixtures/authorizationLocations';
 import {authorizationLegacyTriggerFixture} from '../fixtures/authorizationLegacyTrigger';
 
-// 20290904390000: le 31 azioni di comunicazione diventano conferibili (ambito azienda, non
+// 20290914390000: le 31 azioni di comunicazione diventano conferibili (ambito azienda, non
 // delegabili) con le idoneità già scritte per i loro domini. Il «nega» vero sta nelle
 // migrazioni email/SMS/WhatsApp; qui si prova solo il collegamento nel catalogo.
 let db:PGlite;
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
-const MIG='supabase/migrations/20290904390000_action_permissions_comunicazioni_conferibili.sql';
+const MIG='supabase/migrations/20290914390000_action_permissions_comunicazioni_conferibili.sql';
 const ATTESE:Record<string,string>={
  email_operativa:'authorization_email_personal_eligible',email_caselle:'authorization_email_personal_eligible',
  email_documenti:'authorization_email_document_eligible',can_view_marketing_email:'authorization_email_settings_eligible',
@@ -19,7 +19,7 @@ const ATTESE:Record<string,string>={
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  // Le idoneità email nascono in 182000/184000/185000, che chiedono lo schema email completo:
  // qui bastano firme identiche, perché si prova il catalogo e non la loro logica.
  for(const f of['authorization_email_settings_eligible','authorization_email_personal_eligible','authorization_email_document_eligible'])

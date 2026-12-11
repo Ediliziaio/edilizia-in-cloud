@@ -1,5 +1,5 @@
 import type {Permissions} from '@/hooks/usePermissions';
-/** Cruscotti e consultazioni (20290904300000): il dominio del catalogo dietro ogni permesso
+/** Cruscotti e consultazioni (20290914300000): il dominio del catalogo dietro ogni permesso
  * nativo di sola lettura. Un «nega» su .1 spegne il permesso: rotte, menu e riquadri insieme. */
 export const CONSULTAZIONI={
  canViewDashboard:'can_view_dashboard',canViewMarketingDashboard:'can_view_marketing_dashboard',
@@ -7,28 +7,28 @@ export const CONSULTAZIONI={
  canViewCallcenterDashboard:'can_view_callcenter_dashboard',canViewUsers:'can_view_users',
  canViewAllTeamCalendar:'can_view_all_team_calendar',canViewMargins:'can_view_margins',
  canViewBankBalances:'can_view_bank_balances',
- // 20290904310000: rubrica operai e schede dei dipendenti
+ // 20290914310000: rubrica operai e schede dei dipendenti
  canViewOperai:'can_view_operai',canViewEmployees:'can_view_employees',
- // 20290904330000: attività della squadra
+ // 20290914330000: attività della squadra
  canViewTeamTasks:'can_view_team_tasks',
- // 20290904330000: domini commerciali, la consultazione (.1)
+ // 20290914330000: domini commerciali, la consultazione (.1)
  canViewSopralluoghi:'can_view_sopralluoghi',canViewCalendar:'can_view_calendar',
  canViewMarketingAppointments:'can_view_marketing_appointments',canViewAutomazioni:'can_view_automazioni',
  canViewMarketingAiAgent:'can_view_marketing_ai_agent',
- // 20290904340000: consultazioni economiche e formazione
+ // 20290914340000: consultazioni economiche e formazione
  canViewCruscotto:'can_view_cruscotto',canViewControlloGestione:'can_view_controllo_gestione',
  canViewCosts:'can_view_costs',canViewFinancialReports:'can_view_financial_reports',
  canViewForecast:'can_view_forecast',canViewFormazione:'can_view_formazione',
- // 20290904350000: integrazioni e personale, dove la .1 è la consultazione
+ // 20290914350000: integrazioni e personale, dove la .1 è la consultazione
  canViewSettingsIntegrations:'can_view_settings_integrations',canViewPersone:'can_view_persone',
- // 20290904360000: scadenzario e tesoreria (la riconciliazione no: la sua .1 è «Associare»)
+ // 20290914360000: scadenzario e tesoreria (la riconciliazione no: la sua .1 è «Associare»)
  canViewScadenzario:'can_view_scadenzario',canViewTesoreria:'can_view_tesoreria',
- // 20290904370000: vendite
+ // 20290914370000: vendite
  canViewCustomers:'can_view_customers',canViewPreventivi:'can_view_preventivi',
  canViewMarketingOpportunities:'can_view_marketing_opportunities',canViewMarketingActivities:'can_view_marketing_activities',
 }as const satisfies Partial<Record<keyof Permissions,string>>;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;
-/** Permessi di modifica delle vendite e le loro azioni di modifica nel catalogo (20290904370000). */
+/** Permessi di modifica delle vendite e le loro azioni di modifica nel catalogo (20290914370000). */
 const MODIFICHE_VENDITE:readonly (readonly [keyof Permissions,string,readonly number[]])[]=[
  ['canEditCustomers','can_view_customers',[2,3,4]],
  ['canEditPreventivi','can_view_preventivi',[2,3,4,5,6,7,8]],

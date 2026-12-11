@@ -28,9 +28,9 @@ const consentite=async()=>{
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_tickets=true,can_edit_tickets=true WHERE user_id=$1',[U]);
- await db.exec(readFileSync('supabase/migrations/20290904060000_action_permissions_tickets.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914060000_action_permissions_tickets.sql','utf8'));
  // Lo stato è l'enum vero (ticket_status), non text: un confronto enum = text[] fallisce solo così.
  await db.exec("CREATE TYPE public.ticket_status AS ENUM('aperto','in_lavorazione','risolto','in_attesa','preventivo_da_approvare','in_attesa_merce','programmato','chiuso','annullato','sopralluogo','in_attesa_cliente','preventivo_rifiutato','reclamo_fornitore','da_riprogrammare','da_fatturare','vocale','chat','whatsapp','interno','campagna')");
  // Tabelle e regole native (semplificate): can_view_tickets legge, can_edit_tickets scrive.
@@ -49,7 +49,7 @@ beforeAll(async()=>{
   CREATE TRIGGER ultimo AFTER INSERT ON public.ticket_messages FOR EACH ROW EXECUTE FUNCTION public.update_ticket_last_message_at();
   INSERT INTO public.tickets(id,company_id,subject,status) VALUES('${M}','${A}','Perdita','aperto'),('${M2}','${B}','Altro','aperto');
   INSERT INTO public.ticket_messages(ticket_id,message) VALUES('${M}','primo');`);
- await db.exec(readFileSync('supabase/migrations/20290904061000_action_permissions_tickets_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914061000_action_permissions_tickets_guards.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

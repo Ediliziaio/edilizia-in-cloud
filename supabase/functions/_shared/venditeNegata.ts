@@ -1,4 +1,4 @@
-// Permessi dettagliati delle vendite (20290904370000) per le edge function che scrivono col
+// Permessi dettagliati delle vendite (20290914370000) per le edge function che scrivono col
 // service role: il trigger del database non vede chi agisce, quindi il «nega» lo chiede la
 // funzione. Utente e azienda li deve aver già verificati chi chiama.
 //

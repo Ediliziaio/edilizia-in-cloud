@@ -98,5 +98,5 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON public.fatture_ricevute,public.sal_subappal
 GRANT SELECT ON public.bank_accounts_operativi TO authenticated;
 ALTER TABLE public.bank_transactions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY native_payment_bank_source ON public.bank_transactions TO authenticated USING(company_id=public.get_my_company_id()AND public.has_permission_for_company(auth.uid(),'can_view_tesoreria',company_id))WITH CHECK(company_id=public.get_my_company_id()AND public.has_permission_for_company(auth.uid(),'can_view_tesoreria',company_id));
-`+migration('20290903211000_action_permissions_payments_native_commands')+migration('20290903211200_action_permissions_payments_fiscal_callbacks')+migration('20290903211500_action_permissions_payments_finite_commands')+migration('20290903212000_action_permissions_payments_origin_callback')+migration('20290903212500_action_permissions_payments_source_commands');
+`+migration('20290913211000_action_permissions_payments_native_commands')+migration('20290913211200_action_permissions_payments_fiscal_callbacks')+migration('20290913211500_action_permissions_payments_finite_commands')+migration('20290913212000_action_permissions_payments_origin_callback')+migration('20290913212500_action_permissions_payments_source_commands');
 }

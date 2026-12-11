@@ -51,7 +51,7 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
   const navigate = useNavigate();
   const perms = usePermissions();
   const azioniSicurezza = useSicurezzaCantiereAuthorization();
-  // POS: azione «gestire POS/PSC» (20290904091000).
+  // POS: azione «gestire POS/PSC» (20290914091000).
   const puoScrivere =
     (perms.canViewSicurezzaCantiere || perms.isAdmin) && !perms.solaLettura && azioniSicurezza.psc;
   const { data: elenco = [], isLoading, isError, refetch } = usePosElenco();

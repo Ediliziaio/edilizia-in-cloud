@@ -4,7 +4,7 @@ export const INTERVENTI_ACTIONS={read:'can_view_interventi.1',programma:'can_vie
 type Decision=(id:string,legacy:boolean)=>AuthorizationResult;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'solaLettura'|'canViewInterventi'|'canEditTickets'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Le cinque azioni degli Interventi (ticket di tipo intervento o emergenza).
- * Come sul server (20290904071000): consultare = can_view_interventi; scrivere
+ * Come sul server (20290914071000): consultare = can_view_interventi; scrivere
  * vuole anche can_edit_tickets, ma solo dove c'è una regola esplicita. Una regola
  * può solo restringere, e si somma a quelle dei ticket, che restano il tetto
  * (chi chiama le combina). */

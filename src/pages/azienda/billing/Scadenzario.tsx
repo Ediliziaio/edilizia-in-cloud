@@ -157,7 +157,7 @@ function ScadenzarioContenuto() {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const permessi = usePermissions();
-  // 20290904360000: scadenze manuali, .2 crearle, .3 modificarle o annullarle (il database fa lo stesso).
+  // 20290914360000: scadenze manuali, .2 crearle, .3 modificarle o annullarle (il database fa lo stesso).
   const puoCreare = !permessi.solaLettura && !azioneNegata(permessi, "can_view_scadenzario.2");
   const puoModificare = !permessi.solaLettura && !azioneNegata(permessi, "can_view_scadenzario.3");
   const { effectiveCompany, role } = useAuth();

@@ -13,5 +13,5 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON public.invoice_payments,public.movimenti_ca
 `+policies.filter(p=>p.tablename==="invoice_payments").map(p=>`CREATE POLICY "${p.policyname}" ON public.invoice_payments AS ${p.permissive} FOR ${p.cmd} TO authenticated${p.qual?` USING(${p.qual})`:""}${p.with_check?` WITH CHECK(${p.with_check})`:""};`).join("\n")
  +callbacks.functions.filter(f=>f.signature==="fn_update_invoice_on_payment()").map(f=>f.definition+";").join("\n")+`
 CREATE TRIGGER invoice_balance AFTER INSERT OR UPDATE OR DELETE ON public.invoice_payments FOR EACH ROW EXECUTE FUNCTION public.fn_update_invoice_on_payment();
-`+readFileSync("supabase/migrations/20290903213000_action_permissions_payments_effect_guards.sql","utf8");
+`+readFileSync("supabase/migrations/20290913213000_action_permissions_payments_effect_guards.sql","utf8");
 }

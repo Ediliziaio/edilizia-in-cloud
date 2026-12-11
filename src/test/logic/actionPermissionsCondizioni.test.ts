@@ -24,7 +24,7 @@ const passa=async(sql:string,args:unknown[]=[])=>{const r=await q(sql,args);retu
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  const tab=(t:string,cols:string)=>`CREATE TABLE public.${t}(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,${cols});
   ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT ALL ON public.${t} TO authenticated;
@@ -40,7 +40,7 @@ beforeAll(async()=>{
   CREATE TRIGGER condizioni_modello_fotografia AFTER INSERT OR UPDATE ON public.condizioni_modelli FOR EACH ROW EXECUTE FUNCTION public.fotografia();
   INSERT INTO public.condizioni_modelli(id,company_id,nome,predefinito) VALUES('${M}','${A}','Base',true),('${M2}','${A}','Altro',false);
   INSERT INTO public.condizioni_clausole(id,company_id,titolo,testo) VALUES('${C}','${A}','Pagamenti','30 gg');`);
- await db.exec(readFileSync('supabase/migrations/20290904210000_action_permissions_condizioni.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914210000_action_permissions_condizioni.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

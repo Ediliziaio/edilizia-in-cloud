@@ -3,7 +3,7 @@ export const UFFICIO_ACQUISTI_ACTIONS={read:'can_manage_purchasing.1',richiedi:'
  crea:'can_manage_purchasing.5',modifica:'can_manage_purchasing.6',conferma:'can_manage_purchasing.7',ricezione:'can_manage_purchasing.8'}as const;
 type Key=keyof typeof UFFICIO_ACQUISTI_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le otto azioni dell'Ufficio acquisti. Come sul server (20290904150000):
+/** Le otto azioni dell'Ufficio acquisti. Come sul server (20290914150000):
  * le fonti native restano quelle di oggi, conta solo il «nega»;
  * consultazione negata = niente. */
 export function ufficioAcquistiAuthorization(p:Source,pending=false){

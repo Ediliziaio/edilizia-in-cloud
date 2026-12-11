@@ -32,10 +32,10 @@ const superuser=async(sql:string,args:unknown[]=[])=>{await db.exec('RESET ROLE'
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_tickets=true,can_edit_tickets=true,can_view_interventi=true WHERE user_id=$1',[U]);
- await db.exec(readFileSync('supabase/migrations/20290904060000_action_permissions_tickets.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290904070000_action_permissions_interventi.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914060000_action_permissions_tickets.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914070000_action_permissions_interventi.sql','utf8'));
  await db.exec(`CREATE TABLE public.tickets(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,subject text,tipo text,status text,
    assigned_to uuid,squadra_id uuid,data_intervento_prevista date,data_intervento_effettiva date,last_message_at timestamptz,updated_at timestamptz);
   ALTER TABLE public.tickets ENABLE ROW LEVEL SECURITY;GRANT ALL ON public.tickets TO authenticated;
@@ -45,8 +45,8 @@ beforeAll(async()=>{
   CREATE TABLE public.assistenza_articoli(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid);
   CREATE TABLE public.assistenza_lavorazioni(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid);
   INSERT INTO public.tickets(id,company_id,subject,tipo,status) VALUES('${I}','${A}','Caldaia','intervento','aperto'),('${S}','${A}','Domanda','supporto','aperto'),('${I2}','${B}','Altro','emergenza','aperto');`);
- await db.exec(readFileSync('supabase/migrations/20290904061000_action_permissions_tickets_guards.sql','utf8'));
- await db.exec(readFileSync('supabase/migrations/20290904071000_action_permissions_interventi_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914061000_action_permissions_tickets_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914071000_action_permissions_interventi_guards.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

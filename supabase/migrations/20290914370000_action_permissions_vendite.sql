@@ -1,7 +1,7 @@
 -- Vendite: clienti (.1-.4), preventivi (.1-.9), opportunità (.1-.8), attività commerciali
 -- (.1-.5): 26 azioni.
 --
--- Come 20290904350000 e 20290904360000: conferibili (ambito azienda, non delegabili) e il
+-- Come 20290914350000 e 20290914360000: conferibili (ambito azienda, non delegabili) e il
 -- «nega» applicato con trigger BEFORE zz_authorization_vendite separati, che guardano CHI
 -- AGISCE (authorization_request_actor): anche dentro le RPC definer; servizi, cron e
 -- automazioni senza utente passano, l'amministratore pure. Regole di riga, recinto

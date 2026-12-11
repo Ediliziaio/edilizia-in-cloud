@@ -77,7 +77,7 @@ async function autorizzaCreazioneCliente(
     .maybeSingle();
   if (permessi?.can_edit_customers === true || permessi?.can_edit_orders === true) {
     // «Creare cliente» (can_view_customers.2, o la .1 a cascata) negato nei permessi
-    // dettagliati (20290904370000): il database non lo vede, perché qui scrive il service role.
+    // dettagliati (20290914370000): il database non lo vede, perché qui scrive il service role.
     if (await venditeNegata(supabaseAdmin, userId, companyId, "can_view_customers", [2])) {
       return { ok: false, motivo: "La creazione dei clienti non ti è consentita.", stato: 403 };
     }

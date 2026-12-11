@@ -154,7 +154,7 @@ export default function SettingsScontistica() {
   const { data: rules = [], isLoading } = useDiscountRules();
   const upsert = useUpsertDiscountRule();
   const del = useDeleteDiscountRule();
-  // I «nega» della Scontistica (20290904180000): fasce (.2) e limiti dei venditori (.3).
+  // I «nega» della Scontistica (20290914180000): fasce (.2) e limiti dei venditori (.3).
   const scontistica = useScontisticaAuthorization();
   const puoScrivere = (personale: boolean) => personale ? scontistica.limiti : scontistica.fasce;
   const rifiuta = () => { toast.error(tr("Questa operazione sulla scontistica non ti è consentita.")); };

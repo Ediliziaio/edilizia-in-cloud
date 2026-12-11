@@ -355,7 +355,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   const canViewImpresa = !localEditor && (permissions.canViewMargins || permissions.canViewCosts);
   const progressioneFeatures=useFeatureFlags();
   const canEditCostProgression=canViewImpresa&&!permissions.isLoading&&!permissions.loadError&&!progressioneFeatures.isLoading&&permissions.canViewCosts&&permissions.canViewMargins&&progressioneFeatures.isFeatureEnabled("preventivi_analisi_costi");
-  // 20290904370000: un preventivo nuovo è «Creare» (.2), uno esistente «Modificare bozza» (.3).
+  // 20290914370000: un preventivo nuovo è «Creare» (.2), uno esistente «Modificare bozza» (.3).
   const canEditPreventivi = permissions.canEditPreventivi && !azioneNegata(permissions, id ? "can_view_preventivi.3" : "can_view_preventivi.2");
   // #40 Governance — soglie per-azienda (fallback a default su errore/tabella assente).
   const { data: governanceCfg } = useGovernanceThresholds(companyId);

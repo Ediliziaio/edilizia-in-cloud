@@ -74,5 +74,5 @@ CREATE FUNCTION public.prima_nota_documenti_aperti(p_company uuid,p_direction te
 CREATE FUNCTION public.prima_nota_dipendenti(p_company uuid,p_anno int,p_mese int)
  RETURNS TABLE(id uuid,nome text,netto_proposto numeric,origine text,cedolino_id uuid,pagato_il date)
  LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT * FROM private.commercial_raw_rpc_1405430(p_company,p_anno,p_mese)$$;
-` + readFileSync("supabase/migrations/20290902172000_action_permissions_ledger_source_reads.sql", "utf8");
+` + readFileSync("supabase/migrations/20290912172000_action_permissions_ledger_source_reads.sql", "utf8");
 }

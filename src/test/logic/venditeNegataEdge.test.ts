@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {venditeNegata} from '../../../supabase/functions/_shared/venditeNegata';
 
 // Le edge col service role (create-customer, send-quote-signature) chiedono il «nega» delle
-// vendite al database (20290904370000).
+// vendite al database (20290914370000).
 const finto=(risposte:Record<number,{data:unknown;error:{code?:string}|null}>)=>{
  const chiamate:Record<string,unknown>[]=[];
  return{chiamate,rpc:(fn:string,args:Record<string,unknown>)=>{chiamate.push({fn,...args});return Promise.resolve(risposte[args._action as number]??{data:false,error:null});}};

@@ -1,6 +1,7 @@
 # Permessi per azione: messa in produzione
 
-Stato al 08/12/2026. Ramo `codex/permessi-completi-20261203`: 181 migrazioni `202909*`,
+Stato all'11/12/2026. Ramo `codex/permessi-completi-20261203`: 181 migrazioni `2029091*`
+(da `20290911100000` a `20290914390000`),
 65 edge function, circa 865 file del frontend. In produzione non c'è ancora niente
 (ultima migrazione applicata `20290827100000`, nessun trigger `zz_authorization_*`).
 
@@ -14,6 +15,19 @@ Stato al 08/12/2026. Ramo `codex/permessi-completi-20261203`: 181 migrazioni `20
   schema completo, fa scrivere una dipendente senza regole e un servizio su ogni tabella con un
   trigger `zz_authorization_*` (inserimento, ogni colonna, cancellazione): nessun trigger deve
   fermarli.
+
+## Versioni: le migrazioni dei permessi vengono dopo tutte quelle di main
+
+L'11/12 main aveva usato la fascia `20290901…` (paghe, contabilità, Drive) che il ramo
+occupava già: 14 versioni identiche (`duplicate key` nel registro) e un replay che intercalava
+le due serie, mentre in produzione le migrazioni dei permessi arrivano dopo. Spostate in blocco
+da `2029090N…` a `2029091N…`, ordine interno invariato. Prima di ogni rilascio:
+
+```bash
+ls supabase/migrations/*.sql | sed 's#.*/##' | cut -d_ -f1 | sort | uniq -d   # deve essere vuoto
+```
+
+e l'ultima migrazione di main deve avere una versione più bassa della prima dei permessi.
 
 ## Ordine
 

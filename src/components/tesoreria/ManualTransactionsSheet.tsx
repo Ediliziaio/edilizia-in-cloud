@@ -31,7 +31,7 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
   const [importOpen, setImportOpen] = useState(false);
   const permessi = usePermissions();
   const { canViewBankBalances } = permessi;
-  // 20290904360000: registrare un movimento è tesoreria .3 (il database fa lo stesso).
+  // 20290914360000: registrare un movimento è tesoreria .3 (il database fa lo stesso).
   const canReconcileBankTransactions = permessi.canReconcileBankTransactions && !azioneNegata(permessi, "can_view_tesoreria.3");
   const [adding, setAdding] = useState(false);
   const [erroreSalvataggio, setErroreSalvataggio] = useState<string | null>(null);

@@ -33,9 +33,9 @@ const passa=async(sql:string,args:unknown[]=[])=>{const r=await q(sql,args);retu
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,can_view_sicurezza_cantiere=true WHERE user_id=$1',[U]);
- await db.exec(readFileSync('supabase/migrations/20290904090000_action_permissions_sicurezza_cantiere.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914090000_action_permissions_sicurezza_cantiere.sql','utf8'));
  // Tabelle ridotte alle colonne che contano; regola nativa come in produzione.
  await db.exec(`CREATE TABLE public.sicurezza_documenti(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,titolo text,file_path text,data_scadenza date);
   CREATE TABLE public.sicurezza_fascicolo(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,titolo text,stato text,data_scadenza date,termine date,
@@ -55,7 +55,7 @@ beforeAll(async()=>{
   INSERT INTO public.adempimenti_sicurezza(id,company_id,titolo) VALUES('${ADE}','${A}','Notifica');
   INSERT INTO public.pos_documents(id,company_id,status) VALUES('${POS}','${A}','bozza');
   INSERT INTO public.duvri_documents(id,company_id,status) VALUES('${DUVRI}','${A}','bozza');`);
- await db.exec(readFileSync('supabase/migrations/20290904091000_action_permissions_sicurezza_cantiere_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914091000_action_permissions_sicurezza_cantiere_guards.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

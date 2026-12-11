@@ -25,7 +25,7 @@ const TUTTI=['clienti','contatti','contatti_sms','destinatari_campagna','lead_mi
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  // Il registro e la funzione che ci scrive, ridotti all'osso: la vera ricontrolla anche il permesso nativo.
  await db.exec(`CREATE TABLE public.user_audit_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,actor_id uuid,action text,details jsonb);
@@ -34,7 +34,7 @@ beforeAll(async()=>{
    INSERT INTO public.user_audit_log(company_id,actor_id,action,details)
    VALUES(p_company_id,private.authorization_request_actor(),'crm_exported',jsonb_build_object('oggetto',p_oggetto)) RETURNING id INTO _id;RETURN _id;END$f$;
   GRANT EXECUTE ON FUNCTION public.registra_esportazione_crm(uuid,text) TO authenticated;`);
- await db.exec(readFileSync('supabase/migrations/20290904220000_action_permissions_esporta_clienti.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914220000_action_permissions_esporta_clienti.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

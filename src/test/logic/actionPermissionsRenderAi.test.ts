@@ -29,14 +29,14 @@ const semina=async()=>{await db.exec('RESET ROLE');await q('INSERT INTO public.r
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  for(const t of TAB)await db.exec(`CREATE TABLE public.${t}(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,titolo text);
   ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON public.${t} TO authenticated;
   CREATE POLICY nativa ON public.${t} FOR ALL TO authenticated USING(company_id=public.get_my_company_id()) WITH CHECK(company_id=public.get_my_company_id());`);
  await db.exec(`CREATE FUNCTION public.salva_render_definer(_c uuid) RETURNS int LANGUAGE sql SECURITY DEFINER SET search_path='' AS $f$
   UPDATE public.render_gallery SET titolo='d' WHERE company_id=_c RETURNING 1 $f$;GRANT EXECUTE ON FUNCTION public.salva_render_definer(uuid) TO authenticated;`);
- await db.exec(readFileSync('supabase/migrations/20290904280000_action_permissions_render_ai.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914280000_action_permissions_render_ai.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

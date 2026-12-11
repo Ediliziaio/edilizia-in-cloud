@@ -23,6 +23,6 @@ ALTER TABLE public.invoice_lines ENABLE ROW LEVEL SECURITY;
 CREATE POLICY native_line_source ON public.invoice_lines FOR SELECT TO authenticated USING(company_id=public.get_my_company_id()AND NOT source_private);
 GRANT SELECT ON public.invoice_lines TO authenticated;
 `+guard+policies.map(p=>`CREATE POLICY "${p.policyname}" ON storage.objects AS ${p.permissive} FOR ${p.cmd} TO authenticated${p.qual?` USING(${p.qual})`:""}${p.with_check?` WITH CHECK(${p.with_check})`:""};`).join("\n")
- +readFileSync("supabase/migrations/20290903200010_action_permissions_billing_storage.sql","utf8")
- +readFileSync("supabase/migrations/20290903207000_action_permissions_billing_artifact_storage.sql","utf8");
+ +readFileSync("supabase/migrations/20290913200010_action_permissions_billing_storage.sql","utf8")
+ +readFileSync("supabase/migrations/20290913207000_action_permissions_billing_artifact_storage.sql","utf8");
 }

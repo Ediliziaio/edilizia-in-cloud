@@ -2,7 +2,7 @@ import type {Permissions} from '@/hooks/usePermissions';
 export const SICUREZZA_ACTIONS={read:'can_view_settings_security.1',consensi:'can_view_settings_security.2',esportazione:'can_view_settings_security.3',archivio:'can_view_settings_security.4'}as const;
 type Key=keyof typeof SICUREZZA_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le quattro azioni di Sicurezza e privacy (20290904260000): le prime tre le applica gdpr-compliance, l'archivio il registro delle esportazioni. Conta solo il «nega»; la consultazione negata toglie le prime tre. */
+/** Le quattro azioni di Sicurezza e privacy (20290914260000): le prime tre le applica gdpr-compliance, l'archivio il registro delle esportazioni. Conta solo il «nega»; la consultazione negata toglie le prime tre. */
 export function sicurezzaAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[SICUREZZA_ACTIONS[key]]?.decision;
  const ok=(key:Key)=>{

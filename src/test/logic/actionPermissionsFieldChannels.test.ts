@@ -96,7 +96,7 @@ beforeAll(async()=>{
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290901${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );
@@ -126,15 +126,15 @@ beforeAll(async()=>{
     "INSERT INTO private.authorization_test_field_source(company_id,visible,children_visible) VALUES($1,true,true),($2,true,true)",
     [A, B],
   );
-  await db.exec(readFileSync("supabase/migrations/20290901230000_action_permissions_field_mutation_fence.sql","utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290902010000_action_permissions_field_atomic_photos.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290911230000_action_permissions_field_mutation_fence.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912010000_action_permissions_field_atomic_photos.sql","utf8"));
   await db.exec(`CREATE SCHEMA storage;CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text,UNIQUE(bucket_id,name));
    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated;
    GRANT USAGE ON SCHEMA storage TO authenticated;
    CREATE POLICY native_storage_tenant ON storage.objects FOR ALL TO authenticated USING(bucket_id='campo-rapportini' AND split_part(name,'/',1)=public.get_my_company_id()::text) WITH CHECK(bucket_id='campo-rapportini' AND split_part(name,'/',1)=public.get_my_company_id()::text);`);
   const nativeStorage=readFileSync("supabase/migrations/20290801123800_commercial_storage_access.sql","utf8");
   await db.exec(nativeStorage.match(/CREATE FUNCTION private\.commercial_storage_uuid\([\s\S]*?\$\$;/)![0]);
-  await db.exec(readFileSync("supabase/migrations/20290902169000_action_permissions_field_administration_and_photos.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912169000_action_permissions_field_administration_and_photos.sql","utf8"));
   await q("UPDATE staff_permissions SET must_change_password=false,can_view_orders=false,can_edit_orders=false WHERE user_id=$1",[U]);
   await q("UPDATE private.authorization_actions SET binding_ready=true WHERE action_id=ANY($1)",[actions]);
   await q("INSERT INTO order_work_phases(id,company_id,order_id) VALUES($1,$2,$3)",[SUB,A,O]);
@@ -281,5 +281,5 @@ beforeAll(async()=>{
   await q("INSERT INTO order_work_phases(id,company_id,order_id,foto_urls) VALUES($1,$2,$3,'[\"before-fix\"]')",[NEW_PHASE,A,O]);
   expect(await val("SELECT foto_urls FROM order_work_phases WHERE id=$1",[NEW_PHASE])).toEqual(["before-fix"]);
  }finally{await db.exec("ROLLBACK;RESET ROLE");}
- await db.exec(readFileSync("supabase/migrations/20290902169500_action_permissions_field_insert_and_whatsapp.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20290912169500_action_permissions_field_insert_and_whatsapp.sql","utf8"));
 },60000);

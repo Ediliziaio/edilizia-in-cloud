@@ -32,7 +32,7 @@ const fix = async () => {
   await db.exec("RESET ROLE");
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902187500_action_permissions_email_confirmation_reading.sql",
+      "supabase/migrations/20290912187500_action_permissions_email_confirmation_reading.sql",
       "utf8",
     ).replace(/^BEGIN;\n/m, "").replace(/\nCOMMIT;\s*$/, ""),
   );

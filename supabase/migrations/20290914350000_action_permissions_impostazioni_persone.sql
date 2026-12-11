@@ -1,5 +1,5 @@
 -- Impostazioni commesse (.1-.6), integrazioni (.1-.6), persone (.1-.7): 19 azioni.
--- (can_view_settings_orders.7, codici QR, è già in 20290902080000.)
+-- (can_view_settings_orders.7, codici QR, è già in 20290912080000.)
 --
 -- Si rendono conferibili (ambito azienda, non delegabili) e il «nega» si applica nel database
 -- con trigger BEFORE zz_authorization_* separati: regole di riga, permessi nativi, ACL e
@@ -22,7 +22,7 @@
 --    fermano; una richiesta o un'assenza propria si ferma se ne cambia lo stato.
 -- Non coperti di proposito: companies (colonne di molte aree), sal_records (dati, non
 -- impostazioni), hr_giornate (le scrive anche l'approvazione delle richieste), hr_sedi
--- (trasversale.2, 20290902070000), le preferenze personali del calendario.
+-- (trasversale.2, 20290912070000), le preferenze personali del calendario.
 BEGIN;
 SET LOCAL lock_timeout='3s';
 

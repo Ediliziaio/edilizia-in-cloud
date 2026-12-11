@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 // riconosce la forma nuova con gli stessi controlli. Qui la stessa definizione di ogni copia.
 const DIR = "supabase/migrations";
 const USERS = readdirSync(DIR).filter(
-  (f) => /^2029090/.test(f) && readFileSync(`${DIR}/${f}`, "utf8").includes("FUNCTION private.authorization_rpc_implementazioni("),
+  (f) => /^2029091/.test(f) && readFileSync(`${DIR}/${f}`, "utf8").includes("FUNCTION private.authorization_rpc_implementazioni("),
 );
 const helperOf = (file: string) => {
   const text = readFileSync(`${DIR}/${file}`, "utf8");

@@ -5,7 +5,7 @@ import {authorizationDatabaseFixture,AUTH_COMPANY_A as A,AUTH_STAFF as U,AUTH_AD
 import {authorizationLocationsFixture} from '../fixtures/authorizationLocations';
 import {authorizationLegacyTriggerFixture} from '../fixtures/authorizationLegacyTrigger';
 
-// Vendite: clienti, preventivi, opportunità e attività commerciali (20290904370000). Solo il
+// Vendite: clienti, preventivi, opportunità e attività commerciali (20290914370000). Solo il
 // «nega», con trigger che guardano chi agisce. Gli inserimenti con RETURNING, come dal browser.
 let db:PGlite;
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
@@ -64,7 +64,7 @@ const semina=async()=>{await db.exec('RESET ROLE');
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  const base='id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid';
  const tabelle:Record<string,string>={
@@ -76,7 +76,7 @@ beforeAll(async()=>{
   tasks:base+`,title text,status text DEFAULT 'da_fare',assigned_to uuid,contact_id uuid,opportunity_id uuid,commercial_opportunity_id uuid,order_id uuid,completed_at timestamptz,sort_order int`,
  };
  const field='id uuid PRIMARY KEY DEFAULT gen_random_uuid(),opportunity_id uuid,value text';
- // Tabelle che 20290904320000 e 20290904330000 proteggono (stesse colonne del loro test).
+ // Tabelle che 20290914320000 e 20290914330000 proteggono (stesse colonne del loro test).
  Object.assign(tabelle,{
   internal_chat_channels:'id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,created_by uuid,dm_user_ids uuid[]',
   internal_chat_members:'id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,channel_id uuid,user_id uuid',
@@ -102,7 +102,7 @@ beforeAll(async()=>{
  }
  await db.exec(`CREATE TABLE public.marketing_opportunity_field_values(${field});GRANT ALL ON public.marketing_opportunity_field_values TO authenticated`);
  await db.exec(`ALTER TABLE public.profiles ADD COLUMN first_name text,ADD COLUMN deleted_at timestamptz,ADD COLUMN lingua text;GRANT SELECT,UPDATE ON public.profiles TO authenticated`);
- for(const f of['20290904320000_action_permissions_chat_silvio_corsi','20290904330000_action_permissions_commerciali','20290904370000_action_permissions_vendite'])
+ for(const f of['20290914320000_action_permissions_chat_silvio_corsi','20290914330000_action_permissions_commerciali','20290914370000_action_permissions_vendite'])
   await db.exec(readFileSync(`supabase/migrations/${f}.sql`,'utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});

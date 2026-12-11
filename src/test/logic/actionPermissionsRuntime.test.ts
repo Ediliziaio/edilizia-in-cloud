@@ -63,13 +63,13 @@ beforeAll(async () => {
   await db.exec(authorizationDatabaseFixture());
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901010000_action_permissions_compatibility.sql",
+      "supabase/migrations/20290911010000_action_permissions_compatibility.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901020000_action_permissions_runtime.sql",
+      "supabase/migrations/20290911020000_action_permissions_runtime.sql",
       "utf8",
     ),
   );
@@ -77,7 +77,7 @@ beforeAll(async () => {
   // The original compatibility migration stays byte-identical.
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290903219900_action_permissions_work_report_catalog.sql",
+      "supabase/migrations/20290913219900_action_permissions_work_report_catalog.sql",
       "utf8",
     ),
   );

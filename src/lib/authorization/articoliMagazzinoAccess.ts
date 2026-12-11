@@ -3,7 +3,7 @@ export const ARTICOLI_MAGAZZINO_ACTIONS={read:'can_manage_warehouse_items.1',cre
 type Key=keyof typeof ARTICOLI_MAGAZZINO_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Le tre azioni degli Articoli di magazzino. Come sul server
- * (20290904140000): il tetto resta quello del Magazzino (catalogo), conta solo
+ * (20290914140000): il tetto resta quello del Magazzino (catalogo), conta solo
  * il «nega»; consultazione negata = niente. */
 export function articoliMagazzinoAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[ARTICOLI_MAGAZZINO_ACTIONS[key]]?.decision;

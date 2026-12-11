@@ -22,14 +22,14 @@ try{
  CREATE FUNCTION public.authorization_billing_other_read(uuid,text,uuid,uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;
  CREATE FUNCTION public.commercial_ancestor_access(uuid,jsonb,text)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT public.commercial_ancestor_access($1,$2)$$;
  CREATE FUNCTION public.authorization_billing_invoice_source(uuid,uuid)RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;`);
- const context=readFileSync(join(root,'supabase/migrations/20290903200000_action_permissions_billing_context.sql'),'utf8');
+ const context=readFileSync(join(root,'supabase/migrations/20290913200000_action_permissions_billing_context.sql'),'utf8');
  await a.exec(context.slice(context.indexOf('CREATE POLICY authorization_billing_imported_read'),context.indexOf('-- Nullable overlay')));
- const source=readFileSync(join(root,'supabase/migrations/20290903206000_action_permissions_billing_artifact_and_service_reads.sql'),'utf8');
+ const source=readFileSync(join(root,'supabase/migrations/20290913206000_action_permissions_billing_artifact_and_service_reads.sql'),'utf8');
  await a.exec(source.slice(source.indexOf('ALTER POLICY authorization_billing_imported_positive_read'),source.indexOf('CREATE POLICY authorization_billing_imported_line_read')));
  if(process.argv[2]==='metadata'){
   console.log(JSON.stringify((await a.query("SELECT polname,pg_get_expr(polqual,polrelid)qual FROM pg_policy WHERE polrelid='public.invoices'::regclass AND polname LIKE 'authorization_billing_%'ORDER BY polname")).rows,null,2));
  }else{
-  const migration=readFileSync(join(root,'supabase/migrations/20290903290000_action_permissions_scadenze_policy_contract.sql'),'utf8');
+  const migration=readFileSync(join(root,'supabase/migrations/20290913290000_action_permissions_scadenze_policy_contract.sql'),'utf8');
   await assert.rejects(()=>a.query('SELECT private.scadenze_saldi_policy_contract()'),/EIC_SCADENZE_FINITE_POLICY count/);passed++;
   const originalDefinition=(await a.query("SELECT pg_get_functiondef('private.scadenze_saldi_policy_contract()'::regprocedure)definition")).rows[0].definition;
   const meta=()=>a.query("SELECT proowner,proacl::text acl,proconfig,prosecdef,provolatile,proisstrict,proleakproof,proparallel,procost,prorows,proargtypes::text args,prorettype,proretset FROM pg_proc WHERE oid='private.scadenze_saldi_policy_contract()'::regprocedure");

@@ -3,7 +3,7 @@ import type {AuthorizationResult} from '../../../shared/authorization/types';
 export const MAGAZZINO_ACTIONS={read:'can_view_warehouse.1',carico:'can_view_warehouse.2',scarico:'can_view_warehouse.3',trasferimento:'can_view_warehouse.4',rettifica:'can_view_warehouse.5',catalogo:'can_view_warehouse.6'}as const;
 type Decision=(id:string,legacy:boolean)=>AuthorizationResult;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'solaLettura'|'canViewWarehouse'|'canEditWarehouse'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le sei azioni del Magazzino. Come sul server (20290904041000/42000) una
+/** Le sei azioni del Magazzino. Come sul server (20290914041000/42000) una
  * regola può solo restringere: il permesso nativo resta il tetto, «consenti»
  * non apre niente in più; consultazione negata = nessuna scrittura. */
 export function magazzinoAuthorization(p:Source,decide:Decision,pending=false){

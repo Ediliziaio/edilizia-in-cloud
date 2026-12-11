@@ -24,7 +24,7 @@ const passa=async(sql:string,args:unknown[]=[])=>{const r=await q(sql,args);retu
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  const tab=(t:string,cols:string,azienda=true)=>`CREATE TABLE public.${t}(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),${azienda?'company_id uuid,':''}${cols});
   ALTER TABLE public.${t} ENABLE ROW LEVEL SECURITY;GRANT ALL ON public.${t} TO authenticated;
@@ -32,7 +32,7 @@ beforeAll(async()=>{
   await db.exec(tab('bundle_prodotti','nome text,attivo boolean DEFAULT true')+tab('bundle_voci','bundle_id uuid,quantita numeric',false)
   +`INSERT INTO public.bundle_prodotti(id,company_id,nome) VALUES('${K}','${A}','Kit bagno'),('${VUOTO}','${A}','Kit vuoto');
   INSERT INTO public.bundle_voci(id,bundle_id,quantita) VALUES('${V}','${K}',1);`);
- await db.exec(readFileSync('supabase/migrations/20290904200000_action_permissions_kit.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914200000_action_permissions_kit.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 // Il salvataggio del kit: le voci nuove, poi via le vecchie, nella stessa richiesta.

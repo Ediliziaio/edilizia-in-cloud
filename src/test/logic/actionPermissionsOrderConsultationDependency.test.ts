@@ -20,18 +20,18 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec(authorizationDatabaseFixture());
   await db.exec(authorizationLocationsFixture);
-  for (const [version, name] of [["20290901010000", "compatibility"], ["20290901020000", "runtime"], ["20290901030000", "delegation"], ["20290901040000", "resource_bindings"]])
+  for (const [version, name] of [["20290911010000", "compatibility"], ["20290911020000", "runtime"], ["20290911030000", "delegation"], ["20290911040000", "resource_bindings"]])
     await db.exec(readFileSync(`supabase/migrations/${version}_action_permissions_${name}.sql`, "utf8"));
   // Exact native authorization adapter and the exact closure extension.
   // This suite tests its dependency; full-history tests exercise business writes.
-  const source = readFileSync("supabase/migrations/20290902120000_action_permissions_orders.sql", "utf8");
+  const source = readFileSync("supabase/migrations/20290912120000_action_permissions_orders.sql", "utf8");
   const original = "CREATE FUNCTION private.authorization_order_allowed" + source.split("CREATE FUNCTION private.authorization_order_allowed")[1].split("REVOKE ALL ON FUNCTION private.authorization_order_allowed")[0];
   await db.exec(original.replace("_action IN('can_view_orders.5','can_view_orders.6')", "_action IN('can_view_orders.4','can_view_orders.5','can_view_orders.6')"));
   await query("SELECT set_config('request.jwt.claim.sub',$1,false)", [AUTH_STAFF]);
   await query("UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id=ANY($1)", [actions]);
   await policy({ "can_view_orders.1": "deny", "can_view_orders.3": "allow" });
   expect(await decide("can_view_orders.3")).toBe(true);
-  await db.exec(readFileSync("supabase/migrations/20290902162000_action_permissions_order_consultation_dependency.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912162000_action_permissions_order_consultation_dependency.sql", "utf8"));
 });
 afterAll(async () => db?.close());
 

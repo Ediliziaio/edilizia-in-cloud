@@ -618,7 +618,7 @@ export function SuppliersConfig({
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
-  // Azioni della Gestione Fornitori (20290904130000): contano solo i «nega».
+  // Azioni della Gestione Fornitori (20290914130000): contano solo i «nega».
   const azioniFornitori = useFornitoriAuthorization();
   const puoCreare = puoModificare && azioniFornitori.crea;
   const puoCambiare = puoModificare && azioniFornitori.modifica;

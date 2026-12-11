@@ -2,7 +2,7 @@ import type {Permissions} from '@/hooks/usePermissions';
 export const KIT_ACTIONS={read:'can_view_settings_bundle.1',crea:'can_view_settings_bundle.2',modifica:'can_view_settings_bundle.3',archivia:'can_view_settings_bundle.4'}as const;
 type Key=keyof typeof KIT_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le quattro azioni dei Kit (20290904200000). Conta solo il «nega»; la consultazione negata toglie tutto. */
+/** Le quattro azioni dei Kit (20290914200000). Conta solo il «nega»; la consultazione negata toglie tutto. */
 export function kitAuthorization(p:Source,pending=false){
  const rule=(key:Key)=>p.actionPolicy?.actions[KIT_ACTIONS[key]]?.decision;
  const ok=(key:Key)=>{

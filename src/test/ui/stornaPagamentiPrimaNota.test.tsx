@@ -7,13 +7,17 @@ import type { PrimaNotaEntry } from "@/hooks/usePrimaNota";
 const state = vi.hoisted(() => ({ conferma: vi.fn(), storna: vi.fn(), aggiorna: vi.fn(), errore: vi.fn() }));
 const ledger = vi.hoisted(() => ({ reverse: true, scoped: false }));
 vi.mock("@/hooks/useLedgerAuthorization", () => ({ useLedgerAuthorization: () => ledger }));
+const payments = vi.hoisted(() => ({ scoped: false, reverseSpend: true }));
+const paymentRpc = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/usePaymentsAuthorization", () => ({ usePaymentsAuthorization: () => payments }));
+vi.mock("@/hooks/usePaymentCommandRpc", async (orig) => ({ ...(await orig<object>()), usePaymentCommandRpc: () => paymentRpc }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => state.conferma }));
 vi.mock("@/lib/costi/annulloCosto", () => ({ stornaPagamentiCosto: state.storna }));
 vi.mock("@/lib/orders/financialRefresh", () => ({ refreshFinancialQueries: state.aggiorna }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: state.errore } }));
 const base = { id: "pn1", cost_id: "c1", direction: "uscita", auto_source: "company_cost_payment", is_auto: true } as PrimaNotaEntry;
 const apri = (righe = [base]) => render(<QueryClientProvider client={new QueryClient()}><StornaPagamentiCosto righe={righe} /></QueryClientProvider>);
-beforeEach(() => { vi.clearAllMocks(); ledger.reverse = true; ledger.scoped = false; state.conferma.mockResolvedValue(true); state.storna.mockResolvedValue(undefined); });
+beforeEach(() => { vi.clearAllMocks(); ledger.reverse = true; ledger.scoped = false; payments.scoped = false; payments.reverseSpend = true; paymentRpc.mockResolvedValue({ error: null }); state.conferma.mockResolvedValue(true); state.storna.mockResolvedValue(undefined); });
 afterEach(cleanup);
 
 it("annulla tutti i pagamenti del costo una sola volta anche scegliendo due suoi acconti", async () => {
@@ -50,4 +54,12 @@ it("nega lo storno senza esporre il comando e usa la RPC PN per gli accessi gran
   cleanup(); ledger.reverse = true; ledger.scoped = true; apri();
   fireEvent.click(screen.getByRole("button"));
   await waitFor(() => expect(state.storna).toHaveBeenCalledExactlyOnceWith("c1", true));
+});
+it("con una regola sui pagamenti: senza permesso niente comando, col permesso passa dal comando dei pagamenti", async () => {
+  payments.scoped = true; payments.reverseSpend = false; apri();
+  expect(screen.queryByRole("button")).toBeNull();
+  cleanup(); payments.reverseSpend = true; apri();
+  fireEvent.click(screen.getByRole("button"));
+  await waitFor(() => expect(paymentRpc).toHaveBeenCalledExactlyOnceWith("storna_pagamenti_costo", { p_costo: "c1" }));
+  expect(state.storna).not.toHaveBeenCalled();
 });

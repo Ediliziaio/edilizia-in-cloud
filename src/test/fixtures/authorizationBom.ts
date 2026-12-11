@@ -30,9 +30,9 @@ export const authorizationBomFixture=`
 GRANT USAGE ON SCHEMA private TO authenticated,service_role;
 GRANT SELECT ON public.orders TO authenticated;
 CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$SELECT coalesce(nullif(current_setting('request.jwt.claim.role',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'role')$$;
-${readFileSync('supabase/migrations/20290902120000_action_permissions_orders.sql','utf8').match(/CREATE FUNCTION private\.authorization_orders_lock\([\s\S]*?\$fn\$;/)![0]}
-${readFileSync('supabase/migrations/20290902120000_action_permissions_orders.sql','utf8').match(/CREATE FUNCTION private\.authorization_order_allowed\([\s\S]*?\$fn\$;/)![0]}
-${readFileSync('supabase/migrations/20290902125000_action_permissions_order_reads.sql','utf8').match(/CREATE FUNCTION private\.authorization_orders_read_grant\([\s\S]*?\$fn\$;/)![0]}
+${readFileSync('supabase/migrations/20290912120000_action_permissions_orders.sql','utf8').match(/CREATE FUNCTION private\.authorization_orders_lock\([\s\S]*?\$fn\$;/)![0]}
+${readFileSync('supabase/migrations/20290912120000_action_permissions_orders.sql','utf8').match(/CREATE FUNCTION private\.authorization_order_allowed\([\s\S]*?\$fn\$;/)![0]}
+${readFileSync('supabase/migrations/20290912125000_action_permissions_order_reads.sql','utf8').match(/CREATE FUNCTION private\.authorization_orders_read_grant\([\s\S]*?\$fn\$;/)![0]}
 CREATE TYPE public.app_role AS ENUM('super_admin','company_admin','company_staff','employee','subcontractor','customer','salesperson','call_center','accountant');
 ALTER TABLE public.user_roles ALTER COLUMN role TYPE public.app_role USING role::public.app_role;
 ALTER TABLE public.orders ADD COLUMN order_code text,ADD COLUMN assigned_to uuid,ADD COLUMN deleted_at timestamptz;
@@ -111,13 +111,13 @@ CREATE POLICY native_bom_item_write ON public.order_items FOR ALL TO authenticat
 CREATE POLICY native_bom_state_read ON public.materiali_fasi_validazione FOR SELECT TO authenticated USING(public.materiali_utente_in_azienda(company_id));
 CREATE POLICY native_bom_decomposition_read ON public.scomposizioni_voce FOR SELECT TO authenticated USING(public.materiali_utente_in_azienda(company_id));
 CREATE POLICY native_bom_decomposition_write ON public.scomposizioni_voce FOR ALL TO authenticated USING(public.materiali_utente_in_azienda(company_id) AND(public.materiali_puo('can_edit_orders',company_id) OR public.materiali_puo('can_validate_bom',company_id))) WITH CHECK(public.materiali_utente_in_azienda(company_id));
-${readFileSync('supabase/migrations/20290902167000_action_permissions_order_money_projection.sql','utf8').match(/CREATE FUNCTION private\.authorization_order_money_rights\([\s\S]*?\$fn\$;/)![0]}
+${readFileSync('supabase/migrations/20290912167000_action_permissions_order_money_projection.sql','utf8').match(/CREATE FUNCTION private\.authorization_order_money_rights\([\s\S]*?\$fn\$;/)![0]}
 CREATE FUNCTION public.get_order_company_id(_order uuid) RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT company_id FROM public.orders WHERE id=_order$$;
 -- Controlled original company facts; the monetary decision and the projection
 -- CASE below are the actual historical implementations, including empty context.
 CREATE FUNCTION private.office_company_rights(_company uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT private.authorization_order_money_rights(_company,jsonb_build_object('amounts',public.has_permission_for_company(auth.uid(),'can_view_order_amounts',_company),'costs',public.has_permission_for_company(auth.uid(),'can_view_costs',_company)))$$;
 CREATE FUNCTION private.office_order_rights(_order uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT private.office_company_rights(public.get_order_company_id(_order))$$;
-${readFileSync('supabase/migrations/20290902168000_action_permissions_order_money_readers.sql','utf8').match(/CREATE FUNCTION public\.authorization_order_money_read_context\([\s\S]*?\$fn\$;/)![0]}
+${readFileSync('supabase/migrations/20290912168000_action_permissions_order_money_readers.sql','utf8').match(/CREATE FUNCTION public\.authorization_order_money_read_context\([\s\S]*?\$fn\$;/)![0]}
 
 CREATE FUNCTION private.authorization_order_item_native_read(_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT 1 FROM public.order_items i WHERE i.id=_id AND private.office_visible_order(i.order_id) AND public.has_permission_for_company(auth.uid(),'can_view_orders',public.get_my_company_id()))$$;
 CREATE VIEW public.authorization_order_items WITH(security_barrier=true,security_invoker=false) AS SELECT ${maskedColumns} FROM public.order_items order_items WHERE private.authorization_order_item_native_read(order_items.id);

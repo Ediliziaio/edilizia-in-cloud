@@ -1,5 +1,5 @@
 import type {Permissions} from '@/hooks/usePermissions';
-/** Domini commerciali (20290904330000): il database applica il «nega» alle scritture;
+/** Domini commerciali (20290914330000): il database applica il «nega» alle scritture;
  * qui l'interfaccia toglie i comandi. Vero se l'azione è consentita. La .1 negata ferma tutto
  * il dominio. L'amministratore non ha regole che lo fermino; il permesso nativo resta il tetto. */
 type Source=Pick<Permissions,'isAdmin'|'actionPolicy'>;

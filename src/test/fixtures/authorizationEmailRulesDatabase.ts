@@ -44,7 +44,7 @@ export async function authorizationEmailRulesDatabase() {
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902188000_action_permissions_email_rules_commands.sql",
+      "supabase/migrations/20290912188000_action_permissions_email_rules_commands.sql",
       "utf8",
     ),
   );

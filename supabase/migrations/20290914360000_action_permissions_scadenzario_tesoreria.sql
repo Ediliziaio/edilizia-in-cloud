@@ -1,6 +1,6 @@
 -- Scadenzario (.1-.4), tesoreria (.1-.4), riconciliazione bancaria (.1-.3): 11 azioni.
 --
--- Come 20290904350000: conferibili (ambito azienda, non delegabili) e il «nega» applicato nel
+-- Come 20290914350000: conferibili (ambito azienda, non delegabili) e il «nega» applicato nel
 -- database con trigger BEFORE zz_authorization_* separati. Regole di riga, permessi nativi,
 -- ACL e dispatcher restano come sono. Il trigger guarda CHI AGISCE
 -- (authorization_request_actor): la sincronizzazione bancaria e i job senza utente passano,

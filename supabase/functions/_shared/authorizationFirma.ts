@@ -1,4 +1,4 @@
-// Azioni della Firma elettronica (20290904111000). La edge function chiama
+// Azioni della Firma elettronica (20290914111000). La edge function chiama
 // questo controllo dopo i suoi (autenticazione, azienda, permesso del
 // documento): una regola esplicita può solo togliere l'azione, mai darla.
 interface Db {

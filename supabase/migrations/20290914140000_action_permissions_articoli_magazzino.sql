@@ -3,7 +3,7 @@
 --
 -- Fonti native: quelle del Magazzino, che restano il tetto (can_view_warehouse
 -- e can_edit_warehouse con il deposito consentito) e la sua azione «gestire il
--- catalogo» (can_view_warehouse.6, 20290904041000). Il flag
+-- catalogo» (can_view_warehouse.6, 20290914041000). Il flag
 -- can_manage_warehouse_items non entra in nessuna regola: qui un «consenti»
 -- non aggiunge niente, un «nega» toglie.
 --   insert o cambio della scheda   → .2 creare e modificare

@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     if (!(await preventivoModificabile(comeChiChiama as unknown as ClienteRpcDiChiChiama, quote.id))) {
       return errorResponse("Per mandare il preventivo al cliente serve il permesso di modificare i preventivi.", 403, corsH);
     }
-    // Permessi dettagliati (20290904370000): «Inviare» (.4) e, per la firma, «Richiedere firma» (.5).
+    // Permessi dettagliati (20290914370000): «Inviare» (.4) e, per la firma, «Richiedere firma» (.5).
     if (await venditeNegata(supabaseAdmin, userId, quote.company_id, "can_view_preventivi", mode === "solo_pdf" ? [4] : [4, 5])) {
       return errorResponse("L'invio di questo preventivo non ti è consentito.", 403, corsH);
     }

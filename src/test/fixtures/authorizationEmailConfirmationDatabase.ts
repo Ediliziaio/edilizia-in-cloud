@@ -72,7 +72,7 @@ export async function authorizationEmailConfirmationDatabase() {
     ]
   ) {
     await db.exec(
-      readFileSync(`supabase/migrations/20290902${name}.sql`, "utf8"),
+      readFileSync(`supabase/migrations/20290912${name}.sql`, "utf8"),
     );
   }
   return db;

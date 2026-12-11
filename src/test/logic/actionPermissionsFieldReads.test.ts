@@ -115,14 +115,14 @@ beforeAll(async () => {
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290901${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );
   await db.exec(authorizationFieldLegacyPhaseReaderFixture);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901120000_action_permissions_field_existing_phase_rpc.sql",
+      "supabase/migrations/20290911120000_action_permissions_field_existing_phase_rpc.sql",
       "utf8",
     ),
   );
@@ -158,26 +158,26 @@ beforeAll(async () => {
   await db.exec(authorizationFieldLegacyRoleReaderFixture);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901130000_action_permissions_field_existing_quantities_rpc.sql",
+      "supabase/migrations/20290911130000_action_permissions_field_existing_quantities_rpc.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901140000_action_permissions_field_existing_role_rpc.sql",
+      "supabase/migrations/20290911140000_action_permissions_field_existing_role_rpc.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901150000_action_permissions_field_raw_reads.sql",
+      "supabase/migrations/20290911150000_action_permissions_field_raw_reads.sql",
       "utf8",
     ),
   );
   await db.exec(authorizationFieldStateFixture);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290901160000_action_permissions_field_state_commands.sql",
+      "supabase/migrations/20290911160000_action_permissions_field_state_commands.sql",
       "utf8",
     ),
   );
@@ -922,7 +922,7 @@ describe("finite adapter on the existing phase timeline RPC", () => {
         "CREATE OR REPLACE FUNCTION public.campo_mie_fasi(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path='' AS 'BEGIN RETURN ''[]''::jsonb;END'",
       );
       const sql = readFileSync(
-        "supabase/migrations/20290901120000_action_permissions_field_existing_phase_rpc.sql",
+        "supabase/migrations/20290911120000_action_permissions_field_existing_phase_rpc.sql",
         "utf8",
       );
       await expect(
@@ -1051,7 +1051,7 @@ describe("existing public quantity RPC", () => {
         "CREATE OR REPLACE FUNCTION public.campo_quantita_sottofasi(p_order_id uuid) RETURNS TABLE(subphase_id uuid,quantita numeric,unita text) LANGUAGE plpgsql STABLE SECURITY INVOKER AS 'BEGIN RETURN;END'",
       );
       const sql = readFileSync(
-        "supabase/migrations/20290901130000_action_permissions_field_existing_quantities_rpc.sql",
+        "supabase/migrations/20290911130000_action_permissions_field_existing_quantities_rpc.sql",
         "utf8",
       );
       await expect(
@@ -1354,7 +1354,7 @@ describe("existing public field role RPC", () => {
         "CREATE OR REPLACE FUNCTION public.campo_mio_ruolo(p_order_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE AS 'BEGIN RETURN NULL;END'",
       );
       const sql = readFileSync(
-        "supabase/migrations/20290901140000_action_permissions_field_existing_role_rpc.sql",
+        "supabase/migrations/20290911140000_action_permissions_field_existing_role_rpc.sql",
         "utf8",
       );
       await expect(

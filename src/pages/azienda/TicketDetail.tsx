@@ -488,7 +488,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const isIntervento = (ticket.tipo ?? "supporto") === "intervento" || (ticket.tipo ?? "") === "emergenza";
   const isEmergenza = ticket.tipo === "emergenza";
   const isClosed = ticket.status === "risolto" || ticket.status === "chiuso";
-  // Sugli interventi le azioni proprie si sommano a quelle del ticket (20290904071000).
+  // Sugli interventi le azioni proprie si sommano a quelle del ticket (20290914071000).
   const puoInIntervento = (azione: boolean) => !isIntervento || azione;
   const statoConsentito = (stato: string) => {
     const chiusura = isClosed || stato === "risolto" || stato === "chiuso";

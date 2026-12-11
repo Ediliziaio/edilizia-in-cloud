@@ -97,19 +97,19 @@ beforeAll(async () => {
   ])
     await db.exec(
       readFileSync(
-        `supabase/migrations/20290901${v}_action_permissions_${n}.sql`,
+        `supabase/migrations/20290911${v}_action_permissions_${n}.sql`,
         "utf8",
       ),
     );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902040000_action_permissions_field_report_progress.sql",
+      "supabase/migrations/20290912040000_action_permissions_field_report_progress.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902060000_action_permissions_field_progress_permissions.sql",
+      "supabase/migrations/20290912060000_action_permissions_field_progress_permissions.sql",
       "utf8",
     ),
   );

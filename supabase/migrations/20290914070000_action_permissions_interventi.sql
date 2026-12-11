@@ -1,8 +1,8 @@
 -- Interventi: cinque azioni finite (consultare, programmare, assegnare,
 -- eseguire, chiudere). Un intervento è un ticket di tipo «intervento» o
 -- «emergenza» (dal 2026 gli interventi vivono dentro Assistenza): la base qui
--- decide, gli agganci in 20290904071000 valgono solo per quelle righe e si
--- sommano a quelli dei ticket (20290904061000), che restano il tetto.
+-- decide, gli agganci in 20290914071000 valgono solo per quelle righe e si
+-- sommano a quelli dei ticket (20290914061000), che restano il tetto.
 --
 -- Fonti native: consultare = can_view_interventi; le scritture vogliono anche
 -- can_edit_tickets, il permesso che le regole per riga dei ticket chiedono

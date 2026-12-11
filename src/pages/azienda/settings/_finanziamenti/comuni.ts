@@ -29,7 +29,7 @@ export const ID_AVVISO_SOLA_LETTURA = "finanziamenti-sola-lettura";
  */
 export function useAccessoFinanziamenti() {
   const permessi = usePermissions();
-  // Sopra il permesso, i «nega» dei Finanziamenti (20290904190000): tassi e piani (.3),
+  // Sopra il permesso, i «nega» dei Finanziamenti (20290914190000): tassi e piani (.3),
   // finanziarie (.2), consultazione (.1, che toglie tutto).
   const azioni = useFinanziamentiAuthorization();
   const nativoModifica = permessi.canEditSettingsFinanziamenti;

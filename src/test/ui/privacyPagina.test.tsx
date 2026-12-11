@@ -24,7 +24,7 @@ const stato = vi.hoisted(() => ({
   rispostaAzione: { data: { success: true } as unknown, error: null as unknown },
   chiamate: [] as Array<Record<string, unknown>>,
   toasts: [] as Array<{ tipo: string; testo: string; descrizione?: string }>,
-  // I «nega» di Sicurezza e privacy (20290904260000): di base nessuno.
+  // I «nega» di Sicurezza e privacy (20290914260000): di base nessuno.
   sicurezza: { read: true, consensi: true, esportazione: true, archivio: true, hasOverride: false, loading: false },
 }));
 

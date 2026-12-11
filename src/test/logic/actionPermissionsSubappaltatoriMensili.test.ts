@@ -30,9 +30,9 @@ const passa=async(sql:string,args:unknown[]=[])=>{const r=await q(sql,args);retu
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q(`UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false,${N}=true WHERE user_id=$1`,[U]);
- await db.exec(readFileSync('supabase/migrations/20290904100000_action_permissions_subappaltatori_mensili.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914100000_action_permissions_subappaltatori_mensili.sql','utf8'));
  await db.exec(`CREATE TABLE public.subappaltatori_documenti_mensili(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,tipo text,stato text DEFAULT 'mancante',
    termine date,note text,file_path text,file_name text,verificato_da uuid,verificato_il timestamptz,updated_at timestamptz DEFAULT now());
   CREATE TABLE public.subappaltatori_mensili_eventi(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,documento_id uuid,dopo jsonb);
@@ -43,7 +43,7 @@ beforeAll(async()=>{
   CREATE POLICY nativa ON public.subappaltatori_mensili_eventi FOR SELECT TO authenticated USING(public.has_permission_for_company(auth.uid(),'${N}',company_id));
   INSERT INTO public.subappaltatori_documenti_mensili(id,company_id,tipo,file_path) VALUES('${PIENO}','${A}','durc','a/durc.pdf'),('${VUOTO}','${A}','uniemens',NULL);
   INSERT INTO public.subappaltatori_mensili_eventi(company_id,documento_id,dopo) VALUES('${A}','${PIENO}','{}');`);
- await db.exec(readFileSync('supabase/migrations/20290904101000_action_permissions_subappaltatori_mensili_guards.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914101000_action_permissions_subappaltatori_mensili_guards.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

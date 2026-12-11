@@ -1,7 +1,7 @@
 -- Operai (can_view_operai, 3 azioni) e Schede dei dipendenti (can_view_employees, 3).
 --
 -- Consultazioni (operai .1 e .2, dipendenti .1 .2 .3): le applica l'interfaccia,
--- come per i cruscotti (20290904300000). Le stesse letture servono a commesse,
+-- come per i cruscotti (20290914300000). Le stesse letture servono a commesse,
 -- calendario e rapportini: una regola restrittiva le svuoterebbe tutte.
 --
 -- Operai .3 «Gestire dati operativi del lavoratore», tetto nativo can_edit_operai:
@@ -99,5 +99,5 @@ END $fn$;
 REVOKE ALL ON FUNCTION public.manodopera_salva_operaio(uuid,uuid,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.manodopera_salva_operaio(uuid,uuid,jsonb) TO authenticated,service_role;
 COMMENT ON FUNCTION public.manodopera_salva_operaio(uuid,uuid,jsonb) IS
- 'Involucro (20290904310000): controlla «Operai → Gestire dati operativi» e chiama private.manodopera_salva_operaio_base. Una CREATE OR REPLACE di questa funzione col corpo vecchio toglie il controllo.';
+ 'Involucro (20290914310000): controlla «Operai → Gestire dati operativi» e chiama private.manodopera_salva_operaio_base. Una CREATE OR REPLACE di questa funzione col corpo vecchio toglie il controllo.';
 COMMIT;

@@ -5,7 +5,7 @@ import {authorizationDatabaseFixture,AUTH_COMPANY_A as A,AUTH_STAFF as U,AUTH_AD
 import {authorizationLocationsFixture} from '../fixtures/authorizationLocations';
 import {authorizationLegacyTriggerFixture} from '../fixtures/authorizationLegacyTrigger';
 
-// Scadenzario, tesoreria e riconciliazione bancaria (20290904360000): solo il «nega», con
+// Scadenzario, tesoreria e riconciliazione bancaria (20290914360000): solo il «nega», con
 // trigger propri che guardano chi agisce.
 let db:PGlite;
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
@@ -57,7 +57,7 @@ const semina=async()=>{await db.exec('RESET ROLE');
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  const base='id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid';
  const tabelle:Record<string,string>={
@@ -70,7 +70,7 @@ beforeAll(async()=>{
   bank_reconciliations:base+',transaction_id uuid,invoice_id uuid,unmatched_at timestamptz,notes text',
   bank_categorization_rules:base+',category text',
  };
- // Tabelle che 20290904320000 e 20290904330000 proteggono (stesse colonne del loro test).
+ // Tabelle che 20290914320000 e 20290914330000 proteggono (stesse colonne del loro test).
  Object.assign(tabelle,{
   internal_chat_channels:'id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,created_by uuid,dm_user_ids uuid[]',
   internal_chat_members:'id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,channel_id uuid,user_id uuid',
@@ -97,7 +97,7 @@ beforeAll(async()=>{
  // Una RPC definer di pagamento che collega il movimento, come i comandi di can_manage_payments.
  await db.exec(`CREATE FUNCTION public.collega_prova(_mov uuid,_fatt uuid) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path='' AS 'UPDATE public.bank_transactions SET linked_invoice_id=_fatt,reconciliation_status=''reconciled'' WHERE id=_mov';GRANT EXECUTE ON FUNCTION public.collega_prova(uuid,uuid) TO authenticated`);
  // Le funzioni comuni del «nega» (authorization_azione_assert, authorization_colonne_cambiate) nascono qui.
- for(const f of['20290904320000_action_permissions_chat_silvio_corsi','20290904330000_action_permissions_commerciali','20290904360000_action_permissions_scadenzario_tesoreria'])
+ for(const f of['20290914320000_action_permissions_chat_silvio_corsi','20290914330000_action_permissions_commerciali','20290914360000_action_permissions_scadenzario_tesoreria'])
   await db.exec(readFileSync(`supabase/migrations/${f}.sql`,'utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});

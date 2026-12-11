@@ -21,7 +21,7 @@ export function authorizationLedgerCommandsFixture() {
   );
   return [
     authorizationDatabaseFixture(), authorizationLocationsFixture,
-    ...["20290901010000_action_permissions_compatibility", "20290901020000_action_permissions_runtime", "20290901030000_action_permissions_delegation", "20290901040000_action_permissions_resource_bindings"].map(migration),
+    ...["20290911010000_action_permissions_compatibility", "20290911020000_action_permissions_runtime", "20290911030000_action_permissions_delegation", "20290911040000_action_permissions_resource_bindings"].map(migration),
     `CREATE TYPE public.app_role AS ENUM('super_admin','company_admin','company_staff','customer');
 CREATE FUNCTION public.has_role(u uuid,r public.app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role=r::text)$$;
 CREATE FUNCTION public.has_permission(u uuid,k text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $$SELECT public.has_permission_for_company(u,k,public.get_my_company_id())$$;
@@ -63,15 +63,15 @@ CREATE FUNCTION public.prima_nota_cancellabile(public.prima_nota_entries) RETURN
 `,
     ...read.policies.map(p => `CREATE POLICY ${quote(p.name)} ON public.prima_nota_entries AS ${p.permissive} FOR ${p.command} TO authenticated${p.qual ? " USING(" + p.qual + ")" : ""}${p.check ? " WITH CHECK(" + p.check + ")" : ""};`),
     read.summary + ";", modifiable, ...deletion.map(f => f.definition + ";"),
-    migration("20290902140000_action_permissions_ledger_policies"),
+    migration("20290912140000_action_permissions_ledger_policies"),
     ...manual.functions.map(f => f.definition + ";"),
-    migration("20290902141000_action_permissions_ledger_manual_commands"),
+    migration("20290912141000_action_permissions_ledger_manual_commands"),
     ...nativeOrder.map(f => f.definition + ";"),
     `CREATE FUNCTION private.fattura_rpc_implementazioni(regprocedure) RETURNS TABLE(funzione regprocedure,ristretta boolean) LANGUAGE sql AS $$
  SELECT 'private.commercial_raw_rpc_1405593(uuid,text)'::regprocedure,false UNION ALL SELECT 'private.commercial_rls_rpc_1405593(uuid,text)'::regprocedure,true$$;`,
     // Restore exact captured ACLs: CREATE FUNCTION defaults are not contracts.
     ...commands.functions.map(f => `REVOKE ALL ON FUNCTION ${f.signature.includes(".") ? f.signature : "public." + f.signature} FROM PUBLIC,anon,authenticated,service_role;${f.acl?.includes("authenticated=X") ? `GRANT EXECUTE ON FUNCTION ${f.signature.includes(".") ? f.signature : "public." + f.signature} TO authenticated;` : ""}`),
-    migration("20290902170000_action_permissions_ledger_split_commands"),
-    migration("20290902171000_action_permissions_ledger_reversal_commands"),
+    migration("20290912170000_action_permissions_ledger_split_commands"),
+    migration("20290912171000_action_permissions_ledger_reversal_commands"),
   ].join("\n");
 }

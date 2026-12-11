@@ -108,6 +108,12 @@ const VISTE_CHE_FILTRANO_DENTRO: Record<string, string> = {
   // calendari con booking_slug attivo e mostrano orari occupati senza titoli.
   public_booking_calendars: "solo calendari con prenotazione pubblica attiva; letta da anon di proposito",
   public_calendar_busy_slots: "solo orari occupati dei titolari con prenotazione pubblica, senza titoli; letta da anon di proposito",
+  // 20290912168000 (permessi per azione): come order_items_senza_prezzi, del proprietario di
+  // proposito. Con security_invoker la regola sui prezzi toglierebbe la riga intera invece di
+  // oscurare il prezzo. Le righe le filtra private.authorization_order_item_native_read, copia
+  // delle regole native di order_items; prova nella catena order-money: riga di un'altra
+  // azienda assente, utente senza azienda 0 righe.
+  authorization_order_items: "private.authorization_order_item_native_read(id) + contesto commesse; prezzi e costi oscurati per colonna",
 };
 
 function rotteSenzaPermesso(sorgente: string): string[] {

@@ -2,7 +2,7 @@ import type {Permissions} from '@/hooks/usePermissions';
 export const REPUTAZIONE_ACTIONS={read:'can_view_reputazione.1',prepara:'can_view_reputazione.2',pubblica:'can_view_reputazione.3',gestisci:'can_view_reputazione.4'}as const;
 type Key=keyof typeof REPUTAZIONE_ACTIONS;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
-/** Le quattro azioni della Reputazione. Come sul server (20290904170000):
+/** Le quattro azioni della Reputazione. Come sul server (20290914170000):
  * le fonti native restano quelle di oggi, conta solo il «nega»;
  * consultazione negata = niente. */
 export function reputazioneAuthorization(p:Source,pending=false){

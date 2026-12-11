@@ -14,7 +14,7 @@ const discovery=()=>{
 /** The canonical history may leave the exact public native DEFINER in place.
  * This fixture executes the historical discovery code, not a live OID lookup. */
 export function authorizationBillingHistoricalBefore(publicExecution=true){
- const full=authorizationBillingDeleteFixture();const final=historicalBillingMigration("20290903204000_action_permissions_billing_delete_commands");const at=full.lastIndexOf(final);
+ const full=authorizationBillingDeleteFixture();const final=historicalBillingMigration("20290913204000_action_permissions_billing_delete_commands");const at=full.lastIndexOf(final);
  if(at<0)throw Error("Missing removal migration boundary");
  const evidence=billingHistoryFunction("20290611100000_annulla_fattura_mai_uscita","documento_fattura_mai_uscita");
  const removal=billingHistoryFunction("20290611100000_annulla_fattura_mai_uscita","documento_elimina_bozza");
@@ -30,7 +30,7 @@ export function authorizationBillingHistoricalFollowing(){
  // Reconstruct every source constructor directly from its historical file.
  const sourceFiles=[['documento_fattura_da_ddt','20290423122000_documento_fattura_da_ddt_atomica'],['documento_fattura_da_ddt_multipli','20290808090000_ddt_fatturazione_cumulativa'],['assistenza_crea_fattura','20290724103200_assistenza_scadenza_atomica'],['manutenzione_crea_fattura_canone','20290724103400_manutenzione_fatture_canone']];
  for(const [name,file]of sourceFiles){const f=sources.functions.find(f=>f.signature.startsWith(name+'('));if(!f)throw Error('Missing native source '+name);sourceTail=sourceTail.replace(f.definition,()=>billingHistoryFunction(file,name));}
- const start=sourceTail.indexOf('ALTER FUNCTION private.fattura_rpc_implementazioni(regprocedure) RENAME TO billing_remove_native_discovery;');const end=sourceTail.indexOf(historicalBillingMigration('20290903205000_action_permissions_billing_source_constructors'),start);
+ const start=sourceTail.indexOf('ALTER FUNCTION private.fattura_rpc_implementazioni(regprocedure) RENAME TO billing_remove_native_discovery;');const end=sourceTail.indexOf(historicalBillingMigration('20290913205000_action_permissions_billing_source_constructors'),start);
  if(start<0||end<0)throw Error('Missing source discovery boundary');sourceTail=sourceTail.slice(0,start)+'DROP FUNCTION private.fattura_rpc_implementazioni(regprocedure);\n'+discovery()+sourceTail.slice(end);
  const artifacts=authorizationBillingArtifactsFixture();const storage=authorizationBillingStorageFixture();let storageTail=storage.slice(artifacts.length);
  // Parse both clauses from their actual canonical migrations before2070's
@@ -38,7 +38,7 @@ export function authorizationBillingHistoricalFollowing(){
  const oldFinance=historicalBillingMigration('20281118140000_permessi_prestazioni');const finance=oldFinance.slice(oldFinance.lastIndexOf('alter policy permessi_file_uffici'));
  const oldOriginal=historicalBillingMigration('20290803092200_originali_xml_emesse_visibilita_storage');const original=oldOriginal.slice(oldOriginal.indexOf('create policy originale_xml_emessa_visibile'),oldOriginal.lastIndexOf('commit;'));
  const policySetup=finance+'\n'+historicalBillingMigration('20290117140000_documenti_fiscali_file_permessi')+'\nDROP POLICY originale_xml_emessa_visibile ON storage.objects;\n'+original;
- const storageMigration=historicalBillingMigration('20290903207000_action_permissions_billing_artifact_storage');storageTail=storageTail.replace(storageMigration,()=>policySetup+'\n'+storageMigration);
+ const storageMigration=historicalBillingMigration('20290913207000_action_permissions_billing_artifact_storage');storageTail=storageTail.replace(storageMigration,()=>policySetup+'\n'+storageMigration);
  return sourceTail+artifacts.slice(base.length)+storageTail+authorizationBillingAttachmentsFixture().slice(storage.length);
 }
 

@@ -5,7 +5,7 @@ import {authorizationDatabaseFixture,AUTH_COMPANY_A as A,AUTH_STAFF as U,AUTH_AD
 import {authorizationLocationsFixture} from '../fixtures/authorizationLocations';
 import {authorizationLegacyTriggerFixture} from '../fixtures/authorizationLegacyTrigger';
 
-// Impostazioni commesse, integrazioni e persone (20290904350000): solo il «nega», con trigger
+// Impostazioni commesse, integrazioni e persone (20290914350000): solo il «nega», con trigger
 // propri che guardano chi agisce — anche dentro le RPC definer che salvano le impostazioni.
 let db:PGlite;
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
@@ -64,7 +64,7 @@ const semina=async()=>{await db.exec('RESET ROLE');
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  const base='id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid';
  const tabelle:Record<string,string>=Object.fromEntries(['order_statuses','order_task_template','work_phase_templates','work_phase_template_phases',
@@ -74,7 +74,7 @@ beforeAll(async()=>{
   'integrations','meta_assets','meta_lead_forms','integration_field_mappings','webhooks','api_keys','virtual_phone_numbers',
   'company_telephony_compliance','fea_configurazione','hr_festivita','hr_candidati','hr_candidati_colloqui','hr_candidatura_forms',
   'hr_selezione_fasi','hr_mansioni','company_uffici','ufficio_membri'].map(t=>[t,base]));
- // Tabelle che 20290904320000 e 20290904330000 proteggono (stesse colonne del loro test).
+ // Tabelle che 20290914320000 e 20290914330000 proteggono (stesse colonne del loro test).
  Object.assign(tabelle,{
   internal_chat_channels:'id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,created_by uuid,dm_user_ids uuid[]',
   internal_chat_members:'id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,channel_id uuid,user_id uuid',
@@ -100,7 +100,7 @@ beforeAll(async()=>{
   hr_timbrature:base+',profilo_id uuid',hr_personale_registro:base+',profilo_id uuid,tipo text',
   hr_richieste:base+',profilo_id uuid,user_id uuid,stato text,note text',hr_assenze:base+',employee_id uuid,status text',
   hr_assenze_eventi:base+',hr_profilo_id uuid',hr_documenti:base+',hr_profilo_id uuid',
-  // Impostazioni → Persone (20290904230000): ha già un authorization_persone_guard suo.
+  // Impostazioni → Persone (20290914230000): ha già un authorization_persone_guard suo.
   teams:base+',name text,round_robin_index int,updated_at timestamptz',team_members:base+',team_id uuid,user_id uuid',
   user_notification_preferences:base+',user_id uuid',
  });
@@ -110,7 +110,7 @@ beforeAll(async()=>{
  }
  // Una RPC definer che salva gli stati, come save_order_statuses / salva_modello_fasi.
  await db.exec(`CREATE FUNCTION public.salva_stati_prova(_company uuid) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path='' AS 'INSERT INTO public.order_statuses(company_id) VALUES(_company)';GRANT EXECUTE ON FUNCTION public.salva_stati_prova(uuid) TO authenticated`);
- for(const f of['20290904230000_action_permissions_persone','20290904320000_action_permissions_chat_silvio_corsi','20290904330000_action_permissions_commerciali','20290904350000_action_permissions_impostazioni_persone'])
+ for(const f of['20290914230000_action_permissions_persone','20290914320000_action_permissions_chat_silvio_corsi','20290914330000_action_permissions_commerciali','20290914350000_action_permissions_impostazioni_persone'])
   await db.exec(readFileSync(`supabase/migrations/${f}.sql`,'utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});

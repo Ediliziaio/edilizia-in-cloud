@@ -150,7 +150,7 @@ export default function ChiusuraIntervento() {
   const [pianoCompletato, setPianoCompletato] = useState("");
   // Completato = chiudere (ticket e intervento); «in corso» = modificare il
   // ticket ed eseguire l'intervento; la visita periodica = programmare la
-  // manutenzione (20290904061000, 071000, 081000).
+  // manutenzione (20290914061000, 071000, 081000).
   const azioniTicket = useTicketsAuthorization();
   const azioniIntervento = useInterventiAuthorization();
   const azioniManutenzione = useManutenzioneAuthorization();

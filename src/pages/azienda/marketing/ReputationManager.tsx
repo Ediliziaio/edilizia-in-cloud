@@ -551,7 +551,7 @@ function loadLocalState(key: string, fallback: ReputationLocalState): Reputation
 export default function ReputationManager() {
   const tr = useT();
   const { effectiveCompany, profile, user } = useAuth();
-  // I «nega» della Reputazione (20290904170000): la pagina li rispetta prima di
+  // I «nega» della Reputazione (20290914170000): la pagina li rispetta prima di
   // salvare, perché qui un salvataggio rifiutato resterebbe nello stato locale.
   const azioni = useReputazioneAuthorization();
   const nonConsentito = (consentito: boolean) => {

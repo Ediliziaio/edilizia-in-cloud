@@ -26,10 +26,10 @@ export async function authorizationEmailDatabase(database?: PGlite) {
   await db.exec(authorizationDatabaseFixture());
   await db.exec(authorizationLocationsFixture);
   for (const [v, n] of [
-    ["20290901010000", "compatibility"],
-    ["20290901020000", "runtime"],
-    ["20290901030000", "delegation"],
-    ["20290901040000", "resource_bindings"],
+    ["20290911010000", "compatibility"],
+    ["20290911020000", "runtime"],
+    ["20290911030000", "delegation"],
+    ["20290911040000", "resource_bindings"],
   ])
     await db.exec(
       readFileSync(
@@ -190,20 +190,20 @@ export async function authorizationEmailDatabase(database?: PGlite) {
   }
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902150000_action_permissions_email_context.sql",
+      "supabase/migrations/20290912150000_action_permissions_email_context.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902151000_action_permissions_email_rpc_fences.sql",
+      "supabase/migrations/20290912151000_action_permissions_email_rpc_fences.sql",
       "utf8",
     ),
   );
   await db.exec(mailbox.definition);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902153000_action_permissions_personal_mailboxes.sql",
+      "supabase/migrations/20290912153000_action_permissions_personal_mailboxes.sql",
       "utf8",
     ),
   );
@@ -227,9 +227,9 @@ export async function authorizationEmailDatabase(database?: PGlite) {
     GRANT SELECT,INSERT,UPDATE,DELETE ON public.email_attachments,public.email_inbox_labels TO authenticated;
     CREATE POLICY native_attachment ON public.email_attachments FOR ALL TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());
     CREATE POLICY native_label ON public.email_inbox_labels FOR ALL TO authenticated USING(true) WITH CHECK(true);`);
-  await db.exec(readFileSync("supabase/migrations/20290902180000_action_permissions_email_boundaries.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290902181000_action_permissions_email_rpc_dependencies.sql", "utf8"));
-  await db.exec(readFileSync("supabase/migrations/20290902182000_action_permissions_email_settings_commands.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912180000_action_permissions_email_boundaries.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912181000_action_permissions_email_rpc_dependencies.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912182000_action_permissions_email_settings_commands.sql", "utf8"));
   await db.exec(`CREATE TABLE private.email_snapshot_probe(n integer);
    ALTER FUNCTION private.authorization_build_snapshot(uuid,uuid) RENAME TO email_snapshot_original;
    CREATE FUNCTION private.authorization_build_snapshot(_user uuid,_company uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$BEGIN INSERT INTO private.email_snapshot_probe VALUES(1);RETURN private.email_snapshot_original(_user,_company);END$$;

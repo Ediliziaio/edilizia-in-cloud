@@ -32,7 +32,7 @@ afterAll(async()=>{await db?.close();});
 describe("never-delivered predicate after main's restricted-office passage",()=>{
  const forma=(grant:string)=>{
   const fixture=authorizationBillingDeleteFixture();
-  const mig=readFileSync("supabase/migrations/20290903204000_action_permissions_billing_delete_commands.sql","utf8");
+  const mig=readFileSync("supabase/migrations/20290913204000_action_permissions_billing_delete_commands.sql","utf8");
   expect(fixture.endsWith(mig)).toBe(true);
   return fixture.slice(0,fixture.length-mig.length)+`
 DO $main$ DECLARE e regprocedure:='public.documento_fattura_mai_uscita(public.documenti_fiscali)'::regprocedure;

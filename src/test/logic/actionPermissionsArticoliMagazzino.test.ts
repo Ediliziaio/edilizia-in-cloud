@@ -23,7 +23,7 @@ const passa=async(sql:string,args:unknown[]=[])=>{const r=await q(sql,args);retu
 beforeAll(async()=>{
  db=new PGlite();
  await db.exec(authorizationDatabaseFixture()+authorizationLocationsFixture+authorizationLegacyTriggerFixture());
- for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290901${v}_action_permissions_${name}.sql`,'utf8'));
+ for(const[v,name]of[['010000','compatibility'],['020000','runtime'],['030000','delegation'],['040000','resource_bindings']])await db.exec(readFileSync(`supabase/migrations/20290911${v}_action_permissions_${name}.sql`,'utf8'));
  await q('UPDATE staff_permissions SET permessi_dettagliati=true,must_change_password=false WHERE user_id=$1',[U]);
  await db.exec(`CREATE TABLE public.warehouse_stock(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),company_id uuid,product_name text,sku text,
    quantity numeric DEFAULT 0,quantity_available numeric DEFAULT 0,unit_cost numeric,updated_at timestamptz DEFAULT now());
@@ -39,7 +39,7 @@ beforeAll(async()=>{
   CREATE FUNCTION public.articolo_da_movimento() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $f$
   BEGIN INSERT INTO public.warehouse_stock(company_id,product_name) VALUES(NEW.company_id,NEW.nome);RETURN NULL;END $f$;
   CREATE TRIGGER articolo_da_movimento AFTER INSERT ON public.movimenti_prova FOR EACH ROW EXECUTE FUNCTION public.articolo_da_movimento();`);
- await db.exec(readFileSync('supabase/migrations/20290904140000_action_permissions_articoli_magazzino.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20290914140000_action_permissions_articoli_magazzino.sql','utf8'));
 },60000);
 afterAll(async()=>{await db?.close();});
 

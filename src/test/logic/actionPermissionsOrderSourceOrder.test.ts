@@ -35,7 +35,7 @@ it("accepts exactly native policy-order permutations and refuses a changed or re
   const clauses = split(permissive.slice(1, -1), " OR ");
   expect(clauses).toHaveLength(4);
   const expected = permutations(clauses).map(parts => hash(prefix + "(" + parts.join(" OR ") + ") AND " + restrictive + suffix)).sort();
-  const migration = readFileSync("supabase/migrations/20290902125000_action_permissions_order_reads.sql", "utf8");
+  const migration = readFileSync("supabase/migrations/20290912125000_action_permissions_order_reads.sql", "utf8");
   const section = migration.split("md5(original.prosrc)<>ALL(ARRAY[")[1].split("]) THEN")[0];
   expect([...section.matchAll(/'([a-f0-9]{32})'/g)].map(match => match[1]).sort()).toEqual(expected);
   expect(expected).toContain("4c7616380df0dcbce0323ce9d1ef006a");

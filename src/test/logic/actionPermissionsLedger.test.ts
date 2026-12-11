@@ -58,10 +58,10 @@ beforeAll(async () => {
   await db.exec(authorizationDatabaseFixture());
   await db.exec(authorizationLocationsFixture);
   for (const [v, n] of [
-    ["20290901010000", "compatibility"],
-    ["20290901020000", "runtime"],
-    ["20290901030000", "delegation"],
-    ["20290901040000", "resource_bindings"],
+    ["20290911010000", "compatibility"],
+    ["20290911020000", "runtime"],
+    ["20290911030000", "delegation"],
+    ["20290911040000", "resource_bindings"],
   ])
     await db.exec(
       readFileSync(
@@ -101,14 +101,14 @@ beforeAll(async () => {
   await db.exec(native.summary);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902140000_action_permissions_ledger_policies.sql",
+      "supabase/migrations/20290912140000_action_permissions_ledger_policies.sql",
       "utf8",
     ),
   );
   for (const fn of manual.functions) await db.exec(fn.definition);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902141000_action_permissions_ledger_manual_commands.sql",
+      "supabase/migrations/20290912141000_action_permissions_ledger_manual_commands.sql",
       "utf8",
     ),
   );

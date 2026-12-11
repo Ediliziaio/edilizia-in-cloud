@@ -5,7 +5,7 @@ type Key=keyof typeof SUB_MENSILI_ACTIONS;
 type Decision=(id:string,legacy:boolean)=>AuthorizationResult;
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'solaLettura'|'canViewSubappaltatoriAmministrazione'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Le cinque azioni dei documenti mensili dei subappaltatori. Come sul server
- * (20290904101000): can_view_subappaltatori_amministrazione è la fonte per
+ * (20290914101000): can_view_subappaltatori_amministrazione è la fonte per
  * leggere e per scrivere, una regola può solo restringere; consultazione
  * negata = niente scritture né stato. */
 export function subappaltatoriMensiliAuthorization(p:Source,decide:Decision,pending=false){

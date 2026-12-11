@@ -1,5 +1,5 @@
 import type {Permissions} from '@/hooks/usePermissions';
-/** Chat interna del team e Silvio · assistente interno (20290904320000).
+/** Chat interna del team e Silvio · assistente interno (20290914320000).
  * Nessun permesso nativo: tutto è consentito salvo il «nega». La .1 negata ferma
  * ogni altra azione del suo dominio. L'amministratore non ha regole che lo fermino. */
 type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;

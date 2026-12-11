@@ -23,7 +23,7 @@ const run = (fn: () => Promise<void>) => async () => {
 };
 beforeAll(async () => {
   db = await authorizationEmailDatabase();
-  await db.exec(readFileSync("supabase/migrations/20290902183000_action_permissions_email_private_resources.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20290912183000_action_permissions_email_private_resources.sql", "utf8"));
   await db.exec(`UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id IN('email_operativa.1','email_operativa.2','email_operativa.10','email_operativa.11');
     ALTER TABLE public.email_inbox ADD COLUMN IF NOT EXISTS da_rivedere boolean;
     ALTER TABLE public.email_inbox ADD COLUMN IF NOT EXISTS classificato_at timestamptz;

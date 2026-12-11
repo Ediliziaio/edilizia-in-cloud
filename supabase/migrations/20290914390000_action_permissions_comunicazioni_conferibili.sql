@@ -1,7 +1,7 @@
 -- Comunicazioni conferibili: email operativa, caselle, email dai documenti, email marketing,
 -- SMS e WhatsApp (31 azioni). Il «nega» per questi domini c'è già: contesti, regole e trigger
--- delle migrazioni 20290902150000-189200 (email), 20290903230000-232000 (SMS) e
--- 20290903240000-243000 (WhatsApp), più i controlli delle edge function in _shared/authorization*.ts.
+-- delle migrazioni 20290912150000-189200 (email), 20290913230000-232000 (SMS) e
+-- 20290913240000-243000 (WhatsApp), più i controlli delle edge function in _shared/authorization*.ts.
 -- Mancava solo il grant_check, senza il quale authorization_can_receive_action risponde false e
 -- nessuna regola personale si può salvare. Qui si collegano le idoneità già scritte per quei
 -- domini, senza toccare regole, trigger, ACL o dispatcher. binding_ready resta false.

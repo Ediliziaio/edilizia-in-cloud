@@ -193,13 +193,13 @@ export async function authorizationMarketingEmailDatabase(
   if (options.beforeMarketing) await options.beforeMarketing(db);
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902189100_action_permissions_marketing_email_context.sql",
+      "supabase/migrations/20290912189100_action_permissions_marketing_email_context.sql",
       "utf8",
     ),
   );
   await db.exec(
     readFileSync(
-      "supabase/migrations/20290902189200_action_permissions_marketing_email_commands.sql",
+      "supabase/migrations/20290912189200_action_permissions_marketing_email_commands.sql",
       "utf8",
     ),
   );

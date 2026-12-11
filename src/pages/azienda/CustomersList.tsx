@@ -187,7 +187,7 @@ function CustomersListInner() {
   // 403 al click. Adesso nascosti del tutto se non hai i permessi.
   const customerPermissions = usePermissions();
   const canEditCustomers = customerPermissions.isAdmin || customerPermissions.canEditCustomers;
-  // 20290904370000: .2 creare, .3 modificare (venditore), .4 archiviare/eliminare.
+  // 20290914370000: .2 creare, .3 modificare (venditore), .4 archiviare/eliminare.
   const puoCreareClienti = canEditCustomers && !azioneNegata(customerPermissions, "can_view_customers.2");
   const puoModificareClienti = canEditCustomers && !azioneNegata(customerPermissions, "can_view_customers.3");
   const puoEliminareClienti = canEditCustomers && !azioneNegata(customerPermissions, "can_view_customers.4");

@@ -1,7 +1,7 @@
 -- Firma elettronica (FEA): cinque azioni finite (consultare pratiche,
 -- preparare la richiesta, inviarla, consultare esito e documento firmato,
 -- annullare). Base del dominio: idoneità, contesto e decisione. Gli agganci
--- sono in 20290904111000 e nelle edge function (_shared/authorizationFirma.ts).
+-- sono in 20290914111000 e nelle edge function (_shared/authorizationFirma.ts).
 --
 -- Fonti native:
 --  - consultare (.1, .4): can_view_firma_elettronica, l'area FEA;

@@ -35,8 +35,8 @@ INSERT INTO public.prima_nota_entries(company_id,gruppo_id,direction,entry_date,
  ('${A}','${G}','entrata','2026-01-03',10,'Visible',NULL),('${foreign ? B : A}','${G}','entrata','2026-01-03',15,'Other source','${O}');`);
 };
 beforeAll(async () => { db = await ledgerTestDatabase(authorizationLedgerGroupsFixture()
- +readFileSync("supabase/migrations/20290902176000_action_permissions_ledger_consultation_dependency.sql","utf8")
- +readFileSync("supabase/migrations/20290902177000_action_permissions_ledger_grant_capacity.sql","utf8"), "groups"); }, 30_000);
+ +readFileSync("supabase/migrations/20290912176000_action_permissions_ledger_consultation_dependency.sql","utf8")
+ +readFileSync("supabase/migrations/20290912177000_action_permissions_ledger_grant_capacity.sql","utf8"), "groups"); }, 30_000);
 afterAll(async () => { await db?.close(); });
 describe("all PN group sources remain visible and atomic", () => {
   it("keeps native staff denial, then accepts a genuine PN4 grant while preserving the orders workspace denial",run(async()=>{

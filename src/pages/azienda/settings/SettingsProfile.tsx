@@ -50,7 +50,7 @@ export default function SettingsProfile() {
   // staff con "Profilo Aziendale" concesso passava il route-guard ma vedeva una
   // pagina VUOTA (permesso di fatto morto). Ora: view = mostra i dati,
   // edit = consenti la modifica.
-  // Sopra il permesso, i «nega» del Profilo azienda (20290904250000).
+  // Sopra il permesso, i «nega» del Profilo azienda (20290914250000).
   const profilo = useProfiloAuthorization();
   const canView = (permissions.isAdmin || permissions.canViewSettingsProfile) && profilo.read;
   const canEdit = permissions.isAdmin || permissions.canEditSettingsProfile;

@@ -129,7 +129,7 @@ export default function TransactionsFeed({
 }) {
   const tr = useT();
   const perms = usePermissions();
-  // 20290904360000: associare (riconciliazione .1, senza cascata) e la voce di cassa (tesoreria .4).
+  // 20290914360000: associare (riconciliazione .1, senza cascata) e la voce di cassa (tesoreria .4).
   const puoAssociare = perms.canReconcileBankTransactions && !azioneNegata(perms, "can_reconcile_bank_transactions.1", false);
   const puoClassificare = perms.canReconcileBankTransactions && !azioneNegata(perms, "can_view_tesoreria.4");
   const { user } = useAuth();
