@@ -6,7 +6,7 @@ import { getBrandingForCompany } from "../_shared/getBranding.ts";
 import { emailCredenziali } from "../_shared/emailCredenziali.ts";
 import { buildStaffPermissionsRecord } from "../_shared/staffPermissionsDefaults.ts";
 // Il record iniziale conserva anche la scelta di distinguere vista e modifica.
-import { createStaffAuthAccount, StaffAccountError } from "../_shared/staffAuthAccount.ts";
+import { messaggioErroreAuth } from "../_shared/authErrorMessage.ts";
 
 // Esegue un task in background DOPO la risposta, senza bloccarla. Evita che un
 // invio email lento/bloccato faccia terminare la funzione per wall-clock PRIMA
@@ -24,6 +24,34 @@ function runInBackground(p: Promise<unknown>): void {
 }
 
 type ValidRoleType = "company_admin" | "company_staff" | "salesperson" | "call_center" | "employee" | "subcontractor";
+
+// Messaggio azionabile quando l'email appartiene già a un utente reale (di
+// un'altra azienda): "Nuovo Utente" crea un account NUOVO, quindi qui fallisce.
+// Per dare a un utente ESISTENTE l'accesso a questa azienda (multi-azienda) si
+// usa la sezione "Accessi azienda", non "Nuovo Utente".
+const EXISTS_MSG =
+  "Questo utente esiste già (è registrato in un'altra azienda). Per dargli accesso a QUESTA azienda usa «Accessi azienda» (Impostazioni → Persone & Accessi → Accessi azienda), non «Nuovo Utente».";
+// Variante quando il doppione è nella STESSA azienda e ha già un ruolo staff:
+// non è un conto in un'altra azienda, è già uno staff di qui.
+const EXISTS_SAME_COMPANY_MSG =
+  "Esiste già una persona con questa email in questa azienda, con un ruolo staff. Modificala dalla lista Utenti invece di crearne una nuova.";
+
+// Trova l'id auth di un'email scorrendo le pagine (supabase-js non espone una
+// getUserByEmail). Serve a recuperare gli ORFANI: auth user creati da un
+// tentativo precedente fallito a metà (profilo/ruolo mancanti) che lasciano
+// l'email "occupata" e impediscono di ricrearla.
+// deno-lint-ignore no-explicit-any
+async function findAuthUserIdByEmail(admin: any, email: string): Promise<string | null> {
+  const target = email.trim().toLowerCase();
+  for (let page = 1; page <= 30; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error || !data?.users?.length) return null;
+    const found = data.users.find((u: { email?: string }) => (u.email ?? "").toLowerCase() === target);
+    if (found) return found.id;
+    if (data.users.length < 200) return null; // ultima pagina
+  }
+  return null;
+}
 
 function resolveRoles(roleType: ValidRoleType): string[] {
   switch (roleType) {
@@ -82,8 +110,7 @@ Deno.serve(async (req) => {
       ? await supabaseAdmin.from("profiles").select("company_id").eq("id", callerId).single()
       : { data: null };
 
-    const { first_name, last_name = "", email: rawEmail, company_id, role_type, password, phone, permissions, inviaBenvenuto, employee_id, also_employee } = await req.json();
-    const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+    const { first_name, last_name = "", email, company_id, role_type, password, phone, permissions, inviaBenvenuto, employee_id, also_employee } = await req.json();
 
     const { data: callerRoles } = callerId
       ? await supabaseAdmin.from("user_roles").select("role").eq("user_id", callerId)
@@ -146,37 +173,103 @@ Deno.serve(async (req) => {
       ? password.trim()
       : generateSecurePassword(12);
 
+    const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password: temporaryPassword,
+      email_confirm: true,
+    });
+
     let userId: string;
-    try {
-      userId = await createStaffAuthAccount(supabaseAdmin, email, temporaryPassword, targetCompanyId);
-    } catch (error) {
-      if (error instanceof StaffAccountError) return errorResponse(error.message, error.status);
-      throw error;
+    // true quando l'email appartiene già a un CLIENTE della stessa azienda,
+    // senza alcun ruolo staff: promuoviamo quell'account invece di bloccare
+    // (vedi EXISTS_MSG più sotto per il caso genuinamente bloccante).
+    let isPromotingExistingClient = false;
+    if (createError) {
+      const msg = createError.message?.toLowerCase() ?? "";
+      const alreadyExists = msg.includes("already") || msg.includes("exists") || msg.includes("registered");
+      if (!alreadyExists) {
+        console.error("Error creating user:", createError);
+        return errorResponse(messaggioErroreAuth(createError, "Errore durante la creazione dell'utente"), 500);
+      }
+      // RECUPERO ORFANO o PROMOZIONE: l'email è "occupata". Se l'auth user
+      // esiste ma NON ha un profilo collegato, è il residuo di una creazione
+      // fallita a metà → lo eliminiamo e ricreiamo. Se ha già un profilo nella
+      // STESSA azienda ma nessun ruolo staff (es. un cliente col portale), lo
+      // promuoviamo. Solo se è un utente reale già staff, o di un'altra
+      // azienda, l'errore resta legittimo.
+      const existingId = await findAuthUserIdByEmail(supabaseAdmin, email);
+      if (!existingId) {
+        return errorResponse(EXISTS_MSG);
+      }
+      const { data: existingProfile } = await supabaseAdmin
+        .from("profiles").select("id, company_id").eq("id", existingId).maybeSingle();
+      if (existingProfile) {
+        const { data: existingRoles } = await supabaseAdmin
+          .from("user_roles").select("role").eq("user_id", existingId);
+        const hasStaffRole = (existingRoles?.length ?? 0) > 0;
+        const sameCompany = existingProfile.company_id === targetCompanyId;
+        if (sameCompany && hasStaffRole) {
+          return errorResponse(EXISTS_SAME_COMPANY_MSG);
+        }
+        if (!sameCompany || hasStaffRole) {
+          return errorResponse(EXISTS_MSG);
+        }
+        userId = existingId;
+        isPromotingExistingClient = true;
+      } else {
+        // Orfano confermato: pulizia + retry
+        await supabaseAdmin.from("user_roles").delete().eq("user_id", existingId);
+        const { error: delOrphanErr } = await supabaseAdmin.auth.admin.deleteUser(existingId);
+        if (delOrphanErr) {
+          console.error("Cleanup orfano fallito:", delOrphanErr);
+          return errorResponse(EXISTS_MSG);
+        }
+        const retry = await supabaseAdmin.auth.admin.createUser({
+          email, password: temporaryPassword, email_confirm: true,
+        });
+        if (retry.error || !retry.data?.user) {
+          console.error("Retry createUser dopo recupero orfano fallito:", retry.error);
+          return errorResponse(EXISTS_MSG);
+        }
+        userId = retry.data.user.id;
+      }
+    } else if (!newUser?.user) {
+      return errorResponse("Errore durante la creazione dell'utente", 500);
+    } else {
+      userId = newUser.user.id;
     }
 
     // Rollback robusto: se il deleteUser fallisce, l'auth user resta ORFANO
     // (email "occupata"). Logghiamo l'errore così è diagnosticabile; il nuovo
     // recupero-orfano a inizio funzione lo risolverà al tentativo successivo.
+    // Promuovendo un cliente esistente non tocchiamo il suo profilo/account:
+    // cancelliamo solo i ruoli/permessi che questa stessa chiamata ha creato.
     const cleanup = async () => {
       await supabaseAdmin.from("user_roles").delete().eq("user_id", userId);
-      await supabaseAdmin.from("profiles").delete().eq("id", userId);
-      const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
-      if (delErr) console.error("[ORFANO] deleteUser fallito nel cleanup per", userId, delErr);
+      if (!isPromotingExistingClient) {
+        await supabaseAdmin.from("profiles").delete().eq("id", userId);
+        const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
+        if (delErr) console.error("[ORFANO] deleteUser fallito nel cleanup per", userId, delErr);
+      } else {
+        await supabaseAdmin.from("staff_permissions").delete().eq("user_id", userId).eq("company_id", targetCompanyId);
+      }
     };
 
-    const { error: profileError } = await supabaseAdmin.from("profiles").insert({
-      id: userId,
-      first_name,
-      last_name,
-      email,
-      company_id: targetCompanyId,
-    });
+    if (!isPromotingExistingClient) {
+      const { error: profileError } = await supabaseAdmin.from("profiles").insert({
+        id: userId,
+        first_name,
+        last_name,
+        email,
+        company_id: targetCompanyId,
+      });
 
-    if (profileError) {
-      console.error("Error creating profile:", profileError);
-      const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
-      if (delErr) console.error("[ORFANO] deleteUser fallito dopo profileError per", userId, delErr);
-      return errorResponse("Errore durante la creazione del profilo", 500);
+      if (profileError) {
+        console.error("Error creating profile:", profileError);
+        const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
+        if (delErr) console.error("[ORFANO] deleteUser fallito dopo profileError per", userId, delErr);
+        return errorResponse("Errore durante la creazione del profilo", 500);
+      }
     }
 
     const roleInserts = rolesToAssign.map((role) => ({ user_id: userId, role }));
@@ -291,7 +384,10 @@ Deno.serve(async (req) => {
     // un rimbalzo certo registrato sul nostro dominio di invio — 13 per l'import
     // BeMade dell'11/09/2026 — senza che nessuno le legga.
     const indirizzoSegnaposto = /@no-email\.ediliziaincloud\.local$/i.test(String(email).trim());
-    if (inviaBenvenuto !== false && !indirizzoSegnaposto) runInBackground((async () => {
+    // Chi viene promosso da cliente a staff ha già un account e una password
+    // sua: mandargli "le tue credenziali" con una password generata che non
+    // verrà mai applicata sarebbe falso e gli bloccherebbe l'accesso.
+    if (inviaBenvenuto !== false && !indirizzoSegnaposto && !isPromotingExistingClient) runInBackground((async () => {
     try {
       const branding = await getBrandingForCompany(supabaseAdmin, targetCompanyId);
 
@@ -327,7 +423,10 @@ Deno.serve(async (req) => {
     return jsonResponse({
       success: true,
       user_id: userId,
-      temporary_password: temporaryPassword,
+      // Chi è stato promosso da cliente a staff ha già la sua password:
+      // qui non ne è stata applicata nessuna nuova.
+      temporary_password: isPromotingExistingClient ? null : temporaryPassword,
+      promoted_existing_client: isPromotingExistingClient,
       role: effectiveRoleType,
     });
   } catch (error) {
