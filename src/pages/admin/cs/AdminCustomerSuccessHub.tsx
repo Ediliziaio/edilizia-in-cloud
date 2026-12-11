@@ -8,7 +8,7 @@
  * come redirect verso il tab corrispondente.
  */
 import { lazy, Suspense } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   TrendingUp,
   MessageSquare,
@@ -73,7 +73,7 @@ export default function AdminCustomerSuccessHub() {
       id: "lifecycle" as const,
       label: "Aziende",
       icon: LifeBuoy,
-      show: permissions.can_manage_companies,
+      show: permissions.can_manage_companies && !permissions.super_admin,
       description: "Aziende attive, in prova, sospese e da ricontattare",
     },
     {
@@ -93,6 +93,11 @@ export default function AdminCustomerSuccessHub() {
   ].filter((t) => t.show);
 
   if (isLoading) return <HubTabSkeleton />;
+  if (requestedTab === "lifecycle" && permissions.super_admin) {
+    const next = new URLSearchParams(searchParams);
+    next.delete("tab");
+    return <Navigate to={`/admin/aziende${next.size ? `?${next}` : ""}`} replace />;
+  }
   if (!tabs.length) return <AccessDenied />;
 
   const activeTab = tabs.some((t) => t.id === requestedTab) ? requestedTab : tabs[0].id;
@@ -115,6 +120,7 @@ export default function AdminCustomerSuccessHub() {
         icon={HeartHandshake}
         title="Assistenza Clienti"
       />
+      {permissions.super_admin && <Link to="/admin/aziende" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">Apri elenco clienti</Link>}
 
       <AdminHubTabs<CSTab>
         activeTab={activeTab}

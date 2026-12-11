@@ -15,7 +15,7 @@
  *
  * DB: tabella `cs_tasks` (mantenuta per retrocompat — il nome utente è "Task")
  */
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, format, startOfDay } from "date-fns";
 import {
@@ -108,42 +108,26 @@ export interface NewTaskEditInput {
 }
 
 // ─── Component ───────────────────────────────────────────────────────────
-export function NewTaskDialog({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskDialogProps) {
+export function NewTaskDialog(props: NewTaskDialogProps) {
+  return props.open ? <TaskForm key={props.editTask?.id ?? props.prefill?.companyId ?? "new"} {...props} /> : null;
+}
+function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskDialogProps) {
   const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const todayIso = new Date().toISOString().slice(0, 10);
   const isEdit = !!editTask;
+  const submitting = useRef(false);
+
+  const initial = editTask ?? prefill;
 
   // ─── Form state ────────────────────────────────────────────────────────
-  const [title, setTitle] = useState(prefill?.title ?? "");
-  const [description, setDescription] = useState(prefill?.description ?? "");
-  const [type, setType] = useState<TaskTypeValue>(prefill?.type ?? "manual");
-  const [priority, setPriority] = useState<"low" | "medium" | "high">(prefill?.priority ?? "medium");
-  const [companyId, setCompanyId] = useState(prefill?.companyId ?? "");
-  const [assignedTo, setAssignedTo] = useState<string>(prefill?.assignedTo ?? user?.id ?? "");
-  const [dueDate, setDueDate] = useState("");
-
-  // Reset on open con nuovi prefill / valori del task in modifica
-  useEffect(() => {
-    if (!open) return;
-    if (editTask) {
-      setTitle(editTask.title ?? "");
-      setDescription(editTask.description ?? "");
-      setType(editTask.type ?? "manual");
-      setPriority(editTask.priority ?? "medium");
-      setCompanyId(editTask.companyId ?? "");
-      setAssignedTo(editTask.assignedTo ?? user?.id ?? "");
-      setDueDate(editTask.dueDate ?? "");
-    } else {
-      setTitle(prefill?.title ?? "");
-      setDescription(prefill?.description ?? "");
-      setType(prefill?.type ?? "manual");
-      setPriority(prefill?.priority ?? "medium");
-      setCompanyId(prefill?.companyId ?? "");
-      setAssignedTo(prefill?.assignedTo ?? user?.id ?? "");
-      setDueDate(prefill?.dueDate ?? "");
-    }
-  }, [open, prefill, editTask, user?.id]);
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [type, setType] = useState<TaskTypeValue>(initial?.type ?? "manual");
+  const [priority, setPriority] = useState<"low" | "medium" | "high">(initial?.priority ?? "medium");
+  const [companyId, setCompanyId] = useState(initial?.companyId ?? "");
+  const [assignedTo, setAssignedTo] = useState<string>(initial?.assignedTo ?? user?.id ?? "");
+  const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
 
   // ─── Companies (opzionale: il task può essere "interno" senza azienda) ───
   const { data: companies = [] } = useQuery({
@@ -193,7 +177,7 @@ export function NewTaskDialog({ open, onOpenChange, prefill, editTask, onCreated
       { id: user.id, first_name: profile.first_name, last_name: profile.last_name, email: profile.email, avatar_url: null },
       ...assignees,
     ];
-  }, [assignees, user?.id, profile]);
+  }, [assignees, user, profile]);
 
   // ─── Mutation ──────────────────────────────────────────────────────────
   const createTask = useMutation({
@@ -250,6 +234,13 @@ export function NewTaskDialog({ open, onOpenChange, prefill, editTask, onCreated
     onError: (err: Error) => toast.error(err.message || "Impossibile creare il task"),
   });
 
+  const submit = () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    createTask.mutate(undefined, { onSettled: () => { submitting.current = false; } });
+  };
+  const changeOpen = (next: boolean) => { if (!submitting.current) onOpenChange(next); };
+
   // ─── Date shortcuts (Asana-style) ──────────────────────────────────────
   const dateShortcuts = useMemo(() => {
     const today = startOfDay(new Date());
@@ -265,7 +256,7 @@ export function NewTaskDialog({ open, onOpenChange, prefill, editTask, onCreated
   const selectedAssignee = assigneesWithMe.find((a) => a.id === assignedTo);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-[560px] p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-5 pt-5 pb-3 border-b">
           <DialogTitle className="text-base flex items-center gap-2">
@@ -285,7 +276,7 @@ export function NewTaskDialog({ open, onOpenChange, prefill, editTask, onCreated
               className="text-lg font-semibold border-0 shadow-none focus-visible:ring-0 px-0 h-auto py-1 placeholder:text-muted-foreground/50"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && title.trim()) {
-                  createTask.mutate();
+                  submit();
                 }
               }}
             />
@@ -478,12 +469,12 @@ export function NewTaskDialog({ open, onOpenChange, prefill, editTask, onCreated
             <kbd className="px-1.5 py-0.5 rounded bg-background border text-[10px]">⌘ Enter</kbd> per creare
           </p>
           <div className="flex gap-2 ml-auto">
-            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+            <Button variant="ghost" size="sm" onClick={() => changeOpen(false)} disabled={createTask.isPending}>
               Annulla
             </Button>
             <Button
               size="sm"
-              onClick={() => createTask.mutate()}
+              onClick={submit}
               disabled={!title.trim() || createTask.isPending || (!isEdit && !!dueDate && dueDate < todayIso)}
               className="gap-1.5"
             >

@@ -1,3 +1,5 @@
+import { CompanyFollowUp } from "@/components/admin/company/CompanyFollowUp";
+import { clientListHref } from "@/lib/admin/clientNavigation";
 import CompanyWhatsappLocaleAdmin from "@/components/whatsapp-locale/CompanyWhatsappLocaleAdmin";
 import { CompanyEconomicsTab } from "@/components/admin/company/CompanyEconomicsTab";
 import { countCompanyLoginAccounts } from "@/lib/companyAdminState";
@@ -191,7 +193,7 @@ export default function CompanyDetail() {
   if (h.isError) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" onClick={() => navigate("/admin/aziende")}>
+        <Button variant="ghost" onClick={() => navigate(clientListHref(searchParams.get("list")))}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Torna alle aziende
         </Button>
@@ -212,7 +214,7 @@ export default function CompanyDetail() {
   if (!h.company) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" onClick={() => navigate("/admin/aziende")}>
+        <Button variant="ghost" onClick={() => navigate(clientListHref(searchParams.get("list")))}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           Torna alle aziende
         </Button>
@@ -325,11 +327,12 @@ export default function CompanyDetail() {
   const handleDeleteCompany = async () => {
     try {
       await h.handleDeleteCompany();
-      toast.success("Azienda eliminata");
-      navigate("/admin/aziende");
+      toast.success("Azienda spostata nel cestino");
+      navigate(clientListHref(searchParams.get("list")));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Errore sconosciuto";
       toast.error("Errore eliminazione azienda", { description: msg });
+      throw err;
     }
   };
 
@@ -397,7 +400,7 @@ export default function CompanyDetail() {
       <CompanyDetailHeader
         company={h.company}
         onBack={() => {
-          if (confermaNavigazioneImpostazioni()) navigate("/admin/aziende");
+          if (confermaNavigazioneImpostazioni()) navigate(clientListHref(searchParams.get("list")));
         }}
         onImpersonate={handleImpersonate}
         onEdit={() => selectTab("dettagli")}
@@ -413,7 +416,7 @@ export default function CompanyDetail() {
             notes: "Riattivato manualmente",
           })
         }
-        onDelete={handleDeleteCompany}
+        onDelete={permissions.super_admin ? handleDeleteCompany : undefined}
         onExport={handleExportCompany}
         isUpdatingStatus={h.updateStatusMutation.isPending}
       />
@@ -476,6 +479,7 @@ export default function CompanyDetail() {
             resta montato in cache → switching back/forward gratis. Questo
             riduce le query parallele iniziali da ~15 a 1-2 (-90%). */}
         <TabsContent value="panoramica" className="space-y-4">
+          <CompanyFollowUp key={h.company.id} companyId={h.company.id} email={h.company.email} phone={h.company.phone} />
           <CompanyNextActions
             status={h.company.status}
             trialEndsAt={h.company.trial_ends_at}

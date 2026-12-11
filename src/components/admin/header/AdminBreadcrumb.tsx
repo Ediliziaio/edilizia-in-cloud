@@ -1,3 +1,4 @@
+import { clientListHref } from "@/lib/admin/clientNavigation";
 import { useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ChevronRight, Home } from "lucide-react";
@@ -13,8 +14,15 @@ interface BreadcrumbSegment {
 // prima che il breadcrumb si veda). Senza voce il titolo restava vuoto.
 const ROUTE_MAP: Record<string, string> = {
   "/admin": "Dashboard",
-  "/admin/aziende": "Aziende",
+  "/admin/aziende": "Clienti",
   "/admin/utenti": "Utenti",
+  "/admin/menu": "Menu",
+  "/admin/implementazioni": "Implementazioni",
+  "/admin/impostazioni/modelli-cantiere": "Modelli di cantiere",
+  "/admin/impostazioni/meta-lead-esclusioni": "Esclusioni lead Meta",
+  "/admin/impostazioni/sicurezza": "Sicurezza",
+  "/admin/impostazioni/operazioni": "Operazioni",
+  "/admin/impostazioni/api-mcp": "API e collegamenti MCP",
   "/admin/attivita": "Attività",
   "/admin/chat": "Chat team",
   "/admin/email": "Email",
@@ -74,7 +82,6 @@ const ROUTE_MAP: Record<string, string> = {
   "/admin/impostazioni/super-admin": "Gestione Team",
   "/admin/impostazioni/piattaforma": "Info Piattaforma",
   "/admin/impostazioni/campi-personalizzati": "Campi personalizzati",
-  "/admin/impostazioni/modelli-cantiere": "Modelli di cantiere",
   "/admin/impostazioni/prodotti-servizi": "Prodotti & Servizi",
   "/admin/impostazioni/integrazioni": "Integrazioni",
   "/admin/impostazioni/calendari": "Calendari marketing",
@@ -84,12 +91,8 @@ const ROUTE_MAP: Record<string, string> = {
   "/admin/impostazioni/preferenze-email": "Mittente e aspetto email",
   "/admin/impostazioni/dominio-email": "Dominio email",
   "/admin/impostazioni/notifiche": "Notifiche",
-  "/admin/impostazioni/meta-lead-esclusioni": "Filtro Lead Meta",
-  "/admin/impostazioni/operazioni": "Operazioni",
   "/admin/impostazioni/audit": "Registro Attività",
-  "/admin/impostazioni/sicurezza": "Sicurezza",
   "/admin/impostazioni/ip-allowlist": "IP autorizzati",
-  "/admin/impostazioni/api-mcp": "API e MCP",
   "/admin/impostazioni/webhooks": "Webhook in uscita",
   "/admin/impostazioni/webhook-logs": "Registro webhook",
 };
@@ -102,10 +105,7 @@ export function AdminBreadcrumb() {
     const path = location.pathname.replace(/\/+$/, "") || "/";
     const result: BreadcrumbSegment[] = [];
 
-    // Always start with Dashboard
-    if (path !== "/admin") {
-      result.push({ label: "Dashboard", href: "/admin" });
-    }
+    // The named home icon already links to the dashboard.
 
     // Marketing section
     if (path.startsWith("/admin/marketing")) {
@@ -123,7 +123,7 @@ export function AdminBreadcrumb() {
     // Settings section
     if (path.startsWith("/admin/impostazioni")) {
       result.push({ label: "Impostazioni", href: "/admin/impostazioni/mio-profilo" });
-      const settingsPage = ROUTE_MAP[path];
+      const settingsPage = ROUTE_MAP[path] ?? "Configurazione";
       if (settingsPage && path !== "/admin/impostazioni") {
         result.push({ label: settingsPage });
       }
@@ -132,7 +132,7 @@ export function AdminBreadcrumb() {
 
     // Nuova azienda e dettaglio piano: sotto la loro pagina madre
     if (path === "/admin/aziende/nuova") {
-      result.push({ label: "Aziende", href: "/admin/aziende" });
+      result.push({ label: "Clienti", href: "/admin/aziende" });
       result.push({ label: "Nuova Azienda" });
       return result;
     }
@@ -144,8 +144,20 @@ export function AdminBreadcrumb() {
 
     // Company detail
     if (path.match(/\/admin\/aziende\/[^/]+/) && !path.endsWith("/nuova")) {
-      result.push({ label: "Aziende", href: "/admin/aziende" });
-      result.push({ label: "Dettaglio Azienda" });
+      result.push({ label: "Clienti", href: "/admin/aziende" });
+      result[result.length - 1].href = clientListHref(new URLSearchParams(location.search).get("list"));
+      result.push({ label: "Scheda cliente" });
+      return result;
+    }
+
+    if (/^\/admin\/marketing\/preventivi\/[^/]+(?:\/modifica)?$/.test(path) && !path.endsWith("/nuovo")) {
+      result.push({ label: "Preventivi", href: "/admin/marketing/preventivi" });
+      result.push({ label: path.endsWith("/modifica") ? "Modifica preventivo" : "Dettaglio preventivo" });
+      return result;
+    }
+    if (/^\/admin\/companies\/[^/]+\/pacchetto-custom$/.test(path)) {
+      result.push({ label: "Clienti", href: "/admin/aziende" });
+      result.push({ label: "Pacchetto personalizzato" });
       return result;
     }
 
@@ -156,7 +168,7 @@ export function AdminBreadcrumb() {
     }
 
     return result;
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   if (segments.length === 0) return null;
 
@@ -167,11 +179,11 @@ export function AdminBreadcrumb() {
     return (
       <nav className="flex items-center gap-1.5 min-w-0" aria-label="Breadcrumb">
         {parentSeg?.href ? (
-          <Link to={parentSeg.href} className="text-muted-foreground shrink-0 flex items-center">
+          <Link to={parentSeg.href} aria-label={parentSeg?.label ? `Torna a ${parentSeg.label}` : "Dashboard"} className="text-muted-foreground shrink-0 flex items-center">
             <ChevronRight className="h-3.5 w-3.5 rotate-180" />
           </Link>
         ) : (
-          <Link to="/admin" className="text-muted-foreground shrink-0 flex items-center">
+          <Link to="/admin" aria-label={parentSeg?.label ? `Torna a ${parentSeg.label}` : "Dashboard"} className="text-muted-foreground shrink-0 flex items-center">
             <Home className="h-3.5 w-3.5" />
           </Link>
         )}
@@ -185,7 +197,7 @@ export function AdminBreadcrumb() {
   // Desktop: full breadcrumb trail
   return (
     <nav className="flex items-center gap-1 text-sm" aria-label="Breadcrumb">
-      <Link to="/admin" className="text-muted-foreground hover:text-foreground transition-colors">
+      <Link to="/admin" aria-label="Dashboard" className="text-muted-foreground hover:text-foreground transition-colors">
         <Home className="h-3.5 w-3.5" />
       </Link>
       {segments.map((seg, i) => {
@@ -201,7 +213,7 @@ export function AdminBreadcrumb() {
                 {seg.label}
               </Link>
             ) : (
-              <span className={cn("text-xs font-medium", isLast ? "text-foreground" : "text-muted-foreground")}>
+              <span aria-current={isLast ? "page" : undefined} className={cn("text-xs font-medium", isLast ? "text-foreground" : "text-muted-foreground")}>
                 {seg.label}
               </span>
             )}

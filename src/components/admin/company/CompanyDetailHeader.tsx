@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Input } from "@/components/ui/input";
+import { CompanyDeleteDialog } from "./CompanyDeleteDialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -30,7 +28,7 @@ interface CompanyDetailHeaderProps {
   onEdit?: () => void;
   onSuspend?: () => void;
   onReactivate?: () => void;
-  onDelete?: () => void;
+  onDelete?: () => Promise<void>;
   onExport?: () => void;
   isUpdatingStatus?: boolean;
 }
@@ -51,31 +49,6 @@ export function CompanyDetailHeader({
 
   // Delete confirmation state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
-
-  // Peso reale del clic (F5-03).
-  // La conferma chiedeva di digitare il nome, ma non diceva quanto si stava
-  // cancellando: con 702 vincoli a cascata su companies, "elimina" può
-  // significare tre righe o quattordicimila. Si interroga solo a dialogo
-  // aperto, perché è un conteggio che tocca molte tabelle.
-  const { data: impatto, isLoading: impattoInCorso } = useQuery({
-    queryKey: ["impatto-cancellazione", company.id],
-    enabled: showDeleteDialog,
-    staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("admin_impatto_cancellazione" as never, {
-        p_company_id: company.id,
-      } as never);
-      if (error) throw error;
-      return data as unknown as {
-        record_totali: number;
-        tabelle_coinvolte: number;
-        dettaglio: Array<{ tabella: string; record: number; comportamento: string }> | null;
-      };
-    },
-  });
-  const canConfirmDelete = deleteConfirmText.trim().toLowerCase() === company.name.trim().toLowerCase();
-
   // Suspend confirmation state
   const [showSuspendDialog, setShowSuspendDialog] = useState(false);
 
@@ -99,7 +72,7 @@ export function CompanyDetailHeader({
         <div className="p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-4">
-              <Button variant="ghost" size="icon" onClick={onBack} className="mt-1 shrink-0">
+              <Button variant="ghost" size="icon" onClick={onBack} className="mt-1 shrink-0" aria-label="Torna all’elenco clienti">
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div className="flex items-center gap-4">
@@ -271,73 +244,7 @@ export function CompanyDetailHeader({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Delete Double-Confirmation Dialog */}
-      <AlertDialog open={showDeleteDialog} onOpenChange={(open) => {
-        setShowDeleteDialog(open);
-        if (!open) setDeleteConfirmText("");
-      }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">Elimina {company.name}?</AlertDialogTitle>
-            <AlertDialogDescription className="space-y-3">
-              <span className="block">
-                L'azienda sparisce subito dall'operatività e i suoi utenti non
-                possono più accedere. I dati restano conservati e{" "}
-                <strong>ripristinabili per 30 giorni</strong>; dopo quel termine
-                vengono eliminati definitivamente.
-              </span>
-              <span className="block text-sm">
-                Prima della cancellazione viene salvato un export completo
-                (anagrafica, team, commesse, preventivi, fatture, clienti).
-              </span>
-              {impattoInCorso && (
-                <span className="block text-sm text-muted-foreground">
-                  Calcolo di quanti dati verranno coinvolti…
-                </span>
-              )}
-              {impatto && impatto.record_totali > 0 && (
-                <span className="block rounded-md border border-destructive/30 bg-destructive/5 p-2.5">
-                  <span className="block text-sm font-medium text-destructive">
-                    {impatto.record_totali.toLocaleString("it-IT")} record in{" "}
-                    {impatto.tabelle_coinvolte} tabelle
-                  </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {(impatto.dettaglio ?? []).slice(0, 5).map((r) => (
-                      <span key={r.tabella} className="mr-2 inline-block">
-                        {r.tabella}: <strong>{r.record.toLocaleString("it-IT")}</strong>
-                      </span>
-                    ))}
-                  </span>
-                </span>
-              )}
-              <span className="block text-sm">
-                Per confermare, digita il nome dell'azienda: <strong>{company.name}</strong>
-              </span>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <Input
-            placeholder={company.name}
-            value={deleteConfirmText}
-            onChange={(e) => setDeleteConfirmText(e.target.value)}
-            className="border-destructive/30 focus-visible:ring-destructive/30"
-          />
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annulla</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!canConfirmDelete}
-              className="bg-destructive hover:bg-destructive/90"
-              onClick={() => {
-                onDelete?.();
-                setShowDeleteDialog(false);
-                setDeleteConfirmText("");
-              }}
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Cancella azienda
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {onDelete && <CompanyDeleteDialog key={company.id} companyId={company.id} companyName={company.name} open={showDeleteDialog} onOpenChange={setShowDeleteDialog} onDelete={onDelete} />}
     </>
   );
 }

@@ -73,7 +73,7 @@ describe("Admin QoL improvements — round 2", () => {
       expect(hubTabsSource).toContain('role="tab"');
       expect(hubTabsSource).toContain('role="tablist"');
       expect(hubTabsSource).toContain("aria-selected");
-      expect(hubTabsSource).toContain("tabIndex={isActive ? 0 : -1}");
+      expect(hubTabsSource).toContain("entryTab === tab.id");
     });
 
     it("supporta badge inline con tone", () => {
