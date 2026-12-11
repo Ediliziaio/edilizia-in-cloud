@@ -2534,6 +2534,8 @@ const blogPostsBase: BlogPost[] = [
     slug: "cassa-edile-come-funziona",
     video: { youtubeId: "UMUwmQ2DiDc", duration: "PT5M6S", uploadedAt: "2026-11-04T07:59:52+01:00" },
     faqs: [
+      { q: "Se le ore totali coincidono, posso chiudere il controllo?", a: "No. Controlla anche la ripartizione tra cantieri e la distinzione tra ore lavorate e assenze. Il totale da solo non fa emergere quelle differenze." },
+      { q: "La ricevuta della denuncia basta per dire che il versamento è stato fatto?", a: "No. Attesta l’invio della denuncia; per confermare il pagamento serve la relativa prova, collegata al periodo giusto." },
       { q: "Quando si prende la Cassa Edile?", a: "Ferie e gratifica natalizia accantonate ogni mese dall'impresa vengono pagate all'operaio dalla Cassa Edile in genere due volte l'anno, mentre l'APE si paga una volta l'anno a chi ha maturato le ore minime. Mesi e giorni li fissa ogni Cassa territoriale e li pubblica sul suo sito: è lì che va controllata la data, non su un calendario nazionale che non esiste." },
       { q: "Quanto si prende di Cassa Edile?", a: "Dipende dalle ore lavorate e denunciate e dalla paga oraria del proprio livello: la Cassa restituisce quanto l'impresa ha accantonato per ferie e gratifica natalizia, più l'APE se maturata. Ogni operaio può vedere il proprio estratto conto nell'area lavoratori della Cassa territoriale; se le ore non tornano con quelle lavorate, va chiesto subito all'impresa." },
       { q: "Come viene pagata la Cassa Edile all'operaio?", a: "Con bonifico sul conto che l'operaio ha comunicato alla Cassa Edile, non in busta paga. Per questo è importante tenere aggiornati i dati bancari presso la Cassa: un IBAN vecchio è il motivo più comune dei pagamenti che non arrivano." },
@@ -2541,7 +2543,7 @@ const blogPostsBase: BlogPost[] = [
       { q: "Cosa succede alla Cassa Edile se cambio impresa?", a: "Quanto è stato accantonato resta dell'operaio: la Cassa lo paga alle scadenze previste anche se nel frattempo il rapporto di lavoro è finito. Se la nuova impresa è iscritta a una Cassa di un'altra provincia, ognuna paga la parte maturata presso di sé." },
       { q: "Chi è obbligato a iscriversi alla Cassa Edile?", a: "Tutte le imprese che applicano il CCNL Edilizia e hanno operai in forza: l'iscrizione va fatta alla Cassa Edile della provincia in cui si svolgono i lavori. Senza iscrizione e versamenti regolari il DURC risulta irregolare e non puoi lavorare negli appalti pubblici." },
       { q: "Quanto costa la Cassa Edile all'impresa?", a: "I contributi variano per provincia e livello, ma complessivamente l'incidenza è tra il 12% e il 18% della retribuzione lorda degli operai. Coprono ferie, gratifica natalizia, anzianità professionale edile (APE), formazione e prestazioni assistenziali." },
-      { q: "Entro quando va inviata la denuncia mensile alla Cassa Edile?", a: "La denuncia dei lavoratori occupati (MUT) si trasmette ogni mese, per il mese precedente, entro la scadenza fissata dalla Cassa Edile territoriale, insieme al versamento dei contributi. La data cambia da Cassa a Cassa: si trova sul suo sito. Ritardi e omissioni bloccano il rilascio del DURC." },
+      { q: "Entro quando va inviata la denuncia mensile alla Cassa Edile?", a: "La denuncia dei lavoratori occupati (MUT) si trasmette ogni mese, per il mese precedente, entro la scadenza indicata dalla Cassa Edile territoriale. Controlla separatamente la scadenza del versamento: entrambe vanno verificate nelle istruzioni della Cassa di riferimento. Ritardi e omissioni bloccano il rilascio del DURC." },
       { q: "Cosa succede se lavoro in una provincia diversa?", a: "Vale il principio di territorialità: per cantieri fuori provincia di durata rilevante l'impresa deve iscriversi e versare alla Cassa Edile del territorio dove si svolge il lavoro, salvo convenzioni di trasferta tra Casse. Va verificato caso per caso con le Casse coinvolte." },
       { q: "Qual è la percentuale esatta della Cassa Edile?", a: "Non esiste una percentuale nazionale valida ovunque. Il CCNL fissa la struttura delle voci, ma la misura di diverse componenti è stabilita dagli accordi territoriali e cambia da provincia a provincia: due imprese identiche in province diverse pagano aliquote diverse. L'unico numero valido è quello sul prospetto della tua Cassa territoriale, che è pubblico e scaricabile dal suo sito." },
       { q: "La Cassa Edile serve anche se ho un solo dipendente?", a: "Sì. L'obbligo di iscrizione riguarda tutte le imprese che applicano il CCNL Edilizia, senza soglie dimensionali: vale dal primo operaio assunto. L'iscrizione dell'impresa va fatta una volta sola alla Cassa della provincia dove ha sede, e la denuncia del lavoratore prima che inizi a lavorare." },
@@ -2552,8 +2554,8 @@ const blogPostsBase: BlogPost[] = [
     category: "HR & Personale",
     tags: ["cassa edile", "CCNL edilizia", "contributi edili", "CNCE", "busta paga operai"],
     publishedAt: "2026-01-24",
-    readTime: 15,
-    updatedAt: "2026-11-04",
+    readTime: 17,
+    updatedAt: "2026-12-11",
     author: { name: BLOG_AUTHOR.name, role: "Co-fondatore di Edilizia in Cloud", avatar: FLO_AVATAR },
     coverImage: "/blog/covers/cassa-edile-come-funziona.jpg",
     content: [
@@ -2621,7 +2623,7 @@ const blogPostsBase: BlogPost[] = [
       {
         type: "section",
         heading: "Denuncia mensile in ritardo: cosa succede davvero",
-        body: "La denuncia va trasmessa ogni mese entro la scadenza fissata dalla tua Cassa territoriale, e il versamento segue la stessa scadenza. Saltarla non produce una multa immediata che ti arriva a casa: produce qualcosa di peggio, cioè un'irregolarità che si accumula silenziosamente e ti esplode addosso nel momento sbagliato. Il meccanismo è questo: la Cassa registra il mancato versamento, la posizione contributiva diventa irregolare, e la prima volta che qualcuno interroga il DURC — il committente prima di pagare un SAL, la stazione appaltante prima di aggiudicare, il general contractor prima di autorizzare il subappalto — quel DURC risulta negativo. A quel punto non stai discutendo di qualche centinaio di euro di more: stai aspettando un pagamento che non arriva, su una gara che perdi, mentre regolarizzi. Il recupero è quasi sempre possibile con la regolarizzazione entro i termini di invito, ma richiede giorni che tu non hai. La regola operativa è banale e vale più di qualsiasi approfondimento normativo: la denuncia Cassa Edile si tratta come l'IVA, con una scadenza fissa a calendario e una persona responsabile, non come un adempimento da fare quando c'è tempo.",
+        body: "La denuncia va trasmessa ogni mese entro la scadenza fissata dalla tua Cassa territoriale, e va verificato separatamente il termine per il versamento. Saltarla non produce una multa immediata che ti arriva a casa: produce qualcosa di peggio, cioè un'irregolarità che si accumula silenziosamente e ti esplode addosso nel momento sbagliato. Il meccanismo è questo: la Cassa registra il mancato versamento, la posizione contributiva diventa irregolare, e la prima volta che qualcuno interroga il DURC — il committente prima di pagare un SAL, la stazione appaltante prima di aggiudicare, il general contractor prima di autorizzare il subappalto — quel DURC risulta negativo. A quel punto non stai discutendo di qualche centinaio di euro di more: stai aspettando un pagamento che non arriva, su una gara che perdi, mentre regolarizzi. Il recupero è quasi sempre possibile con la regolarizzazione entro i termini di invito, ma richiede giorni che tu non hai. La regola operativa è banale e vale più di qualsiasi approfondimento normativo: la denuncia Cassa Edile si tratta come l'IVA, con una scadenza fissa a calendario e una persona responsabile, non come un adempimento da fare quando c'è tempo.",
       },
       {
         type: "table",
@@ -2630,11 +2632,36 @@ const blogPostsBase: BlogPost[] = [
         rows: [
           ["Prima del primo giorno di lavoro", "Iscrivere il lavoratore alla Cassa", "Lavoratore non coperto, posizione irregolare dal giorno uno"],
           ["Durante il mese", "Registrare le ore effettive per lavoratore e per cantiere", "Denuncia stimata: è l'origine della maggior parte degli errori"],
-          ["Entro il 20 del mese successivo", "Trasmettere la denuncia mensile", "Posizione irregolare, DURC a rischio"],
-          ["Entro il 20 del mese successivo", "Versare i contributi", "Irregolarità contributiva e more"],
+          ["Entro il termine indicato dalla Cassa", "Trasmettere la denuncia mensile", "Posizione irregolare, DURC a rischio"],
+          ["Entro la scadenza del versamento", "Versare i contributi", "Irregolarità contributiva e more"],
           ["A ogni nuovo cantiere", "Denunciare il cantiere alla Cassa competente", "Problemi su congruità e DURC di cantiere"],
           ["A fine cantiere", "Verificare la congruità della manodopera", "Blocco del saldo finale finché non regolarizzi"],
         ],
+      },
+      {
+        type: "section",
+        heading: "Quali controlli fare ogni mese per la Cassa Edile",
+        body: "Parti dalle ore registrate per lavoratore e cantiere, confrontale con i dati elaborati dal consulente e verifica separatamente che la denuncia sia stata trasmessa e che il versamento risulti eseguito. Il momento migliore per trovare un errore è quando il caposquadra può ancora ricostruire la giornata, non quando l’ufficio deve rincorrere le ricevute.",
+      },
+      {
+        type: "section",
+        heading: "Chiudi le ore per cantiere prima di chiudere il mese",
+        body: "Fai un riepilogo per lavoratore, giorno e commessa. Tieni distinte le ore lavorate, le assenze e le righe ancora da chiarire. Se il caposquadra compila il rapportino per tutta la squadra, conserva chi ha confermato il dato e quando. Quando manca un dato, segnalo come «da verificare»: uno zero fa sembrare chiusa una riga che non lo è.\n\nEsempio. Un operaio lavora tre ore sul cantiere A e cinque sul cantiere B. Nel riepilogo d’ufficio risultano tutte e otto su A. Il totale torna, ma il cantiere B sembra non aver usato manodopera. Correggi prima l’attribuzione e chiedi al consulente se il dato è già confluito nella denuncia o se può ancora essere rettificato prima dell’invio. Per evitare il bis, confronta il totale delle ore e la loro distribuzione per commessa.",
+      },
+      {
+        type: "section",
+        heading: "Confronta il riepilogo con cedolini e denuncia",
+        body: "Al consulente passerei un elenco con periodo, lavoratori, ore per commessa e anomalie aperte. Al ritorno, confronterei quel prospetto con i cedolini e con il riepilogo della denuncia. Non tutte le voci compaiono allo stesso modo nei tre documenti: se una differenza dipende dal trattamento di un’assenza o dalle regole applicabili, falla spiegare e lascia traccia della risposta.\n\nSe cambi una riga dopo aver inviato il prospetto, indica la data e la versione rettificata. Eviti che il consulente lavori sul primo file mentre l’ufficio controlla il secondo. Le [FAQ CNCE sulla congruità](https://www.cnce.it/wp-content/uploads/2024/10/Docu.FAQ_unitario.20240926.pdf#page=24) sono un riferimento utile per capire come trattare alcuni casi particolari; concorda con il consulente quali dati usare nel tuo caso.",
+      },
+      {
+        type: "section",
+        heading: "Tieni separati invio, versamento e relativa prova",
+        body: "Per ogni periodo conserva il riepilogo trasmesso, la ricevuta della denuncia e la prova del pagamento. «Da inviare», «inviata» e «pagata» sono stati distinti: segnarne uno solo rende difficile capire cosa manca quando subentra un collega.\n\nPer esempio, la [Cassa Edile di Milano, Lodi, Monza e Brianza](https://www.cassaedilemilano.it/imprese/contributi-in-vigore/) indica il 16 del mese successivo per l’invio della denuncia. Non usare questa data come promemoria universale per il versamento: verifica separatamente le istruzioni della Cassa di riferimento e la scadenza applicabile. Per il quadro contrattuale, vedi la [guida al CCNL edilizia](/blog/ccnl-edilizia-guida/).",
+      },
+      {
+        type: "list",
+        heading: "Una checklist da usare in ufficio",
+        items: ["Campo: chi ha confermato le ore? Sono assegnate al cantiere giusto?","Ufficio: quale versione ha ricevuto il consulente? Ci sono differenze ancora da spiegare?","Denuncia: è stata inviata? Dove si trova la ricevuta?","Pagamento: è stato eseguito? La prova è associata al mese corretto?","Eccezioni: chi deve risolverle e quando? Tienile aperte fino alla rettifica o alla spiegazione documentata."],
       },
       {
         type: "section",
