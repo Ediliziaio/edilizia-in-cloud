@@ -11,18 +11,18 @@ const document = { id: 'source', name: 'Disciplinare.pdf', version: 1, tender_id
 vi.mock('../WorkspaceContext', () => ({
  useWorkspace: () => ({
   canEdit: true, member: { company_id: 'company', user_id: 'user', role: 'editor' },
-  data: { documents: [document], evidence: [] }, refresh: mocks.refresh,
+  data: { documents: [document], evidence: [] as unknown[] }, refresh: mocks.refresh,
   api: {
    ai: mocks.ai,
    client: {
     from: () => ({ select: () => ({ eq: () => ({ eq: () => ({
-     order: () => ({ limit: async () => ({ data: mocks.rows, error: null }) }),
+     order: () => ({ limit: async () => ({ data: mocks.rows, error: null as null }) }),
     }) }) }) }),
    },
   },
  }),
 }));
-vi.mock('../reader/SourceReader', () => ({ SourceReader: () => null }));
+vi.mock('../reader/SourceReader', () => ({ SourceReader: (): null => null }));
 
 let cache: QueryClient;
 beforeEach(() => {

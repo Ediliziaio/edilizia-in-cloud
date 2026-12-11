@@ -6,8 +6,8 @@ import type { GareDocument } from '../types';
 
 const mock=vi.hoisted(()=>({local:vi.fn(),refresh:vi.fn()}));
 vi.mock('../WorkspaceContext',()=>({useWorkspace:()=>({api:{companyId:'company',local:mock.local},canEdit:true,refresh:mock.refresh})}));
-vi.mock('../reader/SourceReader',()=>({SourceReader:()=>null}));
-const entry={key:'a',path:'Modello.docx',name:'Modello.docx',size:100,supported:true,reason:null,document_kind:'modello',imported_document_id:null as string|null};
+vi.mock('../reader/SourceReader',()=>({SourceReader:():null=>null}));
+const entry={key:'a',path:'Modello.docx',name:'Modello.docx',size:100,supported:true,reason:null as string|null,document_kind:'modello',imported_document_id:null as string|null};
 beforeEach(()=>{mock.local.mockReset();mock.refresh.mockReset().mockResolvedValue(undefined);});
 afterEach(cleanup);
 it('mostra un avviso di attribuzione audit senza far ripetere l’acquisizione già completata',async()=>{
@@ -24,14 +24,14 @@ it('mostra un avviso di attribuzione audit senza far ripetere l’acquisizione g
  const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={cache}><SourceIntake documents={[{id:'archive',sha256:'a'.repeat(64),name:'Originali.zip'} as GareDocument]}/></QueryClientProvider>);
  fireEvent.click(screen.getByText('Acquisizione e lettura degli originali'));
- fireEvent.click(await screen.findByRole('checkbox',{name:'Acquisisci Modello.docx',exact:true}));
+ fireEvent.click(await screen.findByRole('checkbox',{name:'Acquisisci Modello.docx'}));
  fireEvent.click(screen.getByLabelText(/Confermo gli allegati selezionati/));
- fireEvent.click(screen.getByRole('button',{name:'Acquisisci 1 allegati',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Acquisisci 1 allegati'}));
  const warning=await screen.findByRole('alert');
  expect(warning.textContent).toContain('Modello.docx');
  expect(warning.textContent).toContain('L’attribuzione della voce nel registro non è stata aggiornata');
  expect(screen.getByText('1 allegati acquisiti · 0 da riprovare')).toBeTruthy();
- expect((screen.getByRole('checkbox',{name:'Acquisisci Modello.docx',exact:true}) as HTMLInputElement).disabled).toBe(true);
+ expect((screen.getByRole('checkbox',{name:'Acquisisci Modello.docx'}) as HTMLInputElement).disabled).toBe(true);
  expect(mock.local.mock.calls.filter(call=>call[1]==='import')).toHaveLength(1);
  cache.clear();
 });

@@ -76,7 +76,6 @@ const DATA_BUILD = (() => {
     return new Date().toISOString();
   }
 })();
-let buildFailed = false;
 export default defineConfig(({ command, mode }) => {
  const gareSandbox=gareLocalSandbox(command);
  return ({

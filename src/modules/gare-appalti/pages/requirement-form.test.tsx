@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RequirementForm } from './DetailForms';
 import type { Participation, Requirement } from '../types';
-const mock=vi.hoisted(()=>({update:vi.fn(async()=>({})),insert:vi.fn(async()=>({})),refresh:vi.fn(async()=>{}),data:{documents:[{id:'source',tender_id:'t',category:'fonte',name:'Disciplinare.pdf',version:1}],evidence:[],lots:[{id:'old-lot',tender_id:'t',code:'LOT-OLD',title:'Lotto esistente'}],participationLots:[]}}));
+const mock=vi.hoisted(()=>({update:vi.fn(async()=>({})),insert:vi.fn(async()=>({})),refresh:vi.fn(async()=>{}),data:{documents:[{id:'source',tender_id:'t',category:'fonte',name:'Disciplinare.pdf',version:1}],evidence:[] as unknown[],lots:[{id:'old-lot',tender_id:'t',code:'LOT-OLD',title:'Lotto esistente'}],participationLots:[] as unknown[]}}));
 vi.mock('../WorkspaceContext',()=>({useWorkspace:()=>({data:mock.data,api:{update:mock.update,insert:mock.insert},refresh:mock.refresh})}));
 const p={id:'p',tender_id:'t'} as Participation;
 const r={id:'r',revision:4,participation_id:'p',lot_id:'old-lot',description:'Chiarire i codici',kind:'coerenza_fonti',mandatory:true,status:'da_verificare',source_document_id:'source',source_page:5,source_section:'Punto 2',source_quote:'Estratto originale',applicability:'Prima della presentazione',threshold:'A / B',unit:'',reference_period:'Prima della compilazione',expected_proof:'Conferma ufficiale',evidence_id:null,note:'Conferma da acquisire'} as Requirement;

@@ -6,7 +6,7 @@ import { TenderPipelineCard } from './TenderPipelineCard';
 import type { Tender,Participation } from '../types';
 
 vi.mock('../WorkspaceContext',()=>({useWorkspace:()=>({
- member:{company:{profile:{}}},data:{preferences:[]},api:{},refresh:vi.fn(),
+ member:{company:{profile:{}}},data:{preferences:[] as unknown[]},api:{},refresh:vi.fn(),
 })}));
 afterEach(cleanup);
 const tender={id:'gara',title:'Riqualificazione scuola',authority:'Comune',territory:'Lombardia',description:'Lavori edili',base_amount:150000,deadline_date:'2099-12-10',deadline_time:'10:00',kind:'gara_aperta',timezone:'Europe/Rome',created_at:'2026-11-26'} as Tender;

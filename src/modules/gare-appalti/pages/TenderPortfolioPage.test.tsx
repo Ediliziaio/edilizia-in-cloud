@@ -26,7 +26,7 @@ it('Le mie gare contiene solo partecipazioni attive in un’unica pipeline con c
  expect(screen.queryByRole('link',{name:'Gara ritirata'})).not.toBeInTheDocument();
  expect(screen.queryByRole('link',{name:'Gara scaduta'})).not.toBeInTheDocument();
  expect(screen.getAllByRole('heading')).toHaveLength(5);
- fireEvent.click(screen.getByRole('button',{name:'Elenco',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Elenco'}));
  expect(screen.getByRole('list',{name:'Le mie gare'})).toBeVisible();
  expect(screen.getByRole('link',{name:'Gara attiva'})).toHaveAttribute('href','/azienda/gare/partecipazioni/p-attiva');
 });
@@ -34,7 +34,7 @@ it('Le mie gare contiene solo partecipazioni attive in un’unica pipeline con c
 it('i bandi acquisiti sono un elenco di sole gare da valutare e caricare una ricerca conserva questa vista',()=>{
  render(<MemoryRouter initialEntries={['/azienda/gare/cerca?vista_ricerca=acquisite']}><OpportunitiesPage scope="disponibili"/><Url/></MemoryRouter>);
  expect(screen.getByRole('link',{name:'Gara nuova'})).toBeInTheDocument();
- expect(screen.queryByRole('button',{name:'Pipeline',exact:true})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Pipeline'})).not.toBeInTheDocument();
  expect(screen.queryByRole('link',{name:'Gara attiva'})).not.toBeInTheDocument();
  fireEvent.change(screen.getByLabelText('Carica ricerca salvata'),{target:{value:'saved'}});
  expect(screen.getByLabelText('URL')).toHaveTextContent('vista_ricerca=acquisite');
@@ -54,7 +54,7 @@ it('l’archivio conserva ritiri e bandi scaduti mai avviati con uno stato disti
  expect(screen.getByRole('link',{name:'Gara ritirata'})).toBeInTheDocument();
  expect(screen.getByRole('link',{name:'Gara scaduta'})).toBeInTheDocument();
  expect(within(screen.getByRole('list',{name:'Gare archiviate'})).getByText('Scaduta · valutazione non avviata')).toBeInTheDocument();
- expect(screen.queryByRole('button',{name:'Pipeline',exact:true})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Pipeline'})).not.toBeInTheDocument();
  fireEvent.change(screen.getByLabelText('Stato archivio'),{target:{value:'scaduta'}});
  expect(screen.queryByRole('link',{name:'Gara ritirata'})).not.toBeInTheDocument();
  expect(screen.getByRole('link',{name:'Gara scaduta'})).toBeInTheDocument();

@@ -9,16 +9,16 @@ vi.mock('../WorkspaceContext', () => {
   const context = {
     api: { companyId: 'company', local: state.local }, canEdit: true,
     member: { user_id: 'editor' }, refresh: state.refresh,
-    data: { documents: [{ id: 'source', tender_id: 'tender', category: 'fonte', name: 'Request.xml' }], journeys: [], lots: [] },
+    data: { documents: [{ id: 'source', tender_id: 'tender', category: 'fonte', name: 'Request.xml' }], journeys: [] as unknown[], lots: [] as unknown[] },
   };
   return { useWorkspace: () => context };
 });
-vi.mock('../office/DgueCases', () => ({ DgueCases: () => null }));
-vi.mock('../review/ReviewDialog', () => ({ ReviewDialog: () => null }));
+vi.mock('../office/DgueCases', () => ({ DgueCases: (): null => null }));
+vi.mock('../review/ReviewDialog', () => ({ ReviewDialog: (): null => null }));
 
 const request = {
-  questions: [{ id: 'q', label: 'Informazione della prova', criterion: 'Criterio', criterion_id: 'c', group_key: 'g', type: 'DESCRIPTION', supported: true, conditions: [] }],
-  groups: [{ key: 'g', instructions: [], repeatable: false }], warnings: [], lots: [{ id: 'LOT-1', label: 'Lotto 1' }], drafts: [], can_generate: true,
+  questions: [{ id: 'q', label: 'Informazione della prova', criterion: 'Criterio', criterion_id: 'c', group_key: 'g', type: 'DESCRIPTION', supported: true, conditions: [] as unknown[] }],
+  groups: [{ key: 'g', instructions: [] as unknown[], repeatable: false }], warnings: [] as unknown[], lots: [{ id: 'LOT-1', label: 'Lotto 1' }], drafts: [] as unknown[], can_generate: true,
 };
 const currentCase = {
   id: 'case', subject_id: 'subject', source_id: 'source', revision: 5, role: 'SC',
@@ -44,14 +44,14 @@ async function mount() {
 }
 it('controlla il DGUE già salvato senza incrementare la revisione del caso o rigenerare il file', async () => {
   await mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Controlla risposte', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Controlla risposte' }));
   await waitFor(() => expect(state.local).toHaveBeenCalledWith('office', 'case-check', expect.objectContaining({ id: 'case', expected_revision: 5 })));
   expect(state.local.mock.calls.some(call => ['case-save', 'case-compile'].includes(call[1]))).toBe(false);
 });
 it('salva prima le risposte modificate e controlla la nuova revisione senza generare una Response', async () => {
   await mount();
   fireEvent.change(screen.getByRole('textbox', { name: 'Informazione della prova · Risposta testuale' }), { target: { value: 'Risposta modificata in prova' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Controlla risposte', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Controlla risposte' }));
   await waitFor(() => expect(state.local).toHaveBeenCalledWith('office', 'case-check', expect.objectContaining({ expected_revision: 6 })));
   const operations = state.local.mock.calls.filter(call => ['case-save', 'case-check', 'case-compile'].includes(call[1])).map(call => call[1]);
   expect(operations).toEqual(['case-save', 'case-check']);
@@ -67,9 +67,9 @@ it('un conflitto concorrente conserva i valori in una copia e permette di riapri
  });
  await mount();
  fireEvent.change(screen.getByRole('textbox',{name:'Informazione della prova · Risposta testuale'}),{target:{value:'Valori locali da non perdere'}});
- fireEvent.click(screen.getByRole('button',{name:'Controlla risposte',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Controlla risposte'}));
  await screen.findByText('Il fascicolo DGUE è cambiato: salva una copia e ricarica');
- fireEvent.click(screen.getByRole('button',{name:'Conserva copia e ricarica caso',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Conserva copia e ricarica caso'}));
  await screen.findByDisplayValue('Risposta dell’altro terminale');
  const writes=vi.mocked(localStorage.setItem).mock.calls;
  expect(writes.some(([key,value])=>key.includes(':backup:case:')&&JSON.parse(value).answers.q==='Valori locali da non perdere')).toBe(true);
@@ -85,13 +85,13 @@ it('non sostituisce i valori locali se il browser non riesce a conservare la cop
  });
  await mount();
  fireEvent.change(screen.getByRole('textbox',{name:'Informazione della prova · Risposta testuale'}),{target:{value:'Valori da conservare anche senza spazio'}});
- fireEvent.click(screen.getByRole('button',{name:'Controlla risposte',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Controlla risposte'}));
  await screen.findByText('Il fascicolo DGUE è cambiato: salva una copia e ricarica');
  vi.mocked(localStorage.setItem).mockImplementation(()=>{throw Error('Quota superata');});
- fireEvent.click(screen.getByRole('button',{name:'Conserva copia e ricarica caso',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Conserva copia e ricarica caso'}));
  await screen.findByText('Impossibile conservare la copia nel browser. Scarica i valori di lavoro prima di ricaricare.');
  expect(screen.getByDisplayValue('Valori da conservare anche senza spazio')).toBeTruthy();
- expect(screen.getByRole('button',{name:'Scarica copia conservata',exact:true})).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Scarica copia conservata'})).toBeTruthy();
  expect(state.local.mock.calls.filter(call=>call[1]==='case-list')).toHaveLength(1);
  expect(state.local.mock.calls.some(call=>call[1]==='case-compile')).toBe(false);
 });
@@ -105,12 +105,12 @@ it('se il ricaricamento del caso fallisce mantiene i valori e la copia per ripro
  });
  await mount();
  fireEvent.change(screen.getByRole('textbox',{name:'Informazione della prova · Risposta testuale'}),{target:{value:'Valori conservati senza collegamento'}});
- fireEvent.click(screen.getByRole('button',{name:'Controlla risposte',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Controlla risposte'}));
  await screen.findByText('Il fascicolo DGUE è cambiato: salva una copia e ricarica');
- fireEvent.click(screen.getByRole('button',{name:'Conserva copia e ricarica caso',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Conserva copia e ricarica caso'}));
  await screen.findByText('Servizio temporaneamente non disponibile');
  expect(screen.getByDisplayValue('Valori conservati senza collegamento')).toBeTruthy();
- expect(screen.getByRole('button',{name:'Conserva copia e ricarica caso',exact:true}).hasAttribute('disabled')).toBe(false);
+ expect(screen.getByRole('button',{name:'Conserva copia e ricarica caso'}).hasAttribute('disabled')).toBe(false);
  expect(vi.mocked(localStorage.setItem).mock.calls.some(([key,value])=>key.includes(':backup:case:')&&JSON.parse(value).answers.q==='Valori conservati senza collegamento')).toBe(true);
  expect(state.local.mock.calls.some(call=>call[1]==='case-compile')).toBe(false);
 });
@@ -123,7 +123,7 @@ it('mostra il rilievo sui lotti e porta alla checklist senza selezionarli',async
   return original(service,operation,body);
  });
  await mount();
- fireEvent.click(screen.getByRole('button',{name:'Controlla risposte',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Controlla risposte'}));
  const report=await screen.findByRole('region',{name:'Risultati del controllo DGUE'});
  const finding=within(report).getByRole('button',{name:/Lotti della Request.*Confermare i lotti effettivi/});
  fireEvent.click(finding);
@@ -144,7 +144,7 @@ it('apre il criterio e indica solo il campo della ripetizione segnalata',async()
   return original(service,operation,body);
  });
  await mount();
- fireEvent.click(screen.getByRole('button',{name:'Controlla risposte',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Controlla risposte'}));
  const report=await screen.findByRole('region',{name:'Risultati del controllo DGUE'});
  fireEvent.click(within(report).getByRole('button',{name:/Dettaglio della prova.*occorrenza aggiuntiva 2.*Risposta obbligatoria/i}));
  const field=document.getElementById('dgue-repeat-g:0:0:2:Q2')!;

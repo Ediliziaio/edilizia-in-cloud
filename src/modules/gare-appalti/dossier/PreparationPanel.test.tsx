@@ -9,8 +9,8 @@ const state=vi.hoisted(()=>({rpc:vi.fn(),refresh:vi.fn(),analysisError:false,que
 const source={id:'source',sha256:'hash',name:'Disciplinare.pdf',tender_id:'tender',category:'fonte'};
 const citation={document_id:'source',document_name:'Disciplinare.pdf',sha256:'hash',quote:'È richiesta la domanda di partecipazione.',page:15,section:'Documentazione',grounded:true};
 const run={id:'run',status:'waiting_review',snapshot:{sources:[source]},steps:{inventory:{status:'done'}},result:{analysis_ids:['job'],questions:[{id:'raw',title:'OCCUPATI',detail:'Domanda del modulo',area:'moduli'}],warnings:['Limite tecnico da approfondire']}};
-vi.mock('../WorkspaceContext',()=>({useWorkspace:()=>({canEdit:true,data:{documents:[source,...state.docs],requirements:[],documentRequests:[]},refresh:state.refresh,api:{local:state.local,companyId:'company',client:{rpc:state.rpc,from:(_table:string)=>({select:()=>({eq:()=>({order:()=>({limit:async()=>({data:[{...run,status:state.done?'done':run.status,...state.execution}],error:null})})}),in:async()=>({data:state.analysisError?null:[{id:'job',input:{},result:{requirements:state.questionOnly?[{id:'question',description:'Deve subappaltare',citation:{...citation,document_name:'DGUEREQUEST.pdf',quote:'L’operatore intende subappaltare parte del contratto a terzi?'}}]:[],required_documents:[{id:'proposal',title:'Domanda di partecipazione',citation}]}}],error:state.analysisError?Error('Non disponibile'):null})})})}}})}));
-vi.mock('../reader/SourceReader',()=>({SourceReader:()=>null}));
+vi.mock('../WorkspaceContext',()=>({useWorkspace:()=>({canEdit:true,data:{documents:[source,...state.docs],requirements:[] as unknown[],documentRequests:[] as unknown[]},refresh:state.refresh,api:{local:state.local,companyId:'company',client:{rpc:state.rpc,from:(_table:string)=>({select:()=>({eq:()=>({order:()=>({limit:async()=>({data:[{...run,status:state.done?'done':run.status,...state.execution}],error:null as null})})}),in:async()=>({data:state.analysisError?null:[{id:'job',input:{},result:{requirements:state.questionOnly?[{id:'question',description:'Deve subappaltare',citation:{...citation,document_name:'DGUEREQUEST.pdf',quote:'L’operatore intende subappaltare parte del contratto a terzi?'}}]:[],required_documents:[{id:'proposal',title:'Domanda di partecipazione',citation}]}}],error:state.analysisError?Error('Non disponibile'):null})})})}}})}));
+vi.mock('../reader/SourceReader',()=>({SourceReader:():null=>null}));
 let client:QueryClient;
 beforeEach(()=>{state.analysisError=false;state.questionOnly=false;state.done=false;state.execution=undefined;state.docs=[];state.local.mockReset().mockResolvedValue({});state.rpc.mockReset().mockResolvedValue({error:null});state.refresh.mockReset().mockResolvedValue(undefined);client=new QueryClient({defaultOptions:{queries:{retry:false}}});});
 afterEach(()=>{cleanup();client.clear();vi.restoreAllMocks();});
@@ -96,7 +96,7 @@ it('conclude l’analisi con una nota senza applicare automaticamente le propost
  const note='Proposte confrontate con le fonti e lasciate fuori in questa prova.';
  fireEvent.change(screen.getByRole('textbox',{name:/Risultati verificati, elementi applicati e attività ancora da completare/}),{target:{value:note}});
  fireEvent.click(screen.getByRole('checkbox',{name:'Ho controllato i risultati; questa verifica non dichiara pronta o presentata l’offerta'}));
- fireEvent.click(screen.getByRole('button',{name:'Registra revisione',exact:true}));
+ fireEvent.click(screen.getByRole('button',{name:'Registra revisione'}));
  await waitFor(()=>expect(state.local).toHaveBeenCalledWith('preparation','complete',{id:'run',note,confirmed:true}));
  expect(state.rpc).not.toHaveBeenCalled();
  await waitFor(()=>expect(screen.getByLabelText('URL')).toHaveTextContent('prepara_vista=moduli'));
