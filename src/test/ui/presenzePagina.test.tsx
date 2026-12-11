@@ -98,9 +98,9 @@ describe("pagina presenze: una vista alla volta", () => {
     fireEvent.click(screen.getByRole("button", { name: "Giorno successivo" }));
     expect(state.query).toHaveBeenLastCalledWith("2026-11-01", "2026-11-01");
     expect(screen.getByTestId("url")).toHaveTextContent("keep=yes");
-    fireEvent.click(screen.getByRole("button", { name: "Oggi", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Oggi$/ }));
     expect(screen.getByLabelText("Giorno delle presenze")).toHaveValue("2026-10-26");
-    fireEvent.click(screen.getByRole("button", { name: "Mese", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Mese$/ }));
     expect(state.query).toHaveBeenLastCalledWith("2026-10-01", "2026-10-31");
   });
   it("daily view excludes other dates and handles malformed date parameters", () => {
