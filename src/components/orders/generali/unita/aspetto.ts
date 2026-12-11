@@ -6,6 +6,11 @@ import { leggiImporto } from "@/lib/controlloGestione/formatCG";
 import { formattaEuro } from "@/lib/orders/commesseGenerali";
 import type { StatoVendita } from "@/lib/orders/generali/unita";
 
+/** Nelle celle modificabili i centesimi salvati devono restare visibili. */
+export const euroPreciso = (n: number | null) => n === null ? "—" : n.toLocaleString("it-IT", {
+  style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2,
+});
+
 export const STILE_STATO: Record<StatoVendita, { casella: string; punto: string; scelto: string }> = {
   libera: {
     casella: "border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-50 dark:hover:bg-emerald-500/20",

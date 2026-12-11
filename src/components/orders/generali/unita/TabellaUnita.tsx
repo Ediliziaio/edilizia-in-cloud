@@ -12,9 +12,9 @@
 // parte spenta, ma si accende a mano; appena qualcuno la scrive compare da sola. Un clic sulla
 // testa ordina tutte le unità (non solo la pagina): l'ordinamento lo fa SchedaUnita.
 import { useMemo, useState } from "react";
-import { NOMI_STATO, etichettaPiano, prezzoConVarianti, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
+import { NOMI_STATO, etichettaPiano, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
 import { formattaNumero, pagamentiUnita, type ContiUnita, type RiepilogoVendite } from "@/lib/orders/generali/unitaConti";
-import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
+import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
 import { useSalvaUnita } from "@/hooks/useGeneraleUnita";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -24,13 +24,15 @@ import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import type { Ordinamento, ValoreOrdinabile } from "@/lib/tabelle/ordinamento";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { PrezzoUnitaCella } from "./PrezzoUnitaCella";
 
 type ColonnaUnita = ColonnaTabella & { destra?: boolean };
 
 const euroMq = (importo: number | null, mq: number | null) =>
   importo !== null && mq !== null && mq > 0 ? Math.round(importo / mq) : null;
 
-const prezzoVenduto = (u: UnitaGenerale) => (u.stato === "libera" ? null : prezzoConVarianti(u));
+// Il listino è una previsione, non un prezzo concordato. Le varianti hanno la loro colonna.
+const prezzoVenduto = (u: UnitaGenerale) => (u.stato === "libera" ? null : u.rogito ?? u.trattato);
 
 /** Il valore su cui si ordina una colonna: lo usa SchedaUnita, prima di dividere in pagine. */
 export function valoreUnita(u: UnitaGenerale, chiave: string, conti: ContiUnita): ValoreOrdinabile {
@@ -83,7 +85,7 @@ export function TabellaUnita({ elenco, tutte, conti, riepilogo, onApri, generale
   const vive = elenco.unita;
   const [inModifica, setInModifica] = useState<string | null>(null);
   const salvaMq = useSalvaUnita(generaleId ?? "");
-  const mqScrivibili = !!generaleId && !!puoModificare;
+  const mqScrivibili = !!generaleId && !!puoModificare && p.modifica;
   const dopo = (orderId: string) => vive[vive.findIndex((u) => u.orderId === orderId) + 1]?.orderId ?? null;
   const margini = p.margini && conti.costiComuni !== null;
   const somma = (f: (u: UnitaGenerale) => number | null | undefined) => vive.reduce((t, u) => t + (f(u) ?? 0), 0);
@@ -101,9 +103,9 @@ export function TabellaUnita({ elenco, tutte, conti, riepilogo, onApri, generale
       { chiave: "piano", etichetta: "Piano" },
       { chiave: "mq", etichetta: "m²", destra: true, spentaDiSerie: !mqScrivibili && vuota((u) => u.mq) },
       { chiave: "millesimi", etichetta: "Millesimi", destra: true, spentaDiSerie: vuota((u) => u.millesimi) },
-      p.importi && { chiave: "listino", etichetta: "Listino", destra: true, spentaDiSerie: vuota((u) => u.listino) },
+      p.importi && { chiave: "listino", etichetta: "Prezzo di listino", destra: true },
       p.importi && { chiave: "listinoMq", etichetta: "Listino €/m²", destra: true, spentaDiSerie: vuota((u) => euroMq(u.listino, u.mq)) },
-      p.importi && { chiave: "prezzo", etichetta: "Prezzo", destra: true },
+      p.importi && { chiave: "prezzo", etichetta: "Prezzo di vendita", destra: true },
       p.importi && { chiave: "prezzoMq", etichetta: "Prezzo €/m²", destra: true, spentaDiSerie: true },
       p.importi && { chiave: "varianti", etichetta: "Varianti", destra: true, spentaDiSerie: vuota((u) => u.variantiAccettate) },
       { chiave: "stato", etichetta: "Stato" },
@@ -112,7 +114,7 @@ export function TabellaUnita({ elenco, tutte, conti, riepilogo, onApri, generale
       p.importi && { chiave: "provvigione", etichetta: "Provvigione", destra: true, spentaDiSerie: true },
       { chiave: "rogitoPrevisto", etichetta: "Rogito", spentaDiSerie: vuota((u) => u.dataRogito ?? u.rogitoPrevisto) },
       p.importi && { chiave: "pagato", etichetta: "Pagato" },
-      p.importi && { chiave: "daIncassare", etichetta: "Da incassare", destra: true },
+      p.importi && { chiave: "daIncassare", etichetta: "Residuo sul prezzo", destra: true },
       p.costi && { chiave: "costi", etichetta: "Costi propri", destra: true, spentaDiSerie: true },
       margini && { chiave: "quotaComuni", etichetta: "Quota costi comuni", destra: true, spentaDiSerie: true },
       margini && { chiave: "margine", etichetta: "Margine", destra: true },
@@ -178,9 +180,18 @@ export function TabellaUnita({ elenco, tutte, conti, riepilogo, onApri, generale
           </button>
         );
       case "millesimi": return u.millesimi !== null ? formattaNumero(u.millesimi) : vuoto;
-      case "listino": return u.listino !== null ? <span className="text-muted-foreground">{euro(u.listino)}</span> : vuoto;
+      case "listino": return mqScrivibili && p.importi
+        ? <PrezzoUnitaCella generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla} campo="prezzo_listino" valore={u.listino} etichetta="Prezzo di listino" />
+        : u.listino !== null ? <span className="text-muted-foreground">{euro(u.listino)}</span> : vuoto;
       case "listinoMq": { const v = euroMq(u.listino, u.mq); return v !== null ? euro(v) : vuoto; }
-      case "prezzo": { const v = prezzoVenduto(u); return v !== null ? <span className="font-medium">{euro(v)}</span> : vuoto; }
+      case "prezzo": {
+        if (mqScrivibili && p.importi && u.stato !== "libera") return <PrezzoUnitaCella
+          generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla}
+          campo={u.stato === "rogitata" ? "prezzo_rogito" : "prezzo_trattato"}
+          valore={u.stato === "rogitata" ? u.rogito : u.trattato} etichetta="Prezzo di vendita" />;
+        const v = u.stato === "libera" ? null : u.rogito ?? u.trattato;
+        return v !== null ? <span className="font-medium">{euro(v)}</span> : vuoto;
+      }
       case "prezzoMq": { const v = euroMq(prezzoVenduto(u), u.mq); return v !== null ? euro(v) : vuoto; }
       case "varianti": return conto?.varianti ? euro(conto.varianti) : vuoto;
       case "stato":
@@ -223,7 +234,7 @@ export function TabellaUnita({ elenco, tutte, conti, riepilogo, onApri, generale
       case "varianti": return euro(somma((u) => conti.perUnita.get(u.orderId)?.varianti));
       case "provvigione": return euro(somma((u) => u.provvigione));
       case "pagato": return euro((riepilogo.incassato ?? 0) + (riepilogo.permute ?? 0));
-      case "daIncassare": return euro(riepilogo.daIncassare);
+      case "daIncassare": return euro(somma((u) => pagamentiUnita(u).residuo));
       case "costi": return euro(somma((u) => { const k = conti.perUnita.get(u.orderId); return k ? (k.costoDiretto ?? 0) + (k.costoEreditato ?? 0) : 0; }));
       case "quotaComuni": return euro(somma((u) => conti.perUnita.get(u.orderId)?.quotaComuni));
       case "margine": {
@@ -262,7 +273,7 @@ export function TabellaUnita({ elenco, tutte, conti, riepilogo, onApri, generale
                 {visibili.map((c, i) => (
                   <td key={c.chiave}
                     className={cn("whitespace-nowrap py-2.5", spazio(c, i), c.destra && "tabular-nums", c.chiave !== "unita" && c.chiave !== "stato" && "text-[13px]")}
-                    onClick={c.chiave === "mq" && mqScrivibili ? (ev) => ev.stopPropagation() : undefined}>
+                    onClick={mqScrivibili && ["mq", "listino", "prezzo"].includes(c.chiave) ? (ev) => ev.stopPropagation() : undefined}>
                     {cella(c, u)}
                   </td>
                 ))}
