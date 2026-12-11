@@ -72820,5 +72820,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Firma për të gjithë fazën {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Cakto aktivitete dhe çmime të veçanta për zërat e fazës",
   "Aggiungi prima una voce dal computo o dal listino": "Shto fillimisht një zë nga preventivi ose lista e çmimeve",
+  "Il residuo è {importo}: non puoi registrare più di così in questo pagamento. Se la fattura è stata saldata con qualcosa in più (arrotondamenti, piccole differenze), correggi l'importo della fattura o registra la differenza come anticipo.": "Mbetja është {importo}: nuk mund të regjistrosh më shumë se kaq në këtë pagesë. Nëse fatura është paguar me pak më shumë (rrumbullakime, dallime të vogla), korrigjo shumën e faturës ose regjistro diferencën si avans.",
+  "Le macro-commesse esistenti — non un suggerimento per questa fattura": "Makro-porositë ekzistuese — jo një propozim për këtë faturë",
+  "Scegline una solo se il costo riguarda tutta l’operazione: si divide tra le unità.": "Zgjidh një vetëm nëse kostoja i përket gjithë operacionit: ndahet mes njësive.",
+  "Prime {n} di {tot}: scrivi per cercare le altre.": "{n} e para nga {tot}: shkruaj për të kërkuar të tjerat.",
 };
 export default dizionario;

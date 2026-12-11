@@ -72528,5 +72528,9 @@ const dizionario: Dizionario = {
   "Ditta per l’intera fase {fase}": "Contractor for the entire phase {fase}",
   "Assegna attività e prezzi distinti sulle voci della fase": "Assign separate activities and prices to phase items",
   "Aggiungi prima una voce dal computo o dal listino": "First add an item from the bill of quantities or price list",
+  "Il residuo è {importo}: non puoi registrare più di così in questo pagamento. Se la fattura è stata saldata con qualcosa in più (arrotondamenti, piccole differenze), correggi l'importo della fattura o registra la differenza come anticipo.": "The remaining amount is {importo}: you can't register more than that in this payment. If the invoice was settled with a bit more (rounding, small differences), correct the invoice amount or register the difference as an advance.",
+  "Le macro-commesse esistenti — non un suggerimento per questa fattura": "The existing macro-orders — not a suggestion for this invoice",
+  "Scegline una solo se il costo riguarda tutta l’operazione: si divide tra le unità.": "Pick one only if the cost concerns the whole operation: it's split among the units.",
+  "Prime {n} di {tot}: scrivi per cercare le altre.": "First {n} of {tot}: type to search the rest.",
 };
 export default dizionario;
