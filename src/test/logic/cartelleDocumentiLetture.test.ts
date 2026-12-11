@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CartellaDocumenti } from "@/lib/commesse/documentiCommessa";
 
-type Query = { queryKey: unknown[]; queryFn: () => Promise<unknown> };
+type Query = { retry?: boolean; refetchOnWindowFocus?: boolean; queryKey: unknown[]; queryFn: (context: { signal: AbortSignal }) => Promise<unknown> };
 type Mutation = { mutationFn: (payload: unknown) => Promise<unknown>; onSettled?: () => Promise<unknown> };
 const state = vi.hoisted(() => ({
   queries: [] as Query[], mutations: [] as Mutation[], folders: [] as CartellaDocumenti[],
   cached: [] as CartellaDocumenti[], data: [] as CartellaDocumenti[],
   requests: [] as { table: string; filters: [string, unknown][]; from?: number; order: string[]; select: string; patch?: unknown }[],
   errorePagina: false, conteggioNullo: false, updateNegato: false,
+  pendingCount: null as null | Promise<void>,
   invalidate: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
@@ -23,6 +24,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: str
   let patch: unknown;
   const log = (from?: number) => state.requests.push({ table, filters: [...filters], order: [...order], select, patch, from });
   const b = {
+    abortSignal: () => b,
     select: (columns: string) => { select = columns; return b; },
     eq: (name: string, value: unknown) => { filters.push([name, value]); return b; },
     order: (name: string) => { order.push(name); return b; },
@@ -36,7 +38,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: str
     },
     then: (resolve: (result: unknown) => unknown) => {
       log();
-      return Promise.resolve({ count: state.conteggioNullo ? null : 3, error: null as null }).then(resolve);
+      return Promise.resolve(state.pendingCount).then(() => ({ count: state.conteggioNullo ? null : 3, error: null as null })).then(resolve);
     },
   };
   return b;
@@ -47,7 +49,7 @@ const folder = (id: string, extra: Partial<CartellaDocumenti> = {}): CartellaDoc
 });
 beforeEach(() => {
   state.queries = []; state.mutations = []; state.folders = []; state.cached = []; state.data = []; state.requests = [];
-  state.errorePagina = false; state.conteggioNullo = false; state.updateNegato = false; state.invalidate.mockClear();
+  state.pendingCount = null; state.errorePagina = false; state.conteggioNullo = false; state.updateNegato = false; state.invalidate.mockClear();
 });
 
 describe("Un solo elenco completo per impostazioni e commesse", () => {
@@ -55,7 +57,7 @@ describe("Un solo elenco completo per impostazioni e commesse", () => {
     state.folders = Array.from({ length: 1101 }, (_, i) => folder(String(i), { posizione: i }));
     state.folders.push(folder("altra", { company_id: "azienda-2" }));
     useCartelleDocumenti({ tutte: true });
-    expect(await state.queries[0].queryFn()).toHaveLength(1101);
+    expect(await state.queries[0].queryFn({ signal: new AbortController().signal })).toHaveLength(1101);
     expect(state.requests.map(r => r.from)).toEqual([0, 250, 500, 750, 1000]);
     for (const request of state.requests) {
       expect(request.filters).toEqual([["company_id", "azienda-1"]]);
@@ -65,7 +67,7 @@ describe("Un solo elenco completo per impostazioni e commesse", () => {
   it("non restituisce un elenco parziale quando una pagina fallisce", async () => {
     state.folders = Array.from({ length: 300 }, (_, i) => folder(String(i)));
     state.errorePagina = true; useCartelleDocumenti();
-    await expect(state.queries[0].queryFn()).rejects.toThrow("Pagina non disponibile");
+    await expect(state.queries[0].queryFn({ signal: new AbortController().signal })).rejects.toThrow("Pagina non disponibile");
   });
   it("l’upload e la consultazione usano la stessa cache; l’upload esclude solo le archiviate", () => {
     state.data = [folder("a"), folder("archivio", { archiviata_at: "2026-10-13" }), folder("b")];
@@ -75,7 +77,7 @@ describe("Un solo elenco completo per impostazioni e commesse", () => {
   });
   it("i conteggi sono esatti e filtrati sia per azienda della commessa sia per cartella", async () => {
     useDocumentiPerCartella(["b", "a"]);
-    expect(await state.queries[0].queryFn()).toEqual({ a: 3, b: 3 });
+    expect(await state.queries[0].queryFn({ signal: new AbortController().signal })).toEqual({ a: 3, b: 3 });
     for (const request of state.requests) {
       expect(request.select).toContain("orders!inner(company_id)");
       expect(request.filters).toContainEqual(["orders.company_id", "azienda-1"]);
@@ -84,7 +86,7 @@ describe("Un solo elenco completo per impostazioni e commesse", () => {
   });
   it("un conteggio non ricevuto resta sconosciuto e non diventa zero", async () => {
     state.conteggioNullo = true; useDocumentiPerCartella(["a"]);
-    await expect(state.queries[0].queryFn()).rejects.toThrow("Conteggio non disponibile");
+    await expect(state.queries[0].queryFn({ signal: new AbortController().signal })).rejects.toThrow("Conteggio non disponibile");
   });
 });
 describe("Modifiche alla cartella condivisa", () => {
@@ -116,4 +118,38 @@ describe("Modifiche alla cartella condivisa", () => {
     await expect(state.mutations[0].mutationFn(["a", "a"])).rejects.toThrow("una sola volta");
     expect(state.requests).toHaveLength(0);
   });
+});
+
+
+it("non moltiplica le richieste di conteggio mentre una cartella è ancora in attesa", async () => {
+  let termina: () => void = () => {};
+  state.pendingCount = new Promise<void>(resolve => { termina = resolve; });
+  useDocumentiPerCartella(["a", "b", "b"]);
+  const lavoro = state.queries[0].queryFn({ signal: new AbortController().signal });
+  await vi.waitFor(() => expect(state.requests).toHaveLength(1));
+  expect(state.queries[0].retry).toBe(false);
+  expect(state.queries[0].refetchOnWindowFocus).toBe(false);
+  termina();
+  expect(await lavoro).toEqual({ a: 3, b: 3 });
+  expect(state.requests).toHaveLength(2);
+});
+
+it("ferma il giro al primo conteggio fallito senza avviare le altre cartelle", async () => {
+  state.conteggioNullo = true;
+  useDocumentiPerCartella(["a", "b", "c"]);
+  await expect(state.queries[0].queryFn({ signal: new AbortController().signal })).rejects.toThrow("Conteggio non disponibile");
+  expect(state.requests).toHaveLength(1);
+});
+
+
+it("non continua i conteggi dopo l’abbandono della pagina", async () => {
+  const controller = new AbortController();
+  let termina: () => void = () => {};
+  state.pendingCount = new Promise<void>(resolve => { termina = resolve; });
+  useDocumentiPerCartella(["a", "b"]);
+  const lavoro = state.queries[0].queryFn({ signal: controller.signal });
+  await vi.waitFor(() => expect(state.requests).toHaveLength(1));
+  controller.abort(); termina();
+  await expect(lavoro).rejects.toMatchObject({ name: "AbortError" });
+  expect(state.requests).toHaveLength(1);
 });

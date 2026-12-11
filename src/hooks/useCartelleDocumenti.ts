@@ -47,17 +47,23 @@ export function useDocumentiPerCartella(ids: string[]) {
   return useQuery({
     queryKey: ["cartelle-documenti-uso", companyId, [...ids].sort()],
     enabled: !!companyId && ids.length > 0,
-    queryFn: async (): Promise<Record<string, number>> => {
-      const risultati = await Promise.all(ids.map(async (id) => {
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<Record<string, number>> => {
+      // A timeout must not fan out into one expensive request (and retries) per folder.
+      const risultati: Record<string, number> = {};
+      for (const id of new Set(ids)) {
+        signal.throwIfAborted();
         const { count, error } = await supabase.from("order_attachments")
           .select("id, orders!inner(company_id)", { count: "exact", head: true })
           .eq("orders.company_id", companyId!)
-          .eq("folder_id" as never, id as never);
+          .eq("folder_id" as never, id as never).abortSignal(signal);
         if (error) throw error;
         if (count == null) throw new Error("Conteggio non disponibile");
-        return [id, count] as const;
-      }));
-      return Object.fromEntries(risultati);
+        risultati[id] = count;
+      }
+      return risultati;
     },
   });
 }
