@@ -76,6 +76,8 @@ export interface HrProfilo {
   pausa_pranzo_inizio?: string | null;
   pausa_pranzo_fine?: string | null;
   giorni_lavorativi: string[];
+  /** Decorrenza della compilazione automatica delle presenze; null = disattivata. */
+  presenze_da_orario_dal?: string | null;
   ferie_anno_giorni: number;
   permessi_anno_ore: number;
   rol_anno_ore: number;
