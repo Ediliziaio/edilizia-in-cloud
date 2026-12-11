@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 let distinte: Record<string, unknown> = {};
-let rate: Array<{ id: string }> = [{ id: "r1" }, { id: "r2" }];
+const rate: Array<{ id: string }> = [{ id: "r1" }, { id: "r2" }];
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({ select: () => ({ eq: async () => ({ data: rate, error: null as unknown }) }) }),
