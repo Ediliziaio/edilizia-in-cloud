@@ -89,6 +89,12 @@ export type AppDatabase = Omit<Database, "public"> & {
         Returns: number;
       };
       drive_documenti_clienti: { Args: Record<string, never>; Returns: RigaDriveCliente[] };
+      drive_allegati_commesse: {
+        Args: { p_company_id: string; p_offset?: number; p_limit?: number };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
       registra_dispositivo_push: { Args: { p_utente: string; p_chiave: string; p_token: string; p_piattaforma: "ios" | "android" }; Returns: undefined };
       disattiva_dispositivo_push: { Args: { p_utente: string; p_chiave: string }; Returns: undefined };
       campo_cantieri_tecnici: { Args: { p_azienda: string }; Returns: CantiereTecnico[] };
