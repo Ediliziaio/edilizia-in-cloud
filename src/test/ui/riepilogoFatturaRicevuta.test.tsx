@@ -294,6 +294,27 @@ describe("riepilogo della fattura ricevuta", () => {
     expect(within(chip).getByText("Nei costi: Non ancora contabilizzata")).toBeInTheDocument();
     expect(within(chip).getByText(/^Verifica: /)).toBeInTheDocument();
   });
+  it("chip: scadenza passata in rosso con «Scaduta»; pagamento da fare", async () => {
+    finto.dati["rate_fornitori[]"] = [{ id: "r1", numero: 1, stato: "da_pagare", scadenza: "2025-10-10", importo: 120, updated_at: "2025-09-01T10:00:00Z" }];
+    apri();
+    const chip = within(await screen.findByRole("list", { name: "Stato" }));
+    const scad = await chip.findByText(/Scadenza pagamento: 10 ott 2025 · Scaduta/);
+    expect(scad).toHaveAttribute("data-tono", "critico");
+    expect(chip.getByText(/^Pagamento: /)).toBeInTheDocument();
+  });
+  it("chip: una nota di credito non ha chip di pagamento né di scadenza", async () => {
+    finto.dati.fatture_ricevute = { ...FIC, tipo_documento: "TD04" };
+    apri();
+    const chip = within(await screen.findByRole("list", { name: "Stato" }));
+    expect(chip.queryByText(/^Pagamento: /)).toBeNull();
+    expect(chip.queryByText(/^Scadenza pagamento: /)).toBeNull();
+  });
+  it("chip: senza il permesso sui costi non compare nessun chip di stato", async () => {
+    finto.canViewCosts = false;
+    apri();
+    await screen.findByText("A cosa è collegata");
+    expect(screen.queryByRole("list", { name: "Stato" })).toBeNull();
+  });
   it("mostra la prima rata ancora aperta, anche se scaduta, con importo e Ri.Ba.", async () => {
     finto.dati["rate_fornitori[]"] = [
       { numero: 1, stato: "pagata", scadenza: "2026-09-10", pagata_il: "2026-09-12" },

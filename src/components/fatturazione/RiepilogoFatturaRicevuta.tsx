@@ -511,7 +511,8 @@ function ContenutoRiepilogo({
       testo: `${t("Verifica")}: ${fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? t("Verificata") : t("Da verificare")}` },
       { chiave: "costi", tono: d.costo ? "ok" as const : "avviso" as const, testo: `${t("Nei costi")}: ${d.costo ? t("Sì, contabilizzata") : t("Non ancora contabilizzata")}` }] : []),
     ...(siPagaNelPannello && !nota && !nonSiPaga(String(f.tipo_documento ?? "")) ? [{ chiave: "pagamento", tono: saldata ? "ok" as const : "avviso" as const, testo: `${t("Pagamento")}: ${t(statoPagamentoTesto)}` }] : []),
-    ...(siPagaNelPannello && !nota && !saldata && scadenza?.data ? [{ chiave: "scadenza", tono: "neutro" as const, testo: `${t("Scadenza pagamento")}: ${formatDateShort(scadenza.data)}` }] : []),
+    ...(siPagaNelPannello && !nota && !saldata && scadenza?.data ? [{ chiave: "scadenza", tono: scadenza.data.slice(0, 10) < new Date().toISOString().slice(0, 10) ? "critico" as const : "neutro" as const,
+      testo: `${t("Scadenza pagamento")}: ${formatDateShort(scadenza.data)}${scadenza.data.slice(0, 10) < new Date().toISOString().slice(0, 10) ? ` · ${t("Scaduta")}` : ""}` }] : []),
   ] : [];
 
   return (
