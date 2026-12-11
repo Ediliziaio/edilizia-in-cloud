@@ -4,7 +4,7 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, ChevronRight, Paperclip, Plus, Receipt, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Paperclip, SlidersHorizontal, Plus, Receipt, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -201,9 +201,9 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const posizione = dettaglio ? idVisibili.indexOf(dettaglio) : -1;
   const tutteSelezionate = idVisibili.length > 0 && idVisibili.every((id) => selezionate.has(id));
   const attivaSelezione = (id: string) => setSelezionate((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const [bloccoConto, setBloccoConto] = useState("");
   const [bloccoCommessa, setBloccoCommessa] = useState("");
-  const [bloccoMezzo, setBloccoMezzo] = useState("");
+  const [altriFiltri, setAltriFiltri] = useState(false);
+  const filtriAltri = [filtri.anno, filtri.mese, filtri.origine, filtri.pagamento, filtri.ordine !== "data_desc" ? "x" : ""].filter(Boolean).length;
   // In blocco: a lotti da 100, sempre dentro l'azienda e solo uscite senza fattura.
   const applicaInBlocco = useMutation({
     mutationFn: async ({ patch, ids: idsScelti }: { patch: Record<string, unknown>; ids?: string[] }) => {
@@ -217,7 +217,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
       if (fatte === 0) throw new Error(t("Non hai i permessi per questa operazione. Chiedi al titolare dell'azienda di darti l'accesso."));
       return fatte;
     },
-    onSuccess: (n) => { toast.success(t("{n} uscite aggiornate", { n })); setSelezionate(new Set()); setBloccoConto(""); setBloccoCommessa(""); setBloccoMezzo(""); aggiornaCosti(); },
+    onSuccess: (n) => { toast.success(t("{n} uscite aggiornate", { n })); setSelezionate(new Set()); setBloccoCommessa(""); aggiornaCosti(); },
     onError: (e) => toast.error(t("Uscite non aggiornate"), { description: userErrorMessage(e, t("Non sono riuscito ad aggiornarle. Riprova.")) }),
   });
   const campoSel = "h-8 rounded-md border bg-background px-2 text-xs";
@@ -226,64 +226,66 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const elenco = (
     <div className="mt-3 space-y-2">
       {uscite.length > 0 && (
-        <div className="space-y-2 rounded-md border bg-muted/20 p-2">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label={t("Cerca nelle uscite")} className="h-8 min-w-[16rem] max-w-sm flex-1 text-xs" placeholder={t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
-            <select aria-label={t("Anno")} className={campoSel} value={filtri.anno} onChange={(e) => imposta("anno", e.target.value)}>
-              <option value="">{t("Tutti gli anni")}</option>{opzioni.anni.map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
-            <select aria-label={t("Mese")} className={campoSel} value={filtri.mese} onChange={(e) => imposta("mese", e.target.value)}>
-              <option value="">{t("Tutti i mesi")}</option>{MESI.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
-            </select>
+            <Input aria-label={t("Cerca nelle uscite")} className="h-8 min-w-[14rem] flex-1 text-xs" placeholder={t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
             <select aria-label={t("Conto di costo")} className={campoSel} value={filtri.conto} onChange={(e) => imposta("conto", e.target.value)}>
               <option value="">{t("Tutti i conti")}</option>{opzioni.conti.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <select aria-label={t("Commessa")} className={`${campoSel} max-w-[14rem]`} value={filtri.commessa} onChange={(e) => imposta("commessa", e.target.value)}>
+            <select aria-label={t("Commessa")} className={`${campoSel} max-w-[13rem]`} value={filtri.commessa} onChange={(e) => imposta("commessa", e.target.value)}>
               <option value="">{t("Tutte le commesse")}</option>
               <option value={SENZA_COMMESSA}>{t("Senza commessa")} ({opzioni.senzaCommessa})</option>
               {opzioni.commesse.map((id) => <option key={id} value={id}>{nomeCommessaCorto(id) || id}</option>)}
             </select>
-            <select aria-label={t("Origine")} className={campoSel} value={filtri.origine} onChange={(e) => imposta("origine", e.target.value as FiltriUscite["origine"])}>
-              <option value="">{t("Ogni origine")}</option><option value="banca">{t("Da banca")}</option><option value="mano">{t("Inserite a mano")}</option>
-            </select>
-            <select aria-label={t("Pagamento")} className={campoSel} value={filtri.pagamento} onChange={(e) => imposta("pagamento", e.target.value as FiltriUscite["pagamento"])}>
-              <option value="">{t("Pagate e da pagare")}</option><option value="pagate">{t("Pagata")}</option><option value="da_pagare">{t("Da pagare")}</option>
-            </select>
-            <select aria-label={t("Ordina per")} className={campoSel} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
-              <option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
-              <option value="importo_desc">{t("Importo più alto")}</option><option value="importo_asc">{t("Importo più basso")}</option><option value="nome">{t("Nome")}</option>
-            </select>
+            <Button type="button" size="sm" variant={filtri.soloDaClassificare ? "secondary" : "outline"} className="h-8 gap-1 px-2 text-xs" aria-pressed={filtri.soloDaClassificare} onClick={() => imposta("soloDaClassificare", !filtri.soloDaClassificare)}>
+              {t("Da classificare")} <span className="tabular-nums text-muted-foreground">{opzioni.daClassificare}</span>
+            </Button>
+            <Button type="button" size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" aria-expanded={altriFiltri} onClick={() => setAltriFiltri((v) => !v)}>
+              <SlidersHorizontal className="h-3.5 w-3.5" />{t("Altri filtri")}{filtriAltri > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{filtriAltri}</span>}
+            </Button>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <label className="flex items-center gap-1.5"><Checkbox checked={filtri.soloDaClassificare} onCheckedChange={(v) => imposta("soloDaClassificare", v === true)} />{t("Da classificare")} ({opzioni.daClassificare})</label>
-            <span className="text-muted-foreground" role="status">{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
-            {nFiltri > 0 && <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setFiltri(FILTRI_VUOTI)}>{t("Azzera i filtri")}</Button>}
-            {visibili.length > 0 && <Button size="sm" variant="ghost" className="ml-auto h-6 px-2 text-xs" onClick={() => scaricaCsv(`uscite-senza-fattura-${oggi}`, csvUscite(visibili, nomeCommessaCorto))}>{t("Esporta CSV")}</Button>}
+          {altriFiltri && (
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label={t("Anno")} className={campoSel} value={filtri.anno} onChange={(e) => imposta("anno", e.target.value)}>
+                <option value="">{t("Tutti gli anni")}</option>{opzioni.anni.map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+              <select aria-label={t("Mese")} className={campoSel} value={filtri.mese} onChange={(e) => imposta("mese", e.target.value)}>
+                <option value="">{t("Tutti i mesi")}</option>{MESI.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
+              </select>
+              <select aria-label={t("Origine")} className={campoSel} value={filtri.origine} onChange={(e) => imposta("origine", e.target.value as FiltriUscite["origine"])}>
+                <option value="">{t("Ogni origine")}</option><option value="banca">{t("Da banca")}</option><option value="mano">{t("Inserite a mano")}</option>
+              </select>
+              <select aria-label={t("Pagamento")} className={campoSel} value={filtri.pagamento} onChange={(e) => imposta("pagamento", e.target.value as FiltriUscite["pagamento"])}>
+                <option value="">{t("Pagate e da pagare")}</option><option value="pagate">{t("Pagata")}</option><option value="da_pagare">{t("Da pagare")}</option>
+              </select>
+              <select aria-label={t("Ordina per")} className={campoSel} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
+                <option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
+                <option value="importo_desc">{t("Importo più alto")}</option><option value="importo_asc">{t("Importo più basso")}</option><option value="nome">{t("Nome")}</option>
+              </select>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span role="status">{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
+            {nFiltri > 0 && <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setFiltri(FILTRI_VUOTI)}>{t("Azzera i filtri")}</button>}
+            {visibili.length > 0 && <button type="button" className="ml-auto inline-flex items-center gap-1 hover:text-foreground" onClick={() => scaricaCsv(`uscite-senza-fattura-${oggi}`, csvUscite(visibili, nomeCommessaCorto))}><Download className="h-3.5 w-3.5" />{t("Esporta CSV")}</button>}
           </div>
         </div>
       )}
       {puoModificare && selezionate.size > 0 && (
-        <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
-          <div className="flex flex-wrap items-center gap-2">
-            <strong>{t("{n} selezionate", { n: selezionate.size })}</strong>
-            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setSelezionate(new Set())}>{t("Deseleziona")}</Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select aria-label={t("Assegna conto di costo")} className={campoSel} value={bloccoConto} onChange={(e) => setBloccoConto(e.target.value)}>
-              <option value="">{t("Assegna conto…")}</option>{conti.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <Button size="sm" className="h-8" disabled={!bloccoConto || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ patch: { category: bloccoConto } })}>{t("Applica conto")}</Button>
-            <select aria-label={t("Assegna commessa")} className={`${campoSel} max-w-[14rem]`} value={bloccoCommessa} onChange={(e) => setBloccoCommessa(e.target.value)}>
-              <option value="">{t("Assegna commessa…")}</option><option value={SENZA_COMMESSA}>{t("Costo generale (nessuna commessa)")}</option>
-              {opzioniCommesse.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <Button size="sm" className="h-8" disabled={!bloccoCommessa || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ patch: { order_id: bloccoCommessa === SENZA_COMMESSA ? null : bloccoCommessa, allocations: null } })}>{t("Applica commessa")}</Button>
-            <select aria-label={t("Assegna mezzo")} className={campoSel} value={bloccoMezzo} onChange={(e) => setBloccoMezzo(e.target.value)}>
-              <option value="">{t("Assegna mezzo…")}</option>{(scelte?.mezzi ?? []).map((m) => <option key={m.id} value={m.id}>{m.targa ? `${m.nome} · ${m.targa}` : m.nome}</option>)}
-            </select>
-            <Button size="sm" className="h-8" disabled={!bloccoMezzo || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ patch: { mezzo_id: bloccoMezzo } })}>{t("Applica mezzo")}</Button>
-          </div>
-          <p className="text-muted-foreground">{t("La commessa scelta sostituisce eventuali ripartizioni già inserite.")}</p>
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs shadow-sm backdrop-blur" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
+          <strong>{t("{n} selezionate", { n: selezionate.size })}</strong>
+          <select aria-label={t("Assegna conto di costo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { category: e.target.value } })}>
+            <option value="">{t("Assegna conto…")}</option>{conti.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <select aria-label={t("Assegna mezzo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { mezzo_id: e.target.value } })}>
+            <option value="">{t("Assegna mezzo…")}</option>{(scelte?.mezzi ?? []).map((m) => <option key={m.id} value={m.id}>{m.targa ? `${m.nome} · ${m.targa}` : m.nome}</option>)}
+          </select>
+          <select aria-label={t("Assegna commessa")} className={`${campoSel} max-w-[13rem]`} value={bloccoCommessa} onChange={(e) => setBloccoCommessa(e.target.value)}>
+            <option value="">{t("Assegna commessa…")}</option><option value={SENZA_COMMESSA}>{t("Costo generale (nessuna commessa)")}</option>
+            {opzioniCommesse.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          {bloccoCommessa && <Button size="sm" className="h-8" disabled={applicaInBlocco.isPending} title={t("La commessa scelta sostituisce eventuali ripartizioni già inserite.")} onClick={() => applicaInBlocco.mutate({ patch: { order_id: bloccoCommessa === SENZA_COMMESSA ? null : bloccoCommessa, allocations: null } })}>{t("Applica commessa")}</Button>}
+          <Button size="sm" variant="ghost" className="ml-auto h-7 px-2 text-xs" onClick={() => setSelezionate(new Set())}>{t("Deseleziona")}</Button>
         </div>
       )}
       <div className="divide-y rounded-md border">
@@ -327,7 +329,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
           </DialogHeader>
           <DettaglioUscitaSenzaFattura key={costo.id} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
             mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
-            onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} aggiorna={aggiornaCosti}
+            onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} onChiudi={() => setDettaglio(null)} aggiorna={aggiornaCosti}
             simili={usciteSimili(uscite, costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
         </DialogContent>
       </Dialog>}

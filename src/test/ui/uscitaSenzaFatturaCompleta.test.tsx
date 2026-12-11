@@ -191,7 +191,7 @@ describe("Nuova uscita senza fattura", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 1/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Permesso lavori/ }));
     const popup = within(await screen.findByRole("dialog", { name: "Permesso lavori" }));
-    expect(popup.getByText("tasse_imposte")).toBeVisible();
+    expect(popup.getAllByText("tasse_imposte")[0]).toBeVisible();
     expect(await popup.findByRole("row", { name: /Macrocommessa · C-1 · Villa.*50%.*50,01/ })).toBeVisible();
     expect(popup.getByRole("row", { name: /Commessa · C-2 · Scuola.*25%.*25,00/ })).toBeVisible();
     expect(popup.getByRole("row", { name: /Costo generale.*25%.*25,00/ })).toBeVisible();
@@ -302,7 +302,7 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     expect(await popup.findByRole("status")).toHaveTextContent("3 di 3 uscite");
     fireEvent.change(popup.getByLabelText("Cerca nelle uscite"), { target: { value: "bollo" } });
     expect(popup.getByRole("status")).toHaveTextContent("2 di 3 uscite");
-    fireEvent.click(popup.getByRole("checkbox", { name: /Da classificare/ }));
+    fireEvent.click(popup.getByRole("button", { name: /Da classificare/ }));
     expect(popup.getByRole("status")).toHaveTextContent("1 di 3 uscite");
     expect(popup.queryByText("Bollo furgone")).toBeNull();
     fireEvent.click(popup.getByRole("button", { name: "Azzera i filtri" }));
@@ -314,7 +314,6 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     fireEvent.click(await popup.findByRole("checkbox", { name: "Seleziona tutte le uscite filtrate" }));
     expect(popup.getByText("3 selezionate")).toBeVisible();
     fireEvent.change(popup.getByLabelText("Assegna conto di costo"), { target: { value: "spese_bancarie" } });
-    fireEvent.click(popup.getByRole("button", { name: "Applica conto" }));
     await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
   });
 

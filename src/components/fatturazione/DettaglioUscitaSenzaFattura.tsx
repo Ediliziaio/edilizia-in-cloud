@@ -4,10 +4,10 @@
  * e residuo, importi, note e documenti. Conto, commesse, mezzo e fornitore si cambiano da qui,
  * un campo alla volta, senza riaprire il modulo completo.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Landmark, Link2, Pencil, Plus, Receipt, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -41,10 +41,10 @@ export interface UscitaDettaglio {
 
 export interface OpzioneScelta { value: string; label: string }
 
-export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, conti, opzioniCommesse, nomiCommesse, mezzi, onModifica, onElimina, aggiorna, simili = [], onApplicaASimili }: {
+export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, conti, opzioniCommesse, nomiCommesse, mezzi, onModifica, onElimina, onChiudi, aggiorna, simili = [], onApplicaASimili }: {
   costo: UscitaDettaglio; companyId: string; puoModificare: boolean;
   conti: string[]; opzioniCommesse: OpzioneScelta[]; nomiCommesse: Map<string, string>; mezzi: OpzioneScelta[];
-  onModifica: () => void; onElimina: () => void; aggiorna: () => void;
+  onModifica: () => void; onElimina: () => void; onChiudi: () => void; aggiorna: () => void;
   /** Le altre uscite con lo stesso nome-tipo ancora da classificare: dopo aver scelto il conto, si offre di dargli lo stesso. */
   simili?: Array<{ id: string }>; onApplicaASimili?: (ids: string[], conto: string) => void;
 }) {
@@ -58,6 +58,7 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
   const { iva, totale } = totaleConIva(costo.amount, costo.vat_rate);
   const pagamento = useExpensePaymentDetail(costo.id, vediCosti);
   const [pagamentiAperti, setPagamentiAperti] = useState(false);
+  const sezionePagamenti = useRef<HTMLElement>(null);
   const [testoNote, setTestoNote] = useState<string | null>(null);
 
   // Il movimento di banca da cui nasce, se c'è.
@@ -99,19 +100,19 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
   const noteModificate = testoNote !== null && testoNote.trim() !== note.testo.trim();
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant="outline">{t("Senza fattura")}</Badge>
-        {note.movimentoBancaId && <Badge variant="secondary"><Landmark className="mr-1 h-3 w-3" />{t("Da banca")}</Badge>}
-        {daClassificare(costo.category) && <Badge variant="secondary" className="bg-amber-100 text-amber-900">{t("Da classificare")}</Badge>}
-        {costo.documento_riferimento && <span className="text-xs text-muted-foreground">{costo.documento_riferimento}</span>}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="outline">{t("Senza fattura")}</Badge>
+          {note.movimentoBancaId && <Badge variant="secondary"><Landmark className="mr-1 h-3 w-3" />{t("Da banca")}</Badge>}
+          {daClassificare(costo.category) && <Badge variant="secondary" className="bg-amber-100 text-amber-900">{t("Da classificare")}</Badge>}
+          {costo.documento_riferimento && <span className="text-xs text-muted-foreground">{t("Riferimento")} {costo.documento_riferimento}</span>}
+        </div>
+        {modifica && <div className="flex items-center gap-1.5">
+          <Button variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={onModifica}><Pencil className="h-3.5 w-3.5" />{t("Modifica")}</Button>
+          <Button variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs text-destructive hover:text-destructive" onClick={onElimina}><Trash2 className="h-3.5 w-3.5" />{t("Elimina")}</Button>
+        </div>}
       </div>
-
-      <dl className="grid grid grid-cols-3 gap-3 text-sm">
-        <div className="rounded-lg border bg-muted/30 px-3 py-2"><dt className="text-xs text-muted-foreground">{t("Imponibile")}</dt><dd className="text-base font-semibold tabular-nums">{formatCurrency(costo.amount)}</dd></div>
-        <div className="rounded-lg border bg-muted/30 px-3 py-2"><dt className="text-xs text-muted-foreground">{t("IVA")}</dt><dd className="text-base font-semibold tabular-nums">{formatCurrency(iva)}</dd></div>
-        <div className="rounded-lg border bg-muted/30 px-3 py-2"><dt className="text-xs text-muted-foreground">{t("Totale")}</dt><dd className="text-base font-semibold tabular-nums">{formatCurrency(totale)}</dd></div>
-      </dl>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
       <section className="space-y-2 rounded-lg border p-3">
@@ -212,9 +213,8 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
           </>}
         </dl>
       </section>
-
       {vediCosti && (
-        <section aria-label={t("Pagamenti del costo")} className="space-y-3 rounded-lg border p-3">
+        <section ref={sezionePagamenti} aria-label={t("Pagamenti del costo")} className="scroll-mt-4 space-y-3 rounded-lg border p-3">
           <h3 className="text-sm font-semibold">{t("Pagamenti e residuo")}</h3>
           {pagamento.data && <ExpensePaymentSummary totale={pagamento.data.totale} pagato={pagamento.data.pagato} residuo={pagamento.data.residuo} />}
           {pagamento.isError && <p role="alert" className="text-xs text-destructive">{t("Pagamenti non disponibili.")} <Button variant="link" size="sm" onClick={() => void pagamento.refetch()}>{t("Riprova")}</Button></p>}
@@ -231,6 +231,32 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
       )}
       </div>
 
+      <dl className="grid grid-cols-3 gap-3 text-sm">
+        <div className="rounded-lg bg-muted/40 px-3 py-2"><dt className="text-xs text-muted-foreground">{t("Imponibile")}</dt><dd className="text-base font-semibold tabular-nums">{formatCurrency(costo.amount)}</dd></div>
+        <div className="rounded-lg bg-muted/40 px-3 py-2"><dt className="text-xs text-muted-foreground">{t("IVA")}</dt><dd className="text-base font-semibold tabular-nums">{formatCurrency(iva)}</dd></div>
+        <div className="rounded-lg bg-muted/40 px-3 py-2"><dt className="text-xs text-muted-foreground">{t("Totale")}</dt><dd className="text-base font-semibold tabular-nums">{formatCurrency(totale)}</dd></div>
+      </dl>
+
+      <section className="space-y-2">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Receipt className="h-4 w-4" />{t("Cosa comprende")}</h3>
+        <div className="overflow-hidden rounded-lg border">
+          <table className="w-full text-sm">
+            <thead><tr className="bg-muted/40 text-xs text-muted-foreground">
+              <th scope="col" className="px-2 py-1.5 text-left font-normal">{t("Descrizione")}</th>
+              <th scope="col" className="px-2 py-1.5 text-right font-normal">{t("Importo")}</th>
+              <th scope="col" className="px-2 py-1.5 text-right font-normal">{t("IVA")}</th>
+              <th scope="col" className="px-2 py-1.5 text-left font-normal">{t("Conto di costo")}</th>
+            </tr></thead>
+            <tbody><tr>
+              <td className="px-2 py-2">{costo.name}</td>
+              <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{formatCurrency(costo.amount)}</td>
+              <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{Number(costo.vat_rate ?? 0)}%</td>
+              <td className="px-2 py-2 text-muted-foreground">{costo.category || t("Da scegliere")}</td>
+            </tr></tbody>
+          </table>
+        </div>
+      </section>
+
       <section className="space-y-1">
         <label htmlFor="us-det-note" className="text-sm font-semibold">{t("Note")}</label>
         {modifica ? <>
@@ -244,10 +270,10 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
 
       <AllegatiFattura companyId={companyId} madre={{ costoId: costo.id }} sola_lettura={!puoModificare} />
 
-      {modifica && <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onElimina}><Trash2 className="mr-2 h-4 w-4" />{t("Elimina")}</Button>
-        <Button variant="outline" onClick={onModifica}><Pencil className="mr-2 h-4 w-4" />{t("Modifica")}</Button>
-      </div>}
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <Button variant="outline" onClick={onChiudi}>{t("Chiudi riepilogo")}</Button>
+        {vediCosti && <Button onClick={() => { setPagamentiAperti(true); setTimeout(() => sezionePagamenti.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}>{t("Pagamenti e residuo")}</Button>}
+      </div>
     </div>
   );
 }
