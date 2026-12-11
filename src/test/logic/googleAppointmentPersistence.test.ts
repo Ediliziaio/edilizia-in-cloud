@@ -234,7 +234,7 @@ describe("Production calendar wiring", () => {
     const start = source.indexOf("function parseGoogleEventToCrmFields(");
     const code = source.slice(start, source.indexOf("// Gli appuntamenti nati", start));
     const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-    const parse = new Function("extractMeetUrl", "RIGA_LINK_FISSO", "senzaSchedaCliente", `${compiled};return parseGoogleEventToCrmFields`)(() => null, /Link video: (.+)/, (s: string) => s);
+    const parse = new Function("extractMeetUrl", "RIGA_LINK_FISSO", "senzaSchedaCliente", `${compiled};return parseGoogleEventToCrmFields`)((): null => null, /Link video: (.+)/, (s: string) => s);
     const fields = parse({ summary, start: { date: "2026-12-11" } });
     expect(fields.title).toBe("Evento Google");
     const x = database();
