@@ -7,6 +7,7 @@
  * e si vede a colpo d'occhio invece che facendo la sottrazione a mente.
  */
 import { cn } from "@/lib/utils";
+import { Link } from "react-router-dom";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const euro = (v: number) => v.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -27,9 +28,11 @@ interface Props {
    * un allarme falso (07/12/2026, Via Callimaco 28).
    */
   avviate?: number;
+  linkCosti?: string;
+  linkPiano?: string;
 }
 
-export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParziale, budgetInBozza, avviate }: Props) {
+export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParziale, budgetInBozza, avviate, linkCosti, linkPiano }: Props) {
   const t = useT();
   const spesoPct = budget > 0 ? (speso / budget) * 100 : 0;
   const resta = budget - speso;
@@ -44,6 +47,7 @@ export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParz
         <Barra
           etichetta={budgetInBozza ? t("Speso sui costi in bozza") : t("Speso del budget")}
           valore={euro(speso)}
+          href={linkCosti} hrefNota={linkPiano}
           percento={spesoPct}
           tono={spesoPct > 100 ? "bg-red-400" : "bg-orange-400"}
           nota={resta >= 0
@@ -81,10 +85,12 @@ export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParz
   );
 }
 
-function Barra({ etichetta, valore, percento, tono, nota, soloValore = false }: {
+function Barra({ etichetta, valore, percento, tono, nota, href, hrefNota, soloValore = false }: {
   etichetta: string; valore: string; percento: number; tono: string; nota?: string;
   /** Il valore è già una percentuale: «0% 0%» non si scrive (07/12/2026). */
   soloValore?: boolean;
+  href?: string;
+  hrefNota?: string;
 }) {
   const larghezza = Math.min(100, Math.max(0, percento));
   return (
@@ -92,14 +98,14 @@ function Barra({ etichetta, valore, percento, tono, nota, soloValore = false }: 
       <div className="spesa-lavori-testa">
         <span className="generale-progress-label">{etichetta}</span>
         <span className="tabular-nums">
-          <span className="font-medium">{valore}</span>
+          <span className="font-medium">{href ? <Link to={href} aria-label={etichetta} className="underline underline-offset-4">{valore}</Link> : valore}</span>
           {!soloValore && <span className="generale-progress-percent"> {pct(percento)}</span>}
         </span>
       </div>
       <div className="generale-progress-track h-2 overflow-hidden rounded-full" aria-hidden="true">
         <div className={cn("h-full rounded-full transition-[width]", tono)} style={{ width: `${larghezza}%` }} />
       </div>
-      {nota && <p className="spesa-lavori-nota">{nota}</p>}
+      {nota && <p className="spesa-lavori-nota">{hrefNota ? <Link to={hrefNota} className="underline underline-offset-4">{nota}</Link> : nota}</p>}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import type { RiepilogoGenerale, TotaliGenerale } from "@/lib/orders/commesseGen
 const m = vi.hoisted(() => ({
   elenco: null as ElencoUnita | null,
   mobile: false,
+  companyId: "azienda-1",
   cambia: vi.fn(),
   serie: vi.fn(),
   dividi: vi.fn(),
@@ -20,7 +21,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
+  useAuth: () => ({ effectiveCompany: { id: m.companyId }, user: { id: "utente-1" } }),
 }));
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: (): null => null }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
@@ -83,8 +84,10 @@ const disegna = (puoModificare = true) => render(<MemoryRouter><SchedaUnita riep
 const casella = (sigla: string) => screen.getByRole("button", { name: new RegExp(`^${sigla},`) });
 
 beforeEach(() => {
+  localStorage.clear();
   m.elenco = elencoPieno();
   m.mobile = false;
+  m.companyId = "azienda-1";
   m.cambia.mockReset();
   m.serie.mockReset();
   m.dividi.mockReset();
@@ -105,6 +108,104 @@ describe("il modulo", () => {
 });
 
 describe("da computer", () => {
+  it("la preferenza della vista non passa a un'altra azienda", () => {
+    localStorage.setItem("vista-unita:azienda-1:utente-1", "tabella");
+    m.companyId = "azienda-2";
+    disegna();
+    expect(screen.getByRole("radio", { name: "Tabellone" })).toHaveAttribute("data-state", "on");
+  });
+  it("il residuo totale include le prenotate e conserva i centesimi", () => {
+    m.elenco!.unita = [unita("A1", { stato: "prenotata", trattato: 350250.50, movimenti: [mov("acconto", 25000)] }), unita("A2")];
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    const tabella = screen.getByRole("table");
+    expect(within(tabella).getByRole("columnheader", { name: /Residuo sul prezzo/ })).toBeVisible();
+    expect(tabella.querySelector("tfoot")).toHaveTextContent("325.250,50 €");
+    expect(screen.getByRole("button", { name: "Prezzo di vendita · A1" })).toHaveTextContent("350.250,50 €");
+  });
+
+  it("un errore di salvataggio conserva la bozza senza registrare incassi", () => {
+    m.salva.mockImplementation((_dati, opzioni) => opzioni.onError(new Error("Prezzo inferiore al pagato")));
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo di vendita · A2" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Prezzo di vendita · A2" }), { target: { value: "24000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(screen.getByRole("textbox", { name: "Prezzo di vendita · A2" })).toHaveValue("24000");
+    expect(m.aggiungi).not.toHaveBeenCalled();
+  });
+
+  it("la vista richiesta dal collegamento prevale sulla preferenza salvata", () => {
+    localStorage.setItem("vista-unita:azienda-1:utente-1", "tabella");
+    render(<MemoryRouter initialEntries={["/?vista-unita=tabellone"]}><SchedaUnita riepilogo={riepilogo} totali={totali} puoModificare /></MemoryRouter>);
+    expect(screen.getByRole("radio", { name: "Tabellone" })).toHaveAttribute("data-state", "on");
+  });
+
+  it("ricorda la tabella tornando nella scheda senza parametri", () => {
+    const pagina = disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    pagina.unmount();
+    disegna();
+    expect(screen.getByRole("radio", { name: "Tabella" })).toHaveAttribute("data-state", "on");
+    expect(screen.getByRole("table")).toBeVisible();
+  });
+
+  it("salva il listino dalla cella senza cambiare stato né registrare incassi", () => {
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo di listino · A1" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Prezzo di listino · A1" }), { target: { value: "315.500,25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(m.salva).toHaveBeenCalledWith({ orderId: "o-A1", dati: { prezzo_listino: 315500.25 } }, expect.any(Object));
+    expect(m.cambia).not.toHaveBeenCalled();
+    expect(m.aggiungi).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("il prezzo reale mancante resta vuoto; salva trattato e rogito nei campi distinti", () => {
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    expect(screen.getByRole("button", { name: "Prezzo di vendita · A4" })).toHaveTextContent("—");
+    expect(screen.queryByRole("button", { name: "Prezzo di vendita · A1" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo di vendita · A2" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Prezzo di vendita · A2" }), { target: { value: "280000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(m.salva).toHaveBeenLastCalledWith({ orderId: "o-A2", dati: { prezzo_trattato: 280000 } }, expect.any(Object));
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo di vendita · A3" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Prezzo di vendita · A3" }), { target: { value: "320000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(m.salva).toHaveBeenLastCalledWith({ orderId: "o-A3", dati: { prezzo_rogito: 320000 } }, expect.any(Object));
+    expect(m.aggiungi).not.toHaveBeenCalled();
+  });
+
+  it("prezzi invalidi e annullamento non scrivono; zero e vuoto restano distinti", () => {
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo di listino · A1" }));
+    const input = screen.getByRole("textbox", { name: "Prezzo di listino · A1" });
+    for (const value of ["abc", "-10"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
+    }
+    fireEvent.change(input, { target: { value: "500" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(m.salva).not.toHaveBeenCalled();
+    for (const [value, expected] of [["0", 0], ["", null]] as const) {
+      fireEvent.click(screen.getByRole("button", { name: "Prezzo di listino · A1" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Prezzo di listino · A1" }), { target: { value } });
+      fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+      expect(m.salva).toHaveBeenLastCalledWith({ orderId: "o-A1", dati: { prezzo_listino: expected } }, expect.any(Object));
+      fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    }
+  });
+
+  it("senza permesso di modifica i prezzi sono solo leggibili", () => {
+    m.elenco!.permessi.modifica = false;
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    expect(screen.queryByRole("button", { name: /Prezzo di (listino|vendita) ·/ })).toBeNull();
+  });
   it("il filtro per stato conserva le quote dei costi calcolate sull'intera operazione", () => {
     render(<MemoryRouter initialEntries={["/azienda/ordini/g?stato-vendita=rogitata"]}><SchedaUnita riepilogo={riepilogo} totali={totali} puoModificare={false} /></MemoryRouter>);
     expect(casella("A3")).toBeVisible();

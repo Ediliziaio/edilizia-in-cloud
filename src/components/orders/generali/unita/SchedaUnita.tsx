@@ -34,6 +34,7 @@ import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { avvisoGaranzie, contiUnita, riepilogoVendite } from "@/lib/orders/generali/unitaConti";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useVistaUnita } from "@/hooks/useVistaUnita";
 
 /** Mette al posto di «{nome}» nella frase (già tradotta) il pezzo di pagina corrispondente. */
 function conValoriInEvidenza(frase: string, pezzi: Record<string, ReactNode>): ReactNode {
@@ -69,8 +70,13 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const { data: e, isLoading, isError, refetch } = useUnitaGenerale(generaleId);
   // «incassi» (07/12/2026): tutti i pagamenti delle unità in una tabella, anche dal telefono.
   const vistaChiesta = parametri.get("vista-unita");
-  const vista = vistaChiesta === "incassi" ? "incassi" : !telefono && vistaChiesta === "tabella" ? "tabella" : "tabellone";
-  const setVista = (scelta: string) => aggiornaFiltro({ "vista-unita": scelta === "tabella" || scelta === "incassi" ? scelta : "" });
+  const preferenzaVista = useVistaUnita(vistaChiesta);
+  const vista = preferenzaVista.vista === "incassi" ? "incassi" : !telefono && preferenzaVista.vista === "tabella" ? "tabella" : "tabellone";
+  const setVista = (scelta: string) => {
+    const nuova = scelta === "tabella" || scelta === "incassi" ? scelta : "tabellone";
+    preferenzaVista.salva(nuova);
+    aggiornaFiltro({ "vista-unita": nuova });
+  };
   const aperta = parametri.get("unita");
   const setAperta = (id: string | null) => {
     const p = new URLSearchParams(parametri);
@@ -225,7 +231,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
             );
           })()}
           {!telefono && (
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
               <ToggleGroup type="single" size="sm" value={vista} onValueChange={v => v && setVista(v)} aria-label={t("Vista")}>
                 <ToggleGroupItem value="tabellone" aria-label={t("Tabellone")}><LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> {t("Tabellone")}</ToggleGroupItem>
                 <ToggleGroupItem value="tabella" aria-label={t("Tabella")}><Table2 className="mr-1.5 h-3.5 w-3.5" /> {t("Tabella")}</ToggleGroupItem>
