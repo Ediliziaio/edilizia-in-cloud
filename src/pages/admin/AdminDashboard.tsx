@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { format, formatDistanceToNow } from "date-fns";
+import { format, isValid } from "date-fns";
 import { it } from "date-fns/locale";
 import { ArrowRight, Mail, MessageCircle, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,57 +9,15 @@ import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { AdminReadPanel } from "@/components/admin/AdminReadPanel";
+import { adminMoneySchema, adminCompaniesSchema, adminOutreachSchema, type AdminMoney as Soldi, type AdminOutreach as Outreach } from "@/lib/admin/dashboardPayloads";
+import type { z } from "zod";
 import { BriefingOperativo } from "@/components/admin/dashboard/BriefingOperativo";
+import { ProductUsage } from "@/components/admin/dashboard/ProductUsage";
 import { DashboardHeader } from "@/components/admin/dashboard/DashboardHeader";
 import { DashboardSkeleton } from "@/components/admin/dashboard/DashboardSkeleton";
-
-interface Soldi {
-  mrr_incassato: number;
-  aziende_paganti: number;
-  a_listino_non_fatturato: number;
-  aziende_comped: number;
-  insoluti_n: number;
-  insoluti_totale: number;
-  tool_a_costo_mese: number;
-  calcolato_il: string;
-}
-
-interface Azienda {
-  id: string;
-  nome: string;
-  stato: string;
-  piano: string | null;
-  stripe: string | null;
-  creata_il: string;
-  ultimo_accesso: string | null;
-  utenti_totali: number;
-  utenti_attivi_7g: number;
-  ordini_30g: number;
-  preventivi_30g: number;
-  salute: number | null;
-  insoluto: boolean;
-  mrr_listino: number;
-  mrr_incassato: number;
-}
-
-interface Outreach {
-  whatsapp: {
-    campagne_in_corso: number; in_coda: number; inviati_oggi: number; risposte_oggi: number;
-    risposte_totali: number; numeri_connessi: number; numeri_totali: number;
-  };
-  email: {
-    sequenze_attive: number; in_coda: number; inviati_oggi: number; inviati_7g: number;
-    risposte_7g: number; caselle_attive: number; caselle_in_errore: number; caselle_totali: number;
-  };
-  calcolato_il: string;
-}
 
 const CHIAVI = {
   soldi: ["admin-home-soldi"],
@@ -68,13 +26,13 @@ const CHIAVI = {
   briefing: ["admin-briefing-operativo"],
 };
 
-async function rpc<T>(nome: string): Promise<T> {
-  const { data, error } = await supabase.rpc(nome as never);
+async function rpc<T>(nome: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
+  const { data, error } = await supabase.rpc(nome as never).abortSignal(signal);
   if (error) throw error;
-  return data as unknown as T;
+  return schema.parse(data);
 }
 
-const GIORNO_MS = 24 * 60 * 60 * 1000;
+
 
 /**
  * Home della piattaforma. Risponde a quattro domande, nell'ordine in cui il
@@ -88,12 +46,12 @@ export default function AdminDashboard() {
   const queryClient = useQueryClient();
   const enabled = !!user?.id && !authLoading && !permissionsLoading && permissions.can_view_platform_stats;
 
-  const soldi = useQuery({ queryKey: [...CHIAVI.soldi, user?.id], enabled, retry: retryAuthorizedRead, queryFn: () => rpc<Soldi>("admin_home_soldi"), staleTime: 5 * 60_000 });
-  const aziende = useQuery({ queryKey: [...CHIAVI.aziende, user?.id], enabled, retry: retryAuthorizedRead, queryFn: () => rpc<Azienda[]>("admin_home_aziende"), staleTime: 5 * 60_000 });
-  const outreach = useQuery({ queryKey: [...CHIAVI.outreach, user?.id], enabled, retry: retryAuthorizedRead, queryFn: () => rpc<Outreach>("admin_home_outreach"), staleTime: 2 * 60_000 });
+  const soldi = useQuery({ queryKey: [...CHIAVI.soldi, user?.id], enabled, retry: retryAuthorizedRead, queryFn: ({ signal }) => rpc("admin_home_soldi", adminMoneySchema, signal), staleTime: 5 * 60_000 });
+  const aziende = useQuery({ queryKey: [...CHIAVI.aziende, user?.id], enabled, retry: retryAuthorizedRead, queryFn: ({ signal }) => rpc("admin_home_aziende", adminCompaniesSchema, signal), staleTime: 5 * 60_000 });
+  const outreach = useQuery({ queryKey: [...CHIAVI.outreach, user?.id], enabled, retry: retryAuthorizedRead, queryFn: ({ signal }) => rpc("admin_home_outreach", adminOutreachSchema, signal), staleTime: 2 * 60_000 });
 
   if (authLoading || permissionsLoading) return <DashboardSkeleton />;
-  if (!permissions.can_view_platform_stats) return <AccessDenied />;
+  if (!user?.id || !permissions.can_view_platform_stats) return <AccessDenied />;
 
   const isRefreshing = soldi.isFetching || aziende.isFetching || outreach.isFetching;
   const aggiorna = () => Object.values(CHIAVI).forEach((queryKey) => queryClient.invalidateQueries({ queryKey }));
@@ -104,27 +62,33 @@ export default function AdminDashboard() {
     <div className="space-y-6">
       <DashboardHeader
         title="Piattaforma"
-        subtitle="Cosa fare oggi, soldi, chi usa il prodotto, outreach"
-        lastUpdatedAt={soldi.data ? `Aggiornato alle ${format(new Date(soldi.data.calcolato_il), "HH:mm", { locale: it })}` : null}
+        subtitle="Priorità, ricavi e utilizzo delle aziende"
+        lastUpdatedAt={soldi.data?.calcolato_il && isValid(new Date(soldi.data.calcolato_il)) ? `Dati economici alle ${format(new Date(soldi.data.calcolato_il), "HH:mm", { locale: it })}` : null}
         isRefreshing={isRefreshing}
         onRefresh={aggiorna}
       >
         {/* Nell'hero navy i link ereditano il bianco: il bottone chiaro vuole il suo colore. */}
-        <Button asChild variant="outline" size="sm" className="gap-2 text-foreground hover:text-foreground">
+        {permissions.super_admin && <Button asChild variant="outline" size="sm" className="gap-2 text-foreground hover:text-foreground">
           <Link to="/admin/aziende/nuova">
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Nuova azienda</span>
           </Link>
-        </Button>
+        </Button>}
       </DashboardHeader>
 
       <BriefingOperativo />
 
-      {soldi.data ? <SoldiInUnaRiga s={soldi.data} /> : <Skeleton className="h-24 w-full" />}
+      <AdminReadPanel title="Riepilogo economico" error={soldi.error} fetching={soldi.isFetching} onRetry={() => void soldi.refetch()}>
+        {soldi.data && <SoldiInUnaRiga s={soldi.data} />}
+      </AdminReadPanel>
 
-      {aziende.data ? <AziendeTabella righe={aziende.data} /> : <Skeleton className="h-64 w-full" />}
+      <AdminReadPanel title="Attività aziende" error={aziende.error} fetching={aziende.isFetching} onRetry={() => void aziende.refetch()} skeletonClass="h-64">
+        {aziende.data && <ProductUsage rows={aziende.data} measuredAt={aziende.dataUpdatedAt} canCreate={permissions.super_admin} />}
+      </AdminReadPanel>
 
-      {outreach.data ? <OutreachInCorso o={outreach.data} /> : <Skeleton className="h-40 w-full" />}
+      <AdminReadPanel title="Outreach" error={outreach.error} fetching={outreach.isFetching} onRetry={() => void outreach.refetch()} skeletonClass="h-40">
+        {outreach.data && <OutreachInCorso o={outreach.data} />}
+      </AdminReadPanel>
     </div>
   );
 }
@@ -215,134 +179,6 @@ function Intestazione({ titolo, sottotitolo, link }: { titolo: string; sottotito
       )}
     </div>
   );
-}
-
-function giorniDa(iso: string | null): number | null {
-  if (!iso) return null;
-  return Math.floor((Date.now() - new Date(iso).getTime()) / GIORNO_MS);
-}
-
-function AziendeTabella({ righe }: { righe: Azienda[] }) {
-  const entrateSettimana = righe.filter((a) => (giorniDa(a.ultimo_accesso) ?? 99) < 7).length;
-  return (
-    <section className="space-y-2">
-      <Intestazione
-        titolo="Chi usa il prodotto"
-        sottotitolo={`${plurale(righe.length, "azienda", "aziende")} · ${entrateSettimana} entrate negli ultimi 7 giorni`}
-        link={{ to: "/admin/aziende", testo: "Tutte le aziende" }}
-      />
-      {righe.length === 0 && (
-        <Card>
-          <CardContent className="py-8 text-center text-sm text-muted-foreground">
-            Nessuna azienda cliente ancora.{" "}
-            <Link to="/admin/aziende/nuova" className="font-medium text-primary underline underline-offset-2">Crea la prima</Link>
-          </CardContent>
-        </Card>
-      )}
-      {/* Da telefono: una riga densa per azienda invece della tabella da 760px. */}
-      {righe.length > 0 && (
-        <Card className="md:hidden">
-          <ul className="divide-y">
-            {righe.map((a) => {
-              const giorni = giorniDa(a.ultimo_accesso);
-              return (
-                <li key={a.id} className="flex items-center gap-2 px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <Link to={`/admin/aziende/${a.id}`} className="block truncate text-sm font-medium">{a.nome}</Link>
-                    <p className={`truncate text-xs ${giorni === null || giorni > 30 ? "text-destructive" : "text-muted-foreground"}`}>
-                      {a.ultimo_accesso ? formatDistanceToNow(new Date(a.ultimo_accesso), { addSuffix: true, locale: it }) : "mai entrata"}
-                      {` · ${a.utenti_attivi_7g}/${a.utenti_totali} utenti`}
-                    </p>
-                  </div>
-                  {a.insoluto ? <Badge variant="destructive" className="text-[10px]">insoluto</Badge> : <StatoBadge stato={a.stato} />}
-                  <Salute score={a.salute} />
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
-      <Card className={righe.length === 0 ? "hidden" : "hidden md:block"}>
-        <CardContent className="p-0 overflow-x-auto">
-          <Table className="min-w-[760px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Azienda</TableHead>
-                <TableHead>Stato</TableHead>
-                <TableHead>Ultimo accesso</TableHead>
-                <TableHead className="text-right">Utenti attivi 7gg</TableHead>
-                <TableHead className="text-right">Ordini 30gg</TableHead>
-                <TableHead className="text-right">Preventivi 30gg</TableHead>
-                <TableHead className="text-right">Salute</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {righe.map((a) => {
-                const giorni = giorniDa(a.ultimo_accesso);
-                const accessoTono = giorni === null || giorni > 30
-                  ? "text-destructive"
-                  : giorni > 14 ? "text-amber-600 dark:text-amber-400" : "";
-                return (
-                  <TableRow key={a.id}>
-                    <TableCell>
-                      <Link to={`/admin/aziende/${a.id}`} className="font-medium hover:underline">{a.nome}</Link>
-                      <p className="text-xs text-muted-foreground">{a.piano ?? "senza piano"}</p>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        <StatoBadge stato={a.stato} />
-                        {a.mrr_incassato > 0 && (
-                          <Badge className="text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">paga</Badge>
-                        )}
-                        {a.insoluto && <Badge variant="destructive" className="text-[10px]">insoluto</Badge>}
-                      </div>
-                    </TableCell>
-                    <TableCell className={`text-xs whitespace-nowrap ${accessoTono}`}>
-                      {a.ultimo_accesso
-                        ? formatDistanceToNow(new Date(a.ultimo_accesso), { addSuffix: true, locale: it })
-                        : "mai entrata"}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums text-xs">
-                      {a.utenti_attivi_7g}
-                      <span className="text-muted-foreground"> / {a.utenti_totali}</span>
-                    </TableCell>
-                    <Numero valore={a.ordini_30g} />
-                    <Numero valore={a.preventivi_30g} />
-                    <TableCell className="text-right">
-                      <Salute score={a.salute} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
-function Numero({ valore }: { valore: number }) {
-  return (
-    <TableCell className={`text-right tabular-nums text-xs ${valore === 0 ? "text-muted-foreground" : ""}`}>
-      {valore}
-    </TableCell>
-  );
-}
-
-function StatoBadge({ stato }: { stato: string }) {
-  if (stato === "active") return <Badge variant="outline" className="text-[10px]">attiva</Badge>;
-  if (stato === "free") return <Badge variant="outline" className="text-[10px]">gratuita</Badge>;
-  if (stato === "trial") return <Badge variant="secondary" className="text-[10px]">trial</Badge>;
-  return <Badge variant="destructive" className="text-[10px]">{stato === "expired" ? "scaduta" : stato}</Badge>;
-}
-
-function Salute({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-xs text-muted-foreground">—</span>;
-  const tono = score >= 70
-    ? "text-emerald-600 dark:text-emerald-400"
-    : score >= 40 ? "text-amber-600 dark:text-amber-400" : "text-destructive";
-  return <span className={`text-xs font-medium tabular-nums ${tono}`}>{score}</span>;
 }
 
 function OutreachInCorso({ o }: { o: Outreach }) {

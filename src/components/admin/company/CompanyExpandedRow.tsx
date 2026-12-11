@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { DollarSign, CheckCircle2, StickyNote, Phone, Mail, Activity, CreditCard, ShieldAlert, Package, Users, TrendingUp, Zap, Banknote, CircleDollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { format, differenceInDays } from "date-fns";
+import { format, differenceInDays, isValid } from "date-fns";
 import { it } from "date-fns/locale";
 import { formatCurrency } from "@/lib/formatters";
 import { getOnboardingPct } from "@/lib/companyUtils";
@@ -29,6 +29,9 @@ interface CompanyExpandedRowProps {
     payment_method?: string;
   };
   orderStats?: { count: number; totalValue: number; lastOrderDate: string | null };
+  ordersAvailable?: boolean;
+  activityAvailable?: boolean;
+  staffCount?: number | null;
   healthData?: { score: number; health: string; lastOrderDate: string | null; order_count: number; user_count: number; has_customers: boolean; has_staff: boolean; serverHealth?: ServerHealthScore };
   planLimits?: { max_orders: number | null; max_users: number | null };
   planInfo?: { name: string; price_monthly: number; monthly_revenue?: number; counts_as_revenue?: boolean };
@@ -64,32 +67,32 @@ const paymentMethodConfig: Record<string, { label: string; icon: typeof CreditCa
 };
 
 export const CompanyExpandedRow = React.memo(function CompanyExpandedRow({
-  company, orderStats, healthData: hd, planLimits, planInfo, latestNote, tags,
+  company, orderStats, healthData: hd, planLimits, planInfo, latestNote, tags, ordersAvailable = true, activityAvailable = true, staffCount,
 }: CompanyExpandedRowProps) {
   const navigate = useNavigate();
-  const lastDate = orderStats?.lastOrderDate ? new Date(orderStats.lastOrderDate) : null;
+  const lastDate = ordersAvailable && orderStats?.lastOrderDate && isValid(new Date(orderStats.lastOrderDate)) ? new Date(orderStats.lastOrderDate) : null;
   const daysSince = lastDate ? differenceInDays(new Date(), lastDate) : null;
-  const onboardingPct = getOnboardingPct(hd);
+  const onboardingPct = activityAvailable && hd ? getOnboardingPct(hd) : null;
   const healthBreakdown = companyHealthFactors(hd?.serverHealth);
 
   const status = company.status || "trial";
   const paymentMethod = company.payment_method || "none";
-  const nextActions = getNextActions({
+  const nextActions = ordersAvailable && onboardingPct !== null ? getNextActions({
     status,
     trialEndsAt: company.trial_ends_at || null,
     onboardingPct,
     daysSinceLastOrder: daysSince,
     paymentMethod,
-  });
+  }) : [];
 
   // Usage calculations
-  const orderCount = orderStats?.count || 0;
+  const orderCount = ordersAvailable ? orderStats?.count ?? 0 : null;
   const maxOrders = planLimits?.max_orders;
-  const orderUsagePct = maxOrders != null && maxOrders > 0 ? Math.min(Math.round((orderCount / maxOrders) * 100), 100) : null;
+  const orderUsagePct = orderCount !== null && maxOrders != null && maxOrders > 0 ? Math.min(Math.round((orderCount / maxOrders) * 100), 100) : null;
 
-  const userCount = hd?.user_count || 0;
+  const userCount = staffCount !== undefined ? staffCount : activityAvailable && hd ? hd.user_count : null;
   const maxUsers = planLimits?.max_users;
-  const userUsagePct = maxUsers != null && maxUsers > 0 ? Math.min(Math.round((userCount / maxUsers) * 100), 100) : null;
+  const userUsagePct = userCount !== null && maxUsers != null && maxUsers > 0 ? Math.min(Math.round((userCount / maxUsers) * 100), 100) : null;
 
   // Status badge
   const statusBadge = statusBadgeConfig[status] || statusBadgeConfig.trial;
@@ -159,12 +162,12 @@ export const CompanyExpandedRow = React.memo(function CompanyExpandedRow({
           </div>
         </div>
 
-        {/* Fatturato Totale (LTV) */}
+        {/* Valore ordini (LTV) */}
         <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
           <div className="rounded-md bg-primary/10 p-2"><DollarSign className="h-4 w-4 text-primary" /></div>
           <div>
-            <p className="text-xs text-muted-foreground">Fatturato Totale</p>
-            <p className="text-sm font-semibold">{formatCurrency(orderStats?.totalValue || 0)}</p>
+            <p className="text-xs text-muted-foreground">Valore ordini</p>
+            <p className="text-sm font-semibold">{ordersAvailable ? formatCurrency(orderStats?.totalValue ?? 0) : "N/D"}</p>
           </div>
         </div>
 
@@ -183,7 +186,7 @@ export const CompanyExpandedRow = React.memo(function CompanyExpandedRow({
                 <span className={`text-xs font-medium ${getUsageTextColor(orderUsagePct)}`}>{orderCount}/{maxOrders}</span>
               </div>
             ) : (
-              <p className="text-sm font-semibold">{orderCount} <span className="text-xs text-muted-foreground font-normal">/ {maxOrders === -1 ? "Illimitati" : maxOrders === 0 ? "0 · bloccati" : "Limite non specificato"}</span></p>
+              <p className="text-sm font-semibold">{orderCount ?? "N/D"} <span className="text-xs text-muted-foreground font-normal">/ {maxOrders === -1 ? "Illimitati" : maxOrders === 0 ? "0 · bloccati" : "Limite non specificato"}</span></p>
             )}
           </div>
         </div>
@@ -194,7 +197,7 @@ export const CompanyExpandedRow = React.memo(function CompanyExpandedRow({
             <Users className={`h-4 w-4 ${userUsagePct !== null ? getUsageTextColor(userUsagePct) : "text-muted-foreground"}`} />
           </div>
           <div className="flex-1">
-            <p className="text-xs text-muted-foreground">Utenti</p>
+            <p className="text-xs text-muted-foreground">Staff</p>
             {userUsagePct !== null ? (
               <div className="flex items-center gap-2 mt-0.5">
                 <div className="h-1.5 flex-1 rounded-full bg-secondary overflow-hidden">
@@ -203,7 +206,7 @@ export const CompanyExpandedRow = React.memo(function CompanyExpandedRow({
                 <span className={`text-xs font-medium ${getUsageTextColor(userUsagePct)}`}>{userCount}/{maxUsers}</span>
               </div>
             ) : (
-              <p className="text-sm font-semibold">{userCount} <span className="text-xs text-muted-foreground font-normal">/ {maxUsers === -1 ? "Illimitati" : maxUsers === 0 ? "0 · bloccati" : "Limite non specificato"}</span></p>
+              <p className="text-sm font-semibold">{userCount ?? "N/D"} <span className="text-xs text-muted-foreground font-normal">/ {maxUsers === -1 ? "Illimitati" : maxUsers === 0 ? "0 · bloccati" : "Limite non specificato"}</span></p>
             )}
           </div>
         </div>
@@ -263,7 +266,7 @@ export const CompanyExpandedRow = React.memo(function CompanyExpandedRow({
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
               <span className="text-xs text-muted-foreground">Onboarding</span>
-              <span className="text-xs font-semibold">{onboardingPct}%</span>
+              <span className="text-xs font-semibold">{onboardingPct === null ? "N/D" : `${onboardingPct}%`}</span>
             </div>
           </div>
           <TooltipProvider>

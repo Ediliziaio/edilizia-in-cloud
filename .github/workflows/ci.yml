@@ -562,6 +562,8 @@ jobs:
         run: node --test scripts/tests/eslintRatchet.test.mjs scripts/tests/prerenderPreview.test.mjs
       - name: Verify inbox selection and financial dialog recovery
         run: bun run test:stabilizzazione-ui
+      - name: Verify superadmin navigation, ownership and daily activities without real data
+        run: bunx vitest run --config vitest.admin-local.config.ts
       - name: Reject new errors by file and rule
         run: bun run lint:ci
 

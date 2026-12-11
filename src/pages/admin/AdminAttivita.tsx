@@ -1,3 +1,4 @@
+import { TodayTasks } from "@/components/admin/tasks/TodayTasks";
 /**
  * AdminAttivita — pagina "Attività" unificata per Super Admin.
  *
@@ -873,24 +874,25 @@ function TabFallback() {
 export default function AdminAttivita() {
   const { permissions } = useSuperAdminPermissions();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") === "tutte" ? "tutte" : "dashboard";
+  const activeTab = searchParams.get("tab") === "tutte" ? "tutte" : searchParams.get("tab") === "dashboard" ? "dashboard" : "oggi";
 
   if (!permissions.can_manage_companies) return <AccessDenied />;
 
   const handleTabChange = (value: string) => {
-    const next = value as "dashboard" | "tutte";
+    const next = value as "dashboard" | "tutte" | "oggi";
     // Sincronizza URL — utile per deep-link e browser back/forward
     const newParams = new URLSearchParams(searchParams);
-    if (next === "tutte") newParams.set("tab", "tutte");
-    else newParams.delete("tab");
-    setSearchParams(newParams, { replace: true });
+    if (next === "oggi") newParams.delete("tab");
+    else newParams.set("tab", next);
+    setSearchParams(newParams);
   };
 
   return (
     <div className="space-y-4 sm:space-y-6 p-3 sm:p-6">
       <AdminAttivitaHeader />
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="grid w-full max-w-full sm:max-w-md grid-cols-2 h-auto">
+        <TabsList className="grid w-full max-w-full sm:max-w-md grid-cols-3 h-auto">
+          <TabsTrigger value="oggi">Oggi</TabsTrigger>
           <TabsTrigger value="dashboard" className="gap-1.5 text-xs sm:text-sm py-2">
             <LayoutDashboard className="h-4 w-4" />
             <span>Dashboard</span>
@@ -900,6 +902,7 @@ export default function AdminAttivita() {
             <span className="truncate"><span className="hidden sm:inline">Tutte le </span>attività</span>
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="oggi" className="mt-6"><TodayTasks /></TabsContent>
         <TabsContent value="dashboard" className="mt-6">
           <AttivitaDashboardTab />
         </TabsContent>

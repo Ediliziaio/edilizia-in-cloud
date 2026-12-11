@@ -1,8 +1,8 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAccountsOverview, useCompanyGroups } from "@/hooks/superadmin/useCompanyGroups";
 import { nomeRuolo as nomeRuoloAzienda } from "@/lib/permessi/ruoliUtente";
-import { useState } from "react";
-import { formatDistanceToNow, format } from "date-fns";
+import { useRef, useState } from "react";
+import { formatDistanceToNow, format, isValid } from "date-fns";
 import { it } from "date-fns/locale";
 import {
   Users, Search, ChevronLeft, ChevronRight, Ban, CheckCircle2, KeyRound,
@@ -48,6 +48,7 @@ const FILTRI_STATO = [
 
 function quandoDa(iso: string | null): string {
   if (!iso) return "mai";
+  if (!isValid(new Date(iso))) return "Data non disponibile";
   return formatDistanceToNow(new Date(iso), { addSuffix: true, locale: it });
 }
 
@@ -55,9 +56,10 @@ function quandoDa(iso: string | null): string {
 function SchedaUtente({
   utente, aperta, onClose,
 }: { utente: AdminUserRow | null; aperta: boolean; onClose: () => void }) {
-  const { data: sessioni, isLoading } = useAdminUserSessions(utente?.id ?? null);
+  const { data: sessioni, isLoading, error: sessionError, refetch: retrySessions } = useAdminUserSessions(utente?.id ?? null);
   const { setBlocked, revokeSessions, resetPassword } = useAdminUserActions();
   const [confermaReset, setConfermaReset] = useState(false);
+  const resetting = useRef(false);
 
   if (!utente) return null;
 
@@ -122,7 +124,7 @@ function SchedaUtente({
                     userId: utente.id,
                     blocked: !utente.bloccato,
                     reason: utente.bloccato ? undefined : "Bloccato dall'amministratore",
-                  })
+                  }, { onSuccess: onClose })
                 }
               >
                 {utente.bloccato ? <CheckCircle2 className="h-4 w-4 mr-1.5" /> : <Ban className="h-4 w-4 mr-1.5" />}
@@ -146,11 +148,12 @@ function SchedaUtente({
             <div>
               <h3 className="text-sm font-semibold mb-2">Sessioni recenti</h3>
               {isLoading && <Skeleton className="h-24 w-full" />}
-              {!isLoading && (sessioni ?? []).length === 0 && (
+              {!isLoading && !sessionError && (sessioni ?? []).length === 0 && (
                 <p className="text-sm text-muted-foreground">Nessun accesso registrato.</p>
               )}
+              {sessionError && <div role="alert" className="text-sm text-destructive"><p>Impossibile caricare le sessioni.</p><Button variant="outline" size="sm" onClick={() => void retrySessions()}>Riprova sessioni</Button></div>}
               <div className="space-y-2">
-                {(sessioni ?? []).map((s) => (
+                {(!sessionError ? sessioni ?? [] : []).map((s) => (
                   <div key={s.id} className="rounded-md border p-2.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">
@@ -162,7 +165,7 @@ function SchedaUtente({
                     </div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
                       <span className="font-mono">{s.ip ?? "IP non registrato"}</span>
-                      <span>{s.ultima_attivita ? format(new Date(s.ultima_attivita), "d MMM HH:mm", { locale: it }) : "—"}</span>
+                      <span>{s.ultima_attivita && isValid(new Date(s.ultima_attivita)) ? format(new Date(s.ultima_attivita), "d MMM HH:mm", { locale: it }) : "—"}</span>
                       {s.azienda_nome && <span>{s.azienda_nome}</span>}
                     </div>
                     {s.motivo_revoca && (
@@ -176,7 +179,7 @@ function SchedaUtente({
         </SheetContent>
       </Sheet>
 
-      <AlertDialog open={confermaReset} onOpenChange={setConfermaReset}>
+      <AlertDialog open={confermaReset} onOpenChange={(open) => { if (!resetting.current) setConfermaReset(open); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Reset password di {utente.nome ?? utente.email}?</AlertDialogTitle>
@@ -187,9 +190,17 @@ function SchedaUtente({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annulla</AlertDialogCancel>
-            <AlertDialogAction onClick={() => resetPassword.mutate(utente.id)}>
-              Reset e invia
+            <AlertDialogCancel disabled={resetPassword.isPending}>Annulla</AlertDialogCancel>
+            <AlertDialogAction disabled={resetPassword.isPending} onClick={(event) => {
+              event.preventDefault();
+              if (resetting.current) return;
+              resetting.current = true;
+              resetPassword.mutate(utente.id, {
+                onSuccess: () => setConfermaReset(false),
+                onSettled: () => { resetting.current = false; },
+              });
+            }}>
+              {resetPassword.isPending ? "Invio in corso…" : "Reset e invia"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -217,7 +228,7 @@ export default function UsersList() {
   const ricercaDebounced = useDebounce(ricerca, 350);
   const isMobile = useIsMobile();
 
-  const { data, isLoading, error } = useAdminUsers({
+  const { data, isLoading, isFetching, error, refetch } = useAdminUsers({
     search: ricercaDebounced, stato, companyId, role, group, page: pagina, pageSize: PAGE_SIZE,
   });
 
@@ -261,13 +272,14 @@ export default function UsersList() {
         <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <CardTitle className="text-base">
-              {isLoading ? "Caricamento…" : `${totale.toLocaleString("it-IT")} account con profilo`}
+              {error ? "Account non disponibili" : isLoading ? "Caricamento…" : `${totale.toLocaleString("it-IT")} account con profilo`}
             </CardTitle>
             <div className="relative flex-1 md:max-w-sm">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={ricerca}
                 onChange={(e) => { setRicerca(e.target.value); setPagina(0); }}
+                aria-label="Cerca utenti"
                 placeholder="Nome, email, telefono o ID…"
                 className="pl-8"
               />
@@ -275,7 +287,7 @@ export default function UsersList() {
           </div>
           <div className="flex flex-wrap gap-3 pt-2">
             <label className="text-xs space-y-1 flex flex-col">Azienda accessibile
-              <UniformSelect aria-label="Azienda accessibile" className="h-9 max-w-full md:max-w-72 rounded-md border bg-background px-2 text-sm" value={companyId} onChange={e => { setCompanyId(e.target.value); setPagina(0); }}>
+              <UniformSelect aria-label="Azienda accessibile" className="h-9 max-w-full md:max-w-72 rounded-md border bg-background px-2 text-sm" value={companyId} onChange={e => { setCompanyId(e.target.value); setGroup(""); setPagina(0); }}>
                 <option value="">Tutte le aziende</option>
                 <option value="00000000-0000-0000-0000-000000000000">Senza azienda principale</option>
                 {overview?.companies.filter(c => c.id).sort((a,b) => a.name.localeCompare(b.name, "it")).map(c => <option key={c.id!} value={c.id!}>{c.name}</option>)}
@@ -312,9 +324,7 @@ export default function UsersList() {
 
         <CardContent className="p-0 overflow-x-auto">
           {error && (
-            <p className="text-sm text-destructive p-6">
-              Errore nel caricamento: {(error as Error).message}
-            </p>
+            <div role="alert" className="text-sm text-destructive p-6 space-y-2"><p>Impossibile caricare gli utenti.</p><Button variant="outline" size="sm" onClick={() => void refetch()}>Riprova caricamento utenti</Button></div>
           )}
 
           <Table className="min-w-[680px]">
@@ -345,14 +355,14 @@ export default function UsersList() {
                 </TableRow>
               )}
 
-              {!isLoading && righe.map((u) => (
+              {!isLoading && !error && righe.map((u) => (
                 <TableRow
                   key={u.id}
                   className="cursor-pointer hover:bg-muted/40"
                   onClick={() => setSelezionato(u)}
                 >
                   <TableCell>
-                    <p className="font-medium text-sm">{u.nome ?? "—"}</p>
+                    <button type="button" className="font-medium text-sm text-left hover:underline" aria-label={`Apri scheda di ${u.nome ?? u.email ?? u.id}`} onClick={() => setSelezionato(u)}>{u.nome ?? "—"}</button>
                     <p className="text-xs text-muted-foreground">{u.email}</p>
                   </TableCell>
                   <TableCell className="text-sm">{u.azienda_nome ?? "—"}</TableCell>
@@ -391,16 +401,16 @@ export default function UsersList() {
           </Table>
         </CardContent>
 
-        {pagineTotali > 1 && (
+        {(pagineTotali > 1 || pagina > 0) && (
           <div className="flex items-center justify-between border-t px-4 py-3">
-            <p className="text-xs text-muted-foreground">Pagina {pagina + 1} di {pagineTotali}</p>
+            <p className="text-xs text-muted-foreground">Pagina {pagina + 1}{totale > 0 ? ` di ${pagineTotali}` : ""}</p>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" disabled={pagina === 0}
+              <Button variant="outline" size="sm" aria-label="Pagina utenti precedente" disabled={pagina === 0 || isFetching}
                 onClick={() => setPagina((p) => Math.max(0, p - 1))}>
                 <ChevronLeft className="h-4 w-4" />
                 {!isMobile && <span className="ml-1">Precedente</span>}
               </Button>
-              <Button variant="outline" size="sm" disabled={pagina + 1 >= pagineTotali}
+              <Button variant="outline" size="sm" aria-label="Pagina utenti successiva" disabled={pagina + 1 >= pagineTotali || isFetching}
                 onClick={() => setPagina((p) => p + 1)}>
                 {!isMobile && <span className="mr-1">Successiva</span>}
                 <ChevronRight className="h-4 w-4" />
@@ -411,7 +421,7 @@ export default function UsersList() {
       </Card>
 
       <SchedaUtente
-        utente={selezionato}
+        utente={righe.find((row) => row.id === selezionato?.id) ?? selezionato}
         aperta={!!selezionato}
         onClose={() => setSelezionato(null)}
       />

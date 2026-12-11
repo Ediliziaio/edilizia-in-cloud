@@ -46,6 +46,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { SafeOutreachMessage } from "./SafeOutreachMessage";
 
 /**
  * OutreachMailClient — la Posta del cold outreach (tab «Posta» dell'Outreach Engine).
@@ -1387,11 +1388,7 @@ function ThreadBubble({ msg, showSubject, casella }: { msg: ThreadMsg; showSubje
         </div>
         {showSubject && <div className="mb-1 text-sm font-semibold text-foreground">{msg.subject}</div>}
         {out ? (
-          // Inviate: corpo HTML nostro → render fedele.
-          <div
-            className="prose prose-sm max-w-none break-words text-sm text-foreground [&_a]:text-primary [&_p]:my-1"
-            dangerouslySetInnerHTML={{ __html: msg.body || "—" }}
-          />
+          <SafeOutreachMessage html={msg.body || "—"} />
         ) : (
           // Risposte: testo/snippet grezzo → niente HTML non fidato.
           <p className={cn("whitespace-pre-wrap break-words text-sm", automatica ? "text-muted-foreground" : "text-foreground")}>{msg.body || "—"}</p>

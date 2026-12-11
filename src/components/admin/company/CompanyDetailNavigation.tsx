@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { COMPANY_AREAS, companyAreaFor } from "@/lib/companyDetailNavigation";
@@ -12,19 +12,19 @@ export function CompanyDetailNavigation({
 }) {
   const area = companyAreaFor(value);
   const lastSection = useRef<Record<string, string>>({});
-  lastSection.current[area.id] = value;
+  useEffect(() => { lastSection.current[area.id] = value; }, [area.id, value]);
   return (
-    <div className="rounded-xl border bg-card p-3 space-y-4">
+    <div className="space-y-3">
       <nav
         aria-label="Aree della scheda azienda"
-        className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6"
+        className="flex flex-wrap gap-1 border-b pb-2"
       >
         {COMPANY_AREAS.map((item) => (
           <Button
             key={item.id}
             type="button"
-            variant={item.id === area.id ? "default" : "ghost"}
-            className="h-auto min-h-11 whitespace-normal px-3 py-3 text-sm"
+            variant={item.id === area.id ? "secondary" : "ghost"}
+            className="h-9 whitespace-nowrap px-3 text-sm"
             aria-current={item.id === area.id ? "page" : undefined}
             onClick={() =>
               onChange(lastSection.current[item.id] ?? item.sections[0].id)
@@ -34,7 +34,7 @@ export function CompanyDetailNavigation({
           </Button>
         ))}
       </nav>
-      <div className="border-t pt-3 space-y-3">
+      <div className="space-y-2">
         <p className="text-sm text-muted-foreground">{area.description}</p>
         <TabsList
           aria-label={`Sezioni: ${area.label}`}

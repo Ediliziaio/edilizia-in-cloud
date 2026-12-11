@@ -1,11 +1,6 @@
-import { useEffect, useState, useRef } from "react";
-import { getSubdomainUrl } from "@/utils/subdomainNav";
-import { toast } from "sonner";
-import { safeRedirect } from "@/utils/safeRedirect";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { useAdminSidebarBadges, getBadgeForNavItem } from "@/hooks/useAdminSidebarBadges";
 import { 
@@ -19,7 +14,6 @@ import {
   Calculator,
   Blocks,
   Search,
-  ChevronsUpDown,
   Megaphone,
   ArrowLeft,
   Mail,
@@ -54,8 +48,6 @@ import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 import { ADMIN_SETTINGS_NAV } from "@/config/adminSettingsNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -85,6 +77,7 @@ import { AdminMobileSettingsNav } from "@/components/admin/AdminMobileSettingsNa
 import { SilvioFAB } from "@/components/silvio/SilvioFAB";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { matchesAdminSearch } from "@/lib/admin/navigationSearch";
 
 interface AdminNavItem {
   title: string;
@@ -100,14 +93,14 @@ interface AdminNavItem {
 // shortcut in fondo, riducendo il "mix accordion/flat" che confonde.
 const adminSubcategories: Array<{ id: string; label: string; icon: import("lucide-react").LucideIcon }> = [
   // ── 1. Accordion (≥2 voci) ───────────────────────────────────────────
-  { id: "sa_clienti", label: "Clienti e aziende", icon: Building },
+  { id: "sa_clienti", label: "Clienti", icon: Building },
+  { id: "sa_customer_success", label: "Assistenza", icon: HeartHandshake },
   { id: "sa_revenue", label: "Fatturato", icon: Wallet },
   { id: "sa_prodotto", label: "Prodotto", icon: Blocks },
   // Librerie/listini curati dal super-admin e condivisi con le aziende.
   { id: "sa_listini", label: "Listini & Librerie", icon: Library },
   // ── 2. Flat (1 voce → render diretto come link) ──────────────────────
   { id: "sa_ai", label: "AI", icon: Sparkles },
-  { id: "sa_customer_success", label: "Assistenza Clienti", icon: HeartHandshake },
   { id: "sa_portale", label: "Portale Formazione", icon: GraduationCap },
   { id: "sa_operazioni", label: "Operazioni", icon: Settings2 },
   { id: "sa_growth", label: "Growth", icon: Gift },
@@ -140,7 +133,7 @@ const allNavItems: AdminNavItem[] = [
   // Dashboard rimosso da qui — pinned in cima accanto ad Attività/Chat
   // ─── CLIENTI E AZIENDE — anagrafiche separate dai ricavi ───
   // Aziende è l'item primario perché è la lista dei clienti/paganti
-  { title: "Aziende", url: "/admin/aziende", icon: Building, permission: "super_admin", subcategory: "sa_clienti" },
+  { title: "Elenco clienti", url: "/admin/aziende", icon: Building, permission: "super_admin", subcategory: "sa_clienti" },
   // Utenti: voce mancante fino alla Fase 2 del piano di risalita. Senza di
   // essa il SuperAdmin non poteva cercare una persona su tutta la piattaforma,
   // vederne sessioni e dispositivi, bloccarla o resettarne la password.
@@ -163,7 +156,7 @@ const allNavItems: AdminNavItem[] = [
   { title: "AI", url: "/admin/ai", icon: Sparkles, permission: "super_admin", subcategory: "sa_ai" },
   // ─── CUSTOMER SUCCESS — Hub unico (Dashboard · Assistenza · Lifecycle ·
   //     Onboarding · Playbook in tab in alto). 5 voci → 1. ────────────────
-  { title: "Assistenza Clienti", url: "/admin/cs", icon: HeartHandshake, permission: "can_manage_companies", subcategory: "sa_customer_success" },
+  { title: "Assistenza", url: "/admin/cs", icon: HeartHandshake, permission: "can_manage_companies", subcategory: "sa_customer_success" },
   // ─── PORTALE FORMAZIONE — voce standalone in sidebar ──────────────
   // Modello LMS multi-tenant: corsi interni team Superadmin + grants alle
   // aziende clienti. Sufficientemente importante da meritare voce propria,
@@ -183,6 +176,7 @@ const allNavItems: AdminNavItem[] = [
   // Salute piattaforma: job falliti, errori ed elementi che richiedono
   // attenzione. Prima un guasto si scopriva quando chiamava il cliente.
   { title: "Salute piattaforma", url: "/admin/salute", icon: Activity, permission: "can_view_platform_stats", subcategory: "sa_operazioni" },
+  { title: "Consumi per azienda", url: "/admin/consumi", icon: Activity, permission: "super_admin", subcategory: "sa_operazioni" },
   // Connessioni: integrazioni, chiavi API e webhook. Prima nessuna schermata
   // diceva quale integrazione avesse smesso di funzionare, né quali chiavi
   // fossero vive ma inutilizzate.
@@ -238,17 +232,6 @@ const accountItems = [
   { title: "Impostazioni", url: "/admin/impostazioni", icon: Settings },
 ];
 
-const AVATAR_COLORS = [
-  "bg-rose-500", "bg-blue-500", "bg-emerald-500", "bg-amber-500",
-  "bg-violet-500", "bg-cyan-500", "bg-pink-500", "bg-teal-500",
-];
-
-function getAvatarColor(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
-
 // «Torna indietro» dalle impostazioni riporta alla pagina da cui si è entrati,
 // non sempre alla dashboard. La ricorda AdminLayout a ogni pagina fuori dalle
 // impostazioni (sessionStorage: può non esserci, allora si torna a /admin).
@@ -281,9 +264,7 @@ function AdminSettingsSidebar() {
       items: group.items.filter(
         (item) =>
           canAccess(item) &&
-          (search === "" ||
-            item.label.toLowerCase().includes(search.toLowerCase()) ||
-            item.description.toLowerCase().includes(search.toLowerCase()))
+          matchesAdminSearch(search, item.label, item.description, group.group)
       ),
     }))
     .filter((g) => g.items.length > 0);
@@ -313,6 +294,7 @@ function AdminSettingsSidebar() {
           <div className="relative mb-3 px-1">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              aria-label="Cerca impostazioni"
               placeholder={t("Cerca impostazioni...")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -383,7 +365,7 @@ function AdminSettingsSidebar() {
 
 function AdminMainSidebar() {
   const t = useT();
-  const { signOut, impersonateCompany } = useAuth();
+  const { signOut } = useAuth();
   const { permissions } = useSuperAdminPermissions();
   const { data: sidebarBadges } = useAdminSidebarBadges();
 
@@ -392,9 +374,7 @@ function AdminMainSidebar() {
   // figlia risultano evidenziate entrambe.
   const urlHaFigli = (url: string) =>
     TUTTE_LE_VOCI_NAV.some((u) => u !== url && u.startsWith(url + "/"));
-  const [companySearch, setCompanySearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState("");
   const allAdminNavItems = [...allNavItems, ...adminMarketingNavItems];
   const { toggle, isOpen } = useSidebarSections({
     navItems: allAdminNavItems,
@@ -402,67 +382,13 @@ function AdminMainSidebar() {
     defaultState: ADMIN_SIDEBAR_DEFAULTS,
   });
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const handleSearchChange = (value: string) => {
-    setCompanySearch(value);
-    clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => setDebouncedSearch(value), 300);
-  };
-
   const filteredNavItems = allNavItems.filter(
-    (item) => permissions[item.permission]
+    (item) => permissions[item.permission] === true && matchesAdminSearch(navSearch, item.title, t(item.title), adminSubcategories.find(sub => sub.id === item.subcategory)?.label, item.url)
   );
 
   const filteredMarketingItems = adminMarketingNavItems.filter(
-    (item) => permissions[item.permission]
+    (item) => permissions[item.permission] === true && matchesAdminSearch(navSearch, item.title, t(item.title), adminMarketingSubcategories.find(sub => sub.id === item.subcategory)?.label, item.url)
   );
-
-  const { data: companies = [] } = useQuery({
-    queryKey: ["admin-sidebar-companies", debouncedSearch],
-    queryFn: async () => {
-      let query = supabase
-        .from("companies")
-        .select("id, name, logo_url")
-        .eq("is_platform_admin_company", false)
-        .order("name")
-        .limit(50);
-      if (debouncedSearch) {
-        query = query.ilike("name", `%${debouncedSearch}%`);
-      }
-      const { data, error } = await query;
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 5 * 60 * 1000,
-    enabled: permissions.can_manage_companies,
-  });
-
-  const visibleCompanies = permissions.allowed_company_ids?.length
-    ? companies.filter((c) => permissions.allowed_company_ids!.includes(c.id))
-    : companies;
-
-  const handleImpersonate = async (companyId: string) => {
-    setPopoverOpen(false);
-    setCompanySearch("");
-    const impToken = await impersonateCompany(companyId, permissions);
-    if (!impToken) return;
-    if (impToken) {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const params = new URLSearchParams({
-          _at: session.access_token,
-          _rt: session.refresh_token ?? '',
-          _it: impToken,
-          _ic: companyId,
-        });
-        // Regola fissa: OGNI accesso all'app azienda atterra su Attività.
-        const url = getSubdomainUrl(`/azienda/attivita#${params.toString()}`, "app");
-        safeRedirect(url);
-        return;
-      }
-    }
-    toast.error(t("Sessione non disponibile"), { description: t("Aggiorna la pagina e riprova. Non sei entrato nell’azienda.") });
-  };
 
   // Sidebar SuperAdmin — palette blu (brand) + accenti arancio (active).
   // Default: testo neutro muted, hover: tint blu chiaro.
@@ -486,73 +412,16 @@ function AdminMainSidebar() {
             </span>
           )}
         </div>
-        {permissions.can_manage_companies && (
-          <div className="px-3 pb-2">
-            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full justify-between font-normal h-8 px-2 text-muted-foreground hover:text-foreground hover:bg-muted/60 group"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Building className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate text-xs">{t("Accedi come azienda")}</span>
-                  </span>
-                  <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-40 group-hover:opacity-70 transition-opacity" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-72 p-0" align="start" sideOffset={8}>
-                <div className="p-3">
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      placeholder={t("Cerca un'azienda...")}
-                      value={companySearch}
-                      onChange={(e) => handleSearchChange(e.target.value)}
-                      className="pl-9 h-9 text-sm"
-                      autoFocus
-                    />
-                  </div>
-                </div>
-                <Separator />
-                <div className="px-3 py-2">
-                  <p className="text-xs font-semibold text-muted-foreground tracking-wider uppercase">
-                    {t("Tutte le aziende")}
-                  </p>
-                </div>
-                <div className="max-h-[300px] overflow-y-auto">
-                  <div className="px-1 pb-2">
-                    {visibleCompanies.map((company) => (
-                      <button
-                        key={company.id}
-                        onClick={() => handleImpersonate(company.id)}
-                        className="w-full flex items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted transition-colors"
-                      >
-                        <Avatar className="h-8 w-8 shrink-0">
-                          {company.logo_url ? (
-                            <AvatarImage src={company.logo_url} alt={company.name} />
-                          ) : null}
-                          <AvatarFallback className={`${getAvatarColor(company.name)} text-white text-xs font-semibold`}>
-                            {company.name.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="text-sm font-medium truncate">{company.name}</span>
-                      </button>
-                    ))}
-                    {visibleCompanies.length === 0 && (
-                      <p className="text-xs text-muted-foreground px-2 py-4 text-center">
-                        {t("Nessuna azienda trovata")}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+        <div className="px-3 pb-3 space-y-2">
+          <CompanyQuickEnterPopover placement="sidebar" />
+          <div className="relative">
+            <Search aria-hidden="true" className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input type="search" aria-label="Cerca nel menu superadmin" placeholder="Cerca una sezione…" value={navSearch} onChange={(e) => setNavSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setNavSearch(""); }} className="h-9 pl-8" />
           </div>
-        )}
+          {navSearch.trim() && <p role="status" className="text-xs text-muted-foreground">{filteredNavItems.length + filteredMarketingItems.length} sezioni trovate</p>}
+        </div>
       </div>
-      <SidebarContent className="flex flex-col">
+      <SidebarContent className="flex flex-col" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a[href]")) setNavSearch(""); }}>
         {/* ─── Cruscotto top — accesso rapido alle 3 voci quotidiane ────────
            Dashboard / Attività / Chat sempre visibili in cima.
            Dashboard prima → "home" mentale dell'utente
@@ -726,8 +595,8 @@ function AdminMainSidebar() {
                       label={t(sub.label)}
                       icon={sub.icon}
                       badge={aggregateBadge}
-                      isOpen={isOpen(sub.id)}
-                      onToggle={() => toggle(sub.id)}
+                      isOpen={!!navSearch.trim() || isOpen(sub.id)}
+                      onToggle={() => { if (!navSearch.trim()) toggle(sub.id); }}
                     >
                       <SidebarMenu>
                         {items.map((item) => {
@@ -813,8 +682,8 @@ function AdminMainSidebar() {
                         key={sub.id}
                         label={t(sub.label)}
                         icon={sub.icon}
-                        isOpen={isOpen(sub.id)}
-                        onToggle={() => toggle(sub.id)}
+                        isOpen={!!navSearch.trim() || isOpen(sub.id)}
+                        onToggle={() => { if (!navSearch.trim()) toggle(sub.id); }}
                       >
                         <SidebarMenu>
                           {items.map((item) => (
@@ -947,7 +816,7 @@ export function AdminLayout() {
               {!soloCrm && <AdminQuickActions />}
               {!soloCrm && <AdminNotificationCenter />}
               {!soloCrm && <Separator orientation="vertical" className="h-5" />}
-              <CompanyQuickEnterPopover />
+              {isSettingsRoute && <CompanyQuickEnterPopover />}
               {soloSuperAdmin && <QuickLoginPopover />}
             </div>
           </header>

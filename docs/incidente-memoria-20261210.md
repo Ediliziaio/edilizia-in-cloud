@@ -153,3 +153,64 @@ Alle **21:42:48**, memoria disponibile **4,859 GiB**, anonima **0,626 GiB**, swa
 Il controllo separato **Supabase Preview** dei commit 431b83ffe8 e c539fcb8d8 segnalava `Remote migration versions not found in local migrations directory`. Il confronto completo contava 6.934 righe remote e 6.929 versioni locali: la correzione dipendenti risultava registrata correttamente, ma c'erano una versione calendario non riallineata e cinque file Gare mancanti.
 
 La riga `20261210180915 / calendari_condivisi_solo_assegnati` è stata riallineata a `20290901500000` dopo il confronto esatto dello statement con il file esistente. Per le versioni `20290609100001`–`20290609100005` sono stati recuperati nel repository gli statement già presenti nel registro (controlli DGUE, pubblicazione modulo, consegna revisore, lease job AI e preparazione). Nessuna riscrittura del loro contenuto, nessuna cancellazione dello storico e nessuna nuova applicazione di quei cinque DDL in produzione. Nel laboratorio isolato tutti e cinque si applicano in ordine e vengono annullati insieme; il confronto testo file/statement remoto coincide. La ricostruzione integrale della CI resta il controllo sull'ordine completo delle migrazioni.
+
+
+## 11 dicembre: bollette e timeout dei backup
+
+I sei timeout notturni analizzati appartengono a cinque chiamate a
+`admin_esporta_azienda` e una a `ops_backup_mancanti`. Non sono nuove prove di
+un esaurimento generale della memoria. Alle 05:53 italiane: 4,298 GiB disponibili
+su 7,543; anonima 0,921 GiB; swap utilizzato 0,232 GiB. Il picco anonimo delle
+05:41 (1,355 GiB) è rientrato senza riavvio o modifiche al pool.
+
+Il riconoscimento automatico delle bollette veniva respinto dal wrapper dei
+permessi interattivi in `bolletta_applica_costo`; la registrazione dei collegamenti
+avrebbe incontrato lo stesso problema. Il nuovo adattatore è privato, senza
+EXECUTE per utenti o servizio, raggiunto solo dalla funzione server già esistente.
+Verifica ruolo SQL e JWT di servizio e conserva l'implementazione contabile e i
+controlli di appartenenza dei documenti. Le funzioni interattive non cambiano.
+La migrazione controlla hash e proprietà delle implementazioni prima di agire.
+
+Il backup periodico usa direttamente una sola catena seriale a blocchi per tutte
+le aziende: il conteggio delle righe non è una misura del peso dei documenti e
+non evita il timeout del dump monolitico. Restano adattamento dei blocchi,
+checkpoint, indice pubblicato solo a copia completa e prosecuzione alla prossima
+azienda anche dopo un errore. Il controllo dei backup mancanti aggrega gli
+oggetti una volta: prima osservato in timeout, ora misurato in produzione a
+662 ms, senza scritture o spill temporanei.
+
+Verifica: 175 test in 9 file passati. Fixture sullo schema completo PostgreSQL
+17.6: riconoscimento, idempotenza, proposta senza assegnazione, assegnazione con
+interruttore acceso, traccia contabile, destinazione esterna rifiutata con rollback,
+utente interattivo rifiutato, ACL del percorso privato. Migrazione applicata due
+volte in laboratorio. Confronto vecchio/nuovo monitor per quattro finestre,
+formati storici e immutabili, copie incomplete, aziende nuove e cancellate.
+
+Il precedente deploy era bloccato da TS7011 nel test del titolo Google: aggiunta
+l'annotazione esplicita al mock. Il titolo di un evento senza summary resta
+«Evento Google» anche in aggiornamento.
+
+Ripristino bollette: ricollegare `bolletta_registra` al percorso pubblico precedente
+con una migrazione e rimuovere l'adattatore privato; nessun dato è trasformato dalla
+migrazione. Ripristino monitor: corpo in 20290423122200. Backup: ripristinare il
+precedente handler solo se la catena seriale presenta regressioni; non eseguire
+in parallelo una nuova esportazione completa mentre una catena è attiva.
+
+
+### Consumi per azienda
+
+Nuova pagina `/admin/consumi`, riservata al superadmin sia nella rotta sia nella
+RPC. Usa esclusivamente registri esistenti: AI (`ai_call_ledger` e
+`ai_model_usage_log`, come le fonti della vista consumi), API integrazioni e
+passaggi di automazione. Confronti per categoria, ultimi 1 o 7 giorni, ricerca,
+ordinamento per operazioni/errori/durata/costo. Misure mancanti mostrate con
+«—», categorie non sommate, copertura e limiti espliciti. Nessuna pretesa di
+misurare RAM, CPU, richieste dirette al database, backup o spazio per tenant.
+Aggiornamento manuale e cache di cinque minuti; nessun nuovo cron o logging.
+
+La lettura a 7 giorni in produzione ha impiegato 637 ms senza spill temporanei.
+Fixture sullo schema completo: company_admin respinto, superadmin autorizzato,
+superadmin bloccato respinto, finestra massima imposta, righe fuori periodo
+escluse, errori/durate/costi/token corretti. Due test UI verificano ordinamento,
+separazione categorie, misure mancanti e errore distinto da assenza di attività.
+Lint dei due file nuovi passato. Nessuna modifica ai dati aziendali.

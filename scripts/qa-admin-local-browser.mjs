@@ -1,0 +1,63 @@
+/** Actual desktop superadmin components; all service boundaries simulated. */
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm, access } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import react from '@vitejs/plugin-react-swc';
+import { chromium, webkit, firefox, expect } from '@playwright/test';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const output = path.resolve(process.argv[2] || path.join(root,'.tmp/admin-local-browser'));
+const temporary = await mkdtemp(path.join(tmpdir(),'eic-admin-local-'));
+const id='\0admin-local-boundary', urlPath='/admin-local-qa';
+const stubs = `import {useState} from 'react';
+export const qa={companyFailure:true,usersFailure:location.search.includes('users-error'),sessionFailure:true,companyRequests:0,enters:0,resets:0,resetFinish:null,redirects:0,filter:null};
+const permissions=new Proxy({allowed_company_ids:['c-59']},{get:(target,key)=>key in target?target[key]:location.search.includes('restricted')?key==='billing_read':true});
+export const useSuperAdminPermissions=()=>({permissions});
+export const useAuth=()=>({user:{id:'qa-admin'},profile:null,role:'super_admin',company:null,signOut:()=>{throw Error('Unexpected sign out')},impersonateCompany:async()=>{qa.enters++;return null;}});
+export const getCachedTokens=()=>{throw Error('No real credentials allowed')};
+export const safeRedirect=()=>{qa.redirects++};export const getSubdomainUrl=(path)=>path;
+export const useIsMobile=()=>false;
+export const useT=()=> (text,args)=>text.replace(/\\{([^}]+)\\}/g,(_,key)=>args?.[key]??'{'+key+'}');
+export const intlCampo=()=> 'it-IT';export const CommercialPortalConcealment=({children})=>children;
+export const useAdminSidebarBadges=()=>({data:{}});export const getBadgeForNavItem=()=>undefined;
+export const AdminNotificationCenter=()=>null;export const QuickLoginPopover=()=>null;export const AdminFirstRunTour=()=>null;export const SilvioFAB=()=>null;export const AdminBottomNav=()=>null;export const AdminMobileSettingsNav=()=>null;
+export const ErrorBoundary=({children})=>children;
+const person={id:'synthetic-user',nome:'Persona sintetica',email:'persona@example.test',telefono:null,azienda_id:'company',azienda_nome:'Azienda sintetica',ruoli:['company_admin'],bloccato:false,motivo_blocco:null,bloccato_fino:null,tentativi_falliti:0,ultimo_accesso:'invalid-date',sessioni_attive:1,creato_il:'2026-01-01T00:00:00Z',totale:51};
+export const useAdminUsers=(filters)=>{const [,render]=useState(0);qa.filter=filters;const empty=(filters.page??0)>0;return{data:{rows:empty?[]:[person],total:empty?0:51},isLoading:false,isFetching:false,error:qa.usersFailure?Error('Simulated'):null,refetch:()=>{qa.usersFailure=false;render(x=>x+1);}};};
+export const useAdminUserSessions=()=>{const [,render]=useState(0);return{data:[],isLoading:false,error:qa.sessionFailure?Error('Simulated'):null,refetch:()=>{qa.sessionFailure=false;render(x=>x+1);}};};
+export const useAdminUserActions=()=>({setBlocked:{isPending:false,mutate:()=>{throw Error('Not expected')}},revokeSessions:{isPending:false,mutate:()=>{throw Error('Not expected')}},resetPassword:{isPending:false,mutate:(_id,callbacks)=>{qa.resets++;qa.resetFinish=()=>{callbacks.onSuccess();callbacks.onSettled();};}}});
+export const useCompanyGroups=()=>({data:[{name:'Gruppo sintetico',companyIds:['company']}]});
+export const useAccountsOverview=()=>({data:{accounts:51,with_profile:51,without_profile:0,portal:0,roles:[],companies:[{id:'company',name:'Azienda sintetica',accounts:51,portal:0}]}});
+export const supabase={from:()=>{let ids=null,limit=50;const q={select:()=>q,eq:()=>q,order:()=>q,ilike:()=>q,abortSignal:()=>q,in:(_key,v)=>{ids=v;return q;},limit:n=>{limit=n;return q;},then:resolve=>{qa.companyRequests++;const rows=Array.from({length:60},(_,i)=>({id:'c-'+i,name:'Impresa sintetica '+i,logo_url:null,sector:null})).filter(c=>!ids||ids.includes(c.id)).slice(0,limit);return Promise.resolve({data:qa.companyFailure?null:rows,error:qa.companyFailure?Error('Synthetic'):null}).then(resolve);}};return q;}};`;
+const modules=['@/contexts/AuthContext','@/hooks/useSuperAdminPermissions','@/hooks/useAdminSidebarBadges','@/hooks/use-mobile','@/hooks/superadmin/useAdminUsers','@/hooks/superadmin/useCompanyGroups','@/integrations/supabase/client','@/utils/safeRedirect','@/utils/subdomainNav','@/lib/campo/lingua/LinguaCampo','@/lib/commercial/visibility','@/components/admin/header/AdminNotificationCenter','@/components/admin/QuickLoginPopover','@/components/admin/AdminFirstRunTour','@/components/admin/AdminBottomNav','@/components/admin/AdminMobileSettingsNav','@/components/silvio/SilvioFAB','@/components/error/ErrorBoundary'];
+const engine=process.env.ADMIN_QA_BROWSER || 'chromium';
+const browserType={chromium,webkit,firefox}[engine];
+if(!browserType)throw Error('Unsupported browser engine');
+let server,browser;const report={engine,synthetic:true,productionWrites:false,externalRequests:[],errors:[],checks:[]};
+try{
+ await mkdir(output,{recursive:true});
+ server=await createServer({configFile:false,root,envDir:temporary,cacheDir:path.join(temporary,'cache'),appType:'custom',logLevel:'error',optimizeDeps:{entries:['scripts/admin-local-browser-harness.tsx']},resolve:{alias:[...modules.map(find=>({find,replacement:id})),{find:'@',replacement:path.join(root,'src')}]},plugins:[react(),{name:'admin-local-qa',resolveId:source=>source===id||source==='virtual:admin-local-boundary'?id:undefined,load:source=>source===id?stubs:undefined,configureServer(vite){vite.middlewares.use((req,res,next)=>{if(req.url?.split('?')[0]!==urlPath)return next();vite.transformIndexHtml(urlPath,'<!doctype html><html lang="it"><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Superadmin QA locale</title></head><body><div id="root"></div><script type="module" src="/scripts/admin-local-browser-harness.tsx"></script></body></html>').then(html=>{res.setHeader('content-type','text/html');res.end(html);}).catch(next);});}}],server:{host:'127.0.0.1',port:0,hmr:false}});
+ await server.listen();const port=server.httpServer.address().port,origin='http://127.0.0.1:'+port;
+ let executablePath=browserType.executablePath();try{await access(executablePath,constants.X_OK);}catch(error){if(engine!=='chromium')throw error;executablePath='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';}
+ browser=await browserType.launch({executablePath,headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ await context.route('**/*',route=>{const url=route.request().url();if(url.startsWith(origin+'/')||url.startsWith('data:'))return route.continue();report.externalRequests.push(new URL(url).origin+new URL(url).pathname);return route.abort();});
+ const page=await context.newPage();page.on('pageerror',e=>report.errors.push(String(e)));
+ await page.goto(origin+urlPath,{waitUntil:'networkidle',timeout:90000});await expect(page.getByRole('heading',{name:'Utenti'})).toBeVisible();await page.screenshot({path:path.join(output,'desktop-iniziale.png'),fullPage:true});
+ const nav=page.getByRole('searchbox',{name:'Cerca nel menu'});await expect(page.getByRole('button',{name:"Entra in un'azienda"})).toHaveCount(1);assert.equal(await page.evaluate(()=>window.adminQa.companyRequests),0);report.checks.push('one company picker, no background company query');
+ await nav.fill('listini');await expect(page.getByRole('link',{name:/Prezzari|Listini/}).first()).toBeVisible();await page.screenshot({path:path.join(output,'desktop-ricerca-menu.png'),fullPage:true});await page.keyboard.press('Escape');await expect(nav).toHaveValue('');report.checks.push('menu search expands matching groups; Escape restores saved sections');
+ await nav.fill('utenti');await page.getByRole('link',{name:'Utenti',exact:true}).click();await expect(nav).toHaveValue('');
+ await page.getByRole('button',{name:"Entra in un'azienda"}).click();await expect(page.getByRole('alert')).toHaveText(/Impossibile caricare le aziende/);await page.evaluate(()=>{window.adminQa.companyFailure=false;});await page.getByRole('button',{name:'Riprova',exact:true}).click();await expect(page.getByRole('button',{name:/Impresa sintetica 59/})).toBeVisible();await expect(page.getByRole('button',{name:/Impresa sintetica 0$/})).toHaveCount(0);await page.keyboard.press('Escape');report.checks.push('company failure, retry and allowed company beyond first fifty');
+ await expect(page.getByText('Data non disponibile',{exact:false})).toBeVisible();await page.getByRole('button',{name:'Pagina utenti successiva'}).click();await expect(page.getByText('Nessun utente corrisponde alla ricerca')).toBeVisible();await page.getByRole('button',{name:'Pagina utenti precedente'}).click();report.checks.push('invalid date and recovery from empty last page');
+ await page.getByRole('button',{name:'Apri scheda di Persona sintetica'}).click();await expect(page.getByText('Impossibile caricare le sessioni.')).toBeVisible();await page.getByRole('button',{name:'Riprova sessioni'}).click();await expect(page.getByText('Nessun accesso registrato.')).toBeVisible();await page.getByRole('button',{name:'Reset password',exact:true}).click();assert.equal(await page.evaluate(()=>window.adminQa.resets),0);await page.getByRole('button',{name:'Reset e invia'}).evaluate(el=>{el.click();el.click();});assert.equal(await page.evaluate(()=>window.adminQa.resets),1);await expect(page.getByRole('alertdialog')).toBeVisible();await page.evaluate(()=>window.adminQa.resetFinish());await expect(page.getByRole('alertdialog')).toHaveCount(0);await page.keyboard.press('Escape');report.checks.push('session retry and explicit reset confirmation; simultaneous clicks produce one synthetic request');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));await page.setViewportSize({width:1920,height:1080});await page.screenshot({path:path.join(output,'desktop-1920.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));report.checks.push('1440 and 1920 desktop viewport without horizontal overflow');
+ await page.goto(origin+urlPath+'?users-error',{waitUntil:'networkidle'});await expect(page.getByText('Account non disponibili')).toBeVisible();await expect(page.getByRole('button',{name:'Apri scheda di Persona sintetica'})).toHaveCount(0);await page.getByRole('button',{name:'Riprova caricamento utenti'}).click();await expect(page.getByRole('button',{name:'Apri scheda di Persona sintetica'})).toBeVisible();report.checks.push('directory error fails visibly and recovers without stale actions');
+ await nav.fill('prezzari');await page.getByRole('link',{name:/Prezzari/}).first().click();await expect(page.getByRole('heading',{name:'Schermata sintetica'})).toBeVisible();assert.equal(await page.evaluate(()=>window.__xss),undefined);await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);report.checks.push('real browser sanitized message prevents script, event and javascript URL execution');
+ await page.goto(origin+urlPath+'?restricted',{waitUntil:'networkidle'});await expect(page.getByRole('link',{name:'Utenti',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Aziende',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:"Entra in un'azienda"})).toHaveCount(0);await page.getByRole('button',{name:'Azioni',exact:true}).click();await expect(page.getByRole('menuitem',{name:/Gestisci Piani/})).toBeVisible();await expect(page.getByRole('menuitem',{name:/Nuova Azienda|Nuovo Annuncio/})).toHaveCount(0);report.checks.push('limited operator sees only allowed links and quick actions');
+ assert.deepEqual(report.externalRequests,[]);assert.deepEqual(report.errors,[]);report.pass=true;
+}catch(e){const page=browser?.contexts()[0]?.pages()[0];if(page){await page.screenshot({path:path.join(output,'failure.png'),fullPage:true});report.body=await page.locator('body').innerText();}report.pass=false;report.failure=String(e.stack||e);process.exitCode=1;}
+finally{await browser?.close();server?.httpServer?.closeAllConnections();await server?.close();await writeFile(path.join(output,'report.json'),JSON.stringify(report,null,2));await rm(temporary,{recursive:true,force:true});}
+console.log(JSON.stringify({output,...report}));
+process.exit(process.exitCode || 0);
