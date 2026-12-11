@@ -180,6 +180,7 @@ describe("da computer", () => {
   });
 
   it("prezzi invalidi e annullamento non scrivono; zero e vuoto restano distinti", () => {
+    m.elenco!.unita = [unita("A1")];
     disegna();
     fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
     fireEvent.click(screen.getByRole("button", { name: "Prezzo di listino · A1" }));
