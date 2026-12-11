@@ -20,6 +20,8 @@ try {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid stable language sql
       as $$select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid$$;
+    create function auth.role() returns text stable language sql
+      as $$select current_user::text$$;
     create function auth.jwt() returns jsonb stable language sql
       as $$select coalesce(nullif(current_setting('request.jwt.claims', true),''), '{}')::jsonb$$;
     create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);
@@ -78,6 +80,79 @@ try {
   await assert.rejects(db.query('select public.gare_record_submission($1,null,null,now(),null,1)', [participationId]), /permission denied/);
   await db.query("insert into storage.objects (bucket_id,name) values ('gare-private',$1)", [`${pilot}/bozza.pdf`]);
   await assert.rejects(db.query("insert into storage.objects (bucket_id,name) values ('gare-private',$1)", [`${otherCompany}/bozza.pdf`]));
+
+
+  const historicalRequest = '60000000-0000-4000-a000-000000000001';
+  const sourceRequest = '60000000-0000-4000-a000-000000000002';
+  const response = '60000000-0000-4000-a000-000000000003';
+  const responseUnknownSubject = '60000000-0000-4000-a000-000000000004';
+
+  async function addDocument(documentId, category, sha256, generation = {review_flow_version:1}) {
+    const name = documentId + '.xml';
+    const path = pilot + '/' + name;
+    await db.query("insert into storage.objects (bucket_id,name) values ('gare-private',$1)", [path]);
+    await db.query(
+      "insert into public.gare_documents (id,company_id,tender_id,participation_id,name,storage_path,sha256,size_bytes,category,generation_snapshot) values ($1,$2,$3,$4,$5,$6,$7,1,$8,$9)",
+      [documentId, pilot, id, category === 'fonte' ? null : participationId, name, path, sha256, category, generation],
+    );
+  }
+
+  await addDocument(historicalRequest, 'amministrativa', '1'.repeat(64));
+  await addDocument(sourceRequest, 'fonte', '2'.repeat(64));
+  await addDocument(response, 'amministrativa', '3'.repeat(64));
+  await addDocument(responseUnknownSubject, 'amministrativa', '4'.repeat(64), {review_flow_version:1,subject_snapshot:{id:'60000000-0000-4000-a000-000000000010',revision:1}});
+  await use('postgres');
+  async function addCheck(documentId, purpose, kind, options = {}) {
+    const {blockers = [], dependencySha256 = null} = options;
+    const {rows:[{id:checkId}]} = await db.query(
+      `insert into public.gare_review_checks (company_id,document_id,document_sha256,created_by,purpose,validator_revision,status,reviewable,dependency_snapshot,request_hash,report,preview_confirmed,declarations_confirmed,scope_ack,note)
+      select d.company_id,d.id,d.sha256,$2,$3,1,$4,$5,jsonb_build_object('document_sha256',coalesce($6,d.sha256),'category',d.category,'signature_required',d.signature_required),
+             'fixture',$7,true,true,true,'Controllo sintetico'
+      from public.gare_documents d where d.id=$1 returning id`,
+      [documentId,member,purpose,blockers.length ? 'blocked' : 'attention',!blockers.length,dependencySha256,{detail:{kind},blockers,reviewable:!blockers.length}],
+    );
+    return checkId;
+  }
+
+  const oldHandoff = await addCheck(historicalRequest,'handoff','Request');
+  const oldValidation = await addCheck(historicalRequest,'validation','Request');
+  const newValidation = await addCheck(historicalRequest,'validation','Request',{blockers:[{code:'DGUE_REQUEST_AS_OFFER'}]});
+  const sourceValidation = await addCheck(sourceRequest,'validation','Request');
+  const goodHandoff = await addCheck(response,'handoff','Response');
+  const staleValidation = await addCheck(response,'validation','Response',{dependencySha256:'a'.repeat(64)});
+  const unknownSubjectHandoff = await addCheck(responseUnknownSubject,'handoff','Response');
+
+  await use('authenticated', member);
+  await db.query("update public.gare_documents set status='in_verifica' where id=$1", [historicalRequest]);
+  // Preserve the historical handoff and state across the review migration.
+  await use('postgres');
+  const reviewMigration = await readFile(new URL('../supabase/migrations/20290609100001_gare_controlli_dgue_storici.sql', import.meta.url), 'utf8');
+  await db.exec(reviewMigration);
+  await use('authenticated', member);
+  async function handoffCurrent(documentId) {
+    return (await db.query('select public.gare_review_current($1) as current', [documentId])).rows[0].current;
+  }
+  async function checkCurrent(checkId) {
+    return (await db.query('select public.gare_review_check_current($1) as current', [checkId])).rows[0].current;
+  }
+  assert.equal(await handoffCurrent(historicalRequest),false,'Historical Request handoff must be obsolete');
+  assert.equal(await checkCurrent(oldHandoff),false,'Historical Request handoff check must be obsolete');
+  assert.equal(await checkCurrent(oldValidation),false,'Historical Request validation must be obsolete');
+  assert.equal(await checkCurrent(newValidation),true,'Current blocking validation must remain readable as current');
+  assert.equal(await handoffCurrent(sourceRequest),false);
+  assert.equal(await checkCurrent(sourceValidation),true,'Request source validation must remain current');
+  assert.equal(await handoffCurrent(response),true,'Valid Response handoff must be visible to the update guard while draft');
+  assert.equal(await checkCurrent(goodHandoff),true);
+  assert.equal(await checkCurrent(staleValidation),false,'The dependency check must still reject an obsolete digest');
+  assert.equal(await handoffCurrent(responseUnknownSubject),false,'The handoff must still require its subject to be current');
+  assert.equal(await checkCurrent(unknownSubjectHandoff),false);
+  await db.query("update public.gare_documents set status='in_verifica' where id=$1", [response]);
+  assert.equal(await handoffCurrent(response),true);
+  await use('authenticated',outsider);
+  assert.equal(await handoffCurrent(response),false,'Different company cannot see the handoff');
+  assert.equal(await checkCurrent(goodHandoff),false);
+  await use('authenticated',member);
+  console.log('Gare: controlli DGUE storici, transizione, dipendenze e isolamento verificati.');
 
   await use('authenticated', outsider);
   assert.equal(await roleFor(), null);

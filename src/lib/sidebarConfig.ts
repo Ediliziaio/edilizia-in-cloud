@@ -1,6 +1,5 @@
 import {
   LayoutDashboard,
-  Gavel,
   ClipboardList,
   Users,
   HeadphonesIcon,
@@ -52,6 +51,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ModuleKey } from "@/hooks/useSubscriptionLimits";
+import { gareMacroArea } from "@/modules/gare-appalti/navigation";
 
 export interface NavItem {
   title: string;
@@ -170,12 +170,7 @@ export const macroAreas: MacroArea[] = [
     ],
   },
 
-  {
-    id: "area_pratiche",
-    title: "Pratiche e Progettazione",
-    icon: Gavel,
-    items: [{ title: "Gare e appalti", url: "/azienda/gare", icon: Gavel, garePilotOnly: true }],
-  },
+  gareMacroArea,
 
   // 3. Finanza
   {

@@ -31,6 +31,20 @@ it('mostra la richiesta senza file se il collegamento riguarda un altro lotto', 
   fulfilled_by:doc.id, signature_required:true }] as Workspace['documentRequests'];
  expect(lotDelivery(data,p,l2).rows).toMatchObject([{ file:'mancante', signature:'da_firmare', upload:'da_completare' }]);
 });
+it('segnala i codici XML senza un lotto corrispondente e non li assegna per somiglianza', () => {
+ const data=workspace();data.lots=[{...l1,code:'1'}];
+ const result=lotDelivery(data,p,data.lots[0]);
+ expect(result.rows).toEqual([]);expect(result.unmatchedFiles.map(d=>d.id)).toEqual(['xml']);
+ data.lots=[l1];expect(lotDelivery(data,p,l1).unmatchedFiles).toEqual([]);
+ expect(lotDelivery(data,p,l1).rows).toHaveLength(1);
+});
+it('indica il pacchetto di prova senza confonderlo con approvazione, firma o caricamento', () => {
+ const data=workspace();data.documents=[{...doc,status:'in_verifica'}];
+ data.exports=[{id:'trial',participation_id:'p',draft:true,manifest:{lots:[l1],documents:[doc]}}] as Workspace['exports'];
+ expect(lotDelivery(data,p,l1).rows[0]).toMatchObject({draftPackage:'trial',file:'revisione',signature:'da_firmare',upload:'da_completare'});
+ data.exports[0].manifest.documents[0]={...doc,sha256:'older'};
+ expect(lotDelivery(data,p,l1).rows[0].draftPackage).toBeUndefined();
+});
 it('lega presentazione e ricevuta alla fase, al lotto e alla stessa versione del pacchetto finale', () => {
  const data = workspace();
  const signed = { ...doc, signature_declared: true };

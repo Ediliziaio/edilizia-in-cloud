@@ -16,6 +16,7 @@ export interface DeliveryRow {
  signature: SignatureStatus;
  upload: UploadStatus;
  sourceChanged: boolean;
+ draftPackage?: string;
 }
 
 export function documentAppliesToLot(doc: GareDocument, lot: Lot, history: GareDocument[] = []) {
@@ -34,11 +35,15 @@ export function documentAppliesToLot(doc: GareDocument, lot: Lot, history: GareD
 export function lotDelivery(data: Workspace, p: Participation, lot: Lot) {
  const current = activeTenderDocuments(data.documents.filter(d=>d.tender_id===p.tender_id));
  const originals = new Set(current.filter(d=>d.category==='fonte').map(d=>d.id));
- const files = current.filter(d=>d.participation_id===p.id && !['fonte','ricevuta'].includes(d.category)
-  && !(/\.json$/i.test(d.name)&&d.generation_snapshot?.answers) && documentAppliesToLot(d,lot,data.documents));
+ const candidates = current.filter(d=>d.participation_id===p.id && !['fonte','ricevuta'].includes(d.category)
+  && !(/\.json$/i.test(d.name)&&d.generation_snapshot?.answers));
+ const files = candidates.filter(d=>documentAppliesToLot(d,lot,data.documents));
+ const knownLots = data.lots.filter(l=>l.tender_id===p.tender_id);
+ const unmatchedFiles = candidates.filter(d=>!knownLots.some(l=>documentAppliesToLot(d,l,data.documents)));
  const fileIndex = new Map(files.map(d=>[d.id,d]));
  const requests = data.documentRequests.filter(r=>r.participation_id===p.id&&(!r.lot_id||r.lot_id===lot.id));
  const finals = data.exports.filter(e=>e.participation_id===p.id&&!e.draft&&e.manifest?.lots?.some(l=>l.id===lot.id));
+ const drafts = data.exports.filter(e=>e.participation_id===p.id&&e.draft&&e.manifest?.lots?.some(l=>l.id===lot.id)).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
  const phase = data.journeys?.find(j=>j.participation_id===p.id)?.configuration.phase
   || phaseForKind(data.tenders.find(t=>t.id===p.tender_id)?.kind || 'gara_aperta');
  const submitted = (data.submissionLots||[]).filter(s=>s.participation_id===p.id&&s.lot_id===lot.id&&s.phase===phase&&['dichiarata','con_ricevuta'].includes(s.state));
@@ -70,6 +75,7 @@ export function lotDelivery(data: Workspace, p: Participation, lot: Lot) {
   const sourceChanged = !!request?.source_document_id&&!originals.has(request.source_document_id)
    || typeof docSource==='string'&&!originals.has(docSource);
   const packages = doc ? finals.filter(e=>e.manifest.documents?.some(item=>item.id===doc.id&&item.sha256===doc.sha256)) : [];
+  const draftPackage = doc ? drafts.find(e=>e.manifest.documents?.some(item=>item.id===doc.id&&item.sha256===doc.sha256))?.id : undefined;
   const receipt = activeSubmissions.find(s=>packages.some(e=>e.id===s.export_id));
   const status = receipt&&submitted.find(s=>s.submission_id===receipt.id);
   const upload: UploadStatus = status?.state==='con_ricevuta'||status?.receipt_id ? 'con_ricevuta'
@@ -78,7 +84,7 @@ export function lotDelivery(data: Workspace, p: Participation, lot: Lot) {
    : packages.length ? 'in_pacchetto' : 'da_esportare';
   return {
    id:request?.id||doc!.id, category:request?.category||doc!.category, title:request?.title||doc!.name,
-   document:doc, request, file, signature, upload, sourceChanged,
+   document:doc, request, file, signature, upload, sourceChanged, draftPackage,
   };
  }
 
@@ -89,6 +95,6 @@ export function lotDelivery(data: Workspace, p: Participation, lot: Lot) {
   return replacement?.category===r.category ? row(r,replacement,true) : row(r);
  });
  for(const doc of files) if(!linked.has(doc.id)) rows.push(row(undefined,doc));
- return { rows, requests:requests.length, unassignedSubmissions:data.submissions.some(s=>s.participation_id===p.id
+ return { rows, unmatchedFiles, requests:requests.length, unassignedSubmissions:data.submissions.some(s=>s.participation_id===p.id
   && !(data.submissionLots||[]).some(l=>l.submission_id===s.id)) };
 }

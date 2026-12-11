@@ -1,4 +1,4 @@
-import test from'node:test';import assert from'node:assert/strict';import{mkdtemp,readFile,writeFile,rm}from'node:fs/promises';import{tmpdir}from'node:os';import path from'node:path';import{validateXml}from'./validator.mjs';
+import test from'node:test';import assert from'node:assert/strict';import{mkdtemp,readFile,writeFile,rm}from'node:fs/promises';import{tmpdir}from'node:os';import path from'node:path';import{validateXml,compareRequestFindings}from'./validator.mjs';
 const assets=new URL('./validation-assets/3.3.0/examples/',import.meta.url);async function temp(fn){const dir=await mkdtemp(path.join(tmpdir(),'gare-validate-test-'));try{return await fn(dir);}finally{await rm(dir,{recursive:true,force:true});}}
 for(const kind of['Request','Response'])test(`Validazione offline: esempio ufficiale ${kind} supera XSD e tutte le regole europee`,async()=>{const r=await validateXml(new URL(`ESPD-${kind}.xml`,assets).pathname);assert.equal(r.xsd,true);assert.equal(r.profile.strict_match,true);assert.equal(r.european_rules_passed,true,JSON.stringify(r.findings.slice(0,3)));assert.equal(r.finding_count,0);assert.deepEqual(r.engine_errors,[]);assert.ok(r.checks.length>=12);});
 test('Validazione offline: identificativo di domanda alterato è rilevato anche se lo XSD passa',()=>temp(async dir=>{const xml=await readFile(new URL('ESPD-Response.xml',assets),'utf8');const changed=xml.replace(/(<cbc:ValidatedCriterionPropertyID[^>]*>)[^<]+/,'$1MISSING-PROPERTY-QA');assert.notEqual(xml,changed);const file=path.join(dir,'r.xml');await writeFile(file,changed);const r=await validateXml(file);assert.equal(r.xsd,true);assert.equal(r.local_consistency,false);assert.ok(r.findings.some(f=>f.rule_id==='EIC-RESPONSE-LINK'));assert.equal(r.european_rules_passed,false);}));
@@ -6,3 +6,14 @@ test('Validazione offline: riferimento alla gara e proprietà originali non poss
 test('Validazione offline: DTD, entità esterne e formati estranei rifiutati prima del motore',()=>temp(async dir=>{const file=path.join(dir,'r.xml');await writeFile(file,'<!DOCTYPE x [<!ENTITY x SYSTEM "file:///etc/passwd">]><x>&x;</x>');await assert.rejects(validateXml(file),/entità/);await writeFile(file,'<root/>');await assert.rejects(validateXml(file),/non riconosciuto/);}));
 
 test('Il numero di versione in un profilo personalizzato non certifica il profilo europeo',()=>temp(async dir=>{const xml=await readFile(new URL('ESPD-Request.xml',assets),'utf8');const file=path.join(dir,'custom.xml');await writeFile(file,xml.replace('ESPD-EDMv3.3.0','NATIONAL-CUSTOM-3.3.0'));const r=await validateXml(file);assert.equal(r.profile.bundle,'3.3.0');assert.equal(r.profile.strict_match,false);assert.equal(r.european_rules_passed,false);assert.ok(r.warnings.some(w=>w.includes('confronto di riferimento')));}));
+
+test('Il confronto con la Request conserva tutti i rilievi senza certificare profili o errori aperti',()=>{
+ const finding={rule_id:'R1',layer:'schematron',message:'Gruppo nazionale',severity:'error',criterion_id:'C1'};
+ const report={findings:[finding,{...finding},{...finding,rule_id:'LOCAL',layer:'coerenza'}],finding_count:3,truncated:false,engine_errors:[],local_consistency:false,european_rules_passed:false,status:'failed'};
+ const request={findings:[finding],finding_count:1,truncated:false,engine_errors:[],sha256:'request-hash'};
+ const result=compareRequestFindings(report,request);
+ assert.deepEqual(result.findings.map(f=>f.origin),['also_in_request','response_only','response_only']);
+ assert.equal(result.local_consistency,false);assert.equal(result.european_rules_passed,false);assert.equal(result.status,'failed');assert.equal(result.findings.length,3);
+ assert.deepEqual(result.source_comparison,{comparison_revision:1,request_sha256:'request-hash',request_findings:1,also_in_request:1,response_only:2,complete:true});
+ assert.equal(compareRequestFindings(report,{...request,truncated:true}).source_comparison.complete,false);
+});
