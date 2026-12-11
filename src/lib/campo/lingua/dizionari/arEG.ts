@@ -72586,5 +72586,6 @@ const dizionario: Dizionario = {
   "Segnata da": "اتعلّمت من",
   "Serve anche a un'altra fattura": "كمان بيتطابق مع فاتورة تانية",
   "{n} movimenti possibili: scegli quale": "{n} حركة محتملة: اختار أنهي",
+  "Abbina {n} alla banca": "اربط {n} بالبنك",
 };
 export default dizionario;

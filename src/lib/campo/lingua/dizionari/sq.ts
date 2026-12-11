@@ -72878,5 +72878,6 @@ const dizionario: Dizionario = {
   "Segnata da": "Shënuar nga",
   "Serve anche a un'altra fattura": "Përputhet edhe me një faturë tjetër",
   "{n} movimenti possibili: scegli quale": "{n} lëvizje të mundshme: zgjidh cilën",
+  "Abbina {n} alla banca": "Përputh {n} me bankën",
 };
 export default dizionario;

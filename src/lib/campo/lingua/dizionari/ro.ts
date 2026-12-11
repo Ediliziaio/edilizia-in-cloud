@@ -72898,5 +72898,6 @@ const dizionario: Dizionario = {
   "Segnata da": "Marcată de",
   "Serve anche a un'altra fattura": "Se potrivește și cu altă factură",
   "{n} movimenti possibili: scegli quale": "{n} mișcări posibile: alege care",
+  "Abbina {n} alla banca": "Asociază {n} cu banca",
 };
 export default dizionario;

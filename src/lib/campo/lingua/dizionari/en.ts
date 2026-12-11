@@ -72586,5 +72586,6 @@ const dizionario: Dizionario = {
   "Segnata da": "Marked by",
   "Serve anche a un'altra fattura": "It also fits another invoice",
   "{n} movimenti possibili: scegli quale": "{n} possible transactions: choose which",
+  "Abbina {n} alla banca": "Match {n} to the bank",
 };
 export default dizionario;

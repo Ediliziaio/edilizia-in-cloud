@@ -203,6 +203,15 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   const azione = mostrate.filter(scelta);
   const nascoste = scelte.size - azione.length;
   const abbinabili = righeAbbinabili(azione);
+  const abbinabiliTutte = righeAbbinabili(righe);
+  // Scorciatoia dal banner: l'elenco si apre già sulle fatture con un movimento sicuro, tutte spuntate.
+  const apriSullaBanca = () => {
+    setFiltri({ ...FILTRI_VUOTI, banca: "unico" });
+    setRaggruppa(false);
+    setScelte(new Set(abbinabiliTutte.map((r) => r.chiave)));
+    setLimite(PAGINA);
+    setAperto(true);
+  };
   const occupato = riapri.isPending || abbina.isPending;
 
   const imposta = (rr: RigaArricchita[], si: boolean) =>
@@ -300,11 +309,17 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
             {formatCurrency(totale)}
           </p>
           <p className="mt-0.5 text-xs text-amber-900/80 dark:text-amber-200/80">
-            {perBanca.unico > 0
-              ? t("Per {n} la banca ha già un movimento che combacia: si abbinano in un clic. Le altre vanno segnate pagate con il conto giusto, oppure riaperte.", { n: perBanca.unico })
+            {abbinabiliTutte.length > 0
+              ? t("Per {n} la banca ha già un movimento che combacia: si abbinano in un clic. Le altre vanno segnate pagate con il conto giusto, oppure riaperte.", { n: abbinabiliTutte.length })
               : t("Finché restano così non si possono riconciliare con il movimento della banca. Apri l'elenco: scegli quelle da sistemare, non parte niente da solo.")}
           </p>
         </div>
+        {abbinabiliTutte.length > 0 && (
+          <Button size="sm" className="shrink-0" onClick={apriSullaBanca}>
+            <Landmark className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            {t("Abbina {n} alla banca", { n: abbinabiliTutte.length })}
+          </Button>
+        )}
         <Button size="sm" variant="outline" className="shrink-0" onClick={() => setAperto(true)}>
           {t("Mostra l'elenco")} {t("({n})", { n: righe.length })}
         </Button>

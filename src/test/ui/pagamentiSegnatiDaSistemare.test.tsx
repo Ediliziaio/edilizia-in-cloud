@@ -13,13 +13,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * migrazione 20290717100000) viaggiano come `p_costi`.
  */
 
-const stato = vi.hoisted(() => ({ righe: [] as unknown[], candidati: [] as unknown[], rpc: vi.fn() }));
+const stato = vi.hoisted(() => ({ righe: [] as unknown[], candidati: [] as unknown[], dettagli: [] as unknown[], rpc: vi.fn(), registra: vi.fn() }));
+vi.mock("@/lib/fatturazione/saldoRapidoRicevuta", () => ({
+  registraSaldoRicevuta: async (...a: unknown[]) => { stato.registra(...a); return "annullo"; },
+}));
+vi.mock("@/components/fatturazione/SceltaPagamentoRicevuta", () => ({
+  SceltaPagamentoRicevuta: () => null,
+  pagamentoCompleto: (metodo: string) => ({ metodo, contoBanca: null, contoLiquidita: null }),
+  useContoEffettivo: () => ({ valore: "", conto: undefined, disponibili: 0, pronto: true }),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: async (n: string, a: unknown) => {
       stato.rpc(n, a);
       const data = n === "riapri_pagamenti_segnati" ? 1
         : n === "pagamenti_segnati_movimenti_candidati" ? stato.candidati
+        : n === "pagamenti_segnati_dettagli" ? stato.dettagli
         : n === "riconcilia_movimento_su_documenti" ? {} : stato.righe;
       return { data, error: null as unknown };
     },
@@ -55,6 +64,8 @@ const elencoPiatto = (d: HTMLElement) => fireEvent.click(within(d).getByRole("bu
 
 beforeEach(() => {
   stato.candidati = [];
+  stato.dettagli = [];
+  stato.registra.mockClear();
   stato.rpc.mockClear();
   stato.righe = [riga("1", "FT-1", "FORNITORE A", 1263.42), riga("2", "FT-2", "FORNITORE B", 3500, 2)];
 });
@@ -175,6 +186,38 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     fireEvent.click(bottoni[1]);
     await waitFor(() => expect(chiamate("riconcilia_movimento_su_documenti")).toHaveLength(1));
     expect((chiamate("riconcilia_movimento_su_documenti")[0] as { p_transazione: string }).p_transazione).toBe("m-2");
+  });
+
+  it("dal banner un clic apre l'elenco già filtrato e spuntato sulle abbinabili", async () => {
+    stato.candidati = [{
+      fattura_id: "f-1", movimento_id: "m-1", data: "2026-11-02", importo: 1263.42, controparte: "FORNITORE A",
+      descrizione: null, conto_id: "conto", n_movimenti: 1, n_fatture: 1,
+    }];
+    mostra();
+    fireEvent.click(await screen.findByRole("button", { name: /Abbina 1 alla banca/ }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).getByText(/1 scelte su 1/)).toBeInTheDocument();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Abbina alla banca \(1\)/ }));
+    await waitFor(() => expect(chiamate("riconcilia_movimento_su_documenti")).toHaveLength(1));
+    expect(chiamateRiapri()).toHaveLength(0);
+  });
+
+  it("«Segna pagate…» riapre e poi registra ogni fattura con la data già dichiarata", async () => {
+    stato.dettagli = [{ fattura_id: "f-1", pagata_il: "2026-02-20", metodo: "riba" }, { fattura_id: "f-2", pagata_il: null, metodo: "riba" }];
+    mostra();
+    const dialogo = await apri();
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Seleziona tutte le 2 mostrate/ }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Segna pagate…/ }));
+    const form = await screen.findByRole("heading", { name: /Segna pagate con il conto giusto/ });
+    expect(form).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /già scritta sulla fattura/ })).toBeChecked();
+    fireEvent.click(screen.getAllByRole("button", { name: "Segna pagate" }).at(-1)!);
+    await waitFor(() => expect(stato.registra).toHaveBeenCalledTimes(2));
+    expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-1", "r-2"] });
+    const date = Object.fromEntries(stato.registra.mock.calls.map(([id, data]) => [id, data]));
+    expect(date["f-1"]).toBe("2026-02-20");
+    expect(date["f-2"]).toBe("2026-10-31");
+    expect(stato.registra.mock.calls[0][2]).toEqual({ metodo: "riba", contoBanca: null, contoLiquidita: null });
   });
 
   it("«Nessuna» toglie la scelta e il comando si spegne", async () => {
