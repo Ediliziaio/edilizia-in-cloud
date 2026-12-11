@@ -18,6 +18,7 @@ import { controparteScadenza, type Scadenza } from "@/hooks/useScadenzario";
 import { siAnnullaIncasso } from "@/lib/finance/annulloIncassoScadenza";
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { PagataDallaDistinta } from "@/components/tesoreria/PagataDallaDistinta";
 import { copertoRiga, eDaConfermare, nomeTipoEffetto, statoConEffetti, testoBadgeEffetti, titoloBadgeEffetti, type Effetto } from "@/lib/finance/effettiScadenzario";
 
 interface Pagamento { id: string; entry_date: string; amount: number; payment_method: string | null; description: string | null; reversal_of: string | null }
@@ -216,6 +217,7 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
               </div>
             ))}
           </dl>
+          {!entrata && s.cost_id && s.company_id && <PagataDallaDistinta companyId={s.company_id} costId={s.cost_id} />}
           {!daFonte && !s.invoice_id && (
             <ImputazioneContabile companyId={s.company_id} scadenzaId={s.id} pagamentiIds={(pagamenti.data ?? []).map((p) => p.id)} pagata={s.status === "pagata" || s.status === "parziale"} aperto={!pagamenti.isPending} />
           )}
