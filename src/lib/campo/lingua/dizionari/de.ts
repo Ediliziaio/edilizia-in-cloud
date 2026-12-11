@@ -14085,6 +14085,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Einfache Arbeit, ohne Phasen?",
   "Assegna chi lavora a tutta la commessa": "Wer arbeitet, dem ganzen Auftrag zuweisen",
   "imponibile": "netto",
+  "imponibile netto dopo la nota di credito": "Netto nach der Gutschrift",
   "Speso finora": "Bisher ausgegeben",
   "oltre il previsto": "über dem Plan",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} Stunden von Personen ohne Stundensatz: In „Bisher ausgegeben“ zählen sie 0 €. Den Stundensatz trägst du in der Personenkarte ein.",

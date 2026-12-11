@@ -15015,6 +15015,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Punë e thjeshtë, pa faza?",
   "Assegna chi lavora a tutta la commessa": "Cakto kush punon në të gjithë porosinë e punës",
   "imponibile": "baza e tatueshme",
+  "imponibile netto dopo la nota di credito": "baza e tatueshme neto pas notës së kreditit",
   "Speso finora": "Shpenzuar deri tani",
   "oltre il previsto": "përtej parashikimit",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} orë të personave pa kosto për orë: te «Shpenzuar deri tani» vlejnë 0 €. Kostoja për orë vendoset në skedën e personit.",

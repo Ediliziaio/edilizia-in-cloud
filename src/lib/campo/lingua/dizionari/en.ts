@@ -14085,6 +14085,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Simple job, no stages?",
   "Assegna chi lavora a tutta la commessa": "Assign who works to the whole job",
   "imponibile": "taxable amount",
+  "imponibile netto dopo la nota di credito": "net taxable amount after the credit note",
   "Speso finora": "Spent so far",
   "oltre il previsto": "over budget",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} hours from people without an hourly cost: in «Spent so far» they count as €0. The hourly cost is set in the person's profile.",
