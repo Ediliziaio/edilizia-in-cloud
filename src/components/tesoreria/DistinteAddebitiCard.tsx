@@ -1,0 +1,224 @@
+/**
+ * Distinte e addebiti: il posto solo dove la banca si incontra con le rate (11/12/2026).
+ *
+ * Una Ri.Ba. non la paghi tu: la banca la ritira in blocco con UN addebito.
+ * Prima c'erano tre riquadri sullo stesso fatto (uscite senza documento,
+ * distinte da abbinare, RiBa ai fornitori); qui c'è una riga per addebito, con
+ * il suo stato, e da ogni riga si apre la distinta:
+ *   · da abbinare / con differenze → il banco di lavoro (`DistintaRibaDialog`);
+ *   · abbinata → la lettura delle rate che ha chiuso (`DistintaLetturaDialog`).
+ * I numeri vengono da `distinte_registro`, la stessa fonte della quadratura e
+ * del rapporto del mattino. Senza distinte il riquadro non c'è.
+ */
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, Landmark, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
+import { formatCurrency, formatDateIt } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
+import {
+  FILTRO_VUOTO, conteggiPerStato, filtraRegistro, ordinaRegistro,
+  type FiltroRegistro, type Registro, type RigaRegistro, type StatoDistinta,
+} from "@/lib/finance/distinteRegistro";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { DistintaRibaDialog } from "./DistintaRibaDialog";
+import { DistintaLetturaDialog } from "./DistintaLetturaDialog";
+
+// `distinte_registro` è del 07/12/2026 e in `types.ts` non c'è.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as any;
+
+const PAGINA = 20;
+
+export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
+  const t = useT();
+  const [filtro, setFiltro] = useState<FiltroRegistro>(FILTRO_VUOTO);
+  const [quante, setQuante] = useState(PAGINA);
+  const [aperta, setAperta] = useState<RigaRegistro | null>(null);
+
+  const registro = useQuery<Registro>({
+    queryKey: ["distinte-registro", companyId],
+    enabled: !!companyId,
+    staleTime: 120_000,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("distinte_registro", { p_company_id: companyId });
+      if (error) throw new Error(error.message);
+      return data as Registro;
+    },
+  });
+
+  const righe = useMemo(() => registro.data?.righe ?? [], [registro.data]);
+  // I chip contano sull'elenco filtrato per tutto TRANNE lo stato, così il numero
+  // sul chip è quello che si vedrà cliccandolo.
+  const senzaStato = useMemo(
+    () => filtraRegistro(righe, { ...filtro, stato: "tutte" }),
+    [righe, filtro],
+  );
+  const conteggi = useMemo(() => conteggiPerStato(senzaStato), [senzaStato]);
+  const visibili = useMemo(() => ordinaRegistro(filtraRegistro(righe, filtro)), [righe, filtro]);
+
+  if (registro.isError)
+    return (
+      <div role="alert" className="rounded-xl border p-4 text-sm xl:col-span-2">
+        {t("Distinte della banca non disponibili.")}{" "}
+        <button className="underline" onClick={() => void registro.refetch()}>{t("Riprova")}</button>
+      </div>
+    );
+  if (!registro.data || registro.data.permesso === false || righe.length === 0) return null;
+
+  const CHIP: Array<{ chiave: StatoDistinta | "tutte"; etichetta: string }> = [
+    { chiave: "da_abbinare", etichetta: t("Da abbinare") },
+    { chiave: "con_scarto", etichetta: t("Con differenze") },
+    { chiave: "abbinata", etichetta: t("Abbinate") },
+    { chiave: "tutte", etichetta: t("Tutte") },
+  ];
+  const STRUMENTI: Array<{ chiave: FiltroRegistro["strumento"]; etichetta: string }> = [
+    { chiave: "tutti", etichetta: t("Tutti") },
+    { chiave: "riba", etichetta: t("Ri.Ba.") },
+    { chiave: "rid", etichetta: t("RID") },
+  ];
+  const mostrate = visibili.slice(0, quante);
+  const daSpiegare = conteggi.da_abbinare.importo + conteggi.con_scarto.importo;
+  const imposta = (p: Partial<FiltroRegistro>) => { setFiltro((f) => ({ ...f, ...p })); setQuante(PAGINA); };
+
+  return (
+    <Card className="rounded-2xl shadow-sm xl:col-span-2" id="distinte-addebiti">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+        <div className="min-w-0">
+          <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+            <Landmark aria-hidden="true" className="h-4 w-4 text-primary" />
+            {t("Distinte e addebiti")}
+            <Badge variant="secondary" className="text-xs">{righe.length}</Badge>
+          </CardTitle>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {t("La banca addebita le Ri.Ba. e i RID in blocco. Apri un addebito per vedere le rate, le differenze e chiuderlo.")}
+          </p>
+        </div>
+        {daSpiegare > 0 && (
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-semibold tabular-nums">{formatCurrency(daSpiegare)}</p>
+            <p className="text-[11px] text-muted-foreground">{t("ancora da spiegare")}</p>
+          </div>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {CHIP.map((c) => (
+            <button key={c.chiave} type="button" aria-pressed={filtro.stato === c.chiave}
+              onClick={() => imposta({ stato: c.chiave })}
+              className={cn("rounded-full border px-2.5 py-1 text-xs",
+                filtro.stato === c.chiave && "border-primary bg-primary/10 font-medium text-primary")}>
+              {c.etichetta} · {conteggi[c.chiave].quante}
+              {c.chiave !== "tutte" && c.chiave !== "abbinata" && conteggi[c.chiave].importo > 0
+                ? ` · ${formatCurrency(conteggi[c.chiave].importo)}` : ""}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input value={filtro.cerca} onChange={(e) => imposta({ cerca: e.target.value })}
+              placeholder={t("Cerca nella causale o per importo")} className="h-8 pl-8 text-xs"
+              aria-label={t("Cerca nella causale o per importo")} />
+          </div>
+          <div className="flex gap-1">
+            {STRUMENTI.map((s) => (
+              <button key={s.chiave} type="button" aria-pressed={filtro.strumento === s.chiave}
+                onClick={() => imposta({ strumento: s.chiave })}
+                className={cn("rounded-md border px-2 py-1 text-xs",
+                  filtro.strumento === s.chiave && "border-primary bg-primary/10 font-medium text-primary")}>
+                {s.etichetta}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+            {t("Dal")}
+            <Input type="date" value={filtro.dal} onChange={(e) => imposta({ dal: e.target.value })} className="h-8 w-[130px] text-xs" />
+          </label>
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+            {t("Al")}
+            <Input type="date" value={filtro.al} onChange={(e) => imposta({ al: e.target.value })} className="h-8 w-[130px] text-xs" />
+          </label>
+        </div>
+
+        {visibili.length === 0 ? (
+          <p className="rounded-xl border px-3 py-6 text-center text-sm text-muted-foreground">
+            {t("Nessuna distinta con questi filtri.")}
+          </p>
+        ) : (
+          <div className="divide-y rounded-xl border">
+            {mostrate.map((r, i) => (
+              <RigaAddebito key={r.movimento_id ?? `${r.strumento}-${r.data}-${i}`} r={r} onApri={() => setAperta(r)} />
+            ))}
+          </div>
+        )}
+        {visibili.length > mostrate.length && (
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setQuante((q) => q + PAGINA)}>
+            {t("Mostra altre {n}", { n: String(visibili.length - mostrate.length) })}
+          </Button>
+        )}
+      </CardContent>
+
+      {aperta?.movimento_id && aperta.stato === "abbinata" && (
+        <DistintaLetturaDialog companyId={companyId} movimentoId={aperta.movimento_id} onClose={() => setAperta(null)} />
+      )}
+      {aperta?.movimento_id && aperta.stato !== "abbinata" && (
+        <DistintaRibaDialog companyId={companyId} movimentoId={aperta.movimento_id} onClose={() => setAperta(null)} />
+      )}
+    </Card>
+  );
+}
+
+function RigaAddebito({ r, onApri }: { r: RigaRegistro; onApri: () => void }) {
+  const t = useT();
+  const strumento = r.strumento === "rid" ? t("Addebito RID") : t("Distinta Ri.Ba.");
+  const esito =
+    r.stato === "abbinata" ? (
+      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+        <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t("abbinata")}
+      </span>
+    ) : r.senza_rate ? (
+      <span className="text-amber-700 dark:text-amber-400">{t("nessuna rata nostra")}</span>
+    ) : r.stato === "con_scarto" ? (
+      <span className="inline-flex items-center gap-1 text-destructive">
+        <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />{formatCurrency(r.scarto ?? 0)}
+      </span>
+    ) : (
+      <span className="text-emerald-700 dark:text-emerald-400">{t("quadra")}</span>
+    );
+  const daAbbinare = r.stato === "da_abbinare" && !r.senza_rate;
+  const azione = r.stato === "abbinata" ? t("Apri") : daAbbinare ? t("Abbina") : t("Guarda");
+  return (
+    <div className="flex items-center gap-3 px-3 py-2 text-sm">
+      <span className="w-20 shrink-0 tabular-nums text-xs text-muted-foreground">{r.data ? formatDateIt(r.data) : "—"}</span>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">
+          {strumento}
+          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+            {r.riba_nostre === 0 ? "" : t("{n} rate a noi", { n: String(r.riba_nostre) })}
+          </span>
+        </p>
+        <p className="truncate text-[11px] text-muted-foreground">
+          {r.causale || t("banca {banca} · a noi {nostre}", {
+            banca: formatCurrency(r.importo_banca ?? 0), nostre: formatCurrency(r.importo_nostro),
+          })}
+        </p>
+      </div>
+      <span className="shrink-0 tabular-nums font-medium">{formatCurrency(r.importo_banca ?? 0)}</span>
+      <span className="w-24 shrink-0 text-right text-xs font-semibold tabular-nums">{esito}</span>
+      {r.movimento_id ? (
+        <Button size="sm" variant={daAbbinare ? "default" : "outline"}
+          className="h-7 w-[64px] shrink-0 text-xs" onClick={onApri}>
+          {azione}
+        </Button>
+      ) : (
+        <span className="w-[64px] shrink-0 text-right text-[11px] text-muted-foreground">{t("più distinte")}</span>
+      )}
+    </div>
+  );
+}

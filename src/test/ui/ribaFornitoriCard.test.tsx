@@ -83,11 +83,11 @@ describe("Riquadro RiBa ai fornitori in Tesoreria", () => {
     expect(screen.getByText("Il saldo attuale le copre.")).toBeTruthy();
   });
 
-  it("una RiBa passata e non registrata non è «pagata»: va verificata", async () => {
+  it("una RiBa scaduta senza prova non è «pagata» e non si segna pagata a tappeto", async () => {
     risposta = RIGHE;
     await disegna(5000);
-    expect(await screen.findByText("Passata: addebitata?")).toBeTruthy();
-    expect(screen.getByText(/Addebitate o insolute\?/)).toBeTruthy();
+    expect(await screen.findByText("Scaduta, senza prova di pagamento")).toBeTruthy();
+    expect(screen.queryByText("Segna pagate le passate")).toBeNull();
   });
 
   it("senza conto collegato non dice «coperte»: dice che non si sa", async () => {
@@ -137,16 +137,5 @@ describe("Riquadro RiBa ai fornitori in Tesoreria", () => {
     expect(avvisi.errori[0]).toMatch(/permesso/);
     expect(avvisi.ok).toHaveLength(0);
     righeAggiornate = 1;
-  });
-
-  it("le RiBa passate si segnano pagate insieme, ognuna alla sua scadenza, dopo la conferma", async () => {
-    risposta = RIGHE;
-    scritture.length = 0;
-    await disegna(5000);
-    fireEvent.click(await screen.findByText("Segna pagate le passate"));
-    expect(scritture).toHaveLength(0);
-    fireEvent.click(screen.getByText("Sì, sono addebitate"));
-    await screen.findByText("Segna pagate le passate");
-    expect(scritture).toEqual([{ tabella: "rate_fornitori", valori: { stato: "pagata", pagata_il: "2026-05-31" }, id: ["r3"] }]);
   });
 });
