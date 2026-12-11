@@ -31,3 +31,13 @@ it('cancels the selected approval with its concurrency version and previews a re
  changeFormControl(screen.getByLabelText('Motivo'),{target:{value:'Annullamento concordato'}});fireEvent.click(screen.getByRole('button',{name:'Salva assenza e giornata'}));
  await waitFor(()=>expect(state.saved).toHaveBeenCalledOnce());expect(state.rpc).toHaveBeenCalledWith('hr_salva_assenza_presenze',expect.objectContaining({p_tipo:'annulla',p_ore_assenza:0,p_richiesta:'req',p_versione_richiesta:'request-version'}));
 });
+
+it('subtracts leave from individual schedule hours and preserves an explicit work variation',async()=>{
+ mount({...base,orePreviste:4,oreGiornaliere:4,giornata:{...base.giornata!,source:'orario',ore_lavorate:4}});
+ await screen.findByLabelText('Ore di assenza');
+ changeFormControl(screen.getByLabelText('Ore di assenza'),{target:{value:'1'}});
+ expect(screen.getByLabelText('Ore lavorate totali')).toHaveValue(3);
+ changeFormControl(screen.getByLabelText('Ore lavorate totali'),{target:{value:'2'}});
+ changeFormControl(screen.getByLabelText('Ore di assenza'),{target:{value:'0.5'}});
+ expect(screen.getByLabelText('Ore lavorate totali')).toHaveValue(2);
+});

@@ -22,6 +22,14 @@ export function OrarioPersonaFields({ register, watch }: {
   return <section className="space-y-3">
     <h3 className="text-sm font-semibold">Orario e pausa pranzo</h3>
     <p className="text-xs text-muted-foreground">Le ore nette escludono la pausa. Per ferie e presenze, il calendario del contratto con decorrenza ha la precedenza sulle ore giornaliere generali.</p>
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Giorni lavorativi</legend>
+      <div className="flex flex-wrap gap-3">
+        {([['Lun', 'Lunedì'], ['Mar', 'Martedì'], ['Mer', 'Mercoledì'], ['Gio', 'Giovedì'], ['Ven', 'Venerdì'], ['Sab', 'Sabato'], ['Dom', 'Domenica']] as const).map(([value, label]) =>
+          <label key={value} className="flex items-center gap-2 text-sm"><input type="checkbox" value={value} {...register('giorni_lavorativi')} />{label}</label>
+        )}
+      </div>
+    </fieldset>
     <div className="grid grid-cols-2 gap-3">
       {([
         ["orario_inizio", "Inizio lavoro"], ["pausa_pranzo_inizio", "Inizio pausa pranzo"],

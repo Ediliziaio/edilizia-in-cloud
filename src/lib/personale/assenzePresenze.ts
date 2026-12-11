@@ -7,7 +7,7 @@ export interface AssenzaPresenze {
 }
 export interface ContestoAssenza {
   orePreviste: number | null; chiuso: boolean;
-  giornata: {ore_lavorate:number|null;ore_straordinario:number|null;updated_at:string} | null;
+  giornata: {source?:string|null;ore_lavorate:number|null;ore_straordinario:number|null;updated_at:string} | null;
   richieste: AssenzaPresenze[]; registro: RigaRegistro[];
   ferieGiorni: number | null; permessiOre: number | null; oreGiornaliere: number | null;
 }

@@ -24,6 +24,7 @@ type Giornata = GiornataWithProfilo & { source?: string | null };
 const EMPTY_ROWS: Giornata[] = [];
 const PAGE_SIZE = 15;
 const FONTI: Record<string, string> = {
+  orario: "Da orario individuale",
   manual: "Registrazione manuale",
   campo: "App Campo",
   whatsapp: "WhatsApp",
