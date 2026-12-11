@@ -4,13 +4,17 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Paperclip, Pencil, Plus, Receipt, Trash2, X } from "lucide-react";
+import { ChevronDown, Paperclip, Plus, Receipt, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { erroreUscita, formDaUscita, meseMostrato, partiUguali, quoteInEuro, quoteInPercentuale, rigaUscita, type FormUscita } from "@/lib/costi/usciteSenzaFattura";
-import { AllegatiFattura, caricaAllegati, dimensioneLeggibile } from "@/components/fatturazione/AllegatiFattura";
+import { scaricaCsv } from "@/lib/csv";
+import { FILTRI_VUOTI, csvUscite, SENZA_COMMESSA, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
+import { leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { DettaglioUscitaSenzaFattura } from "@/components/fatturazione/DettaglioUscitaSenzaFattura";
+import { caricaAllegati, dimensioneLeggibile } from "@/components/fatturazione/AllegatiFattura";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -84,7 +88,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   });
   const { data: scelte } = useQuery({
     queryKey: ["uscite-senza-fattura-scelte", companyId],
-    enabled: dialogo,
+    enabled: aperto || dialogo || !!dettaglio,
     queryFn: async () => {
       // I fornitori li carica SupplierSelect, che li cerca e ne crea di nuovi.
       const [o, m] = await Promise.all([
@@ -145,7 +149,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const errore = erroreUscita(form);
   const { data: categorie = [] } = useQuery({
     queryKey: queryKeys.costCategories.list(companyId),
-    enabled: dialogo,
+    enabled: aperto || dialogo || !!dettaglio,
     queryFn: async () => {
       const { data, error } = await supabase.from("cost_categories").select("*").eq("company_id", companyId).order("name");
       if (error) throw error;
@@ -183,65 +187,137 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
     }));
   }, [scelte]);
   const costo = uscite.find(u => u.id === dettaglio);
-  const riparto = costo ? formDaUscita(costo) : null;
-  const quote = riparto ? quoteInEuro(riparto.commesse.filter(c => c.id), riparto.imponibile) : [];
-  const ids = quote.map(q => q.id);
-  const commesseCosto = useQuery({
-    queryKey: ["uscita-commesse-dettaglio", companyId, ids],
-    enabled: !!costo && ids.length > 0 && !dialogo,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("orders").select("id,order_code,description,workflow_kind")
-        .eq("company_id", companyId).in("id", ids);
-      if (error) throw error;
-      return new Map((data ?? []).map(r => [r.id, r]));
-    },
-  });
-  const assegnato = quote.reduce((somma, q) => somma + Math.round(Number(q.euro.replace(",", ".")) * 100), 0);
-  const residuo = costo ? Math.round(costo.amount * 100) - assegnato : 0;
-  const percentuale = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 4 }) + "%";
+  const nomiCommesse = useMemo(() => new Map((scelte?.commesse ?? []).map((r) => [r.id, [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ")])), [scelte]);
   const totale = uscite.reduce((s, u) => s + Number(u.amount ?? 0), 0);
+  // Filtri, ricerca e ordinamento (11/12/2026): sulle righe già caricate.
+  const [filtri, setFiltri] = useState<FiltriUscite>(FILTRI_VUOTI);
+  const imposta = <K extends keyof FiltriUscite>(k: K, v: FiltriUscite[K]) => setFiltri((f) => ({ ...f, [k]: v }));
+  const nomeCommessaCorto = (id: string) => nomiCommesse.get(id) ?? "";
+  const visibili = useMemo(() => filtraUscite(uscite, filtri, nomeCommessaCorto), [uscite, filtri, nomiCommesse]); // eslint-disable-line react-hooks/exhaustive-deps
+  const opzioni = useMemo(() => opzioniUscite(uscite), [uscite]);
+  const nFiltri = filtriAttivi(filtri);
+  const [selezionate, setSelezionate] = useState<Set<string>>(new Set());
+  const idVisibili = visibili.map((u) => u.id);
+  const tutteSelezionate = idVisibili.length > 0 && idVisibili.every((id) => selezionate.has(id));
+  const attivaSelezione = (id: string) => setSelezionate((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const [bloccoConto, setBloccoConto] = useState("");
+  const [bloccoCommessa, setBloccoCommessa] = useState("");
+  const [bloccoMezzo, setBloccoMezzo] = useState("");
+  // In blocco: a lotti da 100, sempre dentro l'azienda e solo uscite senza fattura.
+  const applicaInBlocco = useMutation({
+    mutationFn: async (patch: Record<string, unknown>) => {
+      const ids = [...selezionate];
+      let fatte = 0;
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await db.from("company_costs").update(patch).in("id", ids.slice(i, i + 100)).eq("company_id", companyId).eq("senza_fattura", true).select("id");
+        if (error) throw error;
+        fatte += data?.length ?? 0;
+      }
+      if (fatte === 0) throw new Error(t("Non hai i permessi per questa operazione. Chiedi al titolare dell'azienda di darti l'accesso."));
+      return fatte;
+    },
+    onSuccess: (n) => { toast.success(t("{n} uscite aggiornate", { n })); setSelezionate(new Set()); setBloccoConto(""); setBloccoCommessa(""); setBloccoMezzo(""); aggiornaCosti(); },
+    onError: (e) => toast.error(t("Uscite non aggiornate"), { description: userErrorMessage(e, t("Non sono riuscito ad aggiornarle. Riprova.")) }),
+  });
+  const campoSel = "h-8 rounded-md border bg-background px-2 text-xs";
+  const MESI = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+  const nomeMese = (m: string) => new Date(2000, Number(m) - 1, 1).toLocaleDateString(intlCampo(), { month: "long" });
   const elenco = (
-          <div className="mt-3 divide-y rounded-md border">
-            {!uscite.length && <p className="p-3 text-sm text-muted-foreground">{t("Bollo, tasse, spese senza fattura: registrale qui, con i documenti. Non entrano nel registro IVA.")}</p>}
-            {uscite.map((u) => (
-              <div key={u.id} className="p-2 text-sm">
-                <button type="button" className="flex w-full flex-wrap items-center gap-2 text-left" aria-haspopup="dialog" onClick={() => setDettaglio(u.id)}>
-                  <Badge variant="outline">{t("Senza fattura")}</Badge>
-                  <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
-                  <span className="text-xs text-muted-foreground">{[u.suppliers?.name, u.orders?.order_code, u.allocations?.length ? `${u.allocations.length} commesse` : null, u.mezzi?.nome, u.documento_riferimento, formatDateShort(u.documento_data ?? u.due_date)].filter(Boolean).join(" · ")}</span>
-                  <span className="font-medium tabular-nums">{formatCurrency(u.amount)}</span>
-                  <span className={`text-xs ${u.is_paid ? "text-emerald-600" : "text-amber-700"}`}>{u.is_paid ? t("Pagata") : t("Scadenza {data}", { data: formatDateShort(u.due_date) })}</span>
-                </button>
-              </div>
-            ))}
+    <div className="mt-3 space-y-2">
+      {uscite.length > 0 && (
+        <div className="space-y-2 rounded-md border bg-muted/20 p-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input aria-label={t("Cerca nelle uscite")} className="h-8 min-w-[16rem] max-w-sm flex-1 text-xs" placeholder={t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
+            <select aria-label={t("Anno")} className={campoSel} value={filtri.anno} onChange={(e) => imposta("anno", e.target.value)}>
+              <option value="">{t("Tutti gli anni")}</option>{opzioni.anni.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+            <select aria-label={t("Mese")} className={campoSel} value={filtri.mese} onChange={(e) => imposta("mese", e.target.value)}>
+              <option value="">{t("Tutti i mesi")}</option>{MESI.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
+            </select>
+            <select aria-label={t("Conto di costo")} className={campoSel} value={filtri.conto} onChange={(e) => imposta("conto", e.target.value)}>
+              <option value="">{t("Tutti i conti")}</option>{opzioni.conti.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select aria-label={t("Commessa")} className={`${campoSel} max-w-[14rem]`} value={filtri.commessa} onChange={(e) => imposta("commessa", e.target.value)}>
+              <option value="">{t("Tutte le commesse")}</option>
+              <option value={SENZA_COMMESSA}>{t("Senza commessa")} ({opzioni.senzaCommessa})</option>
+              {opzioni.commesse.map((id) => <option key={id} value={id}>{nomeCommessaCorto(id) || id}</option>)}
+            </select>
+            <select aria-label={t("Origine")} className={campoSel} value={filtri.origine} onChange={(e) => imposta("origine", e.target.value as FiltriUscite["origine"])}>
+              <option value="">{t("Ogni origine")}</option><option value="banca">{t("Da banca")}</option><option value="mano">{t("Inserite a mano")}</option>
+            </select>
+            <select aria-label={t("Pagamento")} className={campoSel} value={filtri.pagamento} onChange={(e) => imposta("pagamento", e.target.value as FiltriUscite["pagamento"])}>
+              <option value="">{t("Pagate e da pagare")}</option><option value="pagate">{t("Pagata")}</option><option value="da_pagare">{t("Da pagare")}</option>
+            </select>
+            <select aria-label={t("Ordina per")} className={campoSel} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
+              <option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
+              <option value="importo_desc">{t("Importo più alto")}</option><option value="importo_asc">{t("Importo più basso")}</option><option value="nome">{t("Nome")}</option>
+            </select>
           </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label className="flex items-center gap-1.5"><Checkbox checked={filtri.soloDaClassificare} onCheckedChange={(v) => imposta("soloDaClassificare", v === true)} />{t("Da classificare")} ({opzioni.daClassificare})</label>
+            <span className="text-muted-foreground" role="status">{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
+            {nFiltri > 0 && <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setFiltri(FILTRI_VUOTI)}>{t("Azzera i filtri")}</Button>}
+            {visibili.length > 0 && <Button size="sm" variant="ghost" className="ml-auto h-6 px-2 text-xs" onClick={() => scaricaCsv(`uscite-senza-fattura-${oggi}`, csvUscite(visibili, nomeCommessaCorto))}>{t("Esporta CSV")}</Button>}
+          </div>
+        </div>
+      )}
+      {puoModificare && selezionate.size > 0 && (
+        <div className="space-y-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{t("{n} selezionate", { n: selezionate.size })}</strong>
+            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setSelezionate(new Set())}>{t("Deseleziona")}</Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label={t("Assegna conto di costo")} className={campoSel} value={bloccoConto} onChange={(e) => setBloccoConto(e.target.value)}>
+              <option value="">{t("Assegna conto…")}</option>{conti.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <Button size="sm" className="h-8" disabled={!bloccoConto || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ category: bloccoConto })}>{t("Applica conto")}</Button>
+            <select aria-label={t("Assegna commessa")} className={`${campoSel} max-w-[14rem]`} value={bloccoCommessa} onChange={(e) => setBloccoCommessa(e.target.value)}>
+              <option value="">{t("Assegna commessa…")}</option><option value={SENZA_COMMESSA}>{t("Costo generale (nessuna commessa)")}</option>
+              {opzioniCommesse.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+            <Button size="sm" className="h-8" disabled={!bloccoCommessa || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ order_id: bloccoCommessa === SENZA_COMMESSA ? null : bloccoCommessa, allocations: null })}>{t("Applica commessa")}</Button>
+            <select aria-label={t("Assegna mezzo")} className={campoSel} value={bloccoMezzo} onChange={(e) => setBloccoMezzo(e.target.value)}>
+              <option value="">{t("Assegna mezzo…")}</option>{(scelte?.mezzi ?? []).map((m) => <option key={m.id} value={m.id}>{m.targa ? `${m.nome} · ${m.targa}` : m.nome}</option>)}
+            </select>
+            <Button size="sm" className="h-8" disabled={!bloccoMezzo || applicaInBlocco.isPending} onClick={() => applicaInBlocco.mutate({ mezzo_id: bloccoMezzo })}>{t("Applica mezzo")}</Button>
+          </div>
+          <p className="text-muted-foreground">{t("La commessa scelta sostituisce eventuali ripartizioni già inserite.")}</p>
+        </div>
+      )}
+      <div className="divide-y rounded-md border">
+        {!uscite.length && <p className="p-3 text-sm text-muted-foreground">{t("Bollo, tasse, spese senza fattura: registrale qui, con i documenti. Non entrano nel registro IVA.")}</p>}
+        {uscite.length > 0 && !visibili.length && <p className="p-3 text-sm text-muted-foreground">{t("Nessuna uscita con questi filtri.")}</p>}
+        {puoModificare && visibili.length > 0 && (
+          <label className="flex items-center gap-2 bg-muted/30 px-2 py-1 text-xs text-muted-foreground">
+            <Checkbox checked={tutteSelezionate} onCheckedChange={(v) => setSelezionate(v === true ? new Set(idVisibili) : new Set())} aria-label={t("Seleziona tutte le uscite filtrate")} />
+            {t("Seleziona tutte ({n})", { n: visibili.length })}
+          </label>
+        )}
+        {visibili.map((u) => (
+          <div key={u.id} className="flex items-center gap-2 p-2 text-sm">
+            {puoModificare && <Checkbox checked={selezionate.has(u.id)} onCheckedChange={() => attivaSelezione(u.id)} aria-label={t("Seleziona {name}", { name: u.name })} />}
+            <button type="button" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left" aria-haspopup="dialog" onClick={() => setDettaglio(u.id)}>
+              <Badge variant="outline">{t("Senza fattura")}</Badge>
+              <span className="min-w-0 flex-1 truncate font-medium">{u.name}</span>
+              <span className="text-xs text-muted-foreground">{[leggiNoteUscita(u.notes).movimentoBancaId ? t("Da banca") : null, u.category, u.suppliers?.name, u.orders?.order_code, u.allocations?.length ? `${u.allocations.length} commesse` : null, u.mezzi?.nome, u.documento_riferimento, formatDateShort(u.documento_data ?? u.due_date)].filter(Boolean).join(" · ")}</span>
+              <span className="font-medium tabular-nums">{formatCurrency(u.amount)}</span>
+              <span className={`text-xs ${u.is_paid ? "text-emerald-600" : "text-amber-700"}`}>{u.is_paid ? t("Pagata") : t("Scadenza {data}", { data: formatDateShort(u.due_date) })}</span>
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 
   const dialoghi = (
     <>
       {costo && <Dialog open={!dialogo} onOpenChange={open => { if (!open) setDettaglio(null); }}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader><DialogTitle>{costo.name}</DialogTitle><DialogDescription>{t("Costo senza fattura · {data}", { data: formatDateShort(costo.documento_data ?? costo.due_date) })}</DialogDescription></DialogHeader>
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div><dt className="text-muted-foreground">{t("Conto di costo")}</dt><dd className="font-semibold">{costo.category || t("Da scegliere")}</dd></div>
-            <div><dt className="text-muted-foreground">{t("Imponibile")}</dt><dd className="font-semibold">{formatCurrency(costo.amount)}</dd></div>
-          </dl>
-          <table className="w-full text-sm [&_td]:py-2 [&_th]:pb-2">
-            <caption className="mb-2 text-left font-semibold">{t("Ripartizione del costo")}</caption>
-            <thead><tr className="border-b text-muted-foreground"><th className="text-left">{t("Commessa o macrocommessa")}</th><th className="text-right">{t("Quota")}</th><th className="text-right">{t("Importo")}</th></tr></thead>
-            <tbody>{quote.map(q => {
-              const r = commesseCosto.data?.get(q.id);
-              const nome = r ? [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ") :
-                (q.id === costo.order_id && costo.orders?.order_code) || (commesseCosto.isLoading ? "Caricamento…" : "Commessa " + q.id);
-              return <tr key={q.id} className="border-b"><td>{nome}</td><td className="text-right tabular-nums">{percentuale(Number(q.pct.replace(",", ".")))}</td><td className="whitespace-nowrap text-right tabular-nums">{formatCurrency(Number(q.euro.replace(",", ".")))}</td></tr>;
-            })}
-            {(residuo > 0 || !quote.length) && <tr><td>{t("Costo generale")}</td><td className="text-right">{percentuale(100 - quote.reduce((n,q) => n + Number(q.pct.replace(",", ".")), 0))}</td><td className="text-right">{formatCurrency(residuo / 100)}</td></tr>}</tbody>
-          </table>
-          {commesseCosto.isError && <Button variant="outline" onClick={() => void commesseCosto.refetch()}>{t("Ricarica nomi commesse")}</Button>}
-          {costo.notes && <p className="whitespace-pre-wrap text-sm">{costo.notes}</p>}
-          <AllegatiFattura companyId={companyId} madre={{ costoId: costo.id }} sola_lettura={!puoModificare} />
-          {puoModificare && <DialogFooter><Button variant="ghost" onClick={() => setDaEliminare(costo)}><Trash2 className="mr-2 h-4 w-4" />{t("Elimina")}</Button>
-            <Button variant="outline" onClick={() => apriModifica(costo)}><Pencil className="mr-2 h-4 w-4" />{t("Modifica")}</Button></DialogFooter>}
+          <DettaglioUscitaSenzaFattura costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
+            mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
+            onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} aggiorna={aggiornaCosti} />
         </DialogContent>
       </Dialog>}
       <Dialog open={dialogo} onOpenChange={(v) => (v ? setDialogo(true) : chiudi())}>
@@ -370,7 +446,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
           <span className="tabular-nums text-muted-foreground">{uscite.length}</span>
         </button>
         <Dialog open={aperto} onOpenChange={setAperto}>
-          <DialogContent className="max-h-[85vh] overflow-auto sm:max-w-2xl">
+          <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-5xl">
             <DialogHeader>
               <DialogTitle>{t("Uscite senza fattura · {n}", { n: uscite.length })}{uscite.length > 0 ? ` · ${formatCurrency(totale)}` : ""}</DialogTitle>
               <DialogDescription>{t("Bollo, tasse, spese senza fattura, con i loro documenti. Non entrano nel registro IVA.")}</DialogDescription>

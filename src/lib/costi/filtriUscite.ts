@@ -1,0 +1,108 @@
+/**
+ * Filtri, ricerca e ordinamento dell'elenco «Uscite senza fattura» (11/12/2026).
+ * Puri: lavorano sulle righe già caricate (poche centinaia per azienda).
+ */
+import { daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { costruisciCsv } from "@/lib/csv";
+
+export const SENZA_COMMESSA = "__senza_commessa__";
+
+export type OrdineUscite = "data_desc" | "data_asc" | "importo_desc" | "importo_asc" | "nome";
+
+export interface FiltriUscite {
+  cerca: string;
+  /** «2026» oppure vuoto = tutti gli anni. */
+  anno: string;
+  /** «01»…«12» oppure vuoto. */
+  mese: string;
+  conto: string;
+  /** Un id commessa, `SENZA_COMMESSA`, oppure vuoto. */
+  commessa: string;
+  origine: "" | "banca" | "mano";
+  pagamento: "" | "pagate" | "da_pagare";
+  soloDaClassificare: boolean;
+  ordine: OrdineUscite;
+}
+
+export const FILTRI_VUOTI: FiltriUscite = { cerca: "", anno: "", mese: "", conto: "", commessa: "", origine: "", pagamento: "", soloDaClassificare: false, ordine: "data_desc" };
+
+export interface RigaUscitaFiltrabile {
+  name: string; amount: number; category: string | null; documento_data: string | null; due_date: string; is_paid: boolean; notes: string | null;
+  order_id: string | null; allocations: Array<{ order_id: string }> | null; documento_riferimento: string | null;
+  suppliers?: { name: string } | null; orders?: { order_code: string | null } | null; mezzi?: { nome: string } | null;
+}
+
+const giorno = (r: RigaUscitaFiltrabile) => r.documento_data ?? r.due_date;
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function filtriAttivi(f: FiltriUscite): number {
+  return [f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
+}
+
+export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
+  if (Array.isArray(r.allocations) && r.allocations.length) return r.allocations.map((a) => a.order_id);
+  return r.order_id ? [r.order_id] : [];
+}
+
+export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[], f: FiltriUscite, nomeCommessa: (id: string) => string = () => ""): T[] {
+  const parole = norm(f.cerca).split(/\s+/).filter(Boolean);
+  const fuori = righe.filter((r) => {
+    const g = giorno(r);
+    if (f.anno && g.slice(0, 4) !== f.anno) return false;
+    if (f.mese && g.slice(5, 7) !== f.mese) return false;
+    if (f.conto && (r.category ?? "") !== f.conto) return false;
+    if (f.commessa) {
+      const ids = commesseDellaRiga(r);
+      if (f.commessa === SENZA_COMMESSA ? ids.length > 0 : !ids.includes(f.commessa)) return false;
+    }
+    const daBanca = !!leggiNoteUscita(r.notes).movimentoBancaId;
+    if (f.origine === "banca" && !daBanca) return false;
+    if (f.origine === "mano" && daBanca) return false;
+    if (f.pagamento === "pagate" && !r.is_paid) return false;
+    if (f.pagamento === "da_pagare" && r.is_paid) return false;
+    if (f.soloDaClassificare && !daClassificare(r.category)) return false;
+    if (parole.length) {
+      const testo = norm([r.name, r.documento_riferimento, r.category, r.suppliers?.name, r.mezzi?.nome, r.orders?.order_code, leggiNoteUscita(r.notes).testo, ...commesseDellaRiga(r).map(nomeCommessa)].filter(Boolean).join(" "));
+      if (!parole.every((p) => testo.includes(p))) return false;
+    }
+    return true;
+  });
+  const cmp: Record<OrdineUscite, (a: T, b: T) => number> = {
+    data_desc: (a, b) => giorno(b).localeCompare(giorno(a)),
+    data_asc: (a, b) => giorno(a).localeCompare(giorno(b)),
+    importo_desc: (a, b) => b.amount - a.amount,
+    importo_asc: (a, b) => a.amount - b.amount,
+    nome: (a, b) => a.name.localeCompare(b.name, "it"),
+  };
+  return [...fuori].sort(cmp[f.ordine]);
+}
+
+/** Totale in centesimi, per non portarsi dietro gli errori dei decimali. */
+export const totaleUscite = (righe: readonly RigaUscitaFiltrabile[]) => righe.reduce((s, r) => s + Math.round(Number(r.amount) * 100), 0) / 100;
+
+export function opzioniUscite(righe: readonly RigaUscitaFiltrabile[]) {
+  return {
+    anni: [...new Set(righe.map((r) => giorno(r).slice(0, 4)))].sort().reverse(),
+    conti: [...new Set(righe.map((r) => r.category ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "it")),
+    commesse: [...new Set(righe.flatMap(commesseDellaRiga))],
+    daClassificare: righe.filter((r) => daClassificare(r.category)).length,
+    senzaCommessa: righe.filter((r) => commesseDellaRiga(r).length === 0).length,
+  };
+}
+
+/** L'elenco filtrato come CSV per il commercialista: una riga per uscita, importi all'italiana. */
+export function csvUscite(righe: readonly RigaUscitaFiltrabile[], nomeCommessa: (id: string) => string = () => ""): string {
+  const euro = (n: number) => n.toFixed(2).replace(".", ",");
+  return costruisciCsv(righe, [
+    { label: "Data", valore: (r) => giorno(r) },
+    { label: "Descrizione", valore: (r) => r.name },
+    { label: "Conto di costo", valore: (r) => r.category },
+    { label: "Imponibile", valore: (r) => euro(Number(r.amount)) },
+    { label: "Fornitore o ente", valore: (r) => r.suppliers?.name },
+    { label: "Commesse", valore: (r) => commesseDellaRiga(r).map(nomeCommessa).filter(Boolean).join(" + ") || r.orders?.order_code },
+    { label: "Mezzo", valore: (r) => r.mezzi?.nome },
+    { label: "Riferimento", valore: (r) => r.documento_riferimento },
+    { label: "Origine", valore: (r) => (leggiNoteUscita(r.notes).movimentoBancaId ? "Banca" : "A mano") },
+    { label: "Pagamento", valore: (r) => (r.is_paid ? "Pagata" : "Da pagare") },
+  ]);
+}
