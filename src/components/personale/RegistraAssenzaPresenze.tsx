@@ -28,6 +28,7 @@ function FormAssenza({ctx,...props}:Props&{ctx:ContestoAssenza}) {
   const extra=Number(ctx.giornata?.ore_straordinario??0);
   const [ore,setOre]=useState(String(existing?.ore_richieste??Math.max(0,(ctx.orePreviste??0)-Number(lavorate)+extra)));
   const [motivo,setMotivo]=useState('');
+  const [daOrario,setDaOrario]=useState(ctx.giornata?.source==='orario');
   const [operazione]=useState(()=>crypto.randomUUID());
   const assenza=tipo==='annulla'?0:Number(ore);
   const copertura=coperturaGiornata(ctx.orePreviste,Number(lavorate),assenza,extra);
@@ -44,10 +45,10 @@ function FormAssenza({ctx,...props}:Props&{ctx:ContestoAssenza}) {
     {blocked&&<p role="alert">{t('Esiste una richiesta in attesa o su più giorni: gestiscila da Richieste HR.')}</p>}
     {!ctx.orePreviste&&<p role="alert">{t('Nessuna ora prevista: verifica calendario e contratto')}</p>}
     <fieldset disabled={save.isPending||blocked||ctx.chiuso} className="grid gap-3 sm:grid-cols-2">
-      <div><Label htmlFor="assenza-tipo">{t('Causale')}</Label><UniformSelect className="w-full" id="assenza-tipo" value={tipo} onChange={e=>setTipo(e.target.value)}>
+      <div><Label htmlFor="assenza-tipo">{t('Causale')}</Label><UniformSelect className="w-full" id="assenza-tipo" value={tipo} onChange={e=>{setTipo(e.target.value);if(daOrario)setLavorate(String(Math.max(0,(ctx.orePreviste??0)-(e.target.value==='annulla'?0:Number(ore)))));}}>
         <option value="ferie">{t('Ferie')}</option><option value="permesso">{t('Permessi retribuiti')}</option>{existing&&<option value="annulla">{t('Annulla assenza')}</option>}</UniformSelect></div>
-      <div><Label htmlFor="assenza-ore">{t('Ore di assenza')}</Label><Input id="assenza-ore" type="number" min="0" max={ctx.orePreviste??24} step="0.01" value={tipo==='annulla'?'0':ore} disabled={tipo==='annulla'} onChange={e=>setOre(e.target.value)} /></div>
-      <div><Label htmlFor="assenza-lavorate">{t('Ore lavorate totali')}</Label><Input id="assenza-lavorate" type="number" min={extra} max="24" step="0.01" value={lavorate} onChange={e=>setLavorate(e.target.value)} /></div>
+      <div><Label htmlFor="assenza-ore">{t('Ore di assenza')}</Label><Input id="assenza-ore" type="number" min="0" max={ctx.orePreviste??24} step="0.01" value={tipo==='annulla'?'0':ore} disabled={tipo==='annulla'} onChange={e=>{setOre(e.target.value);if(daOrario)setLavorate(String(Math.max(0,(ctx.orePreviste??0)-Number(e.target.value))));}} /></div>
+      <div><Label htmlFor="assenza-lavorate">{t('Ore lavorate totali')}</Label><Input id="assenza-lavorate" type="number" min={extra} max="24" step="0.01" value={lavorate} onChange={e=>{setDaOrario(false);setLavorate(e.target.value);}} /></div>
       <div className="sm:col-span-2"><Label htmlFor="assenza-motivo">{t('Motivo')}</Label><Textarea id="assenza-motivo" required minLength={5} maxLength={500} value={motivo} onChange={e=>setMotivo(e.target.value)} /></div>
     </fieldset>
     <dl aria-live="polite" className="grid grid-cols-2 gap-2 rounded-md bg-muted p-3 text-sm">

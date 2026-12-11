@@ -67385,6 +67385,7 @@ export type Database = {
           orario_tipo: string | null
           ore_giornaliere: number | null
           ore_settimanali: number | null
+          presenze_da_orario_dal: string | null
           pausa_pranzo_minuti: number | null
           permessi_anno_ore: number | null
           permessi_residui_ore: number | null
@@ -67449,6 +67450,7 @@ export type Database = {
           orario_tipo?: string | null
           ore_giornaliere?: number | null
           ore_settimanali?: number | null
+          presenze_da_orario_dal?: string | null
           pausa_pranzo_minuti?: number | null
           permessi_anno_ore?: number | null
           permessi_residui_ore?: number | null
@@ -67513,6 +67515,7 @@ export type Database = {
           orario_tipo?: string | null
           ore_giornaliere?: number | null
           ore_settimanali?: number | null
+          presenze_da_orario_dal?: string | null
           pausa_pranzo_minuti?: number | null
           permessi_anno_ore?: number | null
           permessi_residui_ore?: number | null

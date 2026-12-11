@@ -1,3 +1,4 @@
+import { PresenzeDaOrario } from "./PresenzeDaOrario";
 import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
 import { OrarioPersonaFields } from "./OrarioPersonaFields";
 import { normalizzaOrario } from "@/lib/personale/orarioLavoro";
@@ -166,6 +167,9 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
       employee_first_name, employee_last_name, employee_email, employee_phone,
       ...sanitized
     } = data as any;
+
+    // Saved by its dedicated RPC; the form snapshot must not undo a mode change.
+    delete sanitized.presenze_da_orario_dal;
 
     // Convert empty strings to null for nullable fields (prevents FK/date/UUID errors)
     const NULLABLE_FIELDS = [
@@ -342,6 +346,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                   <Separator />
 
                   <OrarioPersonaFields register={register} watch={watch} />
+                  {profilo && companyIdAttiva && <PresenzeDaOrario company={companyIdAttiva} profile={profilo.id} />}
 
                   {/* Ferie */}
                   <details className="rounded-lg border p-3">

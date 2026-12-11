@@ -22,6 +22,9 @@ export function useGiornate(dateFrom: string, dateTo: string, options?: { enable
     queryKey: ["hr-giornate", companyId, dateFrom, dateTo],
     queryFn: async ({ signal }) => {
       if (!companyId) return [];
+      const {error: orarioError} = await supabase.rpc("hr_completa_presenze_orario" as never,
+        {p_company:companyId,p_dal:dateFrom,p_al:dateTo} as never);
+      if (orarioError) throw orarioError;
       const giornate: GiornataWithProfilo[] = [];
       // Un mese può superare le 1000 giornate (persone × giorni): leggere
       // soltanto il primo blocco produceva riepiloghi silenziosamente parziali.

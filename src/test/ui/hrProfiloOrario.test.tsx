@@ -12,6 +12,7 @@ vi.mock('@/hooks/useCompanyStaffUsers',()=>({useCompanyStaffUsers:()=>({data:[] 
 vi.mock('@/hooks/useHrSedi',()=>({useHrSedi:()=>({data:[] as never[]})}));
 vi.mock('@/hooks/useHrMansioni',()=>({useHrMansioni:()=>({data:[] as never[]})}));
 vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=> (s:string)=>s}));
+vi.mock('@/components/hr/PresenzeDaOrario',()=>({PresenzeDaOrario:():null=>null}));
 vi.mock('@/components/hr/ContrattoPersonaSection',()=>({ContrattoPersonaSection:():null=>null}));
 vi.mock('@/components/manodopera/AccessoAppOperaio',()=>({AccessoAppInScheda:():null=>null}));
 vi.mock('@/components/shared/CampoIndirizzo',()=>({CampoIndirizzo:():null=>null}));
@@ -24,14 +25,17 @@ vi.mock('@/components/mezzi/MezziInCaricoProfilo',()=>({MezziInCaricoProfilo:():
 vi.mock('@/components/hr/LinguaAppDipendente',()=>({LinguaAppDipendente:():null=>null}));
 afterEach(()=>{cleanup();state.save.mockClear();});
 it('keeps schedule out of personal details and saves eight net hours with a future contract still active',async()=>{
- const p={id:'person',company_id:'company',nome:'Nome',cognome:'Persona',attivo:true,tipo_contratto:'determinato',data_cessazione:'2099-12-24',orario_inizio:'07:00',orario_fine:'16:00',ore_giornaliere:9,pausa_pranzo_minuti:60} as HrProfilo;
+ const p={id:'person',company_id:'company',nome:'Nome',cognome:'Persona',attivo:true,tipo_contratto:'determinato',data_cessazione:'2099-12-24',orario_inizio:'07:00',orario_fine:'16:00',ore_giornaliere:9,pausa_pranzo_minuti:60,giorni_lavorativi:['Lun'],presenze_da_orario_dal:null} as HrProfilo;
  render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={p} allProfili={[p]}/>);
  expect(screen.queryByLabelText('Inizio pausa pranzo')).not.toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Gestisci contratto, orario e saldi'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:'Sabato'}));
  fireEvent.change(screen.getByLabelText('Inizio pausa pranzo'),{target:{value:'12:00'}});
  fireEvent.change(screen.getByLabelText('Fine pausa pranzo'),{target:{value:'13:00'}});
  expect(screen.getByRole('status')).toHaveTextContent('8 ore nette al giorno');
  fireEvent.click(screen.getByRole('button',{name:'Salva rapporto e orario'}));
  await waitFor(()=>expect(state.save).toHaveBeenCalledOnce());
+ expect(state.save.mock.calls[0][0]).not.toHaveProperty('presenze_da_orario_dal');
+ expect(state.save.mock.calls[0][0]).toMatchObject({giorni_lavorativi:['Lun','Sab']});
  expect(state.save.mock.calls[0][0]).toMatchObject({id:'person',nome:'Nome',cognome:'Persona',attivo:true,pausa_pranzo_inizio:'12:00',pausa_pranzo_fine:'13:00',ore_giornaliere:8,pausa_pranzo_minuti:60});
 });
