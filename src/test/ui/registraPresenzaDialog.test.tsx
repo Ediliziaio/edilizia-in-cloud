@@ -11,8 +11,8 @@ vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditPersone: state.allowed, isLoading: false, solaLettura: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: state.rpc } }));
 vi.mock("@/lib/personale/readAllPages", () => ({ readAllPages: async () => [
-  { id: "laura", nome: "Laura", cognome: "Bianchi", reparto: "Ufficio", attivo: true, data_assunzione: "2024-01-01", data_cessazione: null },
-  { id: "future", nome: "Futuro", cognome: "Dipendente", attivo: true, data_assunzione: "2027-01-01", data_cessazione: null },
+  { id: "laura", nome: "Laura", cognome: "Bianchi", reparto: "Ufficio", attivo: true, data_assunzione: "2024-01-01", data_cessazione: null as string | null },
+  { id: "future", nome: "Futuro", cognome: "Dipendente", attivo: true, data_assunzione: "2027-01-01", data_cessazione: null as string | null },
 ] }));
 vi.mock("@/hooks/useGiornate", () => ({ useGiornate: () => ({ data: state.rows, isPending: false, isError: false }) }));
 function mount() {return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}})}>
