@@ -156,7 +156,11 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
       return data ?? [];
     },
   });
-  const conti = [...new Set([...(categorie.length ? categorie.map(c => c.name) : CATEGORIE_DI_BASE), ...(form.categoria ? [form.categoria] : [])])];
+  const costoAperto = uscite.find(u => u.id === dettaglio);
+  // Il conto del costo aperto nel dettaglio entra sempre tra le opzioni, anche se è un valore
+  // storico/libero che non coincide con nessun conto censito (altrimenti il selettore in cima
+  // al dettaglio lo mostra vuoto mentre «Cosa comprende», che stampa il valore grezzo, è corretto).
+  const conti = [...new Set([...(categorie.length ? categorie.map(c => c.name) : CATEGORIE_DI_BASE), ...(form.categoria ? [form.categoria] : []), ...(costoAperto?.category ? [costoAperto.category] : [])])];
   // Un conto che non c'è, creato qui senza passare dalle impostazioni, come nella scheda della fattura.
   const [nuovoConto, setNuovoConto] = useState<string | null>(null);
   const aggiungiConto = useMutation({
@@ -186,7 +190,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
         riga.commessa_generale_id ? `in ${nomi.get(riga.commessa_generale_id) || "macrocommessa"}` : ""].filter(Boolean).join(" · "),
     }));
   }, [scelte]);
-  const costo = uscite.find(u => u.id === dettaglio);
+  const costo = costoAperto;
   const nomiCommesse = useMemo(() => new Map((scelte?.commesse ?? []).map((r) => [r.id, [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ")])), [scelte]);
   const totale = uscite.reduce((s, u) => s + Number(u.amount ?? 0), 0);
   // Filtri, ricerca e ordinamento (11/12/2026): sulle righe già caricate.
