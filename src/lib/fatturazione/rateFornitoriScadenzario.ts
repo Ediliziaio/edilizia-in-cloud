@@ -62,6 +62,7 @@ export function rataDaPagare(rata: RataFornitore): boolean {
 }
 
 export function statoRataFornitore(rata: RataFornitore): string {
+  if (rata.stato === "pagata" && Number(rata.residuo) > 0) return "da verificare";
   if (["pagata", "stornata", "richiamata", "da_bloccare"].includes(rata.stato)) return rata.stato.replaceAll("_", " ");
   if (rata.residuo === 0 && rata.importo && rata.importo > 0) return "saldato da prima nota";
   if (rata.residuo != null && rata.importo != null && rata.residuo < rata.importo) return "pagamento parziale";
@@ -100,7 +101,7 @@ export function righeRateFornitori(rate: readonly RataFornitore[]) {
     fattura: r.fatture_ricevute?.numero_fattura ?? "", numero: String(r.numero),
     metodo: gruppoMetodo(r.metodo) === "riba" ? "Ri.Ba." : etichettaMetodo(r.metodo) ?? "",
     importo: r.importo != null ? importoCsv.format(r.importo) : "",
-    aperto: !rataDaPagare(r) ? "0,00" : r.residuo != null ? importoCsv.format(r.residuo) : "",
+    aperto: r.residuo != null ? importoCsv.format(r.residuo) : "",
     stato: statoRataFornitore(r), pagata: r.pagata_il ?? "",
   }));
 }

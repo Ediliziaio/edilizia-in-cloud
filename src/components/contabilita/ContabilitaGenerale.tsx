@@ -1567,6 +1567,20 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   const anagrafica = useAnagraficaAzienda();
   const periodo = useFiscalPeriod();
   const contoId = periodo.params.get("conto");
+  const identita = useQuery({
+    queryKey: chiave(companyId, "identita-partite", anno),
+    enabled: !!companyId && !!scritture.data?.some(r => r.origine_id),
+    queryFn: async () => {
+      const risultato = new Map<string,string>();
+      for (let da=0; ; da+=1000) {
+        const { data,error } = await db.from("contabilita_identita_partite").select("id,soggetto_id")
+          .eq("company_id",companyId).eq("esercizio",anno).order("id").range(da,da+999);
+        if (error) throw error;
+        for (const r of data ?? []) if (r.soggetto_id) risultato.set(r.id,r.soggetto_id);
+        if ((data?.length ?? 0)<1000) return risultato;
+      }
+    },
+  });
   const [soggetto, setSoggetto] = useState<string | null>(null);
   const [stampa, setStampa] = useState<string | null>(null);
   const [mostra, setMostra] = useState(500);
@@ -1574,7 +1588,9 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   const [cercaM, setCercaM] = useState("");
   // Scritture rifatte (annullata + storno): nascoste di default, il saldo non cambia.
   const [nascondiRifatte, setNascondiRifatte] = useState(true);
-  const tutte = scritture.data ?? [];
+  const tutte = useMemo(() => (scritture.data ?? []).map(r => ({
+    ...r, soggetto_id: identita.data?.get(r.id) ?? null,
+  })),[scritture.data,identita.data]);
   const nGiornaleM = useMemo(() => numeriGiornale(tutte), [tutte]);
   const stornateM = useMemo(() => new Set(tutte.flatMap((s) => [...(s.storno_di ? [s.storno_di] : []), ...(s.stornata ? [s.id] : [])])), [tutte]);
   const conRifatte = useMemo(() => senzaRifatte(tutte).length !== tutte.length, [tutte]);
@@ -1591,7 +1607,10 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   if (!conto) return <p className="rounded-xl border p-4 text-sm text-muted-foreground">{tTesto("Nessun conto movimentato nel {anno}.", { anno })}</p>;
   const aPartite = contoAPartite(conto) && soggetto === null;
   const qm = cercaM.trim().toLowerCase();
-  const partiteTutte = aPartite ? partitario(elenco, conto.id) : [];
+  const partiteTutte = contoAPartite(conto) ? partitario(elenco, conto.id) : [];
+  if (contoAPartite(conto) && identita.isLoading) return <p role="status">{tTesto("Verifica delle anagrafiche in corso…")}</p>;
+  const nomeSoggetto = partiteTutte.find(x=>x.chiave===soggetto)?.soggetto ?? null;
+  if (contoAPartite(conto) && soggetto && !nomeSoggetto) return <Button onClick={() => setSoggetto(null)}>{tTesto("Elenco aggiornato. Torna ai soggetti")}</Button>;
   const partite = qm ? partiteTutte.filter((x) => x.soggetto.toLowerCase().includes(qm)) : partiteTutte;
   const totPartite = partite.reduce((t, x) => ({ dare: t.dare + x.dare, avere: t.avere + x.avere, saldo: t.saldo + x.saldo, movimenti: t.movimenti + x.movimenti }), { dare: 0, avere: 0, saldo: 0, movimenti: 0 });
   const mTutto = aPartite ? null : mastrino(elenco, conto.id, soggetto ?? undefined, nGiornaleM);
@@ -1639,11 +1658,13 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
         ) : null}
         {!aPartite ? (
           <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStampa(htmlMastrino({
-            azienda: intestazioneDa(anagrafica.data), scritture: elenco, numeri: nGiornaleM, conto, soggetto: soggetto ?? undefined,
+            azienda: intestazioneDa(anagrafica.data), scritture: elenco, numeri: nGiornaleM, conto, soggetto: nomeSoggetto ?? undefined, chiaveSoggetto: soggetto ?? undefined,
             dal: `${anno}-01-01`, al: `${anno}-12-31`,
           }))}><Printer className="mr-1 h-4 w-4" />{soggetto ? tTesto("Stampa scheda") : tTesto("Stampa mastrino")}</Button>
         ) : null}
       </div>
+      {aPartite && identita.isError && <p role="alert">{tTesto("Identità delle partite non disponibili. Verifica le anagrafiche prima di compensare.")}</p>}
+      {aPartite && partite.some(x=>!x.identificata) && <p role="status">{tTesto("Le righe senza anagrafica certa richiedono verifica. Il solo nome non prova che si tratti della stessa impresa.")}</p>}
       {aPartite ? (
         <TabellaContabile>
           <table className="w-full text-sm">
@@ -1655,7 +1676,7 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
                 <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">{tTesto("Nessun soggetto con «{cercaM}».", { cercaM: String(cercaM ?? "") })}</td></tr>
               )}
               {partite.map((x) => (
-                <tr key={x.soggetto} className="cursor-pointer border-t hover:bg-muted/40" title={tTesto("Apri la scheda di questo soggetto")} onClick={() => { setSoggetto(x.soggetto); setCercaM(""); }}>
+                <tr key={x.chiave} className="cursor-pointer border-t hover:bg-muted/40" title={tTesto("Apri la scheda di questo soggetto")} onClick={() => { setSoggetto(x.chiave); setCercaM(""); }}>
                   <td className="p-2"><button type="button" className="text-left text-primary hover:underline">{x.soggetto}</button></td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground">{x.movimenti}</td>
                   <td className="p-2 text-right tabular-nums">{euro(x.dare)}</td>
@@ -1680,7 +1701,7 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
       ) : m ? (
         <>
           <p className="text-sm text-muted-foreground">
-            {soggetto ? `${soggetto} · ` : ""}{tTesto("{n} movimenti · dare {dare} · avere {avere} · saldo {saldo}", { n: m.movimenti.length, dare: euro(m.dare), avere: euro(m.avere), saldo: saldoTesto(m.saldo) })}
+            {soggetto ? `${nomeSoggetto} · ` : ""}{tTesto("{n} movimenti · dare {dare} · avere {avere} · saldo {saldo}", { n: m.movimenti.length, dare: euro(m.dare), avere: euro(m.avere), saldo: saldoTesto(m.saldo) })}
           </p>
           <TabellaContabile>
             <table className="w-full text-sm">

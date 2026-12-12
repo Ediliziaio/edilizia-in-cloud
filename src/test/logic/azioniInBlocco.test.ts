@@ -66,3 +66,10 @@ describe("esecuzione", () => {
     expect(esito.fallite).toEqual([{ riga: 2, motivo: "Fattura non trovata" }]);
   });
 });
+
+it("un piano incoerente esclude le due marcature di saldo senza impedire l'esame del documento", () => {
+  const f = riga({pianoDaVerificare:true});
+  expect(motivoEsclusione("pagate",f)).toMatch(/piano/);
+  expect(motivoEsclusione("da_pagare",{...f,pagataIl:"2026-03-01"})).toMatch(/piano/);
+  expect(motivoEsclusione("verificate",f)).toBeNull();
+});

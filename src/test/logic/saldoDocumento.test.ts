@@ -15,3 +15,14 @@ it('uno storico importato pagato con residuo resta da verificare senza alterare 
  expect(importataSaldoDaVerificare(doc)).toBe(true);expect(doc.stato).toBe('pagata');expect(doc.importo_pagato).toBe(30);
  expect(importataSaldoDaVerificare({...doc,totale_da_pagare:30})).toBe(false);expect(importataSaldoDaVerificare({...doc,origine:'nativa'})).toBe(false);
 });
+
+import { conflittoPagamento, etichettaPagamento } from "@/lib/fatturazione/saldoDocumento";
+import { righeElencoRicevute, type RigaRicevuta } from "@/lib/fatturazione/esportaRicevute";
+it("separa la marcatura dal residuo anche in esportazione",()=>{
+  const s=saldo({pagata_il:"2026-03-20",residuo:25,pagato:75});
+  expect(conflittoPagamento(s)).toBe(true);
+  expect(etichettaPagamento(s)).toBe("Da verificare");
+  const r=righeElencoRicevute([{saldo:s,data_fattura:"2026-03-01",tipo_documento:"TD01"} as RigaRicevuta]);
+  expect(r.dati[0]).toMatchObject({pagamento:"Da verificare",pagato:"75,00",residuo:"25,00",marcatura:"20/03/2026"});
+  expect(saldoRicevutaConfermato(saldo({...s,residuo:0,rate_totali:2,rate_pagate:1}))).toBe(false);
+});

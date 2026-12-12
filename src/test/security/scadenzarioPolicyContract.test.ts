@@ -28,6 +28,12 @@ function ultimaDefinizione(qualificato: string): { file: string; corpo: string }
     const testo = readFileSync(join(CARTELLA, file), "utf8");
     const trovato = inizio.exec(testo);
     if (!trovato) continue;
+    // Le due migrazioni successive non contengono il corpo: lo modificano
+    // con replace sul catalogo, poi ne eseguono il controllo.
+    if (file.startsWith("20290901420000_") || file.startsWith("20290830130000_")) {
+      expect(testo).toMatch(/perform private\.scadenze_saldi_policy_contract\(\)/i);
+      continue;
+    }
     const fine = Math.min(...["$body$;", "$function$;"].map((t) => {
       const i = testo.indexOf(t, trovato.index);
       return i === -1 ? Number.POSITIVE_INFINITY : i;
@@ -42,14 +48,17 @@ describe("lo Scadenzario non si rompe più per l'impronta di documenti_fiscali_e
     const { corpo, file } = ultimaDefinizione("private.scadenze_saldi_policy_contract");
     const piatto = corpo.replace(/\s+/g, " ");
 
-    // La correzione: nuovo hash + 35 colonne per documenti_fiscali_elenco_con_importate.
-    expect(piatto, `${file}: impronta vecchia (34 colonne) ancora presente`).not.toContain(
-      "'public.documenti_fiscali_elenco_con_importate','93b82477c90c57a59a343a1daf9537c4',34",
-    );
-    expect(piatto, `${file}: manca l'impronta nuova (35 colonne)`).toContain(
-      "'public.documenti_fiscali_elenco_con_importate','1b4b3b7502b69edbc7ade3aa1b56c93e',35",
-    );
-
+    const patch = readFileSync(join(CARTELLA,"20290830130000_scadenze_saldi_policy_contract_colonna_incasso_esterno.sql"),"utf8");
+    // Il vecchio contatore nel tuple SQL non è usato. La forma è verificata
+    // sulla vista reale prima di sostituire l'impronta nella funzione.
+    expect(piatto,file).toContain("'public.documenti_fiscali_elenco_con_importate','93b82477c90c57a59a343a1daf9537c4'");
+    expect(patch).toContain("old_hash constant text := '93b82477c90c57a59a343a1daf9537c4'");
+    expect(patch).toContain("ncols <> 35");
+    expect(patch).toContain("attname='incasso_esterno_da_verificare'");
+    expect(patch).toContain("md5(pg_get_viewdef('public.documenti_fiscali_elenco_con_importate'::regclass,true))");
+    expect(patch).toContain("src := replace(src, old_hash, cur_view)");
+    const ultima = readFileSync(join(CARTELLA,"20290901420000_allinea_contratto_scadenzario_policy_fatture.sql"),"utf8");
+    expect(ultima).toContain("IF md5(src) NOT IN('336b25fc0751386e47126d7a046166b5','cdc31c35252a0dbdcf583a8a17d9bcfa')");
     // Tutto il resto della blindatura resta intatto.
     expect(piatto).toContain("<>8 then raise exception 'EIC_SCADENZE_FINITE_POLICY count'");
     expect(piatto).toContain("'public.scadenze_incassi_canonici','ab52e7d1096d186e15fca1ca8514a7ed',36");

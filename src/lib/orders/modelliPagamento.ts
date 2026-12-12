@@ -9,10 +9,12 @@ import type { Installment } from "@/lib/orderUtils";
 import { EVENTI_RATA, type EventoRata } from "@/lib/orders/rateEventi";
 
 /** «Quando la commessa arriva a…» dipende da uno stato scelto sulla singola rata: non è un evento da modello. */
-export type EventoModello = Exclude<EventoRata, "stato_commessa">;
+// Questi eventi richiedono dati della singola commessa che il modello non salva.
+const SOLO_COMMESSA = ["stato_commessa", "sal_percentuale", "fase_completata", "collaudo"] as const;
+export type EventoModello = Exclude<EventoRata, typeof SOLO_COMMESSA[number]>;
 export const EVENTI_MODELLO: readonly EventoModello[] = EVENTI_RATA
   .map((e) => e.value)
-  .filter((v): v is EventoModello => v !== "stato_commessa");
+  .filter((v): v is EventoModello => !(SOLO_COMMESSA as readonly string[]).includes(v));
 
 export type TipoRataModello = "deposit" | "balance";
 
@@ -163,7 +165,7 @@ export function assemblaModelliPagamento(
 }
 
 // ── come si legge ───────────────────────────────────────────────────────────
-const QUANDO: Record<EventoModello, string> = {
+const QUANDO: Record<Exclude<EventoRata, "stato_commessa">, string> = {
   data_fissa: "a una data da scegliere",
   firma_contratto: "alla firma del contratto",
   accettazione_preventivo: "all'accettazione del preventivo",
@@ -190,7 +192,7 @@ export function quandoRata(evento: EventoModello, numero: number | null): string
 export function quandoSiIncassa(evento: string | null | undefined, numero: number | null | undefined): string {
   if (!evento || evento === "data_fissa") return "a una data precisa";
   if (evento === "stato_commessa") return "quando la commessa arriva allo stato scelto";
-  if ((EVENTI_MODELLO as readonly string[]).includes(evento)) return quandoRata(evento as EventoModello, numero ?? null);
+  if (Object.hasOwn(QUANDO, evento)) return quandoRata(evento as EventoModello, numero ?? null);
   return "a una data precisa";
 }
 
@@ -264,6 +266,7 @@ export function validaBozzaPagamento(b: BozzaModelloPagamento): EsitoBozzaPagame
   }));
   for (const [i, r] of righe.entries()) {
     const n = i + 1;
+    if (!EVENTI_MODELLO.includes(r.evento)) return { ok: false, errore: `Scegli un evento supportato per la rata ${n}.` };
     if (!r.nome || r.nome.length > MAX_NOME_RATA) return { ok: false, errore: `Dai un nome alla rata ${n} (massimo ${MAX_NOME_RATA} caratteri).` };
     if (!(r.percent > 0 && r.percent <= 100)) return { ok: false, errore: `La percentuale della rata ${n} va da 0 a 100.` };
     if (!Number.isInteger(r.preavviso) || r.preavviso < 0 || r.preavviso > 90) return { ok: false, errore: `Il preavviso della rata ${n} va da 0 a 90 giorni.` };

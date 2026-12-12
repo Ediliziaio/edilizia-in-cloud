@@ -47,7 +47,8 @@ describe.each(MODULI)("IVA di riserva del modulo $cartella", ({ cartella, wizard
 
   it("editor del computo: nessuna IVA, i totali non sono più lì", () => {
     const editor = leggi(`components/${cartella}/ComputoEditor/ComputoEditor.tsx`);
-    expect(editor).not.toMatch(/ivaPct|scontoPct|calcTotaliComputo/);
+    // Il riepilogo progressivo usa lo sconto di riga, non lo sconto globale.
+    expect(editor.replace(/scontoPct:\s*v\.sconto_pct/g,"")).not.toMatch(/ivaPct|scontoPct|calcTotaliComputo/);
   });
 
   it("step Economia: l'IVA di riserva comune nel calcolo e nel campo", () => {

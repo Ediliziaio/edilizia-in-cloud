@@ -158,3 +158,63 @@ describe("previsionale: fattura di un ordine già ricevuto (01/11/2026)", () => 
     expect(uscite(s).filter((m) => m.id.startsWith("f24-1040:"))).toHaveLength(0);
   });
 });
+
+describe("1040 su tranche in mesi diversi",()=>{
+  const setup=()=>{
+    const s=emptyForecastSources();
+    s.receivedInvoices=[fattura({id:"due",ritenuta_importo:400,netto_a_pagare:2040,totale_documento:2440,
+      pagata_il:"2026-11-10",piano_pagamento:["2026-10-10","2026-11-10"].map(pagata_il=>({pagata_il,scadenza:pagata_il,importo:1020}))})];
+    return s;
+  };
+  const stime=(s:ReturnType<typeof setup>,giorno="2026-11-11")=>buildForecastLedger(s,giorno).movements
+    .filter(x=>x.id.startsWith("f24-1040:")).map(x=>[x.date,x.cents]);
+  it("mantiene il secondo versamento dopo la scadenza del primo",()=>{
+    expect(stime(setup())).toEqual([["2026-11-16",20000],["2026-12-16",20000]]);
+    expect(stime(setup(),"2026-11-18")).toEqual([["2026-12-16",20000]]);
+  });
+  it("scala un F24 parziale una sola volta tra le due fonti",()=>{
+    const s=setup();
+    const r={id:"f",anno:2026,mese:11,tributo_code:"1040",importo:75};
+    s.f24Ritenute=[r]; s.taxes=[{...r,data_scadenza:"2026-12-16",tributo_descrizione:"ritenuta"}];
+    expect(stime(s,"2026-11-18")).toEqual([["2026-12-16",12500]]);
+  });
+  it("non genera 1040 per contributi",()=>{
+    const s=setup();s.receivedInvoices![0].ritenuta_tipo="RT03";expect(stime(s)).toEqual([]);
+  });
+});
+
+it("ripartisce il netto residuo al centesimo senza attribuire una data", () => {
+  const s = emptyForecastSources();
+  const rata: NonNullable<ReceivedInvoiceRow["piano_pagamento"]>[number] = { scadenza: null, importo: null };
+  s.receivedInvoices = [fattura({ netto_a_pagare: 100, piano_pagamento: [
+    { ...rata, importo: 60, pagata_il: today }, rata, rata, rata,
+  ] })];
+  expect(uscite(s).map(m => m.cents)).toEqual([1334,1333,1333]);
+  expect(buildForecastLedger(s,today).warnings.join()).toContain("senza scadenza certa");
+});
+
+it("segnala il piano a zero e la ritenuta incerta senza inventare rate", () => {
+  const s = emptyForecastSources();
+  const rata: NonNullable<ReceivedInvoiceRow["piano_pagamento"]>[number] = { scadenza: null, importo: 0 };
+  s.receivedInvoices = [fattura({ ritenuta_importo: 100, piano_pagamento: [rata,rata] })];
+  const result = buildForecastLedger(s,today);
+  expect(result.movements.filter(m => m.id.startsWith("fattura-ricevuta:"))).toHaveLength(0);
+  expect(result.warnings.join()).toContain("differiscono");
+  expect(result.warnings.join()).toContain("Ritenuta con piano");
+});
+
+it("riconosce un netto copiato dal piano a zero anche se la somma coincide", () => {
+  const s = emptyForecastSources();
+  s.receivedInvoices = [fattura({ netto_a_pagare:0, totale_documento:850, piano_pagamento:[{scadenza:null,importo:0}] })];
+  const result = buildForecastLedger(s,today);
+  expect(result.warnings.join()).toContain("piano a zero con importo positivo");
+  expect(result.movements.filter(m=>m.id.startsWith("fattura-ricevuta:"))).toHaveLength(0);
+});
+
+it("non genera una nuova uscita da una fattura negativa con rata positiva", () => {
+  const s = emptyForecastSources();
+  s.receivedInvoices = [fattura({ netto_a_pagare:50, totale_documento:-50, piano_pagamento:[{scadenza:today,importo:50}] })];
+  const result = buildForecastLedger(s,today);
+  expect(result.warnings.join()).toContain("totale negativo");
+  expect(result.movements.filter(m=>m.id.startsWith("fattura-ricevuta:"))).toHaveLength(0);
+});

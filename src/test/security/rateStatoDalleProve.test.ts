@@ -49,20 +49,29 @@ describe("lo stato delle rate dei fornitori viene dalle prove", () => {
   it("«riapri» non rimette da pagare una rata coperta dalla banca", () => {
     const { corpo } = ultimaDefinizione("public.costo_allinea_rate_fornitori");
     expect(corpo).toContain("private.rate_costo_copertura(new.id)");
-    expect(corpo).toMatch(/scoperto\s*<=\s*0\.01/);
+    expect(corpo).toMatch(/scoperto\s*=\s*0\b/);
   });
 
-  it("si chiude con un centesimo di tolleranza, anche la rata da 0,00 €", () => {
+  it("si chiude solo a saldo pieno, anche la rata da 0,00 €", () => {
     const { corpo } = ultimaDefinizione("private.rate_costo_chiudi_coperte");
-    expect(corpo).toMatch(/scoperto\s*<=\s*0\.01/);
+    expect(corpo).toMatch(/scoperto\s*=\s*0\b/);
     expect(corpo).toContain("stato in ('da_pagare', 'avvisata')");
   });
 
   it("i movimenti sulla fattura contano per le rate che nascono dopo", () => {
-    const { corpo } = ultimaDefinizione("private.rate_costo_copertura");
-    expect(corpo).toContain("'prova', 'ricevuta', 'quota_fornitore'");
-    // La banca che conferma un pagamento registrato è lo stesso pagamento: il maggiore, non la somma.
-    expect(corpo).toMatch(/greatest\(bf\.importo,\s*coalesce\(pn\.importo,\s*0\),\s*0\)/);
+    const interno = ultimaDefinizione("private.rate_costo_copertura").corpo;
+    expect(interno).toContain("security definer");
+    expect(interno).toContain("select * from private.rate_copertura_visibile(p_cost)");
+    const comando = ultimaDefinizione("private.fornitore_residuo_rata").corpo;
+    expect(comando).not.toMatch(/security\s+definer/i);
+    expect(comando).toContain("private.rate_copertura_visibile(r.company_cost_id)");
+    const { corpo } = ultimaDefinizione("private.rate_copertura_visibile");
+    expect(corpo).toContain("security invoker");
+    expect(corpo).toContain("'prova','ricevuta','quota_fornitore'");
+    expect(corpo).toContain("q.transaction_id=m.tx");
+    expect(corpo).toContain("l.prima_nota_id=p.id");
+    expect(corpo).toContain("coalesce(l.transaction_id,p.bank_transaction_id)");
+    expect(corpo).not.toContain("matched_amount = p.amount");
   });
 
   it("il ricalcolo scatta quando cambia una rata o arriva un abbinamento", () => {
