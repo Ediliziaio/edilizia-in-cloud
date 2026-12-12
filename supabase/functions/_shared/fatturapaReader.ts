@@ -302,9 +302,9 @@ export function leggiFatturaPA(
   }
 
   const totaleDichiarato = numero(dgd, "ImportoTotaleDocumento");
-  const totale = opzioni?.convalidaDatiFiscali && primo(dgd, "ImportoTotaleDocumento")
+  const totale = numeroPresenteValido(dgd, "ImportoTotaleDocumento")
     ? totaleDichiarato
-    : totaleDichiarato || imponibile + imposta;
+    : imponibile + imposta;
   const pagamento = primo(body, "DettaglioPagamento");
   const rate = leggiRate(body);
 

@@ -202,3 +202,19 @@ it("segnala il piano a zero e la ritenuta incerta senza inventare rate", () => {
   expect(result.warnings.join()).toContain("differiscono");
   expect(result.warnings.join()).toContain("Ritenuta con piano");
 });
+
+it("riconosce un netto copiato dal piano a zero anche se la somma coincide", () => {
+  const s = emptyForecastSources();
+  s.receivedInvoices = [fattura({ netto_a_pagare:0, totale_documento:850, piano_pagamento:[{scadenza:null,importo:0}] })];
+  const result = buildForecastLedger(s,today);
+  expect(result.warnings.join()).toContain("piano a zero con importo positivo");
+  expect(result.movements.filter(m=>m.id.startsWith("fattura-ricevuta:"))).toHaveLength(0);
+});
+
+it("non genera una nuova uscita da una fattura negativa con rata positiva", () => {
+  const s = emptyForecastSources();
+  s.receivedInvoices = [fattura({ netto_a_pagare:50, totale_documento:-50, piano_pagamento:[{scadenza:today,importo:50}] })];
+  const result = buildForecastLedger(s,today);
+  expect(result.warnings.join()).toContain("totale negativo");
+  expect(result.movements.filter(m=>m.id.startsWith("fattura-ricevuta:"))).toHaveLength(0);
+});

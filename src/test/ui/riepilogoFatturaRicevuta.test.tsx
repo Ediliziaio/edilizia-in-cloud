@@ -441,3 +441,15 @@ it.each([0,1])('rimozione della spunta richiede fonte canonica e nessun moviment
  await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith('dettaglio_pagamento_costo',{p_costo:'cost1'}));
  if(n===0)await screen.findByRole('button',{name:/Togli il pagamento/});else expect(screen.queryByRole('button',{name:/Togli il pagamento/})).not.toBeInTheDocument();
 });
+
+it("mostra l'incoerenza del piano senza trasformare la differenza in saldo",async()=>{
+  finto.dati.fatture_ricevute = {...FIC,netto_a_pagare:0,piano_pagamento:[{importo:0,scadenza:null}]};
+  apri();
+  expect(await screen.findByText(/Il piano indica zero/)).toBeInTheDocument();
+});
+
+it("avverte quando il totale proviene da un calcolo e manca nel corpo XML",async()=>{
+  finto.dati.fatture_ricevute = {...conXml(),xml_raw:XML_DETTAGLI.replace("<ImportoTotaleDocumento>434.32</ImportoTotaleDocumento>","")};
+  apri();
+  expect(await screen.findByText(/Totale non dichiarato/)).toBeInTheDocument();
+});

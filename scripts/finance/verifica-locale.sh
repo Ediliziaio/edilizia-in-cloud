@@ -49,9 +49,14 @@ snapshot() {
 }
 snapshot postgres > "$dir/prima"
 pg_dump -Fc -f "$dir/prima.dump"
-for f in supabase/migrations/2029090209[012345]000_*.sql supabase/migrations/20290902100000_rate_compensazioni.sql; do query -1 -f "$f"; done
+applica_migrazioni() {
+  for f in supabase/migrations/2029090209[012345]000_*.sql supabase/migrations/20290902100000_rate_compensazioni.sql; do
+    query -d "$1" -1 -f "$f"
+  done
+  query -d "$1" -c "grant select on fatture_ricevute_pagamento to authenticated"
+}
+applica_migrazioni postgres
 query <<'SQL'
-grant select on fatture_ricevute_pagamento to authenticated;
 set role authenticated;
 do $$begin
  assert (select count(*)=10001 from fatture_ricevute_pagamento);
@@ -93,6 +98,25 @@ done
 query -d prima -c "select 1/((to_regprocedure('private.rate_costo_copertura(uuid)') is null)::int)"
 query -d dopo -c "select 1/((not has_function_privilege('authenticated','private.rate_costo_copertura(uuid)','execute'))::int)"
 echo 'Verificati ripristino e ritorno alla versione iniziale'
+# Incidente simulato. Dal backup anteriore alle migrazioni ripetiamo gli eventi
+# due volte e confrontiamo ogni collegamento, oltre alle impronte su rate e fatture.
+applica_migrazioni prima
+query -d postgres -c "select company_id,transaction_id,rata_fornitore_id,fattura_ricevuta_id,matched_amount,payment_source,unmatched_at,prima_nota_id from bank_reconciliations order by transaction_id" > "$dir/eventi.attesi"
+for giro in 1 2; do
+  query -d prima -1 -f "$dir/replay"
+  snapshot prima > "$dir/recupero.$giro"
+  diff -u "$dir/dopo" "$dir/recupero.$giro"
+  query -d prima -c "select company_id,transaction_id,rata_fornitore_id,fattura_ricevuta_id,matched_amount,payment_source,unmatched_at,prima_nota_id from bank_reconciliations order by transaction_id" > "$dir/eventi.$giro"
+  diff -u "$dir/eventi.attesi" "$dir/eventi.$giro"
+done
+query -d prima <<'SQL'
+set role authenticated;
+do $$begin
+  assert (select count(*)=10001 and sum(residuo)=975000 from scadenzario_rate_fornitori(get_my_company_id()));
+  assert not exists(select 1 from scadenzario_rate_fornitori(md5('altra')::uuid));
+end$$;
+SQL
+echo 'Ripristino iniziale, sette migrazioni e due replay verificati senza duplicare gli eventi'
 # La compensazione successiva al bonifico determina la data della chiusura.
 # La transazione di prova viene annullata prima del confronto degli alert.
 query -d dopo <<'SQL'

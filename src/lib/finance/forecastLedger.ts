@@ -1,3 +1,4 @@
+import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 /** Cash amounts are integer cents. Dates are local calendar days, never UTC durations. */
 export type Money = number | string | null;
 export type ForecastCategory =
@@ -333,6 +334,8 @@ export interface ReceivedInvoiceRow {
   netto_a_pagare: Money | null;
   totale_documento: Money | null;
   ritenuta_importo: Money | null;
+  trattenuta_garanzia?: Money;
+  riepilogo_iva?: unknown;
   ritenuta_aliquota?: Money | null;
   ritenuta_tipo?: string | null;
   ritenuta_causale?: string | null;
@@ -1372,10 +1375,19 @@ export function buildForecastLedger(
     // Anche quando è già pagata, la fattura sostituisce la stima dell'ordine:
     // altrimenti il previsionale ripropone un'uscita già sostenuta.
     if (f.pagata_il) continue;
+    const controllo = verificaPianoRicevuta(f);
+    if (controllo) {
+      const motivo = controllo.motivo === "zero" ? "piano a zero con importo positivo"
+        : controllo.motivo === "negativo" ? "totale negativo da verificare"
+        : controllo.motivo === "differenza" ? "piano diverso dal totale al netto delle trattenute"
+        : "importi incompleti";
+      warnings.add(`Fattura ${f.numero_fattura || f.id} · ${f.cedente_ragione_sociale || "Fornitore"} · ${motivo}. Verifica il documento prima di usare la previsione.`);
+    }
+    if (controllo?.motivo === "negativo") continue;
     const netto = toCents(f.netto_a_pagare ?? f.totale_documento ?? 0);
     const piano =
       Array.isArray(f.piano_pagamento) && f.piano_pagamento.length
-        ? f.piano_pagamento
+        ? f.piano_pagamento.map(r => r ?? { scadenza: null, importo: null })
         : [{ scadenza: null, importo: null }];
     const quote = completaImporti(piano, netto, warnings);
     if (piano.some(r => !r.pagata_il && !validDay(r.scadenza)))
@@ -1435,7 +1447,7 @@ export function buildForecastLedger(
     if (NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "") || AUTOFATTURE_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
     // Non assimilare i contributi previdenziali a ritenute di lavoro autonomo.
     if (f.ritenuta_tipo && !["RT01","RT02"].includes(f.ritenuta_tipo)) continue;
-    const piano = Array.isArray(f.piano_pagamento) ? f.piano_pagamento : [];
+    const piano = Array.isArray(f.piano_pagamento) ? f.piano_pagamento.map(r => r ?? { scadenza: null, importo: null }) : [];
     const totale = toCents(f.ritenuta_importo);
     const pesi = piano.map(r => toCents(r.importo));
     const somma = pesi.reduce((a,b) => a+b,0);

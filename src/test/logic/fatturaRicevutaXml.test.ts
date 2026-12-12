@@ -231,3 +231,14 @@ ${collegate}</DatiGenerali><DatiBeniServizi></DatiBeniServizi></FatturaElettroni
     expect(leggiFatturaRicevuta(xml, parser, 1)?.fatture_collegate).toEqual([{ numero: "B", data: null }]);
   });
 });
+
+it("distingue il totale a zero dal totale assente e limita i riepiloghi al corpo scelto", () => {
+  for (const totale of ["0.00", ""]) {
+    const xml = fattura(cedenteSocieta, corpo("1","2026-03-01",riga(1,"A","1","100","100"),
+      riepilogo("22.00","100.00","22.00")+riepilogo("10.00","50.00","5.00"),totale)
+      +corpo("2","2026-03-01","",riepilogo("22.00","90.00","19.80")));
+    const atteso = { totale_documento: totale ? 0 : 177, imponibile_totale:150, iva_totale:27 };
+    expect(leggiFatturaRicevuta(xml,parser)).toMatchObject(atteso);
+    expect(lettaDiRiserva(xml,{idOpenapi:"test",motivo:"prova"})).toMatchObject(atteso);
+  }
+});

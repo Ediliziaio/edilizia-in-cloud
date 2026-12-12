@@ -1,3 +1,4 @@
+import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
@@ -192,6 +193,7 @@ interface FatturaRicevuta {
   iva_totale: number | null;
   totale_documento: number | null;
   ritenuta_importo: number | null;
+  trattenuta_garanzia?: number | null;
   xml_url: string | null;
   /** Costo generato contabilizzando: c'è = la fattura è nei conti. */
   company_cost_id: string | null;
@@ -639,7 +641,7 @@ export default function FattureRicevutePage() {
       let q = supabase
         .from("fatture_ricevute" as never)
         .select(
-          "id, da_leggere, company_id, sdi_id_trasmissione, cedente_piva, cedente_cf, cedente_ragione_sociale, cedente_paese, tipo_documento, numero_fattura, data_fattura, data_ricezione_sdi, imponibile_totale, iva_totale, totale_documento, ritenuta_importo, xml_url, stato, note, created_at, purchase_order_id, company_cost_id, aggancio_oda_manuale, categoria_ai, sottocategoria_ai, categoria_confidenza, storico_esterno, fornitore_id, note_interne, piano_pagamento, netto_a_pagare, rettifica_motivo, riepilogo_iva, aliquota_reverse_charge, cedente_indirizzo, cedente_cap, cedente_comune, cedente_provincia, pdf_storage_bucket, pdf_storage_path, protocollo_commessa_id, protocollo_commessa_numero, protocollo_spese_generali" as never,
+          "id, da_leggere, company_id, sdi_id_trasmissione, cedente_piva, cedente_cf, cedente_ragione_sociale, cedente_paese, tipo_documento, numero_fattura, data_fattura, data_ricezione_sdi, imponibile_totale, iva_totale, totale_documento, ritenuta_importo, trattenuta_garanzia, xml_url, stato, note, created_at, purchase_order_id, company_cost_id, aggancio_oda_manuale, categoria_ai, sottocategoria_ai, categoria_confidenza, storico_esterno, fornitore_id, note_interne, piano_pagamento, netto_a_pagare, rettifica_motivo, riepilogo_iva, aliquota_reverse_charge, cedente_indirizzo, cedente_cap, cedente_comune, cedente_provincia, pdf_storage_bucket, pdf_storage_path, protocollo_commessa_id, protocollo_commessa_numero, protocollo_spese_generali" as never,
         )
         .eq("company_id", companyId!)
         .order("data_fattura", { ascending: false })
@@ -994,6 +996,7 @@ export default function FattureRicevutePage() {
     stato: f.stato,
     tipo: f.tipo_documento,
     saldoIncerto: !saldi?.has(f.id) || conflittoPagamento(saldi.get(f.id)),
+    pianoDaVerificare: !!verificaPianoRicevuta(f),
     pagataIl: pagataIl(f.id),
     pagataSulCosto: pagataSulCosto(f),
     verificata: verificata(f),
@@ -1001,7 +1004,7 @@ export default function FattureRicevutePage() {
     storico: !!f.storico_esterno,
     notaSenzaOrdine: isNotaCreditoRicevuta(f.tipo_documento) && !f.purchase_order_id,
     conOrdine: !!f.purchase_order_id,
-    scadenze: Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Array<{ scadenza?: string | null }>).map((r) => r.scadenza ?? null) : [],
+    scadenze: Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Array<{ scadenza?: string | null }>).map((r) => r?.scadenza ?? null) : [],
   })), [filtered, selezionate, saldi, pagataIl, pagataSulCosto, verificata, stornataDelTutto]);
   const tutteSelezionate = filtered.length > 0 && righeInBlocco.length === filtered.length;
   const [quanteTelefono, setQuanteTelefono] = useState(40);
@@ -1768,6 +1771,9 @@ export default function FattureRicevutePage() {
                       )
                     ) : nonSiPaga(f.tipo_documento) || f.stato === "rifiutata" ? <span className="text-muted-foreground">—</span> : stornataDelTutto(f) ? (
                       <StatoPill tono="grigio">{tr("Stornata")}</StatoPill>
+                    ) : verificaPianoRicevuta(f) && !pagataSulCosto(f) && !pagataIl(f.id) ? (
+                      <Button variant="link" size="sm" className="h-auto p-0 text-amber-800 dark:text-amber-300"
+                        onClick={() => setRiepilogoId(f.id)}>{tr("Verifica piano")}</Button>
                     ) : pagataSulCosto(f) && !pagataIl(f.id) ? (
                       <StatoPill tono="verde">{tr("Pagata{valore}", { valore: (saldo?.data_saldo ? ` ${formatDateShort(saldo.data_saldo)}` : "") })}</StatoPill>
                     ) : pagataIl(f.id) ? (
@@ -2011,12 +2017,14 @@ export default function FattureRicevutePage() {
                 </dl>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">{testoSaldo(saldi?.get(dettaglioMobile.id), tr)}</span>
+                  {verificaPianoRicevuta(dettaglioMobile) && !stornataDelTutto(dettaglioMobile) &&
+                    <span role="status" className="text-xs text-amber-800 dark:text-amber-300">{tr("Apri la fattura per verificare il piano di pagamento.")}</span>}
                   {/* Da telefono lo stesso pannello del computer (23/11/2026): prima qui c'era il vecchio
                       «Segna pagata», senza residuo né banca. */}
-                  {!stornataDelTutto(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && !permessiCosti.canViewCosts && (pagataIl(dettaglioMobile.id) || daPagare(dettaglioMobile)) &&
+                  {!stornataDelTutto(dettaglioMobile) && !verificaPianoRicevuta(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && !permessiCosti.canViewCosts && (pagataIl(dettaglioMobile.id) || daPagare(dettaglioMobile)) &&
                     <PagamentoRicevutaCella id={dettaglioMobile.id} numero={dettaglioMobile.numero_fattura} tipo={dettaglioMobile.tipo_documento} pagataIl={pagataIl(dettaglioMobile.id)} />}
                 </div>
-                {!stornataDelTutto(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && permessiCosti.canViewCosts && (dettaglioMobile.company_cost_id || (!permessiCosti.solaLettura && daPagare(dettaglioMobile))) && (
+                {!stornataDelTutto(dettaglioMobile) && !verificaPianoRicevuta(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && permessiCosti.canViewCosts && (dettaglioMobile.company_cost_id || (!permessiCosti.solaLettura && daPagare(dettaglioMobile))) && (
                   <Button
                     className="mt-3 h-10 w-full"
                     variant={daPagare(dettaglioMobile) && !permessiCosti.solaLettura ? "default" : "outline"}

@@ -52,3 +52,9 @@ Su un clone segregato, un operatore autorizzato può acquisire due fotografie es
 - Per la funzione di classificazione, usare il controllo Deno offline indicato sopra. Il browser richiede la versione corrispondente della funzione. Il nuovo parametro escluse impedisce che una fattura fallita torni nei lotti successivi della stessa esecuzione. Rilasciare prima la funzione compatibile e poi il client, dopo verifica su ambiente isolato. Se la chiamata scade, verificare gli esiti per singola fattura prima di riprovare. La scadenza del client non annulla il lavoro già avviato sul server.
 
 In caso di memoria insufficiente per tsc, `node scripts/finance/verifica-tipi.mjs 6` esegue in sequenza sei processi con il programma completo di tsconfig.app.json. Il primo verifica configurazione, diagnostiche globali e sintassi. Ogni gruppo verifica semanticamente un sottoinsieme distinto dei file non esterni. Usare un checkout stabile per tutta la durata e controllare che tutti e sei i gruppi siano terminati. Non vengono modificati configurazione, baseline o cache incrementale.
+
+## Controlli su documenti e recupero
+
+La selezione comprende il confronto indipendente tra importo del documento e piano, l'anteprima di ricevute simili nel lotto, i lettori XML, i due comandi in blocco di modifica del saldo e il dettaglio della fattura. La differenza del piano viene usata per richiedere un riscontro. Non rappresenta l'importo ancora dovuto. I valori già memorizzati non vengono ricalcolati dall'interfaccia.
+
+La prova PostgreSQL ripristina anche lo stato anteriore alle sette migrazioni locali, le riapplica sulla copia e riproduce due volte lo stesso lotto di eventi. Dopo ogni passaggio confronta impronte delle rate e delle fatture, conteggi, somme e riferimenti bancari. Il test copre il lotto sintetico e il relativo indice di unicità. Servono ancora i registri effettivi degli eventi e un backup completo per dimostrare il recupero del sistema reale.

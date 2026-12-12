@@ -71,6 +71,14 @@ function numero(el: Nodo | null | undefined, tag: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+// Uno zero dichiarato è diverso da un campo assente.
+function totaleDichiarato(testo: string): number | null {
+  const valore = testo.trim().replace(",", ".");
+  if (!/^[+-]?\d+(?:\.\d+)?$/.test(valore)) return null;
+  const n = Number(valore);
+  return Number.isFinite(n) ? n : null;
+}
+
 const due = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /**
@@ -219,7 +227,7 @@ export function leggiFatturaRicevuta(xml: string, parser: LettoreXml, indiceCorp
     data_fattura: testo(dgd, "Data"),
     imponibile_totale: imponibileTotale,
     iva_totale: ivaTotale,
-    totale_documento: numero(dgd, "ImportoTotaleDocumento") || due(imponibileTotale + ivaTotale),
+    totale_documento: totaleDichiarato(testo(dgd, "ImportoTotaleDocumento")) ?? due(imponibileTotale + ivaTotale),
     righe,
     riepilogo_iva: riepilogo,
     sdi_id_trasmissione: testo(doc, "IdentificativoSdI"),
@@ -283,10 +291,12 @@ export function lettaDiRiserva(
   const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(data)
     ? data
     : (contesto.ricevutaIl && /^\d{4}-\d{2}-\d{2}/.test(contesto.ricevutaIl) ? contesto.ricevutaIl.slice(0, 10) : new Date().toISOString().slice(0, 10));
-  const riepilogo = blocco("DatiRiepilogo");
-  const imponibile = importo("ImponibileImporto", riepilogo);
-  const imposta = importo("Imposta", riepilogo);
-  const totale = importo("ImportoTotaleDocumento", generali) || due(imponibile + imposta);
+  // Non sommare i riepiloghi di corpi diversi in una fattura di riserva.
+  const primoCorpo = blocco("FatturaElettronicaBody") || t.split(/<FatturaElettronicaBody[\s>]/)[1] || t;
+  const riepiloghi = Array.from(primoCorpo.matchAll(/<DatiRiepilogo(?:\s[^>]*)?>([\s\S]*?)<\/DatiRiepilogo>/g));
+  const imponibile = due(riepiloghi.reduce((acc, r) => acc + importo("ImponibileImporto", r[1]), 0));
+  const imposta = due(riepiloghi.reduce((acc, r) => acc + importo("Imposta", r[1]), 0));
+  const totale = totaleDichiarato(campo("ImportoTotaleDocumento", generali)) ?? due(imponibile + imposta);
 
   return {
     cedente_piva: campo("IdCodice", idIva),

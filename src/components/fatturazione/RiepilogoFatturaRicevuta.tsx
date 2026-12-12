@@ -1,3 +1,4 @@
+import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { StatoFatturaChip, type ChipStato } from "./StatoFatturaChip";
 import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
 import { saldoRicevutaConfermato, conflittoPagamento, etichettaPagamento } from "@/lib/fatturazione/saldoDocumento";
@@ -443,6 +444,8 @@ function ContenutoRiepilogo({
       return null;
     }
   }, [f]);
+  const verificaPiano = verificaPianoRicevuta(f);
+  const totaleAssente = verificaPiano?.motivo === "totale" || xmlFattura?.totaleDichiarato === false;
   const righeXmlPerChiave = useMemo(() => {
     // Una posizione dell’array senza NumeroLinea non identifica una riga XML.
     const numeri = new Set((Array.isArray(f?.righe) ? f.righe : []).flatMap(r =>
@@ -762,6 +765,16 @@ function ContenutoRiepilogo({
                   aria-pressed={mostraFornitore} onClick={() => { setContestoVisitato(true); setMostraFornitore(true); }}>{t("Totale fornitore")}</Button>
               </div>
               <div hidden={mostraFornitore} className="space-y-3">
+              {!nonSiPaga(String(f.tipo_documento ?? "")) && (verificaPiano || totaleAssente) && (
+                <div role="status" className="space-y-1 rounded-md border p-3 text-sm">
+                  <strong>{t("Verifica il piano prima di registrare pagamenti")}</strong>
+                  {totaleAssente && <p>{t("Totale non dichiarato o non disponibile. Confronta il riepilogo IVA e gli eventuali acconti.")}</p>}
+                  {verificaPiano?.motivo === "incompleto" && <p>{t("Il piano contiene importi mancanti o non validi.")}</p>}
+                  {verificaPiano?.motivo === "negativo" && <p>{t("Totale negativo su un documento diverso da una nota di credito. Verifica tipo e segno con il fornitore.")}</p>}
+                  {verificaPiano?.motivo === "zero" && <p>{t("Il piano indica zero a fronte di un importo positivo. Controlla quietanze, anticipi e compensazioni.")}</p>}
+                  {verificaPiano?.motivo === "differenza" && <p>{t("Differenza tra totale al netto delle trattenute e piano")}: {formatCurrency(verificaPiano.delta / 100)}. {t("Verifica arrotondamenti e accordi. La differenza non indica il saldo.")}</p>}
+                </div>
+              )}
               {saldoFattura && saldoFattura.dovuto != null && saldoFattura.pagato != null && saldoFattura.residuo != null && <ExpensePaymentSummary totale={Number(saldoFattura.dovuto)} pagato={Number(saldoFattura.pagato)} residuo={Number(saldoFattura.residuo)} />}
               {saldiFattura.isError && <p role="alert" className="text-xs text-destructive">{t("Pagamenti non disponibili.")} <Button variant="link" size="sm" onClick={() => void saldiFattura.refetch()}>{t("Riprova")}</Button></p>}
               {pagamentoCosto.isError && <p role="alert" className="text-xs text-destructive">{t("Pagamenti non disponibili.")} <Button variant="link" size="sm" onClick={() => void pagamentoCosto.refetch()}>{t("Riprova")}</Button></p>}
