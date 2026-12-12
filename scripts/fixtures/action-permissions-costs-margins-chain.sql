@@ -98,4 +98,23 @@ BEGIN
  IF NOT public.puo_vedere_costi('afc20000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'No-rule user lost puo_vedere_costi';END IF;
 END $plain2$;
 RESET ROLE;
+-- Tabelle dei costi: riga visibile a chi non ha regole, nascosta con il «no», visibile a chi ha anche gli acquisti.
+SET LOCAL session_replication_role=replica;
+INSERT INTO public.cost_categories(company_id,name) VALUES('afc20000-0000-4000-a000-000000000001','cm-prova');
+SET LOCAL session_replication_role=origin;
+DO $tabs$
+DECLARE u text;expected int;got int;
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_policy p WHERE p.polname<>'Permesso costi: legge' AND pg_get_expr(p.polqual,p.polrelid) LIKE '%aziende_con_permesso(''can_view_costs''::text) || aziende_con_permesso(''can_manage_purchasing''::text)%') THEN
+  RAISE EXCEPTION 'Una regola costi usa ancora il vecchio elenco';END IF;
+ FOREACH u IN ARRAY ARRAY['010','013','014'] LOOP
+  expected:=CASE u WHEN '013' THEN 0 ELSE 1 END;
+  PERFORM set_config('request.jwt.claims',format('{"sub":"afc20000-0000-4000-a000-000000000%s","role":"authenticated"}',u),true);
+  PERFORM set_config('request.jwt.claim.sub',format('afc20000-0000-4000-a000-000000000%s',u),true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO got FROM public.cost_categories WHERE name='cm-prova';
+  RESET ROLE;
+  IF got<>expected THEN RAISE EXCEPTION 'cost_categories utente %: attese % righe, viste %',u,expected,got;END IF;
+ END LOOP;
+END $tabs$;
 ROLLBACK;
