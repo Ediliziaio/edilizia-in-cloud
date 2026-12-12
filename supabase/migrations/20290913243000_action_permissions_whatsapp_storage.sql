@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 -- Invoker RLS on the acquired DDT remains authoritative. A WhatsApp denial
 -- cannot revoke an independently visible document referencing its old bucket.
 CREATE FUNCTION public.authorization_whatsapp_media_allowed(_context jsonb,_bucket text,_name text)

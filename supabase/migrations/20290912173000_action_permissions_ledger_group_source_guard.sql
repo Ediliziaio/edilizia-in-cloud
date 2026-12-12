@@ -3,8 +3,8 @@
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='60s';
-CREATE INDEX authorization_ledger_cancellazioni_group ON public.prima_nota_cancellazioni((snapshot->>'gruppo_id')) WHERE(snapshot->>'gruppo_id') IS NOT NULL;
-CREATE INDEX authorization_ledger_receipts_group ON private.prima_nota_divisa_comandi((esito->>'gruppo_id')) WHERE(esito->>'gruppo_id') IS NOT NULL;
+CREATE INDEX IF NOT EXISTS authorization_ledger_cancellazioni_group ON public.prima_nota_cancellazioni((snapshot->>'gruppo_id')) WHERE(snapshot->>'gruppo_id') IS NOT NULL;
+CREATE INDEX IF NOT EXISTS authorization_ledger_receipts_group ON private.prima_nota_divisa_comandi((esito->>'gruppo_id')) WHERE(esito->>'gruppo_id') IS NOT NULL;
 CREATE FUNCTION public.authorization_ledger_group_sources_visible(_company uuid,_group uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE actor uuid:=private.authorization_request_actor();receipt record;quota jsonb;source jsonb;credit uuid;

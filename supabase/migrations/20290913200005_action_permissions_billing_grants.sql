@@ -1,6 +1,8 @@
 -- Actual save/delegation adapters and prospective target consultation.
 -- No binding is activated here.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_billing_validate_saved_policy()
 RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE action text;positive boolean:=false;changed boolean:=TG_OP='INSERT';snapshot jsonb;native_read boolean;eligible boolean;

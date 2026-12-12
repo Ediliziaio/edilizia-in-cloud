@@ -2,6 +2,8 @@
 -- transaction. Private initializers cannot edit an existing order later.
 -- Native phase validation, business callbacks and PA constraints are retained.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $phase_native$
 DECLARE entry_oid oid:=to_regprocedure('public.aggiungi_fasi_commessa(uuid,jsonb)');native record;definition text;patched text;
  anchor text:='or not public.has_permission_for_company(auth.uid(), ''can_edit_orders'', v_azienda)';

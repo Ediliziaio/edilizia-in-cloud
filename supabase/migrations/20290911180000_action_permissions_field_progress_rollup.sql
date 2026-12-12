@@ -2,6 +2,8 @@
 -- rollup. This derived percentage is distinct from a manual CRM order edit.
 -- No global commercial predicate, RLS policy, data-read grant or ACL is relaxed.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE TABLE private.authorization_field_progress_context(
  backend_id integer NOT NULL,transaction_id bigint NOT NULL,actor_id uuid NOT NULL,
  company_id uuid NOT NULL,origin_order_id uuid NOT NULL,order_id uuid NOT NULL,

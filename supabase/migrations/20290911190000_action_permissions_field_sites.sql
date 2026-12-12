@@ -2,6 +2,8 @@
 -- explicit assigned grant projects only operational headers, never CRM rows.
 -- No binding activation, backfill, account or legacy source-policy changes.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 -- Reuse the reviewed source query for discovery and bounded batches. NULL in
 -- the existing batch API must still mean no orders, never company-wide access.

@@ -1,6 +1,8 @@
 -- Orders: preserve native business validation and inherited company rights.
 -- This resource stays unready until all readers and writers are integrated.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION private.authorization_order_operations(_operation text,_before jsonb,_after jsonb)
 RETURNS text[] LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=''

@@ -1,6 +1,8 @@
 -- Finite follow-up: valued photo INSERTs and the verified WhatsApp phase tool.
 -- No change to native RLS, roles, identity, assignment sources or core writers.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_field_actor_context(_company uuid,_actor uuid,_order uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

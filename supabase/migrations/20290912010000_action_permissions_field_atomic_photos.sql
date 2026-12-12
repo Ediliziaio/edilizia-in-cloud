@@ -3,6 +3,8 @@
 -- upload permission or field-binding readiness. Native RLS and every UPDATE
 -- trigger execute as the actual authenticated caller.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE OR REPLACE FUNCTION public.authorization_field_photo_command(
  _id uuid,_add text[] DEFAULT '{}'::text[],_remove text[] DEFAULT '{}'::text[])
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=''

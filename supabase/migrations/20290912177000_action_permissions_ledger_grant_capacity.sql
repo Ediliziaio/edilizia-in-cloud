@@ -1,6 +1,8 @@
 -- Reviewed PN adapters for the actual permission save/delegation API. This
 -- supplies metadata only; readiness stays false until full contracts pass.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_ledger_delegation_facts(_company uuid,_scope text,_action text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE actor uuid:=auth.uid();domain boolean:=false;legacy boolean:=false;snapshot jsonb;

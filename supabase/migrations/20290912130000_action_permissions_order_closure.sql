@@ -1,6 +1,8 @@
 -- Close/reopen is a configured workflow transition, not deletion. There is
 -- no new retirement flag and financial history remains in its native place.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_order_closed(_company uuid,_row jsonb)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

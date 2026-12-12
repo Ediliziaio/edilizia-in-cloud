@@ -2,6 +2,8 @@
 -- to the same creation transaction. They do not grant later header, payment
 -- or phase editing. The legacy native entrypoints and policies are unchanged.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_order_initial_links(_company uuid,_order uuid,_data jsonb,_quote uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$

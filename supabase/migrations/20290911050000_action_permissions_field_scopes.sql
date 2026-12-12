@@ -2,6 +2,8 @@
 -- not a permission grant: no policy, public RPC or ready binding is added here.
 -- Existing inherited reads/writes and commercial predicates are untouched.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.authorization_field_assignment(
  _company uuid,_actor uuid,_order uuid,_day date DEFAULT (now() AT TIME ZONE 'Europe/Rome')::date

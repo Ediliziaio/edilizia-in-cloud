@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 ALTER TABLE private.authorization_actions
  ADD COLUMN IF NOT EXISTS delegable boolean NOT NULL DEFAULT false,
  ADD COLUMN IF NOT EXISTS delegation_check regprocedure;

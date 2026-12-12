@@ -1,6 +1,8 @@
 -- Positive assistant grants have finite sequence commands. Existing native
 -- routing rules retain their RLS; private mailbox ownership is never granted.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE TABLE private.authorization_email_sequence_origins(
  sequence_id uuid PRIMARY KEY REFERENCES public.sequenze(id) ON DELETE CASCADE,
  company_id uuid NOT NULL REFERENCES public.companies(id) ON DELETE CASCADE,

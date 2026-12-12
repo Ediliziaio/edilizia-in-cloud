@@ -1,6 +1,8 @@
 -- Converting a proforma/preventivo creates2 and edits3 its source. Preserve
 -- those separate authorities and perform the existing two effects atomically.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_billing_convert(c uuid,source uuid,data jsonb)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE doc public.documenti_fiscali%rowtype;created jsonb;existing uuid[];note text;

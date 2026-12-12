@@ -1,6 +1,8 @@
 -- Split registration keeps the native atomic command, receipts and source RLS.
 -- Only the finite command can assume this non-login, non-bypass executor.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE ROLE eic_ledger_split_executor NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT authenticated TO eic_ledger_split_executor;
 GRANT USAGE ON SCHEMA public,private TO eic_ledger_split_executor;

@@ -1,6 +1,8 @@
 -- Explicit email grants never substitute for the private mailbox/source fence.
 -- The native inherited path remains byte-for-byte unchanged in its commands.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_email_message_visible(_company uuid,_message uuid,_actor uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

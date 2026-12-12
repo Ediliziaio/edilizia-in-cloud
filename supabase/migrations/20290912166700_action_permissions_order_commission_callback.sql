@@ -2,6 +2,8 @@
 -- terms. Native derived recalculation needs no bridge: its UPDATE changes only
 -- commission_amount, outside the protected setter's triggering column list.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $native_children$
 DECLARE original record;patched text;
  anchor text:=' PERFORM private.authorization_orders_lock(_company,actor);';

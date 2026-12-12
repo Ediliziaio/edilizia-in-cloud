@@ -2,6 +2,8 @@
 -- This candidate is not applied. Readiness is enabled only with the complete
 -- server/UI contract; existing rows and legacy flags are never rewritten.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 INSERT INTO private.authorization_actions(action_id,resource,label,area,legacy_view,legacy_edit,mutation,read_only_blocked)
 VALUES

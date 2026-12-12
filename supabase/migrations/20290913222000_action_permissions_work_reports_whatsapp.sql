@@ -1,6 +1,8 @@
 -- Only the existing verified WhatsApp report producer; no impersonation,
 -- generic patch writer or client-controlled permission context.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_work_report_service_preflight(_company uuid,_actor uuid,_order uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

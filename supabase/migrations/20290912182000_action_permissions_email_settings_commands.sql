@@ -1,6 +1,8 @@
 -- Semantic sender/DNS grants. Direct table writes retain every native policy.
 -- Registry metadata is not activated here.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_email_settings_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

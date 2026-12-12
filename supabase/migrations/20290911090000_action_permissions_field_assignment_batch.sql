@@ -2,6 +2,8 @@
 -- context is evaluated once per batch, rather than once per phase/order.
 -- Private primitive only: no grants, policy changes, backfill or activation.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.authorization_field_assignments(
  _company uuid,_actor uuid,_orders uuid[],_day date DEFAULT (now() AT TIME ZONE 'Europe/Rome')::date

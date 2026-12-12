@@ -11,6 +11,8 @@
 -- L'importazione di opportunità crea contatti: vale anche per lei.
 -- Il corpo nativo resta identico; nessun privilegio nuovo.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.authorization_crm_import_allowed(_company uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

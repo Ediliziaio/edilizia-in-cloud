@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE TABLE private.authorization_whatsapp_meta_origins(
  operation_id uuid PRIMARY KEY REFERENCES public.whatsapp_operations(id)ON DELETE CASCADE,
  company_id uuid NOT NULL REFERENCES public.companies(id)ON DELETE CASCADE,

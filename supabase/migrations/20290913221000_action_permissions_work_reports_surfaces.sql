@@ -1,5 +1,7 @@
 -- Finite document projections and the existing diary attachments/edges.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $report_projection$
 DECLARE name text;source text;acl aclitem[];owner oid;
 BEGIN

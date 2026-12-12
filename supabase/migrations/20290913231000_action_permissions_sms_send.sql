@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE TABLE private.authorization_sms_message_origins(
  message_id uuid PRIMARY KEY REFERENCES public.sms_messages(id)ON DELETE CASCADE,
  company_id uuid NOT NULL REFERENCES public.companies(id)ON DELETE CASCADE,

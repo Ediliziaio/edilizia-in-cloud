@@ -1,6 +1,8 @@
 -- Reads reuse the existing security-invoker, masked order projection. All
 -- native commercial, field, warehouse and blocked-user policies remain.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_orders_read_context()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

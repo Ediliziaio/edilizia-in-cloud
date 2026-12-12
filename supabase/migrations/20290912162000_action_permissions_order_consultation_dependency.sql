@@ -2,6 +2,8 @@
 -- consultation capability of the same company/resource. Creation remains
 -- independent. Inherited rights and their no-snapshot fast path are unchanged.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $dependency$
 DECLARE original record;patched text;
  anchor text:=' RETURN public.authorization_allowed(_snapshot,_action,_company,native,domain,true);';

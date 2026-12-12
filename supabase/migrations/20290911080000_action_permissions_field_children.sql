@@ -1,6 +1,8 @@
 -- Operational children follow the same authoritative assignment as their phase.
 -- No registration as ready: raw readers, writes and storage still need closure.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.authorization_field_read_context(_order uuid,_action text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

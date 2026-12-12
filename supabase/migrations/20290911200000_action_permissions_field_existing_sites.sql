@@ -1,6 +1,8 @@
 -- Close the old source-aware scheduling reader and physical order reads for
 -- explicit operational site rules. Keep independent office/native RLS paths.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_field_site_table_context()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $function$

@@ -2,6 +2,8 @@
 -- version/family/duplicate/item/VAT/phase checks remain in the copied body.
 -- The original public dispatcher and its native implementations are unchanged.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_orders_assert_quote(_company uuid,_quote uuid,_quote_data jsonb,_data jsonb)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$

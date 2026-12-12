@@ -1,6 +1,8 @@
 -- Preserve the variation workflow and its native order-edit prerequisite.
 -- Saving a signed copy and recording acceptance are separate commands.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_variation_allowed(_actor uuid,_company uuid,_action text)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

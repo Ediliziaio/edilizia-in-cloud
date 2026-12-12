@@ -1,6 +1,8 @@
 -- Reviewed order capacities for the actual administration/delegation API.
 -- Metadata only: these actions remain unready pending their full contracts.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_orders_validate_saved_policy()
 RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=''
 AS $fn$

@@ -1,6 +1,8 @@
 -- Per-action configuration is additive: existing rows are not rewritten.
 -- Enforcement bindings and runtime/UI consumers are released together only after verification.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE SCHEMA IF NOT EXISTS private;
 
 -- Preserve the existing platform administrator path without treating the

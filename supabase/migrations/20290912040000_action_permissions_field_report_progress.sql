@@ -2,6 +2,8 @@
 -- not a quantitative declaration. Native report RLS/protocol/approval remain
 -- mandatory; this trigger never grants INSERT, UPDATE or approval authority.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_field_report_progress_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $function$

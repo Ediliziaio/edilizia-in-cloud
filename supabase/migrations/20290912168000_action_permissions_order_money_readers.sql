@@ -1,6 +1,8 @@
 -- Finite native order readers. Keep their calculations, resource predicates,
 -- factory security mode and ACL; replace only reviewed monetary CASE gates.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path='';
 CREATE FUNCTION public.authorization_order_money_read_context()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

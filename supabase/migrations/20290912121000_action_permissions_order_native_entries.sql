@@ -1,6 +1,8 @@
 -- Add the same resource fence to existing RPC entrypoints. Their native
 -- permission checks, invoker/owner dispatch, business code and ACLs stay intact.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $entries$
 DECLARE spec record;entry_oid oid;native_oid oid;body text;definition text;patched text;call_sql text;
 BEGIN

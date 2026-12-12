@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_crm_contact_visible(_context jsonb,_id uuid)RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''AS $fn$
 DECLARE doc jsonb;
 BEGIN

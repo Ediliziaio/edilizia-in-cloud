@@ -3,6 +3,8 @@
 -- Snapshot/HR assignment facts are built once per outer field statement and
 -- reused by nested native rollups; never recomputed for each affected row.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE TABLE private.authorization_field_mutation_frames(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),backend_id integer NOT NULL,transaction_id bigint NOT NULL,
  actor_id uuid NOT NULL,depth integer NOT NULL,relation_id oid NOT NULL,

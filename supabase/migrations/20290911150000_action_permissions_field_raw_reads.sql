@@ -1,6 +1,8 @@
 -- Restrictive field scopes on the original physical readers. No positive raw
 -- grant: the native company/source RLS still has to permit every returned row.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE OR REPLACE FUNCTION private.authorization_field_office_reader(_company uuid,_actor uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $function$

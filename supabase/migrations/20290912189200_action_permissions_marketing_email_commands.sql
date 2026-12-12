@@ -1,6 +1,8 @@
 -- Campaign scheduling provenance binds background delivery to the verified
 -- actor. Existing untracked system campaigns keep their native pipeline.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE TABLE private.authorization_marketing_campaign_origins(
  campaign_id uuid PRIMARY KEY REFERENCES public.email_campaigns(id)ON DELETE CASCADE,
  company_id uuid NOT NULL REFERENCES public.companies(id)ON DELETE CASCADE,

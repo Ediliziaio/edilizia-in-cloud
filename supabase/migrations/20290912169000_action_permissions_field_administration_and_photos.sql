@@ -1,6 +1,8 @@
 -- Administrative grants remain assigned-only. Existing roles, assignments,
 -- native write/Storage policies and all inherited paths remain authoritative.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 UPDATE private.authorization_actions SET scope_options=ARRAY['assigned'],
  grant_check='private.authorization_field_entry_eligible(uuid,uuid,text)'::regprocedure,
  delegable=false,delegation_check=NULL

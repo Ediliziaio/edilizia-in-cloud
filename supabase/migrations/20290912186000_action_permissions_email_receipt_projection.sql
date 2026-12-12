@@ -1,6 +1,8 @@
 -- Delivery outcomes expose only native-visible documents or the caller's own
 -- persisted outbox. No permissive policy or raw log grant is introduced.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_email_native_log_visible(_id uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $fn$

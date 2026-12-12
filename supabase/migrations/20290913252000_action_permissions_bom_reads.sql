@@ -1,6 +1,8 @@
 -- The technical workspace is separate from native source reads in purchasing
 -- and financial commands. Only generic material gateways are fenced here.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_bom_item_read_allowed(_context jsonb,_order uuid,_phase uuid,_nature text)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

@@ -2,6 +2,8 @@
 -- amounts, installments, stock movements, commissions and optimistic locking.
 -- No caller receives the coarse can_edit_orders permission as a side effect.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION private.authorization_orders_assert_save(
  _company uuid,_order uuid,_patch jsonb,_rates jsonb,_bonus jsonb,_items jsonb,_salesperson jsonb)

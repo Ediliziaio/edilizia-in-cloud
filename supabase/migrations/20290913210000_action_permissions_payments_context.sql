@@ -1,6 +1,8 @@
 -- Five finite money actions. Existing source consultation, accounting rules,
 -- bank rights, accounts, VAT and idempotence remain separate native gates.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_payments_allowed(s jsonb,c uuid,a text,native boolean)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 BEGIN

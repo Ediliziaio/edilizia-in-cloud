@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 UPDATE private.authorization_crm_resources SET
  read_fields=read_fields||ARRAY['fiscal_code','vat_number','region','date_of_birth','contact_type','sede_id','last_activity_at','lead_score','icp_score','score','ai_score','ai_score_tier','ai_score_reasoning','ai_next_action','preferred_channel','attr_source','attr_campaign','opt_out','optout_email','optout_sms','optout_whatsapp','optout_call','unsubscribed','unsubscribed_at'],
  edit_fields=edit_fields||ARRAY['fiscal_code','vat_number','region','date_of_birth','contact_type','sede_id','preferred_channel','opt_out','optout_email','optout_sms','optout_whatsapp','optout_call','unsubscribed','unsubscribed_at'] WHERE resource='contacts';

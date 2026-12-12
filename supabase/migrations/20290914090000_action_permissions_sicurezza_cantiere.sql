@@ -6,6 +6,8 @@
 -- (non ha un gemello «modifica»; le regole native aggiungono solo il blocco
 -- della sola lettura). Una regola esplicita può solo restringere.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_sicurezza_cantiere_read_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

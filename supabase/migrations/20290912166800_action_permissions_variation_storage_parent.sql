@@ -3,6 +3,8 @@
 -- their ORDER id as an order_item. Recognize only those finite native paths;
 -- the real variation -> order -> tenant remains the storage authority source.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $variation_parent$
 DECLARE original record;patched text;
  anchor text:=' IF p_bucket=''quote-pdfs'' THEN';

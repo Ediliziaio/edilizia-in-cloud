@@ -1,6 +1,8 @@
 -- Status is an independently verified header edit. Keep the native status
 -- validation, actor attribution, history and event callbacks unchanged.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $native$
 DECLARE entry_oid oid:=to_regprocedure('public.change_order_status(uuid,uuid,uuid)');native record;definition text;patched text;
  old_check text:='PERFORM public.assert_permesso(''can_edit_orders'', ''cambiare stato a una commessa'');';

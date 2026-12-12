@@ -2,6 +2,8 @@
 -- from a different tenant. Unchanged historical references remain untouched.
 -- Default users retain their original native checks and execute no lookups.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_order_references()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$

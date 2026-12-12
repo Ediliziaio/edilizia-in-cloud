@@ -1,6 +1,8 @@
 -- Unchanged users must not write authorization bookkeeping for every native
 -- order save. Explicit decisions retain the protected per-statement snapshot.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_orders_has_any_rules(_actor uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

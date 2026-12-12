@@ -2,6 +2,8 @@
 -- old reader, report write and storage path in the field contract is closed.
 -- An inherited call uses the original table RLS in an invoker function.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.authorization_field_entry_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''

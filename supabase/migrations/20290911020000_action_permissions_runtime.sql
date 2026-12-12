@@ -1,5 +1,7 @@
 -- Runtime primitives only. Business bindings are enabled by their own reviewed contracts.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 -- requireAuth creates this service header from the verified JWT subject. A
 -- browser cannot replace its own identity with an arbitrary request header.

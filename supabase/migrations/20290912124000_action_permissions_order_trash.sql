@@ -1,6 +1,8 @@
 -- Independent trash/restore keeps every native document, payment, stock,
 -- parent/child and detachment check. There is no physical delete endpoint.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_orders_assert_trash(_company uuid,_order uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$

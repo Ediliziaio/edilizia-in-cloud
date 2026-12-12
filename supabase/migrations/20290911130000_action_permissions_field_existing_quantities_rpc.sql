@@ -1,6 +1,8 @@
 -- Preserve the existing quantity dispatcher and its native source checks for
 -- inherited access. Explicit field rules apply to the old public entry too.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 -- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
 -- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
 -- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo

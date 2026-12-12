@@ -1,6 +1,8 @@
 -- Personal action grants add no row visibility. Native ownership, source and
 -- document predicates remain mandatory; no aggregate own/branch scope exists.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_email_personal_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$ SELECT private.authorization_email_settings_eligible(_company,_actor,_scope); $fn$;

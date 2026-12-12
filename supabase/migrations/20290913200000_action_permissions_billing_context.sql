@@ -1,6 +1,8 @@
 -- Scoped fiscal actions. No coarse permission, source command or fiscal state
 -- is rewritten. Readiness is deliberately left to the verified rollout.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_billing_allowed(_snapshot jsonb,_company uuid,_action text,_legacy boolean)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE actor uuid:=(_snapshot->>'user_id')::uuid;eligible boolean;

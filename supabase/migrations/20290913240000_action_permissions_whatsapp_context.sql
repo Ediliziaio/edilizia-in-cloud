@@ -1,6 +1,8 @@
 -- Four WhatsApp capabilities. Native sender, tenant, privacy and admin guards remain authoritative.
 -- No binding, provider activation, wallet or user data is changed.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_whatsapp_context(_actor uuid,_company uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

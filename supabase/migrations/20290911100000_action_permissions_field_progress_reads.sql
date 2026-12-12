@@ -1,6 +1,8 @@
 -- Paged operational phase reader for the company-wide progress screen.
 -- No ready binding, no change to legacy tables/readers or write authority.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE OR REPLACE FUNCTION public.authorization_field_progress_override(
  _company uuid,_order uuid,_after_position integer,_after_id uuid,_limit integer
 ) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

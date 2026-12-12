@@ -1,6 +1,8 @@
 -- Preserve the native retry acknowledgement for quick creation callers.
 -- No creation permission or native business logic changes here.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $receipt$
 DECLARE original record;patched text;
  old_receipt text:='RETURN jsonb_build_object(''company_id'',_company,''order_id'',created,''version'',actual_version,''success'',true);';

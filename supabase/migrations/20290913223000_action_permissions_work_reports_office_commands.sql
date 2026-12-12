@@ -1,6 +1,8 @@
 -- Scoped office intent. No has_permission, role, Auth/GUC, dispatcher or
 -- workflow replacement. Inherited commands do not create an intent frame.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE UNLOGGED TABLE private.authorization_work_report_commands(
  backend integer NOT NULL,transaction_id bigint NOT NULL,actor uuid NOT NULL,company uuid NOT NULL,
  report uuid NOT NULL,order_id uuid NOT NULL,report_version timestamptz,was_approved boolean NOT NULL,phase_ids uuid[] NOT NULL,action text NOT NULL,PRIMARY KEY(backend,transaction_id,actor,report,action));

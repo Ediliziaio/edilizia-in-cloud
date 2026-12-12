@@ -1,6 +1,8 @@
 -- Finite metadata-only command for the existing PN links editor. Amount,
 -- company, origin identities and source payment callbacks cannot be changed.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_ledger_links(p_id uuid,p_before jsonb,p_changes jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE row public.prima_nota_entries;company uuid;field text;new_order uuid;confirmed uuid;file_prefix text;

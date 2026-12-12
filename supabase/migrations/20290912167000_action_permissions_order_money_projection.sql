@@ -1,6 +1,8 @@
 -- Separate sales prices, contract values and authorized totals. A broad
 -- legacy money reader needs all three; partial grants use typed projections.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_order_money_rights(_company uuid,_native jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

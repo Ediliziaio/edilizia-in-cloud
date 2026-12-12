@@ -1,6 +1,8 @@
 -- The delegation dispatcher consumes JSONB capacity facts, not a boolean.
 -- Reuse each complete business adapter without changing its native authority.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_order_payment_status_capacity(_company uuid,_scope text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$ SELECT jsonb_build_object('domain_allowed',allowed,'legacy_allowed',allowed)

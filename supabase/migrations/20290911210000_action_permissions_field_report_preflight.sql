@@ -3,6 +3,8 @@
 -- Native report RLS, payload guards, receipts and triggers remain authoritative.
 -- No report grant, storage change, binding activation or actor parameter.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_field_report_preflight(_company uuid,_order uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $function$

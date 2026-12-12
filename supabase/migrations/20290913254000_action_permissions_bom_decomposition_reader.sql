@@ -1,6 +1,8 @@
 -- Standalone approval reads the native company library through a finite
 -- technical projection. It adds no authority to read a component's price.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_bom_component_native_read(_context jsonb,_company uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
 AS $fn$

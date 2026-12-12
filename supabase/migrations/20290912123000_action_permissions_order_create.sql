@@ -1,6 +1,8 @@
 -- Independent ordinary creation retains the native business transaction. No
 -- global permission, native dispatcher, callback or financial guard is changed.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_orders_assert_create(_company uuid,_data jsonb)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$

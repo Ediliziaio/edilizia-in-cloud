@@ -2,6 +2,8 @@
 -- original update as invoker; only fully explicit grants use the owned writer.
 -- Bindings remain unready until raw writes, report/offline and storage close.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE OR REPLACE FUNCTION public.authorization_field_state_override(_kind text,_id uuid,_complete boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $function$

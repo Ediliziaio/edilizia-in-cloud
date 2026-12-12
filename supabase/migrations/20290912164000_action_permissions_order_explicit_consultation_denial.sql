@@ -1,6 +1,8 @@
 -- An explicit consultation denial also fences inherited header writes. This
 -- does not affect a legacy policy without overrides, nor independent creation.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $dependency$
 DECLARE original record;patched text;
  anchor text:=$anchor$_snapshot->'companies'->_company::text->'policy'->'actions'->_action->>'decision'='allow'$anchor$;

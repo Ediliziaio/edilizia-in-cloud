@@ -1,6 +1,8 @@
 -- Confirmation is a mutation. Existing child SELECT policies use actions1/2;
 -- denying confirmation or financial readonly must not remove those readers.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_email_confirmation_read_granted(_context jsonb,_company uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

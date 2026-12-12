@@ -1,6 +1,8 @@
 -- Restrictive PN bucket overlays only. Existing native folder/tenant grants
 -- remain necessary; other buckets and every inherited configuration are intact.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_ledger_storage_allowed(_context jsonb,_bucket text,_name text,_operation text)
 RETURNS boolean LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' AS $fn$
 DECLARE company uuid;

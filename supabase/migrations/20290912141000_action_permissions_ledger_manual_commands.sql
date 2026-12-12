@@ -1,5 +1,7 @@
 -- Manual invoker commands retain their business bodies and RLS.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 DO $patch$
 DECLARE target regprocedure:='private.prima_nota_manuale_access(uuid)'::regprocedure;body text;definition text;acl aclitem[];mode boolean;

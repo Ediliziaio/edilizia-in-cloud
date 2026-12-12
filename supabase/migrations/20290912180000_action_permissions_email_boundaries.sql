@@ -1,6 +1,8 @@
 -- Additional restrictions only. No native mailbox/document permission, ACL,
 -- source predicate or automatic token-refresh command is replaced.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION public.authorization_email_connection_check(_company uuid,_actor uuid,_provider text,_address text DEFAULT NULL)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

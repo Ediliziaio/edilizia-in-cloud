@@ -2,6 +2,8 @@
 -- owner-context routes need this extra SMS filter: the existing invoker routes
 -- already enforce the sms_logs restrictive RLS, including inlined native SQL.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 SET LOCAL search_path = "$user", public, extensions;
 CREATE VIEW private.authorization_sms_conversation_messages WITH(security_invoker=true,security_barrier=true)AS
  SELECT m.* FROM public.v_conversazioni_messaggi m WHERE m.canale IS DISTINCT FROM'sms'

@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 -- The native broadcast population RPC is SECDEF. Fence its persisted parent
 -- through a child trigger; do not edit the factory or enable a missing worker.
 CREATE FUNCTION private.authorization_whatsapp_broadcast_write()RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=''

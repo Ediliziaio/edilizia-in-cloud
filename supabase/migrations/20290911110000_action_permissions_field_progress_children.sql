@@ -1,6 +1,8 @@
 -- Paged children of an explicit, bounded set of progress phases.
 -- No raw-table grants, policy replacements or ready bindings.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE OR REPLACE FUNCTION private.authorization_field_progress_child_context(_company uuid,_phases uuid[])
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $function$

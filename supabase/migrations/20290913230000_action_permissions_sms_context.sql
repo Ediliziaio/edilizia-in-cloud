@@ -1,6 +1,8 @@
 -- Three SMS capabilities. Existing tenant/commercial policies remain native.
 -- No binding, provider activation, wallet or user data is changed.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_sms_context(_actor uuid,_company uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

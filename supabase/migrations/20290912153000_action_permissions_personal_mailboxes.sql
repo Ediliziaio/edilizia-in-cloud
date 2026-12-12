@@ -1,6 +1,8 @@
 -- Personal IMAP connection commands keep their native encryption, ownership,
 -- tenant resolution and payload. Background OAuth refresh is not a manual edit.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_email_connection_guard(_company uuid,_existing uuid,_address text,_provider text)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=''
 AS $fn$

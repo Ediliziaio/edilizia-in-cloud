@@ -2,6 +2,8 @@
 -- Preserve the original native edit-order source capability for inherited
 -- users; otherwise require the existing quote consultation permission too.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 DO $source$
 DECLARE original record;patched text;
  anchor text:=' IF private.commercial_rpc_restricted(_company,ARRAY[_quote])';

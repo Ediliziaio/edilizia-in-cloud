@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 -- Private, reviewed resource definitions. Future families reuse the adapter only
 -- after supplying their own finite source/columns; a body cannot select a table.
 CREATE TABLE private.authorization_crm_resources(

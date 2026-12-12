@@ -1,6 +1,8 @@
 -- Schedule only the native undated phases of a quote being converted in this
 -- transaction. This private initializer confers no later phase/header edit.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_order_initial_quote_schedule(_company uuid,_order uuid,_data jsonb)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $fn$

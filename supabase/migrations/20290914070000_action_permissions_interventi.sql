@@ -8,6 +8,8 @@
 -- can_edit_tickets, il permesso che le regole per riga dei ticket chiedono
 -- già. can_view_interventi non ha un gemello «modifica».
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_interventi_read_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

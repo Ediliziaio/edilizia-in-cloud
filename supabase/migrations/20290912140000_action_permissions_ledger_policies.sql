@@ -1,6 +1,8 @@
 -- Ledger operations retain native invoker RLS and source-aware callbacks.
 -- The new read grant does not grant invoice, banking or mutation authority.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 -- Command-only executor: inherits ordinary authenticated ACL/RLS, cannot log in
 -- or bypass RLS, and is never granted to authenticated or another client role.
 CREATE ROLE eic_ledger_executor NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;

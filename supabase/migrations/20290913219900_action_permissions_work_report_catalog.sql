@@ -2,6 +2,8 @@
 -- and office correction is not editing one's own draft. Registration alone does
 -- not enable a binding, grant a capability or rewrite any user's permissions.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 INSERT INTO private.authorization_actions
  (action_id,resource,label,area,legacy_view,legacy_edit,mutation,read_only_blocked)
 VALUES

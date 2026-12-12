@@ -1,6 +1,8 @@
 -- Enforcement follows persisted money/evidence effects, not a client header,
 -- GUC command marker or caller-supplied authorization decision.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_payments_money_row()
 RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path='' AS $fn$
 DECLARE before_row jsonb:=CASE WHEN TG_OP<>'INSERT' THEN to_jsonb(OLD) ELSE '{}'::jsonb END;

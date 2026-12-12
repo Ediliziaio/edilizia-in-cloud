@@ -1,6 +1,8 @@
 -- Personal ownership and commercial source policies stay authoritative.
 -- A hierarchy grant never substitutes for mailbox ownership.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_email_context(_actor uuid,_company uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

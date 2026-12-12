@@ -2,6 +2,8 @@
 -- phase IDs. No person/HR/source data and no write authority. Every eventual
 -- report/quantity/state command must independently verify its own contract.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_field_progress_permissions(_company uuid,_order uuid,_phases uuid[])
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $function$

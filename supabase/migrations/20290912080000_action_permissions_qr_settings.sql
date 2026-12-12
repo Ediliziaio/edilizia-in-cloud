@@ -1,6 +1,8 @@
 -- QR configuration only. Warehouse searches, public redirects and their
 -- counters keep their native authority. No global permission helper changes.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 
 INSERT INTO private.authorization_actions(action_id,resource,label,area,legacy_view,legacy_edit,mutation,read_only_blocked)
 VALUES

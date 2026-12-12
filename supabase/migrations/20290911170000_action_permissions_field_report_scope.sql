@@ -1,6 +1,8 @@
 -- Restrictive payload fence only. Does not grant report INSERT/UPDATE, approve
 -- a report, bypass native RLS, or activate incomplete field bindings.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE OR REPLACE FUNCTION private.authorization_field_report_scope_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
 AS $function$

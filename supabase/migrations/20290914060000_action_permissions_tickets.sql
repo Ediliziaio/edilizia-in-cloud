@@ -7,6 +7,8 @@
 -- can_edit_tickets nelle regole per riga, e le strade dei clienti esterni
 -- (portale) che non hanno mai regole per azione.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_tickets_read_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$

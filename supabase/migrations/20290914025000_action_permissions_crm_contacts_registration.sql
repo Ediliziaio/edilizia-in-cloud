@@ -4,6 +4,8 @@
 -- delegare. Qui solo il collegamento; binding_ready resta al rilascio.
 -- La 6 (esportare) ha la sua strada e non è toccata.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 UPDATE private.authorization_actions
    SET scope_options=ARRAY['legacy','company','branch','assigned','own'],
        grant_check='private.authorization_crm_grant_eligible(uuid,uuid,text)'::regprocedure,

@@ -2,6 +2,8 @@
 -- the original protected view/RLS, including independent office visibility.
 -- A positive assigned rule exposes only four header fields, never CRM/money.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_field_site_headers_override(_company uuid,_orders uuid[])
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $function$

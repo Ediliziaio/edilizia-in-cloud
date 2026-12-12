@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE TABLE private.authorization_crm_delete_intents(actor uuid NOT NULL,company uuid NOT NULL,contact uuid NOT NULL,transaction_id bigint NOT NULL,PRIMARY KEY(actor,company,contact,transaction_id));
 REVOKE ALL ON private.authorization_crm_delete_intents FROM PUBLIC,anon,authenticated,service_role;
 -- The first/last stage are finite authenticated operations. The middle stage is

@@ -1,6 +1,8 @@
 -- Bounded confirmation commands preserve native business predicates. A grant
 -- never changes the global internal-staff whitelist or another person's mail.
 BEGIN;
+SET LOCAL lock_timeout = '3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION public.authorization_email_confirmation_visible(_company uuid,_message uuid,_kind text,_id uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
 AS $fn$
