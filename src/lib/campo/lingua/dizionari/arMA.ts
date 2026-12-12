@@ -14085,6 +14085,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "خدمة ساهلة، بلا مراحل؟",
   "Assegna chi lavora a tutta la commessa": "عيّن الخدامة للكوميسا كاملة",
   "imponibile": "الصافي قبل IVA",
+  "imponibile netto dopo la nota di credito": "الصافي قبل IVA بعد إشعار الدائن",
   "Speso finora": "اللي تصرف حتى لدابا",
   "oltre il previsto": "فوق المتوقع",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} سوايع ديال ناس بلا تكلفة للساعة: فـ«اللي تصرف حتى لدابا» كيتحسبو 0 €. التكلفة للساعة كتتحط فالفيشة ديال الشخص.",

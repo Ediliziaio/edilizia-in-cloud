@@ -14085,6 +14085,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Travail simple, sans phases ?",
   "Assegna chi lavora a tutta la commessa": "Affecter qui travaille à toute l’affaire",
   "imponibile": "HT",
+  "imponibile netto dopo la nota di credito": "HT net après l’avoir",
   "Speso finora": "Dépensé jusqu’ici",
   "oltre il previsto": "au-delà du prévu",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} heures de personnes sans coût horaire : dans « Dépensé jusqu’ici » elles valent 0 €. Le coût horaire se saisit dans la fiche de la personne.",

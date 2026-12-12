@@ -14085,6 +14085,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "¿Trabajo sencillo, sin fases?",
   "Assegna chi lavora a tutta la commessa": "Asigna quién trabaja a todo el encargo",
   "imponibile": "base imponible",
+  "imponibile netto dopo la nota di credito": "base imponible neta tras la nota de crédito",
   "Speso finora": "Gastado hasta ahora",
   "oltre il previsto": "por encima de lo previsto",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} horas de personas sin coste por hora: en «Gastado hasta ahora» valen 0 €. El coste por hora se pone en la ficha de la persona.",

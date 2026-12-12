@@ -15015,6 +15015,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Lucrare simplă, fără faze?",
   "Assegna chi lavora a tutta la commessa": "Atribuie cine lucrează la toată lucrarea",
   "imponibile": "bază impozabilă",
+  "imponibile netto dopo la nota di credito": "bază impozabilă netă după nota de credit",
   "Speso finora": "Cheltuit până acum",
   "oltre il previsto": "peste estimare",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} ore ale persoanelor fără cost orar: în «Cheltuit până acum» valorează 0 €. Costul orar se introduce în fișa persoanei.",
