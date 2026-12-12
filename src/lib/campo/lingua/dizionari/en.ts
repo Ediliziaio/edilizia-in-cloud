@@ -72571,5 +72571,16 @@ const dizionario: Dizionario = {
   "Dai «{conto}» anche alle altre {n} simili?": "Give «{conto}» to the other {n} similar ones too?",
   "Uscita precedente": "Previous expense",
   "Uscita successiva": "Next expense",
+  "L'importo è zero o negativo: controlla l'uscita.": "The amount is zero or negative: check the expense.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "The shares on the jobs add up to {n}%: more than 100%.",
+  "Il {n}% resta costo generale, non su una commessa.": "{n}% stays as general cost, not on a job.",
+  "I pagamenti superano il totale di {importo}.": "Payments exceed the total by {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "Marked as paid but {importo} is still to be paid.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "Marked as unpaid but payments already cover the total.",
+  "Cose da controllare": "Things to check",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "Expenses like this usually go to «{conto}» ({n} times).",
+  "Usa «{conto}»": "Use «{conto}»",
+  "Classifica come le simili": "Classify like the similar ones",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "Gives each expense the account that similar expenses already have.",
 };
 export default dizionario;

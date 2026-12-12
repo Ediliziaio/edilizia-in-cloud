@@ -72571,5 +72571,16 @@ const dizionario: Dizionario = {
   "Dai «{conto}» anche alle altre {n} simili?": "¿Dar «{conto}» también a las otras {n} similares?",
   "Uscita precedente": "Gasto anterior",
   "Uscita successiva": "Gasto siguiente",
+  "L'importo è zero o negativo: controlla l'uscita.": "El importe es cero o negativo: revisa el gasto.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "Las cuotas en las obras suman {n}%: más del 100%.",
+  "Il {n}% resta costo generale, non su una commessa.": "El {n}% queda como coste general, no en una obra.",
+  "I pagamenti superano il totale di {importo}.": "Los pagos superan el total en {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "Figura como pagado pero quedan {importo} por pagar.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "Figura como por pagar pero los pagos ya cubren el total.",
+  "Cose da controllare": "Cosas que revisar",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "Los gastos como este suelen ir a «{conto}» ({n} veces).",
+  "Usa «{conto}»": "Usar «{conto}»",
+  "Classifica come le simili": "Clasificar como los similares",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "Asigna a cada gasto la cuenta que ya tienen los gastos similares.",
 };
 export default dizionario;

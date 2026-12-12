@@ -72571,5 +72571,16 @@ const dizionario: Dizionario = {
   "Dai «{conto}» anche alle altre {n} simili?": "هل تعطي «{conto}» أيضاً للمصاريف الأخرى المشابهة وعددها {n}؟",
   "Uscita precedente": "المصروف السابق",
   "Uscita successiva": "المصروف التالي",
+  "L'importo è zero o negativo: controlla l'uscita.": "المبلغ صفر أو سالب: راجع المصروف.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "حصص الأوراش مجموعها {n}%: أكثر من 100%.",
+  "Il {n}% resta costo generale, non su una commessa.": "{n}% تبقى تكلفة عامة وليست على ورش.",
+  "I pagamenti superano il totale di {importo}.": "المدفوعات تتجاوز الإجمالي بمقدار {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "مسجّل كمدفوع لكن بقي {importo} للدفع.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "مسجّل كغير مدفوع لكن المدفوعات تغطي الإجمالي أصلاً.",
+  "Cose da controllare": "أشياء للمراجعة",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "المصاريف مثل هذا تذهب عادةً إلى «{conto}» ({n} مرات).",
+  "Usa «{conto}»": "استعمل «{conto}»",
+  "Classifica come le simili": "صنّف مثل المصاريف المشابهة",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "يعطي كل مصروف الحساب الذي لدى المصاريف المشابهة.",
 };
 export default dizionario;

@@ -22,7 +22,7 @@ import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { ExpensePaymentSummary } from "@/components/orders/ExpensePaymentSummary";
 import { useExpensePaymentDetail } from "@/hooks/useExpensePaymentDetail";
 import { usePermissions } from "@/hooks/usePermissions";
-import { colonneRipartizione, daClassificare, leggiNoteUscita, noteDaSalvare, righeRipartizione, totaleConIva } from "@/lib/costi/dettaglioUscita";
+import { avvisiUscita, colonneRipartizione, daClassificare, leggiNoteUscita, noteDaSalvare, righeRipartizione, totaleConIva } from "@/lib/costi/dettaglioUscita";
 import { erroreUscita, formDaUscita, partiUguali, quoteInEuro, quoteInPercentuale, type FormUscita, type QuotaCommessa } from "@/lib/costi/usciteSenzaFattura";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -41,12 +41,14 @@ export interface UscitaDettaglio {
 
 export interface OpzioneScelta { value: string; label: string }
 
-export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, conti, opzioniCommesse, nomiCommesse, mezzi, onModifica, onElimina, onChiudi, aggiorna, simili = [], onApplicaASimili }: {
+export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, conti, opzioniCommesse, nomiCommesse, mezzi, onModifica, onElimina, onChiudi, aggiorna, simili = [], onApplicaASimili, suggerimento = null }: {
   costo: UscitaDettaglio; companyId: string; puoModificare: boolean;
   conti: string[]; opzioniCommesse: OpzioneScelta[]; nomiCommesse: Map<string, string>; mezzi: OpzioneScelta[];
   onModifica: () => void; onElimina: () => void; onChiudi: () => void; aggiorna: () => void;
   /** Le altre uscite con lo stesso nome-tipo ancora da classificare: dopo aver scelto il conto, si offre di dargli lo stesso. */
   simili?: Array<{ id: string }>; onApplicaASimili?: (ids: string[], conto: string) => void;
+  /** Il conto che di solito prendono le uscite come questa, dalla storia dell'azienda. */
+  suggerimento?: { conto: string; volte: number } | null;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -96,6 +98,29 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
     salva.mutate(colonneRipartizione(commesse), { onSuccess: () => setBozza(null) });
   };
 
+  const cambiaConto = (v: string) => {
+    if (v === costo.category) return;
+    salva.mutate({ category: v }, { onSuccess: () => {
+      if (simili.length > 0 && onApplicaASimili) toast(t("Dai «{conto}» anche alle altre {n} simili?", { conto: v, n: simili.length }), { duration: 12000, action: { label: t("Applica a tutte"), onClick: () => onApplicaASimili(simili.map((x) => x.id), v) } });
+    } });
+  };
+  const avvisi = avvisiUscita({
+    amount: costo.amount, isPaid: costo.is_paid,
+    quotePct: righe.reduce((n, r) => n + r.pct, 0),
+    pagamenti: vediCosti && pagamento.data ? { totale: pagamento.data.totale, pagato: pagamento.data.pagato, residuo: pagamento.data.residuo } : null,
+  });
+  const fraseAvviso = (a: (typeof avvisi)[number]) => {
+    const v = a.valore ?? 0;
+    switch (a.chiave) {
+      case "importo": return t("L'importo è zero o negativo: controlla l'uscita.");
+      case "quoteOltre100": return t("Le quote sulle commesse fanno {n}%: più del 100%.", { n: v.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) });
+      case "quoteGenerale": return t("Il {n}% resta costo generale, non su una commessa.", { n: v.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) });
+      case "pagatoOltre": return t("I pagamenti superano il totale di {importo}.", { importo: formatCurrency(v) });
+      case "pagataConResiduo": return t("Risulta pagata ma restano {importo} da pagare.", { importo: formatCurrency(v) });
+      default: return t("Risulta da pagare ma i pagamenti coprono già il totale.");
+    }
+  };
+
   const testoNoteMostrato = testoNote ?? note.testo;
   const noteModificate = testoNote !== null && testoNote.trim() !== note.testo.trim();
 
@@ -114,10 +139,22 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
         </div>}
       </div>
 
+      {modifica && suggerimento && daClassificare(costo.category) && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          <span>{t("Le uscite come questa vanno di solito su «{conto}» ({n} volte).", { conto: suggerimento.conto, n: suggerimento.volte })}</span>
+          <Button size="sm" className="h-7" disabled={salva.isPending} onClick={() => cambiaConto(suggerimento.conto)}>{t("Usa «{conto}»", { conto: suggerimento.conto })}</Button>
+        </div>
+      )}
+      {avvisi.length > 0 && (
+        <ul role="alert" aria-label={t("Cose da controllare")} className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {avvisi.map((a) => <li key={a.chiave}>{fraseAvviso(a)}</li>)}
+        </ul>
+      )}
+
       <div className="grid items-start gap-4 lg:grid-cols-2">
       <section className="space-y-2 rounded-lg border p-3">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Link2 className="h-4 w-4" />{t("A cosa è collegata")}</h3>
-        <dl className="grid grid-cols-[6.5rem_1fr] items-baseline gap-x-3 gap-y-2 text-sm sm:grid-cols-[8.5rem_1fr]">
+        <dl className="grid grid-cols-1 items-baseline gap-x-3 gap-y-0.5 text-sm sm:grid-cols-[8.5rem_1fr] sm:gap-y-2 [&>dd]:mb-2 sm:[&>dd]:mb-0">
           <dt className="text-muted-foreground">{t("Fornitore o ente")}</dt>
           <dd>{modifica
             ? <SupplierSelect value={costo.supplier_id ?? ""} onValueChange={(v) => salva.mutate({ supplier_id: v || null })} fallbackCompanyId={companyId} searchable allowCreate />
@@ -125,9 +162,7 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
 
           <dt className="text-muted-foreground">{t("Conto di costo")}</dt>
           <dd>{modifica
-            ? <ViaggioSelect label={t("Conto di costo")} value={costo.category ?? ""} onValueChange={(v) => v !== costo.category && salva.mutate({ category: v }, { onSuccess: () => {
-                if (simili.length > 0 && onApplicaASimili) toast(t("Dai «{conto}» anche alle altre {n} simili?", { conto: v, n: simili.length }), { duration: 12000, action: { label: t("Applica a tutte"), onClick: () => onApplicaASimili(simili.map((x) => x.id), v) } });
-              } })}
+            ? <ViaggioSelect label={t("Conto di costo")} value={costo.category ?? ""} onValueChange={cambiaConto}
                 options={conti.map((c) => ({ value: c, label: c }))} emptyMessage={t("Nessun conto trovato.")} />
             : <span>{costo.category || t("Da scegliere")}</span>}</dd>
 
@@ -268,7 +303,7 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
         </> : <p className="whitespace-pre-wrap text-sm">{note.testo || "—"}</p>}
       </section>
 
-      <AllegatiFattura companyId={companyId} madre={{ costoId: costo.id }} sola_lettura={!puoModificare} />
+      <AllegatiFattura companyId={companyId} madre={{ costoId: costo.id }} sola_lettura={!modifica} />
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         <Button variant="outline" onClick={onChiudi}>{t("Chiudi riepilogo")}</Button>

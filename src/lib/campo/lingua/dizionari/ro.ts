@@ -72883,5 +72883,16 @@ const dizionario: Dizionario = {
   "Dai «{conto}» anche alle altre {n} simili?": "Atribui «{conto}» și celorlalte {n} similare?",
   "Uscita precedente": "Cheltuiala anterioară",
   "Uscita successiva": "Cheltuiala următoare",
+  "L'importo è zero o negativo: controlla l'uscita.": "Suma este zero sau negativă: verifică cheltuiala.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "Cotele pe lucrări însumează {n}%: peste 100%.",
+  "Il {n}% resta costo generale, non su una commessa.": "{n}% rămâne cost general, nu pe o lucrare.",
+  "I pagamenti superano il totale di {importo}.": "Plățile depășesc totalul cu {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "Apare ca plătită, dar mai rămân {importo} de plătit.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "Apare ca neplătită, dar plățile acoperă deja totalul.",
+  "Cose da controllare": "De verificat",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "Cheltuielile ca aceasta merg de obicei pe «{conto}» ({n} ori).",
+  "Usa «{conto}»": "Folosește «{conto}»",
+  "Classifica come le simili": "Clasifică ca cele similare",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "Dă fiecărei cheltuieli contul pe care îl au deja cele similare.",
 };
 export default dizionario;

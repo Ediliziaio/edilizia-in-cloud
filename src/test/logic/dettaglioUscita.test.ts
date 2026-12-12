@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colonneRipartizione, daClassificare, leggiNoteUscita, noteDaSalvare, righeRipartizione, totaleConIva } from "@/lib/costi/dettaglioUscita";
+import { avvisiUscita, colonneRipartizione, daClassificare, leggiNoteUscita, noteDaSalvare, righeRipartizione, totaleConIva } from "@/lib/costi/dettaglioUscita";
 
 const ID = "e4369482-b849-4099-b156-fdd0a95778a6";
 
@@ -37,5 +37,21 @@ describe("dettaglio uscita senza fattura", () => {
     expect(r.residuoCentesimi).toBe(33);
     expect(righeRipartizione([{ id: "o1", pct: "100" }], 1.5).righe[0].centesimi).toBe(150);
     expect(righeRipartizione([{ id: "", pct: "100" }], 1.5)).toEqual({ righe: [], residuoCentesimi: 150 });
+  });
+});
+
+describe("avvisi di coerenza", () => {
+  const ok = { amount: 100, isPaid: false, quotePct: 100, pagamenti: { totale: 122, pagato: 0, residuo: 122 } };
+  it("nessun avviso se tutto torna", () => expect(avvisiUscita(ok)).toEqual([]));
+  it("importo non positivo", () => expect(avvisiUscita({ ...ok, amount: 0 }).map((a) => a.chiave)).toContain("importo"));
+  it("quote oltre il 100%, o parziali che restano costo generale", () => {
+    expect(avvisiUscita({ ...ok, quotePct: 120 })[0]).toEqual({ chiave: "quoteOltre100", valore: 120 });
+    expect(avvisiUscita({ ...ok, quotePct: 60 })[0]).toEqual({ chiave: "quoteGenerale", valore: 40 });
+    expect(avvisiUscita({ ...ok, quotePct: 0 })).toEqual([]);
+  });
+  it("pagamenti incoerenti con lo stato", () => {
+    expect(avvisiUscita({ ...ok, pagamenti: { totale: 100, pagato: 130, residuo: 0 } })[0]).toEqual({ chiave: "pagatoOltre", valore: 30 });
+    expect(avvisiUscita({ ...ok, isPaid: true })[0].chiave).toBe("pagataConResiduo");
+    expect(avvisiUscita({ ...ok, pagamenti: { totale: 100, pagato: 100, residuo: 0 } })[0].chiave).toBe("daPagareSaldata");
   });
 });

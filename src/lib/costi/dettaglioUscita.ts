@@ -65,3 +65,27 @@ export function righeRipartizione(commesse: QuotaCommessa[], imponibile: number)
   const residuo = Math.round(Number(imponibile) * 100) - assegnato;
   return { righe, residuoCentesimi: residuo > 0 ? residuo : 0 };
 }
+
+export interface DatiCoerenza {
+  amount: number;
+  isPaid: boolean;
+  /** Somma delle quote in percentuale sulle commesse (0 se nessuna). */
+  quotePct: number;
+  /** Totale, pagato e residuo dei pagamenti registrati, se si conoscono. */
+  pagamenti?: { totale: number; pagato: number; residuo: number } | null;
+}
+
+/** Cose che non tornano nell'uscita, in chiave per la frase da mostrare. Vuoto = tutto coerente. */
+export function avvisiUscita(d: DatiCoerenza): Array<{ chiave: "importo" | "quoteOltre100" | "quoteGenerale" | "pagatoOltre" | "pagataConResiduo" | "daPagareSaldata"; valore?: number }> {
+  const avvisi: ReturnType<typeof avvisiUscita> = [];
+  if (!(Number(d.amount) > 0)) avvisi.push({ chiave: "importo" });
+  if (d.quotePct > 100.005) avvisi.push({ chiave: "quoteOltre100", valore: d.quotePct });
+  else if (d.quotePct > 0 && d.quotePct < 99.995) avvisi.push({ chiave: "quoteGenerale", valore: Math.round((100 - d.quotePct) * 100) / 100 });
+  const p = d.pagamenti;
+  if (p) {
+    if (p.pagato > p.totale + 0.005) avvisi.push({ chiave: "pagatoOltre", valore: Math.round((p.pagato - p.totale) * 100) / 100 });
+    else if (d.isPaid && p.residuo > 0.005) avvisi.push({ chiave: "pagataConResiduo", valore: p.residuo });
+    else if (!d.isPaid && p.totale > 0 && p.residuo <= 0.005) avvisi.push({ chiave: "daPagareSaldata" });
+  }
+  return avvisi;
+}

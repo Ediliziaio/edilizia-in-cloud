@@ -72571,5 +72571,16 @@ const dizionario: Dizionario = {
   "Dai «{conto}» anche alle altre {n} simili?": "«{conto}» auch den anderen {n} ähnlichen zuweisen?",
   "Uscita precedente": "Vorherige Ausgabe",
   "Uscita successiva": "Nächste Ausgabe",
+  "L'importo è zero o negativo: controlla l'uscita.": "Der Betrag ist null oder negativ: Ausgabe prüfen.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "Die Anteile an den Baustellen ergeben {n}%: mehr als 100%.",
+  "Il {n}% resta costo generale, non su una commessa.": "{n}% bleiben allgemeine Kosten, nicht einer Baustelle zugeordnet.",
+  "I pagamenti superano il totale di {importo}.": "Die Zahlungen übersteigen die Summe um {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "Als bezahlt markiert, aber {importo} sind noch offen.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "Als unbezahlt markiert, aber die Zahlungen decken die Summe bereits.",
+  "Cose da controllare": "Zu prüfen",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "Ausgaben wie diese gehen meist auf «{conto}» ({n} Mal).",
+  "Usa «{conto}»": "«{conto}» verwenden",
+  "Classifica come le simili": "Wie die ähnlichen klassifizieren",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "Weist jeder Ausgabe das Konto zu, das ähnliche Ausgaben bereits haben.",
 };
 export default dizionario;
