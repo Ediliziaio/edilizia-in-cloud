@@ -204,6 +204,7 @@ const SettingsModelliPagamento = lazy(() => import("@/pages/azienda/settings/Set
 const SettingsCommesseGenerali = lazy(() => import("@/pages/azienda/settings/SettingsCommesseGenerali"));
 const SettingsAcquistiMateriali = lazy(() => import("@/pages/azienda/settings/SettingsAcquistiMateriali"));
 const SettingsIntegrations = lazy(() => import("@/pages/azienda/settings/SettingsIntegrations"));
+const SettingsDaApprovare = lazy(() => import("@/pages/azienda/settings/SettingsDaApprovare"));
 const SettingsWhatsAppBot = lazy(() => import("@/pages/azienda/settings/SettingsWhatsAppBot"));
 const SettingsCostCategories = lazy(() => import("@/pages/azienda/settings/SettingsCostCategories"));
 const SettingsFinanceAutomation = lazy(() => import("@/pages/azienda/settings/SettingsFinanceAutomation"));
@@ -1455,6 +1456,8 @@ export default function CompanyRoutesContainer() {
               alle Impostazioni. Le pagine di ritorno OAuth (integrazioni/*-callback)
               sono rotte a parte e restano aperte. */}
           <Route path="integrazioni" element={withCompanyPermission("canViewSettingsIntegrations", <SoloTabletDesktop avviso="Le integrazioni si gestiscono da tablet o computer."><SettingsIntegrations /></SoloTabletDesktop>)} />
+          {/* Decide chi ha agente_azione_decidi (solo admin dell'azienda): niente permesso coi soli diritti "Integrazioni". */}
+          <Route path="da-approvare" element={withCompanyPermission("canViewSettingsIntegrations", <SettingsDaApprovare />, (permissions) => permissions.isAdmin)} />
           <Route path="whatsapp-bot" element={withCompanyPermission("canViewSettingsIntegrations", <SettingsWhatsAppBot />)} />
           <Route path="lead-forms" element={withCompanyPermission("canViewSettingsIntegrations", <FacebookFormsPage />)} />
           {/* Vecchi link e ritorni Stripe: tutti alla scheda Crediti del Piano.

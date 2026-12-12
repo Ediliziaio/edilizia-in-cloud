@@ -20,6 +20,10 @@ export interface KeyCtx {
   requestId?: string;
   /** Chi ha collegato e cosa può fare nell'app (caricato a ogni richiesta). */
   attore?: Attore;
+  /** Solo collegamenti OAuth: "consulente" | "proponi" | "operativo". Le chiavi
+   *  API hanno scope assegnati a mano da un amministratore, senza livello —
+   *  non accodano mai (vedi coda in index.ts). */
+  livello?: string;
   name: string;
   scopes: string[];
   rate_limit_per_minute: number;
@@ -60,11 +64,16 @@ const SCOPE_AZIONI = [
 const SCOPE_SENSIBILI = ["actions:sensitive", "email:send"];
 
 // Ambito piattaforma (area superadmin): in più platform:read, e platform:write
-// col livello operativo. Rispecchiato in mcp_reserve_tool_call (database).
+// coi livelli che scrivono. Rispecchiato in mcp_reserve_tool_call (database).
+//
+// "proponi" ottiene GLI STESSI scope di "operativo": lo strumento di scrittura
+// resta visibile e autorizzato (altrimenti il connettore non lo vedrebbe
+// nemmeno), ma non viene eseguito — l'intercettazione che lo accoda invece di
+// chiamare tool.handler avviene in index.ts, PRIMA di arrivare qui.
 export function scopesPerLivello(livello: string, invii: boolean, ambito: string = "azienda"): string[] {
   const piattaforma = ambito === "piattaforma";
   const lettura = piattaforma ? [...SCOPE_LETTURA, "platform:read"] : [...SCOPE_LETTURA];
-  if (livello !== "operativo") return lettura;
+  if (livello !== "operativo" && livello !== "proponi") return lettura;
   const azioni = piattaforma ? [...SCOPE_AZIONI, "platform:write"] : [...SCOPE_AZIONI];
   return invii ? [...lettura, ...azioni, ...SCOPE_SENSIBILI] : [...lettura, ...azioni];
 }
@@ -83,6 +92,17 @@ export interface ToolDef {
   inputSchema: Record<string, unknown>;
   handler: (admin: SupabaseClient, ctx: KeyCtx, args: Record<string, unknown>) => Promise<unknown>;
 }
+
+/**
+ * Convenzione per un futuro strumento "massivo" (scrive su più righe/destinatari
+ * indipendenti in una sola chiamata, non le righe di UN documento come
+ * crea_bozza_fattura): deve accettare un parametro booleano `dry_run` nel suo
+ * inputSchema e, se true, calcolare e restituire cosa farebbe (quante righe,
+ * quali destinatari) SENZA scrivere né inviare nulla — nessuna riga nuova,
+ * nessuna chiamata a sendEmailUnified o equivalente. 11/12/2026: nessuno
+ * strumento registrato oggi è "massivo" in questo senso (righe/voci di un solo
+ * documento non contano); questa è la regola per quando ne arriverà uno.
+ */
 
 /** Errore "di dominio" da mostrare all'AI (non un bug del server). */
 export class ToolError extends Error {}

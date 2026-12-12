@@ -92,6 +92,7 @@ export const IMPOSTAZIONI_PER_TUTTI_I_PIANI = [
   "tag", "campi-personalizzati", "sequenze", "motivi-perdita", "form-builder", "calendari", "lead-forms",
   // Integrazioni e canali (le parti legate al piano si filtrano dentro la pagina)
   "integrazioni", "api", "webhook", "dominio-email", "preferenze-email", "numeri-telefono", "telefonia",
+  "da-approvare",
   // AI
   "ai-memoria", "ai-personas", "ai-automazioni", "ai-test-lab", "silvio-commesse",
   // Rimandi ad altre pagine, o pagine con la loro guardia del piano

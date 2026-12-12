@@ -239,6 +239,7 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
         // v8.6.57 — "Crediti & Saldo" spostato in "La mia azienda" sopra
         // Integrazioni solo da tablet e computer (richiesta 05/10/2026).
         { to: "/azienda/impostazioni/integrazioni",   label: "Integrazioni",   icon: <Plug className="h-4 w-4" />,   visible: isAdmin || permissions.canViewSettingsIntegrations, desktopOnly: true },
+        { to: "/azienda/impostazioni/da-approvare",   label: "Da approvare",  icon: <ListChecks className="h-4 w-4" />, visible: isAdmin },
         { to: "/azienda/impostazioni/api",            label: "Chiavi di accesso",   icon: <Key className="h-4 w-4" />,    visible: isAdmin || permissions.canViewSettingsIntegrations },
         { to: "/azienda/impostazioni/webhook",        label: "Webhook",        icon: <Globe className="h-4 w-4" />,  visible: isAdmin || permissions.canViewSettingsIntegrations },
         { to: "/azienda/impostazioni/dominio-email",  label: "Dominio di invio email",  icon: <AtSign className="h-4 w-4" />, visible: isAdmin || permissions.canViewMarketingEmail },

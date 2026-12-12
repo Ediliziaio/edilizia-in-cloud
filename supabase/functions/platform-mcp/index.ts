@@ -35,6 +35,10 @@ import {
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
 import { AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
+import { ASSISTENZA_PIATTAFORMA_TOOLS, ASSISTENZA_AZIENDA_TOOLS } from "./assistenzaTools.ts";
+import { AUTOMAZIONI_TOOLS } from "./automazioniTools.ts";
+import { CRM_AVANZATO_TOOLS } from "./crmAvanzatoTools.ts";
+import { MARKETING_VENDITA_TOOLS } from "./marketingVenditaTools.ts";
 import { type Attore, motivoNegato } from "./permessiStrumenti.ts";
 import { ruoloPrincipaleSilvio } from "../_shared/ruoloSilvio.ts";
 import { avvisaSuperAdmin } from "../_shared/avvisaSuperAdmin.ts";
@@ -635,7 +639,7 @@ const TOOLS_MANUALI: ToolDef[] = [
 
 // Tool scritti a mano + ponte verso il catalogo silvio_tool_* (silvioTools.ts)
 // + area superadmin (platformTools.ts, solo per i collegamenti di piattaforma).
-const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, {
+const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
   name: "stato_invio",
   description: "Verifica un'email accodata tramite outbound_id. queued = in attesa, failed = errore, sent = accettata dal provider (non prova di lettura o consegna).",
   scope: "email:read",
@@ -734,6 +738,105 @@ function toolToMcp(t: ToolDef) {
     securitySchemes, _meta: { securitySchemes, ...(t.meta ?? {}) } };
 }
 
+// ── Tetto per destinatario: stesso elenco di campi che legge la pagina «Da
+// approvare» (ApprovazioniAgente.tsx) per mostrare "a chi" — qui serve solo
+// per contare, non per mostrare. Generico perché gli strumenti non condividono
+// uno schema comune per il destinatario (to/email/telefono/numero…).
+const CAMPI_DESTINATARIO = ["to", "destinatario", "telefono", "numero", "email"];
+function destinatarioDaArgs(args: Record<string, unknown>): string | null {
+  for (const campo of CAMPI_DESTINATARIO) {
+    const v = args[campo];
+    if (typeof v === "string" && v.trim()) return v.trim().toLowerCase().slice(0, 300);
+  }
+  return null;
+}
+
+// ── Livello "proponi": esecuzione di un'azione approvata ───────────────────
+// Confronto a tempo costante, come in _shared/cronAuth.ts: niente oracolo
+// temporale a chi provasse a indovinare il segreto byte per byte.
+function confrontoCostante(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function segretoAgenteInternoValido(req: Request): boolean {
+  const atteso = Deno.env.get("MCP_AGENTE_INTERNAL_SECRET");
+  if (!atteso) return false;
+  const inviato = req.headers.get("x-mcp-agente-secret");
+  if (!inviato) return false;
+  return confrontoCostante(inviato, atteso);
+}
+
+/**
+ * Reclama atomicamente l'azione approvata (`agente_azione_reclama`: una sola
+ * esecuzione anche se la sveglia arriva due volte), ricostruisce un KeyCtx
+ * FRESCO dal grant — rilegge revoca/scope al momento dell'esecuzione, non
+ * quello salvato quando l'azione è stata accodata — e chiama lo stesso
+ * `tool.handler` usato dalla chiamata diretta: nessuna logica duplicata.
+ *
+ * ctx.tokenUtente resta assente (il token OAuth originale non si conserva):
+ * uno strumento che lo richiede (vedi aziendaTools.ts) fallisce con un
+ * ToolError chiaro, registrato come esito "fallita" — non un'esecuzione a
+ * metà né un fallimento silenzioso.
+ */
+async function eseguiAzioneInAttesa(
+  admin: SupabaseClient, azioneId: string, rpcId: unknown, jsonHeaders: HeadersInit,
+): Promise<Response> {
+  const fallita = async (motivo: string) => {
+    await admin.rpc("agente_azione_completa", { p_id: azioneId, p_ok: false, p_esito: { error: motivo } });
+    return new Response(JSON.stringify(rpcResult(rpcId, { ok: false, error: motivo })), { headers: jsonHeaders });
+  };
+
+  const { data: reclamo, error: errReclamo } = await admin.rpc("agente_azione_reclama", { p_id: azioneId });
+  if (errReclamo) return new Response(JSON.stringify(rpcResult(rpcId, { ok: false, error: "reclamo non disponibile" })), { headers: jsonHeaders });
+  if (!reclamo) return new Response(JSON.stringify(rpcResult(rpcId, { ok: true, skipped: true })), { headers: jsonHeaders });
+  const r = reclamo as {
+    id: string; kind: string; principal_id: string; ambito: string; company_id: string | null;
+    actor_id: string; tool_name: string; args: Record<string, unknown>; scope: string | null;
+  };
+
+  const tool = TOOLS.find((t) => t.name === r.tool_name);
+  if (!tool) return fallita(`Strumento "${r.tool_name}" non esiste più`);
+
+  const { data: grant } = await admin.from("mcp_oauth_grants")
+    .select("id, company_id, ambito, client_name, livello, invii, rate_limit_per_minute, rate_limit_per_day, sensitive_actions_per_day, user_id, revoked_at")
+    .eq("id", r.principal_id).maybeSingle();
+  if (!grant || grant.revoked_at) return fallita("Collegamento revocato");
+
+  const ctx: KeyCtx = {
+    kind: "oauth",
+    id: grant.id,
+    company_id: grant.company_id,
+    ambito: grant.ambito === "piattaforma" ? "piattaforma" : "azienda",
+    name: grant.client_name ?? "Assistente AI (OAuth)",
+    scopes: scopesPerLivello(grant.livello as string, grant.invii as boolean, grant.ambito as string),
+    livello: grant.livello as string,
+    rate_limit_per_minute: grant.rate_limit_per_minute ?? 60,
+    rate_limit_per_day: grant.rate_limit_per_day ?? 5000,
+    sensitive_actions_per_day: grant.sensitive_actions_per_day ?? 100,
+    created_by: grant.user_id,
+  };
+  if (ctx.company_id !== r.company_id || ctx.ambito !== r.ambito || ctx.created_by !== r.actor_id) {
+    return fallita("Ambito o titolare del collegamento cambiati dopo l'accodamento");
+  }
+  try { await authorizePrincipal(admin, ctx); } catch { return fallita("Collegamento non più autorizzato"); }
+  try { ctx.attore = await caricaAttore(admin, ctx); } catch { return fallita("Permessi non verificabili"); }
+
+  if (!visibile(ctx, tool)) return fallita(negatoAllAttore(ctx, tool) ?? `Scope '${tool.scope}' non più autorizzato`);
+
+  try {
+    const result = await tool.handler(admin, ctx, r.args);
+    assertToolSucceeded(result);
+    await admin.rpc("agente_azione_completa", { p_id: azioneId, p_ok: true, p_esito: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } });
+    return new Response(JSON.stringify(rpcResult(rpcId, { ok: true })), { headers: jsonHeaders });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return fallita(message);
+  }
+}
+
 // ── OAuth 2.1 (Supabase) — discovery e validazione token ────────────────────
 // Il connettore accetta due modi di autenticarsi: una chiave API (x-api-key) o
 // un token OAuth emesso da Supabase (Authorization: Bearer eyJ…). Il token
@@ -810,6 +913,7 @@ async function ctxDaOAuth(admin: SupabaseClient, token: string): Promise<KeyCtx 
     ambito: selected.ambito === "piattaforma" ? "piattaforma" : "azienda",
     name: selected.client_name ?? "Assistente AI (OAuth)",
     scopes: scopesPerLivello(selected.livello as string, selected.invii as boolean, selected.ambito as string),
+    livello: selected.livello as string,
     tokenUtente: token,
     rate_limit_per_minute: selected.rate_limit_per_minute ?? 60,
     rate_limit_per_day: selected.rate_limit_per_day ?? 5000,
@@ -870,6 +974,20 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  // ── Esecuzione interna di un'azione approvata (livello "proponi") ──────────
+  // Metodo NON esposto in tools/list, sconosciuto a qualunque client MCP: lo
+  // invoca solo private.agente_azione_sveglia (trigger dopo l'approvazione, o
+  // il cron di manutenzione) con un segreto dal Vault, mai con le credenziali
+  // del connettore AI. Nessuna delle autenticazioni normali sotto si applica.
+  if (method === "interno/agente_esegui") {
+    if (!segretoAgenteInternoValido(req)) {
+      return new Response(JSON.stringify(rpcError(id ?? null, -32001, "Non autorizzato")), { status: 401, headers: jsonHeaders });
+    }
+    const azioneId = typeof params.id === "string" ? params.id : null;
+    if (!azioneId) return new Response(JSON.stringify(rpcError(id ?? null, -32602, "id mancante")), { headers: jsonHeaders });
+    return await eseguiAzioneInAttesa(admin, azioneId, id, jsonHeaders);
+  }
 
   // ── Autenticazione: chiave API oppure token OAuth ─────────────────────────
   const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
@@ -1003,6 +1121,7 @@ Deno.serve(async (req) => {
           p_kind: ctx.kind, p_id: ctx.id, p_request_id: requestId, p_fingerprint: fingerprint,
           p_sensitive: richiedeConferma(tool), p_scope: tool.scope,
           p_company_id: ctx.company_id, p_actor_id: ctx.created_by,
+          p_tool_name: tool.name, p_destinatario: destinatarioDaArgs(args),
         });
         if (reserveError) throw new ToolError("Controllo di sicurezza non disponibile: nessuna azione eseguita. Verifica che la migrazione MCP sia installata.");
         assertToolSucceeded(reservation);
@@ -1013,6 +1132,31 @@ Deno.serve(async (req) => {
         delete args.request_id;
         delete args.confirmed;
         ctx.requestId = requestId;
+
+        // Livello "proponi": l'azione di scrittura non esegue, finisce in coda per
+        // l'approvazione di un amministratore (private.agente_azioni_in_attesa).
+        // La prenotazione/dedup/rate-limit sopra (mcp_reserve_tool_call) è già
+        // avvenuta: la stessa richiesta, ripetuta con lo stesso request_id, torna
+        // sempre questa stessa risposta "in coda" (mcp_tool_requests la cache).
+        const write = !!tool.scope && !tool.scope.endsWith(":read");
+        if (ctx.livello === "proponi" && write) {
+          const { data: coda, error: codaError } = await admin.rpc("agente_azione_coda", {
+            p_kind: ctx.kind, p_id: ctx.id, p_tool: tool.name, p_args: args,
+            p_request_id: requestId, p_fingerprint: fingerprint, p_scope: tool.scope,
+            p_company_id: ctx.company_id, p_actor_id: ctx.created_by, p_ambito: ctx.ambito,
+          });
+          if (codaError) throw new ToolError("Impossibile accodare l'azione per l'approvazione: non è stata eseguita.");
+          assertToolSucceeded(coda);
+          if (!isRecord(coda) || coda.ok !== true) {
+            throw new ToolError(isRecord(coda) && typeof coda.error === "string" ? coda.error : "Accodamento non riuscito");
+          }
+          const response: Json = { content: [{ type: "text", text:
+            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). Non è stata eseguita: eseguirà automaticamente, una sola volta, quando verrà approvata nella pagina «Da approvare».` }] };
+          await complete(response);
+          await log(202, ctx.company_id);
+          return new Response(JSON.stringify(rpcResult(id, response)), { headers: jsonHeaders });
+        }
+
         const result = await tool.handler(admin, ctx, args);
         assertToolSucceeded(result);
         const response: Json = { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
