@@ -8,6 +8,7 @@ const db = vi.hoisted(() => ({ calls: [] as unknown[][], fail: false }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase:{from: (table: string) => {
   const filters: Record<string,string> = {}; const chain = {select: (...args: unknown[]) => {db.calls.push([table,...args]);return chain;},eq: (key:string,val:string) => {filters[key]=val;return chain;},then: (resolve: (value:unknown)=>unknown) => {db.calls.push(["filters",{...filters}]);return Promise.resolve(db.fail?{error:new Error("denied")}: {count:filters.status==="completed"?1501:0,error:null}).then(resolve);}};return chain;
 }}}));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-test" }, loading: false }) }));
 afterEach(() => {cleanup();db.calls=[];db.fail=false;});
 const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{ui}</QueryClientProvider>);
 describe("automation builder navigation and truthful stats", () => {
