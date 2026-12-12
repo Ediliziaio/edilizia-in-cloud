@@ -10,7 +10,7 @@ export interface ControlloHrMese {
   mese_concluso: boolean;
   giornate: number;
 }
-const TIPI = new Set(["giornata_hr", "timbratura_orfana", "richiesta", "calendario", "giornata_mancante", "assenza_rapportino", "rapportino_attesa", "rapportino_senza_persona", "profilo_ambiguo"]);
+const TIPI = new Set(["giornata_hr", "timbratura_orfana", "richiesta", "calendario", "giornata_mancante", "rapportino_da_consolidare", "assenza_rapportino", "rapportino_attesa", "rapportino_senza_persona", "profilo_ambiguo"]);
 const intero = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 
 /** Il risultato resta legato all'azienda e al mese della query che lo ha ottenuto. */
