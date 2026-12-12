@@ -37,3 +37,9 @@ In caso di errore mantenere il checkpoint precedente, ripristinare il dump in un
 ```
 
 Assegnare un gruppo principale tra XML, PDF, scansione, nota e SAL. Usare null quando manca una commessa attesa o proposta. Il costo in milionesimi di euro comprende tutti i tentativi del documento e l'OCR. La precisione è calcolata sulle sole proposte, il costo unitario divide l'intera spesa del gruppo per le proposte accettate. In assenza di denominatore viene restituito null. L'uscita 1 indica dati malformati e l'uscita 2 segnala almeno una sovrascrittura o un errore accettato. Conservare il campione fuori dal repository.
+
+## Secondo collaudo
+
+Eseguire anche `node --test scripts/finance/storico-alert.test.mjs` e `node_modules/.bin/vitest run --maxWorkers=2 financeEsercizioLocal financeRateLocal financeComandiLocal forecast`. Il test di esercizio usa funzioni estratte dalle migrazioni e simula autorizzazioni e lista dei controlli di fine anno. Lo script PostgreSQL confronta due fotografie su una copia ripristinata e prova la funzione di magazzino su due connessioni a un database temporaneo dedicato. L'identità e la verifica di appartenenza della commessa sono simulate.
+
+Su un clone segregato, un operatore autorizzato può acquisire due fotografie eseguendo `storico-alert.sql` con psql in modalità -X -qAt -v ON_ERROR_STOP=1. Conservare gli output JSON in file privati fuori dal repository, con permessi limitati. Il comando `node scripts/finance/storico-alert.mjs prima.json dopo.json` confronta le posizioni per azienda, causa e identificativo. Lo stato “non più rilevato” indica solo assenza nella seconda lettura. Verificare sempre parità di ruolo, provenienza e completezza dei dati. Le chiavi sono pseudonimizzate nel risultato, gli input contengono identificativi. Più righe orfane della stessa scrittura producono un unico avviso. Nessuna pianificazione automatica.

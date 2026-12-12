@@ -182,3 +182,23 @@ describe("1040 su tranche in mesi diversi",()=>{
     const s=setup();s.receivedInvoices![0].ritenuta_tipo="RT03";expect(stime(s)).toEqual([]);
   });
 });
+
+it("ripartisce il netto residuo al centesimo senza attribuire una data", () => {
+  const s = emptyForecastSources();
+  const rata: NonNullable<ReceivedInvoiceRow["piano_pagamento"]>[number] = { scadenza: null, importo: null };
+  s.receivedInvoices = [fattura({ netto_a_pagare: 100, piano_pagamento: [
+    { ...rata, importo: 60, pagata_il: today }, rata, rata, rata,
+  ] })];
+  expect(uscite(s).map(m => m.cents)).toEqual([1334,1333,1333]);
+  expect(buildForecastLedger(s,today).warnings.join()).toContain("senza scadenza certa");
+});
+
+it("segnala il piano a zero e la ritenuta incerta senza inventare rate", () => {
+  const s = emptyForecastSources();
+  const rata: NonNullable<ReceivedInvoiceRow["piano_pagamento"]>[number] = { scadenza: null, importo: 0 };
+  s.receivedInvoices = [fattura({ ritenuta_importo: 100, piano_pagamento: [rata,rata] })];
+  const result = buildForecastLedger(s,today);
+  expect(result.movements.filter(m => m.id.startsWith("fattura-ricevuta:"))).toHaveLength(0);
+  expect(result.warnings.join()).toContain("differiscono");
+  expect(result.warnings.join()).toContain("Ritenuta con piano");
+});

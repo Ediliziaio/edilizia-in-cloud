@@ -1,4 +1,5 @@
 // @vitest-environment node
+/// <reference types="node" />
 import {it,expect} from "vitest";
 import {PGlite} from "@electric-sql/pglite";
 import {readFileSync} from "node:fs";
@@ -28,6 +29,17 @@ it("rate reali SQL, isolamento, storni, esclusione delle prove duplicate e marca
     expect(row).toEqual({residuo,stato,comando:residuo});
   };
   await pg.exec("select versa(1,3000)");
+  await saldo(9200);
+  await pg.exec(sql("20290902100000_rate_compensazioni"));
+  await pg.exec("insert into private.compensazioni_anticipi_fornitori select gen_random_uuid(),id,gen_random_uuid(),current_date,9200 from company_costs");
+  await saldo(9200);
+  await pg.exec("insert into private.compensazioni_anticipi_fornitori select company_id,id,md5('anticipo')::uuid,current_date,9199.99 from company_costs");
+  await saldo(0.01);
+  await pg.exec("update private.compensazioni_anticipi_fornitori set importo=9200 where company_id=get_my_company_id()");
+  await saldo(0,"pagata");
+  await pg.exec("insert into contabilita_scritture(company_id,id,storno_di,data_registrazione) values(get_my_company_id(),gen_random_uuid(),md5('anticipo')::uuid,current_date)");
+  await saldo(9200);
+  await pg.exec("delete from private.compensazioni_anticipi_fornitori; delete from contabilita_scritture where storno_di=md5('anticipo')::uuid");
   await saldo(9200);
   await pg.exec("insert into prima_nota_entries select company_id,id,null,current_date,'uscita',3000 from company_costs");
   await saldo(6200);

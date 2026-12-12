@@ -726,6 +726,20 @@ export function resolveOpeningBalance(
   return { cents: null, source: "nessuna", updatedAt: null };
 }
 
+// Ripartisce solo la differenza, comprese le quote già chiuse nel piano.
+// L'ordine di ingresso determina a quali rate assegnare i centesimi residui.
+function completaImporti(rate: readonly { importo?: Money }[], totale: number, warnings: Set<string>) {
+  const importi = rate.map(r => r.importo == null || String(r.importo).trim() === "" ? null : toCents(r.importo));
+  const mancanti = importi.filter(x => x == null).length;
+  const residuo = totale - importi.reduce<number>((sum, x) => sum + (x ?? 0), 0);
+  if (residuo < 0 || (!mancanti && residuo > 0) || importi.some(x => x != null && x < 0))
+    warnings.add("Alcuni piani di pagamento differiscono dal totale di riferimento. Verifica gli importi indicati, le ritenute e gli storni.");
+  if (!mancanti) return importi.map(x => x ?? 0);
+  const base = Math.floor(Math.max(0, residuo) / mancanti);
+  let extra = Math.max(0, residuo) % mancanti;
+  return importi.map(x => x ?? (base + (extra-- > 0 ? 1 : 0)));
+}
+
 /** Exact links identify duplicates. Sharing a job is never enough to discard a payment. */
 export function buildForecastLedger(
   s: ForecastSources,
@@ -1109,11 +1123,9 @@ export function buildForecastLedger(
         (r) => r.stato !== "pagata" && r.stato !== "stornata",
       );
       const vat = c.vat_rate ?? c.supplier?.vat_rate;
-      // Una rata senza importo: la sua parte del lordo del costo, alla pari con
-      // le altre. Capita quando l'XML non lo dice; di solito lo dice.
-      const quotaSenzaImporto = Math.round(
-        grossCents(c.amount, vat) / rate.length,
-      );
+      const ordinate = [...rate].sort((a,b) => a.numero - b.numero || a.id.localeCompare(b.id));
+      const quote = completaImporti(ordinate, grossCents(c.amount, vat), warnings);
+      const importi = new Map(ordinate.map((r,i) => [r.id, quote[i]]));
       // Le rate chiuse assorbono già una parte dei pagamenti. Il resto degli
       // acconti sulla spesa riduce le prime rate aperte, senza sottrarlo due volte.
       let acconti = Math.max(
@@ -1124,7 +1136,7 @@ export function buildForecastLedger(
             .reduce(
               (tot, r) =>
                 tot +
-                (r.importo != null ? toCents(r.importo) : quotaSenzaImporto),
+                importi.get(r.id)!,
               0,
             ),
       );
@@ -1134,7 +1146,7 @@ export function buildForecastLedger(
           a.numero - b.numero,
       )) {
         const lordoRata =
-          r.importo != null ? toCents(r.importo) : quotaSenzaImporto;
+          importi.get(r.id)!;
         // Il residuo dello scadenzario incorpora già banca, anticipi e prima nota.
         const compensato = r.residuo != null ? Math.max(0, lordoRata - toCents(r.residuo)) : Math.min(acconti, lordoRata);
         acconti = Math.max(0, acconti - compensato);
@@ -1365,7 +1377,9 @@ export function buildForecastLedger(
       Array.isArray(f.piano_pagamento) && f.piano_pagamento.length
         ? f.piano_pagamento
         : [{ scadenza: null, importo: null }];
-    const quota = Math.round(netto / piano.length);
+    const quote = completaImporti(piano, netto, warnings);
+    if (piano.some(r => !r.pagata_il && !validDay(r.scadenza)))
+      warnings.add("Alcune fatture da registrare hanno rate senza scadenza certa. Verifica le uscite senza data.");
     const fornitore = f.cedente_ragione_sociale || "Fornitore";
     const dittaInCommessa = pivaDitteDaPagare.has(soloCifre(f.cedente_piva));
     const ordineConCosto =
@@ -1380,7 +1394,7 @@ export function buildForecastLedger(
         counterparty: fornitore,
         category: "fornitori",
         direction: "out",
-        cents: r.importo != null ? toCents(r.importo) : quota,
+        cents: quote[i],
         date: validDay(r.scadenza),
         source: riba
           ? "RiBa da fattura da registrare"
@@ -1441,6 +1455,8 @@ export function buildForecastLedger(
         assegnato = target;
       });
     } else {
+      if (piano.length > 1)
+        warnings.add("Ritenuta con piano rate incompleto o incoerente. Verifica il mese e la quota prima di usare la stima F24.");
       const base = validDay(f.pagata_il) || validDay(piano[0]?.pagata_il) ||
         validDay(piano[0]?.scadenza) || validDay(f.data_fattura);
       if (base) quote.set(base.slice(0,7),totale);

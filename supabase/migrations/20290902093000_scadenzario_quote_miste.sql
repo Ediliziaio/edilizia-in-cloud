@@ -48,12 +48,18 @@ with permesso as (
   group by m.cost_id,m.tx,q.banca
 ), pagamenti as (
   select cost_id,sum(netto) versato from per_movimento group by 1
+), anticipi as materialized (
+  select a.cost_id,sum(a.amount) versato
+  from public.previsionale_compensazioni_anticipi(p_company_id,current_date) a
+  where (select legge from permesso)
+  group by a.cost_id
 ), fondi as materialized (
   select c.company_cost_id,case when permesso.legge and (c.documenti<=1 or b.importo is null)
     then greatest(0,coalesce(p.versato,0)+coalesce(b.importo,0)
-      +coalesce(public.anticipi_compensati_costo(p_company_id,c.company_cost_id,current_date),0)-c.chiuso)
+      +coalesce(a.versato,0)-c.chiuso)
     end disponibile
   from costi c cross join permesso
+  left join anticipi a on a.cost_id=c.company_cost_id
   left join pagamenti p on p.cost_id=c.company_cost_id
   left join banca b on b.costo_id=c.company_cost_id and b.rata_id is null
 ), ordinate as (

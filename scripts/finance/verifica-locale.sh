@@ -43,7 +43,7 @@ snapshot() {
 }
 snapshot postgres > "$dir/prima"
 pg_dump -Fc -f "$dir/prima.dump"
-for f in supabase/migrations/2029090209[012345]000_*.sql; do query -1 -f "$f"; done
+for f in supabase/migrations/2029090209[012345]000_*.sql supabase/migrations/20290902100000_rate_compensazioni.sql; do query -1 -f "$f"; done
 query <<'SQL'
 grant select on fatture_ricevute_pagamento to authenticated;
 set role authenticated;
@@ -84,3 +84,58 @@ done
 query -d prima -c "select 1/((to_regprocedure('private.rate_costo_copertura(uuid)') is null)::int)"
 query -d dopo -c "select 1/((not has_function_privilege('authenticated','private.rate_costo_copertura(uuid)','execute'))::int)"
 echo 'Verificati ripristino e ritorno alla versione iniziale'
+# Verifica su copia ripristinata, dopo il confronto delle impronte.
+query -d dopo -f scripts/finance/storico-alert.sql > "$dir/base.json"
+query -d dopo -c "insert into bank_reconciliations(id,company_id,transaction_id) values(gen_random_uuid(),get_my_company_id(),gen_random_uuid())"
+query -d dopo -f scripts/finance/storico-alert.sql > "$dir/prova.json"
+node scripts/finance/storico-alert.mjs "$dir/base.json" "$dir/prova.json" > "$dir/eventi.json"
+node -e 'const e=require(process.argv[1]).eventi; if(e.length!==1 || e[0].tipo!=="quota_orfana" || e[0].stato!=="nuovo") process.exit(1)' "$dir/eventi.json"
+echo 'Alert sintetico isolato correttamente'
+
+# La RPC di magazzino viene eseguita solo in questo database temporaneo.
+createdb deposito
+query -d deposito <<'SQL'
+create schema auth;
+create function auth.uid() returns uuid language sql as $$select md5('operatore')::uuid$$;
+create function commessa_attiva_dell_azienda(uuid,uuid) returns boolean language sql as $$select $1=md5('cantiere')::uuid and $2=md5('azienda')::uuid$$;
+create table warehouse_stock(id uuid primary key,quantity int,company_id uuid,warehouse_id uuid,name text,updated_at timestamptz);
+create table warehouse_movements(id uuid default gen_random_uuid(),stock_item_id uuid,movement_type text,quantity int,notes text,performed_by uuid,company_id uuid,warehouse_id uuid,order_id uuid);
+insert into warehouse_stock values(md5('articolo')::uuid,10,md5('azienda')::uuid,gen_random_uuid(),'prova');
+SQL
+sed -n '/^create or replace function public.warehouse_movimento_rapido(/,/^\$\$;/p' supabase/migrations/20281022223000_rdo_corpo_e_arrivi_correzioni.sql | query -d deposito
+cat > "$dir/scarico" <<'SQL'
+begin;
+do $$
+begin
+  perform public.warehouse_movimento_rapido(md5('articolo')::uuid,'scarico',7,null,md5('cantiere')::uuid);
+  perform pg_sleep(0.2);
+exception when check_violation then
+  if sqlerrm not like 'Giacenza insufficiente%' then raise; end if;
+end $$;
+commit;
+SQL
+pgbench -n -d deposito -c 2 -t 1 -f "$dir/scarico"
+query -d deposito <<'SQL'
+do $$
+declare q int;
+begin
+  assert (select quantity=3 from warehouse_stock);
+  assert (select count(*)=1 and sum(quantity)=7 and bool_and(order_id=md5('cantiere')::uuid) from warehouse_movements);
+  foreach q in array array[0,-1,null::integer] loop
+    begin
+      perform warehouse_movimento_rapido(md5('articolo')::uuid,'scarico',q);
+      raise exception 'Quantità non valida accettata';
+    exception when invalid_parameter_value then null;
+    end;
+  end loop;
+  begin
+    perform warehouse_movimento_rapido(md5('articolo')::uuid,'carico',7,null,gen_random_uuid());
+    raise exception 'Commessa estranea accettata';
+  exception when invalid_parameter_value then null;
+  end;
+  perform warehouse_movimento_rapido(md5('articolo')::uuid,'carico',2,'reso',md5('cantiere')::uuid);
+  assert (select quantity=5 from warehouse_stock);
+  assert (select count(*)=2 and sum(case when movement_type='carico' then quantity else -quantity end)=-5 from warehouse_movements);
+end $$;
+SQL
+echo 'Magazzino verificato su due connessioni, quantità non valide e reso'
