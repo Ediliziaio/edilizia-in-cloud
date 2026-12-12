@@ -7,7 +7,7 @@ INSERT INTO public.companies(id,name,email,status,payment_method,billing_mode)
  VALUES('afc20000-0000-4000-a000-000000000001','Costs margins laboratory','cm-lab@example.test','active','comped','native');
 INSERT INTO auth.users(id,email) VALUES('afc20000-0000-4000-a000-000000000010','cm-plain@example.test'),
  ('afc20000-0000-4000-a000-000000000011','cm-margins@example.test'),('afc20000-0000-4000-a000-000000000012','cm-personal@example.test'),
- ('afc20000-0000-4000-a000-000000000013','cm-costs@example.test');
+ ('afc20000-0000-4000-a000-000000000013','cm-costs@example.test'),('afc20000-0000-4000-a000-000000000014','cm-purch@example.test');
 INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked)
  SELECT u.id,'afc20000-0000-4000-a000-000000000001','Synthetic','User',u.email,false FROM auth.users u WHERE u.email LIKE 'cm-%@example.test';
 INSERT INTO public.user_roles(user_id,role) SELECT u.id,'company_staff' FROM auth.users u WHERE u.email LIKE 'cm-%@example.test';
@@ -18,7 +18,11 @@ INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,per
  ('afc20000-0000-4000-a000-000000000012','afc20000-0000-4000-a000-000000000001',false,true,true,true,true,true,true,
   '{"version":1,"actions":{"can_view_costs.3":{"decision":"deny","scope":"company"}}}'),
  ('afc20000-0000-4000-a000-000000000013','afc20000-0000-4000-a000-000000000001',false,true,true,true,true,true,true,
-  '{"version":1,"actions":{"can_view_costs.2":{"decision":"deny","scope":"company"}}}');
+  '{"version":1,"actions":{"can_view_costs.2":{"decision":"deny","scope":"company"}}}'),
+ ('afc20000-0000-4000-a000-000000000014','afc20000-0000-4000-a000-000000000001',false,true,true,true,true,true,true,NULL);
+UPDATE public.staff_permissions SET can_manage_purchasing=true WHERE user_id='afc20000-0000-4000-a000-000000000014';
+UPDATE public.staff_permissions SET action_permissions='{"version":1,"actions":{"can_view_costs.2":{"decision":"deny","scope":"company"}}}'
+ WHERE user_id='afc20000-0000-4000-a000-000000000014';
 INSERT INTO private.commercial_access_serialization(company_id) VALUES('afc20000-0000-4000-a000-000000000001');
 SET LOCAL session_replication_role=origin;
 UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company']
@@ -72,7 +76,26 @@ BEGIN
  IF (r->>'costs')::boolean IS NOT FALSE OR (r->>'personal')::boolean IS NOT FALSE THEN RAISE EXCEPTION 'Cost detail deny kept costs: %',r;END IF;
  IF NOT((r->>'margins')::boolean AND (r->>'amounts')::boolean) THEN RAISE EXCEPTION 'Cost deny leaked into margins or amounts: %',r;END IF;
  -- Il «no» non tocca il permesso vecchio ufficio acquisti.
- IF NOT public.puo_vedere_costi('afc20000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'Cost deny leaked into puo_vedere_costi';END IF;
+ IF public.puo_vedere_costi('afc20000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'Cost detail deny kept puo_vedere_costi';END IF;
 END $costs$;
+RESET ROLE;
+
+SET LOCAL request.jwt.claim.sub='afc20000-0000-4000-a000-000000000014';
+SET LOCAL request.jwt.claims='{"sub":"afc20000-0000-4000-a000-000000000014","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $purch$
+BEGIN
+ -- Il «no» vale solo dentro l'azione: l'ufficio acquisti resta com'era.
+ IF NOT public.puo_vedere_costi('afc20000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'Cost deny removed purchasing access';END IF;
+END $purch$;
+RESET ROLE;
+
+SET LOCAL request.jwt.claim.sub='afc20000-0000-4000-a000-000000000010';
+SET LOCAL request.jwt.claims='{"sub":"afc20000-0000-4000-a000-000000000010","role":"authenticated"}';
+SET LOCAL ROLE authenticated;
+DO $plain2$
+BEGIN
+ IF NOT public.puo_vedere_costi('afc20000-0000-4000-a000-000000000001') THEN RAISE EXCEPTION 'No-rule user lost puo_vedere_costi';END IF;
+END $plain2$;
 RESET ROLE;
 ROLLBACK;
