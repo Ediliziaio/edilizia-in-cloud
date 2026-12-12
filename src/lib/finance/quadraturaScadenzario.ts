@@ -93,3 +93,29 @@ export function vociDaMostrare(q: Quadratura | undefined): { chiave: ChiaveQuadr
 export function scartoGrave(scarto: number | null | undefined): boolean {
   return Math.abs(Number(scarto ?? 0)) > 1;
 }
+
+export interface GruppiDistinte {
+  /** Scarto grave, o non abbinata: quello per cui si è aperto il riquadro. */
+  daVerificare: RigaDistinta[];
+  /** Abbinata e scarto nella norma: non c'è niente da fare. */
+  aPosto: RigaDistinta[];
+  /** Nessuna data di addebito (future, scadute senza distinta, senza scadenza): non è un confronto, è un riepilogo. */
+  senzaAddebito: RigaDistinta[];
+}
+
+/**
+ * Separa le righe del confronto banca in tre gruppi, così la tabella non
+ * mescola quello che va controllato con quello che quadra già. L'ordine
+ * (daVerificare, aPosto, senzaAddebito) è l'ordine in cui si mostrano.
+ */
+export function raggruppaDistinte(righe: RigaDistinta[]): GruppiDistinte {
+  const daVerificare: RigaDistinta[] = [];
+  const aPosto: RigaDistinta[] = [];
+  const senzaAddebito: RigaDistinta[] = [];
+  for (const r of righe) {
+    if (r.data_distinta == null) senzaAddebito.push(r);
+    else if (scartoGrave(r.scarto) || r.riconciliata !== true) daVerificare.push(r);
+    else aPosto.push(r);
+  }
+  return { daVerificare, aPosto, senzaAddebito };
+}
