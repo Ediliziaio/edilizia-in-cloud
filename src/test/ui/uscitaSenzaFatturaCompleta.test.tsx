@@ -270,6 +270,19 @@ describe("Dettaglio di un'uscita senza fattura", () => {
     await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
   });
 
+  it("il conto già assegnato si vede in cima anche se non è tra i conti censiti", async () => {
+    // Un valore storico/libero ("spese bancarie", con spazio) diverso da ogni conto in
+    // cost_categories ("spese_bancarie", con underscore): il selettore deve comunque
+    // mostrarlo, non «Seleziona…», come già fa «Cosa comprende» che stampa il valore grezzo.
+    stato.uscite = [{ id: "u1", name: "Commissioni su bonifico", category: "spese bancarie", amount: 1.5, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10",
+      is_paid: true, paid_date: "2026-12-10", notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null }];
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 1/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Commissioni su bonifico/ }));
+    const popup = within(await screen.findByRole("dialog", { name: "Commissioni su bonifico" }));
+    expect(popup.getByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("spese bancarie");
+  });
+
   it("la commessa si assegna dal dettaglio: tutto a una sola", async () => {
     const popup = await apriDettaglio();
     fireEvent.click(popup.getByRole("button", { name: "Ripartisci imponibile" }));
