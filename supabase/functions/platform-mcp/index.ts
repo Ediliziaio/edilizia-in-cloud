@@ -62,7 +62,18 @@ Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra
 → invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
 su ChatGPT carica_file_dalla_chat; altrimenti link_caricamento e, se puoi eseguire codice, carica tu il file con il
 comando di «caricamento_diretto» (se no, dai all'utente il «link»). Poi leggi_file_caricato / importa_computo.
-Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negato, dillo e non cercare strade alternative.`;
+Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negato, dillo e non cercare strade alternative.
+Se questo collegamento è a livello "proponi" (non lo vedi direttamente, ma lo scopri al primo tentativo), una scrittura
+non esegue subito: finisce in coda per l'approvazione di un amministratore e lo strumento te lo dice nella risposta —
+non ripetere la chiamata per "farla passare", aspetta e informa l'utente. Prima di uno spostamento o un'iscrizione di
+massa (automazioni, tag, liste, pipeline) usa prima dry_run=true, mostra l'esito previsto e solo dopo conferma esplicita
+ripeti senza dry_run. Assistenza clienti: assistenza_leggi/assistenza_rispondi/assistenza_chiudi (piattaforma),
+lista_ticket_assistenza/ticket_assistenza (azienda). Automazioni: crea_automazione nasce sempre in bozza, non attiva;
+attiva_automazione e iscrivi_contatto sono azioni sensibili (confirmed=true, contano nel tetto giornaliero). CRM: oltre
+a crea/modifica_contatto e le opportunità, hai lista_pipeline, sposta_opportunita, segna_vinta/segna_persa,
+cronologia_contatto per la linea del tempo completa di un contatto. Marketing e vendita: prossime_azioni è il punto di
+partenza per "cosa devo fare oggi" (lead da richiamare, follow-up scaduti, preventivi in scadenza, in un solo elenco
+ordinato con motivo); nessuno di questi strumenti invia qualcosa a una lista di persone da solo.`;
 
 // Tipi e helper (KeyCtx, ToolDef, ToolError, resolveCompany, str/num/…) sono in
 // ./lib.ts, condivisi con silvioTools.ts.

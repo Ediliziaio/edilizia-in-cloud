@@ -835,7 +835,66 @@ versione di `index.ts` precedente a questo giro).
 
 ## Fase 3 · P2 — Riepiloghi e documentazione
 
-**Stato: da fare.**
+**Stato: fatto** (in attesa di verifica — sezione 12, la fa Florin da chat).
+
+**Inventario prima di scrivere.** `guida_piattaforma` (index.ts) elenca già i
+tool a runtime (`tool_disponibili: TOOLS.filter(...)`): un tool nuovo ci
+compare da solo, niente da aggiornare lì. Quello che NON si aggiorna da solo
+sono i testi statici che spiegano le convenzioni — `SERVER_INSTRUCTIONS`
+(condivisa azienda+piattaforma) e `ISTRUZIONI_PIATTAFORMA` (solo piattaforma,
+in `platformTools.ts`) — rimasti fermi alla Fase 0, prima di P1-A..D.
+
+**Cosa è cambiato:**
+- `index.ts` — `SERVER_INSTRUCTIONS`: aggiunta la spiegazione del livello
+  "proponi" (una scrittura non esegue subito, non ripetere la chiamata),
+  l'obbligo di `dry_run=true` prima di spostamenti/iscrizioni di massa, ed un
+  riepilogo dei quattro gruppi P1-A..D (assistenza, automazioni — bozza non
+  attiva, CRM avanzato, marketing/vendita — `prossime_azioni` come punto di
+  partenza, nessun invio automatico a una lista).
+- `platformTools.ts` — `ISTRUZIONI_PIATTAFORMA`: aggiunta la riga sulla chat
+  di assistenza ricevuta dai clienti EiC (`assistenza_leggi`/`assistenza_rispondi`/…)
+  e la nota che automazioni/CRM avanzato/marketing-vendita funzionano anche con
+  `company="piattaforma"` (le vendite di EiC stessa).
+- `aziendaTools.ts` — **corretto un messaggio d'errore fuorviante**, trovato
+  rileggendo il percorso di esecuzione "proponi" (non un bug nuovo, preesistente
+  da prima di questa sessione): `funzioneComeUtente`/`clienteUtente` dicevano,
+  quando manca `ctx.tokenUtente`, *"Disponibile solo collegando l'assistente
+  con l'accesso… non con una chiave API"* — vero per una chiave API, ma falso
+  e confuso per un'azione in coda "proponi" che fallisce in esecuzione: lì
+  `ctx.tokenUtente` manca sempre (il token OAuth originale non si conserva,
+  per non diventare un segreto in chiaro — vedi P1-E punto 1), **anche se
+  l'assistente È collegato con OAuth**. Chi legge l'errore in "Da approvare"
+  avrebbe letto "hai usato una chiave API" senza averne usata una. Nuovo helper
+  `messaggioTokenUtenteMancante(ctx)`: distingue sul `ctx.livello` ricostruito
+  (disponibile in quel punto, confermato leggendo `eseguiAzioneInAttesa`) e dà
+  il messaggio giusto nei due casi, dicendo anche l'alternativa (livello
+  "operativo", o eseguire l'azione diretta in chat).
+- Pagine Integrazioni (admin e azienda): già buoni i testi d'aiuto scritti
+  durante P1-E (card "Da approvare"/"Pausa", descrizione del livello "proponi"
+  nella pagina di consenso OAuth). Un'aggiunta: in
+  `ApprovazioniAgente.tsx` l'errore di un'azione "fallita" era in uno `<span
+  className="truncate">` senza `title` — con il messaggio nuovo, più lungo e
+  più utile (dice l'alternativa), sarebbe stato tagliato dal CSS e invisibile
+  proprio nella parte che spiega cosa fare. Aggiunto `title={a.esito.error}`:
+  il testo completo si legge al passaggio del mouse.
+
+**Test:** nuovo file di contratto testuale (stesso pattern delle guardie
+testuali già in uso in questa sessione — i file `platform-mcp` importano dal
+CDN esm.sh e non sono importabili direttamente da vitest):
+[`src/test/logic/guidaPiattaformaAggiornata.test.ts`](src/test/logic/guidaPiattaformaAggiornata.test.ts)
+— 3 test, verificano che i testi citino i nuovi gruppi di strumenti e che le
+due chiamate in `aziendaTools.ts` usino l'helper nuovo, non più il testo
+fisso. Aggiunto a `test:critical`. Nessuna migrazione: solo testo e codice di
+commento già pubblicato (nessuna scrittura nuova su dati, nessuna tabella).
+
+**Prove eseguite:** `test:critical` per intero — 55 file/1137 test nella
+tranche principale (comprende il file nuovo), tutte le sotto-suite verdi
+(1137+154+905+239+145+51+413 test, nessun rosso). `typecheck-ratchet.mjs`
+(progetto intero): 0 errori di tipo (soglia 0).
+
+> **Nota per il guardiano-accessi:** nessuna modifica a policy, funzioni SQL o
+> permessi in questa fase — solo testo (istruzioni del server, un messaggio
+> d'errore). Non richiesta una revisione di sicurezza dedicata.
 
 ## File toccati in questa fase
 
@@ -874,6 +933,11 @@ versione di `index.ts` precedente a questo giro).
   strumenti, P1-D), `permessiStrumenti.ts` (11 righe nuove per marketing e
   vendita).
 - `src/test/logic/marketingVenditaTools.test.ts` (nuovo).
+- `index.ts` (`SERVER_INSTRUCTIONS` aggiornata, P2), `platformTools.ts`
+  (`ISTRUZIONI_PIATTAFORMA` aggiornata, P2), `aziendaTools.ts`
+  (`messaggioTokenUtenteMancante`, corregge un messaggio d'errore fuorviante
+  per il livello "proponi", P2).
+- `src/test/logic/guidaPiattaformaAggiornata.test.ts` (nuovo, P2).
 - Questo file.
 
 ## Migrazioni applicate

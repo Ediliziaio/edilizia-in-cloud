@@ -40,7 +40,7 @@ async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Pr
 /** Chiamata col token dell'utente: la funzione applica le sue regole come se fosse nell'app. */
 async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!ctx.tokenUtente) {
-    throw new ToolError("Disponibile solo collegando l'assistente con l'accesso (Claude.ai o ChatGPT), non con una chiave API.");
+    throw new ToolError(messaggioTokenUtenteMancante(ctx));
   }
   const risposta = await fetch(`${URL_BASE}/functions/v1/${nome}`, {
     method: "POST",
@@ -56,11 +56,22 @@ async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Record<strin
   return dati;
 }
 
+/** Messaggio per chi non ha un token utente in questa chiamata: a livello "proponi" il token
+ *  originale non si conserva fino all'esecuzione approvata (sarebbe un segreto in chiaro), quindi
+ *  qui l'assenza non vuol dire "stai usando una chiave API" ma "questo strumento non è disponibile
+ *  a livello proponi" — messaggio diverso, altrimenti confonde chi approva in "Da approvare". */
+function messaggioTokenUtenteMancante(ctx: KeyCtx): string {
+  if (ctx.livello === "proponi") {
+    return "Questo strumento serve il token di chi ha collegato l'assistente, che non si conserva per l'esecuzione approvata in coda: non è disponibile a livello \"proponi\". Usa il livello \"operativo\", oppure esegui questa azione direttamente in chat.";
+  }
+  return "Disponibile solo collegando l'assistente con l'accesso (Claude.ai o ChatGPT), non con una chiave API.";
+}
+
 /** Il database visto dall'utente collegato (OAuth): valgono le sue regole sulle righe e
  *  auth.uid() è lui. Serve per le scritture che nell'app partono dal browser. */
 function clienteUtente(ctx: KeyCtx): SupabaseClient {
   if (!ctx.tokenUtente) {
-    throw new ToolError("Disponibile solo collegando l'assistente con l'accesso (Claude.ai o ChatGPT), non con una chiave API.");
+    throw new ToolError(messaggioTokenUtenteMancante(ctx));
   }
   return createClient(URL_BASE, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
     global: { headers: { Authorization: `Bearer ${ctx.tokenUtente}` } },
