@@ -116,6 +116,23 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-2"] });
   });
 
+  it("spuntando una rata si spuntano anche le altre righe visibili della stessa fattura", async () => {
+    stato.righe = [
+      riga("1", "FT-1", "FORNITORE A", 60),
+      { ...riga("1", "FT-1", "FORNITORE A", 40, 2), rata_id: "r-1b", importo: 40, residuo: 40 },
+      riga("2", "FT-2", "FORNITORE B", 50),
+    ];
+    mostra();
+    const dialogo = await apri();
+    elencoPiatto(dialogo);
+    fireEvent.click(within(dialogo).getAllByRole("checkbox", { name: "Seleziona FT-1" })[0]);
+    const comando = within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ });
+    expect(comando).toHaveTextContent(/100,00/);
+    fireEvent.click(comando);
+    await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
+    expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-1", "r-1b"] });
+  });
+
   it("le fatture senza rata viaggiano come costi", async () => {
     stato.righe = [senzaRata("3", "FT-3", "FORNITORE C", 536.5)];
     mostra();
