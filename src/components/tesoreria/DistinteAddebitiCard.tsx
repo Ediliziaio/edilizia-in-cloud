@@ -22,8 +22,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
-  FILTRO_VUOTO, abbinabiInBlocco, conteggiPerStato, filtraRegistro, ordinaRegistro,
-  type FiltroRegistro, type Registro, type RigaRegistro, type StatoDistinta,
+  FILTRO_VUOTO, abbinabiInBlocco, classeDi, conteggiPerStato, filtraRegistro, ordinaRegistro,
+  type ClasseDistinta, type FiltroRegistro, type Registro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 import { impedimento, sceltePredefinite, type PropostaDistinta } from "@/lib/finance/distintaRiba";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -127,9 +127,10 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
     );
   if (!registro.data || registro.data.permesso === false || righe.length === 0) return null;
 
-  const CHIP: Array<{ chiave: StatoDistinta | "tutte"; etichetta: string }> = [
+  const CHIP: Array<{ chiave: ClasseDistinta | "tutte"; etichetta: string }> = [
     { chiave: "da_abbinare", etichetta: t("Da abbinare") },
     { chiave: "con_scarto", etichetta: t("Con differenze") },
+    { chiave: "senza_rate", etichetta: t("Senza rate nostre") },
     { chiave: "abbinata", etichetta: t("Abbinate") },
     { chiave: "tutte", etichetta: t("Tutte") },
   ];
@@ -139,12 +140,12 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
     { chiave: "rid", etichetta: t("RID") },
   ];
   const mostrate = visibili.slice(0, quante);
-  const daSpiegare = conteggi.da_abbinare.importo + conteggi.con_scarto.importo;
+  const daSpiegare = conteggi.da_abbinare.importo + conteggi.con_scarto.importo + conteggi.senza_rate.importo;
   const imposta = (p: Partial<FiltroRegistro>) => { setFiltro((f) => ({ ...f, ...p })); setQuante(PAGINA); };
 
   return (
     <Card className="rounded-2xl shadow-sm xl:col-span-2" id="distinte-addebiti">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+      <CardHeader className="flex flex-col items-start justify-between gap-2 pb-2 sm:flex-row sm:gap-3">
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
             <Landmark aria-hidden="true" className="h-4 w-4 text-primary" />
@@ -156,7 +157,7 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
           </p>
         </div>
         {daSpiegare > 0 && (
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 sm:text-right">
             <p className="text-sm font-semibold tabular-nums">{formatCurrency(daSpiegare)}</p>
             <p className="text-[11px] text-muted-foreground">{t("ancora da spiegare")}</p>
           </div>
@@ -170,14 +171,14 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               className={cn("rounded-full border px-2.5 py-1 text-xs",
                 filtro.stato === c.chiave && "border-primary bg-primary/10 font-medium text-primary")}>
               {c.etichetta} · {conteggi[c.chiave].quante}
-              {c.chiave !== "tutte" && c.chiave !== "abbinata" && conteggi[c.chiave].importo > 0
+              {c.chiave !== "tutte" && c.chiave !== "abbinata" && c.chiave !== "senza_rate" && conteggi[c.chiave].importo > 0
                 ? ` · ${formatCurrency(conteggi[c.chiave].importo)}` : ""}
             </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1">
+          <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input value={filtro.cerca} onChange={(e) => imposta({ cerca: e.target.value })}
               placeholder={t("Cerca nella causale o per importo")} className="h-8 pl-8 text-xs"
@@ -200,14 +201,16 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               {contiUsati.map((id) => <option key={id} value={id}>{conti.data?.nomi.get(id)}</option>)}
             </select>
           )}
-          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+          <div className="flex w-full gap-2 sm:w-auto">
+          <label className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground sm:flex-none">
             {t("Dal")}
-            <Input type="date" value={filtro.dal} onChange={(e) => imposta({ dal: e.target.value })} className="h-8 w-[130px] text-xs" />
+            <Input type="date" value={filtro.dal} onChange={(e) => imposta({ dal: e.target.value })} className="h-8 min-w-0 flex-1 text-xs sm:w-[130px] sm:flex-none" />
           </label>
-          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+          <label className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground sm:flex-none">
             {t("Al")}
-            <Input type="date" value={filtro.al} onChange={(e) => imposta({ al: e.target.value })} className="h-8 w-[130px] text-xs" />
+            <Input type="date" value={filtro.al} onChange={(e) => imposta({ al: e.target.value })} className="h-8 min-w-0 flex-1 text-xs sm:w-[130px] sm:flex-none" />
           </label>
+          </div>
         </div>
 
         {quadrano.length > 0 && (
@@ -264,48 +267,53 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
 function RigaAddebito({ r, onApri }: { r: RigaRegistro; onApri: () => void }) {
   const t = useT();
   const strumento = r.strumento === "rid" ? t("Addebito RID") : t("Distinta Ri.Ba.");
+  const classe = classeDi(r);
   const esito =
-    r.stato === "abbinata" ? (
+    classe === "abbinata" ? (
       <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
         <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t("abbinata")}
       </span>
-    ) : r.senza_rate ? (
+    ) : classe === "senza_rate" ? (
       <span className="text-amber-700 dark:text-amber-400">{t("nessuna rata nostra")}</span>
-    ) : r.stato === "con_scarto" ? (
+    ) : classe === "con_scarto" ? (
       <span className="inline-flex items-center gap-1 text-destructive">
         <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />{formatCurrency(r.scarto ?? 0)}
       </span>
     ) : (
       <span className="text-emerald-700 dark:text-emerald-400">{t("quadra")}</span>
     );
-  const daAbbinare = r.stato === "da_abbinare" && !r.senza_rate;
-  const azione = r.stato === "abbinata" ? t("Apri") : daAbbinare ? t("Abbina") : t("Guarda");
+  const daAbbinare = classe === "da_abbinare";
+  const azione = classe === "abbinata" ? t("Apri") : daAbbinare ? t("Abbina") : t("Guarda");
+  const dataTesto = r.data ? formatDateIt(r.data) : "—";
   return (
-    <div className="flex items-center gap-3 px-3 py-2 text-sm">
-      <span className="w-20 shrink-0 tabular-nums text-xs text-muted-foreground">{r.data ? formatDateIt(r.data) : "—"}</span>
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-col gap-1.5 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3 sm:py-2">
+      <span className="hidden w-20 shrink-0 tabular-nums text-xs text-muted-foreground sm:block">{dataTesto}</span>
+      <div className="min-w-0 sm:flex-1">
         <p className="font-medium">
           {strumento}
-          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+          <span className="ml-1.5 whitespace-nowrap text-xs font-normal text-muted-foreground">
             {r.riba_nostre === 0 ? "" : t("{n} rate a noi", { n: String(r.riba_nostre) })}
           </span>
         </p>
         <p className="truncate text-[11px] text-muted-foreground">
+          <span className="tabular-nums sm:hidden">{dataTesto} · </span>
           {r.causale || t("banca {banca} · a noi {nostre}", {
             banca: formatCurrency(r.importo_banca ?? 0), nostre: formatCurrency(r.importo_nostro),
           })}
         </p>
       </div>
-      <span className="shrink-0 tabular-nums font-medium">{formatCurrency(r.importo_banca ?? 0)}</span>
-      <span className="w-24 shrink-0 text-right text-xs font-semibold tabular-nums">{esito}</span>
-      {r.movimento_id ? (
-        <Button size="sm" variant={daAbbinare ? "default" : "outline"}
-          className="h-7 w-[64px] shrink-0 text-xs" onClick={onApri}>
-          {azione}
-        </Button>
-      ) : (
-        <span className="w-[64px] shrink-0 text-right text-[11px] text-muted-foreground">{t("più distinte")}</span>
-      )}
+      <div className="flex items-center gap-3 sm:shrink-0">
+        <span className="shrink-0 tabular-nums font-medium sm:min-w-[92px] sm:text-right">{formatCurrency(r.importo_banca ?? 0)}</span>
+        <span className="min-w-0 flex-1 text-right text-xs font-semibold tabular-nums sm:w-28 sm:flex-none">{esito}</span>
+        {r.movimento_id ? (
+          <Button size="sm" variant={daAbbinare ? "default" : "outline"}
+            className="h-7 w-[64px] shrink-0 text-xs" onClick={onApri}>
+            {azione}
+          </Button>
+        ) : (
+          <span className="w-[64px] shrink-0 text-right text-[11px] text-muted-foreground">{t("più distinte")}</span>
+        )}
+      </div>
     </div>
   );
 }

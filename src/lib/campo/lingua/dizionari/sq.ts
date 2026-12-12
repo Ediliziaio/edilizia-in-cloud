@@ -72960,5 +72960,6 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} dërgesa përputhen: këstet e gjetura bëjnë debitimin.",
   "Abbinale tutte": "Përputhi të gjitha",
   "Pagata dalla distinta del {data}": "Paguar nga dërgesa e {data}",
+  "Senza rate nostre": "Pa këste tonat",
 };
 export default dizionario;

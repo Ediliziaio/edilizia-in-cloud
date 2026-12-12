@@ -72668,5 +72668,6 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remesas cuadran: los vencimientos encontrados igualan el adeudo.",
   "Abbinale tutte": "Conciliarlas todas",
   "Pagata dalla distinta del {data}": "Pagada por la remesa del {data}",
+  "Senza rate nostre": "Sin vencimientos nuestros",
 };
 export default dizionario;

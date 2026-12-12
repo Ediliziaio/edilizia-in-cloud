@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILTRO_VUOTO, abbinabiInBlocco, conteggiPerStato, filtraRegistro, ordinaRegistro, type RigaRegistro,
+  FILTRO_VUOTO, abbinabiInBlocco, classeDi, conteggiPerStato, filtraRegistro, ordinaRegistro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 
 const r = (o: Partial<RigaRegistro>): RigaRegistro => ({
@@ -38,5 +38,39 @@ describe("registro distinte", () => {
     expect(filtraRegistro(RIGHE, { ...FILTRO_VUOTO, conto: "c1" }, conti).map((x) => x.movimento_id)).toEqual(["a", "c"]);
     expect(abbinabiInBlocco(RIGHE).map((x) => x.movimento_id)).toEqual(["a"]);
     expect(abbinabiInBlocco([r({ movimento_id: "z", scarto: 481.67 }), r({ movimento_id: "y", senza_rate: true })])).toHaveLength(0);
+  });
+});
+
+describe("classeDi: la classe si decide dai dati, non dallo stato del registro", () => {
+  it("una distinta «da abbinare» con 120 € di differenza è con differenze, non «quadra»", () => {
+    expect(classeDi(r({ stato: "da_abbinare", scarto: 120 }))).toBe("con_scarto");
+    expect(classeDi(r({ stato: "da_abbinare", scarto: -0.01 }))).toBe("con_scarto");
+    expect(classeDi(r({ stato: "da_abbinare", scarto: 0 }))).toBe("da_abbinare");
+  });
+  it("senza rate nostre vince sulla differenza; abbinata vince su tutto", () => {
+    expect(classeDi(r({ stato: "da_abbinare", senza_rate: true, scarto: -35 }))).toBe("senza_rate");
+    expect(classeDi(r({ stato: "abbinata", senza_rate: true, scarto: 5 }))).toBe("abbinata");
+  });
+  it("il filtro e i conteggi seguono la classe", () => {
+    const righe = [
+      r({ movimento_id: "q", scarto: 0 }),
+      r({ movimento_id: "d", scarto: 120 }),
+      r({ movimento_id: "s", senza_rate: true, scarto: -9 }),
+      r({ movimento_id: "a", stato: "abbinata" }),
+    ];
+    expect(filtraRegistro(righe, { ...FILTRO_VUOTO, stato: "senza_rate" }).map((x) => x.movimento_id)).toEqual(["s"]);
+    expect(filtraRegistro(righe, { ...FILTRO_VUOTO, stato: "con_scarto" }).map((x) => x.movimento_id)).toEqual(["d"]);
+    const c = conteggiPerStato(righe);
+    expect([c.da_abbinare.quante, c.con_scarto.quante, c.senza_rate.quante, c.abbinata.quante, c.tutte.quante]).toEqual([1, 1, 1, 1, 4]);
+  });
+  it("ordine: le distinte grosse da chiudere prima, gli addebiti senza rate dopo, le abbinate in fondo", () => {
+    const righe = [
+      r({ movimento_id: "ab", stato: "abbinata", data: "2026-12-01" }),
+      r({ movimento_id: "sr", senza_rate: true, importo_banca: 9999, data: "2026-12-05" }),
+      r({ movimento_id: "piccola", importo_banca: 50, scarto: 0, data: "2026-12-06" }),
+      r({ movimento_id: "grossa", importo_banca: 38420.5, scarto: 0, data: "2026-10-02" }),
+      r({ movimento_id: "diff", importo_banca: 18230, scarto: 120, data: "2026-11-03" }),
+    ];
+    expect(ordinaRegistro(righe).map((x) => x.movimento_id)).toEqual(["grossa", "piccola", "diff", "sr", "ab"]);
   });
 });

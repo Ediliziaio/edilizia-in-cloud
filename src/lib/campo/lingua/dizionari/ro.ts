@@ -72980,5 +72980,6 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remiteri se potrivesc: ratele găsite fac debitarea.",
   "Abbinale tutte": "Asociază-le pe toate",
   "Pagata dalla distinta del {data}": "Plătită prin remiterea din {data}",
+  "Senza rate nostre": "Fără rate de-ale noastre",
 };
 export default dizionario;

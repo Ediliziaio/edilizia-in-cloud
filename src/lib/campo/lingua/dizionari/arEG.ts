@@ -72668,5 +72668,6 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} كشوف متطابقة: الأقساط الموجودة تساوي الخصم.",
   "Abbinale tutte": "طابقها كلها",
   "Pagata dalla distinta del {data}": "مدفوعة بكشف {data}",
+  "Senza rate nostre": "بدون أقساط خاصة بنا",
 };
 export default dizionario;

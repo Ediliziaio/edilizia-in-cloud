@@ -72668,5 +72668,6 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remises sont équilibrées : les échéances trouvées égalent le débit.",
   "Abbinale tutte": "Toutes les rapprocher",
   "Pagata dalla distinta del {data}": "Payée par la remise du {data}",
+  "Senza rate nostre": "Sans échéances à nous",
 };
 export default dizionario;
