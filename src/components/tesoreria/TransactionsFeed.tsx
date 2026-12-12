@@ -27,7 +27,6 @@ import {
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatDateIt } from "@/lib/formatters";
@@ -140,7 +139,9 @@ export default function TransactionsFeed({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const exportContext = useMemo(() => ({ companyId, userId: user?.id }), [companyId, user?.id]);
+  const [pendingExport, setPendingExport] = useState<typeof exportContext | null>(null);
+  const exporting = pendingExport === exportContext;
   const [scanning, setScanning] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   // «Fai lo stesso per i simili» (lotto D): la conferma in blocco si apre solo su questi movimenti.
@@ -325,13 +326,12 @@ export default function TransactionsFeed({
   // non deve consegnare un file nel nuovo contesto, nemmeno dopo A → B → A.
   const exportEpoch = useRef(0);
   useLayoutEffect(() => {
-    setExporting(false);
     return () => { exportEpoch.current++; };
   }, [companyId, user?.id]);
 
   async function exportAll() {
     const epoch = exportEpoch.current;
-    setExporting(true);
+    setPendingExport(exportContext);
     try {
       const entries: BankMovement[] = [];
       let count = -1;
@@ -449,7 +449,7 @@ export default function TransactionsFeed({
       if (epoch !== exportEpoch.current) return;
       toast.error(e instanceof Error ? e.message : tr("Esportazione non riuscita"));
     } finally {
-      if (epoch === exportEpoch.current) setExporting(false);
+      if (epoch === exportEpoch.current) setPendingExport(null);
     }
   }
   function cell(m: BankMovement, k: Column | "counterparty" | "account") {

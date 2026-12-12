@@ -1,4 +1,4 @@
-import { nonSiPaga } from "./noteDiCredito";
+import { nonSiPaga } from "./noteDiCredito.ts";
 
 interface Documento {
   tipo_documento?: unknown;

@@ -1,4 +1,4 @@
-import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
+import { verificaPianoRicevuta } from "../fatturazione/verificaPianoRicevuta.ts";
 /** Cash amounts are integer cents. Dates are local calendar days, never UTC durations. */
 export type Money = number | string | null;
 export type ForecastCategory =
