@@ -117,4 +117,20 @@ BEGIN
   IF got<>expected THEN RAISE EXCEPTION 'cost_categories utente %: attese % righe, viste %',u,expected,got;END IF;
  END LOOP;
 END $tabs$;
+-- Margini nelle regole di riga e nelle funzioni.
+DO $mg$
+DECLARE u text;expected boolean;got boolean;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_policy p WHERE pg_get_expr(p.polqual,p.polrelid) LIKE '%authorization_margins_denied%') THEN
+  RAISE EXCEPTION 'Nessuna regola di riga usa il controllo dei margini';END IF;
+ IF EXISTS(SELECT 1 FROM pg_policy p WHERE (coalesce(pg_get_expr(p.polqual,p.polrelid),'')||coalesce(pg_get_expr(p.polwithcheck,p.polrelid),'')) ~ 'can_view_margins::text, (c\.)?(company_id|id)\)'
+   AND (coalesce(pg_get_expr(p.polqual,p.polrelid),'')||coalesce(pg_get_expr(p.polwithcheck,p.polrelid),'')) !~ 'authorization_margins_denied') THEN
+  RAISE EXCEPTION 'Regola margini senza controllo';END IF;
+ IF pg_get_functiondef('public.contract_cost_snapshot(uuid,uuid)'::regprocedure) NOT LIKE '%authorization_margins_denied%' THEN RAISE EXCEPTION 'contract_cost_snapshot senza controllo';END IF;
+ FOREACH u IN ARRAY ARRAY['010','011','012'] LOOP
+  expected:=(u='011');
+  got:=private.authorization_margins_denied(('afc20000-0000-4000-a000-000000000'||u)::uuid,'afc20000-0000-4000-a000-000000000001');
+  IF got IS DISTINCT FROM expected THEN RAISE EXCEPTION 'margins_denied utente %: atteso %, visto %',u,expected,got;END IF;
+ END LOOP;
+END $mg$;
 ROLLBACK;

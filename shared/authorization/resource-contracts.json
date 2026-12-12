@@ -907,6 +907,51 @@
       "verification": {
         "activation": "deferred"
       }
+    },
+    {
+      "id": "costs",
+      "actions": [
+        "can_view_costs.1",
+        "can_view_costs.2",
+        "can_view_costs.3"
+      ],
+      "migration": "supabase/migrations/20290914410000_action_permissions_costs_margins.sql",
+      "surfaces": [
+        "supabase/migrations/20290914420000_action_permissions_costs_detail_gate.sql",
+        "supabase/migrations/20290914430000_action_permissions_costs_tables.sql",
+        "src/lib/authorization/costsMarginsAccess.ts",
+        "src/hooks/useCostsMarginsAuthorization.ts",
+        "src/components/orders/ContractCosts.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCostsMarginsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "margins",
+      "actions": [
+        "can_view_margins.1",
+        "can_view_margins.2",
+        "can_view_margins.3"
+      ],
+      "migration": "supabase/migrations/20290914440000_action_permissions_margins_gate.sql",
+      "surfaces": [
+        "supabase/migrations/20290914410000_action_permissions_costs_margins.sql",
+        "src/lib/authorization/costsMarginsAccess.ts",
+        "src/hooks/useCostsMarginsAuthorization.ts",
+        "src/components/orders/ContractCosts.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCostsMarginsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
     }
   ]
 }

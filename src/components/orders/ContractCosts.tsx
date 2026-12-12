@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useContractCosts } from "@/hooks/useContractCosts";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useCostsMarginsAuthorization } from "@/hooks/useCostsMarginsAuthorization";
 import { formatCurrency } from "@/lib/formatters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function ContractCosts({ contractId, financeConfirmed }: { contractId: string; financeConfirmed: boolean }) {
   const t = useT();
   const q = useContractCosts(contractId);
-  const { canViewMargins, canViewOrderAmounts } = usePermissions();
+  const { canViewOrderAmounts } = usePermissions();
+  const { margins: canViewMargins } = useCostsMarginsAuthorization();
   if (!q.allowed) return null;
   return <Card aria-label={t("Costi consolidati del contratto")} id="section-costi-contratto">
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
