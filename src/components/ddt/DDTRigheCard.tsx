@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   ListTree, Loader2, Sparkles, AlertTriangle, Plus, Trash2, PenLine, Check, X,
 } from "lucide-react";
@@ -354,10 +355,11 @@ export function DDTRigheCard({
                         />
                       </td>
                       <td>
-                        <Input
+                        <Textarea
                           value={bozza.descrizione}
                           onChange={(e) => setBozza({ ...bozza, descrizione: e.target.value })}
-                          className="h-7 text-xs"
+                          className="min-h-7 text-xs resize-y py-1"
+                          rows={1}
                           placeholder={t("descrizione")}
                           autoFocus
                         />
@@ -425,8 +427,8 @@ export function DDTRigheCard({
                         {r.codice_articolo || "—"}
                       </td>
                       <td className={cn("max-w-[260px]", stretta && "max-sm:w-full max-sm:max-w-0")}>
-                        <span className="flex items-center gap-1.5">
-                          <span className="block truncate" title={r.descrizione}>
+                        <span className="flex items-start gap-1.5">
+                          <span className="block whitespace-pre-wrap line-clamp-2" title={r.descrizione}>
                             {r.descrizione}
                           </span>
                           {r.origine === "manuale" && r.ai_originale && (
@@ -506,10 +508,11 @@ export function DDTRigheCard({
                       />
                     </td>
                     <td>
-                      <Input
+                      <Textarea
                         value={nuova.descrizione}
                         onChange={(e) => setNuova({ ...nuova, descrizione: e.target.value })}
-                        className="h-7 text-xs"
+                        className="min-h-7 text-xs resize-y py-1"
+                        rows={1}
                         placeholder={t("descrizione della merce")}
                         autoFocus
                       />

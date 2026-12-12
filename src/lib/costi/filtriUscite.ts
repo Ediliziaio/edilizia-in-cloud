@@ -121,3 +121,31 @@ export function usciteSimili<T extends RigaUscitaFiltrabile & { id: string }>(ri
   if (!chiave) return [];
   return righe.filter((r) => r.id !== base.id && daClassificare(r.category) && chiaveSimile(r.name) === chiave);
 }
+
+/**
+ * Il conto che di solito prendono le uscite come questa: il più usato tra quelle già classificate
+ * con lo stesso nome-tipo. Niente tabella di regole da mantenere: la regola è la storia dell'azienda.
+ */
+export function suggerisciConto<T extends RigaUscitaFiltrabile & { id: string }>(righe: readonly T[], base: T): { conto: string; volte: number } | null {
+  const chiave = chiaveSimile(base.name);
+  if (!chiave || !daClassificare(base.category)) return null;
+  const conteggio = new Map<string, number>();
+  for (const r of righe) {
+    if (r.id === base.id || daClassificare(r.category) || chiaveSimile(r.name) !== chiave) continue;
+    const c = String(r.category).trim();
+    conteggio.set(c, (conteggio.get(c) ?? 0) + 1);
+  }
+  let migliore: { conto: string; volte: number } | null = null;
+  for (const [conto, volte] of conteggio) if (!migliore || volte > migliore.volte) migliore = { conto, volte };
+  return migliore;
+}
+
+/** I suggerimenti per tutte le uscite da classificare, raggruppati per conto (un solo aggiornamento a conto). */
+export function suggerimentiPerConto<T extends RigaUscitaFiltrabile & { id: string }>(tutte: readonly T[], daSistemare: readonly T[]): Map<string, string[]> {
+  const perConto = new Map<string, string[]>();
+  for (const r of daSistemare) {
+    const s = suggerisciConto(tutte, r);
+    if (s) perConto.set(s.conto, [...(perConto.get(s.conto) ?? []), r.id]);
+  }
+  return perConto;
+}

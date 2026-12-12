@@ -11,8 +11,8 @@ import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { erroreUscita, formDaUscita, meseMostrato, partiUguali, quoteInEuro, quoteInPercentuale, rigaUscita, type FormUscita } from "@/lib/costi/usciteSenzaFattura";
 import { scaricaCsv } from "@/lib/csv";
-import { FILTRI_VUOTI, csvUscite, usciteSimili, SENZA_COMMESSA, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
-import { leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { FILTRI_VUOTI, csvUscite, usciteSimili, suggerisciConto, suggerimentiPerConto, SENZA_COMMESSA, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
+import { daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
 import { DettaglioUscitaSenzaFattura } from "@/components/fatturazione/DettaglioUscitaSenzaFattura";
 import { caricaAllegati, dimensioneLeggibile } from "@/components/fatturazione/AllegatiFattura";
 import { Badge } from "@/components/ui/badge";
@@ -220,6 +220,12 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
     onSuccess: (n) => { toast.success(t("{n} uscite aggiornate", { n })); setSelezionate(new Set()); setBloccoCommessa(""); aggiornaCosti(); },
     onError: (e) => toast.error(t("Uscite non aggiornate"), { description: userErrorMessage(e, t("Non sono riuscito ad aggiornarle. Riprova.")) }),
   });
+  // «Conti di solito»: le uscite ancora da classificare prendono il conto che le simili hanno già.
+  const suggerimenti = useMemo(() => suggerimentiPerConto(uscite, visibili.filter((u) => daClassificare(u.category))), [uscite, visibili]);
+  const nSuggeriti = [...suggerimenti.values()].reduce((n, ids) => n + ids.length, 0);
+  const applicaSuggerimenti = async () => {
+    for (const [conto, ids] of suggerimenti) { try { await applicaInBlocco.mutateAsync({ patch: { category: conto }, ids }); } catch { return; } }
+  };
   const campoSel = "h-8 rounded-md border bg-background px-2 text-xs";
   const MESI = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
   const nomeMese = (m: string) => new Date(2000, Number(m) - 1, 1).toLocaleDateString(intlCampo(), { month: "long" });
@@ -240,6 +246,9 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
             <Button type="button" size="sm" variant={filtri.soloDaClassificare ? "secondary" : "outline"} className="h-8 gap-1 px-2 text-xs" aria-pressed={filtri.soloDaClassificare} onClick={() => imposta("soloDaClassificare", !filtri.soloDaClassificare)}>
               {t("Da classificare")} <span className="tabular-nums text-muted-foreground">{opzioni.daClassificare}</span>
             </Button>
+            {puoModificare && nSuggeriti > 0 && <Button type="button" size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" disabled={applicaInBlocco.isPending} title={t("Dà a ogni uscita il conto che hanno già le uscite simili.")} onClick={() => void applicaSuggerimenti()}>
+              {t("Classifica come le simili")} <span className="tabular-nums text-muted-foreground">{nSuggeriti}</span>
+            </Button>}
             <Button type="button" size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" aria-expanded={altriFiltri} onClick={() => setAltriFiltri((v) => !v)}>
               <SlidersHorizontal className="h-3.5 w-3.5" />{t("Altri filtri")}{filtriAltri > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{filtriAltri}</span>}
             </Button>
@@ -330,7 +339,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
           <DettaglioUscitaSenzaFattura key={costo.id} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
             mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
             onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} onChiudi={() => setDettaglio(null)} aggiorna={aggiornaCosti}
-            simili={usciteSimili(uscite, costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
+            simili={usciteSimili(uscite, costo)} suggerimento={suggerisciConto(uscite, costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
         </DialogContent>
       </Dialog>}
       <Dialog open={dialogo} onOpenChange={(v) => (v ? setDialogo(true) : chiudi())}>

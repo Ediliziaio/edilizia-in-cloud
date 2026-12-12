@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILTRI_VUOTI, SENZA_COMMESSA, chiaveSimile, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
+import { FILTRI_VUOTI, SENZA_COMMESSA, chiaveSimile, suggerisciConto, suggerimentiPerConto, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
 
 const riga = (o: Partial<RigaUscitaFiltrabile>): RigaUscitaFiltrabile => ({ name: "x", amount: 1, category: "altro", documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, order_id: null, allocations: null, documento_riferimento: null, ...o });
 const B = "[BANCA:e4369482-b849-4099-b156-fdd0a95778a6]";
@@ -59,5 +59,23 @@ describe("filtri delle uscite senza fattura", () => {
     const c = { ...riga({ name: "Comm. richiesta incasso SEPA B2C · 603dced3", category: "tasse_imposte" }), id: "c" };
     const d = { ...riga({ name: "Bollo furgone" }), id: "d" };
     expect(usciteSimili([a, b, c, d], a).map((r) => r.id)).toEqual(["b"]);
+  });
+});
+
+describe("suggerisciConto", () => {
+  const r = (id: string, name: string, category: string | null) => ({ id, name, category } as never);
+  it("propone il conto più usato dalle simili già classificate", () => {
+    const tutte = [r("a", "Comm. incasso SEPA · 11", "banca"), r("b", "Comm. incasso SEPA · 22", "banca"), r("c", "Comm. incasso SEPA · 33", "tasse"), r("d", "Comm. incasso SEPA · 44", "altro")];
+    expect(suggerisciConto(tutte, tutte[3])).toEqual({ conto: "banca", volte: 2 });
+  });
+  it("non propone nulla se l'uscita è già classificata o non ha simili", () => {
+    const tutte = [r("a", "Carburante", "carburante"), r("b", "Pedaggio", "altro")];
+    expect(suggerisciConto(tutte, tutte[0])).toBeNull();
+    expect(suggerisciConto(tutte, tutte[1])).toBeNull();
+  });
+  it("raggruppa i suggerimenti per conto", () => {
+    const tutte = [r("a", "Comm. SEPA · 1", "banca"), r("b", "Comm. SEPA · 2", "altro"), r("c", "Comm. SEPA · 3", null)];
+    const m = suggerimentiPerConto(tutte, [tutte[1], tutte[2]]);
+    expect(m.get("banca")).toEqual(["b", "c"]);
   });
 });

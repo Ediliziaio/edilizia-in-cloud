@@ -279,6 +279,15 @@ describe("Dettaglio di un'uscita senza fattura", () => {
     await waitFor(() => expect(stato.aggiornati).toEqual([{ order_id: "o2", allocations: null }]));
   });
 
+  it("dal dettaglio si allega un documento all'uscita già registrata", async () => {
+    const popup = await apriDettaglio();
+    const pdf = new File(["x"], "contabile.pdf", { type: "application/pdf" });
+    fireEvent.change(popup.getByLabelText("File da allegare"), { target: { files: [pdf] } });
+    await waitFor(() => expect(stato.inseriti.some((i) => i.tabella === "fattura_allegati")).toBe(true));
+    expect(stato.caricati[0]).toMatch(/^c1\/company_cost\/u1\/.+-contabile\.pdf$/);
+    expect(stato.inseriti.find((i) => i.tabella === "fattura_allegati")!.riga).toMatchObject({ company_cost_id: "u1", file_name: "contabile.pdf" });
+  });
+
   it("correggendo le note il segno di banca resta", async () => {
     const popup = await apriDettaglio();
     fireEvent.change(popup.getByLabelText("Note"), { target: { value: "commissione" } });
@@ -324,5 +333,21 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     expect(dettaglio.getByText("1/3")).toBeVisible();
     fireEvent.click(dettaglio.getByRole("button", { name: "Uscita successiva" }));
     expect(await screen.findByRole("dialog", { name: "Commissioni bonifico" })).toBeVisible();
+  });
+
+  it("propone il conto che le simili hanno già, nel dettaglio e in blocco", async () => {
+    const popup = await apriElenco();
+    stato.uscite = [riga("a", "Commissione SEPA · 1111", "spese_bancarie"), riga("b", "Commissione SEPA · 2222", "altro"), riga("c", "Imposta di bollo", "altro")];
+    cleanup();
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 3/ }));
+    const blocco = await screen.findByRole("button", { name: /Classifica come le simili/ });
+    expect(blocco).toHaveTextContent("1");
+    fireEvent.click(await screen.findByRole("button", { name: /Commissione SEPA · 2222/ }));
+    const dettaglio = within(await screen.findByRole("dialog", { name: "Commissione SEPA · 2222" }));
+    expect(dettaglio.getByRole("status")).toHaveTextContent("spese_bancarie");
+    fireEvent.click(dettaglio.getByRole("button", { name: /Usa «spese_bancarie»/ }));
+    await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
+    expect(popup).toBeDefined();
   });
 });
