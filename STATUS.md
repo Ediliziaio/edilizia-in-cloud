@@ -961,3 +961,73 @@ tranche principale (comprende il file nuovo), tutte le sotto-suite verdi
   annullata (vedi sopra); `test:critical` prima tranche rilanciata per
   intero prima e dopo l'aggiunta dei due nuovi file (conteggio file/test
   confrontato, non solo il file nuovo).
+
+## Pubblicazione su main e CI (12/12/2026)
+
+**Stato: fatto** (in attesa di verifica — sezione 12, la fa Florin da chat).
+Tutte le fasi del masterprompt (P0, P1-A..E, P2) sono su `main`. Qui lo
+storico della pubblicazione, compreso un incidente di deploy e la sua
+correzione — da leggere prima di fidarsi di un commit sha isolato.
+
+**Commit pubblicati, in ordine:**
+
+1. `656e1fd052` — rinomina di un file di migrazione per una collisione di
+   versione con un'altra sessione (vedi sopra, Fase 1/P0 non tocca).
+2. `2b46f321df` — **P0+P1**: sblocco wrapper piattaforma, livello "proponi",
+   paletti, assistenza/automazioni/CRM avanzato/marketing e vendita (tutti
+   gli strumenti elencati in "File toccati in questa fase").
+3. `5a3932c35d` — **P2**: `guida_piattaforma` aggiornata, messaggio d'errore
+   corretto per il livello "proponi".
+4. `5284136a07` / merge `dadfd686c7` — **non di questa sessione**: un'altra
+   sessione ha corretto, con la PR #349, due rossi di CI introdotti dal
+   commit 2 (voce menu "Da approvare" disallineata dalla sua rotta nel test
+   di coerenza menu/rotte; crash di `ApprovazioniAgente.tsx` su uno stato
+   sconosciuto). Vedi sotto: l'ha fatto apprendo la voce anche a chi ha solo
+   "Integrazioni", creando un'altra incoerenza, poi corretta dal commit 6.
+5. `6c9c502a92` (locale) → `6707e1508a` (pubblicato) — **ripristina** la voce
+   "Da approvare" a solo amministratore, su richiesta esplicita del
+   titolare: la correzione del punto 4 l'aveva apribile anche a chi ha solo
+   "Integrazioni" nel menu, ma la rotta (`companyRoutes.tsx`, mai toccata)
+   resta solo-admin — un utente con quel permesso vedeva la voce e poi si
+   prendeva un accesso negato. Per ora resta solo admin, sia nel menu che
+   nella rotta, coerente col commento originale della rotta. Eccezione
+   documentata in `menuERotteCoerenti.test.ts` (`DIFFERENZE_NOTE`), stesso
+   pattern di "branding".
+
+**Incidente scoperto e risolto: il deploy non è mai partito finché il
+commit 4 non è arrivato.** `.github/workflows/ci.yml` fa dipendere
+`deploy-functions` e `deploy-frontend` (job "Deploy edge functions" /
+"Deploy verified frontend artifact") dal job "Critical tests" via `needs:`.
+Il commit 2 (P0+P1) ha introdotto due difetti che facevano fallire
+"Critical tests" (la voce menu "Da approvare" fuori standard, il crash di
+`ApprovazioniAgente.tsx` col mock di un test che non conosceva la nuova RPC
+`agente_azioni_lista`): confermato comparando con l'ultimo commit buono su
+`main` prima di questa sessione (`f7a0213e2e`, CI tutta verde, deploy
+riusciti), tra quel commit e il commit 2 non c'erano altri commit di
+nessuno. Risultato: **dal commit 2 al commit 3, nessun deploy è partito**
+— né le edge function (incluso il server MCP stesso) né il frontend.
+Trovata la correzione autonoma preparata da questa sessione, ma un'altra
+sessione ha pubblicato per prima una correzione equivalente (commit 4),
+rendendo superflua quella locale per il problema del deploy — la sessione
+ha poi corretto solo l'incoerenza residua che quella correzione aveva
+introdotto (commit 5).
+
+**Esito CI finale, sul commit pubblicato `6707e1508a`:**
+- `Deploy edge functions`: **success**.
+- `Deploy verified frontend artifact`: **success**.
+- `Cloudflare Pages`: **success**.
+- `Critical tests` (tutte le sotto-suite, incluso `worksite`): **success**.
+- `TypeScript check`, `No new lint errors`, `Frontend production build`:
+  **success**.
+- `Supabase Preview`: **failure** — non di questa sessione: il registro
+  `supabase_migrations.schema_migrations` e i file in
+  `supabase/migrations/` divergono su 3 mesi (`202612`, `202909`, `202912`),
+  righe/file di altre sessioni mai riallineati. Confermato con
+  `scripts/pubblica/registro-migrazioni.mjs` che nessuna di queste
+  divergenze appartiene a questa sessione (nessuna migrazione toccata dai
+  commit 2, 3 o 5).
+
+**In sintesi:** il lavoro MCP di questa sessione è ora effettivamente
+online (edge function e frontend pubblicati), con l'unica eccezione nota e
+non collegata del drift del registro migrazioni, che resta un controllo
+rosso a parte da sistemare (non in questa fase).
