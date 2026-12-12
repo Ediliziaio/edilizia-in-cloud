@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "Remise bancaire",
+  "Addebito RID del {data}": "Prélèvement RID du {data}",
+  "Distinta Ri.Ba. del {data}": "Remise Ri.Ba. du {data}",
+  "{n} rate per {importo}": "{n} échéances pour {importo}",
+  "mancano {importo}": "il manque {importo}",
+  "avanzano {importo}": "{importo} en trop",
+  "Vedi la distinta": "Voir la remise",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "Ce prélèvement a déjà soldé ses échéances : on voit ici lesquelles, et on peut le défaire.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "Voici les échéances prévues à cette date, et c'est ici qu'on charge la remise du bureau ou l'avis de la banque.",
   "Tipo di registrazione": "Type de saisie",
   "Ore di assenza": "Heures d’absence",
   "Ore ancora da coprire": "Heures restant à justifier",

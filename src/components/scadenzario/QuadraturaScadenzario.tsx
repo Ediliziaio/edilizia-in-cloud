@@ -143,9 +143,9 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
           confronto che su quel periodo non ha guardato niente, e finché non si
           dice sembra che lì tutto torni. Il pulsante porta all'import
           dell'estratto conto, che esiste già. */}
-      {scoperto && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-amber-300/60 pt-1.5 text-xs text-amber-900 dark:border-amber-500/30 dark:text-amber-200">
+      {scoperto && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-amber-300/60 pt-1.5 text-xs text-amber-900 dark:border-amber-500/30 dark:text-amber-200">
         <EyeOff aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-        <span>
+        <span className="min-w-0 flex-1 basis-[18rem]">
           {senzaConto
             ? t("Nessun conto bancario collegato: il confronto con la banca non c'è.")
             : t("Non ho i movimenti della banca {periodi}: il confronto con la banca non copre quel periodo.", {
@@ -156,12 +156,12 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
         </span>
         {siPuoCaricare
           ? <Button type="button" size="sm" variant="outline"
-              className="h-7 gap-1 px-2 text-xs"
+              className="ml-auto h-7 shrink-0 gap-1 border-amber-300 bg-white/70 px-2 text-xs text-amber-900 hover:bg-white dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200"
               onClick={() => setImportaAperto(true)}>
               <UploadCloud aria-hidden="true" className="h-3.5 w-3.5" />
               {t("Carica l'estratto conto")}
             </Button>
-          : <Link to="/azienda/tesoreria" className="underline underline-offset-2">
+          : <Link to="/azienda/tesoreria" className="ml-auto shrink-0 underline underline-offset-2">
               {t("Crea un conto e carica l'estratto conto")}
             </Link>}
       </div>}

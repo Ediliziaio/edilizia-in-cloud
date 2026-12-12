@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "Remesa del banco",
+  "Addebito RID del {data}": "Adeudo RID del {data}",
+  "Distinta Ri.Ba. del {data}": "Remesa Ri.Ba. del {data}",
+  "{n} rate per {importo}": "{n} vencimientos por {importo}",
+  "mancano {importo}": "faltan {importo}",
+  "avanzano {importo}": "sobran {importo}",
+  "Vedi la distinta": "Ver la remesa",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "Este adeudo ya ha cerrado sus vencimientos: aquí se ve cuáles, y se puede deshacer.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "Aquí están los vencimientos de esta fecha, y aquí se carga la remesa de la oficina o el justificante del banco.",
   "Tipo di registrazione": "Tipo de registro",
   "Ore di assenza": "Horas de ausencia",
   "Ore ancora da coprire": "Horas pendientes de cubrir",

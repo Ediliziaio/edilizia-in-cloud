@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "Borderoul băncii",
+  "Addebito RID del {data}": "Debit RID din {data}",
+  "Distinta Ri.Ba. del {data}": "Borderou Ri.Ba. din {data}",
+  "{n} rate per {importo}": "{n} rate pentru {importo}",
+  "mancano {importo}": "lipsesc {importo}",
+  "avanzano {importo}": "sunt în plus {importo}",
+  "Vedi la distinta": "Vezi borderoul",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "Acest debit și-a închis deja ratele: aici se vede care, și se poate desface.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "Aici sunt ratele cu această scadență, și tot aici se încarcă borderoul biroului sau documentul băncii.",
   "Tipo di registrazione": "Tip de înregistrare",
   "Ore di assenza": "Ore de absență",
   "Ore ancora da coprire": "Ore rămase de acoperit",

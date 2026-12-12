@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "Lista e bankës",
+  "Addebito RID del {data}": "Debitim RID i {data}",
+  "Distinta Ri.Ba. del {data}": "Listë Ri.Ba. e {data}",
+  "{n} rate per {importo}": "{n} rata për {importo}",
+  "mancano {importo}": "mungojnë {importo}",
+  "avanzano {importo}": "teprojnë {importo}",
+  "Vedi la distinta": "Shih listën",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "Ky debitim i ka mbyllur tashmë ratat e veta: këtu shihet cilat, dhe mund të zhbëhet.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "Këtu janë ratat me këtë afat, dhe këtu ngarkohet lista e zyrës ose dokumenti i bankës.",
   "Tipo di registrazione": "Lloji i regjistrimit",
   "Ore di assenza": "Orët e mungesës",
   "Ore ancora da coprire": "Orët ende për t’u mbuluar",

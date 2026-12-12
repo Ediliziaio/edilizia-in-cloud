@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "Bankliste",
+  "Addebito RID del {data}": "RID-Lastschrift vom {data}",
+  "Distinta Ri.Ba. del {data}": "Ri.Ba.-Liste vom {data}",
+  "{n} rate per {importo}": "{n} Raten über {importo}",
+  "mancano {importo}": "es fehlen {importo}",
+  "avanzano {importo}": "{importo} zu viel",
+  "Vedi la distinta": "Liste ansehen",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "Diese Belastung hat ihre Raten bereits abgeschlossen: hier sieht man welche, und man kann es rückgängig machen.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "Hier stehen die Raten mit dieser Fälligkeit, und hier lädt man die Liste des Büros oder den Bankbeleg hoch.",
   "Tipo di registrazione": "Art der Erfassung",
   "Ore di assenza": "Abwesenheitsstunden",
   "Ore ancora da coprire": "Noch zu klärende Stunden",

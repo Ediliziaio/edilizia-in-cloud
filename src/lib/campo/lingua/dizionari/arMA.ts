@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "قائمة البنك",
+  "Addebito RID del {data}": "اقتطاع RID ديال {data}",
+  "Distinta Ri.Ba. del {data}": "قائمة Ri.Ba. ديال {data}",
+  "{n} rate per {importo}": "{n} ديال الأقساط بـ{importo}",
+  "mancano {importo}": "خاص {importo}",
+  "avanzano {importo}": "زايد {importo}",
+  "Vedi la distinta": "شوف القائمة",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "هاد الاقتطاع سد الأقساط ديالو: هنا كتشوف شناهوما، وتقدر ترجعو.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "هنا الأقساط لي عندها هاد الأجل، وهنا كتحمل القائمة ديال المكتب ولا الوثيقة ديال البنك.",
   "Tipo di registrazione": "نوع التسجيل",
   "Ore di assenza": "ساعات الغياب",
   "Ore ancora da coprire": "الساعات المتبقية للتغطية",

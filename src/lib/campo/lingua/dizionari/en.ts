@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "Bank batch",
+  "Addebito RID del {data}": "Direct debit of {data}",
+  "Distinta Ri.Ba. del {data}": "Ri.Ba. batch of {data}",
+  "{n} rate per {importo}": "{n} instalments for {importo}",
+  "mancano {importo}": "{importo} missing",
+  "avanzano {importo}": "{importo} over",
+  "Vedi la distinta": "View the batch",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "This charge has already settled its instalments: here you can see which, and undo it.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "These are the instalments due on this date; here you upload the office batch or the bank advice.",
   "Tipo di registrazione": "Entry type",
   "Ore di assenza": "Absence hours",
   "Ore ancora da coprire": "Hours still to account for",

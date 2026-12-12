@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Distinta della banca": "قائمة البنك",
+  "Addebito RID del {data}": "خصم RID بتاع {data}",
+  "Distinta Ri.Ba. del {data}": "قائمة Ri.Ba. بتاعة {data}",
+  "{n} rate per {importo}": "{n} أقساط بمبلغ {importo}",
+  "mancano {importo}": "ناقص {importo}",
+  "avanzano {importo}": "زيادة {importo}",
+  "Vedi la distinta": "شوف القائمة",
+  "Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.": "الخصم ده قفل أقساطه بالفعل: هنا تشوف أنهي، وتقدر تتراجع عنه.",
+  "Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.": "دي الأقساط اللي ليها الاستحقاق ده، وهنا بتحمّل قائمة المكتب أو مستند البنك.",
   "Tipo di registrazione": "نوع التسجيل",
   "Ore di assenza": "ساعات الغياب",
   "Ore ancora da coprire": "الساعات المتبقية للتغطية",
