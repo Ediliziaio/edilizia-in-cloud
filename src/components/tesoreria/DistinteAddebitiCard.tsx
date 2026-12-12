@@ -10,10 +10,10 @@
  * I numeri vengono da `distinte_registro`, la stessa fonte della quadratura e
  * del rapporto del mattino. Senza distinte il riquadro non c'è.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Landmark, Repeat, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Landmark, Loader2, Repeat, Search, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,10 +22,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
-  FILTRO_VUOTO, abbinabiInBlocco, classeDi, conteggiPerStato, filtraRegistro, gruppiSenzaFattura, ordinaRegistro,
+  FILTRO_VUOTO, abbinabiInBlocco, addebitiPerImporto, classeDi, conteggiPerStato, filtraRegistro, gruppiSenzaFattura, ordinaRegistro,
   type ClasseDistinta, type FiltroRegistro, type Registro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 import { impedimento, sceltePredefinite, type PropostaDistinta } from "@/lib/finance/distintaRiba";
+import { genereDalNome, impronta, leggiEffettiDaFile, type LetturaDocumento } from "@/lib/finance/distintaLeggiFile";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { DistintaRibaDialog } from "./DistintaRibaDialog";
@@ -44,6 +45,13 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
   const [aperta, setAperta] = useState<RigaRegistro | null>(null);
   // L'esito dell'ultima chiusura in blocco resta sullo schermo finché non lo si nasconde:
   // un avviso che passa in tre secondi non basta per sapere cosa è successo.
+  // Il PDF della banca: si legge, e dalla somma dei suoi effetti si capisce a quale
+  // addebito appartiene. Se la somma non indica un addebito solo, si sceglie a mano.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [leggendo, setLeggendo] = useState<string | null>(null);
+  const [daScegliere, setDaScegliere] = useState<{
+    file: File; lettura: LetturaDocumento; totale: number; candidati: RigaRegistro[]; esatti: boolean;
+  } | null>(null);
   const [esitoBlocco, setEsitoBlocco] = useState<{ chiuse: string[]; rimaste: number } | null>(null);
 
   const registro = useQuery<Registro>({
@@ -140,6 +148,53 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  async function registraDocumento(riga: RigaRegistro, file: File, lettura: LetturaDocumento) {
+    setLeggendo(file.name);
+    try {
+      const { data, error } = await db.rpc("distinta_documento_registra", {
+        p_movimento: riga.movimento_id,
+        p_nome_file: file.name,
+        p_via_lettura: lettura.via,
+        p_effetti: lettura.effetti,
+        p_genere: genereDalNome(file.name),
+        p_impronta: await impronta(await file.arrayBuffer()),
+      });
+      if (error) throw new Error(error.message);
+      if (data?.gia_caricato) toast.info(t("{nome} era già caricato su questo addebito.", { nome: file.name }));
+      else toast.success(t("{nome}: abbinato all'addebito del {data}", { nome: file.name, data: riga.data ? formatDateIt(riga.data) : "—" }));
+      setDaScegliere(null);
+      refreshFinancialQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
+      void queryClient.invalidateQueries({ queryKey: ["distinta-documenti", riga.movimento_id] });
+      void queryClient.invalidateQueries({ queryKey: ["distinta-confronto", riga.movimento_id] });
+      setAperta(riga);
+    } catch (e) {
+      toast.error(t("{nome}: non si è potuto leggere", { nome: file.name }), { description: (e as Error).message });
+    } finally {
+      setLeggendo(null);
+    }
+  }
+
+  async function caricaPdf(file: File) {
+    setLeggendo(file.name);
+    setDaScegliere(null);
+    try {
+      const lettura = await leggiEffettiDaFile(file, companyId, null, t);
+      const totale = Math.round(lettura.effetti.reduce((a, e) => a + Number(e.importo ?? 0), 0) * 100) / 100;
+      const { esatti, vicini } = addebitiPerImporto(righe, totale);
+      if (esatti.length === 1) {
+        setLeggendo(null);
+        await registraDocumento(esatti[0], file, lettura);
+        return;
+      }
+      setDaScegliere({ file, lettura, totale, candidati: esatti.length > 1 ? esatti : vicini, esatti: esatti.length > 1 });
+    } catch (e) {
+      toast.error(t("{nome}: non si è potuto leggere", { nome: file.name }), { description: (e as Error).message });
+    } finally {
+      setLeggendo(null);
+    }
+  }
+
   if (registro.isError)
     return (
       <div role="alert" className="rounded-xl border p-4 text-sm xl:col-span-2">
@@ -185,15 +240,27 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
             <Badge variant="secondary" className="text-xs">{righe.length}</Badge>
           </CardTitle>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {t("La banca addebita le Ri.Ba. e i RID in blocco. Apri un addebito per vedere le rate, le differenze e chiuderlo.")}
+            {t("La banca addebita le Ri.Ba. e i RID in blocco. Carica il PDF della banca e lo abbino all'addebito giusto, oppure apri un addebito.")}
           </p>
         </div>
+        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+          <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={!!leggendo} onClick={() => fileRef.current?.click()}>
+            {leggendo ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : <Upload aria-hidden="true" className="h-3.5 w-3.5" />}
+            {t("Carica il PDF della banca")}
+          </Button>
+          <input ref={fileRef} type="file" accept=".pdf,.xlsx,.xlsm,.xls,.csv,.tsv,.txt,image/*" className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void caricaPdf(f);
+            }} />
         {daSpiegare > 0 && (
           <div className="shrink-0 sm:text-right">
             <p className="text-sm font-semibold tabular-nums">{formatCurrency(daSpiegare)}</p>
             <p className="text-[11px] text-muted-foreground">{t("ancora da spiegare")}</p>
           </div>
         )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -244,6 +311,44 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
           </label>
           </div>
         </div>
+
+        {leggendo && (
+          <p role="status" className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs">
+            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+            {t("Leggo {nome}…", { nome: leggendo })}
+          </p>
+        )}
+
+        {daScegliere && (
+          <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-xs dark:border-sky-900/50 dark:bg-sky-950/20">
+            <p className="font-medium">
+              {t("{nome}: {n} effetti per {totale}", {
+                nome: daScegliere.file.name, n: String(daScegliere.lettura.effetti.length), totale: formatCurrency(daScegliere.totale),
+              })}
+            </p>
+            <p className="text-muted-foreground">
+              {daScegliere.esatti
+                ? t("Più addebiti hanno questo importo: scegli quello giusto.")
+                : t("Nessun addebito ha questo importo: scegli a quale appartiene.")}
+            </p>
+            {daScegliere.candidati.length === 0 && (
+              <p>{t("Non ci sono addebiti Ri.Ba. aperti.")}</p>
+            )}
+            <div className="space-y-1">
+              {daScegliere.candidati.map((c) => (
+                <div key={c.movimento_id} className="flex items-center gap-2">
+                  <span className="w-24 shrink-0 tabular-nums">{c.data ? formatDateIt(c.data) : "—"}</span>
+                  <span className="min-w-0 flex-1 tabular-nums font-medium">{formatCurrency(c.importo_banca ?? 0)}</span>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!leggendo}
+                    onClick={() => void registraDocumento(c, daScegliere.file, daScegliere.lettura)}>
+                    {t("Scegli")}
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setDaScegliere(null)}>{t("Annulla")}</Button>
+          </div>
+        )}
 
         {aperteTutte === 0 && (
           <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300">

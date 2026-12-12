@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILTRO_VUOTO, abbinabiInBlocco, chiaveCausale, classeDi, conteggiPerStato, gruppiSenzaFattura, filtraRegistro, ordinaRegistro, type RigaRegistro,
+  FILTRO_VUOTO, abbinabiInBlocco, addebitiPerImporto, chiaveCausale, classeDi, conteggiPerStato, gruppiSenzaFattura, filtraRegistro, ordinaRegistro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 
 const r = (o: Partial<RigaRegistro>): RigaRegistro => ({
@@ -100,5 +100,36 @@ describe("gruppiSenzaFattura: gli addebiti che si ripetono sono una riga sola", 
     const g = gruppiSenzaFattura([sr("a", "2026-09-05", 10, "SDD ENERGIA"), sr("b", "2026-10-05", 12, "SDD ENERGIA")]);
     expect(g).toHaveLength(1);
     expect(g[0].importo).toBeNull();
+  });
+});
+
+describe("addebitiPerImporto: il PDF della banca dice a quale addebito appartiene", () => {
+  const righe = [
+    r({ movimento_id: "a", importo_banca: 38420.5 }),
+    r({ movimento_id: "b", importo_banca: 18230, scarto: 120 }),
+    r({ movimento_id: "c", importo_banca: 38420.5, stato: "abbinata" }),
+    r({ movimento_id: "d", importo_banca: 38420.5, strumento: "rid" }),
+    r({ movimento_id: "e", importo_banca: 38000 }),
+  ];
+  it("la somma degli effetti coincide al centesimo con un solo addebito Ri.Ba. aperto: è quello", () => {
+    const { esatti } = addebitiPerImporto(righe, 38420.5);
+    expect(esatti.map((x) => x.movimento_id)).toEqual(["a"]);
+  });
+  it("le abbinate e i RID non si propongono", () => {
+    const { esatti, vicini } = addebitiPerImporto(righe, 38420.5);
+    expect([...esatti, ...vicini].map((x) => x.movimento_id)).not.toContain("c");
+    expect([...esatti, ...vicini].map((x) => x.movimento_id)).not.toContain("d");
+  });
+  it("se la somma non torna nessuno è esatto, e i più vicini vengono prima", () => {
+    const { esatti, vicini } = addebitiPerImporto(righe, 38400);
+    expect(esatti).toEqual([]);
+    expect(vicini.map((x) => x.movimento_id)).toEqual(["a", "e", "b"]);
+  });
+  it("due addebiti con lo stesso importo sono due esatti: va scelto a mano", () => {
+    const due = [r({ movimento_id: "x", importo_banca: 500 }), r({ movimento_id: "y", importo_banca: 500, data: "2026-10-30" })];
+    expect(addebitiPerImporto(due, 500).esatti).toHaveLength(2);
+  });
+  it("un centesimo di differenza non è esatto", () => {
+    expect(addebitiPerImporto([r({ movimento_id: "z", importo_banca: 100.01 })], 100).esatti).toEqual([]);
   });
 });

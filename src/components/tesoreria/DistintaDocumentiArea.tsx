@@ -33,7 +33,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
-import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -41,11 +40,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   CollegaNotaCreditoDialog, type NotaDaCollegare,
 } from "@/components/fatturazione/CollegaNotaCreditoDialog";
+import { genereDalNome, impronta, leggiEffettiDaFile } from "@/lib/finance/distintaLeggiFile";
 import {
-  grigliaDaCsv, leggiEffettiDaGriglia, type EffettoLetto, type GrigliaDocumento,
-} from "@/lib/finance/distintaRibaTabella";
-import {
-  impedimentoChiusura, meseDopo, perFamiglia, propostaSpezzatura, righePerStato, sommaProposta,
+  impedimentoChiusura, mancanti, meseDopo, perFamiglia, propostaSpezzatura, righePerStato, sommaProposta,
   type AzioneCorrezione, type Confronto, type FamigliaScarto, type RigaConfronto,
 } from "@/lib/finance/distintaRibaConfronto";
 
@@ -53,8 +50,6 @@ import {
 // progetto i tipi generati non si rigenerano a ogni migrazione.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
-
-const MAX_FILE = 18 * 1024 * 1024;
 
 const oggi = () => new Date().toISOString().slice(0, 10);
 
@@ -65,60 +60,6 @@ interface AccordoProposto {
   giorni: number | null;
   metodo: string;
   da_scrivere: boolean;
-}
-
-async function impronta(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/**
- * Base64 a blocchi. Un byte per volta con `reduce` e la concatenazione di
- * stringhe, su un PDF da qualche megabyte, blocca la pagina per minuti: è
- * quadratico. 32 KB per volta è lineare e non supera il limite di argomenti di
- * `String.fromCharCode`.
- */
-function base64Da(buf: ArrayBuffer): string {
-  const bytes = new Uint8Array(buf);
-  const pezzi: string[] = [];
-  const PASSO = 32 * 1024;
-  for (let i = 0; i < bytes.length; i += PASSO) {
-    pezzi.push(String.fromCharCode(...bytes.subarray(i, i + PASSO)));
-  }
-  return btoa(pezzi.join(""));
-}
-
-/** Che documento è, dal nome del file: un insoluto si legge al contrario. */
-function genereDalNome(nome: string): "distinta" | "contabile" | "insoluto" {
-  const n = nome.toLowerCase();
-  if (n.includes("insolut")) return "insoluto";
-  if (n.includes("contabil")) return "contabile";
-  return "distinta";
-}
-
-async function grigliaDaExcel(file: File): Promise<GrigliaDocumento> {
-  const ExcelJS = (await import("exceljs")).default;
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await file.arrayBuffer());
-  const ws = wb.worksheets[0];
-  if (!ws) return [];
-  const griglia: GrigliaDocumento = [];
-  ws.eachRow({ includeEmpty: true }, (row, rn) => {
-    const r: GrigliaDocumento[number] = [];
-    row.eachCell({ includeEmpty: true }, (c, ci) => {
-      const v = c.value;
-      if (v && typeof v === "object") {
-        const o = v as { result?: unknown; richText?: Array<{ text: string }> };
-        if (o.result !== undefined) r[ci - 1] = o.result as string | number;
-        else if (o.richText) r[ci - 1] = o.richText.map((t) => t.text).join("");
-        else if (v instanceof Date) r[ci - 1] = v;
-        else r[ci - 1] = null;
-      } else r[ci - 1] = v as string | number | boolean | null;
-    });
-    griglia[rn - 1] = r;
-  });
-  for (let i = 0; i < griglia.length; i++) if (!griglia[i]) griglia[i] = [];
-  return griglia;
 }
 
 const NOMI_FAMIGLIA: Record<FamigliaScarto, string> = {
@@ -187,49 +128,7 @@ export function DistintaDocumentiArea({
     for (const file of files) {
       setOccupato(t("Leggo {nome}…", { nome: file.name }));
       try {
-        if (file.size > MAX_FILE) {
-          throw new Error(t("Il file supera i 18 MB."));
-        }
-        const nome = file.name;
-        const basso = nome.toLowerCase();
-        let effetti: EffettoLetto[] = [];
-        let via: "excel" | "csv" | "pdf_testo" | "pdf_visione" = "excel";
-        let avviso: string | null = null;
-
-        if (basso.endsWith(".xlsx") || basso.endsWith(".xlsm") || basso.endsWith(".xls")) {
-          const lettura = leggiEffettiDaGriglia(await grigliaDaExcel(file));
-          if (lettura.motivo) throw new Error(lettura.motivo);
-          effetti = lettura.effetti;
-          via = "excel";
-          if (lettura.scartate > 0) {
-            avviso = t("{n} righe senza importo non sono state lette.", { n: String(lettura.scartate) });
-          }
-        } else if (basso.endsWith(".csv") || basso.endsWith(".txt") || basso.endsWith(".tsv")) {
-          const lettura = leggiEffettiDaGriglia(grigliaDaCsv(await file.text()));
-          if (lettura.motivo) throw new Error(lettura.motivo);
-          effetti = lettura.effetti;
-          via = "csv";
-        } else {
-          // PDF e immagini: prima il testo dentro il PDF, la visione solo se è
-          // una scansione. Decide la funzione edge, e lo dice.
-          const b64 = base64Da(await file.arrayBuffer());
-          const { data, error } = await supabase.functions.invoke("distinta-leggi-documento", {
-            body: {
-              company_id: companyId,
-              movimento_id: movimentoId,
-              file_name: nome,
-              mime_type: file.type || "application/pdf",
-              document_base64: b64,
-            },
-          });
-          if (error) throw new Error(await edgeErrorMessage(error, t("Lettura del documento non riuscita")));
-          if (data?.error) throw new Error(String(data.error));
-          effetti = (data?.effetti ?? []) as EffettoLetto[];
-          via = data?.via === "visione" ? "pdf_visione" : "pdf_testo";
-          if (!effetti.length) {
-            throw new Error(t("Nel documento non ho trovato nessun effetto con un importo."));
-          }
-        }
+        const { effetti, via, avviso } = await leggiEffettiDaFile(file, companyId, movimentoId, t);
 
         const digest = await impronta(await file.arrayBuffer());
         const { data, error } = await db.rpc("distinta_documento_registra", {
@@ -330,6 +229,7 @@ export function DistintaDocumentiArea({
   const daDecidere = righePerStato(c, "da_decidere");
   const spiegate = righePerStato(c, "spiegata");
   const abbinate = righePerStato(c, "abbinata");
+  const manca = mancanti(c);
   const lavorando = occupato !== null || correggi.isPending || chiudi.isPending || rimuovi.isPending;
 
   function apriSpezza(riga: RigaConfronto) {
@@ -413,7 +313,7 @@ export function DistintaDocumentiArea({
               </span>
             </>
           ) : (
-            <span className="text-[11px] text-muted-foreground">{t("niente da noi")}</span>
+            <span className="text-[11px] text-muted-foreground">{t("Nel documento, ma non tra le nostre rate")}</span>
           )}
         </div>
         <div className="min-w-0">
@@ -430,7 +330,7 @@ export function DistintaDocumentiArea({
               </span>
             </>
           ) : (
-            <span className="text-[11px] text-muted-foreground">{t("in nessun documento")}</span>
+            <span className="text-[11px] text-muted-foreground">{t("Tra le nostre rate, ma non nel documento")}</span>
           )}
         </div>
         <div className="shrink-0 text-right">
@@ -533,10 +433,12 @@ export function DistintaDocumentiArea({
             disabled={lavorando} onClick={() => fileRef.current?.click()}>
             {occupato ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                       : <Upload aria-hidden="true" className="h-3.5 w-3.5" />}
-            {t("Carica i documenti")}
+            {c?.documenti?.length ? t("Carica i documenti") : t("Carica il PDF della banca")}
           </Button>
           <span className="text-[11px] text-muted-foreground">
-            {occupato ?? t("La distinta dell'ufficio (Excel o CSV), la contabile della banca, l'avviso di insoluto. Più file insieme.")}
+            {occupato ?? (c?.documenti?.length
+              ? t("La distinta dell'ufficio (Excel o CSV), la contabile della banca, l'avviso di insoluto. Più file insieme.")
+              : t("Il PDF della banca (anche una scansione) o l'Excel dell'ufficio: li confronto effetto per effetto con le rate."))}
           </span>
           <input
             ref={fileRef}
@@ -579,6 +481,10 @@ export function DistintaDocumentiArea({
         )}
       </div>
 
+      {/* Senza documenti c'è solo la barra qui sopra: niente tabella vuota e niente
+          un secondo comando di chiusura accanto a quello dell'elenco delle rate. */}
+      {(confronto.isError || !!c?.documenti?.length) && (
+      <>
       {/* I numeri dei due lati */}
       {!!c?.documenti?.length && (
         <div className="grid shrink-0 grid-cols-3 gap-px border-b bg-border text-center">
@@ -600,6 +506,26 @@ export function DistintaDocumentiArea({
               {c.da_decidere}
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Cosa non si è incontrato: detto in chiaro, con gli importi */}
+      {!!c?.documenti?.length && manca.qualcosaManca && (
+        <div role="status" className="shrink-0 space-y-0.5 border-b bg-amber-50/60 px-4 py-1.5 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+          {manca.soloLoro.length > 0 && (
+            <p>
+              {t("Nel documento senza una nostra rata: {n} per {importo}. È già pagata, è di un'altra distinta o manca.", {
+                n: String(manca.soloLoro.length), importo: formatCurrency(manca.importoSoloLoro),
+              })}
+            </p>
+          )}
+          {manca.soloNostre.length > 0 && (
+            <p>
+              {t("Nostre rate non nel documento: {n} per {importo}. La banca non le ha ritirate o il documento è incompleto.", {
+                n: String(manca.soloNostre.length), importo: formatCurrency(manca.importoSoloNostre),
+              })}
+            </p>
+          )}
         </div>
       )}
 
@@ -748,7 +674,9 @@ export function DistintaDocumentiArea({
       <div className="shrink-0 space-y-1.5 border-t bg-background px-4 py-2">
         {blocco === "restano_da_decidere" && (
           <p className="text-[11px] text-muted-foreground">
-            {t("Restano {n} differenze da decidere: una differenza si spiega, non si pareggia.", { n: String(c?.da_decidere ?? 0) })}
+            {(c?.da_decidere ?? 0) === 1
+              ? t("Resta 1 differenza da decidere: una differenza si spiega, non si pareggia.")
+              : t("Restano {n} differenze da decidere: una differenza si spiega, non si pareggia.", { n: String(c?.da_decidere ?? 0) })}
           </p>
         )}
         {blocco === "nessun_documento" && (
@@ -760,6 +688,8 @@ export function DistintaDocumentiArea({
           {t("Chiudi la distinta")}
         </Button>
       </div>
+      </>
+      )}
     </div>
   );
 }

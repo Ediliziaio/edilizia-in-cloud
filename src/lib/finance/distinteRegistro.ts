@@ -177,3 +177,24 @@ export function gruppiSenzaFattura(righe: RigaRegistro[]): GruppoSenzaFattura[] 
     })
     .sort((a, b) => b.totale - a.totale);
 }
+
+/**
+ * Il PDF della banca dice a quale addebito appartiene: la somma dei suoi effetti
+ * è quanto la banca ha ritirato. `esatti` sono gli addebiti Ri.Ba. ancora aperti
+ * con quell'importo al centesimo (se è uno solo, il documento si attacca da sé);
+ * `vicini` i più simili, per quando la somma non torna e va scelto a mano.
+ */
+export function addebitiPerImporto(
+  righe: RigaRegistro[], totale: number,
+): { esatti: RigaRegistro[]; vicini: RigaRegistro[] } {
+  const aperti = righe.filter(
+    (r) => r.strumento === "riba" && !!r.movimento_id && classeDi(r) !== "abbinata",
+  );
+  const scarto = (r: RigaRegistro) => Math.abs(Number(r.importo_banca ?? 0) - totale);
+  const esatti = aperti.filter((r) => scarto(r) < 0.005);
+  const vicini = aperti
+    .filter((r) => scarto(r) >= 0.005)
+    .sort((a, b) => scarto(a) - scarto(b) || String(b.data ?? "").localeCompare(String(a.data ?? "")))
+    .slice(0, 5);
+  return { esatti, vicini };
+}

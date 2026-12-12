@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 let registro: unknown;
@@ -12,10 +12,19 @@ vi.mock("@/integrations/supabase/client", () => ({
         testa: { data: "2026-09-10", strumento: "riba", importo_banca: 500, importo_nostro: 500, scarto: 0, causale: "RITIRO RIBA" },
         effetti: [{ rata_id: "r1", scadenza: "2026-09-10", importo: 500, stato: "pagata", pagata_il: "2026-09-10", numero_rata: 1, fornitore: "ROSSI SRL", fattura: "12/26", commessa: null }],
         documenti: [], correzioni: [] }, error: null };
+      if (nome === "distinta_documento_registra") return registra();
       return { data: null, error: null };
     }),
     from: vi.fn(),
   },
+}));
+
+const registra = vi.fn(async () => ({ data: { gia_caricato: false }, error: null }));
+let effettiLetti: Array<{ numero: string | null; fornitore: string | null; importo: number; riga: number }> = [];
+vi.mock("@/lib/finance/distintaLeggiFile", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/finance/distintaLeggiFile")>()),
+  leggiEffettiDaFile: vi.fn(async () => ({ effetti: effettiLetti, via: "pdf_testo", avviso: null })),
+  impronta: vi.fn(async () => "abc"),
 }));
 
 import { DistinteAddebitiCard } from "@/components/tesoreria/DistinteAddebitiCard";
@@ -25,7 +34,7 @@ const riga = (o: object) => ({ movimento_id: "m1", data: "2026-09-30", strumento
 
 function disegna() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={qc}><DistinteAddebitiCard companyId="c1" /></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><DistinteAddebitiCard companyId="c1" /></QueryClientProvider>);
 }
 
 describe("DistinteAddebitiCard", () => {
@@ -82,5 +91,32 @@ describe("DistinteAddebitiCard", () => {
     disegna();
     expect(await screen.findByText(/Tutto spiegato/)).toBeTruthy();
     expect(screen.getByText(/Ultimo addebito del/)).toBeTruthy();
+  });
+
+  const caricaPdf = (container: HTMLElement) => {
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["x"], "contabile.pdf", { type: "application/pdf" })] } });
+  };
+  it("il PDF della banca: la somma degli effetti trova da sola l'addebito e il documento si attacca lì", async () => {
+    registra.mockClear();
+    effettiLetti = [
+      { numero: "1/A", fornitore: "ROSSI SRL", importo: 600, riga: 1 },
+      { numero: "7", fornitore: "BIANCHI SPA", importo: 400, riga: 2 },
+    ];
+    const { container } = disegna();
+    await screen.findByText("Distinte e addebiti");
+    caricaPdf(container);
+    await waitFor(() => expect(registra).toHaveBeenCalledTimes(1));
+  });
+  it("se la somma non coincide con nessun addebito si sceglie a mano, e non si attacca niente da sola", async () => {
+    registra.mockClear();
+    effettiLetti = [{ numero: "1/A", fornitore: "ROSSI SRL", importo: 777, riga: 1 }];
+    const { container } = disegna();
+    await screen.findByText("Distinte e addebiti");
+    caricaPdf(container);
+    expect(await screen.findByText(/Nessun addebito ha questo importo/)).toBeTruthy();
+    expect(registra).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Scegli"));
+    await waitFor(() => expect(registra).toHaveBeenCalledTimes(1));
   });
 });
