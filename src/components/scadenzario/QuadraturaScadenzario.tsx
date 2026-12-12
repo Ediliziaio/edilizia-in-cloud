@@ -25,7 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
-  scartoGrave, vociDaMostrare,
+  DOVE_QUADRATURA, scartoGrave, vociDaMostrare,
   type ChiaveQuadratura, type Quadratura, type RigaDistinta,
 } from "@/lib/finance/quadraturaScadenzario";
 import {
@@ -40,17 +40,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // progetto i tipi generati non si rigenerano a ogni migrazione.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
-
-const DOVE: Record<ChiaveQuadratura, string | null> = {
-  distinte_con_scarto: null,
-  distinte_non_riconciliate: "/azienda/tesoreria",
-  rid_non_abbinati: "/azienda/tesoreria",
-  note_credito_scollegate: "/azienda/documenti/fatture-ricevute?tipo=TD04",
-  fatture_non_registrate: "/azienda/documenti/fatture-ricevute?contab=non",
-  rate_senza_data: null,
-  // La coda vera di quelle uscite sta in Tesoreria, nella panoramica, accanto al saldo (01/12/2026).
-  uscite_banca_non_abbinate: "/azienda/tesoreria?tab=overview#uscite-senza-documento",
-};
 
 export function QuadraturaScadenzario({ companyId }: { companyId: string | null | undefined }) {
   const t = useT();
@@ -126,7 +115,7 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
           const cifra = chiave === "distinte_con_scarto"
             ? (voce.scarto_massimo ? ` · ${t("fino a")} ${formatCurrency(voce.scarto_massimo)}` : "")
             : (voce.importo ? ` · ${formatCurrency(voce.importo)}` : "");
-          const dove = DOVE[chiave];
+          const dove = DOVE_QUADRATURA[chiave];
           return dove
             ? <Link key={chiave} to={dove} className="underline underline-offset-2">{testo}{cifra}</Link>
             : <span key={chiave}>{testo}{cifra}</span>;
