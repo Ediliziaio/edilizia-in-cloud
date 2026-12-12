@@ -26669,6 +26669,7 @@ const dizionario: Dizionario = {
   "Cerca DDT per numero": "Search DDT by number",
   "Cerca il numero DDT…": "Search the DDT number…",
   "Bolle del fornitore della fattura.": "Delivery notes from the invoice's supplier.",
+  "· registrata il {data}": "· recorded on {data}",
   "Bolle dell’azienda: controlla il fornitore prima di collegare.": "Company delivery notes: check the supplier before linking.",
   "Cerco i DDT…": "Searching DDTs…",
   "Nessun DDT trovato. Carica la bolla o registra il solo riferimento.": "No DDT found. Upload the delivery note or record just the reference.",

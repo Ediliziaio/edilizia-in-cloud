@@ -1,8 +1,10 @@
 import {
+  COLONNE_DDT_COLLEGABILE,
   messaggioPrezzoBolla,
   salvaCollegamentoDdt,
   type DdtCollegabile,
 } from "@/lib/fatturazione/collegaDdt";
+import { dataBolla, giornoRegistrazioneDiverso } from "../../../shared/acquisti/dataBolla";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -45,9 +47,7 @@ export function CollegaDdtFattura({
     queryFn: async () => {
       let query = db
         .from("ddt_ricezione")
-        .select(
-          "id,numero_ddt,data_ricezione,supplier_id,suppliers(name),destinazione,orders(order_code)",
-        )
+        .select(COLONNE_DDT_COLLEGABILE)
         .eq("company_id", companyId)
         .order("data_ricezione", { ascending: false })
         .order("id")
@@ -67,7 +67,8 @@ export function CollegaDdtFattura({
         fatturaId,
         ddtId: d?.id,
         numero: d?.numero_ddt ?? numero,
-        data: d?.data_ricezione?.slice(0, 10) ?? (data || null),
+        // Con una bolla vera conta la data del documento; a mano, quella scritta nel campo.
+        data: d ? dataBolla(d) : data || null,
       }),
     onSuccess: async (esito) => {
       toast.success(t("DDT collegato alla fattura"), { description: messaggioPrezzoBolla(esito?.prezzo) ?? undefined });
@@ -180,7 +181,12 @@ export function CollegaDdtFattura({
                     {d.numero_ddt || t("Senza numero")}
                   </span>
                   <span className="ml-2 text-xs text-muted-foreground">
-                    {formatDateShort(d.data_ricezione)}
+                    {formatDateShort(dataBolla(d) ?? d.data_ricezione)}
+                    {giornoRegistrazioneDiverso(d) && (
+                      <span className="ml-1">
+                        {t("· registrata il {data}", { data: formatDateShort(giornoRegistrazioneDiverso(d)!) })}
+                      </span>
+                    )}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {d.suppliers?.name || t("Fornitore da associare")} ·{" "}

@@ -26669,6 +26669,7 @@ const dizionario: Dizionario = {
   "Cerca DDT per numero": "دوّر على DDT بالرقم",
   "Cerca il numero DDT…": "دوّر على رقم الـ DDT…",
   "Bolle del fornitore della fattura.": "بونات مورّد الفاتورة.",
+  "· registrata il {data}": "· اتسجلت في {data}",
   "Bolle dell’azienda: controlla il fornitore prima di collegare.": "بونات الشركة: راجع المورّد قبل ما تربط.",
   "Cerco i DDT…": "بدوّر على الـ DDT…",
   "Nessun DDT trovato. Carica la bolla o registra il solo riferimento.": "مفيش DDT. ارفع البون أو سجّل المرجع بس.",
