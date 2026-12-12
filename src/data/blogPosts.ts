@@ -6030,7 +6030,7 @@ const blogPostsBase: BlogPost[] = [
       {
         type: "section",
         heading: "Come funziona il punteggio",
-        body: "La dotazione iniziale è di 30 crediti. Il punteggio può crescere nel tempo (storicità dell'impresa, investimenti in formazione e sicurezza, certificazioni) fino a un massimo di 100 crediti. La soglia operativa è 15: sotto quel livello l'impresa non può operare in cantiere, salvo completare le lavorazioni già in corso se è stato eseguito più del 30% dei lavori.",
+        body: "La dotazione iniziale è di 30 crediti. Il punteggio può crescere nel tempo (storicità dell'impresa, investimenti in formazione e sicurezza, certificazioni) fino a un massimo di 100 crediti. La soglia operativa è 15: sotto quel livello l'impresa non può operare in cantiere, salvo completare le lavorazioni già in corso se il valore dei lavori eseguiti supera il 30% del valore del contratto, fatti salvi gli eventuali provvedimenti di cui all’art. 14.",
       },
       {
         type: "section",
@@ -6040,7 +6040,7 @@ const blogPostsBase: BlogPost[] = [
       {
         type: "section",
         heading: "Cosa fa perdere crediti",
-        body: "Le decurtazioni scattano con provvedimenti definitivi: le più pesanti riguardano gli infortuni. La morte di un lavoratore comporta la decurtazione di 20 crediti, l'inabilità permanente fino a 15, e le violazioni gravi in materia di salute e sicurezza (quelle richiamate dall'Allegato I al D.Lgs 81/2008) tolgono punti in proporzione alla gravità. I crediti persi si possono recuperare frequentando corsi specifici in materia di sicurezza e con comportamenti virtuosi certificati.",
+        body: "La regola generale prevede provvedimenti definitivi. Per le violazioni dei numeri 21 e 24 dell’Allegato I-bis commesse dal 1° gennaio 2026, il comma 7-bis prevede invece la decurtazione a seguito della notifica del verbale di accertamento. La morte di un lavoratore comporta la decurtazione di 20 crediti, l'inabilità permanente fino a 15, e le violazioni gravi in materia di salute e sicurezza (quelle richiamate dall'Allegato I al D.Lgs 81/2008) tolgono punti in proporzione alla gravità. I crediti persi si possono recuperare frequentando corsi specifici in materia di sicurezza e con comportamenti virtuosi certificati.",
       },
       {
         type: "table",
@@ -6052,7 +6052,7 @@ const blogPostsBase: BlogPost[] = [
           ["Violazioni gravi in materia di salute e sicurezza", "Decurtazione graduata per gravita'", "Sono quelle richiamate dall'Allegato I al D.Lgs 81/2008"],
           ["Lavoro irregolare", "Dal 2026 la decurtazione è stata inasprita", "Con segnalazione automatica al Portale Nazionale del Sommerso"],
           ["Più violazioni nello stesso accertamento", "Al massimo il DOPPIO della violazione più grave", "È il tetto che evita l'azzeramento in un solo controllo"],
-          ["Quando scatta la decurtazione", "Con provvedimento definitivo", "Non alla contestazione: c'è spazio per difendersi prima"],
+          ["Quando scatta la decurtazione", "Di regola con provvedimento definitivo", "Eccezione: notifica del verbale nei casi dell’art. 27, comma 7-bis"],
         ],
       },
       {
@@ -6083,8 +6083,8 @@ const blogPostsBase: BlogPost[] = [
           ["30 (dotazione iniziale)", "Sì", "Punta a salire: storicità, formazione e certificazioni fanno crescere il punteggio"],
           ["Sopra 15", "Sì", "Situazione normale, ma monitora: una decurtazione seria può portarti sotto"],
           ["Esattamente 15", "Sì, ma sei al limite", "Attiva subito i corsi per il recupero: non aspettare la prossima contestazione"],
-          ["Sotto 15", "No", "Puoi solo completare le lavorazioni già in corso se hai eseguito più del 30% dei lavori"],
-          ["Sotto 15 con lavori sotto il 30%", "No", "Il cantiere si ferma: è lo scenario da evitare a qualunque costo"],
+          ["Sotto 15", "No", "Possibile completamento dei soli lavori in corso se l’eseguito supera il 30% del valore contrattuale, fatti salvi i provvedimenti di cui all’art. 14"],
+          ["Sotto 15 con eseguito fino al 30% del valore contrattuale", "No", "Il cantiere si ferma: è lo scenario da evitare a qualunque costo"],
         ],
       },
       {
@@ -6100,12 +6100,12 @@ const blogPostsBase: BlogPost[] = [
       {
         type: "section",
         heading: "In Sintesi: le Sette Cose da Ricordare",
-        body: "Primo: si parte da 30 crediti, si può salire fino a 100 e sotto 15 non si lavora — con l'unica eccezione delle lavorazioni già in corso oltre il 30% di esecuzione. Secondo: sono esonerati solo chi effettua mere forniture o prestazioni intellettuali e le imprese con SOA in classifica pari o superiore alla III: tutti gli altri, comprese le imprese estere, devono averla. Terzo: le decurtazioni scattano con provvedimento definitivo, quindi lo spazio per difendersi esiste e va usato quando arriva il verbale, non dopo. Quarto: in un unico accertamento la decurtazione complessiva non può superare il doppio di quella della violazione più grave — conviene concentrare la difesa proprio su quella. Quinto: quel tetto vale per accertamento e non per anno, quindi due ispezioni distinte si sommano. Sesto: dal 1° gennaio 2026 il lavoro irregolare pesa di più e la segnalazione è automatica, mentre per gli illeciti precedenti vale la tabella previgente. Settimo: la patente dei subappaltatori è un problema tuo, e una verifica fatta solo alla firma del contratto è una fotografia che invecchia.",
+        body: "Primo: si parte da 30 crediti, si può salire fino a 100 e sotto 15 non si lavora — con l'unica eccezione delle lavorazioni già in corso se il valore eseguito supera il 30% del valore del contratto, fatti salvi i provvedimenti di cui all’art. 14. Secondo: sono esonerati solo chi effettua mere forniture o prestazioni intellettuali e le imprese con SOA in classifica pari o superiore alla III: tutti gli altri, comprese le imprese estere, devono averla. Terzo: le decurtazioni seguono di regola un provvedimento definitivo; nei casi del comma 7-bis conta invece la notifica del verbale. Quarto: in un unico accertamento la decurtazione complessiva non può superare il doppio di quella della violazione più grave — conviene concentrare la difesa proprio su quella. Quinto: quel tetto vale per accertamento e non per anno, quindi due ispezioni distinte si sommano. Sesto: dal 1° gennaio 2026 il lavoro irregolare pesa di più e la segnalazione è automatica, mentre per gli illeciti precedenti vale la tabella previgente. Settimo: la patente dei subappaltatori è un problema tuo, e una verifica fatta solo alla firma del contratto è una fotografia che invecchia.",
       },
       {
         type: "section",
         heading: "Le sanzioni per chi lavora senza patente",
-        body: "Operare in cantiere senza patente o con punteggio sotto soglia comporta una sanzione amministrativa pari al 10% del valore dei lavori e comunque non inferiore a 6.000€, oltre all'esclusione dai lavori pubblici per sei mesi. Anche il committente o il responsabile dei lavori che non verifica il possesso della patente delle imprese esecutrici rischia sanzioni: la verifica va documentata.",
+        body: "Quando ricorrono le condizioni dell’art. 27, comma 11, del D.Lgs. 81/2008, per chi opera senza il titolo richiesto o sotto i 15 crediti la sanzione amministrativa è pari al 10% del valore dei lavori, con un minimo edittale di 12.000 euro. È prevista anche l’esclusione dalla partecipazione ai lavori pubblici per sei mesi. L’aumento del minimo si applica alle violazioni commesse dopo il 31 ottobre 2025.\n\nIl minimo edittale non coincide necessariamente con quanto si paga. La [circolare INL n. 1/2026](https://trasparenza.ispettorato.gov.it/media/ispettorato/file_archive/Atti%20amministrativi%20generali/Decreti%202026/Circolari_INLR.0000001.23-02-2026.pdf#page=4) indica 4.000 euro come pagamento in misura ridotta, ai sensi dell’art. 16 della legge 689/1981, quando il valore dei lavori non è determinabile oppure il 10% è inferiore a 12.000 euro. È un caso specifico, non una tariffa generale. L’obbligo di verifica del committente o del responsabile dei lavori è distinto dalla sanzione a chi opera in cantiere.",
       },
       {
         type: "section",
@@ -6150,7 +6150,7 @@ const blogPostsBase: BlogPost[] = [
       },
       {
         q: "Con quanti crediti si parte e qual è la soglia minima per lavorare?",
-        a: "La dotazione iniziale della patente a crediti è di 30 crediti e può crescere fino a 100 con storicità dell'impresa, formazione e certificazioni. La soglia operativa è 15 crediti: sotto quel livello l'impresa non può lavorare in cantiere, salvo completare le lavorazioni in corso se ha già eseguito più del 30% dei lavori.",
+        a: "La dotazione iniziale della patente a crediti è di 30 crediti e può crescere fino a 100 con storicità dell'impresa, formazione e certificazioni. La soglia operativa è 15 crediti: sotto quel livello l'impresa non può lavorare in cantiere, salvo completare le lavorazioni in corso se il valore eseguito supera il 30% del valore del contratto, fatti salvi i provvedimenti di cui all’art. 14.",
       },
       {
         q: "Chi è esonerato dalla patente a crediti?",
@@ -6158,7 +6158,7 @@ const blogPostsBase: BlogPost[] = [
       },
       {
         q: "Cosa rischia chi lavora senza patente o con crediti sotto soglia?",
-        a: "Una sanzione amministrativa pari al 10% del valore dei lavori, comunque non inferiore a 6.000€, oltre all'esclusione dai lavori pubblici per sei mesi. Anche il committente o il responsabile dei lavori che non verifica il possesso della patente delle imprese esecutrici rischia sanzioni.",
+        a: "Nei casi previsti dall’art. 27, comma 11, del D.Lgs. 81/2008, il 10% del valore dei lavori con minimo edittale di 12.000 euro, oltre all’esclusione dalla partecipazione ai lavori pubblici per sei mesi. Il minimo edittale non è sempre la somma da pagare: l’INL distingue il pagamento in misura ridotta nelle condizioni previste.",
       },
     ],
   },
