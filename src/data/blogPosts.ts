@@ -55,11 +55,11 @@ const blogPostsBase: BlogPost[] = [
 {
   "id": "eic-20261212-riconciliare-acquisti",
   "slug": "riconciliare-ordine-ddt-fattura-fornitore",
-  "title": "Ordine, DDT e fattura fornitore: il test delle consegne parziali",
-  "excerpt": "Come riconciliare ordine, DDT e fattura fornitore: esempio con due consegne parziali, trasporto fuori ordine e controllo dei doppi costi.",
+  "title": "Come testare un gestionale edile con due consegne parziali",
+  "excerpt": "Collauda un gestionale edile con due DDT, due fatture e un pagamento. Verifica costi, quantità residue e quanto resta da pagare.",
   "category": "Gestione Cantieri",
   "tags": [
-    "riconciliare ordine DDT fattura fornitore",
+    "test gestionale edile",
     "consegne parziali",
     "costi commessa"
   ],
@@ -68,7 +68,7 @@ const blogPostsBase: BlogPost[] = [
   "content": [
     {
       "type": "intro",
-      "body": "Per riconciliare ordine, DDT e fattura fornitore, abbina le righe per commessa e materiale, verifica quantità e prezzi separatamente e contabilizza una sola volta la parte consegnata e fatturata. Dopo una consegna parziale, devi poter leggere insieme tre informazioni: quanto materiale manca, quale costo è già entrato nella commessa e quanto resta da pagare. Se il programma le mescola, un documento registrato correttamente può comunque produrre un margine sbagliato."
+      "body": "Per testare un gestionale edile sugli acquisti di cantiere, inserisci un ordine fittizio, due consegne parziali e due fatture. Abbina le righe per commessa e materiale, verifica quantità e prezzi separatamente e contabilizza una sola volta la parte consegnata e fatturata. Dopo una consegna parziale, devi poter leggere insieme tre informazioni: quanto materiale manca, quale costo è già entrato nella commessa e quanto resta da pagare. Se il programma le mescola, un documento registrato correttamente può comunque produrre un margine sbagliato."
     },
     {
       "type": "section",

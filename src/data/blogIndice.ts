@@ -51,11 +51,11 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261212-riconciliare-acquisti",
     "slug": "riconciliare-ordine-ddt-fattura-fornitore",
-    "title": "Ordine, DDT e fattura fornitore: il test delle consegne parziali",
-    "excerpt": "Come riconciliare ordine, DDT e fattura fornitore: esempio con due consegne parziali, trasporto fuori ordine e controllo dei doppi costi.",
+    "title": "Come testare un gestionale edile con due consegne parziali",
+    "excerpt": "Collauda un gestionale edile con due DDT, due fatture e un pagamento. Verifica costi, quantità residue e quanto resta da pagare.",
     "category": "Gestione Cantieri",
     "tags": [
-      "riconciliare ordine DDT fattura fornitore",
+      "test gestionale edile",
       "consegne parziali",
       "costi commessa"
     ],
