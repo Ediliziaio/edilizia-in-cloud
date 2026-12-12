@@ -72960,5 +72960,16 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} dërgesa përputhen: këstet e gjetura bëjnë debitimin.",
   "Abbinale tutte": "Përputhi të gjitha",
   "Pagata dalla distinta del {data}": "Paguar nga dërgesa e {data}",
+  "L'importo è zero o negativo: controlla l'uscita.": "Shuma është zero ose negative: kontrollo shpenzimin.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "Kuotat mbi punimet bëjnë {n}%: më shumë se 100%.",
+  "Il {n}% resta costo generale, non su una commessa.": "{n}% mbetet kosto e përgjithshme, jo mbi një punim.",
+  "I pagamenti superano il totale di {importo}.": "Pagesat e tejkalojnë totalin me {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "Shënohet si e paguar, por mbeten edhe {importo} për t'u paguar.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "Shënohet si e papaguar, por pagesat e mbulojnë tashmë totalin.",
+  "Cose da controllare": "Për t'u kontrolluar",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "Shpenzimet si ky shkojnë zakonisht te «{conto}» ({n} herë).",
+  "Usa «{conto}»": "Përdor «{conto}»",
+  "Classifica come le simili": "Klasifiko si të ngjashmet",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "I jep çdo shpenzimi llogarinë që kanë tashmë shpenzimet e ngjashme.",
 };
 export default dizionario;

@@ -72668,5 +72668,16 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} remises sont équilibrées : les échéances trouvées égalent le débit.",
   "Abbinale tutte": "Toutes les rapprocher",
   "Pagata dalla distinta del {data}": "Payée par la remise du {data}",
+  "L'importo è zero o negativo: controlla l'uscita.": "Le montant est nul ou négatif : vérifiez la dépense.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "Les parts sur les chantiers font {n} % : plus de 100 %.",
+  "Il {n}% resta costo generale, non su una commessa.": "{n} % reste en frais généraux, hors chantier.",
+  "I pagamenti superano il totale di {importo}.": "Les paiements dépassent le total de {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "Marquée comme payée mais il reste {importo} à payer.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "Marquée comme à payer mais les paiements couvrent déjà le total.",
+  "Cose da controllare": "À vérifier",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "Les dépenses comme celle-ci vont en général sur « {conto} » ({n} fois).",
+  "Usa «{conto}»": "Utiliser « {conto} »",
+  "Classifica come le simili": "Classer comme les similaires",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "Donne à chaque dépense le compte que les dépenses similaires ont déjà.",
 };
 export default dizionario;

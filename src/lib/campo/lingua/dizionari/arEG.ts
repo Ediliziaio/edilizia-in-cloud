@@ -72668,5 +72668,16 @@ const dizionario: Dizionario = {
   "{n} distinte quadrano: le rate trovate fanno l'addebito.": "{n} كشوف متطابقة: الأقساط الموجودة تساوي الخصم.",
   "Abbinale tutte": "طابقها كلها",
   "Pagata dalla distinta del {data}": "مدفوعة بكشف {data}",
+  "L'importo è zero o negativo: controlla l'uscita.": "المبلغ صفر أو سالب: راجع المصروف.",
+  "Le quote sulle commesse fanno {n}%: più del 100%.": "حصص المشروعات مجموعها {n}%: أكثر من 100%.",
+  "Il {n}% resta costo generale, non su una commessa.": "{n}% تبقى تكلفة عامة وليست على مشروع.",
+  "I pagamenti superano il totale di {importo}.": "المدفوعات تتجاوز الإجمالي بمقدار {importo}.",
+  "Risulta pagata ma restano {importo} da pagare.": "مسجّل كمدفوع لكن بقي {importo} للدفع.",
+  "Risulta da pagare ma i pagamenti coprono già il totale.": "مسجّل كغير مدفوع لكن المدفوعات تغطي الإجمالي أصلاً.",
+  "Cose da controllare": "أشياء للمراجعة",
+  "Le uscite come questa vanno di solito su «{conto}» ({n} volte).": "المصاريف مثل هذا تذهب عادةً إلى «{conto}» ({n} مرات).",
+  "Usa «{conto}»": "استعمل «{conto}»",
+  "Classifica come le simili": "صنّف مثل المصاريف المشابهة",
+  "Dà a ogni uscita il conto che hanno già le uscite simili.": "يعطي كل مصروف الحساب الذي لدى المصاريف المشابهة.",
 };
 export default dizionario;
