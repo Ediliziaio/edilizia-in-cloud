@@ -366,3 +366,26 @@ describe("la regola che accende il comando (logica pura)", () => {
     expect(impedimento({ ...p(1000, []), strumento: null }, new Set())).toBe("non_e_una_distinta");
   });
 });
+
+import { mancanti as mancantiDi, type Confronto as ConfrontoT, type RigaConfronto as RigaT } from "@/lib/finance/distintaRibaConfronto";
+describe("mancanti: cosa non si è incontrato", () => {
+  const riga = (chiave: string, nostro: number | null, loro: number | null): RigaT => ({
+    chiave, stato: nostro != null && loro != null ? "abbinata" : "da_decidere", famiglia: null, azione: null, automatica: false,
+    nostro: nostro != null ? ({ importo: nostro } as RigaT["nostro"]) : null,
+    loro: loro != null ? ({ importo: loro } as RigaT["loro"]) : null,
+    scarto: 0, prova: "",
+  });
+  it("separa gli effetti senza nostra rata dalle nostre rate senza documento, con gli importi", () => {
+    const c = { righe: [riga("a", 100, 100), riga("b", null, 40.1), riga("c", null, 0.2), riga("d", 70, null)] } as unknown as ConfrontoT;
+    const m = mancantiDi(c);
+    expect(m.soloLoro).toHaveLength(2);
+    expect(m.importoSoloLoro).toBe(40.3);
+    expect(m.soloNostre).toHaveLength(1);
+    expect(m.importoSoloNostre).toBe(70);
+    expect(m.qualcosaManca).toBe(true);
+  });
+  it("se tutto è abbinato, o non c'è confronto, non manca niente", () => {
+    expect(mancantiDi({ righe: [riga("a", 1, 1)] } as unknown as ConfrontoT).qualcosaManca).toBe(false);
+    expect(mancantiDi(undefined).qualcosaManca).toBe(false);
+  });
+});
