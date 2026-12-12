@@ -1,3 +1,4 @@
+import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { etichettaPagamento, conflittoPagamento, saldoRicevutaConfermato } from "@/lib/fatturazione/saldoDocumento";
@@ -397,6 +398,7 @@ export default function FattureRicevutePage() {
   const companyId = useEffectiveCompanyId();
   const lettura = useLetturaRicevuta(companyId);
   const permessiCosti = usePermissions();
+  const puoClassificare = permessiCosti.canViewBilling && !permessiCosti.solaLettura;
   // Protocollo interno: colonna accanto al numero, per chi legge la contabilità (23/11/2026).
   const protocolli = useProtocolliRicevute(companyId);
   // Protocollo del cantiere: «Che12», un progressivo per commessa generale (25/11/2026).
@@ -1067,13 +1069,10 @@ export default function FattureRicevutePage() {
     mutationFn: async () => {
       const daFare = fatture.filter((f) => !f.categoria_ai).length;
       setClassProgress({ fatte: 0, totale: daFare });
-      let fatte = 0;
-      let falliteTot = 0;
-      // Tetto di giri: se per qualche motivo la edge smette di consumare la
-      // coda, si esce invece di girare all'infinito a spese dell'azienda.
-      for (let giro = 0; giro < 40; giro++) {
+      return classificaLotti(async (escluse) => {
         const { data, error } = await supabase.functions.invoke("ai-fattura-classify", {
-          body: { company_id: companyId, classify_unclassified: true, limit: 25 },
+          body: { company_id: companyId, classify_unclassified: true, limit: 25, escluse },
+          timeout: 145_000,
         });
         if (error) {
           // error.message da solo dice "non-2xx": il motivo vero (crediti AI
@@ -1085,22 +1084,26 @@ export default function FattureRicevutePage() {
           } catch { /* il corpo non era JSON: resta il messaggio generico */ }
           throw new Error(motivo);
         }
-        const esito = data as { classified?: { error?: string }[] } | null;
-        const lotto = esito?.classified ?? [];
-        if (lotto.length === 0) break;
-        const riuscite = lotto.filter((r) => !r.error).length;
-        falliteTot += lotto.length - riuscite;
-        fatte += riuscite;
-        setClassProgress({ fatte, totale: Math.max(daFare, fatte) });
-        // La edge ripesca chi ha `categoria_ai` NULL: le fatture fallite
-        // tornerebbero nel lotto successivo all'infinito. Se un giro intero non
-        // ne salva nemmeno una, il problema non e' la singola fattura — si
-        // esce, invece di ripagare lo stesso errore venticinque volte.
-        if (riuscite === 0) break;
-      }
-      return { fatte, fallite: falliteTot };
+        if (data?.success !== true || !Array.isArray(data.classified))
+          throw new Error(tr("Risposta incompleta. Ricarica le fatture prima di riprovare."));
+        return data.classified;
+      }, (fatte) => setClassProgress({ fatte, totale: Math.max(daFare, fatte) }));
     },
-    onSuccess: ({ fatte, fallite }) => {
+    retry: false,
+    onSuccess: ({ fatte, fallite, daVerificare, interrotto }) => {
+      if (fallite || interrotto || daVerificare) {
+        toast.warning(tr("Classificazione da verificare"), {
+          description: tr("Classificate {n}. Errori {e}. Costi da verificare {c}.", {
+            n: String(fatte), e: String(fallite), c: String(daVerificare),
+          }) + (interrotto ? " " + tr("Elaborazione interrotta. Verifica le fatture rimanenti.") : ""),
+        });
+      } else {
+        toast.success(fatte ? tr("{fatte} fatture classificate", { fatte: String(fatte) }) : tr("Nessuna fattura da classificare"));
+      }
+    },
+    onError: (e) => toast.error(tr("Classificazione interrotta. Verifica gli esiti prima di riprovare."), { description: e.message }),
+    onSettled: () => {
+      setClassProgress(null);
       queryClient.invalidateQueries({ queryKey: ["fatture-ricevute"] });
       queryClient.invalidateQueries({ queryKey: ["fattura-ricevuta-riepilogo"] });
       // NB: la chiave e' quella del registro condiviso — ["company-costs"]
@@ -1108,17 +1111,7 @@ export default function FattureRicevutePage() {
       // restava ferma sui dati vecchi.
       queryClient.invalidateQueries({ queryKey: queryKeys.costs.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.companyCosts(companyId) });
-      toast.success(
-        fatte === 0 ? tr("Nessuna fattura da classificare") : tr("{fatte} fatture classificate", { fatte: String(fatte ?? "") }),
-        {
-          description: fallite > 0
-            ? tr("{fallite} non sono riuscite: restano senza categoria, puoi rilanciare.", { fallite: String(fallite ?? "") })
-            : tr("La categoria è arrivata anche sui costi già contabilizzati."),
-        },
-      );
     },
-    onError: (e) => toast.error(tr("Classificazione non riuscita"), { description: e.message }),
-    onSettled: () => setClassProgress(null),
   });
 
   // Collega/scollega gli ordini d'acquisto. Lo scollegamento e' reversibile in
@@ -1258,14 +1251,14 @@ export default function FattureRicevutePage() {
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:hidden">
-          {kpi.daClassificare > 0 && (
+          {puoClassificare && kpi.daClassificare > 0 && (
             <Button
               variant="outline"
               size="sm"
               className={BOTTONE_SECONDARIO}
               onClick={() => setConfermaClassifica(true)}
               disabled={classProgress !== null}
-              title={tr("Assegna a ogni fattura la categoria di spesa, e la porta anche sul costo")}
+              title={tr("Classifica le fatture senza categoria")}
             >
               {classProgress !== null ? (
                 <Loader2 className="animate-spin" />
@@ -2126,10 +2119,10 @@ export default function FattureRicevutePage() {
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>
-                  {tr("A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Dove la fattura è già contabilizzata, la categoria arriva anche sul costo.")}
+                  {tr("A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.")}
                 </p>
                 <p>
-                  {tr("È uno strumento a consumo: scala crediti AI dal borsellino dell'azienda, una volta per fattura. Rilanciarlo dopo non ripaga quelle già fatte.")}
+                  {tr("L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.")}
                 </p>
                 <p className="text-muted-foreground">
                   {tr("La categoria resta modificabile a mano: è una proposta, non l'ultima parola.")}
@@ -2140,7 +2133,7 @@ export default function FattureRicevutePage() {
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={classificaMutation.isPending}
+              disabled={!puoClassificare || classificaMutation.isPending}
               onClick={() => classificaMutation.mutate()}
             >
               <Sparkles className="h-4 w-4 mr-1" />

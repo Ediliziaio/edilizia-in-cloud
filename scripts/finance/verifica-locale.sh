@@ -23,6 +23,12 @@ insert into contabilita_scritture select company_id,2026,id,null,'fattura_ricevu
 insert into contabilita_scritture select company_id,2026,md5('storno')::uuid,id,'storno',null from fatture_ricevute where id=md5('c1')::uuid;
 insert into contabilita_conti select distinct company_id,company_id from company_costs;
 insert into contabilita_righe select company_id,id,company_id,d,a from contabilita_scritture cross join (values(100,0),(0,100)) v(d,a);
+-- Mille anticipi parziali e uno di altra azienda. Le scritture sono riferimenti sintetici.
+insert into private.compensazioni_anticipi_fornitori(company_id,costo_id,scrittura_id,data,importo)
+select company_id,id,id,current_date,25 from company_costs
+where id in (select md5('c'||i)::uuid from generate_series(2,1001)i) or id=md5('c10001')::uuid;
+create index on private.compensazioni_anticipi_fornitori(company_id,costo_id);
+create index on contabilita_scritture(storno_di) where storno_di is not null;
 create index on rate_fornitori(company_cost_id);
 create index on rate_fornitori(fattura_ricevuta_id);
 create index on prima_nota_entries(cost_id);
@@ -50,9 +56,10 @@ set role authenticated;
 do $$begin
  assert (select count(*)=10001 from fatture_ricevute_pagamento);
  assert (select count(*)=0 from scadenzario_rate_fornitori(md5('altra')::uuid));
- assert (select count(*)=10001 and sum(residuo)=1012200 from scadenzario_rate_fornitori(get_my_company_id()));
+ assert (select count(*)=10001 and sum(residuo)=987200 and count(*) filter(where residuo=75)=1000 from scadenzario_rate_fornitori(get_my_company_id()));
  assert (select count(distinct soggetto_id)=10000 and count(*)=10002 from contabilita_identita_partite);
  assert (select count(distinct soggetto_id)=1 from contabilita_identita_partite where id in (md5('storno')::uuid,md5('c1')::uuid));
+ assert not exists(select 1 from previsionale_compensazioni_anticipi(md5('altra')::uuid,current_date));
  assert not has_schema_privilege(current_user,'private','usage');
 end$$;
 SQL
@@ -72,7 +79,9 @@ SQL
 echo 'select sum(residuo) from scadenzario_rate_fornitori(get_my_company_id());' > "$dir/leggi"
 pgbench -n -c 4 -t 15 -f "$dir/leggi" -l --log-prefix="$dir/tempo"
 awk '{print $3}' "$dir"/tempo.* | sort -n | awk 'NR==57 {print "p95 ms", $1/1000} END {if(NR!=60) exit 1}'
-query -f scripts/finance/anomalie.sql
+query -f scripts/finance/anomalie.sql > "$dir/controlli"
+cat "$dir/controlli"
+awk -F'|' 'NF!=2 || $2!="0" {exit 1} END {if(NR!=6)exit 1}' "$dir/controlli"
 snapshot postgres > "$dir/dopo"
 pg_dump -Fc -f "$dir/dopo.dump"
 for fase in prima dopo; do
@@ -84,6 +93,30 @@ done
 query -d prima -c "select 1/((to_regprocedure('private.rate_costo_copertura(uuid)') is null)::int)"
 query -d dopo -c "select 1/((not has_function_privilege('authenticated','private.rate_costo_copertura(uuid)','execute'))::int)"
 echo 'Verificati ripristino e ritorno alla versione iniziale'
+# La compensazione successiva al bonifico determina la data della chiusura.
+# La transazione di prova viene annullata prima del confronto degli alert.
+query -d dopo <<'SQL'
+begin;
+update bank_transactions set booking_date=current_date-10 where company_id=get_my_company_id();
+update bank_reconciliations set unmatched_at=current_date where transaction_id=md5('4')::uuid;
+set constraints all immediate;
+do $$begin
+  assert (select stato='da_pagare' from rate_fornitori where id=get_my_company_id());
+end$$;
+insert into private.compensazioni_anticipi_fornitori(company_id,costo_id,scrittura_id,data,importo)
+values(get_my_company_id(),get_my_company_id(),md5('compensazione tardiva')::uuid,current_date-2,3050);
+do $$begin
+  assert (select stato='pagata' and pagata_il=current_date-2 from rate_fornitori where id=get_my_company_id()),
+    'Data di saldo diversa dalla compensazione finale';
+  assert (select count(*)=1000 and bool_and(s.residuo=k.scoperto and k.scoperto=75)
+    from private.compensazioni_anticipi_fornitori a
+    cross join lateral private.rate_costo_copertura(a.costo_id) k
+    join scadenzario_rate_fornitori(get_my_company_id()) s on s.id=k.rata_id
+    where a.company_id=get_my_company_id() and a.importo=25);
+end$$;
+rollback;
+SQL
+echo 'Verificati data della compensazione e confronto puntuale su mille anticipi'
 # Verifica su copia ripristinata, dopo il confronto delle impronte.
 query -d dopo -f scripts/finance/storico-alert.sql > "$dir/base.json"
 query -d dopo -c "insert into bank_reconciliations(id,company_id,transaction_id) values(gen_random_uuid(),get_my_company_id(),gen_random_uuid())"

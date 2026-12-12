@@ -49,11 +49,20 @@ with rate as materialized (
   from movimenti m left join per_transazione q on q.cost_id=m.cost_id and q.transaction_id=m.tx
   group by m.cost_id,m.tx,q.banca
 ), note as (
-  select coalesce(sum(p.netto),0)
-    + coalesce(public.anticipi_compensati_costo(c.company_id,c.id,current_date),0) versato,
-    max(p.data) data
-  from public.company_costs c left join per_movimento p on p.cost_id=c.id
-  where c.id=p_cost group by c.company_id,c.id
+  -- Aggregazioni separate per evitare un prodotto tra movimenti e anticipi.
+  -- La sola somma degli anticipi perdeva la data della compensazione finale.
+  select coalesce(p.versato,0)+coalesce(a.versato,0) versato,
+         greatest(p.data,a.data) data
+  from public.company_costs c
+  cross join lateral (
+    select sum(m.netto) versato,max(m.data) data
+    from per_movimento m where m.cost_id=c.id
+  ) p
+  cross join lateral (
+    select sum(x.importo) versato,max(x.data) data
+    from public.anticipi_compensazioni_costo(c.company_id,c.id,current_date) x
+  ) a
+  where c.id=p_cost
 ), base as (
   select r.*,coalesce(d.versato,0) diretta,greatest(0,r.importo-coalesce(d.versato,0)) bisogno,
     d.data data_diretta,f.data data_documento,coalesce(f.quota,0)+coalesce(f.conferma,0) fondo
