@@ -31,13 +31,24 @@ const report={image,production:false,hostedDeploy:false,functions:[]};
 // Baseline-only measurements may intentionally exceed this budget.
 const maxUploadBytes=5_000_000;
 report.maxUploadBytes=maxUploadBytes;
+// L'immagine si tira in anonimo da ECR pubblico: a volte risponde "toomanyrequests" (rate
+// limit dell'IP condiviso del runner), transitorio e sparisce da solo in pochi secondi.
+const dockerRun=(slug)=>{
+  const tentativo=()=>spawnSync('docker',['run','--rm','--user',`${process.getuid()}:${process.getgid()}`,'--memory=3g','--cpus=2','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
+    '-e','DENO_NO_PACKAGE_JSON=1','-e','DENO_DIR=/cache',
+    '-v',`${folder}/source:/work:ro`,'-v',`${folder}/out:/out`,'-v',`${folder}/cache:/cache`,'-w','/work',image,
+    'bundle','--entrypoint',`/work/supabase/functions/${slug}/index.ts`,'--output','/out/output.eszip'],
+    {encoding:'utf8',timeout:240_000,maxBuffer:2*1024*1024});
+  let result=tentativo();
+  for(let i=0;i<3&&result.status!==0&&/toomanyrequests|rate exceed/i.test(result.stderr??'');i++){
+    spawnSync('sleep',[String(5*(i+1))]);
+    result=tentativo();
+  }
+  return result;
+};
 try{
   for(const slug of selected){
-    const result=spawnSync('docker',['run','--rm','--user',`${process.getuid()}:${process.getgid()}`,'--memory=3g','--cpus=2','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
-      '-e','DENO_NO_PACKAGE_JSON=1','-e','DENO_DIR=/cache',
-      '-v',`${folder}/source:/work:ro`,'-v',`${folder}/out:/out`,'-v',`${folder}/cache:/cache`,'-w','/work',image,
-      'bundle','--entrypoint',`/work/supabase/functions/${slug}/index.ts`,'--output','/out/output.eszip'],
-      {encoding:'utf8',timeout:240_000,maxBuffer:2*1024*1024});
+    const result=dockerRun(slug);
     let row;
     if(result.status!==0){
       // No source, arbitrary URLs or environment values in the shared report.
