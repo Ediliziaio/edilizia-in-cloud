@@ -1,5 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
+import { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -321,7 +321,16 @@ export default function TransactionsFeed({
       setScanning(false);
     }
   }
+  // Una richiesta avviata prima di un cambio azienda o di sessione
+  // non deve consegnare un file nel nuovo contesto, nemmeno dopo A → B → A.
+  const exportEpoch = useRef(0);
+  useLayoutEffect(() => {
+    setExporting(false);
+    return () => { exportEpoch.current++; };
+  }, [companyId, user?.id]);
+
   async function exportAll() {
+    const epoch = exportEpoch.current;
     setExporting(true);
     try {
       const entries: BankMovement[] = [];
@@ -333,6 +342,7 @@ export default function TransactionsFeed({
           p_offset: offset,
           p_limit: 100,
         });
+        if (epoch !== exportEpoch.current) return;
         if (count >= 0 && count !== result.count)
           throw new Error(
             tr("I movimenti sono cambiati durante l’esportazione. Riprova."),
@@ -342,6 +352,7 @@ export default function TransactionsFeed({
         if (!result.rows.length) break;
       }
       if (
+        entries.some((m) => !m.id?.trim() || !m.account_id?.trim()) ||
         entries.length !== count ||
         new Set(entries.map((r) => r.id)).size !== entries.length
       )
@@ -354,6 +365,7 @@ export default function TransactionsFeed({
           p_company: companyId,
           p_movimenti: entries.slice(i, i + 200).map((r) => r.id),
         }) ?? {});
+        if (epoch !== exportEpoch.current) return;
       }
       const matrix: unknown[][] = [
         [
@@ -372,28 +384,43 @@ export default function TransactionsFeed({
           "Note interne",
           "Riferimento",
           "Data valuta",
+          "ID azienda",
+          "ID conto",
+          "ID movimento",
+          "Revisione abbinamenti",
+          "Fonte controparte",
+          "Controparte dedotta",
         ],
-        ...entries.map((m) => [
-          m.booking_date,
-          controparteMovimento(m, controparti[m.id]).nome,
-          String(m.amount).replace(".", ","),
-          m.description ?? "",
-          m.account_name,
-          m.currency,
-          bankState(m).label,
-          String(m.links.matched).replace(".", ","),
-          String(m.links.remaining).replace(".", ","),
-          m.links.financial.map((f) => `${f.label}: ${f.amount}`).join(" | "),
-          bankJobs(m)
-            .map((j) => j.label)
-            .join(" | "),
-          m.links.contexts
-            .map((c) => `${CONTEXT_LABELS[c.kind]}: ${c.label} (${c.amount})`)
-            .join(" | "),
-          m.note,
-          m.reference,
-          m.value_date,
-        ]),
+        ...entries.map((m) => {
+          const cp = controparteMovimento(m, controparti[m.id]);
+          return [
+            m.booking_date,
+            cp.nome,
+            String(m.amount).replace(".", ","),
+            m.description ?? "",
+            m.account_name,
+            m.currency,
+            bankState(m).label,
+            String(m.links.matched).replace(".", ","),
+            String(m.links.remaining).replace(".", ","),
+            m.links.financial.map((f) => `${f.label}: ${f.amount}`).join(" | "),
+            bankJobs(m)
+              .map((j) => j.label)
+              .join(" | "),
+            m.links.contexts
+              .map((c) => `${CONTEXT_LABELS[c.kind]}: ${c.label} (${c.amount})`)
+              .join(" | "),
+            m.note,
+            m.reference,
+            m.value_date,
+            companyId,
+            m.account_id,
+            m.id,
+            m.links.revision,
+            cp.origine,
+            cp.nome ? (cp.dedotta ? "Sì" : "No") : "",
+          ];
+        }),
       ];
       const csv =
         "\uFEFF" +
@@ -419,9 +446,10 @@ export default function TransactionsFeed({
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success(tr("Esportati {n} movimenti", { n: entries.length }));
     } catch (e) {
+      if (epoch !== exportEpoch.current) return;
       toast.error(e instanceof Error ? e.message : tr("Esportazione non riuscita"));
     } finally {
-      setExporting(false);
+      if (epoch === exportEpoch.current) setExporting(false);
     }
   }
   function cell(m: BankMovement, k: Column | "counterparty" | "account") {

@@ -504,3 +504,51 @@ describe("popup e registro dei movimenti", () => {
     );
   });
 });
+
+describe("Esportazione movimenti", () => {
+  it("mantiene gli identificativi e distingue il nome bancario da una deduzione", async () => {
+    const rows = [movement, { ...movement, id: "tx2", debtor_name: null, description: "Bonifico *ALFA SRL SALDO FT 1" }];
+    mock.rpc.mockImplementation(async (name: string) =>
+      name === "bank_movimenti_elenco" ? { rows, count: rows.length } : []);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const url = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
+    try {
+      view(<TransactionsFeed companyId="company" />);
+      const button = await screen.findByRole("button", { name: /Esporta risultati/ });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      await waitFor(() => expect(click).toHaveBeenCalledOnce());
+      const file = url.mock.calls[0][0] as Blob;
+      const csv = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(file);
+      });
+      expect(csv).toContain('"ID azienda";"ID conto";"ID movimento"');
+      expect(csv).toContain('"company";"account";"tx";"0";"banca";"No"');
+      expect(csv).toContain('"company";"account";"tx2";"0";"causale";"Sì"');
+    } finally { click.mockRestore(); url.mockRestore(); }
+  });
+
+  it("interrompe il download quando cambia il contesto durante la lettura", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name !== "bank_movimenti_elenco") return [];
+      await pending;
+      return { rows: [movement], count: 1 };
+    });
+    const page = view(<TransactionsFeed companyId="company" />);
+    const button = await screen.findByRole("button", { name: /Esporta risultati/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_elenco", expect.anything());
+    page.unmount();
+    mock.rpc.mockClear();
+    finish();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mock.rpc).not.toHaveBeenCalled();
+    expect(mock.toast.success).not.toHaveBeenCalled();
+  });
+});
