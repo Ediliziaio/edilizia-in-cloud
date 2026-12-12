@@ -11,6 +11,7 @@ import {
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+vi.mock("@/hooks/useForecastReportsAuthorization", () => ({ useForecastReportsAuthorization: () => ({ forecast: true, scenarios: true, reports: true, reportDetail: true, reportExport: true }) }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: vi.fn() }));
 vi.mock("recharts", () => {
   const Nothing = (): null => null;

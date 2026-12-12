@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useForecastReportsAuthorization } from "@/hooks/useForecastReportsAuthorization";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportToCSV } from "@/lib/csvExport";
@@ -313,6 +314,7 @@ export function ForecastWorkspace({
   refreshing?: boolean;
 }) {
   const tr = useT();
+  const { scenarios: puoVedereScenari } = useForecastReportsAuthorization();
   const dentroTesoreria = useLocation().pathname.includes("/tesoreria");
   const [params, setParams] = useSearchParams();
   const f = useMemo(
@@ -1049,7 +1051,7 @@ export function ForecastWorkspace({
       </aside>
 
       <Tabs
-        value={f.tab}
+        value={f.tab === "scenari" && !puoVedereScenari ? "panoramica" : f.tab}
         onValueChange={(tab) =>
           setFilter({ scheda: tab === "panoramica" ? null : tab })
         }
@@ -1058,7 +1060,7 @@ export function ForecastWorkspace({
           <div className="flex flex-wrap items-start gap-2">
             <TabsList className="h-auto w-max justify-start">
               {TABS.filter(
-                ([key]) => !["settimane", "incassato", "fonti"].includes(key),
+                ([key]) => !["settimane", "incassato", "fonti"].includes(key) && (key !== "scenari" || puoVedereScenari),
               ).map(([value, label]) => (
                 <TabsTrigger
                   key={value}
@@ -1245,6 +1247,7 @@ export function ForecastWorkspace({
               )}
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
+              {puoVedereScenari && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1252,6 +1255,7 @@ export function ForecastWorkspace({
               >
                 {tr("Confronta scenari")}
               </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -1388,7 +1392,7 @@ export function ForecastWorkspace({
           </div>
         </TabsContent>
 
-        <TabsContent value="scenari" className="mt-4 space-y-4">
+        {puoVedereScenari && <TabsContent value="scenari" className="mt-4 space-y-4">
           {issues}
           <section
             className={cn(section, "overflow-hidden")}
@@ -1495,7 +1499,7 @@ export function ForecastWorkspace({
               {tr("Le esclusioni e le ipotesi indicate sopra valgono per ogni scenario. Il fabbisogno è una differenza matematica dalla soglia, non un finanziamento disponibile.")}
             </p>
           </section>
-        </TabsContent>
+        </TabsContent>}
 
         {/* ── Settimane ── */}
         <TabsContent value="settimane" className="mt-4 space-y-3">

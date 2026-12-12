@@ -952,6 +952,47 @@
       "verification": {
         "activation": "deferred"
       }
+    },
+    {
+      "id": "forecast",
+      "actions": [
+        "can_view_forecast.1",
+        "can_view_forecast.2"
+      ],
+      "migration": "supabase/migrations/20290914450000_action_permissions_forecast_reports_gate.sql",
+      "surfaces": [
+        "src/lib/authorization/forecastReportsAccess.ts",
+        "src/hooks/useForecastReportsAuthorization.ts",
+        "src/components/forecast/ForecastWorkspace.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsForecastReportsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "financial_reports",
+      "actions": [
+        "can_view_financial_reports.1",
+        "can_view_financial_reports.2",
+        "can_view_financial_reports.3"
+      ],
+      "migration": "supabase/migrations/20290914450000_action_permissions_forecast_reports_gate.sql",
+      "surfaces": [
+        "src/lib/authorization/forecastReportsAccess.ts",
+        "src/hooks/useForecastReportsAuthorization.ts",
+        "src/components/forecast/ForecastWorkspace.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsForecastReportsAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
     }
   ]
 }
