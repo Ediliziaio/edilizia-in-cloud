@@ -200,7 +200,7 @@ export default function ApprovazioniAgente({ companyId, ambito }: { companyId: s
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Decise di recente</p>
             <div className="divide-y rounded-md border text-xs">
               {decise.map((a) => {
-                const badge = BADGE_STATO[a.stato];
+                const badge = BADGE_STATO[a.stato] ?? { label: a.stato, className: "bg-muted text-muted-foreground" };
                 return (
                   <div key={a.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
                     <code className="font-mono">{a.tool_name}</code>
