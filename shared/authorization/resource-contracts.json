@@ -993,6 +993,27 @@
       "verification": {
         "activation": "deferred"
       }
+    },
+    {
+      "id": "cruscotto",
+      "actions": [
+        "can_view_cruscotto.1",
+        "can_view_cruscotto.2",
+        "can_view_cruscotto.3"
+      ],
+      "migration": "supabase/migrations/20290914460000_action_permissions_cruscotto_gate.sql",
+      "surfaces": [
+        "src/lib/authorization/cruscottoAccess.ts",
+        "src/hooks/useCruscottoAuthorization.ts",
+        "src/pages/azienda/CruscottoAziendale.tsx"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCruscottoAccess.test.ts",
+        "scripts/fixtures/action-permissions-costs-margins-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
     }
   ]
 }

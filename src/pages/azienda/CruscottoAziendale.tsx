@@ -6,6 +6,7 @@ import { useForecastLedger } from "@/hooks/useForecastLedger";
 import { incassiScaduti, scadutoPerEtaDaIncassi } from "@/lib/finance/incassiScaduti";
 import { ComeStiamoAndandoVista } from "@/pages/azienda/ComeStiamoAndando";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useCruscottoAuthorization } from "@/hooks/useCruscottoAuthorization";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CruscottoFilters } from "@/components/cruscotto/CruscottoFilters";
 import { ScadutoPerEtaWidget } from "@/components/cruscotto/ScadutoPerEtaWidget";
@@ -89,6 +90,7 @@ function eur(value: number) {
 export default function CruscottoAziendale() {
   const tr = useT();
   const perms = usePermissions();
+  const cruscotto = useCruscottoAuthorization();
   const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const cruscotto = useCruscottoData();
@@ -266,7 +268,7 @@ export default function CruscottoAziendale() {
         leftAccessory={<DashboardSelectorBar title={tr("Cruscotto Economico")} soloSelettore />}
         compactTitle
         density="compact"
-        toolbar={<CruscottoFilters filters={filters} onUpdate={updateFilters} compact />}
+        toolbar={cruscotto.filters ? <CruscottoFilters filters={filters} onUpdate={updateFilters} compact /> : undefined}
         actions={
           <Button
             variant="outline"
@@ -390,8 +392,9 @@ export default function CruscottoAziendale() {
                       <ComposedChart
                         data={executiveTrend}
                         margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
-                        className="cursor-pointer"
+                        className={cruscotto.detail ? "cursor-pointer" : undefined}
                         onClick={(state) => {
+                          if (!cruscotto.detail) return;
                           // Drill-down: click sul mese -> commesse del periodo
                           const index = state?.activeTooltipIndex;
                           const key = index == null ? undefined : executiveTrend[Number(index)]?.key;

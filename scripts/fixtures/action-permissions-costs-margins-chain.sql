@@ -156,4 +156,27 @@ BEGIN
   IF got IS DISTINCT FROM expected THEN RAISE EXCEPTION 'puo_vedere_finanza utente %: atteso %, visto %',u,expected,got;END IF;
  END LOOP;
 END $fc$;
+-- Cruscotto: il «no» sulla consultazione toglie la gamba cruscotto, chi ha anche altro resta.
+SET LOCAL session_replication_role=replica;
+INSERT INTO auth.users(id,email) VALUES('afc20000-0000-4000-a000-000000000017','cm-crus@example.test'),('afc20000-0000-4000-a000-000000000018','cm-crus2@example.test');
+INSERT INTO public.profiles(id,company_id,first_name,last_name,email,is_blocked) SELECT u.id,'afc20000-0000-4000-a000-000000000001','S','U',u.email,false FROM auth.users u WHERE u.email IN('cm-crus@example.test','cm-crus2@example.test');
+INSERT INTO public.user_roles(user_id,role) SELECT u.id,'company_staff' FROM auth.users u WHERE u.email IN('cm-crus@example.test','cm-crus2@example.test');
+INSERT INTO public.staff_permissions(user_id,company_id,must_change_password,permessi_dettagliati,can_view_cruscotto,can_view_tesoreria,action_permissions) VALUES
+ ('afc20000-0000-4000-a000-000000000017','afc20000-0000-4000-a000-000000000001',false,true,true,false,'{"version":1,"actions":{"can_view_cruscotto.1":{"decision":"deny","scope":"company"}}}'),
+ ('afc20000-0000-4000-a000-000000000018','afc20000-0000-4000-a000-000000000001',false,true,true,true,'{"version":1,"actions":{"can_view_cruscotto.1":{"decision":"deny","scope":"company"}}}');
+SET LOCAL session_replication_role=origin;
+UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'] WHERE action_id LIKE 'can_view_cruscotto.%';
+DO $cr$
+DECLARE u text;expected boolean;got boolean;
+BEGIN
+ FOREACH u IN ARRAY ARRAY['017','018'] LOOP
+  expected:=(u='018');
+  PERFORM set_config('request.jwt.claims',format('{"sub":"afc20000-0000-4000-a000-000000000%s","role":"authenticated"}',u),true);
+  PERFORM set_config('request.jwt.claim.sub',format('afc20000-0000-4000-a000-000000000%s',u),true);
+  SET LOCAL ROLE authenticated;
+  got:=public.puo_vedere_finanza('afc20000-0000-4000-a000-000000000001');
+  RESET ROLE;
+  IF got IS DISTINCT FROM expected THEN RAISE EXCEPTION 'cruscotto utente %: atteso %, visto %',u,expected,got;END IF;
+ END LOOP;
+END $cr$;
 ROLLBACK;
