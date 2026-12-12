@@ -49,6 +49,26 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261212-riconciliare-acquisti",
+    "slug": "riconciliare-ordine-ddt-fattura-fornitore",
+    "title": "Ordine, DDT e fattura fornitore: il test delle consegne parziali",
+    "excerpt": "Come riconciliare ordine, DDT e fattura fornitore: esempio con due consegne parziali, trasporto fuori ordine e controllo dei doppi costi.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "riconciliare ordine DDT fattura fornitore",
+      "consegne parziali",
+      "costi commessa"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/riconciliare-ordine-ddt-fattura-fornitore.jpg",
+    "publishedAt": "2026-12-12",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "seo-20261117-varianti",
     "slug": "registro-varianti-cantiere-versioni-costi",
     "title": "Registro varianti di cantiere: versioni, quantità e costi",
