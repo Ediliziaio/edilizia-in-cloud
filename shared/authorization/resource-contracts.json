@@ -1586,6 +1586,367 @@
       "verification": {
         "activation": "deferred"
       }
+    },
+    {
+      "id": "consultazioni",
+      "actions": [
+        "can_view_dashboard.1",
+        "can_view_dashboard.2",
+        "can_view_bank_balances.1",
+        "can_view_bank_balances.2",
+        "can_view_users.1",
+        "can_view_users.2",
+        "can_view_formazione.1",
+        "can_view_formazione.2",
+        "can_view_formazione.3",
+        "can_view_callcenter_dashboard.1",
+        "can_view_callcenter_dashboard.2",
+        "can_view_callcenter_dashboard.3",
+        "can_view_marketing_dashboard.1",
+        "can_view_marketing_dashboard.2",
+        "can_view_sales_os.1",
+        "can_view_sales_os.2",
+        "can_view_marketing_reports.1",
+        "can_view_marketing_reports.2",
+        "can_view_marketing_reports.3",
+        "can_view_all_team_calendar.1",
+        "can_view_all_team_calendar.2"
+      ],
+      "migration": "supabase/migrations/20290914300000_action_permissions_consultazioni.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts",
+        "supabase/migrations/20290914340000_action_permissions_consultazioni_economiche.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsConsultazioni.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "operai_dipendenti",
+      "actions": [
+        "can_view_operai.1",
+        "can_view_operai.2",
+        "can_view_operai.3",
+        "can_view_employees.1",
+        "can_view_employees.2",
+        "can_view_employees.3"
+      ],
+      "migration": "supabase/migrations/20290914310000_action_permissions_operai_dipendenti.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsOperai.test.ts",
+        "src/test/logic/actionPermissionsConsultazioni.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "commerciali",
+      "actions": [
+        "can_view_calendar.1",
+        "can_view_calendar.2",
+        "can_view_calendar.3",
+        "can_view_calendar.4",
+        "can_view_calendar.5",
+        "can_view_sopralluoghi.1",
+        "can_view_sopralluoghi.2",
+        "can_view_sopralluoghi.3",
+        "can_view_sopralluoghi.4",
+        "can_view_sopralluoghi.5",
+        "can_view_sopralluoghi.6",
+        "can_view_marketing_appointments.1",
+        "can_view_marketing_appointments.2",
+        "can_view_marketing_appointments.3",
+        "can_view_marketing_appointments.4",
+        "can_view_marketing_appointments.5",
+        "can_view_automazioni.1",
+        "can_view_automazioni.2",
+        "can_view_automazioni.3",
+        "can_view_automazioni.4",
+        "can_view_automazioni.5",
+        "can_view_automazioni.6",
+        "can_view_marketing_ai_agent.1",
+        "can_view_marketing_ai_agent.2",
+        "can_view_marketing_ai_agent.3",
+        "can_view_marketing_ai_agent.4",
+        "can_view_team_tasks.1",
+        "can_view_team_tasks.2"
+      ],
+      "migration": "supabase/migrations/20290914330000_action_permissions_commerciali.sql",
+      "surfaces": [
+        "src/lib/authorization/commercialiAccess.ts",
+        "src/hooks/useCommercialiCommessa.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCommerciali.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "vendite",
+      "actions": [
+        "can_view_customers.1",
+        "can_view_customers.2",
+        "can_view_customers.3",
+        "can_view_customers.4",
+        "can_view_marketing_opportunities.1",
+        "can_view_marketing_opportunities.2",
+        "can_view_marketing_opportunities.3",
+        "can_view_marketing_opportunities.4",
+        "can_view_marketing_opportunities.5",
+        "can_view_marketing_opportunities.6",
+        "can_view_marketing_opportunities.7",
+        "can_view_marketing_opportunities.8",
+        "can_view_preventivi.1",
+        "can_view_preventivi.2",
+        "can_view_preventivi.3",
+        "can_view_preventivi.4",
+        "can_view_preventivi.5",
+        "can_view_preventivi.6",
+        "can_view_preventivi.7",
+        "can_view_preventivi.8",
+        "can_view_preventivi.9",
+        "can_view_marketing_activities.1",
+        "can_view_marketing_activities.2",
+        "can_view_marketing_activities.3",
+        "can_view_marketing_activities.4",
+        "can_view_marketing_activities.5"
+      ],
+      "migration": "supabase/migrations/20290914370000_action_permissions_vendite.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsVendite.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "impostazioni_persone",
+      "actions": [
+        "can_view_persone.1",
+        "can_view_persone.2",
+        "can_view_persone.3",
+        "can_view_persone.4",
+        "can_view_persone.5",
+        "can_view_persone.6",
+        "can_view_persone.7",
+        "can_view_settings_orders.1",
+        "can_view_settings_orders.2",
+        "can_view_settings_orders.3",
+        "can_view_settings_orders.4",
+        "can_view_settings_orders.5",
+        "can_view_settings_orders.6",
+        "can_view_settings_integrations.1",
+        "can_view_settings_integrations.2",
+        "can_view_settings_integrations.3",
+        "can_view_settings_integrations.4",
+        "can_view_settings_integrations.5",
+        "can_view_settings_integrations.6"
+      ],
+      "migration": "supabase/migrations/20290914350000_action_permissions_impostazioni_persone.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsImpostazioniPersone.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "scadenzario_tesoreria",
+      "actions": [
+        "can_view_scadenzario.1",
+        "can_view_scadenzario.2",
+        "can_view_scadenzario.3",
+        "can_view_scadenzario.4",
+        "can_view_tesoreria.1",
+        "can_view_tesoreria.2",
+        "can_view_tesoreria.3",
+        "can_view_tesoreria.4",
+        "can_reconcile_bank_transactions.1",
+        "can_reconcile_bank_transactions.2",
+        "can_reconcile_bank_transactions.3"
+      ],
+      "migration": "supabase/migrations/20290914360000_action_permissions_scadenzario_tesoreria.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsScadenzarioTesoreria.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "documenti_provvigioni",
+      "actions": [
+        "trasversale.6.1",
+        "trasversale.6.2",
+        "trasversale.6.3",
+        "trasversale.6.4",
+        "trasversale.6.5",
+        "trasversale.6.6",
+        "trasversale.6.7",
+        "trasversale.9.1",
+        "trasversale.9.2",
+        "trasversale.9.3",
+        "trasversale.10.3"
+      ],
+      "migration": "supabase/migrations/20290914380000_action_permissions_trasversale_documenti_provvigioni.sql",
+      "surfaces": [
+        "src/lib/authorization/consultazioniAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsTrasversale.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "chat_silvio_corsi",
+      "actions": [
+        "chat_team.1",
+        "chat_team.2",
+        "chat_team.3",
+        "chat_team.4",
+        "chat_team.5",
+        "chat_team.6",
+        "chat_team.7",
+        "silvio_interno.1",
+        "silvio_interno.2",
+        "silvio_interno.3",
+        "creazione_corsi.1",
+        "creazione_corsi.2",
+        "creazione_corsi.3"
+      ],
+      "migration": "supabase/migrations/20290914320000_action_permissions_chat_silvio_corsi.sql",
+      "surfaces": [
+        "src/lib/authorization/chatSilvioAccess.ts"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsChatSilvioCorsi.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "crm_contacts",
+      "actions": [
+        "can_view_marketing_contacts.1",
+        "can_view_marketing_contacts.2",
+        "can_view_marketing_contacts.3",
+        "can_view_marketing_contacts.4",
+        "can_view_marketing_contacts.5",
+        "can_view_marketing_contacts.7"
+      ],
+      "migration": "supabase/migrations/20290914020000_action_permissions_crm_context.sql",
+      "surfaces": [
+        "src/hooks/useCrmContactsAccess.ts",
+        "supabase/migrations/20290914021000_action_permissions_crm_contacts_commands.sql",
+        "supabase/migrations/20290914022000_action_permissions_crm_contacts_atomic_delete.sql",
+        "supabase/migrations/20290914023000_action_permissions_crm_contacts_readers.sql",
+        "supabase/migrations/20290914024000_action_permissions_crm_contacts_import.sql",
+        "supabase/migrations/20290914025000_action_permissions_crm_contacts_registration.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsCrmContacts.test.ts",
+        "scripts/fixtures/action-permissions-crm-contacts-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "payments",
+      "actions": [
+        "can_manage_payments.1",
+        "can_manage_payments.2",
+        "can_manage_payments.3",
+        "can_manage_payments.4",
+        "can_manage_payments.5"
+      ],
+      "migration": "supabase/migrations/20290913210000_action_permissions_payments_context.sql",
+      "surfaces": [
+        "src/lib/authorization/paymentsAccess.ts",
+        "src/hooks/usePaymentsAuthorization.ts",
+        "supabase/migrations/20290913210500_action_permissions_payments_sources.sql",
+        "supabase/migrations/20290913210600_action_permissions_payments_grants.sql",
+        "supabase/migrations/20290913211000_action_permissions_payments_native_commands.sql",
+        "supabase/migrations/20290913211200_action_permissions_payments_fiscal_callbacks.sql",
+        "supabase/migrations/20290913211500_action_permissions_payments_finite_commands.sql",
+        "supabase/migrations/20290913212000_action_permissions_payments_origin_callback.sql",
+        "supabase/migrations/20290913212500_action_permissions_payments_source_commands.sql",
+        "supabase/migrations/20290913213000_action_permissions_payments_effect_guards.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsPayments.test.ts",
+        "src/test/logic/actionPermissionsPaymentsCommands.test.ts",
+        "src/test/logic/actionPermissionsPaymentsEffects.test.ts",
+        "scripts/fixtures/action-permissions-payments-chain.sql"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
+    },
+    {
+      "id": "trasversale_riservate",
+      "actions": [
+        "trasversale.3.1",
+        "trasversale.3.2",
+        "trasversale.3.3",
+        "trasversale.3.4",
+        "trasversale.3.5",
+        "trasversale.3.6",
+        "trasversale.4.1",
+        "trasversale.4.2",
+        "trasversale.4.3",
+        "trasversale.4.4",
+        "trasversale.4.5",
+        "trasversale.4.6",
+        "trasversale.4.7",
+        "trasversale.4.8",
+        "trasversale.7.1",
+        "trasversale.7.2",
+        "trasversale.7.3",
+        "trasversale.7.4",
+        "trasversale.7.5",
+        "trasversale.8.1",
+        "trasversale.8.2",
+        "trasversale.8.3",
+        "trasversale.8.4",
+        "trasversale.8.5",
+        "trasversale.8.6",
+        "trasversale.8.7",
+        "trasversale.10.1",
+        "trasversale.10.2",
+        "trasversale.10.4"
+      ],
+      "migration": "supabase/migrations/20290914380000_action_permissions_trasversale_documenti_provvigioni.sql",
+      "surfaces": [
+        "supabase/migrations/20290911010000_action_permissions_compatibility.sql"
+      ],
+      "checks": [
+        "src/test/logic/actionPermissionsTrasversale.test.ts"
+      ],
+      "verification": {
+        "activation": "deferred"
+      }
     }
   ]
 }
