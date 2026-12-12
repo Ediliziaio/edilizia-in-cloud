@@ -59,7 +59,14 @@ describe("lo stato delle rate dei fornitori viene dalle prove", () => {
   });
 
   it("i movimenti sulla fattura contano per le rate che nascono dopo", () => {
-    const { corpo } = ultimaDefinizione("private.rate_costo_copertura");
+    const interno = ultimaDefinizione("private.rate_costo_copertura").corpo;
+    expect(interno).toContain("security definer");
+    expect(interno).toContain("select * from private.rate_copertura_visibile(p_cost)");
+    const comando = ultimaDefinizione("private.fornitore_residuo_rata").corpo;
+    expect(comando).not.toMatch(/security\s+definer/i);
+    expect(comando).toContain("private.rate_copertura_visibile(r.company_cost_id)");
+    const { corpo } = ultimaDefinizione("private.rate_copertura_visibile");
+    expect(corpo).toContain("security invoker");
     expect(corpo).toContain("'prova','ricevuta','quota_fornitore'");
     expect(corpo).toContain("q.transaction_id=m.tx");
     expect(corpo).toContain("l.prima_nota_id=p.id");
