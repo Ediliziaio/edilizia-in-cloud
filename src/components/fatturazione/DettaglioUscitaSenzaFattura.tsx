@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ViaggioSelect } from "@/components/mezzi/ViaggioSelect";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
+import { CollegaUscitaAFattura } from "@/components/fatturazione/CollegaUscitaAFattura";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { ExpensePaymentSummary } from "@/components/orders/ExpensePaymentSummary";
 import { useExpensePaymentDetail } from "@/hooks/useExpensePaymentDetail";
@@ -60,6 +61,7 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
   const [pagamentiAperti, setPagamentiAperti] = useState(false);
   const sezionePagamenti = useRef<HTMLElement>(null);
   const [testoNote, setTestoNote] = useState<string | null>(null);
+  const [collegaAperto, setCollegaAperto] = useState(false);
 
   // Il movimento di banca da cui nasce, se c'è.
   const banca = useQuery({
@@ -272,8 +274,11 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, c
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
         <Button variant="outline" onClick={onChiudi}>{t("Chiudi riepilogo")}</Button>
+        {modifica && <Button variant="outline" onClick={() => setCollegaAperto(true)}><Link2 className="mr-1.5 h-4 w-4" />{t("Collega a una fattura")}</Button>}
         {vediCosti && <Button onClick={() => { setPagamentiAperti(true); setTimeout(() => sezionePagamenti.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }}>{t("Pagamenti e residuo")}</Button>}
       </div>
+
+      <CollegaUscitaAFattura costo={costo} aperto={collegaAperto} onChiudi={() => setCollegaAperto(false)} collegata={() => { aggiorna(); onChiudi(); }} />
     </div>
   );
 }
