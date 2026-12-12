@@ -49,6 +49,26 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261212-riconciliare-acquisti",
+    "slug": "riconciliare-ordine-ddt-fattura-fornitore",
+    "title": "Come testare un gestionale edile con due consegne parziali",
+    "excerpt": "Collauda un gestionale edile con due DDT, due fatture e un pagamento. Verifica costi, quantità residue e quanto resta da pagare.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "test gestionale edile",
+      "consegne parziali",
+      "costi commessa"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/riconciliare-ordine-ddt-fattura-fornitore.jpg",
+    "publishedAt": "2026-12-12",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "seo-20261117-varianti",
     "slug": "registro-varianti-cantiere-versioni-costi",
     "title": "Registro varianti di cantiere: versioni, quantità e costi",
