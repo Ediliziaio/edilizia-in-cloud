@@ -67,6 +67,27 @@ do $$begin
  assert not exists(select 1 from previsionale_compensazioni_anticipi(md5('altra')::uuid,current_date));
  assert not has_schema_privilege(current_user,'private','usage');
 end$$;
+reset role;
+-- Replica i privilegi per colonna del conto senza aprire lo schema in produzione.
+begin;
+grant usage on schema private to authenticated;
+revoke select on bank_transactions from authenticated;
+grant select(id,company_id,booking_date) on bank_transactions to authenticated;
+set local role authenticated;
+do $$begin
+ assert (select private.fornitore_residuo_rata(r)=75 from rate_fornitori r where id=md5('c2')::uuid);
+ assert not exists(select from private.rate_copertura_visibile(md5('c10001')::uuid));
+ assert not has_function_privilege(current_user,'private.rate_costo_copertura(uuid)','execute');
+end$$;
+reset role;
+revoke execute on function private.fornitore_residuo_rata(public.rate_fornitori) from authenticated;
+set local role authenticated;
+do $$begin
+ perform private.fornitore_residuo_rata(r) from rate_fornitori r where id=md5('c2')::uuid;
+ raise exception 'La revoca non ha bloccato la lettura';
+exception when insufficient_privilege then null;
+end$$;
+rollback;
 SQL
 cat > "$dir/replay" <<'SQL'
 insert into bank_reconciliations

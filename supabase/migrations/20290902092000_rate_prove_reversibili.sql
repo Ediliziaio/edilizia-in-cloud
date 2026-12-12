@@ -4,9 +4,11 @@ alter table public.rate_fornitori add column if not exists stato_prima_prove tex
   check (stato_prima_prove in ('avvisata','da_pagare'));
 alter table public.fatture_ricevute add column if not exists saldo_da_rate_il date;
 
-create or replace function private.rate_costo_copertura(p_cost uuid)
+-- Le distinte e le riconciliazioni invoker leggono soltanto le righe consentite.
+-- I trigger interni continuano a usare la funzione riservata al proprietario.
+create or replace function private.rate_copertura_visibile(p_cost uuid)
 returns table(rata_id uuid, importo numeric, coperto numeric, scoperto numeric, data_prova date)
-language sql stable security definer set search_path='' as $function$
+language sql stable security invoker set search_path='' as $function$
 with rate as materialized (
   select r.* from public.rate_fornitori r
   join public.company_costs c on c.id=r.company_cost_id and c.company_id=r.company_id
@@ -85,14 +87,25 @@ select x.id,x.importo,round(least(x.importo,diretta+da_documento+da_nota),2),
   greatest(data_diretta,case when da_documento>0 then data_documento end,case when da_nota>0 then data_nota end)
 from per_costo x
 $function$;
+revoke all on function private.rate_copertura_visibile(uuid) from public,anon;
+grant execute on function private.rate_copertura_visibile(uuid) to authenticated;
+
+create or replace function private.rate_costo_copertura(p_cost uuid)
+returns table(rata_id uuid, importo numeric, coperto numeric, scoperto numeric, data_prova date)
+language sql stable security definer set search_path='' as $function$
+  select * from private.rate_copertura_visibile(p_cost)
+$function$;
 revoke all on function private.rate_costo_copertura(uuid) from public,anon,authenticated;
 
 create or replace function private.fornitore_residuo_rata(p_rata public.rate_fornitori)
 returns numeric language sql stable set search_path='' as $function$
-  select k.scoperto from private.rate_costo_copertura(p_rata.company_cost_id) k
-  where k.rata_id=p_rata.id
+  select k.scoperto from public.rate_fornitori r
+  cross join lateral private.rate_copertura_visibile(r.company_cost_id) k
+  where r.id=p_rata.id and r.company_id=p_rata.company_id
+    and r.company_cost_id=p_rata.company_cost_id and k.rata_id=r.id
 $function$;
-revoke all on function private.fornitore_residuo_rata(public.rate_fornitori) from public,anon,authenticated;
+revoke all on function private.fornitore_residuo_rata(public.rate_fornitori) from public,anon;
+grant execute on function private.fornitore_residuo_rata(public.rate_fornitori) to authenticated;
 
 create or replace function private.rate_costo_chiudi_coperte(p_cost uuid)
 returns integer language plpgsql security definer set search_path='' as $function$
