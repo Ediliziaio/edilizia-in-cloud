@@ -24,6 +24,14 @@ it("una descrizione vuota non sovrascrive il fabbisogno",()=>{
  const input=screen.getByLabelText("Descrizione voce richiesta");fireEvent.change(input,{target:{value:"   "}});fireEvent.blur(input);
  expect(input).toHaveValue("Tasselli");expect(save).not.toHaveBeenCalled();
 });
+it("la descrizione è una textarea: Invio va a capo e il testo con l'a capo si salva", async ()=>{
+ const save=vi.fn().mockResolvedValue(undefined);
+ render(<CampoVoceRdo campo="descrizione" valore="Tasselli" disabled={false} onSave={save}/>);
+ const input=screen.getByLabelText("Descrizione voce richiesta");
+ expect(input.tagName).toBe("TEXTAREA");
+ fireEvent.change(input,{target:{value:"Tasselli\nconfezione da 100"}});fireEvent.blur(input);
+ await waitFor(()=>expect(save).toHaveBeenCalledWith("Tasselli\nconfezione da 100"));
+});
 it("recepisce un valore aggiornato sul server e non salva al semplice blur",()=>{
  const save=vi.fn();const view=render(<CampoVoceRdo campo="quantita" valore={15} disabled={false} onSave={save}/>);
  view.rerender(<CampoVoceRdo campo="quantita" valore={25} disabled={false} onSave={save}/>);

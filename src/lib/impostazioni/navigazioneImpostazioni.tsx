@@ -239,6 +239,9 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
         // v8.6.57 — "Crediti & Saldo" spostato in "La mia azienda" sopra
         // Integrazioni solo da tablet e computer (richiesta 05/10/2026).
         { to: "/azienda/impostazioni/integrazioni",   label: "Integrazioni",   icon: <Plug className="h-4 w-4" />,   visible: isAdmin || permissions.canViewSettingsIntegrations, desktopOnly: true },
+        // Per ora solo admin (12/12/2026): la rotta decide chi ha
+        // agente_azione_decidi con un controllo solo-admin (companyRoutes.tsx),
+        // niente coi soli diritti "Integrazioni". Il menu segue la rotta.
         { to: "/azienda/impostazioni/da-approvare",   label: "Da approvare",  icon: <ListChecks className="h-4 w-4" />, visible: isAdmin },
         { to: "/azienda/impostazioni/api",            label: "Chiavi di accesso",   icon: <Key className="h-4 w-4" />,    visible: isAdmin || permissions.canViewSettingsIntegrations },
         { to: "/azienda/impostazioni/webhook",        label: "Webhook",        icon: <Globe className="h-4 w-4" />,  visible: isAdmin || permissions.canViewSettingsIntegrations },

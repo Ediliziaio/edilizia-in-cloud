@@ -104,3 +104,24 @@ quel pagamento sul costo della fattura e annullare l'uscita senza contarla due v
 il costo a mano (l'annullamento logico `costo_annulla` si ferma proprio davanti a un movimento di banca
 collegato). Serve una RPC nuova, con prova da utente vero in transazione annullata (anche con RETURNING),
 e va in un PR a parte: non si fa a occhio su soldi veri.
+
+## Collegamento alla fattura arrivata dopo (12/12/2026)
+
+Fatto in un PR a parte. Scelta di progetto: **nessun pagamento si sposta**. L'uscita (già pagata, con la sua
+riga in prima nota e il suo movimento di banca) *diventa* il costo della fattura:
+
+- `uscita_collega_fattura(uscita, fattura, forza)`: l'uscita smette di essere «senza fattura» e prende numero
+  e data della fattura; la fattura punta all'uscita (`company_cost_id`) ed è contabilizzata. Se la fattura
+  aveva già un costo suo, non pagato, quello si **annulla** con `costo_annulla` (mai cancellato); se è già
+  pagato, o legato a un ordine o a un'altra uscita, si ferma e dice perché.
+- Importi diversi oltre il 3% (min. 1 €): errore `IMPORTO_DIVERSO`, si forza con la spunta «è la stessa
+  spesa»; la differenza resta scritta nelle note.
+- `uscita_scollega_fattura(uscita)`: rimette uscita e fattura com'erano (stato di prima in
+  `private.uscite_collegamenti_fattura`) e ripristina il costo annullato.
+- `uscita_fatture_candidate(uscita, cerca)` propone le fatture (stesso fornitore, importo vicino);
+  `uscita_fattura_collegata(uscita)` dice quale è collegata.
+- Permessi: `puo_modificare_costo` e non sola lettura; funzioni chiuse ad `anon`. Provato da utente vero di
+  Demo 2 in transazione annullata, con INSERT … RETURNING, collegamento, idempotenza, scollegamento, fattura
+  già contabilizzata, costo pagato rifiutato, importo diverso, estraneo e anon rifiutati (42501).
+- Dopo il collegamento l'uscita esce da «Uscite senza fattura» (ora ha una fattura); l'annullamento si fa dal
+  toast subito dopo, o con `uscita_scollega_fattura`.

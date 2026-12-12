@@ -10,10 +10,10 @@
  * I numeri vengono da `distinte_registro`, la stessa fonte della quadratura e
  * del rapporto del mattino. Senza distinte il riquadro non c'è.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Landmark, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Landmark, Loader2, Repeat, Search, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,10 +22,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
-  FILTRO_VUOTO, abbinabiInBlocco, conteggiPerStato, filtraRegistro, ordinaRegistro,
-  type FiltroRegistro, type Registro, type RigaRegistro, type StatoDistinta,
+  FILTRO_VUOTO, abbinabiInBlocco, addebitiPerImporto, classeDi, conteggiPerStato, filtraRegistro, gruppiSenzaFattura, ordinaRegistro,
+  type ClasseDistinta, type FiltroRegistro, type Registro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 import { impedimento, sceltePredefinite, type PropostaDistinta } from "@/lib/finance/distintaRiba";
+import { genereDalNome, impronta, leggiEffettiDaFile, type LetturaDocumento } from "@/lib/finance/distintaLeggiFile";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { DistintaRibaDialog } from "./DistintaRibaDialog";
@@ -42,6 +43,16 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
   const [filtro, setFiltro] = useState<FiltroRegistro>(FILTRO_VUOTO);
   const [quante, setQuante] = useState(PAGINA);
   const [aperta, setAperta] = useState<RigaRegistro | null>(null);
+  // L'esito dell'ultima chiusura in blocco resta sullo schermo finché non lo si nasconde:
+  // un avviso che passa in tre secondi non basta per sapere cosa è successo.
+  // Il PDF della banca: si legge, e dalla somma dei suoi effetti si capisce a quale
+  // addebito appartiene. Se la somma non indica un addebito solo, si sceglie a mano.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [leggendo, setLeggendo] = useState<string | null>(null);
+  const [daScegliere, setDaScegliere] = useState<{
+    file: File; lettura: LetturaDocumento; totale: number; candidati: RigaRegistro[]; esatti: boolean;
+  } | null>(null);
+  const [esitoBlocco, setEsitoBlocco] = useState<{ chiuse: string[]; rimaste: number } | null>(null);
 
   const registro = useQuery<Registro>({
     queryKey: ["distinte-registro", companyId],
@@ -97,7 +108,7 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
   // delle rate torna al centesimo. Le altre restano da guardare a mano.
   const abbinaBlocco = useMutation({
     mutationFn: async () => {
-      let fatte = 0; let rimaste = 0;
+      const chiuse: string[] = []; let rimaste = 0;
       for (const r of quadrano) {
         const { data: p, error: e1 } = await db.rpc("distinta_proposta", { p_movimento: r.movimento_id });
         if (e1) { rimaste += 1; continue; }
@@ -105,18 +116,84 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
         const scelte = sceltePredefinite(prop);
         if (impedimento(prop, new Set(scelte)) !== null) { rimaste += 1; continue; }
         const { error } = await db.rpc("distinta_abbina", { p_movimento: r.movimento_id, p_rate: scelte });
-        if (error) rimaste += 1; else fatte += 1;
+        if (error) rimaste += 1; else chiuse.push(r.movimento_id as string);
       }
-      return { fatte, rimaste };
+      return { chiuse, rimaste };
     },
-    onSuccess: ({ fatte, rimaste }) => {
-      toast.success(t("{ok} abbinate, {ko} da guardare a mano", { ok: String(fatte), ko: String(rimaste) }));
+    onSuccess: ({ chiuse, rimaste }) => {
+      setEsitoBlocco({ chiuse, rimaste });
       setConfermaBlocco(false);
       refreshFinancialQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
     },
     onError: (e: Error) => toast.error(e.message || t("Abbinamento non riuscito")),
   });
+
+  // Annullare la chiusura in blocco: ogni distinta chiusa torna da abbinare.
+  const annullaBlocco = useMutation({
+    mutationFn: async (ids: string[]) => {
+      let riaperte = 0;
+      for (const id of ids) {
+        const { error } = await db.rpc("distinta_disfa", { p_movimento: id });
+        if (!error) riaperte += 1;
+      }
+      return riaperte;
+    },
+    onSuccess: (riaperte) => {
+      toast.success(t("{n} distinte riaperte", { n: String(riaperte) }));
+      setEsitoBlocco(null);
+      refreshFinancialQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  async function registraDocumento(riga: RigaRegistro, file: File, lettura: LetturaDocumento) {
+    setLeggendo(file.name);
+    try {
+      const { data, error } = await db.rpc("distinta_documento_registra", {
+        p_movimento: riga.movimento_id,
+        p_nome_file: file.name,
+        p_via_lettura: lettura.via,
+        p_effetti: lettura.effetti,
+        p_genere: genereDalNome(file.name),
+        p_impronta: await impronta(await file.arrayBuffer()),
+      });
+      if (error) throw new Error(error.message);
+      if (data?.gia_caricato) toast.info(t("{nome} era già caricato su questo addebito.", { nome: file.name }));
+      else toast.success(t("{nome}: abbinato all'addebito del {data}", { nome: file.name, data: riga.data ? formatDateIt(riga.data) : "—" }));
+      setDaScegliere(null);
+      refreshFinancialQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
+      void queryClient.invalidateQueries({ queryKey: ["distinta-documenti", riga.movimento_id] });
+      void queryClient.invalidateQueries({ queryKey: ["distinta-confronto", riga.movimento_id] });
+      setAperta(riga);
+    } catch (e) {
+      toast.error(t("{nome}: non si è potuto leggere", { nome: file.name }), { description: (e as Error).message });
+    } finally {
+      setLeggendo(null);
+    }
+  }
+
+  async function caricaPdf(file: File) {
+    setLeggendo(file.name);
+    setDaScegliere(null);
+    try {
+      const lettura = await leggiEffettiDaFile(file, companyId, null, t);
+      const totale = Math.round(lettura.effetti.reduce((a, e) => a + Number(e.importo ?? 0), 0) * 100) / 100;
+      const { esatti, vicini } = addebitiPerImporto(righe, totale);
+      if (esatti.length === 1) {
+        setLeggendo(null);
+        await registraDocumento(esatti[0], file, lettura);
+        return;
+      }
+      setDaScegliere({ file, lettura, totale, candidati: esatti.length > 1 ? esatti : vicini, esatti: esatti.length > 1 });
+    } catch (e) {
+      toast.error(t("{nome}: non si è potuto leggere", { nome: file.name }), { description: (e as Error).message });
+    } finally {
+      setLeggendo(null);
+    }
+  }
 
   if (registro.isError)
     return (
@@ -127,10 +204,11 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
     );
   if (!registro.data || registro.data.permesso === false || righe.length === 0) return null;
 
-  const CHIP: Array<{ chiave: StatoDistinta | "tutte"; etichetta: string }> = [
-    { chiave: "da_abbinare", etichetta: t("Da abbinare") },
+  const CHIP: Array<{ chiave: ClasseDistinta | "tutte"; etichetta: string }> = [
+    { chiave: "da_abbinare", etichetta: t("Da chiudere") },
     { chiave: "con_scarto", etichetta: t("Con differenze") },
-    { chiave: "abbinata", etichetta: t("Abbinate") },
+    { chiave: "senza_rate", etichetta: t("Senza fattura") },
+    { chiave: "abbinata", etichetta: t("Chiuse") },
     { chiave: "tutte", etichetta: t("Tutte") },
   ];
   const STRUMENTI: Array<{ chiave: FiltroRegistro["strumento"]; etichetta: string }> = [
@@ -138,13 +216,23 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
     { chiave: "riba", etichetta: t("Ri.Ba.") },
     { chiave: "rid", etichetta: t("RID") },
   ];
-  const mostrate = visibili.slice(0, quante);
-  const daSpiegare = conteggi.da_abbinare.importo + conteggi.con_scarto.importo;
+  // Gli addebiti senza rate nostre sono spese: non si elencano uno per uno tra le
+  // distinte, ma in gruppi (per causale) sotto il chip «Senza fattura».
+  const righeElenco = visibili.filter((r) => classeDi(r) !== "senza_rate");
+  const gruppi = gruppiSenzaFattura(visibili);
+  const senzaFatturaTot = gruppi.reduce((a, g) => a + g.totale, 0);
+  const senzaFatturaN = gruppi.reduce((a, g) => a + g.quanti, 0);
+  const soloGruppi = filtro.stato === "senza_rate";
+  const mostrate = righeElenco.slice(0, quante);
+  const aperteTutte = righe.filter((r) => classeDi(r) !== "abbinata").length;
+  const ultimoAddebito = righe.map((r) => r.data).filter((d): d is string => !!d).sort().pop() ?? null;
+  const vaAlleUscite = () => document.getElementById("uscite-senza-documento")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const daSpiegare = conteggi.da_abbinare.importo + conteggi.con_scarto.importo + conteggi.senza_rate.importo;
   const imposta = (p: Partial<FiltroRegistro>) => { setFiltro((f) => ({ ...f, ...p })); setQuante(PAGINA); };
 
   return (
     <Card className="rounded-2xl shadow-sm xl:col-span-2" id="distinte-addebiti">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+      <CardHeader className="flex flex-col items-start justify-between gap-2 pb-2 sm:flex-row sm:gap-3">
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
             <Landmark aria-hidden="true" className="h-4 w-4 text-primary" />
@@ -152,15 +240,27 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
             <Badge variant="secondary" className="text-xs">{righe.length}</Badge>
           </CardTitle>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {t("La banca addebita le Ri.Ba. e i RID in blocco. Apri un addebito per vedere le rate, le differenze e chiuderlo.")}
+            {t("La banca addebita le Ri.Ba. e i RID in blocco. Carica il PDF della banca e lo abbino all'addebito giusto, oppure apri un addebito.")}
           </p>
         </div>
+        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+          <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={!!leggendo} onClick={() => fileRef.current?.click()}>
+            {leggendo ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : <Upload aria-hidden="true" className="h-3.5 w-3.5" />}
+            {t("Carica il PDF della banca")}
+          </Button>
+          <input ref={fileRef} type="file" accept=".pdf,.xlsx,.xlsm,.xls,.csv,.tsv,.txt,image/*" className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void caricaPdf(f);
+            }} />
         {daSpiegare > 0 && (
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 sm:text-right">
             <p className="text-sm font-semibold tabular-nums">{formatCurrency(daSpiegare)}</p>
             <p className="text-[11px] text-muted-foreground">{t("ancora da spiegare")}</p>
           </div>
         )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -170,14 +270,14 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               className={cn("rounded-full border px-2.5 py-1 text-xs",
                 filtro.stato === c.chiave && "border-primary bg-primary/10 font-medium text-primary")}>
               {c.etichetta} · {conteggi[c.chiave].quante}
-              {c.chiave !== "tutte" && c.chiave !== "abbinata" && conteggi[c.chiave].importo > 0
+              {c.chiave !== "tutte" && c.chiave !== "abbinata" && c.chiave !== "senza_rate" && conteggi[c.chiave].importo > 0
                 ? ` · ${formatCurrency(conteggi[c.chiave].importo)}` : ""}
             </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1">
+          <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input value={filtro.cerca} onChange={(e) => imposta({ cerca: e.target.value })}
               placeholder={t("Cerca nella causale o per importo")} className="h-8 pl-8 text-xs"
@@ -200,23 +300,85 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               {contiUsati.map((id) => <option key={id} value={id}>{conti.data?.nomi.get(id)}</option>)}
             </select>
           )}
-          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+          <div className="flex w-full gap-2 sm:w-auto">
+          <label className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground sm:flex-none">
             {t("Dal")}
-            <Input type="date" value={filtro.dal} onChange={(e) => imposta({ dal: e.target.value })} className="h-8 w-[130px] text-xs" />
+            <Input type="date" value={filtro.dal} onChange={(e) => imposta({ dal: e.target.value })} className="h-8 min-w-0 flex-1 text-xs sm:w-[130px] sm:flex-none" />
           </label>
-          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+          <label className="flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground sm:flex-none">
             {t("Al")}
-            <Input type="date" value={filtro.al} onChange={(e) => imposta({ al: e.target.value })} className="h-8 w-[130px] text-xs" />
+            <Input type="date" value={filtro.al} onChange={(e) => imposta({ al: e.target.value })} className="h-8 min-w-0 flex-1 text-xs sm:w-[130px] sm:flex-none" />
           </label>
+          </div>
         </div>
+
+        {leggendo && (
+          <p role="status" className="flex items-center gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs">
+            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
+            {t("Leggo {nome}…", { nome: leggendo })}
+          </p>
+        )}
+
+        {daScegliere && (
+          <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-xs dark:border-sky-900/50 dark:bg-sky-950/20">
+            <p className="font-medium">
+              {t("{nome}: {n} effetti per {totale}", {
+                nome: daScegliere.file.name, n: String(daScegliere.lettura.effetti.length), totale: formatCurrency(daScegliere.totale),
+              })}
+            </p>
+            <p className="text-muted-foreground">
+              {daScegliere.esatti
+                ? t("Più addebiti hanno questo importo: scegli quello giusto.")
+                : t("Nessun addebito ha questo importo: scegli a quale appartiene.")}
+            </p>
+            {daScegliere.candidati.length === 0 && (
+              <p>{t("Non ci sono addebiti Ri.Ba. aperti.")}</p>
+            )}
+            <div className="space-y-1">
+              {daScegliere.candidati.map((c) => (
+                <div key={c.movimento_id} className="flex items-center gap-2">
+                  <span className="w-24 shrink-0 tabular-nums">{c.data ? formatDateIt(c.data) : "—"}</span>
+                  <span className="min-w-0 flex-1 tabular-nums font-medium">{formatCurrency(c.importo_banca ?? 0)}</span>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!!leggendo}
+                    onClick={() => void registraDocumento(c, daScegliere.file, daScegliere.lettura)}>
+                    {t("Scegli")}
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setDaScegliere(null)}>{t("Annulla")}</Button>
+          </div>
+        )}
+
+        {aperteTutte === 0 && (
+          <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300">
+            <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+            {t("Tutto spiegato: nessun addebito aspetta di essere chiuso.")}
+            {ultimoAddebito && <span className="text-muted-foreground">{t("Ultimo addebito del {data}", { data: formatDateIt(ultimoAddebito) })}</span>}
+          </p>
+        )}
+
+        {esitoBlocco && (
+          <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/20">
+            <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            <span>{t("{ok} chiuse, {ko} da guardare a mano", { ok: String(esitoBlocco.chiuse.length), ko: String(esitoBlocco.rimaste) })}</span>
+            {esitoBlocco.chiuse.length > 0 && (
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={annullaBlocco.isPending}
+                onClick={() => annullaBlocco.mutate(esitoBlocco.chiuse)}>
+                {t("Annulla le chiusure")}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEsitoBlocco(null)}>{t("Nascondi")}</Button>
+          </div>
+        )}
 
         {quadrano.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/20">
             {confermaBlocco ? (
               <>
-                <span>{t("Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.", { n: String(quadrano.length) })}</span>
+                <span>{t("Chiudo {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.", { n: String(quadrano.length) })}</span>
                 <Button size="sm" className="h-7 text-xs" disabled={abbinaBlocco.isPending} onClick={() => abbinaBlocco.mutate()}>
-                  {t("Sì, abbina")}
+                  {t("Sì, chiudi")}
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={abbinaBlocco.isPending} onClick={() => setConfermaBlocco(false)}>
                   {t("Annulla")}
@@ -224,13 +386,19 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               </>
             ) : (
               <>
-                <span>{t("{n} distinte quadrano: le rate trovate fanno l'addebito.", { n: String(quadrano.length) })}</span>
+                <span>{t("{n} distinte tornano al centesimo: si chiudono in un colpo.", { n: String(quadrano.length) })}</span>
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setConfermaBlocco(true)}>
-                  {t("Abbinale tutte")}
+                  {t("Chiudile tutte")}
                 </Button>
               </>
             )}
           </div>
+        )}
+
+        {soloGruppi && gruppi.length > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            {t("Si collegano alle fatture nel riquadro «Uscite in banca senza documento», qui sotto.")}
+          </p>
         )}
 
         {visibili.length === 0 ? (
@@ -238,16 +406,58 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
             {t("Nessuna distinta con questi filtri.")}
           </p>
         ) : (
-          <div className="divide-y rounded-xl border">
-            {mostrate.map((r, i) => (
-              <RigaAddebito key={r.movimento_id ?? `${r.strumento}-${r.data}-${i}`} r={r} onApri={() => setAperta(r)} />
-            ))}
-          </div>
-        )}
-        {visibili.length > mostrate.length && (
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setQuante((q) => q + PAGINA)}>
-            {t("Mostra altre {n}", { n: String(visibili.length - mostrate.length) })}
-          </Button>
+          <>
+            {!soloGruppi && righeElenco.length > 0 && (
+              <div className="divide-y rounded-xl border">
+                {mostrate.map((r, i) => (
+                  <RigaAddebito key={r.movimento_id ?? `${r.strumento}-${r.data}-${i}`} r={r} onApri={() => setAperta(r)} />
+                ))}
+              </div>
+            )}
+            {!soloGruppi && righeElenco.length > mostrate.length && (
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setQuante((q) => q + PAGINA)}>
+                {t("Mostra altre {n}", { n: String(righeElenco.length - mostrate.length) })}
+              </Button>
+            )}
+            {!soloGruppi && gruppi.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
+                <span className="min-w-0 flex-1">
+                  {t("{n} addebiti per {totale} senza fattura collegata", { n: String(senzaFatturaN), totale: formatCurrency(senzaFatturaTot) })}
+                </span>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => imposta({ stato: "senza_rate" })}>
+                  {t("Vedi")}
+                </Button>
+              </div>
+            )}
+            {soloGruppi && (
+              <div className="divide-y rounded-xl border">
+                {gruppi.map((g) => (
+                  <div key={g.chiave} className="flex flex-col gap-1.5 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3 sm:py-2">
+                    <div className="min-w-0 sm:flex-1">
+                      <p className="flex items-center gap-1.5 font-medium">
+                        {g.quanti > 1 && <Repeat aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                        <span className="truncate">{g.etichetta || t("senza nome")}</span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {g.quanti === 1
+                          ? (g.dal ? formatDateIt(g.dal) : "")
+                          : (g.importo !== null
+                              ? t("{quanti} addebiti da {importo}", { quanti: String(g.quanti), importo: formatCurrency(g.importo) })
+                              : t("{quanti} addebiti", { quanti: String(g.quanti) }))
+                            + (g.dal && g.al && g.dal !== g.al ? ` · ${formatDateIt(g.dal)} → ${formatDateIt(g.al)}` : "")}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 sm:shrink-0">
+                      <span className="shrink-0 tabular-nums font-medium sm:min-w-[92px] sm:text-right">{formatCurrency(g.totale)}</span>
+                      <Button size="sm" variant="outline" className="h-7 w-[72px] shrink-0 text-xs" onClick={vaAlleUscite}>
+                        {t("Collega")}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </CardContent>
 
@@ -264,48 +474,55 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
 function RigaAddebito({ r, onApri }: { r: RigaRegistro; onApri: () => void }) {
   const t = useT();
   const strumento = r.strumento === "rid" ? t("Addebito RID") : t("Distinta Ri.Ba.");
+  const classe = classeDi(r);
+  const differenza = Number(r.scarto ?? 0);
   const esito =
-    r.stato === "abbinata" ? (
+    classe === "abbinata" ? (
       <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-        <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t("abbinata")}
+        <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t("Chiusa")}
       </span>
-    ) : r.senza_rate ? (
-      <span className="text-amber-700 dark:text-amber-400">{t("nessuna rata nostra")}</span>
-    ) : r.stato === "con_scarto" ? (
+    ) : classe === "con_scarto" ? (
       <span className="inline-flex items-center gap-1 text-destructive">
-        <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />{formatCurrency(r.scarto ?? 0)}
+        <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
+        {differenza < 0
+          ? t("Mancano {x}", { x: formatCurrency(Math.abs(differenza)) })
+          : t("In più {x}", { x: formatCurrency(Math.abs(differenza)) })}
       </span>
     ) : (
-      <span className="text-emerald-700 dark:text-emerald-400">{t("quadra")}</span>
+      <span className="text-emerald-700 dark:text-emerald-400">{t("Le rate tornano")}</span>
     );
-  const daAbbinare = r.stato === "da_abbinare" && !r.senza_rate;
-  const azione = r.stato === "abbinata" ? t("Apri") : daAbbinare ? t("Abbina") : t("Guarda");
+  const daAbbinare = classe === "da_abbinare";
+  const azione = classe === "abbinata" ? t("Apri") : daAbbinare ? t("Chiudi") : t("Controlla");
+  const dataTesto = r.data ? formatDateIt(r.data) : "—";
   return (
-    <div className="flex items-center gap-3 px-3 py-2 text-sm">
-      <span className="w-20 shrink-0 tabular-nums text-xs text-muted-foreground">{r.data ? formatDateIt(r.data) : "—"}</span>
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-col gap-1.5 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3 sm:py-2">
+      <span className="hidden w-20 shrink-0 tabular-nums text-xs text-muted-foreground sm:block">{dataTesto}</span>
+      <div className="min-w-0 sm:flex-1">
         <p className="font-medium">
           {strumento}
-          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+          <span className="ml-1.5 whitespace-nowrap text-xs font-normal text-muted-foreground">
             {r.riba_nostre === 0 ? "" : t("{n} rate a noi", { n: String(r.riba_nostre) })}
           </span>
         </p>
         <p className="truncate text-[11px] text-muted-foreground">
+          <span className="tabular-nums sm:hidden">{dataTesto} · </span>
           {r.causale || t("banca {banca} · a noi {nostre}", {
             banca: formatCurrency(r.importo_banca ?? 0), nostre: formatCurrency(r.importo_nostro),
           })}
         </p>
       </div>
-      <span className="shrink-0 tabular-nums font-medium">{formatCurrency(r.importo_banca ?? 0)}</span>
-      <span className="w-24 shrink-0 text-right text-xs font-semibold tabular-nums">{esito}</span>
-      {r.movimento_id ? (
-        <Button size="sm" variant={daAbbinare ? "default" : "outline"}
-          className="h-7 w-[64px] shrink-0 text-xs" onClick={onApri}>
-          {azione}
-        </Button>
-      ) : (
-        <span className="w-[64px] shrink-0 text-right text-[11px] text-muted-foreground">{t("più distinte")}</span>
-      )}
+      <div className="flex items-center gap-3 sm:shrink-0">
+        <span className="shrink-0 tabular-nums font-medium sm:min-w-[92px] sm:text-right">{formatCurrency(r.importo_banca ?? 0)}</span>
+        <span className="min-w-0 flex-1 text-right text-xs font-semibold tabular-nums sm:w-28 sm:flex-none">{esito}</span>
+        {r.movimento_id ? (
+          <Button size="sm" variant={daAbbinare ? "default" : "outline"}
+            className="h-7 w-[64px] shrink-0 text-xs" onClick={onApri}>
+            {azione}
+          </Button>
+        ) : (
+          <span className="w-[64px] shrink-0 text-right text-[11px] text-muted-foreground">{t("più distinte")}</span>
+        )}
+      </div>
     </div>
   );
 }

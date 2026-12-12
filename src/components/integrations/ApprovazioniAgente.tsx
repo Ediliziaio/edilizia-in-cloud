@@ -200,13 +200,15 @@ export default function ApprovazioniAgente({ companyId, ambito }: { companyId: s
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Decise di recente</p>
             <div className="divide-y rounded-md border text-xs">
               {decise.map((a) => {
-                const badge = BADGE_STATO[a.stato];
+                const badge = BADGE_STATO[a.stato] ?? { label: a.stato, className: "bg-muted text-muted-foreground" };
                 return (
                   <div key={a.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
                     <code className="font-mono">{a.tool_name}</code>
                     <Badge className={cn("text-[10px]", badge.className)}>{badge.label}</Badge>
                     {a.motivo_rifiuto && <span className="truncate text-muted-foreground">— {a.motivo_rifiuto}</span>}
-                    {a.stato === "fallita" && a.esito?.error && <span className="truncate text-destructive">— {a.esito.error}</span>}
+                    {a.stato === "fallita" && a.esito?.error && (
+                      <span className="truncate text-destructive" title={a.esito.error}>— {a.esito.error}</span>
+                    )}
                     <span className="ml-auto shrink-0 text-muted-foreground">{quando(a.decisa_il ?? a.creato_il)}</span>
                   </div>
                 );
