@@ -26,11 +26,11 @@ vi.mock("@/hooks/useDDTRicezione", async (importOriginal) => {
 
 vi.mock("@/hooks/useAbbinamentoBolla", () => ({
   useAbbinamentoBolla: () => ({
-    ordine: [],
+    ordine: [] as unknown[],
     abbina: { mutate: vi.fn(), isPending: false },
     registraArrivo: { mutate: vi.fn(), isPending: false },
-    nonInBolla: [],
-    ordiniToccati: [],
+    nonInBolla: [] as unknown[],
+    ordiniToccati: [] as unknown[],
   }),
 }));
 
