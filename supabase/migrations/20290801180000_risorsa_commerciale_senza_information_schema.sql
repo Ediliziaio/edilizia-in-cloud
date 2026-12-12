@@ -10,7 +10,9 @@
 --
 -- Stesse tabelle, stesso ordine, stesso esito: solo query statiche, che il piano se lo
 -- tengono. Tutte e nove le tabelle esistono e hanno company_id (verificato il 02/12).
--- Misurato: 3.000 righe da 518 a 40 ms, zero differenze sul risultato.
+-- Misurato: 3.000 righe da 518 a 40 ms, zero differenze sul risultato; la lettura delle
+-- 25.610 opportunita' di BeMade da 9.518 a 2.719 ms e le due RPC della pagina da oltre
+-- 8.000 (timeout) a 2.655 e 2.740 ms.
 
 create or replace function private.commercial_resource_exists(p_company uuid, p_type text, p_id uuid)
 returns boolean
