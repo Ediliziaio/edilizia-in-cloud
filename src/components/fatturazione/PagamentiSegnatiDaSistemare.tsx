@@ -219,6 +219,9 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   const anni = anniDisponibili(righe);
 
   const scelta = (r: RigaArricchita) => scelte.has(r.chiave);
+  /** Una fattura a più rate si registra una volta: spuntarne una spunta anche le altre righe visibili della stessa fattura. */
+  const righeStessaFattura = (r: RigaArricchita) =>
+    r.fattura_id ? mostrate.filter((x) => x.fattura_id === r.fattura_id) : [r];
   const azione = mostrate.filter(scelta);
   const nascoste = scelte.size - azione.length;
   const abbinabili = righeAbbinabili(azione);
@@ -272,7 +275,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
               const fra = new Set(intervalloChiavi(ordineVisibile, prima, r.chiave));
               imposta(mostrate.filter((x) => fra.has(x.chiave)), !scelta(r));
             }}
-            onCheckedChange={(v) => imposta([r], v === true)} />
+            onCheckedChange={(v) => imposta(righeStessaFattura(r), v === true)} />
         </td>
         <td className={cn("whitespace-nowrap px-2 py-1", !conFornitore && "pl-8")}>
           {r.fattura_id ? (
