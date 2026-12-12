@@ -24,7 +24,7 @@ Un'anomalia richiede confronto con estratto, quietanza, prima nota, registrazion
 
 ## Ripetibilità e rilascio
 
-Applicare in ordine le sei migrazioni da `20290902090000` a `20290902095000` soltanto sul clone di collaudo. In un ambiente completo controllare prima le versioni delle funzioni sostituite e i privilegi. Ripetere le prove con i trigger e i permessi effettivi. Verificare che un revisore privo di accesso non legga né modifichi dati altrui. Confrontare lo stesso evento sulla scheda della fattura, in prima nota, nel conto bancario e nelle esportazioni. Verificare la visibilità delle rate stornate e dei costi condivisi.
+Collaudare in ordine le sette migrazioni da `20290902090000` a `20290902100000` sul clone prima del rilascio. In un ambiente completo controllare prima le versioni delle funzioni sostituite e i privilegi. Ripetere le prove con i trigger e i permessi effettivi. Verificare che un revisore privo di accesso non legga né modifichi dati altrui. Confrontare lo stesso evento sulla scheda della fattura, in prima nota, nel conto bancario e nelle esportazioni. Verificare la visibilità delle rate stornate e dei costi condivisi.
 
 In caso di errore mantenere il checkpoint precedente, ripristinare il dump in un database separato e confrontare le operazioni sopraggiunte. Non sovrascrivere l'istanza attiva. Le colonne aggiuntive si possono lasciare inutilizzate durante il ritorno alle vecchie funzioni. Non rimuovere i dati di provenienza già acquisiti.
 
