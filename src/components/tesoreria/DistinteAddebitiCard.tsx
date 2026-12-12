@@ -13,7 +13,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Landmark, Search } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Landmark, Repeat, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,7 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
-  FILTRO_VUOTO, abbinabiInBlocco, classeDi, conteggiPerStato, filtraRegistro, ordinaRegistro,
+  FILTRO_VUOTO, abbinabiInBlocco, classeDi, conteggiPerStato, filtraRegistro, gruppiSenzaFattura, ordinaRegistro,
   type ClasseDistinta, type FiltroRegistro, type Registro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 import { impedimento, sceltePredefinite, type PropostaDistinta } from "@/lib/finance/distintaRiba";
@@ -42,6 +42,9 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
   const [filtro, setFiltro] = useState<FiltroRegistro>(FILTRO_VUOTO);
   const [quante, setQuante] = useState(PAGINA);
   const [aperta, setAperta] = useState<RigaRegistro | null>(null);
+  // L'esito dell'ultima chiusura in blocco resta sullo schermo finché non lo si nasconde:
+  // un avviso che passa in tre secondi non basta per sapere cosa è successo.
+  const [esitoBlocco, setEsitoBlocco] = useState<{ chiuse: string[]; rimaste: number } | null>(null);
 
   const registro = useQuery<Registro>({
     queryKey: ["distinte-registro", companyId],
@@ -97,7 +100,7 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
   // delle rate torna al centesimo. Le altre restano da guardare a mano.
   const abbinaBlocco = useMutation({
     mutationFn: async () => {
-      let fatte = 0; let rimaste = 0;
+      const chiuse: string[] = []; let rimaste = 0;
       for (const r of quadrano) {
         const { data: p, error: e1 } = await db.rpc("distinta_proposta", { p_movimento: r.movimento_id });
         if (e1) { rimaste += 1; continue; }
@@ -105,17 +108,36 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
         const scelte = sceltePredefinite(prop);
         if (impedimento(prop, new Set(scelte)) !== null) { rimaste += 1; continue; }
         const { error } = await db.rpc("distinta_abbina", { p_movimento: r.movimento_id, p_rate: scelte });
-        if (error) rimaste += 1; else fatte += 1;
+        if (error) rimaste += 1; else chiuse.push(r.movimento_id as string);
       }
-      return { fatte, rimaste };
+      return { chiuse, rimaste };
     },
-    onSuccess: ({ fatte, rimaste }) => {
-      toast.success(t("{ok} abbinate, {ko} da guardare a mano", { ok: String(fatte), ko: String(rimaste) }));
+    onSuccess: ({ chiuse, rimaste }) => {
+      setEsitoBlocco({ chiuse, rimaste });
       setConfermaBlocco(false);
       refreshFinancialQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
     },
     onError: (e: Error) => toast.error(e.message || t("Abbinamento non riuscito")),
+  });
+
+  // Annullare la chiusura in blocco: ogni distinta chiusa torna da abbinare.
+  const annullaBlocco = useMutation({
+    mutationFn: async (ids: string[]) => {
+      let riaperte = 0;
+      for (const id of ids) {
+        const { error } = await db.rpc("distinta_disfa", { p_movimento: id });
+        if (!error) riaperte += 1;
+      }
+      return riaperte;
+    },
+    onSuccess: (riaperte) => {
+      toast.success(t("{n} distinte riaperte", { n: String(riaperte) }));
+      setEsitoBlocco(null);
+      refreshFinancialQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["distinte-registro", companyId] });
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   if (registro.isError)
@@ -128,10 +150,10 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
   if (!registro.data || registro.data.permesso === false || righe.length === 0) return null;
 
   const CHIP: Array<{ chiave: ClasseDistinta | "tutte"; etichetta: string }> = [
-    { chiave: "da_abbinare", etichetta: t("Da abbinare") },
+    { chiave: "da_abbinare", etichetta: t("Da chiudere") },
     { chiave: "con_scarto", etichetta: t("Con differenze") },
-    { chiave: "senza_rate", etichetta: t("Senza rate nostre") },
-    { chiave: "abbinata", etichetta: t("Abbinate") },
+    { chiave: "senza_rate", etichetta: t("Senza fattura") },
+    { chiave: "abbinata", etichetta: t("Chiuse") },
     { chiave: "tutte", etichetta: t("Tutte") },
   ];
   const STRUMENTI: Array<{ chiave: FiltroRegistro["strumento"]; etichetta: string }> = [
@@ -139,7 +161,17 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
     { chiave: "riba", etichetta: t("Ri.Ba.") },
     { chiave: "rid", etichetta: t("RID") },
   ];
-  const mostrate = visibili.slice(0, quante);
+  // Gli addebiti senza rate nostre sono spese: non si elencano uno per uno tra le
+  // distinte, ma in gruppi (per causale) sotto il chip «Senza fattura».
+  const righeElenco = visibili.filter((r) => classeDi(r) !== "senza_rate");
+  const gruppi = gruppiSenzaFattura(visibili);
+  const senzaFatturaTot = gruppi.reduce((a, g) => a + g.totale, 0);
+  const senzaFatturaN = gruppi.reduce((a, g) => a + g.quanti, 0);
+  const soloGruppi = filtro.stato === "senza_rate";
+  const mostrate = righeElenco.slice(0, quante);
+  const aperteTutte = righe.filter((r) => classeDi(r) !== "abbinata").length;
+  const ultimoAddebito = righe.map((r) => r.data).filter((d): d is string => !!d).sort().pop() ?? null;
+  const vaAlleUscite = () => document.getElementById("uscite-senza-documento")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const daSpiegare = conteggi.da_abbinare.importo + conteggi.con_scarto.importo + conteggi.senza_rate.importo;
   const imposta = (p: Partial<FiltroRegistro>) => { setFiltro((f) => ({ ...f, ...p })); setQuante(PAGINA); };
 
@@ -213,13 +245,35 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
           </div>
         </div>
 
+        {aperteTutte === 0 && (
+          <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300">
+            <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+            {t("Tutto spiegato: nessun addebito aspetta di essere chiuso.")}
+            {ultimoAddebito && <span className="text-muted-foreground">{t("Ultimo addebito del {data}", { data: formatDateIt(ultimoAddebito) })}</span>}
+          </p>
+        )}
+
+        {esitoBlocco && (
+          <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/20">
+            <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            <span>{t("{ok} chiuse, {ko} da guardare a mano", { ok: String(esitoBlocco.chiuse.length), ko: String(esitoBlocco.rimaste) })}</span>
+            {esitoBlocco.chiuse.length > 0 && (
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={annullaBlocco.isPending}
+                onClick={() => annullaBlocco.mutate(esitoBlocco.chiuse)}>
+                {t("Annulla le chiusure")}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEsitoBlocco(null)}>{t("Nascondi")}</Button>
+          </div>
+        )}
+
         {quadrano.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/20">
             {confermaBlocco ? (
               <>
-                <span>{t("Abbino {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.", { n: String(quadrano.length) })}</span>
+                <span>{t("Chiudo {n} distinte: ognuna solo se la somma delle sue rate torna al centesimo.", { n: String(quadrano.length) })}</span>
                 <Button size="sm" className="h-7 text-xs" disabled={abbinaBlocco.isPending} onClick={() => abbinaBlocco.mutate()}>
-                  {t("Sì, abbina")}
+                  {t("Sì, chiudi")}
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={abbinaBlocco.isPending} onClick={() => setConfermaBlocco(false)}>
                   {t("Annulla")}
@@ -227,13 +281,19 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               </>
             ) : (
               <>
-                <span>{t("{n} distinte quadrano: le rate trovate fanno l'addebito.", { n: String(quadrano.length) })}</span>
+                <span>{t("{n} distinte tornano al centesimo: si chiudono in un colpo.", { n: String(quadrano.length) })}</span>
                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setConfermaBlocco(true)}>
-                  {t("Abbinale tutte")}
+                  {t("Chiudile tutte")}
                 </Button>
               </>
             )}
           </div>
+        )}
+
+        {soloGruppi && gruppi.length > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            {t("Si collegano alle fatture nel riquadro «Uscite in banca senza documento», qui sotto.")}
+          </p>
         )}
 
         {visibili.length === 0 ? (
@@ -241,16 +301,58 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
             {t("Nessuna distinta con questi filtri.")}
           </p>
         ) : (
-          <div className="divide-y rounded-xl border">
-            {mostrate.map((r, i) => (
-              <RigaAddebito key={r.movimento_id ?? `${r.strumento}-${r.data}-${i}`} r={r} onApri={() => setAperta(r)} />
-            ))}
-          </div>
-        )}
-        {visibili.length > mostrate.length && (
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setQuante((q) => q + PAGINA)}>
-            {t("Mostra altre {n}", { n: String(visibili.length - mostrate.length) })}
-          </Button>
+          <>
+            {!soloGruppi && righeElenco.length > 0 && (
+              <div className="divide-y rounded-xl border">
+                {mostrate.map((r, i) => (
+                  <RigaAddebito key={r.movimento_id ?? `${r.strumento}-${r.data}-${i}`} r={r} onApri={() => setAperta(r)} />
+                ))}
+              </div>
+            )}
+            {!soloGruppi && righeElenco.length > mostrate.length && (
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setQuante((q) => q + PAGINA)}>
+                {t("Mostra altre {n}", { n: String(righeElenco.length - mostrate.length) })}
+              </Button>
+            )}
+            {!soloGruppi && gruppi.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
+                <span className="min-w-0 flex-1">
+                  {t("{n} addebiti per {totale} senza fattura collegata", { n: String(senzaFatturaN), totale: formatCurrency(senzaFatturaTot) })}
+                </span>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => imposta({ stato: "senza_rate" })}>
+                  {t("Vedi")}
+                </Button>
+              </div>
+            )}
+            {soloGruppi && (
+              <div className="divide-y rounded-xl border">
+                {gruppi.map((g) => (
+                  <div key={g.chiave} className="flex flex-col gap-1.5 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3 sm:py-2">
+                    <div className="min-w-0 sm:flex-1">
+                      <p className="flex items-center gap-1.5 font-medium">
+                        {g.quanti > 1 && <Repeat aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                        <span className="truncate">{g.etichetta || t("senza nome")}</span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {g.quanti === 1
+                          ? (g.dal ? formatDateIt(g.dal) : "")
+                          : (g.importo !== null
+                              ? t("{quanti} addebiti da {importo}", { quanti: String(g.quanti), importo: formatCurrency(g.importo) })
+                              : t("{quanti} addebiti", { quanti: String(g.quanti) }))
+                            + (g.dal && g.al && g.dal !== g.al ? ` · ${formatDateIt(g.dal)} → ${formatDateIt(g.al)}` : "")}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 sm:shrink-0">
+                      <span className="shrink-0 tabular-nums font-medium sm:min-w-[92px] sm:text-right">{formatCurrency(g.totale)}</span>
+                      <Button size="sm" variant="outline" className="h-7 w-[72px] shrink-0 text-xs" onClick={vaAlleUscite}>
+                        {t("Collega")}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </CardContent>
 
@@ -268,22 +370,24 @@ function RigaAddebito({ r, onApri }: { r: RigaRegistro; onApri: () => void }) {
   const t = useT();
   const strumento = r.strumento === "rid" ? t("Addebito RID") : t("Distinta Ri.Ba.");
   const classe = classeDi(r);
+  const differenza = Number(r.scarto ?? 0);
   const esito =
     classe === "abbinata" ? (
       <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-        <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t("abbinata")}
+        <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t("Chiusa")}
       </span>
-    ) : classe === "senza_rate" ? (
-      <span className="text-amber-700 dark:text-amber-400">{t("nessuna rata nostra")}</span>
     ) : classe === "con_scarto" ? (
       <span className="inline-flex items-center gap-1 text-destructive">
-        <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />{formatCurrency(r.scarto ?? 0)}
+        <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
+        {differenza < 0
+          ? t("Mancano {x}", { x: formatCurrency(Math.abs(differenza)) })
+          : t("In più {x}", { x: formatCurrency(Math.abs(differenza)) })}
       </span>
     ) : (
-      <span className="text-emerald-700 dark:text-emerald-400">{t("quadra")}</span>
+      <span className="text-emerald-700 dark:text-emerald-400">{t("Le rate tornano")}</span>
     );
   const daAbbinare = classe === "da_abbinare";
-  const azione = classe === "abbinata" ? t("Apri") : daAbbinare ? t("Abbina") : t("Guarda");
+  const azione = classe === "abbinata" ? t("Apri") : daAbbinare ? t("Chiudi") : t("Controlla");
   const dataTesto = r.data ? formatDateIt(r.data) : "—";
   return (
     <div className="flex flex-col gap-1.5 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:gap-3 sm:py-2">

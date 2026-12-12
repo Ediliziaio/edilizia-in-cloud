@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILTRO_VUOTO, abbinabiInBlocco, classeDi, conteggiPerStato, filtraRegistro, ordinaRegistro, type RigaRegistro,
+  FILTRO_VUOTO, abbinabiInBlocco, chiaveCausale, classeDi, conteggiPerStato, gruppiSenzaFattura, filtraRegistro, ordinaRegistro, type RigaRegistro,
 } from "@/lib/finance/distinteRegistro";
 
 const r = (o: Partial<RigaRegistro>): RigaRegistro => ({
@@ -72,5 +72,33 @@ describe("classeDi: la classe si decide dai dati, non dallo stato del registro",
       r({ movimento_id: "diff", importo_banca: 18230, scarto: 120, data: "2026-11-03" }),
     ];
     expect(ordinaRegistro(righe).map((x) => x.movimento_id)).toEqual(["grossa", "piccola", "diff", "sr", "ab"]);
+  });
+});
+
+describe("gruppiSenzaFattura: gli addebiti che si ripetono sono una riga sola", () => {
+  const sr = (id: string, data: string, importo: number, causale: string) =>
+    r({ movimento_id: id, data, importo_banca: importo, importo_nostro: 0, scarto: -importo, senza_rate: true, strumento: "rid", causale });
+  it("la causale si confronta senza cifre, date e segni", () => {
+    expect(chiaveCausale("ADDEBITO SDD CORE ABBONAMENTO SOFTWARE 10/2026 N. 4471"))
+      .toBe(chiaveCausale("addebito sdd core abbonamento software 11/2026 n. 5120"));
+    expect(chiaveCausale(null)).toBe("");
+  });
+  it("tre mesi di abbonamento sono un gruppo da 3 × 29,90; il resto va per conto suo, il più grosso prima", () => {
+    const g = gruppiSenzaFattura([
+      sr("a", "2026-09-05", 29.9, "ADDEBITO SDD CORE ABBONAMENTO SOFTWARE"),
+      sr("b", "2026-10-05", 29.9, "ADDEBITO SDD CORE ABBONAMENTO SOFTWARE"),
+      sr("c", "2026-11-05", 29.9, "ADDEBITO SDD CORE ABBONAMENTO SOFTWARE"),
+      sr("d", "2026-12-05", 210, "ADDEBITO SDD CORE ASSICURAZIONE MEZZI"),
+      r({ movimento_id: "x", stato: "da_abbinare", scarto: 0 }),
+    ]);
+    expect(g.map((x) => [x.quanti, x.importo])).toEqual([[1, 210], [3, 29.9]]);
+    expect(g[1].totale).toBeCloseTo(89.7, 2);
+    expect([g[1].dal, g[1].al]).toEqual(["2026-09-05", "2026-11-05"]);
+    expect(g[1].righe.map((x) => x.movimento_id)).toEqual(["c", "b", "a"]);
+  });
+  it("importi diversi con la stessa causale: il gruppo non dichiara un importo solo", () => {
+    const g = gruppiSenzaFattura([sr("a", "2026-09-05", 10, "SDD ENERGIA"), sr("b", "2026-10-05", 12, "SDD ENERGIA")]);
+    expect(g).toHaveLength(1);
+    expect(g[0].importo).toBeNull();
   });
 });

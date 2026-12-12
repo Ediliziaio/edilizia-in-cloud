@@ -124,3 +124,56 @@ export function ordinaRegistro(righe: RigaRegistro[]): RigaRegistro[] {
 export function abbinabiInBlocco(righe: RigaRegistro[]): RigaRegistro[] {
   return righe.filter((r) => classeDi(r) === "da_abbinare" && !!r.movimento_id);
 }
+
+/**
+ * Gli addebiti senza rate nostre sono spese, non distinte: si collegano a una
+ * fattura nel riquadro delle uscite senza documento. Qui si raggruppano per
+ * causale (cifre, date e segni tolti), così «abbonamento software» di tre mesi
+ * è una riga sola e non tre.
+ */
+export interface GruppoSenzaFattura {
+  chiave: string;
+  etichetta: string;
+  quanti: number;
+  totale: number;
+  /** L'importo di ognuno, se sono tutti uguali; altrimenti null. */
+  importo: number | null;
+  dal: string | null;
+  al: string | null;
+  righe: RigaRegistro[];
+}
+
+export function chiaveCausale(causale: string | null | undefined): string {
+  return String(causale ?? "")
+    .toUpperCase()
+    .replace(/\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}/g, " ")
+    .replace(/[0-9]+/g, " ")
+    .replace(/[^A-ZÀ-Ý ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function gruppiSenzaFattura(righe: RigaRegistro[]): GruppoSenzaFattura[] {
+  const per = new Map<string, RigaRegistro[]>();
+  for (const r of righe) {
+    if (classeDi(r) !== "senza_rate") continue;
+    const k = chiaveCausale(r.causale) || `riga:${r.movimento_id ?? r.data}`;
+    per.set(k, [...(per.get(k) ?? []), r]);
+  }
+  return [...per.entries()]
+    .map(([chiave, rs]) => {
+      const date = rs.map((x) => x.data).filter((d): d is string => !!d).sort();
+      const importi = new Set(rs.map((x) => Math.round(Number(x.importo_banca ?? 0) * 100)));
+      return {
+        chiave,
+        etichetta: rs[0].causale ?? "",
+        quanti: rs.length,
+        totale: rs.reduce((a, x) => a + Number(x.importo_banca ?? 0), 0),
+        importo: importi.size === 1 ? Number(rs[0].importo_banca ?? 0) : null,
+        dal: date[0] ?? null,
+        al: date[date.length - 1] ?? null,
+        righe: [...rs].sort((a, b) => String(b.data ?? "").localeCompare(String(a.data ?? ""))),
+      };
+    })
+    .sort((a, b) => b.totale - a.totale);
+}

@@ -35,13 +35,13 @@ describe("DistinteAddebitiCard", () => {
   it("un solo riquadro con i chip di stato e le righe", async () => {
     disegna();
     expect(await screen.findByText("Distinte e addebiti")).toBeTruthy();
-    expect(screen.getByText(/Da abbinare · 1/)).toBeTruthy();
-    expect(screen.getByText(/Abbinate · 1/)).toBeTruthy();
+    expect(screen.getByText(/Da chiudere · 1/)).toBeTruthy();
+    expect(screen.getByText(/Chiuse · 1/)).toBeTruthy();
     expect(screen.getByText("RITIRO N. 0043")).toBeTruthy();
   });
   it("il filtro «Abbinate» lascia solo le abbinate, e la riga si apre in lettura", async () => {
     disegna();
-    fireEvent.click(await screen.findByText(/Abbinate · 1/));
+    fireEvent.click(await screen.findByText(/Chiuse · 1/));
     expect(screen.queryByText("RITIRO N. 0043")).toBeNull();
     fireEvent.click(screen.getByText("Apri"));
     expect(await screen.findByText("ROSSI SRL")).toBeTruthy();
@@ -51,5 +51,36 @@ describe("DistinteAddebitiCard", () => {
     disegna();
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText("Distinte e addebiti")).toBeNull();
+  });
+
+  it("gli addebiti senza rate nostre non sono righe: un riepilogo, e sotto «Senza fattura» i gruppi per causale", async () => {
+    const sr = (id: string, data: string, causale: string) => riga({ movimento_id: id, data, strumento: "rid", importo_banca: 29.9,
+      importo_nostro: 0, scarto: -29.9, riba_nostre: 0, senza_rate: true, causale });
+    registro = { permesso: true, totali: {}, righe: [riga({}),
+      sr("s1", "2026-09-05", "SDD ABBONAMENTO SOFTWARE 09/2026"), sr("s2", "2026-10-05", "SDD ABBONAMENTO SOFTWARE 10/2026"),
+      sr("s3", "2026-11-05", "SDD ABBONAMENTO SOFTWARE 11/2026")] };
+    disegna();
+    expect(await screen.findByText(/3 addebiti per .* senza fattura collegata/)).toBeTruthy();
+    expect(screen.queryByText(/SDD ABBONAMENTO SOFTWARE/)).toBeNull();
+    fireEvent.click(screen.getByText(/Senza fattura · 3/));
+    expect(screen.getByText(/3 addebiti da/)).toBeTruthy();
+    expect(screen.getAllByText("Collega").length).toBe(1);
+    expect(screen.queryByText("RITIRO N. 0043")).toBeNull();
+  });
+  it("la differenza si legge in parole: «Mancano», «In più», e il verbo è «Controlla»", async () => {
+    registro = { permesso: true, totali: {}, righe: [
+      riga({ movimento_id: "d1", scarto: -120, importo_nostro: 880, stato: "da_abbinare" }),
+      riga({ movimento_id: "d2", scarto: 50, importo_nostro: 1050, stato: "da_abbinare", data: "2026-09-01" })] };
+    disegna();
+    expect(await screen.findByText(/Mancano/)).toBeTruthy();
+    expect(screen.getByText(/In più/)).toBeTruthy();
+    expect(screen.getAllByText("Controlla").length).toBe(2);
+    expect(screen.queryByText("Le rate tornano")).toBeNull();
+  });
+  it("con tutto chiuso il riquadro resta e dice «Tutto spiegato»", async () => {
+    registro = { permesso: true, totali: {}, righe: [riga({ stato: "abbinata", data: "2026-11-30" })] };
+    disegna();
+    expect(await screen.findByText(/Tutto spiegato/)).toBeTruthy();
+    expect(screen.getByText(/Ultimo addebito del/)).toBeTruthy();
   });
 });
