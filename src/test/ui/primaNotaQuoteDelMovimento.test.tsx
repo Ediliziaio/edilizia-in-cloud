@@ -37,7 +37,9 @@ it("se una quota è stata stornata lo dice, e la riga della lista porta il movim
   expect(etichettaQuota({ descrizione: "RiBa Bianchi", importo: 1200 })).toMatch(/^Quota di «RiBa Bianchi» · 1\.200,00/);
   const pagina = readFileSync("src/pages/azienda/PrimaNota.tsx", "utf8");
   expect(pagina.match(/etichettaQuota\(e\.prima_nota_gruppi\)/g)?.length).toBe(2);
-  expect(readFileSync("src/hooks/usePrimaNota.ts", "utf8").match(/prima_nota_gruppi\(id, descrizione, importo\)/g)?.length).toBe(2);
+  const hook=readFileSync("src/hooks/usePrimaNota.ts", "utf8");
+  expect(hook).toMatch(/const SELECT_PRIMA_NOTA[^;]+prima_nota_gruppi\(id, descrizione, importo\)/);
+  expect(hook.match(/\.select\(SELECT_PRIMA_NOTA/g)).toHaveLength(2);
 });
 
 it("l'amministratore annulla tutto il movimento, col motivo", async () => {

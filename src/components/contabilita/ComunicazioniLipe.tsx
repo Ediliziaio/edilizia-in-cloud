@@ -75,7 +75,7 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
     anno, partitaIva, moduli,
     codiceFiscale: impostazioni.cf_contribuente ?? "",
     cfDichiarante: impostazioni.cf_dichiarante,
-    codiceCarica: impostazioni.codice_carica,
+    codiceCarica: impostazioni.cf_dichiarante?.trim() ? impostazioni.codice_carica : null,
     cfIntermediario: intermediario,
     impegnoPresentazione: intermediario ? impegno : undefined,
     dataImpegno: intermediario ? dataImpegno || null : null,

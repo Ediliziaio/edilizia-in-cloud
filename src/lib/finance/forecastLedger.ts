@@ -142,6 +142,7 @@ export interface CostWithholdingRow {
  * quattro RiBa sono quattro uscite in quattro mesi, non una sola alla prima.
  */
 export interface SupplierInstallmentRow {
+  residuo?: Money;
   id: string;
   company_cost_id: string;
   numero: number;
@@ -333,6 +334,8 @@ export interface ReceivedInvoiceRow {
   totale_documento: Money | null;
   ritenuta_importo: Money | null;
   ritenuta_aliquota?: Money | null;
+  ritenuta_tipo?: string | null;
+  ritenuta_causale?: string | null;
   cedente_piva?: string | null;
 }
 const NOTE_CREDITO_RICEVUTE = ["TD04", "TD08", "passive_credit_note"];
@@ -468,6 +471,8 @@ export interface ForecastSources {
   taxes: TaxRow[];
   /** F24 1001, 1040 e DM10 registrati in qualunque stato: il loro mese non si stima. */
   f24Ritenute?: {
+    id?: string;
+    importo?: Money;
     anno: number | null;
     mese: number | null;
     tributo_code: string | null;
@@ -1130,8 +1135,9 @@ export function buildForecastLedger(
       )) {
         const lordoRata =
           r.importo != null ? toCents(r.importo) : quotaSenzaImporto;
-        const compensato = Math.min(acconti, lordoRata);
-        acconti -= compensato;
+        // Il residuo dello scadenzario incorpora già banca, anticipi e prima nota.
+        const compensato = r.residuo != null ? Math.max(0, lordoRata - toCents(r.residuo)) : Math.min(acconti, lordoRata);
+        acconti = Math.max(0, acconti - compensato);
         const riba = r.metodo === "riba";
         const nota =
           r.stato === "avvisata"
@@ -1390,46 +1396,72 @@ export function buildForecastLedger(
       });
     });
   }
-  // Ritenuta d'acconto dei professionisti: F24 codice 1040 il 16 del mese dopo il pagamento. Stimata
-  // dalla prima scadenza della fattura, finché non c'è l'F24 registrato di quel mese.
   const f24Registrati = (codice: string) =>
     new Set(
       [...s.taxes, ...(s.f24Ritenute ?? [])]
         .filter((t) => t.tributo_code === codice && t.anno && t.mese)
         .map((t) => `${t.anno}-${t.mese}`),
     );
-  const f24Ritenute = f24Registrati("1040");
-  for (const f of s.receivedInvoices ?? []) {
+  // L'elenco fiscale comprende anche gli F24 ancora da pagare già presenti in taxes.
+  // Una registrazione copre solo i propri centesimi, una volta per identificativo.
+  const coperto1040 = new Map<string, number>();
+  const visti1040 = new Set<string>();
+  for (const t of [...s.taxes, ...(s.f24Ritenute ?? [])]) {
+    if (t.tributo_code !== "1040" || !t.anno || !t.mese || ("stato" in t && t.stato === "annullato")) continue;
+    if (t.id && visti1040.has(t.id)) continue;
+    if (t.id) visti1040.add(t.id);
+    const mese = t.anno + "-" + String(t.mese).padStart(2, "0");
+    // Con le vecchie letture senza importo conserviamo la soppressione prudenziale.
+    const cent = t.importo == null ? Infinity : Math.max(0, toCents(t.importo));
+    coperto1040.set(mese, (coperto1040.get(mese) ?? 0) + cent);
+  }
+  for (const f of [...(s.receivedInvoices ?? [])].sort((a,b) => a.id.localeCompare(b.id))) {
     if (!(Number(f.ritenuta_importo) > 0) || f.storico_esterno) continue;
-    if (["rifiutata", "annullata", "scartata"].includes(f.stato ?? ""))
-      continue;
-    if (NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
+    if (["rifiutata", "annullata", "scartata", "eliminata"].includes(f.stato ?? "")) continue;
+    if (NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "") || AUTOFATTURE_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
+    // Non assimilare i contributi previdenziali a ritenute di lavoro autonomo.
+    if (f.ritenuta_tipo && !["RT01","RT02"].includes(f.ritenuta_tipo)) continue;
     const piano = Array.isArray(f.piano_pagamento) ? f.piano_pagamento : [];
-    const pagata =
-      f.pagata_il ??
-      piano.map((r) => ("pagata_il" in r ? r.pagata_il : null)).find(Boolean) ??
-      null;
-    const base = validDay(pagata ?? piano[0]?.scadenza ?? f.data_fattura);
-    if (!base) continue;
-    const date = sediciDelMeseDopo(base);
-    // Una scadenza passata non si stima: o l'F24 è stato pagato fuori dal gestionale, o va registrato.
-    if (date < today) continue;
-    // Nell'F24 il mese delle ritenute è quello in cui sono state trattenute (il pagamento), non la scadenza.
-    const [y, m] = base.split("-").map(Number);
-    if (f24Ritenute.has(`${y}-${m}`)) continue;
-    add({
-      id: `f24-1040:${f.id}`,
-      description: `F24 1040 · ritenuta d'acconto ${f.cedente_ragione_sociale ?? ""} (fattura ${f.numero_fattura ?? ""})`,
-      counterparty: "Erario",
-      category: "fisco",
-      direction: "out",
-      cents: toCents(f.ritenuta_importo),
-      date,
-      source: "Ritenuta d'acconto da versare",
-      href: "/azienda/contabilita-fiscale",
-      estimated: true,
-      note: "La ritenuta trattenuta al professionista si versa con F24 il 16 del mese dopo il pagamento.",
-    });
+    const totale = toCents(f.ritenuta_importo);
+    const pesi = piano.map(r => toCents(r.importo));
+    const somma = pesi.reduce((a,b) => a+b,0);
+    const ripartibile = piano.length > 1 && pesi.every(x => x > 0)
+      && (f.netto_a_pagare == null || somma === toCents(f.netto_a_pagare))
+      && piano.every(r => validDay(r.pagata_il) || validDay(r.scadenza));
+    const quote = new Map<string, number>();
+    if (ripartibile) {
+      // Stima pro rata sul netto, con arrotondamento cumulativo. Il saldo
+      // di testata non sostituisce le date di pagamento delle singole rate.
+      let cumulato = 0, assegnato = 0;
+      piano.forEach((r,i) => {
+        cumulato += pesi[i];
+        const target = Math.round(totale * cumulato / somma);
+        const periodo = (validDay(r.pagata_il) || validDay(r.scadenza))!.slice(0,7);
+        quote.set(periodo,(quote.get(periodo) ?? 0) + target - assegnato);
+        assegnato = target;
+      });
+    } else {
+      const base = validDay(f.pagata_il) || validDay(piano[0]?.pagata_il) ||
+        validDay(piano[0]?.scadenza) || validDay(f.data_fattura);
+      if (base) quote.set(base.slice(0,7),totale);
+    }
+    for (const [mese, quota] of quote) {
+      const date = sediciDelMeseDopo(mese + "-01");
+      if (date < today) continue;
+      const coperto = coperto1040.get(mese) ?? 0;
+      coperto1040.set(mese,Math.max(0,coperto-quota));
+      if (quota <= coperto) continue;
+      add({
+        id: "f24-1040:" + f.id + (quote.size > 1 ? ":" + mese : ""),
+        description: `F24 1040 · ritenuta d'acconto ${f.cedente_ragione_sociale ?? ""} (fattura ${f.numero_fattura ?? ""})`,
+        counterparty: "Erario", category: "fisco", direction: "out",
+        cents: quota - coperto, date, source: "Ritenuta d'acconto da versare",
+        href: "/azienda/contabilita-fiscale", estimated: true,
+        note: ripartibile
+          ? "Stima proporzionale alle rate nette. Verifica base imponibile, causale e data di ogni pagamento."
+          : "Stima da verificare con il piano di pagamento e il tributo effettivo.",
+      });
+    }
   }
 
   // Ritenute di garanzia (01/11/2026): soldi trattenuti oggi che tornano allo svincolo. Attiva = il

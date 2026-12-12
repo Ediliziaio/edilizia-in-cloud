@@ -159,3 +159,7 @@ describe("codice proposto per un conto nuovo", () => {
     expect(codiceNuovoConto(mastro, [{ codice: "30.01", mastro_id: "m30" }, { codice: "30.03", mastro_id: "m30" }, { codice: "30.04", mastro_id: "m30" }])).toBe("30.05");
   });
 });
+
+it.each(["1,234.56", "1.2.3,45", "1e4", "1,002", "0x10", "9".repeat(30)])("rifiuta importi ambigui %s", testo => {
+  expect(Number.isNaN(importo(testo))).toBe(true);
+});

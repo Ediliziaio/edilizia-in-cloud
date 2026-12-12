@@ -34,7 +34,7 @@ import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
-import { commessaFinale, decidiClassificazione } from "../_shared/regolePrimaDellAi.ts";
+import { commessaFinale, decidiClassificazione, coperturaClassificazione } from "../_shared/regolePrimaDellAi.ts";
 import { commessaDaRegole } from "../_shared/commessaFatturaRegole.ts";
 import { corpoXmlFattura, leggiRiferimentiFattura, testiRiferimentiFattura } from "../../../shared/acquisti/riferimentiFattura.ts";
 import { esitoDaRisultatoRouter, registraEsitoLavoroAi } from "../_shared/esitoLavoroAi.ts";
@@ -130,18 +130,22 @@ async function classifyOne(
     console.warn("[ai-fattura-classify] riferimenti non verificati", error);
     return { regola: null, proposta: null, conflitto: { conflitto: "Verifica dei riferimenti da riprovare", richiedeScelta: true } };
   });
+  const campione = coperturaClassificazione(fattura.righe, openOrders);
+  const verifica = conflitto || (!regola && !proposta && campione.avviso
+    ? { conflitto: campione.avviso, richiedeScelta: true } : null);
   const decisione = decidiClassificazione(regola, fattura.categoria_ai);
   // Conflitto fra i documenti e categoria già nota: l'AI non servirebbe a niente (la sua commessa
   // verrebbe scartata). Si scrive il conflitto, senza proposta, e decide una persona.
-  const conflittoSenzaAi = !!conflitto && !!String(fattura.categoria_ai ?? "").trim();
+  const conflittoSenzaAi = !!verifica && !!String(fattura.categoria_ai ?? "").trim();
   if ((!decisione.chiamaAi && regola) || conflittoSenzaAi || (proposta && !!String(fattura.categoria_ai ?? "").trim())) {
-    const finale = commessaFinale(regola, { orderId: null, confidenza: 0 }, conflitto, proposta);
-    await supabase
+    const finale = commessaFinale(regola, { orderId: null, confidenza: 0 }, verifica, proposta);
+    const { error: erroreRegola } = await supabase
       .from("fatture_ricevute")
       .update({ order_id_suggerito: finale.orderId, order_match_confidenza: finale.confidenza, order_suggerito_motivo: finale.motivo })
-      .eq("id", fattura.id);
+      .eq("company_id", companyId).eq("id", fattura.id);
+    if (erroreRegola) throw new Error("Impossibile salvare la verifica della commessa.");
     await registraEsitoLavoroAi(supabase, {
-      companyId, flusso: "fattura_classifica", chiave: fattura.id, esito: conflitto ? "eccezione" : "senza_ai", motivo: finale.motivo,
+      companyId, flusso: "fattura_classifica", chiave: fattura.id, esito: verifica ? "eccezione" : "senza_ai", motivo: finale.motivo,
     });
     return {
       result: {
@@ -170,7 +174,8 @@ async function classifyOne(
       imponibile: fattura.imponibile_totale,
       totale: fattura.totale_documento,
       tipo_doc: fattura.tipo_documento,
-      righe: Array.isArray(fattura.righe) ? fattura.righe.slice(0, 15) : null,
+      righe: campione.righe,
+      copertura: campione.avviso,
       note: fattura.note,
       riferimenti_testuali: testiRiferimentiFattura(leggiRiferimentiFattura(fattura.xml_raw ?? "", fattura.indice_corpo ?? 0)),
     },
@@ -198,7 +203,7 @@ async function classifyOne(
     fattura.righe ?? null,
     fattura.note ?? null,
     fattura.xml_raw ? corpoXmlFattura(fattura.xml_raw, fattura.indice_corpo ?? 0) : null,
-    openOrders.map((o) => o.id),
+    "copertura-v2", payload.ordini_aperti, campione.avviso,
   ]);
   const aiResult = await aiRouterComplete({
     supabase,
@@ -237,14 +242,14 @@ async function classifyOne(
   let cat = String(parsed.categoria_ai ?? "altro").toLowerCase();
   if (!CATEGORIE_VALIDE.includes(cat)) cat = "altro";
 
-  const confClamp = Math.max(0, Math.min(1, Number(parsed.confidenza) || 0));
+  const confClamp = Math.max(0, Math.min(campione.righeEscluse ? 0.49 : 1, Number(parsed.confidenza) || 0));
   const orderConf = Math.max(0, Math.min(1, Number(parsed.order_match_confidenza) || 0));
   // Validate order_id_match exists in openOrders
   let orderMatchAi: string | null = parsed.order_id_match ?? null;
-  if (orderMatchAi && !openOrders.some((o) => o.id === orderMatchAi)) {
+  if (orderMatchAi && !payload.ordini_aperti.some((o) => o.id === orderMatchAi)) {
     orderMatchAi = null;
   }
-  const commessa = commessaFinale(regola, { orderId: orderMatchAi, confidenza: orderConf }, conflitto, proposta);
+  const commessa = commessaFinale(regola, { orderId: orderMatchAi, confidenza: orderConf }, verifica, proposta);
   const orderMatch = commessa.orderId;
 
   // Persist. Se il salvataggio fallisce l'azienda non riceve niente: si rimborsa.
@@ -261,7 +266,7 @@ async function classifyOne(
       ai_classificata_at: new Date().toISOString(),
       ai_classify_model: aiResult.modelUsed,
     })
-    .eq("id", fattura.id)
+    .eq("company_id", companyId).eq("id", fattura.id)
     .select("categoria_ai,sottocategoria_ai,categoria_confidenza,conto_costo_origine")
     .single();
   if (erroreSalvataggio) {
@@ -275,11 +280,12 @@ async function classifyOne(
   // ripiego e il controllo di gestione non vede nulla di quanto appena capito.
   // Qui si allinea: la classificazione arriva fino al costo, non si ferma alla
   // fattura.
-  if (fattura.company_cost_id && !contoSalvato.conto_costo_origine) {
-    await supabase
+  if (!campione.righeEscluse && fattura.company_cost_id && !contoSalvato.conto_costo_origine) {
+    const { error: erroreCosto } = await supabase
       .from("company_costs")
       .update({ category: cat, updated_at: new Date().toISOString() })
-      .eq("id", fattura.company_cost_id);
+      .eq("company_id", companyId).eq("id", fattura.company_cost_id);
+    if (erroreCosto) throw new Error("Categoria salvata sulla fattura. Verificare il costo collegato.");
   }
 
   return {
@@ -369,7 +375,7 @@ Deno.serve(async (req: Request) => {
     // appartengono, poteva non esserci affatto. Risultato misurato il 16/11/2026 su URBAN VISION:
     // 0 suggerimenti su 38 fatture importate. Ora: niente cancellate, ordine stabile, e prima le
     // operazioni (commesse generali), poi le commesse normali, poi le unità.
-    const { data: ordiniGrezzi } = await supabaseAdmin
+    const { data: ordiniGrezzi, error: erroreOrdini } = await supabaseAdmin
       .from("orders")
       .select("id, order_code, client_name, client_company, description, indirizzo_lavori, work_address, client_address, commessa_generale_id, created_at")
       .eq("company_id", company_id)
@@ -377,10 +383,11 @@ Deno.serve(async (req: Request) => {
       .in("status", ["active", "confermato", "in_corso", "in_lavorazione", "nuovo"])
       .order("created_at", { ascending: false })
       .limit(400);
-    const { data: generaliRighe } = await supabaseAdmin
+    const { data: generaliRighe, error: erroreGenerali } = await supabaseAdmin
       .from("commesse_generali")
       .select("order_id")
       .eq("company_id", company_id);
+    if (erroreOrdini || erroreGenerali) throw new Error("Lettura incompleta delle commesse. Riprova.");
     const idGenerali = new Set(((generaliRighe ?? []) as AnyObj[]).map((g) => String(g.order_id)));
     const tipoDi = (o: AnyObj) =>
       idGenerali.has(String(o.id)) ? "operazione" : o.commessa_generale_id ? "unita_o_lotto" : "commessa";

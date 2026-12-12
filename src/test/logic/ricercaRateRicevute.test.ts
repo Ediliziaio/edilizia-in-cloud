@@ -22,6 +22,11 @@ describe("Rate Ri.Ba. da esportare", () => {
   const rata = (numero: number, scadenza: string, stato = "da_pagare", metodo = "riba"): RataFornitore =>
     ({ id: String(numero), fatture_ricevute, numero, scadenza, importo: 215.45, residuo: 215.45, stato, metodo, pagata_il: null, fornitore: "Test fornitore" });
 
+  it("mantiene visibile anche un centesimo in conflitto con lo stato pagato", () => {
+    const [r] = righeRateFornitori([{ ...rata(1,"2026-10-30","pagata"), residuo: 0.01 }]);
+    expect(r).toMatchObject({ aperto: "0,01", stato: "da verificare" });
+  });
+
   it("filtra per giorno della singola rata, metodo e stato aperto", () => {
     const rate = [
       rata(1, "2026-10-30"), rata(2, "2026-11-30"), rata(3, "2026-12-30"),

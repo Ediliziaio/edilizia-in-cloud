@@ -158,3 +158,27 @@ describe("previsionale: fattura di un ordine già ricevuto (01/11/2026)", () => 
     expect(uscite(s).filter((m) => m.id.startsWith("f24-1040:"))).toHaveLength(0);
   });
 });
+
+describe("1040 su tranche in mesi diversi",()=>{
+  const setup=()=>{
+    const s=emptyForecastSources();
+    s.receivedInvoices=[fattura({id:"due",ritenuta_importo:400,netto_a_pagare:2040,totale_documento:2440,
+      pagata_il:"2026-11-10",piano_pagamento:["2026-10-10","2026-11-10"].map(pagata_il=>({pagata_il,scadenza:pagata_il,importo:1020}))})];
+    return s;
+  };
+  const stime=(s:ReturnType<typeof setup>,giorno="2026-11-11")=>buildForecastLedger(s,giorno).movements
+    .filter(x=>x.id.startsWith("f24-1040:")).map(x=>[x.date,x.cents]);
+  it("mantiene il secondo versamento dopo la scadenza del primo",()=>{
+    expect(stime(setup())).toEqual([["2026-11-16",20000],["2026-12-16",20000]]);
+    expect(stime(setup(),"2026-11-18")).toEqual([["2026-12-16",20000]]);
+  });
+  it("scala un F24 parziale una sola volta tra le due fonti",()=>{
+    const s=setup();
+    const r={id:"f",anno:2026,mese:11,tributo_code:"1040",importo:75};
+    s.f24Ritenute=[r]; s.taxes=[{...r,data_scadenza:"2026-12-16",tributo_descrizione:"ritenuta"}];
+    expect(stime(s,"2026-11-18")).toEqual([["2026-12-16",12500]]);
+  });
+  it("non genera 1040 per contributi",()=>{
+    const s=setup();s.receivedInvoices![0].ritenuta_tipo="RT03";expect(stime(s)).toEqual([]);
+  });
+});

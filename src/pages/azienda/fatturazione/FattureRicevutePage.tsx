@@ -1,6 +1,6 @@
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
-import { statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
+import { etichettaPagamento, conflittoPagamento, saldoRicevutaConfermato } from "@/lib/fatturazione/saldoDocumento";
 import { CampoRicercaRicevute } from "@/components/fatturazione/CampoRicercaRicevute";
 import { InvoiceSearchError, useInvoiceSearchIds } from "@/hooks/useInvoiceSearch";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
@@ -250,7 +250,7 @@ const segnataNonRegistrata = (saldo: SaldoRicevuta | undefined) => (saldo?.segna
 
 function testoSaldo(saldo: SaldoRicevuta | undefined, t: ReturnType<typeof useT>) {
   if (!saldo) return "—";
-  return t(statoSaldoRicevuta(saldo));
+  return t(etichettaPagamento(saldo));
 }
 
 function ImportoRicevuta({ valore, titolo }: { valore?: number | null; titolo?: string }) {
@@ -565,7 +565,10 @@ export default function FattureRicevutePage() {
     [storni],
   );
   const { data: saldi, isError: erroreSaldi, refetch: rileggiSaldi } = useSaldiRicevute(companyId, annoFilter);
-  const pagataIl = useCallback((id: string) => saldi?.get(id)?.pagata_il ?? null, [saldi]);
+  const pagataIl = useCallback((id: string) => {
+    const s = saldi?.get(id);
+    return saldoRicevutaConfermato(s) && !s?.stornata ? s?.pagata_il ?? null : null;
+  }, [saldi]);
   const stornataDelTutto = useCallback((f: FatturaRicevuta) => {
     const saldo = saldi?.get(f.id);
     if (saldo) return saldo.stornata;
@@ -741,7 +744,7 @@ export default function FattureRicevutePage() {
   const commesseDi = useCallback((f: FatturaRicevuta) => (f.company_cost_id ? datiCosti?.quote[f.company_cost_id] ?? [] : []), [datiCosti]);
   const pagataSulCosto = useCallback((f: FatturaRicevuta) => {
     const saldo = saldi?.get(f.id);
-    return saldo?.residuo === 0 && (saldo.pagato ?? 0) > 0 && !saldo.stornata;
+    return saldoRicevutaConfermato(saldo) && saldo?.residuo === 0 && (saldo.pagato ?? 0) > 0 && !saldo.stornata;
   }, [saldi]);
   const haCollegamento = useCallback((f: FatturaRicevuta) => haOrdine(f) || commesseDi(f).length > 0, [haOrdine, commesseDi]);
 
@@ -988,6 +991,7 @@ export default function FattureRicevutePage() {
     totale: f.totale_documento,
     stato: f.stato,
     tipo: f.tipo_documento,
+    saldoIncerto: !saldi?.has(f.id) || conflittoPagamento(saldi.get(f.id)),
     pagataIl: pagataIl(f.id),
     pagataSulCosto: pagataSulCosto(f),
     verificata: verificata(f),
@@ -996,7 +1000,7 @@ export default function FattureRicevutePage() {
     notaSenzaOrdine: isNotaCreditoRicevuta(f.tipo_documento) && !f.purchase_order_id,
     conOrdine: !!f.purchase_order_id,
     scadenze: Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Array<{ scadenza?: string | null }>).map((r) => r.scadenza ?? null) : [],
-  })), [filtered, selezionate, pagataIl, pagataSulCosto, verificata, stornataDelTutto]);
+  })), [filtered, selezionate, saldi, pagataIl, pagataSulCosto, verificata, stornataDelTutto]);
   const tutteSelezionate = filtered.length > 0 && righeInBlocco.length === filtered.length;
   const [quanteTelefono, setQuanteTelefono] = useState(40);
   const selezionaTutte = useCallback(() => setSelezionate(new Set(filtered.map((f) => f.id))), [filtered]);
@@ -1202,7 +1206,7 @@ export default function FattureRicevutePage() {
   // ─── Esporta ────────────────────────────────────────────
   // Quello che si vede nella lista (anno, stato e ricerca già applicati).
   const etichettaEsporta = `${annoFilter === "all" ? "tutte" : annoFilter}${statoFilter !== "all" ? `_${statoFilter}` : ""}`;
-  const righeEsporta = filtered as unknown as RigaRicevuta[];
+  const righeEsporta = (filtered as unknown as RigaRicevuta[]).map(r => ({ ...r, saldo: saldi?.get(r.id) ?? null }));
 
   const handleEsportaElenco = async () => {
     setEsportando("elenco");
@@ -1782,7 +1786,7 @@ export default function FattureRicevutePage() {
                             <StatoPill tono="ambra">{tr("Segnata, non registrata")}</StatoPill>
                           </span>
                         ) : testoSaldo(saldo, tr)}
-                        {daPagare(f) && (permessiCosti.canViewCosts && !permessiCosti.solaLettura
+                        {daPagare(f) && !conflittoPagamento(saldo) && (permessiCosti.canViewCosts && !permessiCosti.solaLettura
                           ? <Button variant="link" size="sm" className="h-auto min-h-0 p-0 text-xs font-semibold"
                               disabled={perPagare.isPending && perPagare.variables === f.id}
                               onClick={() => pagaRiga(f, Number(saldo?.residuo ?? 0))}
@@ -2016,10 +2020,10 @@ export default function FattureRicevutePage() {
                   <span className="text-xs text-muted-foreground">{testoSaldo(saldi?.get(dettaglioMobile.id), tr)}</span>
                   {/* Da telefono lo stesso pannello del computer (23/11/2026): prima qui c'era il vecchio
                       «Segna pagata», senza residuo né banca. */}
-                  {!stornataDelTutto(dettaglioMobile) && !permessiCosti.canViewCosts && (pagataIl(dettaglioMobile.id) || daPagare(dettaglioMobile)) &&
+                  {!stornataDelTutto(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && !permessiCosti.canViewCosts && (pagataIl(dettaglioMobile.id) || daPagare(dettaglioMobile)) &&
                     <PagamentoRicevutaCella id={dettaglioMobile.id} numero={dettaglioMobile.numero_fattura} tipo={dettaglioMobile.tipo_documento} pagataIl={pagataIl(dettaglioMobile.id)} />}
                 </div>
-                {!stornataDelTutto(dettaglioMobile) && permessiCosti.canViewCosts && (dettaglioMobile.company_cost_id || (!permessiCosti.solaLettura && daPagare(dettaglioMobile))) && (
+                {!stornataDelTutto(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && permessiCosti.canViewCosts && (dettaglioMobile.company_cost_id || (!permessiCosti.solaLettura && daPagare(dettaglioMobile))) && (
                   <Button
                     className="mt-3 h-10 w-full"
                     variant={daPagare(dettaglioMobile) && !permessiCosti.solaLettura ? "default" : "outline"}

@@ -1,6 +1,6 @@
 import { StatoFatturaChip, type ChipStato } from "./StatoFatturaChip";
 import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
-import { saldoRicevutaConfermato, statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
+import { saldoRicevutaConfermato, conflittoPagamento, etichettaPagamento } from "@/lib/fatturazione/saldoDocumento";
 import { PagaRataDialog, type RataDaPagare } from "../scadenzario/PagaRataDialog";
 import { ScadenzaAMano } from "./ScadenzaAMano";
 import { statoConsentePagamentoRata } from "@/lib/fatturazione/rateFornitoriScadenzario";
@@ -241,7 +241,8 @@ export async function leggiDettaglio(fatturaId: string, companyId: string): Prom
   return {
     riparto,
     rateRegistrate: ((rateRegistrate.data ?? []) as Dettaglio["rateRegistrate"]).filter(r => r.stato !== "stornata"),
-    fattura: { ...f, errore_xml: erroreXml, pagata_il: pagamento.data?.pagata_il ?? f.pagata_il, rate_pagate: pagamento.data?.rate_pagate, rate_totali: pagamento.data?.rate_totali },
+    fattura: { ...f, errore_xml: erroreXml, pagata_il: pagamento.data ? pagamento.data.pagata_il : f.pagata_il,
+      data_segnata: f.pagata_il, rate_pagate: pagamento.data?.rate_pagate, rate_totali: pagamento.data?.rate_totali },
     ordini,
     costo: costo.data
       ? { id: costo.data.id, amount: costo.data.amount ?? null, category: costo.data.category ?? null, commessa: commessaDi(costo.data.orders), ripartito: allocazioni.length > 1,
@@ -506,7 +507,9 @@ function ContenutoRiepilogo({
         .join(", ")
     : "";
 
-  const statoPagamentoTesto = statoSaldoRicevuta(saldoFattura);
+  const conflittoSaldo = conflittoPagamento(saldoFattura, !!(f?.data_segnata || saldoFattura?.pagata_il))
+    || (!!f?.data_segnata && !saldoFattura?.stornata && Number(f.rate_pagate) < Number(f.rate_totali));
+  const statoPagamentoTesto = etichettaPagamento(saldoFattura, conflittoSaldo);
   const chipStato: ChipStato[] = f && d ? [
     ...(permessi.canViewCosts ? [{ chiave: "verifica", tono: fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? "ok" as const : "avviso" as const,
       testo: `${t("Verifica")}: ${fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? t("Verificata") : t("Da verificare")}` },
@@ -779,8 +782,9 @@ function ContenutoRiepilogo({
                 </>}
                 <dt className="text-muted-foreground">{t("Pagamento")}</dt>
                 <dd>
-                  <span>{t(statoSaldoRicevuta(saldoFattura))}</span>
-                  {statoSaldoRicevuta(saldoFattura) === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
+                  <span>{t(statoPagamentoTesto)}</span>
+                  {conflittoSaldo && <span role="alert" className="block text-amber-800">{t("La data di saldo registrata non coincide con le rate o il residuo. Verifica le prove prima di pagare di nuovo.")}</span>}
+                  {statoPagamentoTesto === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
                   {puoTogliereSaldo && <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-amber-800 dark:text-amber-300">{t("Risulta pagata, ma nessun pagamento è registrato.")}</span>
                     {companyId && <AbbinaPagamentoSegnato companyId={companyId} fatturaId={String(f.id)} numero={String(f.numero_fattura ?? "")} />}

@@ -1,0 +1,39 @@
+# Collaudo locale dell'area amministrativa
+
+Avviare dalla radice del progetto con dipendenze già presenti e PostgreSQL 17 disponibile tramite `pg_config`. Usare un utente ordinario. La simulazione non richiede chiavi di servizio.
+
+```sh
+bash scripts/finance/verifica-locale.sh
+node_modules/.bin/vitest run --maxWorkers=2 financeRateLocal financeComandiLocal financeControlli financeFiliera scenarioCantiere distyraHandlers libroGiornale mastrini saldoDocumento forecastRateFornitori forecastFattureDaRegistrare
+node_modules/.bin/vitest run --config vitest.preventivatore.config.ts src/test/preventivatore/offline.test.ts
+deno check --no-config --cached-only --no-lock --node-modules-dir=none supabase/functions/bank-distyra/index.ts supabase/functions/ai-fattura-classify/index.ts
+```
+
+## Prove e dati
+
+- `verifica-locale.sh` crea un cluster vuoto con socket in una cartella temporanea privata, senza ascolto TCP. Lo spegne anche in caso di errore. Conserva nella cartella indicata all'avvio i dump sintetici, le firme dei confronti e i tempi individuali in microsecondi. Il p95 è il 57° valore ordinato su 60 letture. Usare un cluster nuovo ad ogni prova.
+- `fixture.sql` è uno schema ridotto per i test. Crea ruoli e tabelle. Usarlo esclusivamente tramite il collaudo nel cluster vuoto o in PGlite. I permessi, la funzione delle quote e gli anticipi sono semplificati. Le regole simulate di isolamento valgono per quattro tabelle. La chiave univoca per il replay serve solo al banco di prova.
+- Il ripristino pre e post migrazione confronta conteggi e impronte delle rate e delle fatture, conteggio e somma delle riconciliazioni, presenza della funzione e un privilegio. Non copre file XML, configurazioni, servizi di terzi o backup aziendali.
+- `financeRateLocal.test.ts` carica anche funzioni del repository per sincronizzazione dei costi, saldo manuale, quadratura, immutabilità e chiusure. I test su documenti e SAL usano input sintetici e importi espliciti. Il test di classificazione misura il comportamento ai limiti del contesto.
+
+## Controlli di sola lettura
+
+Nel clone con le nuove migrazioni, un revisore con accesso autorizzato può eseguire `anomalie.sql` e `confronto.sql`. Sono transazioni in sola lettura. Il primo restituisce sei conteggi. Il secondo espone dati per posizione, da mantenere nell'ambiente segregato. Il delta è la differenza tra scoperto ricalcolato e aperto nominale in base allo stato. Un delta negativo può dipendere da un pagamento parziale regolare.
+
+Un'anomalia richiede confronto con estratto, quietanza, prima nota, registrazione dello storno e compensazioni. Non dedurre un importo da pagare dal solo risultato. In caso di conflitto fermare il lotto interessato e registrare responsabile, motivo, riferimento e risultato della verifica. Evitare rettifiche massive e modifiche ai periodi definitivi.
+
+## Ripetibilità e rilascio
+
+Applicare in ordine le sei migrazioni da `20290902090000` a `20290902095000` soltanto sul clone di collaudo. In un ambiente completo controllare prima le versioni delle funzioni sostituite e i privilegi. Ripetere le prove con i trigger e i permessi effettivi. Verificare che un revisore privo di accesso non legga né modifichi dati altrui. Confrontare lo stesso evento sulla scheda della fattura, in prima nota, nel conto bancario e nelle esportazioni. Verificare la visibilità delle rate stornate e dei costi condivisi.
+
+In caso di errore mantenere il checkpoint precedente, ripristinare il dump in un database separato e confrontare le operazioni sopraggiunte. Non sovrascrivere l'istanza attiva. Le colonne aggiuntive si possono lasciare inutilizzate durante il ritorno alle vecchie funzioni. Non rimuovere i dati di provenienza già acquisiti.
+
+## Misura delle proposte di commessa
+
+`node scripts/finance/collaudo-ai.mjs` controlla soltanto l'aritmetica delle metriche su 200 risultati fittizi. Per un confronto cieco, far assegnare la commessa corretta prima di mostrare le proposte. Tenere separati i dati di valutazione da quelli usati per affinare le regole. Su un campione autorizzato e pseudonimizzato, `node scripts/finance/valuta-classificazione.mjs < campione.json` legge un array JSON locale. Il tracciato per documento è illustrato qui.
+
+```json
+[{"id":"d1","gruppo":"XML","attesa":"c1","proposta":null,"accettata":false,"costoMicroEuro":0,"cache":true,"retry":0,"secondiRevisione":35,"sovrascrittura":false}]
+```
+
+Assegnare un gruppo principale tra XML, PDF, scansione, nota e SAL. Usare null quando manca una commessa attesa o proposta. Il costo in milionesimi di euro comprende tutti i tentativi del documento e l'OCR. La precisione è calcolata sulle sole proposte, il costo unitario divide l'intera spesa del gruppo per le proposte accettate. In assenza di denominatore viene restituito null. L'uscita 1 indica dati malformati e l'uscita 2 segnala almeno una sovrascrittura o un errore accettato. Conservare il campione fuori dal repository.

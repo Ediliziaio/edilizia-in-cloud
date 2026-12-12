@@ -132,3 +132,11 @@ describe("Il previsionale legge le rate dei fornitori", () => {
     expect(buildForecastLedger(s, today).movements.filter((m) => m.direction === "out")).toHaveLength(0);
   });
 });
+
+it("prevede il residuo bancario senza sottrarre di nuovo la prima nota",()=>{
+  const s=emptyForecastSources();
+  s.costs=[costoCentrufficio()];
+  s.supplierInstallments=[{...QUATTRO[0],importo:12200,residuo:5200}];
+  s.costPayments=[{id:"p",cost_id:"cost-centrufficio",amount:4000,direction:"uscita",entry_date:"2026-10-28"}];
+  expect(buildForecastLedger(s,today).movements.find(x=>x.id==="rata-fornitore:r1")?.cents).toBe(520000);
+});
