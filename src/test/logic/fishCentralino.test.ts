@@ -139,7 +139,7 @@ describe("Fish CRM tools", () => {
       const write = steps.find(s => s[0] === "update"); if (write) { saved = write[1].result; return { error: null }; }
       return { data: { result: saved }, error: null };
     });
-    const d = deps(db, vi.fn(async () => reply({ agent_id: "fish-A", source: "phone", status: "active", caller_number: "+390000000002" })));
+    const d = deps(db, vi.fn(async () => reply({ agent_id: "fish-A", source: "phone", status: "active", items:[{type:"message",role:"assistant",content:"Apro la segnalazione per questo problema?"},{type:"message",role:"user",content:"Sì, confermo"}], caller_number: "+390000000002" })));
     const handler = createFishToolHandler(d); const token = await fishDerivedToken(secret, "fish-A");
     const request = () => new Request("https://local", { method: "POST", headers: { "X-Eic-Fish-Token": token }, body: JSON.stringify({ agent_id: "fish-A", session_id: "s", tool: "crea_ticket", parameters: { descrizione: "Richiesta confermata", nome:"Cliente Demo", indirizzo:"Via Demo 1" } }) });
     expect((await handler(request())).status).toBe(200); expect((await handler(request())).status).toBe(200);
@@ -323,4 +323,22 @@ describe('Fish speech model selection',()=>{
   expect(await fishConfigurationFingerprint(alternate,binding)).not.toBe(await fishConfigurationFingerprint(agent,binding));
   expect(()=>fishVoiceOptions({...agent,tools_config:{fish:{voice:{tts_model:'unknown'}}}})).toThrow('Modello vocale');
  });
+});
+
+describe("Selezione della linea Fish", () => {
+  const request = { companyId: "company-A", agentId: "local-A", targetPhone: "+390302345678", requestKey: "richiamo-demo" };
+  it("richiede una scelta quando più linee possono chiamare", async () => {
+    const db = database(() => ({ data: [{ phone_id: "prima" }, { phone_id: "seconda" }] }));
+    await expect(initiateFishCall(db, new FishAudioClient("fixture"), request)).rejects.toThrow("Scegli la linea");
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it("non sostituisce una linea revocata con un’altra", async () => {
+    const db = database(() => ({ data: [] }));
+    await expect(initiateFishCall(db, new FishAudioClient("fixture"), {...request, lineId:"revocata"})).rejects.toThrow("Collega un numero");
+    expect(db.queries[0].steps).toEqual(expect.arrayContaining([
+      ["eq","phone_id","revocata"],["eq","company_id","company-A"],
+      ["eq","agent_id","local-A"],["eq","supports_outbound",true]
+    ]));
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
 });

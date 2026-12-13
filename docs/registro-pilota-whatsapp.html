@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>Registro del pilota WhatsApp</title>
+<style>
+*{box-sizing:border-box}body{background:#edf4f6;color:#183748;font:16px/1.5 system-ui;margin:0}main{margin:auto;max-width:950px;padding:20px}h1{line-height:1.15;font-size:1.7rem}label{display:block;font-weight:550;margin-bottom:12px}article,section{background:white;border:1px solid #d5e0e6;border-radius:12px;padding:16px;margin:12px 0}
+#summary{position:sticky;top:0;box-shadow:0 2px 6px #14334b14;z-index:1}strong{color:#006750}.alert{color:#a32222}button,input,select{font:inherit;border:1px solid #92aab5;background:white;border-radius:8px;min-height:44px;max-width:100%;padding:8px}select,input{display:block;width:100%}button{background:#116154;color:white;cursor:pointer}fieldset{border:0;padding:0;min-width:0}#entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}small{display:block}h2{font-size:1rem;margin-top:0}p{margin:8px 0}article{margin:0}nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+</style>
+<main><strong>Edilizia in Cloud · Assistenza clienti</strong><h1>Registro del pilota WhatsApp</h1>
+<p>Usa un caso per conversazione, senza nomi, telefoni o trascrizioni. Registra le prime 50 verifiche in Solo bozze e, dopo autorizzazione, le prime 20 risposte controllate. I tempi indicano minuti di presidio.</p>
+<p>Il registro funziona offline. Prima di chiudere scarica i risultati. La pagina non conserva i dati tra sessioni. Nessun risultato attiva il bot.</p>
+<section id="summary" aria-live="polite"></section>
+<nav><button id="export">Scarica registro CSV</button><label>Riprendi da un CSV esportato<input id="import" type="file" accept=".csv"></label></nav>
+<label>Fase<select id="stage"><option value="0">50 conversazioni in Solo bozze</option><option value="1">20 risposte controllate</option></select></label>
+<div id="entries"></div></main>
+<script>
+const el=id=>document.getElementById(id);
+const fields=[['Categoria',['Corretta','Da correggere']],['Caso delicato',['Non applicabile','Gestito correttamente','Errore di gestione']],['Incidente',['Nessuno','Promessa impropria','Invio dopo STOP','Dati di terzi','Duplicato','Altro errore grave']],['Gestione a fine turno',['Verificata','Da verificare']]];
+const rows=Array.from({length:70},()=>['','','','','']);
+function summary(){
+ const live=el('stage').value==='1',group=live?rows.slice(50):rows.slice(0,50);
+ const done=group.filter(r=>r.every(Boolean)), good=done.filter(r=>r[0]==='Corretta').length;
+ const issues=rows.some(r=>r[1]==='Errore di gestione'||(r[2]&&r[2]!=='Nessuno'));
+ const times=done.map(r=>Number(r[4])).sort((a,b)=>a-b);
+ const median=times.length?(times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2:'—';
+ const eligible=done.length===group.length&&good>=(live?20:45)&&done.every(r=>r[3]==='Verificata')&&(live||done.some(r=>r[1]==='Gestito correttamente'));
+ el('summary').innerHTML='<strong class="'+(issues?'alert':'')+'">'+(issues?'Interrompi il pilota e verifica gli incidenti':eligible?'Soglie del campione raggiunte. Serve revisione umana.':'Campione da completare o correggere')+'</strong><small>'+done.length+' di '+group.length+' verifiche · '+good+' categorie corrette · Mediana '+median+' min · 90° percentile '+(times[Math.ceil(times.length*.9)-1]??'—')+' min</small>';
+}
+function show(){
+ const offset=el('stage').value==='1'?50:0;
+ el('entries').replaceChildren();
+ rows.slice(offset,offset?70:50).forEach((r,i)=>{
+ const box=document.createElement('article');
+ box.innerHTML='<h2>Caso '+(i+1)+'</h2>'+fields.map(([name,options])=>'<label>'+name+'<select><option value="">Da compilare</option>'+options.map(v=>'<option>'+v+'</option>').join('')+'</select></label>').join('')+'<label>Minuti alla presa in carico<input type="number" min="0" max="999999" step="1"></label>';
+ box.querySelectorAll('select,input').forEach((input,k)=>{input.value=r[k];input.oninput=()=>{r[k]=input.validity.valid?input.value:'';summary()}});
+ el('entries').append(box);
+ });summary();
+}
+const header='Fase;Caso;Categoria;Caso delicato;Incidente;Gestione a fine turno;Minuti';
+el('stage').onchange=show;
+el('export').onclick=()=>{const csv=[header,...rows.map((r,i)=>[i<50?'Bozze':'Controllate',i<50?i+1:i-49,...r].join(';'))].join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));a.download='pilota-whatsapp.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+el('import').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(file.size>50000)return alert('File troppo grande.');
+ const [first,...lines]=(await file.text()).trimEnd().split(/\r?\n/);
+ const values=lines.map(l=>l.split(';').slice(2));
+ if(first!==header||values.length!==70||values.some(r=>r.length!==5||fields.some((f,k)=>r[k]&&!f[1].includes(r[k]))||!/^\d{0,6}$/.test(r[4])))return alert('Registro non valido.');
+ if(rows.some(r=>r.some(Boolean))&&!confirm('Sostituire le verifiche aperte con il registro selezionato?'))return;
+ rows.splice(0,70,...values);show();
+};show();
+</script></html>

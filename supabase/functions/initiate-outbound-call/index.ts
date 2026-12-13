@@ -63,16 +63,42 @@ Deno.serve(async (req) => {
     const { agent_id, contact_id, phone_number } = body;
     const access = await agentCompanyAccess(adminClient, userId, body.company_id, getCorsHeaders(req));
     companyId = access.companyId;
+    const scoped = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: "Bearer " + token } },
+    });
+    const permission = await scoped.rpc("centralino_can_dial", {p_company:companyId});
+    if (permission.error || permission.data !== true) return json(req, { error: "Chiamata non autorizzata" }, 403);
+    if (body.line_id != null && (typeof body.line_id !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.line_id))) return json(req, {error:"Linea non valida"},400);
 
+
+    let callbackPhone: string | undefined;
+    let requestKey = body.idempotency_key;
+    if (body.callback_id) {
+      if (!contact_id || !body.line_id || !body.callback_version) return json(req,{error:"Richiamo incompleto"},400);
+      const {data:task,error}=await scoped.from("tasks").select("id,notes,status,updated_at,assigned_to")
+        .eq("company_id",companyId).eq("id",body.callback_id).eq("contact_id",contact_id)
+        .not("fish_call_id","is",null).eq("updated_at",body.callback_version).maybeSingle();
+      if(error || !task || !["da_fare","in_corso"].includes(task.status) || (task.assigned_to && task.assigned_to!==userId))
+        return json(req,{error:"Controlla stato e responsabile del richiamo."},409);
+      const notes=String(task.notes || "").split("\n\nEsito richiamo (",1)[0];
+      const numbers=Array.from(notes.matchAll(/^Numero:[ \t]*([^\r\n]+)$/gim));
+      const agreed=numbers.length===1 ? normalizeVoicePhone(numbers[0][1]):null;
+      if(!agreed || agreed!==normalizeVoicePhone(body.expected_phone))
+        return json(req,{error:"Verifica il recapito concordato prima di chiamare."},409);
+      callbackPhone=agreed;
+      requestKey="callback:"+task.id+":"+task.updated_at;
+    }
     return await handleOutboundCall(req, adminClient, {
       agentId: agent_id,
       contactId: contact_id,
       phoneNumber: phone_number,
+      callbackPhone,
       companyId: access.companyId,
       userId,
       skipSubscriptionCheck: false,
+      lineId: body.line_id,
       dynamicVars: body.dynamic_vars,
-      requestKey: body.idempotency_key,
+      requestKey,
     });
   } catch (err: unknown) {
     if (err instanceof Response) return err;
@@ -92,6 +118,8 @@ interface OutboundCallParams {
   dynamicVars?: Record<string, string>;
   campaignRecipientId?: string;
   campaignClaimToken?: string;
+  callbackPhone?: string;
+  lineId?: string;
   requestKey?: string;
 }
 
@@ -162,6 +190,8 @@ async function handleOutboundCall(
 
   if (!agent) return json(req, { error: "Agente non trovato" }, 404);
   const useFish = agenteV2 && agentV2?.tools_config?.voice_provider === "fish_audio";
+  if(params.callbackPhone && (!useFish || agentV2?.tools_config?.fish?.flow_id!=="sales_outbound"))
+    return json(req,{error:"Scegli un assistente per i richiami commerciali."},400);
   let fishBinding: any = null;
   if (useFish) {
     const result = await adminClient.from("ai_fish_agents").select("*").eq("company_id", companyId).eq("agent_id", agentId).maybeSingle();
@@ -212,6 +242,8 @@ async function handleOutboundCall(
   if (!normalizedPhone) {
     return json(req, { error: "Numero di telefono non valido: usa il prefisso internazionale (es. +39)." }, 400);
   }
+  if(params.callbackPhone && normalizedPhone!==params.callbackPhone)
+    return json(req,{error:"Il recapito CRM è diverso dal numero concordato. Verifica il contatto."},409);
   targetPhone = normalizedPhone;
 
   // Gate funzionalita'. Prima si guardava ai_subscriptions, tabella del vecchio
@@ -284,7 +316,7 @@ async function handleOutboundCall(
     if (!key) return json(req, { error: "FISH_API_KEY non configurata nel backend" }, 503);
     const result = await initiateFishCall(adminClient, new FishAudioClient(key), {
       companyId, agentId, contactId: targetContactId, targetPhone, dynamicVars,
-      requestKey: params.requestKey, campaignRecipientId: params.campaignRecipientId,
+      lineId: params.lineId, requestKey: params.requestKey, campaignRecipientId: params.campaignRecipientId,
     });
     return json(req, result, result.success ? 200 : 502);
   }
@@ -298,15 +330,18 @@ async function handleOutboundCall(
   let elPhoneId: string | null = null;
   let phoneProvider = "telnyx";
 
-  const { data: phoneV2, error: phoneV2Error } = await adminClient
+  const lineQuery = adminClient
     .from("ai_phone_numbers_v2")
     .select("elevenlabs_phone_id, provider")
     .eq("agent_id", agentId)
     .eq("company_id", companyId)
     .eq("attivo", true)
-    .not("elevenlabs_phone_id", "is", null)
-    .limit(1)
-    .maybeSingle();
+    .not("elevenlabs_phone_id", "is", null);
+  if (params.lineId) lineQuery.eq("id", params.lineId);
+  const {data: candidates,error:phoneV2Error} = await lineQuery.limit(2);
+  if ((candidates?.length ?? 0)>1) return json(req,{error:"Scegli una linea di uscita"},400);
+  const phoneV2 = candidates?.[0];
+  if (params.lineId && !phoneV2) return json(req,{error:"Linea non disponibile per questo agente"},400);
   if (phoneV2Error) return json(req, { error: "Impossibile verificare il numero dell'agente" }, 500);
   if (phoneV2?.elevenlabs_phone_id) {
     elPhoneId = phoneV2.elevenlabs_phone_id;

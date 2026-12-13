@@ -1,0 +1,41 @@
+.centralino .centralino-totals a {
+  border-inline-start: 3px solid #6398de;
+}
+.centralino .centralino-totals a[href*="richiami"] {
+  border-inline-start-color: #da853a;
+}
+.centralino .centralino-totals a[href*="attivita"] {
+  border-inline-start-color: #309d91;
+}
+@media (max-width: 700px) {
+  .centralino .eic-workspace-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .centralino .eic-workspace-tab {
+    min-height: 44px;
+    white-space: normal;
+    padding: 4px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .centralino .centralino-totals {
+    display: grid;
+    gap: 6px;
+  }
+  .centralino .centralino-totals a {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    padding: 9px 14px;
+  }
+  .centralino .centralino-totals a > div:nth-child(2) {
+    grid-area: 1 / 2 / 3 / 3;
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .centralino .centralino-totals a > p { padding-inline-start: 24px; }
+  .centralino .centralino-totals a svg:last-child { display: none; }
+  .centralino button, .centralino a[role="button"] { min-height: 44px; }
+}

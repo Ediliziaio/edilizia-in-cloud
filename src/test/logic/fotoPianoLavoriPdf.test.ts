@@ -45,3 +45,23 @@ describe("Fotografie illustrative del piano", () => {
     expect(result?.fasi.slice(1).every(Boolean)).toBe(true);
   });
 });
+
+it("mantiene la scelta aziendale anche in modalità essenziale",async()=>{
+ const t=template();
+ t.pdf_blocchi={studio_immagini:"essenziale",pagina_percorso:{foto:["https://example.test/azienda.jpg"]}};
+ expect((await caricaFotoPianoLavori(t))?.personalizzata).toContain("azienda.jpg");
+ t.pdf_blocchi={studio_immagini:"essenziale"};
+ expect(await caricaFotoPianoLavori(t)).toBeNull();
+});
+it("usa immagini neutre nel modello completo porte interne",async()=>{
+ const t=template();
+ t.pdf_blocchi={modulo_intervento:"porte-interne",modulo_edizione:2};
+ const foto=await caricaFotoPianoLavori(t);
+ expect(foto?.fasi).toHaveLength(4);
+ expect(foto?.fasi.every(src=>src?.includes("/comune/"))).toBe(true);
+});
+it("non ricarica una foto eliminata da un modello aziendale",async()=>{
+ const t=template();
+ delete t.percorso_cliente!.immagini_illustrative;
+ expect(await caricaFotoPianoLavori(t)).toBeNull();
+});

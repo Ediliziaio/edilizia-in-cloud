@@ -74,7 +74,7 @@ const MODULI_VENDITA: ModuloVendita[] = [
     icon: RectangleVertical,
     description: "Sette modelli PDF: finestre, persiane, avvolgibili, zanzariere, porte d'ingresso, porte interne e interventi combinati.",
     coverPreview: "/cover-stock/serramenti/1-thumb.jpg",
-    designNote: "Proposta commerciale + allegato tecnico",
+    designNote: "Offerta con disegni e misure",
     available: true,
     render: () => (
       <Suspense fallback={<div className="flex items-center justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-orange-600" /></div>}>

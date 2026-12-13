@@ -1,5 +1,5 @@
 // ============================================================================
-// /azienda/costi — Costi aziendali in 4 viste
+// /azienda/costi — Costi aziendali
 // ============================================================================
 //   Panoramica       → dove vanno i soldi, mese per mese (ripartizione per voce)
 //   Personale        → costo per dipendente: orario, ore, straordinari, commesse
@@ -10,7 +10,7 @@
 // La tab attiva è sincronizzata in URL (?tab=) per link condivisibili.
 // ============================================================================
 
-import { useState } from "react";
+import { useState,lazy,Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { startOfMonth } from "date-fns";
 import { HardHat, Landmark, PieChart, Plug, ReceiptText, Target, TrendingDown } from "lucide-react";
@@ -23,16 +23,21 @@ import UtenzeTab from "@/components/costi/UtenzeTab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const VALID_TABS = ["panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
+import {usePermissions} from "@/hooks/usePermissions";
+import {useAuth} from "@/contexts/AuthContext";
+const RipartoStruttura=lazy(()=>import("@/components/costi/RipartoStruttura"));
+const VALID_TABS = ["struttura","panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
 type CostsTab = (typeof VALID_TABS)[number];
-// Mobile: tre schede su cinque (costo del personale e pianificazione restano
-// al desktop: sono analisi da scrivania).
+// Su mobile sono disponibili anche le simulazioni della struttura.
 // 15/11/2026: le linguette nascoste sotto i 768 px (max-md), come useIsMobile: con max-sm
 // tra 640 e 767 px si vedevano, ma un clic riportava alla panoramica.
-const TABS_MOBILE: CostsTab[] = ["panoramica", "spese-fisse", "spese-variabili"];
+const TABS_MOBILE: CostsTab[] = ["struttura","panoramica", "spese-fisse", "spese-variabili"];
 
 export default function CompanyCosts() {
   const t = useT();
+  const p=usePermissions();
+  const company=useAuth().effectiveCompany?.id;
+  const puoRipartire=company&&p.canViewCosts&&p.canViewMargins&&p.canViewEmployees&&p.canViewControlloGestione;
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
@@ -49,7 +54,7 @@ export default function CompanyCosts() {
       ? (rawTab as CostsTab)
       : "panoramica";
   // Mobile: un indirizzo verso una scheda che qui non c'è apre la panoramica.
-  const activeTab: CostsTab = isMobile && !TABS_MOBILE.includes(schedaRichiesta) ? "panoramica" : schedaRichiesta;
+  const activeTab: CostsTab = (schedaRichiesta==="struttura"&&!puoRipartire)||(schedaRichiesta==="personale"&&!p.canViewEmployees)||isMobile && !TABS_MOBILE.includes(schedaRichiesta) ? "panoramica" : schedaRichiesta;
 
   // Mese condiviso tra Panoramica e Personale: cambi mese in una tab e lo
   // ritrovi nell'altra.
@@ -61,6 +66,7 @@ export default function CompanyCosts() {
         const next = new URLSearchParams(prev);
         next.set("tab", value);
         next.delete("preset");
+        next.delete("costo");
         return next;
       },
       { replace: true },
@@ -82,13 +88,14 @@ export default function CompanyCosts() {
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         {/* Mobile: tre linguette affiancate da 32px, senza icone. */}
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-muted/80 p-1 sm:w-auto max-sm:grid max-sm:grid-cols-3 max-sm:rounded-lg max-sm:[&_svg]:hidden">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-muted/80 p-1 sm:w-auto max-sm:grid max-sm:grid-cols-2 max-sm:rounded-lg max-sm:[&_svg]:hidden">
           <TabsTrigger value="panoramica" className="tap-compact gap-1.5 rounded-lg max-sm:h-8 max-sm:rounded-md max-sm:text-xs">
             <PieChart className="h-4 w-4" /> {t("Panoramica")}
           </TabsTrigger>
-          <TabsTrigger value="personale" className="gap-1.5 rounded-lg max-md:hidden">
+          {puoRipartire&&<TabsTrigger value="struttura" className="rounded-lg max-sm:text-xs">{t("Struttura")}</TabsTrigger>}
+          {p.canViewEmployees&&<TabsTrigger value="personale" className="gap-1.5 rounded-lg max-md:hidden">
             <HardHat className="h-4 w-4" /> {t("Personale")}
-          </TabsTrigger>
+          </TabsTrigger>}
           <TabsTrigger value="spese-fisse" className="tap-compact gap-1.5 rounded-lg max-sm:h-8 max-sm:rounded-md max-sm:text-xs">
             <Landmark className="h-4 w-4" /> <span className="max-sm:hidden">{t("Spese fisse")}</span><span className="sm:hidden">{t("Fisse")}</span>
           </TabsTrigger>
@@ -106,6 +113,7 @@ export default function CompanyCosts() {
         <TabsContent value="panoramica" className="mt-4 max-sm:mt-3">
           <CostsOverviewTab month={month} onMonthChange={setMonth} />
         </TabsContent>
+        {puoRipartire&&company&&<TabsContent value="struttura" className="mt-4"><Suspense fallback={<p role="status">Carico la struttura…</p>}><RipartoStruttura key={company} company={company} puoFatture={p.canViewBilling}/></Suspense></TabsContent>}
         <TabsContent value="personale" className="mt-4">
           <PersonnelCostsTab month={month} onMonthChange={setMonth} />
         </TabsContent>

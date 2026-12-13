@@ -55,7 +55,7 @@ export function useOperatorePresenza() {
   const liberi = useQuery({
     queryKey: ["operatori-liberi", companyId],
     enabled: !!companyId,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("operatori_presenza")
@@ -63,8 +63,7 @@ export function useOperatorePresenza() {
         .eq("company_id", companyId!)
         .eq("disponibile", true);
       if (error) {
-        console.error("[presenza] elenco fallito:", error.message);
-        return [];
+        throw error;
       }
       const adesso = Date.now();
       return (data ?? [])
@@ -142,5 +141,6 @@ export function useOperatorePresenza() {
     salvataggio,
     impostaDisponibilita,
     colleghi: liberi.data ?? [],
+    errore:liberi.isError, inAttesa:liberi.isPending, aggiorna:liberi.refetch,
   };
 }

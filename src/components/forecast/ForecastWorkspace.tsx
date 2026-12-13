@@ -286,6 +286,8 @@ function Toggle({
 }
 
 type MovementView =
+  | "uscite-registrate"
+  | "uscite-stimate"
   | "piano"
   | "tutti"
   | "incassi-scaduti"
@@ -295,6 +297,8 @@ type MovementView =
   | "doppioni";
 const VIEWS: [MovementView, string][] = [
   ["piano", "Nel piano"],
+  ["uscite-registrate","Uscite non stimate nel piano"],
+  ["uscite-stimate","Uscite stimate nel piano"],
   ["tutti", "Tutti i movimenti aperti"],
   ["incassi-scaduti", "Incassi scaduti"],
   ["uscite-scadute", "Uscite scadute"],
@@ -658,6 +662,9 @@ export function ForecastWorkspace({
         (m) => m.date && m.date >= period.start && m.date <= period.end,
       );
     switch (view) {
+      case "uscite-registrate":
+      case "uscite-stimate":
+        return projection.included.filter(m=>m.direction==="out"&&m.estimated===(view==="uscite-stimate"));
       case "piano":
         return projection.included;
       case "incassi-scaduti":
@@ -1153,7 +1160,7 @@ export function ForecastWorkspace({
               etichetta={tr("Ti mancano")}
               valore={money(projection.need)}
               periodo={tr("per restare sopra {soglia}", { soglia: money(f.threshold) })}
-              tono={projection.need ? "male" : "buono"}
+              tono={projection.need==null?"neutro":projection.need ? "male" : "buono"}
             />
             <RiquadroNumero
               etichetta={tr("Incassi scaduti da sollecitare")}
@@ -1162,6 +1169,19 @@ export function ForecastWorkspace({
               tono={overdueIncome.length > 0 ? "attenzione" : "neutro"}
             />
           </div>
+          <section aria-label={tr("Composizione delle uscite")} className="rounded-xl border bg-card p-3">
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["uscite-registrate","uscite-stimate"] as const).map(tipo=>{
+                const stime=tipo==="uscite-stimate";
+                const righe=projection.included.filter(m=>m.direction==="out"&&m.estimated===stime);
+                return <button key={tipo} type="button" className="rounded-lg bg-muted/50 p-3 text-left hover:bg-muted" onClick={()=>openMovements(tipo)}>
+                  <span className="flex items-center justify-between gap-1 text-sm">{stime?tr("Uscite stimate incluse"):tr("Uscite non stimate incluse")}<ArrowRight className="size-4"/></span>
+                  <strong className="text-lg tabular-nums">{money(sum(righe))}</strong> · {righe.length} {tr("movimenti")}
+                </button>;
+              })}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{tr("Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.")}</p>
+          </section>
           <div
             className={cn(
               "flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center",
