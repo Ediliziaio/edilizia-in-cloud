@@ -72771,5 +72771,8 @@ const dizionario: Dizionario = {
   "Intervallo inferiore a 5 minuti": "الفترة أقل من 5 دقائق",
   "Senza data di assunzione": "تاريخ التعيين غير متوفر",
   "Profili attivi da verificare sui documenti di assunzione ({n})": "ملفات نشطة للمراجعة مع مستندات التعيين ({n})",
+  "Controlla il codice fiscale e la persona selezionata.": "تحقق من الرقم الضريبي والشخص المحدد.",
+  "Verifica i documenti in archivio prima di ripetere il caricamento.": "تحقق من المستندات المؤرشفة قبل إعادة الرفع.",
+  "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "تم استبعاد إيصالات UniLav من الرواتب. استخدم استيراد العقود في الملفات الشخصية.",
 };
 export default dizionario;

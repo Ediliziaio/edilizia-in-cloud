@@ -73083,5 +73083,8 @@ const dizionario: Dizionario = {
   "Intervallo inferiore a 5 minuti": "Interval mai mic de 5 minute",
   "Senza data di assunzione": "Fără data angajării",
   "Profili attivi da verificare sui documenti di assunzione ({n})": "Profiluri active de verificat în documentele de angajare ({n})",
+  "Controlla il codice fiscale e la persona selezionata.": "Verifică codul fiscal și persoana selectată.",
+  "Verifica i documenti in archivio prima di ripetere il caricamento.": "Verifică documentele din arhivă înainte de a reîncerca încărcarea.",
+  "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Recipisele UniLav au fost excluse din salarizare. Folosește Importă contracte în Profiluri.",
 };
 export default dizionario;

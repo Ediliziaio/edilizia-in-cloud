@@ -72771,5 +72771,8 @@ const dizionario: Dizionario = {
   "Intervallo inferiore a 5 minuti": "Intervalle inférieur à 5 minutes",
   "Senza data di assunzione": "Date d’embauche manquante",
   "Profili attivi da verificare sui documenti di assunzione ({n})": "Profils actifs à vérifier avec les documents d’embauche ({n})",
+  "Controlla il codice fiscale e la persona selezionata.": "Vérifiez le code fiscal et la personne sélectionnée.",
+  "Verifica i documenti in archivio prima di ripetere il caricamento.": "Vérifiez les documents archivés avant de relancer le chargement.",
+  "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Reçus UniLav exclus de la paie. Utilisez Importer des contrats dans Profils.",
 };
 export default dizionario;

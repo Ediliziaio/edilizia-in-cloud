@@ -73063,5 +73063,8 @@ const dizionario: Dizionario = {
   "Intervallo inferiore a 5 minuti": "Interval më i shkurtër se 5 minuta",
   "Senza data di assunzione": "Pa datë punësimi",
   "Profili attivi da verificare sui documenti di assunzione ({n})": "Profile aktive për verifikim në dokumentet e punësimit ({n})",
+  "Controlla il codice fiscale e la persona selezionata.": "Kontrollo kodin fiskal dhe personin e zgjedhur.",
+  "Verifica i documenti in archivio prima di ripetere il caricamento.": "Kontrollo dokumentet në arkiv para se të provosh sërish ngarkimin.",
+  "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Mandatet UniLav u përjashtuan nga pagat. Përdor Importo kontrata te Profilet.",
 };
 export default dizionario;

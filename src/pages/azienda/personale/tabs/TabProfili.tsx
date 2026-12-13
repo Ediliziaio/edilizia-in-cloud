@@ -235,7 +235,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
       )}
       {!isError && <HrPager total={filtered.length} page={currentPage} onPage={setPage} />}
 
-      {companyId && <ImportaContrattiDialog companyId={companyId} open={contrattiOpen} onOpenChange={setContrattiOpen} />}
+      {companyId && canEdit && permissions.isAdmin && <ImportaContrattiDialog key={companyId} companyId={companyId} open={contrattiOpen} onOpenChange={setContrattiOpen} />}
       <HrProfiloSheet open={sheetOpen || !!profiloDiretto} onOpenChange={open => {
         setSheetOpen(open);
         if (!open) rimuoviProfiloIniziale?.();

@@ -1,3 +1,6 @@
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { readAllPages } from "@/lib/personale/readAllPages";
+import { sceltaCoerente } from "@/lib/paghe/identitaDocumento";
 /**
  * «Importa contratti ed elenco»: il titolare trascina le ricevute UniLav (PDF, anche in uno ZIP)
  * e/o l'ELENCO DIPENDENTI (Excel) mandati dal consulente. Il gestionale li legge senza AI,
@@ -28,7 +31,7 @@ interface VoceElenco { chiave: string; riga: RigaElenco; profiloId: string | nul
 
 const NESSUNO = "__nessuno__";
 const data = (s: string | null | undefined) => (s ? s.split("-").reverse().join("/") : "—");
-const PER: Record<string, string> = { codice_fiscale: "codice fiscale", nome: "nome", nome_simile: "nome quasi uguale: controlla", scelto: "scelto da te" };
+const PER: Record<string, string> = { codice_fiscale: "codice fiscale", scelto: "scelto da te" };
 const nomeProfilo = (p: ProfiloPerContratti) => `${p.cognome ?? ""} ${p.nome ?? ""}`.trim();
 
 function Differenze({ lista }: { lista: Differenza[] }) {
@@ -47,6 +50,7 @@ function Differenze({ lista }: { lista: Differenza[] }) {
 
 export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { companyId: string; open: boolean; onOpenChange: (v: boolean) => void }) {
   const queryClient = useQueryClient();
+  const t = useT();
   const [unilav, setUnilav] = useState<VoceUnilav[]>([]);
   const [elenco, setElenco] = useState<VoceElenco[]>([]);
   const [lettura, setLettura] = useState<string | null>(null);
@@ -54,27 +58,21 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
 
   const { data: profili = [], isLoading: caricoProfili, isError: erroreProfili } = useQuery({
     queryKey: ["contratti-profili", companyId],
-    queryFn: async () => {
-      const { data: d, error } = await supabase.from("hr_profili")
-        .select("id, nome, cognome, codice_fiscale, data_assunzione, data_cessazione, tipo_contratto, livello_ccnl, mansione")
-        .eq("company_id", companyId).order("cognome");
-      if (error) throw error;
-      return (d ?? []) as ProfiloPerContratti[];
-    },
+    queryFn: ({ signal }) => readAllPages<ProfiloPerContratti>((from, to) => supabase.from("hr_profili")
+      .select("id, nome, cognome, codice_fiscale, data_assunzione, data_cessazione, tipo_contratto, livello_ccnl, mansione")
+      .eq("company_id", companyId).order("cognome").order("id").range(from, to).abortSignal(signal)),
     enabled: open,
   });
-  const { data: giaCaricati = [] } = useQuery({
+  const { data: giaCaricati = [], isLoading: caricoUnilav, isError: erroreUnilav } = useQuery({
     queryKey: ["contratti-unilav-presenti", companyId],
-    queryFn: async () => {
-      const { data: d, error } = await supabase.from("hr_documenti").select("hr_profilo_id, note").eq("company_id", companyId).eq("categoria", "unilav");
-      if (error) throw error;
-      return (d ?? []) as { hr_profilo_id: string; note: string | null }[];
-    },
+    queryFn: ({ signal }) => readAllPages<{ hr_profilo_id: string; note: string | null }>((from, to) => supabase.from("hr_documenti")
+      .select("hr_profilo_id, note").eq("company_id", companyId).eq("categoria", "unilav")
+      .order("id").range(from, to).abortSignal(signal)),
     enabled: open,
   });
   const profiliPerId = useMemo(() => new Map(profili.map((p) => [p.id, p])), [profili]);
   const presente = useCallback((profiloId: string | null, protocollo: string | null) =>
-    !!profiloId && !!protocollo && giaCaricati.some((g) => g.hr_profilo_id === profiloId && (g.note ?? "").includes(`Protocollo ${protocollo}`)), [giaCaricati]);
+    !!profiloId && !!protocollo && giaCaricati.some((g) => g.hr_profilo_id === profiloId && (g.note ?? "").split(" · ")[0] === `Protocollo ${protocollo}`), [giaCaricati]);
 
   const azzera = () => { setUnilav([]); setElenco([]); };
   const chiudi = (v: boolean) => { if (!v && !salvataggio && !lettura) { azzera(); onOpenChange(false); } };
@@ -96,8 +94,7 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
         const lette = leggiElencoDipendenti(righe);
         if (!lette.length) toast.error(`In ${f.name} non trovo l'elenco: serve una colonna «NOME»`);
         for (const riga of lette) {
-          const abb = abbinaPersona({ nome: riga.nome }, profili);
-          nuoviElenco.push({ chiave: crypto.randomUUID(), riga, profiloId: abb?.profilo.id ?? null, per: abb?.per ?? null });
+          nuoviElenco.push({ chiave: crypto.randomUUID(), riga, profiloId: null, per: null });
         }
       }
       const { pdf, scartati } = await espandiFile(altri);
@@ -123,7 +120,7 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
   }, [profili, presente]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop, disabled: !!lettura || salvataggio || caricoProfili || erroreProfili,
+    onDrop, disabled: !!lettura || salvataggio || caricoProfili || caricoUnilav || erroreUnilav || erroreProfili,
     accept: {
       "application/pdf": [".pdf"], "application/zip": [".zip"], "application/x-zip-compressed": [".zip"],
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
@@ -137,16 +134,24 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
 
   const daAllegare = unilav.filter((x) => x.includi && x.profiloId && !x.giaPresente);
 
+  const conflitto = daAllegare.some(v => !sceltaCoerente(v.dati.codiceFiscale, profiliPerId.get(v.profiloId!), profili));
+  const sospeso = !daAllegare.length || salvataggio || !!lettura || caricoProfili || caricoUnilav || erroreUnilav || erroreProfili || conflitto;
   const allega = async () => {
+    if (sospeso) return;
+    const protocolli = daAllegare.map(v => v.dati.protocollo).filter(Boolean);
+    if (new Set(protocolli).size !== protocolli.length || daAllegare.some(v => presente(v.profiloId, v.dati.protocollo))) {
+      toast.warning(t("Verifica i documenti in archivio prima di ripetere il caricamento."));
+      return;
+    }
     setSalvataggio(true);
-    const caricati: string[] = [];
+    let inserimentoTentato = false;
     let fatti = 0;
     try {
       const uid = (await supabase.auth.getUser()).data.user?.id ?? null;
       for (const v of daAllegare) {
         const file = new File([v.file.byte as BlobPart], v.file.nome, { type: "application/pdf" });
         const { path, name } = await uploadHrFile(companyId, v.profiloId!, file);
-        caricati.push(path);
+        inserimentoTentato = true;
         const d = v.dati;
         const { error } = await supabase.from("hr_documenti").insert({
           company_id: companyId, hr_profilo_id: v.profiloId!, categoria: "unilav",
@@ -165,8 +170,13 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
       onOpenChange(false);
     } catch (e) {
       logger.warn("[contratti] allegato non riuscito", e);
-      if (caricati.length) await supabase.storage.from("hr-documenti").remove(caricati);
-      toast.error("Non sono riuscito ad allegare i contratti", { description: "Niente è stato salvato. Riprova tra poco." });
+      if (inserimentoTentato) {
+        // Ogni ricevuta ha una transazione distinta. Non eliminare file già referenziati.
+        for (const k of ["hr-documenti", "hr-scadenze-counts", "hr-scadenze-azienda", "contratti-unilav-presenti"]) void queryClient.invalidateQueries({ queryKey: [k] });
+        azzera();
+        onOpenChange(false);
+        toast.warning(t("Verifica i documenti in archivio prima di ripetere il caricamento."));
+      } else toast.error("Non sono riuscito ad allegare i contratti");
     } finally {
       setSalvataggio(false);
     }
@@ -178,10 +188,10 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
         <SelectTrigger className="h-8 w-48 text-xs"><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value={NESSUNO}>Nessuno: scegli la persona</SelectItem>
-          {profili.map((p) => <SelectItem key={p.id} value={p.id}>{nomeProfilo(p)}</SelectItem>)}
+          {profili.map((p) => <SelectItem key={p.id} value={p.id}>{nomeProfilo(p)} · {p.id.slice(-8)}</SelectItem>)}
         </SelectContent>
       </Select>
-      {per && <p className={cn("text-[11px]", per === "nome_simile" ? "text-amber-700" : "text-muted-foreground")}>per {PER[per]}</p>}
+      {per && <p className="text-[11px] text-muted-foreground">per {PER[per]}</p>}
     </div>
   );
 
@@ -201,8 +211,8 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
           vuoto ? "py-10" : "py-3", isDragActive ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:bg-muted/40",
         )}>
           <input {...getInputProps()} />
-          {erroreProfili ? <p className="text-sm text-destructive">Non riesco a leggere l'elenco dei dipendenti. Chiudi e riapri la finestra.</p>
-            : lettura || caricoProfili ? <><Loader2 className="h-6 w-6 animate-spin text-primary" /><p className="text-sm">{lettura ?? "Preparo l'elenco dei dipendenti…"}</p></>
+          {erroreProfili || erroreUnilav ? <p className="text-sm text-destructive">Non riesco a leggere l'elenco dei dipendenti. Chiudi e riapri la finestra.</p>
+            : lettura || caricoProfili || caricoUnilav ? <><Loader2 className="h-6 w-6 animate-spin text-primary" /><p className="text-sm">{lettura ?? "Preparo l'elenco dei dipendenti…"}</p></>
             : <><FileUp className="h-6 w-6 text-primary" aria-hidden="true" /><p className="text-sm font-medium">{vuoto ? "Trascina qui i file del consulente, o clicca per sceglierli" : "Aggiungi altri file"}</p>
               {vuoto && <p className="text-xs text-muted-foreground">Ricevute UniLav (PDF/ZIP) · ELENCO DIPENDENTI (.xlsx)</p>}</>}
         </div>
@@ -279,7 +289,8 @@ export function ImportaContrattiDialog({ companyId, open, onOpenChange }: { comp
           <p className="self-center text-xs text-muted-foreground">Nessuna scheda viene modificata: le differenze restano solo segnalate.</p>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => chiudi(false)} disabled={salvataggio}>Chiudi</Button>
-            <Button onClick={allega} disabled={!daAllegare.length || salvataggio}>
+            {conflitto && <p role="alert" className="text-destructive">{t("Controlla il codice fiscale e la persona selezionata.")}</p>}
+            <Button onClick={allega} disabled={sospeso}>
               {salvataggio ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Paperclip className="mr-1 h-4 w-4" aria-hidden="true" />}
               {daAllegare.length ? `Allega ${daAllegare.length} ${daAllegare.length === 1 ? "ricevuta" : "ricevute"} ai fascicoli` : "Niente da allegare"}
             </Button>
