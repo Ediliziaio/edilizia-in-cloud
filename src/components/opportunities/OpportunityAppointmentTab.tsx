@@ -1,3 +1,8 @@
+import { PrimeDisponibilita } from "./PrimeDisponibilita";
+import { commercialRpc } from "@/lib/commercial/api";
+import { controllaOrario, perSettore, showroomDisponibili } from "@/lib/opportunita/modelliAppuntamento";
+import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,7 +35,7 @@ import { useRilievoAppuntamento } from "@/hooks/useRilievoAppuntamento";
 import {
   distanzaLineaAria, linkWhatsApp, scorciatoieData, testoKm, sovrapposizioni, testoConferma, titoloSuggerito,
 } from "@/lib/opportunita/appuntamentoPrecompilato";
-import { calcolaSlotLiberi, impegniEsterniInFascia, type Occupato } from "@/lib/opportunita/slotCalendario";
+import { calcolaSlotLiberi, type Occupato } from "@/lib/opportunita/slotCalendario";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -39,6 +44,12 @@ interface Props {
   companyId: string;
   opportunityId: string;
   contactName: string;
+  canEdit?: boolean;
+  gestisciModelli?: boolean;
+  onDirty?: (v:boolean)=>void;
+  onBooking?: (v:boolean)=>void;
+  settore?:string;
+  indirizzoOpportunita?: string;
 }
 
 // 2026-05-27: Tipi appuntamento coerenti con AppointmentDialog operativo.
@@ -90,6 +101,13 @@ const DURATION_OPTIONS = [
   { value: "240", label: "4 ore" },
 ];
 
+function linkVideoValido(testo:string){
+  try {
+    const url=new URL(testo);
+    return url.protocol==="https:" && !url.username && !url.password && !/\s/.test(testo);
+  } catch {return false;}
+}
+
 function addMinutesToTimeStr(hhmm: string, minutes: number): string {
   if (!hhmm) return "";
   const [h, m] = hhmm.split(":").map(Number);
@@ -109,10 +127,21 @@ function diffMinutesTimeStr(start: string, end: string): number | null {
   return diff > 0 ? diff : null;
 }
 
-export function OpportunityAppointmentTab({ contactId, companyId, opportunityId, contactName }: Props) {
+export function OpportunityAppointmentTab({ contactId, companyId, opportunityId, contactName, gestisciModelli=false, canEdit=true, onDirty, onBooking, settore, indirizzoOpportunita }: Props) {
   const tr = useT();
   // In sola lettura niente prenotazioni (policy RESTRICTIVE su appointments).
-  const { solaLettura, onlyAssigned } = usePermissions();
+  const permessi=usePermissions();
+  const { onlyAssigned }=permessi;
+  const solaLettura=!canEdit || permessi.solaLettura || permessi.isLoading || !!permessi.loadError;
+  const [annulla,setAnnulla]=useState<{id:string;title:string}|null>(null);
+  const [modello,setModello]=useState("");
+  const [fuoriOrario,setFuoriOrario]=useState("");
+  const prenotazione=useRef(false);
+  const [modificato,setModificato]=useState(false);
+  function modifica(v=true){setModificato(v);onDirty?.(v)}
+  function resetOre(){
+    setSelectedSlot("");setManualStartTime("");setManualEndTime("");setFuoriOrario("");
+  }
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const googleSync = useGoogleCalendarSync();
@@ -123,12 +152,17 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   // Promemoria 30 minuti prima di serie per le demo: chi prenota sceglie solo giorno e ora.
   const promemoriaPredefinito = isPlatformCrm ? "30" : "none";
 
-  const [calendarId, setCalendarId] = useState("");
+  const [calendarioScelto, setCalendarId] = useState("");
+  const chiaveCalendario = `eic.appt.calendario.${companyId}`;
+  const [salvato] = useState(() => {
+    try { return window.localStorage.getItem(chiaveCalendario); } catch { return null; }
+  });
   const [date, setDate] = useState<Date | undefined>();
   const [selectedSlot, setSelectedSlot] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const indirizzoPrecompilato = useRef(false);
   const [addressData, setAddressData] = useState<AddressData>(emptyAddress);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<MarketingAppointmentData | null>(null);
@@ -140,22 +174,24 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   // della dialog commessa così è coerente.
   const [manualStartTime, setManualStartTime] = useState("");
   const [manualEndTime, setManualEndTime] = useState("");
-  const [manualDuration, setManualDuration] = useState<string>("60");
+  const [durataScelta, setManualDuration] = useState<string>("");
   const [appointmentType, setAppointmentType] = useState<string>(tipoPredefinito);
   // Il rilievo che nasce con l'appuntamento di sopralluogo, come nel dialogo del calendario
   // (piano sopralluoghi, lotti 1 e 3). Qui di partenza è commerciale.
-  const rilievo = useRilievoAppuntamento({ companyId, appointmentId: null, appointmentType, spento: isPlatformCrm });
-  const [assignedTo, setAssignedTo] = useState<string>("");
+  const [video,setVideo]=useState(false);
+  const rilievo = useRilievoAppuntamento({ companyId, appointmentId: null, appointmentType, spento: isPlatformCrm || video });
+  const [assegnazione,setAssignedTo]=useState("");
   const [status, setStatus] = useState<string>("confermato");
   const [reminderMinutes, setReminderMinutes] = useState<string>(promemoriaPredefinito);
   // Precompilazione: quello che l'utente non ha ancora toccato si riempie da solo.
   const [titoloToccato, setTitoloToccato] = useState(false);
   const [assegnatarioToccato, setAssegnatarioToccato] = useState(false);
   const [mostraStorico, setMostraStorico] = useState(false);
+  const inizioAgenda = useRef<HTMLDivElement>(null);
   const [conferma, setConferma] = useState<{ testo: string; link: string | null } | null>(null);
 
   // Fetch calendars with base address
-  const { data: calendars = [] } = useQuery({
+  const { data: calendars = [], ...statoCalendari } = useQuery({
     queryKey: ["marketing_calendars_active", companyId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -170,9 +206,76 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
     enabled: !!companyId,
   });
 
+  const calendarId = calendarioScelto || (salvato && calendars.some(c => c.id === salvato)
+    ? salvato : calendars.length === 1 ? calendars[0].id : "");
   const selectedCalendar = calendars.find((c) => c.id === calendarId);
-  const durationMinutes = selectedCalendar?.duration_minutes || 30;
-  const linkVideochiamata = isPlatformCrm ? (selectedCalendar?.link_videochiamata ?? "").trim() : "";
+  // L’indirizzo base serve anche per gli spostamenti. Non identifica un punto vendita.
+  const sediAgenda = useQuery({
+    queryKey: ["opp-sedi-agenda", companyId, user?.id],
+    enabled: !!companyId && !isPlatformCrm && !solaLettura,
+    queryFn: async () => {
+      const [sedi, collegamenti] = await Promise.all([
+        supabase.from("sedi").select("id,nome,tipo,attiva,indirizzo,citta,cap,provincia,lat,lng")
+          .eq("company_id", companyId).eq("attiva", true).order("nome"),
+        supabase.from("marketing_calendars").select("id,booking_sede_id")
+          .eq("company_id", companyId).eq("is_active", true),
+      ]);
+      if (sedi.error || collegamenti.error) throw sedi.error || collegamenti.error;
+      return {
+        sedi: sedi.data ?? [],
+        collegamenti: (collegamenti.data ?? []) as unknown as {id:string; booking_sede_id:string|null}[],
+      };
+    },
+  });
+  const collegamento = sediAgenda.data?.collegamenti.find(c => c.id === calendarId);
+  const showroom = collegamento && !sediAgenda.isError
+    ? showroomDisponibili(sediAgenda.data?.sedi ?? [], collegamento.booking_sede_id) : [];
+  type Preferenza = { name:string; duration_minutes:number; reminder_minutes:number|null };
+  const preferenze = useQuery({
+    queryKey:["opp-modelli-agenda",companyId,user?.id],
+    enabled:!isPlatformCrm && !solaLettura, retry:false,
+    queryFn:async()=>{
+      const {data,error}=await supabase.from("opportunity_appointment_templates" as never)
+        .select("name,duration_minutes,reminder_minutes").eq("company_id" as never,companyId as never);
+      if(error)throw error;
+      return (data ?? []) as unknown as Preferenza[];
+    }
+  });
+  const salvaPreferenza = useMutation({
+    mutationFn:async()=>{
+      if(!gestisciModelli || solaLettura || !modello)throw Error();
+      const riga = {company_id:companyId,name:modello,duration_minutes:Number(manualDuration),
+        reminder_minutes:reminderMinutes==="none"?null:Number(reminderMinutes)};
+      const {error}=await supabase.from("opportunity_appointment_templates" as never)
+        .upsert(riga as never,{onConflict:"company_id,name"}).select("name").single();
+      if(error)throw error;
+    },
+    onSuccess:()=>{void preferenze.refetch();toast.success(tr("Durata e promemoria salvati per l’azienda"))},
+    onError:()=>toast.error(tr("Modello non aggiornato. Verifica le autorizzazioni.")),
+  });
+  const modelli = perSettore(settore, showroom.length > 0).map(m=>{
+    const p=preferenze.data?.find(v=>v.name===m.nome);
+    return p ? {...m,durata:p.duration_minutes,promemoria:p.reminder_minutes ?? "none"} : m;
+  });
+  const [idShowroom, setIdShowroom] = useState("");
+  function scegliSede(id: string) {
+    const sede = showroom.find(s => s.id === id);
+    setIdShowroom(id);
+    indirizzoPrecompilato.current = true;
+    const localita = [sede?.cap, sede?.citta, sede?.provincia].filter(Boolean).join(" ");
+    setAddressData({
+      ...emptyAddress, address_line:sede?.indirizzo ?? "", address_city:sede?.citta ?? "",
+      address_postal_code:sede?.cap ?? "", address_province:sede?.provincia ?? "",
+      formatted_address:sede?.indirizzo ? [sede.indirizzo, localita].filter(Boolean).join(", ") : "",
+      lat:sede?.lat ?? null, lng:sede?.lng ?? null,
+    });
+  }
+  const durationMinutes = Number(durataScelta) || selectedCalendar?.duration_minutes || 30;
+  const manualDuration=String(durationMinutes);
+  const [urlVideo,setUrlVideo]=useState<string>();
+  const remoto = isPlatformCrm || video;
+  const linkVideochiamata = remoto ? (urlVideo ?? selectedCalendar?.link_videochiamata ?? "").trim() : "";
+  const linkErrato = video && !linkVideoValido(linkVideochiamata);
 
   // Availability
   const dayOfWeek = date ? getDay(date) : null;
@@ -180,7 +283,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
 
   // Tutte le regole del calendario per quel giorno, anche quelle spente: una giornata speciale
   // spenta (ferie, chiusura) deve chiudere il giorno, non ricadere sulla regola settimanale.
-  const { data: availability = [] } = useQuery({
+  const { data: availability = [], ...stato_availability } = useQuery({
     queryKey: ["calendar_availability", calendarId, dayOfWeek, dateStr],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -200,12 +303,13 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   const idsDelTitolare = ownerCalendario ? calendars.filter((c) => c.owner_id === ownerCalendario).map((c) => c.id) : [];
   const calendariDelTitolare = idsDelTitolare.length > 0 ? idsDelTitolare : calendarId ? [calendarId] : [];
 
-  const { data: existingAppointments = [] } = useQuery({
-    queryKey: ["appointments_for_slot", calendarId, dateStr],
+  const { data: existingAppointments = [], ...stato_existingAppointments } = useQuery({
+    queryKey: ["appointments_for_slot", calendarId, dateStr, companyId, calendariDelTitolare],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("appointments")
         .select("id, appointment_time, appointment_end_time, lat, lng, formatted_address, title")
+        .eq("company_id",companyId)
         .in("calendar_id", calendariDelTitolare)
         .eq("appointment_date", dateStr!)
         .neq("status", "annullato");
@@ -216,8 +320,8 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   });
 
   // Gli impegni del titolare su Google, Outlook e Apple Calendar: solo inizio e fine.
-  const { data: occupatiEsterni = [] } = useQuery({
-    queryKey: ["calendar_busy_owner", ownerCalendario, dateStr],
+  const { data: occupatiEsterni = [], ...stato_occupatiEsterni } = useQuery({
+    queryKey: ["calendar_busy_owner", ownerCalendario, dateStr, companyId],
     enabled: !!ownerCalendario && !!dateStr && !!date,
     staleTime: 60_000,
     queryFn: async (): Promise<Occupato[]> => {
@@ -231,21 +335,23 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           .eq("user_id" as never, ownerCalendario as never)
           .lt("start_at" as never, fineGiorno as never)
           .gt("end_at" as never, inizioGiorno as never);
-        return error ? [] : ((data ?? []) as unknown as Occupato[]);
+        if (error) throw error;
+        return (data ?? []) as unknown as Occupato[];
       };
       const [g, o, a] = await Promise.all([leggi("google_calendar_busy_slots"), leggi("outlook_calendar_busy_slots"), leggi("apple_calendar_busy_slots")]);
       return [...g, ...o, ...a];
     },
   });
 
-  // Tutti gli appuntamenti del contatto (in programma e passati), non solo il prossimo.
-  const { data: contactAppointments = [] } = useQuery({
-    queryKey: ["contact_future_appointment", contactId, companyId],
+  // Solo gli appuntamenti della trattativa aperta.
+  const { data: contactAppointments = [], ...statoStorico } = useQuery({
+    queryKey: ["contact_future_appointment", contactId, companyId,opportunityId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("appointments")
         .select("*, marketing_calendars:calendar_id(name)")
         .eq("contact_id", contactId)
+        .eq("opportunity_id",opportunityId)
         .eq("company_id", companyId)
         .order("appointment_date", { ascending: false })
         .limit(20);
@@ -256,12 +362,12 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   });
   const oggiStr = format(new Date(), "yyyy-MM-dd");
   const appuntamentiInProgramma = useMemo(
-    () => contactAppointments.filter((a) => a.status !== "annullato" && a.appointment_date >= oggiStr)
+    () => contactAppointments.filter((a) => a.status !== "annullato" && a.status !== "completato" && !a.is_completed && a.appointment_date >= oggiStr)
       .sort((x, y) => `${x.appointment_date}${x.appointment_time ?? ""}`.localeCompare(`${y.appointment_date}${y.appointment_time ?? ""}`)),
     [contactAppointments, oggiStr],
   );
   const appuntamentiPassati = useMemo(
-    () => contactAppointments.filter((a) => a.status === "annullato" || a.appointment_date < oggiStr),
+    () => contactAppointments.filter((a) => a.status === "annullato" || a.status==="completato" || a.is_completed || a.appointment_date < oggiStr),
     [contactAppointments, oggiStr],
   );
   const existingContactAppointment = appuntamentiInProgramma[0] ?? null;
@@ -290,7 +396,11 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   });
 
   // Impegni dello stesso giorno dell'assegnatario o dello stesso cliente: per avvisare dei conflitti.
-  const { data: impegniDelGiorno = [] } = useQuery({
+  const {data:teamUsers=[],isError:erroreTeam}=useCompanyStaffUsers(companyId,"all");
+  const assignedTo = onlyAssigned ? user?.id ?? "" : assegnazione || (
+    !assegnatarioToccato && oppInfo?.assigned_to && teamUsers.some(u => u.id === oppInfo.assigned_to)
+      ? oppInfo.assigned_to : "");
+  const { data: impegniDelGiorno = [], ...stato_impegniDelGiorno } = useQuery({
     queryKey: ["appt_conflitti", companyId, dateStr, assignedTo, contactId],
     enabled: !!companyId && !!dateStr,
     staleTime: 30_000,
@@ -300,32 +410,16 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         .eq("company_id", companyId).eq("appointment_date", dateStr!).neq("status", "annullato");
       q = assignedTo ? q.or(`assigned_to.eq.${assignedTo},contact_id.eq.${contactId}`) : q.eq("contact_id", contactId);
       const { data, error } = await q;
-      if (error) return [];
+      if (error) throw error;
       return data ?? [];
     },
   });
 
-  // Team users for dialog
-  const { data: teamUsers = [] } = useQuery({
-    queryKey: ["company_team_users", companyId],
-    queryFn: async () => {
-      // profiles NON ha la colonna `role` (i ruoli stanno in user_roles):
-      // il filtro .or("role.eq...") mandava la query in errore e il dropdown
-      // "Assegna a" era SEMPRE vuoto. Tutti i profili aziendali vanno bene.
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name")
-        .eq("company_id", companyId!)
-        .order("first_name");
-      if (error) throw error;
-      return (data || []) as { id: string; first_name: string; last_name: string }[];
-    },
-    enabled: !!companyId,
-  });
+
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handleOpenAppointmentDialog = (appt: any | null = existingContactAppointment) => {
-    if (!appt) return;
+    if (!appt || solaLettura || prenotazione.current) return;
     setEditingAppointment({
       id: appt.id,
       title: appt.title,
@@ -359,53 +453,32 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
     });
     setDialogOpen(true);
   };
-  // ── Precompilazione ──
-  const chiaveCalendario = `eic.appt.calendario.${companyId}`;
-  useEffect(() => {
-    if (calendarId || calendars.length === 0) return;
-    let scelto = "";
-    try {
-      const salvato = window.localStorage.getItem(chiaveCalendario);
-      if (salvato && calendars.some((c) => c.id === salvato)) scelto = salvato;
-    } catch { /* senza memoria locale si parte dall'unico calendario, se c'è */ }
-    if (!scelto && calendars.length === 1) scelto = calendars[0].id;
-    if (scelto) setCalendarId(scelto);
-  }, [calendars, calendarId, chiaveCalendario]);
-
-  useEffect(() => {
-    if (assegnatarioToccato || assignedTo || !oppInfo?.assigned_to) return;
-    if (teamUsers.some((u) => u.id === oppInfo.assigned_to)) setAssignedTo(oppInfo.assigned_to);
-  }, [oppInfo, teamUsers, assegnatarioToccato, assignedTo]);
-
   // L'indirizzo del contatto si propone una volta sola (chi lo toglie con la X non lo
   // vede riapparire) e si geocodifica: senza coordinate non ci sono mappa, km né
   // suggerimenti di calendario.
-  const indirizzoPrecompilato = useRef(false);
+  const indirizzoCliente = useCallback((): AddressData => {
+    const citta=[contactInfo?.postal_code,contactInfo?.city,contactInfo?.province ? `(${contactInfo.province})` : ""].filter(Boolean).join(" ");
+    return {...emptyAddress,address_line:contactInfo?.address??"",address_city:contactInfo?.city??"",
+      address_postal_code:contactInfo?.postal_code??"",address_province:contactInfo?.province??"",
+      address_country:contactInfo?.country?.length===2?contactInfo.country:"IT",
+      formatted_address:[contactInfo?.address,citta].filter(Boolean).join(", ")};
+  }, [contactInfo]);
   useEffect(() => {
-    if (indirizzoPrecompilato.current || !contactInfo?.address) return;
+    if (isPlatformCrm || indirizzoPrecompilato.current || !contactInfo?.address) return;
     indirizzoPrecompilato.current = true;
-    const citta = [contactInfo.postal_code, contactInfo.city].filter(Boolean).join(" ");
-    const formatted = [contactInfo.address, [citta, contactInfo.province ? `(${contactInfo.province})` : ""].filter(Boolean).join(" ")]
-      .filter(Boolean).join(", ");
-    setAddressData((prev) => (prev.address_line || prev.formatted_address ? prev : {
-      ...emptyAddress,
-      address_line: contactInfo.address ?? "",
-      address_city: contactInfo.city ?? "",
-      address_postal_code: contactInfo.postal_code ?? "",
-      address_province: contactInfo.province ?? "",
-      address_country: contactInfo.country && contactInfo.country.length === 2 ? contactInfo.country : "IT",
-      formatted_address: formatted,
-    }));
+    const indirizzo = indirizzoCliente();
+    const formatted = indirizzo.formatted_address;
+    setAddressData(prev => prev.address_line || prev.formatted_address ? prev : indirizzo);
     void forwardGeocode(formatted).then((c) => {
       if (!c) return;
       // Solo se nel frattempo l'utente non ha cambiato indirizzo.
       setAddressData((prev) => (prev.formatted_address === formatted && prev.lat == null ? { ...prev, lat: c.lat, lng: c.lng } : prev));
     });
-  }, [contactInfo]);
+  }, [contactInfo,isPlatformCrm,indirizzoCliente]);
 
   const tipoEtichetta = appointmentTypes.find((t) => t.value === appointmentType)?.label ?? "";
   const nomePerTitolo = contactName || [contactInfo?.first_name, contactInfo?.last_name].filter(Boolean).join(" ");
-  const titoloProposto = titoloSuggerito(tipoEtichetta, nomePerTitolo);
+  const titoloProposto = titoloSuggerito(video ? tr("Videochiamata") : modello || tipoEtichetta, nomePerTitolo);
   const titoloEffettivo = titoloToccato ? title : titoloProposto;
 
   // Conflitti: altri impegni nella stessa fascia (stesso assegnatario o stesso cliente).
@@ -466,10 +539,26 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
     staleTime: 2 * 60 * 1000,
   });
 
+  function cambiaCalendario(v: string) {
+    modifica();
+    setCalendarId(v);
+    setUrlVideo(undefined);
+    resetOre();
+    if (inSede && v !== calendarId) {
+      setModello("");
+      setIdShowroom("");
+      setAppointmentType(tipoPredefinito);
+      setManualDuration("");
+      setReminderMinutes(promemoriaPredefinito);
+      setAddressData(indirizzoCliente());
+    }
+  }
+
   const handleSuggestionSelect = (suggCalendarId: string, suggestedTime?: string) => {
-    setCalendarId(suggCalendarId);
+    cambiaCalendario(suggCalendarId);
     if (suggestedTime) {
       setSelectedSlot(suggestedTime);
+      setManualStartTime(suggestedTime);
     } else {
       setSelectedSlot("");
     }
@@ -490,21 +579,41 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   const bufferDopoCal = selectedCalendar?.buffer_after_min ?? 0;
   const preavvisoCal = selectedCalendar?.min_notice_minutes ?? 0;
   const maxAlGiornoCal = selectedCalendar?.max_per_day ?? null;
-  const esitoSlot = date && haCalendario
-      ? calcolaSlotLiberi({
-          giorno: date,
+  const parametri = {
+          giorno: date ?? new Date(),
           regole: availability,
           appuntamenti: existingAppointments.map((a) => ({ inizio: a.appointment_time, fine: a.appointment_end_time })),
           occupatiEsterni,
           durataMin: durationMinutes,
-          passoMin: selectedCalendar?.slot_interval_min ?? null,
+          passoMin: selectedCalendar?.slot_interval_min || selectedCalendar?.duration_minutes || null,
           bufferPrimaMin: bufferPrimaCal,
           bufferDopoMin: bufferDopoCal,
           preavvisoMin: preavvisoCal,
           maxAlGiorno: maxAlGiornoCal,
-        })
+        };
+  const esitoSlot = date && haCalendario ? calcolaSlotLiberi(parametri)
       : { slot: [], fasce: [], motivoVuoto: null as null };
-  const freeSlots = esitoSlot.slot;
+  const controlli = [stato_availability, stato_existingAppointments, stato_impegniDelGiorno,
+    ...(ownerCalendario ? [stato_occupatiEsterni] : [])];
+  const erroreAgenda = controlli.some(q => q.isError);
+  const inVerifica = controlli.some(q => q.isFetching || q.isPending);
+  const impegni=impegniDelGiorno.map(a=>({inizio:a.appointment_time,fine:a.appointment_end_time}));
+  const freeSlots=esitoSlot.slot.filter(slot=>!sovrapposizioni(slot,addMinutesToTimeStr(slot,durationMinutes),impegni).length);
+  const problema=date && orarioInizio && !inVerifica && !erroreAgenda ? controllaOrario(parametri,impegni,orarioInizio,orarioFine):null;
+  const fuoriFascia=!!date && !!orarioInizio && !problema && !esitoSlot.fasce.some(f=>f.da<=orarioInizio && f.a>=orarioFine);
+  const firma=[calendarId,dateStr,orarioInizio,orarioFine].join("|");
+  const inSede = modello === "Showroom";
+  const luogoObbligatorio=inSede && (!showroom.some(s => s.id === idShowroom) || !(addressData.formatted_address || addressData.address_line).trim());
+  function impostaModello(m:typeof modelli[number]){
+    setVideo(false);setUrlVideo(undefined);
+    modifica();setModello(m.nome);setAppointmentType(m.tipo);
+    setReminderMinutes(String(m.promemoria));setManualDuration(String(m.durata));resetOre();
+    if(m.sede){
+      scegliSede(showroom.length === 1 ? showroom[0].id : "");
+    }else if(inSede){
+      setAddressData(indirizzoCliente());
+    }
+  }
 
   const syncCreatedAppointment = useCallback(async (appointmentId: string) => {
     const tasks: Promise<unknown>[] = [];
@@ -520,19 +629,32 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
     if (tasks.length > 0) await Promise.allSettled(tasks);
   }, [appleSync, googleSync]);
 
-  // Book mutation with contact sync
+  // L’indirizzo della visita appartiene al singolo appuntamento.
   // 2026-05-27 (user request): preferisce manualStartTime/manualEndTime se
   // popolato (anche da clic su slot); usa tipo/stato/promemoria/assegnatario
   // dai campi estesi così l'appuntamento creato da Opportunità è equivalente
   // a uno creato dalla dialog operativa.
   const bookMutation = useMutation({
     mutationFn: async () => {
-      if (!calendarId || !date) throw new Error("Dati incompleti");
+      if (linkErrato || erroreAgenda || inVerifica || solaLettura) throw new Error("Disponibilità da verificare");
+      if (!selectedCalendar || !date || !user?.id || !contactId || !opportunityId || luogoObbligatorio) throw new Error("Dati incompleti");
       const startTime = manualStartTime || selectedSlot;
       if (!startTime) throw new Error("Orario non impostato");
       const dur = Number(manualDuration) || durationMinutes;
       const endTime = manualEndTime
         || format(addMinutes(parse(startTime, "HH:mm", date), dur), "HH:mm");
+
+      const [regole,occupati,interni,esterni]=await Promise.all([
+        stato_availability.refetch({throwOnError:true}),stato_existingAppointments.refetch({throwOnError:true}),
+        stato_impegniDelGiorno.refetch({throwOnError:true}),ownerCalendario?stato_occupatiEsterni.refetch({throwOnError:true}):null,
+      ]);
+      if(!regole.data || !occupati.data || !interni.data || (esterni && !esterni.data))throw new Error("Disponibilità da verificare");
+      const aggiornati={...parametri,regole:regole.data,occupatiEsterni:esterni?.data??[],
+        appuntamenti:occupati.data.map(a=>({inizio:a.appointment_time,fine:a.appointment_end_time}))};
+      const blocco=controllaOrario(aggiornati,interni.data.map(a=>({inizio:a.appointment_time,fine:a.appointment_end_time})),startTime,endTime);
+      if(blocco)throw new Error(blocco);
+      if(!calcolaSlotLiberi(aggiornati).fasce.some(f=>f.da<=startTime && f.a>=endTime) && fuoriOrario!==firma)
+        throw new Error("Disponibilità cambiata. Verifica gli orari del calendario.");
 
       const { data: created, error } = await supabase.from("appointments").insert({
         company_id: companyId,
@@ -546,8 +668,8 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         appointment_end_time: `${endTime}:00`,
         title: titoloEffettivo || `Appuntamento con ${contactName}`,
         description: description || null,
-        appointment_type: isPlatformCrm ? "videocall" : (appointmentType || "sopralluogo_preventivo"),
-        ...(isPlatformCrm
+        appointment_type: remoto ? "videocall" : (appointmentType || "sopralluogo_preventivo"),
+        ...(remoto
           ? {
               meeting_provider: linkVideochiamata ? "manual" : "none",
               meeting_url: linkVideochiamata || null,
@@ -559,21 +681,22 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         assigned_to: assignedTo || (onlyAssigned ? (user?.id ?? null) : null),
         reminder_minutes: reminderMinutes !== "none" ? parseInt(reminderMinutes, 10) : null,
         created_by: user!.id,
-        address_line: isPlatformCrm ? null : addressData.address_line || null,
-        address_city: isPlatformCrm ? null : addressData.address_city || null,
-        address_postal_code: isPlatformCrm ? null : addressData.address_postal_code || null,
-        address_province: isPlatformCrm ? null : addressData.address_province || null,
-        address_country: isPlatformCrm ? null : addressData.address_country || "IT",
-        address_notes: isPlatformCrm ? null : addressData.address_notes || null,
-        formatted_address: isPlatformCrm ? null : addressData.formatted_address || null,
-        lat: isPlatformCrm ? null : addressData.lat ?? null,
-        lng: isPlatformCrm ? null : addressData.lng ?? null,
-        place_id: isPlatformCrm ? null : addressData.place_id || null,
+        address_line: remoto ? null : addressData.address_line || null,
+        address_city: remoto ? null : addressData.address_city || null,
+        address_postal_code: remoto ? null : addressData.address_postal_code || null,
+        address_province: remoto ? null : addressData.address_province || null,
+        address_country: remoto ? null : addressData.address_country || "IT",
+        address_notes: remoto ? null : addressData.address_notes || null,
+        formatted_address: remoto ? null : addressData.formatted_address || null,
+        lat: remoto ? null : addressData.lat ?? null,
+        lng: remoto ? null : addressData.lng ?? null,
+        place_id: remoto ? null : addressData.place_id || null,
       }).select("id").single();
       if (error) throw error;
-      if (created?.id) void syncCreatedAppointment(created.id);
+      if (!created?.id) throw new Error("Prenotazione non confermata");
+      void syncCreatedAppointment(created.id);
       // L'appuntamento è salvato comunque: se il rilievo non si prepara, lo si dice e basta.
-      if (created?.id) {
+      if (created?.id && !remoto) {
         try {
           const rilievoId = await rilievo.prepara(created.id);
           if (rilievoId) {
@@ -585,72 +708,66 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         }
       }
 
-      // Sync address to contact (non-blocking: log error + toast warning).
-      // 2026-05-27 (audit error handling): prima solo console.error → l'utente
-      // pensava che l'indirizzo fosse aggiornato sul contatto, in realtà no.
-      // Ora toast.warning informa che l'appuntamento è OK ma indirizzo cliente
-      // resta vecchio — l'utente sa che deve aggiornare manualmente.
-      if (!isPlatformCrm && contactId && addressData.address_line) {
-        const { error: syncError } = await supabase.from("marketing_contacts").update({
-          address: addressData.address_line,
-          city: addressData.address_city || null,
-          postal_code: addressData.address_postal_code || null,
-          province: addressData.address_province || null,
-          country: addressData.address_country || "Italia",
-        }).eq("id", contactId);
-        if (syncError) {
-          console.error("Sync indirizzo contatto fallito:", syncError.message);
-          toast.warning(tr("Appuntamento creato, ma indirizzo non sincronizzato sul contatto"), {
-            description: tr("Aggiorna manualmente l'indirizzo nel contatto. Dettagli: {dettagli}", { dettagli: syncError.message }),
-          });
-        }
-      }
-      return { giorno: date, ora: startTime, luogo: isPlatformCrm ? "" : addressData.formatted_address || addressData.address_line || "", tipo: tipoEtichetta, videochiamata: linkVideochiamata };
+      return { giorno: date, ora: startTime, luogo: remoto ? "" : addressData.formatted_address || addressData.address_line || "", tipo: video ? tr("Videochiamata") : modello || tipoEtichetta, videochiamata: linkVideochiamata };
     },
     onSuccess: (esito) => {
       toast.success(tr("Appuntamento prenotato"));
       try { window.localStorage.setItem(chiaveCalendario, calendarId); } catch { /* memoria locale non disponibile */ }
       if (esito) {
         const testo = testoConferma({ nome: contactInfo?.first_name || contactName, data: esito.giorno, ora: esito.ora, luogo: esito.luogo, tipo: esito.tipo, videochiamata: esito.videochiamata });
+        inizioAgenda.current?.parentElement?.scrollTo?.({top:0});
         setConferma({ testo, link: linkWhatsApp(contactInfo?.phone, testo) });
       }
       queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
       queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
+      void queryClient.invalidateQueries({queryKey:["appt_conflitti",companyId]});
+      void queryClient.invalidateQueries({queryKey:["opportunita-appuntamenti-stampa",opportunityId]});
       aggiornaAgendaSchede(queryClient);
       setSelectedSlot("");
       setTitle("");
       setTitoloToccato(false);
       setDescription("");
       setDate(undefined);
-      setAddressData(emptyAddress);
+      setAddressData(indirizzoCliente());
       setManualStartTime("");
       setManualEndTime("");
-      setManualDuration("60");
+      setManualDuration("");setModello("");setVideo(false);setUrlVideo(undefined);setFuoriOrario("");modifica(false);
       setAppointmentType(tipoPredefinito);
       setAssegnatarioToccato(false);
       setAssignedTo("");
       setStatus("confermato");
       setReminderMinutes(promemoriaPredefinito);
     },
-    onError: (e: any) => toast.error(e.message || tr("Errore nella prenotazione")),
+    onError: (e: Error) => toast.error(e.message || tr("Errore nella prenotazione")),
+    onSettled:()=>{prenotazione.current=false;onBooking?.(false)},
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await syncCancelledAppointment(id);
-      const { error } = await supabase.from("appointments").update({ status: "annullato" }).eq("id", id);
-      if (error) throw error;
+      if(solaLettura)throw new Error("Modifica non consentita");
+      if (!contactAppointments.some(a => a.id === id && a.status !== "annullato")) {
+        throw new Error("Appuntamento non disponibile");
+      }
+      const cancelled = await commercialRpc<{id:string;outbox_managed:boolean}>("commercial_cancel_booking", {
+        p_appointment: id, p_company_id: companyId,
+      });
+      if (cancelled?.id !== id) throw new Error("Annullamento non confermato");
+      if (!cancelled.outbox_managed) await syncCancelledAppointment(id);
     },
+    onError:()=>toast.error(tr("Annullamento non confermato. Aggiorna gli appuntamenti e riprova.")),
     onSuccess: () => {
+      setConferma(null);
       toast.success(tr("Appuntamento annullato"));
       queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
       queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
+      void queryClient.invalidateQueries({queryKey:["appt_conflitti",companyId]});
+      void queryClient.invalidateQueries({queryKey:["opportunita-appuntamenti-stampa",opportunityId]});
       aggiornaAgendaSchede(queryClient);
     },
   });
 
   return (
-    <div className="space-y-5 max-sm:space-y-3">
+    <div ref={inizioAgenda} className="space-y-5 max-sm:space-y-3">
       {/* Conferma al cliente, subito dopo la prenotazione */}
       {conferma && (
         <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 space-y-2">
@@ -688,7 +805,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
             <div
               key={appt.id}
               className="rounded-lg border border-primary/20 bg-primary/5 p-3 cursor-pointer hover:border-primary/40 transition-colors"
-              onClick={() => handleOpenAppointmentDialog(appt)}
+              onClick={() => {if(!solaLettura)handleOpenAppointmentDialog(appt)}}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="text-sm space-y-0.5 min-w-0">
@@ -700,10 +817,11 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
                   <p className="text-xs text-muted-foreground">{tr("Calendario:")} {(appt as any).marketing_calendars?.name || "—"}</p>
                   <Badge variant="outline" className="mt-1">{appt.status}</Badge>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-xs text-muted-foreground hidden sm:inline">{tr("Clicca per modificare")}</span>
-                  <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(appt.id); }} disabled={deleteMutation.isPending || solaLettura} title={solaLettura ? tr("Sei in sola lettura") : tr("Annulla appuntamento")}>
+                <div className={cn("flex items-center gap-1 shrink-0",solaLettura && "hidden")}>
+                  <Button size="sm" variant="outline" disabled={solaLettura} onClick={e=>{e.stopPropagation();handleOpenAppointmentDialog(appt)}}>
+                    <Pencil className="h-3.5 w-3.5"/>{tr("Sposta o modifica")}
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); setAnnulla({id:appt.id,title:appt.title||contactName}); }} disabled={deleteMutation.isPending || solaLettura} title={solaLettura ? tr("Sei in sola lettura") : tr("Annulla appuntamento")}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -718,7 +836,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
               {mostraStorico && (
                 <ul className="mt-1.5 divide-y rounded-md border text-xs">
                   {appuntamentiPassati.map((appt) => (
-                    <li key={appt.id} className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-muted/50" onClick={() => handleOpenAppointmentDialog(appt)}>
+                    <li key={appt.id} className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-muted/50" onClick={() => {if(!solaLettura)handleOpenAppointmentDialog(appt)}}>
                       <span className="tabular-nums text-muted-foreground">{format(new Date(`${appt.appointment_date}T00:00:00`), "dd/MM/yyyy")}{appt.appointment_time ? ` ${appt.appointment_time.substring(0, 5)}` : ""}</span>
                       <span className="truncate flex-1">{appt.title}</span>
                       <Badge variant="outline" className="text-[10px]">{appt.status}</Badge>
@@ -732,16 +850,39 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
       )}
 
       {/* Mobile no: una riga vuota in cima alla scheda. */}
-      <Separator className="max-sm:hidden" />
+      {contactAppointments.length>0 && <Separator className="max-sm:hidden" />}
 
+      {statoStorico.isError && <p role="alert">{tr("Storico non disponibile")} <Button variant="outline" size="sm" onClick={()=>void statoStorico.refetch()}>{tr("Riprova")}</Button></p>}
+      {solaLettura && <p className="text-sm text-muted-foreground">{tr("Appuntamenti in sola lettura")}</p>}
+      {!solaLettura && <fieldset className="space-y-4 min-w-0" disabled={bookMutation.isPending || deleteMutation.isPending} onChangeCapture={()=>modifica()}>
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-semibold">{tr("Nuovo appuntamento")}</h3>
+          {modificato && <Button variant="ghost" size="sm" onClick={()=>{
+            resetOre();setVideo(false);setUrlVideo(undefined);setModello("");setTitle("");setTitoloToccato(false);setDescription("");setDate(undefined);
+            setManualDuration("");setAppointmentType(tipoPredefinito);setAssegnatarioToccato(false);setAssignedTo("");
+            setStatus("confermato");setReminderMinutes(promemoriaPredefinito);setAddressData(indirizzoCliente());modifica(false);
+          }}>{tr("Scarta bozza")}</Button>}
+        </div>
+        {!isPlatformCrm && <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {modelli.map(m=><button type="button" key={m.nome} aria-pressed={modello===m.nome}
+            className={cn("text-left px-3 py-2 rounded-lg border hover:border-primary focus-visible:ring-2",modello===m.nome?"border-primary text-primary bg-primary/5":"bg-background")}
+            onClick={()=>impostaModello(m)}>
+            <span className="block text-sm font-semibold">{tr(m.nome)}</span>
+            <span className="text-xs text-muted-foreground">{m.durata} min · {tr(m.sede === null ? "Luogo a scelta" : m.sede ? "In sede" : "Dal cliente")}</span>
+          </button>)}
+        </div>}
+        {statoCalendari.isError ? <p role="alert">{tr("Calendari non disponibili")} <Button size="sm" variant="outline" onClick={()=>void statoCalendari.refetch()}>{tr("Riprova")}</Button></p> :
+          !statoCalendari.isLoading && !calendars.length && <p role="status">{tr("Nessun calendario attivo per questa azienda.")}</p>}
+        {erroreTeam && <p role="alert">{tr("Elenco degli incaricati non disponibile.")}</p>}
+        <div className="grid sm:grid-cols-2 gap-3">
       {/* Calendar select */}
       <div className="space-y-1.5">
         <Label className="text-sm font-medium">{tr("Calendario")} <span className="text-destructive">*</span></Label>
-        <Select value={calendarId} onValueChange={(v) => { setCalendarId(v); setSelectedSlot(""); }}>
+        <Select value={calendarId} onValueChange={(v) => { cambiaCalendario(v); }}>
           <SelectTrigger className="h-9"><SelectValue placeholder={tr("Seleziona un calendario...")} /></SelectTrigger>
           <SelectContent>
             {calendars.map((c) => (
-              <SelectItem key={c.id} value={c.id}>{tr("{nome} ({n} min)", { nome: c.name ?? "", n: c.duration_minutes ?? "" })}</SelectItem>
+              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -753,7 +894,51 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         <Input value={titoloEffettivo} onChange={(e) => { setTitoloToccato(true); setTitle(e.target.value); }} placeholder={tr("Appuntamento con {contactName}", { contactName: String(contactName ?? "") })} className="h-9" />
       </div>
 
-      {isPlatformCrm ? (
+      </div>
+        <div className="grid sm:grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label className="text-xs">{tr("Tipo")}</Label>
+            <Select value={appointmentType} onValueChange={v=>{modifica();setAppointmentType(v);setModello("")}}>
+              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {appointmentTypes.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">{tr("Assegna a")}</Label>
+            <Select disabled={onlyAssigned} value={assignedTo || "none"} onValueChange={(v) => { modifica();setAssegnatarioToccato(true); setAssignedTo(v === "none" ? "" : v); }}>
+              <SelectTrigger className="h-9"><SelectValue placeholder={tr("Nessun assegnatario")} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{tr("Nessun assegnatario")}</SelectItem>
+                {teamUsers.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {[u.first_name, u.last_name].filter(Boolean).join(" ") || "—"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+      {!isPlatformCrm && !inSede && <div className="flex flex-wrap gap-1.5">
+        <Button type="button" size="sm" variant={video?"outline":"default"} onClick={()=>{modifica();setVideo(false)}}>{tr("Di persona")}</Button>
+        <Button type="button" size="sm" variant={video?"default":"outline"} onClick={()=>{modifica();setVideo(true)}}><Video className="h-4 w-4"/>{tr("Videochiamata")}</Button>
+        {!video && <Button type="button" size="sm" variant="outline" onClick={()=>{
+          modifica();indirizzoPrecompilato.current=true;setAddressData(emptyAddress);
+        }}>{tr("Altro luogo")}</Button>}
+        {!video && selectedCalendar?.base_formatted_address && <Button type="button" size="sm" variant="outline" onClick={()=>{
+          modifica();indirizzoPrecompilato.current=true;
+          const base=selectedCalendar.base_formatted_address || "";
+          setAddressData({...emptyAddress,address_line:base,formatted_address:base,lat:selectedCalendar.base_lat,lng:selectedCalendar.base_lng});
+        }}>{tr("Sede del calendario")}</Button>}
+      </div>}
+      {video ? <label className="block space-y-1 text-sm">{tr("Link della videochiamata")}
+        <Input type="url" value={linkVideochiamata} onChange={e=>setUrlVideo(e.target.value)} placeholder="https://…" />
+        {linkErrato && <span className="text-xs text-destructive">{tr("Inserisci un link HTTPS completo.")}</span>}
+      </label> : isPlatformCrm ? (
         /* CRM di piattaforma: la demo è in videochiamata, niente indirizzo, mappa né chilometri. */
         <div className="rounded-lg border bg-muted/30 p-3 space-y-2 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
           <Label className="text-sm font-medium flex items-center gap-1.5"><Video className="h-3.5 w-3.5" /> {tr("Videochiamata")}</Label>
@@ -776,11 +961,26 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         <>
       {/* Mobile: senza riquadro intorno, i campi stanno in fila con gli altri. */}
       <div className="rounded-lg border bg-muted/30 p-3 space-y-3 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-        <AddressAutocomplete value={addressData} onChange={setAddressData} />
+        <div className="flex flex-wrap gap-2 items-center text-xs">
+          <strong>{tr("Luogo dell’incontro")}</strong>
+          {inSede && showroom.length > 1 && <Select value={idShowroom} onValueChange={scegliSede}>
+            <SelectTrigger aria-label={tr("Sede")} className="h-9"><SelectValue placeholder={tr("Scegli la sede")} /></SelectTrigger>
+            <SelectContent>{showroom.map(s => <SelectItem key={s.id} value={s.id}>{s.nome}</SelectItem>)}</SelectContent>
+          </Select>}
+          {inSede && showroom.length === 1 && <span>{showroom[0].nome}</span>}
+          {!inSede && indirizzoOpportunita && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{
+            modifica();indirizzoPrecompilato.current=true;
+            setAddressData({...emptyAddress,address_line:indirizzoOpportunita,formatted_address:indirizzoOpportunita});
+          }}>{tr("Dall’opportunità")}</Button>}
+          {!inSede && contactInfo?.address && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{modifica();setAddressData(indirizzoCliente())}}>{tr("Dal contatto")}</Button>}
+          <span className="text-muted-foreground">{tr("Vale solo per questo appuntamento.")}</span>
+        </div>
+        <AddressAutocomplete label={tr("Indirizzo")} value={addressData} onChange={v=>{modifica();indirizzoPrecompilato.current=true;setAddressData(v)}}/>
+        {luogoObbligatorio && <p className="text-xs text-amber-800">{!showroom.length ? tr("Sede non disponibile. Scegli un altro modello.") : tr("Indica la sede dell’incontro.")}</p>}
         <RilievoAppuntamentoCampo stato={rilievo} />
         {(addressData.formatted_address || addressData.address_line) && (addressData.lat == null || addressData.lng == null) && (
           <p className="text-xs text-muted-foreground">
-            {tr("Indirizzo senza posizione sulla mappa: tocca la X e cercalo di nuovo scegliendolo dai suggerimenti, così si calcolano i km.")}
+            {tr("Per calcolare i km, rimuovi l’indirizzo e sceglilo dai suggerimenti.")}
           </p>
         )}
         {addressData.lat != null && addressData.lng != null && (
@@ -850,29 +1050,40 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
-            <Calendar mode="single" selected={date} onSelect={(d) => { setDate(d); setSelectedSlot(""); setDatePickerOpen(false); }} disabled={(d) => d < new Date(new Date().setHours(0, 0, 0, 0))} autoFocus className="p-3 pointer-events-auto" />
+            <Calendar mode="single" selected={date} onSelect={(d) => { modifica();setDate(d);resetOre(); setDatePickerOpen(false); }} disabled={(d) => d < new Date(new Date().setHours(0, 0, 0, 0))} autoFocus className="p-3 pointer-events-auto" />
           </PopoverContent>
         </Popover>
       </div>
 
       {/* Scorciatoie di data */}
-      <div className="flex flex-wrap gap-1.5 -mt-3">
+      <div className="flex flex-wrap gap-1.5">
         {scorciatoieData().map((sc) => (
           <Button
             key={sc.chiave} type="button" size="sm"
             variant={date && format(date, "yyyy-MM-dd") === format(sc.data, "yyyy-MM-dd") ? "default" : "outline"}
             className="h-7 px-2.5 text-xs"
-            onClick={() => { setDate(sc.data); setSelectedSlot(""); }}
+            onClick={() => { modifica();setDate(sc.data);resetOre(); }}
           >
             {tr(sc.etichetta)}
           </Button>
         ))}
       </div>
 
+      {selectedCalendar && !date && <PrimeDisponibilita azienda={companyId} calendario={calendarId} calendari={calendariDelTitolare}
+        titolare={ownerCalendario} cliente={contactId} incaricato={assignedTo} parametri={parametri}
+        scegli={(giorno,ora)=>{
+          modifica();setDate(giorno);setFuoriOrario("");setSelectedSlot(ora);
+          setManualStartTime(ora);setManualEndTime(addMinutesToTimeStr(ora,durationMinutes));
+        }}/>}
       {/* Available slots */}
-      {calendarId && date && (
+      {calendarId && date && erroreAgenda && <div role="alert" className="rounded-lg border p-3 text-sm">
+        {tr("Disponibilità da verificare. Non è stato possibile leggere tutti gli impegni.")}
+        <Button type="button" size="sm" variant="outline" onClick={() => controlli.forEach(q => { if (q.isError) void q.refetch(); })}>{tr("Riprova")}</Button>
+      </div>}
+      {calendarId && date && !erroreAgenda && inVerifica && <p role="status">{tr("Verifica disponibilità…")}</p>}
+      {calendarId && date && !erroreAgenda && !inVerifica && (
         <div className="space-y-2">
-          <Label className="text-sm font-medium">{tr("Slot disponibili")}</Label>
+          <Label className="text-sm font-medium">{tr("Orari disponibili")}</Label>
           {esitoSlot.fasce.length > 0 && (
             <p className="text-xs text-muted-foreground">
               {tr("Orari del calendario «{nome}»: {fasce}", { nome: selectedCalendar?.name ?? "", fasce: esitoSlot.fasce.map((f) => `${f.da}–${f.a}`).join(", ") })}
@@ -883,9 +1094,9 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           {esitoSlot.motivoVuoto === "chiuso" ? (
             <p className="text-sm text-muted-foreground py-2">{tr("Il calendario non lavora in questo giorno (nessuna disponibilità, o giornata chiusa).")}</p>
           ) : esitoSlot.motivoVuoto === "tetto" ? (
-            <p className="text-sm text-muted-foreground py-2">{tr("Raggiunto il numero massimo di appuntamenti per questo giorno ({max_per_day}). Puoi comunque scegliere un orario a mano qui sotto.", { max_per_day: String(selectedCalendar?.max_per_day ?? "") })}</p>
-          ) : esitoSlot.motivoVuoto === "pieno" ? (
-            <p className="text-sm text-muted-foreground py-2">{tr("Nessun orario libero per questa data: sono tutti occupati o troppo vicini. Puoi scegliere un orario a mano qui sotto.")}</p>
+            <p className="text-sm text-muted-foreground py-2">{tr("Raggiunto il limite di {max_per_day} appuntamenti. Scegli un altro giorno.", { max_per_day: String(selectedCalendar?.max_per_day ?? "") })}</p>
+          ) : !freeSlots.length ? (
+            <p className="text-sm text-muted-foreground py-2">{tr("Nessun orario disponibile per questa durata. Prova un altro giorno.")}</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {freeSlots.map((slot) => (
@@ -895,7 +1106,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
                   size="sm"
                   className="h-8 min-w-[64px]"
                   onClick={() => {
-                    setSelectedSlot(slot);
+                    modifica();setFuoriOrario("");setSelectedSlot(slot);
                     // 2026-05-27: clic su slot popola anche i campi manuali
                     // (Ora inizio / Ora fine / Durata) per coerenza con
                     // l'editor avanzato sottostante.
@@ -935,7 +1146,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
                 setManualStartTime(v);
                 // Sync end-time = start + durata
                 const dur = Number(manualDuration) || 60;
-                if (v) setManualEndTime(addMinutesToTimeStr(v, dur));
+                setManualEndTime(v?addMinutesToTimeStr(v, dur):"");
                 // Deselezione slot se l'orario è diverso
                 if (v !== selectedSlot) setSelectedSlot("");
               }}
@@ -964,12 +1175,13 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
             <Select
               value={manualDuration}
               onValueChange={(v) => {
-                setManualDuration(v);
+                modifica();setSelectedSlot("");setManualDuration(v);
                 if (manualStartTime) setManualEndTime(addMinutesToTimeStr(manualStartTime, Number(v) || 60));
               }}
             >
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
+                {!DURATION_OPTIONS.some(o=>o.value===manualDuration)&&<SelectItem value={manualDuration}>{manualDuration} min</SelectItem>}
                 {DURATION_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>
                 ))}
@@ -980,37 +1192,8 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
 
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <Label className="text-xs">{tr("Tipo")}</Label>
-            <Select value={appointmentType} onValueChange={setAppointmentType}>
-              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {appointmentTypes.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">{tr("Assegna a")}</Label>
-            <Select value={assignedTo || "none"} onValueChange={(v) => { setAssegnatarioToccato(true); setAssignedTo(v === "none" ? "" : v); }}>
-              <SelectTrigger className="h-9"><SelectValue placeholder={tr("Nessun assegnatario")} /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{tr("Nessun assegnatario")}</SelectItem>
-                {teamUsers.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {[u.first_name, u.last_name].filter(Boolean).join(" ") || "—"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Mobile no: stato e promemoria restano quelli predefiniti. */}
-        <div className="grid grid-cols-2 gap-2 max-sm:hidden">
-          <div className="space-y-1">
             <Label className="text-xs">{tr("Stato")}</Label>
-            <Select value={status} onValueChange={setStatus}>
+            <Select value={status} onValueChange={v=>{modifica();setStatus(v)}}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {STATUS_OPTIONS.map((o) => (
@@ -1021,7 +1204,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           </div>
           <div className="space-y-1">
             <Label className="text-xs">{tr("Promemoria")}</Label>
-            <Select value={reminderMinutes} onValueChange={setReminderMinutes}>
+            <Select value={reminderMinutes} onValueChange={v=>{modifica();setReminderMinutes(v)}}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {REMINDER_OPTIONS.map((o) => (
@@ -1033,29 +1216,14 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         </div>
       </div>
 
-      {/* Impegni del titolare su Google/Outlook/Apple in quella fascia */}
-      {date && orarioInizio && orarioFine && impegniEsterniInFascia(date, orarioInizio, orarioFine, occupatiEsterni).length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <p>{tr("Su questo orario il titolare del calendario ha già un impegno sul suo calendario (Google, Outlook o Apple). Puoi prenotare lo stesso, ma controlla.")}</p>
-        </div>
-      )}
-
-      {/* Conflitti di orario */}
-      {conflitti.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <div>
-            <p className="font-semibold">{conflitti.length === 1 ? tr("Hai già un impegno in questa fascia") : tr("Hai già {n} impegni in questa fascia", { n: conflitti.length })}</p>
-            <ul className="mt-0.5 list-disc pl-4">
-              {conflitti.map((c) => (
-                <li key={c.id}>{(c.inizio ?? "").substring(0, 5)}{c.fine ? `–${c.fine.substring(0, 5)}` : ""} · {c.titolo || tr("Appuntamento")}</li>
-              ))}
-            </ul>
-            <p className="mt-0.5">{tr("Puoi prenotare lo stesso, ma controlla che non si sovrappongano.")}</p>
-          </div>
-        </div>
-      )}
+      {problema && <div role="alert" className="text-sm border rounded-lg bg-amber-50 p-3 text-amber-900">
+        {tr(problema)}
+        {conflitti.map(c=><p key={c.id}>{c.inizio?.slice(0,5)} – {c.fine?.slice(0,5)} · {c.titolo}</p>)}
+      </div>}
+      {fuoriFascia && <label className="flex gap-2 items-center text-sm text-amber-800">
+        <input type="checkbox" checked={fuoriOrario===firma} onChange={e=>setFuoriOrario(e.target.checked?firma:"")}/>
+        {tr("Confermo di voler prenotare fuori dall’orario di apertura del calendario.")}
+      </label>}
 
       {/* Description */}
       <div className="space-y-1.5">
@@ -1063,24 +1231,47 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={tr("Note aggiuntive...")} rows={3} />
       </div>
 
+      {gestisciModelli && modello && !isPlatformCrm && <div className="text-xs">
+        {preferenze.isError ? <span>{tr("Impostazioni aziendali non disponibili. Sono attivi i valori standard.")}</span> :
+          <Button type="button" size="sm" variant="outline" className="whitespace-normal h-auto text-left" disabled={salvaPreferenza.isPending || preferenze.isLoading || !DURATION_OPTIONS.some(o=>o.value===manualDuration)}
+          onClick={()=>salvaPreferenza.mutate()}>{tr("Salva durata e promemoria per tutta l’azienda")} · {modello}</Button>}
+      </div>}
+      {date && orarioInizio && !problema && !erroreAgenda && !inVerifica && <div className="border rounded-lg bg-primary/5 p-3 text-sm space-y-1">
+        <strong>{titoloEffettivo}</strong>
+        <p>{format(date,"dd/MM/yyyy")} · {orarioInizio} – {orarioFine} · {selectedCalendar?.name}</p>
+        <p>{remoto ? linkVideochiamata : addressData.formatted_address || addressData.address_line}</p>
+      </div>}
       {/* Book button */}
       <Button
         className="w-full"
-        disabled={solaLettura || !calendarId || !date || (!selectedSlot && !manualStartTime) || bookMutation.isPending}
+        disabled={linkErrato || !!problema || (fuoriFascia && fuoriOrario!==firma) || luogoObbligatorio || erroreAgenda || inVerifica || solaLettura || !selectedCalendar || !date || (!selectedSlot && !manualStartTime) || bookMutation.isPending}
         title={solaLettura ? tr("Sei in sola lettura") : undefined}
-        onClick={() => bookMutation.mutate()}
+        onClick={()=>{if(prenotazione.current)return;prenotazione.current=true;onBooking?.(true);bookMutation.mutate()}}
       >
         {bookMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         {tr("Prenota appuntamento")}
       </Button>
+      </fieldset>}
+      <AlertDialog open={!!annulla} onOpenChange={v=>{if(!v)setAnnulla(null)}}>
+        <AlertDialogContent><AlertDialogHeader>
+          <AlertDialogTitle>{tr("Annullare l’appuntamento?")}</AlertDialogTitle>
+          <AlertDialogDescription>{annulla?.title} · {tr("L’orario verrà liberato sul calendario.")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>{tr("Mantieni")}</AlertDialogCancel>
+        <AlertDialogAction onClick={()=>{if(annulla)deleteMutation.mutate(annulla.id)}}>{tr("Conferma annullamento")}</AlertDialogAction>
+        </AlertDialogFooter></AlertDialogContent>
+      </AlertDialog>
       <MarketingAppointmentDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         appointment={editingAppointment}
         onSaved={() => {
+          setConferma(null);
           queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
           queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
-          aggiornaAgendaSchede(queryClient);
+          void queryClient.invalidateQueries({queryKey:["appt_conflitti",companyId]});
+      void queryClient.invalidateQueries({queryKey:["opportunita-appuntamenti-stampa",opportunityId]});
+      aggiornaAgendaSchede(queryClient);
         }}
         calendars={calendars.map((c) => ({ ...c, default_meeting_provider: c.default_meeting_provider === "google_meet" ? ("google_meet" as const) : ("none" as const) }))}
         users={teamUsers}

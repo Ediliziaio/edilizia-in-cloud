@@ -751,11 +751,13 @@ export function buildForecastLedger(
   s: ForecastSources,
   today: string,
   withholdingFactor = 1,
+  horizon: 180 | 365 = 180,
 ): {
   movements: ForecastMovement[];
   collected: ForecastMovement[];
   warnings: string[];
 } {
+  const ultimoGiorno = moveDay(today, horizon - 1);
   const escluse = s.costs.filter(c => c.annullato_il);
   const annullate = new Set(escluse.map(c => c.id));
   // Una rata annullata occupa ancora la chiave della generazione automatica.
@@ -1293,7 +1295,7 @@ export function buildForecastLedger(
     // su Demo 2 affitto, carburante e software non comparivano da dicembre in poi.
     if (!c.recurrence || c.recurrence === "once" || !base) continue;
     const cents = grossCents(c.amount, c.vat_rate ?? c.supplier?.vat_rate);
-    for (const date of dateRicorrenti(base,c.recurrence,today,moveDay(today,179))) {
+    for (const date of dateRicorrenti(base,c.recurrence,today,ultimoGiorno)) {
       if (c.recurrence_end_date && date > c.recurrence_end_date) break;
       if (date < today || alreadyRegistered(c, date, cents)) continue;
       add({
@@ -1890,10 +1892,11 @@ export function buildForecastLedger(
     if (toCents(e.net_salary) <= 0 && toCents(e.gross_salary) <= 0) continue;
     // Il subappaltatore non ha stipendio: lo paga la sua fattura (decisione del 15/11/2026).
     if ((e.role_type ?? "").trim().toLowerCase() === "subappaltatore") continue;
-    for (let offset = 0; offset < 4; offset++) {
+    for (let offset = 0; offset <= 12; offset++) {
       const month = calendarDate(`${today.slice(0, 7)}-01`);
       month.setMonth(month.getMonth() + offset);
       const date = paydayIn(month.getFullYear(), month.getMonth() + 1);
+      if (date > ultimoGiorno) break;
       if (
         date < today ||
         (e.data_assunzione || e.data_inizio_lavoro || e.created_at || "").slice(

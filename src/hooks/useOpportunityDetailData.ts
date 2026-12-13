@@ -1,3 +1,4 @@
+import { useEntityCustomFields } from "./useEntityCustomFields";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,54 +14,18 @@ function getErrorMessage(error: unknown) {
   return "Errore durante il salvataggio";
 }
 
-export function useContactCustomFields() {
-  const { effectiveCompany } = useAuth();
-  const companyId = effectiveCompany?.id;
-
-  return useQuery({
-    queryKey: queryKeys.customFields.byType(companyId, "contact"),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("marketing_custom_fields")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("object_type", "contact")
-        // Un campo eliminato (Impostazioni → Campi personalizzati) sparisce dalle schede: i valori restano, il campo si può ripristinare.
-        .is("deleted_at", null)
-        .order("position");
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!companyId,
-  });
+export function useContactCustomFields(allowed = true, scope = "") {
+  return useEntityCustomFields("contact", allowed, scope);
 }
 
 export function useOpportunityCustomFields() {
-  const { effectiveCompany } = useAuth();
-  const companyId = effectiveCompany?.id;
-
-  return useQuery({
-    queryKey: queryKeys.customFields.byType(companyId, "opportunity"),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("marketing_custom_fields")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("object_type", "opportunity")
-        .is("deleted_at", null)
-        .order("position");
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-  });
+  return useEntityCustomFields("opportunity");
 }
 
 export function useContactFieldValues(contactId: string | null) {
+  const {effectiveCompany, user, role, viewAsUserId} = useAuth();
   return useQuery({
-    queryKey: queryKeys.customFields.contactValues(contactId),
+    queryKey: [...queryKeys.customFields.contactValues(contactId), effectiveCompany?.id, user?.id, role, viewAsUserId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("marketing_contact_field_values")
@@ -69,15 +34,16 @@ export function useContactFieldValues(contactId: string | null) {
       if (error) throw error;
       return data;
     },
-    enabled: !!contactId,
+    enabled: !!effectiveCompany?.id && !!contactId,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
 }
 
 export function useOpportunityFieldValues(opportunityId: string | null) {
+  const {effectiveCompany, user, role, viewAsUserId} = useAuth();
   return useQuery({
-    queryKey: queryKeys.customFields.opportunityValues(opportunityId),
+    queryKey: [...queryKeys.customFields.opportunityValues(opportunityId), effectiveCompany?.id, user?.id, role, viewAsUserId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("marketing_opportunity_field_values")
@@ -86,7 +52,7 @@ export function useOpportunityFieldValues(opportunityId: string | null) {
       if (error) throw error;
       return data;
     },
-    enabled: !!opportunityId,
+    enabled: !!effectiveCompany?.id && !!opportunityId,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -101,15 +67,16 @@ export function useUpdateContact() {
   return useMutation({
     mutationFn: async ({ id, ...data }: { id: string } & Record<string, unknown>) => {
       if (!companyId) throw new Error("Azienda non selezionata");
-      if (!permissions.canEditMarketingContacts) {
+      if (permissions.isLoading || permissions.loadError || permissions.solaLettura || !permissions.canEditMarketingContacts) {
         throw new Error("Non hai i permessi per modificare contatti");
       }
-      const { error } = await supabase
+      const { data: riga, error } = await supabase
         .from("marketing_contacts")
         .update({ ...data, updated_at: new Date().toISOString() })
         .eq("id", id)
-        .eq("company_id", companyId);
+        .eq("company_id", companyId).select("id").single();
       if (error) throw error;
+      if (!riga) throw new Error("Modifica del contatto non confermata.");
     },
     onSuccess: (_, { id }) => refreshCrmContacts(queryClient, companyId, id),
     onError: (e: unknown) => toast.error(getErrorMessage(e)),
@@ -167,46 +134,16 @@ export function useUpsertContactFieldValues() {
 
 export function useUpsertOpportunityFieldValues() {
   const queryClient = useQueryClient();
-
+  const p = usePermissions();
   return useMutation({
     mutationFn: async (values: { opportunity_id: string; field_id: string; value: string | null }[]) => {
       if (!values.length) return;
-
-      // Batch: fetch all existing values in one query
-      const opportunityId = values[0].opportunity_id;
-      const fieldIds = values.map(v => v.field_id);
-      const { data: existingRows } = await supabase
-        .from("marketing_opportunity_field_values")
-        .select("id, field_id")
-        .eq("opportunity_id", opportunityId)
-        .in("field_id", fieldIds);
-
-      const existingMap = new Map((existingRows || []).map(r => [r.field_id, r.id]));
-
-      const toUpdate = values.filter(v => existingMap.has(v.field_id));
-      const toInsert = values.filter(v => !existingMap.has(v.field_id));
-
-      // Batch update existing values
-      const updatePromises = toUpdate.map(v =>
-        supabase
-          .from("marketing_opportunity_field_values")
-          .update({ value: v.value })
-          .eq("id", existingMap.get(v.field_id)!)
-      );
-
-      // Batch insert new values
-      const insertPromise = toInsert.length > 0
-        ? supabase.from("marketing_opportunity_field_values").insert(toInsert)
-        : null;
-
-      const results = await Promise.all([
-        ...updatePromises,
-        ...(insertPromise ? [insertPromise] : []),
-      ]);
-
-      for (const result of results) {
-        if (result.error) throw result.error;
-      }
+      if (p.solaLettura || p.isLoading || p.loadError || !p.canEditMarketingOpportunities)
+        throw new Error("Modifica dei campi non consentita");
+      const {data, error} = await supabase.from("marketing_opportunity_field_values")
+        .upsert(values, {onConflict:"opportunity_id,field_id"}).select("field_id");
+      if (error) throw error;
+      if (data?.length !== values.length) throw new Error("Salvataggio dei campi non confermato.");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });

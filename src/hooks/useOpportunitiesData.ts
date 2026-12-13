@@ -49,7 +49,7 @@ export function usePipelines() {
 }
 
 function canEditOpportunities(permissions: ReturnType<typeof usePermissions>) {
-  return permissions.canEditMarketingOpportunities;
+  return !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities;
 }
 
 function validateOpportunityPayload(data: Record<string, any>) {
@@ -675,7 +675,7 @@ export function useCreateOpportunity() {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.marketingContacts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.marketing.all });
-      toast.success("Opportunità creata");
+
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -688,16 +688,21 @@ export function useUpdateOpportunity() {
   const permissions = usePermissions();
 
   return useMutation({
-    mutationFn: async ({ id, ...data }: { id: string; [key: string]: any }) => {
+    mutationFn: async ({ id, statoAtteso, faseAttesa, aggiornamentoAtteso, ...data }: { id: string; [key: string]: any }) => {
       if (!companyId) throw new Error("Azienda non selezionata");
       if (!canEditOpportunities(permissions)) throw new Error("Non hai i permessi per modificare opportunità");
       validateOpportunityPayload(data);
-      const { error } = await supabase
+      let richiesta = supabase
         .from("marketing_opportunities")
         .update({ ...data, updated_at: new Date().toISOString() })
         .eq("id", id)
-        .eq("company_id", companyId);
+        .eq("company_id", companyId).is("deleted_at", null);
+      if (aggiornamentoAtteso) richiesta = richiesta.eq("updated_at", aggiornamentoAtteso);
+      if (statoAtteso) richiesta = richiesta.eq("status", statoAtteso);
+      if (faseAttesa) richiesta = richiesta.eq("stage_id", faseAttesa);
+      const {data: riga, error} = await richiesta.select("id").maybeSingle();
       if (error) throw error;
+      if (!riga) throw new Error("Scheda cambiata o non più modificabile. Riaprila per controllare i dati.");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });

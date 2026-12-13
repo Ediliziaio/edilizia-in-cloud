@@ -1,3 +1,5 @@
+import { regolaCampo, visibili } from "./regolePopup";
+import { verifica, valoriCompilati } from "@/lib/custom-fields/anagrafica";
 import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
 import { useState, useEffect, useId, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,13 +52,6 @@ type ContactSearchResult = {
   company_name: string | null;
 };
 
-type OpportunityCustomField = {
-  id: string;
-  name: string;
-  field_type: string | null;
-  options?: string[] | null;
-};
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9\s().-]{6,20}$/;
 
@@ -72,7 +67,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
   const isPlatformCrm = useIsPlatformCrm();
   const permissions = usePermissions();
   const commercialAccess=useCommercialCapabilities(companyId,"pipeline",[pipelineId]);
-  const canEditOpportunities = permissions.canEditMarketingOpportunities&&commercialAccess.can(pipelineId,"create");
+  const canEditOpportunities = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities&&commercialAccess.can(pipelineId,"create");
   const canSeeValue=commercialAccess.can(pipelineId,"view_values");
   const canEditContacts = permissions.canEditMarketingContacts;
   const createOpportunity = useCreateOpportunity();
@@ -168,7 +163,10 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
   const { data: staff = [] } = useCompanyStaff();
   const { data: salespeople = [] } = useCompanySalespeople();
   const { data: callCenterUsers = [] } = useCompanyCallCenterUsers();
-  const { data: customFields = [] } = useOpportunityCustomFields();
+  const definizioni = useOpportunityCustomFields();
+  const customFields = visibili((definizioni.data ?? []).filter(c=>
+    !regolaCampo(c).pipeline || regolaCampo(c).pipeline===pipelineId), customFieldValues, stageId);
+  const [creata, setCreata] = useState<string | null>(null);
 
   // Auto-name from contact
   const selectedContact = contacts.find((c) => c.id === selectedContactId);
@@ -203,6 +201,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
   };
 
   const resetForm = () => {
+    setCreata(null);
     setSubmitError(null);
     setSelectedContactId("");
     setContactSearch("");
@@ -291,6 +290,28 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
       toast.error(t("Azienda non selezionata"));
       return;
     }
+    if (definizioni.isError || definizioni.isLoading) return;
+    if (!showNewContact && !selectedContactId && contactSearch.trim() && canEditContacts) {
+      apriNuovoContatto();
+      toast.info(t("Contatto non trovato"), {description:t("Completa i dati per crearlo: basta email o telefono.")});
+      return;
+    }
+    const problema = verifica(customFields.filter(c => c.field_type !== "file"), customFieldValues);
+    if (problema) { setSubmitError(problema); return; }
+    if (!stageId) {
+      toast.error(t("Seleziona una fase"));
+      return;
+    }
+    if (!oppName.trim()) {
+      toast.error(t("Inserisci il nome dell'opportunità"));
+      return;
+    }
+    const numericValue = canSeeValue&&value.trim() ? Number(value) : 0;
+    if (!Number.isFinite(numericValue) || numericValue < 0) {
+      toast.error(t("Il valore economico deve essere un numero positivo"));
+      return;
+    }
+
     let contactId = selectedContactId;
 
     if (showNewContact) {
@@ -374,7 +395,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
             updated_at: new Date().toISOString(),
           })
           .eq("id", selectedContactId)
-          .eq("company_id", companyId!);
+          .eq("company_id", companyId!).select("id").single();
         if (error) {
           toast.error(t("Contatto non aggiornato"), { description: error.message });
           return;
@@ -382,21 +403,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
       }
     }
 
-    if (!stageId) {
-      toast.error(t("Seleziona una fase"));
-      return;
-    }
-    if (!oppName.trim()) {
-      toast.error(t("Inserisci il nome dell'opportunità"));
-      return;
-    }
-    const numericValue = canSeeValue&&value.trim() ? Number(value) : 0;
-    if (!Number.isFinite(numericValue) || numericValue < 0) {
-      toast.error(t("Il valore economico deve essere un numero positivo"));
-      return;
-    }
-
-    const data = await createOpportunity.mutateAsync(
+    const data = creata ? {id:creata} : await createOpportunity.mutateAsync(
       {
         contact_id: contactId,
         pipeline_id: pipelineId,
@@ -412,7 +419,9 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
       }
     );
     const oppId = data?.id;
-    if (oppId) {
+    if (!oppId) throw new Error("Creazione non confermata");
+    setCreata(oppId);
+    try {
       // Servizio AEDIX: come per i tag, si scrive dopo la creazione perche'
       // la mutation condivisa non porta questi campi (esistono solo per il
       // CRM di piattaforma).
@@ -421,36 +430,33 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
           .from("marketing_opportunities")
           .update({ product_line_id: productLineId, package_id: packageId })
           .eq("id", oppId)
-          .eq("company_id", companyId!);
-        if (svcErr) {
-          toast.error(t("Opportunità creata, ma il servizio non è stato salvato"), { description: svcErr.message });
-        }
+          .eq("company_id", companyId!).select("id").single();
+        if (svcErr) throw svcErr;
       }
-      // Save tags and sync to contact
       const normalizedTags = normalizeTagList(tags);
       if (normalizedTags.length > 0) {
-        const { error: tagsErr } = await supabase.from("marketing_opportunities").update({ tags: normalizedTags }).eq("id", oppId).eq("company_id", companyId!);
-        if (tagsErr) {
-          toast.error(t("Opportunità creata, ma i tag non sono stati salvati"), { description: tagsErr.message });
-        } else {
-          await syncTagsToContact(contactId, normalizedTags, companyId);
-        }
+        const {error} = await supabase.from("marketing_opportunities").update({ tags: normalizedTags })
+          .eq("id", oppId).eq("company_id", companyId).select("id").single();
+        if (error) throw error;
+        if (canEditContacts) await syncTagsToContact(contactId, normalizedTags, companyId);
       }
-      // Save custom field values
-      if (Object.keys(customFieldValues).length > 0) {
-        const rows = Object.entries(customFieldValues)
-          .filter(([, v]) => v.trim())
-          .map(([fieldId, val]) => ({ opportunity_id: oppId, field_id: fieldId, value: val }));
-        if (rows.length > 0) {
-          const { error: cfErr } = await supabase.from("marketing_opportunity_field_values").insert(rows);
-          if (cfErr) toast.error(t("Opportunità creata, ma i campi personalizzati non sono stati salvati"), { description: cfErr.message });
-        }
+      const rows = Object.entries(valoriCompilati(customFields, customFieldValues))
+        .map(([field_id, value]) => ({opportunity_id:oppId, field_id, value}));
+      if (rows.length) {
+        const {error, data: salvati} = await supabase.from("marketing_opportunity_field_values")
+          .upsert(rows,{onConflict:"opportunity_id,field_id"}).select("field_id");
+        if (error || salvati?.length !== rows.length) throw new Error("Campi non confermati");
       }
+    } catch {
+      setSubmitError(t("Opportunità creata. Alcuni dettagli non sono stati salvati. Riprova per completarli senza creare duplicati."));
+      return;
+    } finally {
       // Ri-invalida DOPO tag/campi custom: l'onSuccess del hook aveva
       // già invalidato prima di queste scritture → la card appariva
       // in kanban senza etichette fino allo scadere dello staleTime.
       queryClient.invalidateQueries({ queryKey: ["marketing-opportunities"] });
     }
+    toast.success(t("Opportunità creata"));
     resetForm();
     onOpenChange(false);
   };
@@ -486,7 +492,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
         {/* Body */}
         <div className="flex flex-1 min-h-0">
           <ScrollArea className="flex-1">
-            <fieldset disabled={submitting} aria-busy={submitting} className="space-y-6 p-4 sm:p-5">
+            <fieldset disabled={submitting || !!creata} aria-busy={submitting} className="space-y-6 p-4 sm:p-5">
               {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
               {/* Section 1: Contatto Dettagli */}
               <div className="space-y-4">
@@ -771,14 +777,16 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                     radio/multiselect/checkbox/email/phone/url/time/currency/
                     percent/textarea). Prima il render gestiva solo select
                     e textbox generica, ignorando 11 tipi. */}
+                {definizioni.isError && <p role="alert">Campi non disponibili <Button onClick={() => void definizioni.refetch()}>Riprova</Button></p>}
                 {customFields && customFields.length > 0 && (
                   <div className="space-y-3 pt-2 border-t">
                     <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("Campi personalizzati dell'opportunità")}</Label>
-                    {(customFields as OpportunityCustomField[]).map((field) => (
+                    {customFields.map((field) => (
                       <CustomFieldInput
                         key={field.id}
                         fieldId={field.id}
                         label={field.name}
+                        required={field.is_required} helpText={field.help_text}
                         type={field.field_type}
                         options={field.options}
                         value={customFieldValues[field.id] || ""}
@@ -810,9 +818,9 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
           </button>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={submitting} onClick={() => { resetForm(); onOpenChange(false); }}>{t("Annulla")}</Button>
-            <Button size="sm" onClick={handleSubmit} disabled={submitting || createOpportunity.isPending || !canEditOpportunities}>
+            <Button size="sm" onClick={handleSubmit} disabled={submitting || definizioni.isError || definizioni.isLoading || createOpportunity.isPending || !canEditOpportunities}>
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("Crea")}
+              {creata ? t("Riprova") : t("Crea")}
             </Button>
           </div>
         </div>

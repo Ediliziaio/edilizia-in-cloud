@@ -78110,6 +78110,7 @@ export type Database = {
       }
       marketing_custom_fields: {
         Row: {
+          anagrafica: Json
           company_id: string
           created_at: string
           deleted_at: string | null
@@ -78126,6 +78127,7 @@ export type Database = {
           section: string
         }
         Insert: {
+          anagrafica?: Json
           company_id: string
           created_at?: string
           deleted_at?: string | null
@@ -78142,6 +78144,7 @@ export type Database = {
           section?: string
         }
         Update: {
+          anagrafica?: Json
           company_id?: string
           created_at?: string
           deleted_at?: string | null
