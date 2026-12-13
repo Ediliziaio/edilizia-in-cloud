@@ -58,3 +58,49 @@ save 2026-03-01 "[{\"tariffa_id\":\"$t\",\"costo\":null}]"
 test "$(sql -c "select count(*) from tariffa_costi_varianti where costo=28 and not attivo")" = 1
 echo 'OK permessi, doppioni, rollback, concorrenza, storico e import'
 if [[ "${1:-}" = "--browser" ]]; then node scripts/prove-db/listino-ditta-browser.mjs "$d"; fi
+
+# Controllo dei ricavi. Solo registro e guardia di lettura della migrazione,
+# su tabelle ridotte nel medesimo cluster usa e getta.
+registro=supabase/migrations/20290803092100_fattura_collisioni_da_verificare.sql
+{
+  cat <<'SQL'
+create schema private;
+create schema fatture_verifica_accesso;
+create table invoices(id uuid primary key default gen_random_uuid(), company_id uuid default auth.uid(), invoice_number text, issue_date date default '2026-03-01', document_type text default 'invoice', status text default 'sent', deleted_at timestamptz);
+create table documenti_fiscali(id uuid primary key default gen_random_uuid(), company_id uuid default auth.uid(), numero text, anno integer, data_emissione date default '2026-03-01', tipo text default 'fattura', serie text, stato text default 'emessa', sdi_stato text, deleted_at timestamptz);
+create table iva_protocolli(company_id uuid, documento_id uuid, lato text, annullato_il timestamptz);
+SQL
+  sed '/^create function private.fattura_collisioni_verifica_riepilogo/,$d' "$registro"
+  sed -n '/^create view private.fattura_collisioni_pendenti as/,/^grant execute on function private.fattura_collisioni_riga_leggibile/p' "$registro"
+  cat <<'SQL'
+do $$
+declare
+  doc uuid;
+  copia uuid;
+begin
+  insert into documenti_fiscali(numero) values ('A-123') returning id into doc;
+  insert into invoices(invoice_number, company_id) values ('A-123', gen_random_uuid());
+  insert into invoices(invoice_number, document_type) values ('A-123','credit_note');
+  insert into invoices(invoice_number, status) values (' a-123 ','draft') returning id into copia;
+  if exists(select from private.fattura_collisioni_pendenti) then raise exception 'Falso positivo'; end if;
+  update invoices set status='sent' where id=copia;
+  if (select count(*) from private.fattura_collisioni_pendenti) <> 1 then raise exception 'Manca collisione'; end if;
+  begin
+    perform private.fattura_collisioni_riga_leggibile(auth.uid(),'documenti_fiscali',doc);
+    raise exception 'Il totale non è stato bloccato' using errcode='23514';
+  exception when sqlstate 'P0001' then
+    if sqlerrm not like 'Documenti potenzialmente sovrapposti%' then raise; end if;
+  end;
+  update invoices set status='cancelled' where id=copia;
+  perform private.fattura_collisioni_riga_leggibile(auth.uid(),'documenti_fiscali',doc);
+  update invoices set status='sent' where id=copia;
+  update documenti_fiscali set sdi_stato=' NS ' where id=doc;
+  if exists(select from private.fattura_collisioni_pendenti) then raise exception 'Scarto ancora presente'; end if;
+  update documenti_fiscali set sdi_stato=null where id=doc;
+  delete from invoices where id=copia;
+  if exists(select from private.fattura_collisioni_pendenti) then raise exception 'Collisione orfana'; end if;
+end $$;
+rollback;
+SQL
+} | sql
+echo 'OK collisioni ricavi tra fatture native e importate, aziende, note, bozze, annullamento e scarto'
