@@ -72768,5 +72768,11 @@ const dizionario: Dizionario = {
   "Apri la fattura per verificare il piano di pagamento.": "Rechnung öffnen, um den Zahlungsplan zu prüfen.",
   "A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.": "Lieferant und Positionen bestimmen die Kostenart (Material, Fremdleistungen, Miete, Provisionen…). Bei Kostenzugriff werden nur leere Kategorien verknüpfter Kosten mit vollständig verfügbaren Positionen ergänzt.",
   "L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.": "Die Verarbeitung verbraucht KI-Guthaben des Unternehmens. Bei Unterbrechung vor erneutem Versuch Ergebnisse prüfen.",
+  "Intervallo inferiore a 5 minuti": "Zeitspanne unter 5 Minuten",
+  "Senza data di assunzione": "Eintrittsdatum fehlt",
+  "Profili attivi da verificare sui documenti di assunzione ({n})": "Aktive Profile anhand der Einstellungsunterlagen prüfen ({n})",
+  "Controlla il codice fiscale e la persona selezionata.": "Steueridentifikationsnummer und ausgewählte Person prüfen.",
+  "Verifica i documenti in archivio prima di ripetere il caricamento.": "Vor dem erneuten Hochladen die Dokumente im Archiv prüfen.",
+  "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "UniLav-Belege von der Abrechnung ausgenommen. Verträge unter Profile importieren.",
 };
 export default dizionario;

@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   error: false,
   refetch: vi.fn(),
   refetchPersone: vi.fn(),
+  retryCantiere: vi.fn(),
   query: vi.fn(),
 }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canViewPersone: true }) }));
@@ -44,7 +45,7 @@ vi.mock("@/hooks/useHrMensile", () => ({
       companyId: "azienda", allowed: true, permissionsLoading: false, isAdmin: false, puoRettificare: false,
       persone: { ...q([...dalleGiornate.values()]), refetch: state.refetchPersone }, sedi: q([]), giornate: q(state.rows),
       richieste: q([]), timbrature: q([]),
-      cantiere: { allowed: true, error: null as string | null, data: { lines: state.oreCantiere }, dataUpdatedAt: 1 },
+      cantiere: { allowed: true, retry: state.retryCantiere, error: null as string | null, data: { lines: state.oreCantiere }, dataUpdatedAt: 1 },
       verifiche: { data: undefined as undefined, isPending: false, isError: false },
     };
   },
@@ -267,7 +268,8 @@ describe("pagina presenze: una vista alla volta", () => {
     expect(screen.queryByLabelText("Riepilogo delle giornate visibili")).toBeNull();
     expect(screen.queryByText(/Nessuna giornata rilevata/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
-    expect(state.refetch).toHaveBeenCalledOnce();
+    expect(state.refetch).toHaveBeenCalledTimes(3);
+    expect(state.retryCantiere).toHaveBeenCalledOnce();
     expect(state.refetchPersone).toHaveBeenCalledOnce();
   });
   it("distinguishes loading from an actually empty month", () => {

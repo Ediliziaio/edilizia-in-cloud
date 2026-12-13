@@ -38,3 +38,17 @@ it("distingue costo incompleto da zero e non serializza costi senza autorizzazio
   expect(senzaCosti.dati[0]).toEqual({ commessa: "c", confermate: "16", attesa: "0" });
   expect(senzaCosti.colonne.map(colonna => colonna.key)).not.toContain("costo");
 });
+
+it("il CSV distingue le ore approvate, in attesa e le sole timbrature", () => {
+  const celle = new Map([
+    ["2026-10-10", { richieste: [], timbrature: [], oreCantiere: [{ hours: 8, pending: true }] }],
+    ["2026-10-11", { richieste: [], timbrature: [], oreCantiere: [{ hours: 8, pending: false }] }],
+    ["2026-10-12", { richieste: [], timbrature: [{ data_evento: "2026-10-12" }], oreCantiere: [] }],
+  ] as [string, Partial<CellaMensile>][]);
+  const righe = [{ persona: { nome: "A", cognome: "B" }, celle }] as RigaMensile[];
+  expect(preparaConsulente(righe, "2026-11-01").dati).toMatchObject([
+    { totale: "", cantiere: "0", attesa: "8" },
+    { totale: "", cantiere: "8", attesa: "0" },
+    { totale: "", cantiere: "", attesa: "" },
+  ]);
+});

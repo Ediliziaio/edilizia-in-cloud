@@ -32,3 +32,10 @@ it("ore in attesa separate dalle approvate e quote anonime conteggiate una volta
   const quota: DailyHoursUnassigned = { key: "a", reportId: "a", groupId: "q", orderId: "o", day: "2026-09-10", hours: 24, count: 3, pending: false, updatedAt: "", activity: null, sourceDocument: false, documents: [], name: null, memberHours: [8, 8, 8] };
   expect(riepilogoOreCantiere([lavoro, { ...lavoro, key: "s", pending: true, hours: 2 }], [quota])).toEqual({ approvate: 32, inAttesa: 2 });
 });
+
+it("un rapportino senza giornata HR non certifica zero ore e non segnala il futuro", () => {
+  const persona = riga(8);
+  delete persona.celle.get("2026-09-10")!.giornata;
+  expect(riepilogoMensile([persona], "2026-09-11")).toMatchObject({ oreHr: null, verifiche: 1 });
+  expect(riepilogoMensile([persona], "2026-09-09").verifiche).toBe(0);
+});

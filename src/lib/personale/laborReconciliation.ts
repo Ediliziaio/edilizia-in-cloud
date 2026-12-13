@@ -1,3 +1,4 @@
+import { ultimeVersioniRapportini } from "@/lib/orders/dailyHours";
 import { laborAmount, sumLaborAmounts } from "@/lib/orders/laborEconomics";
 import { reportParticipants, reportStatus, type LaborReport } from "@/lib/campo/laborCostReview";
 
@@ -37,11 +38,11 @@ export function reconcileHrLabor(input: { companyId: string; employeeId: string;
   const overtime = sum(validDays.map(d => d.ore_straordinario)); // already included, do not add
   const absenceDays = new Set(days.filter(d => ABSENCES.has(d.stato)).map(d => d.data)).size;
   const jobs = new Map<string, { id: string; label: string; hours: number; cost: number; pendingHours: number; unknown: number }>();
-  const reportDates = new Set<string>(); const seen = new Set<string>();
+  const reportDates = new Set<string>();
   let invalidSnapshots = 0, missingSnapshots = 0, unpricedSnapshots = 0;
-  for (const r of input.reports ?? []) {
-    if (r.company_id !== input.companyId || r.data_lavoro < start || r.data_lavoro > end || seen.has(r.id)) continue;
-    seen.add(r.id);
+  const reports = (input.reports ?? []).filter(r => r.company_id === input.companyId);
+  for (const r of ultimeVersioniRapportini(reports)) {
+    if (r.data_lavoro < start || r.data_lavoro > end) continue;
     const status = reportStatus(r);
     if (!["approvato", "inviato"].includes(status)) continue;
     const declared = reportParticipants(r, [{ id: input.employeeId, user_id: input.userId }]).find(p => p.key === `employee:${input.employeeId}`);

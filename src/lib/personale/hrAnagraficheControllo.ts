@@ -15,6 +15,10 @@ export interface ProfiloControlloHr {
   sede_id?: string | null;
 }
 
+export function mancaDataAssunzione(p: Pick<ProfiloControlloHr, "attivo" | "data_assunzione">) {
+  return p.attivo === true && !p.data_assunzione;
+}
+
 type ProfiloEtichettaHr = Pick<ProfiloControlloHr, "id" | "nome" | "cognome"> &
   Partial<Pick<ProfiloControlloHr, "reparto" | "data_assunzione" | "data_cessazione" | "attivo">>;
 
