@@ -123,3 +123,10 @@ it("lo storico mostra i campi modificati ed esclude timestamp e identificativi t
   ).toEqual([{ campo: "Prezzo unitario", prima: 10, dopo: 15 }]));
 it("il contesto assente non altera le email degli altri moduli", () =>
   expect(serializeProcurement(undefined)).toBeNull());
+
+it("non premia un aggancio incerto o un totale nullo e confronta i centesimi",()=>{
+  expect(confrontoOfferta({...f,aggancio_da_confermare:true},righe,2,"2026-11-06").confrontabile).toBe(false);
+  expect(confrontoOfferta({...f,costo_trasporto:0},{...righe,totale:0},2,"2026-11-06").confrontabile).toBe(false);
+  expect(confrontoOfferta({...f,totale_offerto:120.02},righe,2,"2026-11-06").coerente).toBe(true);
+  expect(confrontoOfferta({...f,totale_offerto:120.03},righe,2,"2026-11-06").coerente).toBe(false);
+});
