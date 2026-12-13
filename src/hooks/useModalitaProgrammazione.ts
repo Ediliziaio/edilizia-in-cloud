@@ -41,7 +41,12 @@ export function useModalita() {
     staleTime: 60000,
     retry: false,
     queryFn: () =>
-      operativa<Config>("programmazione_modalita", { p_company_id: company }),
+      operativa<Config>("programmazione_modalita", { p_company_id: company }).catch((error: unknown) => {
+        const e = error as { code?: string; message?: string };
+        if (e?.code !== "PGRST202" || !e.message?.includes("programmazione_modalita")) throw error;
+        return { disponibile: false, attiva: false, ai: false, admin: false,
+          origine: "automatica", vista: "lavagna", versione: 0 } satisfies Config;
+      }),
   });
   const save = useMutation({
     mutationFn: (cfg: Config) =>

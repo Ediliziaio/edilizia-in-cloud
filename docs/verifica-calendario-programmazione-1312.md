@@ -1,6 +1,6 @@
 # Programmazione e Calendario lavori · 13 dicembre 2026
 
-**Correzioni verificate in locale. Rilascio in attesa di prova integrata.** La nuova interfaccia richiede la funzione programmazione_calendario. Installare prima il database nell’ambiente pilota. Senza la funzione, l’interfaccia segnala che non può verificare il piano.
+**Correzioni verificate in locale. Rilascio in attesa di prova integrata.** La nuova funzione programmazione_calendario è prevista per il pilota. In sua assenza (PGRST202 specifico) viene mantenuta la lettura storica con verifica delle commesse visibili e assegnate. Il conteggio per ID richiede la nuova funzione. Nessun ripiego in caso di accesso negato.
 
 ## Baseline e finale
 
@@ -43,4 +43,4 @@ Le date della commessa restano indipendenti dagli interventi. Le attività senza
 
 ## Rilascio e ripristino
 
-SQL in supabase/migrations-pending/20291213133000_programmazione_calendario.sql, escluso dall’applicazione automatica. Nessun push, migrazione remota o deploy. Integrare il ramo principale e ripetere i controlli. Non è stato identificato un ambiente dedicato a Programmazione tra i rami Supabase disponibili. In staging isolato verificare la versione della funzione, i permessi effettivi, i ruoli reali e le assegnazioni Campo. Provare due sessioni, rete intermittente, telefono fisico, pubblicazione, consuntivi ed eventuali connettori esterni con account di prova. Dopo il collaudo seguire il flusso di migrazione del progetto e abilitare inizialmente una sola azienda autorizzata. Per il ripristino del client rimane disponibile la firma storica protetta. Se occorre ripristinare il database, usare le definizioni e i grant salvati nell’ambiente di destinazione prima dell’intervento, conservando i controlli di visibilità.
+SQL in supabase/migrations-pending/programmazione_calendario.sql, escluso dall’applicazione automatica. Le migrazioni del calendario e della modalità operativa rimangono in attesa anche con il rilascio del codice su main. Integrare il ramo principale e ripetere i controlli. Non è stato identificato un ambiente dedicato a Programmazione tra i rami Supabase disponibili. In staging isolato verificare la versione della funzione, i permessi effettivi, i ruoli reali e le assegnazioni Campo. Provare due sessioni, rete intermittente, telefono fisico, pubblicazione, consuntivi ed eventuali connettori esterni con account di prova. Dopo il collaudo seguire il flusso di migrazione del progetto e abilitare inizialmente una sola azienda autorizzata. Per il ripristino del client rimane disponibile la firma storica protetta. Se occorre ripristinare il database, usare le definizioni e i grant salvati nell’ambiente di destinazione prima dell’intervento, conservando i controlli di visibilità.

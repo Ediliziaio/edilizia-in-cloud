@@ -11,7 +11,7 @@ pg_ctl -D "$dir/data" -l "$dir/log" -o "-h '' -p 55476 -k /tmp" start || { cat "
 trap 'pg_ctl -D "$dir/data" stop -m fast' EXIT
 psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
 INIT
-for file in src/test/fixtures/programmazioneIncarichi.sql supabase/migrations/20290803100000_programmazione_incarichi_continuativi.sql src/test/fixtures/programmazioneIncarichiSeed.sql supabase/migrations/*_programmazione_operativa.sql; do
+for file in src/test/fixtures/programmazioneIncarichi.sql supabase/migrations/20290803100000_programmazione_incarichi_continuativi.sql src/test/fixtures/programmazioneIncarichiSeed.sql supabase/migrations-pending/programmazione_operativa.sql; do
  cat "$file"
  echo
 done

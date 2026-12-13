@@ -1,3 +1,4 @@
+import { personalOrderIds } from "@/lib/calendar/personalOrderIds";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { CalendarScope } from "@/types/calendar";
@@ -27,7 +28,7 @@ export interface RiepilogoGiorno {
   stato: "bozza" | "pubblicata";
   modificata_dopo: boolean;
   completa: boolean;
-  numeroPersone: number;
+  numeroPersone: number | null;
   interventi: InterventoRiepilogo[];
 }
 
@@ -55,24 +56,58 @@ export function useRiepilogoProgrammazione(companyId: string | null | undefined,
     meta: { silent: true },
     queryFn: async ({signal}): Promise<Map<string, RiepilogoGiorno>> => {
       const out = new Map<string, RiepilogoGiorno>();
+      let legacy = false;
+      let assegnate: Set<string> | undefined;
       // Intervalli inclusivi senza sovrapposizioni. Una pagina fallita invalida il risultato.
       for (let inizio = da; inizio <= a;) {
         signal.throwIfAborted();
         const limite = spostaGiorno(inizio, 61);
         const fine = limite < a ? limite : a;
-        const { data, error } = await supabase.rpc("programmazione_calendario" as never, {
-          p_company_id: companyId, p_dal: inizio, p_al: fine, p_personale: personale,
-        } as never).setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+        const args = { p_company_id: companyId, p_dal: inizio, p_al: fine };
+        const leggi = (storico: boolean) => supabase.rpc(
+          (storico ? "programmazione_riepilogo" : "programmazione_calendario") as never,
+          (storico ? args : { ...args, p_personale: personale }) as never,
+        ).setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+        let risposta = await leggi(legacy);
+        // Solo una funzione assente nella cache dello schema consente il percorso preesistente.
+        // Mai ripetere una lettura negata, interrotta o fallita per altri motivi.
+        if (!legacy && risposta.error?.code === "PGRST202" && risposta.error.message.includes("programmazione_calendario")) {
+          legacy = true;
+          if (personale) assegnate = new Set(await personalOrderIds(companyId!, auth.user!.id, signal));
+          risposta = await leggi(true);
+        }
+        const { data, error } = risposta;
         if (error) throw error;
         if (!Array.isArray(data)) throw new Error("Riepilogo non disponibile");
         for (const g of data as RiepilogoGiorno[]) {
           if (!g || typeof g.giorno !== "string" || g.giorno < inizio || g.giorno > fine ||
-              !Number.isInteger(g.numeroPersone) || !Array.isArray(g.interventi) || out.has(g.giorno))
+              (!legacy && !Number.isInteger(g.numeroPersone)) || !Array.isArray(g.interventi) || out.has(g.giorno))
             throw new Error("Riepilogo non valido");
-          out.set(g.giorno, g);
+          if (!legacy) out.set(g.giorno, g);
+          else {
+            // Le vecchie risposte contengono solo nomi. Non dedurre il totale dai nomi.
+            const interventi = g.interventi.filter(i => i.orderId
+              ? (!assegnate || assegnate.has(i.orderId)) : !personale && i.tipo !== "commessa");
+            if (interventi.length) out.set(g.giorno, { ...g, interventi, numeroPersone: null });
+          }
         }
         if (fine === a) break;
         inizio = spostaGiorno(fine, 1);
+      }
+      if (legacy && out.size) {
+        // Verifica anche le commesse fuori intervallo contrattuale con le policy sulle righe.
+        const ids = [...new Set([...out.values()].flatMap(g => g.interventi.flatMap(i => i.orderId ? [i.orderId] : [])))];
+        const visibili = new Set<string>();
+        for (let k=0; k<ids.length; k+=100) {
+          const {data, error} = await supabase.from("orders").select("id").eq("company_id",companyId!)
+            .is("deleted_at",null).in("id",ids.slice(k,k+100)).abortSignal(signal);
+          if (error) throw error;
+          for (const ordine of data ?? []) visibili.add(ordine.id);
+        }
+        for (const [giorno, g] of out) {
+          g.interventi = g.interventi.filter(i=>!i.orderId || visibili.has(i.orderId));
+          if (!g.interventi.length) out.delete(giorno);
+        }
       }
       return out;
     },

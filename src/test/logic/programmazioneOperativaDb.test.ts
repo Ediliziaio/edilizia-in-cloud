@@ -8,7 +8,7 @@ it("isola le aziende, controlla ruolo e versione", async () => {
       "src/test/fixtures/programmazioneIncarichi.sql",
       "supabase/migrations/20290803100000_programmazione_incarichi_continuativi.sql",
       "src/test/fixtures/programmazioneIncarichiSeed.sql",
-      "supabase/migrations/20291213113251_programmazione_operativa.sql",
+      "supabase/migrations-pending/programmazione_operativa.sql",
     ])
       await db.exec(readFileSync(file, "utf8"));
     const a = "a0000000-0000-4000-a000-000000000001";

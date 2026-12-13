@@ -18,7 +18,8 @@ function statoTesto(p: RiepilogoGiorno): { testo: string; tono: string } {
   return { testo: "In bozza", tono: "bg-slate-100 text-slate-700 ring-slate-200" };
 }
 
-function conteggio(interventi: number, persone: number) {
+function conteggio(interventi: number, persone: number | null) {
+  if (persone === null) return String(interventi) + (interventi === 1 ? " intervento" : " interventi");
   return String(interventi) + (interventi === 1 ? " intervento" : " interventi") +
     " · " + persone + (persone === 1 ? " persona" : " persone");
 }
@@ -36,7 +37,7 @@ export function SegnoProgrammato({ giorno }: { giorno: Date }) {
     <span title={`Programmazione: ${statoTesto(p).testo.toLowerCase()} · ${conteggio(p.interventi.length, persone)}`}
       className={cn("ml-auto inline-flex items-center gap-0.5 rounded px-1 text-[9px] font-semibold tabular-nums ring-1",
         pubblicata ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-amber-200")}>
-      <ClipboardList className="h-2.5 w-2.5" aria-hidden="true" />{persone}
+      <ClipboardList className="h-2.5 w-2.5" aria-hidden="true" />{persone ?? p.interventi.length}
     </span>
   );
 }

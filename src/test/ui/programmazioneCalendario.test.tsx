@@ -6,10 +6,12 @@ import { ProgrammazioneCalendarioContext, useRiepilogoProgrammazione } from "@/h
 import { StatoProgrammazione, StrisciaProgrammazione } from "@/components/programmazione/ProgrammazioneNelCalendario";
 import { ascoltaCalendario, commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 
-const mock = vi.hoisted(() => ({ rpc: vi.fn(), user:"a", enabled:true, team:true }));
+const mock = vi.hoisted(() => ({ rpc: vi.fn(), ordini: vi.fn(), user:"a", enabled:true, team:true }));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({effectiveCompany:{id:"A"},user:{id:mock.user}})}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewOrders:mock.enabled,canViewAllTeamCalendar:mock.team,canViewCalendar:true})}));
+vi.mock("@/lib/calendar/personalOrderIds",()=>({personalOrderIds:async()=>["visibile","archiviata"]}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{
+  from:()=>({select:()=>({eq:()=>({is:()=>({in:mock.ordini})})})}),
   rpc:(name:string,args:unknown)=>({setHeader:()=>({abortSignal:(signal:AbortSignal)=>mock.rpc(name,args,signal)})}),
 }}));
 let client: QueryClient;
@@ -78,4 +80,16 @@ it("una commessa nuova aggiorna il calendario e le proposte della sola azienda i
   keys.forEach(k=>client.setQueryData(k,1));
   commessaModificata(client,"A",true);
   await waitFor(()=>expect(keys.map(k=>client.getQueryState(k)?.isInvalidated)).toEqual([true,true,false,false]));
+});
+
+it("finché manca la nuova funzione limita il riepilogo storico alle commesse personali visibili",async()=>{
+  mock.ordini.mockReturnValue({abortSignal:async()=>({data:[{id:"visibile"}]})});
+  mock.rpc.mockResolvedValueOnce({error:{code:"PGRST202",message:"public.programmazione_calendario"}})
+    .mockResolvedValueOnce({data:[]})
+    .mockResolvedValueOnce({data:[{giorno:giorno.giorno,stato:"pubblicata",
+      interventi:["visibile","di-altri","archiviata"].map(orderId=>({tipo:"commessa",orderId,persone:["Mario Rossi"]}))}]});
+  render(<UI scope="personal"/>);
+  expect(await screen.findByText("1 intervento")).toBeVisible();
+  expect(mock.ordini).toHaveBeenCalledWith("id",["visibile","archiviata"]);
+  expect(mock.rpc.mock.calls.map(c=>c[0])).toEqual(["programmazione_calendario","programmazione_riepilogo","programmazione_riepilogo"]);
 });

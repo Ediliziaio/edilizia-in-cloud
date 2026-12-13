@@ -38,7 +38,7 @@ beforeAll(async()=>{
  if(policyStart<0||policyEnd<policyStart)throw new Error('Policy antenati canoniche non trovate');await db.exec(workflow.slice(policyStart,policyEnd));
 
  await db.exec("alter table public.mezzi add column stato text default 'in_servizio';grant select on public.mezzi to authenticated;");
- await db.exec(read("supabase/migrations/20291213113251_programmazione_operativa.sql"));
+ await db.exec(read("supabase/migrations-pending/programmazione_operativa.sql"));
  await db.exec(`insert into private.programmazione_opzioni(company_id,disponibile,attiva,origine,vista) values('${A}',true,true,'manuale','note')`);
 },30_000);
 beforeEach(async()=>{
