@@ -1,3 +1,4 @@
+import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
  * RistrutturazionePDF — il PDF cliente del preventivo Ristrutturazione.
  *
@@ -17,8 +18,9 @@ const MODULO = MODULI_EDILI.ristrutturazione;
 
 export function RistrutturazionePDF(props: RstPdfEnriched) {
   const { progetto: p, template, company, capitoli, totali, media, computoOptions } = props;
+  const sport = isSport(template?.pdf_blocchi?.modulo_intervento);
   const dati = costruisciDatiEdile({
-    modulo: MODULO,
+    modulo: sport ? { ...MODULO, etichetta: "Impianti sportivi", titoloCopertina: "Il tuo impianto sportivo", sottotitoloCopertina: "Proposta di intervento" } : MODULO,
     progetto: p,
     template: template as unknown as Record<string, unknown>,
     azienda: company,
@@ -26,7 +28,7 @@ export function RistrutturazionePDF(props: RstPdfEnriched) {
     totali,
     media,
     opzioniComputo: computoOptions,
-    schedaModulo: [
+    schedaModulo: sport ? [] : [
       { etichetta: "Vani", valore: p.numero_vani ? String(p.numero_vani) : null },
       { etichetta: "Altezza media", valore: p.altezza_media_m ? `${String(p.altezza_media_m).replace(".", ",")} m` : null },
     ],

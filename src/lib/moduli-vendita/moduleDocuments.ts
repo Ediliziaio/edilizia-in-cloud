@@ -1,3 +1,4 @@
+import { sports, sportPhoto } from "./sportCatalog";
 import { SALES_AREAS, findSalesArea } from "./areas";
 
 export const AREA_DESIGN: Record<
@@ -33,6 +34,12 @@ export const AREA_DESIGN: Record<
       "Stato del fondo, umidità visibile, superfici comprese e protezioni.",
     scope:
       "Le superfici e le lavorazioni comprese sono quelle indicate in metri quadri nel computo.",
+  },
+  sport: {
+    color: "#125655",
+    intro: "Dalla preparazione del campo alla gestione dell’impianto sportivo.",
+    checks: "Superfici, attrezzature e compatibilità con le attività previste.",
+    scope: "Le opere comprese sono quelle elencate nel piano dei lavori.",
   },
   pergole: {
     color: "#4d5b47",
@@ -113,6 +120,7 @@ export const AREA_DESIGN: Record<
 
 /** Editorial boundaries are intervention-specific, not a copy of the parent area. */
 export const INTERVENTION_LIMITS: Record<string, string> = {
+  ...Object.fromEntries(sports.map(s => [`sport/${s.id}`, `Da valutare separatamente salvo voce espressa in offerta — ${s.option}.`])),
   "ristrutturazioni/completa":
     "Opere strutturali, bonifiche e arredi mobili sono esclusi se non espressamente computati.",
   "ristrutturazioni/parziale":
@@ -328,6 +336,7 @@ const DEDICATED_IMAGES = new Set([
   "termoidraulica/caldaia",
 ]);
 export function documentImage(area: string, module: string) {
+  if (area === "sport") return sportPhoto(sports.find(s => s.id === module)?.cover ?? 19);
   if (DEDICATED_IMAGES.has(`${area}/${module}`))
     return `/module-art/${area}-${module}.jpg`;
   if (area === "facciate" && module === "interno")

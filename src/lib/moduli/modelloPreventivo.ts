@@ -1,3 +1,4 @@
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 /**
  * Il modello della libreria dentro il preventivo, per i preventivatori edili
  * (25/09/2026): Bagni, Climatizzazione, Elettrico, Termoidraulico, Pavimenti,
@@ -85,6 +86,7 @@ export const TIPO_INTERVENTO_DEL_MODELLO: Record<ModuloConModelli, Readonly<Reco
     impianti: "impianto_trattamento", accessori: "copertura", manutenzione: "manutenzione",
   },
   ristrutturazione: {
+    ...Object.fromEntries(sports.map(s => [s.id, "altro"])),
     completa: "ristrutturazione_completa", parziale: "ristrutturazione_parziale", commerciale: "ristrutturazione_completa",
     spazi: "ristrutturazione_parziale", computo: "altro",
     cucina: "ristrutturazione_parziale", sottotetto: "ristrutturazione_completa", "aperture-portanti": "ristrutturazione_parziale", condominio: "ristrutturazione_completa", montascale: "ristrutturazione_parziale",

@@ -75,7 +75,7 @@ export function risolviTipoModello(areaId: string, moduleId: string): TipoModell
   if (areaId === "serramenti" && findSerramentiTemplateModule(moduleId)) return "serramenti";
   if (areaId === "tetti" && findTettiTemplateModule(moduleId)) return "tetti";
   if (areaId === "fotovoltaico" && isFullFvModuleId(moduleId)) return "fv";
-  if ((areaId === "ristrutturazioni" || areaId === "pareti-soffitti" || areaId === "pergole" || areaId === "facciate") && isFullRstModuleId(moduleId)) return "rst";
+  if ((areaId === "ristrutturazioni" || areaId === "pareti-soffitti" || areaId === "pergole" || areaId === "sport" || areaId === "facciate") && isFullRstModuleId(moduleId)) return "rst";
   if (areaId === "bagni" && isFullBgnModuleId(moduleId)) return "bgn";
   if (areaId === "termoidraulica" && isFullIdrModuleId(moduleId)) return "idr";
   if (areaId === "climatizzazione" && isFullClmModuleId(moduleId)) return "clm";

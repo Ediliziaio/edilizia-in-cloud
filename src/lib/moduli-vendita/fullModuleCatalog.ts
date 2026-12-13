@@ -1,3 +1,4 @@
+import { sports, sportPhoto } from "./sportCatalog";
 /** Editorial readiness only: none of these badges implies quote-flow integration. */
 import { CLM_EDITORIAL } from "./clmEditorialContent";
 import { ELT_EDITORIAL } from "./eltEditorialContent";
@@ -7,6 +8,7 @@ import { PSC_EDITORIAL } from "./pscEditorialContent";
 import { FAC_EDITORIAL } from "./facEditorialContent";
 const covers = (area: string, models: Record<string, { cover: string }>) => Object.fromEntries(Object.entries(models).map(([id, model]) => [`${area}/${id}`, model.cover]));
 export const FULL_MODULE_COVERS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(sports.map(s => [`sport/${s.id}`, sportPhoto(s.cover)])),
   ...covers("climatizzazione", CLM_EDITORIAL),
   ...covers("elettrico", ELT_EDITORIAL),
   ...covers("pavimenti", Object.fromEntries(Object.entries(PAV_EDITORIAL).filter(([id]) => !(FULL_GIARDINI_MODULES as readonly string[]).includes(id)))),

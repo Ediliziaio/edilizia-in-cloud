@@ -1,3 +1,5 @@
+import { isSport, sports, type SportId } from "./sportCatalog";
+import { sportContent, sportPhotos } from "./sportEditorial";
 import { ereditaCondizioniModello } from "./condizioniModello";
 import { completeModulePhotography } from "./modulePhotography";
 import type { RstTemplatePdf, RstComputoVoce, RstProgetto, RstProgettoMedia } from "@/types/ristrutturazione";
@@ -23,14 +25,16 @@ export const FULL_FACCIATE_MODULES = ["cappotto", "rifacimento", "balconi", "tin
 export const FULL_PARETI_SOFFITTI_MODULES = ["tinteggiatura-interna", "carta-da-parati", "cartongesso", "controsoffitti", "decorativi", "umidita", "acustica"] as const;
 // Area «Pergole e tende» (Lotto 3): stesso motore Ristrutturazioni, id propri.
 export const FULL_PERGOLE_MODULES = ["pergola-bioclimatica", "pergola-telo", "tende-sole", "vetrate", "carport"] as const;
-export type FullRstModuleId = typeof FULL_RST_MODULES[number] | typeof FULL_PARETI_SOFFITTI_MODULES[number] | typeof FULL_PERGOLE_MODULES[number] | typeof FULL_FACCIATE_MODULES[number];
-export const RST_MODULE_TITLES: Record<FullRstModuleId, string> = { completa: "Ristrutturazione completa", parziale: "Ristrutturazione parziale", commerciale: "Negozi e uffici", spazi: "Redistribuzione degli spazi", computo: "Intervento a computo", "tinteggiatura-interna": "Tinteggiatura interna", "carta-da-parati": "Carta da parati", cartongesso: "Pareti in cartongesso", controsoffitti: "Controsoffitti e velette", decorativi: "Finiture decorative", umidita: "Umidità e muffa", acustica: "Isolamento acustico", "pergola-bioclimatica": "Pergola bioclimatica", "pergola-telo": "Pergola con telo", "tende-sole": "Tende da sole", vetrate: "Vetrate e chiusure balcone", carport: "Carport e tettoie", cucina: "Rifacimento cucina", sottotetto: "Mansarda e sottotetto", "aperture-portanti": "Aperture nei muri portanti", condominio: "Parti comuni del condominio", montascale: "Montascale e piattaforme", cappotto: "Cappotto termico esterno", rifacimento: "Rifacimento facciata", balconi: "Balconi e frontalini", tinteggiatura: "Tinteggiatura facciate", interno: "Isolamento interno", riparazioni: "Riparazioni di facciata", ventilata: "Facciata ventilata", pietra: "Rivestimenti in pietra", pulizia: "Pulizia e protezione facciate" };
-const CONTENT: Record<FullRstModuleId, import("./fullTettiFactory").TetEditorialContent> = { completa: ristrutturazioneCompletaContent, parziale: ristrutturazioneParzialeContent, commerciale: ristrutturazioneCommercialeContent, spazi: ristrutturazioneSpaziContent, computo: ristrutturazioneComputoContent, "tinteggiatura-interna": tinteggiaturaInternaContent, "carta-da-parati": cartaDaParatiContent, cartongesso: cartongessoContent, controsoffitti: controsoffittiContent, decorativi: decorativiContent, umidita: umiditaMuffaContent, acustica: acusticaContent, "pergola-bioclimatica": pergolaBioclimaticaContent, "pergola-telo": pergolaTeloContent, "tende-sole": tendeSoleContent, vetrate: vetrateChiusureContent, carport: carportContent, cucina: cucinaContent, sottotetto: sottotettoContent, "aperture-portanti": aperturePortantiContent, condominio: condominioContent, montascale: montascaleContent, cappotto: facciataCappottoContent, rifacimento: facciataRifacimentoContent, balconi: facciataBalconiContent, tinteggiatura: facciataTinteggiaturaContent, interno: facciataInternoContent, riparazioni: facciataRiparazioniContent, ventilata: facciataVentilataContent, pietra: facciataPietraContent, pulizia: facciataPuliziaContent };
+export type FullRstModuleId = SportId | typeof FULL_RST_MODULES[number] | typeof FULL_PARETI_SOFFITTI_MODULES[number] | typeof FULL_PERGOLE_MODULES[number] | typeof FULL_FACCIATE_MODULES[number];
+export const RST_MODULE_TITLES: Record<FullRstModuleId, string> = {
+  ...Object.fromEntries(sports.map(s => [s.id, s.name])) as Record<SportId,string>,
+  completa: "Ristrutturazione completa", parziale: "Ristrutturazione parziale", commerciale: "Negozi e uffici", spazi: "Redistribuzione degli spazi", computo: "Intervento a computo", "tinteggiatura-interna": "Tinteggiatura interna", "carta-da-parati": "Carta da parati", cartongesso: "Pareti in cartongesso", controsoffitti: "Controsoffitti e velette", decorativi: "Finiture decorative", umidita: "Umidità e muffa", acustica: "Isolamento acustico", "pergola-bioclimatica": "Pergola bioclimatica", "pergola-telo": "Pergola con telo", "tende-sole": "Tende da sole", vetrate: "Vetrate e chiusure balcone", carport: "Carport e tettoie", cucina: "Rifacimento cucina", sottotetto: "Mansarda e sottotetto", "aperture-portanti": "Aperture nei muri portanti", condominio: "Parti comuni del condominio", montascale: "Montascale e piattaforme", cappotto: "Cappotto termico esterno", rifacimento: "Rifacimento facciata", balconi: "Balconi e frontalini", tinteggiatura: "Tinteggiatura facciate", interno: "Isolamento interno", riparazioni: "Riparazioni di facciata", ventilata: "Facciata ventilata", pietra: "Rivestimenti in pietra", pulizia: "Pulizia e protezione facciate" };
+const CONTENT: Record<FullRstModuleId, import("./fullTettiFactory").TetEditorialContent> = { ...sportContent, completa: ristrutturazioneCompletaContent, parziale: ristrutturazioneParzialeContent, commerciale: ristrutturazioneCommercialeContent, spazi: ristrutturazioneSpaziContent, computo: ristrutturazioneComputoContent, "tinteggiatura-interna": tinteggiaturaInternaContent, "carta-da-parati": cartaDaParatiContent, cartongesso: cartongessoContent, controsoffitti: controsoffittiContent, decorativi: decorativiContent, umidita: umiditaMuffaContent, acustica: acusticaContent, "pergola-bioclimatica": pergolaBioclimaticaContent, "pergola-telo": pergolaTeloContent, "tende-sole": tendeSoleContent, vetrate: vetrateChiusureContent, carport: carportContent, cucina: cucinaContent, sottotetto: sottotettoContent, "aperture-portanti": aperturePortantiContent, condominio: condominioContent, montascale: montascaleContent, cappotto: facciataCappottoContent, rifacimento: facciataRifacimentoContent, balconi: facciataBalconiContent, tinteggiatura: facciataTinteggiaturaContent, interno: facciataInternoContent, riparazioni: facciataRiparazioniContent, ventilata: facciataVentilataContent, pietra: facciataPietraContent, pulizia: facciataPuliziaContent };
 export type FullRstTemplate = RstTemplatePdf & RstCoverPatch & {
   pdf_cover_eyebrow: string | null; pdf_cover_hero: string | null; pdf_cover_subhero: string | null;
   pdf_cover_subhero_template?: string | null;
 };
-export const isFullRstModuleId = (id: string): id is FullRstModuleId => (FULL_RST_MODULES as readonly string[]).includes(id) || (FULL_PARETI_SOFFITTI_MODULES as readonly string[]).includes(id) || (FULL_PERGOLE_MODULES as readonly string[]).includes(id) || (FULL_FACCIATE_MODULES as readonly string[]).includes(id);
+export const isFullRstModuleId = (id: string): id is FullRstModuleId => isSport(id) || (FULL_RST_MODULES as readonly string[]).includes(id) || (FULL_PARETI_SOFFITTI_MODULES as readonly string[]).includes(id) || (FULL_PERGOLE_MODULES as readonly string[]).includes(id) || (FULL_FACCIATE_MODULES as readonly string[]).includes(id);
 
 /** Each edition supplies the complete original editor/renderer schema, not the generic document. */
 export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId): FullRstTemplate {
@@ -41,7 +45,7 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
   const blocks = Object.fromEntries(Object.entries(c.blocks).map(([key, b]): [string, ContenutoBlocco & { senzaFoto: boolean }] => [key, {
     occhiello: c.eyebrow, titolo: b.title, intro: b.intro, voci: entries(b.items), escluse: entries(b.excluded || []),
     foto: b.photo ? [b.photo] : [], senzaFoto: !b.photo,
-    nota: b.photo ? "Immagine illustrativa, non un lavoro aziendale o un progetto del tuo immobile. Forniture e opere sono quelle del computo confermato." : null,
+    nota: b.photo && isSport(id) ? "Immagine illustrativa. Fanno fede le lavorazioni in offerta." : b.photo ? "Immagine illustrativa, non un lavoro aziendale o un progetto del tuo immobile. Forniture e opere sono quelle del computo confermato." : null,
   }]));
   const result: FullRstTemplate = {
     ...structuredClone(base), id: `local-ristrutturazioni-${id}`,
@@ -64,7 +68,7 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
     pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: true })),
     pdf_blocchi: {
       ...blocks, modulo_edizione: 2, modulo_intervento: id,
-      modulo_foto: [{ url: c.cover, nome: id === "computo" ? "Ambiente in lavorazione · illustrativa" : "Ambiente rinnovato · illustrativa" }, ...c.images.map(i => ({ url: i.url, nome: `${i.name} · illustrativa` }))],
+      modulo_foto: [{ url: c.cover, nome: isSport(id) ? c.eyebrow + " · illustrativa" : id === "computo" ? "Ambiente in lavorazione · illustrativa" : "Ambiente rinnovato · illustrativa" }, ...c.images.map(i => ({ url: i.url, nome: `${i.name} · illustrativa` }))],
       pagina_computo: { senzaFoto: true }, pagina_compreso: { senzaFoto: true }, pagina_domande: { senzaFoto: true },
       pagina_investimento: c.journeyPhoto ? { foto: [c.journeyPhoto] } : { senzaFoto: true },
       pagina_chiSiamo: { senzaFoto: true }, pagina_tempi: { senzaFoto: true }, pagina_garanzie: { senzaFoto: true },
@@ -73,7 +77,15 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
       pagina_chiusura: c.closingPhoto ? { foto: [c.closingPhoto], senzaFoto: false } : { senzaFoto: true },
     },
   };
-  result.pdf_blocchi = completeModulePhotography(result.pdf_blocchi, "ristrutturazione");
+  const sport = sports.find(s => s.id === id);
+  if (sport) {
+    result.chi_siamo = "Ci occupiamo di impianti sportivi. Per questo intervento partiamo dalle esigenze di chi gestisce la struttura e di chi la utilizza. Insieme definiamo " + sport.design + ".";
+    result.show_chi_siamo = true;
+    const pages = Object.entries(sportPhotos(sport)).filter(([key]) => key.startsWith("pagina_"));
+    result.pdf_blocchi = { ...result.pdf_blocchi, ...Object.fromEntries(pages.map(([key,url]) => [key, { foto: [url], senzaFoto: false }])) };
+  } else {
+    result.pdf_blocchi = completeModulePhotography(result.pdf_blocchi, "ristrutturazione");
+  }
   result.pdf_blocchi = { ...result.pdf_blocchi, modulo_defaults: structuredClone(result.pdf_blocchi) };
   return result;
 }
@@ -277,7 +289,10 @@ export function buildRstModulePreview(companyId: string, template: RstTemplatePd
       ["Consegna", "Pulizia facciata: rimozione protezioni e pulizia finale", "corpo", 1, 250],
     ],
   };
-  const paretiRows = PARETI[id] ?? PERGOLE[id] ?? EXTRA[id] ?? FACCIATE[id];
+  const demo: Array<[string,string,"corpo",number,number]> | undefined = isSport(id)
+    ? sportContent[id].schedule.map(([name, text], i) => [name, text, "corpo", 1, [350, 1250, 4800, 250][i]])
+    : undefined;
+  const paretiRows = demo ?? PARETI[id] ?? PERGOLE[id] ?? EXTRA[id] ?? FACCIATE[id];
   const rows: Array<[string, string, RstComputoVoce["unita_misura"], number, number]> = paretiRows ? paretiRows : id === "computo" ? [
     ["Preparazioni", "Ambito A: protezioni delle superfici conservate e dei percorsi indicati", "corpo", 1, 400],
     ["Rimozioni", "Ambito A: rimozione della pavimentazione nelle zone individuate", "mq", 25, 12],
@@ -324,7 +339,7 @@ export function buildRstModulePreview(companyId: string, template: RstTemplatePd
     id: "preview", company_id: companyId, code: "ANTEPRIMA", stato: "bozza", tipo_intervento: RST_MODULE_TITLES[id],
     cliente_nome: "Mario", cliente_cognome: "Rossi", cliente_email: null, cliente_telefono: null,
     cantiere_indirizzo: "Via Roma 1", cantiere_citta: "Milano", cantiere_provincia: "MI", cantiere_cap: "20100",
-    immobile_tipo: id === "commerciale" ? "Ufficio" : "Appartamento", immobile_superficie_mq: id === "completa" ? 90 : null, immobile_anno: null, immobile_piani: id === "completa" ? 1 : null,
+    immobile_tipo: isSport(id) ? "Impianto sportivo" : id === "commerciale" ? "Ufficio" : "Appartamento", immobile_superficie_mq: id === "completa" ? 90 : null, immobile_anno: null, immobile_piani: id === "completa" ? 1 : null,
     massimale_detrazione: null, numero_vani: null, altezza_media_m: null, opportunita_id: null, cliente_id: null, template_id: null,
     sconto_pct: 0, iva_pct: iva, detrazione_pct: 0, totale_imponibile: imponibile, totale: Math.round(imponibile * (1 + iva / 100) * 100) / 100,
     note: "Dati e prezzi dimostrativi, non un'offerta. IVA da verificare per il singolo intervento.",

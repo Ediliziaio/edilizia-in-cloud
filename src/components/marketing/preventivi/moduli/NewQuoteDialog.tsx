@@ -1,3 +1,4 @@
+import { sports, sportPhoto } from "@/lib/moduli-vendita/sportCatalog";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, FileText, Search, Check } from "lucide-react";
@@ -37,7 +38,7 @@ export function NewQuoteDialog({ open, onOpenChange, params, trigger, ai = false
 
 function AreaImage({ area }: { area: SalesArea }) {
   const [failed, setFailed] = useState(false);
-  const src = `/quote-picker/${area.id}-${area.interventions[0].id}.webp`;
+  const src = area.id === "sport" ? sportPhoto(19) : `/quote-picker/${area.id}-${area.interventions[0].id}.webp`;
   return src && !failed
     ? <img src={src} alt="" width={320} height={120} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-20 w-full object-cover sm:h-24 max-sm:h-14" />
     : <span className="flex h-20 items-center justify-center bg-orange-50 text-orange-600 sm:h-24 max-sm:h-14"><FileText aria-hidden="true" className="h-8 w-8 max-sm:h-5 max-sm:w-5" /></span>;
@@ -45,7 +46,7 @@ function AreaImage({ area }: { area: SalesArea }) {
 
 function InterventionImage({ area, modelId }: { area: SalesArea; modelId: string }) {
   const [failed, setFailed] = useState(false);
-  return failed ? <AreaImage area={area} /> : <img src={`/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full object-cover sm:h-28 max-sm:h-16" />;
+  return failed ? <AreaImage area={area} /> : <img src={area.id === "sport" ? sportPhoto(sports.find(s => s.id === modelId)?.cover ?? 19) : `/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full object-cover sm:h-28 max-sm:h-16" />;
 }
 
 function QuoteChooser({ params, onSelect, ai }: { params: URLSearchParams; onSelect: () => void; ai: boolean }) {
