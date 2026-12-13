@@ -42,6 +42,9 @@ const dateLabel = (date: string) =>
 const compact = (cents: number) =>
   new Intl.NumberFormat(intlCampo(), {
     notation: "compact",
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   }).format(cents / 100);
 const blue = "hsl(var(--primary))";
@@ -351,7 +354,6 @@ export function ForecastCashChart({
                 </defs>
                 <CartesianGrid
                   vertical={false}
-                  fill={`url(#${id}-punti)`}
                   stroke="hsl(var(--border))"
                   strokeOpacity={0.7}
                   strokeDasharray="4 6"
@@ -369,7 +371,7 @@ export function ForecastCashChart({
                 <YAxis
                   domain={scale.domain}
                   ticks={scale.ticks}
-                  width={62}
+                  width={76}
                   tickMargin={10}
                   tickFormatter={compact}
                   tickLine={false}
@@ -390,7 +392,7 @@ export function ForecastCashChart({
                   strokeOpacity={0.2}
                 />
                 <Area
-                  type="stepAfter"
+                  type="monotoneX" strokeLinejoin="round" strokeLinecap="round"
                   dataKey="balance"
                   stroke={blue}
                   strokeWidth={2.5}
@@ -407,7 +409,7 @@ export function ForecastCashChart({
                 />
                 {comparison && (
                   <Line
-                    type="stepAfter"
+                    type="monotoneX" strokeLinejoin="round" strokeLinecap="round"
                     dataKey="withoutEstimates"
                     stroke="hsl(var(--muted-foreground))"
                     strokeDasharray="4 5"
@@ -532,7 +534,7 @@ export function ForecastCashChart({
                   >
                     <XAxis dataKey="label" hide />
                     <YAxis
-                      width={62}
+                      width={76}
                       domain={flowScale.domain}
                       ticks={[
                         ...new Set([

@@ -1,6 +1,6 @@
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ForecastBreakdown, PaymentPreview } from "./ForecastActions";
 import { ForecastCashChart } from "./ForecastCashChart";
@@ -2352,6 +2352,41 @@ function MovementList({
   const visible = filtered.slice((currentPage - 1) * 25, currentPage * 25);
   const income = sum(filtered.filter((m) => m.direction === "in"));
   const expenses = sum(filtered.filter((m) => m.direction === "out"));
+  const viewport = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const measure = useCallback(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const min = getComputedStyle(el).direction === "rtl" ? el.clientWidth - el.scrollWidth : 0;
+    const left = el.scrollLeft - min > 1;
+    const right = el.scrollWidth - el.clientWidth + min - el.scrollLeft > 1;
+    setEdges((old) => old.left === left && old.right === right ? old : { left, right });
+  }, []);
+  const hasRows = visible.length > 0;
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el || !el.firstElementChild) return;
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [hasRows, measure]);
+  const scrollColumns = (direction: number) => {
+    const el = viewport.current;
+    if (el) el.scrollBy({ left: direction * el.clientWidth * 0.7 });
+  };
+  const showSimulation = !collected && !!onMove && visible.some(
+    (m) => m.direction === "in" && !m.possibleDuplicate,
+  );
+  const showExpected = visible.some((m) => m.expectedDate && m.expectedDate !== m.date);
+  const columns = [
+    "Data", "Movimento", "Importo", "Controparte", "Commessa", "Fonte", "Stato",
+    ...(showSimulation ? ["Simulazione"] : []),
+    ...(showExpected ? ["Data attesa"] : []),
+    "Categoria", "Note",
+  ];
   const status = (m: ForecastMovement) =>
     collected
       ? "Registrato"
@@ -2402,7 +2437,7 @@ function MovementList({
   // Solo gli incassi si spostano a mano: è la domanda «e se questo cliente paga dopo?».
   const moveControl = (m: ForecastMovement) =>
     !collected && onMove && m.direction === "in" && !m.possibleDuplicate ? (
-      <span className="mt-1 flex items-center gap-1">
+      <span className="inline-flex items-center gap-1">
         <input
           type="date"
           aria-label={t("Sposta incasso: {description}", { description: String(m.description ?? "") })}
@@ -2493,130 +2528,86 @@ function MovementList({
             </strong>
           </span>
         )}
+        {hasRows && (edges.left || edges.right) && (
+          <div className="ml-auto flex gap-1">
+            <Button size="icon" variant="outline" className="h-7 w-8"
+              aria-label={t("Scorri a sinistra")} disabled={!edges.left} onClick={() => scrollColumns(-1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button size="icon" variant="outline" className="h-7 w-8"
+              aria-label={t("Scorri a destra")} disabled={!edges.right} onClick={() => scrollColumns(1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        )}
       </div>
-      {!visible.length ? (
+      {!hasRows ? (
         <EmptyState title={t("Nessun movimento in questa vista")} hint={emptyHint} />
       ) : (
-        <>
-          <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full text-sm">
-              <thead className="border-y bg-muted/50 text-left text-xs text-muted-foreground">
-                <tr>
-                  {["Data", "Movimento", "Fonte e stato", "Importo"].map(
-                    (label, i) => (
-                      <th
-                        key={label}
-                        className={cn(
-                          "px-3 py-2 font-medium",
-                          i === 3 && "text-right",
-                        )}
-                      >
-                        {t(label)}
-                      </th>
-                    ),
-                  )}
-                  <th>
-                    <span className="sr-only">{t("Apri la voce")}</span>
+        <div
+          ref={viewport}
+          role="region"
+          aria-label={t("Movimenti")}
+          tabIndex={0}
+          onScroll={measure}
+          className="overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        >
+          <table className="w-full min-w-max whitespace-nowrap text-left text-xs">
+            <thead className="border-y bg-muted/50 text-muted-foreground">
+              <tr>
+                {columns.map((label) => (
+                  <th key={label} scope="col" className={cn("px-3 py-2 font-medium", label === "Importo" && "text-right")}>
+                    {t(label)}
                   </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((m) => (
-                  <tr key={m.id} className="border-b last:border-0">
-                    <td className="whitespace-nowrap px-3 py-2 align-top text-xs tabular-nums">
-                      {shortDate(m.date)}
-                      {m.expectedDate && m.expectedDate !== m.date && (
-                        <p className="mt-0.5 text-[10px] text-muted-foreground">{t("Atteso {expectedDate}", { expectedDate: String(fullDate(m.expectedDate) ?? "") })}</p>
-                      )}
-                      {moveControl(m)}
+                ))}
+                <th scope="col" className="sticky right-0 bg-muted">
+                  <span className="sr-only">{t("Apri la voce")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((m) => {
+                const suffix = " · " + m.counterparty;
+                const order = m.counterparty && m.orderLabel?.endsWith(suffix)
+                  ? m.orderLabel.slice(0, -suffix.length)
+                  : m.orderLabel;
+                return (
+                  <tr key={m.id} className="group border-b last:border-0 hover:bg-muted/40 [&>td]:px-3 [&>td]:py-1 [&>td]:align-middle">
+                    <td className="tabular-nums">{m.date ? fullDate(m.date) : t("Da definire")}</td>
+                    <td className="font-medium">
+                      <Link to={m.href} title={m.description} className="block max-w-[18rem] truncate hover:underline">
+                        {m.description}
+                      </Link>
                     </td>
-                    <td className="px-3 py-2 align-top">
-                      <p className="font-medium">{m.description}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {[
-                          m.counterparty || FORECAST_CATEGORIES[m.category],
-                          m.orderLabel,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      {m.note && (
-                        <p className="mt-0.5 max-w-md text-[11px] text-muted-foreground">
-                          {m.note}
-                        </p>
-                      )}
+                    <td className={cn("text-right text-sm font-semibold tabular-nums",
+                      m.direction === "in" ? "text-success" : "text-destructive")}>
+                      {m.direction === "in" ? "+" : "−"}{money(m.cents)}
                     </td>
-                    <td className="px-3 py-2 align-top text-xs">
-                      <p>{m.source}</p>
-                      <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    <td>{m.counterparty || "—"}</td>
+                    <td>{order || "—"}</td>
+                    <td>{m.source}</td>
+                    <td>
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[11px]">
                         {t(status(m))}
                       </span>
                     </td>
-                    <td
-                      className={cn(
-                        "whitespace-nowrap px-3 py-2 text-right align-top font-medium tabular-nums",
-                        m.direction === "in"
-                          ? "text-success"
-                          : "text-destructive",
-                      )}
-                    >
-                      {m.direction === "in" ? "+" : "−"}
-                      {money(m.cents)}
-                    </td>
-                    <td className="pr-2 align-top">
-                      <Button asChild size="icon" variant="ghost">
-                        <Link
-                          to={m.href}
-                          aria-label={t("Apri fonte: {description}", { description: String(m.description ?? "") })}
-                        >
+                    {showSimulation && <td>{moveControl(m) ?? "—"}</td>}
+                    {showExpected && <td>{m.expectedDate ? fullDate(m.expectedDate) : "—"}</td>}
+                    <td>{t(FORECAST_CATEGORIES[m.category])}</td>
+                    <td className="text-muted-foreground">{m.note || "—"}</td>
+                    <td className="sticky right-0 border-l bg-card">
+                      <Button asChild size="icon" variant="ghost" className="h-7 w-7">
+                        <Link to={m.href} aria-label={t("Apri fonte: {description}", { description: m.description })}>
                           <ArrowUpRight className="h-4 w-4" />
                         </Link>
                       </Button>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <ul className="divide-y sm:hidden">
-            {visible.map((m) => (
-              <li key={m.id} className="px-4 py-3">
-                <Link
-                  to={m.href}
-                  className="flex items-start justify-between gap-3"
-                >
-                  <span className="min-w-0">
-                    <span className="block break-words text-sm font-medium">
-                      {m.description}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {m.counterparty || FORECAST_CATEGORIES[m.category]}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 text-sm font-semibold tabular-nums",
-                      m.direction === "in"
-                        ? "text-success"
-                        : "text-destructive",
-                    )}
-                  >
-                    {m.direction === "in" ? "+" : "−"}
-                    {money(m.cents)}
-                  </span>
-                </Link>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {shortDate(m.date)} · {m.source} · {t(status(m))}
-                </p>
-                {m.note && (
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {m.note}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       <div className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground">
         <span>{t("Pagina {currentPage} di {pages}", { currentPage: String(currentPage ?? ""), pages: String(pages ?? "") })}</span>
