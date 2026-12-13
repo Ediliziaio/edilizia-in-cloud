@@ -1,3 +1,4 @@
+import { withHeavyDatabaseRead } from "@/lib/limitHeavyReads";
 import { useRef } from "react";
 import { filtraScadenzario, queryFontiScadenzario, scadenzaDaFonte } from "@/lib/finance/fontiScadenzario";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -145,18 +146,21 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
 
   const scadenzeQuery = useQuery({
     queryKey: [...queryKeys.scadenzario.list(companyId), page, pageSize, direction, status, dateFrom, dateTo, search, soloScadute ?? false, escludiIds?.join(",") ?? null, tipo ?? null, soloAperte ?? false, metodo ?? null, includiSenzaData ?? false, soloSenzaData ?? false, supplierId ?? null, orderId ?? null, orderCostIds?.join(",") ?? null, importoMin ?? null, importoMax ?? null, soloConNote ?? false, soloConDocumento ?? false],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const query = filtraScadenzario(queryFontiScadenzario(companyId!)
         .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
           orders(order_code, client_name, client_company), company_costs(name, order_id, allocations, notes),
           marketing_contacts(first_name, last_name, company_name)`), filters)
         .order("due_date", { ascending: true, nullsFirst: false }).order("id");
 
-      const { data, error, count } = await query
-        .range((page - 1) * pageSize, page * pageSize - 1);
+      const { data, error, count } = await withHeavyDatabaseRead(
+        request => query.range((page - 1) * pageSize, page * pageSize - 1).abortSignal(request),
+        "Elenco scadenze", 20_000, signal,
+      );
+      signal.throwIfAborted();
 
       if (error) throw error;
-      return { data: await completaCommesseScadenze(companyId!, (data ?? []) as unknown as Scadenza[]), totalCount: count ?? 0 };
+      return { data: await completaCommesseScadenze(companyId!, (data ?? []) as unknown as Scadenza[], signal), totalCount: count ?? 0 };
     },
     enabled: !!companyId && !attendi,
     staleTime: 5 * 60 * 1000,
@@ -171,15 +175,15 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     // Serve solo al conteggio «senza data» e al grafico dell'anno: né l'uno né l'altro dipendono dal mese
     // scelto, quindi il periodo non sta nella chiave e cambiare mese non rifà questa lettura (28/11/2026).
     queryKey: [...queryKeys.scadenzario.summary(companyId), annoGrafico ?? null],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("scadenzario_totali" as never, {
+    queryFn: async ({ signal }) => {
+      const { data, error } = await withHeavyDatabaseRead(request => supabase.rpc("scadenzario_totali" as never, {
         p_company_id: companyId!,
         p_date_from: null,
         p_date_to: null,
         p_includi_senza_data: true,
         p_solo_senza_data: false,
         p_anno: annoGrafico ?? null,
-      } as never);
+      } as never).abortSignal(request), "Totali scadenze", 20_000, signal);
       if (error) throw error;
       return data as unknown as { riepilogo: ScadenzarioSummary; mesi: MeseScadenze[] | null };
     },

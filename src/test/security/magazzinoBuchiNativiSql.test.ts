@@ -11,7 +11,9 @@ import { describe, expect, it } from "vitest";
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const C = id(1), U = id(2), W1 = id(3), W2 = id(4), S1 = id(5), A1 = id(6), O1 = id(7), R1 = id(8), FOREIGN = id(99);
 const md5 = (s: string) => createHash("md5").update(s).digest("hex");
-const migration = readFileSync("supabase/migrations/20290914030000_magazzino_buchi_nativi_chiusi.sql", "utf8");
+const migrationBase = readFileSync("supabase/migrations/20290914030000_magazzino_buchi_nativi_chiusi.sql", "utf8");
+const migrationRientro = readFileSync("supabase/migrations/20291214000100_permessi_rientro_dopo_saldi.sql", "utf8");
+const migration = migrationBase + "\n" + migrationRientro;
 const migrationScansioni = readFileSync("supabase/migrations/20290914031000_magazzino_carico_scansioni_chiuso.sql", "utf8");
 const fixture = readFileSync("src/test/fixtures/magazzino-buchi-native.sql", "utf8");
 const fixtureComandi = readFileSync("src/test/fixtures/magazzino-comandi-native.sql", "utf8");
@@ -522,3 +524,18 @@ describe("Magazzino: consultazione (.1) sulle letture", () => {
   } finally { await db.close(); }
  }, 60_000);
 });
+
+it("applica il controllo dopo i saldi di dicembre senza perdere il lettore verificato", async () => {
+ const db=await database("produzione");
+ try {
+  await db.exec(migrationBase);
+  const saldo=readFileSync("supabase/migrations/20291213145300_disponibilita_cantiere.sql","utf8");
+  await db.exec(saldo.slice(saldo.indexOf('do $patch$')));
+  await db.exec(readFileSync("supabase/migrations/20291213213000_verifica_lettore_rientro_materiali.sql","utf8"));
+  const before=await fingerprints(db);
+  expect(before.find(x=>x.name==="commercial_rls_rpc_1033118")?.hash).toBe("9b1ae350e3e80ac8e368844b35898384");
+  await db.exec(migrationRientro);
+  expect((await db.query("select * from private.commessa_importi_lettori_scoperti")).rows).toHaveLength(0);
+  expect((await db.query("select proname from pg_proc where proname in ('commercial_raw_rpc_1033118','commercial_rls_rpc_1033118') and position('warehouse_can_write_v4' in prosrc)>0 and position('saldi_materiali_cantiere' in prosrc)>0")).rows).toHaveLength(2);
+ } finally {await db.close();}
+},60000);

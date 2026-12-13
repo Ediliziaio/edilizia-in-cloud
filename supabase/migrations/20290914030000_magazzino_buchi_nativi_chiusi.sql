@@ -159,11 +159,7 @@ BEGIN
   ('public.apply_inventory_audit_adjustment(uuid,uuid)'::regprocedure,
    ARRAY['8cbf4ec7ef676d7f058fd8047f6535a2','1c54ef14b14894d740b640413ee904f8'],
    E'\n  UPDATE public.warehouse_stock\n     SET quantity = GREATEST(0, quantity + v_difference),',
-   E'\n  IF NOT coalesce(public.warehouse_can_write_v4(p_company_id,v_warehouse_id),false) THEN\n    RAISE EXCEPTION ''Non puoi rettificare le giacenze di questo magazzino.'' USING ERRCODE=''42501'';\n  END IF;'),
-  ('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)'::regprocedure,
-   ARRAY['5b1c7daf6e524aa930d57e9911175808','9b27d7317461b29bc86259c3d69906a6'],
-   E'\n  update public.warehouse_stock set quantity = coalesce(quantity, 0) + p_quantita, updated_at = now() where id = ws.id;',
-   E'\n  if not coalesce(public.warehouse_can_write_v4(o.company_id, ws.warehouse_id), false) then\n    raise exception ''Non puoi far rientrare merce in questo magazzino.'' using errcode = ''42501'';\n  end if;')
+   E'\n  IF NOT coalesce(public.warehouse_can_write_v4(p_company_id,v_warehouse_id),false) THEN\n    RAISE EXCEPTION ''Non puoi rettificare le giacenze di questo magazzino.'' USING ERRCODE=''42501'';\n  END IF;')
  ) AS x(wrapper, hashes, anchor, guard) LOOP
   FOR impl IN SELECT funzione FROM private.authorization_rpc_implementazioni(spec.wrapper) LOOP
    SELECT md5(prosrc), proacl, proowner, prosecdef INTO body_hash, acl, owner, mode FROM pg_proc WHERE oid=impl.funzione;

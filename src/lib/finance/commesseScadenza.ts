@@ -8,7 +8,7 @@ export const commesseScadenza = (s: Pick<Scadenza, "commesse" | "orders">) =>
   s.commesse?.map(c => c.codice).join(" · ") || s.orders?.order_code || "";
 
 /** Le commesse del costo valgono anche sulle rate che non hanno order_id. Mai una richiesta per riga. */
-export async function completaCommesseScadenze(companyId: string, righe: Scadenza[]): Promise<Scadenza[]> {
+export async function completaCommesseScadenze(companyId: string, righe: Scadenza[], signal?: AbortSignal): Promise<Scadenza[]> {
   const codici = new Map(righe.flatMap(s => s.order_id && s.orders?.order_code ? [[s.order_id, s.orders.order_code] as const] : []));
   const ids = (s: Scadenza) => {
     const quote = quoteDelCosto(s.company_costs);
@@ -16,8 +16,12 @@ export async function completaCommesseScadenze(companyId: string, righe: Scadenz
   };
   const mancanti = [...new Set(righe.flatMap(ids))].filter(id => !codici.has(id));
   for (let i = 0; i < mancanti.length; i += 100) {
-    const ordini = await readAllPages((from, to) => supabase.from("orders").select("id, order_code")
-      .eq("company_id", companyId).in("id", mancanti.slice(i, i + 100)).order("id").range(from, to));
+    const ordini = await readAllPages((from, to) => {
+      signal?.throwIfAborted();
+      const page = supabase.from("orders").select("id, order_code")
+      .eq("company_id", companyId).in("id", mancanti.slice(i, i + 100)).order("id").range(from, to);
+      return signal ? page.abortSignal(signal) : page;
+    });
     for (const o of ordini) if (o.order_code) codici.set(o.id, o.order_code);
   }
   return righe.map(s => ({ ...s, commesse: ids(s).map(id => ({ id, codice: codici.get(id) || "Commessa non disponibile" })) }));

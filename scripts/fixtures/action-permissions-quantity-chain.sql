@@ -102,6 +102,14 @@ BEGIN
  definition:=replace(pg_get_functiondef(raw.oid),format('FUNCTION private.%I(',raw.proname),format('FUNCTION private.commercial_rls_rpc_%s(',entry_oid));
  definition:=regexp_replace(definition,'\mSECURITY[[:space:]]+DEFINER\M','SECURITY INVOKER','i');
  EXECUTE definition;
+ -- Riproduci la vecchia chiamata invoker solo nel savepoint. Il nuovo ingresso
+ -- di dicembre è definer e non eserciterebbe i privilegi originari.
+ IF md5((SELECT prosrc FROM pg_proc WHERE oid='private.authorization_native_quantity_body(uuid,date,text,uuid,jsonb)'::regprocedure)) IS DISTINCT FROM '942b3a7cea470a132280e09a519ae860'
+ OR position('private.authorization_native_quantity_write(' in (SELECT prosrc FROM pg_proc WHERE oid=entry_oid))=0 THEN
+  RAISE EXCEPTION 'EIC_AUTH_QUANTITY_DECEMBER_MISSING'; END IF;
+ EXECUTE format('CREATE FUNCTION pg_temp.original_quantity(uuid,date,text,uuid,jsonb) RETURNS jsonb LANGUAGE sql SECURITY INVOKER AS %L',
+   format('SELECT private.commercial_rls_rpc_%s($1,$2,$3,$4,$5)',entry_oid));
+ GRANT EXECUTE ON FUNCTION pg_temp.original_quantity(uuid,date,text,uuid,jsonb) TO authenticated;
 END;
 $restore_original_only_in_fixture$;
 SET LOCAL ROLE authenticated;
@@ -112,7 +120,7 @@ BEGIN
   OR NOT private.commercial_rpc_restricted(NULL,ARRAY['af260000-0000-4000-a000-000000000030','af260000-0000-4000-a000-000000000090']::uuid[]) THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_ORIGINAL_AUTHORITY';END IF;
  BEGIN
-  PERFORM public.avanzamento_del_giorno_salva('af260000-0000-4000-a000-000000000030','2026-12-04','rendiconto','af260000-0000-4000-a000-000000000090','[{"fase_id":"af260000-0000-4000-a000-000000000040","percentuale":25}]');
+  PERFORM pg_temp.original_quantity('af260000-0000-4000-a000-000000000030','2026-12-04','rendiconto','af260000-0000-4000-a000-000000000090','[{"fase_id":"af260000-0000-4000-a000-000000000040","percentuale":25}]');
  EXCEPTION WHEN insufficient_privilege THEN
   -- Dopo 20290823151000 (main) il ramo invoker può fermarsi prima, su una tabella o colonna che
   -- authenticated non legge per scelta: conta che il ramo originale cada sui privilegi.

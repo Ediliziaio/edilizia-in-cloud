@@ -26,7 +26,7 @@ vi.mock("@/pages/azienda/fatturazione/DettaglioFatturaImportata", async()=>{cons
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   // scadenzario_totali (23/11/2026) risponde riepilogo e mesi insieme: una
   // chiamata sola invece del riepilogo più due giri del grafico.
-  rpc: (name: string) => name === "fatture_email_ultimo_invio" ? Promise.resolve({data:[],error:null}) : name === "scadenzario_fonti" ? supabase.from("scadenze") : Promise.resolve({ data: { riepilogo: { senza_data_count: state.senzaData ? 1 : 0 }, mesi: null }, error: state.summaryFail ? { message: "Riepilogo assente" } : null }),
+  rpc: (name: string) => name === "fatture_email_ultimo_invio" ? Promise.resolve({data:[],error:null}) : name === "scadenzario_fonti" ? supabase.from("scadenze") : { abortSignal: (signal: AbortSignal) => { signal.throwIfAborted(); return Promise.resolve({ data: { riepilogo: { senza_data_count: state.senzaData ? 1 : 0 }, mesi: null }, error: state.summaryFail ? { message: "Riepilogo assente" } : null }); } },
   from: (table: string) => {
     const year = new Date().getFullYear();
     let rows = [
