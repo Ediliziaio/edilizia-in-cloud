@@ -68,10 +68,17 @@ describe('wizard AI isolated modal', () => {
     expect(p.onOpenChange).not.toHaveBeenCalled(); expect(state.save).not.toHaveBeenCalled();
   });
   it('opens the same confirmation with Escape', async () => {
-    render(<QuoteWizardAiDialog {...props()} />);
-    await screen.findByRole('button', { name: 'Proponi voce confermata' });
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape', code: 'Escape' });
-    await screen.findByRole('alertdialog');
+    const p = props();
+    render(<QuoteWizardAiDialog {...p} />);
+    const action = await screen.findByRole('button', { name: 'Proponi voce confermata' });
+    // Il dialog di caricamento viene smontato. Invia Esc al controllo della sessione
+    // dopo che React ha completato il passaggio del focus e degli effetti di Radix.
+    await act(async () => { action.focus(); });
+    expect(action).toHaveFocus();
+    fireEvent.keyDown(action, { key: 'Escape', code: 'Escape' });
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Vuoi salvare il lavoro');
+    expect(p.onOpenChange).not.toHaveBeenCalled();
+    expect(p.onApply).not.toHaveBeenCalled();
   });
   it('saves chat and draft locally, closes only on success, and resumes without applying', async () => {
     const p = props(), view = render(<QuoteWizardAiDialog {...p} />);
