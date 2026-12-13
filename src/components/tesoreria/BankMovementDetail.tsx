@@ -1,5 +1,5 @@
 import { useCandidatiBanca } from "./useCandidatiBanca";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -237,7 +237,8 @@ function Detail({
   useEffect(() => {
     startSection.current?.scrollIntoView?.({ block: "start" });
   }, [initialSection]);
-  useEffect(
+  // Il dialogo deve conoscere le modifiche residue già al primo clic dopo il saldo.
+  useLayoutEffect(
     () =>
       onDirtyChange(
         note !== savedAnnotation.note ||
@@ -525,10 +526,10 @@ function Detail({
                     )}
                   </div>
                   {mode === "new" && (
-                    <FinancialPicker key="new" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setMode(null); refresh(); cercaSimili(); }} />
+                    <FinancialPicker key="new" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); cercaSimili(); }} />
                   )}
                   {mode === "existing" && (
-                    <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setMode(null); refresh(); }} />
+                    <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); }} />
                   )}
                   {mode === "none" && (
                     <MovimentoSenzaFattura companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />

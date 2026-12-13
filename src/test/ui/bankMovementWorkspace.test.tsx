@@ -340,7 +340,7 @@ describe("popup e registro dei movimenti", () => {
 
   // Lotto D (28/11/2026): dopo una conferma a mano, gli altri movimenti della stessa controparte con
   // una proposta forte si offrono nella conferma in blocco. Solo un avviso: niente si conferma da sé.
-  it("dopo una conferma a mano offre i movimenti simili e apre la conferma in blocco già pronta, senza confermare", async () => {
+  it.each([false, true])("dopo una conferma a mano offre i movimenti simili senza perdere modifiche (nota da salvare: %s)", async (conNota) => {
     const tx = nuovoTx();
     const forte = { ...cand("z", 1000), forte: true, incongruenze: [] as string[] };
     mock.rpc.mockImplementation(async (name: string, args: { p_tx?: string; p_ids?: string[] }) => {
@@ -362,7 +362,16 @@ describe("popup e registro dei movimenti", () => {
     // s2 non ha una proposta forte: resta fuori dal conteggio.
     expect(await screen.findByText("C'è un movimento simile: riconciliarlo allo stesso modo?")).toBeInTheDocument();
     expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_simili", { p_company: "company", p_tx: "tx" });
+    if (conNota) fireEvent.change(screen.getByLabelText("Note interne"), { target: { value: "Da conservare" } });
     fireEvent.click(screen.getByRole("button", { name: "Apri la conferma in blocco" }));
+    if (conNota) {
+      expect(screen.getByRole("alertdialog", { name: "Chiudere senza salvare?" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Continua a modificare" }));
+      expect(screen.getByLabelText("Note interne")).toHaveValue("Da conservare");
+      expect(mock.rpc.mock.calls.some(([n]) => n === "bank_conferma_lotto")).toBe(false);
+      return;
+    }
+    expect(screen.queryByRole("alertdialog", { name: "Chiudere senza salvare?" })).not.toBeInTheDocument();
     expect(await screen.findByText(/Movimenti simili a quello appena riconciliato/, {}, { timeout: 5000 })).toBeInTheDocument();
     await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith("bank_movimento_dettaglio", { p_company: "company", p_tx: "s1" }));
     expect(await screen.findByText("Nel lotto")).toBeInTheDocument();
