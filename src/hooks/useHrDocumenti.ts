@@ -25,6 +25,7 @@ export function useHrDocumenti(profiloId: string | null | undefined,includiArchi
       const data = await readAllPages((from, to) => supabase
         .from("hr_documenti")
         .select("*")
+        .eq("company_id", companyId!)
         .eq("hr_profilo_id", profiloId!)
         .order("data_scadenza", { ascending: true, nullsFirst: false }).order("id").range(from, to).abortSignal(signal));
       const registro=await leggiRegistroDocumenti(companyId!,profiloId!);

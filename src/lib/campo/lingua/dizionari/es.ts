@@ -72792,5 +72792,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Comprueba el código fiscal y la persona seleccionada.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Revisa los documentos archivados antes de repetir la carga.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Recibos UniLav excluidos de nóminas. Usa Importar contratos en Perfiles.",
+  "Documenti pubblicati": "Documentos publicados",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Revisa el empleado y las nóminas existentes del período.",
+  "Documenti da pubblicare in questa pagina · {n}": "Documentos para publicar en esta página · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "¿Publicar los documentos de esta página? Total {n}",
+  "La cessazione precede l’assunzione.": "El cese precede a la contratación.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Revisa los accesos, credenciales, bienes por devolver y tareas futuras. La fecha de cese no revoca la cuenta.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "El perfil ha cambiado. Vuelve a abrirlo antes de guardar.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crear el perfil no confirma la aptitud para el puesto. Revisa el contrato, los documentos y la formación.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Revisa los pagos en el calendario de vencimientos antes de cambiar el estado.",
 };
 export default dizionario;

@@ -73104,5 +73104,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Verifică codul fiscal și persoana selectată.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Verifică documentele din arhivă înainte de a reîncerca încărcarea.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Recipisele UniLav au fost excluse din salarizare. Folosește Importă contracte în Profiluri.",
+  "Documenti pubblicati": "Documente publicate",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Verifică angajatul și fluturașii existenți pentru această perioadă.",
+  "Documenti da pubblicare in questa pagina · {n}": "Documente de publicat pe această pagină · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Publici documentele de pe această pagină? Total {n}",
+  "La cessazione precede l’assunzione.": "Încetarea precedă angajarea.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Verifică accesul, legitimațiile, bunurile de restituit și sarcinile viitoare. Data încetării nu dezactivează contul.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "Profilul s-a modificat. Redeschide-l înainte de salvare.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crearea profilului nu confirmă aptitudinea pentru post. Verifică contractul, documentele și instruirea.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Verifică plățile în scadențar înainte de a modifica starea.",
 };
 export default dizionario;
