@@ -6,7 +6,7 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 5,Architettura,Eventi fisici documentali economici,P1,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-13.md,
 6,Articoli,Anagrafica,P1,In verifica,Audit 2,Beni configurabili e materiali standard,Esclusione misure e ambiguità,20291213145000,listinoMaterialiRicevuti,verifiche-2.txt,
 7,Articoli,Creazione distribuita,P1,In verifica,Audit 2,Materiale ricevuto fuori catalogo,Proposta con conferma da DDT o quota fattura,MaterialeRicevutoListino.tsx,listinoMaterialiRicevuti,verifiche-2.txt,
-8,Articoli,Duplicati articoli,P1,Da analizzare,Audit 2,,,,"11-12,32,94-95",,
+8,Articoli,Duplicati articoli,P0,In verifica,Audit 2,Fusione con variazione del valore delle scorte,Blocco prima dello spostamento dei riferimenti,"20291213152000, laboratorio_docker.py","11-12,32,94-95",evidenze-lotto.txt,Alias e documenti storici da verificare su clone equivalente
 9,Articoli,Conversioni,P1,Da analizzare,Audit 2,,,,"11-12,32,94-95",,
 10,Magazzino,Depositi,P1,In analisi,Audit 2,Vedi relazione,,,19-35,,
 11,Magazzino,Scarico senza DDT,P1,In verifica,Audit 2,Vedi relazione,,,19-35,VERIFICA-INTEGRATA.md,
@@ -31,9 +31,9 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 30,Rapportino,Articolo nuovo,P1,In verifica,Audit 2,Articolo sconosciuto,Provenienza facoltativa e testo libero,CampoRapportino.tsx,campoRapportinoMaterials,verifiche-2.txt,
 31,Rapportino,Documentazione tardiva,P1,In verifica,Audit 2,,,,49-62,VERIFICA-INTEGRATA.md,
 32,Rapportino,Lavoro e materiale,P1,Da analizzare,Audit 2,,,,49-62,,
-33,Rapportino,Correzioni rapportini,P1,In verifica,Audit 2,Rapportini annullati nel saldo,Filtro approvati e attivi,"consumiMateriali.ts,145600",rientriRapportinoSql,VERIFICA-INTEGRATA.md,
-34,Rendiconto,Rendicontazione,P1,In verifica,Audit 2,Vedi relazione,,,63-67,VERIFICA-INTEGRATA.md,
-35,Rendiconto,Riutilizzo evento,P1,In verifica,Audit 2,,,,63-67,VERIFICA-INTEGRATA.md,
+33,Rapportino,Correzioni rapportini,P1,In verifica,Audit 2,Rapportini annullati nel saldo,Filtro approvati e attivi,"consumiMateriali.ts,145600","59-62, rientriRapportinoSql, comeIeri",VERIFICA-INTEGRATA.md e evidenze-lotto.txt,
+34,Rendiconto,Rendicontazione,P1,In verifica,Audit 2,Salvataggio bozza distinta dalla conferma fisica,Controllo della riga inviata dopo apertura,rendicontiGiornalieri.test.tsx,"41,63-67",evidenze-lotto.txt,
+35,Rendiconto,Riutilizzo evento,P1,In verifica,Audit 2,Riga manuale senza identità di consumo fisico,,,63-67,ANALISI-PRE-MAIN.md,Origine e identificativo stabile da collegare alla rettifica
 36,Rendiconto,Aggregazioni,P1,Da analizzare,Audit 2,,,,63-67,,
 37,Rendiconto,Costo definitivo,P0,In verifica,Audit 2,,,,63-67,VERIFICA-INTEGRATA.md,
 38,Costi,Tipi di costo,P1,Da analizzare,Audit 2,,,,"45-46,65-67",,
@@ -45,18 +45,18 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 44,Acquisti,Pianificazione,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,VERIFICA-INTEGRATA.md,
 45,Acquisti,Copertura netta,P1,In verifica,Audit 2,Scorte esterne considerate subito disponibili,Simulazione con trasferimento distinto e depositi attivi,"pianoAcquisti.ts,usePianoAcquistiComputo.ts,PianoAcquistiComputo.tsx",68-79,VERIFICA-INTEGRATA.md,
 46,Acquisti,Bozze acquisto,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,benchmark.txt e vitest.txt,
-47,Integrità,Automazioni,P1,In verifica,Audit 2,Vedi relazione,,,80-96,VERIFICA-13.md,
+47,Integrità,Automazioni,P1,In verifica,Audit 2,Vedi relazione,,,80-96,VERIFICA-13.md e evidenze-lotto.txt,Canale passivo da verificare
 48,Integrità,Motore eventi,P1,Da analizzare,Audit 2,,,,80-96,,
 49,Integrità,Associazioni,P1,Da analizzare,Audit 2,,,,80-96,,
 50,Integrità,Idempotenza,P0,In verifica,Audit 2,Vedi relazione,,,80-96,VERIFICA-INTEGRATA.md,
 51,Integrità,Replay completo,P0,In verifica,Audit 2,Replay integrato prima non eseguibile,Prerequisiti su copia temporanea,laboratorio_ciclo.py + ciclo_rapportino.sql,80-96,VERIFICA-INTEGRATA.md,Mancano reimportazioni e ciclo di cantiere via interfaccia
-52,Integrità,Rettifiche,P1,In verifica,Audit 2,,,,80-96,VERIFICA-13.md,
+52,Integrità,Rettifiche,P1,In verifica,Audit 2,Modalità omessa permetteva rettifica frazionaria su articolo con matricola,Controllo della modalità salvata e della soglia intera,"20291213151000, StockItemDialog.tsx","87,94, articoloInizialeSql",evidenze-lotto.txt,
 53,Inventario,Inventario,P1,In verifica,Audit 2,,,,"27-35,47",VERIFICA-INTEGRATA.md,
-54,Inventario,Residui,P1,Da analizzare,Audit 2,,,,"27-35,47",,
+54,Inventario,Residui,P1,In verifica,Audit 2,Chiusura priva di riepilogo residui,Lettura saldi e accesso agli articoli,VerificaChiusuraCommessa.tsx,"47,99",evidenze-lotto.txt,Prova autenticata con rientro da completare
 55,Inventario,Attrezzature,P1,Da analizzare,Audit 2,,,,"27-35,47",,
-56,Controllo,Controllo magazzino,P2,Da analizzare,Audit 2,,,,"90,98",,
-57,Controllo,Controllo commessa,P2,Da analizzare,Audit 2,,,,"90,98",,
-58,Controllo,Anomalie,P2,Da analizzare,Audit 2,,,,"90,98",,
+56,Controllo,Controllo magazzino,P2,In verifica,Audit 2,Giacenze non aggiornate tra schede dopo acquisti,Rilettura tramite segnale acquisti,"financialRefresh.ts, WarehouseStockTab.tsx","90,98",evidenze-lotto.txt,Due utenti autenticati da verificare
+57,Controllo,Controllo commessa,P2,In verifica,Audit 2,Segnalazione di chiusura mancante,Avvisi contestuali alla fase conclusiva,OrderDetail.tsx,"47,48,90,98",evidenze-lotto.txt,
+58,Controllo,Anomalie,P2,In verifica,Audit 2,Fatture da verificare visibili solo nella scheda dei costi,Accesso alle fatture in chiusura,VerificaChiusuraCommessa.tsx,"48,99",evidenze-lotto.txt,Rimangono altre classi di anomalie
 59,Controllo,KPI,P2,Da analizzare,Audit 2,,,,"90,98",,
 60,Controllo,UX,P2,In verifica,Audit 2,"Quantità arrotondate, disponibilità e omonimi",Selezione deposito e pezzi espliciti,MaterialiDaRegolarizzare.tsx,"90,98",vitest.txt,
 61,Controllo,Azioni rapide,P2,Da analizzare,Audit 2,,,,"90,98",,
@@ -65,7 +65,7 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 64,Qualità,Scalabilità,P2,In verifica,Audit 2,Troncamento delle righe alla prima pagina,Lettura ordinata e test 1001 righe con gestione errori,"rapportiniApprovati.ts,saldiCantiere.test.ts","88-89,97-99",VERIFICA-INTEGRATA.md,
 65,Verifica,Matrice,P1,In verifica,Audit 2,Vedi relazione,,,"91-93,100",VERIFICA-INTEGRATA.md,
 66,Verifica,Diagnosi storica,P1,In analisi,Audit 2,17 materiali in 14 rapportini senza riferimenti o provenienza,Verifica individuale prima di rettifiche,diagnosi.sql,"91-93,100",README.md · Eccezioni storiche,
-67,Verifica,Bonifica,P0,In analisi,Audit 2,Vedi relazione,,,"91-93,100",,
+67,Verifica,Bonifica,P0,In analisi,Audit 2,Ripristino da verificare prima di rettifiche storiche,Backup su archivio temporaneo e ripristino separato,laboratorio_docker.py,"91-93,100",evidenze-lotto.txt,Schema completo e autorizzazione alla bonifica da verificare
 68,Progetto,Checklist,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
 69,Progetto,Avanzamento,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
 70,Progetto,Priorità,P2,In analisi,Audit 2,Vedi relazione,,,1-100,,
@@ -107,3 +107,9 @@ F31,Verifica locale,Costo di fase ancorato al prezzo ordine,P1,Completato e veri
 F32,Verifica locale,Riserva e precisione risposta movimento rapido,P1,Completato e verificato,14,Riserva e precisione risposta movimento rapido,Verifica del libero e risposta numerica esatta,"145800, ciclo_rapportino.sql","30,31",evidenze-integrate.txt,Solo il caso descritto
 F33,Verifica locale,Materiali con tre origini e blocco scarico cliente,P1,Completato e verificato,30,Verifica di movimentazioni implicite,Confermata la conservazione di tre voci in bozza senza scarico implicito,ciclo_rapportino.sql,"33,34,42,52",evidenze-integrate.txt,Solo movimentazioni e quantità
 F34,Fatture,Copie XML nello stesso lotto,P0,Completato e verificato,50,Selezionate 1100 su 1000 distinte,"Confronto con originale e firma, copia esclusa dalla selezione massiva","importaFatture.ts, ImportaFattureDialog.tsx","14,91",importaFatture.test.ts,Solo anteprima XML delle ricevute
+F35,Magazzino,Soglia intera e rettifica con matricola,P1,Completato e verificato,52,Soglia intera e rettifica con matricola,Controllo della modalità salvata e della soglia in modifica,StockItemDialog.tsx e 20291213151000,articoloInizialeSql e magazzinoDecimaliP0,evidenze-lotto.txt · 13b08758d,
+F36,Migrazioni,Ripristino su schema storico ridotto,P0,Completato e verificato,67,Ripristino su schema storico ridotto,Dodici migrazioni ripetute e confronto delle 14 impronte dopo ripristino,laboratorio_docker.py,92,evidenze-lotto.txt · 13b08758d,
+F37,Magazzino,Fusione incompatibile su due scorte sintetiche,P0,Completato e verificato,8,Fusione incompatibile su due scorte sintetiche,"Bloccata perdita di 20 euro, prenotazioni e codici distinti",20291213152000,95,evidenze-lotto.txt · 13b08758d,
+F38,Commesse,Avviso di chiusura nel componente,P1,Completato e verificato,54,Avviso di chiusura nel componente,"Residui, saldi incerti e verifica fatture secondo ruolo",VerificaChiusuraCommessa.tsx,"47,48,99",evidenze-lotto.txt · 13b08758d,
+F39,Magazzino,Aggiornamento locale tra due client simulati,P1,Completato e verificato,56,Aggiornamento locale tra due client simulati,Tre segnali aggiornano saldi e giacenze,financialRefresh.ts,90,evidenze-lotto.txt · 13b08758d,
+F40,Fatture,Ricevuta SDI ripetuta su database simulato,P1,Completato e verificato,47,Ricevuta SDI ripetuta su database simulato,Verificata la stabilità del documento al secondo invio,sdiNotificheConcorrenti.test.ts,82,evidenze-lotto.txt · 13b08758d,

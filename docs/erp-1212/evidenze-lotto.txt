@@ -1,0 +1,94 @@
+13b08758d · PostgreSQL 17 · lotto integrale e prove di ciclo sulla ricostruzione storica
+{"schema_built": true, "tables": 173, "functions": 227, "triggers": 113, "policies": 121}
+{"purchase_orders": 257, "purchase_order_items": 1118, "goods_receipts": 841, "ddt_ricezione": 251, "warehouse_stock": 121, "company_costs": 1121}
+PASS 12 migrazioni in ordine, rollback e seconda applicazione
+PASS scheda sullo schema ricostruito, un carico e un costo dopo retry
+PASS rettifica da 2,75 a 2,50, dati obsoleti respinti, costo originario invariato
+PASS fusione, differenze di prezzo, prenotazioni e codici protetti, due movimenti e 15 metri dopo retry
+PASS backup pre-migrazione ripristinato su database vuoto, 14 impronte invariate
+RIPRODOTTO fusione precedente, 15 metri da 80 a 60 euro
+CICLO SQL SUPERATO - ricevuti 100, consumati 30, residui 70, costo scarico 600
+SALDO CANTIERE SUPERATO - previsti 100, consegnati 50, posati 20, residuo 30, correzione 35, annullamento 50
+CANTIERE DIRETTO SUPERATO - 50 ricevuti in commessa senza creare scorta centrale
+LISTINO DA FATTURA ACCOMPAGNATORIA SUPERATO - costo 10, replay senza duplicazione
+TRASFERIMENTO SUPERATO - 100 iniziali, 30 trasferiti, 20 usati, 70 in sede e 10 in cantiere, 11 respinti, 10 restituiti, totale 80
+INVENTARIO SUPERATO - conteggio 97 su 100, doppia conferma, unico scarico di 3, fotografia obsoleta respinta
+INSUFFICIENTE SUPERATO - richiesta 101 su 100 respinta senza effetti parziali
+DEPOSITI SUPERATO - 100 iniziali, 70 alla partenza e 30 a destinazione anche dopo retry
+CANTIERI SUPERATO - rettifica obsoleta bloccata, 70 centrali, 18 in A e 12 in B
+PERDITE SUPERATO - due smaltiti per danno e due smarriti, causali conservate nei conteggi, saldo 96
+MULTIPLO SUPERATO - 15 m e 8 kg, doppia approvazione, modifica a 6 kg, due voci, piano e stock centrale invariati
+RAPIDO SUPERATO - 95 riservati su 100, scarico di 6 respinto e ricevuta decimale da 5.75 a 3.75
+ORIGINI SUPERATO - 15 acquistati, 7 cliente, 3 da verificare, tre righe, nessuna movimentazione implicita, scarico cliente respinto
+Rollback verificato su 14 tabelle e indicatori schema.
+PASS ricezione: retry condiviso e proposta obsoleta; 2 ricezioni, 4 m, 2 movimenti
+PASS fatture: due imputazioni concorrenti, una quota di 3 m sulla ricezione da 4 m
+PASS DDT reale: retry condiviso e residuo obsoleto; 2 consegne, 2 m, 2 movimenti
+PASS autonoma-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS ddt-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS registri: DDT 2 m, reso 1 m, ricezione 1 m; ricalcolo conserva 2 m e rifiuta resi anomali
+PASS legacy: possibile duplicato blocca ricalcolo e ricezione senza cambiare quantità o movimenti
+PASS quota documentale: il collegamento DDT non incrementa contatore o giacenza
+PASS saldo storico ambiguo: ricalcolo e ricezione bloccati, dati preservati
+PASS fingerprint: unità, movimento, stock e destinazione invalidano anteprima a quantità invariata
+PASS fingerprint: scansioni e saldi compensati invalidano anteprima
+PASS fingerprint: cambio fra due origini reso valide invalida anteprima
+PASS preview/ddt: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+PASS preview/goods: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+PASS movimento rapido: null, zero e negativo respinti, un solo scarico concorrente da 6 su 10 e saldo 4
+Ran 10 tests in 58.186s
+OK
+PASS riferimento documentale: stessa fattura ammessa; altra fattura e seconda valorizzazione respinte; un solo movimento
+PASS cantiere XML: ordine 100, una consegna 100, una valorizzazione 1000, consumo e bozza 30, residuo 70, centrale invariato
+PASS consumo anticipato: saldo -30 prima della conferma DDT, poi 70 con la stessa bozza e senza ulteriori carichi
+PASS cantiere XML: ordine 100, una consegna 100, una valorizzazione 1000, consumo e bozza 30, residuo 70, centrale invariato
+PASS costi fase: lettore e dipendente esterno esclusi, ordine parziale escluso, ripristino senza duplicati
+PREZZI ordine, valorizzazione DDT, importo della bozza [200.0, 220.0, 0.0] costo di fase 220.0
+PASS una fattura XML, due DDT e retry: 4 m, due movimenti, costo medio 25, due valorizzazioni
+Vitest · selezione combinata, poi SDI. Le selezioni più piccole possono sovrapporsi.
+suiteFin
+ Test Files  108 passed (108)
+      Tests  1453 passed | 2 skipped (1455)
+   Duration  163.18s (transform 25.20s, setup 8.40s, import 104.92s, tests 108.27s, environment 70.09s)
+reg82
+ Test Files  2 passed (2)
+      Tests  58 passed (58)
+   Duration  2.79s (transform 259ms, setup 251ms, import 115ms, tests 140ms, environment 1.52s)
+reg47b
+ Test Files  9 passed (9)
+      Tests  149 passed (149)
+   Duration  21.37s (transform 5.45s, setup 1.20s, import 18.73s, tests 9.26s, environment 9.38s)
+reg90
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Duration  18.03s (transform 1.46s, setup 744ms, import 6.40s, tests 12.51s, environment 4.01s)
+reg41
+ Test Files  1 passed (1)
+      Tests  17 passed (17)
+   Duration  13.92s (transform 1.62s, setup 353ms, import 6.39s, tests 4.42s, environment 1.79s)
+reg61c
+ Test Files  3 passed (3)
+      Tests  89 passed (89)
+   Duration  29.82s (transform 3.16s, setup 1.07s, import 13.86s, tests 9.91s, environment 3.86s)
+Build locale Rolldown
+✓ 11833 modules transformed.
+✓ built in 2m 40s
+ESLint · 16 file src
+✖ 17 problems (0 errors, 17 warnings)
+TypeScript mirato · errori per file
+src/components/orders/OrderDocumentiFornitore.tsx 0
+src/components/warehouse/StockItemDialog.tsx 0
+src/components/warehouse/WarehouseStockTab.tsx 0
+src/hooks/useConsumiMateriali.ts 0
+src/lib/orders/financialRefresh.ts 0
+src/pages/azienda/OrderDetail.tsx 0
+src/test/logic/articoloInizialeSql.test.ts 0
+src/test/logic/comeIeri.test.ts 0
+src/test/logic/orderDetailComposition.test.ts 0
+src/test/logic/sdiNotificheConcorrenti.test.ts 0
+src/test/ui/campoRapportinoMaterials.test.tsx 0
+src/test/ui/fornitureSchedeRefresh.test.tsx 0
+src/test/ui/magazzinoDecimaliP0.test.tsx 0
+src/test/ui/rendicontiGiornalieri.test.tsx 0
+src/components/orders/VerificaChiusuraCommessa.tsx 0
+src/test/ui/verificaChiusuraCommessa.test.tsx 0

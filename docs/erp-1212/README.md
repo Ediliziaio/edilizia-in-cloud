@@ -1,4 +1,6 @@
-> [Verifica integrata più recente](VERIFICA-INTEGRATA.md). Documento storico. Le versioni delle migrazioni sono state rinumerate nel ramo integrato.
+> [Stato aggiornato prima del rilascio](ANALISI-PRE-MAIN.md) · [Esiti del lotto di dodici migrazioni](evidenze-lotto.txt)
+
+> [Verifica integrata precedente](VERIFICA-INTEGRATA.md). Documento storico. Le versioni delle migrazioni sono state rinumerate nel ramo integrato.
 
 > [Aggiornamento e risultati del 13 dicembre](VERIFICA-13.md). Il testo seguente documenta la situazione precedente alla nuova prova integrata.
 
