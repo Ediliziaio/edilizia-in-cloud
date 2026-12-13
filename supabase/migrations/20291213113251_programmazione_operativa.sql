@@ -53,6 +53,7 @@ create table private.programmazione_appunti (
  autore uuid not null,
  giorno date not null,
  versione integer not null,
+ versione_giornata integer, comando boolean not null default false,
  testo text not null check(length(testo)<=16000),
  modifica timestamptz not null default now(),
  primary key(company_id,autore,giorno,versione)
@@ -89,7 +90,9 @@ begin
   insert into private.programmazione_appunti(company_id,autore,giorno,versione,testo)
   values(p_company_id,u,p_giorno,coalesce(nota.versione,0)+1,p_testo) returning * into nota;
  end if;
- return jsonb_build_object('testo',coalesce(nota.testo,''),'versione',coalesce(nota.versione,0));
+ return jsonb_build_object('testo',coalesce(nota.testo,''),'versione',coalesce(nota.versione,0),
+ 'conferma',(select jsonb_build_object('nota',versione,'giornata',versione_giornata,'comando',comando)
+ from private.programmazione_appunti where company_id=p_company_id and autore=u and giorno=p_giorno and versione_giornata is not null order by versione desc limit 1));
 end $$;
 create function public.programmazione_nota(p_company_id uuid,p_giorno date,p_testo text default null,p_versione int default null,p_ricerca text default null)
 returns jsonb language sql security invoker set search_path='' as $$
@@ -137,3 +140,46 @@ create function public.programmazione_quota(p_company_id uuid)
 returns boolean language sql security invoker set search_path='' as $$select private.programmazione_quota(p_company_id)$$;
 revoke all on function private.programmazione_monitor(uuid,jsonb),public.programmazione_monitor(uuid,jsonb),private.programmazione_quota(uuid),public.programmazione_quota(uuid) from public,anon;
 grant execute on function private.programmazione_monitor(uuid,jsonb),public.programmazione_monitor(uuid,jsonb),private.programmazione_quota(uuid),public.programmazione_quota(uuid) to authenticated;
+
+-- Il salvataggio nativo deve sempre girare con i privilegi del chiamante.
+-- Se la revisione della nota è obsoleta, anche il salvataggio viene annullato.
+create function private.programmazione_registra_conferma(p_company_id uuid,p_giorno date,p_nota integer,p_versione integer,p_comando boolean,p_interventi jsonb)
+returns void language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ perform private.programmazione_incarichi_autorizza(p_company_id,true);
+ if not exists(select 1 from private.programmazione_opzioni where company_id=p_company_id and attiva and disponibile) then raise insufficient_privilege; end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||u::text|| (p_giorno-date '2000-01-01')::text,1313));
+ if exists(
+  select from jsonb_array_elements(p_interventi) i
+  cross join lateral jsonb_array_elements_text(i->'mezzi') v(id)
+  where not exists(select from public.mezzi m where m.id=v.id::uuid and m.company_id=p_company_id and m.deleted_at is null and m.stato='in_servizio')
+ ) then raise exception 'Mezzo o attrezzatura non disponibile.' using errcode='22023'; end if;
+ update private.programmazione_appunti a set versione_giornata=p_versione,comando=p_comando
+ where a.company_id=p_company_id and a.autore=u and a.giorno=p_giorno and a.versione=p_nota
+ and p_versione>0 and (a.versione_giornata is null or (not a.comando and not p_comando))
+ and not exists(select 1 from private.programmazione_appunti b where b.company_id=p_company_id and b.autore=u and b.giorno=p_giorno and b.versione>p_nota);
+ if not found then raise exception 'Nota già applicata o modificata. Ricarica la giornata.' using errcode='PT409'; end if;
+end $$;
+create function public.programmazione_conferma_nota(p_company_id uuid,p_giorno date,p_nota integer,p_versione integer,p_interventi jsonb,p_comando boolean)
+returns integer language plpgsql security invoker set search_path='' as $$
+declare nuova integer; controllo jsonb;
+begin
+ if p_versione is null or p_nota is null or p_comando is null or jsonb_typeof(p_interventi) is distinct from 'array' then raise invalid_parameter_value; end if;
+ controllo:=public.programmazione_verifica_giorni(p_company_id,jsonb_build_array(jsonb_build_object('giorno',p_giorno,'interventi',p_interventi)));
+ if jsonb_typeof(controllo->'problemi') is distinct from 'array' or exists(select from jsonb_array_elements(controllo->'problemi') p where (p->>'bloccante')::boolean) then
+   raise exception 'Controlla assenze, disponibilità del cantiere e sovrapposizioni.' using errcode='22023';
+ end if;
+ if exists(
+   with turni as (
+    select n, m.id, nullif(i->>'inizio','')::time dal, nullif(i->>'fine','')::time al
+    from jsonb_array_elements(p_interventi) with ordinality r(i,n)
+    cross join lateral jsonb_array_elements_text(i->'mezzi') m(id))
+   select from turni a join turni b on b.id=a.id and b.n>a.n and a.dal<b.al and b.dal<a.al
+ ) then raise exception 'Mezzo o attrezzatura già in uso in questa fascia.' using errcode='22023'; end if;
+ nuova:=public.programmazione_salva(p_company_id,p_giorno,p_interventi,p_versione,true);
+ perform private.programmazione_registra_conferma(p_company_id,p_giorno,p_nota,nuova,p_comando,p_interventi);
+ return nuova;
+end $$;
+revoke all on function private.programmazione_registra_conferma(uuid,date,integer,integer,boolean,jsonb),public.programmazione_conferma_nota(uuid,date,integer,integer,jsonb,boolean) from public,anon;
+grant execute on function private.programmazione_registra_conferma(uuid,date,integer,integer,boolean,jsonb),public.programmazione_conferma_nota(uuid,date,integer,integer,jsonb,boolean) to authenticated;

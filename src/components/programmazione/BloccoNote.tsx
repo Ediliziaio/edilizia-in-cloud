@@ -1,5 +1,5 @@
 import { AnteprimaNota, Dettatura } from "./AnteprimaNota";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -12,9 +12,16 @@ import {
   type SquadraGiorno,
   type CommessaGiorno,
 } from "@/lib/programmazione/giornata";
-type Nota = { testo: string; versione: number };
+const AudioNota = lazy(() => import("./AudioNota"));
+type Nota = {
+  testo: string;
+  versione: number;
+  conferma?: { nota: number; giornata: number; comando: boolean };
+};
 type Riga = { giorno: string; versione: number; estratto: string };
 export interface Props {
+  fasi?: { id: string; orderId: string; nome: string }[];
+  versioneGiornata?: number;
   ai?: boolean;
   alias?: string;
   abilitata?: boolean;
@@ -26,7 +33,12 @@ export interface Props {
   mezzi: MezzoGiorno[];
   squadre: SquadraGiorno[];
   commesse: CommessaGiorno[];
-  cambia: (fn: (g: Giornata) => Giornata) => void;
+  cambia: (
+    fn: (g: Giornata) => Giornata,
+    opzioni?: {
+      conferma: { nota: number; comando: boolean; versione: number };
+    },
+  ) => void;
 }
 function nota<T = Nota>(
   company: string,
@@ -53,7 +65,7 @@ export default function BloccoNote(p: Props) {
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <Button variant="outline" onClick={() => void q.refetch()}>
         Nota non disponibile · Riprova
@@ -64,6 +76,7 @@ export default function BloccoNote(p: Props) {
     <Editor
       key={JSON.stringify(key)}
       {...p}
+      abilitata={p.abilitata && !q.isError}
       iniziale={q.data}
       scope={JSON.stringify(key)}
     />
@@ -85,6 +98,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
     }
   });
   const ultimo = useRef(p.iniziale);
+  const [versioneNota, versione] = useState(p.iniziale.versione);
   const valore = useRef(testo);
   const attivo = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -92,6 +106,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
   const [ricerca, cerca] = useState("");
   const [righe, mostra] = useState<Riga[]>([]);
   const [fonte, data] = useState(spostaGiorno(giorno, -1));
+  const [audio, apriAudio] = useState(false);
   const [suggerisci, opzioni] = useState(false);
   const edit = useRef<HTMLTextAreaElement>(null);
   const salva = async () => {
@@ -105,6 +120,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
         p_testo: testo,
         p_versione: ultimo.current.versione,
       });
+      versione(ultimo.current.versione);
       attivo.current = false;
       if (valore.current !== testo) {
         void salva();
@@ -296,7 +312,30 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
             ))}
         </div>
       )}
-      {modificabile && (
+      {modificabile &&
+        p.ai &&
+        (audio ? (
+          <Suspense fallback={<p>Carico registratore…</p>}>
+            <AudioNota
+              company={company}
+              chiudi={() => apriAudio(false)}
+              aggiungi={(s) => {
+                const unito = [valore.current, s].filter(Boolean).join(" ");
+                if (unito.length > 16000) {
+                  toast.error("Nota troppo lunga. Riduci la trascrizione.");
+                  return false;
+                }
+                scrivi(unito);
+                return true;
+              }}
+            />
+          </Suspense>
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => apriAudio(true)}>
+            Registra e trascrivi con AI
+          </Button>
+        ))}
+      {modificabile && !audio && (
         <Dettatura
           aggiungi={(t) =>
             scrivi([valore.current, t].filter(Boolean).join(" "))
@@ -320,6 +359,8 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
       {modificabile && (
         <AnteprimaNota
           {...p}
+          versioneNota={versioneNota}
+          conferma={p.iniziale.conferma}
           testo={testo}
           pronta={!!p.abilitata && stato === "Salvata"}
         />

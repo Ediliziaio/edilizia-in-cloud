@@ -778,6 +778,7 @@ export function useBozzaGiornata(giorno: string) {
   const [salvataggio, setSalvataggio] = useState<StatoSalvataggio>("salvato");
   const [pubblicando, setPubblicando] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const conferme = useRef(new WeakMap<Giornata,{nota:number;comando:boolean;versione:number}>());
   const daSalvare = useRef<Giornata | null>(null);
   const catena = useRef<Promise<unknown>>(Promise.resolve());
   const erroriSalvataggio = useRef(new Map<string, unknown>());
@@ -812,14 +813,24 @@ export function useBozzaGiornata(giorno: string) {
     const chiaveTentativo = `${companyId}:${g.giorno}`;
     const richiesta = catena.current.then(async () => {
       setSalvataggio("in_corso");
+      const precedente=erroriSalvataggio.current.get(chiaveTentativo);
+      if(conflittoDiVersione(precedente))throw precedente;
       const prima = qc.getQueryData<GiornataServer | null>(chiaveQ);
       const pendente = leggiInAttesa(companyId, g.giorno);
       const versioneAttesa = pendente?.versione ?? prima?.versione ?? 0;
-      const { data, error } = await dbLibero.rpc("programmazione_salva", {
+      const conferma = conferme.current.get(g);
+      const { data, error } = conferma ? await dbLibero.rpc("programmazione_conferma_nota",{
+        p_company_id:companyId,p_giorno:g.giorno,p_nota:conferma.nota,p_versione:conferma.versione,p_interventi:g.interventi,p_comando:conferma.comando
+      }) : await dbLibero.rpc("programmazione_salva", {
         p_company_id: companyId, p_giorno: g.giorno, p_interventi: g.interventi, p_versione: versioneAttesa, p_completa: !g.parziale,
       });
       if (error) {
         throw error;
+      }
+      if(conferma){
+        if(!leggiInAttesa(companyId,g.giorno)) salvaBozza(companyId,g);
+        conferme.current.delete(g);
+        void qc.invalidateQueries({queryKey:["appunti",companyId],predicate:q=>q.queryKey[3]===g.giorno});
       }
       erroriSalvataggio.current.delete(chiaveTentativo);
       setErroriVisibili(x => { const out = new Map(x); out.delete(chiaveTentativo); return out; });
@@ -836,6 +847,12 @@ export function useBozzaGiornata(giorno: string) {
       void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
       void qc.invalidateQueries({ queryKey: ["programmazione", "preparata", companyId, g.giorno] });
     }).catch((error: unknown) => {
+      if(conferme.current.has(g)){
+        // Una proposta rifiutata non deve entrare nella coda di recupero delle modifiche manuali.
+        setStato(st=>st?.g===g?null:st);
+        void qc.invalidateQueries({queryKey:chiaveQ});
+        void qc.invalidateQueries({queryKey:["appunti",companyId],predicate:q=>q.queryKey[3]===g.giorno});
+      }
       erroriSalvataggio.current.set(chiaveTentativo, error);
       setErroriVisibili(x => new Map(x).set(chiaveTentativo, error));
       setSalvataggio(conflittoDiVersione(error) ? "conflitto" : "errore");
@@ -849,7 +866,7 @@ export function useBozzaGiornata(giorno: string) {
 
   const persisti = useCallback((g: Giornata) => {
     if (!companyId) return;
-    try {
+    if(!conferme.current.has(g)) try {
       const firma = JSON.stringify(g);
       localStorage.setItem(CHIAVE_BOZZA(companyId, g.giorno), firma);
       if (nelDatabase) localStorage.setItem(CHIAVE_IN_ATTESA(companyId, g.giorno), JSON.stringify({ firma, versione: leggiInAttesa(companyId, g.giorno)?.versione ?? qc.getQueryData<GiornataServer | null>(chiaveServer(companyId, g.giorno))?.versione ?? 0 }));
@@ -860,7 +877,8 @@ export function useBozzaGiornata(giorno: string) {
       // diceva «Non salvato: controlla la connessione» dopo ogni modifica.
       setSalvataggio("in_corso");
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => { void salvaOra().catch((): void => undefined); }, 700);
+      if(conferme.current.has(g)) queueMicrotask(()=>{if(daSalvare.current===g)void salvaOra().catch((): void => undefined);});
+      else timer.current = setTimeout(() => { void salvaOra().catch((): void => undefined); }, 700);
     }
   }, [companyId, nelDatabase, salvaOra, qc]);
 
@@ -870,13 +888,14 @@ export function useBozzaGiornata(giorno: string) {
 
   /** `azzeraStoria`: la modifica tocca anche un altro giorno (cantiere spostato), quindi Ctrl+Z qui
    *  rimetterebbe il cantiere anche in questo giorno, creando un doppione. Si riparte da qui. */
-  const cambia = useCallback((f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean }) => {
+  const cambia = useCallback((f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean; conferma?: {nota:number;comando:boolean;versione:number} }) => {
     setStato((s) => {
       const mio = s?.chiave === chiave ? s : null;
       const base = mio ? mio.g : iniziale;
       if (!base || !companyId) return s;
       const g = f(base);
       if (g === base) return s;
+      if(opzioni?.conferma) conferme.current.set(g,opzioni.conferma);
       persisti(g);
       return { chiave, g, daBozza: true, passato: opzioni?.azzeraStoria ? [] : [...(mio?.passato ?? []), base].slice(-60), futuro: [] };
     });
@@ -986,7 +1005,7 @@ export function useBozzaGiornata(giorno: string) {
   const puoRifare = (mia?.futuro.length ?? 0) > 0;
   const erroreDelGiorno = erroriVisibili.get(chiave);
   const statoDelGiorno = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore") : recupero && salvataggio !== "in_corso" ? "errore" : salvataggio;
-  return { ...dati, config, caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  return { ...dati, config, propostaAttiva:!mia && (!salvata || !!salvata.parziale) && origine==="automatica", caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**

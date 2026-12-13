@@ -1,3 +1,4 @@
+import { modificaNota } from "@/lib/programmazione/modificheNota";
 import { supabase } from "@/integrations/supabase/client";
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -89,7 +90,14 @@ export function Dettatura({ aggiungi }: { aggiungi: (t: string) => void }) {
     </div>
   );
 }
-export function AnteprimaNota(p: Props & { testo: string; pronta: boolean }) {
+export function AnteprimaNota(
+  p: Props & {
+    testo: string;
+    pronta: boolean;
+    versioneNota: number;
+    conferma?: { nota: number; giornata: number; comando: boolean };
+  },
+) {
   const [righe, set] = useState<Proposta[]>([]);
   const [ricerca, cerca] = useState("");
   const [termine, filtra] = useState("");
@@ -107,14 +115,43 @@ export function AnteprimaNota(p: Props & { testo: string; pronta: boolean }) {
   const [analisi, inCorso] = useState(false);
   const esito = prepara(p.giornata, righe, c);
   const [originale, ricorda] = useState("");
-  const valida = originale === p.testo && base === firma;
+  const [revisione, memorizza] = useState("");
+  const revisioneAttuale = JSON.stringify([p.versioneNota, p.versioneGiornata]);
+  const valida =
+    originale === p.testo && base === firma && revisione === revisioneAttuale;
+  const [azione, proponi] = useState(false);
+  const [accettata, accetta] = useState(false);
+  const modifica =
+    azione && valida ? modificaNota(originale, p.giornata, c, p.alias) : null;
+  const giaEseguita = p.conferma?.comando && p.conferma.nota === p.versioneNota;
+  function conferma(nuova: Props["giornata"], comando: boolean) {
+    if (!valida || !p.pronta || nuova === p.giornata || giaEseguita) return;
+    const completa = { ...nuova, parziale: false };
+    p.cambia((g) => (JSON.stringify(g.interventi) === firma ? completa : g), {
+      conferma: {
+        nota: p.versioneNota,
+        versione: p.versioneGiornata ?? 0,
+        comando,
+      },
+    });
+    applicata({ testo: p.testo, firma: JSON.stringify(completa.interventi) });
+    set([]);
+    proponi(false);
+    accetta(false);
+  }
   return (
     <div className="space-y-3">
       <Button
         disabled={analisi || !p.pronta || !p.testo.trim()}
         onClick={() => {
           try {
-            const r = analizza(p.testo, c, p.giornata.giorno, p.alias);
+            const cambio = modificaNota(p.testo, p.giornata, c, p.alias);
+            proponi(!!cambio);
+            accetta(false);
+            memorizza(revisioneAttuale);
+            const r = cambio
+              ? []
+              : analizza(p.testo, c, p.giornata.giorno, p.alias);
             set(r);
             snapshot(firma);
             ricorda(p.testo);
@@ -125,13 +162,58 @@ export function AnteprimaNota(p: Props & { testo: string; pronta: boolean }) {
       >
         Analizza programmazione
       </Button>
-      {ultima && (
+      {p.conferma && (
+        <p role="status">
+          {p.conferma.nota !== p.versioneNota || !p.pronta
+            ? "Nota modificata o in attesa di sincronizzazione"
+            : p.conferma.giornata !== p.versioneGiornata
+              ? "Giornata modificata dopo la conferma della nota"
+              : "Conferma salvata per la nota v" + p.conferma.nota}
+        </p>
+      )}
+      {azione && !valida && (
+        <p role="alert">Dati cambiati. Ripeti l’analisi.</p>
+      )}
+      {modifica && (
+        <div className="space-y-3 rounded-lg border p-3">
+          <h3 className="font-semibold">Modifica del {p.giornata.giorno}</h3>
+          {giaEseguita ? (
+            <p>Questa modifica è già stata confermata.</p>
+          ) : modifica.errore ? (
+            <p role="alert">{modifica.errore}</p>
+          ) : (
+            <>
+              <p>{modifica.descrizione}</p>
+              {modifica.avvisi.map((a) => (
+                <p key={a} role="alert">
+                  {a}
+                </p>
+              ))}
+              <label className="block">
+                <input
+                  type="checkbox"
+                  checked={accettata}
+                  onChange={(e) => accetta(e.target.checked)}
+                />{" "}
+                Ho verificato la modifica
+              </label>
+              <Button
+                disabled={!accettata || !p.pronta}
+                onClick={() => conferma(modifica.giornata, true)}
+              >
+                Conferma modifica nella bozza
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      {ultima && !p.conferma && (
         <p role="status">
           {ultima.testo !== p.testo
             ? "Nota modificata dopo la conferma"
             : ultima.firma !== firma
               ? "Assegnazioni cambiate dopo la conferma"
-              : "Proposta trasferita alla bozza"}
+              : "Verifica lo stato di salvataggio della giornata"}
         </p>
       )}
       {!!righe.length &&
@@ -253,7 +335,9 @@ export function AnteprimaNota(p: Props & { testo: string; pronta: boolean }) {
                     aria-label="Cantiere"
                     className="min-w-0 rounded border p-2"
                     value={r.cantiere}
-                    onChange={(e) => patch({ cantiere: e.target.value })}
+                    onChange={(e) =>
+                      patch({ cantiere: e.target.value, faseId: undefined })
+                    }
                   >
                     <option value="">Scegli cantiere</option>
                     <option value="libero">Attività senza commessa</option>
@@ -265,6 +349,23 @@ export function AnteprimaNota(p: Props & { testo: string; pronta: boolean }) {
                         </option>
                       ))}
                   </select>
+                  {p.fasi?.some((f) => f.orderId === r.cantiere) && (
+                    <select
+                      aria-label="Lavorazione"
+                      className="min-w-0 rounded border p-2"
+                      value={r.faseId ?? ""}
+                      onChange={(e) => patch({ faseId: e.target.value })}
+                    >
+                      <option value="">Mantieni la fase attuale</option>
+                      {p.fasi
+                        .filter((f) => f.orderId === r.cantiere)
+                        .map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.nome}
+                          </option>
+                        ))}
+                    </select>
+                  )}
                   {r.cantiere === "libero" && (
                     <input
                       className="rounded border p-2"
@@ -338,17 +439,7 @@ export function AnteprimaNota(p: Props & { testo: string; pronta: boolean }) {
             <p role="alert">{[...esito.errori, ...esito.avvisi].join(" · ")}</p>
             <Button
               disabled={analisi || !p.pronta || esito.giornata === p.giornata}
-              onClick={() => {
-                const nuova = esito.giornata;
-                p.cambia((g) =>
-                  JSON.stringify(g.interventi) === firma ? nuova : g,
-                );
-                applicata({
-                  testo: p.testo,
-                  firma: JSON.stringify(nuova.interventi),
-                });
-                set([]);
-              }}
+              onClick={() => conferma(esito.giornata, false)}
             >
               Conferma nella bozza
             </Button>

@@ -1,0 +1,224 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import {
+  spostaGiorno,
+  copiaGiornata,
+  type Giornata,
+} from "@/lib/programmazione/giornata";
+import {
+  etichettaProblema,
+  type AnteprimaGiornate,
+} from "@/lib/programmazione/salvataggi";
+
+interface Props {
+  ambito: string;
+  attuale: Giornata;
+  versione: number;
+  assenti: Set<string>;
+  leggi: (giorno: string) => Promise<Giornata | null>;
+  verifica: (g: Giornata[]) => Promise<AnteprimaGiornate>;
+  applica: (g: Giornata) => void;
+  chiudi: () => void;
+}
+export default function ImportaGiornata(p: Props) {
+  const [fonte, scegli] = useState(spostaGiorno(p.attuale.giorno, -1));
+  const [scelte, seleziona] = useState({
+    persone: true,
+    mezzi: true,
+    lavorazioni: true,
+  });
+  const [esclusi, escludi] = useState<string[]>([]);
+  const [piano, mostra] = useState<{
+    g: Giornata;
+    firma: string;
+    esito: AnteprimaGiornate;
+  }>();
+  const [errore, segnala] = useState("");
+  const [attesa, attendi] = useState(false);
+  const firma = JSON.stringify([p.versione, p.attuale.interventi]);
+  const q = useQuery({
+    queryKey: ["programmazione", "importa", p.ambito, fonte],
+    enabled: !!fonte && fonte !== p.attuale.giorno,
+    queryFn: () => p.leggi(fonte),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const righe =
+    q.data?.interventi.filter(
+      (i) =>
+        i.tipo === "commessa" ||
+        i.tipo === "altro" ||
+        (i.tipo === "commissione" && !i.fonteId),
+    ) ?? [];
+  const doppio = (i: Giornata["interventi"][number]) =>
+    p.attuale.interventi.some(
+      (x) =>
+        x.tipo === i.tipo &&
+        x.inizio === i.inizio &&
+        (i.orderId ? i.orderId === x.orderId : i.titolo === x.titolo),
+    );
+  const scelteValide = righe.filter(
+    (i) => !doppio(i) && !esclusi.includes(i.id),
+  );
+  async function controlla() {
+    attendi(true);
+    segnala("");
+    try {
+      const copia = copiaGiornata(
+        { giorno: fonte, interventi: scelteValide },
+        p.attuale.giorno,
+        p.assenti,
+      );
+      const aggiunti = copia.interventi.map((i) => ({
+        ...i,
+        persone: scelte.persone ? i.persone : [],
+        capoId: scelte.persone ? i.capoId : null,
+        esterni: scelte.persone ? i.esterni : [],
+        mezzi: scelte.mezzi ? i.mezzi : [],
+        faseId: scelte.lavorazioni ? i.faseId : null,
+        note: scelte.lavorazioni ? i.note : null,
+      }));
+      const g = {
+        ...p.attuale,
+        interventi: [...p.attuale.interventi, ...aggiunti],
+        parziale: false,
+      };
+      const esito = await p.verifica([g]);
+      if (esito.versioni[g.giorno] !== p.versione) throw Error();
+      mostra({ g, firma, esito });
+    } catch {
+      segnala(
+        "Impossibile verificare la giornata. Ricarica prima di riprovare.",
+      );
+    } finally {
+      attendi(false);
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(v) => {
+        if (!v) p.chiudi();
+      }}
+    >
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            Importa nella giornata del {p.attuale.giorno}
+          </DialogTitle>
+          <DialogDescription>
+            Le schede presenti restano al loro posto. Assenti, appuntamenti
+            collegati e consuntivi non vengono copiati.
+          </DialogDescription>
+        </DialogHeader>
+        {!piano ? (
+          <fieldset disabled={attesa} className="grid gap-3 text-sm">
+            <label>
+              Copia dal{" "}
+              <input
+                type="date"
+                className="rounded border p-2"
+                value={fonte}
+                onChange={(e) => {
+                  scegli(e.target.value);
+                  escludi([]);
+                  segnala("");
+                }}
+              />
+            </label>
+            {(["persone", "mezzi", "lavorazioni"] as const).map((k) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  checked={scelte[k]}
+                  onChange={(e) =>
+                    seleziona({ ...scelte, [k]: e.target.checked })
+                  }
+                />{" "}
+                {k === "persone"
+                  ? "Persone e squadre"
+                  : k === "mezzi"
+                    ? "Mezzi e attrezzature"
+                    : "Fasi e istruzioni"}
+              </label>
+            ))}
+            {q.isFetching
+              ? "Caricamento…"
+              : q.isError
+                ? "Lettura non riuscita"
+                : !righe.length
+                  ? "Nessuna scheda da copiare"
+                  : righe.map((i) => (
+                      <label key={i.id}>
+                        <input
+                          type="checkbox"
+                          disabled={doppio(i)}
+                          checked={!esclusi.includes(i.id) && !doppio(i)}
+                          onChange={(e) =>
+                            escludi(
+                              e.target.checked
+                                ? esclusi.filter((id) => id !== i.id)
+                                : [...esclusi, i.id],
+                            )
+                          }
+                        />{" "}
+                        {i.titolo} {i.inizio} {doppio(i) && "· già presente"}
+                      </label>
+                    ))}
+            {errore && <p role="alert">{errore}</p>}
+            <Button
+              disabled={!scelteValide.length || q.isFetching || q.isError}
+              onClick={() => void controlla()}
+            >
+              Controlla anteprima
+            </Button>
+          </fieldset>
+        ) : (
+          <>
+            {piano.g.interventi.slice(p.attuale.interventi.length).map((i) => (
+              <p key={i.id}>
+                {i.titolo} · {i.persone.length} persone · {i.mezzi.length} mezzi{" "}
+                {i.note}
+              </p>
+            ))}
+            {piano.esito.problemi.map((x, k) => (
+              <p role="alert" key={k}>
+                {etichettaProblema(x)}
+              </p>
+            ))}
+            {firma !== piano.firma && (
+              <p role="alert">La giornata è cambiata. Ripeti il controllo.</p>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => mostra(undefined)}>
+                Indietro
+              </Button>
+              <Button
+                disabled={
+                  firma !== piano.firma ||
+                  piano.esito.problemi.some((x) => x.bloccante)
+                }
+                onClick={() => {
+                  p.applica(piano.g);
+                  p.chiudi();
+                }}
+              >
+                Aggiungi alla bozza
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

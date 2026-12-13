@@ -59,6 +59,40 @@ it("isola le aziende, controlla ruolo e versione", async () => {
     await write("Rossi", 0);
     await expect(write("Bianchi", 0)).rejects.toMatchObject({ code: "PT409" });
     await write("Verdi", 1);
+    // Simulazione della RPC nativa. La scrittura deve conservare il ruolo applicativo.
+    await db.exec(`reset role;
+      create table public.test_journal(v int);
+      create table if not exists public.mezzi(id uuid,company_id uuid,deleted_at timestamptz,stato text);
+      alter table public.mezzi add column if not exists stato text;
+      create function public.programmazione_verifica_giorni(uuid,jsonb) returns jsonb language sql as $$select '{"problemi":[]}'::jsonb$$;
+      grant insert,select on public.test_journal to authenticated;
+      create function public.programmazione_salva(uuid,date,jsonb,integer,boolean) returns integer language plpgsql as $$
+      begin
+       if current_user<>'authenticated' then raise insufficient_privilege; end if;
+       insert into public.test_journal values($4+1);
+       return $4+1;
+      end $$;
+      set role authenticated;`);
+    const conferma = (v: number) =>
+      db.query(
+        "select public.programmazione_conferma_nota($1,'2026-12-14',$2,3,'[]'::jsonb,true) v",
+        [a, v],
+      );
+    await expect(conferma(1)).rejects.toMatchObject({ code: "PT409" });
+    expect((await conferma(2)).rows[0]).toEqual({ v: 4 });
+    await expect(conferma(2)).rejects.toMatchObject({ code: "PT409" });
+    expect((await db.query("select * from public.test_journal")).rows).toEqual([
+      { v: 4 },
+    ]);
+    expect(
+      (
+        await db.query(
+          "select public.programmazione_nota($1,'2026-12-14')->'conferma' c",
+          [a],
+        )
+      ).rows[0],
+    ).toMatchObject({ c: { nota: 2, giornata: 4, comando: true } });
+
     await expect(
       db.query("select * from private.programmazione_appunti"),
     ).rejects.toMatchObject({ code: "42501" });

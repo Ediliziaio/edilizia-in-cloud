@@ -14,12 +14,40 @@ Deno.serve(async (req) => {
   }
   try {
     const { userId, supabaseAdmin } = await requireAuth(req, cors);
-    const { company, testo } = await req.json();
+    const form =
+      req.headers.get("content-type")?.startsWith("multipart/form-data")
+        ? await req.formData()
+        : null;
+    const { company, testo } = form
+      ? { company: form.get("company"), testo: "audio" }
+      : await req.json();
+    const audio = form?.get("audio");
+    const lingua = String(form?.get("language"));
+    const sec = Number(form?.get("duration_seconds"));
+    if (
+      form &&
+      (!(audio instanceof Blob) || audio.size === 0 || audio.size > 4000000 ||
+        !/^audio\/(webm|mp4)(;|$)/.test(audio.type) || !Number.isInteger(sec) ||
+        sec < 3 || sec > 180 || !["it", "en", "es", "ro"].includes(lingua))
+    ) return errorResponse("Audio non valido", 400, cors);
+
     if (
       typeof company !== "string" || typeof testo !== "string" ||
       !testo.trim() || testo.length > 1500
     ) return errorResponse("Blocco non valido", 400, cors);
-    await requireCompanyAccess(supabaseAdmin, userId, company, cors);
+    const accesso = await requireCompanyAccess(
+      supabaseAdmin,
+      userId,
+      company,
+      cors,
+    );
+    if (form && accesso.profileCompanyId !== company) {
+      return errorResponse(
+        "Trascrizione solo per il profilo aziendale attivo",
+        403,
+        cors,
+      );
+    }
     const client = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
@@ -38,6 +66,37 @@ Deno.serve(async (req) => {
         403,
         cors,
       );
+    }
+    if (form && audio instanceof Blob) {
+      const body = new FormData();
+      body.append(
+        "audio",
+        audio,
+        audio.type.includes("mp4") ? "nota.m4a" : "nota.webm",
+      );
+      body.append("language", lingua);
+      body.append("duration_seconds", String(sec));
+      const risposta = await fetch(
+        Deno.env.get("SUPABASE_URL")! + "/functions/v1/trascrizione-audio",
+        {
+          method: "POST",
+          headers: {
+            Authorization: req.headers.get("Authorization")!,
+            apikey: Deno.env.get("SUPABASE_ANON_KEY")!,
+          },
+          body,
+          signal: AbortSignal.timeout(65000),
+        },
+      );
+      if (!risposta.ok) {
+        return errorResponse("Trascrizione non disponibile", 503, cors);
+      }
+      const dati = await risposta.json();
+      if (
+        typeof dati.testo !== "string" || !dati.testo.trim() ||
+        dati.testo.length > 16000
+      ) return errorResponse("Trascrizione non valida", 422, cors);
+      return jsonResponse({ testo: dati.testo }, 200, cors);
     }
     const result = await callOpenRouterAddebitato({
       model: "openai/gpt-4.1-mini",

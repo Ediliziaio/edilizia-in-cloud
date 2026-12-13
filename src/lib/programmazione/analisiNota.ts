@@ -14,10 +14,12 @@ export interface Catalogo {
   persone: PersonaGiorno[];
   mezzi: MezzoGiorno[];
   squadre: SquadraGiorno[];
+  fasi?: { id: string; orderId: string; nome: string }[];
   commesse: CommessaGiorno[];
 }
 export type Proposta = {
   originale: string;
+  faseId?: string;
   attivita?: string;
   cantiere: string;
   persone: string[];
@@ -74,11 +76,29 @@ export function analizza(
   if (blocchi.length > 50)
     throw Error("Analizza al massimo 50 blocchi alla volta.");
   const data = normalizza(testo);
-  const offset = contiene(data, "dopodomani")
-    ? 2
-    : contiene(data, "domani")
-      ? 1
+  const giorni = [
+    "domenica",
+    "lunedi",
+    "martedi",
+    "mercoledi",
+    "giovedi",
+    "venerdi",
+    "sabato",
+  ];
+  const prossimi = giorni.filter(
+    (nome) =>
+      contiene(data, nome + " prossimo") || contiene(data, nome + " prossima"),
+  );
+  const distanza =
+    prossimi.length === 1
+      ? (giorni.indexOf(prossimi[0]) -
+          new Date(giorno + "T12:00:00Z").getUTCDay() +
+          7) %
+          7 || 7
       : 0;
+  const offset =
+    distanza ||
+    (contiene(data, "dopodomani") ? 2 : contiene(data, "domani") ? 1 : 0);
   const temporale =
     offset ||
     /\b(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|ieri|settimana|prossim[oa])\b/.test(
@@ -109,6 +129,13 @@ export function analizza(
       dubbi.push(
         "Modifica da eseguire sulle schede. Qui puoi solo aggiungere.",
       );
+    const fasi =
+      cantieri.length === 1
+        ? (c.fasi?.filter(
+            (f) => f.orderId === cantieri[0].id && contiene(s, f.nome),
+          ) ?? [])
+        : [];
+    if (fasi.length > 1) dubbi.push("Scegli una lavorazione");
     const persone: string[] = [];
     const nomi = new Map<string, PersonaGiorno[]>();
     for (const p of c.persone) {
@@ -151,6 +178,7 @@ export function analizza(
     if (ore.length > 2) dubbi.push("Più fasce orarie");
     return {
       originale,
+      faseId: fasi.length === 1 ? fasi[0].id : undefined,
       cantiere: cantieri.length === 1 ? cantieri[0].id : "",
       persone: unici(persone),
       mezzi,
@@ -227,9 +255,16 @@ export function prepara(g: Giornata, righe: Proposta[], c: Catalogo) {
             capoId: null,
             note: null,
           });
+    if (
+      r.faseId &&
+      (!c.fasi?.some((f) => f.id === r.faseId && f.orderId === r.cantiere) ||
+        (base.faseId && base.faseId !== r.faseId))
+    )
+      errori.push("Controlla la fase sulla scheda esistente");
     const nota = r.nota.trim();
     const dopo = {
       ...base,
+      faseId: r.faseId || base.faseId,
       persone: unici([...base.persone, ...r.persone]),
       mezzi: unici([...base.mezzi, ...r.mezzi]),
       note:

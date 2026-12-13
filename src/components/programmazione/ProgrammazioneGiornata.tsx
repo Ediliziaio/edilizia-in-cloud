@@ -73,6 +73,7 @@ import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazion
 import { SchedaLavoro } from "@/components/programmazione/SchedaLavoro";
 import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVeloce";
 
+const ImportaGiornata = lazy(()=>import("./ImportaGiornata"));
 const BloccoNote = lazy(()=>import("./BloccoNote"));
 type Vista = "note" | "ibrida" | "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
@@ -104,7 +105,7 @@ export default function ProgrammazioneGiornata() {
   const { giornata, cambia: cambiaNativa, persone, squadre, mezzi, caricamento, errore, companyId } = dati;
   const pickerScope = JSON.stringify([auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, companyId, permessi]);
   const modificabile = !!permessi.canEditOrders && !permessi.solaLettura && !permessi.isLoading && !permessi.loadError;
-  const cambia = (f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean }) => { if (modificabile) cambiaNativa(f, opzioni); };
+  const cambia = (f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean; conferma?: {nota:number;comando:boolean;versione:number} }) => { if (modificabile) cambiaNativa(f, opzioni); };
   const usciteMancanti = giornata && dati.daBozza ? dati.uscite.filter((u) => !giornata.interventi.some((i) => i.tipo === u.tipo && i.fonteId === u.id)) : [];
 
   const [trascinato, setTrascinato] = useState<Trascinato | null>(null);
@@ -220,6 +221,7 @@ export default function ProgrammazioneGiornata() {
     && snapshotCondivisione?.versione === dati.server?.versione ? snapshotCondivisione?.giornata : null;
   const [portaDomani, setPortaDomani] = useState(false);
   const [nuovoAperto, setNuovoAperto] = useState(false);
+  const [importa,apriImporta]=useState(false);
   const [copiaSett, setCopiaSett] = useState(false);
   const [ambitoPicker, setAmbitoPicker] = useState(pickerScope);
   if (ambitoPicker !== pickerScope) { setAmbitoPicker(pickerScope); setNuovoAperto(false); setScelto(null); }
@@ -248,6 +250,7 @@ export default function ProgrammazioneGiornata() {
     setRiempi(null);
     setCondivisione(null);
     setPortaDomani(false);
+    apriImporta(false);
     setSalvaSquadra(null);
     setRipeti(false);
     setStaccati(new Set());
@@ -415,6 +418,7 @@ export default function ProgrammazioneGiornata() {
   };
 
   const copiaIeri = async () => {
+    if(config){apriImporta(true);return;}
     const ieri = await dati.leggiGiorno(spostaGiorno(giorno, -1));
     if (!ieri || ieri.interventi.length === 0) { toast.info("Il giorno prima non è stato preparato."); return; }
     cambia(() => copiaGiornata(ieri, giorno, assenti));
@@ -718,7 +722,7 @@ export default function ProgrammazioneGiornata() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void copiaIeri()}>
-                  <Copy className="mr-2 h-4 w-4" /> Copia il giorno prima
+                  <Copy className="mr-2 h-4 w-4" /> {config?"Copia ieri o importa da una data…":"Copia il giorno prima"}
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!giornata?.interventi.length} onSelect={() => setRipeti(true)}>
                   <CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei prossimi giorni…
@@ -846,7 +850,7 @@ export default function ProgrammazioneGiornata() {
           <Button size="sm" variant="outline" disabled={!modificabile} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>Aggiungi alla giornata</Button>
         </div>}
         {config && vistaDellaGiornata && giornata && !caricamento && <>
-          {origine === "automatica" && !dati.daBozza && giornata.interventi.length > 0 &&
+          {dati.propostaAttiva && giornata.interventi.length > 0 &&
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Proposta da calendario e squadre. Alla prima modifica salverai tutte le schede visibili nella bozza.</p>}
           {origine === "ibrida" && modificabile && <details className="rounded-lg border p-3 text-sm">
             <summary className="cursor-pointer font-medium">Suggerimenti per la giornata</summary>
@@ -856,12 +860,12 @@ export default function ProgrammazioneGiornata() {
         </>}
         {config && (vista==="note"||vista==="ibrida") && companyId && user && giornata && !caricamento &&
           <Suspense fallback={<p>Apro gli appunti…</p>}>
-            <BloccoNote ai={config.ai} alias={config.alias} abilitata={dati.nelDatabase && dati.salvataggio==="salvato" && !dati.pubblicando} key={pickerScope+giorno} company={companyId} utente={JSON.stringify([user.id,auth.viewAsUserId,auth.viewAsRole])} giornata={giornata} modificabile={modificabile} persone={persone} mezzi={mezzi} squadre={squadre} commesse={dati.commesse} cambia={cambia}/>
+            <BloccoNote fasi={fasiQ.data} versioneGiornata={dati.server?.versione??0} ai={config.ai} alias={config.alias} abilitata={dati.nelDatabase && dati.salvataggio==="salvato" && !dati.pubblicando} key={pickerScope+giorno} company={companyId} utente={JSON.stringify([user.id,auth.viewAsUserId,auth.viewAsRole])} giornata={giornata} modificabile={modificabile} persone={persone} mezzi={mezzi} squadre={squadre} commesse={dati.commesse} cambia={cambia}/>
           </Suspense>}
         {(vista === "lavagna" || vista==="ibrida") && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem] 2xl:grid-cols-[10.5rem_minmax(0,1fr)_20rem]">
             <div className="order-1 min-w-0 md:order-none md:col-span-2 lg:col-span-1">
-              <BinarioGiorni giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} automatico={origine === "automatica"} attuale={config && !dati.daBozza ? null : giornata} trascinaCarta={trascinato?.kind === "carta"} />
+              <BinarioGiorni giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} automatico={origine === "automatica"} attuale={config && dati.propostaAttiva ? null : giornata} trascinaCarta={trascinato?.kind === "carta"} />
             </div>
             <Lavagna
               giorno={giorno}
@@ -871,7 +875,7 @@ export default function ProgrammazioneGiornata() {
               aggiungi={<NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} triggerLabel="Aggiungi alla giornata" modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} giorno={giorno} puoCreareCommessa={modificabile} onCommessaCreata={aggiungiCommessaCreata} presenti={giornata?.interventi ?? []} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto} />}
               onAggiungi={() => setNuovoAperto(true)}
               partenze={<>
-                <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => void copiaIeri()}><Copy className="h-3.5 w-3.5" aria-hidden="true" />Copia il giorno prima</Button>
+                <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => void copiaIeri()}><Copy className="h-3.5 w-3.5" aria-hidden="true" />{config?"Importa da una data":"Copia il giorno prima"}</Button>
                 <Button size="sm" variant="outline" className="gap-1.5 bg-white" disabled={origine !== "automatica"} onClick={() => dati.ricominciaDallaProposta()}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Proponi dalle squadre</Button>
               </>}
               riepilogo={giornata && !caricamento ? <>
@@ -1049,6 +1053,9 @@ export default function ProgrammazioneGiornata() {
           )}
         </>
       )}
+      {importa && config && giornata && modificabile && <Suspense fallback={<p>Carico le giornate…</p>}>
+        <ImportaGiornata key={pickerScope+giorno} ambito={pickerScope} attuale={giornata} versione={dati.server?.versione??0} assenti={assenti} leggi={dati.leggiGiorno} verifica={dati.verificaAltriGiorni} applica={g=>cambia(()=>g)} chiudi={()=>apriImporta(false)}/>
+      </Suspense>}
       {copiaSett && companyId && (
         <CopiaSettimana key={`copia-settimana-${lunediDi(giorno)}`} onChiudi={() => setCopiaSett(false)} giorno={giorno} attuale={giornata} leggiGiorno={dati.leggiGiorno}
           ancoraAperta={(orderId, g) => { const c = commessaDi.get(orderId); return !c || (!c.chiusa && !(c.al && c.al < g)); }}
