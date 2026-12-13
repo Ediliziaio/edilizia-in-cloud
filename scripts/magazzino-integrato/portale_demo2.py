@@ -45,7 +45,7 @@ def prerequisiti():
         "notify pgrst, 'reload schema';"
     ])
 
-def start(oda=False):
+def start(oda=False, dettaglio=False):
     run('docker','run','-d','--rm','--pull=never','--network','none','--user','postgres',
         '--name',NAME,'--tmpfs','/tmp:rw,mode=1777','--entrypoint','sh',IMAGE,
         '-c','initdb -D /tmp/pg -A trust --no-locale -E UTF8 && exec postgres -D /tmp/pg -k /tmp -h 127.0.0.1 -p 55439')
@@ -60,6 +60,14 @@ def start(oda=False):
         run(*PG,'pg_restore','--exit-on-error','-d','eic_lotto_erp',stdin=f)
     sql('eic_lotto_erp','begin;\n'+prerequisiti()+'\ncommit;')
     from laboratorio_ciclo import estratto
+    if dettaglio:
+        # Proiezione minima di laboratorio. Nessuna delega o costo del personale.
+        sql('eic_lotto_erp', """create view public.employees_visibili
+          with (security_invoker=true, security_barrier=true) as
+          select id,first_name,last_name from public.employees
+          where company_id=public.get_user_company_id(auth.uid())
+            and not public.utente_bloccato();
+          grant select on public.employees_visibili to authenticated;""")
     mig=estratto(20291213155000)
     sql('eic_lotto_erp','begin;\n'+mig+'\nrollback;')
     for _ in range(2):
@@ -166,7 +174,9 @@ if __name__=='__main__':
     try:
         import sys
         oda=sys.argv[1:]==["--oda"]
-        config=start(oda)
+        dettaglio=sys.argv[1:]==["--dettaglio"]
+        config=start(oda,dettaglio)
+        config["dettaglio"]=dettaglio
         if sys.argv[1:]==["--scorte"]:
             from demo2_snapshot import AZ
             db="eic_lotto_erp"

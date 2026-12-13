@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const db = new PGlite();
 const sql = name => readFile(new URL("../../supabase/migrations/" + name, import.meta.url), "utf8");
 const originale = await sql("20281028022000_commessa_campo_sync_transazionale.sql");
-const migrazione = await sql("20291213203000_rendiconto_segnale_commessa.sql");
+const migrazione = await sql("20291213203100_rendiconto_segnale_commessa.sql");
 const a = "00000000-0000-4000-8000-000000000001";
 const b = "00000000-0000-4000-8000-000000000002";
 const revisioni = async () => (await db.query("select revisione::int as n from commessa_campo_sync order by order_id")).rows.map(r => r.n);
