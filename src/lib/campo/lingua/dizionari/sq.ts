@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Calendario senza orari configurati": "Kalendar pa orar të caktuar",
+  "Nessuna fascia oraria attiva": "Nuk ka intervale aktive",
+  "Chiedi al responsabile del calendario di impostare gli orari.": "Kërkoji përgjegjësit të kalendarit të caktojë orarin.",
+  "Nessun orario settimanale salvato.": "Nuk është ruajtur orari javor.",
+  "Disponibilità non verificate · Riprova": "Disponueshmëria nuk u verifikua · Provo sërish",
+  "Nessun orario libero nei prossimi 21 giorni": "Nuk ka orare të lira në 21 ditët e ardhshme",
+  "Prime disponibilità · prossimi 21 giorni": "Oraret e para të lira · 21 ditët e ardhshme",
+  "Cerco i primi orari liberi…": "Po kërkoj oraret e para të lira…",
   "Valore vinto": "Vlera e fituar",
   "Vista personale": "Pamja ime",
   "Salva filtri": "Ruaj filtrat",

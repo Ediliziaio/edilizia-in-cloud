@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Calendario senza orari configurati": "لم يتم تحديد أوقات التقويم",
+  "Nessuna fascia oraria attiva": "لا توجد فترات زمنية نشطة",
+  "Chiedi al responsabile del calendario di impostare gli orari.": "اطلب من مسؤول التقويم تحديد الأوقات.",
+  "Nessun orario settimanale salvato.": "لم يتم حفظ أي جدول أسبوعي.",
+  "Disponibilità non verificate · Riprova": "تعذر التحقق من التوفر · أعد المحاولة",
+  "Nessun orario libero nei prossimi 21 giorni": "لا توجد مواعيد متاحة خلال 21 يومًا القادمة",
+  "Prime disponibilità · prossimi 21 giorni": "أول المواعيد المتاحة · خلال 21 يومًا القادمة",
+  "Cerco i primi orari liberi…": "جارٍ البحث عن أقرب المواعيد المتاحة…",
   "Valore vinto": "قيمة العروض المقبولة",
   "Vista personale": "عرضي الخاص",
   "Salva filtri": "حفظ عوامل التصفية",

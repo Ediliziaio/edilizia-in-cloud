@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Calendario senza orari configurati": "Keine Kalenderzeiten eingerichtet",
+  "Nessuna fascia oraria attiva": "Keine aktiven Zeitfenster",
+  "Chiedi al responsabile del calendario di impostare gli orari.": "Bitte die Kalenderverwaltung, die Zeiten einzurichten.",
+  "Nessun orario settimanale salvato.": "Keine Wochenzeiten gespeichert.",
+  "Disponibilità non verificate · Riprova": "Verfügbarkeit nicht geprüft · Erneut versuchen",
+  "Nessun orario libero nei prossimi 21 giorni": "Keine freien Termine in den nächsten 21 Tagen",
+  "Prime disponibilità · prossimi 21 giorni": "Nächste freie Termine · nächste 21 Tage",
+  "Cerco i primi orari liberi…": "Suche nach den nächsten freien Terminen…",
   "Valore vinto": "Auftragswert gewonnen",
   "Vista personale": "Meine Ansicht",
   "Salva filtri": "Filter speichern",
