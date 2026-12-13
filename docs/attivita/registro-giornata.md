@@ -1,5 +1,14 @@
 # Registro operativo · Prova locale del 13 dicembre 2026
 
+## Progetti interni e squadra
+
+[Apri Squadra](http://127.0.0.1:8202/azienda/attivita?vista=squadra) o [Progetti](http://127.0.0.1:8202/azienda/attivita?vista=progetti). Per una nuova demo avviare `REGISTRO_PORT=8202 node dev/registro-giorno/start.mjs` su porta libera. Le prove personalizzate spariscono al riavvio.
+
+- Paolo può creare un progetto interno da **Nuovo progetto** e usare il pulsante + accanto al nome per assegnare il primo lavoro. Dal modulo di modifica si può spostare un’attività senza commessa fra progetti. La commessa e il progetto interno si escludono a vicenda. La partecipazione deriva dalle attività visibili. Il progetto non concede accesso alle altre schede.
+- In **Organizzazione interna** aprire i commenti su **Aggiornare elenco dei fornitori** e aggiungere un elemento alla checklist. Cambiare profilo e verificare come Giulia che la voce sia visibile. Luca ha un altro incarico nello stesso progetto.
+- In **Squadra** selezionare **Scadute** e aprire la riga di Giulia. I totali della persona restano visibili e il dettaglio mostra solo i lavori filtrati. Le scadenze e gli stati si sovrappongono. Le completate di oggi sono quelle attualmente chiuse con data di chiusura odierna in Italia. Il registro conta le operazioni per autore ed è disponibile solo con il relativo permesso.
+- La visibilità di Squadra richiede il permesso sulle attività del team. Giulia ha la sola delega al registro nella simulazione. La checklist usa un archivio simulato in memoria nella demo e la tabella esistente nell’applicazione. I progetti usano la migrazione locale `20291213150000_progetti_interni.sql`. Prima del rilascio verificare policy e trigger con lo schema completo in staging.
+
 ## Progetti, Ufficio e pipeline
 
 Avviare con `REGISTRO_PORT=8201 node dev/registro-giorno/start.mjs` dopo la preparazione descritta sotto. Il server usa dati sintetici in memoria. Scegliere Paolo dal selettore in basso.

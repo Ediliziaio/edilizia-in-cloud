@@ -44,7 +44,11 @@ test("registro del giorno con trigger e autorizzazioni della fixture", async (t)
   const changed = await readDay(db, params);
   assert.equal(changed.totale, 10);
   assert.equal(changed.modifiche, 2);
-  assert.equal(changed.eventi.find(e => e.tabella === "tickets" && e.azione === "update").volte, 2);
+  assert.equal(
+    changed.eventi.find((e) => e.tabella === "tickets" && e.azione === "update")
+      .volte,
+    2,
+  );
   assert.ok(
     changed.eventi.every((e) => !("valori" in e) && !("company_id" in e)),
   );
@@ -119,4 +123,39 @@ test("delega, giornata chiusa, accesso revocato e consegna unica", async (t) => 
   );
   await save(null);
   await assert.rejects(run(read, false, uuid(2)), denied);
+});
+
+test("progetti interni isolati per azienda, ruolo e attività visibili", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  const as = (admin, sql) =>
+    db.transaction(async (tx) => {
+      await tx.exec(
+        `set local role authenticated;set local test.company='${COMPANY}';set local test.admin='${admin ? "yes" : "no"}';set local test."user"='${admin ? ACTOR : uuid(1)}';`,
+      );
+      return (await tx.query(sql)).rows;
+    });
+  const create = `select attivita_nuovo_progetto('${COMPANY}','Formazione') as id`;
+  await assert.rejects(as(false, create), { code: "42501" });
+  const [{ id }] = await as(true, create);
+  await assert.rejects(as(true, create), { code: "23505" });
+  const read = `select attivita_progetti('${COMPANY}') as projects`;
+  assert.deepEqual((await as(false, read))[0].projects, []);
+  await as(
+    true,
+    `insert into tasks(company_id,created_by,assigned_to,title,internal_project_id) values('${COMPANY}','${ACTOR}','${uuid(1)}','Prova','${id}'),('${COMPANY}','${ACTOR}','${ACTOR}','Privata','${id}')`,
+  );
+  assert.equal((await as(false, read))[0].projects[0].tasks.length, 1);
+  assert.equal((await as(true, read))[0].projects[0].tasks.length, 2);
+  await assert.rejects(
+    as(
+      false,
+      `update tasks set internal_project_id=null where internal_project_id='${id}'`,
+    ),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    as(true, `select attivita_nuovo_progetto('${uuid(20)}','Altro')`),
+    { code: "42501" },
+  );
 });

@@ -98,7 +98,18 @@ export default function RegistroGiornata({
     !isNaN(parseISO(requested).getTime())
       ? requested
       : oggiRoma();
-  const [person, setPerson] = useState("");
+  const person = z.string().uuid().safeParse(params.get("persona")).data ?? "";
+  function setPerson(id: string) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set("persona", id);
+        else next.delete("persona");
+        return next;
+      },
+      { replace: true },
+    );
+  }
   const [personName, setPersonName] = useState("");
   const [area, setArea] = useState("");
   const [text, setText] = useState("");
@@ -275,10 +286,12 @@ export default function RegistroGiornata({
     }
   }
   function focusPerson(id: string, name: string) {
-    setPerson(id);
+    const next = new URLSearchParams(params);
+    next.set("persona", id);
+    next.delete("riepilogo");
+    setParams(next, { replace: true });
     setPersonName(name);
     setPage(0);
-    setPerPersona(false);
   }
   const reset = () => {
     setPerson("");
@@ -344,7 +357,7 @@ export default function RegistroGiornata({
           >
             <option value="">{t("Tutte le persone")}</option>
             {person && !data?.persone.some((p) => p.id === person) && (
-              <option value={person}>{personName}</option>
+              <option value={person}>{personName || t("Persona")}</option>
             )}
             {data?.persone.map((p) => (
               <option key={p.id} value={p.id}>
@@ -437,7 +450,12 @@ export default function RegistroGiornata({
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               {person &&
                 !!data.totale &&
-                report(person, personName || t("Persona"))}
+                report(
+                  person,
+                  data.persone.find((p) => p.id === person)?.nome ||
+                    personName ||
+                    t("Persona"),
+                )}
               {[
                 [t("Creazioni"), data.creazioni],
                 [t("Modifiche"), data.modifiche],

@@ -12,7 +12,7 @@ export async function writeTask(db,method,params,body,actor=ACTOR,assignees=[act
    if(body.office_stage==='altro')delete body.office_stage;
    if(body.activity_scope==='ufficio')delete body.activity_scope;
  }
- const allowed=k=>fields.has(k)||(k==='order_id'&&projects.some(p=>p.id===body.order_id));
+ const allowed=k=>(k==='internal_project_id'&&actor===ACTOR&&(body[k]===null||uuid(body[k])))||fields.has(k)||(k==='order_id'&&projects.some(p=>p.id===body.order_id));
  if(body.is_recurring===false)delete body.is_recurring;
  if(body.activity_scope==='generale')delete body.activity_scope;
  const assigned=params.get('assigned_to');

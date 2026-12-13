@@ -1,5 +1,5 @@
 import { createServer, loadConfigFromFile, mergeConfig } from "vite";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { database } from "./database.mjs";
 import { localBackend } from "../operations-os360-local/backend.mjs";
 import {
@@ -224,7 +224,23 @@ await db.transaction(async (tx) => {
       ],
     );
   }
+  await tx.exec(`set local test.admin='yes';set local test.company='${COMPANY}';
+    insert into task_projects(id,company_id,name) values('${uuid(500)}','${COMPANY}','Organizzazione interna');
+    insert into tasks(id,company_id,internal_project_id,title,status,priority,category,assigned_to,created_by,due_date)
+    values ('${uuid(501)}','${COMPANY}','${uuid(500)}','Aggiornare elenco dei fornitori','in_corso','alta','altro','${team[1].id}','${user.id}',current_date),
+      ('${uuid(502)}','${COMPANY}','${uuid(500)}','Pianificare formazione in sede','da_fare','normale','altro','${team[2].id}','${user.id}',current_date+1);`);
 });
+const checklist = [
+  {
+    id: uuid(550),
+    task_id: uuid(501),
+    title: "Verificare i recapiti",
+    is_completed: false,
+    position: 0,
+    assigned_to: team[1].id,
+    due_date: null,
+  },
+];
 comments.push({
   id: uuid(600),
   task_id: uuid(301),
@@ -278,6 +294,8 @@ async function request(req, res) {
   const name = path.split("/rest/v1/rpc/")[1];
   if (
     [
+      "attivita_progetti",
+      "attivita_nuovo_progetto",
       "attivita_registro_giorno",
       "registro_accesso",
       "registro_configura",
@@ -291,18 +309,22 @@ async function request(req, res) {
     }
     const p = JSON.parse(body);
     const args =
-      name === "registro_configura"
-        ? [p.p_company, p.p_salva, p.p_destinatario, p.p_giornaliero]
-        : name === "registro_accesso"
+      name === "attivita_nuovo_progetto"
+        ? [p.p_company, p.p_name]
+        : name === "attivita_progetti"
           ? [p.p_company]
-          : [
-              p.p_company,
-              p.p_day,
-              p.p_person,
-              p.p_area,
-              p.p_search,
-              p.p_offset,
-            ];
+          : name === "registro_configura"
+            ? [p.p_company, p.p_salva, p.p_destinatario, p.p_giornaliero]
+            : name === "registro_accesso"
+              ? [p.p_company]
+              : [
+                  p.p_company,
+                  p.p_day,
+                  p.p_person,
+                  p.p_area,
+                  p.p_search,
+                  p.p_offset,
+                ];
     const value = await db.transaction(async (tx) => {
       await tx.exec(
         `set local role authenticated;set local test.company='${COMPANY}';set local test.admin='${i === 0 ? "yes" : "no"}';select set_config('test.user','${actor}',true)`,
@@ -331,6 +353,65 @@ async function request(req, res) {
     return answer(
       req.headers.accept?.includes("object+json") ? (rows[0] ?? null) : rows,
     );
+  }
+  if (path === "/rest/v1/task_checklist_items") {
+    let data = {};
+    if (["PATCH", "POST"].includes(req.method)) {
+      let raw = "";
+      for await (const part of req) {
+        raw += part;
+        if (raw.length > 4096) return answer({}, 400);
+      }
+      data = JSON.parse(raw);
+    }
+    const target = checklist.find((row) => "eq." + row.id === params.get("id"));
+    const task =
+      req.method === "POST"
+        ? data.task_id
+        : req.method === "GET"
+          ? params.get("task_id")?.slice(3)
+          : target?.task_id;
+    const owner = (
+      await db.query(
+        "select assigned_to,order_id from tasks where company_id=$1 and id=$2",
+        [COMPANY, task],
+      )
+    ).rows[0];
+    if (
+      !owner ||
+      (i !== 0 &&
+        owner.assigned_to !== actor &&
+        !(req.method === "GET" && owner.order_id))
+    )
+      return answer({}, 403);
+    if (req.method === "GET")
+      return answer(checklist.filter((row) => row.task_id === task));
+    if (
+      req.method === "POST" &&
+      typeof data.title === "string" &&
+      data.title.trim()
+    ) {
+      const row = {
+        id: randomUUID(),
+        task_id: task,
+        title: data.title.trim(),
+        position: data.position,
+        is_completed: false,
+        assigned_to: null,
+        due_date: null,
+      };
+      checklist.push(row);
+      return answer([row]);
+    }
+    if (!target) return answer({}, 404);
+    if (req.method === "DELETE") checklist.splice(checklist.indexOf(target), 1);
+    else if (req.method === "PATCH") {
+      if (data.assigned_to && !team.some((p) => p.id === data.assigned_to))
+        return answer({}, 400);
+      for (const k of ["assigned_to", "is_completed", "due_date"])
+        if (k in data) target[k] = data[k];
+    } else return answer({}, 400);
+    return answer([target]);
   }
   if (path === "/rest/v1/task_comments") {
     let data = {};

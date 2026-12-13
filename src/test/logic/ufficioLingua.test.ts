@@ -1005,6 +1005,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/AttivitaStaff.tsx",
     "src/components/attivita/RegistroGiornata.tsx",
     "src/components/attivita/VisteLavoro.tsx",
+    "src/components/attivita/ProgettiInterni.tsx",
+    "src/components/attivita/Squadra.tsx",
     "src/components/attivita/ReportRegistro.tsx",
     "src/components/attivita/DashboardAgenda.tsx",
     "src/components/tasks/CollegaAttivitaPicker.tsx",

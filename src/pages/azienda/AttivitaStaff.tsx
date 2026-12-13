@@ -88,6 +88,7 @@ import { ScadenzeDittaBox } from "@/components/documentiAzienda/ScadenzeDittaBox
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 // Lazy load delle sotto-pagine
+const ProjectPicker=lazy(()=>import("@/components/attivita/ProgettiInterni").then(m=>({default:m.ProjectPicker})));
 const VisteLavoro = lazy(() => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro})));
 const UnifiedTasks = lazy(() => import("@/pages/azienda/UnifiedTasks"));
 
@@ -332,7 +333,7 @@ const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
   { value: "date", label: "Data" },
 ];
 
-export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { vista?: "elenco"|"progetti"|"pipeline"|"agenda"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
+export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { vista?: "elenco"|"progetti"|"pipeline"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
   const { user, effectiveCompany, role } = useAuth();
   const tr = useT();
   const isAdmin = role === "company_admin";
@@ -386,6 +387,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const [formStatus, setFormStatus] = useState("da_fare");
   const [formAssignedTo, setFormAssignedTo] = useState("");
   const [formOffice, setFormOffice] = useState("");
+  const [internal,setInternal]=useState<string|undefined>();
   const [formOrder, setFormOrder] = useState("");
   const canLinkOrder = isAdmin || canEditOrders;
   const taskSaveRef = useRef(false);
@@ -444,7 +446,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const checkWrite = () => { if (!companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
 
   const createTask = useMutation({
-    mutationFn: async (task: { title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; collegamento?: CollegamentoAttivita | null }) => {
+    mutationFn: async (task: { title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; internal_project_id?:string; collegamento?: CollegamentoAttivita | null }) => {
       checkWrite();
       if (task.order_id && !canLinkOrder) throw new Error(tr("Non puoi collegare attività a questa commessa."));
       const { data, error } = await supabase.from("tasks").insert({
@@ -452,6 +454,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
         title: task.title, notes: task.notes || null,
         priority: task.priority, due_date: task.due_date || null,
         category: task.category, status: "da_fare",
+        ...(isAdmin && task.internal_project_id && !task.order_id ? {internal_project_id:task.internal_project_id}:{}),
         order_id: task.order_id || null,
         activity_scope: task.order_id ? "ufficio" : "generale",
         ...(task.order_id ? { office_stage: "altro" } : {}),
@@ -567,7 +570,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     setFormAssignedTo(defaultAssignee ?? "");
     setFormCollegamento(null);
     setFormOffice("");
-    setFormOrder("");
+    setInternal(undefined); setFormOrder("");
     setDialogOpen(true);
   }, [solaLettura, defaultAssignee, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
 
@@ -579,7 +582,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     setFormStatus(t.status ?? "da_fare");
     setFormAssignedTo(t.assigned_to ?? (t.ufficio_id ? "" : user?.id ?? ""));
     setFormOffice(t.ufficio_id ?? "");
-    setFormOrder(t.order_id ?? "");
+    setInternal(undefined); setFormOrder(t.order_id ?? "");
     setFormCollegamento(collegamentoDelTask(t));
     setDialogOpen(true);
   }, [user?.id, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
@@ -613,12 +616,13 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     taskSaveRef.current = true;
     if (editingTask) {
       const updates: any = { id: editingTask.id, version: editingTask.updated_at, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
+      if (isAdmin && (internal!==undefined || formOrder)) updates.internal_project_id=formOrder?null:internal||null;
       if (canLinkOrder) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
       if (isAdmin && assignmentChanged) updates.assigned_to = formAssignedTo || null;
       if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
       updateTask.mutate(updates, { onSuccess: () => setDialogOpen(false) });
     } else {
-      createTask.mutate({ order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
+      createTask.mutate({ internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
     }
   };
 
@@ -879,10 +883,10 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
 
   return (
     <>
-      {(vista === "progetti" || vista === "pipeline") && companyId && user ? <Suspense fallback={<TabFallback/>}>
+      {(vista === "progetti" || vista === "pipeline" || (vista==="squadra" && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
         <VisteLavoro key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
           admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={isAdmin || canViewOrders} canLink={canLinkOrder && canViewOrders}
-          open={openEdit} create={id=>{openCreate();if(id){setFormOrder(id);setFormCategory("ordini");}}}
+          open={openEdit} create={id=>{openCreate();if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}
           move={(row,value,defs)=>updateTask.mutate({id:row.id,version:row.updated_at,...buildTaskStatusUpdate(value,defs)})}/>
       </Suspense> : <Card data-testid="dashboard-task-manager" role="region" aria-label={tr("Gestione delle attività")}>
         <CardHeader className="p-3 sm:p-4 sm:pb-3">
@@ -1182,9 +1186,10 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                 </Button>;
               })}
             </div>
-            <details open={!!editingTask || !!formOrder || !!formCollegamento} className="rounded-xl border bg-muted/20 p-3">
+            <details open={!!editingTask || !!internal || !!formOrder || !!formCollegamento} className="rounded-xl border bg-muted/20 p-3">
             <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
             <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
+              {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
               {canViewOrders && <div className="sm:col-span-2">
                 <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
                   disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
@@ -1334,8 +1339,8 @@ function TabAttivita() {
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("tutte");
   const [openTaskRequest, setOpenTaskRequest] = useState<{ id: string; requestId: number } | null>(null);
   const [paramsVista, cambiaVista] = useSearchParams();
-  const viste = [["elenco","Elenco",List],["progetti","Progetti",FolderKanban],["pipeline","Pipeline",Columns3],["agenda","Agenda personale",CalendarDays]] as const;
-  const vista = viste.find(([key])=>key===paramsVista.get("vista"))?.[0] ?? "elenco";
+  const viste = [["elenco","Elenco",List],["progetti","Progetti",FolderKanban],["pipeline","Pipeline",Columns3],["agenda","Agenda personale",CalendarDays],["squadra","Squadra",Users]] as const;
+
   const [mobileAgenda, setMobileAgenda] = useState(false);
   const [mobileTeam, setMobileTeam] = useState(false);
   const [approvareAperto, setApprovareAperto] = useState(false);
@@ -1346,6 +1351,8 @@ function TabAttivita() {
   const { statuses } = useTaskStatuses(effectiveCompany?.id, observedStatuses);
   const agendaTasks = dashboardTasksForAssignee(taskQuery.data ?? [], "me", user?.id);
   const seesTeam = !permissions.isLoading && (permissions.isAdmin || permissions.canViewTeamTasks);
+  const disponibili=viste.filter(([key])=>key!=="squadra"||seesTeam);
+  const vista=disponibili.find(([key])=>key===paramsVista.get("vista"))?.[0]??"elenco";
 
   // Striscia «focus del giorno»: colpo d'occhio su cosa fare, con le attività
   // dell'utente. Toccare un numero porta all'elenco giusto.
@@ -1365,7 +1372,7 @@ function TabAttivita() {
   return (
     <div className="space-y-4">
       <nav className="flex items-center gap-1 overflow-x-auto border-b" aria-label={tr("Attività")}>
-        {viste.map(([key,label,Icon])=><button type="button" key={key} aria-pressed={vista===key} onClick={()=>{
+        {disponibili.map(([key,label,Icon])=><button type="button" key={key} aria-pressed={vista===key} onClick={()=>{
           const next=new URLSearchParams(paramsVista);next.set("vista",key);cambiaVista(next);setCalendarDate(null);setMobileAgenda(true);
         }} className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium",vista===key?"border-blue-600 text-blue-700":"border-transparent text-muted-foreground hover:bg-muted")}>
           <Icon className="size-4"/>{tr(label)}
@@ -1661,6 +1668,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const handleTabChange = (tab: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
+      if(tab!=="registro")next.delete("persona");
       if (tab === "attivita") next.delete("tab");
       else next.set("tab", tab);
       return next;

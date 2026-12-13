@@ -39,6 +39,7 @@ export async function database() {
     insert into profiles values ('${uuid(1)}','${COMPANY}','Giulia','Riva'), ('${uuid(2)}','${COMPANY}','Luca','Serra'), ('${uuid(3)}','${COMPANY}','Paolo','Conti');
     create table companies(id uuid primary key);
     insert into companies values ('${COMPANY}');
+    ${migration("20291213150000_progetti_interni")}
     alter table profiles add column is_blocked boolean default false, add column deleted_at timestamptz, add column email text;
     create table user_roles(user_id uuid,role text);
     insert into user_roles select id,case when id='${ACTOR}' then 'company_admin' else 'company_staff' end from profiles;
