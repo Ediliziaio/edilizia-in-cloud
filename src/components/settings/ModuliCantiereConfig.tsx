@@ -394,7 +394,7 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
     if (!box || !riga || box.scrollHeight <= box.clientHeight) return;
     const area = box.getBoundingClientRect();
     const campo = riga.getBoundingClientRect();
-    if (campo.bottom > area.bottom || campo.top < area.top) {
+    if (campo.bottom > area.bottom || campo.top < area.top + (box.querySelector(".modulo-testata")?.clientHeight ?? 0)) {
       box.scrollTop += campo.top - area.top - box.clientHeight / 2;
     }
   }, [evidenza]);
@@ -513,7 +513,7 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
   const aziendaProva = !permessi.isLoading && permessi.canViewOrders ? companyId : undefined;
   const confronto = tipo === "rapportino" && bozza && base && bozza.id === base.id ? base.schema : undefined;
   const anteprima = onStato && corrente && <aside ref={pannello} aria-label={t("Anteprima")} className="modulo-risultato min-w-0 rounded-xl border bg-muted/30">
-    <div className="flex items-center justify-between gap-2 border-b bg-background px-4 py-3">
+    <div className="modulo-testata flex items-center justify-between gap-2 border-b bg-background px-4 py-3">
       <div className="min-w-0">
         <h3 className="truncate text-sm font-semibold">{corrente.nome || t("Anteprima")}</h3>
         <span className="text-xs text-muted-foreground">{t("Dati di esempio")}</span>
@@ -539,8 +539,8 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
         <div className="min-w-0 space-y-4">
         {avvisoUso}
         <SezioneImpostazione id="parti" titolo={t("Parti del rapportino")} evidenziata={evidenziate?.parti}
-          descrizione={t("Spegnere nasconde solo l’inserimento: quello che è già scritto resta nei rapportini.")}>
-          <div className="space-y-3 p-4">
+          descrizione={t("Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.")}>
+          <div className="modulo-opzioni space-y-3 p-4">
             {elenco}
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid min-w-0 flex-1 sm:min-w-56 gap-1 text-xs text-muted-foreground">{t("Nome del modulo")}
@@ -566,11 +566,11 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
               <li className="flex min-h-11 items-center justify-between gap-3 border-b text-sm"><span>{t("Descrizione dei lavori")}</span><span className="text-xs text-muted-foreground">{t("Sempre")}</span></li>
               {(Object.keys(PARTI) as BloccoStandard[]).map(b => (
                 <li key={b} onFocusCapture={() => evidenzia("parte-" + b)} className="border-b py-2">
-                  <div className="flex items-center justify-between gap-3 text-sm">
+                  <label className="flex items-center justify-between gap-3 text-sm">
                     <span>{t(PARTI[b].nome)}</span>
                     <Switch aria-label={t(PARTI[b].nome)} checked={corrente.schema.blocchi[b]} disabled={bloccato}
                       onCheckedChange={v => { evidenzia("parte-" + b); cambiaSchema({ blocchi: { ...corrente.schema.blocchi, [b]: v } }); }} />
-                  </div>
+                  </label>
                   {!corrente.schema.blocchi[b] && PARTI[b].conseguenza && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t(PARTI[b].conseguenza)}</p>}
                 </li>
               ))}

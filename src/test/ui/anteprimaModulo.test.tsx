@@ -34,7 +34,7 @@ describe("anteprima del modulo", () => {
   it("si apre e dice che i dati sono finti", () => {
     apri();
     expect(screen.getByText(/Anteprima di «Serramenti»/)).toBeInTheDocument();
-    expect(screen.getByText(/Dati finti, nessuna scrittura/)).toBeInTheDocument();
+    expect(screen.getByText(/Le modifiche qui non vengono salvate/)).toBeInTheDocument();
   });
   it("sul telefono l'operaio non vede il campo del capo, il capo sì", () => {
     apri();
@@ -87,7 +87,7 @@ it("impedisce il PDF di prova con ore fuori intervallo e permette la correzione"
   fireEvent.click(screen.getByRole("button",{name:"Nel PDF"}));
   expect(screen.getByRole("alert")).toHaveTextContent("0 a 24");
   expect(screen.queryByText("Preparazione PDF…")).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"Sul telefono"}));
+  fireEvent.click(screen.getByRole("button",{name:"Correggi ore"}));
   fireEvent.change(screen.getByLabelText("Ore di prova"), {target:{value:"7"}});
   expect(screen.queryByRole("alert")).toBeNull();
 });
@@ -124,6 +124,10 @@ it("prova trasporto e modelli di settore senza alterare la configurazione", () =
   fireEvent.click(screen.getByText("Furgone"));
   fireEvent.change(screen.getByLabelText("Km percorsi all’andata"),{target:{value:"31"}});
   expect(screen.getByText("31 km all’andata")).toBeVisible();
+  expect(screen.queryByText(/Scegli un mezzo stradale/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Autocarro" }));
+  expect(screen.getByRole("button", {name: "Rimuovi Autocarro"})).toBeVisible();
+  expect(screen.queryByText(/Scegli un mezzo stradale/)).toBeNull();
   scegli("serramenti");
   expect(screen.getByText("Misure da ricontrollare")).toBeVisible();
   scegli("assistenza");
@@ -155,4 +159,15 @@ it("il confronto esce dalla prova di settore e mostra gli effetti della versione
   expect(screen.getByText("Inserimento materiali disattivato.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Bozza" }));
   expect(screen.getByText(/Le consegne già scaricate/)).toBeVisible();
+});
+
+it("ripristina anche il ruolo e il momento dopo la prova del computo", () => {
+  apri();
+  fireEvent.change(screen.getByLabelText("Scenario di prova"), {target: {value:"computo"}});
+  fireEvent.click(screen.getByRole("button", {name:"A fine lavori"}));
+  fireEvent.click(screen.getByRole("button", {name:"Ripristina esempio"}));
+  for (const name of ["Operaio","Ogni giorno"]) {
+    expect(screen.getByRole("button", {name})).toHaveAttribute("aria-pressed","true");
+  }
+  expect(screen.getByLabelText("Scenario di prova")).toHaveValue("standard");
 });

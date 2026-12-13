@@ -12,8 +12,8 @@ import type { ArrivoRapportino as Viaggio } from "@/lib/campo/arrivoRapportino";
 import { PRESET_RAPPORTINO, type PresetModulo } from "@/lib/campo/moduliPreset";
 import { ProvaComputo } from "./ProvaComputo";
 import { acceptanceDaModello } from "../../../supabase/functions/collaudo-commessa/model";
-import { useEffect, useMemo, useState } from "react";
-import { Eye, Smartphone, FileText } from "lucide-react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Eye, Smartphone, FileText, Monitor, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { CampiModulo } from "@/components/campo/CampiModulo";
@@ -54,6 +54,10 @@ function Controlli({ schema }: Parametri) {
     <li key={i} className="flex gap-2 border-b pb-2"><span aria-hidden="true">□</span>{voce}</li>)}</ul>;
 }
 
+// Identificativi locali compatibili con la validazione dei viaggi di Campo.
+const furgoneProva = "00000000-0000-4000-8000-000000000001";
+const autocarroProva = "00000000-0000-4000-8000-000000000002";
+
 function Telefono({ viaggi, setViaggi, scenario, aziendaProva, prova, setProva, evidenza, schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: Contesto & { ufficio: boolean }) {
   const t = useT();
   const campi = useMemo(() => tipo === "verbale" ? schema.campi.filter(c => !c.archiviato) : campiPerContesto(schema, { ruolo, momento, subappaltatore: false, soloOre: scenario === "ore" }), [schema, ruolo, momento, tipo, scenario]);
@@ -81,7 +85,7 @@ function Telefono({ viaggi, setViaggi, scenario, aziendaProva, prova, setProva, 
     straordinario: "0 h",
   };
   return (
-    <div className="mx-auto w-full max-w-sm space-y-3 rounded-2xl border bg-background p-3 shadow-sm">
+    <div className="modulo-foglio mx-auto w-full max-w-sm space-y-3 rounded-2xl border bg-background p-3 shadow-sm">
       {ufficio && <p className="text-xs font-medium text-muted-foreground">{t("Operatore di esempio · Bozza")}</p>}
       {tipo === "verbale" ? <><strong>{acceptanceDaModello("2027-03-18", schema).title}</strong><Controlli schema={schema} /></> : <>
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Rapportino di oggi")}</p>
@@ -90,7 +94,7 @@ function Telefono({ viaggi, setViaggi, scenario, aziendaProva, prova, setProva, 
         : <p className="text-sm text-amber-700">{t("Attiva Fasi e lavorazioni e Avanzamento per provare le misure.")}</p>)}
       {scenario === "trasporto" && (schema.blocchi.mezzi ?
         <ArrivoRapportino valore={viaggi} onChange={setViaggi}
-          mezzi={[{id:"furgone",nome:t("Furgone")},{id:"camion",nome:t("Autocarro")}]} suggeriti={["furgone","camion"]} />
+          mezzi={[{id:furgoneProva,nome:t("Furgone")},{id:autocarroProva,nome:t("Autocarro")}]} suggeriti={[furgoneProva,autocarroProva]} />
         : <p className="text-sm">{t("Attiva Mezzi e attrezzi per registrare il trasporto.")}</p>)}
       <ul className="space-y-1 text-sm">
         <li className="flex items-center justify-between border-b py-1"><span>{t("Ore")}</span>
@@ -227,11 +231,11 @@ export function AnteprimaModuloDialog({ regole, attivo, modelli, aziendaProva, p
           <Eye className="mr-1.5 h-4 w-4" />{t("Prova il modulo")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="modulo-dialog max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{nome ? t("Anteprima di «{nome}»", { nome }) : t("Anteprima del modulo")}</DialogTitle>
           <DialogDescription>
-            {t("Dati finti, nessuna scrittura: serve a vedere com'è prima di accenderlo per tutte le squadre.")}
+            {t("Prova il modulo con dati di esempio. Le modifiche qui non vengono salvate.")}
           </DialogDescription>
         </DialogHeader>
         <VistaModulo regole={regole} attivo={attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={precedente} schema={schema} nome={nome} tipo={tipo} />
@@ -268,7 +272,19 @@ export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, sche
   }
   const cambia = (k:string, v:unknown) => aggiorna(m => ({...m,[k]:v}));
   const contesto = { viaggi, setViaggi, scenario, aziendaProva, prova, setProva, evidenza, schema, nome, tipo, modifiche, cambia, ruolo: tipo === "verbale" ? "capo" as const : ruolo, momento: tipo === "verbale" ? "fine_lavori" as const : momento };
-  return <div className="space-y-3 break-words">
+  const ripristina = (prova !== esempioRapportino || Object.keys(modifiche).length > 0) &&
+    <Button type="button" className="modulo-reset" size="sm" variant="ghost" onClick={() => {
+      aggiorna({});
+      scegli("standard");
+      setProvaSettore(false);
+      setViaggi([]);
+      setRuolo("operaio");
+      setMomento("giornaliero");
+      setProva(esempioRapportino);
+    }}><RotateCcw aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("Ripristina esempio")}</Button>;
+  const scenarioId = useId();
+  return <div className="modulo-prova break-words" data-vista={vista}>
+      <div className="modulo-strumenti">
         {tipo === "rapportino" && <EffettiRapportino schema={corrente} attivo={attivo} regole={regole} />}
         {precedente && <div role="group" aria-label={t("Confronta configurazioni")} className="flex gap-1">
           <Button type="button" className="flex-1" size="sm" variant={prima ? "default" : "outline"}
@@ -276,14 +292,15 @@ export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, sche
           <Button type="button" className="flex-1" size="sm" variant={prima ? "outline" : "default"}
             aria-pressed={!prima} onClick={() => confrontaVersione(undefined)}>{t("Bozza")}</Button>
         </div>}
-        {tipo === "rapportino" && <label className="block text-xs font-medium text-muted-foreground">
-          {t("Scenario di prova")}
-          <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground"
+        {tipo === "rapportino" && <div className="modulo-scelta">
+          <label htmlFor={scenarioId} className="text-xs font-medium text-muted-foreground">{t("Scenario di prova")}</label>
+          {ripristina}
+          <select id={scenarioId} className="modulo-scenario mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground"
             value={scenario} onChange={e => {
               const next = e.target.value as Scenario;
               scegli(next);
               setProvaSettore(next === "serramenti" || next === "assistenza");
-              setViaggi(next === "trasporto" ? [{mezzoId:"furgone",partenza:"Deposito",km:"18"}] : []);
+              setViaggi(next === "trasporto" ? [{mezzoId:furgoneProva,partenza:"Deposito",km:"18"}] : []);
               setProva(next === "standard" ? esempioRapportino : {...esempioRapportino, descrizione:t(scenari[next][1])});
               aggiorna({});
               setVista("telefono");
@@ -292,7 +309,7 @@ export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, sche
             {Object.entries(scenari).filter(([id]) => id !== "commessa" || aziendaProva).map(([id,[label]]) =>
               <option key={id} value={id}>{t(label)}</option>)}
           </select>
-        </label>}
+        </div>}
         {modello && <label className="flex items-start gap-2 rounded-md border bg-background p-2 text-xs">
           <input type="checkbox" checked={provaSettore} onChange={e => {setProvaSettore(e.target.checked); aggiorna({});}} />
           {t("Prova i campi del modello «{nome}» senza modificare la bozza.", {nome: modello.nome})}
@@ -304,7 +321,7 @@ export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, sche
               <Smartphone className="mr-1.5 h-3.5 w-3.5" />{t("Sul telefono")}
             </Button>
             <Button type="button" size="sm" className="h-7" variant={vista === "ufficio" ? "secondary" : "ghost"}
-              aria-pressed={vista === "ufficio"} onClick={() => setVista("ufficio")}>{t("In ufficio")}</Button>
+              aria-pressed={vista === "ufficio"} onClick={() => setVista("ufficio")}><Monitor aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{t("In ufficio")}</Button>
             <Button type="button" size="sm" className="h-7" variant={vista === "pdf" ? "secondary" : "ghost"}
               aria-pressed={vista === "pdf"} onClick={() => setVista("pdf")}>
               <FileText className="mr-1.5 h-3.5 w-3.5" />{t("Nel PDF")}
@@ -329,9 +346,15 @@ export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, sche
             </div>
           </>}
         </div>
-        {!oreValide && <p role="alert" className="text-sm text-destructive">{t("Inserisci da 0 a 24 ore nella vista telefono.")}</p>}
-        {(prova !== esempioRapportino || Object.keys(modifiche).length > 0) && <Button type="button" size="sm" variant="outline" onClick={() => { aggiorna({}); scegli("standard"); setProvaSettore(false); setViaggi([]); setProva(esempioRapportino); }}>{t("Ripristina esempio")}</Button>}
+        {tipo === "verbale" && ripristina}
+      </div>
+      <div className="modulo-documento">
+        {!oreValide && <p role="alert" className="text-sm text-destructive">
+          {t("Inserisci da 0 a 24 ore nella vista telefono.")}
+          {vista !== "telefono" && <button className="ml-2 underline" type="button" onClick={() => setVista("telefono")}>{t("Correggi ore")}</button>}
+        </p>}
         {vista === "pdf" && scenario !== "standard" && <p className="text-xs">{t("PDF del modello aziendale. Le misure simulate e la commessa selezionata restano fuori dal documento.")}</p>}
         {vista === "pdf" ? oreValide && <Stampa {...contesto} /> : <Telefono {...contesto} ufficio={vista === "ufficio"} />}
-      </div>;
+      </div>
+    </div>;
 }
