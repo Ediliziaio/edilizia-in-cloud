@@ -431,3 +431,36 @@ it("aggiorna l’anteprima laterale sulla bozza e conserva la vista senza salvar
   expect(lato.getByText("Collante · 3 sacchi")).toBeVisible();
   expect(stato.salva).not.toHaveBeenCalled();
 });
+
+it("confronta il modulo precedente con la bozza e prova le ore senza scrivere", () => {
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={vi.fn()} />);
+  const lato = within(screen.getByRole("complementary", { name: "Anteprima" }));
+  fireEvent.change(lato.getByLabelText("Ore di prova"), {target:{value:"6.5"}});
+  fireEvent.change(lato.getByLabelText("Lavori di prova"), {target:{value:"Posa telai"}});
+  fireEvent.click(screen.getByRole("switch", {name:"Materiali"}));
+  fireEvent.click(lato.getByRole("button", {name:"Prima"}));
+  expect(lato.getByText("Collante · 3 sacchi")).toBeVisible();
+  fireEvent.click(lato.getByRole("button", {name:"Bozza"}));
+  expect(lato.queryByText("Collante · 3 sacchi")).toBeNull();
+  fireEvent.click(lato.getByRole("button", {name:"In ufficio"}));
+  expect(lato.getByText("6.5")).toBeVisible();
+  expect(lato.getByText("Posa telai")).toBeVisible();
+  fireEvent.click(lato.getByRole("button", {name:"Ripristina esempio"}));
+  expect(lato.getByText("8")).toBeVisible();
+  expect(lato.queryByText("Collante · 3 sacchi")).toBeNull();
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("trascina i campi della bozza mantenendo gli archiviati e segnala il campo attivo", () => {
+  conModello({campi:[campo(),campo({chiave:"metri",etichetta:"Metri"}),campo({chiave:"old",archiviato:true})]});
+  let prepara: (()=>unknown) | undefined;
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={s=>{prepara=s.prepara;}} />);
+  const maniglie = screen.getAllByTitle("Trascina per spostare il campo");
+  fireEvent.dragStart(maniglie[0], {dataTransfer:{setData:vi.fn()}});
+  fireEvent.dragOver(maniglie[1]);
+  fireEvent.drop(maniglie[1]);
+  expect(screen.getByLabelText("Nome del campo 1")).toHaveValue("Metri");
+  expect(prepara?.()).toMatchObject({schema:{campi:[{chiave:"metri"},{chiave:"pezzi"},{chiave:"old",archiviato:true}]}});
+  expect(screen.getByRole("complementary",{name:"Anteprima"}).querySelector('[data-evidenza="true"]')).toHaveTextContent("Pezzi posati");
+  expect(stato.salva).not.toHaveBeenCalled();
+});

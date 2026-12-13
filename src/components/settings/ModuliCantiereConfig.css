@@ -53,3 +53,9 @@
     display: none;
   }
 }
+.modulo-spazio [data-evidenza="true"] {
+  outline: 2px solid hsl(var(--primary) / .55);
+  outline-offset: 2px;
+  background-color: hsl(var(--primary) / .06);
+  border-radius: .25rem;
+}

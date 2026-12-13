@@ -72,11 +72,22 @@ it("il verbale rispetta la disponibilità in campo e la checklist senza ore del 
 
 it("simula il dato in ufficio e nel PDF e permette di ripartire", () => {
   apri();
-  fireEvent.change(screen.getByRole("spinbutton"), {target:{value:"42"}});
+  fireEvent.change(screen.getByRole("spinbutton", {name:"Pezzi posati"}), {target:{value:"42"}});
   for (const name of ["In ufficio","Nel PDF"]) {
     fireEvent.click(screen.getByRole("button",{name}));
     expect(screen.getByText(/42 pz/)).toBeInTheDocument();
   }
   fireEvent.click(screen.getByRole("button",{name:"Ripristina esempio"}));
   expect(screen.queryByText(/42 pz/)).toBeNull();
+});
+
+it("impedisce il PDF di prova con ore fuori intervallo e permette la correzione", () => {
+  apri();
+  fireEvent.change(screen.getByLabelText("Ore di prova"), {target:{value:"25"}});
+  fireEvent.click(screen.getByRole("button",{name:"Nel PDF"}));
+  expect(screen.getByRole("alert")).toHaveTextContent("0 a 24");
+  expect(screen.queryByText("Preparazione PDF…")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Sul telefono"}));
+  fireEvent.change(screen.getByLabelText("Ore di prova"), {target:{value:"7"}});
+  expect(screen.queryByRole("alert")).toBeNull();
 });

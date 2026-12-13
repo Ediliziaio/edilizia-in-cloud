@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { CampiModulo } from "@/components/campo/CampiModulo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
-  FASI_ANTEPRIMA, NOMI_BLOCCHI, campiFuoriDallaStampa, datiFintiModulo, righeAnteprimaPdf, valoriFintiModulo,
+  esempioRapportino, materialeEsempio, FASI_ANTEPRIMA, NOMI_BLOCCHI, campiFuoriDallaStampa, datiFintiModulo, righeAnteprimaPdf, valoriFintiModulo,
 } from "@/lib/campo/anteprimaModulo";
 import {
   BLOCCHI_STANDARD, campiPerContesto, valoreInTesto, type ModuloSchema,
@@ -23,15 +23,18 @@ type Vista = "telefono" | "ufficio" | "pdf";
 type Ruolo = "operaio" | "capo";
 type Momento = "giornaliero" | "fine_lavori";
 
-type Parametri = { schema: ModuloSchema; nome?: string; tipo?: "rapportino" | "verbale" };
-type Contesto = Parametri & { ruolo: Ruolo; momento: Momento; modifiche: Record<string, unknown>; cambia: (k:string,v:unknown)=>void };
+type Parametri = { precedente?: ModuloSchema; evidenza?: string; schema: ModuloSchema; nome?: string; tipo?: "rapportino" | "verbale" };
+type Contesto = Parametri & {
+  prova: typeof esempioRapportino;
+  setProva: (p: typeof esempioRapportino) => void;
+  ruolo: Ruolo; momento: Momento; modifiche: Record<string, unknown>; cambia: (k:string,v:unknown)=>void };
 
 function Controlli({ schema }: Parametri) {
   return <ul className="space-y-2 text-sm">{acceptanceDaModello("2027-03-18", schema).checks.map(({label:voce}, i) =>
     <li key={i} className="flex gap-2 border-b pb-2"><span aria-hidden="true">□</span>{voce}</li>)}</ul>;
 }
 
-function Telefono({ schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: Contesto & { ufficio: boolean }) {
+function Telefono({ prova, setProva, evidenza, schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: Contesto & { ufficio: boolean }) {
   const t = useT();
   const campi = useMemo(() => tipo === "verbale" ? schema.campi.filter(c => !c.archiviato) : campiPerContesto(schema, { ruolo, momento, subappaltatore: false, soloOre: false }), [schema, ruolo, momento, tipo]);
   const fasi = schema.blocchi.fasi && tipo !== "verbale" ? FASI_ANTEPRIMA : [];
@@ -40,13 +43,14 @@ function Telefono({ schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: 
   const perFase = campi.filter(c => c.livello === "fase");
   if (tipo === "verbale" && !ufficio && !schema.dal_cantiere) return <p className="text-sm">{t("Questo verbale si compila solo in ufficio.")}</p>;
   const parti = BLOCCHI_STANDARD.filter(b => schema.blocchi[b]);
+  const materiale = materialeEsempio(schema);
   const esempi = {
-    fasi: t("Posa"),
+    fasi: fasi.map(f => f.nome).join(" · "),
     avanzamento: "65%",
-    materiali: schema.materiali?.unita.length ? "3 " + schema.materiali.unita[0] : t("Collante · 3 sacchi"),
+    materiali: materiale.nome + " · " + materiale.quantita + " " + materiale.unita,
     mezzi: [t("Sollevatore"), schema.rilevazioni_mezzi?.ore && "2 h",
       schema.rilevazioni_mezzi?.consumo && t("8 L consumati"), schema.rilevazioni_mezzi?.litri && t("20 L riforniti")].filter(Boolean).join(" · "),
-    foto: t("2 foto"),
+    foto: t("Nessuna foto"),
     straordinario: "0 h",
   };
   return (
@@ -55,11 +59,20 @@ function Telefono({ schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: 
       {tipo === "verbale" ? <><strong>{acceptanceDaModello("2027-03-18", schema).title}</strong><Controlli schema={schema} /></> : <>
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Rapportino di oggi")}</p>
       <ul className="space-y-1 text-sm">
-        <li className="flex justify-between border-b py-1"><span>{t("Ore")}</span><span className="tabular-nums text-muted-foreground">8</span></li>
+        <li className="flex items-center justify-between border-b py-1"><span>{t("Ore")}</span>
+          {ufficio ? <span>{prova.ore}</span> :
+            <input aria-label={t("Ore di prova")} type="number" inputMode="decimal" min={0} max={24} step="any"
+              className="w-20 rounded-md border bg-background p-2 text-right" value={prova.ore}
+              onChange={e => setProva({ ...prova, ore: e.target.value })} />}
+        </li>
         <li className="border-b py-1"><span>{t("Descrizione dei lavori")}</span>
-          <p className="text-xs text-muted-foreground">{t("Esempio: posa completata al primo piano.")}</p></li>
+          {ufficio ? <p className="text-sm text-muted-foreground">{prova.descrizione}</p> :
+            <textarea aria-label={t("Lavori di prova")} rows={2} maxLength={500}
+              className="mt-1 w-full resize-y rounded-md border bg-background p-2 text-sm" value={prova.descrizione}
+              onChange={e => setProva({ ...prova, descrizione: e.target.value })} />}
+        </li>
         {parti.map(b => (
-          <li key={b} className="flex items-baseline justify-between gap-3 border-b py-1">
+          <li key={b} data-evidenza={evidenza === "parte-" + b || undefined} className="flex items-baseline justify-between gap-3 border-b py-1">
             <span>{t(NOMI_BLOCCHI[b])}</span>
             <span className="max-w-[55%] text-right text-xs text-muted-foreground">{esempi[b]}</span>
           </li>
@@ -69,20 +82,24 @@ function Telefono({ schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: 
         ? <p className="rounded-lg border border-dashed p-3 text-center text-xs text-muted-foreground">
             {t("Nessun campo proprio da compilare in questa vista.")}</p>
         : ufficio ? <dl className="text-sm">{valoriFintiModulo(schema,ruolo,fasi,momento,modifiche,tipo === "verbale").map(v =>
-          <div key={v.chiave + (v.phase_id ?? "")} className="border-b py-2">
+          <div data-evidenza={evidenza === "campo-" + v.chiave || undefined} key={v.chiave + (v.phase_id ?? "")} className="border-b py-2">
             <dt>{v.etichetta} {v.fase_nome}</dt><dd className="font-medium">{valoreInTesto(v)}</dd>
           </div>)}</dl> : <>
-          <CampiModulo campi={generali} valori={valori} onChange={cambia} />
+          {generali.map(c => <div key={c.chiave} data-evidenza={evidenza === "campo-" + c.chiave || undefined}>
+              <CampiModulo campi={[c]} valori={valori} onChange={cambia} />
+            </div>)}
           {!!perFase.length && fasi.map(f => <div key={f.id}>
             <p className="text-sm font-semibold">{f.nome}</p>
-            <CampiModulo phaseId={f.id} campi={perFase} valori={valori} onChange={cambia} />
+            {perFase.map(c => <div key={c.chiave} data-evidenza={evidenza === "campo-" + c.chiave || undefined}>
+              <CampiModulo phaseId={f.id} campi={[c]} valori={valori} onChange={cambia} />
+            </div>)}
           </div>)}
         </>}
     </div>
   );
 }
 
-function Stampa({ schema, tipo, ruolo, momento, modifiche }: Contesto) {
+function Stampa({ prova, schema, tipo, ruolo, momento, modifiche }: Contesto) {
   const t = useT();
   const [preferenza, setDocumento] = useState<"interno" | "cliente">("interno");
   const soloCliente = tipo === "verbale" || momento === "fine_lavori";
@@ -95,7 +112,7 @@ function Stampa({ schema, tipo, ruolo, momento, modifiche }: Contesto) {
     const timer = setTimeout(async () => {
       try {
         const { pdfDimostrativo } = await import("@/lib/campo/pdfDimostrativo");
-        const { bytes } = await pdfDimostrativo(schema, tipo === "verbale", momento === "fine_lavori", righe.flatMap(r => r.valori));
+        const { bytes } = await pdfDimostrativo(schema, tipo === "verbale", momento === "fine_lavori", righe.flatMap(r => r.valori), prova);
         if (!attivo) return;
         url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], {type:"application/pdf"}));
         mostra({righe,url});
@@ -104,7 +121,7 @@ function Stampa({ schema, tipo, ruolo, momento, modifiche }: Contesto) {
       }
     }, 350);
     return () => { attivo = false; clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
-  }, [schema, tipo, momento, righe]);
+  }, [schema, tipo, momento, righe, prova]);
   const nascosti = campiFuoriDallaStampa(schema);
   return (
     <div className="space-y-3">
@@ -137,10 +154,10 @@ function Stampa({ schema, tipo, ruolo, momento, modifiche }: Contesto) {
         </div>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
           <div><dt className="font-semibold">{t("Commessa")}</dt><dd>{t("Esempio di cantiere")}</dd></div>
-          {tipo !== "verbale" && <div><dt className="font-semibold">{t("Ore")}</dt><dd className="tabular-nums">8</dd></div>}
+          {tipo !== "verbale" && <div><dt className="font-semibold">{t("Ore")}</dt><dd className="tabular-nums">{prova.ore}</dd></div>}
         </dl>
         {tipo === "verbale" ? <Controlli schema={schema} /> : <div className="text-xs"><p className="font-semibold">{t("Lavori svolti")}</p>
-          <p>{t("Esempio: posa completata al primo piano.")}</p></div>}
+          <p>{prova.descrizione}</p></div>}
         {righe.length === 0 ? (
           <p className="rounded border border-dashed p-3 text-center text-xs">
             {t("In questo documento non escono campi propri.")}</p>
@@ -164,7 +181,7 @@ function Stampa({ schema, tipo, ruolo, momento, modifiche }: Contesto) {
   );
 }
 
-export function AnteprimaModuloDialog({ schema, nome, tipo }: Parametri) {
+export function AnteprimaModuloDialog({ precedente, schema, nome, tipo }: Parametri) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   return (
@@ -181,21 +198,32 @@ export function AnteprimaModuloDialog({ schema, nome, tipo }: Parametri) {
             {t("Dati finti, nessuna scrittura: serve a vedere com'è prima di accenderlo per tutte le squadre.")}
           </DialogDescription>
         </DialogHeader>
-        <VistaModulo schema={schema} nome={nome} tipo={tipo} />
+        <VistaModulo precedente={precedente} schema={schema} nome={nome} tipo={tipo} />
       </DialogContent>
     </Dialog>
   );
 }
 
-export function VistaModulo({ schema, nome, tipo = "rapportino" }: Parametri) {
+export function VistaModulo({ schema: bozza, precedente, evidenza, nome, tipo = "rapportino" }: Parametri) {
   const t = useT();
+  const [confrontata, confronta] = useState<ModuloSchema>();
+  const prima = !!precedente && confrontata === bozza;
+  const schema = prima ? precedente : bozza;
+  const [prova, setProva] = useState(esempioRapportino);
+  const oreValide = prova.ore !== "" && Number(prova.ore) >= 0 && Number(prova.ore) <= 24;
   const [vista, setVista] = useState<Vista>("telefono");
   const [ruolo, setRuolo] = useState<Ruolo>("operaio");
   const [momento, setMomento] = useState<Momento>("giornaliero");
   const [modifiche, aggiorna] = useState<Record<string,unknown>>({});
   const cambia = (k:string, v:unknown) => aggiorna(m => ({...m,[k]:v}));
-  const contesto = { schema, nome, tipo, modifiche, cambia, ruolo: tipo === "verbale" ? "capo" as const : ruolo, momento: tipo === "verbale" ? "fine_lavori" as const : momento };
+  const contesto = { prova, setProva, evidenza, schema, nome, tipo, modifiche, cambia, ruolo: tipo === "verbale" ? "capo" as const : ruolo, momento: tipo === "verbale" ? "fine_lavori" as const : momento };
   return <div className="space-y-3 break-words">
+        {precedente && <div role="group" aria-label={t("Confronta configurazioni")} className="flex gap-1">
+          <Button type="button" className="flex-1" size="sm" variant={prima ? "default" : "outline"}
+            aria-pressed={prima} onClick={() => confronta(bozza)}>{t("Prima")}</Button>
+          <Button type="button" className="flex-1" size="sm" variant={prima ? "outline" : "default"}
+            aria-pressed={!prima} onClick={() => confronta(undefined)}>{t("Bozza")}</Button>
+        </div>}
         <div className="modulo-viste flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1" role="group" aria-label={t("Vista")}>
             <Button type="button" size="sm" className="h-7" variant={vista === "telefono" ? "secondary" : "ghost"}
@@ -228,7 +256,8 @@ export function VistaModulo({ schema, nome, tipo = "rapportino" }: Parametri) {
             </div>
           </>}
         </div>
-        {Object.keys(modifiche).length > 0 && <Button type="button" size="sm" variant="outline" onClick={() => aggiorna({})}>{t("Ripristina esempio")}</Button>}
-        {vista === "pdf" ? <Stampa {...contesto} /> : <Telefono {...contesto} ufficio={vista === "ufficio"} />}
+        {!oreValide && <p role="alert" className="text-sm text-destructive">{t("Inserisci da 0 a 24 ore nella vista telefono.")}</p>}
+        {(prova !== esempioRapportino || Object.keys(modifiche).length > 0) && <Button type="button" size="sm" variant="outline" onClick={() => { aggiorna({}); setProva(esempioRapportino); }}>{t("Ripristina esempio")}</Button>}
+        {vista === "pdf" ? oreValide && <Stampa {...contesto} /> : <Telefono {...contesto} ufficio={vista === "ufficio"} />}
       </div>;
 }

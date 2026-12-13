@@ -91,3 +91,12 @@ export function righeAnteprimaPdf(schema: ModuloSchema, documento: "interno" | "
 export function campiFuoriDallaStampa(schema: ModuloSchema): number {
   return schema.campi.filter(c => !c.archiviato && c.stampa === "mai").length;
 }
+
+export const esempioRapportino = {
+  ore: "8",
+  descrizione: "Posa completata al primo piano.",
+};
+
+export function materialeEsempio(schema: ModuloSchema) {
+  return { nome: "Collante", quantita: 3, unita: schema.materiali?.unita[0] ?? "sacchi" };
+}
