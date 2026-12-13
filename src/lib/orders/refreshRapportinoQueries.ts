@@ -27,6 +27,10 @@ export function refreshRapportinoQueries(qc: QueryClient, orderId: string | null
 export function isRapportinoQueryKey(queryKey: readonly unknown[], orderId: string, companyId?: string | null): boolean {
     const prefix = queryKey[0];
     if (typeof prefix !== "string") return false;
+    if (prefix === "fabbisogno-materiali" || prefix === "piano-acquisti-computo") {
+      return !!companyId && queryKey[1] === companyId
+        && (queryKey[2] === orderId || (prefix === "fabbisogno-materiali" && queryKey[2] === "tutte"));
+    }
     if (prefix === "generale-movimenti-operazione") {
       return (!companyId || queryKey[1] === companyId)
         && typeof queryKey[3] === "string" && queryKey[3].split(",").includes(orderId)

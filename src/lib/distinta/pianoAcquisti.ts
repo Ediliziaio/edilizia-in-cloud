@@ -6,7 +6,7 @@ import type { ProcurementCoverage } from "@/lib/orders/materialProcurement";
 import type { OrigineRiga } from "./generaDistinta";
 import { riscontriTavolaObsoleti, type ConteggioTavola } from "./confrontaTavole";
 
-export interface MaterialeEsistente { id: string; updated_at?: string; chiave_materiale: string | null; stock_item_id: string | null; auto_deducted?: boolean | null; data_fabbisogno?: string | null; quantity_reserved?: number | null; quantity?: number | null; supplier_id?: string | null; phase_id?: string | null; riferimento?: string | null; name?: string; article_template_id?: string | null; product_code?: string | null; unita_misura?: string | null; specifiche?: string | null; quantita_calcolata?: number | null; origini?: OrigineRiga[] | null; description?: string | null }
+export interface MaterialeEsistente { id: string; updated_at?: string; chiave_materiale: string | null; stock_item_id: string | null; warehouse_supply_quantity?: number | null; auto_deducted?: boolean | null; data_fabbisogno?: string | null; quantity_reserved?: number | null; quantity?: number | null; supplier_id?: string | null; phase_id?: string | null; riferimento?: string | null; name?: string; article_template_id?: string | null; product_code?: string | null; unita_misura?: string | null; specifiche?: string | null; quantita_calcolata?: number | null; origini?: OrigineRiga[] | null; description?: string | null }
 export interface ContestoAcquisti {
   companyId?: string;
   orderId?: string | null;
@@ -118,7 +118,10 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     }
     const fattoreEsistente = esistente?.unita_misura ? fattoreUnita(esistente.unita_misura, m, m.collegamento?.nome) : 1;
     if (fattoreEsistente === null) { incompleto = true; avvisi.push("Unità dell'articolo modificata rispetto al documento: verifica la conversione"); }
-    const riservaArticolo = esistente?.stock_item_id && esistente.auto_deducted === true ? esistente.quantity : esistente?.quantity_reserved;
+    // La quota di fornitura include anche il materiale già prelevato.
+    const riservaArticolo = esistente?.stock_item_id
+      ? esistente.warehouse_supply_quantity ?? (esistente.auto_deducted ? esistente.quantity : esistente.quantity_reserved)
+      : esistente?.quantity_reserved;
     const riservato = typeof riservaArticolo === "number" && fattoreEsistente !== null ? riservaArticolo * fattoreEsistente : null;
     const riservaNota = typeof riservato === "number" && Number.isFinite(riservato) && riservato > 0;
     if (esistente?.stock_item_id && !riservaNota) { incompleto = true; avvisi.push("Materiale già assegnato dal magazzino: verifica la quantità riservata nella commessa"); }
@@ -190,7 +193,7 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
       const disponibile = Number(stock.quantity_available);
       if (stock.quantity_available == null || !Number.isFinite(disponibile) || disponibile < 0) { incompleto = true; avvisi.push("Disponibilità di magazzino non valida"); break; }
       // Il libero di un altro cantiere è solo una simulazione, al netto delle bozze.
-      const limite = esterno(stock) ? residuo - inBozza - trasferibile : residuo;
+      const limite = residuo - inBozza - (esterno(stock) ? trasferibile : 0);
       const quota = q(Math.min(limite, Math.max(0, disponibile - (usato.get(stock.id) ?? 0)) * fattore));
       if (quota <= 0) continue;
       quote.set(stock.id, quota / fattore);

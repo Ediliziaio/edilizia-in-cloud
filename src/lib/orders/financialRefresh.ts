@@ -24,7 +24,7 @@ const prefixes = new Set([
 // Gli acquisti cambiano insieme documento, quantità, prezzi e conto economico.
 // Nessun polling globale: si avvisano le altre schede soltanto dopo un salvataggio.
 const purchasingPrefixes = new Set([
-  'warehouse', 'campo-materiali-cantiere',
+  'warehouse', 'campo-materiali-cantiere', 'fabbisogno-materiali', 'piano-acquisti-computo',
   'costi-materiali-fasi', 'material-procurement', 'material-procurement-unmapped', 'po-item-coverage', 'po-item-coverage-panel',
   'linked-purchase-orders', 'oes-oda', 'commessa-bolle-ddt', 'commessa-fatture-fornitori',
   'generale-controllo-forniture', 'generale-materiali-operazione', 'generale-piano-reale', 'commessa-generale-riepilogo',

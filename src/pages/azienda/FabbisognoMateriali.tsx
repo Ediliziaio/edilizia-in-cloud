@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useFabbisognoMateriali, useImpostaDataFabbisogno, useOrdinaDalFabbisogno } from "@/hooks/useFabbisognoMateriali";
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
+import { ScortaCondivisa } from "@/components/acquisti/ScortaCondivisa";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import { prezzoNetto } from "@/lib/procurement/spendAnalysis";
@@ -52,7 +53,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   const t = useT();
   const { data: tutteLeRighe = [], isLoading, isError, refetch } = useFabbisognoMateriali(orderId);
   // Nella commessa arrivano anche le righe già coperte (per l'avanzamento delle fasi): qui le aperte.
-  const righe = useMemo(() => (orderId ? tutteLeRighe.filter(apertaFabbisogno) : tutteLeRighe), [orderId, tutteLeRighe]);
+  const righe = useMemo(() => tutteLeRighe.filter(apertaFabbisogno), [tutteLeRighe]);
   const [commessa, setCommessa] = useState("tutte");
   const [fornitore, setFornitore] = useState("tutti");
   // La data di oggi nel fuso dell'utente (en-CA = AAAA-MM-GG), non in UTC.
@@ -66,7 +67,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   const gruppi = raggruppaPerUrgenza(filtrate, oggi);
   const conta = (u: Urgenza) => gruppi.find((g) => g.urgenza === u)?.righe.length ?? 0;
 
-  const { canManagePurchasing, canEditOrders, canViewCosts } = usePermissions();
+  const { canManagePurchasing, canEditOrders, canViewCosts, canViewWarehouse } = usePermissions();
   const puoOrdinare = canManagePurchasing;
   const puoDatare = canManagePurchasing || canEditOrders;
   // Si spunta anche senza fornitore (17/11/2026): prima si assegna il fornitore, poi si ordina.
@@ -192,6 +193,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   const barraScelta = puoScegliere && tutteScelte.length > 0 ? (
     <div className={cn("flex flex-wrap items-center gap-2", !orderId && "ml-auto")}>
             <span className="text-sm text-muted-foreground">{t("{n} selezionati", { n: tutteScelte.length })}{senzaFornitoreScelte ? " · " + t("{senzaFornitoreScelte} senza fornitore", { senzaFornitoreScelte: String(senzaFornitoreScelte ?? "") }) : ""}</span>
+            {canViewWarehouse && effectiveCompany?.id && <ScortaCondivisa key={effectiveCompany.id} azienda={effectiveCompany.id} righe={tutteScelte} />}
             {tutteScelte.some(r => r.verifica_acquisto?.stato === "da_verificare") && <span className="text-xs text-amber-800">{t("{n} da completare · escluse dall'ordine", { n: tutteScelte.filter(r => r.verifica_acquisto?.stato === "da_verificare").length })}</span>}
             <Button size="sm" variant="ghost" onClick={() => setScelti(new Set())}>{t("Togli")}</Button>
             <Select value="" onValueChange={(id) => assegna.mutate({ ids: tutteScelte.map((r) => r.order_item_id), supplierId: id })} disabled={assegna.isPending}>
@@ -325,7 +327,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         </>
       ) : (
         <>
-          {righe.length >= 500 && (
+          {tutteLeRighe.length >= 500 && (
             <p className="text-xs text-muted-foreground">{t("Si vedono i primi 500 materiali, i più urgenti: filtra per commessa o fornitore per gli altri.")}</p>
           )}
           {(orderId ? raggruppaPerFase(filtrate, oggi).map((g) => ({ chiave: `fase-${g.fase}`, titolo: g.fase, righe: g.righe, ritardo: g.ritardo, settimana: g.settimana, colore: "" }))

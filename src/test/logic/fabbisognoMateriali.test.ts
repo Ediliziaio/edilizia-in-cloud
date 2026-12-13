@@ -5,6 +5,7 @@
  * con 10 giorni di consegna → «ordina entro» 7 giorni fa, in ritardo.
  */
 import { describe, expect, it } from "vitest";
+import { residuoConScorta, ripartiScorta } from "@/lib/acquisti/scortaCondivisa";
 import { quantitaDaOrdinare } from "@/lib/orders/createMaterialPurchaseOrder";
 import { giorniAlLimite, linkMateriali, raggruppaPerUrgenza, testoLimite, urgenza, type RigaFabbisogno } from "@/lib/acquisti/fabbisogno";
 
@@ -66,5 +67,49 @@ describe("ordine parziale", () => {
   });
   it("con la distinta delle posizioni si ordina intero", () => {
     expect(quantitaDaOrdinare({ ...voce, posizioni: [{ descrizione: "P1", quantita: 253.59 }] }, 100).quantity).toBe(253.59);
+  });
+});
+
+describe("Ripartizione tra cantieri", () => {
+  const scorta = { quantity_available: 100, min_stock_level: 10, unita_misura: "pz" };
+  const a = riga({ name: "Connettore MC4", unita_misura: "pz", previsto: 60, residuo: 60 });
+  const b: RigaFabbisogno = { ...a, order_id: "B", order_item_id: "B1", residuo: 50, data_serve: null };
+  it("fotovoltaico, 100 liberi, 10 di sicurezza e 110 richiesti", () => {
+    const piano = ripartiScorta([b, a], scorta)!;
+    expect(piano.quote.map(x => [x.r.order_id, x.assegnabile, x.manca])).toEqual([["o",60,0],["B",30,20]]);
+    expect(piano.totale).toBe(20);
+    const dopo = ripartiScorta([{ ...b, data_serve:"2026-10-01" }, a], scorta)!;
+    expect(dopo.quote.map(x => x.assegnabile)).toEqual([50,40]);
+    expect(dopo.totale).toBe(20);
+  });
+  it("serramenti, reintegra la scorta già sotto soglia solo una volta", () => {
+    const piano = ripartiScorta([a,b].map(r => ({ ...r, name:"Sigillante", residuo: 2.5, unita_misura:"kg" })),
+      { ...scorta, quantity_available: 3, unita_misura:"kg" });
+    expect(piano).toMatchObject({ scoperto:5, reintegro:7, totale:12 });
+  });
+  it("esclude quantità incerte, duplicati e materiali incompatibili", () => {
+    for (const altra of [a, {...b, unita_misura:"kg"}, {...b, unita_misura:null}, {...b, name:"Altro"}, {...b, residuo:NaN}]) {
+      expect(ripartiScorta([a, altra], scorta)).toBeNull();
+    }
+    expect(ripartiScorta([a], {...scorta, quantity_available:null})).toBeNull();
+  });
+  it("nessun doppio conteggio di bozze, ordini e quota già prelevata", () => {
+    const r = { ...a, ordinato:20, in_bozza:10, residuo:30 };
+    const aggiornata = residuoConScorta(r, 25);
+    expect(aggiornata.residuo).toBe(5);
+    expect(residuoConScorta(aggiornata,25)).toEqual(aggiornata);
+    expect(residuoConScorta(r,35)).toMatchObject({residuo:0,eccedenza:5});
+  });
+  it("60 giorni e 6 cantieri, conservazione delle quantità a ogni distribuzione", () => {
+    let libera = 100;
+    for (let giorno=1; giorno<=60; giorno++) {
+      const righe = Array.from({length:6}, (_,i) => ({...a, order_id:String(i), order_item_id:String(i), residuo:(giorno*7+i)%9}));
+      const piano = ripartiScorta(righe, {...scorta, quantity_available:libera})!;
+      const richiesta = righe.reduce((n,r) => n+r.residuo,0);
+      expect(piano.totale).toBe(Math.max(0, richiesta+10-libera));
+      expect(piano.quote.reduce((n,r) => n+r.assegnabile,0)+piano.scoperto).toBe(richiesta);
+      libera += piano.totale - richiesta;
+      expect(libera).toBeGreaterThanOrEqual(10);
+    }
   });
 });

@@ -221,3 +221,24 @@ it("due riferimenti di commessa diversi per la stessa chiave impediscono una pro
   expect(r.nuovoOrdine).toBeNull();
   expect(r.avvisi.join(" ")).toContain("Più righe di commessa");
 });
+
+describe("Consumabili condivisi", () => {
+  it("una bozza non assorbe la scorta che serve alla lavorazione successiva", () => {
+    const piano = pianoAcquisti([materiale("m1", 50), materiale("m2", 50)], contesto({
+      magazzino: [stock({ quantity_available: 50 })],
+      esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null }],
+      coperture: [ordine("bozza", 40)],
+    }));
+    expect(piano.map(r => [r.inBozza, r.daMagazzino, r.nuovoOrdine])).toEqual([[40, 10, 0], [0, 40, 10]]);
+  });
+  it("la quota coperta resta invariata mentre il prenotato viene prelevato", () => {
+    for (let prelevati = 0; prelevati <= 70; prelevati++) {
+      const [r] = pianoAcquisti([materiale("m1")], contesto({
+        esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: "w1", quantity: 100,
+          warehouse_supply_quantity: 70, quantity_reserved: 70 - prelevati, auto_deducted: prelevati === 70 }],
+        coperture: [ordine("confermato", 20)],
+      }));
+      expect([r.daMagazzino, r.nuovoOrdine]).toEqual([70, 10]);
+    }
+  });
+});

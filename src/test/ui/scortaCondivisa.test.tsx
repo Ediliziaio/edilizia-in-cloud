@@ -1,0 +1,41 @@
+import { fireEvent, render, screen, cleanup } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, expect, it, vi } from "vitest";
+import { ScortaCondivisa } from "@/components/acquisti/ScortaCondivisa";
+import type { RigaFabbisogno } from "@/lib/acquisti/fabbisogno";
+
+const { from, eq } = vi.hoisted(() => ({ from:vi.fn(), eq:vi.fn().mockReturnThis() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from } }));
+const riga: RigaFabbisogno = {
+  order_item_id:"1", order_id:"a", commessa:"Cantiere A", phase_id:null, fase:null, name:"Viti",
+  unita_misura:"pz", supplier_id:null, fornitore:null, previsto:60, ordinato:0, in_bozza:0,
+  ricevuto:0, residuo:60, eccedenza:0, unita_diversa:false, stato:"da_ordinare",
+  data_serve:null, giorni_consegna:null, ordina_entro:null,
+};
+function mostra(seconda: Partial<RigaFabbisogno>) {
+  render(<QueryClientProvider client={new QueryClient()}><ScortaCondivisa azienda="azienda-test"
+    righe={[riga, {...riga, order_item_id:"2", order_id:"b", commessa:"Cantiere B", ...seconda}]} /></QueryClientProvider>);
+  fireEvent.click(screen.getByText("Simula ripartizione"));
+}
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+it("solo lettura, scorta minima unica e scelta esplicita del deposito", async () => {
+  const catena = { select:vi.fn().mockReturnThis(), eq, is:vi.fn().mockReturnThis(),
+    ilike:vi.fn().mockReturnThis(), order:vi.fn().mockReturnThis(), limit:async () => ({ data:[
+      {id:"w1",name:"Viti",deposito:{name:"Centrale"},quantity_available:100,min_stock_level:10,unita_misura:"pz"},
+    ] }) };
+  from.mockReturnValue(catena);
+  mostra({});
+  const select = await screen.findByRole("combobox");
+  expect(screen.queryByText("Da coprire 30 pz")).toBeNull();
+  fireEvent.change(select,{target:{value:"w1"}});
+  expect(screen.getByText("Da coprire 30 pz")).toBeTruthy();
+  expect(screen.getByText("Cantiere B")).toBeTruthy();
+  expect(eq).toHaveBeenCalledWith("company_id","azienda-test");
+  expect(eq).toHaveBeenCalledWith("tracking_mode","fungible");
+  expect(from).toHaveBeenCalledTimes(1);
+});
+it("articoli diversi non attivano la ricerca delle scorte", () => {
+  mostra({name:"Viti inox"});
+  expect(screen.getByText(/Seleziona un solo articolo/)).toBeTruthy();
+  expect(from).not.toHaveBeenCalled();
+});

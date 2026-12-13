@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { residuoConScorta } from "@/lib/acquisti/scortaCondivisa";
 import type { RigaFabbisogno } from "@/lib/acquisti/fabbisogno";
 import { ordinaDalFabbisogno } from "@/lib/acquisti/ordinaDalFabbisogno";
 import { verificaDelMateriale } from "@/lib/distinta/verificaAcquisto";
 import type { OrigineRiga } from "@/lib/distinta/generaDistinta";
 
 async function conVerificheTecniche(righe: RigaFabbisogno[], companyId: string): Promise<RigaFabbisogno[]> {
-  const dettagli = new Map<string, NonNullable<RigaFabbisogno["dati_verifica"]>>();
+  const dettagli = new Map<string, NonNullable<RigaFabbisogno["dati_verifica"]> & { warehouse_supply_quantity: number | null }>();
   const ids = [...new Set(righe.map(r => r.order_item_id))];
   for (let da = 0; da < ids.length; da += 100) {
     const { data, error } = await supabase.from("order_items")
-      .select("id, order_id, name, quantity, unita_misura, specifiche, origini, orders!inner(company_id)")
+      .select("id, order_id, name, quantity, unita_misura, specifiche, origini, warehouse_supply_quantity, orders!inner(company_id)")
       .eq("orders.company_id", companyId).in("id", ids.slice(da, da + 100));
     if (error) throw error;
     for (const r of data ?? []) dettagli.set(r.id, { ...r, quantity: Number(r.quantity), origini: r.origini as unknown as OrigineRiga[] | null });
@@ -19,7 +20,7 @@ async function conVerificheTecniche(righe: RigaFabbisogno[], companyId: string):
   return righe.map(r => {
     const m = dettagli.get(r.order_item_id);
     if (!m) throw new Error("Non riesco a verificare i dati tecnici di tutti i materiali. Aggiorna il fabbisogno.");
-    return { ...r, verifica_acquisto: verificaDelMateriale(m), dati_verifica: m };
+    return { ...residuoConScorta(r, m.warehouse_supply_quantity), verifica_acquisto: verificaDelMateriale(m), dati_verifica: m };
   });
 }
 

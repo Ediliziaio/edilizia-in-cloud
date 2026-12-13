@@ -52,6 +52,10 @@ export function useWarehouseOperation(operation:string) {
   }catch(error){if(!legacy)slot.failed(error);throw error;}
  },onSuccess:()=>{
   if(operation==='reserve-operation-material')refreshMaterialQueries(qc);
+  else {
+    void qc.invalidateQueries({queryKey:['piano-acquisti-computo', effectiveCompany?.id]});
+    void qc.invalidateQueries({queryKey:['fabbisogno-materiali', effectiveCompany?.id]});
+  }
   for(const key of [queryKeys.warehouse.all,['warehouse-stock'],['warehouse-movements'],['stock-movements'],['warehouse-transfers'],['warehouse-stock-for-transfer'],['magazzino-live'],['low-stock-reorder-meta'],['purchase-orders'],['order-items'],['uscita-order-items-prefill']])void qc.invalidateQueries({queryKey:key});
  }});
 }

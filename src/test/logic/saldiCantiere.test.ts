@@ -32,3 +32,18 @@ it("esclude il rapporto aperto su tutte le pagine e non restituisce totali parzi
   expect(q.neq).toHaveBeenCalledWith("id", "corrente");
   expect(q.in).toHaveBeenCalledWith("stato", ["approvato", "inviato"]);
 });
+
+it("aggiorna il piano e i fabbisogni dopo una variazione agli acquisti", () => {
+  expect(isPurchasingQuery(["fabbisogno-materiali", "azienda", "tutte"])).toBe(true);
+  expect(isPurchasingQuery(["piano-acquisti-computo", "azienda", "commessa"])).toBe(true);
+});
+
+it("il rapportino aggiorna la commessa e il totale della sola azienda interessata", () => {
+  for (const k of ["piano-acquisti-computo", "fabbisogno-materiali"]) {
+    expect(isRapportinoQueryKey([k,"azienda","a"],"a","azienda")).toBe(true);
+    expect(isRapportinoQueryKey([k,"azienda","b"],"a","azienda")).toBe(false);
+    expect(isRapportinoQueryKey([k,"azienda","a"],"a","altra")).toBe(false);
+  }
+  expect(isRapportinoQueryKey(["fabbisogno-materiali","azienda","tutte"],"a","azienda")).toBe(true);
+  expect(isRapportinoQueryKey(["fabbisogno-materiali","azienda","tutte"],"a","altra")).toBe(false);
+});

@@ -24,7 +24,7 @@ export async function caricaContestoPianoAcquisti(companyId: string, orderId: st
     pagine<VoceMagazzino>((da, a) => supabase.from("warehouse_stock")
       .select("id, name, internal_code, unita_misura, quantity_available, warehouse_id, deposito:warehouses!warehouse_stock_warehouse_id_fkey(company_id,is_active,linked_order_id)").eq("company_id", companyId).gt("quantity_available", 0).order("id").range(da, a)),
     orderId ? pagine<MaterialeEsistente>((da, a) => supabase.from("order_items")
-      .select("id, updated_at, name, description, riferimento, chiave_materiale, stock_item_id, auto_deducted, quantity_reserved, quantity, quantita_calcolata, unita_misura, specifiche, origini, data_fabbisogno, phase_id, supplier_id, article_template_id, product_code, orders!inner(company_id)")
+      .select("id, updated_at, name, description, riferimento, chiave_materiale, stock_item_id, auto_deducted, warehouse_supply_quantity, quantity_reserved, quantity, quantita_calcolata, unita_misura, specifiche, origini, data_fabbisogno, phase_id, supplier_id, article_template_id, product_code, orders!inner(company_id)")
       .eq("orders.company_id", companyId).eq("order_id", orderId).order("id").range(da, a))
       : Promise.resolve([]),
     orderId ? pagine<ContestoAcquisti["fasi"][number]>((da, a) => supabase.from("order_work_phases").select("id, start_date").eq("company_id", companyId).eq("order_id", orderId).order("id").range(da, a)) : Promise.resolve([]),
