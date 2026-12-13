@@ -34,7 +34,7 @@ insert into fatture_ricevute(id,company_id,stato,totale_documento) values('${
     await db.exec(m);
     await db.exec(m);
     const fix = readFileSync(
-      "supabase/migrations/20291213134000_tutela_scollegamento_uscita.sql",
+      "supabase/migrations/20291213201000_tutela_scollegamento_uscita.sql",
       "utf8",
     );
     await db.exec(fix);

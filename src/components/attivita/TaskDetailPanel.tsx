@@ -1,3 +1,4 @@
+import {TaskContext,TaskHistory} from "./TaskDocuments";
 import { useState, useMemo } from "react";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -467,12 +468,13 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
         updates.status !== "in_attesa"
       )
         throw new Error("Completa prima la dipendenza indicata.");
-      const { data, error } = await supabase
+      let write = supabase
         .from("tasks")
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq("id", task.id)
-        .eq("company_id", companyId)
-        .select("id");
+        .eq("company_id", companyId);
+      if (task.updated_at) write = write.eq("updated_at", task.updated_at);
+      const { data, error } = await write.select("id");
       if (error) throw error;
       if (!data?.length)
         throw new Error(
@@ -905,11 +907,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
             }
           >
             <div className="space-y-2">
-              {correlations.length === 0 && (
-                <p className="text-xs text-muted-foreground/70 italic">
-                  {tr("Nessuna correlazione")}
-                </p>
-              )}
+              <TaskContext company={companyId} taskId={task.id}/><TaskHistory company={companyId} id={task.id}/>
               {correlations.map((c: any, i: number) => {
                 const Icon = c.icon;
                 return (

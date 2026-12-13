@@ -73,7 +73,7 @@ it.each([false, true])(
         end $body$`);
       }
       const patch = await readFile(
-        "supabase/migrations/20291213135000_candidati_banca_pagine.sql",
+        "supabase/migrations/20291213202000_candidati_banca_pagine.sql",
         "utf8",
       );
       await db.exec(patch);

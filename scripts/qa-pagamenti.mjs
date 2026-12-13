@@ -47,6 +47,6 @@ for (const lang of ["en", "es", "de", "fr", "sq", "ro", "arEG", "arMA"]) {
 console.log(keys.size, "chiavi controllate in otto dizionari");
 
 const migrations = readdirSync("supabase/migrations");
-for (const version of ["20291213134000", "20291213135000", "20291213140000"]) {
+for (const version of ["20291213201000", "20291213202000", "20291213203000"]) {
   assert.equal(migrations.filter(x => x.startsWith(version + "_") && x.endsWith(".sql")).length, 1, version);
 }

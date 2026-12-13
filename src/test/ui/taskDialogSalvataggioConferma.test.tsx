@@ -3,9 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
-const state = vi.hoisted(() => ({ insert: vi.fn(), remove: vi.fn(), eq: vi.fn(), result: null as Promise<unknown> | null, error: vi.fn(), log: vi.fn(), mobile: false, canEditOrders: true }));
+const state = vi.hoisted(() => ({ update: vi.fn(), insert: vi.fn(), remove: vi.fn(), eq: vi.fn(), result: null as Promise<unknown> | null, error: vi.fn(), log: vi.fn(), mobile: false, readOnly: false, onlyAssigned: false, canEditOrders: true }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-demo" }, user: { id: "me" }, profile: { first_name: "Demo", last_name: "Utente" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ onlyAssigned: false, canViewOrders: true, canEditOrders: state.canEditOrders }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ onlyAssigned: state.onlyAssigned, solaLettura: state.readOnly, canViewOrders: true, canEditOrders: state.canEditOrders }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/useTaskStatuses", async () => { const { DEFAULT_TASK_STATUS_DEFINITIONS } = await import("@/lib/taskStatuses"); return { useTaskStatuses: () => ({ statuses: DEFAULT_TASK_STATUS_DEFINITIONS }) }; });
@@ -25,16 +25,18 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
   const q: Record<string, unknown> = {};
   q.insert = (payload: unknown) => { state.insert(payload); return q; };
   q.delete = () => { state.remove(); return q; };
-  q.update = () => q;
+  q.update = (payload: unknown) => { state.update(payload); return q; };
   q.eq = (...args: unknown[]) => { state.eq(...args); return q; };
   q.select = () => q;
+  q.maybeSingle = () => state.result;
   q.single = () => state.result;
   q.then = (ok: (value: unknown) => unknown) => state.result!.then(ok);
   return q;
 } } }));
 const task: NonNullable<ComponentProps<typeof TaskDialog>["task"]> = { id: "task-demo", title: "Task dimostrativo", notes: "", status: "da_fare", priority: "normale", due_date: null, assigned_to: null, order_id: null, stock_item_id: null, cost_id: null, contact_id: null, opportunity_id: null, ticket_id: null, category: "generale" };
 beforeEach(() => {
-  state.insert.mockClear(); state.remove.mockClear(); state.eq.mockClear(); state.error.mockClear(); state.log.mockReset().mockResolvedValue(undefined);
+  state.update.mockClear(); state.insert.mockClear(); state.remove.mockClear(); state.eq.mockClear(); state.error.mockClear(); state.log.mockReset().mockResolvedValue(undefined);
+  state.readOnly = false; state.onlyAssigned = false;
   state.mobile = false;
   state.canEditOrders = true;
   state.result = Promise.resolve({ data: { id: "task-demo", title: "Task dimostrativo" }, error: null });
@@ -96,6 +98,7 @@ it("un errore conserva la bozza e permette di riprovare", async () => {
 
 it("checklist e ripetizione restano modificabili nella sola bozza con controlli nominati", () => {
   setup();
+  fireEvent.click(screen.getByRole("button", { name: "Collegamenti e opzioni" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Testo del nuovo elemento checklist" }), { target: { value: "Controlla misure" } });
   fireEvent.click(screen.getByRole("button", { name: "Aggiungi elemento alla checklist" }));
   expect(screen.getByRole("textbox", { name: "Elemento checklist 1" })).toHaveValue("Controlla misure");
@@ -131,4 +134,81 @@ it("mostra la commessa in sola lettura a chi può consultarla", () => {
   state.canEditOrders = false;
   render(<MemoryRouter><TaskDialog open onOpenChange={vi.fn()} onSaved={vi.fn()} /></MemoryRouter>);
   expect(screen.getByRole("combobox", { name: "Commessa" })).toBeDisabled();
+});
+
+it.each([false, true])("mantiene i dettagli chiusi e salva da tastiera anche su mobile (%s)", async mobile => {
+  state.mobile = mobile;
+  const { saved } = setup();
+  const title = screen.getByLabelText("Titolo *");
+  expect(screen.queryByLabelText("Note")).toBeNull();
+  fireEvent.change(title, { target: { value: "Consegna" } });
+  const toggle = screen.getByRole("button", { name: "Collegamenti e opzioni" });
+  fireEvent.click(toggle);
+  fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Verificare il DDT" } });
+  fireEvent.change(screen.getByLabelText(/Stima ore/), { target: { value: "1.5" } });
+  expect(screen.getByLabelText("Testo del nuovo elemento checklist")).toBeTruthy();
+  fireEvent.click(toggle);
+  fireEvent.keyDown(title, { key: "Enter", isComposing: true });
+  expect(state.insert).not.toHaveBeenCalled();
+  fireEvent.keyDown(title, { key: "Enter" });
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+  expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({
+    title: "Consegna", notes: "Verificare il DDT", estimated_hours: 1.5, order_id: "order-demo",
+  }));
+});
+
+it.each(["modifica", "eliminazione"])("nessun evento o successo se la %s non interessa righe", async operation => {
+  state.result = Promise.resolve({ data: null, error: null });
+  const saved = vi.fn(), close = vi.fn();
+  const version = "2026-10-10T12:00:00Z";
+  render(<MemoryRouter><TaskDialog open task={{ ...task, updated_at: version }} onSaved={saved} onOpenChange={close} /></MemoryRouter>);
+  if (operation === "modifica") {
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+  } else {
+    fireEvent.click(screen.getByRole("button", { name: "Elimina" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina definitivamente" }));
+  }
+  await waitFor(() => expect(state.error).toHaveBeenCalled());
+  expect(state.eq).toHaveBeenCalledWith("updated_at", version);
+  expect(state.log).not.toHaveBeenCalled();
+  expect(saved).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+});
+
+it("correggere il titolo di una attività chiusa conserva la data di chiusura", async () => {
+  const saved = vi.fn();
+  render(<MemoryRouter><TaskDialog open task={{ ...task, status: "completata", completed_at: "2026-01-02T00:00:00Z" }} onSaved={saved} onOpenChange={vi.fn()} /></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Controllo" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(state.update.mock.calls[0][0]).not.toHaveProperty("completed_at");
+});
+
+it("un aggiornamento esterno non sovrascrive la bozza né la versione originale", async () => {
+  const editor = (version: string) => <MemoryRouter><TaskDialog open task={{ ...task, updated_at: version }} onSaved={vi.fn()} onOpenChange={vi.fn()} /></MemoryRouter>;
+  const view = render(editor("2026-01-01T10:00:00Z"));
+  fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Bozza locale" } });
+  view.rerender(editor("2026-01-02T10:00:00Z"));
+  expect(screen.getByLabelText("Titolo *")).toHaveValue("Bozza locale");
+  fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+  await waitFor(() => expect(state.eq).toHaveBeenCalledWith("updated_at", "2026-01-01T10:00:00Z"));
+});
+
+it("in sola lettura impedisce scritture anche da tastiera", () => {
+  state.readOnly = true;
+  setup(true);
+  expect(screen.queryByRole("button", { name: "Elimina" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
+  expect(screen.getByLabelText("Titolo *")).toBeDisabled();
+  fireEvent.keyDown(screen.getByLabelText("Titolo *"), { key: "Enter" });
+  expect(state.update).not.toHaveBeenCalled();
+});
+
+it("in creazione da contatto il vincolo personale prevale sul suggerimento iniziale", async () => {
+  state.onlyAssigned = true;
+  render(<MemoryRouter><TaskDialog open defaultContactId="contact" defaultAssignedTo="other" onSaved={vi.fn()} onOpenChange={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByRole("combobox", { name: "Assegna a" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Richiamare" } });
+  fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
+  await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ assigned_to: "me", contact_id: "contact" })));
 });

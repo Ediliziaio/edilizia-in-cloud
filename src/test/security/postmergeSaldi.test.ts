@@ -29,7 +29,7 @@ it(
         id(2)
       }'::uuid then jsonb_build_object('annullamento',$2) else null end $$;`);
       const patch = await readFile(
-        "supabase/migrations/20291213140000_pagamenti_segnati_atomici.sql",
+        "supabase/migrations/20291213203000_pagamenti_segnati_atomici.sql",
         "utf8",
       );
       await db.exec(patch);

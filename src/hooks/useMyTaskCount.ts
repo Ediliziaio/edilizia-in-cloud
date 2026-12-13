@@ -1,3 +1,4 @@
+import {useTaskStatuses} from "./useTaskStatuses";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
@@ -13,8 +14,10 @@ export function useMyTaskCount(enabled = true): { data: TaskCounts | null; isLoa
   const companyId = effectiveCompany?.id;
   const userId = user?.id;
 
+  const {statuses}=useTaskStatuses(enabled?companyId:undefined);
+  const omit=statuses.filter(s=>(s.stage==="done"||s.stage==="blocked")&&/^[a-zA-Z0-9_-]+$/.test(s.value)).map(s=>s.value).join(",")||"completata,in_attesa";
   return useQuery({
-    queryKey: ["my-task-count", userId, companyId],
+    queryKey: ["my-task-count", userId, companyId,omit],
     queryFn: async (): Promise<TaskCounts> => {
       if (!userId || !companyId) return { total: 0, overdue: 0, dueToday: 0 };
       const archivedIds = await loadArchivedOrderIds(companyId);
@@ -33,7 +36,7 @@ export function useMyTaskCount(enabled = true): { data: TaskCounts | null; isLoa
         // Fuori il chiuso e i passi del flusso ancora "In attesa": il badge
         // conta il lavoro che si puo' fare ADESSO, non quello che aspetta il
         // proprio turno.
-        .not("status", "in", "(completata,in_attesa)")
+        .not("status", "in", "("+omit+")")
         .order("due_date", { ascending: true, nullsFirst: false })
         .limit(LIMITE_RIGHE_ATTIVITA);
 

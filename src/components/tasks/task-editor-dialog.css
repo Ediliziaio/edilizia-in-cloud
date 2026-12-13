@@ -4,3 +4,24 @@
 .task-editor-dialog :is(input, textarea, [role="combobox"]) { border-radius: 0.75rem; }
 
 .task-editor-dialog textarea { resize: vertical; }
+
+.task-workspace-body > section { min-width: 0; }
+@media (min-width: 1024px) {
+  [role="dialog"].dialog-readable.task-workspace-dialog {
+    width: min(1120px, calc(100vw - 64px));
+    max-width: calc(100vw - 64px);
+  }
+  .task-workspace-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+  .task-workspace-body > section {
+    position: sticky;
+    top: 0;
+    margin-top: 0;
+    max-height: 65dvh;
+    overflow-y: auto;
+  }
+}

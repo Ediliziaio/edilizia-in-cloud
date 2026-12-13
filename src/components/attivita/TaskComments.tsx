@@ -1,3 +1,4 @@
+import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,21 +15,66 @@ import { logTaskActivity } from "@/lib/taskActivityLog";
 import { caricaProfiliPerId } from "@/lib/profilesLookup";
 
 interface TaskCommentsProps {
+  assignee?: string | null;
+  assigneeName?: string;
   taskId: string;
+  orderId?: string | null;
+  readOnly?: boolean;
   companyId?: string;
   taskTitle?: string;
 }
 
-export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps) {
+export function TaskComments({
+  assignee,
+  orderId,
+  assigneeName,
+  taskId,
+  companyId,
+  taskTitle,
+  readOnly,
+}: TaskCommentsProps) {
   const t = useT();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [reply, setReply] = useState<string | null>(null);
+  const [others, setOthers] = useState<string[]>([]);
+  const [title, setTitle] = useState<string | null>(null);
+  const [linked, link] = useState(false);
+  const follow = useMutation({
+    mutationFn: async () => {
+      if (!user || !companyId || !title?.trim() || readOnly) throw Error();
+      const { error } = await supabase.from("tasks").insert({
+        company_id: companyId,
+        created_by: user.id,
+        assigned_to: user.id,
+        title: title.trim(),
+        priority: "normale",
+        category: linked && orderId ? "ordini" : "altro",
+        order_id: linked ? orderId : null,
+        status: "da_fare",
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setTitle(null);
+      link(false);
+      invalidateOfficeWorkspace(queryClient);
+      toast.success("Attività personale creata");
+    },
+    onError: () => toast.error("Creazione non riuscita"),
+  });
+  const [notify, setNotify] = useState(false);
   const [content, setContent] = useState("");
 
-  const queryKey = ["task-comments", taskId];
+  const queryKey = ["task-comments", taskId, companyId, user?.id];
 
-  const { data: comments = [] } = useQuery({
+  const {
+    data: comments = [],
+    isError,
+    refetch,
+  } = useQuery({
     queryKey,
+    refetchInterval: 30000,
     queryFn: async () => {
       // task_comments.user_id punta ad auth.users: l'embed `profiles!…` falliva
       // SEMPRE (400) e il vecchio fallback mostrava ogni autore come "Utente".
@@ -40,7 +86,10 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
       if (error) throw error;
       const righe = (data || []) as any[];
       const profili = await caricaProfiliPerId(righe.map((r) => r.user_id));
-      return righe.map((r) => ({ ...r, profile: profili.get(r.user_id) ?? null }));
+      return righe.map((r) => ({
+        ...r,
+        profile: profili.get(r.user_id) ?? null,
+      }));
     },
   });
 
@@ -50,7 +99,10 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
       const { error } = await supabase.from("task_comments").insert({
         task_id: taskId,
         user_id: user.id,
+        ...(notify && assignee ? { mention_user_id: assignee } : {}),
         content: text,
+        reply_to: reply,
+        notify_ids: others,
       } as any);
       if (error) throw error;
       await logTaskActivity({
@@ -65,15 +117,24 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      queryClient.invalidateQueries({ queryKey: ["task-activity-log", companyId, taskId] });
+      queryClient.invalidateQueries({
+        queryKey: ["task-activity-log", companyId, taskId],
+      });
       setContent("");
+      setNotify(false);
+      setReply(null);
+      setOthers([]);
+      queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
     },
     onError: (e: any) => toast.error(e.message),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("task_comments").delete().eq("id", id);
+      const { error } = await supabase
+        .from("task_comments")
+        .delete()
+        .eq("id", id);
       if (error) throw error;
       await logTaskActivity({
         companyId,
@@ -86,12 +147,14 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
-      queryClient.invalidateQueries({ queryKey: ["task-activity-log", companyId, taskId] });
+      queryClient.invalidateQueries({
+        queryKey: ["task-activity-log", companyId, taskId],
+      });
     },
   });
 
   const handleSubmit = () => {
-    if (!content.trim()) return;
+    if (readOnly || addMutation.isPending || !content.trim()) return;
     addMutation.mutate(content.trim());
   };
 
@@ -103,7 +166,9 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
           {t("Commenti")}
         </span>
         {comments.length > 0 && (
-          <span className="text-[10px] text-muted-foreground ml-auto">{comments.length}</span>
+          <span className="text-[10px] text-muted-foreground ml-auto">
+            {comments.length}
+          </span>
         )}
       </div>
 
@@ -113,21 +178,56 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
             <div key={c.id} className="flex gap-2 group">
               <Avatar className="w-6 h-6 shrink-0 mt-0.5">
                 <AvatarFallback className="text-[10px]">
-                  {(c.profile?.first_name?.[0] || c.user_id?.[0] || "?").toUpperCase()}
+                  {(
+                    c.profile?.first_name?.[0] ||
+                    c.user_id?.[0] ||
+                    "?"
+                  ).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline gap-2">
                   <span className="text-xs font-medium">
-                    {c.profile ? `${c.profile.first_name} ${c.profile.last_name}` : t("Utente")}
+                    {c.profile
+                      ? `${c.profile.first_name} ${c.profile.last_name}`
+                      : t("Utente")}
                   </span>
                   <span className="text-[10px] text-muted-foreground">
-                    {format(new Date(c.created_at), "d MMM HH:mm", { locale: dateFnsCampo() })}
+                    {format(new Date(c.created_at), "d MMM HH:mm", {
+                      locale: dateFnsCampo(),
+                    })}
                   </span>
                 </div>
-                <p dir="auto" className="text-sm text-foreground whitespace-pre-wrap">{c.content}</p>
+                {c.reply_to && (
+                  <blockquote className="truncate border-l-2 pl-2 text-xs text-muted-foreground">
+                    {comments.find((x) => x.id === c.reply_to)?.content ??
+                      "Commento rimosso"}
+                  </blockquote>
+                )}
+                <p
+                  dir="auto"
+                  className="text-sm text-foreground whitespace-pre-wrap"
+                >
+                  {c.content}
+                </p>
+                {!readOnly && (
+                  <div className="flex flex-wrap gap-3 text-xs text-blue-700">
+                    <button type="button" onClick={() => setReply(c.id)}>
+                      Rispondi
+                    </button>
+                    {companyId && (
+                      <button
+                        type="button"
+                        disabled={follow.isPending}
+                        onClick={() => setTitle(c.content.slice(0, 200))}
+                      >
+                        Crea attività per me
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-              {c.user_id === user?.id && (
+              {!readOnly && c.user_id === user?.id && (
                 <button
                   onClick={() => deleteMutation.mutate(c.id)}
                   aria-label={t("Elimina commento")}
@@ -141,29 +241,117 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
         </div>
       )}
 
-      <div className="flex gap-2">
-        <Textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder={t("Scrivi un commento...")}
-          rows={2}
-          className="text-sm min-h-[60px]"
-          maxLength={1000}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
-          }}
-        />
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-auto px-2 self-end"
-          onClick={handleSubmit}
-          disabled={!content.trim() || addMutation.isPending}
-          aria-label={t("Invia commento")}
-        >
-          <Send className="h-4 w-4" />
+      {isError && (
+        <Button onClick={() => void refetch()} variant="outline">
+          {t("Riprova")}
         </Button>
-      </div>
+      )}
+      {!readOnly && title !== null && (
+        <div className="flex flex-wrap gap-2 rounded-lg border p-2 text-xs">
+          {orderId && (
+            <label className="flex w-full items-center gap-2">
+              <input
+                type="checkbox"
+                checked={linked}
+                onChange={(e) => link(e.target.checked)}
+              />
+              Collega alla stessa commessa e condividi con l’ufficio
+            </label>
+          )}
+          <input
+            aria-label="Titolo attività personale"
+            className="min-w-0 flex-1 border p-2"
+            maxLength={200}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <button
+            type="button"
+            disabled={!title.trim() || follow.isPending}
+            onClick={() => follow.mutate()}
+          >
+            Crea per me
+          </button>
+          <button
+            type="button"
+            disabled={follow.isPending}
+            onClick={() => setTitle(null)}
+          >
+            Annulla
+          </button>
+        </div>
+      )}
+      {!readOnly && reply && (
+        <div className="flex gap-2 text-xs">
+          <span className="truncate">
+            In risposta a · {comments.find((x) => x.id === reply)?.content}
+          </span>
+          <button type="button" onClick={() => setReply(null)}>
+            Annulla
+          </button>
+        </div>
+      )}
+      {!readOnly &&
+        comments
+          .filter(
+            (c, i) =>
+              c.user_id !== user?.id &&
+              c.user_id !== assignee &&
+              c.profile &&
+              comments.findIndex((x) => x.user_id === c.user_id) === i,
+          )
+          .map((c) => (
+            <label key={c.user_id} className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={others.includes(c.user_id)}
+                disabled={others.length >= 10 && !others.includes(c.user_id)}
+                onChange={(e) =>
+                  setOthers(
+                    e.target.checked
+                      ? [...others, c.user_id]
+                      : others.filter((x) => x !== c.user_id),
+                  )
+                }
+              />
+              Notifica @{c.profile.first_name} {c.profile.last_name}
+            </label>
+          ))}
+      {!readOnly && assignee && assignee !== user?.id && (
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={notify}
+            onChange={(e) => setNotify(e.target.checked)}
+          />
+          Notifica @{assigneeName}
+        </label>
+      )}
+      {!readOnly && (
+        <div className="flex gap-2">
+          <Textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder={t("Scrivi un commento...")}
+            rows={2}
+            className="text-sm min-h-[60px]"
+            maxLength={1000}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
+            }}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-auto px-2 self-end"
+            onClick={handleSubmit}
+            disabled={!content.trim() || addMutation.isPending}
+            aria-label={t("Invia commento")}
+          >
+            <Send className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
