@@ -87,9 +87,11 @@ describe("outbound handler rejects false starts", () => {
     });
     return { db, app, body: { company_id: company, agent_id: "agent", phone_number: "+390000000001", skip_subscription_check: true } };
   }
-  it("requires a choice before contacting a provider with multiple active lines", async () => {
-    const { app, body } = outbound(["first", "second"].map(elevenlabs_phone_id => ({ elevenlabs_phone_id, provider: "telnyx" })));
-    expect((await app.run(body)).status).toBe(400);
+  it("requires a line choice when multiple numbers are available", async () => {
+    const { app, body } = outbound(["first", "second"].map(id => ({ elevenlabs_phone_id: id, provider: "telnyx" })));
+    const result = await app.run(body);
+    expect(result.status).toBe(400);
+    expect(await result.json()).toMatchObject({ error: "Scegli una linea di uscita" });
     expect(app.fetch).not.toHaveBeenCalled();
   });
   it("a provider refusal cannot create a call placeholder or success", async () => {
