@@ -49,7 +49,7 @@ export function AssistantMenu() {
           onClose={() => setOpen(false)}
         >
           <div className="space-y-4 text-sm">
-            {!online&&<p role="status">Elaborazioni AI non disponibili. Puoi consultare i documenti, controllare i requisiti e simulare il ribasso.</p>}
+            {!online&&<p role="status">Analisi integrale non disponibile. Puoi consultare i documenti, controllare i requisiti e simulare il ribasso.</p>}
             {cases.length ? (
               <label className="block">
                 Partecipazione
@@ -90,7 +90,7 @@ export function AssistantMenu() {
                             ]
                           : []),
                       ]
-                    : [['documenti', 'Apri documenti']]
+                    : [...(sources.length ? [['ai', 'Cerca nei testi già estratti']] : []), ['documenti', 'Apri documenti']]
                   )
                     .concat([
                       ['panoramica', 'Verifica requisiti e rischi'],

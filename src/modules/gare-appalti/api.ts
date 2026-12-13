@@ -48,6 +48,14 @@ export class GareApi {
   if(!Array.isArray(data)||data.some(v=>typeof v!=='string'))throw Error('Controlli della gara incompleti. Riprova.');
   return data;
  }
+ async tool<T>(action:'terms'|'ted-search',payload:Record<string,unknown>):Promise<T>{
+  const {data,error}=await this.client.functions.invoke('gare-pilot-tools',{body:{...payload,action}});
+  if(error||!data){
+   const details=await error?.context?.json?.().catch(():null=>null);
+   throw Error(details?.error||'Servizio di ricerca non disponibile. Riprova.');
+  }
+  return data as T;
+ }
  async ai<T>(endpoint:string,body?:Record<string,unknown>):Promise<T>{return this.local<T>('ai',endpoint,body);}
  async local<T>(service:'ai'|'templates'|'sources'|'journey'|'preparation'|'intake'|'review'|'office',endpoint:string,body?:Record<string,unknown>):Promise<T>{
   const long=(service==='intake'&&['read','import'].includes(endpoint))||(service==='preparation'&&['start','resume','extract-company','review-draft','technical-draft'].includes(endpoint))||(service==='ai'&&['jobs','retry'].includes(endpoint));const{data,error}=long?await this.client.auth.refreshSession():await this.client.auth.getSession();if(error)throw error;if(!data.session)throw new Error('Sessione scaduta.');
