@@ -72927,5 +72927,8 @@ const dizionario: Dizionario = {
   "Verifica il collegamento SIP con il gestore.": "Check SIP with your carrier.",
   "Verifica deviazione, costi e numero del chiamante con il gestore.": "Check forwarding, costs and caller ID with your carrier.",
   "Priorità alta": "High priority",
+  "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "Drag the pages to reorder them. Use the eye icon to show or hide them. The cover stays first. Product images come before the offer breakdown, followed by the pricing proposal.",
+  "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "check each percentage and the sum of the instalments ({sommaRate}%)",
+  "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "A4 PDF ready to print or attach to an email. Includes customer details, quote total, payment terms, offer breakdown and renderings.",
 };
 export default dizionario;

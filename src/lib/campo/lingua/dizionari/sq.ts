@@ -73219,5 +73219,8 @@ const dizionario: Dizionario = {
   "Verifica il collegamento SIP con il gestore.": "Verifiko SIP me operatorin.",
   "Verifica deviazione, costi e numero del chiamante con il gestore.": "Verifiko devijimin, tarifat dhe numrin me operatorin.",
   "Priorità alta": "Përparësi e lartë",
+  "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "Tërhiq faqet për t’i rirenditur. Përdor ikonën e syrit për t’i shfaqur ose fshehur. Kopertina mbetet në fillim. Pas imazheve të produkteve vijnë hollësitë e ofertës dhe pastaj propozimi financiar.",
+  "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "kontrollo secilën përqindje dhe shumën e kësteve ({sommaRate}%)",
+  "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "PDF A4 gati për printim ose për t’u bashkëngjitur në email. Përfshin të dhënat e klientit, totalin e preventivit, kushtet e pagesës, hollësitë e ofertës dhe pamjet e renderuara.",
 };
 export default dizionario;
