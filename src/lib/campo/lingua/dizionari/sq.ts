@@ -73075,5 +73075,13 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Kontrollo kodin fiskal dhe personin e zgjedhur.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Kontrollo dokumentet në arkiv para se të provosh sërish ngarkimin.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Mandatet UniLav u përjashtuan nga pagat. Përdor Importo kontrata te Profilet.",
+  "Documenti pubblicati": "Dokumentet u publikuan",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Kontrollo punonjësin dhe fletëpagesat ekzistuese për periudhën.",
+  "Documenti da pubblicare in questa pagina · {n}": "Dokumente për publikim në këtë faqe · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Të publikohen dokumentet e kësaj faqeje? Gjithsej {n}",
+  "La cessazione precede l’assunzione.": "Largimi është para punësimit.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Kontrollo akseset, kartat, sendet për kthim dhe detyrat e ardhshme. Data e largimit nuk çaktivizon llogarinë.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "Profili ka ndryshuar. Rihape para ruajtjes.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Krijimi i profilit nuk konfirmon aftësinë për punën. Kontrollo kontratën, dokumentet dhe trajnimin.",
 };
 export default dizionario;

@@ -72783,5 +72783,13 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Check the tax code and the selected person.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Check archived documents before retrying the upload.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "UniLav receipts excluded from payroll. Use Import contracts in Profiles.",
+  "Documenti pubblicati": "Documents published",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Check the employee and existing payslips for this period.",
+  "Documenti da pubblicare in questa pagina · {n}": "Documents to publish on this page · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Publish the documents on this page? Total {n}",
+  "La cessazione precede l’assunzione.": "Employment ends before it starts.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Check access, badges, items to return and future assignments. The end date does not revoke the account.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "The profile has changed. Reopen it before saving.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Creating a profile does not confirm fitness for the role. Check the contract, documents and training.",
 };
 export default dizionario;

@@ -177,25 +177,22 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     enabled: !!companyId && !isRestricted,
   });
   const docPerCedolino = new Map(documenti.filter((d) => d.cedolino_id).map((d) => [d.cedolino_id!, d]));
-  const caricamentiDaPubblicare = [...new Set(documenti.filter((d) => d.per_dipendente && !d.pubblicato_at && d.caricamento_id).map((d) => d.caricamento_id!))];
-  const daPubblicare = documenti.filter((d) => d.per_dipendente && !d.pubblicato_at).length;
-
   const pubblicaMutation = useMutation({
-    mutationFn: async () => {
-      for (const id of caricamentiDaPubblicare) {
-        const { error } = await supabase.rpc("paghe_pubblica" as never, { p_caricamento: id } as never);
-        if (error) throw new Error(error.message);
+    mutationFn: async (ids: string[]) => {
+      if (!companyId || !canEdit || !permissions.isAdmin || documentsError || !ids.length) throw new Error();
+      const { data, error } = await supabase.rpc("hr_pubblica_selezione_paghe" as never, {
+        p_company: companyId, p_anno: Number(filterYear),
+        p_mese: filterMese === "tutti" ? null : Number(filterMese), p_documenti: ids,
+      } as never);
+      if (error || data !== ids.length) throw new Error();
+    },
+    onSuccess: () => toast.success(t("Documenti pubblicati")),
+    onError: () => toast.error(t("Pubblicazione non riuscita. Riprova tra poco.")),
+    onSettled: () => {
+      for (const queryKey of [["paghe-documenti", companyId], ["cedolini", companyId], ["my-cedolini"], ["my-documenti-paghe"]]) {
+        void queryClient.invalidateQueries({ queryKey });
       }
     },
-    onSuccess: () => {
-      toast.success(t("Buste paga pubblicate: i dipendenti hanno ricevuto l'avviso"));
-      queryClient.invalidateQueries({ queryKey: ["paghe-documenti", companyId] });
-      queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
-      // Il titolare che è anche dipendente vede subito la sua busta in «Il mio stato».
-      queryClient.invalidateQueries({ queryKey: ["my-cedolini"] });
-      queryClient.invalidateQueries({ queryKey: ["my-documenti-paghe"] });
-    },
-    onError: () => toast.error(t("Pubblicazione non riuscita. Riprova tra poco.")),
   });
 
   const apri = async (documentoId: string) => {
@@ -400,21 +397,13 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       }
       const employeeId = verificaCollegamentoPaghe(form.employee_id, trovati[0].employee_id);
 
-      const { error } = await supabase.from("hr_cedolini").insert({
-        company_id: companyId,
-        employee_id: employeeId,
-        mese: parseInt(form.mese),
-        anno: parseInt(form.anno),
-        lordo,
-        contributi_dipendente: contributiDipendente,
-        contributi_datore: contributiDatore,
-        ritenute_irpef: ritenuteIrpef,
-        netto: contributiDipendente==null||ritenuteIrpef==null?null:Math.round((lordo - contributiDipendente - ritenuteIrpef) * 100) / 100,
-        stato: "bozza",
-        generation_method: "manual",
-        note: form.note.trim() || null,
+      const { error } = await supabase.rpc("hr_bozza_paghe" as never, {
+        p_company: companyId, p_profilo: form.profilo_id, p_employee: employeeId,
+        p_mese: Number(form.mese), p_anno: Number(form.anno), p_lordo: lordo,
+        p_dipendente: contributiDipendente, p_datore: contributiDatore,
+        p_irpef: ritenuteIrpef, p_note: form.note.trim() || null,
       } as never);
-      if (error) throw new Error(error.message || error.details || error.hint || "Errore");
+      if (error) throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
     },
     onSuccess: () => {
       toast.success(t("Prospetto interno salvato in bozza: non è una busta paga validata"));
@@ -429,17 +418,20 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     mutationFn: async ({ id, stato }: { id: string; stato: string }) => {
       if (!canEdit) throw new Error("Operazione non consentita");
       if (!companyId) throw new Error("Azienda non disponibile");
-      if (stato!=='bozza' && (documentsError || !docPerCedolino.has(id))) throw new Error("Collega prima il PDF originale del consulente: un prospetto interno non può essere emesso o pagato");
-      const { error } = await supabase
-        .from("hr_cedolini")
-        .update({ stato })
-        .eq("id", id)
-        .eq("company_id", companyId);
-      if (error) throw new Error(error.message || error.details || error.hint || "Errore");
+      const current = cedolini.find(row => row.id === id);
+      const doc = docPerCedolino.get(id);
+      if (!current || !doc || documentsError || current.documento_id !== doc.id ||
+          current.employee_id !== doc.employee_id || doc.tipo !== "cedolino" || !doc.per_dipendente) {
+        throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
+      }
+      const { data, error } = await supabase.from("hr_cedolini").update({ stato })
+        .eq("company_id", companyId).eq("id", id).eq("stato", current.stato!)
+        .eq("documento_id", doc.id).select("id").maybeSingle();
+      if (error || !data) throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
-      // Lo stato del cedolino muove anche la consegna del PDF (trigger nel database).
+      // Il ritorno in bozza ritira anche il PDF.
       queryClient.invalidateQueries({ queryKey: ["paghe-documenti", companyId] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -471,8 +463,13 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const years = [...new Set([filterYear, ...Array.from({ length: 5 }, (_, i) => String(new Date().getFullYear() - i))])].sort().reverse();
   const testoCerca = cerca.trim().toLowerCase();
   // Una riga per dipendente e mese: importi (se il cedolino è leggibile) e tutti i suoi documenti.
+  const perProfilo = new Map(profiliNomi.map(p => [p.id, p]));
+  const perDipendente = new Map<string, typeof profiliNomi[number] | null>();
+  for (const p of profiliNomi) {
+    if (p.employee_id) perDipendente.set(p.employee_id, perDipendente.has(p.employee_id) ? null : p);
+  }
   const nomeDi = (employeeId?: string | null, profiloId?: string | null) => {
-    const p = profiliNomi.find((x) => (employeeId && x.employee_id === employeeId) || (profiloId && x.id === profiloId));
+    const p = profiloId ? perProfilo.get(profiloId) : employeeId ? perDipendente.get(employeeId) : null;
     return p ? `${p.cognome ?? ""} ${p.nome ?? ""}`.trim() : "";
   };
   const mappaRighe = new Map<string, { key: string; nome: string; mese: number | null; anno: number | null; cedolino: any | null; docs: DocumentoPaghe[] }>();
@@ -492,6 +489,11 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const righePaghe = [...mappaRighe.values()]
     .filter((r) => (filterMese === "tutti" || r.mese === Number(filterMese)) && (!testoCerca || r.nome.toLowerCase().includes(testoCerca)))
     .sort((a, b) => (b.mese ?? 0) - (a.mese ?? 0) || a.nome.localeCompare(b.nome));
+  const inizio = Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) * 20;
+  const pagina = righePaghe.slice(inizio, inizio + 20);
+  const selezione = pagina.flatMap(r => r.docs)
+    .filter(d => d.per_dipendente && d.hr_profilo_id && !d.pubblicato_at && d.caricamento_id);
+  const daPubblicare = selezione.length;
   const documentiAziendaVisibili = documentiAzienda.filter((d) => filterMese === "tutti" || d.mese === Number(filterMese));
 
   // Render gated DOPO tutti gli hook → Rules of Hooks rispettate (i ristretti
@@ -531,10 +533,14 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         </div>
       </div>
 
-      {daPubblicare > 0 && canEdit && permissions.isAdmin && !documentsError && (
+      {daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <span>{t("{daPubblicare} documenti per i dipendenti sono salvati ma non ancora pubblicati: i dipendenti non li vedono.", { daPubblicare: String(daPubblicare ?? "") })}</span>
-          <Button size="sm" onClick={() => pubblicaMutation.mutate()} disabled={pubblicaMutation.isPending}>
+          <span>{t("Documenti da pubblicare in questa pagina · {n}", { n: String(daPubblicare) })}</span>
+          <Button size="sm" onClick={() => {
+            if (window.confirm(t("Pubblicare i documenti di questa pagina? Totale {n}", { n: String(daPubblicare) }))) {
+              pubblicaMutation.mutate(selezione.map(d => d.id));
+            }
+          }} disabled={pubblicaMutation.isPending}>
             {pubblicaMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}{t("Pubblica ora")}
           </Button>
         </div>
@@ -569,7 +575,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {righePaghe.slice(Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) * 20, (Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) + 1) * 20).map((r) => {
+              {pagina.map((r) => {
                 const c = r.cedolino;
                 const doc = (c ? docPerCedolino.get(c.id) : undefined) ?? r.docs.find((d) => d.tipo === "cedolino");
                 const importo = (v: number | null | undefined) => (v == null ? <span className="text-muted-foreground">—</span> : formatCurrency(v));
@@ -604,7 +610,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
                         : <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" />{t("Non ancora aperta")}</span>}
                     </TableCell>
                     <TableCell>
-                      {c && (canEdit && !!doc ? (
+                      {c && (canEdit && !!doc && doc.id === c.documento_id && doc.cedolino_id === c.id && doc.per_dipendente ? (
                         <Select disabled={updateStatoMutation.isPending || documentsError} value={c.stato} onValueChange={(v) => updateStatoMutation.mutate({ id: c.id, stato: v })}>
                           <SelectTrigger className="h-9 text-base md:h-7 md:text-xs w-24 p-1">
                             <SelectValue />

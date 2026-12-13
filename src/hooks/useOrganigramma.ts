@@ -5,6 +5,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrProfilo } from "@/types/hr";
 import { toast } from "sonner";
 
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { buildOrgTree } from "@/lib/personale/organizzazione";
 
 export function useOrganigramma() {
@@ -149,6 +150,7 @@ export function useSyncFromEmployees() {
 }
 
 export function useUpdateHrProfilo() {
+  const t = useT();
   const companyId = useEffectiveCompanyId();
   const queryClient = useQueryClient();
 
@@ -161,6 +163,7 @@ export function useUpdateHrProfilo() {
       // Remove immutable and non-DB fields
       const {
         created_at,
+        updated_at,
         company_id,
         employee_id,
         user_id,
@@ -175,13 +178,18 @@ export function useUpdateHrProfilo() {
         ...safeUpdates
       } = updates as any;
 
-      const { error } = await supabase
+      let query = supabase
         .from("hr_profili")
         .update({ ...safeUpdates, updated_at: new Date().toISOString() } as any)
         .eq("id", id)
         .eq("company_id", companyId);
-
+      if (updated_at) query = query.eq("updated_at", updated_at);
+      const { data, error } = await query.select("id").maybeSingle();
       if (error) throw error;
+      if (!data) {
+        void queryClient.invalidateQueries({ queryKey: ["hr-profili-all", companyId] });
+        throw new Error(t("Il profilo è cambiato. Riaprilo prima di salvare."));
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hr-organigramma"] });
