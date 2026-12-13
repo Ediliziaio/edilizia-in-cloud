@@ -54,12 +54,12 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 53,Inventario,Inventario,P1,In verifica,Audit 2,,,,"27-35,47",VERIFICA-INTEGRATA.md,
 54,Inventario,Residui,P1,In verifica,Audit 2,Chiusura priva di riepilogo residui,Lettura saldi e accesso agli articoli,VerificaChiusuraCommessa.tsx,"47,99",evidenze-lotto.txt + COPIA-DEMO2.md,Prova autenticata con rientro da completare
 55,Inventario,Attrezzature,P1,Da analizzare,Audit 2,,,,"27-35,47",,
-56,Controllo,Controllo magazzino,P2,In verifica,Audit 2,Giacenze non aggiornate tra schede dopo acquisti,Rilettura tramite segnale acquisti,"financialRefresh.ts, WarehouseStockTab.tsx","90,98",evidenze-lotto.txt + PORTALE-UFFICIALE-1312.md,Due utenti autenticati da verificare
+56,Controllo,Controllo magazzino,P2,In verifica,Audit 2,Giacenze non aggiornate tra schede dopo acquisti,Rilettura tramite segnale acquisti,"financialRefresh.ts, WarehouseStockTab.tsx","90,98",evidenze-lotto.txt + PORTALE-UFFICIALE-1312.md + UX-MAGAZZINO.md,Due utenti autenticati da verificare
 57,Controllo,Controllo commessa,P2,In verifica,Audit 2,Segnalazione di chiusura mancante,Avvisi contestuali alla fase conclusiva,OrderDetail.tsx,"47,48,90,98",evidenze-lotto.txt + COPIA-DEMO2.md,
 58,Controllo,Anomalie,P2,In verifica,Audit 2,Fatture da verificare visibili solo nella scheda dei costi,Accesso alle fatture in chiusura,VerificaChiusuraCommessa.tsx,"48,99",evidenze-lotto.txt + PORTALE-DEMO2.md,Rimangono altre classi di anomalie
 59,Controllo,KPI,P2,Da analizzare,Audit 2,,,,"90,98",,
-60,Controllo,UX,P2,In verifica,Audit 2,"Quantità arrotondate, disponibilità e omonimi",Selezione deposito e pezzi espliciti,MaterialiDaRegolarizzare.tsx,"90,98",vitest.txt,
-61,Controllo,Azioni rapide,P2,Da analizzare,Audit 2,,,,"90,98",,
+60,Controllo,UX,P2,In verifica,Audit 2,"Quantità arrotondate, disponibilità e omonimi",Selezione deposito e pezzi espliciti,MaterialiDaRegolarizzare.tsx,"90,98",vitest.txt + UX-MAGAZZINO.md,
+61,Controllo,Azioni rapide,P2,In verifica,Audit 2,Priorità e residui già ordinati confusi,"Collegamento tra pagine, filtri per priorità e selezione delle righe visibili","Warehouse.tsx, FabbisognoMateriali.tsx","90,98",UX-MAGAZZINO.md,
 62,Controllo,Configurazione,P2,Da analizzare,Audit 2,,,,"90,98",,
 63,Qualità,Isolamento,P0,In verifica,Audit 2,Vedi relazione,,,"88-89,97-99",VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md + COPIA-DEMO2.md + PORTALE-DEMO2.md + DIRETTE-DEMO2.md,
 64,Qualità,Scalabilità,P2,In verifica,Audit 2,Troncamento delle righe alla prima pagina,Lettura ordinata e test 1001 righe con gestione errori,"rapportiniApprovati.ts,saldiCantiere.test.ts","88-89,97-99",VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md,

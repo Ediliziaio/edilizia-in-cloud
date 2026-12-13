@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import WarehouseStockTab from "@/components/warehouse/WarehouseStockTab";
 
 const state = vi.hoisted(() => ({
-  stock: Array.from({ length: 51 }, (_, i) => ({ id: `item-${i}`, name: `Articolo ${i}`, quantity: 10.5, quantity_reserved: 2, quantity_available: 8.5, unit_cost: 10, min_stock_level: 0, section_id: null as null, supplier_id: null as null })),
+  stock: Array.from({ length: 51 }, (_, i) => ({ id: `item-${i}`, name: `Articolo ${i}`, internal_code: `SKU-${i}`, quantity: 10.5, quantity_reserved: 2, quantity_available: 8.5, unit_cost: 10, min_stock_level: 0, section_id: null as null, supplier_id: null as null })),
   azienda:"demo", empty: [] as never[], missing: false, error: false, writable: true, costs: true, refetch: vi.fn(), csv: vi.fn(),
 }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: (...args: unknown[]) => state.csv(...args) }));
@@ -109,8 +109,8 @@ it("apre le giacenze anche prima che la query restituisca il primo array", () =>
 describe("Giacenze semplificate: accesso alle funzioni e colonne", () => {
   it("parte dalle informazioni essenziali senza togliere selezione e dettaglio", () => {
     mount();
-    // 26/11/2026: una riga per articolo con i riferimenti in colonna; il magazzino solo se ce n'è più d'uno.
-    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["", "Articolo", "Codice", "Giacenza", "Impegnato", "Disponibile", "In arrivo", "Valore totale", "Fornitore", "Stato", "Azioni"]);
+    expect(screen.getByText("SKU-0").closest("td")).toHaveTextContent("Articolo 0");
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["", "Articolo", "Giacenza", "Impegnato", "Disponibile", "In arrivo", "Valore totale", "Stato", "Azioni"]);
     fireEvent.click(screen.getByRole("button", { name: "Apri dettaglio Articolo 0" }));
     expect(screen.getByTestId("dettaglio-articolo-aperto")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Carico" })).toBeNull();
@@ -130,7 +130,7 @@ describe("Giacenze semplificate: accesso alle funzioni e colonne", () => {
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Scorta minima" }));
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(await screen.findByRole("columnheader", { name: "Scorta minima" })).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem("warehouse-columns:v3:demo:current")!)).toEqual(["code", "zone", "incoming", "total_value", "supplier", "threshold"]);
+    expect(JSON.parse(localStorage.getItem("warehouse-columns:v3:demo:current")!)).toEqual(["incoming", "total_value", "threshold"]);
     unmount(); mount();
     expect(screen.getByRole("columnheader", { name: "Scorta minima" })).toBeTruthy();
   });

@@ -97,7 +97,7 @@ const OPTIONAL_COLUMNS = [
 type OptionalColumn = typeof OPTIONAL_COLUMNS[number]["key"];
 /** 26/11/2026: una riga per articolo con i riferimenti in colonna (prima nome, unità e descrizione
  *  andavano a capo nella stessa cella e le colonne utili partivano spente). */
-const DEFAULT_COLUMNS: OptionalColumn[] = ["code", "zone", "incoming", "total_value", "supplier"];
+const DEFAULT_COLUMNS: OptionalColumn[] = ["incoming", "total_value"];
 const decodeColumns = (raw: string): OptionalColumn[] => {
   const parsed: unknown = JSON.parse(raw);
   return Array.isArray(parsed) ? parsed.filter((key): key is OptionalColumn => OPTIONAL_COLUMNS.some((c) => c.key === key)) : [];
@@ -772,7 +772,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
         </Dialog>
 
         {/* Barra senza riquadro attorno (25/11/2026): 32px invece di 54, come le schede di Commesse. */}
-        <div aria-label={t("Strumenti giacenze")} role="region">
+        <div aria-label={t("Strumenti giacenze")} role="region" className="rounded-xl border bg-card p-2.5 shadow-sm">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
             <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full")}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -791,9 +791,9 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             {/* Il conteggio sta nella barra (26/11/2026): prima aveva una riga tutta sua. */}
             <p className="col-span-2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:col-span-1" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : `${filtered.length} ${filtered.length === 1 ? "articolo" : "articoli"}${searchQuery || activeFilterCount ? " trovati" : ""}`}</p>
           {aZeroNascosti > 0 ? (
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-sm" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
+            <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
           ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && tuttiFiltrati.some((i) => eArticoloAZero(i, inArrivo)) ? (
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-sm" onClick={() => cambiaMostraAZero(false)}>
+            <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(false)}>
               {t("Nascondi quelli a zero")}
             </Button>
           ) : null}
@@ -1315,11 +1315,12 @@ const DraggableStockRow = memo(function DraggableStockRow({
       <TableCell className={cn("sticky left-8 z-10 shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted", isLow ? "bg-amber-50" : "bg-card")}>
         <div className="flex items-center gap-1.5">
           {!readOnly && hasSections && <button type="button" className="cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
-          <button type="button" className="block max-w-[220px] truncate text-left font-medium text-primary hover:underline 2xl:max-w-[340px]" onClick={onHistory}
+          <button type="button" className="line-clamp-2 max-w-[270px] whitespace-normal break-words text-left font-semibold leading-5 text-foreground hover:text-primary hover:underline 2xl:max-w-[380px]" onClick={onHistory}
             title={item.description ? `${item.name} — ${item.description}` : item.name}
             aria-label={t("Apri dettaglio {name}", { name: String(item.name ?? "") })}>{item.name}</button>
           {item.tracking_mode === "serialized" && <Badge variant="outline" className="px-1 py-0 font-mono text-[9px]" title={t("· Con matricola")}>SER</Badge>}
         </div>
+        {!optionalColumns.includes("code") && (item.internal_code || item.barcode) && <span className="mt-0.5 block max-w-[230px] truncate text-xs text-muted-foreground">{item.internal_code || item.barcode}</span>}
       </TableCell>
       {optionalColumns.includes("code") && <TableCell>
         {item.internal_code || item.barcode ? (

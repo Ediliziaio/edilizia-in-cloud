@@ -68,9 +68,7 @@ export function giorniAlLimite(ordinaEntro: string | null, oggi: string): number
  * ma qualcuno deve guardarla.
  */
 export function urgenza(r: RigaFabbisogno, oggi: string): Urgenza {
-  if (manodoperaDaVerificare(r) || r.verifica_acquisto?.stato === "da_verificare") return "da_verificare";
-  const daOrdinare = r.residuo > 0 && !["consegnato", "installato"].includes(r.stato);
-  if (!daOrdinare) return "da_verificare";
+  if (!selezionabile(r) || r.verifica_acquisto?.stato === "da_verificare") return "da_verificare";
   const g = giorniAlLimite(r.ordina_entro, oggi);
   if (g == null) return "senza_data";
   if (g < 0) return "ritardo";

@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowRight, CalendarClock, Check, Lightbulb, Loader2, PackageSearch, ShoppingCart } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, CalendarOff, Search, Settings2, Warehouse, ListFilter, Check, Lightbulb, Loader2, PackageSearch, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,7 +39,7 @@ const COLORE: Record<Urgenza, string> = {
   mese: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200",
   dopo: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200",
   senza_data: "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300",
-  da_verificare: "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200",
+  da_verificare: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
 };
 
 const numero = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
@@ -61,11 +61,18 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
 
   const commesse = useMemo(() => [...new Map(righe.map((r) => [r.order_id, r.commessa ?? "—"])).entries()], [righe]);
   const fornitori = useMemo(() => [...new Map(righe.map((r) => [r.supplier_id ?? "_nessuno", r.fornitore ?? "Senza fornitore"])).entries()], [righe]);
-  const filtrate = righe.filter((r) =>
+  const [ricerca, setRicerca] = useState("");
+  const [vista, setVista] = useState<"tutte" | "ritardo" | "senza_data" | "da_verificare" | "acquisti">("tutte");
+  const parole = ricerca.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const base = righe.filter((r) =>
     (commessa === "tutte" || r.order_id === commessa)
-    && (fornitore === "tutti" || (r.supplier_id ?? "_nessuno") === fornitore));
-  const gruppi = raggruppaPerUrgenza(filtrate, oggi);
-  const conta = (u: Urgenza) => gruppi.find((g) => g.urgenza === u)?.righe.length ?? 0;
+    && (fornitore === "tutti" || (r.supplier_id ?? "_nessuno") === fornitore)
+    && parole.every(q => [r.name, r.commessa, r.fase, r.fornitore].some(v => v?.toLocaleLowerCase().includes(q))));
+  const totali = raggruppaPerUrgenza(base, oggi);
+  const filtrate = vista === "tutte" ? base : base.filter(r => vista === "acquisti"
+    ? urgenza(r, oggi) !== "da_verificare" : urgenza(r, oggi) === vista);
+  const gruppi = vista === "tutte" ? totali : totali.filter(g => vista === "acquisti" ? g.urgenza !== "da_verificare" : g.urgenza === vista);
+  const conta = (u: Urgenza) => totali.find((g) => g.urgenza === u)?.righe.length ?? 0;
 
   const { canManagePurchasing, canEditOrders, canViewCosts, canViewWarehouse } = usePermissions();
   const puoOrdinare = canManagePurchasing;
@@ -73,11 +80,19 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   // Si spunta anche senza fornitore (17/11/2026): prima si assegna il fornitore, poi si ordina.
   const puoScegliere = canManagePurchasing || canEditOrders;
   const [scelti, setScelti] = useState<Set<string>>(new Set());
-  // Telefono: 30 righe per gruppo, poi «Mostra tutti». Con 500 materiali la pagina era alta
-  // 90.000px (collaudo 23/11/2026). Da tablet in su si vede tutto come prima.
   const telefono = useIsMobile(640);
-  const [gruppiAperti, setGruppiAperti] = useState<Set<string>>(new Set());
-  const limiteGruppo = telefono ? 30 : 100;
+  const [limiti, setLimiti] = useState<Record<string, number>>({});
+  const limiteGruppo = telefono ? 12 : 25;
+  const filtriAttivi = !!ricerca || commessa !== "tutte" || fornitore !== "tutti" || vista !== "tutte";
+  const azzera = () => {
+    setRicerca(""); setVista("tutte"); setCommessa("tutte"); setFornitore("tutti"); setScelti(new Set()); setLimiti({});
+  };
+  const indicatori = [
+    { id: "acquisti", nome: "Da ordinare", n: base.length - conta("da_verificare"), icona: ShoppingCart, tinta: "text-blue-700 bg-blue-50" },
+    { id: "ritardo", nome: "In ritardo", n: conta("ritardo"), icona: CalendarClock, tinta: "text-red-700 bg-red-50" },
+    { id: "senza_data", nome: "Senza data", n: conta("senza_data"), icona: CalendarOff, tinta: "text-slate-600 bg-slate-100" },
+    { id: "da_verificare", nome: "Da verificare", n: conta("da_verificare"), icona: AlertTriangle, tinta: "text-amber-700 bg-amber-50" },
+  ] as const;
   const { effectiveCompany } = useAuth();
   const qc = useQueryClient();
   const fornitoriAzienda = useQuery({
@@ -192,7 +207,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
 
   const barraScelta = puoScegliere && tutteScelte.length > 0 ? (
     <div className={cn("flex flex-wrap items-center gap-2", !orderId && "ml-auto")}>
-            <span className="text-sm text-muted-foreground">{t("{n} selezionati", { n: tutteScelte.length })}{senzaFornitoreScelte ? " · " + t("{senzaFornitoreScelte} senza fornitore", { senzaFornitoreScelte: String(senzaFornitoreScelte ?? "") }) : ""}</span>
+            <span className="text-sm text-muted-foreground">{tutteScelte.length === 1 ? t("1 selezionato") : t("{n} selezionati", { n: tutteScelte.length })}{senzaFornitoreScelte ? " · " + t("{senzaFornitoreScelte} senza fornitore", { senzaFornitoreScelte: String(senzaFornitoreScelte ?? "") }) : ""}</span>
             {canViewWarehouse && effectiveCompany?.id && <ScortaCondivisa key={effectiveCompany.id} azienda={effectiveCompany.id} righe={tutteScelte} />}
             {tutteScelte.some(r => r.verifica_acquisto?.stato === "da_verificare") && <span className="text-xs text-amber-800">{t("{n} da completare · escluse dall'ordine", { n: tutteScelte.filter(r => r.verifica_acquisto?.stato === "da_verificare").length })}</span>}
             <Button size="sm" variant="ghost" onClick={() => setScelti(new Set())}>{t("Togli")}</Button>
@@ -214,64 +229,64 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
           </div>
   ) : null;
 
-  // Dal telefono il fabbisogno non si usa (decisione del founder, 23/11/2026): chi arriva qui da
-  // un link vede dove trovarlo da tablet o computer.
-  if (telefono && !inFinestra) {
-    return (
-      <div className="space-y-3 p-4">
-        <h1 className="flex items-center gap-2 text-[17px] font-semibold"><CalendarClock className="h-5 w-5" aria-hidden /> {t("Fabbisogno materiali")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t("Si usa da tablet o computer: lo trovi in")} <strong className="text-foreground">{t("Acquisti → Fabbisogno")}</strong>{t(", in alto a destra, oppure dentro la commessa, scheda")} <strong className="text-foreground">{t("Materiali → Fabbisogno")}</strong>.
-        </p>
-        <Button asChild variant="outline" size="sm"><Link to="/azienda/ordini?tab=acquisto">{t("Vai agli acquisti")}</Link></Button>
-      </div>
-    );
-  }
-
   return (
-    <div className={cn("space-y-4", !inFinestra && "mx-auto max-w-6xl p-3 sm:p-6")}>
-      {!inFinestra && <header className="flex flex-wrap items-center justify-between gap-2">
+    <div className={cn("min-w-0 space-y-4", !inFinestra && "mx-auto max-w-[1600px]")}>
+      {!inFinestra && <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold max-sm:text-[17px]"><CalendarClock className="h-5 w-5" aria-hidden /> {t("Fabbisogno materiali")}</h1>
-          <p className="text-sm text-muted-foreground max-lg:hidden">
-            {t("Cosa manca da ordinare nelle commesse, ed entro quando: l'inizio della fase (o la data scritta sul materiale) meno i giorni di consegna del fornitore. Se usi la validazione del tecnico, solo le fasi validate.")}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Fabbisogno materiali")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Controlla cosa manca in cantiere e prepara le bozze per i fornitori.")}</p>
         </div>
-        <Button asChild variant="outline" size="sm" className="max-sm:h-8 max-sm:px-2.5 max-sm:text-xs">
-          <Link to="/azienda/impostazioni/acquisti-materiali"><span className="sm:hidden">{t("Consegne")}</span><span className="max-sm:hidden">{t("Giorni di consegna e promemoria")}</span></Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canViewWarehouse && <Button asChild size="sm" variant="outline"><Link to="/azienda/magazzino"><Warehouse className="mr-2 size-4" />{t("Magazzino")}</Link></Button>}
+          <Button asChild variant="outline" size="sm"><Link to="/azienda/impostazioni/acquisti-materiali"><Settings2 className="mr-2 size-4" />{t("Consegne e promemoria")}</Link></Button>
+        </div>
       </header>}
 
-      {effectiveCompany?.id && <EccezioniOperative key={effectiveCompany.id + (orderId ?? "")}
-        companyId={effectiveCompany.id} tipo="cantiere" commessaId={orderId} />}
-
-      {!orderId && <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
-      <div className="flex flex-wrap gap-2" role="list" aria-label={t("Riepilogo")}>
-        {(["ritardo", "settimana", "mese", "dopo", "senza_data", "da_verificare"] as Urgenza[]).map((u) => (
-          <span key={u} role="listitem" className={cn("rounded-md border px-2.5 py-1 text-sm", COLORE[u], conta(u) === 0 && "hidden")}>
-            <strong className="tabular-nums">{conta(u)}</strong> {t(ETICHETTA_URGENZA[u]).toLowerCase()}
-          </span>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
-        {<Select value={commessa} onValueChange={setCommessa}>
-          <SelectTrigger className="h-9 w-56 max-sm:w-full" aria-label={t("Commessa")}><SelectValue /></SelectTrigger>
+      {!orderId && <div className="space-y-3">
+        <div role="group" aria-label={t("Filtra per priorità")} className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+          {indicatori.map(({ id, nome, n, icona: Icon, tinta }) => (
+            <button type="button" key={id} aria-label={t(nome) + " " + (isLoading || isError ? "—" : n)} aria-pressed={vista === id} disabled={isLoading || isError}
+              onClick={() => { setVista(vista === id ? "tutte" : id); setScelti(new Set()); setLimiti({}); }}
+              className={cn("flex items-center gap-2 rounded-xl border bg-card p-3 text-left shadow-sm transition hover:border-blue-400 focus-visible:ring-2 sm:gap-3 sm:p-4", vista === id && "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600 dark:bg-blue-950")}>
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tinta)}><Icon className="size-5" aria-hidden /></span>
+              <span className="min-w-0"><span className="block text-xs font-medium text-muted-foreground sm:text-sm">{t(nome)}</span>
+                <strong className="block text-xl tabular-nums tracking-tight sm:text-2xl">{isLoading || isError ? "—" : n}</strong></span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 shadow-sm">
+          <div className="relative min-w-0 flex-[1_1_240px]">
+            <Search aria-hidden className="absolute left-3 top-3 size-4 text-muted-foreground" />
+            <Input type="search" className="h-10 pl-9" placeholder={t("Cerca materiale, commessa o fase…")} aria-label={t("Cerca nel fabbisogno")}
+              value={ricerca} onChange={e => { setRicerca(e.target.value); setScelti(new Set()); }} />
+          </div>
+        {<Select value={commessa} onValueChange={v => { setCommessa(v); setScelti(new Set()); }}>
+          <SelectTrigger className="h-10 w-48 max-sm:w-full" aria-label={t("Commessa")}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="tutte">{t("Tutte le commesse")}</SelectItem>
             {commesse.map(([id, codice]) => <SelectItem key={id} value={id}>{codice}</SelectItem>)}
           </SelectContent>
         </Select>}
-        <Select value={fornitore} onValueChange={setFornitore}>
-          <SelectTrigger className="h-9 w-56 max-sm:w-full" aria-label={t("Fornitore")}><SelectValue /></SelectTrigger>
+        <Select value={fornitore} onValueChange={v => { setFornitore(v); setScelti(new Set()); }}>
+          <SelectTrigger className="h-10 w-48 max-sm:w-full" aria-label={t("Fornitore")}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="tutti">{t("Tutti i fornitori")}</SelectItem>
             {fornitori.map(([id, nome]) => <SelectItem key={id} value={id}>{id === "_nessuno" ? t("Senza fornitore") : nome}</SelectItem>)}
           </SelectContent>
         </Select>
-        {barraScelta}
-      </div>
+          {filtriAttivi && <Button variant="ghost" size="sm" onClick={azzera}>{t("Azzera filtri")}</Button>}
+        </div>
+        {!isLoading && !isError && <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-2"><ListFilter className="size-4" />{filtrate.length === 1 ? t("1 riga") : t("{n} righe", { n: filtrate.length })} · {vista === "tutte" ? t("Tutte le priorità") : t(indicatori.find(i => i.id === vista)!.nome)}</span>
+          {puoScegliere && !tutteScelte.length && filtrate.some(selezionabile) && <span>{t("Seleziona le righe per assegnare un fornitore o creare una bozza.")}</span>}
+        </div>}
+        {barraScelta && <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:bg-blue-950">{barraScelta}</div>}
       </div>}
+      {effectiveCompany?.id && (orderId ? <EccezioniOperative key={effectiveCompany.id + orderId}
+        companyId={effectiveCompany.id} tipo="cantiere" commessaId={orderId} /> :
+        <details className="text-sm"><summary className="cursor-pointer font-medium text-muted-foreground">{t("Attività sui materiali a rischio")}</summary>
+          <EccezioniOperative key={effectiveCompany.id} companyId={effectiveCompany.id} tipo="cantiere" />
+        </details>)}
 
       <AlertDialog open={conferma} onOpenChange={setConferma}>
         <AlertDialogContent>
@@ -307,9 +322,9 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
       ) : gruppi.length === 0 ? (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <PackageSearch className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden />
-          <p className="mt-2 text-sm font-medium">{t("Niente da ordinare")}</p>
+          <p className="mt-2 text-sm font-medium">{filtriAttivi ? t("Nessuna riga corrisponde ai filtri") : t("Niente da ordinare")}</p>
           <p className="text-xs text-muted-foreground">
-            {t("Qui compaiono i materiali delle commesse non ancora coperti da un ordine (con la validazione del tecnico, solo delle fasi validate).")}
+            {filtriAttivi ? <Button variant="link" onClick={azzera}>{t("Mostra tutti i materiali")}</Button> : t("Qui compaiono i materiali delle commesse non ancora coperti da un ordine (con la validazione del tecnico, solo delle fasi validate).")}
           </p>
         </div>
       ) : orderId ? (
@@ -330,28 +345,34 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
           {(orderId ? raggruppaPerFase(filtrate, oggi).map((g) => ({ chiave: `fase-${g.fase}`, titolo: g.fase, righe: g.righe, ritardo: g.ritardo, settimana: g.settimana, colore: "" }))
             : gruppi.map((g) => ({ chiave: g.urgenza, titolo: t(ETICHETTA_URGENZA[g.urgenza]), righe: g.righe, ritardo: 0, settimana: 0, colore: COLORE[g.urgenza] })))
             .map((g) => {
-            const sceglibili = g.righe.filter(selezionabile);
+            const visibili = g.righe.slice(0, limiti[g.chiave] ?? limiteGruppo);
+            const restanti = g.righe.length - visibili.length;
+            const sceglibili = visibili.filter(selezionabile);
             const tutti = sceglibili.length > 0 && sceglibili.every((r) => scelti.has(r.order_item_id));
             return (
-              <section key={g.chiave} aria-labelledby={`fabbisogno-${g.chiave}`} className="rounded-lg border bg-card">
+              <section key={g.chiave} aria-labelledby={`fabbisogno-${g.chiave}`} className="overflow-hidden rounded-xl border bg-card shadow-sm">
                 <h2 id={`fabbisogno-${g.chiave}`} className={cn("flex flex-wrap items-center gap-2 rounded-t-lg border-b px-3 py-2 text-sm font-semibold", g.colore || "bg-muted/40")}>
                   {puoScegliere && sceglibili.length > 0 && (
-                    <Checkbox checked={tutti} onCheckedChange={(v) => sceltaGruppo(g.righe, v === true)}
-                      aria-label={t("Seleziona i materiali da ordinare: {titolo}", { titolo: String(g.titolo ?? "") })} />
+                    <Checkbox checked={tutti} onCheckedChange={(v) => sceltaGruppo(visibili, v === true)}
+                      aria-label={t("Seleziona i materiali visibili da ordinare · {titolo}", { titolo: String(g.titolo ?? "") })} />
                   )}
-                  {g.titolo} · {g.righe.length}
+                  {g.titolo} <span className="rounded-full bg-background/80 px-2 py-0.5 text-xs tabular-nums">{g.righe.length}</span>
                   {g.ritardo > 0 && <span className="rounded-full bg-red-100 px-2 text-xs font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{t("{ritardo} in ritardo", { ritardo: String(g.ritardo ?? "") })}</span>}
                   {g.settimana > 0 && <span className="rounded-full bg-amber-100 px-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("{settimana} entro 7 giorni", { settimana: String(g.settimana ?? "") })}</span>}
                 </h2>
+                <div aria-hidden className="hidden grid-cols-[1rem_minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1fr)_10rem] gap-3 border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground lg:grid">
+                  <span /><span>{t("Materiale e commessa")}</span><span>{t("Quantità residua")}</span>
+                  <span>{g.chiave === "da_verificare" ? t("Controllo") : t("Ordina entro")}</span><span className="text-right">{t("Stato e azioni")}</span>
+                </div>
                 <ul className="divide-y">
-                  {(!gruppiAperti.has(g.chiave) ? g.righe.slice(0, limiteGruppo) : g.righe).map((r) => (
+                  {visibili.map((r) => (
                     <Riga key={r.order_item_id} r={r} oggi={oggi} puoDatare={puoDatare} inCommessa={!!orderId}
                       scelta={puoScegliere && selezionabile(r) ? { si: scelti.has(r.order_item_id), cambia: (v) => cambia(r.order_item_id, v) } : null} />
                   ))}
                 </ul>
-                {!gruppiAperti.has(g.chiave) && g.righe.length > limiteGruppo && (
-                  <button type="button" onClick={() => setGruppiAperti((a) => new Set(a).add(g.chiave))}
-                    className="w-full border-t px-3 py-2.5 text-sm font-medium text-primary">{t("Mostra tutti ({n})", { n: g.righe.length })}</button>
+                {restanti > 0 && (
+                  <button type="button" onClick={() => setLimiti(a => ({ ...a, [g.chiave]: visibili.length + limiteGruppo }))}
+                    className="w-full border-t px-3 py-2.5 text-sm font-medium text-primary">{t("Mostra altre righe ({n} rimaste)", { n: restanti })}</button>
                 )}
               </section>
             );
@@ -612,11 +633,6 @@ function RigaCompatta({ r, oggi, puoDatare, scelta, differenza, proposti = [], a
   );
 }
 
-const BORDO_URGENZA: Record<Urgenza, string> = {
-  ritardo: "border-l-red-500", settimana: "border-l-amber-400", mese: "border-l-sky-300", dopo: "border-l-transparent",
-  senza_data: "border-l-transparent", da_verificare: "border-l-violet-300",
-};
-
 function VerificaNelFabbisogno({ r }: { r: RigaFabbisogno }) {
   const t = useT();
   const [aperta, setAperta] = useState(false);
@@ -643,7 +659,7 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
   const stato = t(ETICHETTA_STATO_MATERIALE[r.stato as StatoMateriale] ?? r.stato);
   const u = urgenza(r, oggi);
   return (
-    <li className={cn("grid gap-x-3 gap-y-1 border-l-4 px-3 py-2 text-sm max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center lg:grid-cols-[auto_minmax(0,2fr)_minmax(0,1.1fr)_auto_auto] lg:items-center", BORDO_URGENZA[u])}>
+    <li className={cn("grid items-center gap-x-3 gap-y-2 px-4 py-3 text-sm transition-colors hover:bg-muted/40 max-lg:grid-cols-2 lg:grid-cols-[1rem_minmax(0,1.9fr)_minmax(0,1fr)_minmax(0,1fr)_10rem]", scelta?.si && "bg-blue-50 dark:bg-blue-950")}>
       <div className="hidden w-4 lg:block">
         {scelta && <Checkbox checked={scelta.si} onCheckedChange={(v) => scelta.cambia(v === true)} aria-label={t("Seleziona {nome} ({commessa})", { nome: r.name, commessa: r.commessa ?? t("commessa") })} />}
       </div>
@@ -654,7 +670,7 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
           <span className="line-clamp-2" title={r.name}>{r.name}</span>
         </p>
         <VerificaNelFabbisogno r={r} />
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
           {inCommessa ? "" : `${r.commessa ?? "—"}${r.fase ? ` · ${r.fase}` : ""} · `}
           {r.fornitore ? r.fornitore : <span className="text-amber-700 dark:text-amber-300">{t("senza fornitore")}</span>}
         </p>
@@ -669,18 +685,15 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
           <span className="flex items-center gap-1 text-violet-700 dark:text-violet-300"><AlertTriangle className="h-3 w-3" aria-hidden /> {t("Ordine in un'altra unità: verifica")}</span>
         )}
       </div>
-      <div className="text-xs tabular-nums lg:text-right">
-        <p>
-          {u === "ritardo" && <span className="mr-1.5 rounded bg-red-100 px-1.5 py-0.5 font-semibold text-red-800 dark:bg-red-950 dark:text-red-200">{t("Ordina subito")}</span>}
-          {t("Ordina entro")} <strong>{data(r.ordina_entro)}</strong>
-        </p>
-        <p className="text-muted-foreground max-sm:hidden">{testoLimite(r.ordina_entro, oggi)}{r.giorni_consegna != null ? ` · ${t("consegna {giorni} gg", { giorni: r.giorni_consegna })}` : ""}</p>
-        {/* La chiave fa ripartire il campo quando la data cambia dal server. Telefono: la data
-            «serve il» si cambia da tablet o dalla commessa; qui resta la scadenza dell'ordine. */}
-        <div className="max-sm:hidden"><DataServe key={r.data_scritta ?? ""} r={r} puoDatare={puoDatare} /></div>
+      <div className="min-w-0 text-xs tabular-nums">
+        {u === "da_verificare" ? <span className="font-medium text-amber-700 dark:text-amber-300">{r.unita_diversa ? t("Confronta le unità") : r.eccedenza > 0 ? t("Controlla l’eccedenza") : r.stato === "ordinato" ? t("Verifica il residuo dell’ordine") : t("Controlla la voce")}</span>
+          : <p title={testoLimite(r.ordina_entro, oggi)} className={cn("font-semibold", u === "ritardo" && "text-red-700 dark:text-red-300")}>
+            <span className="lg:hidden">{t("Ordina entro")} </span>{r.ordina_entro ? new Date(r.ordina_entro+"T12:00:00").toLocaleDateString(intlCampo(), {day:"2-digit", month:"short", year:"numeric"}) : t("Data da definire")}
+          </p>}
+        {!(u === "da_verificare" && ["installato","consegnato"].includes(r.stato)) && <DataServe key={r.data_scritta ?? ""} r={r} puoDatare={puoDatare} />}
       </div>
-      <div className="flex items-center gap-2 justify-end">
-        <Badge variant="secondary" className="whitespace-nowrap font-normal">{stato}</Badge>
+      <div className="flex flex-wrap items-center justify-end gap-1 max-lg:col-span-2">
+        <Badge variant="outline" className="whitespace-nowrap bg-muted/40 font-normal">{stato}</Badge>
         {!inCommessa && (
           <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs">
             <Link to={linkMateriali(r)}>{t("Apri")} <ArrowRight className="ml-1 h-3 w-3" aria-hidden /></Link>

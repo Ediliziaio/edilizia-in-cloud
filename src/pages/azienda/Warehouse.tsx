@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { useAuth } from "@/contexts/AuthContext";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
@@ -87,7 +88,7 @@ import {
 import { SlidersHorizontal } from "lucide-react";
 
 import type { InventoryFilter } from "@/lib/magazzino/filtriInventario";
-import { OperationalSummary } from "@/components/shared/OperationalSummary";
+
 import WarehouseStats, { type WarehouseOrderMetricKey } from "@/components/warehouse/WarehouseStats";
 import { useMagazzinoRiepilogo } from "@/hooks/useMagazzinoRiepilogo";
 import { useBolleNonFatturate, useDiscordanzeBolle, usePuoVedereControlliBolle } from "@/hooks/useControlliBolle";
@@ -848,8 +849,15 @@ function WarehousePage() {
       <WarehousePendingOperations />
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
-          {/* Come la testata delle schede di Commesse (25/11/2026): titolo a 20px, senza la frase sotto. */}
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">{t("Magazzino")}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Magazzino")}</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <WarehouseIcon className="size-4" aria-hidden />{activeWarehouse?.name ?? t("Tutti i magazzini")}
+            {riepilogoFetching && <span role="status">{t("Aggiornamento del riepilogo…")}</span>}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(permissions.canViewOrders || permissions.canManagePurchasing) && <Button variant="outline" size="sm" onClick={() => navigate("/azienda/fabbisogno-materiali")}><Package className="mr-2 size-4" />{t("Fabbisogno materiali")}</Button>}
+          <Button size="sm" variant="outline" onClick={() => setMetricsDialogOpen(true)}><SlidersHorizontal className="mr-2 size-4" />{t("Personalizza")}</Button>
         </div>
       </div>
 
@@ -876,29 +884,10 @@ function WarehousePage() {
 
       {isStockError && <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>{t("Inventario non disponibile")}</AlertTitle><AlertDescription>{t("Articoli ed esportazione dell’inventario non sono aggiornati.")} <Button variant="outline" size="sm" onClick={() => void refetchStock()}>{t("Riprova inventario")}</Button></AlertDescription></Alert>}
 
-      {/* Banner avvisi RIMOSSI completamente — riducono il rumore visivo
-          e duplicano informazioni già presenti nelle KPI cliccabili sotto. */}
-
-      {/* Prelievi dal cantiere: impostazione (libero/conferma) + coda da confermare. */}
-      <div className="space-y-3 print:hidden">
-        {!isReadOnly && <PrelieviCampoCard />}
-        <AcquistiCampoCard />
-        <div className="max-md:hidden"><RigheDaAbbinareCard /></div>
-      </div>
-
-      <div className="space-y-3 print:hidden">
-        {/* «Personalizza i riquadri» sta nel menu ⋯ della testata: qui era una
-            riga intera sopra i numeri per un bottone. */}
-        <OperationalSummary
-          compatto
-          fascia
-          inLinea
-          label={t("Riepilogo magazzino")}
-          title={activeWarehouse?.name ?? t("Tutti i magazzini")}
-          icon={WarehouseIcon}
-          error={riepilogoError}
-          note={<>{riepilogoFetching ? t("Aggiornamento del riepilogo…") : t("Totali del magazzino selezionato, indipendenti dai filtri dell’elenco.")}{riepilogoError && <Button variant="ghost" size="sm" className="ml-2 text-white hover:bg-white/10 hover:text-white" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>}</>}
-        >
+      <section aria-label={t("Riepilogo magazzino")} className={cn("space-y-3 print:hidden", gruppoAttivo === "preparare" && "rounded-xl bg-eic-navy-deep p-3 text-white")}>
+        {riepilogoError && <Alert variant="destructive"><AlertDescription>
+          {t("Riepilogo non aggiornato")} <Button variant="outline" size="sm" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>
+        </AlertDescription></Alert>}
         <div className="col-span-full min-w-0 flex-1 space-y-3">
           {gruppoAttivo === "preparare" ? (
             <WarehouseStats riepilogo={riepilogo?.righe} activeFilter={activeStatsFilter} onCardClick={handleStatsCardClick} isLoading={riepilogoLoading} canViewCosts={canViewCosts} visibleCards={metricPreferences.order} />
@@ -938,7 +927,11 @@ function WarehousePage() {
             </div>
           )}
         </div>
-        </OperationalSummary>
+      </section>
+      <div className="space-y-2 empty:hidden print:hidden">
+        {!isReadOnly && <PrelieviCampoCard />}
+        <AcquistiCampoCard />
+        <RigheDaAbbinareCard />
       </div>
 
       <Dialog open={prelievoSettingsOpen} onOpenChange={setPrelievoSettingsOpen}>
