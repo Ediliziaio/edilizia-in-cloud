@@ -7,6 +7,7 @@ const files = [
   "fatturazione/PagamentiSegnatiDaSistemare",
   "fatturazione/PagamentiSegnatiRegistra",
   "tesoreria/BankMovementDetail",
+  "tesoreria/DistintaDaAllegato",
   "tesoreria/MovimentoSuggerimenti",
   "tesoreria/RipartizioneMovimento",
 ];

@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Banca meno documenti": "Bankabbuchung abzüglich Belege",
+  "Usa un PDF già allegato": "Angehängte PDF verwenden",
+  "Controlla gli effetti prima di aggiungerli al confronto. Il pagamento resta da confermare.": "Prüfen Sie die Posten vor dem Vergleich. Die Zahlung muss noch bestätigt werden.",
+  "{n} effetti per {importo}": "{n} Posten für {importo}",
+  "Aggiungi al confronto": "Zum Vergleich hinzufügen",
+  "Cerca per nome del file": "Nach Dateinamen suchen",
+  "Impossibile caricare gli allegati": "Anhänge konnten nicht geladen werden",
+  "Nessun PDF trovato": "Keine PDF gefunden",
   "Impossibile caricare i pagamenti": "Zahlungen konnten nicht geladen werden",
   "Aggiungi le altre rate": "Weitere Raten hinzufügen",
   "Togli i filtri per includere tutte le rate": "Filter entfernen, um alle Raten einzubeziehen",

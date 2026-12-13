@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Banca meno documenti": "Bank debit minus documents",
+  "Usa un PDF già allegato": "Use an attached PDF",
+  "Controlla gli effetti prima di aggiungerli al confronto. Il pagamento resta da confermare.": "Review the items before adding them to the comparison. Payment still requires confirmation.",
+  "{n} effetti per {importo}": "{n} items totalling {importo}",
+  "Aggiungi al confronto": "Add to comparison",
+  "Cerca per nome del file": "Search by file name",
+  "Impossibile caricare gli allegati": "Could not load attachments",
+  "Nessun PDF trovato": "No PDF found",
   "Impossibile caricare i pagamenti": "Could not load payments",
   "Aggiungi le altre rate": "Add the other instalments",
   "Togli i filtri per includere tutte le rate": "Clear filters to include all instalments",
