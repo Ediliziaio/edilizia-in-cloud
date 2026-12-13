@@ -7,7 +7,7 @@ import { rigaMateriale } from "../shared/quantitaMateriale.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
-import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
 import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
 import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
@@ -112,15 +112,16 @@ export async function aggiungiAttivitaRapportino(
   // Il collaudo col cliente dello stesso giorno non si tocca da qui: solo il giornaliero.
   const { data: righeGiorno, error: readError } = await ctx.supabase
     .from("campo_rapportini")
-    .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra")
+    .select("id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra")
     .eq("company_id", ctx.company_id)
     .eq("user_id", ctx.user_id)
     .eq("order_id", orderId)
     .eq("data_lavoro", dataLavoro)
-    .limit(5);
+    .limit(limiteRapportiGiorno);
   if (readError) return errResult("rapportino_lookup_failed", "Lettura rapportino non disponibile. Nessuna modifica salvata.");
-  const existing = giornalieroDelGiorno(righeGiorno);
+  const existing = giornalieroVerificato(righeGiorno);
 
+  if (existing === undefined) return errResult("rapportino_lookup_failed", "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare.");
   if (!existing) {
     return errResult(
       "rapportino_not_found",
@@ -195,7 +196,7 @@ export async function aggiungiAttivitaRapportino(
       ...(mergedCampiExtra ? { campi_extra: mergedCampiExtra } : {}),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
+    .is("annullato_at", null).eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
   update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
   const { data: updated, error } = await update.select("id").maybeSingle();
 

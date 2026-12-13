@@ -10,7 +10,7 @@ import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
 import { faseNominata } from "./tools/operaio/segna_fase.ts";
 import { resolveCantiere } from "./tools/shared/resolve_cantiere.ts";
 import { rigaMateriale } from "./tools/shared/quantitaMateriale.ts";
-import { giornalieroDelGiorno } from "../_shared/rapportoGiornaliero.ts";
+import { giornalieroVerificato, limiteRapportiGiorno } from "../_shared/rapportoGiornaliero.ts";
 import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { elencoPersoneRapportino } from "./sceltaPersonaRapportino.ts";
@@ -459,9 +459,11 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
         // Il suo rapportino di quel giorno su quel cantiere è già all'ufficio (07/12/2026): prima la
         // conferma si mostrava e il Sì rispondeva «già all'ufficio». Lo si dice subito, con la via d'uscita.
         if (!persone?.length) {
-          const { data: righe } = await ctx.supabase.from("campo_rapportini").select("id, stato, ore_lavorate, lavoro_completato, firma_cliente_url")
-            .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id!).eq("order_id", String(args.order_id)).eq("data_lavoro", data).limit(5);
-          const giornaliero = giornalieroDelGiorno(righe as Array<Record<string, unknown>> | null);
+          const { data: righe, error: erroreLettura } = await ctx.supabase.from("campo_rapportini").select("id, stato, annullato_at, ore_lavorate, lavoro_completato, firma_cliente_url")
+            .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id!).eq("order_id", String(args.order_id)).eq("data_lavoro", data).limit(limiteRapportiGiorno);
+          const giornaliero = giornalieroVerificato(righe as Array<Record<string, unknown>> | null);
+          if (erroreLettura || giornaliero === undefined) throw new ConfirmationReviewError("rapportino_non_verificabile",
+            "Non posso identificare il rapportino con certezza. Controlla in Campo prima di riprovare.");
           if (giornaliero && (giornaliero.stato === "inviato" || giornaliero.stato === "approvato")) {
             const ore = Number(giornaliero.ore_lavorate);
             throw new Error(`Il tuo rapportino del ${dataIt(data)} su questo cantiere è già all’ufficio${Number.isFinite(ore) && ore > 0 ? ` (${numeroIt(ore)} h)` : ""}` +
@@ -513,10 +515,12 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
       const giorno = typeof args.data_lavoro === "string" && args.data_lavoro
         ? args.data_lavoro : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
       const { data: righe, error } = await ctx.supabase.from("campo_rapportini")
-        .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
-        .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("data_lavoro", giorno).limit(5);
+        .select("id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
+        .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("data_lavoro", giorno).limit(limiteRapportiGiorno);
       if (error) throw new Error("rapportino_non_letto");
-      const esistente = giornalieroDelGiorno(righe);
+      const esistente = giornalieroVerificato(righe);
+      if (esistente === undefined) throw new ConfirmationReviewError("rapportino_non_verificabile",
+        "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare.");
       const quando = giorno === new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now)
         ? "Oggi" : `Il ${giorno.split("-").reverse().join("/")}`;
       if (!esistente) {

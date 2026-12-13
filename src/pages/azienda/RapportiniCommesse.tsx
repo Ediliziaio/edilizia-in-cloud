@@ -50,7 +50,6 @@ import { linkFileRiservato } from "@/lib/storage/fileRiservati";
 import { toast } from "sonner";
 import { METEO } from "@/lib/campo/rapportiniUfficio";
 import { cn } from "@/lib/utils";
-import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
 import {
   andamentoMese, campiRicercaRapportino, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
   oreDi, perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, statoDi, totaliRapportini,
@@ -151,6 +150,7 @@ export default function RapportiniCommesse() {
     : "rapportini";
   const scegli = (v: Sezione) => setParams((prev) => {
     const next = new URLSearchParams(prev);
+    if (v !== sezione) next.delete("rap_id");
     if (v === "rapportini") next.delete("rap_sezione"); else next.set("rap_sezione", v);
     return next;
   }, { replace: true });
@@ -158,9 +158,10 @@ export default function RapportiniCommesse() {
   if (canViewOrderAmounts) sezioni.push(["rendiconti", t("Rendiconti")]);
   if (puoVedereGiornale) sezioni.push(["giornale", t("Giornale")]);
   const selettore = sezioni.length > 1 ? (
-    <div role="group" aria-label={t("Sezione")} className={RIGA_PILLOLE}>
+    <div role="group" aria-label={t("Sezione")} className="flex flex-wrap gap-x-4 border-b border-slate-200 sm:border-0">
       {sezioni.map(([v, etichetta]) => (
-        <button key={v} type="button" aria-pressed={sezione === v} className={cn(PILLOLA, sezione === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => scegli(v)}>{etichetta}</button>
+        <button key={v} type="button" aria-pressed={sezione === v} className={cn("min-h-11 border-b-2 px-1 text-sm font-medium focus-visible:outline-primary",
+          sezione === v ? "border-primary text-primary" : "border-transparent text-slate-600 hover:text-slate-900")} onClick={() => scegli(v)}>{etichetta}</button>
       ))}
     </div>
   ) : null;
@@ -171,10 +172,32 @@ export default function RapportiniCommesse() {
     : puoAssistenze && canViewManutenzione && params.get("rap_origine") === "manutenzioni" ? "manutenzioni" : "commesse";
   return (
     <div className="space-y-3">
-      {selettore}
-      {puoAssistenze && <div role="group" aria-label={t("Origine dei documenti")} className={cn(RIGA_PILLOLE, "flex-wrap overflow-x-visible")}>
-        {([["commesse", t("Commesse")], ["assistenze", t("Assistenze")], ["manutenzioni", t("Manutenzioni")]] as const).filter(([v]) => v !== "manutenzioni" || canViewManutenzione).map(([v, label]) => <button key={v} type="button" aria-pressed={origine === v} className={cn(PILLOLA, origine === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setParams((prev) => { const next = new URLSearchParams(prev); if (v !== "commesse") next.set("rap_origine", v); else next.delete("rap_origine"); return next; }, { replace: true })}>{label}</button>)}
-      </div>}
+      {(selettore || puoAssistenze) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2 sm:pb-0">
+          {selettore}
+          {puoAssistenze && (
+            <div role="group" aria-label={t("Origine dei documenti")} className="flex flex-wrap items-center gap-1 py-1">
+              <span className="mr-1 hidden text-xs font-medium text-slate-500 lg:inline">{t("Origine dei documenti")}</span>
+              {([["commesse", t("Commesse")], ["assistenze", t("Assistenze")], ["manutenzioni", t("Manutenzioni")]] as const)
+                .filter(([v]) => v !== "manutenzioni" || canViewManutenzione)
+                .map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={origine === v}
+                    className={cn("min-h-11 rounded-md px-2 text-xs font-medium sm:min-h-9 sm:px-3",
+                      origine === v ? "bg-primary/10 text-primary" : "text-slate-600 hover:bg-slate-100")}
+                    onClick={() => setParams((prev) => {
+                      const next = new URLSearchParams(prev);
+                      if (v !== "commesse") next.set("rap_origine", v);
+                      else next.delete("rap_origine");
+                      next.delete("rap_id");
+                      return next;
+                    }, { replace: true })}>
+                    {label}
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
       {origine !== "commesse" ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
       : sezione === "rendiconti" ? (
         <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
@@ -215,13 +238,15 @@ function Pagina({ companyId }: { companyId?: string }) {
   const testo = params.get("rap_q") || "";
   const erroriRicerca = useMemo(() => documentSearchErrors(testo), [testo]);
   const aperto = params.get("rap_id");
-  const arretrato = params.get("rap_arretrato") === "1";
+  const arretrato = params.get("rap_arretrato") === "1" && (!stato || stato === "inviato");
   const { canApprove, puoDecidereSu } = useDecisioneRapportino("");
   const [scelta, setScelta] = useState<{ chiave: string; ids: Set<string> }>({ chiave: "", ids: new Set() });
 
   const imposta = (patch: Record<string, string | null>, replace = true) =>
     setParams((prev) => {
       const next = new URLSearchParams(prev);
+      // Lo stato scelto manualmente sostituisce il sottoinsieme degli arretrati.
+      if ("rap_stato" in patch && !("rap_arretrato" in patch)) next.delete("rap_arretrato");
       for (const [k, v] of Object.entries(patch)) {
         if (v) next.set(k, v);
         else next.delete(k);
@@ -245,7 +270,7 @@ function Pagina({ companyId }: { companyId?: string }) {
     return arretrato ? base.filter((r) => inArretrato(r, oggi)) : base;
   }, [righe, cantiere, persona, stato, testo, arretrato, oggi, testiRicerca]);
   // L'arretrato si conta a prescindere dal suo stesso filtro, così il numero resta e il clic lo toglie.
-  const nArretrato = useMemo(() => contaArretrato(filtraRapportini(righe, { cantiere, persona, testo }, testiRicerca), oggi), [righe, cantiere, persona, testo, oggi, testiRicerca]);
+  const nArretrato = useMemo(() => contaArretrato(filtraRapportini(righe, { cantiere, persona, testo, giorno }, testiRicerca), oggi), [righe, cantiere, persona, testo, giorno, oggi, testiRicerca]);
   const filtrate = useMemo(() => filtraRapportini(senzaGiorno, { giorno }), [senzaGiorno, giorno]);
   const documenti = useMemo(() => documentiCantiere(filtrate, [], "rapportino"), [filtrate]);
   const totali = useMemo(() => totaliRapportini(filtrate), [filtrate]);
@@ -261,13 +286,13 @@ function Pagina({ companyId }: { companyId?: string }) {
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
     const scelto = cantiere && !voci.some((v) => v.value === cantiere) ? [{ value: cantiere, label: t("Cantiere scelto") }] : [];
     return [{ value: "", label: t("Cantieri") }, ...scelto, ...voci];
-  }, [righe, cantiere]);
+  }, [righe, cantiere, t]);
   const opzioniPersone = useMemo(() => {
     const voci = perPersona(righe).map((p) => ({ value: p.chiave, label: p.ditta ? t("{nome} (ditta)", { nome: String(p.nome ?? "") }) : p.nome }))
       .sort((a, b) => a.label.localeCompare(b.label, "it"));
     const scelta = persona && !voci.some((v) => v.value === persona) ? [{ value: persona, label: t("Persona scelta") }] : [];
     return [{ value: "", label: t("Persone") }, ...scelta, ...voci];
-  }, [righe, persona]);
+  }, [righe, persona, t]);
 
   const schedaPersona = persone.find((p) => p.chiave === personaAperta) ?? null;
   const elencoNavigabile = giorni.flatMap((g) => g.righe);
@@ -300,7 +325,7 @@ function Pagina({ companyId }: { companyId?: string }) {
       label: t("Da approvare"),
       valore: totali.daApprovare.toLocaleString(intlCampo()),
       evidenza: totali.daApprovare > 0,
-      onClick: () => imposta({ rap_stato: stato === "inviato" ? null : "inviato" }),
+      onClick: () => imposta({ rap_stato: stato === "inviato" && !arretrato ? null : "inviato" }),
     },
     ...(nArretrato > 0 || arretrato ? [{
       label: t("Fermi da oltre {n} giorni", { n: GIORNI_ARRETRATO }),

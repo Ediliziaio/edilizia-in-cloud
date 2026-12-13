@@ -97,9 +97,6 @@ export function refreshWorkQueries(
     "campo-labor-review",
     "campo-sottofasi",
     // «Ore e persone» e «Cantieri oggi» della stessa pagina
-    "daily-hours",
-    "hr-labor-reconciliation",
-    "hr-month-closure",
     "commessa-ore-timbrate",
     "ufficio-cantieri-oggi",
     "ufficio-da-approvare",

@@ -10,7 +10,7 @@ import { rapportinoContentIssue, workHoursIssue } from "../../../_shared/operati
 import { rapportiniWhatsAppDelDipendente } from "../shared/cantieriAperti.ts";
 import { giornoRapportinoWhatsapp, verificaContestoRapportino, type OrePersona } from "./rapportinoSquadra.ts";
 import { oggiARoma } from "../shared/cantieriAperti.ts";
-import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
 import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
 import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
@@ -197,7 +197,7 @@ export async function creaRapportino(
 
   // Cerca esistente: nello stesso giorno può esserci anche il collaudo col
   // cliente, che non va toccato da qui. Si lavora solo sul giornaliero.
-  const colonne = "id, stato, updated_at, ore_lavorate, descrizione_lavori, materiali_usati, note, ore_straordinario, lavoro_completato, firma_cliente_url, presenze, whatsapp_message_id, campi_extra";
+  const colonne = "id, stato, annullato_at, updated_at, ore_lavorate, descrizione_lavori, materiali_usati, note, ore_straordinario, lavoro_completato, firma_cliente_url, presenze, whatsapp_message_id, campi_extra";
   const nonVerificabile = errResult("rapportino_lookup_failed", "Non posso verificare il rapportino esistente. Nessun nuovo rapportino creato: verifica prima di riprovare.");
   let existing: Record<string, unknown> | null = null;
   if (ctx.user_id) {
@@ -208,18 +208,22 @@ export async function creaRapportino(
       .eq("user_id", ctx.user_id)
       .eq("order_id", orderId)
       .eq("data_lavoro", dataLavoro)
-      .limit(5);
+      .limit(limiteRapportiGiorno);
     if (readError) return nonVerificabile;
-    existing = giornalieroDelGiorno(data as Array<Record<string, unknown>> | null);
+    const scelta = giornalieroVerificato(data as Array<Record<string, unknown>> | null);
+    if (scelta === undefined) return nonVerificabile;
+    existing = scelta;
   } else {
     let suoi;
     try { suoi = (await rapportiniWhatsAppDelDipendente(ctx, dataLavoro)).filter((r) => r.order_id === orderId && r.data_lavoro === dataLavoro); }
     catch { return nonVerificabile; }
     if (suoi.length > 0) {
       const { data, error: readError } = await ctx.supabase.from("campo_rapportini").select(colonne)
-        .eq("company_id", ctx.company_id).in("id", suoi.map((r) => r.id)).limit(5);
+        .eq("company_id", ctx.company_id).eq("order_id", orderId).eq("data_lavoro", dataLavoro).is("user_id", null).in("id", suoi.map((r) => r.id)).limit(limiteRapportiGiorno);
       if (readError) return nonVerificabile;
-      existing = giornalieroDelGiorno(data as Array<Record<string, unknown>> | null);
+      const scelta = giornalieroVerificato(data as Array<Record<string, unknown>> | null);
+      if (scelta === undefined) return nonVerificabile;
+      existing = scelta;
     }
   }
 
@@ -325,7 +329,7 @@ export async function creaRapportino(
         motivo_rifiuto: null,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", existing.id as string)
+      .is("annullato_at", null).eq("id", existing.id as string)
       .eq("company_id", ctx.company_id).eq("order_id", orderId).eq("stato", existing.stato as string);
     update = ctx.user_id ? update.eq("user_id", ctx.user_id) : update.is("user_id", null);
     update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at as string);
@@ -370,15 +374,19 @@ export async function creaRapportino(
 
   if (error || !inserted?.id) return errResult("rapportino_insert_unconfirmed", "Salvataggio non confermato. Verifica nell’app prima di riprovare.");
 
-  // Aggiorna sessione con current_cantiere_id
+  // L'inserimento è già confermato. Un problema di contesto non deve
+  // indurre il mittente a ripetere la scrittura del documento.
+  let contestoSalvato = true;
   if (ctx.sessionId) {
-    await ctx.supabase
-      .from("whatsapp_sessions")
-      .update({
-        current_cantiere_id: orderId,
-        last_activity_at: new Date().toISOString(),
-      })
-      .eq("id", ctx.sessionId).eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId);
+    try {
+      const sessione = await ctx.supabase.from("whatsapp_sessions")
+        .update({ current_cantiere_id: orderId, last_activity_at: new Date().toISOString() })
+        .eq("id", ctx.sessionId).eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId)
+        .select("id").maybeSingle();
+      contestoSalvato = !sessione.error && sessione.data?.id === ctx.sessionId;
+    } catch {
+      contestoSalvato = false;
+    }
   }
 
   const totaleSquadra = contesto.presenze?.reduce((totale, p) => totale + p.ore, 0);
@@ -387,6 +395,7 @@ export async function creaRapportino(
     { id: inserted.id, is_new: true, cantiere_nome: cantiereNome },
     (stato === "bozza" ? `Bozza del rapportino salvata per ${cantiereNome}.` : `✅ Rapportino inviato all'ufficio per ${cantiereNome}: lo approva l'ufficio.`) +
       (totaleSquadra !== undefined ? ` ${totaleSquadra.toLocaleString("it-IT")} ore totali per ${contesto.presenze!.length} persone.` : "") +
+      (contestoSalvato ? "" : " Nel prossimo messaggio indica di nuovo il cantiere.") +
       (conMateriali ? " I materiali sono solo annotati: nessuno scarico di magazzino." : ""),
   );
 }

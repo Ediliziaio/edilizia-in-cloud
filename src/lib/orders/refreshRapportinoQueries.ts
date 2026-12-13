@@ -27,10 +27,15 @@ export function refreshRapportinoQueries(qc: QueryClient, orderId: string | null
 export function isRapportinoQueryKey(queryKey: readonly unknown[], orderId: string, companyId?: string | null): boolean {
     const prefix = queryKey[0];
     if (typeof prefix !== "string") return false;
+    if (prefix === "campo-mie-ore" || prefix === "campo-presenze-rapportini" ||
+        prefix === "hr-labor-reconciliation" || prefix === "hr-month-closure" || prefix === "daily-hours") {
+      if (companyId && queryKey[1] !== companyId) return false;
+      return prefix !== "daily-hours" || queryKey[2] == null || queryKey[2] === orderId;
+    }
     if (prefix === "rendiconto-giornaliero") {
       return queryKey[2] === orderId && (!companyId || queryKey[3] === companyId);
     }
-    if (prefix === "rendiconti-azienda") return !!companyId && queryKey[1] === companyId;
+    if (prefix === "commesse-rapportini" || prefix === "rendiconti-azienda") return !!companyId && queryKey[1] === companyId;
     // Un articolo può essere consumato in più commesse della stessa azienda.
     if (prefix === "consumi-materiali" && queryKey[1] === "scorta") {
       return !!companyId && queryKey[2] === companyId;

@@ -114,3 +114,45 @@ describe("WhatsApp report persistence is scoped and truthful", () => {
     expect(db.tabelle.campo_rapportini.map(r => r.ore_lavorate)).toEqual([6.75, 7.25]);
   });
 });
+
+describe("WhatsApp, identificazione univoca del giornaliero", () => {
+  it.each([
+    [{...row(),annullato_at:"2026-10-07T11:00:00Z"}],
+    [row(),{...row(),id:"secondo"}],
+    Array.from({length:5},(_,i)=>({...row(),id:String(i),lavoro_completato:true})),
+  ].map(righe=>({righe})))("non modifica né reinserisce se la selezione è incerta ($righe.length righe)",async({righe})=>{
+    db.tabelle.campo_rapportini=righe;
+    expect((await creaRapportino(ctx,input)).ok).toBe(false);
+    expect((await aggiungiAttivitaRapportino(ctx,{...input,attivita:["Posa battiscopa"]})).ok).toBe(false);
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("usa il solo giornaliero attivo anche se prima trova una bozza annullata e un collaudo",async()=>{
+    db.tabelle.campo_rapportini=[{...row(),id:"annullato",annullato_at:"2026-10-07T11:00:00Z"},
+      {...row(),id:"collaudo",firma_cliente_url:"firma"},row()];
+    expect((await creaRapportino(ctx,input)).ok).toBe(true);
+    expect(db.tabelle.campo_rapportini.map(r=>r.stato)).toEqual(["bozza","bozza","inviato"]);
+  });
+});
+
+it("non conferma una bozza annullata tra lettura e scrittura anche a parità di versione",async()=>{
+  db.tabelle.campo_rapportini=[row()];
+  const original=db.from.bind(db);
+  let reads=0;
+  db.from=(table:string)=>{
+    if(table==="campo_rapportini" && ++reads===2) db.tabelle.campo_rapportini[0].annullato_at="2026-10-07T11:00:00Z";
+    return original(table);
+  };
+  expect(await creaRapportino(ctx,input)).toMatchObject({ok:false,error:"rapportino_update_unconfirmed"});
+  expect(db.tabelle.campo_rapportini[0].stato).toBe("bozza");
+});
+it("un timeout della sessione dopo l'inserimento non invita a rispedire il rapporto",async()=>{
+  const original=db.from.bind(db);
+  db.from=(table:string)=>{
+    if(table==="whatsapp_sessions")throw Error("timeout");
+    return original(table);
+  };
+  expect(await creaRapportino({...ctx,sessionId:"sessione"},input)).toMatchObject({
+    ok:true,user_message:expect.stringContaining("indica di nuovo il cantiere"),
+  });
+  expect(db.tabelle.campo_rapportini).toHaveLength(1);
+});

@@ -210,3 +210,33 @@ it("segnala il rapportino da consolidare e non pretende i giorni futuri", async 
     expect(mancanti.filter(o => o.data > oggi)).toEqual([]);
   } finally { await db.close(); }
 }, 90_000);
+
+it("attribuisce le ore al membro di squadra su due cantieri e segue rettifica, rimozione e annullamento", async () => {
+  const db = await setup();
+  try {
+    const sql = readFileSync("supabase/migrations/20290730100000_hr_registro_mensile_economia.sql", "utf8");
+    const start = sql.indexOf("create or replace function public.campo_mie_ore(");
+    const end = sql.indexOf("revoke all on function public.campo_mie_ore", start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    await db.exec(`reset role; ${sql.slice(start, end)}
+      insert into orders values('${assuntoDopo}','${azienda}',null,'Milano');
+      update campo_rapportini set user_id='${assuntoDopo}',ore_lavorate=12,
+        presenze='[{"employee_id":"${dipendente}","ore":4}]',
+        presenze_registrate='[{"employee_id":"${dipendente}","ore":4,"costo":80}]';
+      insert into campo_rapportini(id,company_id,order_id,user_id,role_type,data_lavoro,stato,ore_lavorate,presenze)
+        values(gen_random_uuid(),'${azienda}','${assuntoDopo}','${assuntoDopo}','employee','${giorno}','inviato',12,
+        '[{"employee_id":"${dipendente}","ore":4}]');
+      set role authenticated;`);
+    const leggi = async () => (await db.query<{r:unknown}>("select campo_mie_ore($1) r",[mese])).rows[0].r;
+    expect(await leggi()).toMatchObject({totale_approvate:4,totale_da_approvare:4,
+      giorni:[{giorno,approvate:4,da_approvare:4,cantieri:["Milano","Rossi"]}]});
+    await db.exec(`update campo_rapportini set presenze='[{"employee_id":"${dipendente}","ore":3}]' where stato='inviato'`);
+    expect(await leggi()).toMatchObject({totale_approvate:4,totale_da_approvare:3});
+    await db.exec("update campo_rapportini set presenze='[]' where stato='inviato'");
+    expect(await leggi()).toMatchObject({totale_approvate:4,totale_da_approvare:0});
+    await db.exec("update campo_rapportini set annullato_at=now() where stato='approvato'");
+    expect(await leggi()).toMatchObject({totale_approvate:0,totale_da_approvare:0});
+    expect((await db.query("select ore_lavorate::text ore from hr_giornate")).rows).toEqual([{ore:"8"}]);
+  } finally { await db.close(); }
+}, 90_000);

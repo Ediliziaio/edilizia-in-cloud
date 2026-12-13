@@ -5,10 +5,8 @@
  * giorno con lo stato: approvate, da approvare, respinte. Serve a confrontare il cedolino senza discussioni.
  * I conteggi delle timbrature restano sopra, nel calendario: questo è il registro, non la presenza.
  */
-import { useQuery } from "@tanstack/react-query";
+import type { useMieOre } from "@/hooks/useMieOre";
 import { format, parseISO } from "date-fns";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { CHIP } from "@/lib/campo/stileCampo";
@@ -17,40 +15,8 @@ import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Button } from "@/components/ui/button";
 import { scaricaProspettoMensile } from "@/lib/personale/hrMensileExport";
 
-export interface GiornoOre {
-  giorno: string; approvate: number; da_approvare: number; respinte: number; cantieri: string[];
-  attivita?: string[]; anomalie?: string[]; correzioni?: string[];
-}
-export interface MieOre {
-  mese: string; totale_approvate: number; totale_da_approvare: number; giorni: GiornoOre[];
-  stato_periodo?: "aperto" | "chiuso"; revisione?: number | null;
-}
-
-export function useMieOre(mese: Date) {
-  const { user } = useAuth();
-  const chiave = format(mese, "yyyy-MM");
-  return useQuery({
-    queryKey: ["campo-mie-ore", user?.id, chiave],
-    enabled: !!user?.id,
-    staleTime: 60_000,
-    queryFn: async (): Promise<MieOre> => {
-      const { data, error } = await (supabase as unknown as {
-        rpc: (n: "campo_mie_ore", a: { p_mese: string }) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-      }).rpc("campo_mie_ore", { p_mese: `${chiave}-01` });
-      if (error) throw error;
-      const d = (data ?? {}) as Partial<MieOre>;
-      return {
-        mese: d.mese ?? chiave, totale_approvate: Number(d.totale_approvate ?? 0), totale_da_approvare: Number(d.totale_da_approvare ?? 0),
-        stato_periodo: d.stato_periodo, revisione: d.revisione,
-        giorni: (d.giorni ?? []).map(g => ({ ...g, approvate: Number(g.approvate), da_approvare: Number(g.da_approvare), respinte: Number(g.respinte) })),
-      };
-    },
-  });
-}
-
-export function OreApprovateMese({ mese }: { mese: Date }) {
+export function OreApprovateMese({ mese, registro: q }: { mese: Date; registro: ReturnType<typeof useMieOre> }) {
   const t = useT();
-  const q = useMieOre(mese);
   const periodo = format(mese, "yyyy-MM");
   const scarica = () => {
     if (!q.data?.giorni.length || q.data.mese !== periodo) return;
@@ -83,7 +49,7 @@ export function OreApprovateMese({ mese }: { mese: Date }) {
       <CardContent className="space-y-3">
         {q.isError ? (
           <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere le ore. Riprova tra poco.")}</p>
-        ) : q.isLoading ? (
+        ) : q.isPending ? (
           <p className="text-sm text-muted-foreground">{t("Carico le ore…")}</p>
         ) : (
           <>

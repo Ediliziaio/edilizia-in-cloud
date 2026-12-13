@@ -433,3 +433,18 @@ it("cerca una frase in note e materiali, mantiene il rapporto e non confonde sin
   expect(screen.getByText("Per date, stato e importi usa i filtri dell’elenco.")).toBeInTheDocument();
   expect(screen.queryByText("Posa guaina")).not.toBeInTheDocument();
 });
+
+describe("Coerenza fra stato, arretrato e giorno",()=>{
+  it("uscendo da Da approvare non resta un arretrato implicito",()=>{
+    apri("?tab=rapportini&rap_cantiere=o2&rap_stato=inviato&rap_arretrato=1");
+    fireEvent.click(screen.getByRole("button",{name:"Togli filtro: Da approvare"}));
+    expect(indirizzo()).not.toContain("rap_arretrato");
+    expect(indirizzo()).toContain("rap_cantiere=o2");
+    expect(screen.getByText("Doppione")).toBeInTheDocument();
+  });
+  it("il riepilogo del giorno non propone l'arretrato di un'altra giornata",()=>{
+    apri("?tab=rapportini&rap_giorno=2026-09-02");
+    const area=screen.getByRole("region",{name:"Riepilogo rapportini"});
+    expect(within(area).queryByRole("button",{name:/Fermi da oltre/})).not.toBeInTheDocument();
+  });
+});

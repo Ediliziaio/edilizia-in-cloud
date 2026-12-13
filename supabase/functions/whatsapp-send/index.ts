@@ -523,7 +523,7 @@ serveConMetriche("whatsapp-send", async (req) => {
     const metaResult = await metaRes.json();
     const outcome = metaSendOutcome(metaRes.status, metaResult);
     if (outcome.kind === "rejected") {
-      console.error("[whatsapp-send] Meta API error:",commercial.scope?{code:metaResult.error?.code}:metaResult);
+      console.error("[whatsapp-send] Meta API error:", metaRes.status, metaResult.error?.code);
       // Il messaggio non è partito: il credito torna indietro.
       await finishWhatsAppOperation(adminClient, operation, "rejected", { success: false, meta_error: commercial.scope?{code:metaResult.error?.code}:metaResult.error ?? null });
       return new Response(
