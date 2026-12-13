@@ -72930,5 +72930,16 @@ const dizionario: Dizionario = {
   "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "Arrastra las páginas para reordenarlas. Usa el icono del ojo para mostrarlas u ocultarlas. La portada permanece al principio. Tras las imágenes de los productos aparece el desglose de la oferta y después la propuesta económica.",
   "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "comprueba cada porcentaje y la suma de las cuotas ({sommaRate} %)",
   "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "PDF A4 listo para imprimir o adjuntar a un correo electrónico. Incluye los datos del cliente, el importe total del presupuesto, las condiciones de pago, el desglose de la oferta y las imágenes renderizadas.",
+  "Saldo negativo": "Saldo negativo",
+  "Sopra soglia": "Por encima del umbral",
+  "Calendario di cassa": "Calendario de tesorería",
+  "Flusso per commessa": "Flujo por obra",
+  "Ottimistico": "Optimista",
+  "Realistico": "Realista",
+  "Stress": "Estrés",
+  "Simula un pagamento": "Simular un pago",
+  "Inserisci un importo positivo e una data nel periodo.": "Introduce un importe positivo y una fecha dentro del período.",
+  "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Añade un gasto al plan filtrado. No se guardará ningún vencimiento.",
+  "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Entradas menos salidas del período. Solo movimientos vinculados a una obra.",
 };
 export default dizionario;

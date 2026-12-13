@@ -127,6 +127,7 @@ export async function loadForecastDataset(
   companyId: string,
   today: string,
   client: ReadClient,
+  horizon: 180 | 365 = 180,
 ): Promise<ForecastDataset> {
   if (!companyId)
     throw new Error("Seleziona un’azienda per vedere il previsionale.");
@@ -542,6 +543,7 @@ export async function loadForecastDataset(
     s,
     today,
     1 - RITENUTA_BONIFICO_PARLANTE / (1 + IVA_SCORPORO_BANCA),
+    horizon,
   );
   return {
     companyId,
