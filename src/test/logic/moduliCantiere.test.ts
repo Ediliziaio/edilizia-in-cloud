@@ -253,9 +253,9 @@ describe("modelli pronti", () => {
     expect(generico.schema.voci).toEqual(["Lavorazioni previste e finiture", "Funzionamento delle parti installate", "Pulizia e ripristino degli ambienti", "Documenti e istruzioni consegnati"]);
     expect(PRESET_VERBALE.every(p => p.schema.dal_cantiere === true)).toBe(true);
   });
-  it("la copia di scorta copre gli otto mestieri e i quattro collaudi", () => {
+  it("la copia di scorta copre gli dieci mestieri e i quattro collaudi", () => {
     expect(PRESET_RAPPORTINO.map(p => p.id)).toEqual(
-      ["edile", "serramenti", "impianti", "fotovoltaico", "bagni", "tetti", "pittura", "movimento_terra"]);
+      ["edile", "serramenti", "impianti", "fotovoltaico", "bagni", "tetti", "pittura", "movimento_terra", "trasporti", "manutenzioni"]);
     expect(PRESET_VERBALE.map(p => p.id)).toEqual(
       ["verbale_generico", "verbale_serramenti", "verbale_fotovoltaico", "verbale_impianti"]);
   });

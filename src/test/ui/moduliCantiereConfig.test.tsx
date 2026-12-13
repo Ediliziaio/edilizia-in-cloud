@@ -1,7 +1,7 @@
 import { changeFormControl } from "@/test/helpers/changeFormControl";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ModuliCantiereConfig } from "@/components/settings/ModuliCantiereConfig";
+import { ModuliCantiereConfig, type StatoModulo } from "@/components/settings/ModuliCantiereConfig";
 import { SCHEMA_COME_OGGI, type CampoModulo, type ModuloSchema } from "../../../supabase/functions/_shared/moduliCantiere";
 import type { CampoRegistro } from "@/lib/custom-fields/registroCampi";
 
@@ -462,5 +462,18 @@ it("trascina i campi della bozza mantenendo gli archiviati e segnala il campo at
   expect(screen.getByLabelText("Nome del campo 1")).toHaveValue("Metri");
   expect(prepara?.()).toMatchObject({schema:{campi:[{chiave:"metri"},{chiave:"pezzi"},{chiave:"old",archiviato:true}]}});
   expect(screen.getByRole("complementary",{name:"Anteprima"}).querySelector('[data-evidenza="true"]')).toHaveTextContent("Pezzi posati");
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("la guida prepara il modello aperto e rifiuta una bozza superata", () => {
+  conModello({ campi: [campo()] });
+  const ricevi = vi.fn<(stato: StatoModulo) => void>();
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={ricevi} />);
+  const statoOra = () => ricevi.mock.calls.at(-1)![0];
+  const prima = statoOra().guida!()!;
+  const campi = [...prima.schema.campi, campo({chiave:"note",etichetta:"Note aggiuntive",tipo:"text"})];
+  act(() => { expect(prima.aggiorna({...prima.schema, campi})).toBe(true); });
+  expect(statoOra().prepara()?.schema.campi).toEqual(campi);
+  expect(prima.aggiorna(prima.schema)).toBe(false);
   expect(stato.salva).not.toHaveBeenCalled();
 });

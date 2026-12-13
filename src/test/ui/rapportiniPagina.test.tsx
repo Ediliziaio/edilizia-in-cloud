@@ -374,3 +374,17 @@ it("salva una sola volta regole e due modelli validi",async () => {
   });
   expect(state.mutate).not.toHaveBeenCalled();
 });
+
+it("salta la domanda sulle ore di squadra se le ore sono individuali e permette di tornare indietro", () => {
+  apri();
+  const premi = (name:string) => fireEvent.click(screen.getByRole("button",{name}));
+  premi("Configurazione guidata");
+  premi("Ciascuno indica le ore e il responsabile descrive i lavori");
+  premi("Avanti");
+  expect(screen.getByText(/Passaggio 2 di 2/)).toBeVisible();
+  premi("Indietro");
+  expect(screen.getByText(/Passaggio 1 di 2/)).toBeVisible();
+  premi("Annulla");
+  expect(state.mutate).not.toHaveBeenCalled();
+  expect(screen.getByRole("button",{name:"Salva modifiche"})).toBeDisabled();
+});

@@ -221,6 +221,29 @@ function Stampa({ prova, schema, tipo, ruolo, momento, modifiche }: Contesto) {
   );
 }
 
+export function ProvaGuidata({ schema, regole, settore }: {
+  schema: ModuloSchema; regole: RegoleCampo; settore?: string;
+}) {
+  const t = useT();
+  const scenario = settore === "trasporti" ? "trasporto" : "standard";
+  const [viaggi, setViaggi] = useState<Viaggio[]>([]);
+  const lavori: Record<string, string> = {
+    serramenti: scenari.serramenti[1],
+    manutenzioni: scenari.assistenza[1],
+    trasporti: scenari.trasporto[1],
+    fotovoltaico: "Installazione dei moduli e verifica delle stringhe.",
+    impianti: "Collegamento e prova dell’impianto.",
+  };
+  const [prova, setProva] = useState({ ...esempioRapportino, descrizione: t(lavori[settore ?? ""] ?? "Lavori completati come da programma.") });
+  const [modifiche, aggiorna] = useState<Record<string, unknown>>({});
+  return <div className="modulo-documento">
+    <p className="text-sm font-semibold">{t(regole.chiCompila === "ognuno" ? "Anteprima operaio" : "Anteprima responsabile")}</p>
+    <Telefono tipo="rapportino" schema={schema} scenario={scenario} viaggi={viaggi} setViaggi={setViaggi}
+      prova={prova} setProva={setProva} ruolo={regole.chiCompila === "ognuno" ? "operaio" : "capo"}
+      momento="giornaliero" modifiche={modifiche} cambia={(k,v) => aggiorna(m => ({...m,[k]:v}))} ufficio={false} />
+  </div>;
+}
+
 export function AnteprimaModuloDialog({ regole, attivo, modelli, aziendaProva, precedente, schema, nome, tipo }: Parametri) {
   const t = useT();
   const [aperto, setAperto] = useState(false);

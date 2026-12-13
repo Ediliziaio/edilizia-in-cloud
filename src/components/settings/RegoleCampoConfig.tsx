@@ -252,7 +252,8 @@ function RegoleAzienda() {
       )}
       {!permissions.isLoading && !puoModificare && <AvvisoSolaLetturaImpostazioni permesso="Configurazione Ordini" />}
 
-      {puoModificare && <GuidaCampo regole={regole} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />}
+      {puoModificare && <GuidaCampo regole={regole} modulo={statoRapportino?.guida}
+        avanzate={() => setScheda("moduli")} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />}
       <div role="tablist" aria-label={t("Argomenti")} className="flex min-w-0 max-w-full gap-1 overflow-x-auto border-b">
         {SCHEDE.filter((x) => !(mobile && x.soloScrivania)).map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={scheda === x.id} onClick={() => setScheda(x.id)}

@@ -365,7 +365,13 @@ const erroreSalvataggio = (e: unknown) => {
 interface Bozza { id: string | null; nome: string; schema: ModuloSchema; attivo: boolean }
 
 /** Quello che la pagina deve sapere per salvare tutto con il suo unico bottone. */
+export interface ModuloGuida extends Bozza {
+  modelli: PresetModulo[];
+  aggiorna: (schema: ModuloSchema) => boolean;
+}
+
 export interface StatoModulo {
+  guida?: () => ModuloGuida | null;
   prepara: () => import("@/hooks/useRegoleCampo").ModelloDaSalvare | null;
   confermato: (id: string) => void;
   modificato: boolean; inCorso: boolean; salva: () => Promise<boolean>; annulla: () => void }
@@ -402,10 +408,11 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
   const [apertoId, setApertoId] = useState<string | null>(null);
   useSettingsDraftGuard(!onStato && (bozza != null || salva.isPending));
   const salvaOra = useRef<() => Promise<boolean>>(async () => true);
+  const guidaOra = useRef<ModuloGuida | null>(null);
   const preparaOra = useRef<StatoModulo["prepara"]>(() => null);
   const modificato = bozza != null;
   useEffect(() => {
-    onStato?.({ prepara: () => preparaOra.current(), confermato: id => { setApertoId(id); setBozza(null); }, modificato, inCorso: salva.isPending, salva: () => salvaOra.current(), annulla: () => setBozza(null) });
+    onStato?.({ guida: () => guidaOra.current, prepara: () => preparaOra.current(), confermato: id => { setApertoId(id); setBozza(null); }, modificato, inCorso: salva.isPending, salva: () => salvaOra.current(), annulla: () => setBozza(null) });
   }, [onStato, modificato, salva.isPending]);
 
   // Quale modulo si sta modificando. Per il rapportino, finché nessuno ne apre un altro, è il predefinito: con un solo
@@ -418,6 +425,24 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
   }, [aperto, tipo]);
   const corrente = bozza ?? base;
   const bloccato = !puoModificare || salva.isPending || bloccatoDaPagina || !!caricaUso || !!erroreUso;
+
+  useEffect(() => {
+    if (!corrente || tipo !== "rapportino" || bloccato || isLoading || isError) {
+      guidaOra.current = null;
+      return;
+    }
+    guidaOra.current = {
+      ...corrente, modelli,
+      aggiorna(schema) {
+        const ora = guidaOra.current;
+        if (!ora || ora.id !== corrente.id || ora.schema !== corrente.schema || ora.nome !== corrente.nome ||
+            ora.attivo !== corrente.attivo || JSON.stringify(ora.modelli) !== JSON.stringify(modelli)) return false;
+        if (schema !== corrente.schema) setBozza({ ...corrente, schema });
+        return true;
+      },
+    };
+    return () => { guidaOra.current = null; };
+  }, [corrente, tipo, bloccato, isLoading, isError, modelli]);
 
   const cambiaSchema = (parte: Partial<ModuloSchema>) => { if (corrente && !bloccato) setBozza({ ...corrente, schema: { ...corrente.schema, ...parte } }); };
 
