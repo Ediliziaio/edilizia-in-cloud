@@ -4,6 +4,7 @@
  *
  * Le schede personali HR si aprono dalla barra in alto, anche dai vecchi link.
  */
+import { List, FolderKanban, Columns3 } from "lucide-react";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -30,7 +31,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { CantieriTecniciLink } from "@/components/campo/CantieriTecniciLink";
-import { queryKeys } from "@/lib/queryKeys";
 import { CollegaAttivitaPicker, etichettaCollegamento, type CollegamentoAttivita } from "@/components/tasks/CollegaAttivitaPicker";
 import { collegamentiAttivita } from "@/lib/attivita/collegamenti";
 import { cn } from "@/lib/utils";
@@ -88,6 +88,7 @@ import { ScadenzeDittaBox } from "@/components/documentiAzienda/ScadenzeDittaBox
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 // Lazy load delle sotto-pagine
+const VisteLavoro = lazy(() => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro})));
 const UnifiedTasks = lazy(() => import("@/pages/azienda/UnifiedTasks"));
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,7 +332,7 @@ const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
   { value: "date", label: "Data" },
 ];
 
-export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
+export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { vista?: "elenco"|"progetti"|"pipeline"|"agenda"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
   const { user, effectiveCompany, role } = useAuth();
   const tr = useT();
   const isAdmin = role === "company_admin";
@@ -366,7 +367,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const confermaBulk = useConfermaQuantita(selectedIds.size, bulkConfirmOpen);
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useState(vista === "elenco");
   // Modalità selezione multipla: di default la card mostra SOLO il cerchio
   // "completa"; il checkbox di selezione compare unicamente in questa modalità,
   // così l'utente non vede mai due controlli (cerchio + quadrato) insieme.
@@ -428,15 +429,8 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
   }, [visibleTasks, groupBy, today, taskStatuses]);
 
   // ── Mutations ──
-  const invalidate = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["my-tasks-all"] }),
-    queryClient.invalidateQueries({ queryKey: ["my-tasks"] }),
-    queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] }),
-    queryClient.invalidateQueries({ queryKey: ["team-tasks"] }),
-    queryClient.invalidateQueries({ queryKey: ["team-task-pulse"] }),
-    queryClient.invalidateQueries({ queryKey: ["my-task-count"] }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),
-  ]);
+  // Anche i cambi di stato e le azioni multiple possono coinvolgere più commesse.
+  const invalidate = () => invalidateOfficeWorkspace(queryClient);
   const claimAreaTask = async (id: string, release: boolean) => {
     if (claimingTaskId) return;
     setClaimingTaskId(id);
@@ -467,9 +461,8 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
       if (!data?.id) throw new Error(tr("Creazione dell’attività non confermata."));
       return data;
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: () => {
       toast.success(tr("Attività creata"));
-      if (variables.order_id) invalidateOfficeWorkspace(queryClient, variables.order_id);
       // L'inserimento è confermato. Aggiornare le liste senza trattenere il modulo.
       void invalidate();
     },
@@ -487,7 +480,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
       const { error } = await q.select("id").single();
       if (error) throw error;
     },
-    onSuccess: async (_data, variables) => { toast.success(tr("Attività aggiornata")); if (variables.order_id) invalidateOfficeWorkspace(queryClient, variables.order_id); await invalidate(); },
+    onSuccess: async () => { toast.success(tr("Attività aggiornata")); await invalidate(); },
     onSettled: () => { taskSaveRef.current = false; },
     onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
   });
@@ -698,7 +691,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
     if (compact) {
       // Vista compatta — riga singola
       return (
-        <div key={t.id} className={`group flex items-center gap-1.5 sm:gap-2 rounded border px-2 sm:px-3 py-1.5 transition-all text-sm ${isDone ? "opacity-50 bg-muted/30" : ""} ${scaduta ? "border-red-200 bg-red-50/20" : ""} ${isSelected ? "ring-2 ring-primary/40 bg-primary/5" : "hover:bg-muted/30"}`}>
+        <div key={t.id} className={`group flex items-center gap-1.5 sm:gap-3 rounded-lg border border-border/70 px-2 sm:px-3 py-2 transition-all text-sm ${isDone ? "opacity-50 bg-muted/30" : ""} ${scaduta ? "border-red-200 bg-red-50/20" : ""} ${isSelected ? "ring-2 ring-primary/40 bg-primary/5" : "hover:bg-muted/30"}`}>
           {/* Un solo controllo a sinistra: in modalità selezione il checkbox,
               altrimenti il cerchio "completa". Mai entrambi insieme. */}
           {selectionMode && canManage ? (
@@ -723,6 +716,9 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
           )}
           {/* Title */}
           <button type="button" dir="auto" className={`flex-1 truncate text-left ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
+          <span className="hidden w-40 truncate text-xs text-muted-foreground lg:block">{t.order?.order_code || (t.order_id ? tr("Commessa") : "—")}</span>
+          <span className={cn("hidden w-24 rounded-md border py-1 text-center text-xs sm:block",stCfg.className)}>{tr(stCfg.label)}</span>
+          <span className="hidden w-16 text-xs text-muted-foreground md:block">{tr(cfg.label)}</span>
           {/* Assignee avatar */}
           {assigneeName && (
             <span className="text-[10px] text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/20 px-1.5 py-0.5 rounded-full shrink-0 font-medium">{assigneeName.split(" ").map((n: string) => n[0]).join("")}</span>
@@ -883,7 +879,12 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
 
   return (
     <>
-      <Card data-testid="dashboard-task-manager" role="region" aria-label={tr("Gestione delle attività")}>
+      {(vista === "progetti" || vista === "pipeline") && companyId && user ? <Suspense fallback={<TabFallback/>}>
+        <VisteLavoro key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
+          admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={isAdmin || canViewOrders} canLink={canLinkOrder && canViewOrders}
+          open={openEdit} create={id=>{openCreate();if(id){setFormOrder(id);setFormCategory("ordini");}}}
+          move={(row,value,defs)=>updateTask.mutate({id:row.id,version:row.updated_at,...buildTaskStatusUpdate(value,defs)})}/>
+      </Suspense> : <Card data-testid="dashboard-task-manager" role="region" aria-label={tr("Gestione delle attività")}>
         <CardHeader className="p-3 sm:p-4 sm:pb-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -1126,11 +1127,11 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
                 <div className={compact ? "space-y-1" : "space-y-2"}>{visibleTasks.map(renderTask)}</div>
               )}
               </div>
-              {filteredTasks.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"><p role="status" className="text-xs text-muted-foreground">{tr("{da}–{a} di {totale} attività", { da: (currentPage - 1) * 20 + 1, a: Math.min(currentPage * 20, filteredTasks.length), totale: filteredTasks.length })}</p><div className="flex gap-1"><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === 1} onClick={() => { setPage(currentPage - 1); setSelectedIds(new Set()); }}>{tr("Precedenti")}</Button><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === pageCount} onClick={() => { setPage(currentPage + 1); setSelectedIds(new Set()); }}>{tr("Successive")}</Button></div></div>}
+              {filteredTasks.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"><p role="status" className="text-xs text-muted-foreground">{tr("{da}–{a} di {totale} attività", { da: (currentPage - 1) * 20 + 1, a: Math.min(currentPage * 20, filteredTasks.length), totale: filteredTasks.length })}</p><div className={pageCount > 1 ? "flex gap-1" : "hidden"}><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === 1} onClick={() => { setPage(currentPage - 1); setSelectedIds(new Set()); }}>{tr("Precedenti")}</Button><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === pageCount} onClick={() => { setPage(currentPage + 1); setSelectedIds(new Set()); }}>{tr("Successive")}</Button></div></div>}
             </div>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* ── Dialog crea/modifica task ── */}
       <Dialog open={dialogOpen} onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
@@ -1332,6 +1333,9 @@ function TabAttivita() {
   const [calendarDate, setCalendarDate] = useState<string | null>(null);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("tutte");
   const [openTaskRequest, setOpenTaskRequest] = useState<{ id: string; requestId: number } | null>(null);
+  const [paramsVista, cambiaVista] = useSearchParams();
+  const viste = [["elenco","Elenco",List],["progetti","Progetti",FolderKanban],["pipeline","Pipeline",Columns3],["agenda","Agenda personale",CalendarDays]] as const;
+  const vista = viste.find(([key])=>key===paramsVista.get("vista"))?.[0] ?? "elenco";
   const [mobileAgenda, setMobileAgenda] = useState(false);
   const [mobileTeam, setMobileTeam] = useState(false);
   const [approvareAperto, setApprovareAperto] = useState(false);
@@ -1360,6 +1364,14 @@ function TabAttivita() {
 
   return (
     <div className="space-y-4">
+      <nav className="flex items-center gap-1 overflow-x-auto border-b" aria-label={tr("Attività")}>
+        {viste.map(([key,label,Icon])=><button type="button" key={key} aria-pressed={vista===key} onClick={()=>{
+          const next=new URLSearchParams(paramsVista);next.set("vista",key);cambiaVista(next);setCalendarDate(null);setMobileAgenda(true);
+        }} className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium",vista===key?"border-blue-600 text-blue-700":"border-transparent text-muted-foreground hover:bg-muted")}>
+          <Icon className="size-4"/>{tr(label)}
+          {key==="elenco"&&<span className="rounded-full bg-blue-50 px-2 text-xs text-blue-800">{focus.total}</span>}
+        </button>)}
+      </nav>
       {/* La timbratura è nella barra in alto (TimbraHeaderButton), raggiungibile
           da ogni pagina, non più qui nel corpo di Attività. */}
 
@@ -1393,10 +1405,10 @@ function TabAttivita() {
           Da tablet due colonne con le attività a larghezza fissa: a un terzo
           di pagina, a 1024px, il pannello restava di 210px e tagliava
           ricerca e filtri; sotto i 1024 finiva in fondo, dopo il calendario. */}
-      <div className="grid grid-cols-1 items-start gap-3 sm:gap-4 md:grid-cols-[minmax(0,1fr)_340px] lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div className={cn("grid grid-cols-1 items-start gap-4",vista==="agenda" && "lg:grid-cols-[minmax(0,1fr)_420px]")}>
         {/* Primaria: le mie attività — è quello che si usa ogni giorno, quindi in colonna larga. */}
         <div id="le-mie-attivita" className="min-w-0 space-y-4 scroll-mt-20">
-          <MieAttivita
+          <MieAttivita vista={vista}
             filter={taskFilter}
             onFilterChange={setTaskFilter}
             initialDueDate={addTaskDate}
@@ -1407,6 +1419,7 @@ function TabAttivita() {
         </div>
         {/* Secondaria: meteo compatto, agenda (parte da «Giorno») e priorità del team. */}
         <div className="min-w-0 space-y-3 sm:space-y-4">
+          {vista==="agenda"&&<>
           <MeteoWidget compatto />
           {isMobile && <Button variant="outline" className="w-full justify-between" onClick={() => setMobileAgenda(v => !v)} aria-expanded={mobileAgenda}><span className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />{tr("Agenda personale")}</span><ChevronDown className={cn("h-4 w-4", mobileAgenda && "rotate-180")} /></Button>}
           {(!isMobile || mobileAgenda) && <DashboardAgenda
@@ -1415,7 +1428,8 @@ function TabAttivita() {
             onAddTask={date => setAddTaskDate({ date, requestId: ++requestSequence.current })}
             onTaskOpen={id => setOpenTaskRequest({ id, requestId: ++requestSequence.current })}
           />}
-          {seesTeam && (isMobile ? <div className="space-y-3"><Button variant="outline" className="w-full justify-between" onClick={() => setMobileTeam(v => !v)} aria-expanded={mobileTeam}><span className="flex items-center gap-2"><Users className="h-4 w-4" />{tr("Priorità del team")}</span><ChevronDown className={cn("h-4 w-4", mobileTeam && "rotate-180")} /></Button>{mobileTeam && <TeamTaskPulse compact />}</div> : <TeamTaskPulse compact />)}
+          </>}
+          {seesTeam && (vista==="elenco"||vista==="agenda") && (isMobile ? <div className="space-y-3"><Button variant="outline" className="w-full justify-between" onClick={() => setMobileTeam(v => !v)} aria-expanded={mobileTeam}><span className="flex items-center gap-2"><Users className="h-4 w-4" />{tr("Priorità del team")}</span><ChevronDown className={cn("h-4 w-4", mobileTeam && "rotate-180")} /></Button>{mobileTeam && <TeamTaskPulse compact />}</div> : <TeamTaskPulse compact />)}
         </div>
       </div>
 

@@ -15,20 +15,22 @@ import { caricaProfiliPerId } from "@/lib/profilesLookup";
 
 interface TaskCommentsProps {
   taskId: string;
+  readOnly?: boolean;
   companyId?: string;
   taskTitle?: string;
 }
 
-export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps) {
+export function TaskComments({ taskId, companyId, taskTitle, readOnly }: TaskCommentsProps) {
   const t = useT();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [content, setContent] = useState("");
 
-  const queryKey = ["task-comments", taskId];
+  const queryKey = ["task-comments", taskId, companyId, user?.id];
 
-  const { data: comments = [] } = useQuery({
+  const { data: comments = [], isError, refetch } = useQuery({
     queryKey,
+    refetchInterval: 30000,
     queryFn: async () => {
       // task_comments.user_id punta ad auth.users: l'embed `profiles!…` falliva
       // SEMPRE (400) e il vecchio fallback mostrava ogni autore come "Utente".
@@ -91,7 +93,7 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
   });
 
   const handleSubmit = () => {
-    if (!content.trim()) return;
+    if (readOnly || addMutation.isPending || !content.trim()) return;
     addMutation.mutate(content.trim());
   };
 
@@ -127,7 +129,7 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
                 </div>
                 <p dir="auto" className="text-sm text-foreground whitespace-pre-wrap">{c.content}</p>
               </div>
-              {c.user_id === user?.id && (
+              {!readOnly && c.user_id === user?.id && (
                 <button
                   onClick={() => deleteMutation.mutate(c.id)}
                   aria-label={t("Elimina commento")}
@@ -141,7 +143,8 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
         </div>
       )}
 
-      <div className="flex gap-2">
+      {isError && <Button onClick={()=>void refetch()} variant="outline">{t("Riprova")}</Button>}
+      {!readOnly && <div className="flex gap-2">
         <Textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
@@ -163,7 +166,7 @@ export function TaskComments({ taskId, companyId, taskTitle }: TaskCommentsProps
         >
           <Send className="h-4 w-4" />
         </Button>
-      </div>
+      </div>}
     </div>
   );
 }

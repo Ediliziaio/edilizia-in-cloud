@@ -72811,6 +72811,7 @@ const dizionario: Dizionario = {
   "Responsabile e report giornaliero": "المسؤول والتقرير اليومي",
   "La persona scelta potrà leggere tutto lo storico aziendale del registro. Seleziona Nessuno per revocare la delega.": "يمكن للشخص المختار قراءة سجل الشركة بالكامل. اختر لا أحد لإلغاء التفويض.",
   "Notifica in app alle 08:00 di Roma con il report del giorno precedente": "إشعار داخل التطبيق الساعة 08:00 بتوقيت روما مع تقرير اليوم السابق",
+  "Progetti": "المشاريع",
   "Registro operativo": "سجل العمليات",
   "Cerca persona o documento": "البحث عن شخص أو مستند",
   "Impossibile caricare il registro.": "تعذر تحميل السجل.",

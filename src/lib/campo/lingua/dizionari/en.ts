@@ -72811,6 +72811,7 @@ const dizionario: Dizionario = {
   "Responsabile e report giornaliero": "Manager and daily report",
   "La persona scelta potrà leggere tutto lo storico aziendale del registro. Seleziona Nessuno per revocare la delega.": "The selected person can read the entire company log history. Select Nobody to revoke access.",
   "Notifica in app alle 08:00 di Roma con il report del giorno precedente": "In-app notification at 08:00 Rome time with the previous day’s report",
+  "Progetti": "Projects",
   "Registro operativo": "Operations log",
   "Cerca persona o documento": "Search for a person or document",
   "Impossibile caricare il registro.": "Could not load the log.",

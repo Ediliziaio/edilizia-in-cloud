@@ -73123,6 +73123,7 @@ const dizionario: Dizionario = {
   "Responsabile e report giornaliero": "Responsabil și raport zilnic",
   "La persona scelta potrà leggere tutto lo storico aziendale del registro. Seleziona Nessuno per revocare la delega.": "Persoana aleasă poate citi întregul istoric al registrului companiei. Selectează Nimeni pentru a revoca accesul.",
   "Notifica in app alle 08:00 di Roma con il report del giorno precedente": "Notificare în aplicație la 08:00, ora Romei, cu raportul zilei precedente",
+  "Progetti": "Proiecte",
   "Registro operativo": "Registru operațional",
   "Cerca persona o documento": "Caută o persoană sau un document",
   "Impossibile caricare il registro.": "Registrul nu a putut fi încărcat.",

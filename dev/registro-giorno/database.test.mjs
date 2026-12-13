@@ -44,6 +44,7 @@ test("registro del giorno con trigger e autorizzazioni della fixture", async (t)
   const changed = await readDay(db, params);
   assert.equal(changed.totale, 10);
   assert.equal(changed.modifiche, 2);
+  assert.equal(changed.eventi.find(e => e.tabella === "tickets" && e.azione === "update").volte, 2);
   assert.ok(
     changed.eventi.every((e) => !("valori" in e) && !("company_id" in e)),
   );

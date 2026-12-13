@@ -72811,6 +72811,7 @@ const dizionario: Dizionario = {
   "Responsabile e report giornaliero": "Responsable e informe diario",
   "La persona scelta potrà leggere tutto lo storico aziendale del registro. Seleziona Nessuno per revocare la delega.": "La persona elegida podrá leer todo el historial del registro de la empresa. Selecciona Nadie para revocar el acceso.",
   "Notifica in app alle 08:00 di Roma con il report del giorno precedente": "Notificación en la aplicación a las 08:00 de Roma con el informe del día anterior",
+  "Progetti": "Proyectos",
   "Registro operativo": "Registro de operaciones",
   "Cerca persona o documento": "Buscar persona o documento",
   "Impossibile caricare il registro.": "No se pudo cargar el registro.",

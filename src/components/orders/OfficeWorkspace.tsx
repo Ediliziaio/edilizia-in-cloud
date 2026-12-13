@@ -161,6 +161,8 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
   }, [people.data, user, profile?.first_name, profile?.last_name]);
   const tasks = useQuery({
     queryKey: ["commessa-fasi-ufficio", orderId],
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
     enabled: !!companyId && !!orderId,
     staleTime: 30000,
     queryFn: async () => {

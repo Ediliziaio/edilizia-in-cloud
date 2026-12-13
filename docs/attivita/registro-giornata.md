@@ -1,5 +1,16 @@
 # Registro operativo · Prova locale del 13 dicembre 2026
 
+## Progetti, Ufficio e pipeline
+
+Avviare con `REGISTRO_PORT=8201 node dev/registro-giorno/start.mjs` dopo la preparazione descritta sotto. Il server usa dati sintetici in memoria. Scegliere Paolo dal selettore in basso.
+
+1. In [Pipeline](http://127.0.0.1:8201/azienda/attivita?vista=pipeline) trascinare **Consegna dei serramenti** su **In corso**. Il menu di stato consente la stessa operazione da tastiera. Il trascinamento cambia stato e conserva la commessa. Le dipendenze bloccate restano protette.
+2. In [Progetti](http://127.0.0.1:8201/azienda/attivita?vista=progetti) aprire **Ufficio** su C-018, completare la consegna e controllare il passaggio da 1/4 a 2/4. Tornare in pipeline e cercare la scheda in **Fatta**. Si usa lo stesso identificativo della task. Un’altra sessione attiva rilegge i dati ogni 30 secondi.
+3. Provare i commenti sulla squadra di posa cambiando profilo tra Paolo e Giulia. Le viste rispettano i permessi di squadra e commessa. Il gruppo **Senza commessa** raccoglie i lavori privi di collegamento.
+4. Nel [registro per persona](http://127.0.0.1:8201/azienda/attivita?tab=registro&riepilogo=persone) scegliere Excel o PDF. Il report include tutte le pagine del giorno per la persona e i filtri selezionati. I totali contano le righe. Le modifiche dello stesso autore allo stesso oggetto a meno di due minuti di distanza vengono accorpate dal registro esistente. Il moltiplicatore × indica quante modifiche comprende la riga.
+
+## Prove precedenti
+
 [Apri Demo Azienda 2 per persona](http://127.0.0.1:8196/azienda/attivita?tab=registro&riepilogo=persone) oppure [apri la cronologia](http://127.0.0.1:8196/azienda/attivita?tab=registro).
 
 In **Attività → Registro** scegli la data. In **Per persona** seleziona Luca Serra per passare dal riepilogo al dettaglio con orario, oggetto e tipo di modifica. Scegli Acquisti per vedere l'ordine ODA-72. Azzera i filtri, seleziona Giulia Riva e torna indietro di un giorno. La persona resta selezionata. Per provare un salvataggio, crea un'attività personale dalla Regia e torna al Registro del giorno corrente. Il nome mostrato è quello dell'autore, anche se l'assegnatario è diverso.
@@ -55,7 +66,7 @@ Nella demo salvare Giulia Riva con la notifica attiva, premere Simula le 08:00, 
 
 ## Demo con tre postazioni e menu personale
 
-[Apri Attività](http://127.0.0.1:8198/azienda/attivita). Questa versione sostituisce le prove precedenti. Per riavviare su porta libera usare `REGISTRO_PORT=8198 node dev/registro-giorno/start.mjs`. Il selettore in basso cambia profilo nella stessa scheda. Il riavvio azzera i dati sintetici.
+[Apri Attività](http://127.0.0.1:8198/azienda/attivita). Questa prova riguarda la timbratura e il modulo attività. Per riavviare su porta libera usare `REGISTRO_PORT=8198 node dev/registro-giorno/start.mjs`. Il selettore in basso cambia profilo nella stessa scheda. Il riavvio azzera i dati sintetici.
 
 1. Paolo Conti, titolare, apre Nuova. Inserisce Verificare consegna serramenti · Via Roma 18, sceglie Luca Serra, seleziona Domani e salva. La sua lista personale resta distinta dalle priorità del team.
 2. Luca Serra, collaboratore, trova la consegna e il controllo delle misure. Dal pulsante in alto prova Entrata, Pausa, Riprendi e Uscita. Dal primo pulsante della riga della consegna passa a In revisione.

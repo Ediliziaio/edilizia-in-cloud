@@ -1,3 +1,6 @@
+import { Download } from "lucide-react";
+import { toast } from "sonner";
+import { fileRegistro, interoRegistro } from "@/lib/attivita/reportRegistro";
 import ReportRegistro from "./ReportRegistro";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -55,6 +58,7 @@ const giornoSchema = z.object({
       etichetta: z.string().nullable(),
       record_id: z.string().uuid().nullable(),
       campi: z.array(z.string()),
+      volte: z.number().int().positive().optional(),
     }),
   ),
 });
@@ -72,10 +76,18 @@ const ora = new Intl.DateTimeFormat("it-IT", {
 const oggiRoma = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(new Date());
 const selectStyle =
-  "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
+  "h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 const size = 40;
 
-export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders }: { companyId: string; canOpenTeam: boolean; canOpenOrders: boolean }) {
+export default function RegistroGiornata({
+  companyId,
+  canOpenTeam,
+  canOpenOrders,
+}: {
+  companyId: string;
+  canOpenTeam: boolean;
+  canOpenOrders: boolean;
+}) {
   const { user, role } = useAuth();
   const t = useT();
   const [params, setParams] = useSearchParams();
@@ -154,7 +166,105 @@ export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders
       return giornoSchema.parse(result);
     },
   });
+  const [exporting, setExporting] = useState("");
   if (!allowed) return null;
+  type EventRow = z.infer<typeof giornoSchema>["eventi"][number];
+  const operation = (e: EventRow) =>
+    t(voceDaAzione(e).titolo) + (e.volte && e.volte > 1 ? " × " + e.volte : "");
+  const changes = (event: EventRow) =>
+    event.campi
+      .map((k) => fields[k])
+      .filter(Boolean)
+      .join(" · ");
+  const columns = [
+    t("Ora"),
+    t("Persona"),
+    t("Modulo"),
+    t("Operazione"),
+    t("Oggetto"),
+    t("Campi"),
+  ];
+  async function download(id: string, name: string, format: "xlsx" | "pdf") {
+    if (exporting) return;
+    setExporting(id + format);
+    try {
+      const events = await interoRegistro<EventRow>(id, async (offset) => {
+        const { data: result, error } = await supabase.rpc(
+          "attivita_registro_giorno",
+          {
+            p_company: companyId,
+            p_day: day,
+            p_person: id,
+            p_area: area,
+            p_search: search,
+            p_offset: offset,
+          },
+        );
+        if (error) throw error;
+        return giornoSchema.parse(result);
+      });
+      const file = await fileRegistro(
+        format,
+        t("Registro") + " · " + name,
+        [
+          day,
+          t("Operazioni registrate") + " · " + events.length,
+          areas[area],
+          search,
+        ]
+          .filter(Boolean)
+          .join("   /   "),
+        [t("Data"), ...columns],
+        events.map((e) => [
+          day,
+          ora.format(new Date(e.created_at)),
+          e.persona || name,
+          areas[e.area] || e.area,
+          operation(e),
+          e.etichetta || "",
+          changes(e),
+        ]),
+      );
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download =
+        "Registro-" +
+        name.replace(/[^\p{L}\d-]+/gu, "-") +
+        "-" +
+        day +
+        "." +
+        format;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      toast.error(t("Download non riuscito"));
+    } finally {
+      setExporting("");
+    }
+  }
+  function report(id: string, name: string) {
+    return (
+      <span className="inline-flex gap-1">
+        {(["xlsx", "pdf"] as const).map((format) => {
+          const label = format === "xlsx" ? "Excel" : "PDF";
+          return (
+            <Button
+              key={format}
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 gap-1 text-xs"
+              aria-label={t("Scarica") + " " + label + " · " + name}
+              disabled={!!exporting || isFetching || search !== text.trim()}
+              onClick={() => void download(id, name, format)}
+            >
+              <Download className="size-3.5" />
+              {exporting === id + format ? "…" : label}
+            </Button>
+          );
+        })}
+      </span>
+    );
+  }
   const date = parseISO(day);
   function chooseDay(value: string) {
     if (value && value <= today && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -180,13 +290,13 @@ export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders
   return (
     <section aria-label={t("Registro operativo")} className="space-y-4 pb-12">
       {role === "company_admin" && <ReportRegistro companyId={companyId} />}
-      <Card className="space-y-4 p-4 sm:p-5">
+      <Card className="space-y-2.5 p-3 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t("Registro operativo")}
             </p>
-            <h2 className="mt-1 text-xl font-semibold first-letter:uppercase">
+            <h2 className="mt-1 text-base font-semibold first-letter:uppercase">
               {dayLabel}
             </h2>
           </div>
@@ -320,11 +430,14 @@ export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders
         <p role="status">{t("Caricamento…")}</p>
       ) : (
         <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-4 py-2.5">
             <h3 aria-live="polite" className="text-base font-semibold">
               {t("Operazioni registrate")} · {data.totale}
             </h3>
-            <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              {person &&
+                !!data.totale &&
+                report(person, personName || t("Persona"))}
               {[
                 [t("Creazioni"), data.creazioni],
                 [t("Modifiche"), data.modifiche],
@@ -341,123 +454,156 @@ export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders
               {t("Nessuna operazione registrata per questa selezione.")}
             </p>
           )}
-          {perPersona ? (
-            <ul className="divide-y">
-              {data.riepilogo.map((r) => {
-                const who = r.persona || t("Nome non disponibile");
-                return (
-                  <li
-                    key={r.user_id}
-                    className="grid gap-3 p-4 sm:grid-cols-[minmax(10rem,1fr)_3fr] sm:p-5"
-                  >
-                    <button
-                      onClick={() => focusPerson(r.user_id, who)}
-                      className="flex items-center gap-2 self-start break-words text-left text-sm font-semibold text-primary hover:underline"
-                    >
-                      {who}
-                      <ChevronRight className="h-4 w-4 shrink-0" />
-                    </button>
-                    <ul className="grid gap-3 md:grid-cols-2">
-                      {r.operazioni.map((op) => {
-                        const { icon: Icon, style } = azioni[op.azione];
-                        const title = voceDaAzione({
-                          ...op,
-                          id: r.user_id,
-                          created_at: day,
-                        }).titolo;
+          {!!data.totale && (
+            <div className="overflow-x-auto">
+              <table className="w-full whitespace-nowrap text-left text-[13px] [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+                <thead className="border-y bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    {(perPersona
+                      ? [
+                          t("Persona"),
+                          t("Operazioni"),
+                          t("Creazioni"),
+                          t("Modifiche"),
+                          t("Eliminazioni"),
+                          t("Dettagli"),
+                          t("Scarica"),
+                        ]
+                      : columns
+                    ).map((c) => (
+                      <th key={c}>{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {perPersona
+                    ? data.riepilogo.map((r) => {
+                        const name = r.persona || t("Nome non disponibile");
+                        const counts = (action?: string) =>
+                          r.operazioni.reduce(
+                            (n, o) =>
+                              n +
+                              (!action || action === o.azione ? o.numero : 0),
+                            0,
+                          );
+                        const details = r.operazioni
+                          .map(
+                            (o) =>
+                              t(
+                                voceDaAzione({
+                                  ...o,
+                                  id: r.user_id,
+                                  created_at: day,
+                                }).titolo,
+                              ) +
+                              (o.numero > 1
+                                ? " × " + o.numero
+                                : o.esempio
+                                  ? " · " + o.esempio
+                                  : ""),
+                          )
+                          .join("  /  ");
                         return (
-                          <li
-                            key={op.tabella + op.azione}
-                            className="flex items-center gap-2 text-sm"
-                          >
-                            <span className={"rounded-full p-1 " + style}>
-                              <Icon className="h-3 w-3" />
-                            </span>
-                            <span className="min-w-0 break-words">
-                              {t(title)}
-                              {op.esempio && (
-                                <span className="block text-xs text-muted-foreground">
-                                  {op.esempio}
-                                </span>
-                              )}
-                            </span>
-                            {op.numero > 1 && (
-                              <span className="text-muted-foreground">
-                                × {op.numero}
+                          <tr key={r.user_id} className="hover:bg-muted/40">
+                            <td>
+                              <button
+                                className="font-semibold text-primary hover:underline"
+                                onClick={() => focusPerson(r.user_id, name)}
+                              >
+                                {name}
+                              </button>
+                            </td>
+                            <td className="font-semibold">{counts()}</td>
+                            <td className="text-emerald-700">
+                              {counts("insert")}
+                            </td>
+                            <td className="text-blue-700">
+                              {counts("update")}
+                            </td>
+                            <td>{counts("delete")}</td>
+                            <td
+                              className="max-w-[32vw] truncate text-muted-foreground"
+                              title={details}
+                            >
+                              <button
+                                onClick={() => focusPerson(r.user_id, name)}
+                                className="block max-w-full truncate hover:underline"
+                              >
+                                {details}
+                              </button>
+                            </td>
+                            <td>{report(r.user_id, name)}</td>
+                          </tr>
+                        );
+                      })
+                    : data.eventi.map((e) => {
+                        const { icon: Icon, style } = azioni[e.azione];
+                        const href =
+                          e.record_id &&
+                          (e.tabella === "tasks" && canOpenTeam
+                            ? "/azienda/attivita?tab=regia&attivita=" +
+                              e.record_id
+                            : e.tabella === "orders" && canOpenOrders
+                              ? "/azienda/ordini/" + e.record_id
+                              : null);
+                        const who = e.persona || t("Nome non disponibile");
+                        return (
+                          <tr key={e.id} className="hover:bg-muted/40">
+                            <td className="tabular-nums text-muted-foreground">
+                              <time dateTime={e.created_at}>
+                                {ora.format(new Date(e.created_at))}
+                              </time>
+                            </td>
+                            <td>
+                              <button
+                                className="font-semibold hover:text-primary hover:underline"
+                                onClick={() => focusPerson(e.user_id, who)}
+                              >
+                                {who}
+                              </button>
+                            </td>
+                            <td className="text-muted-foreground">
+                              {areas[e.area]}
+                            </td>
+                            <td>
+                              <span
+                                className={
+                                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium " +
+                                  style
+                                }
+                              >
+                                <Icon className="size-3" />
+                                {operation(e)}
                               </span>
-                            )}
-                          </li>
+                            </td>
+                            <td
+                              className="max-w-[32rem] truncate"
+                              title={e.etichetta || ""}
+                            >
+                              {href ? (
+                                <Link
+                                  to={href}
+                                  className="text-primary hover:underline"
+                                >
+                                  {e.etichetta || t("Apri")}
+                                  <ArrowUpRight className="ml-1 inline size-3" />
+                                </Link>
+                              ) : (
+                                e.etichetta || "—"
+                              )}
+                            </td>
+                            <td
+                              className="max-w-60 truncate text-xs text-muted-foreground"
+                              title={changes(e)}
+                            >
+                              {changes(e) || "—"}
+                            </td>
+                          </tr>
                         );
                       })}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <ol className="divide-y">
-              {data.eventi.map((e) => {
-                const { icon: Icon, style } = azioni[e.azione];
-                const href =
-                  e.record_id &&
-                  (e.tabella === "tasks" && canOpenTeam
-                    ? "/azienda/attivita?tab=regia&attivita=" + e.record_id
-                    : e.tabella === "orders" && canOpenOrders
-                      ? "/azienda/ordini/" + e.record_id
-                      : null);
-                const who = e.persona || t("Nome non disponibile");
-                const what = voceDaAzione(e).titolo;
-                return (
-                  <li
-                    key={e.id}
-                    className="flex items-start gap-3 px-4 py-4 sm:px-5"
-                  >
-                    <time
-                      className="mt-1 text-sm tabular-nums text-muted-foreground"
-                      dateTime={e.created_at}
-                    >
-                      {ora.format(new Date(e.created_at))}
-                    </time>
-                    <span className={"rounded-full p-2 " + style}>
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1 space-y-1 break-words text-sm">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <button
-                          className="text-left font-semibold hover:underline"
-                          onClick={() => focusPerson(e.user_id, who)}
-                        >
-                          {who}
-                        </button>
-                        <span className="text-muted-foreground">{t(what)}</span>
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs sm:ml-auto">
-                          {areas[e.area]}
-                        </span>
-                      </div>
-                      {href ? (
-                        <Link
-                          to={href}
-                          className="inline-flex items-center gap-1 text-primary hover:underline"
-                        >
-                          {e.etichetta || t("Apri")}
-                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-                        </Link>
-                      ) : (
-                        <p>{e.etichetta}</p>
-                      )}
-                      {!!e.campi.length && (
-                        <p className="text-xs text-muted-foreground">
-                          {e.campi
-                            .map((k) => fields[k])
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+                </tbody>
+              </table>
+            </div>
           )}
           {!perPersona && (page > 0 || data.totale > size) && (
             <div className="flex items-center justify-between border-t p-3">

@@ -43,6 +43,18 @@ const team = sessions.map(({ user }, i) => ({
   last_name: ["Conti", "Riva", "Serra"][i],
   roles: [i === 0 ? "company_admin" : "company_staff"],
 }));
+const projects = [
+  "C-018 · Via Roma 18",
+  "C-024 · Villa Sole",
+  "C-031 · Le Betulle",
+].map((order_code, i) => ({
+  id: uuid(200 + i),
+  company_id: COMPANY,
+  order_code,
+  description: order_code.split(" · ")[1],
+  deleted_at: null,
+  status: "in_corso",
+}));
 const apis = await Promise.all(
   sessions.map((session) =>
     localBackend({
@@ -51,6 +63,7 @@ const apis = await Promise.all(
       origin,
       localPool,
       team,
+      projects,
     }),
   ),
 );
@@ -68,6 +81,157 @@ await db.exec(`begin;
   values ('${COMPANY}','Controllare le misure · Via Roma 18','Verificare il vano prima della posa','da_fare','alta','altro','${uuid(2)}','${user.id}',current_date),
   ('${COMPANY}','Organizzare la squadra di posa','Confermare la disponibilità con Luca','in_corso','normale','altro','${uuid(1)}','${user.id}',current_date+1);
   commit;`);
+// Area condivisa di laboratorio. Le attività senza commessa rimangono personali.
+const comments = [];
+const projectTasks = [
+  [
+    "Verificare misure dei vani",
+    0,
+    2,
+    "in_revisione",
+    "alta",
+    0,
+    "Controllare le tolleranze prima della posa.",
+  ],
+  [
+    "Confermare la squadra di posa",
+    0,
+    1,
+    "in_corso",
+    "alta",
+    0,
+    "Luca è disponibile dalle 8. Confermare il secondo posatore.",
+  ],
+  [
+    "Approvare ordine dei profili",
+    0,
+    0,
+    "completata",
+    "normale",
+    -2,
+    "Conferma ricevuta dal fornitore.",
+  ],
+  [
+    "Consegna dei serramenti",
+    0,
+    2,
+    "da_fare",
+    "normale",
+    2,
+    "Accesso dal cortile interno.",
+  ],
+  [
+    "Raccogliere foto del sopralluogo",
+    1,
+    1,
+    "da_fare",
+    "urgente",
+    -1,
+    "Servono le immagini del lato sud.",
+  ],
+  [
+    "Verificare guarnizioni",
+    1,
+    2,
+    "in_corso",
+    "alta",
+    1,
+    "Portare due campioni.",
+  ],
+  [
+    "Preparare offerta integrativa",
+    1,
+    0,
+    "in_attesa",
+    "alta",
+    3,
+    "Attesa misure definitive.",
+  ],
+  [
+    "Fissare sopralluogo",
+    1,
+    1,
+    "completata",
+    "normale",
+    -3,
+    "Confermato con il cliente.",
+  ],
+  [
+    "Validare capitolato facciata",
+    2,
+    0,
+    "in_revisione",
+    "alta",
+    1,
+    "Confrontare con PRE-104.",
+  ],
+  [
+    "Prenotare ponteggio",
+    2,
+    1,
+    "da_fare",
+    "normale",
+    4,
+    "Verificare disponibilità per due settimane.",
+  ],
+  [
+    "Controllo materiali in deposito",
+    2,
+    2,
+    "completata",
+    "bassa",
+    -1,
+    "Inventario aggiornato.",
+  ],
+  [
+    "Preparare verbale di avvio",
+    2,
+    1,
+    "in_corso",
+    "alta",
+    1,
+    "Allegare il cronoprogramma.",
+  ],
+];
+await db.transaction(async (tx) => {
+  await tx.exec(`set local timezone='Europe/Rome';
+ create policy area_demo on tasks for select to authenticated using(company_id=get_effective_company_id() and order_id is not null and not utente_bloccato());
+ create or replace view public.tasks_personali_e_aree with(security_invoker=true) as select * from tasks where assigned_to=auth.uid() or order_id is not null;
+ create policy edit_admin_demo on tasks for update to authenticated using(company_id=get_effective_company_id() and e_amministratore_di(company_id));
+ select set_config('test.user','${user.id}',true);`);
+  for (const p of projects)
+    await tx.query(
+      "insert into orders(id,company_id,order_code,description) values ($1,$2,$3,$4)",
+      [p.id, COMPANY, p.order_code, p.description],
+    );
+  for (const [
+    index,
+    [title, project, assignee, status, priority, due, notes],
+  ] of projectTasks.entries()) {
+    await tx.query(
+      "insert into tasks(id,company_id,title,notes,status,priority,category,assigned_to,created_by,due_date,order_id) values ($1,$2,$3,$4,$5,$6,'ordini',$7,$8,current_date+$9::integer,$10)",
+      [
+        uuid(300 + index),
+        COMPANY,
+        title,
+        notes,
+        status,
+        priority,
+        team[assignee].id,
+        user.id,
+        due,
+        projects[project].id,
+      ],
+    );
+  }
+});
+comments.push({
+  id: uuid(600),
+  task_id: uuid(301),
+  user_id: team[2].id,
+  content: "Ho verificato le misure. Possiamo entrare dal cortile alle 8.",
+  created_at: new Date().toISOString(),
+});
 let queue = Promise.resolve();
 async function request(req, res) {
   if (
@@ -155,6 +319,63 @@ async function request(req, res) {
       ).rows[0].x;
     });
     return answer(value);
+  }
+  const params = new URL(req.url, origin).searchParams;
+  if (path === "/rest/v1/profiles" && params.get("id")?.startsWith("in."))
+    return answer(team.filter((p) => params.get("id").includes(p.id)));
+  if (path === "/rest/v1/orders_visibili") {
+    if (params.get("deleted_at") === "not.is.null") return answer([]);
+    const rows = projects.filter(
+      (p) => !params.get("id") || params.get("id").includes(p.id),
+    );
+    return answer(
+      req.headers.accept?.includes("object+json") ? (rows[0] ?? null) : rows,
+    );
+  }
+  if (path === "/rest/v1/task_comments") {
+    let data = {};
+    if (req.method === "POST") {
+      let raw = "";
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > 8192) return answer({}, 400);
+      }
+      data = JSON.parse(raw);
+    }
+    const target = comments.find((c) => "eq." + c.id === params.get("id"));
+    const id =
+      req.method === "POST"
+        ? data.task_id
+        : req.method === "DELETE"
+          ? target?.task_id
+          : params.get("task_id")?.slice(3);
+    const ok = await db.query(
+      "select id from tasks where id=$1 and company_id=$2 and ($3::boolean or assigned_to=$4 or order_id is not null)",
+      [id, COMPANY, i === 0, actor],
+    );
+    if (!ok.rows.length) return answer({}, 403);
+    if (req.method === "GET")
+      return answer(comments.filter((c) => c.task_id === id));
+    if (
+      req.method === "POST" &&
+      data.user_id === actor &&
+      data.content?.trim() &&
+      data.content.length <= 1000
+    ) {
+      comments.push({
+        id: crypto.randomUUID(),
+        user_id: actor,
+        content: data.content,
+        task_id: id,
+        created_at: new Date().toISOString(),
+      });
+      return answer(null);
+    }
+    if (req.method === "DELETE" && target?.user_id === actor) {
+      comments.splice(comments.indexOf(target), 1);
+      return answer(null);
+    }
+    return answer({}, 403);
   }
   if (
     req.method === "GET" &&

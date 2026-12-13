@@ -72811,6 +72811,7 @@ const dizionario: Dizionario = {
   "Responsabile e report giornaliero": "Verantwortliche Person und Tagesbericht",
   "La persona scelta potrà leggere tutto lo storico aziendale del registro. Seleziona Nessuno per revocare la delega.": "Die ausgewählte Person kann das gesamte Unternehmensprotokoll lesen. Mit Niemand entziehen Sie den Zugriff.",
   "Notifica in app alle 08:00 di Roma con il report del giorno precedente": "Benachrichtigung in der App um 08:00 Uhr (Rom) mit dem Vortagesbericht",
+  "Progetti": "Projekte",
   "Registro operativo": "Vorgangsprotokoll",
   "Cerca persona o documento": "Person oder Dokument suchen",
   "Impossibile caricare il registro.": "Protokoll konnte nicht geladen werden.",

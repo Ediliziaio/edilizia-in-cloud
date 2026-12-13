@@ -87,7 +87,7 @@ begin
     raise exception 'Filtri non validi' using errcode = '22023';
   end if;
   with fonti as (select * from public.registro_fonti()), giorno as materialized (
-    select l.id, l.created_at, l.user_id, f.area, l.tabella, l.azione, l.etichetta,
+    select l.id, l.created_at, l.user_id, l.volte, f.area, l.tabella, l.azione, l.etichetta,
       nullif(btrim(concat_ws(' ',p.first_name,p.last_name)), '') as persona,
       case when l.tabella in ('tasks','orders') and l.azione <> 'delete'
         and l.record_id ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' then l.record_id end as record_id,

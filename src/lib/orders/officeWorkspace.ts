@@ -17,6 +17,7 @@ export const officeStatus = (status: string) =>
   ({
     da_fare: "Da fare",
     in_corso: "In corso",
+    in_revisione: "In revisione",
     in_attesa: "In attesa",
     completata: "Completata",
   })[status] ?? status;
@@ -24,19 +25,16 @@ export function invalidateOfficeWorkspace(
   qc: QueryClient,
   orderId?: string | null,
 ) {
-  void qc.invalidateQueries({
-    queryKey: orderId
-      ? ["commessa-fasi-ufficio", orderId]
-      : ["commessa-fasi-ufficio"],
-  });
-  void qc.invalidateQueries({ queryKey: ["tasks"] });
-  void qc.invalidateQueries({ predicate: ({ queryKey }) => queryConteggioPipeline(queryKey, TASK_UFFICIO_PIPELINE, orderId) });
-  void qc.invalidateQueries({
-    queryKey: orderId ? ["order-next-task", orderId] : ["order-next-task"],
-  });
-  void qc.invalidateQueries({ queryKey: ["my-task-count"] });
-  // The daily workspace includes office deadlines in its batched read model.
-  void qc.invalidateQueries({ queryKey: ["ufficio-cantieri-oggi"] });
+  const keys = [
+    orderId ? ["commessa-fasi-ufficio", orderId] : ["commessa-fasi-ufficio"],
+    orderId ? ["order-next-task", orderId] : ["order-next-task"],
+    ["tasks"], ["my-task-count"], ["ufficio-cantieri-oggi"], ["registro-giornata"],
+    ["my-tasks-all"], ["my-tasks"], ["calendar-tasks"], ["team-tasks"], ["team-task-pulse"],
+  ];
+  return Promise.all([
+    ...keys.map(queryKey => qc.invalidateQueries({ queryKey })),
+    qc.invalidateQueries({ predicate: ({ queryKey }) => queryConteggioPipeline(queryKey, TASK_UFFICIO_PIPELINE, orderId) }),
+  ]);
 }
 export interface OfficeTaskLike {
   status: string;
