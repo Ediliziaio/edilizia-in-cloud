@@ -1,3 +1,4 @@
+import {centralinoWhatsApp} from "../_shared/centralinoWa.ts";
 /**
  * appuntamenti-promemoria — conferma e promemoria degli appuntamenti al
  * cliente (cron ogni 5 minuti).
@@ -65,6 +66,11 @@ serveConMetricheRapida("appuntamenti-promemoria", async (req) => {
   const esito = { esaminati: 0, conferme: 0, spostati: 0, promemoria_24h: 0, promemoria_1h: 0, promemoria_5min: 0, whatsapp: 0, errori: [] as string[] };
 
   try {
+    try {
+      const result = await centralinoWhatsApp(admin);
+      esito.whatsapp += result.sent;
+      if (result.review) esito.errori.push("Avvisi del centralino da verificare: " + result.review);
+    } catch { esito.errori.push("Coda avvisi del centralino non disponibile"); }
     const adesso = Date.now();
     // I prossimi due giorni (ora italiana): dentro ci stanno tutte le finestre.
     const oggi = new Date(adesso).toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });

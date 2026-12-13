@@ -73189,5 +73189,6 @@ const dizionario: Dizionario = {
   "Dopo 20 secondi senza risposta": "Pas 20 sekondave pa përgjigje",
   "Verifica il collegamento SIP con il gestore.": "Verifiko SIP me operatorin.",
   "Verifica deviazione, costi e numero del chiamante con il gestore.": "Verifiko devijimin, tarifat dhe numrin me operatorin.",
+  "Priorità alta": "Përparësi e lartë",
 };
 export default dizionario;

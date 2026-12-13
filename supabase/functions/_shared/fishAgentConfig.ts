@@ -24,6 +24,8 @@ export function fishLlmModel(agent: any) {
 }
 
 export const FISH_TOOLS: Record<string, { description: string; fields: string[]; required: string[]; writes?: boolean }> = {
+  gestisci_prenotazione:{description:"Solo per Assistenza completa, dopo memoria_pratica. Usa azione verifica con data_originale YYYY-MM-DD e ora_originale HH:MM dichiarate dal cliente. Per spostare includi anche data nuova nella verifica e proponi solo gli orari restituiti. Poi azione annulla o sposta con codice verifica, stesse coordinate originali e per sposta anche data e ora nuove, solo dopo conferma esplicita.",fields:["azione","data_originale","ora_originale","verifica","data","ora"],required:["azione","data_originale","ora_originale"],writes:true},
+  avvisi_whatsapp:{description:"Solo per Assistenza completa. Azione consenso dopo prenotazione riuscita e conferma separata per conferma e promemoria WhatsApp su questo numero. Azione revoca per disattivare gli avvisi di assistenza in attesa dopo conferma. Nessun altro destinatario.",fields:["azione"],required:["azione"],writes:true},
   non_richiamare:{description:"Registra la richiesta esplicita di non ricevere più telefonate sul numero autenticato della chiamata in uscita. Usa soltanto se il cliente chiede chiaramente di non essere più chiamato; non basta non essere interessato adesso. Non richiedere una seconda autorizzazione, non inventare cancellazioni e conferma solo registrato=true.",fields:["motivo"],required:[],writes:true},
   stato_consegna: { description: "Consulta lo stato del lavoro del chiamante nel gestionale.", fields: [], required: [] },
   stato_preventivo: { description: "Consulta il preventivo del chiamante senza rivelare dati di terzi.", fields: [], required: [] },
@@ -65,7 +67,9 @@ export function fishBackendUrl(raw: string): string {
 }
 export function enabledFishTools(agent: any): string[] {
   const aliases: Record<string, string> = { info_cliente: "get_lead_info", fissa_appuntamento: "create_appointment", disponibilita: "get_availability", richiesta_richiamo: "assign_to_user", info_prodotto: "search_products" };
-  return Object.keys(FISH_TOOLS).filter(name => agent.tools_config?.edilizia_tools?.[aliases[name] || name]?.enabled === true);
+  return Object.keys(FISH_TOOLS).filter(name => ["gestisci_prenotazione","avvisi_whatsapp"].includes(name)
+    ? isFishAssistance(agent) && agent.tools_config?.edilizia_tools?.create_appointment?.enabled===true
+    : agent.tools_config?.edilizia_tools?.[aliases[name] || name]?.enabled === true);
 }
 export function fishSpeechModel(agent: any): "drama-3" | "s2.1-pro" {
   const model = agent.tools_config?.fish?.voice?.tts_model ?? "drama-3";

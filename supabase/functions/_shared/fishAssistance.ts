@@ -1,3 +1,4 @@
+import { fishAftercare } from "./fishAftercare.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { FishAssistanceCase } from "../../../shared/fish/assistance.ts";
 import { verifiedFishCustomer, fishCaseMemoryTool } from "./fishCaseMemory.ts";
@@ -6,6 +7,8 @@ import { fishActionConsent } from "./fishActionConsent.ts";
 import { fishCalendarTool } from "./fishCalendarTools.ts";
 
 export const ASSISTANCE_RUNTIME_TOOLS = [
+  "gestisci_prenotazione",
+  "avvisi_whatsapp",
   "info_cliente",
   "memoria_pratica",
   "crea_ticket",
@@ -59,6 +62,16 @@ export async function fishAssistanceTool(
       p_company: company,
       p_reason: reason,
     });
+  if (tool === "gestisci_prenotazione" || tool === "avvisi_whatsapp")
+    return fishAftercare(
+      db,
+      current,
+      phone,
+      tool,
+      params,
+      turns,
+      calendarEffects?.syncCalendar,
+    );
   if (tool === "info_cliente") {
     const matched = await fishMatchedCustomer(db, company, phone);
     if (matched.count !== 1 || !matched.customer) {
@@ -84,8 +97,8 @@ export async function fishAssistanceTool(
       p_revision: customer.updated_at,
       p_phone: phone,
     })) as FishAssistanceCase;
-    if (tool === "memoria_pratica")
-      return fishCaseMemoryTool(
+    if (tool === "memoria_pratica") {
+      const memory = await fishCaseMemoryTool(
         db,
         company,
         agent,
@@ -94,6 +107,16 @@ export async function fishAssistanceTool(
         tool,
         params,
       );
+      const { data: config } = await db.rpc("centralino_assistenza_flags", {
+        p_company: company,
+        p_agent: agent,
+      });
+      return {
+        ...memory,
+        modifiche_abilitate: config?.modifiche_abilitate === true,
+        avvisi_abilitati: config?.avvisi_abilitati === true,
+      };
+    }
     const consent = fishActionConsent(turns, tool, params);
     if (!consent.ok) return { creato: false, aggiornato: false, ...consent };
     if (

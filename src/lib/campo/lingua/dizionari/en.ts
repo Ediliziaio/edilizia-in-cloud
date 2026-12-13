@@ -72897,5 +72897,6 @@ const dizionario: Dizionario = {
   "Dopo 20 secondi senza risposta": "After 20 seconds without an answer",
   "Verifica il collegamento SIP con il gestore.": "Check SIP with your carrier.",
   "Verifica deviazione, costi e numero del chiamante con il gestore.": "Check forwarding, costs and caller ID with your carrier.",
+  "Priorità alta": "High priority",
 };
 export default dizionario;

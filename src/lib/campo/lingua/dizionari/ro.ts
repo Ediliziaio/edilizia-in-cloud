@@ -73209,5 +73209,6 @@ const dizionario: Dizionario = {
   "Dopo 20 secondi senza risposta": "După 20 de secunde fără răspuns",
   "Verifica il collegamento SIP con il gestore.": "Verifică SIP cu operatorul.",
   "Verifica deviazione, costi e numero del chiamante con il gestore.": "Verifică redirecționarea, costurile și numărul cu operatorul.",
+  "Priorità alta": "Prioritate ridicată",
 };
 export default dizionario;

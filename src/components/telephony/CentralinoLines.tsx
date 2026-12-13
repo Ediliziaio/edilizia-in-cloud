@@ -1,3 +1,4 @@
+import { AssistanceControl } from "./AssistanceControl";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { FishOnboardingWizard } from "@/components/agenti/FishOnboardingWizard";
@@ -290,6 +291,23 @@ export function CentralinoLines() {
             </Link>
           </Button>
         </section>
+        {company &&
+          isAdmin &&
+          !solaLettura &&
+          fish
+            .filter(
+              (a) =>
+                (a.tools_config?.fish as { flow_id?: string } | undefined)
+                  ?.flow_id === "support_appointment",
+            )
+            .map((a) => (
+              <AssistanceControl
+                key={company + a.id}
+                company={company}
+                agent={a.id}
+                name={a.nome}
+              />
+            ))}
         <section className="rounded-xl border bg-card p-4">
           <h2 className="font-semibold">{t("Assistenti vocali")}</h2>
           {voice.map((a) => (
