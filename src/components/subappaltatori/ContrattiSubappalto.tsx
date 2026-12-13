@@ -8,7 +8,7 @@ import {LavoriMisureSubDialog} from "./LavoriMisureSubDialog";
 import {VerbaleSalSubDialog} from "./VerbaleSalSubDialog";
 import type {SALSubappaltatore} from "@/types/subappaltatori";
 import {usePermissions} from "@/hooks/usePermissions";
-import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { chiaviContratti, useContrattiSubappaltatore } from "@/hooks/useContrattiSubappaltatore";
 import { Link } from "react-router-dom";
 /**
  * I contratti di un subappaltatore, uno per ogni commessa su cui lavora: elenco,
@@ -115,38 +115,6 @@ const euro = (v: number) => (Number(v) || 0).toLocaleString(intlCampo(), { style
 const dataIT = (d: string | null) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "—");
 const oggi = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 
-export const chiaviContratti = {
-  elenco: (subId: string | undefined) => ["contratti-sub", subId] as const,
-  salTutti: (subId: string | undefined) => ["sal-sub-tutti", subId] as const,
-};
-
-/** Tutti i contratti del subappaltatore, il più recente prima. */
-export function useContrattiSubappaltatore(subId: string | undefined) {
-  const companyId = useEffectiveCompanyId();
-  return useQuery({
-    queryKey: [...chiaviContratti.elenco(subId), companyId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contratti_subappalto" as never)
-        .select("*, commessa:orders!contratti_subappalto_order_id_fkey(order_code, description, work_address, client_name, client_company, customer:profiles!orders_customer_id_fkey(first_name, last_name))")
-        .eq("subappaltatore_id", subId!)
-        .eq("company_id",companyId!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      const contratti = (data ?? []) as unknown as ContrattoCompleto[];
-      // Chi ha la scheda Subappaltatori ma non Commesse non legge gli ordini: il contratto dice
-      // comunque a quale cantiere si riferisce.
-      const senzaCommessa = [...new Set(contratti.filter((c) => !c.commessa && c.order_id).map((c) => c.order_id as string))];
-      if (!senzaCommessa.length) return contratti;
-      const { data: etichette, error: erroreEtichette } = await supabase.rpc("subappalto_etichette_commesse" as never, { p_order_ids: senzaCommessa } as never);
-      if (erroreEtichette) throw erroreEtichette;
-      const perOrdine = new Map(((etichette ?? []) as unknown as Array<{ order_id: string } & NonNullable<ContrattoCompleto["commessa"]>>).map((e) => [e.order_id, e]));
-      return contratti.map((c) => (c.commessa ? c : { ...c, commessa: perOrdine.get(c.order_id as string) ?? null }));
-    },
-    enabled: !!subId && !!companyId,
-  });
-}
-
 function useFirmeSubappalto(subId: string, ids: string[]) {
   return useQuery({
     queryKey: ["firme-subappalto", subId, ids.join(",")],
@@ -216,7 +184,7 @@ async function scaricaFirmato(richiestaId: string) {
 }
 
 export function ContrattiSubappalto({
-  companyId, sub, selezionatoId, onSeleziona, onApriContabilita, onApriAnagrafica, richiestaApertura, onAperturaGestita, invioRichiesto, onInvioGestito,
+  companyId, sub, onSeleziona, onApriContabilita, onApriAnagrafica, richiestaApertura, onAperturaGestita, invioRichiesto, onInvioGestito,
 }: {
   richiestaApertura?: string | null;
   /** Il contratto per cui aprire subito l'invio in firma (da «Affida e manda il contratto»). */
@@ -343,7 +311,7 @@ export function ContrattiSubappalto({
     if (!nuove.length) return;
     void qc.invalidateQueries({ queryKey: chiaviContratti.elenco(sub.id) });
     toast.success(nuove.length === 1 ? t("{nome} ha firmato il contratto.", { nome: nuove[0].signer_name ?? t("La ditta") }) : t("{n} contratti firmati.", { n: nuove.length }));
-  }, [richieste, caricoFirme, erroreFirme, qc, sub.id]);
+  }, [richieste, caricoFirme, erroreFirme, qc, sub.id, t]);
 
   const { data: azienda } = useQuery({
     queryKey: ["contratto-sub-azienda", companyId],

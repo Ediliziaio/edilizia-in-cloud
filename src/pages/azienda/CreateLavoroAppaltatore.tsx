@@ -252,7 +252,7 @@ function ModuloLavoroAppaltatore() {
     enabled: !!companyId,
     staleTime: 0,
     queryFn: async (): Promise<string | null> => {
-      const { data, error } = await (supabase as any).rpc("prossimo_numero_commessa", { p_company_id: companyId });
+      const { data, error } = await supabase.rpc("prossimo_numero_commessa", { p_company_id: companyId });
       if (error) return null;
       return (data as string | null) ?? null;
     },
@@ -289,7 +289,7 @@ function ModuloLavoroAppaltatore() {
     queryKey: ["appalto-contratti-committente", companyId, customerId],
     queryFn: async (): Promise<ContrattoOption[]> => {
       if (!companyId || !customerId) return [];
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("appalto_contratti")
         .select("id, nome, valido_dal, valido_al, attivo, giorni_pagamento, modo_fatturazione, include_fornitura, riferimento_committente")
         .eq("company_id", companyId)
