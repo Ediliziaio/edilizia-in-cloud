@@ -22,7 +22,11 @@ beforeEach(() => {
   mock.leggi.mockResolvedValue({ via: "pdf_visione", effetti: [{ fornitore: "Alfa", numero: "45", importo: 10, riga: 1 }] });
   mock.registra.mockResolvedValue(true);
 });
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  // Radix ripristina il focus nel timer successivo allo smontaggio, prima che jsdom venga chiuso.
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+});
 function mostra() {
   render(<QueryClientProvider client={new QueryClient()}>
     <DistintaDaAllegato companyId="azienda" movimentoId="tx" importo={15} disabled={false} onConfronta={mock.registra} />
