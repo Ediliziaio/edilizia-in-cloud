@@ -263,6 +263,8 @@ export function FishAgentWorkspace({
     routingMembers: (agent.tools_config?.fish?.routing_member_ids ||
       []) as string[],
     routingExtensions: (agent.tools_config?.fish?.routing_extensions || {}) as Record<string,string>,
+    routingRetry: agent.tools_config?.fish?.routing_retry===true,
+    routingTicketOwner: agent.tools_config?.fish?.routing_ticket_owner===true,
     routingStrategy: agent.tools_config?.fish?.routing_strategy === "priority" ? "priority" : "rotation",
     routingHoursEnabled:
       agent.tools_config?.fish?.routing_hours?.enabled === true,
@@ -399,6 +401,8 @@ export function FishAgentWorkspace({
         routing_member_ids:
           form.routingSelection === "selected" ? form.routingMembers : null,
         routing_department: form.routingDepartment.trim(),
+        routing_retry: form.routingRetry,
+        routing_ticket_owner: form.routingTicketOwner,
         routing_strategy: form.routingSelection==="selected"?form.routingStrategy:"rotation",
         routing_extensions: form.routingSelection==="selected"?Object.fromEntries(Object.entries(form.routingExtensions).filter(([id,code])=>form.routingMembers.includes(id)&&code)):{},
         routing_hours: {
@@ -410,6 +414,8 @@ export function FishAgentWorkspace({
       };
       validateFishRouting({ tools_config: { fish: routing } });
       if (form.transfer && form.routing === "first_available") {
+        if (form.routingTicketOwner && !form.tools.memoria_pratica)
+          throw Error("Attiva Ricorda le pratiche per dare precedenza al responsabile del ticket.");
         const {operators} = await callFishAgent<{operators:{id:string;phone:string}[]}>(companyId,agent.id,"operator_choices");
         const selected = routing.routing_member_ids ?? operators.map(o=>o.id);
         if (!selected.length || selected.some(id=>!operators.some(o=>o.id===id)))

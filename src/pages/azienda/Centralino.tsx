@@ -139,7 +139,7 @@ export default function Centralino() {
         </div>
         {canViewCalls && (
           <>
-            <TabsContent value="interni" className="mt-4"><CentralinoInterni /></TabsContent>
+            <TabsContent value="interni" className="mt-4"><CentralinoInterni canVerify={isAdmin}/></TabsContent>
             <TabsContent value="live" className="mt-4">
               <CentralinoLive />
             </TabsContent>

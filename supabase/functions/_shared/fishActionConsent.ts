@@ -170,3 +170,15 @@ export function fishCallbackNumberAllowed(
       );
     });
 }
+
+// Il consenso al primo passaggio non autorizza il secondo.
+export function fishRetryConsent(turns: Turn[]) {
+  const spoken = turns.filter(t => (!t.type || t.type === "message") &&
+    ["agent","assistant","user"].includes(t.role) && t.final !== false);
+  const answer = spoken.at(-1), question = spoken.at(-2);
+  if (answer?.role !== "user" || !question || question.role === "user") return false;
+  const normalize = (t:Turn) => String(t.text ?? t.content ?? "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[.!?]+$/, "");
+  return normalize(question) === "vuole che provi con un altro collega" &&
+    /^(si|si,? grazie|va bene|confermo|proceda|provi pure)$/.test(normalize(answer));
+}

@@ -6,6 +6,9 @@ export function validateFishRouting(agent:any){
  if(Array.isArray(ids)&&new Set(ids).size!==ids.length)throw Error('Lo stesso operatore compare più volte.');
  if(cfg.routing_strategy!==undefined&&!['rotation','priority'].includes(cfg.routing_strategy))throw Error('Modalità del reparto non valida.');
  if(cfg.routing_strategy==='priority'&&!Array.isArray(ids))throw Error('Seleziona gli operatori per impostare la priorità.');
+ for(const flag of [cfg.routing_retry,cfg.routing_ticket_owner]){
+   if(flag!==undefined && typeof flag!=="boolean") throw Error("Controlla le opzioni del passaggio.");
+ }
  const codes=cfg.routing_extensions??{};
  if(typeof codes!=='object'||Array.isArray(codes)||Object.entries(codes).some(([id,code])=>!Array.isArray(ids)||!ids.includes(id)||typeof code!=='string'||!/^[1-9][0-9]{1,4}$/.test(code)))throw Error('Assegna agli operatori scelti interni da 2 a 5 cifre, senza zero iniziale.');
  if(new Set(Object.values(codes)).size!==Object.keys(codes).length)throw Error('Ogni interno deve essere univoco nel reparto.');
@@ -30,7 +33,7 @@ export async function fishReserveOperator(db:any,company:string,agent:string,ses
  const customer=await verifiedFishCustomer(db,company,phone,params);
  let ticket:any=null;
  if(customer && /^[a-f0-9-]{36}$/i.test(params.ticket_id || "")){const result=await db.from("tickets").select("id,subject,status").eq("company_id",company).eq("customer_id",customer.id).eq("id",params.ticket_id).maybeSingle();if(result.error)throw new Error("Non riesco a recuperare la pratica per il collega.");ticket=result.data;}
- const context={interno:params.interno||null,provider:"fish_audio",identity_verified:!!customer,customer_id:customer?.id || null,ticket:ticket?{id:ticket.id,reference:ticket.id.slice(0,8).toUpperCase(),subject:ticket.subject,status:ticket.status}:null,reason:String(params.riassunto || "").slice(0,1200),next_step:String(params.prossimo_passo || "").slice(0,500)};
+ const context={retry_confirmed:params.secondo_tentativo==="si",interno:params.interno||null,provider:"fish_audio",identity_verified:!!customer,customer_id:customer?.id || null,ticket:ticket?{id:ticket.id,reference:ticket.id.slice(0,8).toUpperCase(),subject:ticket.subject,status:ticket.status}:null,reason:String(params.riassunto || "").slice(0,1200),next_step:String(params.prossimo_passo || "").slice(0,500)};
  const {data,error}=await db.rpc("fish_route_operator",{p_company:company,p_agent:agent,p_session:session,p_phone:phone,p_name:params.nome || "",p_summary:params.riassunto,p_context:context});
  if(error)return {trovato:false,risposta:'Controllo non disponibile. Non trasferire, proponi un richiamo.'};return data;
 }
