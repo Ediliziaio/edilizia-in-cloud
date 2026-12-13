@@ -3,20 +3,26 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 function Media({ blob }: { blob: Blob }) {
-  const [url, set] = useState("");
+  const image = useRef<HTMLImageElement>(null);
+  const audio = useRef<HTMLAudioElement>(null);
   useEffect(() => {
-    const u = URL.createObjectURL(blob);
-    set(u);
-    return () => URL.revokeObjectURL(u);
+    const element = image.current ?? audio.current;
+    if (!element) return;
+    const url = URL.createObjectURL(blob);
+    element.src = url;
+    return () => {
+      element.removeAttribute("src");
+      URL.revokeObjectURL(url);
+    };
   }, [blob]);
   return blob.type.startsWith("image/") ? (
     <img
-      src={url}
+      ref={image}
       alt="Anteprima allegato"
       className="max-h-64 max-w-full object-contain"
     />
   ) : (
-    <audio src={url} controls className="max-w-full" />
+    <audio ref={audio} controls className="max-w-full" />
   );
 }
 export function FilePreview({ path, mime }: { path: string; mime: string }) {
