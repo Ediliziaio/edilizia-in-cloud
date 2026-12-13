@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Calendario senza orari configurati": "Calendar fără program configurat",
+  "Nessuna fascia oraria attiva": "Niciun interval orar activ",
+  "Chiedi al responsabile del calendario di impostare gli orari.": "Cere responsabilului calendarului să configureze programul.",
+  "Nessun orario settimanale salvato.": "Nu există program săptămânal salvat.",
+  "Disponibilità non verificate · Riprova": "Disponibilitate neverificată · Reîncearcă",
+  "Nessun orario libero nei prossimi 21 giorni": "Niciun interval liber în următoarele 21 de zile",
+  "Prime disponibilità · prossimi 21 giorni": "Primele intervale libere · următoarele 21 de zile",
+  "Cerco i primi orari liberi…": "Se caută primele intervale libere…",
   "Elenco incompleto. Verifica il dettaglio della banca.": "Listă incompletă. Verifică detaliile bancare.",
   "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Mai multe facturi însumează totalul. Verifică grupul înainte de a muta ratele.",
   "Più riferimenti da verificare.": "Mai multe referințe de verificat.",

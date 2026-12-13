@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Calendario senza orari configurati": "Calendar hours not set",
+  "Nessuna fascia oraria attiva": "No active time slots",
+  "Chiedi al responsabile del calendario di impostare gli orari.": "Ask the calendar manager to set the hours.",
+  "Nessun orario settimanale salvato.": "No weekly hours saved.",
+  "Disponibilità non verificate · Riprova": "Availability not verified · Retry",
+  "Nessun orario libero nei prossimi 21 giorni": "No openings in the next 21 days",
+  "Prime disponibilità · prossimi 21 giorni": "Earliest openings · next 21 days",
+  "Cerco i primi orari liberi…": "Finding the earliest openings…",
   "Elenco incompleto. Verifica il dettaglio della banca.": "Incomplete list. Check the bank breakdown.",
   "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Several invoices match the total. Check the group before moving instalments.",
   "Più riferimenti da verificare.": "Multiple references to check.",

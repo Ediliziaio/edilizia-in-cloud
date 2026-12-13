@@ -1,3 +1,4 @@
+import { AvvisoOrariCalendario } from "./AvvisoOrariCalendario";
 import { useQuery } from "@tanstack/react-query";
 import { addDays, format, startOfDay } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +27,7 @@ export function PrimeDisponibilita({azienda,calendario,calendari,titolare,client
   const {durataMin,passoMin,bufferPrimaMin,bufferDopoMin,preavvisoMin,maxAlGiorno}=parametri;
   const query=useQuery({
     queryKey:["appointments_for_slot","prime",azienda,calendario,calendari,titolare,cliente,incaricato,da],
-    staleTime:30000,retry:false,
+    staleTime:30000,retry:false,refetchOnWindowFocus:"always",
     queryFn:async()=>{
       const incontri=()=>supabase.from("appointments").select("appointment_date,appointment_time,appointment_end_time")
         .eq("company_id",azienda).neq("status","annullato").gte("appointment_date",da).lt("appointment_date",a);
@@ -67,8 +68,9 @@ export function PrimeDisponibilita({azienda,calendario,calendari,titolare,client
   }
   if(query.isError)return <button type="button" className="text-sm text-primary" onClick={()=>void query.refetch()}>{t("Disponibilità non verificate · Riprova")}</button>;
   if(query.isLoading)return <p role="status" className="text-sm">{t("Cerco i primi orari liberi…")}</p>;
+  if (!offerte.length) return <AvvisoOrariCalendario azienda={azienda} calendario={calendario} messaggio={t("Nessun orario libero nei prossimi 21 giorni")} />;
   return <div className="space-y-2">
-    <p className="text-xs font-medium text-muted-foreground">{t(offerte.length?"Prime disponibilità · prossimi 21 giorni":"Nessun orario libero nei prossimi 21 giorni")}</p>
+    <p className="text-xs font-medium text-muted-foreground">{t("Prime disponibilità · prossimi 21 giorni")}</p>
     <div className="flex flex-wrap gap-2">{offerte.map(({data,ora})=>
       <Button type="button" key={chiaveGiorno(data)} size="sm" variant="outline" className="border-blue-200 text-primary" onClick={()=>scegli(data,ora)}>
         {format(data,"EEE d MMM",{locale:dateFnsCampo()})} · {ora}

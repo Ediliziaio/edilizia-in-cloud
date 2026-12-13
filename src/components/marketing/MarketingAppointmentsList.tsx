@@ -1,4 +1,5 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { commercialRpc } from "@/lib/commercial/api";
+import { useState, useMemo, useCallback } from "react";
 import { format, parseISO } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   appointments: MarketingAppointment[];
+  readOnly?: boolean;
   onRefresh: () => void;
   onClickAppointment: (apt: MarketingAppointment) => void;
 }
@@ -29,7 +31,7 @@ interface Props {
 const ROWS_OPTIONS = [10, 25, 50];
 const FOLLOW_UP_STATUS_SET = new Set<string>(MARKETING_APPOINTMENT_FOLLOW_UP_STATUSES);
 
-export default function MarketingAppointmentsList({ appointments, onRefresh, onClickAppointment }: Props) {
+export default function MarketingAppointmentsList({ appointments, onRefresh, onClickAppointment, readOnly = false }: Props) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -37,7 +39,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   const appleSync = useAppleCalendarSync();
   const [subTab, setSubTab] = useState<"prossimo" | "followup" | "annullato" | "tutti">("prossimo");
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [requestedPage, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const filtered = useMemo(() => {
@@ -56,27 +58,22 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
     }
 
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       list = list.filter(
         (a) =>
           a.title.toLowerCase().includes(q) ||
-          (a.contact_name && a.contact_name.toLowerCase().includes(q))
+          [a.contact_name, a.assigned_name, a.calendar_name].some(name => name?.toLowerCase().includes(q))
       );
     }
 
     return list.sort(
-      (a, b) => new Date(a.appointment_date).getTime() - new Date(b.appointment_date).getTime()
+      (a, b) => a.appointment_date.localeCompare(b.appointment_date) || (a.appointment_time ?? "24:00").localeCompare(b.appointment_time ?? "24:00")
     );
   }, [appointments, subTab, search]);
 
   const totalPages = Math.ceil(filtered.length / rowsPerPage);
+  const page = Math.min(requestedPage, Math.max(0, totalPages - 1));
   const paged = filtered.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
-
-  useEffect(() => {
-    if (page > 0 && page >= totalPages) {
-      setPage(Math.max(totalPages - 1, 0));
-    }
-  }, [page, totalPages]);
 
   const syncExternalCalendarsForStatus = useCallback(async (appointmentId: string, status: string) => {
     const tasks: Promise<unknown>[] = [];
@@ -102,21 +99,33 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   }, [appleSync, googleSync]);
 
   const handleStatusChange = async (id: string, newStatus: string) => {
+    if (readOnly) return;
     if (!companyId) {
       toast({ title: tr("Azienda non disponibile"), variant: "destructive" });
       return;
     }
-
-    const current = appointments.find((a) => a.id === id);
-    if (current?.status === newStatus) return; // early return se lo status non cambia
-
-    const { data: saved, error } = await supabase.from("appointments").update({ status: newStatus }).eq("id", id).eq("company_id", companyId).select("id").single();
-    if (error || !saved?.id) {
-      toast({ title: tr("Stato non aggiornato"), description: error?.message || tr("Appuntamento non modificabile: ricarica la lista e riprova."), variant: "destructive" });
-    } else {
-      void syncExternalCalendarsForStatus(id, newStatus);
+    const current = appointments.find(a => a.id === id);
+    if (!current || current.status === newStatus) return;
+    try {
+      let managed = false;
+      if (newStatus === "annullato") {
+        const result = await commercialRpc<{id: string; outbox_managed: boolean}>("commercial_cancel_booking", {
+          p_appointment: id, p_company_id: companyId,
+        });
+        if (result?.id !== id) throw new Error(tr("Appuntamento non modificabile: ricarica la lista e riprova."));
+        managed = result.outbox_managed;
+      } else {
+        const { data: saved, error } = await supabase.from("appointments").update({status: newStatus})
+          .eq("company_id", companyId).eq("id", id).eq("status", current.status)
+          .select("id,booking_outbox_managed").single();
+        if (error || !saved?.id) throw new Error(error?.message || tr("Appuntamento non modificabile: ricarica la lista e riprova."));
+        managed = saved.booking_outbox_managed && current.status === "annullato";
+      }
+      if (!managed) void syncExternalCalendarsForStatus(id, newStatus);
       toast({ title: tr("Stato aggiornato") });
       onRefresh();
+    } catch (error) {
+      toast({ title: tr("Stato non aggiornato"), description: error instanceof Error ? error.message : tr("Appuntamento non modificabile: ricarica la lista e riprova."), variant: "destructive" });
     }
   };
 
@@ -303,6 +312,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Select
+                      disabled={readOnly}
                       value={apt.status}
                       onValueChange={(v) => handleStatusChange(apt.id, v)}
                     >
@@ -370,7 +380,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
               variant="outline"
               size="sm"
               disabled={page === 0}
-              onClick={() => setPage((p) => p - 1)}
+              onClick={() => setPage(page - 1)}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -381,7 +391,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
               variant="outline"
               size="sm"
               disabled={page >= totalPages - 1}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => setPage(page + 1)}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

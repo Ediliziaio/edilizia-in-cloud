@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Calendario senza orari configurati": "Aucun horaire configuré pour ce calendrier",
+  "Nessuna fascia oraria attiva": "Aucun créneau actif",
+  "Chiedi al responsabile del calendario di impostare gli orari.": "Demandez au responsable du calendrier de définir les horaires.",
+  "Nessun orario settimanale salvato.": "Aucun horaire hebdomadaire enregistré.",
+  "Disponibilità non verificate · Riprova": "Disponibilités non vérifiées · Réessayer",
+  "Nessun orario libero nei prossimi 21 giorni": "Aucun créneau libre dans les 21 prochains jours",
+  "Prime disponibilità · prossimi 21 giorni": "Premiers créneaux libres · 21 prochains jours",
+  "Cerco i primi orari liberi…": "Recherche des premiers créneaux libres…",
   "Elenco incompleto. Verifica il dettaglio della banca.": "Liste incomplète. Vérifiez le détail bancaire.",
   "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Plusieurs factures correspondent au total. Vérifiez le groupe avant de déplacer des échéances.",
   "Più riferimenti da verificare.": "Plusieurs références à vérifier.",

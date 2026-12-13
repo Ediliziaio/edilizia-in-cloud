@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Calendario senza orari configurati": "Calendario sin horarios configurados",
+  "Nessuna fascia oraria attiva": "No hay franjas horarias activas",
+  "Chiedi al responsabile del calendario di impostare gli orari.": "Pide al responsable del calendario que configure los horarios.",
+  "Nessun orario settimanale salvato.": "No se ha guardado ningún horario semanal.",
+  "Disponibilità non verificate · Riprova": "Disponibilidad sin verificar · Reintentar",
+  "Nessun orario libero nei prossimi 21 giorni": "Sin horas libres en los próximos 21 días",
+  "Prime disponibilità · prossimi 21 giorni": "Primeros horarios libres · próximos 21 días",
+  "Cerco i primi orari liberi…": "Buscando los primeros horarios libres…",
   "Elenco incompleto. Verifica il dettaglio della banca.": "Lista incompleta. Revisa el detalle del banco.",
   "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Varias facturas suman el total. Verifica el grupo antes de mover cuotas.",
   "Più riferimenti da verificare.": "Varias referencias por verificar.",
