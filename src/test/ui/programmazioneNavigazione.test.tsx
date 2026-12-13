@@ -13,6 +13,7 @@ vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canEditOrders:true,c
 vi.mock('@/hooks/useOperai',()=>({oggiRoma:()=> '2026-12-02'}));
 vi.mock('@/hooks/useProgrammazioneGiornata',()=>({
   useBozzaGiornata:(giorno:string):ReturnType<typeof useBozzaGiornata>=>({
+    config:null, propostaAttiva:false, caricamentoConfig:false, erroreConfig:false, suggerimenti:[],
     companyId:state.company,giornata:{giorno,interventi:[]},persone:[],squadre:[],mezzi:[],commesse:[],esterni:[],merce:[],uscite:[],utenteDi:new Map(),capi:new Map(),
     caricamento:false,errore:null,daBozza:true,conAbilitazioni:false,conCosti:false,nelDatabase:true,pubblicando:false,salvataggio:'salvato',server:{esiste:true,stato:'bozza',versione:1,pubblicata_at:null,modificata_dopo:false,interventi:[],utenti:{}},erroreServer:null,
     cambia:vi.fn(),annulla:vi.fn(),rifai:vi.fn(),puoAnnullare:false,puoRifare:false,ricarica:vi.fn(),ricominciaDallaProposta:vi.fn(),pubblica:vi.fn(),leggiGiorno:vi.fn(),
