@@ -1,3 +1,4 @@
+import { checkSendConsent } from "./consent.ts";
 import { assertOperationsSendApproval } from "../_shared/operationsApprovals.ts";
 import {commercialWhatsAppOperationKey,assertCommercialMessageSend,commercialMessageColumns,commercialManualMessageColumns,CommercialMessageDenied} from '../_shared/commercialMessaging.ts';
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -236,10 +237,11 @@ serveConMetriche("whatsapp-send", async (req) => {
       serviceKey,
     );
 
-    const consent = await adminClient.rpc("wa_care_consent", { p_company: companyId, p_phone: to });
-    if (consent.error || consent.data !== true) {
-      return new Response(JSON.stringify({ success: false, code: consent.error ? "consent_unavailable" : "whatsapp_opt_out" }),
-        { status: consent.error ? 503 : 403, headers: jsonHeaders });
+    const consent = await checkSendConsent(adminClient, companyId, to,
+      typeof body.idempotency_key === "string" && body.idempotency_key.startsWith("wa-care:"));
+    if (consent !== "allowed") {
+      return new Response(JSON.stringify({ success: false, code: consent === "unavailable" ? "consent_unavailable" : "whatsapp_opt_out" }),
+        { status: consent === "unavailable" ? 503 : 403, headers: jsonHeaders });
     }
 
     const commercialInput={companyId,channel:'whatsapp' as const,queueId:body.commercialQueueId,renderFence:body.commercialRenderFence,opportunityId:body.commercialOpportunityId,calendarId:body.commercialCalendarId,replyToId:body.reply_to_id,contactId:body.contact_id,to,actorId:actualActorId,internal:!clienteUtente};
