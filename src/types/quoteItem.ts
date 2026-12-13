@@ -25,6 +25,7 @@ export interface QuoteItemPro {
   unit_of_measure: string;
   sort_order: number;
   article_template_id?: string | null;
+  codice_analisi_regionale?: string;
   tariffa_id?: string | null;
   prezzo_acquisto: number | null;
   mostra_nel_pdf: boolean;

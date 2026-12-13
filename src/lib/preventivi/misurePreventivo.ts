@@ -5,6 +5,15 @@ import type { QuoteItemPro } from "@/types/quoteItem";
 export const misurePreventivoSchema = z.object({
   attive: z.boolean(), manuale: z.number().finite(), righe: z.array(misuraSchema).max(500),
   detrazione: z.boolean().optional(),
+  modello: z.object({
+    settore: z.enum(["rst","bgn","clm","tet","pav","idr","ele","pis"]),
+    regola: z.enum(["piano","pareti","rivestimento","superfici","perimetro","volume"]),
+    misure: z.object({
+      lunghezza:z.number().positive(),larghezza:z.number().positive(),altezza:z.number().positive(),
+      aperture:z.number().nonnegative(),vaniRivestiti:z.number().nonnegative(),
+      rivestimento:z.number().nonnegative(),sfrido:z.number().nonnegative(),
+    }),
+  }).optional(),
 });
 export type MisurePreventivo = z.infer<typeof misurePreventivoSchema>;
 

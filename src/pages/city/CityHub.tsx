@@ -187,7 +187,7 @@ const FAQS = [
   },
   {
     q: "Quanto costa un software gestionale edilizia cloud?",
-    a: "A settembre 2026 i prezzi pubblici nel mercato italiano vanno da zero a poche centinaia di euro al mese per azienda, oppure da alcune decine a oltre cento euro per utente al mese nei prodotti che fanno pagare a persona. Edilizia in Cloud parte da un piano gratuito per sempre, il piano Scopri, e definisce i piani superiori in una consulenza gratuita dopo 31 giorni di prova con setup e migrazione dati inclusi. Il confronto con i prezzi degli altri produttori è nell'articolo sui migliori software gestionali per l'edilizia.",
+    a: "Chiedi un preventivo annuale per il numero effettivo di utenti. Somma canone, attivazione, formazione e migrazione. Tieni separati i costi una tantum per confrontare anche il secondo anno.",
   },
   {
     q: "Un gestionale edile sostituisce il commercialista o il software di fatturazione?",
@@ -201,9 +201,9 @@ const FAQS = [
 
 export default function CityHub() {
   useSEO({
-    title: "Software Gestionale Edilizia Cloud: Guida e Confronto 2026",
+    title: "Gestionale per imprese edili 2027 | Costi e margini di cantiere",
     description:
-      "Cos'è un software gestionale edilizia cloud, cosa deve fare per un'impresa edile, quanto costa rispetto a uno installato e come sceglierlo. Guida 2026.",
+      "Confronta i gestionali per edilizia con una prova su una commessa. Segui preventivo, DDT e ore di lavoro fino al calcolo del margine previsto.",
     canonical: "/software-gestionale-edilizia",
     keywords:
       "software gestionale edilizia, gestionale edilizia cloud, software imprese edili, software gestione cantieri, gestionale cantieri, software edilizia cloud, gestionale edilizia Italia",
@@ -256,7 +256,7 @@ export default function CityHub() {
       <JsonLd id="jsonld-webpage-cityhub" data={{
         "@context": "https://schema.org",
         "@type": "WebPage",
-        "name": "Software Gestionale Edilizia Cloud: Guida e Confronto 2026",
+        "name": "Gestionale per imprese edili 2027 | Costi e margini di cantiere",
         "description": "Cos'è un software gestionale edilizia cloud, cosa deve fare per un'impresa edile, quanto costa rispetto a un programma installato e come sceglierlo.",
         "url": `${baseUrl}/software-gestionale-edilizia`,
         "inLanguage": "it",
@@ -286,7 +286,7 @@ export default function CityHub() {
 <div className="min-w-0">
           <div className="inline-flex items-center gap-2 bg-eic-orange/10 text-eic-orange px-4 py-2 rounded-full text-sm font-semibold mb-6">
             <MapPin className="h-4 w-4" />
-            Guida 2026 — copertura nazionale, {CITIES.length} città
+            Guida 2027 — copertura nazionale, {CITIES.length} città
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#111111] mb-6 leading-tight">
             Software Gestionale Edilizia Cloud<br />
@@ -316,7 +316,12 @@ export default function CityHub() {
       </section>
 
       {/* Cos'è (e cosa non è) */}
-      <section className="py-14 bg-white border-b border-gray-100">
+      <section className="mx-auto max-w-3xl px-6 py-10" aria-labelledby="esempio-operativo">
+              <h2 id="esempio-operativo" className="text-2xl font-bold leading-tight">Come provare un gestionale prima di sceglierlo nel 2027</h2>
+              <p className="my-4 leading-relaxed">Porta alla demo una commessa già chiusa, con dati anonimi. Scegli un lavoro in cui hai ricevuto una consegna parziale e la fattura a fine mese. È il modo più semplice per capire se i costi si aggiornano quando servono.</p><p className="my-4 leading-relaxed">Esempio con importi al netto IVA. Su un lavoro da 40.000 € stimi 30.000 € di costi diretti. Un DDT documenta 1.200 € di materiale extra e la squadra impiega 20 ore in più a 30 € l’ora. Il margine diretto previsto scende da 10.000 a 8.200 €, pari al 20,5% dei ricavi. Restano da coprire i costi generali.</p><p className="my-4 leading-relaxed">Quando arriva la fattura da 1.200 €, chiedi di riconciliarla con il DDT. Se il margine scende ancora a 7.000 €, la stessa consegna è stata conteggiata due volte. Ripeti la prova dal telefono del capocantiere e dal computer in ufficio.</p>
+              <a className="font-semibold underline underline-offset-4" href="/funzionalita/margini-cantiere/">Scopri come controllare i margini di cantiere</a>
+            </section>
+            <section className="py-14 bg-white border-b border-gray-100">
         <div className="max-w-3xl mx-auto px-6">
           <h2 className="text-3xl font-bold text-[#111111] mb-5">
             Cos'è un software gestionale per l'edilizia (e cosa non è)

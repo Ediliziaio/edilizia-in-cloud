@@ -24315,6 +24315,7 @@ const dizionario: Dizionario = {
   "Prodotti e lavori": "Produse și lucrări",
   "Aggiungi descrizione": "Adaugă descriere",
   "Servizi": "Servicii",
+  "Modelli di lavoro": "Modele de lucrări",
   "Dal contratto": "Din contract",
   "Lavorazione libera": "Lucrare liberă",
   "Bundle": "Pachet",

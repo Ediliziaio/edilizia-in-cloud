@@ -24237,6 +24237,7 @@ const dizionario: Dizionario = {
   "Prodotti e lavori": "Products and works",
   "Aggiungi descrizione": "Add description",
   "Servizi": "Services",
+  "Modelli di lavoro": "Job templates",
   "Dal contratto": "From the contract",
   "Lavorazione libera": "Free work item",
   "Bundle": "Bundle",
