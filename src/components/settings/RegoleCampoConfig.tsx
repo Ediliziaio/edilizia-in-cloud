@@ -519,7 +519,7 @@ function RegoleAzienda() {
         </details>
       </div>
 
-      <div className={pannello("moduli")}><ModuliCantiereConfig bloccatoDaPagina={inCorso} tipo="rapportino" onStato={setStatoRapportino} evidenziate={{ parti: evidenziata === "parti", "campi-propri": evidenziata === "campi-propri" }} /></div>
+      <div className={pannello("moduli")}><ModuliCantiereConfig bloccatoDaPagina={inCorso} tipo="rapportino" regole={regole} onStato={setStatoRapportino} evidenziate={{ parti: evidenziata === "parti", "campi-propri": evidenziata === "campi-propri" }} /></div>
       <div className={pannello("voci")}><div id="voci-rapportino"><VociRapportinoConfig /></div></div>
       <div className={pannello("verbali")}><ModuliCantiereConfig bloccatoDaPagina={inCorso} tipo="verbale" onStato={setStatoVerbale} evidenziate={{ verbali: evidenziata === "verbali" }} /></div>
     </div>

@@ -1,3 +1,4 @@
+-- Il suffisso delle copie private dipende dal database di origine e si conserva al ripristino.
 -- Un ordine non consegnato non autorizza il rientro di un avanzo.
 set local lock_timeout='3s';
 
@@ -78,8 +79,12 @@ declare
   $nuovo$;
 begin
   for f in select p.oid,p.prosrc from pg_catalog.pg_proc p
-    where p.oid in (to_regprocedure('private.commercial_raw_rpc_1033118(uuid,numeric,uuid,numeric)'),
-                    to_regprocedure('private.commercial_rls_rpc_1033118(uuid,numeric,uuid,numeric)'),
+    where p.oid in (to_regprocedure(format('private.commercial_raw_rpc_%s(uuid,numeric,uuid,numeric)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)')))),
+                    to_regprocedure(format('private.commercial_rls_rpc_%s(uuid,numeric,uuid,numeric)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)')))),
                     to_regprocedure('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)'))
       and (p.pronamespace='private'::regnamespace or position('v_avanzano' in p.prosrc)>0)
   loop

@@ -1,3 +1,4 @@
+-- Il suffisso delle copie private dipende dal database di origine e si conserva al ripristino.
 -- Lo stato "received" implica una prenotazione totale se manca la quantità esplicita.
 -- Le consegne dirette non devono acquisire né rilasciare una prenotazione centrale.
 set local lock_timeout='3s';
@@ -17,8 +18,12 @@ declare
     updated_at=now() where id=v_oi;$b$;
 begin
   for f in select p.oid,p.prosrc from pg_catalog.pg_proc p
-    where p.oid in (to_regprocedure('private.commercial_raw_rpc_1162442(uuid,uuid,jsonb)'),
-                    to_regprocedure('private.commercial_rls_rpc_1162442(uuid,uuid,jsonb)'),
+    where p.oid in (to_regprocedure(format('private.commercial_raw_rpc_%s(uuid,uuid,jsonb)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.ddt_conferma_consegna(uuid,uuid,jsonb)')))),
+                    to_regprocedure(format('private.commercial_rls_rpc_%s(uuid,uuid,jsonb)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.ddt_conferma_consegna(uuid,uuid,jsonb)')))),
                     to_regprocedure('public.ddt_conferma_consegna(uuid,uuid,jsonb)'))
       and (p.pronamespace='private'::regnamespace or position('ddt_riga_origine_id' in p.prosrc)>0)
   loop

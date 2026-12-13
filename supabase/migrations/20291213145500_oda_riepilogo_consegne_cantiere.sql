@@ -1,3 +1,4 @@
+-- Il suffisso delle copie private dipende dal database di origine e si conserva al ripristino.
 -- La consegna fisica in commessa non passa dal registro delle scansioni di magazzino.
 -- Si attribuisce il valore della sola riga interamente riconciliata con la fattura.
 set local lock_timeout='3s';
@@ -33,8 +34,12 @@ declare
   ), tutte as (select * from dirette union all select * from ddt union all select * from importi_cantiere)$nuovo$;
 begin
   for f in select p.oid,p.prosrc from pg_catalog.pg_proc p
-    where p.oid in (to_regprocedure('private.commercial_raw_rpc_1468955(uuid)'),
-                    to_regprocedure('private.commercial_rls_rpc_1468955(uuid)'),
+    where p.oid in (to_regprocedure(format('private.commercial_raw_rpc_%s(uuid)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.oda_fatture_ricezioni_riepilogo(uuid)')))),
+                    to_regprocedure(format('private.commercial_rls_rpc_%s(uuid)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.oda_fatture_ricezioni_riepilogo(uuid)')))),
                     to_regprocedure('public.oda_fatture_ricezioni_riepilogo(uuid)'))
       and (p.pronamespace='private'::regnamespace or position('dirette as (' in p.prosrc)>0)
   loop

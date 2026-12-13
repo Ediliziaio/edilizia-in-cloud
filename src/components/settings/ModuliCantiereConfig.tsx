@@ -1,4 +1,5 @@
 import "./ModuliCantiereConfig.css";
+import type { RegoleCampo } from "@/lib/campo/regoleCampo";
 import { RILEVAZIONI_MEZZI } from "@/lib/campo/rilevazioniMezzi";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
@@ -369,7 +370,7 @@ export interface StatoModulo {
   confermato: (id: string) => void;
   modificato: boolean; inCorso: boolean; salva: () => Promise<boolean>; annulla: () => void }
 
-export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPagina = false }: { tipo: TipoModulo; bloccatoDaPagina?: boolean; evidenziate?: Record<string, boolean>; onStato?: (stato: StatoModulo) => void }) {
+export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, bloccatoDaPagina = false }: { tipo: TipoModulo; regole?: RegoleCampo; bloccatoDaPagina?: boolean; evidenziate?: Record<string, boolean>; onStato?: (stato: StatoModulo) => void }) {
   const t = useT();
   const { effectiveCompany, role } = useAuth();
   const permessi = usePermissions();
@@ -517,10 +518,10 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
         <h3 className="truncate text-sm font-semibold">{corrente.nome || t("Anteprima")}</h3>
         <span className="text-xs text-muted-foreground">{t("Dati di esempio")}</span>
       </div>
-      <span className={tipo === "rapportino" ? "modulo-espandi" : undefined}><AnteprimaModuloDialog aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>
+      <span className={tipo === "rapportino" ? "modulo-espandi" : undefined}><AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>
     </div>
     <div className="p-3">
-      <VistaModulo aziendaProva={aziendaProva} precedente={confronto} evidenza={evidenza} key={corrente.id ?? "nuovo"} schema={corrente.schema} nome={corrente.nome} tipo={tipo} />
+      <VistaModulo regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} evidenza={evidenza} key={corrente.id ?? "nuovo"} schema={corrente.schema} nome={corrente.nome} tipo={tipo} />
     </div>
   </aside>;
   const griglia = onStato ? "modulo-con-anteprima" : "";
@@ -533,7 +534,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
       <div className={griglia}>
         {onStato && <div className="modulo-apri flex items-center justify-between gap-2 border-b bg-background py-2">
           <span className="truncate text-sm font-semibold">{corrente.nome}</span>
-          <AnteprimaModuloDialog aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} />
+          <AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} />
         </div>}
         <div className="min-w-0 space-y-4">
         {avvisoUso}
@@ -558,7 +559,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
                 title={p.descrizione} aria-label={t("Parti dal modello {nome}", { nome: t(p.nome) })} disabled={bloccato} onClick={() => prendiPreset(p)}>{t(p.nome)}</Button>)}
                 </div>
               </details>
-              {!onStato && <span className="ml-auto"><AnteprimaModuloDialog aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>}
+              {!onStato && <span className="ml-auto"><AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>}
             </div>}
             <ul className="grid gap-x-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,max(13rem,45%)),1fr))]">
               <li className="flex min-h-11 items-center justify-between gap-3 border-b text-sm"><span>{t("Ore")}</span><span className="text-xs text-muted-foreground">{t("Sempre")}</span></li>
@@ -654,7 +655,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
               <label className="flex h-9 items-center gap-2 text-xs">{t("Compilabile dal capo in cantiere")}
                 <Switch aria-label={t("Compilabile dal capo in cantiere")} checked={corrente.schema.dal_cantiere === true} disabled={bloccato} onCheckedChange={dal_cantiere => cambiaSchema({ dal_cantiere })} />
               </label>
-              <AnteprimaModuloDialog aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} />
+              <AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} />
             </div>
             {aperto && <AssegnazioniModulo companyId={companyId} modulo={aperto} assegnazioni={assegnazioni} bloccato={bloccato} />}
             <div className="space-y-2">

@@ -11,7 +11,7 @@ import { rapportiniWhatsAppDelDipendente } from "../shared/cantieriAperti.ts";
 import { giornoConsentito, giornoRapportinoWhatsapp, verificaContestoRapportino, type OrePersona } from "./rapportinoSquadra.ts";
 import { oggiARoma } from "../shared/cantieriAperti.ts";
 import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
-import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
+import { leggiModuloWhatsapp, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
 import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
 export const creaRapportinoDef: Omit<ToolDef, "handler"> = {
@@ -190,7 +190,10 @@ export async function creaRapportino(
   // Quello che l'azienda chiede su questa commessa oltre a ore e lavori. Se l'operaio
   // non l'ha detto, il rapportino parte lo stesso: i campi mancanti li vede l'ufficio
   // sulla scheda di approvazione, e un vocale non si butta via per un campo vuoto.
-  const campiModulo = await campiDelRapportino(ctx, orderId, { soloOre: contesto.soloOre });
+  const modulo = await leggiModuloWhatsapp(ctx, orderId, contesto, args).catch((): null => null);
+  if (!modulo) return errResult("modulo_non_disponibile", "Non posso verificare il modulo della commessa. Nessuna modifica salvata. Riprova.");
+  if (modulo.problema) return errResult("modulo_incompatibile", modulo.problema);
+  const campiModulo = modulo.campi;
   const risposteModulo = valoriDaRisposte(campiModulo, args.campi_extra);
 
   // Cerca esistente: nello stesso giorno può esserci anche il collaudo col

@@ -1,3 +1,4 @@
+-- Il suffisso delle copie private dipende dal database di origine e si conserva al ripristino.
 -- Prelievo facoltativo per materiali manuali. Identità stabile anche quando salva ricrea le righe.
 set local lock_timeout='3s';
 alter table public.appalto_rendiconto_righe
@@ -137,12 +138,17 @@ declare
     end if;
   $guard$;
 begin
-  for f in select oid,prosrc from pg_proc where oid in (to_regprocedure('private.commercial_raw_rpc_1438215(jsonb)'),
-    to_regprocedure('private.commercial_rls_rpc_1438215(jsonb)'),to_regprocedure('public.rendiconto_giornaliero_salva(jsonb)'))
+  for f in select oid,prosrc from pg_proc where oid in (to_regprocedure(format('private.commercial_raw_rpc_%s(jsonb)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.rendiconto_giornaliero_salva(jsonb)')))),
+    to_regprocedure(format('private.commercial_rls_rpc_%s(jsonb)',
+      (select coalesce(substring(w.prosrc from 'commercial_(?:rls|raw)_rpc_([0-9]+)'), w.oid::text)
+       from pg_catalog.pg_proc w where w.oid=to_regprocedure('public.rendiconto_giornaliero_salva(jsonb)')))),to_regprocedure('public.rendiconto_giornaliero_salva(jsonb)'))
     and position('v_era_confermato' in prosrc)>0 loop
     n:=n+1;
     if position('sincronizza_prelievi_rendiconto' in f.prosrc)>0 then continue; end if;
-    if md5(f.prosrc) not in ('984ddf814f9b573d2ee4aaa402982620','d4e28953dc63fa0e89b37f034e6e3bd4')
+    -- 20290810110200 aggiunge richiesta_id e la risoluzione del trasporto sul core 20290703200000.
+    if md5(f.prosrc) not in ('a27b822961d9967cecd8134e50804ba1','984ddf814f9b573d2ee4aaa402982620','d4e28953dc63fa0e89b37f034e6e3bd4')
       or position(cancella in f.prosrc)=0 or position('voce_computo_id)' in f.prosrc)=0
       or position('v_voce);' in f.prosrc)=0 or position('if v_era_confermato then' in f.prosrc)=0
       then raise exception 'Versione salvataggio rendiconto inattesa %',md5(f.prosrc); end if;

@@ -115,3 +115,44 @@ it("passa alle percentuali per le fasi e nasconde i materiali nel modulo a ore",
   expect(screen.queryByText("Materiali")).toBeNull();
   expect(screen.queryByText("90%")).toBeNull();
 });
+
+it("prova trasporto e modelli di settore senza alterare la configurazione", () => {
+  apri();
+  const scegli = (value:string) => fireEvent.change(screen.getByLabelText("Scenario di prova"),{target:{value}});
+  scegli("trasporto");
+  expect(screen.getByLabelText("Trasporto al cantiere")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Furgone"));
+  fireEvent.change(screen.getByLabelText("Km percorsi all’andata"),{target:{value:"31"}});
+  expect(screen.getByText("31 km all’andata")).toBeVisible();
+  scegli("serramenti");
+  expect(screen.getByText("Misure da ricontrollare")).toBeVisible();
+  scegli("assistenza");
+  expect(screen.getByText("Codice impianto")).toBeVisible();
+  scegli("standard");
+  expect(screen.queryByText("Codice impianto")).toBeNull();
+  expect(screen.getByLabelText("Pezzi posati")).toBeInTheDocument();
+});
+
+it("spiega gli effetti delle impostazioni ancora in bozza", () => {
+  const {rerender}=render(<AnteprimaModuloDialog tipo="rapportino" schema={schema} />);
+  fireEvent.click(screen.getByRole("button",{name:/Prova il modulo/}));
+  fireEvent.click(screen.getByText("Cosa succede dopo l’invio?"));
+  expect(screen.getByText(/Le consegne già scaricate/)).toBeVisible();
+  rerender(<AnteprimaModuloDialog tipo="rapportino" schema={{...schema,blocchi:{...schema.blocchi,materiali:false}}}/>);
+  expect(screen.getByText("Inserimento materiali disattivato.")).toBeVisible();
+  expect(screen.queryByText(/Le consegne già scaricate/)).toBeNull();
+});
+
+it("il confronto esce dalla prova di settore e mostra gli effetti della versione scelta", () => {
+  render(<AnteprimaModuloDialog tipo="rapportino" schema={schema}
+    precedente={{ ...schema, blocchi: { ...schema.blocchi, materiali: false } }} />);
+  fireEvent.click(screen.getByRole("button", { name: /Prova il modulo/ }));
+  fireEvent.click(screen.getByText("Cosa succede dopo l’invio?"));
+  fireEvent.change(screen.getByLabelText("Scenario di prova"), { target: { value: "serramenti" } });
+  expect(screen.getByText("Misure da ricontrollare")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Prima" }));
+  expect(screen.queryByText("Misure da ricontrollare")).toBeNull();
+  expect(screen.getByText("Inserimento materiali disattivato.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Bozza" }));
+  expect(screen.getByText(/Le consegne già scaricate/)).toBeVisible();
+});

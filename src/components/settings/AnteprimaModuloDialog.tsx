@@ -5,6 +5,11 @@
  *
  * Non scrive niente: i valori sono finti e restano in questo componente (vedi `anteprimaModulo.ts`).
  */
+import { EffettiRapportino } from "./EffettiRapportino";
+import type { RegoleCampo } from "@/lib/campo/regoleCampo";
+import { ArrivoRapportino } from "@/components/orders/ArrivoRapportino";
+import type { ArrivoRapportino as Viaggio } from "@/lib/campo/arrivoRapportino";
+import { PRESET_RAPPORTINO, type PresetModulo } from "@/lib/campo/moduliPreset";
 import { ProvaComputo } from "./ProvaComputo";
 import { acceptanceDaModello } from "../../../supabase/functions/collaudo-commessa/model";
 import { useEffect, useMemo, useState } from "react";
@@ -33,13 +38,13 @@ const scenari = {
   extra: ["Lavori extra", "Ripristino del sottofondo fuori computo, da approvare."],
   serramenti: ["Installazione serramenti", "Montaggio di 4 finestre su misura e regolazione delle ante."],
   assistenza: ["Manutenzione e assistenza", "Sostituzione della guarnizione e verifica della tenuta."],
-  trasporto: ["Trasporto", "Consegna dal deposito al cantiere · 2 viaggi, 36 km."],
+  trasporto: ["Trasporto", "Consegna dal deposito al cantiere."],
   commessa: ["Commessa reale · sola lettura", ""],
 };
 type Scenario = keyof typeof scenari;
-type Parametri = { aziendaProva?: string; precedente?: ModuloSchema; evidenza?: string; schema: ModuloSchema; nome?: string; tipo?: "rapportino" | "verbale" };
+type Parametri = { regole?: RegoleCampo; attivo?: boolean; modelli?: PresetModulo[]; aziendaProva?: string; precedente?: ModuloSchema; evidenza?: string; schema: ModuloSchema; nome?: string; tipo?: "rapportino" | "verbale" };
 type Contesto = Parametri & {
-  scenario: Scenario;
+  scenario: Scenario; viaggi: Viaggio[]; setViaggi: (valore: Viaggio[]) => void;
   prova: typeof esempioRapportino;
   setProva: (p: typeof esempioRapportino) => void;
   ruolo: Ruolo; momento: Momento; modifiche: Record<string, unknown>; cambia: (k:string,v:unknown)=>void };
@@ -49,7 +54,7 @@ function Controlli({ schema }: Parametri) {
     <li key={i} className="flex gap-2 border-b pb-2"><span aria-hidden="true">□</span>{voce}</li>)}</ul>;
 }
 
-function Telefono({ scenario, aziendaProva, prova, setProva, evidenza, schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: Contesto & { ufficio: boolean }) {
+function Telefono({ viaggi, setViaggi, scenario, aziendaProva, prova, setProva, evidenza, schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: Contesto & { ufficio: boolean }) {
   const t = useT();
   const campi = useMemo(() => tipo === "verbale" ? schema.campi.filter(c => !c.archiviato) : campiPerContesto(schema, { ruolo, momento, subappaltatore: false, soloOre: scenario === "ore" }), [schema, ruolo, momento, tipo, scenario]);
   const soloOre = scenario === "ore";
@@ -59,13 +64,10 @@ function Telefono({ scenario, aziendaProva, prova, setProva, evidenza, schema, t
   const generali = campi.filter(c => c.livello !== "fase" && c.livello !== "riga_materiale");
   const perFase = campi.filter(c => c.livello === "fase");
   if (tipo === "verbale" && !ufficio && !schema.dal_cantiere) return <p className="text-sm">{t("Questo verbale si compila solo in ufficio.")}</p>;
-  const parti = BLOCCHI_STANDARD.filter(b => schema.blocchi[b] && (!soloOre || b === "straordinario") && !(computo && (b === "fasi" || b === "avanzamento")));
+  const parti = BLOCCHI_STANDARD.filter(b => schema.blocchi[b] && (!soloOre || b === "straordinario") && !(scenario === "trasporto" && b === "mezzi") && !(computo && (b === "fasi" || b === "avanzamento")));
   const materiale = materialeEsempio(schema);
   const dettagli = {
     extra: ["Fuori computo", "Ripristino · 4 m² · da approvare"],
-    trasporto: ["Viaggi", "Deposito → Cantiere · 2 viaggi · 36 km"],
-    assistenza: ["Intervento", "Sostituzione guarnizione · verifica eseguita"],
-    serramenti: ["Infissi su misura", "4 installati · regolazione completata"],
     materiali: ["Origine del materiale", "Magazzino centrale · prelievo di prova"],
   };
   const dettaglio = Object.hasOwn(dettagli,scenario) ? dettagli[scenario as keyof typeof dettagli] : undefined;
@@ -86,6 +88,10 @@ function Telefono({ scenario, aziendaProva, prova, setProva, evidenza, schema, t
       {computo && (schema.blocchi.fasi && schema.blocchi.avanzamento
         ? <ProvaComputo fasi={scenario === "fasi"} key={scenario} companyId={scenario === "commessa" ? aziendaProva : undefined} />
         : <p className="text-sm text-amber-700">{t("Attiva Fasi e lavorazioni e Avanzamento per provare le misure.")}</p>)}
+      {scenario === "trasporto" && (schema.blocchi.mezzi ?
+        <ArrivoRapportino valore={viaggi} onChange={setViaggi}
+          mezzi={[{id:"furgone",nome:t("Furgone")},{id:"camion",nome:t("Autocarro")}]} suggeriti={["furgone","camion"]} />
+        : <p className="text-sm">{t("Attiva Mezzi e attrezzi per registrare il trasporto.")}</p>)}
       <ul className="space-y-1 text-sm">
         <li className="flex items-center justify-between border-b py-1"><span>{t("Ore")}</span>
           {ufficio ? <span>{prova.ore}</span> :
@@ -211,7 +217,7 @@ function Stampa({ prova, schema, tipo, ruolo, momento, modifiche }: Contesto) {
   );
 }
 
-export function AnteprimaModuloDialog({ aziendaProva, precedente, schema, nome, tipo }: Parametri) {
+export function AnteprimaModuloDialog({ regole, attivo, modelli, aziendaProva, precedente, schema, nome, tipo }: Parametri) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   return (
@@ -228,33 +234,47 @@ export function AnteprimaModuloDialog({ aziendaProva, precedente, schema, nome, 
             {t("Dati finti, nessuna scrittura: serve a vedere com'è prima di accenderlo per tutte le squadre.")}
           </DialogDescription>
         </DialogHeader>
-        <VistaModulo aziendaProva={aziendaProva} precedente={precedente} schema={schema} nome={nome} tipo={tipo} />
+        <VistaModulo regole={regole} attivo={attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={precedente} schema={schema} nome={nome} tipo={tipo} />
       </DialogContent>
     </Dialog>
   );
 }
 
-export function VistaModulo({ aziendaProva, schema: bozza, precedente, evidenza, nome, tipo = "rapportino" }: Parametri) {
+export function VistaModulo({ regole, attivo = true, modelli, aziendaProva, schema: bozza, precedente, evidenza, nome, tipo = "rapportino" }: Parametri) {
   const t = useT();
   const [confrontata, confronta] = useState<ModuloSchema>();
   const prima = !!precedente && confrontata === bozza;
-  const schema = prima ? precedente : bozza;
+  const [viaggi, setViaggi] = useState<Viaggio[]>([]);
+  const [provaSettore, setProvaSettore] = useState(false);
   const [scelta, scegli] = useState<Scenario>("standard");
   const scenario = scelta === "commessa" && !aziendaProva ? "standard" : scelta;
+  const modelloId = scenario === "serramenti" ? "serramenti" : scenario === "assistenza" ? "impianti" : undefined;
+  const modello = modelloId && (modelli ?? PRESET_RAPPORTINO).find(m => m.id === modelloId);
+  const corrente = prima ? precedente : bozza;
+  const schema = useMemo(() => provaSettore && modello
+    ? {...corrente, campi: modello.schema.campi} : corrente, [corrente, modello, provaSettore]);
   const [prova, setProva] = useState(esempioRapportino);
   const oreValide = prova.ore !== "" && Number(prova.ore) >= 0 && Number(prova.ore) <= 24;
   const [vista, setVista] = useState<Vista>("telefono");
   const [ruolo, setRuolo] = useState<Ruolo>("operaio");
   const [momento, setMomento] = useState<Momento>("giornaliero");
   const [modifiche, aggiorna] = useState<Record<string,unknown>>({});
+  function confrontaVersione(versione?: ModuloSchema) {
+    if (provaSettore) {
+      setProvaSettore(false);
+      aggiorna({});
+    }
+    confronta(versione);
+  }
   const cambia = (k:string, v:unknown) => aggiorna(m => ({...m,[k]:v}));
-  const contesto = { scenario, aziendaProva, prova, setProva, evidenza, schema, nome, tipo, modifiche, cambia, ruolo: tipo === "verbale" ? "capo" as const : ruolo, momento: tipo === "verbale" ? "fine_lavori" as const : momento };
+  const contesto = { viaggi, setViaggi, scenario, aziendaProva, prova, setProva, evidenza, schema, nome, tipo, modifiche, cambia, ruolo: tipo === "verbale" ? "capo" as const : ruolo, momento: tipo === "verbale" ? "fine_lavori" as const : momento };
   return <div className="space-y-3 break-words">
+        {tipo === "rapportino" && <EffettiRapportino schema={corrente} attivo={attivo} regole={regole} />}
         {precedente && <div role="group" aria-label={t("Confronta configurazioni")} className="flex gap-1">
           <Button type="button" className="flex-1" size="sm" variant={prima ? "default" : "outline"}
-            aria-pressed={prima} onClick={() => confronta(bozza)}>{t("Prima")}</Button>
+            aria-pressed={prima} onClick={() => confrontaVersione(bozza)}>{t("Prima")}</Button>
           <Button type="button" className="flex-1" size="sm" variant={prima ? "outline" : "default"}
-            aria-pressed={!prima} onClick={() => confronta(undefined)}>{t("Bozza")}</Button>
+            aria-pressed={!prima} onClick={() => confrontaVersione(undefined)}>{t("Bozza")}</Button>
         </div>}
         {tipo === "rapportino" && <label className="block text-xs font-medium text-muted-foreground">
           {t("Scenario di prova")}
@@ -262,6 +282,8 @@ export function VistaModulo({ aziendaProva, schema: bozza, precedente, evidenza,
             value={scenario} onChange={e => {
               const next = e.target.value as Scenario;
               scegli(next);
+              setProvaSettore(next === "serramenti" || next === "assistenza");
+              setViaggi(next === "trasporto" ? [{mezzoId:"furgone",partenza:"Deposito",km:"18"}] : []);
               setProva(next === "standard" ? esempioRapportino : {...esempioRapportino, descrizione:t(scenari[next][1])});
               aggiorna({});
               setVista("telefono");
@@ -270,6 +292,10 @@ export function VistaModulo({ aziendaProva, schema: bozza, precedente, evidenza,
             {Object.entries(scenari).filter(([id]) => id !== "commessa" || aziendaProva).map(([id,[label]]) =>
               <option key={id} value={id}>{t(label)}</option>)}
           </select>
+        </label>}
+        {modello && <label className="flex items-start gap-2 rounded-md border bg-background p-2 text-xs">
+          <input type="checkbox" checked={provaSettore} onChange={e => {setProvaSettore(e.target.checked); aggiorna({});}} />
+          {t("Prova i campi del modello «{nome}» senza modificare la bozza.", {nome: modello.nome})}
         </label>}
         <div className="modulo-viste flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1" role="group" aria-label={t("Vista")}>
@@ -304,7 +330,7 @@ export function VistaModulo({ aziendaProva, schema: bozza, precedente, evidenza,
           </>}
         </div>
         {!oreValide && <p role="alert" className="text-sm text-destructive">{t("Inserisci da 0 a 24 ore nella vista telefono.")}</p>}
-        {(prova !== esempioRapportino || Object.keys(modifiche).length > 0) && <Button type="button" size="sm" variant="outline" onClick={() => { aggiorna({}); scegli("standard"); setProva(esempioRapportino); }}>{t("Ripristina esempio")}</Button>}
+        {(prova !== esempioRapportino || Object.keys(modifiche).length > 0) && <Button type="button" size="sm" variant="outline" onClick={() => { aggiorna({}); scegli("standard"); setProvaSettore(false); setViaggi([]); setProva(esempioRapportino); }}>{t("Ripristina esempio")}</Button>}
         {vista === "pdf" && scenario !== "standard" && <p className="text-xs">{t("PDF del modello aziendale. Le misure simulate e la commessa selezionata restano fuori dal documento.")}</p>}
         {vista === "pdf" ? oreValide && <Stampa {...contesto} /> : <Telefono {...contesto} ufficio={vista === "ufficio"} />}
       </div>;

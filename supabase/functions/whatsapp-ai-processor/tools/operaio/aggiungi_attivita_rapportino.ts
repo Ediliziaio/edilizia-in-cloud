@@ -9,7 +9,7 @@ import { giornoConsentito, giornoRapportinoWhatsapp, verificaContestoRapportino 
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
-import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
+import { leggiModuloWhatsapp, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
 import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
 export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
@@ -110,14 +110,15 @@ export async function aggiungiAttivitaRapportino(
   try { await requireSiteAccess(ctx, orderId); }
   catch { return errResult("cantiere_access_unavailable", "Non posso verificare l’accesso al cantiere. Nessuna modifica salvata."); }
 
+  let contesto: Awaited<ReturnType<typeof verificaContestoRapportino>>;
   let dataLavoro: string;
   try {
     dataLavoro = giornoRapportinoWhatsapp(args.data_lavoro, ctx.sentAt ? new Date(ctx.sentAt) : new Date(), /^ieri\b/i.test(ctx.transcript ?? ""));
-    const regole = await verificaContestoRapportino(ctx, orderId, dataLavoro);
-    if (!giornoConsentito(dataLavoro, regole.giorniIndietro)) {
+    contesto = await verificaContestoRapportino(ctx, orderId, dataLavoro);
+    if (!giornoConsentito(dataLavoro, contesto.giorniIndietro)) {
       return errResult("data_non_ammessa", "La data è fuori dal periodo consentito. Chiedi la rettifica all’ufficio.");
     }
-    if (regole.soloOre) return errResult("solo_ore_personali", "Puoi registrare solo le tue ore. Per le aggiunte rivolgiti al responsabile.");
+    if (contesto.soloOre) return errResult("solo_ore_personali", "Puoi registrare solo le tue ore. Per le aggiunte rivolgiti al responsabile.");
   } catch (e) {
     return errResult("rapportino_contesto_non_valido", e instanceof Error ? e.message : "Non posso verificare le regole del rapportino.");
   }
@@ -158,7 +159,10 @@ export async function aggiungiAttivitaRapportino(
   // Quello che l'azienda chiede su questa commessa (es. metri quadri del giorno): come
   // in crea_rapportino, si somma a quello che c'era già sulla riga (10/12/2026, provato
   // dal vivo con un campo obbligatorio «metri quadri lavorati oggi» rimasto senza strumento).
-  const campiModulo = await campiDelRapportino(ctx, orderId);
+  const modulo = await leggiModuloWhatsapp(ctx, orderId, contesto, args).catch((): null => null);
+  if (!modulo) return errResult("modulo_non_disponibile", "Non posso verificare il modulo della commessa. Nessuna modifica salvata. Riprova.");
+  if (modulo.problema) return errResult("modulo_incompatibile", modulo.problema);
+  const campiModulo = modulo.campi;
   const risposteModulo = valoriDaRisposte(campiModulo, args.campi_extra);
   const mergedCampiExtra = campiModulo.length
     ? componiValori(campiModulo, risposteModulo, leggiValori(existing.campi_extra))
