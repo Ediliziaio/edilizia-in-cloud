@@ -139,7 +139,7 @@ describe("Fish CRM tools", () => {
       const write = steps.find(s => s[0] === "update"); if (write) { saved = write[1].result; return { error: null }; }
       return { data: { result: saved }, error: null };
     });
-    const d = deps(db, vi.fn(async () => reply({ agent_id: "fish-A", source: "phone", status: "active", caller_number: "+390000000002" })));
+    const d = deps(db, vi.fn(async () => reply({ agent_id: "fish-A", source: "phone", status: "active", items:[{type:"message",role:"assistant",content:"Apro la segnalazione per questo problema?"},{type:"message",role:"user",content:"Sì, confermo"}], caller_number: "+390000000002" })));
     const handler = createFishToolHandler(d); const token = await fishDerivedToken(secret, "fish-A");
     const request = () => new Request("https://local", { method: "POST", headers: { "X-Eic-Fish-Token": token }, body: JSON.stringify({ agent_id: "fish-A", session_id: "s", tool: "crea_ticket", parameters: { descrizione: "Richiesta confermata", nome:"Cliente Demo", indirizzo:"Via Demo 1" } }) });
     expect((await handler(request())).status).toBe(200); expect((await handler(request())).status).toBe(200);

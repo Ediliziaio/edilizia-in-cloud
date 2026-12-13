@@ -114,6 +114,47 @@ export async function fishAssistanceTool(
           "La richiesta richiede una persona. Proponi il passaggio all’operatore senza promettere un intervento d’emergenza.",
       };
     }
+    if ((params.descrizione || "").trim().length < 8)
+      return {
+        creato: false,
+        aggiornato: false,
+        risposta:
+          "Chiedi cosa non funziona, dove si trova e da quando. Riepiloga il problema e attendi conferma.",
+      };
+    if (tool === "crea_ticket" && !current.ticket_id) {
+      const memory = record(
+        await rpc(db, "fish_customer_case_memory", {
+          p_company: company,
+          p_customer: customer.id,
+          p_include_trials: false,
+        }),
+      );
+      const key = (value: unknown) =>
+        String(value ?? "")
+          .toLocaleLowerCase("it-IT")
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .trim();
+      const problem = key(params.descrizione);
+      if (!Array.isArray(memory.tickets))
+        return {
+          creato: false,
+          risposta:
+            "Non riesco a verificare le pratiche aperte. Proponi un controllo con l’ufficio.",
+        };
+      const matches = memory.tickets
+        .map(record)
+        .filter(
+          (t) => t.aperto === true && problem && key(t.problema) === problem,
+        );
+      if (matches.length)
+        return {
+          creato: false,
+          possibile_duplicato: true,
+          riferimenti: matches.map((t) => t.riferimento),
+          risposta:
+            "C’è già una segnalazione aperta con questa descrizione. Chiedi se riguarda lo stesso problema. Se sì, usa memoria_pratica e concorda quale aggiornare prima di chiedere il consenso alla nota. Se è diverso, raccogli il dettaglio distintivo e riepiloga di nuovo.",
+        };
+    }
     return record(
       await rpc(db, "fish_assistance_ticket", {
         p_case: current.id,
@@ -171,7 +212,9 @@ export async function fishAssistanceTool(
     { caseId: current.id, phone },
     calendarEffects,
   );
-  if (tool === "fissa_appuntamento" && result.creato !== true)
+  if ("calendario_indisponibile" in result && result.calendario_indisponibile)
+    await office("calendar");
+  else if (tool === "fissa_appuntamento" && result.creato !== true)
     await office("booking");
   if (
     tool === "disponibilita" &&
