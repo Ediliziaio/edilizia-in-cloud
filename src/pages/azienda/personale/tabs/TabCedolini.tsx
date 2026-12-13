@@ -1,3 +1,4 @@
+import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
 import { useState } from "react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -68,6 +69,7 @@ const STATO_LABELS: Record<string, string> = {
 
 interface CedolinoForm {
   profilo_id: string;
+  employee_id: string;
   employee_name: string;
   mese: string;
   anno: string;
@@ -81,6 +83,7 @@ interface CedolinoForm {
 
 const emptyForm = (): CedolinoForm => ({
   profilo_id: "",
+  employee_id: "",
   employee_name: "",
   mese: String(new Date().getMonth() + 1),
   anno: String(new Date().getFullYear()),
@@ -110,7 +113,7 @@ export function TabCedolini(periodo: PeriodoIniziale = {}) {
   };
   return <div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-2"><nav aria-label={t("Sezioni paghe")} className="flex flex-wrap gap-1">
     {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
-  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='cedolini'?<CedoliniArchivio anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
+  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
 }
 
 /** F24 del consulente e Cassa Edile: i versamenti che nascono dalle paghe, in una scheda a parte. */
@@ -238,6 +241,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const [isFetchingOre, setIsFetchingOre] = useState(false);
 
   const autoFetchOre = async () => {
+    if (!canEdit || isFetchingOre || bloccaContestoBozza(form)) return;
     if (!companyId) {
       toast.error(t("Azienda non disponibile"));
       return;
@@ -301,14 +305,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       // cui ha calcolato: vanno nelle note, perché un cedolino che non dice su
       // cosa è stato calcolato non è verificabile da nessuno.
       const employeeId = match[0].employee_id;
-      if (!employeeId) {
-        setForm((f) => ({ ...f, note: f.note ? `${f.note}\n${oreLine}` : oreLine }));
-        toast.warning(t("Recuperate {totalOre} ore, ma il lordo non si può calcolare", { totalOre: totalOre.toFixed(1) }), {
-          description: t("{employee_name} non è collegato a un'anagrafica dipendente: inseriscilo a mano.", { employee_name: String(form.employee_name ?? "") }),
-        });
-        return;
-      }
-
+      verificaCollegamentoPaghe(form.employee_id, employeeId);
       const { data: calcolo, error: calcErr } = await supabase.rpc("cedolino_calcola" as never, {
         p_employee_id: employeeId,
         p_anno: anno,
@@ -357,6 +354,8 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             : t("Ipotesi e ore nelle note. Da far verificare al consulente."),
         },
       );
+    } catch {
+      toast.error(t("Errore nel recupero dei profili"));
     } finally {
       setIsFetchingOre(false);
     }
@@ -399,7 +398,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       if (trovati.length > 1) {
         throw new Error(`Più dipendenti corrispondono a "${form.employee_name.trim()}": scrivi nome e cognome completi.`);
       }
-      const employeeId = trovati[0].employee_id as string;
+      const employeeId = verificaCollegamentoPaghe(form.employee_id, trovati[0].employee_id);
 
       const { error } = await supabase.from("hr_cedolini").insert({
         company_id: companyId,
@@ -654,9 +653,9 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           <div className="space-y-3 py-2">
             <div className="space-y-1">
               <Label>{t("Dipendente *")}</Label>
-              <Select disabled={peopleQuery.isLoading || peopleQuery.isError} value={form.profilo_id} onValueChange={(id) => {
+              <Select disabled={peopleQuery.isLoading || peopleQuery.isError || bloccaContestoBozza(form) || isFetchingOre || createMutation.isPending} value={form.profilo_id} onValueChange={(id) => {
                 const person = peopleQuery.data?.find((p) => p.id === id);
-                if (person) setForm((p) => ({ ...p, profilo_id: id, employee_name: `${person.nome} ${person.cognome}` }));
+                if (person?.employee_id) setForm((p) => ({ ...p, profilo_id: id, employee_id: person.employee_id!, employee_name: `${person.nome} ${person.cognome}` }));
               }}><SelectTrigger aria-label={t("Dipendente del cedolino")}><SelectValue placeholder={t("Seleziona dipendente")} /></SelectTrigger>
                 <SelectContent>{(peopleQuery.data || []).map((p) => <SelectItem key={p.id} value={p.id}>{p.nome} {p.cognome} · {p.matricola || p.id.slice(0, 8)}{!p.attivo ? ` ${t("· Storico")}` : ""}</SelectItem>)}</SelectContent>
               </Select>
@@ -665,7 +664,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("Mese")}</Label>
-                <Select value={form.mese} onValueChange={(v) => setForm((p) => ({ ...p, mese: v }))}>
+                <Select disabled={bloccaContestoBozza(form) || isFetchingOre || createMutation.isPending} value={form.mese} onValueChange={(v) => setForm((p) => ({ ...p, mese: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {MESI.map((m, i) => (
@@ -676,7 +675,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
               </div>
               <div className="space-y-1">
                 <Label>{t("Anno")}</Label>
-                <Select value={form.anno} onValueChange={(v) => setForm((p) => ({ ...p, anno: v }))}>
+                <Select disabled={bloccaContestoBozza(form) || isFetchingOre || createMutation.isPending} value={form.anno} onValueChange={(v) => setForm((p) => ({ ...p, anno: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
@@ -691,7 +690,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
               size="sm"
               className="w-full text-xs"
               onClick={autoFetchOre}
-              disabled={isFetchingOre}
+              disabled={!canEdit || isFetchingOre || createMutation.isPending || bloccaContestoBozza(form)}
             >
               {isFetchingOre ? (
                 <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" aria-hidden="true" />
@@ -704,21 +703,21 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("Lordo (€) *")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.lordo} onChange={(e) => setForm((p) => ({ ...p, lordo: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.lordo} onChange={(e) => setForm((p) => ({ ...p, lordo: e.target.value }))} placeholder="0.00" />
               </div>
               <div className="space-y-1">
                 <Label>{t("Contributi dip. (€)")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.contributi_dipendente} onChange={(e) => setForm((p) => ({ ...p, contributi_dipendente: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.contributi_dipendente} onChange={(e) => setForm((p) => ({ ...p, contributi_dipendente: e.target.value }))} placeholder="0.00" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("Ritenute IRPEF (€)")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.ritenute_irpef} onChange={(e) => setForm((p) => ({ ...p, ritenute_irpef: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.ritenute_irpef} onChange={(e) => setForm((p) => ({ ...p, ritenute_irpef: e.target.value }))} placeholder="0.00" />
               </div>
               <div className="space-y-1">
                 <Label>{t("Contributi datore (€)")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.contributi_datore} onChange={(e) => setForm((p) => ({ ...p, contributi_datore: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.contributi_datore} onChange={(e) => setForm((p) => ({ ...p, contributi_datore: e.target.value }))} placeholder="0.00" />
               </div>
             </div>
             <div className="flex items-center justify-between bg-muted/50 rounded-lg p-3">
@@ -732,7 +731,8 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("Annulla")}</Button>
-            <Button onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
+            <Button variant="outline" disabled={isFetchingOre || createMutation.isPending} onClick={() => setForm(emptyForm())}>{t("Azzera")}</Button>
+            <Button onClick={() => createMutation.mutate()} disabled={!canEdit || isFetchingOre || createMutation.isPending}>
               {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Salva prospetto in bozza")}
             </Button>
           </DialogFooter>

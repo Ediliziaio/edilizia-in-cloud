@@ -1,3 +1,4 @@
+import { profiloUnivoco } from "./identitaDocumento";
 /**
  * Lettura deterministica (niente AI) di due documenti che il consulente manda per ogni assunto:
  *  - la ricevuta UniLav (comunicazione obbligatoria online): le righe sono «Etichetta | valore»;
@@ -150,32 +151,10 @@ export interface ProfiloPerContratti {
   mansione: string | null;
 }
 
-const norma = (s: string | null | undefined) => (s ?? "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z ]/g, " ").replace(/\s+/g, " ").trim();
-const chiaveNome = (s: string) => norma(s).split(" ").filter(Boolean).sort().join(" ");
-
-export function distanza(a: string, b: string): number {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length];
-}
-
-export interface Abbinamento { profilo: ProfiloPerContratti; per: "codice_fiscale" | "nome" | "nome_simile" }
-
-/** Prima il codice fiscale; poi il nome uguale in qualunque ordine; poi un nome quasi uguale (un refuso), ma solo se è uno e uno solo. */
-export function abbinaPersona(chi: { codiceFiscale?: string | null; nome: string }, profili: ProfiloPerContratti[]): Abbinamento | null {
-  const cf = chi.codiceFiscale?.toUpperCase();
-  if (cf) {
-    const p = profili.find((x) => x.codice_fiscale?.toUpperCase() === cf);
-    if (p) return { profilo: p, per: "codice_fiscale" };
-  }
-  const k = chiaveNome(chi.nome);
-  const uguali = profili.filter((p) => chiaveNome(`${p.cognome ?? ""} ${p.nome ?? ""}`) === k);
-  if (uguali.length === 1) return { profilo: uguali[0], per: "nome" };
-  if (uguali.length > 1) return null;
-  const vicini = profili.filter((p) => distanza(chiaveNome(`${p.cognome ?? ""} ${p.nome ?? ""}`), k) <= 2);
-  return vicini.length === 1 ? { profilo: vicini[0], per: "nome_simile" } : null;
+export interface Abbinamento { profilo: ProfiloPerContratti; per: "codice_fiscale" }
+export function abbinaPersona(chi: { codiceFiscale?: string | null; nome: string }, profili: ProfiloPerContratti[]) {
+  const profilo = profiloUnivoco(chi.codiceFiscale, profili);
+  return profilo ? { profilo, per: "codice_fiscale" as const } : null;
 }
 
 export interface Differenza { campo: string; scheda: string; documento: string }

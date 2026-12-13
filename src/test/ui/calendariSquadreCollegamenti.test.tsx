@@ -17,6 +17,9 @@ import { useSalvaSquadra } from "@/hooks/useCalendariLavori";
 import { ExternalTeamDialog } from "@/components/employees/ExternalTeamDialog";
 import type { ReactNode } from "react";
 
+vi.mock("@/hooks/useCompanyWhatsappLocale", () => ({ useCompanyWhatsappLocale: () => ({ data: { enabled: false, history_allowed: false } }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: true }) }));
+
 const api = vi.hoisted(() => ({
   update: vi.fn(),
   eq: vi.fn(),
@@ -92,6 +95,7 @@ describe("Le squadre sono condivise tra le pagine", () => {
   });
   it("la finestra nelle impostazioni blocca il tipo e rimanda il responsabile alla gestione operai", () => {
     render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ExternalTeamDialog
         open
         onOpenChange={vi.fn()}
@@ -110,7 +114,8 @@ describe("Le squadre sono condivise tra le pagine", () => {
         isSaving={false}
         utenti={[{ id: "p1", nome: "Caposquadra" }]}
         tipoBloccato
-      />,
+      />
+      </QueryClientProvider>,
     );
     expect(screen.getByRole("combobox", { name: "Tipo" })).toBeDisabled();
     expect(screen.queryByText("Capocantiere")).toBeNull();

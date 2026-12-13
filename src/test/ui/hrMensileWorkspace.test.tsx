@@ -165,9 +165,11 @@ it("scarica il mese e la revisione con due dati separati e nessun costo per chi 
   apri();
   expect(screen.queryByRole("button", { name: "CSV titolare" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "CSV consulente del lavoro" }));
-  expect(state.scarica.mock.calls[0][0]).toEqual([expect.objectContaining({
-    periodo: "2026-10", revisione: "2", statoPeriodo: "Aperto", totale: "4", oreCausale: "4", verifica: "",
-  })]);
+  expect(state.scarica.mock.calls[0][0]).toHaveLength(2);
+  expect(state.scarica.mock.calls[0][0]).toEqual(expect.arrayContaining([
+    expect.objectContaining({ periodo: "2026-10", revisione: "2", statoPeriodo: "Aperto", totale: "4", oreCausale: "4", cantiere: "4", verifica: "" }),
+    expect.objectContaining({ data: "2026-10-09", totale: "", verifica: "Giornata HR da consolidare" }),
+  ]));
   fireEvent.click(screen.getByRole("button", { name: "CSV responsabile di cantiere" }));
   expect(state.scarica.mock.calls[1][0]).toEqual([expect.objectContaining({ periodo: "2026-10", ore: "4", attivita: "Posa" })]);
   expect(JSON.stringify(state.scarica.mock.calls)).not.toContain("938");

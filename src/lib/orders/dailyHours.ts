@@ -117,6 +117,18 @@ function personeUniche(entries: Presence[]): Presence[] {
   return out;
 }
 
+/** Riconcilia le pagine sovrapposte prima di filtrare gli stati, incluse le revoche. */
+export function ultimeVersioniRapportini<T extends { id: string; updated_at: string }>(records: readonly T[]) {
+  const versioni = new Map<string, T>();
+  for (const record of records) {
+    const precedente = versioni.get(record.id);
+    if (!precedente || Date.parse(record.updated_at) > Date.parse(precedente.updated_at)) {
+      versioni.set(record.id, record);
+    }
+  }
+  return versioni.values();
+}
+
 export function dailyHoursRegister(records: DailyHoursRecord[], people: DailyHoursPerson[] = []) {
   const peopleByUser = new Map<string, DailyHoursPerson[]>();
   for (const person of people) {
@@ -124,7 +136,7 @@ export function dailyHoursRegister(records: DailyHoursRecord[], people: DailyHou
   }
   const lines: DailyHoursLine[] = [];
   const unresolved = new Map<string, DailyHoursUnassigned>();
-  for (const r of records) {
+  for (const r of ultimeVersioniRapportini(records)) {
     if (!["approvato", "inviato"].includes(r.stato)) continue;
     const pending = r.stato !== "approvato" || !r.costo_registrato_at;
     const base = { reportId: r.id, day: r.data_lavoro.slice(0, 10), orderId: r.order_id, pending, updatedAt: r.updated_at, activity: r.attivita ?? null };

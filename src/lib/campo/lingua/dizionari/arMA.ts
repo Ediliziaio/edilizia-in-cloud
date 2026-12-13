@@ -72768,5 +72768,11 @@ const dizionario: Dizionario = {
   "Apri la fattura per verificare il piano di pagamento.": "افتح الفاتورة لمراجعة جدول السداد.",
   "A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.": "تُحدد فئة المصروف لكل فاتورة حسب المورد والبنود (مواد، مقاولات من الباطن، إيجارات، عمولات…). إذا كانت لديك صلاحية الاطلاع على التكاليف، تُملأ فقط الفئات الفارغة للتكاليف المرتبطة التي تتوفر جميع بنودها.",
   "L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.": "تستهلك المعالجة رصيد الذكاء الاصطناعي للشركة. إذا توقفت، راجع النتائج قبل إعادة المحاولة.",
+  "Intervallo inferiore a 5 minuti": "الفترة أقل من 5 دقائق",
+  "Senza data di assunzione": "تاريخ التوظيف غير متوفر",
+  "Profili attivi da verificare sui documenti di assunzione ({n})": "ملفات نشطة للمراجعة مع وثائق التوظيف ({n})",
+  "Controlla il codice fiscale e la persona selezionata.": "تحقق من الرقم الضريبي والشخص المحدد.",
+  "Verifica i documenti in archivio prima di ripetere il caricamento.": "تحقق من الوثائق المؤرشفة قبل إعادة الرفع.",
+  "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "تم استبعاد إيصالات UniLav من الأجور. استخدم استيراد العقود في الملفات الشخصية.",
 };
 export default dizionario;
