@@ -1,3 +1,4 @@
+import { useAuth } from "@/contexts/AuthContext";
 /**
  * Cantiere → Rapportini → Rendiconti al committente: il foglio per il committente, più rendiconti anche nello stesso
  * giorno, coi prezzi. Nasce prendendo le voci di tutti i rapportini di quel giorno, o si scrive a mano;
@@ -9,6 +10,7 @@
  * lavori», «Rendiconto trasporti») e «Crea documento PDF» di tutti quelli che si stanno guardando.
  * Senza il permesso sugli importi la scheda dice perché non mostra l'elenco.
  */
+import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Loader2, Plus, Search, Truck, Wand2, X } from "lucide-react";
@@ -54,6 +56,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
 }) {
   const tr = useT();
   const qc = useQueryClient();
+  const companyId = useAuth().effectiveCompany?.id;
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
   const [aperto, setAperto] = useState<{ id: string | null; trasporti?: boolean } | null>(null);
   const [prova, setProva] = useState<EsitoDaRapportini | null>(null);
@@ -87,8 +90,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     onSuccess: ({ r, trasporti }) => {
       setScegliGiorno(null);
       if (r.aggiunti > 0) toast.success(tr("Prese le voci di {n} rapportini", { n: r.rapportini }));
-      void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
-      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
+      refreshRendicontoQueries(qc, orderId, companyId);
       setAperto({ id: r.id, trasporti });
     },
     onError: (e) => toast.error(messaggioErrore(e, tr("Rendiconto non aperto"))),
@@ -100,8 +102,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
       toast.success(r.creati.length === 1 ? tr("1 rendiconto creato in bozza") : tr("{n} rendiconti creati in bozza", { n: r.creati.length }));
       // Un rapportino difettoso non ferma gli altri: chi non è passato va detto, col motivo.
       if (r.errori?.length) toast.error(tr("{n} giorni non trasformati: {motivo}", { n: r.errori.length, motivo: r.errori[0].errore }));
-      void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
-      void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
+      refreshRendicontoQueries(qc, orderId, companyId);
     },
     onError: (e) => toast.error(messaggioErrore(e, tr("Rendiconti non creati"))),
   });

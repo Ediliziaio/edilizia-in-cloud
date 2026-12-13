@@ -29,3 +29,5 @@ Dalla radice eseguire Vitest con i filtri indicati nelle evidenze. Per i browser
 Riferimento locale iniziale 541fe8101. Per rollback ripristinare insieme client e funzioni coinvolte da quella revisione su un ramo di prova, mantenere i dati e rieseguire la matrice. Prima del rilascio integrare la punta corrente di main e rivalidare la revisione finale. Verifiche post-rilascio non eseguite.
 
 [Verifiche desktop e mobile di rapportini e presenze](VISTE-1312.md)
+
+[WhatsApp, Campo e aggiornamento dei rendiconti](SINCRONIZZAZIONE-1312.md)

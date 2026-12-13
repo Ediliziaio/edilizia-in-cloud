@@ -156,3 +156,27 @@ it("un timeout della sessione dopo l'inserimento non invita a rispedire il rappo
   });
   expect(db.tabelle.campo_rapportini).toHaveLength(1);
 });
+
+describe("Aggiunte WhatsApp e regole Campo", () => {
+  it.each([
+    { solo_ore: true, solo_timbratura: false, giorni_indietro: 1 },
+    { solo_ore: false, solo_timbratura: true, giorni_indietro: 1 },
+    { solo_ore: false, solo_timbratura: false, giorni_indietro: 0 },
+  ])("non aggiunge materiali se le regole non lo consentono %o", async regole => {
+    db.rpcs.whatsapp_contesto_rapportino = () => ({ ...regole, persone: [] });
+    const data_lavoro = regole.giorni_indietro === 0 ? "2026-10-06" : input.data_lavoro;
+    db.tabelle.campo_rapportini = [{ ...row(), data_lavoro }];
+    const esito = await aggiungiAttivitaRapportino(ctx, { order_id: "order", data_lavoro,
+      materiali_usati: [{ descrizione: "Sigillante", quantita: 2 }] });
+    expect(esito.ok).toBe(false);
+    expect(db.scritture).toHaveLength(0);
+  });
+  it("una conferma già applicata non aggiunge una seconda volta le stesse righe", async () => {
+    db.tabelle.campo_rapportini = [row()];
+    const richiesta = { ...input, versione_rapportino: { id: row().id, updated_at: row().updated_at },
+      materiali_usati: [{ descrizione: "Malta", quantita: 3 }] };
+    expect((await aggiungiAttivitaRapportino(ctx, richiesta)).ok).toBe(true);
+    expect((await aggiungiAttivitaRapportino(ctx, richiesta)).ok).toBe(false);
+    expect(db.tabelle.campo_rapportini[0].materiali_usati).toHaveLength(1);
+  });
+});

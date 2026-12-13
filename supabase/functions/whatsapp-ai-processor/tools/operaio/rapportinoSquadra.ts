@@ -187,3 +187,12 @@ export async function verificaContestoRapportino(
     soloOre: contesto.solo_ore,
   };
 }
+
+/** La giornata del messaggio resta fissa, i permessi si rivalutano alla conferma. */
+export function giornoConsentito(data: string, giorniIndietro: number, ora = new Date()): boolean {
+  if (!Number.isInteger(giorniIndietro) || giorniIndietro < 0) return false;
+  const oggi = oggiARoma(ora);
+  const primo = new Date(oggi + "T12:00:00Z");
+  primo.setUTCDate(primo.getUTCDate() - giorniIndietro);
+  return data <= oggi && data >= primo.toISOString().slice(0, 10);
+}

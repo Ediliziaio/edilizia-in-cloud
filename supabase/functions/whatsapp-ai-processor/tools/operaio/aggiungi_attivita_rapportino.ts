@@ -5,6 +5,7 @@ import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
 import { rigaMateriale } from "../shared/quantitaMateriale.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
+import { giornoConsentito, giornoRapportinoWhatsapp, verificaContestoRapportino } from "./rapportinoSquadra.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
@@ -63,6 +64,7 @@ export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
 };
 
 interface Args {
+  versione_rapportino?: { id: string; updated_at: string | null };
   order_id?: string;
   cantiere_hint?: string;
   data_lavoro?: string;
@@ -105,9 +107,20 @@ export async function aggiungiAttivitaRapportino(
     orderId = resolved.cantiere_id;
   }
 
-  const dataLavoro = args.data_lavoro ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
   try { await requireSiteAccess(ctx, orderId); }
   catch { return errResult("cantiere_access_unavailable", "Non posso verificare l’accesso al cantiere. Nessuna modifica salvata."); }
+
+  let dataLavoro: string;
+  try {
+    dataLavoro = giornoRapportinoWhatsapp(args.data_lavoro, ctx.sentAt ? new Date(ctx.sentAt) : new Date(), /^ieri\b/i.test(ctx.transcript ?? ""));
+    const regole = await verificaContestoRapportino(ctx, orderId, dataLavoro);
+    if (!giornoConsentito(dataLavoro, regole.giorniIndietro)) {
+      return errResult("data_non_ammessa", "La data è fuori dal periodo consentito. Chiedi la rettifica all’ufficio.");
+    }
+    if (regole.soloOre) return errResult("solo_ore_personali", "Puoi registrare solo le tue ore. Per le aggiunte rivolgiti al responsabile.");
+  } catch (e) {
+    return errResult("rapportino_contesto_non_valido", e instanceof Error ? e.message : "Non posso verificare le regole del rapportino.");
+  }
 
   // Il collaudo col cliente dello stesso giorno non si tocca da qui: solo il giornaliero.
   const { data: righeGiorno, error: readError } = await ctx.supabase
@@ -127,6 +140,10 @@ export async function aggiungiAttivitaRapportino(
       "rapportino_not_found",
       `Non c’è un rapportino del ${dataLavoro.split("-").reverse().join("/")} su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`,
     );
+  }
+  const versione = args.versione_rapportino;
+  if (versione && (versione.id !== existing.id || versione.updated_at !== (existing.updated_at ?? null))) {
+    return errResult("rapportino_cambiato", "Il rapportino è cambiato dopo il riepilogo. Verifica le aggiunte in Campo prima di riprovare.");
   }
   // Un rapportino inviato e non ancora approvato riceve le aggiunte (07/12/2026, «il rapportino segni tutto
   // quello che uno chiede»), con una nota che l'ufficio vede; uno approvato o respinto no.

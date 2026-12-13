@@ -8,7 +8,7 @@ import { resolveCantiere } from "../shared/resolve_cantiere.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue, workHoursIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { rapportiniWhatsAppDelDipendente } from "../shared/cantieriAperti.ts";
-import { giornoRapportinoWhatsapp, verificaContestoRapportino, type OrePersona } from "./rapportinoSquadra.ts";
+import { giornoConsentito, giornoRapportinoWhatsapp, verificaContestoRapportino, type OrePersona } from "./rapportinoSquadra.ts";
 import { oggiARoma } from "../shared/cantieriAperti.ts";
 import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
 import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
@@ -166,9 +166,7 @@ export async function creaRapportino(
   } catch (e) {
     return errResult("rapportino_contesto_non_valido", e instanceof Error ? e.message : "Dati del rapportino da verificare.");
   }
-  const primoGiorno = new Date(`${oggi}T12:00:00Z`);
-  primoGiorno.setUTCDate(primoGiorno.getUTCDate() - contesto.giorniIndietro);
-  if (dataLavoro > oggi || dataLavoro < primoGiorno.toISOString().slice(0, 10)) {
+  if (!giornoConsentito(dataLavoro, contesto.giorniIndietro)) {
     return errResult("data_non_ammessa", "La data non rientra nel periodo consentito dall’azienda. Indica il giorno giusto oppure chiedi all’ufficio.");
   }
   if (contesto.soloOre && (args.attivita?.length || args.materiali_usati?.length || args.note || args.meteo)) {

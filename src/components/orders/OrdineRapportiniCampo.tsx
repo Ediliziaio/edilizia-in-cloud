@@ -1,3 +1,4 @@
+import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 import { RapportiPeriodoDialog } from "@/components/documentiOperativi/RapportiPeriodoDialog";
 import { AzioniRapportino } from "./AzioniRapportino";
 import { NuoviRapportiniUfficio } from "./RapportiniUfficio";
@@ -116,7 +117,6 @@ const TESSERA_STATO: Record<RapportinoStato, string> = {
 type RigaOre = { presenze?: unknown; ore_lavorate?: unknown; ore_straordinario?: unknown };
 const presenzeDi = (r: RigaOre) => (Array.isArray(r.presenze) ? (r.presenze as Array<{ ore?: unknown; employee_id?: unknown }>) : []);
 const haPresenze = (r: RigaOre) => presenzeDi(r).length > 0;
-export { orePersoneRapportino };
 
 export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApprovare = false, rapportinoIniziale = null, onChiudiRapportinoIniziale, onApriRendiconto }: Props) {
   const qc = useQueryClient();
@@ -131,6 +131,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
     setCreandoRendiconto(rapportinoId);
     try {
       const nuovo = await rendicontoDaRapportino(rapportinoId);
+      refreshRendicontoQueries(qc, orderId, companyId);
       toast.success(t("Rendiconto del giorno aperto: controlla i prezzi e conferma"));
       if (onApriRendiconto) onApriRendiconto(nuovo);
     } catch (e) {

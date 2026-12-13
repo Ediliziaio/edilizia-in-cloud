@@ -5,6 +5,7 @@
  * Il prezzo lo decide il database: dopo ogni salvataggio si rilegge. Chi scrive un prezzo a mano lo segna
  * (prezzo_a_mano) e il listino non lo riscrive più. Conferma rifiuta le righe senza prezzo.
  */
+import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 import { PrelievoRendiconto } from "./PrelievoRendiconto";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -266,14 +267,11 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     if (conPrelievi.current || righe.some(r => r.consumo_id)) {
       refreshMaterialQueries(qc);
     }
+    // La scrittura è confermata anche se la rilettura di dettaglio fallisce.
+    refreshRendicontoQueries(qc, orderId, companyId);
     // Il prezzo lo ha deciso il server: si rilegge.
     applica(await leggiRendiconto(idSalvato));
     caricato.current = rendicontoId ?? idSalvato;
-    void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
-    void qc.invalidateQueries({ queryKey: ["rendiconto-giornaliero", idSalvato] });
-    if (companyId) void qc.invalidateQueries({ queryKey: ["rendiconti-azienda", companyId] });
-    void qc.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
-    void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
   };
   const errore = (e: unknown) => toast.error(messaggioErrore(e, tr("Operazione non riuscita")));
   const cambiaIva = useMutation({

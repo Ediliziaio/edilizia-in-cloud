@@ -108,3 +108,14 @@ it("il rapporto aggiorna calendario, registro aziendale e singola commessa una v
   esterne.forEach(k=>expect(qc.getQueryState(k)?.isInvalidated).toBe(false));
   qc.clear();
 });
+
+it("aggiorna ore della commessa e promemoria dell'operaio della sola azienda interessata", () => {
+  const qc = new QueryClient();
+  const qui = [["hr-commessa-ore","o","c","u"], ["campo-rapportini-sospesi","u","c"], ["campo-rapportini-da-compilare","u","c"]];
+  const fuori = [["hr-commessa-ore","o","altra","u"], ["hr-commessa-ore","altro","c","u"], ["campo-rapportini-sospesi","u","altra"]];
+  [...qui,...fuori].forEach(k => qc.setQueryData(k, []));
+  refreshRapportinoFromOrderEvent(qc,"c","o",{event_type:"reportino_cantiere",company_id:"c",order_id:"o"});
+  for (const k of qui) expect(qc.getQueryState(k)?.isInvalidated, String(k)).toBe(true);
+  for (const k of fuori) expect(qc.getQueryState(k)?.isInvalidated, String(k)).toBe(false);
+  qc.clear();
+});
