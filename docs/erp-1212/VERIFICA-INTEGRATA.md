@@ -79,3 +79,7 @@ python3 -B scripts/magazzino-integrato/laboratorio_ciclo.py --concorrenza --brow
 ```
 
 Per l'ultima prova servono i prerequisiti indicati nel manuale del laboratorio. I moduli di inventario, movimento rapido e trasferimento usano dati sintetici con annullamento della transazione. La sessione simulata non dimostra l'autorizzazione di ogni utente in produzione.
+
+## Chiusura della verifica locale
+
+Il controllo applicativo completo con tsgo su tsconfig.app.json è passato anche dopo le correzioni di importazione XML, 17.515 file, codice di uscita 0. La verifica incrementale era stata interrotta dopo oltre 30 minuti senza esito. Il risultato finale deriva dalla nuova esecuzione con cache vuota. Nessuna pubblicazione effettuata. Codice e prove sono nel commit locale d69003aae.

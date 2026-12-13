@@ -145,3 +145,21 @@ Build finale
 ✓ 11822 modules transformed.
 ✓ built in 2m 19s
 precache  23 entries (189.70 KiB)
+
+TypeScript globale, tsgo --singleThreaded --extendedDiagnostics --noEmit -p tsconfig.app.json, cache nuova, exit 0
+Files:                    17515
+Lines:                  3850477
+Identifiers:            6935088
+Symbols:               18217825
+Types:                  6811457
+Instantiations:        26825713
+Memory used:          11175208K
+Memory allocs:         96758145
+Config time:             0.133s
+BuildInfo read time:     0.000s
+Parse time:             13.423s
+Bind time:               0.002s
+Check time:            647.907s
+Emit time:               4.310s
+Changes compute time:    3.798s
+Total time:            669.587s
