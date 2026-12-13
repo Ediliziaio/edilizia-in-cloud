@@ -4,7 +4,7 @@ import { FilePreview } from "@/components/attivita/AudioNote";
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { storage: { from: () => ({
-    download: async () => ({ data: new Blob(["preview"]), error: null as Error | null }),
+    download: async (): Promise<{ data: Blob; error: null }> => ({ data: new Blob(["preview"]), error: null }),
   }) } },
 }));
 
