@@ -72783,5 +72783,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "تحقق من الرقم الضريبي والشخص المحدد.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "تحقق من الوثائق المؤرشفة قبل إعادة الرفع.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "تم استبعاد إيصالات UniLav من الأجور. استخدم استيراد العقود في الملفات الشخصية.",
+  "Documenti pubblicati": "تم نشر المستندات",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "راجع الموظف وكشوف الراتب الموجودة لهذه الفترة.",
+  "Documenti da pubblicare in questa pagina · {n}": "مستندات للنشر في هذه الصفحة · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "هل تريد نشر مستندات هذه الصفحة؟ الإجمالي {n}",
+  "La cessazione precede l’assunzione.": "تاريخ انتهاء العمل يسبق التوظيف.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "راجع صلاحيات الدخول والبطاقات والعهد المطلوب إرجاعها والمهام المقبلة. تاريخ الانتهاء لا يلغي الحساب.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "تم تغيير الملف. أعد فتحه قبل الحفظ.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "إنشاء الملف لا يؤكد الأهلية للعمل. راجع العقد والمستندات والتدريب.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "راجع المدفوعات في جدول الاستحقاقات قبل تغيير الحالة.",
 };
 export default dizionario;

@@ -72783,5 +72783,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Steueridentifikationsnummer und ausgewählte Person prüfen.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Vor dem erneuten Hochladen die Dokumente im Archiv prüfen.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "UniLav-Belege von der Abrechnung ausgenommen. Verträge unter Profile importieren.",
+  "Documenti pubblicati": "Dokumente veröffentlicht",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Prüfen Sie den Mitarbeiter und die vorhandenen Abrechnungen für diesen Zeitraum.",
+  "Documenti da pubblicare in questa pagina · {n}": "Zu veröffentlichende Dokumente auf dieser Seite · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Dokumente auf dieser Seite veröffentlichen? Insgesamt {n}",
+  "La cessazione precede l’assunzione.": "Das Ende liegt vor dem Eintritt.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Zugänge, Ausweise, Rückgaben und künftige Aufgaben prüfen. Das Austrittsdatum deaktiviert das Konto nicht.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "Das Profil wurde geändert. Öffnen Sie es vor dem Speichern erneut.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Das Profil bestätigt keine Eignung für die Tätigkeit. Vertrag, Unterlagen und Schulungen prüfen.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Prüfen Sie die Zahlungen im Fälligkeitskalender, bevor Sie den Status ändern.",
 };
 export default dizionario;
